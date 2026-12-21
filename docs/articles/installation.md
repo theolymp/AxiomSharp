@@ -47,6 +47,7 @@ dotnet add package AxiomSharp --prerelease
 | `AxiomSharp.Quantum` | Exact quantum computing: qubit states, gates, density matrices, entanglement measures and small quantum algorithms. |
 | `AxiomSharp.Sets` | Set theory: finite and symbolic sets, relations, functions, set operations and identities. |
 | `AxiomSharp.Statistics` | Descriptive statistics, probability distributions, hypothesis tests and regression. |
+| `AxiomSharp.Control` | Linear control systems: transfer functions, Routh–Hurwitz stability with a symbolic gain, state-space models, controllability and observability, step and impulse responses. |
 | `AxiomSharp.Topology` | Topology and geometry of spaces: finite topological spaces, metric spaces, simplicial homology and Riemannian curvature. |
 | `AxiomSharp.Algorithms` | Fast general algorithms on spans: vectorised sorting networks, sorting permutations and top-k. Needs no other package. |
 | `AxiomSharp.Units` | Dimensional analysis and unit-safe quantities, including absolute temperatures, with exact conversion. |

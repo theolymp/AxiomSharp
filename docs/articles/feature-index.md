@@ -909,6 +909,21 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Continued-fraction post-processing of measurement outcomes | Recovers the order from a measured phase | [Shor's algorithm](../modules/quantum.md#shors-algorithm) · `QuantumAlgorithms.Shor` |
 | Scope of exact quantum simulation | Size limits and excluded algorithms (QAOA, thermal states) | [Scope of the exact simulation](../modules/quantum.md#scope-of-the-exact-simulation) · `QuantumState` |
 
+## Control
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Transfer functions | Exact rational $N(s)/D(s)$ with cancellation, poles, zeros, DC gain | [Transfer functions](../modules/control.md#transfer-functions) · `TransferFunction` |
+| Series, parallel and feedback connection | `*`, `+`, `-`, `/` and the closed loop $G/(1+GH)$ | [Transfer functions](../modules/control.md#transfer-functions) · `TransferFunction.Feedback` |
+| Routh–Hurwitz test | Routh array, right-half-plane root count, zero-pivot ($\varepsilon$) and zero-row (auxiliary polynomial) rules | [Routh–Hurwitz stability](../modules/control.md#routhhurwitz-stability) · `Routh.Analyze` |
+| Stability range of a gain | Set of $K$ with a stable polynomial, exact endpoints | [A symbolic gain](../modules/control.md#a-symbolic-gain) · `Routh.StabilityRange`, `TransferFunction.StableGainRange` |
+| State-space models | Controllability and observability matrices and ranks, poles, stability | [State-space models](../modules/control.md#state-space-models) · `StateSpace` |
+| State space and transfer function | $C(sI-A)^{-1}B+D$ exactly, controllable canonical form | [State-space models](../modules/control.md#state-space-models) · `StateSpace.ToTransferFunction`, `FromTransferFunction` |
+| Step and impulse response | Exact time-domain expressions by inverse Laplace transform | [Step and impulse response](../modules/control.md#step-and-impulse-response) · `TransferFunction.StepResponse` |
+| Frequency response | Exact real and imaginary part, magnitude and phase expressions, Bode and Nyquist samples, corner frequencies | [Frequency response](../modules/control.md#frequency-response) · `TransferFunction.Magnitude / PhaseRadians / Bode` |
+| Gain and phase margins | Crossover frequencies from polynomials in the squared frequency, exact margins, Nyquist criterion count through Routh | [Margins and the Nyquist criterion](../modules/control.md#margins-and-the-nyquist-criterion) · `TransferFunction.GainMargin / PhaseMargin` |
+| Root locus basics | Asymptotes, centroid, breakaway points, imaginary-axis crossing gain | [Root locus](../modules/control.md#root-locus) · `TransferFunction.RootLocus` |
+
 ## Topology
 
 | Feature / algorithm | What it does | Where |

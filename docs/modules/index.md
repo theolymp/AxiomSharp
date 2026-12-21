@@ -26,6 +26,7 @@ exact numbers) and covers one area. The page
 | [Units](units.md) | Physical quantities and unit conversion | Applications |
 | [Physics](physics.md) | Physical formulas built on Units and Core | Applications |
 | [Quantum](quantum.md) | Exact qubit simulation: states, gates, density matrices, Deutsch–Jozsa, Grover | Applications |
+| [Control](control.md) | Transfer functions, Routh–Hurwitz stability with a symbolic gain, state space, step and impulse responses | Applications |
 | [Topology](topology.md) | Finite topologies, metric spaces, simplicial homology, Riemannian curvature | Geometry |
 | [Algorithms](algorithms.md) | Sorting: vectorised networks, about forty comparison sorts, radix and fractal sort, sorting permutations, top-k | Algorithms |
 | [Visualization](visualization.md) | Plotting and expression rendering | Output |

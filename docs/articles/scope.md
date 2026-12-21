@@ -201,6 +201,17 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 |---|---|---|
 | Physics formulas | ✅ | [Physics](../modules/physics.md): 70 exact formulas (mechanics, rotation, waves, electromagnetism, thermodynamics, optics) with units and steps; solving for any variable (isolation, radical elimination with check of spurious roots); vector laws |
 
+## Control
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Transfer functions, poles and zeros, series/parallel/feedback algebra | ✅ | [Control](../modules/control.md): `TransferFunction` over $\mathbb{Q}$ with exact cancellation, exact poles and zeros, DC gain, closed loop |
+| Routh–Hurwitz stability | ✅ | [Control](../modules/control.md): `Routh` with zero-pivot and zero-row rules, stability range of one symbolic gain as an `IntervalSet` |
+| State-space models, controllability and observability | ✅ | [Control](../modules/control.md): `StateSpace`, ranks of the controllability and observability matrices, conversion to and from transfer functions |
+| Step and impulse responses | ✅ | [Control](../modules/control.md): exact time-domain expressions by partial fractions and inverse Laplace transform |
+| Frequency response, Bode and Nyquist data, gain and phase margins, Nyquist criterion | ✅ | [Control](../modules/control.md): exact $G(j\omega)$, magnitude and phase expressions, crossover polynomials in $\omega^2$, closed-loop right-half-plane poles through Routh |
+| Root locus basics | ✅ | [Control](../modules/control.md): asymptotes, centroid, breakaway points, imaginary-axis crossing gain |
+
 ## Visualization
 
 | Topic | Status | Module / type |

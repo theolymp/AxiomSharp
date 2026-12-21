@@ -14,6 +14,7 @@
     <Project Path="src/AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj" />
     <Project Path="src/AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
     <Project Path="src/AxiomSharp.Quantum/AxiomSharp.Quantum.csproj" />
+    <Project Path="src/AxiomSharp.Control/AxiomSharp.Control.csproj" />
     <Project Path="src/AxiomSharp.Topology/AxiomSharp.Topology.csproj" />
     <Project Path="src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj" />
     <Project Path="src/AxiomSharp.Logic/AxiomSharp.Logic.csproj" />
@@ -33,6 +34,7 @@
     <Project Path="tests/AxiomSharp.Geometry.Tests/AxiomSharp.Geometry.Tests.csproj" />
     <Project Path="tests/AxiomSharp.LinearAlgebra.Tests/AxiomSharp.LinearAlgebra.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Quantum.Tests/AxiomSharp.Quantum.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Control.Tests/AxiomSharp.Control.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Topology.Tests/AxiomSharp.Topology.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Algorithms.Tests/AxiomSharp.Algorithms.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Calculus.Tests/AxiomSharp.Calculus.Tests.csproj" />

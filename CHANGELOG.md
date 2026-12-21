@@ -7,6 +7,23 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-21
+
+### Added
+- New module `AxiomSharp.Control`: `TransferFunction` (exact cancellation, poles and zeros, series/parallel/feedback algebra,
+  step and impulse responses), `Routh` (Routh–Hurwitz test with zero-pivot and zero-row rules, stability range of one symbolic gain),
+  `StateSpace` (controllability, observability, transfer function and controllable canonical form),
+  frequency response (exact real/imaginary part, magnitude and phase expressions, Bode and Nyquist samples, corner frequencies),
+  gain and phase margins from the exact crossover polynomials, the Nyquist criterion count through Routh arrays, and root locus basics
+  (asymptotes, centroid, breakaway points, imaginary-axis crossing).
+
+### Fixed
+- Collecting the symbols of an expression visits shared sub-expressions once, and `Substitute` by name checks
+  for ambiguous names once per call instead of at every level, so large trees that reuse nodes no longer
+  take exponential time once two symbols share a name.
+- `Routh.StabilityRange` rejects a characteristic that is not a polynomial in `s` instead of differentiating it
+  without end.
+
 ## [0.1.0-alpha.3] - 2026-12-21
 
 ### Added
@@ -58,5 +75,6 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.3...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.4...HEAD
+[0.1.0-alpha.4]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/theolymp/AxiomSharp/releases/tag/v0.1.0-alpha.3

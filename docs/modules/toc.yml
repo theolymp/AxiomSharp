@@ -40,6 +40,8 @@
   href: physics.md
 - name: Quantum
   href: quantum.md
+- name: Control
+  href: control.md
 - name: Topology
   href: topology.md
 - name: Algorithms

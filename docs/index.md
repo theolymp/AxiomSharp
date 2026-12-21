@@ -25,7 +25,7 @@ $\frac{p}{q} \in \mathbb{Q}$ with arbitrary precision, and results are only roun
 | Analysis | [Calculus](modules/calculus.md) · [Special functions](modules/advanced-functions.md) · [Formulas](modules/formulas.md) |
 | Stochastics | [Statistics](modules/statistics.md) · [Combinatorics](modules/combinatorics.md) |
 | Algorithms | [Numerical analysis](modules/numerical-analysis.md) · [Optimization](modules/optimization.md) · [Number theory](modules/number-theory.md) · [Graph theory](modules/graph-theory.md) |
-| Applied | [Units](modules/units.md) · [Physics](modules/physics.md) · [Quantum](modules/quantum.md) · [Topology](modules/topology.md) · [Algorithms](modules/algorithms.md) · [Visualization](modules/visualization.md) |
+| Applied | [Units](modules/units.md) · [Physics](modules/physics.md) · [Quantum](modules/quantum.md) · [Control](modules/control.md) · [Topology](modules/topology.md) · [Algorithms](modules/algorithms.md) · [Visualization](modules/visualization.md) |
 
 See the [module overview](modules/index.md) and the [mathematical scope](articles/scope.md).
 

@@ -84,7 +84,9 @@ public abstract partial record Expression
     /// <summary>Replaces every occurrence of the variable <paramref name="name"/> by <paramref name="replacement"/>.</summary>
     public virtual Expression Substitute(string name, Expression replacement)
     {
-        if (Symbol.HasHomonyms) _ = SymbolNamed(name);   // throws if the name is ambiguous
+        // The homonym check walks the whole tree, so it runs once at the top of a substitution, not at every level.
+        bool outermost = !s_inSubstitute;
+        if (outermost && Symbol.HasHomonyms) _ = SymbolNamed(name);   // throws if the name is ambiguous
         if (this is VariableExpression v) return v.Name == name ? replacement : this;
         if (!GetVariables().Contains(name)) return this;
         var children = GetChildren();
@@ -93,13 +95,24 @@ public abstract partial record Expression
                 $"{GetType().Name} depends on '{name}' but does not expose its structure (override GetChildren/WithChildren or Substitute).");
         var replaced = new Expression[children.Count];
         bool changed = false;
-        for (int i = 0; i < children.Count; i++)
+        s_inSubstitute = true;
+        try
         {
-            replaced[i] = children[i].Substitute(name, replacement);
-            changed |= !ReferenceEquals(replaced[i], children[i]);
+            for (int i = 0; i < children.Count; i++)
+            {
+                replaced[i] = children[i].Substitute(name, replacement);
+                changed |= !ReferenceEquals(replaced[i], children[i]);
+            }
+        }
+        finally
+        {
+            if (outermost) s_inSubstitute = false;
         }
         return changed ? WithChildren(replaced) : this;
     }
+
+    [ThreadStatic]
+    private static bool s_inSubstitute;
 
     /// <summary>Replaces a variable by another expression: <c>f.Substitute(x, y + 1)</c>.</summary>
     public Expression Substitute(Expression variable, Expression replacement)
@@ -146,9 +159,12 @@ public abstract partial record Expression
     public IReadOnlyList<Symbol> GetSymbols()
     {
         var seen = new List<Symbol>();
+        // Shared sub-expressions are visited once, so a tree that reuses nodes is walked in linear time.
+        var visited = new HashSet<Expression>(ReferenceEqualityComparer.Instance);
         void Walk(Expression e)
         {
             if (e is VariableExpression v) { if (!seen.Contains(v.Symbol)) seen.Add(v.Symbol); return; }
+            if (!visited.Add(e)) return;
             foreach (var c in e.GetChildren()) Walk(c);
         }
         Walk(this);
