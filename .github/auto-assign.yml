@@ -1,0 +1,31 @@
+# Configuration for auto-assign GitHub Action
+# Set of files to be added to PR automatically after CI/CD checks pass
+
+# The default reviewers, to be assigned to each new PR
+reviewers:
+  - maintainer
+  - lead-developer
+
+# A list of keywords to be skipped when checking files
+# This is useful for auto-generated files or dependencies
+skip_keywords:
+  - "node_modules"
+  - "*.min.js"
+  - "*.min.css"
+  - "_site"
+  - "bin/"
+  - "obj/"
+  - "packages/"
+
+# A number of attempts to assign reviewers
+number_of_assignees: 1
+number_of_reviewers: 2
+
+# Set to true to add assignees to pull requests
+add_assignees: false
+
+# Set to true to add reviewers to pull requests  
+add_reviewers: true
+
+# Set to true to skip draft pull requests
+skip_draft: true

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>axiom-tools</ToolCommandName>
+    <PackageId>AxiomSharp.Tools</PackageId>
+    <Title>AxiomSharp Interactive Tools</Title>
+    <Description>Command-line interactive tools for mathematical computation, visualization, and analysis using AxiomSharp</Description>
+    <Authors>AxiomSharp Team</Authors>
+    <PackageTags>mathematics;cli;interactive;tools;graphing;calculator</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Spectre.Console" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AxiomSharp.Core\AxiomSharp.Core.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Calculus\AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Visualization\AxiomSharp.Visualization.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Statistics\AxiomSharp.Statistics.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.AdvancedFunctions\AxiomSharp.AdvancedFunctions.csproj" />
+  </ItemGroup>
+
+</Project>

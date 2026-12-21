@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Dimensional analysis and unit-safe quantities, including absolute temperatures, with exact conversion.</Description>
+    <PackageTags>$(PackageTags);units;dimensional-analysis;si;quantities</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AxiomSharp.Calculus" />
+    <InternalsVisibleTo Include="AxiomSharp.Physics" />
+    <PackageReference Include="System.Numerics.Tensors" />
+  </ItemGroup>
+
+</Project>

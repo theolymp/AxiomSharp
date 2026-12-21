@@ -1,0 +1,38 @@
+<Project>
+  <!-- Inherit the repository-wide settings, then add NuGet packaging for the library projects below src/. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <!-- Version: single place. Override with  -p:VersionSuffix=beta.1  or  -p:VersionSuffix=  (stable) -->
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == ''">alpha.3</VersionSuffix>
+
+    <IsPackable>true</IsPackable>
+    <PackageId>$(MSBuildProjectName)</PackageId>
+    <Authors>Robin Parker</Authors>
+    <PackageProjectUrl>https://github.com/theolymp/AxiomSharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/theolymp/AxiomSharp</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>mathematics;symbolic;exact-arithmetic;rational;algebra;dotnet</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnablePackageValidation>true</EnablePackageValidation>
+
+    <!-- Symbols and reproducible builds -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' or '$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
+    <None Include="$(MSBuildThisFileDirectory)PACKAGE_README.md" Pack="true" PackagePath="README.md" Link="PACKAGE_README.md" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="\" Link="LICENSE" Visible="false" />
+  </ItemGroup>
+</Project>

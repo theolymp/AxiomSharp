@@ -1,0 +1,240 @@
+#nullable enable
+
+using System.Collections.Immutable;
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
+
+namespace AxiomSharp.Core.Solving;
+
+/// <summary>
+/// Solves equations $f(x) = 0$ in which the variable occurs only inside one function application $u = F(g(x))$ (the same
+/// kernel everywhere): substitute $t = u$, solve the polynomial equation $h(t) = 0$, then invert $F$ for every root $t_i$
+/// and solve $g(x) = F^{-1}(t_i)$ recursively.
+/// </summary>
+/// <remarks>
+/// The inverses (real solutions, $k \in \mathbb{Z}$):
+/// $e^{g} = c \iff g = \ln c$ ($c \gt 0$), $\ln g = c \iff g = e^{c}$, $a^{g} = c \iff g = \ln c / \ln a$ ($a \gt 0$, $a \ne 1$, $c \gt 0$),
+/// $g^{p/q} = c \iff g = c^{q/p}$ (for even $q$ only $c \ge 0$),
+/// $\sin g = c \iff g = \arcsin c + 2k\pi \ \vee\ g = \pi - \arcsin c + 2k\pi$ ($|c| \le 1$),
+/// $\cos g = c \iff g = \pm\arccos c + 2k\pi$ ($|c| \le 1$), $\tan g = c \iff g = \arctan c + k\pi$.
+/// Roots $t_i$ that are numbers outside the range of $F$ are discarded.
+/// </remarks>
+internal static class FunctionInversion
+{
+    /// <summary>The integer parameter of periodic solutions.</summary>
+    public const string PeriodParameter = "k";
+
+    internal sealed record Outcome(ImmutableArray<Expression> Roots, string Method, bool IsExact, ImmutableArray<string> Steps, bool Periodic);
+
+    private static readonly HashSet<string> Invertible = ["exp", "log", "ln", "sin", "cos", "tan"];
+
+    /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+    public static string? KernelKind(Expression f, VariableExpression variable)
+        => KernelKind(f, variable.Name);
+
+    /// <summary>Kind of the single kernel of <paramref name="f"/> ("exponential", "logarithmic", "trigonometric", "power"), or null.</summary>
+    public static string? KernelKind(Expression f, string variable)
+    {
+        var kernel = FindKernel(f, variable);
+        return kernel switch
+        {
+            FunctionExpression { FunctionName: "exp" } => "exponential",
+            PowerExpression p when p.Exponent.GetVariables().Contains(variable) => "exponential",
+            FunctionExpression { FunctionName: "log" or "ln" } => "logarithmic",
+            FunctionExpression { FunctionName: "sin" or "cos" or "tan" } => "trigonometric",
+            PowerExpression => "power",
+            _ => null,
+        };
+    }
+
+    /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+
+    public static Outcome? Solve(Expression f, VariableExpression variable, int depth = 0)
+
+        => Solve(f, variable.Name, depth);
+
+
+    public static Outcome? Solve(Expression f, string variable, int depth = 0)
+    {
+        if (depth > 8) return null;
+        var kernel = FindKernel(f, variable);
+        if (kernel is null) return null;
+        var steps = new List<string>();
+        void Add(string description, Expression? e = null, string? rule = null)
+        {
+            steps.Add(new DerivationStep(description, e, rule).ToString());
+            Steps.Add(description, e, rule);
+        }
+
+        // h(t) = f with the kernel replaced by t
+        var t = FreshName(f, "t");
+        var tVar = Expression.Variable(t);
+        var h = Replace(f, kernel, tVar);
+        if (h.GetVariables().Contains(variable)) return null;
+        Add($"Substitute {t} = {kernel}", h, "substitution");
+        var outer = PolynomialSolver.Solve(h, t);
+        if (outer is null) return null;
+        bool exact = outer.IsExact, periodic = false;
+        var roots = new List<Expression>();
+        foreach (var c in outer.Roots)
+        {
+            if (c.GetVariables().Contains("i")) continue;      // complex value of the kernel: no real solution
+            var inner = Invert(kernel, c, variable, Add, ref periodic);
+            foreach (var (g, value) in inner)
+            {
+                // solve g(x) = value: a polynomial in x, or another kernel
+                var equation = (g - value).Simplify();
+                if (g is VariableExpression v && v.Name == variable) { roots.Add(value.Simplify()); continue; }
+                var poly = PolynomialSolver.Solve(equation, variable);
+                if (poly is not null)
+                {
+                    exact &= poly.IsExact;
+                    roots.AddRange(poly.Roots.Where(r => !r.GetVariables().Contains("i")));
+                    continue;
+                }
+                var nested = Solve(equation, variable, depth + 1);
+                if (nested is null) return null;
+                exact &= nested.IsExact;
+                periodic |= nested.Periodic;
+                roots.AddRange(nested.Roots);
+            }
+        }
+        var distinct = roots.Distinct().ToImmutableArray();
+        var kind = KernelKind(f, variable) ?? "function";
+        Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind} equation", null, "inverse function");
+        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic);
+    }
+
+    // g with F(g) = c, as pairs (g, F^-1(c)) – several for periodic functions
+    private static List<(Expression G, Expression Value)> Invert(Expression kernel, Expression c, string variable,
+        Action<string, Expression?, string?> add, ref bool periodic)
+    {
+        var result = new List<(Expression, Expression)>();
+        Rational? numeric = TryNumber(c);
+        var k = Expression.Variable(PeriodParameter);
+        var pi = Expression.Pi;
+        switch (kernel)
+        {
+            case FunctionExpression { FunctionName: "exp", Argument: var g }:
+                if (numeric is { } ce && ce.Numerator.Sign <= 0) { add($"e^u = {c} has no real solution", null, "range"); break; }
+                add($"Take the logarithm: {g} = ln({c})", null, "logarithm");
+                result.Add((g, Expression.Log(c)));
+                break;
+            case FunctionExpression { FunctionName: "log" or "ln", Argument: var g }:
+                add($"Exponentiate: {g} = e^({c})", null, "exponential");
+                result.Add((g, Expression.Exp(c)));
+                break;
+            case FunctionExpression { FunctionName: "sin", Argument: var g }:
+                if (numeric is { } cs && Rational.Abs(cs) > 1) { add($"|sin u| <= 1: sin u = {c} has no solution", null, "range"); break; }
+                add($"sin u = {c}: u = arcsin({c}) + 2k pi or u = pi - arcsin({c}) + 2k pi", null, "arcsine");
+                periodic = true;
+                var asin = Expression.Function("arcsin", c);
+                result.Add((g, asin + 2 * k * pi));
+                if (numeric is not { } one || Rational.Abs(one) != 1) result.Add((g, pi - asin + 2 * k * pi));
+                break;
+            case FunctionExpression { FunctionName: "cos", Argument: var g }:
+                if (numeric is { } cc && Rational.Abs(cc) > 1) { add($"|cos u| <= 1: cos u = {c} has no solution", null, "range"); break; }
+                add($"cos u = {c}: u = ± arccos({c}) + 2k pi", null, "arccosine");
+                periodic = true;
+                var acos = Expression.Function("arccos", c);
+                result.Add((g, acos + 2 * k * pi));
+                if (numeric is not { } edge || Rational.Abs(edge) != 1) result.Add((g, -acos + 2 * k * pi));
+                break;
+            case FunctionExpression { FunctionName: "tan", Argument: var g }:
+                add($"tan u = {c}: u = arctan({c}) + k pi", null, "arctangent");
+                periodic = true;
+                result.Add((g, Expression.Function("arctan", c) + k * pi));
+                break;
+            case PowerExpression { Base: var a, Exponent: var g } when g.GetVariables().Contains(variable):
+                {
+                    var av = TryNumber(a);
+                    if (av is not { } base0 || base0.Numerator.Sign <= 0 || base0 == Rational.One) break;
+                    if (numeric is { } cp && cp.Numerator.Sign <= 0) { add($"a^u = {c} has no real solution", null, "range"); break; }
+                    add($"Take the logarithm: {g} = ln({c}) / ln({a})", null, "logarithm");
+                    result.Add((g, Expression.Log(c) / Expression.Log(a)));
+                    break;
+                }
+            case PowerExpression { Base: var g, Exponent: ConstantExpression { Value: var e } }:
+                {
+                    // g^(p/q) = c  =>  g = c^(q/p); for even q the power is a non-negative root
+                    if (!e.Denominator.IsEven || numeric is not { } cn || cn.Numerator.Sign >= 0)
+                    {
+                        add($"Raise to the power {Rational.One / e}: {g} = ({c})^({Rational.One / e})", null, "power");
+                        var inverse = Rational.One / e;
+                        var value = numeric is { } exactC && TryExactPower(exactC, inverse) is { } ev ? (Expression)new ConstantExpression(ev) : Expression.Pow(c, new ConstantExpression(inverse));
+                        result.Add((g, value));
+                        // even numerator: g^(2m/q) = c also for g = -c^(q/p)
+                        if (e.Numerator.IsEven && (numeric is not { } z || !z.IsZero)) result.Add((g, -value));
+                    }
+                    else add($"A root is never negative: no solution for {c}", null, "range");
+                    break;
+                }
+        }
+        return result;
+    }
+
+    // c^r if it is rational (RationalMath.Pow is exact for perfect powers): checked by (c^r)^d = c^n for r = n/d
+    private static Rational? TryExactPower(Rational c, Rational r)
+    {
+        if (BigInteger.Abs(r.Numerator) > 64 || r.Denominator > 64) return null;
+        try
+        {
+            var value = RationalMath.Pow(c, r, 40);
+            return Rational.Pow(value, (int)r.Denominator) == Rational.Pow(c, (int)r.Numerator) ? value : null;
+        }
+        catch (Exception ex) when (ex is ArithmeticException or ArgumentException) { return null; }
+    }
+
+    private static Rational? TryNumber(Expression e)
+    {
+        if (!e.GetVariables().IsEmpty) return null;
+        try { return e.Evaluate(EvaluationContext.Empty.WithDigits(30)); }
+        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return null; }
+    }
+
+    // The single kernel (function application or non-polynomial power) containing the variable, or null if there is none,
+    // several different ones, or the variable also occurs outside it.
+    private static Expression? FindKernel(Expression f, string variable)
+    {
+        Expression? kernel = null;
+        bool ok = true;
+        Visit(f);
+        return ok ? kernel : null;
+
+        void Visit(Expression e)
+        {
+            if (!ok || !e.GetVariables().Contains(variable)) return;
+            bool isKernel = e switch
+            {
+                FunctionExpression fe => Invertible.Contains(fe.FunctionName),
+                PowerExpression p => p.Exponent.GetVariables().Contains(variable)
+                                     || p.Exponent is ConstantExpression { Value: var q } && !q.IsInteger,
+                _ => false,
+            };
+            if (isKernel)
+            {
+                if (kernel is null) kernel = e;
+                else if (!kernel.Equals(e)) ok = false;
+                return;
+            }
+            if (e is VariableExpression || e is FunctionExpression) { ok = false; return; }   // bare variable or unknown function
+            foreach (var c in e.GetChildren()) Visit(c);
+        }
+    }
+
+    private static Expression Replace(Expression e, Expression target, Expression replacement)
+    {
+        if (e.Equals(target)) return replacement;
+        var children = e.GetChildren();
+        if (children.Count == 0) return e;
+        var mapped = children.Select(c => Replace(c, target, replacement)).ToList();
+        return mapped.SequenceEqual(children) ? e : e.WithChildren(mapped);
+    }
+
+    private static string FreshName(Expression f, string name)
+    {
+        var used = f.GetVariables();
+        if (!used.Contains(name) && name != PeriodParameter) return name;
+        for (int i = 1; ; i++) if (!used.Contains(name + i)) return name + i;
+    }
+}

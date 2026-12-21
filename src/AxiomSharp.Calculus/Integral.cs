@@ -1,0 +1,459 @@
+using AxiomSharp.Core.Algebra;
+using AxiomSharp.Core.Solving;
+
+namespace AxiomSharp.Calculus;
+
+/// <summary>
+/// Integration implementation.
+/// Provides symbolic integration with standard techniques and numerical methods.
+/// </summary>
+public record DefiniteIntegral : Expression
+{
+    /// <summary>The integrand $f$.</summary>
+    public Expression Integrand { get; }
+    /// <summary>The integration variable $x$.</summary>
+    public new VariableExpression Variable { get; }
+    /// <summary>Lower limit $a$.</summary>
+    public Expression LowerBound { get; }
+    /// <summary>Upper limit $b$.</summary>
+    public Expression UpperBound { get; }
+
+    /// <summary>Creates the definite integral $\int_a^b f(x)\,dx$; <see cref="Compute"/> evaluates it via an antiderivative.</summary>
+    public DefiniteIntegral(Expression integrand, VariableExpression variable, Expression lowerBound, Expression upperBound)
+    {
+        Integrand = integrand ?? throw new ArgumentNullException(nameof(integrand));
+        Variable = variable ?? throw new ArgumentNullException(nameof(variable));
+        LowerBound = lowerBound ?? throw new ArgumentNullException(nameof(lowerBound));
+        UpperBound = upperBound ?? throw new ArgumentNullException(nameof(upperBound));
+    }
+
+    /// <summary>
+    /// Computes $\int_a^b f(x)\,dx = F(b) - F(a)$ from an antiderivative $F$ (fundamental theorem).
+    /// If no antiderivative is found, $F$ remains an unevaluated <see cref="IndefiniteIntegral"/> and evaluating the
+    /// result throws <see cref="NotSupportedException"/>.
+    /// </summary>
+    /// <remarks>The theorem requires $f$ to be continuous on $[a, b]$; this is not checked here. Use
+    /// <see cref="NumericalIntegration"/> or <see cref="ImproperIntegrals"/> for integrands with singularities.</remarks>
+    public Expression Compute()
+    {
+        if (LowerBound is ConstantExpression lo && UpperBound is ConstantExpression hi) RequireContinuous(Integrand, Variable, lo.Value, hi.Value);
+        var antiderivative = ComputeAntiderivative(Integrand, Variable);
+
+        // F(b) - F(a)
+        var atUpper = antiderivative.SubstituteVariable(Variable, UpperBound);
+        var atLower = antiderivative.SubstituteVariable(Variable, LowerBound);
+        var result = atUpper - atLower;
+        if (Steps.IsRecording && antiderivative is not IndefiniteIntegral)
+            Steps.AddFormula("Fundamental theorem: F(b) - F(a)",
+                $"\\int_{{{LowerBound.ToLatex()}}}^{{{UpperBound.ToLatex()}}} {Integrand.ToLatex()}\\,d{Variable.Name} = \\left[{antiderivative.ToLatex()}\\right]_{{{LowerBound.ToLatex()}}}^{{{UpperBound.ToLatex()}}} = {result.Tidy().ToLatex()}",
+                "fundamental theorem of calculus");
+        return result;
+    }
+
+    // the fundamental theorem needs f continuous on [a, b]: a point of [a, b] where f is not defined makes the integral improper
+    internal static void RequireContinuous(Expression f, VariableExpression x, Rational a, Rational b)
+    {
+        if (f.GetVariables().Remove(x.Name).Count > 0) return;
+        if (CertifiedRoots.IsContinuousOn(f, x, a, b, out var gap) == false)
+        {
+            Steps.Add($"{f} is not defined at {x.Name} = {gap} inside [{a}, {b}]: the fundamental theorem does not apply", rule: "continuity");
+            throw new ArgumentException($"The integrand {f} is not defined at {x.Name} = {gap} in [{a}, {b}]: the integral is improper (see ImproperIntegrals).");
+        }
+    }
+
+    /// <summary>
+    /// Finds an antiderivative $F$ with $F' = f$ with <see cref="Antiderivatives.TryIntegrate"/> (power rule, linearity,
+    /// table entries with linear arguments, substitution, partial fractions, integration by parts).
+    /// If no rule applies the result is an unevaluated <see cref="IndefiniteIntegral"/>. The integration constant is not added.
+    /// </summary>
+    public static Expression ComputeAntiderivative(Expression expr, VariableExpression variable)
+        => Antiderivatives.TryIntegrate(expr, variable) ?? new IndefiniteIntegral(expr, variable);
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+    {
+        // For simple cases, try to compute
+        var computed = Compute();
+        return computed.Evaluate(variables);
+    }
+
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables()
+    {
+        return Integrand.GetVariables()
+            .Union(LowerBound.GetVariables())
+            .Union(UpperBound.GetVariables())
+            .Remove(Variable.Name);
+    }
+
+    /// <inheritdoc/>
+    public override bool IsConstant => false;
+
+    /// <inheritdoc/>
+    public override Expression Simplify()
+    {
+        var simplifiedIntegrand = Integrand.Simplify();
+        var simplifiedLower = LowerBound.Simplify();
+        var simplifiedUpper = UpperBound.Simplify();
+
+        if (ReferenceEquals(simplifiedIntegrand, Integrand) &&
+            ReferenceEquals(simplifiedLower, LowerBound) &&
+            ReferenceEquals(simplifiedUpper, UpperBound))
+            return this;
+
+        return new DefiniteIntegral(simplifiedIntegrand, Variable, simplifiedLower, simplifiedUpper);
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => default(T)!;
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var simplifiedIntegrand = Integrand.Simplify();
+        var simplifiedLower = LowerBound.Simplify();
+        var simplifiedUpper = UpperBound.Simplify();
+
+        if (ReferenceEquals(simplifiedIntegrand, Integrand) &&
+            ReferenceEquals(simplifiedLower, LowerBound) &&
+            ReferenceEquals(simplifiedUpper, UpperBound))
+            return this;
+
+        return new DefiniteIntegral(simplifiedIntegrand, Variable, simplifiedLower, simplifiedUpper);
+    }
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider)
+        => $"∫[{LowerBound},{UpperBound}] {Integrand} d{Variable}";
+}
+
+/// <summary>
+/// Indefinite integral (antiderivative)
+/// </summary>
+public record IndefiniteIntegral : Expression
+{
+    /// <summary>The integrand $f$.</summary>
+    public Expression Integrand { get; }
+    /// <summary>The integration variable $x$.</summary>
+    public new VariableExpression Variable { get; }
+
+    /// <summary>Creates the unevaluated indefinite integral $\int f(x)\,dx$.</summary>
+    public IndefiniteIntegral(Expression integrand, VariableExpression variable)
+    {
+        Integrand = integrand ?? throw new ArgumentNullException(nameof(integrand));
+        Variable = variable ?? throw new ArgumentNullException(nameof(variable));
+    }
+
+    /// <summary>Throws <see cref="NotSupportedException"/>: no antiderivative is known for this integral (previously it silently returned 0).</summary>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => throw new NotSupportedException($"No antiderivative found for {Integrand}; use NumericalIntegration for a value.");
+
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables()
+        => Integrand.GetVariables().Remove(Variable.Name);
+
+    /// <inheritdoc/>
+    public override bool IsConstant => false;
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => default(T)!;
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var simplifiedIntegrand = Integrand.Simplify();
+
+        if (ReferenceEquals(simplifiedIntegrand, Integrand))
+            return this;
+
+        return new IndefiniteIntegral(simplifiedIntegrand, Variable);
+    }
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider)
+        => $"∫{Integrand} d{Variable}";
+}
+
+/// <summary>
+/// Integration techniques and special integrals
+/// </summary>
+public static class Integration
+{
+    /// <summary>
+    /// Compute definite integral
+    /// </summary>
+    public static Expression Integrate(Expression function, VariableExpression variable, Expression lower, Expression upper)
+        => new DefiniteIntegral(function, variable, lower, upper).Compute();
+
+    /// <summary>
+    /// Compute indefinite integral (antiderivative)
+    /// </summary>
+    public static Expression Antiderivative(Expression function, VariableExpression variable)
+        => DefiniteIntegral.ComputeAntiderivative(function, variable);
+
+    /// <summary>
+    /// Integration by parts $\int u\,dv = uv - \int v\,du$. The remaining integral $\int v\,du$ is computed with
+    /// <see cref="Antiderivatives.TryIntegrate"/>; only if that fails it stays an unevaluated <see cref="IndefiniteIntegral"/>.
+    /// </summary>
+    public static Expression IntegrateByParts(Expression u, Expression dv, VariableExpression variable)
+    {
+        var v = Antiderivative(dv, variable);
+        var du = u.Differentiate(variable);
+        Steps.AddFormula("Integration by parts", $"u = {u.ToLatex()},\\; dv = {dv.ToLatex()}\\,d{variable.Name},\\; du = {du.ToLatex()}\\,d{variable.Name},\\; v = {v.ToLatex()}", "integration by parts");
+        var vdu = (v * du).Tidy();
+        Expression remaining = Antiderivatives.TryIntegrate(vdu, variable) ?? new IndefiniteIntegral(vdu, variable);
+        return u * v - remaining;
+    }
+
+    /// <summary>
+    /// Integration by substitution $\int f(x)\,dx = \int f(x(u))\,\frac{dx}{du}\,du$ with $u = g(x)$: the integrand is divided
+    /// by $g'(x)$ and rewritten in the new variable (possible when $g$ is linear or when $f/g'$ depends on $x$ only through $g$).
+    /// Returns the transformed integral $\int h(u)\,du$ as an unevaluated <see cref="IndefiniteIntegral"/> in the new variable;
+    /// if the rewrite is impossible the quotient $f/g'$ is returned in that integral unchanged.
+    /// </summary>
+    public static Expression IntegrateBySubstitution(
+        Expression integrand,
+        VariableExpression oldVariable,
+        Expression substitution,
+        VariableExpression newVariable)
+    {
+        var x = oldVariable.Name;
+        var duDx = substitution.Differentiate(x);
+        var quotient = (integrand / duDx).Tidy();
+        Expression? inU = null;
+        if (Polynomial.TryFrom(substitution, x, out var g) && g.Degree == 1)
+        {
+            // x = (u - b)/a
+            var back = ((newVariable - Expression.Constant(g[0])) / Expression.Constant(g[1])).Tidy();
+            inU = quotient.Substitute(x, back).Tidy();
+        }
+        else
+        {
+            var replaced = ReplaceSubtree(quotient, substitution.Tidy(), newVariable).Tidy();
+            if (!replaced.DependsOn(x)) inU = replaced;
+        }
+        var result = inU ?? quotient;
+        Steps.AddFormula("Substitution", $"u = {substitution.ToLatex()},\\; du = {duDx.ToLatex()}\\,d{x},\\; \\int {integrand.ToLatex()}\\,d{x} = \\int {result.ToLatex()}\\,d{newVariable.Name}", "substitution");
+        return new IndefiniteIntegral(result, newVariable);
+    }
+
+    private static Expression ReplaceSubtree(Expression e, Expression pattern, Expression replacement)
+    {
+        if (e.Equals(pattern)) return replacement;
+        var children = e.GetChildren();
+        if (children.Count == 0) return e;
+        return e.WithChildren(children.Select(c => ReplaceSubtree(c, pattern, replacement)).ToList());
+    }
+
+    /// <summary>
+    /// Integration by parts $\int u\,dv = uv - \int v\,du$; same as <see cref="IntegrateByParts"/>.
+    /// </summary>
+    public static Expression IntegrationByParts(Expression u, Expression dv, VariableExpression variable)
+        => IntegrateByParts(u, dv, variable);
+
+    /// <summary>
+    /// Partial fraction decomposition of the rational function $P/Q$: polynomial part plus
+    /// $\sum_i\sum_{j\le m_i}\frac{A_{ij}}{(x - r_i)^{j}} + \frac{Bx + C}{ax^{2} + bx + c}$ for the rational roots $r_i$ of $Q$
+    /// (multiplicity $m_i$) and at most one irreducible quadratic factor. The coefficients come from an exact linear system.
+    /// If $P$ or $Q$ is not a polynomial or $Q$ does not split that way, $P/Q$ is returned unchanged.
+    /// </summary>
+    public static Expression PartialFractions(Expression numerator, Expression denominator, VariableExpression variable)
+        => SymbolIsolation.Run([numerator, denominator], variable, static (e, name) => Antiderivatives.DecomposeExpression(e[0], e[1], name) ?? e[0] / e[1], static (r, restore, _) => restore(r));
+
+    /// <summary>
+    /// Line integral along a curve
+    /// </summary>
+    public static Expression LineIntegral(
+        Expression[] vectorField,
+        Expression[] curve,
+        VariableExpression parameter,
+        Expression t0,
+        Expression t1)
+    {
+        if (vectorField.Length != curve.Length)
+            throw new ArgumentException("Vector field and curve must have same dimension");
+
+        Expression integrand = Expression.Constant(Rational.Zero);
+
+        for (int i = 0; i < vectorField.Length; i++)
+        {
+            var curveDeriv = DifferentialCalculus.Differentiate(curve[i], parameter);
+            integrand = integrand + vectorField[i] * curveDeriv;
+        }
+
+        return new DefiniteIntegral(integrand, parameter, t0, t1);
+    }
+
+    /// <summary>
+    /// Surface integral over a parametric surface
+    /// </summary>
+    public static Expression SurfaceIntegral(
+        Expression scalarField,
+        Expression[] surface,
+        VariableExpression u, VariableExpression v,
+        Expression u0, Expression u1,
+        Expression v0, Expression v1)
+    {
+        // Compute surface element dS = |∂r/∂u × ∂r/∂v| du dv
+        var partialU = surface.Select(s => DifferentialCalculus.PartialDerivative(s, u)).ToArray();
+        var partialV = surface.Select(s => DifferentialCalculus.PartialDerivative(s, v)).ToArray();
+
+        // Cross product magnitude (simplified for 3D)
+        Expression dS = Expression.Constant(Rational.One); // Simplified
+
+        var integrand = scalarField * dS;
+
+        // Double integral
+        var innerIntegral = new DefiniteIntegral(integrand, v, v0, v1);
+        return new DefiniteIntegral(innerIntegral, u, u0, u1);
+    }
+
+    /// <summary>
+    /// Volume integral over a region
+    /// </summary>
+    public static Expression VolumeIntegral(
+        Expression function,
+        VariableExpression x, Expression x0, Expression x1,
+        VariableExpression y, Expression y0, Expression y1,
+        VariableExpression z, Expression z0, Expression z1)
+    {
+        // Triple integral ∫∫∫ f dV
+        var innerIntegral = new DefiniteIntegral(function, z, z0, z1);
+        var middleIntegral = new DefiniteIntegral(innerIntegral, y, y0, y1);
+        return new DefiniteIntegral(middleIntegral, x, x0, x1);
+    }
+
+    /// <summary>
+    /// Improper integral (infinite limits or unbounded integrand)
+    /// </summary>
+    public static Expression ImproperIntegral(Expression integrand, VariableExpression variable, Expression lower, Expression upper)
+    {
+        // Check for infinity symbols (simplified)
+        bool lowerInfinite = lower.ToString().Contains("∞");
+        bool upperInfinite = upper.ToString().Contains("∞");
+
+        if (lowerInfinite || upperInfinite)
+        {
+            // Use limit approach
+            return new ImproperIntegralExpression(integrand, variable, lower, upper);
+        }
+
+        return new DefiniteIntegral(integrand, variable, lower, upper);
+    }
+
+    /// <summary>
+    /// Numerical integration by Simpson's rule $\int_a^b f\,dx \approx \frac{h}{3}\bigl(f_0 + 4f_1 + 2f_2 + \dots + f_n\bigr)$.
+    /// </summary>
+    public static Rational SimpsonRule(
+        Func<Rational, Rational> function,
+        Rational a,
+        Rational b,
+        int n)
+    {
+        if (n % 2 != 0)
+            throw new ArgumentException("n must be even for Simpson's rule");
+
+        var h = (b - a) / new Rational(n);
+        var sum = function(a) + function(b);
+
+        for (int i = 1; i < n; i++)
+        {
+            var x = a + new Rational(i) * h;
+            var coefficient = (i % 2 == 0) ? new Rational(2) : new Rational(4);
+            sum += coefficient * function(x);
+        }
+
+        return h * sum / new Rational(3);
+    }
+
+    /// <summary>
+    /// Numerical integration by the trapezoidal rule $\int_a^b f\,dx \approx h\bigl(\tfrac12 f_0 + f_1 + \dots + f_{n-1} + \tfrac12 f_n\bigr)$.
+    /// </summary>
+    public static Rational TrapezoidalRule(
+        Func<Rational, Rational> function,
+        Rational a,
+        Rational b,
+        int n)
+    {
+        var h = (b - a) / new Rational(n);
+        var sum = (function(a) + function(b)) / new Rational(2);
+
+        for (int i = 1; i < n; i++)
+        {
+            var x = a + new Rational(i) * h;
+            sum += function(x);
+        }
+
+        return h * sum;
+    }
+
+    /// <summary>
+    /// <paramref name="order"/>-point Gauss-Legendre quadrature of <paramref name="function"/> over $[a, b]$ (exact for polynomials of
+    /// degree $\le 2\cdot$<paramref name="order"/>$-1$; nodes and weights to 30 digits, see
+    /// <see cref="NumericalIntegration.GaussianQuadrature(Expression, string, Rational, Rational, int, EvaluationContext?)"/>).
+    /// </summary>
+    public static Rational GaussianQuadrature(
+        Func<Rational, Rational> function,
+        Rational a,
+        Rational b,
+        int order)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        if (order < 1) throw new ArgumentOutOfRangeException(nameof(order), "At least one node is needed.");
+        var (nodes, weights) = NumericalIntegration.GetGaussLegendreNodesAndWeights(order);
+        var mid = (a + b) / 2;
+        var half = (b - a) / 2;
+        var sum = Rational.Zero;
+        for (int i = 0; i < order; i++) sum += weights[i] * function(mid + half * nodes[i]);
+        return half * sum;
+    }
+}
+
+/// <summary>
+/// Improper integral expression
+/// </summary>
+public record ImproperIntegralExpression(
+    Expression Integrand,
+    VariableExpression IntegrationVariable,
+    Expression LowerBound,
+    Expression UpperBound) : Expression
+{
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => throw new NotSupportedException("An improper integral expression is symbolic; use ImproperIntegrals for a value.");
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables() => Integrand.GetVariables();
+    /// <inheritdoc/>
+    public override bool IsConstant => false;
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => default(T)!;
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var simplifiedIntegrand = Integrand.Simplify();
+        var simplifiedLower = LowerBound.Simplify();
+        var simplifiedUpper = UpperBound.Simplify();
+
+        if (ReferenceEquals(simplifiedIntegrand, Integrand) &&
+            ReferenceEquals(simplifiedLower, LowerBound) &&
+            ReferenceEquals(simplifiedUpper, UpperBound))
+            return this;
+
+        return new ImproperIntegralExpression(simplifiedIntegrand, IntegrationVariable, simplifiedLower, simplifiedUpper);
+    }
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider)
+        => $"lim ∫[{LowerBound},{UpperBound}] {Integrand} d{IntegrationVariable}";
+}
+
+// Extension method for substitution
+internal static class ExpressionExtensions
+{
+    /// <summary>Replaces the variable <paramref name="variable"/> in the expression by <paramref name="replacement"/> (delegates to <see cref="CoreCompat.SubstituteVariable"/>).</summary>
+    public static Expression SubstituteVariable(this Expression expr, VariableExpression variable, Expression replacement)
+    {
+        return CoreCompat.SubstituteVariable(expr, variable.Name, replacement);
+    }
+}

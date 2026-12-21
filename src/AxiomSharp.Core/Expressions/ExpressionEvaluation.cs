@@ -1,0 +1,454 @@
+#nullable enable
+
+using System.Collections.Immutable;
+using AxiomSharp.Core.NumberSystems;
+
+namespace AxiomSharp.Core.Expressions;
+
+/// <summary>
+/// Evaluation without dictionaries, substitution, compilation, LaTeX and step-by-step evaluation.
+/// </summary>
+public abstract partial record Expression
+{
+    #region Structure
+
+    /// <summary>
+    /// The direct sub-expressions of this node (operands of an operator, argument of a function).
+    /// Empty for constants, variables and node types that do not expose their structure.
+    /// Module-specific node types can override <see cref="GetChildren"/> and <see cref="WithChildren"/>
+    /// to take part in substitution, step-by-step evaluation and LaTeX output.
+    /// </summary>
+    /// <remarks>A method rather than a property, so it does not appear in the records' generated
+    /// <c>ToString</c> and in structural comparisons.</remarks>
+    public virtual IReadOnlyList<Expression> GetChildren() => this switch
+    {
+        _ when GetType() == typeof(AddExpression) || GetType() == typeof(SubtractExpression) ||
+               GetType() == typeof(MultiplyExpression) || GetType() == typeof(DivideExpression) ||
+               GetType() == typeof(PowerExpression) => [((BinaryExpression)this).Left, ((BinaryExpression)this).Right],
+        NegateExpression n when GetType() == typeof(NegateExpression) => [n.Operand],
+        FunctionExpression f when GetType() == typeof(FunctionExpression) => [f.Argument],
+        _ => [],
+    };
+
+    /// <summary>Returns a node of the same kind with the given children (see <see cref="GetChildren"/>).</summary>
+    public virtual Expression WithChildren(IReadOnlyList<Expression> children)
+    {
+        ArgumentNullException.ThrowIfNull(children);
+        if (children.Count != GetChildren().Count)
+            throw new ArgumentException($"Expected {GetChildren().Count} children, got {children.Count}.", nameof(children));
+        if (children.Count == 0) return this;
+
+        var t = GetType();
+        if (t == typeof(AddExpression)) return new AddExpression(children[0], children[1]);
+        if (t == typeof(SubtractExpression)) return new SubtractExpression(children[0], children[1]);
+        if (t == typeof(MultiplyExpression)) return new MultiplyExpression(children[0], children[1]);
+        if (t == typeof(DivideExpression)) return new DivideExpression(children[0], children[1]);
+        if (t == typeof(PowerExpression)) return new PowerExpression(children[0], children[1]);
+        if (t == typeof(NegateExpression)) return new NegateExpression(children[0]);
+        if (this is FunctionExpression f && t == typeof(FunctionExpression)) return new FunctionExpression(f.FunctionName, children[0]);
+        throw new NotSupportedException($"{t.Name} exposes children but does not override WithChildren.");
+    }
+
+    #endregion
+
+    #region Evaluation without dictionaries
+
+    /// <summary>
+    /// Evaluates the expression with named values – no dictionary needed:
+    /// <c>f.Evaluate(x.Is(2), ("y", 3), Var.Of(z))</c>. Without arguments, evaluates a constant expression.
+    /// </summary>
+    public Rational Evaluate(params ReadOnlySpan<Binding> bindings) => Evaluate(EvaluationContext.Of(bindings));
+
+    /// <summary>Evaluates with named values and a given accuracy (decimal digits) for irrational results.</summary>
+    public Rational Evaluate(int digits, params ReadOnlySpan<Binding> bindings)
+        => Evaluate(EvaluationContext.Of(bindings).WithDigits(digits));
+
+    /// <summary>Evaluates to a <see cref="double"/> (computed exactly or to the default accuracy, then rounded once).</summary>
+    public double EvaluateDouble(params ReadOnlySpan<Binding> bindings) => Evaluate(bindings).ToDouble();
+
+    /// <summary>
+    /// Binds this variable to a value: <c>f.Evaluate(x.Is(2))</c>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">This expression is not a <see cref="VariableExpression"/>.</exception>
+    public Binding Is(Rational value) => this is VariableExpression v
+        ? Binding.Checked(v, value)
+        : throw new InvalidOperationException($"Only variables can be bound, not '{ToString("G", null)}'.");
+
+    /// <summary>Creates several variables at once: <c>var (x, y) = Expression.Variables("x", "y");</c></summary>
+    public static VariableSet Variables(params string[] names) => new([.. names.Select(Variable)]);
+
+    #endregion
+
+    #region Substitution
+
+    /// <summary>Replaces every occurrence of the variable <paramref name="name"/> by <paramref name="replacement"/>.</summary>
+    public virtual Expression Substitute(string name, Expression replacement)
+    {
+        if (Symbol.HasHomonyms) _ = SymbolNamed(name);   // throws if the name is ambiguous
+        if (this is VariableExpression v) return v.Name == name ? replacement : this;
+        if (!GetVariables().Contains(name)) return this;
+        var children = GetChildren();
+        if (children.Count == 0)
+            throw new NotSupportedException(
+                $"{GetType().Name} depends on '{name}' but does not expose its structure (override GetChildren/WithChildren or Substitute).");
+        var replaced = new Expression[children.Count];
+        bool changed = false;
+        for (int i = 0; i < children.Count; i++)
+        {
+            replaced[i] = children[i].Substitute(name, replacement);
+            changed |= !ReferenceEquals(replaced[i], children[i]);
+        }
+        return changed ? WithChildren(replaced) : this;
+    }
+
+    /// <summary>Replaces a variable by another expression: <c>f.Substitute(x, y + 1)</c>.</summary>
+    public Expression Substitute(Expression variable, Expression replacement)
+    {
+        var symbol = Binding.SymbolOf(variable);
+        // Without homonyms a name identifies the symbol, and node types with their own Substitute(string) take part.
+        if (!Symbol.HasHomonyms) return Substitute(symbol.ToString(), replacement);
+        return SubstituteSymbol(symbol, replacement);
+    }
+
+    private Expression SubstituteSymbol(Symbol symbol, Expression replacement)
+    {
+        if (this is VariableExpression v) return v.Symbol == symbol ? replacement : this;
+        var children = GetChildren();
+        if (children.Count == 0) return this;
+        var replaced = new Expression[children.Count];
+        bool changed = false;
+        for (int i = 0; i < children.Count; i++)
+        {
+            replaced[i] = children[i].SubstituteSymbol(symbol, replacement);
+            changed |= !ReferenceEquals(replaced[i], children[i]);
+        }
+        return changed ? WithChildren(replaced) : this;
+    }
+
+    /// <summary>Replaces symbols (by identity) by expressions, simultaneously; node types without exposed structure are left unchanged.</summary>
+    public Expression ReplaceSymbols(IReadOnlyDictionary<Symbol, Expression> map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        if (this is VariableExpression v) return map.TryGetValue(v.Symbol, out var r) ? r : this;
+        var children = GetChildren();
+        if (children.Count == 0) return this;
+        var replaced = new Expression[children.Count];
+        bool changed = false;
+        for (int i = 0; i < children.Count; i++)
+        {
+            replaced[i] = children[i].ReplaceSymbols(map);
+            changed |= !ReferenceEquals(replaced[i], children[i]);
+        }
+        return changed ? WithChildren(replaced) : this;
+    }
+
+    /// <summary>The distinct symbols of this expression (identity, not names), in order of first occurrence; opaque node types contribute none.</summary>
+    public IReadOnlyList<Symbol> GetSymbols()
+    {
+        var seen = new List<Symbol>();
+        void Walk(Expression e)
+        {
+            if (e is VariableExpression v) { if (!seen.Contains(v.Symbol)) seen.Add(v.Symbol); return; }
+            foreach (var c in e.GetChildren()) Walk(c);
+        }
+        Walk(this);
+        return seen;
+    }
+
+    /// <summary>
+    /// Resolves a name against the symbols of this expression: the symbol with that name, or <c>null</c> if there is none.
+    /// </summary>
+    /// <exception cref="AmbiguousSymbolException">Two different symbols of this expression have that name.</exception>
+    public Symbol? SymbolNamed(string name)
+    {
+        Symbol? found = null;
+        foreach (var s in GetSymbols())
+        {
+            if (s.Name != name) continue;
+            if (found is not null) throw new AmbiguousSymbolException(name);
+            found = s;
+        }
+        return found;
+    }
+
+    /// <summary>Replaces variables by constants: <c>f.Substitute(x.Is(2))</c> (partial evaluation).</summary>
+    public Expression Substitute(params ReadOnlySpan<Binding> bindings)
+    {
+        var result = this;
+        foreach (var b in bindings)
+            result = result.Substitute(b.Name, new ConstantExpression(b.Value));
+        return result;
+    }
+
+    #endregion
+
+    #region Compilation
+
+    /// <summary>
+    /// Compiles the expression into a function of the given variables in this order, so it can be called
+    /// positionally without names or dictionaries: <c>var f = expr.Compile(x, y); f.Invoke(2, 3)</c>.
+    /// Free variables that are not parameters must be supplied through <paramref name="context"/>.
+    /// </summary>
+    public CompiledExpression Compile(params Expression[] parameters)
+        => new(this, parameters.Select(Binding.NameOf).ToImmutableArray(), null, parameters.Select(Binding.SymbolOf).ToImmutableArray());
+
+    /// <summary>Compiles with named parameters and a context for accuracy, functions and further constants.</summary>
+    public CompiledExpression Compile(EvaluationContext context, params string[] parameters) => new(this, [.. parameters], context);
+
+    /// <summary>Compiles with typed parameters and a context: <c>f.Compile(context, x, y)</c>.</summary>
+    public CompiledExpression Compile(EvaluationContext context, params VariableList parameters) => Compile(context, parameters.Names);
+
+    #endregion
+
+    #region LaTeX and worked evaluation
+
+    /// <summary>LaTeX representation, e.g. <c>\frac{x + 1}{2}</c> (see <see cref="LatexFormatter"/>).</summary>
+    public string ToLatex() => LatexFormatter.Format(this);
+
+    /// <summary>Format-neutral formula tree of the expression (the same formula as <see cref="ToLatex"/>).</summary>
+    public Notation.MathNode ToMathNode() => LatexFormatter.ToMathNode(this);
+
+    /// <summary>Typst math form, e.g. <c>frac(x + 1, 2)</c> (the content between <c>$ … $</c>).</summary>
+    public string ToTypst() => ToMathNode().ToTypst();
+
+    /// <summary>Presentation MathML: a complete <c>&lt;math&gt;</c> element.</summary>
+    /// <param name="display">True for a display (block) formula.</param>
+    public string ToMathMl(bool display = false) => ToMathNode().ToMathMl(display);
+
+    /// <summary>
+    /// Evaluates the expression step by step: first the variables are substituted, then one operation is
+    /// carried out per step (innermost first, left to right). Also records into an active
+    /// <see cref="Steps"/> recording.
+    /// </summary>
+    public Solution<Rational> EvaluateStepwise(params ReadOnlySpan<Binding> bindings)
+        => EvaluateStepwise(EvaluationContext.Of(bindings));
+
+    /// <summary>Step-by-step evaluation in a given context (see <see cref="EvaluateStepwise(ReadOnlySpan{Binding})"/>).</summary>
+    public Solution<Rational> EvaluateStepwise(IReadOnlyDictionary<string, Rational> variables)
+    {
+        var context = EvaluationContext.For(variables);
+        var derivation = new Derivation();
+        void Record(DerivationStep step)
+        {
+            derivation.Add(step);
+            Steps.Add(step);
+        }
+
+        Record(new DerivationStep("Expression", this));
+
+        var current = this;
+        // Values are looked up by symbol first (x.Is(4) binds that very x), then by name.
+        var free = GetSymbols().ToList();
+        if (free.Count > 0)
+        {
+            bool Lookup(Symbol symbol, out Rational value)
+                => context.TryGetSymbol(symbol, out value) || (symbol.Name is { } n && context.TryGetValue(n, out value));
+            var missing = free.Where(sym => !Lookup(sym, out _)).Select(sym => sym.ToString()).ToList();
+            if (missing.Count > 0)
+                throw new ArgumentException($"No value for variable(s) {string.Join(", ", missing)}.");
+            var values = new Dictionary<Symbol, Expression>();
+            foreach (var sym in free)
+            {
+                Lookup(sym, out var value);
+                values[sym] = new ConstantExpression(value);
+            }
+            current = current.ReplaceSymbols(values);
+            var text = string.Join(", ", free.Select(sym => (Name: sym.ToString(), Value: values[sym]))
+                .OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => $"{p.Name} = {p.Value}"));
+            Record(new DerivationStep($"Substitute {text}", current));
+        }
+
+        bool approximate = false;
+        while (current is not ConstantExpression)
+        {
+            var (next, reduced, value, isApprox) = ReduceInnermost(current, context);
+            approximate |= isApprox;
+            current = next;
+            Record(new DerivationStep($"Compute {reduced.ToLatex()} = {LatexFormatter.Format(value)}", current,
+                IsApproximate: approximate));
+        }
+
+        return new Solution<Rational>(((ConstantExpression)current).Value, derivation);
+    }
+
+    // Finds the leftmost innermost node whose children are all constants, evaluates it and returns the new tree.
+    private static (Expression Result, Expression Reduced, Rational Value, bool Approximate) ReduceInnermost(Expression e, EvaluationContext context)
+    {
+        var children = e.GetChildren();
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (children[i] is ConstantExpression) continue;
+            var (child, reduced, value, approx) = ReduceInnermost(children[i], context);
+            var copy = children.ToArray();
+            copy[i] = child;
+            return (e.WithChildren(copy), reduced, value, approx);
+        }
+
+        var result = e.Evaluate(context);
+        bool approximate = e is FunctionExpression || (e is PowerExpression { Right: ConstantExpression { Value.IsInteger: false } });
+        approximate &= !result.Denominator.IsOne && result.Denominator.GetBitLength() > 64 && result.Denominator.IsPowerOfTwo;
+        return (new ConstantExpression(result), e, result, approximate);
+    }
+
+    #endregion
+}
+
+/// <summary>A fixed list of variables that can be deconstructed: <c>var (x, y, z) = Expression.Variables("x", "y", "z");</c></summary>
+public sealed class VariableSet(IReadOnlyList<VariableExpression> variables) : IReadOnlyList<VariableExpression>
+{
+    /// <inheritdoc/>
+    public VariableExpression this[int index] => variables[index];
+
+    /// <inheritdoc/>
+    public int Count => variables.Count;
+
+    /// <inheritdoc/>
+    public IEnumerator<VariableExpression> GetEnumerator() => variables.GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+#pragma warning disable CS1591
+    public void Deconstruct(out VariableExpression a, out VariableExpression b) { Check(2); a = variables[0]; b = variables[1]; }
+    public void Deconstruct(out VariableExpression a, out VariableExpression b, out VariableExpression c) { Check(3); a = variables[0]; b = variables[1]; c = variables[2]; }
+    public void Deconstruct(out VariableExpression a, out VariableExpression b, out VariableExpression c, out VariableExpression d) { Check(4); a = variables[0]; b = variables[1]; c = variables[2]; d = variables[3]; }
+    public void Deconstruct(out VariableExpression a, out VariableExpression b, out VariableExpression c, out VariableExpression d, out VariableExpression e) { Check(5); a = variables[0]; b = variables[1]; c = variables[2]; d = variables[3]; e = variables[4]; }
+#pragma warning restore CS1591
+
+    private void Check(int n)
+    {
+        if (variables.Count != n) throw new InvalidOperationException($"Cannot deconstruct {variables.Count} variables into {n}.");
+    }
+}
+
+/// <summary>
+/// An expression compiled into a positional function of its parameters (no name lookups at call time).
+/// </summary>
+/// <remarks>
+/// <code>
+/// var (x, y) = Expression.Variables("x", "y");
+/// var f = (x * x + y).Compile(x, y);
+/// Rational a = f.Invoke(2, 3);          // 7
+/// Func&lt;Rational, Rational, Rational&gt; g = f.ToFunc2();
+/// </code>
+/// Core node types are compiled to closures; other node types are evaluated through their
+/// <see cref="Expression.Evaluate(IReadOnlyDictionary{string, Rational})"/> with the bound parameters.
+/// </remarks>
+public sealed class CompiledExpression
+{
+    private readonly Func<Rational[], Rational> _body;
+    private readonly EvaluationContext _context;
+
+    private readonly Dictionary<Symbol, int>? _symbolIndex;
+
+    internal CompiledExpression(Expression expression, ImmutableArray<string> parameters, EvaluationContext? context,
+        ImmutableArray<Symbol> parameterSymbols = default)
+    {
+        Expression = expression;
+        Parameters = parameters;
+        if (!parameterSymbols.IsDefault)
+        {
+            _symbolIndex = [];
+            for (int i = 0; i < parameterSymbols.Length; i++) _symbolIndex[parameterSymbols[i]] = i;
+        }
+        _context = context ?? EvaluationContext.Empty;
+        var index = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int pi = 0; pi < parameters.Length; pi++) index[parameters[pi]] = pi;   // homonyms: the symbol index decides
+        var unbound = expression.GetVariables().Where(v => !index.ContainsKey(v) && !_context.TryGetValue(v, out _)).ToList();
+        if (_symbolIndex is not null && Symbol.HasHomonyms)
+            unbound = expression.GetSymbols().Where(s => !_symbolIndex.ContainsKey(s) && !_context.TryGetValue(s.ToString(), out _)).Select(s => s.ToString()).ToList();
+        if (unbound.Count > 0)
+            throw new ArgumentException($"Variable(s) {string.Join(", ", unbound)} are neither parameters nor bound in the context.");
+        _body = Build(expression, index);
+    }
+
+    /// <summary>The compiled expression.</summary>
+    public Expression Expression { get; }
+
+    /// <summary>Parameter names in call order.</summary>
+    public ImmutableArray<string> Parameters { get; }
+
+    /// <summary>Evaluates with positional arguments (one per parameter, in order).</summary>
+    public Rational Invoke(params ReadOnlySpan<Rational> arguments)
+    {
+        if (arguments.Length != Parameters.Length)
+            throw new ArgumentException($"Expected {Parameters.Length} argument(s) ({string.Join(", ", Parameters)}), got {arguments.Length}.");
+        return _body(arguments.ToArray());
+    }
+
+    /// <summary>As a delegate of one variable.</summary>
+    public Func<Rational, Rational> ToFunc1() { Require(1); return a => _body([a]); }
+
+    /// <summary>As a delegate of two variables.</summary>
+    public Func<Rational, Rational, Rational> ToFunc2() { Require(2); return (a, b) => _body([a, b]); }
+
+    /// <summary>As a delegate of three variables.</summary>
+    public Func<Rational, Rational, Rational, Rational> ToFunc3() { Require(3); return (a, b, c) => _body([a, b, c]); }
+
+    private void Require(int n)
+    {
+        if (Parameters.Length != n) throw new InvalidOperationException($"The function has {Parameters.Length} parameter(s), not {n}.");
+    }
+
+    private Func<Rational[], Rational> Build(Expression e, Dictionary<string, int> index)
+    {
+        var ctx = _context;
+        switch (e)
+        {
+            case ConstantExpression c: { var v = c.Value; return _ => v; }
+            case VariableExpression v when _symbolIndex is not null && _symbolIndex.TryGetValue(v.Symbol, out var si): return a => a[si];
+            case VariableExpression v when (_symbolIndex is null || !Symbol.HasHomonyms) && index.TryGetValue(v.Name, out var i): return a => a[i];
+            case VariableExpression v: { var value = ctx[v.Name]; return _ => value; }
+        }
+
+        var t = e.GetType();
+        if (t == typeof(AddExpression) || t == typeof(SubtractExpression) || t == typeof(MultiplyExpression) || t == typeof(DivideExpression))
+        {
+            var b = (BinaryExpression)e;
+            var l = Build(b.Left, index);
+            var r = Build(b.Right, index);
+            if (t == typeof(AddExpression)) return a => l(a) + r(a);
+            if (t == typeof(SubtractExpression)) return a => l(a) - r(a);
+            if (t == typeof(MultiplyExpression)) return a => l(a) * r(a);
+            return a =>
+            {
+                var d = r(a);
+                if (d.IsZero) throw new DivideByZeroException();
+                return l(a) / d;
+            };
+        }
+        if (t == typeof(NegateExpression))
+        {
+            var o = Build(((NegateExpression)e).Operand, index);
+            return a => -o(a);
+        }
+        if (t == typeof(PowerExpression))
+        {
+            var p = (PowerExpression)e;
+            var b = Build(p.Left, index);
+            if (p.Right is ConstantExpression { Value.IsInteger: true } k && k.Value.Numerator >= int.MinValue && k.Value.Numerator <= int.MaxValue)
+            {
+                int n = (int)k.Value.Numerator;
+                return a => Rational.Pow(b(a), n);
+            }
+            var x = Build(p.Right, index);
+            int digits = ctx.Digits;
+            return a => RationalMath.Pow(b(a), x(a), digits);
+        }
+        if (t == typeof(FunctionExpression))
+        {
+            var f = (FunctionExpression)e;
+            var arg = Build(f.Argument, index);
+            var name = f.FunctionName;
+            return a => ctx.CallFunction(name, arg(a));
+        }
+
+        // Unknown node type: evaluate through the normal API with the parameters bound by name.
+        var names = index.OrderBy(p => p.Value).Select(p => p.Key).ToArray();
+        return a =>
+        {
+            var c = ctx;
+            for (int i = 0; i < names.Length; i++) c = c.With(names[i], a[i]);
+            return e.Evaluate(c);
+        };
+    }
+}

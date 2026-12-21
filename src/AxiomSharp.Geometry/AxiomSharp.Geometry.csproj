@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Elementary and analytic geometry: points, lines, planes, polygons, conics, solids and transformations with exact arithmetic.</Description>
+    <PackageTags>$(PackageTags);geometry;analytic-geometry;conics;polygons</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AxiomSharp.Core\AxiomSharp.Core.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Algorithms\AxiomSharp.Algorithms.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Sets\AxiomSharp.Sets.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Logic\AxiomSharp.Logic.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.NumberTheory\AxiomSharp.NumberTheory.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.GraphTheory\AxiomSharp.GraphTheory.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.LinearAlgebra\AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Statistics\AxiomSharp.Statistics.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.NumericalAnalysis\AxiomSharp.NumericalAnalysis.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Calculus\AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.AlgebraicStructures\AxiomSharp.AlgebraicStructures.csproj" />
+  </ItemGroup>
+
+</Project>

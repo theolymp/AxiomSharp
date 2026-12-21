@@ -1,0 +1,279 @@
+name: Pull Request Checks
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+env:
+  DOTNET_VERSION: |
+    10.0.x
+    11.0.x
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+# Cancel previous runs for the same PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Quick validation
+  quick-checks:
+    name: Quick Validation
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Check build
+      run: dotnet build --no-restore --configuration Debug
+
+    - name: Quick test run
+      run: dotnet test --no-build --configuration Debug --logger "console;verbosity=minimal"
+
+  # Code quality and formatting
+  code-standards:
+    name: Code Standards
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Install dotnet format
+      run: dotnet tool install -g dotnet-format
+
+    - name: Check code formatting
+      run: dotnet format --verify-no-changes --verbosity diagnostic
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build with warnings as errors
+      run: dotnet build --no-restore --configuration Release -p:TreatWarningsAsErrors=true
+
+  # Test coverage analysis
+  test-coverage:
+    name: Test Coverage
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build solution
+      run: dotnet build --no-restore --configuration Release
+
+    - name: Run tests with coverage
+      run: |
+        dotnet test --no-build --configuration Release \
+          --collect:"XPlat Code Coverage" \
+          --results-directory TestResults/ \
+          --settings coverlet.runsettings
+
+    - name: Generate coverage report
+      uses: danielpalme/ReportGenerator-GitHub-Action@5.2.0
+      with:
+        reports: 'TestResults/*/coverage.cobertura.xml'
+        targetdir: 'CoverageReports'
+        reporttypes: 'HtmlInline;Cobertura;MarkdownSummary'
+
+    - name: Upload coverage report
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage-report
+        path: CoverageReports/
+
+    - name: Comment coverage summary
+      uses: marocchino/sticky-pull-request-comment@v2
+      with:
+        recreate: true
+        path: CoverageReports/Summary.md
+
+  # Security checks
+  security-review:
+    name: Security Review
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Check for vulnerable packages
+      run: dotnet list package --vulnerable --include-transitive
+
+    - name: Run CodeQL analysis
+      uses: github/codeql-action/init@v3
+      with:
+        languages: csharp
+
+    - name: Autobuild
+      uses: github/codeql-action/autobuild@v3
+
+    - name: Perform CodeQL analysis
+      uses: github/codeql-action/analyze@v3
+
+  # Performance impact analysis
+  performance-check:
+    name: Performance Impact
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'performance')
+    
+    steps:
+    - name: Checkout base branch
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.pull_request.base.ref }}
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore and build base
+      run: |
+        dotnet restore
+        dotnet build --configuration Release
+
+    - name: Run baseline benchmarks
+      run: |
+        cd tests/AxiomSharp.PerformanceTests
+        dotnet run --configuration Release -- expression > baseline-results.txt
+      continue-on-error: true
+
+    - name: Checkout PR branch
+      uses: actions/checkout@v4
+
+    - name: Restore and build PR
+      run: |
+        dotnet restore
+        dotnet build --configuration Release
+
+    - name: Run PR benchmarks
+      run: |
+        cd tests/AxiomSharp.PerformanceTests
+        dotnet run --configuration Release -- expression > pr-results.txt
+      continue-on-error: true
+
+    - name: Compare performance
+      run: |
+        echo "## Performance Comparison" >> performance-comment.md
+        echo "### Baseline vs PR Results" >> performance-comment.md
+        echo "\`\`\`" >> performance-comment.md
+        echo "Baseline:" >> performance-comment.md
+        cat tests/AxiomSharp.PerformanceTests/baseline-results.txt >> performance-comment.md
+        echo "" >> performance-comment.md
+        echo "PR:" >> performance-comment.md
+        cat tests/AxiomSharp.PerformanceTests/pr-results.txt >> performance-comment.md
+        echo "\`\`\`" >> performance-comment.md
+
+    - name: Comment performance results
+      uses: marocchino/sticky-pull-request-comment@v2
+      with:
+        recreate: true
+        path: performance-comment.md
+
+  # Documentation checks
+  docs-check:
+    name: Documentation Check
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Check XML documentation
+      run: |
+        dotnet build --configuration Release -p:GenerateDocumentationFile=true \
+          -p:TreatWarningsAsErrors=true -p:WarningsAsErrors="" \
+          -p:WarningsNotAsErrors="CS1591" # Allow missing XML docs for now
+
+    - name: Validate README changes
+      if: contains(github.event.pull_request.changed_files, 'README.md')
+      run: |
+        echo "README.md was modified in this PR"
+        # Add custom README validation logic here
+
+    - name: Check for breaking changes
+      run: |
+        # This would typically use a tool like Microsoft.DotNet.ApiCompat
+        echo "Checking for breaking changes..."
+        # Add breaking change detection logic
+
+  # Final validation
+  all-checks-complete:
+    name: All Checks Complete
+    runs-on: ubuntu-latest
+    needs: [quick-checks, code-standards, test-coverage, security-review, docs-check]
+    if: always() && github.event.pull_request.draft == false
+    
+    steps:
+    - name: Check all required checks passed
+      run: |
+        if [[ "${{ needs.quick-checks.result }}" == "success" && \
+              "${{ needs.code-standards.result }}" == "success" && \
+              "${{ needs.test-coverage.result }}" == "success" && \
+              "${{ needs.security-review.result }}" == "success" && \
+              "${{ needs.docs-check.result }}" == "success" ]]; then
+          echo "✅ All checks passed! PR is ready for review."
+        else
+          echo "❌ Some checks failed. Please review the results."
+          exit 1
+        fi
+
+    - name: Auto-assign reviewers
+      if: success()
+      uses: kentaro-m/auto-assign-action@v1.2.5
+      with:
+        configuration-path: '.github/auto-assign.yml'

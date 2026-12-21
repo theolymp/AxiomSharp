@@ -1,0 +1,159 @@
+using System.Numerics;
+using AxiomSharp.Calculus;
+using static AxiomSharp.Calculus.ComplexAnalysis;
+
+namespace AxiomSharp.Docs.Tests;
+
+/// <summary>Samples for the complex analysis section of docs/modules/calculus.md.</summary>
+public class ComplexFunctionsExamples
+{
+    private static readonly Rational Tol = new(1, BigInteger.Pow(10, 20));
+
+    private static Rational Value(Expression e) => e.Evaluate(EvaluationContext.Empty.WithDigits(40));
+
+    [Fact]
+    public void CauchyRiemann()
+    {
+        #region CauchyRiemann
+        var z = Expression.Variable("z");
+
+        // e^z = e^x cos y + i e^x sin y
+        ComplexFunction f = ComplexFunction.FromExpression(Expression.Exp(z), "z");
+        CauchyRiemannResult cr = f.CauchyRiemann();          // u_x - v_y = 0, u_y + v_x = 0 exactly
+
+        // |z|^2 = z·conj(z) = x^2 + y^2: complex differentiable at 0 only, holomorphic nowhere
+        var abs2 = ComplexFunction.FromExpression(z * new FunctionExpression("conj", z), "z");
+        bool atZero = abs2.IsComplexDifferentiableAt(ComplexOf<Rational>.Zero);      // true
+        bool holomorphic = abs2.IsHolomorphicAt(ComplexOf<Rational>.Zero);           // false
+        #endregion
+
+        Assert.True(cr.Holds && cr.IsExact);
+        Assert.True(atZero);
+        Assert.False(holomorphic);
+        Assert.False(abs2.CauchyRiemann().Holds);
+    }
+
+    [Fact]
+    public void Mobius()
+    {
+        #region Mobius
+        var i = ComplexOf<Rational>.I;
+
+        // the map with 1 -> 0, i -> 1, -1 -> ∞ (null stands for ∞)
+        MobiusTransformation t = MobiusTransformation.FromThreePoints(1, i, -1, 0, 1, null);
+        ComplexOf<Rational>? image = t.Apply(0);                         // i: the unit disk goes to the upper half-plane
+
+        // fixed points of (2z + 1)/(z + 1): z^2 - z - 1 = 0
+        var g = new MobiusTransformation(2, 1, 1, 1);
+        IReadOnlyList<MobiusFixedPoint> fixedPoints = g.FixedPoints();   // (1 ± √5)/2
+        MobiusType type = g.Classify();                                   // Hyperbolic: τ = (a+d)^2/(ad-bc) = 9
+
+        // composition = product of the coefficient matrices
+        var composed = g.Compose(g.Inverse());                            // the identity
+        #endregion
+
+        Assert.Equal((ComplexOf<Rational>?)i, image);
+        Assert.Null(t.Apply(-1));
+        var golden = (1 + RationalMath.Sqrt(5, 40)) / 2;
+        Assert.True(Rational.Abs(golden - Value(fixedPoints[0].Point!.Real)) < Tol);
+        Assert.Equal(MobiusType.Hyperbolic, type);
+        Assert.Equal(MobiusType.Identity, composed.Normalized().Classify());
+    }
+
+    [Fact]
+    public void LaurentSeries()
+    {
+        #region LaurentSeries
+        var z = Expression.Variable("z");
+        var f = 1 / (z * (z - 1));
+
+        // 0 < |z| < 1:  f = -1/z - 1 - z - z^2 - ...
+        LaurentSeries disk = Laurent(f, "z", ComplexOf<Rational>.Zero, minPower: -2, maxPower: 2);
+
+        // 1 < |z| < ∞ (annulus through |z| = 2):  f = 1/z^2 + 1/z^3 + ...
+        LaurentSeries outside = Laurent(f, "z", ComplexOf<Rational>.Zero, minPower: -4, maxPower: 0, radius: 2);
+
+        // Taylor series of 1/(z^2 - 2) at 0 converges for |z| < √2
+        Expression? radius = ComplexSeries.RadiusOfConvergence(1 / (z * z - 2), "z", ComplexOf<Rational>.Zero);
+
+        // around the pole √2 (an algebraic centre): (√2/4)/(z - √2) - 1/8 + ...
+        LaurentSeries atRoot = LaurentAt(1 / (z * z - 2), "z", new AlgebraicNumber(0, 1, 0, 0, 2), minPower: -1, maxPower: 0);
+        #endregion
+
+        Assert.Equal(Rational.NegativeOne, Value(disk.Coefficient(-1).Real));
+        Assert.Equal(Rational.NegativeOne, Value(disk.Coefficient(2).Real));
+        Assert.Equal(Rational.One, Value(disk.OuterRadius!));
+        Assert.Equal(Rational.Zero, Value(outside.Coefficient(-1).Real));
+        Assert.Equal(Rational.One, Value(outside.Coefficient(-4).Real));
+        Assert.Null(outside.OuterRadius);
+        Assert.True(Rational.Abs(RationalMath.Sqrt(2, 40) - Value(radius!)) < Tol);
+        Assert.True(Rational.Abs(RationalMath.Sqrt(2, 40) / 4 - Value(atRoot.Coefficient(-1).Real)) < Tol);
+        Assert.Equal(new Rational(-1, 8), Value(atRoot.Coefficient(0).Real));
+    }
+
+    [Fact]
+    public void Singularities()
+    {
+        #region Singularities
+        var z = Expression.Variable("z");
+
+        var removable = ClassifySingularity(Expression.Sin(z) / z, "z", ComplexOf<Rational>.Zero);              // Removable
+        var pole = ClassifySingularity((Expression.Exp(z) - 1) / (z * z), "z", ComplexOf<Rational>.Zero);       // Pole, order 1
+        var exact = ClassifySingularity(1 / Expression.Pow(z * z + 1, 2), "z", ComplexOf<Rational>.I); // Pole, order 2 (exact)
+        var essential = ClassifySingularity(Expression.Exp(1 / z), "z", ComplexOf<Rational>.Zero);             // Essential
+        var branch = ClassifySingularity(Expression.Sqrt(z), "z", ComplexOf<Rational>.Zero);                   // BranchPoint
+        #endregion
+
+        Assert.Equal(SingularityKind.Removable, removable.Kind);
+        Assert.Equal((SingularityKind.Pole, 1), (pole.Kind, pole.Order));
+        Assert.Equal((SingularityKind.Pole, 2, true), (exact.Kind, exact.Order, exact.IsExact));
+        Assert.Equal(SingularityKind.Essential, essential.Kind);
+        Assert.Equal(SingularityKind.BranchPoint, branch.Kind);
+    }
+
+    [Fact]
+    public void LogarithmBranches()
+    {
+        #region LogarithmBranches
+        // Log(-1) = iπ, the branch k = 1 of log(1 + i) = ln√2 + i(π/4 + 2π)
+        ComplexExpression principal = Branches.Log(-1);
+        ComplexExpression k1 = Branches.Log(new ComplexOf<Rational>(1, 1), branch: 1);
+
+        // i^i = e^{-π/2} (principal value) and the three cube roots of -8
+        ComplexExpression ii = Branches.Power(ComplexOf<Rational>.I, ComplexOf<Rational>.I);
+        IReadOnlyList<ComplexExpression> roots = Branches.Roots(-8, 3);  // 1 + i√3, -2, 1 - i√3
+        #endregion
+
+        Assert.Equal(Expression.Pi, principal.Imaginary);
+        var pi = RationalMath.Pi(40);
+        Assert.True(Rational.Abs(9 * pi / 4 - Value(k1.Imaginary)) < Tol);
+        Assert.True(Rational.Abs(RationalMath.Exp(-pi / 2, 40) - Value(ii.Real)) < Tol);
+        Assert.True(Rational.Abs(-2 - Value(roots[1].Real)) < Tol);
+        Assert.True(Rational.Abs(RationalMath.Sqrt(3, 40) - Value(roots[0].Imaginary)) < Tol);
+    }
+
+    [Fact]
+    public void SymbolicMobius()
+    {
+        #region SymbolicMobius
+        var root2 = Expression.Sqrt(2);
+        ComplexExpression Point(Expression re, Expression im) => new(re, im);
+
+        // T(z) = √2 z + i through 0 -> i, 1 -> √2 + i, ∞ -> ∞
+        var t = SymbolicMobiusTransformation.FromThreePoints(
+            Point(0, 0), Point(1, 0), null,
+            Point(0, 1), Point(root2, 1), null);
+        ComplexExpression image = t.Apply(Point(1, 1))!;     // √2 + i(√2 + 1)
+        MobiusType? kind = t.Classify();                      // Hyperbolic: τ = (√2 + 1)²/√2 ≈ 4.12
+
+        // the principal argument of √2 + i√2 is π/4
+        Expression arg = Branches.Argument(Point(root2, root2));
+        #endregion
+
+        var r2 = RationalMath.Sqrt(2, 40);
+        Assert.True(Rational.Abs(Value(image.Real) - r2) < Tol);
+        Assert.True(Rational.Abs(Value(image.Imaginary) - r2 - 1) < Tol);
+        Assert.Equal(MobiusType.Hyperbolic, kind);
+        Assert.True(Rational.Abs(Value(arg) - RationalMath.Pi(40) / 4) < Tol);
+    }
+}

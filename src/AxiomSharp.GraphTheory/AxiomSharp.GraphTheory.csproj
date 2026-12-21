@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Graph data structures and algorithms: traversal, shortest paths, spanning trees, flows, matchings and colouring.</Description>
+    <PackageTags>$(PackageTags);graph-theory;graphs;shortest-path;spanning-tree</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+  </ItemGroup>
+
+</Project>

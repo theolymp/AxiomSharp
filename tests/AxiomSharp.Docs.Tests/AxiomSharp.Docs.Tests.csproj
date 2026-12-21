@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Executable documentation: every code sample shown on the documentation site lives here
+    inside a #region and is compiled + asserted by xUnit. Articles include the regions with
+      [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/<File>.cs#<Region>)]
+    so the published examples can never drift from the real API.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- native Skia for headless Linux (CI, WSL) so the Visualization samples really render -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.FunctionalAnalysis/AxiomSharp.FunctionalAnalysis.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Geometry/AxiomSharp.Geometry.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Logic/AxiomSharp.Logic.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.NumberSystems.Conversion/AxiomSharp.NumberSystems.Conversion.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.NumberTheory/AxiomSharp.NumberTheory.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.NumericalAnalysis/AxiomSharp.NumericalAnalysis.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Optimization/AxiomSharp.Optimization.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Physics/AxiomSharp.Physics.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Quantum/AxiomSharp.Quantum.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Sets/AxiomSharp.Sets.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Statistics/AxiomSharp.Statistics.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Topology/AxiomSharp.Topology.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Visualization/AxiomSharp.Visualization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="AxiomSharp.Core.NumberSystems" />
+    <Using Include="AxiomSharp.Core.Expressions" />
+    <Using Include="System.Numerics" />
+  </ItemGroup>
+
+</Project>

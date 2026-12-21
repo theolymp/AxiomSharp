@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Exact vectors and matrices: determinants, inverses, decompositions, eigenvalues, linear systems and vector geometry.</Description>
+    <PackageTags>$(PackageTags);linear-algebra;matrix;vector;eigenvalues;decomposition</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

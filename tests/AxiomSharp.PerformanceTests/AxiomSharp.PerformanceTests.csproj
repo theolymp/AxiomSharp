@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AxiomSharp.Core\AxiomSharp.Core.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Sets\AxiomSharp.Sets.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Logic\AxiomSharp.Logic.csproj" />
+  </ItemGroup>
+
+</Project>

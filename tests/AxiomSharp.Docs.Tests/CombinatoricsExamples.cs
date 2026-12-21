@@ -1,0 +1,206 @@
+using AxiomSharp.Combinatorics;
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
+// Inside the AxiomSharp.* namespaces the name "Combinatorics" resolves to the namespace, so the static
+// class is imported under an alias here. Client code outside AxiomSharp.* can write Combinatorics.Factorial(n).
+using Comb = AxiomSharp.Combinatorics.Combinatorics;
+
+namespace AxiomSharp.Docs.Tests;
+
+/// <summary>Samples for docs/modules/combinatorics.md.</summary>
+public class CombinatoricsExamples
+{
+    [Fact]
+    public void CountingFormulas()
+    {
+        #region CountingFormulas
+        // Permutations P_n = n!  and with repetition P_n^(n1,...,nr) = n! / (n1! ... nr!)
+        BigInteger p3 = Permutations.WithoutRepetition(3);                    // 6
+        BigInteger mississippi = Permutations.WithRepetition(1, 4, 4, 2);     // 11! / (1! 4! 4! 2!) = 34650
+
+        // Variations V_n^k = n!/(n-k)!  and  n^k with repetition
+        BigInteger v63 = Variations.WithoutRepetition(6, 3);                  // 6·5·4 = 120
+        BigInteger toto = Variations.WithRepetition(3, 11);                   // 3^11 = 177147
+
+        // Combinations C(n,k) = n!/(k!(n-k)!)  and  C(n+k-1, k) with repetition
+        BigInteger lotto = Combinations.WithoutRepetition(49, 6);             // 13983816
+        BigInteger multiset = Combinations.WithRepetition(3, 2);              // C(4,2) = 6
+        #endregion
+
+        Assert.Equal(6, p3);
+        Assert.Equal(34650, mississippi);
+        Assert.Equal(120, v63);
+        Assert.Equal(177147, toto);
+        Assert.Equal(13983816, lotto);
+        Assert.Equal(6, multiset);
+    }
+
+    [Fact]
+    public void BinomialCoefficients()
+    {
+        #region BinomialCoefficients
+        BigInteger c10_6 = Comb.BinomialCoefficient(10, 6);              // 210 = C(10,4) (symmetry)
+        BigInteger outOfRange = Comb.BinomialCoefficient(5, 7);          // 0, no exception
+        BigInteger big = Comb.BinomialCoefficient(100, 50);              // exact, 30 digits
+
+        // Pascal's triangle: row n holds C(n,0), ..., C(n,n); also the coefficients of (a+b)^n
+        var triangle = new PascalsTriangle(maxRows: 10);
+        IReadOnlyList<BigInteger> row4 = triangle.GetRow(4);             // 1, 4, 6, 4, 1
+        BigInteger entry = triangle.GetBinomialCoefficient(9, 4);        // 126 = C(8,3) + C(8,4)
+        #endregion
+
+        Assert.Equal(210, c10_6);
+        Assert.Equal(0, outOfRange);
+        Assert.Equal(BigInteger.Parse("100891344545564193334812497256"), big);
+        Assert.Equal(new BigInteger[] { 1, 4, 6, 4, 1 }, row4);
+        Assert.Equal(126, entry);
+        Assert.Equal(triangle.GetBinomialCoefficient(8, 3) + triangle.GetBinomialCoefficient(8, 4), entry);
+    }
+
+    [Fact]
+    public void Enumeration()
+    {
+        #region Enumeration
+        // Lazy enumeration of the arrangements counted above (immutable lists, input order = lexicographic order)
+        var perms = Permutations.Generate(new[] { 1, 2, 3 })
+            .Select(p => string.Concat(p)).ToList();                      // 123, 132, 213, 231, 312, 321
+
+        var variations = Variations.GenerateWithoutRepetition(new[] { 1, 2, 3 }, 2)
+            .Select(v => string.Concat(v)).ToList();                      // 12, 13, 21, 23, 31, 32
+
+        var combinations = Combinations.GenerateWithoutRepetition(new[] { 1, 2, 3, 4 }, 2)
+            .Select(c => string.Concat(c)).ToList();                      // 12, 13, 14, 23, 24, 34
+        #endregion
+
+        Assert.Equal(new[] { "123", "132", "213", "231", "312", "321" }, perms);
+        Assert.Equal(new[] { "12", "13", "21", "23", "31", "32" }, variations);
+        Assert.Equal(new[] { "12", "13", "14", "23", "24", "34" }, combinations);
+    }
+
+    [Fact]
+    public void SpecialNumbers()
+    {
+        #region SpecialNumbers
+        // Stirling numbers of the second kind S(5,k): partitions of a 5-set into k blocks
+        var stirling = Enumerable.Range(1, 5).Select(k => Comb.StirlingSecondKind(5, k)).ToArray(); // 1, 15, 25, 10, 1
+
+        // Bell numbers B(n) = Σ_k S(n,k): partitions of an n-set
+        BigInteger bell5 = Comb.BellNumber(5);               // 52
+
+        // Catalan numbers C_n = C(2n,n)/(n+1)
+        var catalan = Enumerable.Range(0, 6).Select(Comb.CatalanNumber).ToArray(); // 1, 1, 2, 5, 14, 42
+
+        // Fibonacci and Lucas numbers, exact for any n
+        BigInteger fib50 = Comb.FibonacciNumber(50);         // 12586269025
+        BigInteger lucas10 = DiscreteStructures.LucasNumber(10); // 123
+        #endregion
+
+        Assert.Equal(new BigInteger[] { 1, 15, 25, 10, 1 }, stirling);
+        Assert.Equal(52, bell5);
+        Assert.Equal(new BigInteger[] { 1, 1, 2, 5, 14, 42 }, catalan);
+        Assert.Equal(12586269025, fib50);
+        Assert.Equal(123, lucas10);
+    }
+
+    [Fact]
+    public void PartitionsAndDerangements()
+    {
+        #region PartitionsAndDerangements
+        BigInteger p10 = DiscreteStructures.PartitionCount(10);              // 42 partitions of 10
+        var partitions4 = DiscreteStructures.GeneratePartitions(4)
+            .Select(p => string.Join("+", p)).ToList();                      // 4, 3+1, 2+2, 2+1+1, 1+1+1+1
+
+        BigInteger compositions = DiscreteStructures.CompositionCount(5, 3); // C(4,2) = 6 ordered splits
+
+        // Derangements D(n) = (n-1)(D(n-1) + D(n-2)): permutations without fixed points
+        var derangements = Enumerable.Range(0, 7).Select(DiscreteStructures.DerangementCount).ToArray();
+        // 1, 0, 1, 2, 9, 44, 265
+        #endregion
+
+        Assert.Equal(42, p10);
+        Assert.Equal(new[] { "4", "3+1", "2+2", "2+1+1", "1+1+1+1" }, partitions4);
+        Assert.Equal(6, compositions);
+        Assert.Equal(new BigInteger[] { 1, 0, 1, 2, 9, 44, 265 }, derangements);
+    }
+
+    [Fact]
+    public void RecurrencesAndPaths()
+    {
+        #region RecurrencesAndPaths
+        // a(n) = 1·a(n-1) + 1·a(n-2) with a(0)=0, a(1)=1 is the Fibonacci sequence
+        BigInteger a10 = DiscreteStructures.SolveLinearRecurrence(
+            10, new BigInteger[] { 0, 1 }, new BigInteger[] { 1, 1 });       // 55
+
+        // Lattice paths (right/up) from (0,0) to (m,n): C(m+n, m); Dyck paths of length 2n: Catalan C_n
+        BigInteger lattice = DiscreteStructures.LatticePathCount(3, 3);       // 20
+        BigInteger dyck = DiscreteStructures.DyckPathCount(4);                // 14
+        var paths = DiscreteStructures.GenerateLatticePaths(2, 1);            // RRU, RUR, URR
+
+        // [x^n] (1-x)^(-k) = C(n+k-1, k-1)
+        BigInteger coefficient = DiscreteStructures.NegativeBinomialCoefficient(3, 2); // 4
+        #endregion
+
+        Assert.Equal(55, a10);
+        Assert.Equal(20, lattice);
+        Assert.Equal(14, dyck);
+        Assert.Equal(new[] { "RRU", "RUR", "URR" }, paths);
+        Assert.Equal(4, coefficient);
+    }
+
+    [Fact]
+    public void InclusionExclusionWithSteps()
+    {
+        #region InclusionExclusionWithSteps
+        var sets = new ISet<int>[] { new HashSet<int> { 1, 2, 3 }, new HashSet<int> { 3, 4 }, new HashSet<int> { 3, 5 } };
+        // |A| + |B| + |C| - (|A∩B| + |A∩C| + |B∩C|) + |A∩B∩C| = 7 - 3 + 1
+        Solution<int> union = Steps.Capture(() => DiscreteStructures.InclusionExclusionUnion(sets));
+        // union.Value == 5; union.Steps has one step per subset size and the final size
+        #endregion
+
+        Assert.Equal(5, union.Value);
+        Assert.Equal(4, union.Steps.Count);
+    }
+
+    [Fact]
+    public void GeneratingFunctionsAndMultisets()
+    {
+        #region GeneratingFunctionsAndMultisets
+        // [x^n] x / (1 - x - x^2): the Fibonacci numbers
+        var fib = DiscreteStructures.ExtractCoefficients(
+            [Rational.Zero, Rational.One], [Rational.One, -1, -1], terms: 8); // 0, 1, 1, 2, 3, 5, 8, 13
+
+        // Distinct arrangements of the multiset {a, a, b}: 3!/(2!1!) = 3
+        var words = Permutations.GenerateDistinct("aab").Select(w => string.Concat(w)).ToList(); // aab, aba, baa
+        #endregion
+
+        Assert.Equal(new BigInteger[] { 0, 1, 1, 2, 3, 5, 8, 13 }, fib);
+        Assert.Equal(new[] { "aab", "aba", "baa" }, words);
+    }
+
+    [Fact]
+    public void SumsAndMeans()
+    {
+        #region SumsAndMeans
+        // Faulhaber: 1^3 + ... + 10^3 = (10·11/2)^2
+        Rational cubes = FiniteSums.PowerSum(3, 10);                      // 3025
+        Rational geometric = FiniteSums.Geometric(1, 2, 10);              // 1 + 2 + ... + 512 = 1023
+
+        // Sum over an expression, one recorded step per term
+        var k = Expression.Variable("k");
+        Solution<Rational> squares = Steps.Capture(() => FiniteSums.Sum(k * k, k, 1, 4)); // 30
+
+        // Means of 1, 2, 4 and the exact order H <= G <= A <= Q
+        Rational[] x = [1, 2, 4];
+        MeanChain chain = Means.Chain(x);   // H = 12/7, G = 2, A = 7/3, Q = sqrt(7) (approximate)
+        #endregion
+
+        Assert.Equal(3025, cubes);
+        Assert.Equal(1023, geometric);
+        Assert.Equal(30, squares.Value);
+        Assert.Equal(new Rational(12, 7), chain.Harmonic);
+        Assert.Equal(new Rational(2), chain.Geometric);
+        Assert.Equal(new Rational(7, 3), chain.Arithmetic);
+        Assert.True(chain.IsOrdered);
+        Assert.True(Rational.Abs(chain.Quadratic * chain.Quadratic - 7) < new Rational(1, 1_000_000_000));
+    }
+}

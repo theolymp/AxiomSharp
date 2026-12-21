@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AxiomSharp.Demo</RootNamespace>
+    <AssemblyName>AxiomSharp.Demo</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AxiomSharp.Core\AxiomSharp.Core.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.LinearAlgebra\AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Calculus\AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Statistics\AxiomSharp.Statistics.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.NumberTheory\AxiomSharp.NumberTheory.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.GraphTheory\AxiomSharp.GraphTheory.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Sets\AxiomSharp.Sets.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Logic\AxiomSharp.Logic.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Optimization\AxiomSharp.Optimization.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.NumericalAnalysis\AxiomSharp.NumericalAnalysis.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Primes, modular arithmetic, gcd, Diophantine equations and number-theoretic functions on big integers.</Description>
+    <PackageTags>$(PackageTags);number-theory;primes;modular-arithmetic;diophantine</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

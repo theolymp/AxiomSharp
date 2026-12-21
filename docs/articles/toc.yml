@@ -1,0 +1,38 @@
+- name: About AxiomSharp
+  href: about.md
+- name: Installation
+  href: installation.md
+- name: Getting Started
+  href: getting-started.md
+- name: Mathematical Scope
+  href: scope.md
+- name: Feature Index
+  href: feature-index.md
+- name: Architecture
+  href: architecture.md
+- name: Evaluation and Worked Solutions
+  href: evaluation.md
+- name: Symbols, Names and Kinds
+  href: symbols.md
+- name: Domains, Guards and Assumptions
+  href: domains.md
+- name: Generic Numerics
+  href: generic-numerics.md
+- name: One Polynomial Type
+  href: polynomials.md
+- name: Expressions over a Domain
+  href: expressions-over-rings.md
+- name: Solving Problems
+  href: solving.md
+- name: Integrating Algebraic Functions
+  href: algebraic-integration.md
+- name: .NET 10 and .NET 11
+  href: dotnet-10-11.md
+- name: Analyzers
+  href: analyzers.md
+- name: Performance
+  href: performance.md
+- name: Conventions for Modules
+  href: extending.md
+- name: Writing Documentation
+  href: writing-docs.md

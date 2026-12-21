@@ -1,0 +1,72 @@
+using AxiomSharp.Algorithms;
+
+namespace AxiomSharp.Docs.Tests;
+
+/// <summary>Samples for docs/modules/algorithms.md.</summary>
+public class AlgorithmsExamples
+{
+    [Fact]
+    public void Sorting()
+    {
+        #region Sorting
+        double[] temperatures = [21.5, 18.0, 25.25, 19.75];
+        string[] cities = ["Rome", "Oslo", "Cairo", "Paris"];
+
+        int[] order = NetworkSort.ArgSort<double>(temperatures);              // [1, 3, 0, 2]
+        double[] warmest = NetworkSort.Largest<double>(temperatures, 2);      // [25.25, 21.5]
+        NetworkSort.Sort(temperatures.AsSpan(), cities.AsSpan());             // Oslo, Paris, Rome, Cairo
+        NetworkSort.SortDescending(temperatures.AsSpan());                    // 25.25, 21.5, 19.75, 18
+        #endregion
+
+        Assert.Equal([1, 3, 0, 2], order);
+        Assert.Equal([25.25, 21.5], warmest);
+        Assert.Equal(["Oslo", "Paris", "Rome", "Cairo"], cities);
+        Assert.Equal([25.25, 21.5, 19.75, 18.0], temperatures);
+    }
+
+    [Fact]
+    public void Algorithms()
+    {
+        #region SortAlgorithms
+        string[] words = ["pear", "fig", "apple", "date"];
+        words.Sort(SortAlgorithm.Tim, StringComparer.Ordinal);                // apple, date, fig, pear
+
+        Rational[] fractions = [1.Over(2), 1.Over(3), 3.Over(4)];
+        fractions.Sort(SortAlgorithm.PatternDefeatingQuick);                  // 1/3, 1/2, 3/4
+
+        var merge = SortAlgorithm.Merge;
+        string facts = $"{merge}: stable {merge.IsStable}, worst case {merge.WorstCase}";   // Merge sort: stable True, worst case n \log n
+
+        var stableInPlace = SortAlgorithm.All.Where(a => a.IsStable && a.IsInPlace && a.AverageCase != "n^2");   // In-place merge sort
+        #endregion
+
+        Assert.Equal(["apple", "date", "fig", "pear"], words);
+        Assert.Equal([1.Over(3), 1.Over(2), 3.Over(4)], fractions);
+        Assert.Equal(@"Merge sort: stable True, worst case n \log n", facts);
+        Assert.Equal([SortAlgorithm.InPlaceMerge], stableInPlace);
+    }
+
+    [Fact]
+    public void WithoutComparisons()
+    {
+        #region DistributionSorts
+        int[] ages = [34, 21, 34, 18, 65];
+        DistributionSort.Counting(ages);                                      // 18, 21, 34, 34, 65
+
+        double[] values = [2.5, -1, 1e10, 0.125];
+        DistributionSort.Fractal(values);                                     // -1, 0.125, 2.5, 1E+10
+
+        int[] years = [1999, 1987, 1999];
+        string[] titles = ["first", "second", "third"];
+        DistributionSort.Radix<int, string>(years, titles);                   // second, first, third
+
+        string[] names = ["anna", "ann", "andy"];
+        StringSort.Multikey(names);                                           // andy, ann, anna
+        #endregion
+
+        Assert.Equal([18, 21, 34, 34, 65], ages);
+        Assert.Equal([-1, 0.125, 2.5, 1e10], values);
+        Assert.Equal(["second", "first", "third"], titles);
+        Assert.Equal(["andy", "ann", "anna"], names);
+    }
+}

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Fast general algorithms on spans: vectorised sorting networks for numbers (AVX-512, AVX2, ARM and portable), comparison sorts from merge sort to driftsort, radix, bucket and fractal sort, sorting permutations and top-k.</Description>
+    <PackageTags>$(PackageTags);sorting;simd;avx512;sorting-network;top-k;argsort</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AxiomSharp.Algorithms.Tests" />
+  </ItemGroup>
+
+</Project>

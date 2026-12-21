@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Symbolic differentiation and integration, limits, series, Taylor expansions, ODEs, Fourier and Laplace transforms.</Description>
+    <PackageTags>$(PackageTags);calculus;differentiation;integration;ode;taylor-series;laplace</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,183 @@
+#nullable enable
+
+using System.Collections.Concurrent;
+using AxiomSharp.Core.Expressions;
+
+namespace AxiomSharp.Core.Optimization;
+
+/// <summary>
+/// High-performance caching system for expression operations to avoid redundant computations.
+/// Uses weak references to prevent memory leaks while maintaining performance benefits.
+/// </summary>
+public static class ExpressionCache
+{
+    private static readonly ConcurrentDictionary<int, Entry[]> SimplificationCache = new();
+    private static readonly ConcurrentDictionary<int, Entry[]> ExpandCache = new();
+    private static readonly ConcurrentDictionary<string, WeakReference<object>> EvaluationCache = new();
+
+    private static readonly int MaxCacheSize = 10000;
+    private static long _cacheHits = 0;
+    private static long _cacheMisses = 0;
+
+    /// <summary>
+    /// Gets or sets whether caching is enabled. Default is true.
+    /// </summary>
+    public static bool CachingEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Gets the current cache hit ratio for performance monitoring.
+    /// </summary>
+    public static double CacheHitRatio => _cacheHits + _cacheMisses == 0 ? 0 : (double)_cacheHits / (_cacheHits + _cacheMisses);
+
+    /// <summary>
+    /// Gets the total number of cache hits.
+    /// </summary>
+    public static long CacheHits => _cacheHits;
+
+    /// <summary>
+    /// Gets the total number of cache misses.
+    /// </summary>
+    public static long CacheMisses => _cacheMisses;
+
+
+    /// <summary>One cache slot: the key and its result, both weak. Slots are matched by structural equality, not by hash code alone.</summary>
+    private sealed record Entry(WeakReference<Expression> Key, WeakReference<Expression> Value);
+
+    private static Expression Lookup(ConcurrentDictionary<int, Entry[]> cache, Expression expression, Func<Expression> computeFunc)
+    {
+        var hash = expression.GetHashCode();
+
+        if (cache.TryGetValue(hash, out var bucket))
+        {
+            foreach (var entry in bucket)
+            {
+                if (entry.Key.TryGetTarget(out var key) && entry.Value.TryGetTarget(out var cached) && key.Equals(expression))
+                {
+                    Interlocked.Increment(ref _cacheHits);
+                    return cached;
+                }
+            }
+        }
+
+        var result = computeFunc();
+
+        if (cache.Count >= MaxCacheSize)
+            CleanCache(cache);
+
+        var added = new Entry(new WeakReference<Expression>(expression), new WeakReference<Expression>(result));
+        cache.AddOrUpdate(hash, h => [added], (h, old) =>
+            [.. old.Where(e => e.Key.TryGetTarget(out var k) && e.Value.TryGetTarget(out _) && !k.Equals(expression)), added]);
+        Interlocked.Increment(ref _cacheMisses);
+        return result;
+    }
+
+    /// <summary>
+    /// Attempts to get a simplified expression from cache, or computes and caches it.
+    /// </summary>
+    public static Expression GetOrComputeSimplified(Expression expression, Func<Expression> computeFunc)
+    {
+        if (!CachingEnabled)
+            return computeFunc();
+
+        var result = Lookup(SimplificationCache, expression, computeFunc);
+        return result;
+    }
+
+    /// <summary>
+    /// Attempts to get an expanded expression from cache, or computes and caches it.
+    /// </summary>
+    public static Expression GetOrComputeExpanded(Expression expression, Func<Expression> computeFunc)
+    {
+        if (!CachingEnabled)
+            return computeFunc();
+
+        var result = Lookup(ExpandCache, expression, computeFunc);
+        return result;
+    }
+
+    /// <summary>
+    /// Attempts to get an evaluation result from cache, or computes and caches it.
+    /// </summary>
+    public static T GetOrComputeEvaluation<T>(Expression expression, IReadOnlyDictionary<string, object> variables, Func<T> computeFunc)
+        where T : class
+    {
+        if (!CachingEnabled)
+            return computeFunc();
+
+        // Create a cache key that includes both expression and variable values
+        var variablesKey = string.Join(",", variables.Select(kvp => $"{kvp.Key}={kvp.Value}"));
+        var key = $"{expression.ToString("G", null)}:{variablesKey}";
+
+        if (EvaluationCache.TryGetValue(key, out var weakRef) &&
+            weakRef.TryGetTarget(out var cached) && cached is T result)
+        {
+            Interlocked.Increment(ref _cacheHits);
+            return result;
+        }
+
+        var computedResult = computeFunc();
+
+        // Clean cache if it gets too large
+        if (EvaluationCache.Count >= MaxCacheSize)
+        {
+            CleanEvaluationCache();
+        }
+
+        EvaluationCache.TryAdd(key, new WeakReference<object>(computedResult));
+        Interlocked.Increment(ref _cacheMisses);
+        return computedResult;
+    }
+
+    /// <summary>
+    /// Clears all cached expressions and resets statistics.
+    /// </summary>
+    public static void ClearCache()
+    {
+        SimplificationCache.Clear();
+        ExpandCache.Clear();
+        EvaluationCache.Clear();
+        _cacheHits = 0;
+        _cacheMisses = 0;
+    }
+
+    /// <summary>
+    /// Removes dead weak references from the cache to prevent memory leaks.
+    /// </summary>
+    private static void CleanCache(ConcurrentDictionary<int, Entry[]> cache)
+    {
+        foreach (var kvp in cache)
+        {
+            if (!kvp.Value.Any(e => e.Key.TryGetTarget(out _) && e.Value.TryGetTarget(out _)))
+                cache.TryRemove(kvp.Key, out _);
+        }
+    }
+
+    /// <summary>
+    /// Removes dead weak references from the evaluation cache.
+    /// </summary>
+    private static void CleanEvaluationCache()
+    {
+        var keysToRemove = new List<string>();
+
+        foreach (var kvp in EvaluationCache)
+        {
+            if (!kvp.Value.TryGetTarget(out _))
+            {
+                keysToRemove.Add(kvp.Key);
+            }
+        }
+
+        foreach (var key in keysToRemove)
+        {
+            EvaluationCache.TryRemove(key, out _);
+        }
+    }
+
+    /// <summary>
+    /// Gets cache statistics for monitoring and debugging.
+    /// </summary>
+    public static (int SimplificationCount, int ExpandCount, int EvaluationCount, double HitRatio) GetCacheStats()
+    {
+        return (SimplificationCache.Count, ExpandCache.Count, EvaluationCache.Count, CacheHitRatio);
+    }
+}

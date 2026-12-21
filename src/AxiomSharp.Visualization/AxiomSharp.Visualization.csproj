@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Plotting of functions, graphs and statistical data to SVG and bitmaps (SkiaSharp).</Description>
+    <PackageTags>$(PackageTags);visualization;plotting;charts;svg;skia</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="System.Drawing.Common" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AxiomSharp.Core\AxiomSharp.Core.csproj" />
+    <ProjectReference Include="..\AxiomSharp.Statistics\AxiomSharp.Statistics.csproj" />
+    <ProjectReference Include="..\AxiomSharp.AdvancedFunctions\AxiomSharp.AdvancedFunctions.csproj" />
+  </ItemGroup>
+
+</Project>

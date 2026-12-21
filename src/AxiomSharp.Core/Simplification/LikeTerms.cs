@@ -1,0 +1,248 @@
+#nullable enable
+
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
+
+namespace AxiomSharp.Core.Simplification;
+
+/// <summary>
+/// Normal-form construction used by <see cref="Expression.Simplify"/>: sums are reduced to distinct monomials with one
+/// rational coefficient each ($x + x = 2x$, $3x - x = 2x$), products collect their numeric factors and merge equal
+/// bases into powers ($x \cdot x = x^2$, $2x \cdot 3x = 6x^2$). Subexpressions are treated as opaque factors.
+/// </summary>
+internal static class LikeTerms
+{
+    private sealed class Factor(Expression @base, Rational exponent)
+    {
+        public Expression Base = @base;
+        public Rational Exponent = exponent;
+        public string? Key;
+    }
+
+    // ---- products -------------------------------------------------------------------------------
+
+    private static void Collect(Expression e, Rational power, ref Rational coef, List<Factor> factors)
+    {
+        switch (e)
+        {
+            case ConstantExpression c when power.IsOne:
+                coef *= c.Value;
+                return;
+            case ConstantExpression c when power.IsInteger && !c.Value.IsZero && power.Numerator >= -64 && power.Numerator <= 64:
+                coef *= Rational.Power(c.Value, (int)power.Numerator);
+                return;
+            case NegateExpression n when power.IsOne:
+                coef = -coef;
+                Collect(n.Operand, power, ref coef, factors);
+                return;
+            case MultiplyExpression m when power.IsInteger:
+                Collect(m.Left, power, ref coef, factors);
+                Collect(m.Right, power, ref coef, factors);
+                return;
+            case DivideExpression { Right: ConstantExpression d } dv when power.IsOne && !d.Value.IsZero:
+                coef /= d.Value;
+                Collect(dv.Left, power, ref coef, factors);
+                return;
+            case PowerExpression { Exponent: ConstantExpression q } p when power.IsInteger && p.Base is not ConstantExpression:
+                Collect(p.Base, power * q.Value, ref coef, factors);
+                return;
+            default:
+                var existing = factors.Find(f => f.Base.Equals(e));
+                if (existing is not null) existing.Exponent += power;
+                else factors.Add(new Factor(e, power));
+                return;
+        }
+    }
+
+    private static (Rational Coef, Expression? Monomial) Split(Expression e)
+    {
+        var coef = Rational.One;
+        var factors = new List<Factor>();
+        Collect(e, Rational.One, ref coef, factors);
+        factors.RemoveAll(f => f.Exponent.IsZero);
+        if (factors.Count == 0) return (coef, null);
+        // Sort by the printed base; each key is formatted once instead of twice per comparison
+        // (same comparison results, so the same order as before).
+        if (factors.Count > 1)
+        {
+            foreach (var f in factors) f.Key = f.Base.ToString("G", null);
+            factors.Sort(static (a, b) => string.CompareOrdinal(a.Key, b.Key));
+        }
+        Expression? product = null;
+        foreach (var f in factors)
+        {
+            // a power of a numeric root folds: √2·√2 = 2, √2·√2·√2 = 2√2
+            if (!f.Exponent.IsOne && f.Exponent.IsInteger && f.Base is PowerExpression { Base: ConstantExpression, Exponent: ConstantExpression }
+                && new PowerExpression(f.Base, new ConstantExpression(f.Exponent)).Simplify() is var folded && !folded.Equals(new PowerExpression(f.Base, new ConstantExpression(f.Exponent))))
+            {
+                if (folded is ConstantExpression k)
+                {
+                    coef *= k.Value;
+                    continue;
+                }
+                if (folded is MultiplyExpression { Left: ConstantExpression fk } fm)
+                {
+                    coef *= fk.Value;
+                    folded = fm.Right;
+                }
+                product = product is null ? folded : new MultiplyExpression(product, folded);
+                continue;
+            }
+            Expression term = f.Exponent.IsOne ? f.Base : new PowerExpression(f.Base, new ConstantExpression(f.Exponent));
+            product = product is null ? term : new MultiplyExpression(product, term);
+        }
+        return (coef, product);
+    }
+
+    private static Expression Term(Rational coef, Expression? monomial)
+    {
+        if (monomial is null) return new ConstantExpression(coef);
+        if (coef.IsOne) return monomial;
+        if (coef == Rational.NegativeOne) return new NegateExpression(monomial);
+        return new MultiplyExpression(new ConstantExpression(coef), monomial);
+    }
+
+    /// <summary>Normal form of a product-like expression (Multiply, Divide by a constant, Power of products).</summary>
+    public static Expression SimplifyProduct(Expression e)
+    {
+        var (coef, mono) = Split(e);
+        if (coef.IsZero) return new ConstantExpression(Rational.Zero);
+        return Term(coef, mono);
+    }
+
+    // ---- sums -----------------------------------------------------------------------------------
+
+    private static void CollectTerms(Expression e, int sign, List<(Rational Coef, Expression Mono)> terms, ref Rational constant)
+    {
+        switch (e)
+        {
+            case AddExpression a:
+                CollectTerms(a.Left, sign, terms, ref constant);
+                CollectTerms(a.Right, sign, terms, ref constant);
+                return;
+            case SubtractExpression s:
+                CollectTerms(s.Left, sign, terms, ref constant);
+                CollectTerms(s.Right, -sign, terms, ref constant);
+                return;
+            case NegateExpression n:
+                CollectTerms(n.Operand, -sign, terms, ref constant);
+                return;
+        }
+
+        var (coef, mono) = Split(e);
+        coef = sign > 0 ? coef : -coef;
+        if (mono is null) { constant += coef; return; }
+        int i = terms.FindIndex(t => t.Mono.Equals(mono));
+        if (i >= 0) terms[i] = (terms[i].Coef + coef, mono);
+        else terms.Add((coef, mono));
+    }
+
+    /// <summary>Collects like terms of a sum or difference.</summary>
+    public static Expression SimplifySum(Expression e)
+    {
+        var terms = new List<(Rational Coef, Expression Mono)>();
+        var constant = Rational.Zero;
+        CollectTerms(e, 1, terms, ref constant);
+        Pythagoras(terms, ref constant);
+
+        Expression? result = null;
+        void Append(Rational coef, Expression? mono)
+        {
+            if (coef.IsZero) return;
+            if (result is null) { result = Term(coef, mono); return; }
+            result = coef < Rational.Zero
+                ? new SubtractExpression(result, Term(-coef, mono))
+                : new AddExpression(result, Term(coef, mono));
+        }
+
+        foreach (var (c, m) in terms) Append(c, m);
+        Append(constant, null);
+        return result ?? new ConstantExpression(Rational.Zero);
+    }
+
+    // ---- sin² + cos² = 1 -------------------------------------------------------------------------
+
+    /// <summary>Splits a monomial into a square $\sin^2 u$ (or $\cos^2 u$) and the remaining factors.</summary>
+    private static bool SquareOf(Expression mono, string name, out Expression argument, out Expression? rest)
+    {
+        var factors = new List<Expression>();
+        void Flatten(Expression m) { if (m is MultiplyExpression mm) { Flatten(mm.Left); Flatten(mm.Right); } else factors.Add(m); }
+        Flatten(mono);
+        for (int i = 0; i < factors.Count; i++)
+        {
+            if (factors[i] is PowerExpression { Base: FunctionExpression f, Exponent: ConstantExpression { Value: var q } } && f.FunctionName == name && q == 2)
+            {
+                argument = f.Argument;
+                rest = null;
+                for (int j = 0; j < factors.Count; j++)
+                    if (j != i) rest = rest is null ? factors[j] : new MultiplyExpression(rest, factors[j]);
+                return true;
+            }
+        }
+        argument = mono;
+        rest = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Applies $\sin^2 u + \cos^2 u = 1$: $a\,r\sin^2 u + a\,r\cos^2 u$ becomes $a\,r$, and $k - k\sin^2 u$ becomes $k\cos^2 u$
+    /// (and $k - k\cos^2 u$ becomes $k\sin^2 u$).
+    /// </summary>
+    private static void Pythagoras(List<(Rational Coef, Expression Mono)> terms, ref Rational constant)
+    {
+        if (terms.Count == 0) return;
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            for (int i = 0; i < terms.Count && !changed; i++)
+            {
+                var (a, mono) = terms[i];
+                if (!SquareOf(mono, "sin", out var u, out var rest)) continue;
+                var cosSquare = new PowerExpression(new FunctionExpression("cos", u), new ConstantExpression(2));
+                var partner = Split(rest is null ? cosSquare : new MultiplyExpression(rest, cosSquare)).Monomial;
+                int j = terms.FindIndex(t => t.Mono.Equals(partner));
+                if (j < 0 || terms[j].Coef != a) continue;
+                terms.RemoveAt(Math.Max(i, j));
+                terms.RemoveAt(Math.Min(i, j));
+                if (rest is null) constant += a;
+                else
+                {
+                    var (c, m) = Split(rest);
+                    c *= a;
+                    if (m is null) constant += c;
+                    else
+                    {
+                        int k = terms.FindIndex(t => t.Mono.Equals(m));
+                        if (k >= 0) terms[k] = (terms[k].Coef + c, m);
+                        else terms.Add((c, m));
+                    }
+                }
+                changed = true;
+            }
+        }
+        // k - k sin² u = k cos² u, k - k cos² u = k sin² u
+        if (constant.IsZero) return;
+        for (int i = 0; i < terms.Count; i++)
+        {
+            if (terms[i].Coef != -constant) continue;
+            string? other = SquareOf(terms[i].Mono, "sin", out var u, out var rest) ? "cos"
+                : SquareOf(terms[i].Mono, "cos", out u, out rest) ? "sin" : null;
+            if (other is null || rest is not null) continue;
+            terms[i] = (constant, new PowerExpression(new FunctionExpression(other, u), new ConstantExpression(2)));
+            constant = Rational.Zero;
+            return;
+        }
+    }
+
+    /// <summary>Exact value of <c>b^e</c> for constants when it is rational (perfect powers), otherwise <c>null</c>.</summary>
+    public static Rational? ExactPower(Rational b, Rational e)
+    {
+        if (e.IsInteger || b < Rational.Zero || b.IsZero) return null;
+        if (e.Numerator > 64 || e.Numerator < -64 || e.Denominator > 64) return null;
+        int p = (int)e.Numerator, q = (int)e.Denominator;
+        var r = RationalMath.Root(b, q, 30);
+        if (Rational.Power(r, q) != b) return null;
+        return Rational.Power(r, p);
+    }
+}

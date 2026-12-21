@@ -1,0 +1,982 @@
+# Feature Index
+
+Every algorithm, method family, solver, transform, decomposition, distribution, test and number type in
+AxiomSharp, one row each, grouped by module. Each row links to the section of the module page that explains the
+mathematics and shows a tested sample, and names the main C# type or method. Use the browser search (Ctrl+F) or
+the site search to find a method by its usual name. Coverage by topic area is on [Mathematical Scope](scope.md).
+
+
+## Core
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Factories of all modules on `Expression` | `Expression.FiniteSet(1, 2)`, `Expression.Matrix([[1, 2], [3, 4]])`, `Expression.ForAll(x, p)`, `Expression.Erf(x)` as C# 14 static extensions | [Core](../modules/core.md#expressions) · `ExpressionSets`, `ExpressionLogic`, `ExpressionMatrices`, `ExpressionSpecialFunctions` |
+| Arbitrary-precision integer (adaptive 64-bit / BigInteger) | Unbounded integer that stays in 64 bits while it fits and never overflows | [Integer](../modules/core.md#integer-grows-on-demand) · `Integer` |
+| Rational over any integer type (checked overflow) | Exact fractions over int, long, Integer etc. with overflow checks | [Rational family](../modules/core.md#rationalt-and-rationaltnum-tden) · `Rational<T>`, `Rational<TNum, TDen>` |
+| Generic exact algorithms (gcd, lcm, power by squaring, dot product) | BCL generic-math kernels for any number type | [Generic exact algorithms](../modules/core.md#generic-exact-algorithms) · `IntegerMath` |
+| Ring / field / Euclidean-domain witnesses (approximate field) | Static-abstract structure descriptors so algorithms specialise per number type | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `IFieldOps<T>`, `IRingOps<T>` |
+| Extended Euclidean algorithm, Bezout coefficients | gcd with Bezout coefficients for any Euclidean domain | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `Euclid.ExtendedGcd` |
+| Modular inverse and modular exponentiation | Inverse mod m and fast modular power | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `Euclid.ModInverse`, `Euclid.ModPow` |
+| Prime field GF(p) (finite field, Galois field) | Compile-time prime modulus field with allocation-free arithmetic | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `GF<P>` |
+| Exact rational arithmetic (BigInteger fractions) | Normal-form fractions with exact comparison and hashing | [Definition and normal form](../modules/core.md#definition-and-normal-form) · `Rational` |
+| Continued-fraction approximation of doubles | Converts a double to a nearby fraction within a tolerance | [Definition and normal form](../modules/core.md#definition-and-normal-form) · `Rational.FromDouble` |
+| Fraction shorthand and parsing | Writing rationals as `1.Over(2)`, `Parse("-3/4")`, constructors | [Writing rationals](../modules/core.md#writing-rationals) · `Over`, `Rational.Parse` |
+| Rational arithmetic with gcd cross-cancelling | Add, multiply, divide, power with negative exponents, reciprocal, remainder | [Arithmetic](../modules/core.md#arithmetic) · `Rational.Pow`, `Reciprocal` |
+| Generic math over rationals (`INumber<T>`) | Generic algorithms run exactly on rationals | [Generic math](../modules/core.md#generic-math) · `INumber<Rational>` |
+| Floor, ceiling, truncation, rounding modes | Integer rounding of fractions with banker's/half-away tie rules | [Floor, ceiling, rounding](../modules/core.md#floor-ceiling-rounding) · `Rational.Round` |
+| Mixed-number and decimal-expansion formatting | Formats fractions as a/b, decimal, scientific, mixed number | [Floor, ceiling, rounding](../modules/core.md#floor-ceiling-rounding) · `ToString("M")` |
+| Zero-initialised struct is a valid zero | `default(Rational)` equals 0/1 | [default(Rational) is zero](../modules/core.md#defaultrational-is-zero) · `Rational` |
+| Arbitrary-precision elementary functions | Exact-or-digits-accurate ln, exp, sin, atan2, sqrt, pi on rationals | [Transcendental functions](../modules/core.md#transcendental-functions) · `RationalMath` |
+| Computable real numbers (exact surds, lazy pi and e) | Real numbers stored exactly or refinable to any precision | [Real numbers](../modules/core.md#real-numbers) · `Real` |
+| Exact surd arithmetic (nested radicals denesting) | Exact sums of square roots with exact equality | [Real numbers](../modules/core.md#real-numbers) · `Real` |
+| Real comparison by interval refinement | Compares computable reals, reports undecided cases | [Digits and comparison](../modules/core.md#digits-and-comparison) · `Real.TryCompare` |
+| Proven equality of algebraic numbers | Decides equality of nested radicals and of cosines of rational angles by a separation bound | [Digits and comparison](../modules/core.md#digits-and-comparison) · `Real.==, TryCompare, TryGetRational` |
+| Numeric tower Z to Q to R (generic math) | Implicit lossless conversions and BCL math interfaces on `Real` | [Generic math and the tower](../modules/core.md#generic-math-and-the-tower) · `Real` |
+| Exact decision of closed expressions | Evaluates variable-free expressions exactly (is sqrt2*sqrt2 = 2) | [From expressions](../modules/core.md#from-expressions) · `Expression.ToReal` |
+| Exact complex numbers (Gaussian rationals) | Complex arithmetic with rational parts, conjugate, polar form, exp, log, trig | [Complex numbers](../modules/core.md#complex-numbers) · `ComplexOf<Rational>` |
+| Generic complex numbers over any field | Exact complex type over Rational or Real with matrix support | [Generic complex numbers](../modules/core.md#complex-numbers) · `ComplexOf<T>` |
+| Roots, roots of unity and functions of complex numbers | All n-th roots, exp, log, power, trigonometric and hyperbolic functions and their inverses, exact over `Real` | [Complex numbers](../modules/core.md#complex-numbers) · `ComplexOf<Real>.RootsOfUnity`, `z.Roots(n)` |
+| Number fields Q[x]/(f) (algebraic extension fields) | Exact arithmetic in a field generated by an irreducible polynomial | [Number fields and cyclotomic numbers](../modules/core.md#number-fields-and-cyclotomic-numbers) · `NumberField`, `NumberFieldElement` |
+| Cyclotomic numbers (exact roots of unity, Gauss sums) | Exact cos/sin of rational multiples of pi and DFT coefficients | [Number fields and cyclotomic numbers](../modules/core.md#number-fields-and-cyclotomic-numbers) · `CyclotomicNumber.CosPi` |
+| Fixed-point decimals (money arithmetic) | Scaled-integer decimals of 32, 64 and 128 bits with truncating multiply | [Fixed-point numbers](../modules/core.md#fixed-point-numbers) · `FixedPoint32`, `FixedPoint64`, `FixedPoint128` |
+| Immutable expression trees | Symbolic expression nodes with operators, evaluation, LaTeX | [Expressions](../modules/core.md#expressions) · `Expression`, `Fn` |
+| Variables named by their declaration (source generator) | `var x = Var.New()` names the variable "x" at compile time (C# interceptor) | [Variables know their name](symbols.md#variables-know-their-name) · `Var.New`, `SymbolScope.Variable` |
+| Ambient symbol scopes (declare, reuse, shadow) | `using var s = SymbolScope.Begin()`; `Var.Get("x")` is the scope's x, nested scopes shadow; `SymbolScope.Global` is the lazy root | [Scopes](symbols.md#scopes-declare-reuse-shadow) · `SymbolScope.Begin`, `GetOrAdd` |
+| Equal names stay apart | Solvers, limits, transforms and integrals treat two symbols called `x` as two symbols; stand-ins keep domain and guards | [Equal names in algorithms](symbols.md#equal-names-in-algorithms) · `SymbolIsolation.Distinct` |
+| Assumptions in algebra and calculus | Roots, logarithms, integrals, limits and scale factors use domains and guards: $\int dx/x = \ln x$ for $x > 0$ | [Integrals and limits](domains.md#consequences-for-integrals-and-limits) · `Assumptions.Refine`, `Limits` |
+| Indexed families with symbolic indices | `a[i]` is $a_i$ and becomes the member `a[3]` when `i = 3` is substituted | [Symbols](symbols.md#structured-names-latex-typst-and-mathml) · `SymbolScope.Indexed`, `IndexedExpression` |
+| Typst output | Every expression and every type with `ToLatex()` also as Typst math | [LaTeX, Typst and MathML](../modules/core.md#latex-typst-and-mathml) · `ToTypst`, `IMathFormattable` |
+| MathML output | Presentation MathML (inline or block) for expressions, module types and worked solutions | [LaTeX, Typst and MathML](../modules/core.md#latex-typst-and-mathml) · `ToMathMl`, `Derivation.ToMathMl` |
+| Reading typed text | `Expression.Parse("x^2 sin x")`: juxtaposition, function names without parentheses, exact decimals, error positions | [Reading typed text](../modules/core.md#reading-typed-text) · `Expression.Parse`, `TryParse` |
+| LaTeX reader | Parses the library's LaTeX into a format-neutral notation tree | [LaTeX, Typst and MathML](../modules/core.md#latex-typst-and-mathml) · `LatexReader`, `MathNode` |
+| Typst reader | Parses Typst math (fractions, scripts, matrices, cases, symbol names) into the notation tree, e.g. Typst → LaTeX | [LaTeX, Typst and MathML](../modules/core.md#latex-typst-and-mathml) · `TypstReader`, `MathNode` |
+| Collect like terms / combine like factors | Normal-form simplification of sums and products | [Simplification and expansion](../modules/core.md#simplification-and-expansion) · `Expression.Simplify` |
+| Expansion (binomial theorem) | Distributes products over sums and expands small binomial powers | [Simplification and expansion](../modules/core.md#simplification-and-expansion) · `Expression.Expand` |
+| Rational function cancellation (polynomial gcd) | Cancels common factors of polynomial quotients, univariate and multivariate | [Simplification and expansion](../modules/core.md#simplification-and-expansion) · `Expression.Simplify` |
+| Multivariate polynomial gcd (pseudo-remainder sequence, Gauss lemma) | Recursive content/primitive-part gcd | [Simplification and expansion](../modules/core.md#simplification-and-expansion) · `Expression.Simplify` |
+| Visitor and rewriter | Traverse or transform expression trees preserving shared subtrees | [Visitors and rewriters](../modules/core.md#visitors-and-rewriters) · `ExpressionVisitor<T>`, `ExpressionRewriter` |
+| Rule-based simplification / pattern matching | Prioritised rewrite rules with a step trace | [Rule-based simplification](../modules/core.md#rule-based-simplification) · `SimplificationEngine`, `Pattern` |
+| Linear and quadratic equation solving | Closed-form roots with discriminant analysis, complex roots | [Equation solving](../modules/core.md#equation-solving) · `EquationSolver.Solve` |
+| Cardano's formula and trigonometric method (cubic) | Exact roots of cubics including casus irreducibilis | [Equation solving](../modules/core.md#equation-solving) · `EquationSolver.Solve` |
+| Ferrari's method (quartic, biquadratic) | Exact roots of quartic equations via resolvent cubic | [Equation solving](../modules/core.md#equation-solving) · `EquationSolver.Solve` |
+| Rational root theorem | Finds and removes rational roots of integer polynomials | [Equation solving](../modules/core.md#equation-solving) · `EquationSolver.Solve` |
+| RootOf for quintics and higher (Abel-Ruffini) | Exact algebraic root objects with isolating disks and number-field arithmetic | [Equation solving](../modules/core.md#equation-solving) · `RootOfExpression` |
+| Sums over the roots of a polynomial | Exact closed form of integrals and inverse transforms without simple roots, for example $\int dx/(x^4+x+1)$ | [Integration](../modules/calculus.md#integration) · `RootSumExpression` |
+| Linear systems by Gauss-Jordan elimination | Exact solution of linear systems | [Equation solving](../modules/core.md#equation-solving) · `EquationSolver.SolveSystem` |
+| Substitution solving of trig, exponential, log equations | Solves F(g(x)) polynomials in F then inverts F, with periodic solution families | [Equation solving](../modules/core.md#equation-solving) · `TrigonometricSolutionMethod`, `ExponentialSolutionMethod` |
+| Common solver with automatic choice of the method | Equations, systems and conditions in one call; tells whether all solutions were found | [Solving problems](solving.md) · `Solver.Solve`, `Problem` |
+| Global optima of one-variable extremum problems | Eliminates side conditions, compares stationary points, end points and limits | [Largest and smallest values](solving.md#largest-and-smallest-values) · `Solver.Minimize`, `Solver.Maximize` |
+| Systems of linear Diophantine equations | All integer solutions by unimodular elimination, finite lists under bounds | [Integer unknowns](solving.md#integer-unknowns) · `Solver.Solve` |
+| Pluggable solution methods | Linear, quadratic, polynomial, exponential, logarithmic, trigonometric strategies | [Equation solving](../modules/core.md#equation-solving) · `LinearSolutionMethod`, `PolynomialSolutionMethod` |
+| Mixed transcendental equations (monotonicity proof, secant method) | Inspection of small roots, uniqueness by interval-arithmetic derivative bounds, secant fallback | [Mixed transcendental equations](../modules/core.md#mixed-transcendental-equations) · `EquationSolver.Solve` |
+| Square-free decomposition (Yun's algorithm) | Splits a polynomial into square-free coprime factors by multiplicity | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots` |
+| Polynomial factorisation over Q (irreducibility test) | Exact factorisation using root-product integrality and Gauss's lemma | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots.Factor` |
+| Weierstrass / Durand-Kerner root iteration with Gerschgorin bounds | All complex roots of a polynomial with guaranteed error bounds | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots`, `PolynomialRoot.ErrorBound` |
+| Sturm sequence real-root counting | Counts and isolates real roots | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots` |
+| Exact algebraic numbers in Q(sqrt d, i) | Exact field elements for roots of biquadratic-type quartics | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `AlgebraicNumber` |
+| Certified real roots | All real roots of a function with a proof that none is missing (interval Newton method), with multiplicities and closed forms | [Certified real roots](../modules/core.md#certified-real-roots) · `CertifiedRoots.Find` |
+| Certified solutions of systems | All solutions of a square nonlinear system in a box with a proof (Krawczyk test); proved complete lists of critical points | [Certified real roots](../modules/core.md#certified-real-roots) · `CertifiedSystems.Find` |
+| Inequality solving (<, <=, >, >=, !=) | Solves one-variable inequalities and systems to exact interval sets | [Inequalities](../modules/core.md#inequalities) · `InequalitySolver.Solve` |
+| Interval sets and interval arithmetic of unions | Union, intersection, complement, difference on exact real intervals | [Interval sets](../modules/core.md#interval-sets) · `IntervalSet`, `RealInterval` |
+| Sign chart (sign table) for polynomial and rational inequalities | Critical points, Sturm isolation, exact test-point signs | [Polynomial and rational inequalities](../modules/core.md#polynomial-and-rational-inequalities-the-sign-chart) · `InequalitySolver` |
+| Absolute-value inequalities | Case split on the sign of the argument | [Absolute values](../modules/core.md#absolute-values) · `InequalitySolver` |
+| Square-root inequalities | Domain and squaring case analysis | [Square roots](../modules/core.md#square-roots) · `InequalitySolver` |
+| Inequalities with sin, exp, ln and other functions | Sign chart between certified roots, poles and ends of the domain | [Other functions](../modules/core.md#other-functions) · `InequalitySolver` |
+| Worked solution steps | Step list with rules and LaTeX sign chart | [Exactness and steps](../modules/core.md#exactness-and-steps) · `Steps.Capture` |
+| Domains (intervals, unions, balls, boxes) | Admissible value sets with membership and intersection | [Domains](../modules/core.md#domains) · `Domain`, `SphericalDomain`, `RectangularDomain` |
+| Domain-aware evaluation | Checks variable domains and partial-function arguments | [Domains](../modules/core.md#domains) · `DomainAwareEvaluator` |
+| Exact versus approximate overview | Which operations are exact and which are approximate | [Exact vs. approximate](../modules/core.md#exact-vs-approximate) · `EvaluationContext.Digits` |
+| Lazy power series (PowerSeries<T>) | Memoised formal power series with Cauchy product, reciprocal, exp, log, sqrt and recursive definitions | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `PowerSeries<T>`, `LazySequence<T>`, `PowerSeries.Fix` |
+| Retraction down the number tower | One TryRetract/Retract pattern from expressions, algebraic numbers, polynomials and quantities to smaller types | [Coercion and retraction](../modules/core.md#coercion-and-retraction) · `TryRetract`, `Retract` |
+## NumberSystems.Conversion
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Positional (polyadic) number systems, bases 2-36 | Digits in any base with optional fraction and sign | [Definition](../modules/number-systems-conversion.md#definition) · `PolyadicNumber` |
+| Radix conversion by repeated division and multiplication | Integer part by division, fraction by multiplication, with rounding | [Converting from base 10](../modules/number-systems-conversion.md#converting-from-base-10) · `PolyadicNumber.FromDecimal` |
+| Binary, octal, hexadecimal conversion | Shortcuts for bases 2, 8, 16 | [Converting from base 10](../modules/number-systems-conversion.md#converting-from-base-10) · `PolyadicNumber.Binary`, `Hexadecimal` |
+| Parsing digit strings in any base | Parses text with 0-9 and A-Z digits | [Parsing and changing the base](../modules/number-systems-conversion.md#parsing-and-changing-the-base) · `PolyadicNumber.Parse` |
+| Base change (terminating fractions) | Exact base change, rounding for non-terminating expansions | [Parsing and changing the base](../modules/number-systems-conversion.md#parsing-and-changing-the-base) · `ToBase`, `NumberSystemConverter.Convert` |
+| Round-trip conversion check | Validates n to b1 to b2 to base 10 | [Parsing and changing the base](../modules/number-systems-conversion.md#parsing-and-changing-the-base) · `NumberSystemConverter.ValidateRoundtrip` |
+| Binary coded decimal (BCD) | Decimal digits as 4-bit groups with sign and scale | [Binary coded decimal](../modules/number-systems-conversion.md#binary-coded-decimal) · `BCDNumber` |
+| Packed decimal format | Digit nibbles followed by a sign nibble | [Binary coded decimal](../modules/number-systems-conversion.md#binary-coded-decimal) · `BCDNumber.ToPackedString` |
+| Roman numerals (with vinculum bar) | Roman numeral writing and parsing up to 3,999,999 | [Roman numerals](../modules/number-systems-conversion.md#roman-numerals) · `RomanNumeral` |
+| IEEE 754 binary floating-point formats (half, single, double, bfloat16) | Sign/exponent/fraction format description with epsilon and unit roundoff | [Floating-point machine numbers](../modules/number-systems-conversion.md#floating-point-machine-numbers) · `FloatFormat` |
+| Correctly rounded floating-point arithmetic | Exact result rounded once; add, subtract, multiply, divide, sqrt | [Floating-point machine numbers](../modules/number-systems-conversion.md#floating-point-machine-numbers) · `MachineNumber` |
+| IEEE rounding modes | Nearest-even, nearest-away, toward zero, positive, negative | [Floating-point machine numbers](../modules/number-systems-conversion.md#floating-point-machine-numbers) · `RoundingMode` |
+| Fused multiply-add (FMA) | Single rounding of a*b+c | [Floating-point machine numbers](../modules/number-systems-conversion.md#floating-point-machine-numbers) · `MachineNumber.FusedMultiplyAdd` |
+| Subnormal numbers, signed zeros, infinities, NaN | Special-value rules of IEEE 754 | [Floating-point machine numbers](../modules/number-systems-conversion.md#floating-point-machine-numbers) · `MachineNumber` |
+| IEEE remainder, round to integral, convert to integer | Exact remainder and rounding to integers | [Floating-point machine numbers](../modules/number-systems-conversion.md#floating-point-machine-numbers) · `Remainder`, `RoundToIntegral`, `ConvertToInteger` |
+| Decimal floating-point (decimal32/64/128) | Coefficient and quantum exponent formats with cohorts | [Values, precision and exponent range](../modules/number-systems-conversion.md#values-precision-and-exponent-range) · `DecimalFloatFormat`, `DecimalMachineNumber` |
+| Preferred exponent rule, quantize | Exact results keep the preferred cohort member; round to a given exponent | [Rounding and the preferred exponent](../modules/number-systems-conversion.md#rounding-and-the-preferred-exponent) · `DecimalMachineNumber.Quantize` |
+| Decimal rounding and arithmetic | Correct rounding of add, multiply, divide, sqrt, FMA in decimal | [Rounding and the preferred exponent](../modules/number-systems-conversion.md#rounding-and-the-preferred-exponent) · `DecimalMachineNumber.Round` |
+| Binary-decimal conversion | Correctly rounded conversion between binary and decimal formats | [Conversions between binary and decimal](../modules/number-systems-conversion.md#conversions-between-binary-and-decimal) · `FromMachineNumber`, `ToMachineNumber` |
+| BID encoding (binary integer decimal) | Bit-level encoding of decimal floats | [Encodings](../modules/number-systems-conversion.md#encodings) · `ToBid`, `FromBid` |
+| DPD encoding (densely packed decimal, declets) | Bit-level encoding with 10-bit declets | [Encodings](../modules/number-systems-conversion.md#encodings) · `ToDpd`, `FromDpd` |
+| Exact versus lossy conversions | Which conversions are exact | [Exact vs. approximate](../modules/number-systems-conversion.md#exact-vs-approximate) · `ToRational` |
+
+## Logic
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Propositional formulas and connectives | Not, and, or, xor, implies, iff, nand, nor with operators and parsing | [Propositional expressions](../modules/logic.md#propositional-expressions) · `BooleanExpression` |
+| Formula parser (text syntax) | Parses ASCII and Unicode logic notation | [Propositional expressions](../modules/logic.md#propositional-expressions) · `BooleanParser.TryParse` |
+| Truth tables | Enumerates all assignments with subexpression values | [Propositional expressions](../modules/logic.md#propositional-expressions) · `BooleanAlgebra.GenerateTruthTable` |
+| Tautology, contradiction, satisfiability, equivalence check | Decided by the SAT solver, without a truth table | [Laws, tautologies and equivalence](../modules/logic.md#laws-tautologies-and-equivalence) · `BooleanAlgebra.IsTautology`, `IsSatisfiable` |
+| SAT solver (conflict-driven clause learning) | Satisfiability of large formulas and clause sets, models, assumptions | [Satisfiability of large formulas](../modules/logic.md#satisfiability-of-large-formulas) · `SatSolver` |
+| De Morgan, distributive, absorption laws | Boolean algebra laws verified by truth table | [Laws, tautologies and equivalence](../modules/logic.md#laws-tautologies-and-equivalence) · `BooleanAlgebra` |
+| Model enumeration (all satisfying assignments) | Lists every model of a small formula | [Laws, tautologies and equivalence](../modules/logic.md#laws-tautologies-and-equivalence) · `PropositionalLogic.FindSatisfyingAssignments` |
+| Boolean simplification (absorption, idempotence, complement) | Bottom-up identities, also inside quantifier bodies | [Simplification and rewriting](../modules/logic.md#simplification-and-rewriting) · `BooleanExpression.Simplify` |
+| Rewriting with algebraic laws | Local laws plus De Morgan | [Simplification and rewriting](../modules/logic.md#simplification-and-rewriting) · `BooleanAlgebra.ApplyAlgebraicLaws` |
+| Canonical DNF / CNF (minterms, maxterms) | Normal forms read off the truth table | [Normal forms](../modules/logic.md#normal-forms) · `BooleanAlgebra.ToDNF`, `ToCNF` |
+| Negation normal form, DNF/CNF by rewriting | Step-reporting normal-form derivation | [Normal forms by rewriting](../modules/logic.md#normal-forms-by-rewriting) · `BooleanNormalForms.ToNegationNormalForm` |
+| Quine-McCluskey minimisation (Petrick's method, prime implicants) | Minimal sum of products or product of sums with don't-cares | [Minimal forms: Quine-McCluskey](../modules/logic.md#minimal-forms-quinemccluskey) · `QuineMcCluskey.MinimalDNF` |
+| Karnaugh maps (K-map, Gray code) | 1 to 6 variable maps with groups, all minimal forms and SVG output | [Karnaugh maps](../modules/logic.md#karnaugh-maps) · `KarnaughMap` |
+| Functional completeness (Sheffer stroke, Nicod function) | NAND/NOR as complete bases | [Functional completeness](../modules/logic.md#functional-completeness) · `Nand`, `Nor` |
+| Predicate logic, quantifiers (forall, exists, bounded) | First-order formulas with predicates, function terms, equality | [Predicate logic](../modules/logic.md#predicate-logic) · `PredicateExpression`, `FunctionTerm` |
+| Finite-structure semantics (model checking) | Evaluates formulas over finite interpretations; lists satisfying assignments | [Semantics in a finite structure](../modules/logic.md#semantics-in-a-finite-structure) · `Interpretation<T>`, `QuantifierEvaluator` |
+| Free variables and capture-avoiding substitution | Free-variable analysis and substitution with renaming | [Variables, substitution and normal forms](../modules/logic.md#variables-substitution-and-normal-forms) · `PredicateLogic.Substitute` |
+| Prenex normal form | Pulls quantifiers to the front, optionally miniscoped | [Variables, substitution and normal forms](../modules/logic.md#variables-substitution-and-normal-forms) · `PredicateLogic.ToPrenexNormalForm` |
+| Miniscoping | Pushes quantifiers inward | [Variables, substitution and normal forms](../modules/logic.md#variables-substitution-and-normal-forms) · `PredicateLogic.Miniscope` |
+| Skolemisation | Replaces existentials by Skolem functions (equisatisfiable) | [Variables, substitution and normal forms](../modules/logic.md#variables-substitution-and-normal-forms) · `PredicateLogic.Skolemize` |
+| Clause form conversion | Skolemised CNF as clauses | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `Resolution.ToClauses` |
+| Robinson unification (most general unifier, occurs check) | Computes mgu of terms | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `Resolution.Unify` |
+| Resolution theorem prover (given-clause loop, factoring, subsumption) | Refutation-complete first-order proof search | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `Resolution.Prove`, `IsValid`, `Refute` |
+| Paramodulation, demodulation, Knuth-Bendix ordering (equational reasoning) | Built-in equality handling for the prover | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `EqualityHandling.Paramodulation` |
+| Equality axiom encoding | Alternative equality handling by axioms | [Resolution: validity in all structures](../modules/logic.md#resolution-validity-in-all-structures) · `EqualityHandling.Axioms` |
+## Sets
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Symbolic set expressions | Finite, empty, universal, set-builder, union, intersection, difference, complement, power set, Cartesian product | [Set operations](../modules/sets.md#set-operations) · `SetExpression` |
+| Symmetric difference | Elements in exactly one of two sets | [Set operations](../modules/sets.md#set-operations) · `SymmetricDifference` |
+| Power set | All subsets of a set (with size limits) | [Set operations](../modules/sets.md#set-operations) · `PowerSet`, `SetAlgebra.EnumeratePowerSet` |
+| Cartesian product | Ordered pairs of two sets | [Set operations](../modules/sets.md#set-operations) · `CartesianProduct` |
+| Cardinality by inclusion-exclusion | Exact set sizes via counting rules | [Set operations](../modules/sets.md#set-operations) · `SetExpression.Evaluate` |
+| Membership and subset decision | Structural decision of membership and inclusion | [Set operations](../modules/sets.md#set-operations) · `SetRewriter.TryContains`, `TrySubset` |
+| Set simplification (identity, absorption, complement laws) | Bottom-up rewrite with step reporting | [Simplification and normalization](../modules/sets.md#simplification-and-normalization) · `SetRewriter`, `SetExpression.Simplify` |
+| Set normalisation (distributive laws, De Morgan) | Canonical form to a fixed point with selectable aggressiveness | [Simplification and normalization](../modules/sets.md#simplification-and-normalization) · `SetNormalizationEngine.Normalize` |
+| Normalised equivalence and analysis | Equality after normalisation, complexity reports | [Simplification and normalization](../modules/sets.md#simplification-and-normalization) · `SetNormalizationUtilities.AreNormalizedEquivalent`, `SetExpressionAnalyzer` |
+| Set rewrite rule catalogue | 27 rules for the core simplification engine | [SetSimplificationRules status](../modules/sets.md#setsimplificationrules-status) · `SetSimplificationRules.GetAllRules` |
+| Set algebra laws verification | Commutative, associative, distributive, De Morgan, absorption checks on concrete sets | [Laws on concrete sets](../modules/sets.md#laws-on-concrete-sets) · `SetAlgebra.Verify*Law` |
+| Binary relation properties (equivalence, order relation) | Tests reflexive, symmetric, antisymmetric, transitive | [Relations](../modules/sets.md#relations) · `RelationAlgebra` |
+| Interval arithmetic on sets (exact rational intervals) | Open, closed, half-open intervals with union, intersection, difference | [Intervals](../modules/sets.md#intervals) · `IntervalAlgebra.Interval` |
+| Fuzzy sets (Zadeh operations) | Membership degrees, max/min union and intersection, complement, support, height, cardinality | [Fuzzy sets](../modules/sets.md#fuzzy-sets) · `FuzzySet<T>` |
+| T-norms and t-conorms (Lukasiewicz, product, drastic) | Alternative fuzzy intersection and union | [Fuzzy sets](../modules/sets.md#fuzzy-sets) · `TNorms`, `TConorms` |
+| Alpha-cut | Crisp set of elements with degree at least alpha | [Fuzzy sets](../modules/sets.md#fuzzy-sets) · `FuzzySet<T>.AlphaCut` |
+## AlgebraicStructures
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Algebraic structure interfaces and axiom verification | Groups, rings, fields as interfaces with exact axiom checks | [Interfaces](../modules/algebraic-structures.md#interfaces) · `IAlgebraicStructure<T>`, `VerifyAxioms` |
+| Cyclic group Z_n | Integers mod n under addition | [Groups](../modules/algebraic-structures.md#groups) · `CyclicGroup` |
+| Dihedral group D_n | Symmetries of the regular n-gon | [Groups](../modules/algebraic-structures.md#groups) · `DihedralGroup` |
+| Group elements with operators, order of an element | Group law as operators with inverse, powers, order | [Groups](../modules/algebraic-structures.md#groups) · `GroupElement<T>` |
+| Permutations (cycle notation) | Composition, cycles, sign | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `Permutation` |
+| Symmetric, alternating, cyclic, dihedral permutation groups | Predefined permutation groups | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `PermutationGroup.Symmetric`, `Alternating` |
+| Schreier-Sims algorithm (base and strong generating set, stabiliser chain) | Exact group order, membership test, orbits of large permutation groups such as the Rubik's cube group | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `PermutationGroup.Size`, `Contains` |
+| Cayley table groups | Finite groups from an operation table with axiom check | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `CayleyTableGroup<T>` |
+| Subgroup generation and subgroup test | Closure under generators, one-step subgroup test | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `GroupTheory` |
+| Cosets and Lagrange's theorem | Left cosets, index, partition check | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `GroupTheory.CheckLagrange` |
+| Normal subgroups and quotient groups | Normality test and factor group G/N | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `GroupTheory` |
+| Centre and conjugacy classes | Centre of a group, conjugacy class decomposition | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `GroupTheory` |
+| Generating set computation | Greedy minimal-size generating sets | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `GeneratingSet` |
+| Light's associativity test | Associativity check using a generating set | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `Group<T>.VerifyAxioms` |
+| Group homomorphism, kernel, image, first isomorphism theorem | Homomorphism verification and kernel/image | [Permutation groups, subgroups and quotients](../modules/algebraic-structures.md#permutation-groups-subgroups-and-quotients) · `GroupHomomorphism<,>` |
+| Rings and fields (integral domains, zero divisors) | Axioms, units and inverses | [Rings and fields](../modules/algebraic-structures.md#rings-and-fields) · `IRing<T>`, `IField<T>` |
+| Integers modulo n (residue ring) | Units, zero divisors, nilpotents, unit group | [Rings and fields](../modules/algebraic-structures.md#rings-and-fields) · `IntegerModuloRing`, `UnitGroup` |
+| Prime field F_p | Field of residues with Euclid-based inverses | [Rings and fields](../modules/algebraic-structures.md#rings-and-fields) · `FiniteField` |
+| Ring elements with operators | Ring arithmetic via operators | [Rings and fields](../modules/algebraic-structures.md#rings-and-fields) · `RingElement<T>` |
+| Polynomial rings R[x] | Sum, product, derivative, Horner evaluation over any commutative ring | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing<T>` |
+| Karatsuba multiplication | Sub-quadratic polynomial multiplication | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing.KaratsubaThreshold` |
+| Polynomial division with remainder | Quotient and remainder | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing<T>` |
+| Euclid's algorithm for polynomials (extended gcd, Bezout) | Gcd and Bezout cofactors with steps | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing<T>` |
+| Square-free decomposition (Yun's algorithm), p-th powers | Square-free factors in characteristic 0 and p | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing<T>` |
+| Rabin irreducibility test over finite fields | Irreducibility over F_q | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing<T>.IsIrreducible` |
+| Cantor-Zassenhaus factorisation (distinct-degree, equal-degree splitting) | Factorisation over finite fields | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing<T>.Factor` |
+| Multivariate factorisation over finite fields | Evaluation and Hensel lifting, extension field and Frobenius orbits when the field is too small, Kronecker fallback | [Over finite fields](../modules/algebraic-structures.md#over-finite-fields) · `MultivariatePolynomials.Factor<T>` |
+| Berlekamp-Zassenhaus factorisation with Hensel lifting | Factorisation over Q via modular factorisation and lifting | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `RationalPolynomials` |
+| Hensel lifting and Mignotte bound | Lifts modular factors to integer factors | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `RationalPolynomials` |
+| van Hoeij lattice recombination (knapsack factoring) | Lattice-based recombination for many modular factors | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `RationalPolynomials` |
+| Factorisation over algebraic number fields (Trager's norm method) | Factor polynomials over Q(theta) via the norm | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `NumberFieldPolynomials.Factor`, `AlgebraicNumberField` |
+| Resultant by Euclid's algorithm, polynomial and field norm | Resultants and norms in number fields | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `PolynomialRing.Resultant` |
+| Modular gcd over number fields (CRT, rational reconstruction) | Gcd in K[x] avoiding coefficient growth | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `NumberFieldPolynomials.Gcd` |
+| LLL lattice reduction (Lenstra-Lenstra-Lovasz) | Exact integer lattice basis reduction | [Polynomial rings](../modules/algebraic-structures.md#polynomial-rings) · `IntegerLattice` |
+| Multivariate polynomial ring with monomial orders | Sparse polynomials in many variables (lex, grlex, grevlex) | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `MultivariatePolynomialRing` |
+| Multivariate polynomials over any ring | $R[x_1, \dots, x_n]$ over ℤ, GF(p) or any coefficient witness | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `MultivariatePolynomial<T>` |
+| Expressions over a coefficient domain | `Expression<R>` with constants in GF(p), ℤ or any witness, folded by the domain | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `Expression<R>` |
+| Gröbner bases over any field | Buchberger, F4 and ideal operations (`PolynomialIdeal<T>`) over GF(p) or any field witness | [Over finite fields](../modules/algebraic-structures.md#over-finite-fields) · `Groebner.Basis` |
+| Multivariate gcd and lcm over any field | gcd/lcm in $K[x_1, \dots, x_n]$ via ideal intersection | [Over finite fields](../modules/algebraic-structures.md#over-finite-fields) · `MultivariatePolynomials.Gcd<T>` |
+| Multivariate factorisation over finite fields | Kronecker substitution with Cantor–Zassenhaus over GF(p) | [Over finite fields](../modules/algebraic-structures.md#over-finite-fields) · `MultivariatePolynomials.Factor<T>` |
+| Multivariate division algorithm | Division by a list of polynomials | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `Groebner.Divide` |
+| Buchberger / F4 Gröbner bases | Reduced Gröbner basis (S-polynomials, product and chain criteria, sugar strategy, Macaulay matrix) | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `Groebner.Basis`, `GroebnerAlgorithm.F4` |
+| Multivariate polynomial gcd (Brown's modular algorithm) | Gcd, lcm, content of multivariate polynomials | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `MultivariatePolynomials.Gcd` |
+| Multivariate factorisation (evaluation and Hensel lifting) | Factors polynomials in Q[x1..xn] into irreducibles | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `MultivariatePolynomials.Factor` |
+| Ideal membership and normal form | Tests f in I via Gröbner remainder | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `PolynomialIdeal`, `NormalForm` |
+| Elimination ideals | Eliminates variables to get implicit equations | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `PolynomialIdeal.Eliminate` |
+| Ideal sum, product, intersection | Ideal arithmetic | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `PolynomialIdeal` |
+| Radical membership (Rabinowitsch trick) and Nullstellensatz test | Radical membership and consistency of polynomial systems | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `RadicalContains`, `IsWholeRing` |
+| Zero-dimensional ideals and quotient algebra | Standard monomials, solution count, minimal polynomials | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `QuotientDimension`, `MinimalPolynomial` |
+| Solving polynomial systems (rational univariate representation) | Exact solutions of zero-dimensional systems via separating element | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `PolynomialIdeal.Solve`, `AlgebraicSolution` |
+| Parametric linear algebra (comprehensive case analysis) | Rank and solvability cases over several parameters via determinantal ideals | [Multivariate polynomials and Gröbner bases](../modules/algebraic-structures.md#multivariate-polynomials-and-gröbner-bases) · `ParametricLinearAlgebra` |
+| Galois fields GF(p^n) | Extension fields with primitive elements, Frobenius map, minimal polynomials | [Finite fields GF(p^n)](../modules/algebraic-structures.md#finite-fields-gfpn) · `GaloisField` |
+| Conway polynomials | Standard compatible primitive polynomials for finite fields | [Finite fields GF(p^n)](../modules/algebraic-structures.md#finite-fields-gfpn) · `GaloisField.Conway` |
+| Vector spaces over fields | Linear combinations, coordinates, finite vector spaces | [Vector spaces and modules](../modules/algebraic-structures.md#vector-spaces-and-modules) · `VectorSpace<V,F>`, `FiniteVectorSpace` |
+| Row reduction over any field, rank, null space, linear independence | Reduced row echelon form over arbitrary fields | [Vector spaces and modules](../modules/algebraic-structures.md#vector-spaces-and-modules) · `FieldLinearAlgebra` |
+| Rank-nullity theorem check | Verifies rank + nullity = dim | [Vector spaces and modules](../modules/algebraic-structures.md#vector-spaces-and-modules) · `LinearMap.VerifyRankNullityTheorem` |
+| Modules over rings | Module axioms, residue modules, annihilators | [Vector spaces and modules](../modules/algebraic-structures.md#vector-spaces-and-modules) · `Module<M,R>`, `FreeResidueModule` |
+| Homomorphisms of groups, rings, fields, modules, linear maps | Structure-preserving maps with exact verification | [Morphisms](../modules/algebraic-structures.md#morphisms) · `GroupHomomorphism<,>`, `RingHomomorphism<,>`, `LinearMap<,>` |
+| Tensor product and universal property | Tensors of any type with product and contraction | [Tensor algebra](../modules/algebraic-structures.md#tensor-algebra) · `Tensor<TScalar>`, `TensorProduct` |
+| Exterior algebra (Grassmann algebra, wedge product) | Alternating algebra with blade basis | [Tensor algebra](../modules/algebraic-structures.md#tensor-algebra) · `ExteriorAlgebra` |
+| Symmetric algebra | Commutative algebra with monomial basis | [Tensor algebra](../modules/algebraic-structures.md#tensor-algebra) · `SymmetricAlgebra` |
+| Clifford algebra (geometric algebra) | Algebra generated by a quadratic form | [Tensor algebra](../modules/algebraic-structures.md#tensor-algebra) · `CliffordAlgebra` |
+| Tensor algebra T(V) (free associative algebra) | Normal forms of tensor words | [Tensor algebra](../modules/algebraic-structures.md#tensor-algebra) · `TensorAlgebra<,>` |
+| Einstein summation convention | Contraction by index labels | [Index notation](../modules/algebraic-structures.md#index-notation) · `Tensor.Einstein` |
+| Kronecker delta, Levi-Civita symbol | Standard index tensors | [Index notation](../modules/algebraic-structures.md#index-notation) · `Tensor` |
+| Metric tensor, raising and lowering indices, change of basis | Inverse metric, index raising/lowering, basis change | [Index notation](../modules/algebraic-structures.md#index-notation) · `LowerIndex`, `RaiseIndex`, `ChangeBasis` |
+| Matrix Lie algebras gl, sl, so, sp | Brackets, bases, adjoint representation, Killing form | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `AdjointMatrix`, `Basis` |
+| Matrix Lie groups GL, SL, O, SO | Group membership and operations over Q | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `MatrixSeries` |
+| Matrix exponential and logarithm with error bounds | Series with proven bounds, exact for nilpotent matrices | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `MatrixSeries.ExponentialWithBound`, `LogarithmWithBound` |
+| Closed-form matrix exponential e^{At} | Exact symbolic exponential via Jordan decomposition | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `ExponentialClosedForm` |
+| Inverse scaling and squaring, Denman-Beavers iteration | Principal matrix logarithm far from identity and matrix square roots | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `MatrixSeries.LogarithmWithBound` |
+| Cayley transform | Rational parametrisation of rotations | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `Cayley` |
+| Killing form | Trace form of the adjoint representation | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `AdjointMatrix` |
+| Categories, functors, natural transformations | Category axioms, functor laws, naturality checks | [Category theory](../modules/algebraic-structures.md#category-theory) · `Category<,>`, `NaturalTransformation` |
+| Products and coproducts (universal properties) | Product/coproduct constructions in Set | [Category theory](../modules/algebraic-structures.md#category-theory) · `SetConstructions.Product`, `Coproduct` |
+| Monads and Kleisli composition | Monad laws and Kleisli composites | [Category theory](../modules/algebraic-structures.md#category-theory) · `Monad<,>` |
+| Adjunctions (unit, counit, triangle identities) | Adjoint functors with transposes and induced monad | [Category theory](../modules/algebraic-structures.md#category-theory) · `Adjunction<,,,>` |
+| Populated categories (Grp, vector spaces) | Finite example categories | [Category theory](../modules/algebraic-structures.md#category-theory) · `CategoryExamples.GroupCategory` |
+| Typed arrows | Type-checked composition of functions | [Category theory](../modules/algebraic-structures.md#category-theory) · `Arrow<,>` |
+| Sizes and conventions of exact checks | Limits of enumeration-based checks | [Sizes and conventions](../modules/algebraic-structures.md#sizes-and-conventions) · `Group<T>.VerifyAxioms` |
+## Geometry
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Heron's formula (triangle area) | Exact area of a triangle from its three rational sides, root kept symbolic | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `Triangle` |
+| Triangle inequality check | Rejects side lengths that cannot form a triangle | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `Triangle` |
+| Inradius and circumradius | Incircle and circumcircle radii of a triangle | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `Triangle` |
+| Right-triangle test (Pythagoras) | Exact test for right, equilateral and isosceles triangles | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `Triangle.IsRightAngled` |
+| Pythagorean triple generator (Euclid's formula) | Generates triples from parameters k, r, s | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `Triangle.GeneratePythagoreanTriple` |
+| Circle, arc, sector, segment, chord | Circumference, area, arc length, sector and segment area, chord length | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `Circle`, `PlaneGeometry` |
+| Regular polygon measures | Interior angle, circumradius, inradius (apothem), area, perimeter of a regular n-gon | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `RegularPolygon` |
+| Rectangle, square, trapezoid | Area, perimeter, diagonal, midline | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `Rectangle`, `PlaneGeometry` |
+| Similarity and golden section | Scaling of perimeter, area, volume by a similarity factor; golden-ratio division | [Triangles, circles and polygons](../modules/geometry.md#triangles-circles-and-polygons-with-exact-sides) · `PlaneGeometry` |
+| Symbolic shapes (variable coordinates) | Points, triangles, circles, rectangles, polygons whose area and containment stay symbolic | [Symbolic shapes](../modules/geometry.md#symbolic-shapes) · `Shapes.GeometricShape` |
+| Shoelace formula (Gauss area formula) | Polygon area from vertex coordinates | [Symbolic shapes](../modules/geometry.md#symbolic-shapes) · `Shapes.Polygon` |
+| Barycentric point-in-triangle test | Containment of a point in a 2D or 3D triangle | [Symbolic shapes](../modules/geometry.md#symbolic-shapes) · `Shapes.Triangle.Contains` |
+| Ray-casting point-in-polygon | Containment test for polygons, also polygons in space | [Symbolic shapes](../modules/geometry.md#symbolic-shapes) · `Shapes.Polygon.Contains` |
+| Newell's normal / planar polygon in space | Handles a 3D polygon in its plane; planarity and convexity checks | [Symbolic shapes](../modules/geometry.md#symbolic-shapes) · `Shapes.Polygon.IsPlanar`, `IsConvex` |
+| Simple-polygon test (segment intersection) | Detects self-intersection via orientation tests | [Symbolic shapes](../modules/geometry.md#symbolic-shapes) · `Shapes.Polygon.IsSimple` |
+| Centroid and bounding box | Centroid and axis-aligned box of a shape | [Symbolic shapes](../modules/geometry.md#symbolic-shapes) · `Shapes.BoundingBox` |
+| Conic classification (ellipse, parabola, hyperbola, degenerate) | Classifies a general quadratic curve incl. degenerate cases via the discriminant | [Conic sections](../modules/geometry.md#conic-sections) · `ConicSection.Classify` |
+| Circle, ellipse, parabola, hyperbola in standard form | Foci, eccentricity, directrices, asymptotes, area, points on the curve | [Conic sections](../modules/geometry.md#conic-sections) · `Circle2D`, `Ellipse2D`, `Parabola2D`, `Hyperbola2D` |
+| Tangent line to a conic | Tangent at a point of an ellipse, hyperbola or parabola | [Conic sections](../modules/geometry.md#conic-sections) · `TangentAt` |
+| Ramanujan ellipse perimeter approximation | Closed-form approximate ellipse circumference | [Conic sections](../modules/geometry.md#conic-sections) · `Ellipse2D.PerimeterApproximation` |
+| Ellipse perimeter by AGM (arithmetic-geometric mean) | Complete elliptic integral to any accuracy | [General conics in any position](../modules/geometry.md#general-conics-in-any-position) · `Ellipse2D.PerimeterValue` |
+| Principal-axis transformation of a conic | Rotated and shifted conic reduced to normal form with centre, axes, foci | [General conics in any position](../modules/geometry.md#general-conics-in-any-position) · `GeneralConic.Analyze` |
+| Conic invariants | Trace, determinant and full determinant invariant under rigid motions | [General conics in any position](../modules/geometry.md#general-conics-in-any-position) · `GeneralConic.Invariants` |
+| Descartes' rule of signs for eigenvalue signs | Exact count of positive and negative eigenvalues of a symmetric form | [General conics in any position](../modules/geometry.md#general-conics-in-any-position) · `GeneralConic.Classify` |
+| Square-root denesting | Simplifies nested radicals in foci and axes with irrational eigenvalues | [General conics in any position](../modules/geometry.md#general-conics-in-any-position) · `GeneralConic` |
+| Polar line / tangent of a general conic | Tangent as the polar of a point on the conic | [General conics in any position](../modules/geometry.md#general-conics-in-any-position) · `GeneralConic.TangentAt` |
+| Plane trigonometry, law of cosines, law of sines | Solves triangle sides and angles | [Trigonometry](../modules/geometry.md#trigonometry) · `Trigonometry` |
+| Right-triangle trigonometry | Sine, cosine, tangent ratios of the acute angles | [Trigonometry](../modules/geometry.md#trigonometry) · `RightTriangle` |
+| Trigonometric identity residuals | Left-minus-right residual of Pythagorean, addition and double-angle identities | [Trigonometry](../modules/geometry.md#trigonometry) · `TrigonometricIdentities` |
+| Vector algebra in space (dot, cross, triple product) | Scalar, vector and scalar triple product, Lagrange identity | [Vectors, lines and planes in space](../modules/geometry.md#vectors-lines-and-planes-in-space) · `Vector3D` |
+| Vector projection and reflection | Exact projection without square roots; reflection | [Vectors, lines and planes in space](../modules/geometry.md#vectors-lines-and-planes-in-space) · `Vector3D` |
+| Rodrigues' rotation formula | Rotates a vector about an axis | [Vectors, lines and planes in space](../modules/geometry.md#vectors-lines-and-planes-in-space) · `Vector3D` |
+| Lines and planes in space | Distances, projections, reflections, plane-plane intersection, parallel and perpendicular tests | [Vectors, lines and planes in space](../modules/geometry.md#vectors-lines-and-planes-in-space) · `Line3D`, `Plane3D` |
+| Solids: volume and surface | Cube, cuboid, prism, pyramid, frustum, cylinder, cone, sphere, cap, segment, sector, torus | [Solids](../modules/geometry.md#solids) · `Solids` |
+| Spherical trigonometry | Cosine laws, law of sines, spherical excess and area of spherical triangles | [Spherical trigonometry](../modules/geometry.md#spherical-trigonometry) · `SphericalTrigonometry` |
+| Great-circle distance | Shortest distance on a sphere from latitude and longitude | [Spherical trigonometry](../modules/geometry.md#spherical-trigonometry) · `SphericalTrigonometry` |
+| Napier's analogies / ambiguous case | Selects valid solutions in the ambiguous spherical sine-law case | [Spherical trigonometry](../modules/geometry.md#spherical-trigonometry) · `SphericalTrigonometry.AnglesFromLawOfSines` |
+| Quadric surface classification | Ellipsoid, hyperboloids, cone, cylinders, paraboloids in principal-axis form | [Quadric surfaces](../modules/geometry.md#quadric-surfaces) · `QuadricSurface` |
+| Principal-axis transformation of a quadric | Reduces any rational quadric to normal form, axes, centre or vertex; irreducible cubic handled in a number field | [General quadrics in any position](../modules/geometry.md#general-quadrics-in-any-position) · `GeneralQuadric.Analyze` |
+| Quadric invariants and tangent plane | Rotation/translation invariants; polar tangent plane at a surface point | [General quadrics in any position](../modules/geometry.md#general-quadrics-in-any-position) · `GeneralQuadric.TangentPlane` |
+| Coordinate transformations | Translation, scaling, rotation, reflection, composition | [Coordinate transformations](../modules/geometry.md#coordinate-transformations) · `CoordinateTransform3D` |
+| Polar, cylindrical, spherical coordinates | Conversions between Cartesian and curvilinear coordinates | [Coordinate transformations](../modules/geometry.md#coordinate-transformations) · `CoordinateTransform3D` |
+| Tensors of any rank | Rational tensors with contraction, tensor product, raising and lowering indices | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `Tensor` |
+| Metric tensor (Euclidean, Minkowski) | Metric with exact determinant and inverse | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `MetricTensor` |
+| Christoffel symbols | Levi-Civita connection from a metric | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `ChristoffelSymbols.ComputeFromMetric` |
+| Riemann, Ricci tensor and scalar curvature | Curvature from the connection | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `RiemannTensor.ComputeFromChristoffel` |
+| Einstein tensor | Einstein field-equation tensor from curvature | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `EinsteinEquations` |
+| Covariant derivative | Derivative of a vector field with connection terms | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `CovariantDerivative` |
+| Exact geometric predicates | Parallel, containment and on-curve decisions without tolerances | [Exact vs. approximate](../modules/geometry.md#exact-vs-approximate) · `IsParallelTo`, `Contains` |
+
+## LinearAlgebra
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Integer matrices over the rationals | Exact rank, inverse and linear systems for `int`, `long`, `BigInteger` entries | [LinearAlgebra](../modules/linear-algebra.md) · `Matrix<T>` |
+| Matrix slicing with ranges | Rows, columns and blocks: `a[0, ..]`, `a[.., ^1]`, `a[..2, 1..]` | [LinearAlgebra](../modules/linear-algebra.md) · `Matrix`, `Matrix<T>` |
+| Symbolic matrices and vectors | Exact matrices with expression entries: arithmetic, transpose, trace, Kronecker product, Vandermonde, Hilbert, Frobenius norm | [Matrices](../modules/linear-algebra.md#matrices) · `Matrix`, `MatrixOperations` |
+| Matrix power by squaring | Integer powers, negative via the inverse | [Matrices](../modules/linear-algebra.md#matrices) · `Matrix.Pow` |
+| Gaussian elimination / Gauss-Jordan (RREF) | Row reduction with step-by-step output, rank | [Gaussian elimination, rank and linear systems](../modules/linear-algebra.md#gaussian-elimination-rank-and-linear-systems) · `LinearSystems`, `Matrix.Rref` |
+| Rouché-Capelli theorem (rank criterion) | Decides solvability and general solution with free parameters | [Gaussian elimination, rank and linear systems](../modules/linear-algebra.md#gaussian-elimination-rank-and-linear-systems) · `LinearSystems.Solve`, `GeneralSolution` |
+| Null space (kernel) basis | Basis of the solutions of Ax = 0 | [Gaussian elimination, rank and linear systems](../modules/linear-algebra.md#gaussian-elimination-rank-and-linear-systems) · `LinearSystems.Solve` |
+| Cramer's rule | Unique solution of square systems by determinants | [Gaussian elimination, rank and linear systems](../modules/linear-algebra.md#gaussian-elimination-rank-and-linear-systems) · `LinearSystems.Cramer` |
+| Least squares (normal equations) | Best-fit solution of inconsistent systems via pseudo-inverse | [Gaussian elimination, rank and linear systems](../modules/linear-algebra.md#gaussian-elimination-rank-and-linear-systems) · `LinearSystems.LeastSquares` |
+| Parametric linear systems (case analysis) | Rank and solution cases as a function of one parameter, fraction-free elimination over Q[t] | [Gaussian elimination, rank and linear systems](../modules/linear-algebra.md#gaussian-elimination-rank-and-linear-systems) · `ParametricLinearSystems.RankCases`, `SolveCases` |
+| Laplace (cofactor) expansion | Determinant of symbolic matrices | [Determinant and inverse](../modules/linear-algebra.md#determinant-and-inverse) · `Matrix.Determinant` |
+| Berkowitz algorithm | Division-free determinant and characteristic polynomial | [Determinant and inverse](../modules/linear-algebra.md#determinant-and-inverse) · `Berkowitz.CharacteristicCoefficients` |
+| Matrix inverse (Gauss-Jordan, adjugate) | Inverse of rational matrices by elimination, symbolic by adjugate | [Determinant and inverse](../modules/linear-algebra.md#determinant-and-inverse) · `Matrix.Inverse` |
+| Dot, cross and triple product | Scalar, vector, scalar triple product, magnitude, normalisation | [Vectors and products](../modules/linear-algebra.md#vectors-and-products) · `Vector` |
+| Coplanarity test | Zero triple product test | [Vectors and products](../modules/linear-algebra.md#vectors-and-products) · `VectorGeometry.AreCoplanar` |
+| Lines and planes: distances and angles | Point-line, point-plane, skew-line distance, line-plane angle, piercing point | [Lines and planes in space](../modules/linear-algebra.md#lines-and-planes-in-space) · `VectorGeometry` |
+| Plane-plane intersection, projection, reflection | Intersection line, projection and reflection with rational operations | [Lines and planes in space](../modules/linear-algebra.md#lines-and-planes-in-space) · `VectorGeometry` |
+| LU decomposition | PA = LU with row exchanges | [Decompositions](../modules/linear-algebra.md#decompositions) · `Decompositions.LU` |
+| QR decomposition (Gram-Schmidt) | Exact orthogonalisation, normalisation only by roots | [Decompositions](../modules/linear-algebra.md#decompositions) · `Decompositions.QR` |
+| Cholesky decomposition | LL-transpose of symmetric positive definite matrices | [Decompositions](../modules/linear-algebra.md#decompositions) · `Decompositions.Cholesky` |
+| Condition number | Ratio of extreme singular values | [Decompositions](../modules/linear-algebra.md#decompositions) · `Decompositions.ConditionNumber` |
+| Power iteration | Dominant eigenvalue estimate | [Decompositions](../modules/linear-algebra.md#decompositions) · `Decompositions.PowerIteration` |
+| Faddeev-LeVerrier algorithm | Exact characteristic polynomial of rational matrices | [Eigenvalues and eigenvectors](../modules/linear-algebra.md#eigenvalues-and-eigenvectors) · `Spectral` |
+| Exact eigenvalues and eigenvectors | Eigen-systems in Q(sqrt d, i) incl. complex pairs, algebraic and geometric multiplicity | [Eigenvalues and eigenvectors](../modules/linear-algebra.md#eigenvalues-and-eigenvectors) · `Spectral`, `Matrix.Eigen` |
+| Eigenvectors over a number field | Exact eigenvectors for roots of irreducible factors via Q[x]/(f) | [Eigenvalues and eigenvectors](../modules/linear-algebra.md#eigenvalues-and-eigenvectors) · `EigenvalueInfo.FieldEigenvectors` |
+| Cardano / trigonometric eigenvalues of 3x3 matrices | Closed-form eigenvalues of symbolic 3x3 matrices | [Eigenvalues and eigenvectors](../modules/linear-algebra.md#eigenvalues-and-eigenvectors) · `SymbolicCubicEigenvalues` |
+| Diagonalisation (eigendecomposition) | A = P D P-inverse, defective-matrix detection | [Diagonalisation](../modules/linear-algebra.md#diagonalisation) · `Spectral.Diagonalize` |
+| Spectral theorem / orthogonal diagonalisation | Orthonormal eigenbasis of symmetric matrices | [Symmetric matrices and quadratic forms](../modules/linear-algebra.md#symmetric-matrices-and-quadratic-forms) · `Spectral.OrthogonalDiagonalize` |
+| Sylvester's criterion / definiteness | Positive, negative definite, semidefinite, indefinite classification, inertia | [Symmetric matrices and quadratic forms](../modules/linear-algebra.md#symmetric-matrices-and-quadratic-forms) · `Spectral.ClassifyDefiniteness` |
+| Principal axis transformation of quadratic forms | Removes mixed terms by an orthogonal substitution | [Symmetric matrices and quadratic forms](../modules/linear-algebra.md#symmetric-matrices-and-quadratic-forms) · `Spectral` |
+| Jordan normal form (Jordan chains) | Jordan blocks and transformation matrix, exact | [Jordan normal form](../modules/linear-algebra.md#jordan-normal-form) · `Spectral.Jordan` |
+| Matrix exponential | e to the At exactly via Jordan form | [Matrix exponential and linear systems of differential equations](../modules/linear-algebra.md#matrix-exponential-and-linear-systems-of-differential-equations) · `MatrixFunctions.Exp` |
+| Linear ODE systems x' = Ax | Solution e to the At times x0 | [Matrix exponential and linear systems of differential equations](../modules/linear-algebra.md#matrix-exponential-and-linear-systems-of-differential-equations) · `MatrixFunctions.SolveLinearOde` |
+| Matrix sine, cosine, power, square root, logarithm | Functions of matrices via Jordan form and Taylor coefficients | [Other matrix functions](../modules/linear-algebra.md#other-matrix-functions-sine-cosine-powers-square-root-logarithm) · `MatrixFunctions.Sin`, `Cos`, `Power`, `Sqrt`, `Log` |
+| Arbitrary matrix function f(A) | Jordan-form evaluation for a user-supplied function | [Other matrix functions](../modules/linear-algebra.md#other-matrix-functions-sine-cosine-powers-square-root-logarithm) · `MatrixFunctions.Apply` |
+| Singular value decomposition (SVD) | Exact U Sigma V-transpose of rational matrices with nested-root denesting | [Singular value decomposition and pseudo-inverse](../modules/linear-algebra.md#singular-value-decomposition-and-pseudo-inverse) · `Decompositions.SingularValueDecomposition` |
+| Moore-Penrose pseudo-inverse | Generalised inverse via rank factorisation | [Singular value decomposition and pseudo-inverse](../modules/linear-algebra.md#singular-value-decomposition-and-pseudo-inverse) · `Decompositions.PseudoInverse` |
+| Generic matrices over any ring or field | Numeric `Matrix<T>` over int, Rational, double, Complex (also net11 `Complex<T>`), GF(p) ... | [Generic matrices over any ring or field](../modules/linear-algebra.md#generic-matrices-over-any-ring-or-field) · `Matrix<T>` |
+| Bareiss fraction-free determinant | Integer determinant without rationals | [Generic matrices over any ring or field](../modules/linear-algebra.md#generic-matrices-over-any-ring-or-field) · `Matrix<T>.Det` |
+| Approximate-field elimination with partial pivoting | Gauss for double/float with rank tolerance | [Generic matrices over any ring or field](../modules/linear-algebra.md#generic-matrices-over-any-ring-or-field) · `Matrix<double>` |
+| Generic solve, inverse, rank, null space | Linear algebra over exact fields incl. GF(p) | [Generic matrices over any ring or field](../modules/linear-algebra.md#generic-matrices-over-any-ring-or-field) · `Matrix<T>.Solve`, `Inverse`, `NullSpace` |
+| Generic LU with pivoting | PA = LU over a field | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<T>.LU` |
+| Householder QR / unnormalised Gram-Schmidt QR | Orthogonal factorisation for double or exact QR | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<T>.QR` |
+| Rational eigen-system | Rational eigenvalues via rational root theorem | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<Rational>.Eigen` |
+| Jacobi eigenvalue algorithm | Symmetric eigenproblem by cyclic Jacobi rotations | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<double>.SymmetricEigen` |
+| QR algorithm, Schur form | Eigenvalues and eigenvectors of general real and complex matrices | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<double>.Eigen, Schur` |
+| LDL-transpose decomposition | Square-root-free Cholesky variant with symmetric pivoting, definiteness test, inertia | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<T>.Ldlt` |
+| One-sided Jacobi SVD | Numerical thin SVD, singular values, rank, condition number | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<double>.SVD` |
+| Squared singular values (exact) | Exact rational eigen-system of A-transpose A | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<Rational>.SquaredSingularValues` |
+| Generic characteristic polynomial | Berkowitz over any ring | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<T>.CharacteristicPolynomial` |
+
+## AdvancedFunctions
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Gamma function (Lanczos approximation) | Gamma for real and complex arguments, reflection formula for negative values | [Gamma and beta functions](../modules/advanced-functions.md#gamma-and-beta-functions) · `SpecialFunctions.Gamma` |
+| Log-gamma, factorial | Logarithm of the gamma function; factorial extension | [Gamma and beta functions](../modules/advanced-functions.md#gamma-and-beta-functions) · `SpecialFunctions.LogGamma` |
+| Beta function and regularised incomplete beta | Euler beta integral, incomplete beta ratio I_x(a,b) | [Gamma and beta functions](../modules/advanced-functions.md#gamma-and-beta-functions) · `SpecialFunctions.IncompleteBeta` |
+| Legendre polynomials | Three-term recurrence evaluation | [Orthogonal polynomials](../modules/advanced-functions.md#orthogonal-polynomials) · `SpecialFunctions.LegendreP` |
+| Associated Legendre functions | P_n^m(x) | [Orthogonal polynomials](../modules/advanced-functions.md#orthogonal-polynomials) · `SpecialFunctions.AssociatedLegendreP` |
+| Hermite polynomials (physicists') | H_n(x) by recurrence | [Orthogonal polynomials](../modules/advanced-functions.md#orthogonal-polynomials) · `SpecialFunctions.HermiteH` |
+| Laguerre polynomials | L_n(x) by recurrence | [Orthogonal polynomials](../modules/advanced-functions.md#orthogonal-polynomials) · `SpecialFunctions.LaguerreL` |
+| Chebyshev polynomials of the first and second kind | T_n and U_n | [Orthogonal polynomials](../modules/advanced-functions.md#orthogonal-polynomials) · `SpecialFunctions.ChebyshevT`, `ChebyshevU` |
+| Pochhammer symbol (rising factorial), binomial coefficient | Rising factorial and binomial as double | [Orthogonal polynomials](../modules/advanced-functions.md#orthogonal-polynomials) · `SpecialFunctions.Pochhammer`, `Binomial` |
+| Confluent hypergeometric function 1F1 (Kummer) | Series with Kummer transformation for negative arguments | [Hypergeometric series](../modules/advanced-functions.md#hypergeometric-series) · `SpecialFunctions.ConfluentHypergeometric1F1` |
+| Gauss hypergeometric function 2F1 | Series plus analytic continuation by the six argument maps | [Hypergeometric series](../modules/advanced-functions.md#hypergeometric-series) · `SpecialFunctions.GaussHypergeometric2F1` |
+| Analytic continuation along the hypergeometric ODE | Taylor stepping to reach logarithmic cases and the cut | [Hypergeometric series](../modules/advanced-functions.md#hypergeometric-series) · `SpecialFunctions.GaussHypergeometric2F1` |
+| Pfaff and Kummer transformations | Argument transformations to speed convergence | [Hypergeometric series](../modules/advanced-functions.md#hypergeometric-series) · `RationalSpecialFunctions` |
+| Gauss's summation theorem | 2F1 at z = 1 | [Hypergeometric series](../modules/advanced-functions.md#hypergeometric-series) · `GaussHypergeometric2F1` |
+| Arbitrary-precision hypergeometric functions | Rational-argument 1F1 and 2F1 to a chosen number of digits | [Hypergeometric series](../modules/advanced-functions.md#hypergeometric-series) · `RationalSpecialFunctions.GaussHypergeometric2F1` |
+| Complete elliptic integral K (AGM) | First-kind complete elliptic integral via arithmetic-geometric mean | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `SpecialFunctions.EllipticK` |
+| Bessel functions J, Y (integer and real order) | Series, plus Hankel asymptotics for large arguments | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `BesselJ`, `BesselY` |
+| Modified Bessel functions I, K | Modified Bessel functions of the first and second kind | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `BesselI`, `BesselK` |
+| Spherical Bessel (half-integer order) | Closed forms for half-integer orders | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `BesselJ` |
+| Hankel asymptotic expansion | Large-argument expansion for Bessel functions | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `RationalSpecialFunctions.BesselJ` |
+| Complex-order, complex-argument Bessel and Hankel functions | J, Y, I, K, H1, H2 on the complex plane with branch cut | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `SpecialFunctions.HankelH1`, `HankelH2` |
+| Error function and complementary error function | erf, erfc and inverse error function | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions.ErrorFunction`, `InverseErrorFunction` |
+| Complete elliptic integral E | Second-kind complete elliptic integral | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions.EllipticE` |
+| Riemann zeta and Hurwitz zeta (Borwein acceleration) | Zeta functions with functional equation for negative s | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions.RiemannZeta` |
+| Digamma function | psi = Gamma'/Gamma by Stirling series | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions.Digamma` |
+| Jacobi elliptic functions sn, cn, dn | By descending Landen transformation | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions` |
+| Bernoulli numbers, harmonic numbers, Euler-Mascheroni constant | Exact special numbers | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `RationalSpecialFunctions.Bernoulli`, `Harmonic`, `EulerGamma` |
+| Arbitrary-precision special functions | Gamma, erf, zeta, Bessel, elliptic K/E with a digits argument | [Exact vs. approximate](../modules/advanced-functions.md#exact-vs-approximate) · `RationalSpecialFunctions` |
+| Special-function registration | Makes gamma, erf, zeta, Bessel, elliptic names evaluable in expressions | [Installation / namespaces](../modules/advanced-functions.md#installation--namespaces) · `SpecialFunctionRegistration` |
+
+## Formulas
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Symbolic differentiation (sum, product, quotient, chain, power rule) | Strict derivative of expression trees with tidy results | [Differentiation](../modules/formulas.md#differentiation) · `SymbolicDerivative`, `DifferentiateStrict` |
+| Higher-order and partial derivatives | n-th derivative and mixed partial derivatives by variable orders | [Differentiation](../modules/formulas.md#differentiation) · `PartialDerivative` |
+| Symbolic indefinite integration (rule engine) | Linearity, power rule, substitution, partial fractions, integration by parts, verified by differentiation | [Indefinite integrals](../modules/formulas.md#indefinite-integrals) · `SymbolicIntegral`, `IntegrateStrict` |
+| Constant of integration | Fresh variable C1, C2, ... added to antiderivatives | [Indefinite integrals](../modules/formulas.md#indefinite-integrals) · `IntegrateStrict` |
+| Definite integral (fundamental theorem of calculus) | Exact value F(b) - F(a) | [Definite and multiple integrals](../modules/formulas.md#definite-and-multiple-integrals) · `IntegrationBounds`, `CalculusExtensions.Bounds` |
+| Removable singularity handling | Splits the interval at removable points using one-sided limits | [Definite and multiple integrals](../modules/formulas.md#definite-and-multiple-integrals) · `DefiniteIntegral` |
+| Improper-integral detection | Rejects poles and gaps in the integration interval | [Definite and multiple integrals](../modules/formulas.md#definite-and-multiple-integrals) · `DefiniteIntegral` |
+| Multiple (iterated) integrals | Double and triple integrals with variable bounds, regions between curves | [Definite and multiple integrals](../modules/formulas.md#definite-and-multiple-integrals) · `MultipleIntegral`, `IntegrationBounds.Region` |
+| Adaptive Gauss-Kronrod quadrature fallback | Numerical G7/K15 nested integration with error estimate | [Definite and multiple integrals](../modules/formulas.md#definite-and-multiple-integrals) · `MultipleIntegralWithError` |
+
+## Calculus
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Trigonometric identities | Expand angles of sums and multiples, reduce products and powers to multiple angles, simplify to the shortest form (identities give 0) | [Trigonometric identities](../modules/calculus.md#trigonometric-identities) · `TrigExpand`, `TrigReduce`, `TrigSimplify` |
+| Symbolic differentiation | Sum, product, quotient, power, chain rule and table derivatives, gradient, Jacobian, Hessian | [Differentiation](../modules/calculus.md#differentiation) · `SymbolicDifferentiation, FluentCalculus` |
+| Higher derivatives and Leibniz rule | n-th derivative, closed forms for exp, sin, cos, powers | [Differentiation](../modules/calculus.md#differentiation) · `HigherDerivatives.NthDerivative, LeibnizRule` |
+| Taylor and Maclaurin series | Exact Taylor polynomials and coefficients, standard series | [Taylor and Maclaurin series](../modules/calculus.md#taylor-and-maclaurin-series) · `TaylorSeries.Expand, Coefficients, MaclaurinSeries` |
+| Curve discussion (Kurvendiskussion) | Domain, symmetry, periodicity, zeros, poles, asymptotes, monotonicity, extrema, inflection points with steps | [Extrema and curve discussion](../modules/calculus.md#extrema-and-curve-discussion) · `CurveAnalysis.AnalyzeFunction` |
+| Asymptotes (vertical, horizontal, oblique) | Poles from one-sided limits and slanted asymptotes from limits at infinity | [Extrema and curve discussion](../modules/calculus.md#extrema-and-curve-discussion) · `CurveAnalysis` |
+| Higher-derivative test for extrema | Classifies stationary points by the first non-vanishing derivative | [Extrema and curve discussion](../modules/calculus.md#extrema-and-curve-discussion) · `CurveAnalysis, DifferentialCalculus.ClassifyExtremum` |
+| Tangent, normal, curvature, osculating circle | Tangent and normal lines, signed curvature, osculating circle, arc length | [Extrema and curve discussion](../modules/calculus.md#extrema-and-curve-discussion) · `DifferentialCalculus.Curvature, ArcLength` |
+| Newton's method and secant method | Numerical root finding on double | [Extrema and curve discussion](../modules/calculus.md#extrema-and-curve-discussion) · `NumericalMethods` |
+| Antiderivative rule engine | Power rule, linearity, table entries, substitution, products of trig functions, verified by differentiation | [Integration](../modules/calculus.md#integration) · `Antiderivatives.TryIntegrate, Integration.Antiderivative` |
+| Partial fraction integration | Integrates rational functions via exact partial fractions | [Integration](../modules/calculus.md#integration) · `Antiderivatives` |
+| Integration by parts (LIATE) and u-substitution | Parts and substitution as explicit helpers | [Integration](../modules/calculus.md#integration) · `Integration.IntegrateByParts, IntegrateBySubstitution` |
+| Definite integral (fundamental theorem) | Exact definite integral from an antiderivative | [Integration](../modules/calculus.md#integration) · `DefiniteIntegral.Compute` |
+| Risch algorithm | Decides elementary integrability for transcendental elementary functions, or proves non-elementarity | [Risch algorithm (fallback)](../modules/calculus.md#risch-algorithm-fallback) · `RischIntegration.Integrate` |
+| Trigonometric and root integrals | Half-angle, sine, cosine, tangent and root substitutions, exact reduction for roots of quadratics, parallel Risch method (Risch-Norman) for mixtures | [Trigonometric functions and roots](../modules/calculus.md#trigonometric-functions-and-roots) · `Antiderivatives.TryIntegrate` |
+| Hermite reduction | Splits the rational part off an integrand in a differential field | [Risch algorithm (fallback)](../modules/calculus.md#risch-algorithm-fallback) · `RischIntegration` |
+| Rothstein-Trager residue criterion and Rioboo arctangent form | Logarithmic part of the integral, real arctan form without jumps | [Risch algorithm (fallback)](../modules/calculus.md#risch-algorithm-fallback) · `RischIntegration` |
+| Risch differential equation | Solves y' + f y = g for exponential and log extensions | [Risch algorithm (fallback)](../modules/calculus.md#risch-algorithm-fallback) · `RischIntegration` |
+| Non-elementary integral proofs | Shows that e^(x^2), e^x/x, 1/ln x have no elementary antiderivative | [Risch algorithm (fallback)](../modules/calculus.md#risch-algorithm-fallback) · `RischOutcome.NotElementary` |
+| Integral tables and pattern rules | Table-driven integrals, trigonometric, hyperbolic, Weierstrass and Euler substitutions, reduction formulas | [Risch algorithm (fallback)](../modules/calculus.md#risch-algorithm-fallback) · `IntegralTables, IntegralRules, TransformationRules` |
+| Special-function integrals | Error function, Fresnel, elliptic, Gaussian and Bessel moment integrals, Dirichlet integral | [Risch algorithm (fallback)](../modules/calculus.md#risch-algorithm-fallback) · `SpecialFunctionIntegrals` |
+| Trapezoidal and Simpson rule (adaptive) | Newton-Cotes quadrature with error estimates | [Numerical integration](../modules/calculus.md#numerical-integration) · `NumericalIntegration` |
+| Gauss-Legendre quadrature | n-node Gaussian quadrature | [Numerical integration](../modules/calculus.md#numerical-integration) · `GaussianQuadrature` |
+| Romberg integration and Monte Carlo | Extrapolated quadrature and seeded random sampling | [Numerical integration](../modules/calculus.md#numerical-integration) · `NumericalIntegration` |
+| Integral applications | Areas, volumes of revolution, arc length, surface area, centroids, moments of inertia, work | [Numerical integration](../modules/calculus.md#numerical-integration) · `IntegralApplications` |
+| Improper integrals with convergence decision | Infinite bounds and singularities via limits, p-integral comparison test | [Improper integrals](../modules/calculus.md#improper-integrals) · `ImproperIntegrals.Evaluate` |
+| Improper integrals with letters as bounds | $\int_a^\infty$, $\int_0^a$ with symbolic bounds, order and continuity proven from domains | [Improper integrals](../modules/calculus.md#improper-integrals) · `ImproperIntegrals.EvaluateBetween` |
+| Tanh-sinh (double-exponential) quadrature | Numerical value of convergent improper pieces | [Improper integrals](../modules/calculus.md#improper-integrals) · `ImproperIntegrals` |
+| Dirichlet test for oscillating integrals | Convergence of oscillating integrals, Wynn epsilon extrapolation of the value | [Improper integrals](../modules/calculus.md#improper-integrals) · `ImproperIntegrals` |
+| Sequences and limits | Arithmetic, geometric, harmonic, factorial and Fibonacci sequences, limit estimates | [Sequences and infinite series](../modules/calculus.md#sequences-and-infinite-series) · `Sequences` |
+| Convergence tests for series | Ratio, root, Raabe/Gauss, integral, comparison, limit comparison, Leibniz and term tests | [Sequences and infinite series](../modules/calculus.md#sequences-and-infinite-series) · `InfiniteSeries, SeriesAnalysis.Test` |
+| Series acceleration (Aitken, Shanks, Euler, Richardson) | Extrapolation of partial sums | [Sequences and infinite series](../modules/calculus.md#sequences-and-infinite-series) · `InfiniteSeries` |
+| Geometric and telescoping sums | Exact sum of geometric and telescoping rational series | [Sequences and infinite series](../modules/calculus.md#sequences-and-infinite-series) · `SeriesAnalysis.Sum` |
+| Rational series via digamma and zeta | Exact sums of rational terms using psi and Hurwitz zeta | [Sequences and infinite series](../modules/calculus.md#sequences-and-infinite-series) · `SeriesAnalysis.Sum` |
+| Power series radius of convergence | Radius and end-point tests, series with gaps | [Sequences and infinite series](../modules/calculus.md#sequences-and-infinite-series) · `PowerSeries` |
+| Limits (L'Hopital, algebra of limits) | One-sided limits and limits at infinity, indeterminate forms, squeeze theorem | [Limits](../modules/calculus.md#limits) · `Limits` |
+| Laplace transform | Table plus theorems: shifting, scaling, differentiation, integration, convolution, Heaviside and Dirac delta | [Laplace transform](../modules/calculus.md#laplace-transform) · `Transforms.Laplace` |
+| Laplace transform of periodic functions | Transform from one period | [Laplace transform](../modules/calculus.md#laplace-transform) · `Laplace.Periodic` |
+| Laplace transform with division by t, ln, erf | Integration over s for f(t)/t, logarithm and error function entries | [Laplace transform](../modules/calculus.md#laplace-transform) · `Transforms.Laplace` |
+| Inverse Laplace transform | Partial fractions with exact poles, residues, complex pairs, delays, cubic factors | [Inverse transform by partial fractions](../modules/calculus.md#inverse-transform-by-partial-fractions) · `Laplace.InverseTransform` |
+| Integrals with letters | Antiderivatives of rational functions by cases, improper integrals with signs from domains and assumptions, Gaussian and Dirichlet integrals | [Limits](../modules/calculus.md#limits) · `Antiderivatives.IntegrateCases`, `ImproperIntegrals.Evaluate` |
+| Parameters in transforms and residues | Inverse Laplace and Z-transforms, Fourier transforms, residues, real integrals (`RealIntegralCases`) and Möbius fixed points with letters as coefficients, one case per sign | [Parameters](../modules/calculus.md#parameters-in-transforms-and-residues) · `Transforms.Laplace.InverseCases` |
+| Laplace solution of initial value problems | Linear ODEs with constant coefficients by Laplace transform, self-verifying | [Initial value problems](../modules/calculus.md#initial-value-problems) · `Laplace.SolveInitialValueProblem` |
+| Fourier series | Closed-form coefficients in n, complex form, Parseval identity, piecewise functions | [Fourier series](../modules/calculus.md#fourier-series) · `FourierSeries` |
+| Fourier transform | Table and rules: shift, scaling, modulation, duality, derivative, convolution | [Fourier transform](../modules/calculus.md#fourier-transform) · `Transforms.Fourier` |
+| Fourier transform by residues (Jordan's lemma) | Rational functions, principal values at real poles, sums over roots without simple form, letters as coefficients | [Fourier transform](../modules/calculus.md#fourier-transform) · `Transforms.Fourier` (`TransformCases`) |
+| Z-transform | Table and rules: damping, delay, advance, multiplication by n | [Z-transform](../modules/calculus.md#z-transform) · `Transforms.ZTransform` |
+| Inverse Z-transform and difference equations | Partial fractions of F(z)/z; linear recurrences with initial values | [Z-transform](../modules/calculus.md#z-transform) · `ZTransform.SolveDifferenceEquation` |
+| First-order ODEs | Separable, linear, Bernoulli, exact, Riccati, Clairaut | [Ordinary differential equations](../modules/calculus.md#ordinary-differential-equations) · `FirstOrderODE, OrdinaryDifferentialEquations` |
+| Linear ODEs with constant coefficients | Characteristic polynomial roots, repeated and complex roots | [Ordinary differential equations](../modules/calculus.md#ordinary-differential-equations) · `LinearODESolver` |
+| Euler and Runge-Kutta numerical ODE methods | Euler, RK4, implicit Euler, Runge-Kutta-Fehlberg in rational arithmetic | [Ordinary differential equations](../modules/calculus.md#ordinary-differential-equations) · `OrdinaryDifferentialEquations` |
+| PDE classification | Elliptic, parabolic, hyperbolic by discriminant, also at a point | [Partial differential equations](../modules/calculus.md#partial-differential-equations) · `PartialDifferentialEquations.ClassifyPDE` |
+| Heat, wave and Laplace equations | Separation of variables with Fourier series | [Partial differential equations](../modules/calculus.md#partial-differential-equations) · `HeatEquation, WaveEquation, LaplaceEquation` |
+| PDEs by finite differences | Crank-Nicolson, an energy-preserving step for waves, five-point stencil with conjugate gradients; variable coefficients | [Numerical Analysis](../modules/numerical-analysis.md#partial-differential-equations-by-finite-differences) · `ParabolicEquations.Solve`, `WaveEquations.Solve`, `EllipticEquations.Solve` |
+| Nonlinear equations in integer unknowns | All solutions by residues, divisors or a search with proven bounds | [Nonlinear equations](solving.md#nonlinear-equations) · `Solver.Solve` |
+| Constraint propagation (Sudoku, queens, timetables) | Integer unknowns with few values that must differ: all solutions or the best one | [Puzzles and plans](solving.md#puzzles-and-plans) · `Condition.AllDifferent`, `Domain.Between` |
+| Global optima of polynomials and quotients in several unknowns | Proof that an optimum exists, then exact comparison of all critical points inside and on the boundary | [Largest and smallest values](solving.md#largest-and-smallest-values) · `Solver.Minimize, Solver.Maximize` |
+| Optima on whole rays and lines | Problems that do not change under scaling or along a direction: one unknown less, proven value | [Largest and smallest values](solving.md#largest-and-smallest-values) · `Solver.Minimize` |
+| Integer points on parabolas and pairs of lines | All solutions of equations such as $y = x^2$ or $x^2 = y^2$ as polynomials in a parameter | [Nonlinear equations](solving.md#nonlinear-equations) · `Solver.Solve, SolutionPoint.At` |
+| Families of integer solutions (generalised Pell equation) | All solutions of $ax^2 + bxy + cy^2 + dx + ey + f = 0$ with a positive non-square $b^2 - 4ac$ as formulas with a parameter, single members exactly | [Nonlinear equations](solving.md#nonlinear-equations) · `Solver.Solve`, `SolutionPoint.At` |
+| Linear conditions with "or", "not" and ≠ (satisfiability modulo linear arithmetic) | Example point, proof that there is none, or optimum, for real and integer unknowns | [Alternatives](solving.md#alternatives) · `Solver.Solve`, `Solver.Minimize` |
+| Yes-or-no unknowns together with numbers | 0/1 unknowns as numbers and as conditions: fixed costs, selections, "if … then" | [Yes-or-no unknowns](solving.md#yes-or-no-unknowns) · `SymbolScope.Binary`, `Implies` |
+| Linear differential equations with letters as coefficients | Damped, driven and coupled oscillators, beams on elastic foundations: one solution per sign with its conditions, resonance | [Parameters as coefficients](solving.md#parameters-as-coefficients) · `Solver.Differential, DifferentialSolution.Cases, DifferentialSolution.For` |
+| Recognition of the type of a differential equation | Linear, Bernoulli, separable, exact, homogeneous, Cauchy-Euler; initial and boundary values, checked by substitution | [Differential equations](solving.md#differential-equations) · `Solver.Differential` |
+| Systems of differential equations | Closed form for linear systems with constant coefficients, otherwise numerical values | [Systems](solving.md#systems) · `Solver.DifferentialSystem` |
+| Linear systems of differential equations with letters as coefficients | Every function from the characteristic equation of the matrix, with conditions and cases | [Systems](solving.md#systems) · `Solver.DifferentialSystem, DifferentialSystemSolution.For` |
+| Adaptive Dormand-Prince method | Numerical solution of initial value problems without closed form | [Differential equations](solving.md#differential-equations) · `DifferentialSolution.ValueAt` |
+| Linear ODE systems with matrix exponential | Variation of constants for x' = Ax + b(t) | [Systems, series solutions and boundary value problems](../modules/calculus.md#systems-series-solutions-and-boundary-value-problems) · `BoundaryValueProblems` |
+| Frobenius method | Series solutions at regular singular points, indicial equation, logarithmic second solution | [Systems, series solutions and boundary value problems](../modules/calculus.md#systems-series-solutions-and-boundary-value-problems) · `BoundaryValueProblems.Frobenius, FrobeniusSecondSolution` |
+| Frobenius with irrational or complex indicial roots | Exact series in a quadratic field | [Systems, series solutions and boundary value problems](../modules/calculus.md#systems-series-solutions-and-boundary-value-problems) · `FrobeniusRadical` |
+| Sturm-Liouville problems | Eigenvalues and eigenfunctions with Dirichlet, Neumann, periodic conditions | [Systems, series solutions and boundary value problems](../modules/calculus.md#systems-series-solutions-and-boundary-value-problems) · `BoundaryValueProblems.SturmLiouville` |
+| Certified Sturm-Liouville eigenvalues | Proven bounds with variable coefficients, also at singular ends (Bessel, Legendre) with periodic conditions and on infinite intervals: Prüfer count, trace of the monodromy, Taylor integration in interval arithmetic, bisection | [Boundary values](../modules/calculus.md#boundary-values-dalembert-and-the-laplace-equation) · `BoundaryValueProblems.SturmLiouvilleCertified`, `SturmLiouvillePeriodicCertified` |
+| Robin conditions and Prufer angle eigenvalue count | Certified eigenvalue enclosures for Robin ends | [Systems, series solutions and boundary value problems](../modules/calculus.md#systems-series-solutions-and-boundary-value-problems) · `RobinCondition, SturmLiouville` |
+| Separation of variables | Sine-series solution of heat and wave equations on an interval | [Systems, series solutions and boundary value problems](../modules/calculus.md#systems-series-solutions-and-boundary-value-problems) · `BoundaryValueProblems` |
+| Inhomogeneous and Neumann boundary values | Steady-state splitting for heat and wave equations | [Boundary values, d'Alembert and the Laplace equation](../modules/calculus.md#boundary-values-dalembert-and-the-laplace-equation) · `EndCondition, SeparatedSolution` |
+| d'Alembert's formula | Travelling-wave solution of the wave equation on the line | [Boundary values, d'Alembert and the Laplace equation](../modules/calculus.md#boundary-values-dalembert-and-the-laplace-equation) · `BoundaryValueProblems` |
+| Laplace equation on a rectangle and disk | Series solution, Poisson kernel solution in polar coordinates | [Boundary values, d'Alembert and the Laplace equation](../modules/calculus.md#boundary-values-dalembert-and-the-laplace-equation) · `BoundaryValueProblems` |
+| Symbolic special functions | Gamma, beta, erf, Bessel, Legendre, Hermite, Laguerre, Chebyshev, hypergeometric, elliptic as expressions | [Special-function equations](../modules/calculus.md#special-function-equations) · `SpecialFunctions` |
+| Partial derivatives, gradient, Hessian, Laplacian | Multivariable differential operators | [Multivariable functions](../modules/calculus.md#multivariable-functions) · `MultivariableFunction, f.Gradient, f.Hessian, f.Laplacian` |
+| Critical points of multivariable functions | Exact solving of grad f = 0 by elimination and resultants; Newton fallback | [Multivariable functions](../modules/calculus.md#multivariable-functions) · `MultivariableExtrema.CriticalPoints` |
+| Second-derivative test (Sylvester's criterion) | Classifies minimum, maximum, saddle via Hessian minors | [Multivariable functions](../modules/calculus.md#multivariable-functions) · `HessianMatrix.ClassifyCriticalPoint` |
+| Numerical multiple integration | Midpoint, Monte Carlo, adaptive, polar, cylindrical, spherical | [Multivariable functions](../modules/calculus.md#multivariable-functions) · `MultipleIntegration` |
+| Lagrange multipliers | Constrained extrema by Newton or exact elimination | [Lagrange multipliers](../modules/calculus.md#lagrange-multipliers) · `LagrangeOptimization, MultivariableExtrema.Lagrange` |
+| Bordered Hessian test | Classifies constrained extrema | [Lagrange multipliers](../modules/calculus.md#lagrange-multipliers) · `LagrangeOptimization` |
+| Iterated integrals (Fubini) and coordinate change | Double and triple integrals, Jacobians, mass, center of mass, moments of inertia | [Multiple integrals](../modules/calculus.md#multiple-integrals) · `IteratedIntegrals` |
+| Adaptive Gauss-Kronrod quadrature | G7/K15 nested quadrature with error estimate | [Multiple integrals](../modules/calculus.md#multiple-integrals) · `MultipleIntegralResult` |
+| Gradient, divergence, curl, Laplacian | Vector differential operators, scalar curl in the plane | [Vector calculus](../modules/calculus.md#vector-calculus) · `VectorField, VectorCalculus` |
+| Curvilinear coordinate systems | Scale factors, metric, volume and surface elements, orthogonal differential operators | [Curvilinear coordinates](../modules/calculus.md#curvilinear-coordinates) · `CoordinateSystem` |
+| Polar, cylindrical, spherical coordinates | Predefined systems with operators in those coordinates | [Curvilinear coordinates](../modules/calculus.md#curvilinear-coordinates) · `CoordinateSystem.Polar, Cylindrical, Spherical` |
+| Non-orthogonal coordinates (covariant and contravariant) | Christoffel symbols, inverse metric, contravariant operators | [Curvilinear coordinates](../modules/calculus.md#curvilinear-coordinates) · `CoordinateSystem.Christoffel, ContravariantDivergence` |
+| Line, surface and volume integrals | Scalar and vector integrals over parametrised curves, surfaces, solids, flux | [Line and surface integrals](../modules/calculus.md#line-and-surface-integrals) · `FieldIntegrals` |
+| Green, Stokes, Gauss divergence theorems | Verifies both sides with boundary parametrisation | [Integral theorems](../modules/calculus.md#integral-theorems) · `IntegralTheorems, TheoremCheck` |
+| Complex functions as real and imaginary parts | Splits f(z) into u and v symbolically | [Complex analysis](../modules/calculus.md#complex-analysis) · `ComplexFunction.FromExpression` |
+| Cauchy-Riemann equations | Tests complex differentiability and holomorphy | [Cauchy–Riemann equations and holomorphy](../modules/calculus.md#cauchyriemann-equations-and-holomorphy) · `ComplexAnalysis.CauchyRiemann, IsHolomorphicAt` |
+| Harmonic functions and harmonic conjugate | Finds harmonic conjugates; Poisson integral for the disk | [Cauchy–Riemann equations and holomorphy](../modules/calculus.md#cauchyriemann-equations-and-holomorphy) · `HarmonicFunctions.FindHarmonicConjugate, PoissonIntegral` |
+| Mobius (linear fractional) transformations | Composition, inverse, fixed points, cross ratio, map through three points, classification | [Möbius transformations](../modules/calculus.md#möbius-transformations) · `ComplexAnalysis.MobiusTransformation, SymbolicMobiusTransformation` |
+| Conformal mappings | Exponential, logarithmic, power, square root, Joukowsky, Cayley maps | [Möbius transformations](../modules/calculus.md#möbius-transformations) · `ConformalMappings` |
+| Laurent series | Exact Laurent expansion of rational functions, also at infinity | [Laurent series and singularities](../modules/calculus.md#laurent-series-and-singularities) · `ComplexAnalysis.Laurent, LaurentAt` |
+| Classification of singularities | Removable, pole (order), essential, point at infinity | [Laurent series and singularities](../modules/calculus.md#laurent-series-and-singularities) · `ClassifySingularity` |
+| Radius of convergence of complex series | Distance to the nearest pole | [Laurent series and singularities](../modules/calculus.md#laurent-series-and-singularities) · `ComplexSeries.RadiusOfConvergence` |
+| Complex logarithm and powers (branches) | Multivalued logarithm, roots, principal branch | [Logarithm and powers](../modules/calculus.md#logarithm-and-powers) · `ComplexAnalysis.Branches` |
+| Complex special functions | Gamma, zeta, erf, Lambert W, Weierstrass p function with periods by AGM | [Special functions of a complex argument](../modules/calculus.md#special-functions-of-a-complex-argument) · `SpecialComplexFunctions` |
+| Contour integration (numerical) | Simpson line integrals, trapezoidal circle integrals | [Special functions of a complex argument](../modules/calculus.md#special-functions-of-a-complex-argument) · `ComplexIntegration` |
+| Residues | Exact residues at poles of rational times exponential functions, cubic factors | [Residues](../modules/calculus.md#residues) · `ComplexAnalysis.ResidueCalculus` |
+| Residue theorem for contour integrals | Closed integrals over circles | [Residues](../modules/calculus.md#residues) · `ContourIntegral` |
+| Real integrals by residues | Integrals of rational functions and Fourier-type integrals over the real line | [Residues](../modules/calculus.md#residues) · `RealIntegral, FourierIntegral` |
+| Worked solutions (steps) | Step recording for derivatives, integrals, limits, transforms, ODEs, residues | [Worked solutions (steps)](../modules/calculus.md#worked-solutions-steps) · `Steps.Capture` |
+| Core compatibility layer | N-ary views and factories for Core expressions | [Core compatibility layer](../modules/calculus.md#core-compatibility-layer) · `CoreCompat` |
+
+## Statistics
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Arithmetic, weighted, harmonic, geometric mean | Exact measures of location | [Descriptive statistics](../modules/statistics.md#descriptive-statistics) · `DescriptiveStatistics.Mean` |
+| Median and mode | Middle value and most frequent values | [Descriptive statistics](../modules/statistics.md#descriptive-statistics) · `DescriptiveStatistics.Median` |
+| Quantiles, quartiles, IQR (type 7 interpolation) | Linear-interpolated order statistics | [Descriptive statistics](../modules/statistics.md#descriptive-statistics) · `DescriptiveStatistics.Quantile` |
+| Variance, standard deviation, range, mean absolute deviation | Sample and population spread | [Descriptive statistics](../modules/statistics.md#descriptive-statistics) · `DescriptiveStatistics.Variance` |
+| Skewness and kurtosis (moment coefficients) | Shape of a distribution | [Descriptive statistics](../modules/statistics.md#descriptive-statistics) · `DescriptiveStatistics` |
+| Covariance and Pearson correlation | Linear association of two variables | [Descriptive statistics](../modules/statistics.md#descriptive-statistics) · `DescriptiveStatistics.Correlation` |
+| Spearman rank correlation, average ranks for ties | Rank-based association | [Descriptive statistics](../modules/statistics.md#descriptive-statistics) · `DescriptiveStatistics` |
+| Bernoulli, binomial, geometric, Poisson, hypergeometric distributions | Discrete distributions with PMF, CDF, moments | [Probability distributions](../modules/statistics.md#probability-distributions) · `BinomialDistribution` |
+| Uniform and exponential distributions | Basic continuous distributions | [Probability distributions](../modules/statistics.md#probability-distributions) · `UniformDistribution`, `ExponentialDistribution` |
+| Normal (Gaussian) distribution | Density, CDF through erf, quantile | [Probability distributions](../modules/statistics.md#probability-distributions) · `NormalDistribution` |
+| Chi-squared, Student t, F, Gamma, Beta distributions | Continuous distributions via incomplete Gamma and Beta functions | [Probability distributions](../modules/statistics.md#probability-distributions) · `StudentTDistribution` |
+| Quantile function (inverse CDF), survival function | Safeguarded Newton with bisection bracket; tail probability for p-values | [Probability distributions](../modules/statistics.md#probability-distributions) · `ProbabilityDistribution.Quantile` |
+| Gamma, Beta, erf, regularised incomplete Gamma and Beta functions | Special functions behind the distributions | [Namespaces](../modules/statistics.md#namespaces) · `SpecialFunctions` |
+| Student's t-test (one-sample, paired, pooled two-sample) | Compare means with exact t statistic | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `StatisticalTests.OneSampleTTest` |
+| Welch's t-test (Welch-Satterthwaite) | Two-sample t-test with unequal variances | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `StatisticalTests.TwoSampleTTest` |
+| z-test, one- and two-proportion tests | Tests with known sigma or for proportions | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `StatisticalTests.ZTest` |
+| F-test for equality of variances | Compares two variances | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `StatisticalTests.FTest` |
+| One-way ANOVA | Compares means of several groups | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `StatisticalTests.OneWayANOVA` |
+| Chi-squared test (independence, goodness of fit) | Contingency tables and category fits | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `ChiSquareIndependenceTest` |
+| Kolmogorov-Smirnov test | Compare a sample with a fully specified distribution | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `KolmogorovSmirnovTest` |
+| Mann-Whitney U test (Wilcoxon rank-sum) | Rank test for two independent samples, exact permutation p-values for small n | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `MannWhitneyUTest` |
+| Wilcoxon signed-rank test | Rank test for paired samples | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `WilcoxonSignedRankTest` |
+| Sign test | Exact binomial test on signs of differences | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `SignTest` |
+| Kruskal-Wallis test | Rank-based one-way ANOVA with tie correction | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `KruskalWallisTest` |
+| Anderson-Darling normality test | Tail-sensitive normality test | [Hypothesis tests](../modules/statistics.md#hypothesis-tests) · `AndersonDarlingNormalityTest` |
+| Test of correlation (Pearson, Spearman t-test) | Tests rho = 0 with an exact t-squared | [Correlation tests](../modules/statistics.md#correlation-tests) · `PearsonCorrelationTest`, `SpearmanCorrelationTest` |
+| Exact Spearman permutation test | Exact p-value by dynamic programming over rank assignments (n up to 16) | [Correlation tests](../modules/statistics.md#correlation-tests) · `SpearmanExactTest` |
+| Edgeworth expansion for Spearman | Moment-based approximation of the permutation distribution for larger n | [Correlation tests](../modules/statistics.md#correlation-tests) · `SpearmanEdgeworthTest` |
+| Shapiro-Wilk normality test | W statistic with approximate (Royston-style) or original weights | [Shapiro-Wilk test of normality](../modules/statistics.md#shapiro-wilk-test-of-normality) · `ShapiroWilkTest` |
+| Shapiro-Wilk original coefficients | Weights from order-statistic covariances by Gauss-Legendre quadrature and Cholesky | [Shapiro-Wilk test of normality](../modules/statistics.md#shapiro-wilk-test-of-normality) · `ShapiroWilkExactCoefficients` |
+| Monte-Carlo null distribution of W | Simulated p-value with standard error, seeded xoshiro256** and Box-Muller | [Shapiro-Wilk test of normality](../modules/statistics.md#shapiro-wilk-test-of-normality) · `ShapiroWilkMonteCarloPValue` |
+| Confidence intervals (mean, known sigma) | t- and z-based intervals | [Confidence intervals](../modules/statistics.md#confidence-intervals) · `ConfidenceIntervals.Mean` |
+| Wilson score and Wald intervals | Confidence intervals for a proportion | [Confidence intervals](../modules/statistics.md#confidence-intervals) · `ConfidenceIntervals.ProportionWilson` |
+| Confidence interval for the variance | Chi-squared based interval | [Confidence intervals](../modules/statistics.md#confidence-intervals) · `ConfidenceIntervals.Variance` |
+| Least-squares regression (simple, polynomial, multiple) | Exact normal equations, R-squared, standard errors, t statistics, p-values | [Regression](../modules/statistics.md#regression) · `Regression.Multiple` |
+| Bayesian conjugate analysis (Beta-Binomial, Gamma-Poisson, Normal-Normal) | Exact posterior parameters, means, variances | [Bayesian inference](../modules/statistics.md#bayesian-inference) · `BayesianInference` |
+| Bayes factors, posterior model probabilities, credible intervals | Compare models; equal-tailed posterior intervals | [Bayesian inference](../modules/statistics.md#bayesian-inference) · `BayesianInference` |
+| Autocorrelation function (ACF) | Exact autocovariance and autocorrelation | [Time series](../modules/statistics.md#time-series) · `TimeSeriesAnalysis.CalculateAutocorrelation` |
+| Differencing | Repeated first differences of a series | [Time series](../modules/statistics.md#time-series) · `TimeSeriesAnalysis.DifferenceSeries` |
+| Additive and multiplicative decomposition | Trend (centered moving average), seasonal, residual | [Time series](../modules/statistics.md#time-series) · `AdditiveDecomposition`, `MultiplicativeDecomposition` |
+| AR model, Yule-Walker equations | Exact autoregressive fit | [Time series](../modules/statistics.md#time-series) · `TimeSeriesAnalysis.FitARModel` |
+| MA model (method of moments, innovations algorithm) | Moving-average fit | [Time series](../modules/statistics.md#time-series) · `TimeSeriesAnalysis.FitMAModel` |
+| Augmented Dickey-Fuller test | Unit-root test with MacKinnon p-values | [Time series](../modules/statistics.md#time-series) · `AugmentedDickeyFullerTest` |
+| ARIMA (conditional least squares, Hannan-Rissanen, Levenberg-Marquardt) | Fit ARIMA(p,d,q) models | [Time series](../modules/statistics.md#time-series) · `FitARIMAModel` |
+| ARIMA exact maximum likelihood (innovations algorithm) | Exact Gaussian likelihood estimation with stationarity constraint | [Time series](../modules/statistics.md#time-series) · `ARIMAEstimationMethod.ExactMaximumLikelihood` |
+| ARIMA forecasting and prediction intervals (psi weights) | Forecasts with plug-in normal intervals | [Time series](../modules/statistics.md#time-series) · `ForecastARIMAIntervals` |
+| Schur-Cohn stationarity and invertibility test | Exact check of AR/MA roots | [Time series](../modules/statistics.md#time-series) · `IsStationaryAR`, `IsInvertibleMA` |
+
+## Combinatorics
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Fundamental counting principle | Product rule for ordered tuples | [Counting arrangements](../modules/combinatorics.md#counting-arrangements) · `Combinatorics` |
+| Permutations (with and without repetition) | Counts n! and multiset arrangements | [Counting arrangements](../modules/combinatorics.md#counting-arrangements) · `Permutations.WithoutRepetition` |
+| Variations (k-permutations, falling factorial) | Ordered selections | [Counting arrangements](../modules/combinatorics.md#counting-arrangements) · `Variations.WithoutRepetition` |
+| Combinations (with and without repetition) | Unordered selections, stars and bars | [Counting arrangements](../modules/combinatorics.md#counting-arrangements) · `Combinations.WithoutRepetition` |
+| Binomial coefficient | Multiplicative formula with symmetry | [Binomial coefficients and Pascal's triangle](../modules/combinatorics.md#binomial-coefficients-and-pascals-triangle) · `BinomialCoefficient` |
+| Multinomial coefficient | Counts partitions into labelled groups | [Binomial coefficients and Pascal's triangle](../modules/combinatorics.md#binomial-coefficients-and-pascals-triangle) · `MultinomialCoefficient` |
+| Pascal's triangle | Rows of binomial coefficients | [Binomial coefficients and Pascal's triangle](../modules/combinatorics.md#binomial-coefficients-and-pascals-triangle) · `PascalsTriangle` |
+| Lazy enumeration of permutations, variations, combinations | Lexicographic generators | [Enumeration](../modules/combinatorics.md#enumeration) · `Permutations.Generate` |
+| Distinct multiset permutations | Enumerate each arrangement of a multiset once | [Enumeration](../modules/combinatorics.md#enumeration) · `Permutations.GenerateDistinct` |
+| Power set and Cartesian product | Eager list-based enumeration | [Enumeration](../modules/combinatorics.md#enumeration) · `DiscreteStructures.PowerSet` |
+| Stirling numbers of the second kind | Partitions of a set into k blocks | [Special number sequences](../modules/combinatorics.md#special-number-sequences) · `StirlingSecondKind` |
+| Bell numbers | Number of set partitions | [Special number sequences](../modules/combinatorics.md#special-number-sequences) · `Combinatorics.BellNumber` |
+| Catalan numbers (Dyck paths, binary trees) | Classic counting sequence | [Special number sequences](../modules/combinatorics.md#special-number-sequences) · `CatalanNumber` |
+| Fibonacci and Lucas numbers | Linear recurrence sequences | [Special number sequences](../modules/combinatorics.md#special-number-sequences) · `FibonacciNumber` |
+| Double factorial | n!! | [Special number sequences](../modules/combinatorics.md#special-number-sequences) · `Combinatorics` |
+| Integer partitions p(n), compositions | Dynamic programming count and listing | [Partitions, derangements and inclusion–exclusion](../modules/combinatorics.md#partitions-derangements-and-inclusionexclusion) · `GeneratePartitions` |
+| Derangements (subfactorial) | Permutations without fixed points | [Partitions, derangements and inclusion–exclusion](../modules/combinatorics.md#partitions-derangements-and-inclusionexclusion) · `DiscreteStructures` |
+| Inclusion-exclusion principle | Size of a union of sets | [Partitions, derangements and inclusion–exclusion](../modules/combinatorics.md#partitions-derangements-and-inclusionexclusion) · `InclusionExclusionUnion` |
+| Linear recurrences with constant coefficients | Evaluate a_n from initial values | [Recurrences, lattice paths and generating functions](../modules/combinatorics.md#recurrences-lattice-paths-and-generating-functions) · `SolveLinearRecurrence` |
+| Lattice paths | Monotone paths counted by binomials | [Recurrences, lattice paths and generating functions](../modules/combinatorics.md#recurrences-lattice-paths-and-generating-functions) · `DiscreteStructures` |
+| Generating functions (power series of rational functions) | Coefficient extraction, negative binomial series | [Recurrences, lattice paths and generating functions](../modules/combinatorics.md#recurrences-lattice-paths-and-generating-functions) · `SeriesCoefficients`, `NegativeBinomialCoefficient` |
+| Arithmetic and geometric series | Closed-form finite and infinite sums | [Finite sums, means and inequalities](../modules/combinatorics.md#finite-sums-means-and-inequalities) · `FiniteSums` |
+| Faulhaber's formula, Bernoulli numbers | Power sums of integers | [Finite sums, means and inequalities](../modules/combinatorics.md#finite-sums-means-and-inequalities) · `FiniteSums.PowerSumPolynomial` |
+| Symbolic sums and products | Sum and product over an expression index | [Finite sums, means and inequalities](../modules/combinatorics.md#finite-sums-means-and-inequalities) · `FiniteSums.Sum` |
+| Pythagorean means and power means (AM-GM-HM-QM) | Mean chain with exact ordering | [Finite sums, means and inequalities](../modules/combinatorics.md#finite-sums-means-and-inequalities) · `Means.Chain` |
+| Cauchy-Schwarz, Bernoulli, triangle inequalities | Checked inequalities | [Finite sums, means and inequalities](../modules/combinatorics.md#finite-sums-means-and-inequalities) · `Inequalities` |
+| Laplace probability | Favourable over possible outcomes | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `Probability.Laplace` |
+| Complement, addition and multiplication rules | Basic probability rules | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `Probability.Union` |
+| Conditional probability and independence | Exact decision of independence | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `Probability.Conditional` |
+| Law of total probability and Bayes' theorem | Posterior probabilities from priors | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `Probability.Bayes` |
+| Urn models (with and without replacement, multivariate hypergeometric, multinomial) | Draw probabilities | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `UrnWithoutReplacement` |
+| Birthday problem | Probability of a shared birthday | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `Probability.SharedBirthday` |
+| Finite probability spaces | Events, expectation, variance, product spaces, mutual independence | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `FiniteProbabilitySpace<T>` |
+
+## NumericalAnalysis
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Bisection method | Halves a sign-change bracket | [Root finding](../modules/numerical-analysis.md#root-finding) · `RootFinding.Bisection` |
+| Newton-Raphson method | Root finding with symbolic derivative, exact convergents | [Root finding](../modules/numerical-analysis.md#root-finding) · `RootFinding.NewtonRaphson` |
+| Secant method | Derivative-free superlinear root finding | [Root finding](../modules/numerical-analysis.md#root-finding) · `RootFinding.SecantMethod` |
+| Regula falsi (false position) | Bracketing with secant line | [Root finding](../modules/numerical-analysis.md#root-finding) · `RootFinding.RegulaFalsi` |
+| Fixed-point iteration (Banach) | Iterates x = g(x) with a-priori error bound | [Root finding](../modules/numerical-analysis.md#root-finding) · `RootFinding.FixedPointIteration` |
+| Muller's method (real and complex) | Parabola through three iterates, can reach complex roots | [Root finding](../modules/numerical-analysis.md#root-finding) · `MullerMethod`, `MullerComplex` |
+| Brent's method | Bisection, secant and inverse quadratic interpolation combined | [Root finding](../modules/numerical-analysis.md#root-finding) · `RootFinding.BrentMethod` |
+| Ridders' method | Exponentially corrected secant step | [Root finding](../modules/numerical-analysis.md#root-finding) · `RootFinding.Ridders` |
+| Scan for all roots in an interval | Finds sign changes and refines each with Brent | [Root finding](../modules/numerical-analysis.md#root-finding) · `FindAllRootsInInterval` |
+| Lagrange interpolation | Interpolation polynomial through nodes | [Interpolation](../modules/numerical-analysis.md#interpolation) · `Interpolation` |
+| Newton divided differences | Newton-form interpolation polynomial | [Interpolation](../modules/numerical-analysis.md#interpolation) · `Interpolation` |
+| Hermite interpolation | Matches values and derivatives | [Interpolation](../modules/numerical-analysis.md#interpolation) · `Interpolation` |
+| Barycentric interpolation | O(n) evaluation of the interpolation polynomial | [Interpolation](../modules/numerical-analysis.md#interpolation) · `BarycentricInterpolation` |
+| Cubic splines (natural, clamped) | C2 piecewise cubics via tridiagonal (Thomas algorithm) system | [Interpolation](../modules/numerical-analysis.md#interpolation) · `NaturalSpline`, `ClampedSpline` |
+| Linear (piecewise) interpolation | Piecewise linear interpolant | [Interpolation](../modules/numerical-analysis.md#interpolation) · `LinearSplineInterpolation` |
+| Chebyshev nodes interpolation | Avoids the Runge phenomenon | [Interpolation](../modules/numerical-analysis.md#interpolation) · `ChebyshevInterpolation` |
+| Pade approximation | Rational approximant of a power series | [Interpolation](../modules/numerical-analysis.md#interpolation) · `Interpolation` |
+| Rational interpolation | Rational function through given points, poles allowed | [Interpolation](../modules/numerical-analysis.md#interpolation) · `RationalInterpolation` |
+| Trapezoid, midpoint rules | Newton-Cotes rules of order 2 | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Simpson's rule and Simpson 3/8 rule | Higher-order Newton-Cotes rules | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Romberg integration | Richardson extrapolation of trapezoid sums | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Gauss-Legendre quadrature | Nodes from Legendre roots, exact to degree 2n-1 | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Gauss-Kronrod quadrature (G7/K15) | Nested Gauss-Kronrod pair with error estimate | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Clenshaw-Curtis quadrature | Integrates the Chebyshev-point interpolant | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Double-exponential quadrature (tanh-sinh, exp-sinh, sinh-sinh) | Handles endpoint singularities and infinite ranges | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Adaptive Simpson | Interval splitting with Richardson correction | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
+| Monte Carlo integration | Stochastic integration with standard error | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `MonteCarloIntegration` |
+| Finite-difference derivatives | Forward, central, five-point first derivative, second derivative | [Finite differences](../modules/numerical-analysis.md#finite-differences) · `NumericalDifferentiation` |
+| Richardson extrapolation | Improves a difference quotient's order | [Finite differences](../modules/numerical-analysis.md#finite-differences) · `RichardsonExtrapolation` |
+| Newton's method for nonlinear systems | Multivariate Newton with symbolic Jacobian | [Nonlinear systems and minimisation](../modules/numerical-analysis.md#nonlinear-systems-and-minimisation) · `NonlinearSystems.NewtonRaphsonSystem` |
+| Broyden's method | Quasi-Newton rank-one secant updates | [Nonlinear systems and minimisation](../modules/numerical-analysis.md#nonlinear-systems-and-minimisation) · `BroydenMethod` |
+| Golden-section search | 1D minimisation of unimodal functions | [Nonlinear systems and minimisation](../modules/numerical-analysis.md#nonlinear-systems-and-minimisation) · `GoldenSectionSearch` |
+| Nelder-Mead simplex | Derivative-free minimisation | [Nonlinear systems and minimisation](../modules/numerical-analysis.md#nonlinear-systems-and-minimisation) · `NelderMead` |
+
+## Optimization
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Gradient descent | Fixed-step descent with symbolic gradient | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `GradientDescent` |
+| Steepest descent (exact line search, Armijo backtracking) | Descent with step-length selection | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `SteepestDescent` |
+| Newton's method for minimisation | Exact Hessian solve, one step on quadratics | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `NewtonsMethod` |
+| Trust-region method (dogleg) | Newton-type with radius control, handles indefinite Hessians | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `TrustRegion` |
+| BFGS quasi-Newton | Inverse-Hessian update | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `BFGS` |
+| L-BFGS (two-loop recursion) | Limited-memory BFGS | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `LBFGS` |
+| Conjugate gradient (Fletcher-Reeves, Polak-Ribiere) | Terminates in n steps on quadratics | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `ConjugateGradient` |
+| Nelder-Mead simplex | Derivative-free search for non-smooth objectives | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `NelderMead` |
+| Powell's method | Derivative-free conjugate direction search | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `Powell` |
+| Simulated annealing | Seeded global stochastic heuristic | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `SimulatedAnnealing` |
+| Lagrange multipliers | Equality-constrained stationary points via Newton | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `LagrangeMultipliers` |
+| KKT conditions | Optimality conditions with inequalities and multipliers | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `ConstrainedOptimization` |
+| Penalty method | Quadratic penalty with growing weight | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `PenaltyMethod` |
+| Barrier (interior-point) method | Logarithmic barrier from a feasible start | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `BarrierMethod` |
+| Augmented Lagrangian (method of multipliers) | Penalty with multiplier updates | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `AugmentedLagrangian` |
+| Sequential quadratic programming (SQP) | Active-set QP subproblems with l1 merit function | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `SQP` |
+| Primal simplex method (two-phase, Dantzig, Bland's rule) | Exact tableau linear programming | [Linear programming](../modules/optimization.md#linear-programming) · `SimplexMethod` |
+| Integer linear programming (branch and bound) | Exact optimum with integer unknowns and strict inequalities | [Linear programming](../modules/optimization.md#linear-programming) · `Solver.Maximize`, `LinearProblemOptimizer` |
+| Revised simplex method | Simplex keeping only the basis matrix | [Linear programming](../modules/optimization.md#linear-programming) · `RevisedSimplex` |
+| Dual simplex method | Repairs primal infeasibility from a dual-feasible basis | [Linear programming](../modules/optimization.md#linear-programming) · `DualSimplex` |
+| Interior-point method (primal-dual path following) | Approximate LP solver with simplex fallback | [Linear programming](../modules/optimization.md#linear-programming) · `InteriorPointMethod` |
+| LP duality and shadow prices | Dual variables from inequality-form LPs | [Linear programming](../modules/optimization.md#linear-programming) · `SolveInequalityForm` |
+
+## NumberTheory
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Miller-Rabin primality test (deterministic for 64-bit) | Strong-pseudoprime test with fixed bases | [Primality and factorization](../modules/number-theory.md#primality-and-factorization) · `PrimeNumbers.IsPrime`, `MillerRabin` |
+| Pollard's rho (Brent variant) | Finds factors via cycle detection and gcd | [Primality and factorization](../modules/number-theory.md#primality-and-factorization) · `PollardRho` |
+| Prime factorization | Dictionary of primes and exponents | [Primality and factorization](../modules/number-theory.md#primality-and-factorization) · `PrimeNumbers.PrimeFactorization` |
+| Montgomery reduction and 128-bit modular products | Overflow-free fast modular arithmetic | [Number theory](../modules/number-theory.md#number-theory) · `ModularArithmetic.ModMul` |
+| Sieve of Eratosthenes (odd-only) | Lists all primes up to n | [Generating and counting primes](../modules/number-theory.md#generating-and-counting-primes) · `SieveOfEratosthenes` |
+| Prime counting function pi(n) (segmented sieve) | Counts primes with sqrt(n) memory | [Generating and counting primes](../modules/number-theory.md#generating-and-counting-primes) · `PrimePi` |
+| n-th prime, next and previous prime | Prime navigation using Rosser's bound | [Generating and counting primes](../modules/number-theory.md#generating-and-counting-primes) · `NthPrime`, `NextPrime` |
+| Twin primes and Goldbach decomposition | Prime pairs and sums of two primes | [Generating and counting primes](../modules/number-theory.md#generating-and-counting-primes) · `TwinPrimes`, `GoldbachDecomposition` |
+| Lucas-Lehmer test (Mersenne primes) | Decides primality of 2^p - 1 | [Generating and counting primes](../modules/number-theory.md#generating-and-counting-primes) · `LucasLehmerTest` |
+| Fermat numbers | Tests numbers of the form 2^(2^k)+1 | [Generating and counting primes](../modules/number-theory.md#generating-and-counting-primes) · `IsFermatNumber` |
+| Euclidean algorithm (gcd, lcm) | Greatest common divisor and least common multiple | [Divisibility and congruences](../modules/number-theory.md#divisibility-and-congruences) · `GCD`, `LCM` |
+| Extended Euclidean algorithm (Bezout) | Coefficients with ax+by=gcd | [Divisibility and congruences](../modules/number-theory.md#divisibility-and-congruences) · `ExtendedGCD` |
+| Modular inverse | Solves ax = 1 mod m | [Divisibility and congruences](../modules/number-theory.md#divisibility-and-congruences) · `ModInverse` |
+| Linear congruence | Solves ax = b mod m with all solutions | [Divisibility and congruences](../modules/number-theory.md#divisibility-and-congruences) · `SolveLinearCongruence` |
+| Chinese remainder theorem | Combines congruences, including non-coprime moduli | [Divisibility and congruences](../modules/number-theory.md#divisibility-and-congruences) · `ChineseRemainderTheorem` |
+| Modular exponentiation (square-and-multiply) | b^e mod m | [Powers, orders and the theorems of Fermat and Euler](../modules/number-theory.md#powers-orders-and-the-theorems-of-fermat-and-euler) · `ModPow` |
+| Fermat's little theorem and Euler's theorem | Basis of modular power identities | [Powers, orders and the theorems of Fermat and Euler](../modules/number-theory.md#powers-orders-and-the-theorems-of-fermat-and-euler) · `ModPow` |
+| Multiplicative order | Least k with a^k = 1 mod n | [Powers, orders and the theorems of Fermat and Euler](../modules/number-theory.md#powers-orders-and-the-theorems-of-fermat-and-euler) · `MultiplicativeOrder` |
+| Primitive roots | Smallest generator of the unit group | [Powers, orders and the theorems of Fermat and Euler](../modules/number-theory.md#powers-orders-and-the-theorems-of-fermat-and-euler) · `PrimitiveRoot` |
+| Discrete logarithm, baby-step giant-step | Solves g^x = h mod p | [Powers, orders and the theorems of Fermat and Euler](../modules/number-theory.md#powers-orders-and-the-theorems-of-fermat-and-euler) · `DiscreteLog` |
+| Legendre symbol (Euler's criterion) | Quadratic residuosity modulo a prime | [Quadratic residues](../modules/number-theory.md#quadratic-residues) · `LegendreSymbol` |
+| Jacobi and Kronecker symbols | Quadratic symbols for composite and all integers, no factoring | [Quadratic residues](../modules/number-theory.md#quadratic-residues) · `JacobiSymbol`, `KroneckerSymbol` |
+| Tonelli-Shanks modular square root | Solves x^2 = a mod p | [Quadratic residues](../modules/number-theory.md#quadratic-residues) · `ModSqrt` |
+| Euler's totient function | Counts units modulo n | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `NumberTheoreticFunctions.EulerTotient` |
+| Moebius function | Squarefree sign function | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `NumberTheoreticFunctions` |
+| Divisor count and divisor sums (tau, sigma_k) | Multiplicative divisor functions | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `NumberTheoreticFunctions` |
+| Jordan totient | Generalised totient J_k | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `NumberTheoreticFunctions` |
+| Carmichael function, Liouville function, von Mangoldt function | Further arithmetic functions | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `LiouvilleFunction`, `VonMangoldtFunction` |
+| Perfect, abundant, deficient and amicable numbers | Classifies by divisor sum | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `FindAmicablePairs` |
+| Partition function p(n) (Euler's pentagonal number theorem) | Counts integer partitions | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `PartitionFunction` |
+| Ramanujan tau function | Coefficients of the discriminant form | [Arithmetic functions](../modules/number-theory.md#arithmetic-functions) · `RamanujanTau`, `RamanujanTauBig` |
+| BigInteger number theory | Unbounded-size overloads of the core routines | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `PrimeNumbers.IsPrime(BigInteger)` |
+| Baillie-PSW primality test | Strong base-2 test plus strong Lucas test | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `BailliePSW`, `IsStrongLucasProbablePrime` |
+| Primality proof (Pocklington, Brillhart-Lehmer-Selfridge, n-1 method) | Certified primality with checkable certificate | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `ProvePrime`, `PrimalityCertificate` |
+| Lenstra elliptic-curve factorization (ECM) | Finds medium-size factors with Suyama curves, two stages | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `EllipticCurveFactor` |
+| Self-initialising quadratic sieve (SIQS) | Factors up to about 70-digit semiprimes | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `QuadraticSieveFactor` |
+| Generalised CRT for non-coprime moduli | Merges congruences into one class | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `SolveCongruences` |
+| Pohlig-Hellman discrete logarithm | Digit-wise logarithm over prime-power subgroups | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `DiscreteLog` |
+| Index calculus for discrete logarithms | Subexponential logarithm for large prime factors of the order | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `DiscreteLog` |
+| Continued fractions of rationals and convergents | Euclid-based expansion and best approximations | [Continued fractions](../modules/number-theory.md#continued-fractions) · `ContinuedFractions.Expand`, `Convergents` |
+| Periodic continued fraction of sqrt(D) | Integer-only expansion with period | [Continued fractions](../modules/number-theory.md#continued-fractions) · `ExpandSquareRoot` |
+| Linear Diophantine equation | General integer solution of ax+by=c | [Diophantine equations](../modules/number-theory.md#diophantine-equations) · `DiophantineEquations.SolveLinear` |
+| Pell's equation (positive and negative) | Fundamental solution and all solutions | [Diophantine equations](../modules/number-theory.md#diophantine-equations) · `SolvePell`, `SolveNegativePell`, `PellSolutions` |
+
+## GraphTheory
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Graph and multigraph data structures | Directed/undirected graphs with exact weights, adjacency and incidence matrices | [Graphs](../modules/graph-theory.md#graphs) · `Graph<T>` |
+| Degree, handshake lemma, connectivity, cycle, tree tests | Basic structural queries | [Graphs](../modules/graph-theory.md#graphs) · `IsConnected`, `IsTree`, `HasCycle` |
+| Bipartiteness test (2-colouring by BFS) | Detects odd cycles | [Graphs](../modules/graph-theory.md#graphs) · `IsBipartite` |
+| Dijkstra's algorithm | Single-source shortest paths, non-negative weights | [Shortest paths](../modules/graph-theory.md#shortest-paths) · `GraphAlgorithms.Dijkstra` |
+| Bellman-Ford algorithm | Shortest paths with negative weights, negative-cycle detection | [Shortest paths](../modules/graph-theory.md#shortest-paths) · `GraphAlgorithms.BellmanFord` |
+| Floyd-Warshall algorithm | All-pairs shortest paths | [Shortest paths](../modules/graph-theory.md#shortest-paths) · `GraphAlgorithms.FloydWarshall`, `AllPairsShortestPaths` |
+| Transitive closure | Boolean reachability matrix | [Shortest paths](../modules/graph-theory.md#shortest-paths) · `TransitiveClosure` |
+| Kruskal's minimum spanning tree | Sorted edges with union-find | [Minimum spanning trees](../modules/graph-theory.md#minimum-spanning-trees) · `KruskalMST` |
+| Prim's minimum spanning tree | Grows a tree with a priority queue | [Minimum spanning trees](../modules/graph-theory.md#minimum-spanning-trees) · `PrimMST` |
+| Breadth-first and depth-first search | Graph traversal | [Traversal and ordering](../modules/graph-theory.md#traversal-and-ordering) · `BreadthFirstSearch`, `DepthFirstSearch` |
+| Topological sort (Kahn's algorithm) | Orders a DAG | [Traversal and ordering](../modules/graph-theory.md#traversal-and-ordering) · `TopologicalSort` |
+| Strongly connected components (Kosaraju) | Maximal mutually reachable sets | [Connectivity](../modules/graph-theory.md#connectivity) · `StronglyConnectedComponents` |
+| Articulation points (cut vertices) and bridges (lowpoint, Tarjan) | Single points of failure | [Connectivity](../modules/graph-theory.md#connectivity) · `FindArticulationPoints`, `FindBridges` |
+| Eulerian circuit and path (Hierholzer, Euler's theorem) | Existence test and construction | [Connectivity](../modules/graph-theory.md#connectivity) · `FindEulerianCircuit` |
+| Hamiltonian path and cycle (backtracking) | Exact search for Hamilton tours | [Connectivity](../modules/graph-theory.md#connectivity) · `FindHamiltonianCycle` |
+| Greedy vertex colouring | Colouring in a given order | [Colouring](../modules/graph-theory.md#colouring) · `GreedyColoring` |
+| Welsh-Powell colouring | Greedy colouring by decreasing degree | [Colouring](../modules/graph-theory.md#colouring) · `WelshPowellColoring` |
+| Chromatic number (optimal colouring) | Exact backtracking colouring | [Colouring](../modules/graph-theory.md#colouring) · `OptimalColoring`, `GetChromaticNumber` |
+| Maximum bipartite matching (augmenting paths, Hall, Berge) | Maximum matching in bipartite graphs | [Bipartite matching](../modules/graph-theory.md#bipartite-matching) · `MaximumBipartiteMatching` |
+| Konig's theorem, minimum vertex cover | Cover from alternating paths | [Bipartite matching](../modules/graph-theory.md#bipartite-matching) · `MaximumBipartiteMatching` |
+| Hungarian method (assignment problem) | Minimum-cost or maximum-profit assignment with potentials | [Assignment problem and weighted matching](../modules/graph-theory.md#assignment-problem-and-weighted-matching) · `GraphAlgorithms.Assignment` |
+| Weighted bipartite matching | Minimum perfect and maximum weight matchings | [Assignment problem and weighted matching](../modules/graph-theory.md#assignment-problem-and-weighted-matching) · `MinimumWeightPerfectMatching`, `MaximumWeightBipartiteMatching` |
+| Edmonds' blossom algorithm | Maximum weight and cardinality matching in general graphs | [Matchings in general graphs (blossoms)](../modules/graph-theory.md#matchings-in-general-graphs-blossoms) · `MaximumWeightMatching`, `MaximumCardinalityMatching` |
+| Planarity test (path addition, Kuratowski, Euler bounds) | Exact planarity decision via blocks and fragments | [Planarity](../modules/graph-theory.md#planarity) · `IsPlanar` |
+| Maximum flow (Edmonds-Karp, max-flow min-cut) | Maximum flow and minimum cut | [Maximum flow](../modules/graph-theory.md#maximum-flow) · `GraphAlgorithms.MaxFlow` |
+| Multigraphs (parallel edges, loops) | Edge ids, multiplicity, adapters to simple graphs | [Multigraphs](../modules/graph-theory.md#multigraphs) · `Multigraph<TVertex>` |
+| Walk counting by adjacency matrix powers | Number of walks of length k | [Multigraphs](../modules/graph-theory.md#multigraphs) · `CountWalks` |
+| Euler tours in multigraphs (Konigsberg bridges) | Edge-sequence tours over edge ids | [Multigraphs](../modules/graph-theory.md#multigraphs) · `Multigraph<TVertex>.FindEulerianCircuit` |
+## FunctionalAnalysis
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Vector norms (1-norm, max norm, Euclidean norm, p-norm) | Exact norms on R^n with rational coordinates; roots only when needed | [Norms](../modules/functional-analysis.md#norms) · `PNorm / MaximumNorm / EuclideanNorm` |
+| Norm axiom check | Verifies positivity, homogeneity and triangle inequality exactly for given elements | [Norms](../modules/functional-analysis.md#norms) · `Norm<T>.VerifyNormAxioms` |
+| Banach space distance | Distance d(x,y) = norm of x - y in a normed space | [Banach spaces](../modules/functional-analysis.md#banach-spaces) · `FiniteRealBanachSpace` |
+| Cauchy sequence test (Cauchy index) | Tests a finite list pairwise against epsilon and finds the first index from which terms are close | [Banach spaces](../modules/functional-analysis.md#banach-spaces) · `BanachSpace<T>.IsCauchySequence / CauchyIndex` |
+| Euclidean inner product (dot product) | Exact scalar product on R^n | [Hilbert spaces and inner products](../modules/functional-analysis.md#hilbert-spaces-and-inner-products) · `EuclideanInnerProduct` |
+| Orthogonal projection | Projects a vector onto another vector or subspace exactly | [Hilbert spaces and inner products](../modules/functional-analysis.md#hilbert-spaces-and-inner-products) · `FiniteRealHilbertSpace / HilbertSpace<T>` |
+| Gram–Schmidt orthogonalisation (orthonormalisation) | Exact orthogonal vectors, optionally normalised | [Hilbert spaces and inner products](../modules/functional-analysis.md#hilbert-spaces-and-inner-products) · `GramSchmidtOrthogonal / GramSchmidt` |
+| Cauchy–Schwarz inequality and parallelogram law check | Exact verification of both identities for given vectors | [Hilbert spaces and inner products](../modules/functional-analysis.md#hilbert-spaces-and-inner-products) · `VerifyCauchySchwarz / VerifyParallelogramLaw` |
+| Complex Hilbert space C^n (Hermitian inner product) | Exact inner product, projections and Gram–Schmidt over Gaussian rationals | [Complex inner product spaces](../modules/functional-analysis.md#complex-inner-product-spaces) · `ComplexHilbertSpace` |
+| Adjoint, Hermitian, skew-Hermitian, unitary and normal matrices | Exact conjugate transpose and tests for these matrix classes | [Complex inner product spaces](../modules/functional-analysis.md#complex-inner-product-spaces) · `ComplexMatrixOperator` |
+| Spectral theorem for Hermitian matrices (spectral decomposition) | Exact eigenprojections, orthogonal eigenbasis and reconstruction A^k via number-field arithmetic | [Complex inner product spaces](../modules/functional-analysis.md#complex-inner-product-spaces) · `SpectralDecomposition` |
+| Faddeev–LeVerrier characteristic polynomial | Characteristic polynomial by recursion over Q(i), used in spectral decomposition | [Complex inner product spaces](../modules/functional-analysis.md#complex-inner-product-spaces) · `SpectralDecomposition` |
+| Spectral theorem for normal matrices (unitary diagonalisation) | Exact A = U D U* for normal matrices with complex eigenvalues | [Complex inner product spaces](../modules/functional-analysis.md#complex-inner-product-spaces) · `NormalSpectralDecomposition` |
+| Complex function spaces L2 (Fourier series with e^{ikx}) | Complex inner product, projection and Fourier coefficients for complex-valued functions | [Complex inner product spaces](../modules/functional-analysis.md#complex-inner-product-spaces) · `ComplexFunctionHilbertSpace / ComplexFunction` |
+| Best approximation (least squares, normal equations) | Projection onto a span by exact Gauss elimination with residual and error | [Best approximation and Fourier coefficients](../modules/functional-analysis.md#best-approximation-and-fourier-coefficients) · `ProjectOntoSpan` |
+| Gram matrix | Matrix of pairwise inner products of a vector family | [Best approximation and Fourier coefficients](../modules/functional-analysis.md#best-approximation-and-fourier-coefficients) · `GramMatrix` |
+| Fourier coefficients for orthogonal systems | Coefficients <u,e_k>/<e_k,e_k> of an expansion | [Best approximation and Fourier coefficients](../modules/functional-analysis.md#best-approximation-and-fourier-coefficients) · `FourierCoefficients` |
+| Bessel inequality and Parseval identity | Gap between the squared norm and the sum of squared Fourier terms | [Best approximation and Fourier coefficients](../modules/functional-analysis.md#best-approximation-and-fourier-coefficients) · `BesselGap` |
+| Weighted L2 spaces on polynomials (moment method) | Exact inner product of polynomials from moments of a weight | [Function spaces of polynomials and orthogonal polynomials](../modules/functional-analysis.md#function-spaces-of-polynomials-and-orthogonal-polynomials) · `PolynomialInnerProduct` |
+| Legendre, Chebyshev, Hermite and Laguerre weights | Built-in weight factories with exact moments | [Function spaces of polynomials and orthogonal polynomials](../modules/functional-analysis.md#function-spaces-of-polynomials-and-orthogonal-polynomials) · `PolynomialInnerProduct.Legendre / ChebyshevFirstKind / Hermite / Laguerre` |
+| Custom and discrete weights (discrete orthogonal polynomials) | Weights from an arbitrary function or a finite point set | [Function spaces of polynomials and orthogonal polynomials](../modules/functional-analysis.md#function-spaces-of-polynomials-and-orthogonal-polynomials) · `PolynomialInnerProduct.Weighted / Discrete` |
+| Monic orthogonal polynomials by Gram–Schmidt | Orthogonal polynomial sequence for any weight | [Function spaces of polynomials and orthogonal polynomials](../modules/functional-analysis.md#function-spaces-of-polynomials-and-orthogonal-polynomials) · `PolynomialHilbertSpace.OrthogonalPolynomials` |
+| Polynomial best approximation (least-squares polynomial fit) | Projection of a function onto polynomials of degree <= n | [Function spaces of polynomials and orthogonal polynomials](../modules/functional-analysis.md#function-spaces-of-polynomials-and-orthogonal-polynomials) · `PolynomialHilbertSpace.BestApproximation` |
+| Orthogonal polynomial expansion | Expands a function in the orthogonal polynomial basis | [Function spaces of polynomials and orthogonal polynomials](../modules/functional-analysis.md#function-spaces-of-polynomials-and-orthogonal-polynomials) · `PolynomialHilbertSpace.Expand` |
+| Classical orthogonal polynomials by three-term recurrence (Legendre, Chebyshev T/U, Hermite, Laguerre) | Standard-normalised families built from recurrences | [Function spaces of polynomials and orthogonal polynomials](../modules/functional-analysis.md#function-spaces-of-polynomials-and-orthogonal-polynomials) · `OrthogonalPolynomials` |
+| L2 spaces of expressions (symbolic inner product) | Inner product of arbitrary expressions by symbolic integration, exact where possible | [Function spaces of expressions](../modules/functional-analysis.md#function-spaces-of-expressions) · `FunctionHilbertSpace / ExpressionInnerProduct` |
+| Improper-integral inner products (infinite bounds) | Limits at plus or minus infinity for weights like e^-x | [Function spaces of expressions](../modules/functional-analysis.md#function-spaces-of-expressions) · `ExpressionInnerProduct.PositiveInfinity` |
+| Linear functionals and operator norm of a functional | Bounded functionals on normed spaces | [Linear functionals](../modules/functional-analysis.md#linear-functionals) · `CoordinateFunctional` |
+| Riesz representation theorem | Functional f(x)=<x,a> built from its representer | [Linear functionals](../modules/functional-analysis.md#linear-functionals) · `RieszFunctional` |
+| Linear operators, operator norm and composition | Abstract operator T: X to Y with norm and composition | [Linear operators](../modules/functional-analysis.md#linear-operators) · `LinearOperator<TX,TY> / CompositeOperator` |
+| Matrix operator norms (1-norm, infinity-norm, spectral norm, Frobenius norm) | Exact operator norms of rational matrices | [Linear operators](../modules/functional-analysis.md#linear-operators) · `MatrixOperator.OneNorm / InfinityNorm / OperatorNorm / FrobeniusNorm` |
+| Adjoint, self-adjoint and normal operator tests | Exact transpose-based checks for real matrices | [Linear operators](../modules/functional-analysis.md#linear-operators) · `MatrixOperator.Adjoint / IsSelfAdjoint / IsNormal` |
+| Rayleigh quotient | Quotient <Tx,x>/<x,x> of a self-adjoint operator | [Linear operators](../modules/functional-analysis.md#linear-operators) · `SelfAdjointOperator<T>` |
+| Differential operator D^n (bounded on polynomials) | Symbolic derivative operator and its matrix on polynomial spaces | [Linear operators](../modules/functional-analysis.md#linear-operators) · `DifferentialOperator` |
+| Integral operator, Hilbert–Schmidt norm | Fredholm-type operator with symbolic kernel and its HS norm | [Linear operators](../modules/functional-analysis.md#linear-operators) · `IntegralOperator` |
+| Degenerate (finite-rank) kernel eigenvalues | Exact spectrum and norm of an integral operator with polynomial kernel | [Linear operators](../modules/functional-analysis.md#linear-operators) · `IntegralOperator.Eigenvalues / IsDegenerate` |
+| Nyström method (Gauss–Legendre discretisation) | Approximates the spectrum and norm of an integral operator by quadrature | [Linear operators](../modules/functional-analysis.md#linear-operators) · `IntegralOperator.Nystrom` |
+| Cyclic Jacobi eigenvalue method | Symmetric eigenvalue iteration used in Nyström | [Linear operators](../modules/functional-analysis.md#linear-operators) · `IntegralOperator.Nystrom` |
+| Certified spectrum of integral operators (rigorous eigenvalue intervals) | Interval enclosures of eigenvalues and singular values with Weyl perturbation bounds | [Certified spectra of integral operators](../modules/functional-analysis.md#certified-spectra-of-integral-operators) · `IntegralOperator.CertifiedSpectrum / SpectralEnclosure` |
+| Green's function kernels (kernels piecewise polynomial across the diagonal) | L2 projection of such kernels with exact error bound | [Certified spectra of integral operators](../modules/functional-analysis.md#certified-spectra-of-integral-operators) · `CertifiedSpectrum` |
+| Taylor enclosure of smooth kernels with interval arithmetic | Polynomial approximation with rigorous remainder bound | [Certified spectra of integral operators](../modules/functional-analysis.md#certified-spectra-of-integral-operators) · `CertifiedSpectrum` |
+| Descartes rule of signs bisection | Counts and isolates real eigenvalues exactly | [Certified spectra of integral operators](../modules/functional-analysis.md#certified-spectra-of-integral-operators) · `CertifiedSpectrum` |
+| Spectrum and spectral radius of matrices | All eigenvalues, complex ones included, with algebraic multiplicity | [Spectra in finite dimension](../modules/functional-analysis.md#spectra-in-finite-dimension) · `MatrixOperator.Spectrum / SpectralRadius / FiniteSpectrum` |
+| Rational root theorem and squarefree decomposition | Exact rational eigenvalues and multiplicities from the characteristic polynomial | [Spectra in finite dimension](../modules/functional-analysis.md#spectra-in-finite-dimension) · `FiniteSpectrum` |
+| Weierstrass (Durand–Kerner) root iteration | Simultaneous approximation of all polynomial roots in complex rational arithmetic | [Spectra in finite dimension](../modules/functional-analysis.md#spectra-in-finite-dimension) · `FiniteSpectrum` |
+| Continued-fraction recognition of rational roots (Legendre theorem) | Detects roots that are exactly rational after numerical iteration | [Spectra in finite dimension](../modules/functional-analysis.md#spectra-in-finite-dimension) · `FiniteSpectrum` |
+| Eigenvectors and geometric multiplicity (eigensystem) | Eigenvector bases exact in quadratic or number fields | [Spectra in finite dimension](../modules/functional-analysis.md#spectra-in-finite-dimension) · `MatrixOperator.EigenSystem` |
+
+## Units
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| SI base dimensions and dimension exponents | Seven exact rational exponents describing any physical dimension | [The SI system and dimensional analysis](../modules/units.md#the-si-system-and-dimensional-analysis) · `Dimensions` |
+| Dimensional analysis (dimensional consistency check) | Checks addition compatibility and equation consistency of quantities | [The SI system and dimensional analysis](../modules/units.md#the-si-system-and-dimensional-analysis) · `DimensionalAnalysis.ValidateEquation / AreAdditionCompatible` |
+| Derived dimensions catalogue (force, energy, pressure, power, ...) | Ready-made dimension constants for common derived quantities | [The SI system and dimensional analysis](../modules/units.md#the-si-system-and-dimensional-analysis) · `Dimensions.ForceDimension` |
+| Unit expression parser (kg*m/s^2, km/h) | Parses compound units with SI prefixes and rational exponents | [Unit expressions](../modules/units.md#unit-expressions) · `PhysicalUnit.Parse` |
+| SI prefixes yocto to yotta | Exact prefix scaling in parsed units | [Unit expressions](../modules/units.md#unit-expressions) · `PhysicalUnit.Parse` |
+| Rational exponents of units and quantities (roots) | Fractional powers with exact dimension exponents | [Rational exponents](../modules/units.md#rational-exponents) · `Quantity.Pow / Quantity.Root` |
+| Angle units (degree, radian, gradian, arc minute, turn) with exact pi factors | Exact angle conversions through powers of pi | [Angles and affine temperature scales](../modules/units.md#angles-and-affine-temperature-scales) · `PhysicalUnit.PiPower` |
+| Affine temperature units (Celsius, Fahrenheit) in unit expressions | Offset-aware conversion, offset dropped inside products | [Angles and affine temperature scales](../modules/units.md#angles-and-affine-temperature-scales) · `PhysicalUnit.Offset` |
+| Dynamic quantities (run-time dimension, exact value) | Quantity with parsed unit, checked arithmetic and conversion | [Dynamic quantities and consistent arithmetic](../modules/units.md#dynamic-quantities-and-consistent-arithmetic) · `Quantity` |
+| Typed to dynamic quantity conversion | Exact conversion between Length<T> etc. and Quantity | [Dynamic quantities and consistent arithmetic](../modules/units.md#dynamic-quantities-and-consistent-arithmetic) · `IQuantityConvertible.ToQuantity / FromQuantity` |
+| Buckingham π theorem (dimensionless groups) | Computes independent dimensionless products as the null space of the dimension matrix | [Buckingham π theorem](../modules/units.md#buckingham-π-theorem) · `DimensionalAnalysis.BuckinghamPi` |
+| Unit conversion with typed quantities | Typed generic quantities converting through the SI base unit | [Quantities and conversion](../modules/units.md#quantities-and-conversion) · `Length<T>.ToUnit / As` |
+| Number-literal short forms (5.Feet(), 2.5.Hours()) | Shortest syntax to create typed quantities | [Quantities and conversion](../modules/units.md#quantities-and-conversion) · `QuantityShortForms` |
+| Conversion steps (worked conversion) | Reports factor chain of a conversion through Steps | [Conversion steps](../modules/units.md#conversion-steps) · `ToUnit with Steps.Capture` |
+| Temperature scale conversion (Celsius, Fahrenheit, Kelvin, Rankine, Delisle, Newton, Réaumur, Rømer) | Affine conversions through kelvin | [Temperature: affine conversions](../modules/units.md#temperature-affine-conversions) · `Temperature<T>` |
+| Temperature intervals (differences) | Offset-free temperature differences | [Temperature: affine conversions](../modules/units.md#temperature-affine-conversions) · `TemperatureInterval<T>` |
+| Cross-type quantity arithmetic (v = s/t, F = m a, P = U I, Ohm's law) | Operators returning the physically correct quantity type | [Arithmetic between quantities](../modules/units.md#arithmetic-between-quantities) · `Length<T> / Duration<T> operators` |
+| Bulk conversion of quantity sequences | Convert, normalise, tabulate and pick best units for collections | [Converting collections: `QuantityConverter`](../modules/units.md#converting-collections-quantityconverter) · `QuantityConverter` |
+| Imperial / SI system conversion | Converts lengths, masses, temperatures and pressures between systems | [Unit systems: `UnitSystemConverter`](../modules/units.md#unit-systems-unitsystemconverter) · `UnitSystemConverter.ImperialToSI / SIToImperial` |
+| Best display unit selection | Chooses a readable unit from magnitude | [Unit systems: `UnitSystemConverter`](../modules/units.md#unit-systems-unitsystemconverter) · `UnitSystemConverter.ToBestDisplayUnit` |
+| SIMD batch unit conversion | Vectorised conversion of double arrays | [Batch conversion and performance helpers](../modules/units.md#batch-conversion-and-performance-helpers) · `PerformanceOptimization.ConvertBatch` |
+| Exact fraction quantities (Rational) | Exact fraction number type for quantities | [Exact arithmetic with `Rational`](../modules/units.md#exact-arithmetic-with-rational) · `Rational` |
+| Solving with units | Units and kinds of numbers (whole minutes) on variables, units on values, in equations, systems, conditions and optima: the unit of the unknown is inferred, equations that do not fit are refused | [Solving with units](solving.md#solving-with-units) · `UnitSolver`, `VariableUnits` |
+| Calculus with units | Values, derivatives, definite integrals and initial value problems with quantities | [Solving with units](solving.md#solving-with-units) · `UnitCalculus`, `QuantityDifferentialSolution` |
+| Generic quantities (Quantity<T>) | Quantity over any number type or Expression with run-time unit check and BCL operator interfaces | [Generic quantities](../modules/units.md#generic-quantities-quantityt) · `Quantity<T>` |
+| Length units | Metre, foot, inch, mile, nautical mile and more | [Length (`Length<TNumber>`, `LengthUnit`)](../modules/units.md#length-lengthtnumber-lengthunit) · `Length<T>` |
+| Mass units | Kilogram, gram, pound, ounce, tonne and more | [Mass (`Mass<TNumber>`, `MassUnit`)](../modules/units.md#mass-masstnumber-massunit) · `Mass<T>` |
+| Duration units | Second to day and smaller units | [Duration (`Duration<TNumber>`, `DurationUnit`)](../modules/units.md#duration-durationtnumber-durationunit) · `Duration<T>` |
+| Electric current units | Ampere and multiples | [Electric Current (`ElectricCurrent<TNumber>`, `ElectricCurrentUnit`)](../modules/units.md#electric-current-electriccurrenttnumber-electriccurrentunit) · `ElectricCurrent<T>` |
+| Temperature units table | Scale list with offset formulas | [Temperature (`Temperature<TNumber>`, `TemperatureUnit`)](../modules/units.md#temperature-temperaturetnumber-temperatureunit) · `Temperature<T>` |
+| Area units | Square metre, hectare, acre and others | [Area (`Area<TNumber>`, `AreaUnit`)](../modules/units.md#area-areatnumber-areaunit) · `Area<T>` |
+| Volume units | Litre, gallon, cubic units | [Volume (`Volume<TNumber>`, `VolumeUnit`)](../modules/units.md#volume-volumetnumber-volumeunit) · `Volume<T>` |
+| Speed units | m/s, km/h, mph, knots | [Speed (`Speed<TNumber>`, `SpeedUnit`)](../modules/units.md#speed-speedtnumber-speedunit) · `Speed<T>` |
+| Acceleration units | m/s^2, standard gravity | [Acceleration (`Acceleration<TNumber>`, `AccelerationUnit`)](../modules/units.md#acceleration-accelerationtnumber-accelerationunit) · `Acceleration<T>` |
+| Force units | Newton, pound-force and others | [Force (`Force<TNumber>`, `ForceUnit`)](../modules/units.md#force-forcetnumber-forceunit) · `Force<T>` |
+| Pressure units | Pascal, bar, atmosphere, psi, torr | [Pressure (`Pressure<TNumber>`, `PressureUnit`)](../modules/units.md#pressure-pressuretnumber-pressureunit) · `Pressure<T>` |
+| Energy units | Joule, kWh, calorie, eV | [Energy (`Energy<TNumber>`, `EnergyUnit`)](../modules/units.md#energy-energytnumber-energyunit) · `Energy<T>` |
+| Power units | Watt, horsepower | [Power (`Power<TNumber>`, `PowerUnit`)](../modules/units.md#power-powertnumber-powerunit) · `Power<T>` |
+| Electric charge units | Coulomb, ampere-hour | [Electric Charge (`ElectricCharge<TNumber>`, `ElectricChargeUnit`)](../modules/units.md#electric-charge-electricchargetnumber-electricchargeunit) · `ElectricCharge<T>` |
+| Electric potential units | Volt and multiples | [Electric Potential (`ElectricPotential<TNumber>`, `ElectricPotentialUnit`)](../modules/units.md#electric-potential-electricpotentialtnumber-electricpotentialunit) · `ElectricPotential<T>` |
+| Electric resistance units | Ohm and multiples | [Electric Resistance (`ElectricResistance<TNumber>`, `ElectricResistanceUnit`)](../modules/units.md#electric-resistance-electricresistancetnumber-electricresistanceunit) · `ElectricResistance<T>` |
+| Volumetric flow rate units | m^3/s, L/min, gal/min | [Volumetric Flow Rate (`VolumetricFlowRate<TNumber>`, `VolumetricFlowRateUnit`)](../modules/units.md#volumetric-flow-rate-volumetricflowratetnumber-volumetricflowrateunit) · `VolumetricFlowRate<T>` |
+| Exact conversion factors | Which factors are exactly defined and how number types treat them | [Exact vs. approximate](../modules/units.md#exact-vs-approximate) · `Exact.Of` |
+| Typed units on the shared kernel | Each unit enum member as a catalog `PhysicalUnit` with the same exact factor | [Supported quantities](../modules/units.md#supported-quantities-and-units) · `ToPhysicalUnit` |
+
+## Physics
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Physical formula objects (law as expression pair with units) | Symbolic laws with variables, SI units and dimensions | [Formulas, variables and units](../modules/physics.md#formulas-variables-and-units) · `PhysicalFormula / PhysicalVariable` |
+| Solving a law for an unknown (rearrangement) | Exact rearrangement and evaluation with bindings | [Solving for an unknown](../modules/physics.md#solving-for-an-unknown) · `PhysicalFormula.Solve / SolveFor` |
+| All real solutions of a law (SolveAll) | Polynomial, quotient and radical laws solved for every real root | [Solving for an unknown](../modules/physics.md#solving-for-an-unknown) · `PhysicalFormula.SolveAll` |
+| Symbolic isolation of a single unknown (inverse functions) | Undoes operations around the unknown, principal branch | [Unknowns under roots and inside functions](../modules/physics.md#unknowns-under-roots-and-inside-functions) · `PhysicalFormula.SolveFor` |
+| Radical elimination (squaring with extraneous-root check) | Frees equations of nested roots and filters spurious solutions | [Unknowns under roots and inside functions](../modules/physics.md#unknowns-under-roots-and-inside-functions) · `PhysicalFormula.SolveAll` |
+| Worked solution steps | Records law, rearrangement, substitution and result | [Steps](../modules/physics.md#steps) · `Steps.Capture` |
+| Solving with quantities in any unit | Dimension-checked unit-aware solving returning a Quantity | [Solving with quantities in any unit](../modules/physics.md#solving-with-quantities-in-any-unit) · `SolveQuantity` |
+| Exact SI defining constants (c, h, e, k_B, N_A, R, g_n, atm) | Exact rational physical constants | [Physical constants](../modules/physics.md#physical-constants) · `PhysicalConstants` |
+| Kinematics laws (uniform motion, v = v0 + a t, displacement, centripetal acceleration) | Catalogue of motion formulas | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Kinematics` |
+| Newtonian dynamics (Newton's laws, momentum, weight, friction) | Force and momentum laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Dynamics` |
+| Work, energy and power | Work, kinetic and potential energy, power | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.WorkEnergy` |
+| Oscillations (Hooke's law, spring and pendulum period) | Harmonic oscillation laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Oscillations` |
+| Ideal gas law | pV = nRT with exact R | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Thermodynamics.IdealGas` |
+| Electric circuits (Ohm, Kirchhoff, series and parallel resistance) | DC circuit laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Electricity` |
+| Geometrical optics (thin lens, mirror, Snell's law, grating, photon energy, de Broglie wavelength) | Optics and quantum-optics laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Optics` |
+| Rotational mechanics (moment of inertia, parallel-axis theorem, angular momentum, torque) | Rigid-body rotation laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Rotation` |
+| Waves and Doppler effect | Phase velocity, string wave speed, Doppler shifts, spherical intensity | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Waves` |
+| Electrostatics (Coulomb's law, capacitors, field strength) | Field and capacitor laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Electrostatics` |
+| Magnetism (Lorentz force, induction, solenoid, inductor energy) | Magnetic field and induction laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Magnetism` |
+| Heat and thermodynamics (sensible heat, thermal expansion, first law, Carnot efficiency, heat conduction, isothermal process) | Thermal laws | [Catalogue](../modules/physics.md#catalogue) · `PhysicsFormulas.Thermodynamics` |
+| Vector quantities with units | Exact vector with SI dimension, dot and cross product | [Vector quantities](../modules/physics.md#vector-quantities) · `VectorQuantity` |
+| Vector laws of mechanics and electromagnetism (torque, Lorentz force, Coulomb field, collisions) | Dimension-checked vector formulas | [Vector quantities](../modules/physics.md#vector-quantities) · `VectorLaws` |
+| Dimensional consistency check of a law | Checks both sides and every rearrangement for equal dimension | [Dimensional analysis](../modules/physics.md#dimensional-analysis) · `PhysicalFormula.IsDimensionallyConsistent / DimensionOf` |
+
+## Quantum
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Exact qubit states and basis encoding | Normalised state vectors with exactly checked normalisation | [States](../modules/quantum.md#states) · `QuantumState` |
+| Bell, GHZ and W states | Ready-made entangled states | [States](../modules/quantum.md#states) · `QuantumState.Bell / Ghz / W` |
+| Exact cyclotomic amplitudes (roots of unity and surds, Gauss sums) | Amplitude field with unique representation and exact equality | [Exact amplitudes](../modules/quantum.md#exact-amplitudes) · `CyclotomicNumber` |
+| Exact measurement probabilities | Probabilities as exact field elements | [Exact amplitudes](../modules/quantum.md#exact-amplitudes) · `QuantumState.ExactProbability` |
+| Quantum gates (H, X, Y, Z, S, T) | Exact unitary single-qubit gates | [Gates](../modules/quantum.md#gates) · `QuantumGate` |
+| Rotation and phase gates (Rx, Ry, Rz) | Rotations by rational multiples of pi | [Gates](../modules/quantum.md#gates) · `QuantumGate.Rx / Ry / Rz / Phase` |
+| Controlled gates (CNOT, CZ, SWAP, Toffoli, Fredkin) | Multi-qubit gates and controlled-U construction | [Gates](../modules/quantum.md#gates) · `QuantumGate.CNOT / Toffoli / Controlled` |
+| Quantum Fourier transform (QFT) | Exact QFT on up to 10 qubits | [Gates](../modules/quantum.md#gates) · `QuantumGate.Qft` |
+| Quantum circuit builder | Records gate sequences with operator shorthands | [Gates](../modules/quantum.md#gates) · `QuantumCircuit` |
+| Schmidt rank and product-state test | Entanglement test across a bipartition by exact rank | [Entanglement and density matrices](../modules/quantum.md#entanglement-and-density-matrices) · `QuantumState.SchmidtRank` |
+| Density matrix and partial trace (reduced state) | Mixed-state calculus with exact entries | [Entanglement and density matrices](../modules/quantum.md#entanglement-and-density-matrices) · `DensityMatrix` |
+| Quantum channels (Kraus operators) | Applies completely positive maps with completeness check | [Entanglement and density matrices](../modules/quantum.md#entanglement-and-density-matrices) · `DensityMatrix.ApplyChannel` |
+| Purity, fidelity and expectation value | Exact state diagnostics | [Entanglement and density matrices](../modules/quantum.md#entanglement-and-density-matrices) · `DensityMatrix.ExactPurity / Fidelity / Expectation` |
+| Von Neumann entropy, trace distance, quantum relative entropy | Spectral quantities via cyclic Jacobi on a real symmetric embedding | [Entanglement and density matrices](../modules/quantum.md#entanglement-and-density-matrices) · `DensityMatrix.VonNeumannEntropy / TraceDistance / RelativeEntropy` |
+| Deutsch–Jozsa algorithm | Decides constant versus balanced function exactly | [Algorithms](../modules/quantum.md#algorithms) · `QuantumAlgorithms.DeutschJozsa` |
+| Bernstein–Vazirani algorithm | Recovers a hidden bit string in one query | [Algorithms](../modules/quantum.md#algorithms) · `QuantumAlgorithms` |
+| Grover search | Amplitude amplification with exact success probability | [Algorithms](../modules/quantum.md#algorithms) · `QuantumAlgorithms.Grover / GroverIterations` |
+| Quantum phase estimation | Exact counting register and outcome probabilities | [Algorithms](../modules/quantum.md#algorithms) · `QuantumAlgorithms.PhaseEstimation` |
+| Shor's algorithm (integer factorisation) | Simulated factoring with exact order-finding distribution and continued-fraction post-processing | [Shor's algorithm](../modules/quantum.md#shors-algorithm) · `QuantumAlgorithms.Shor` |
+| Quantum order finding | Exact distribution of the counting register | [Shor's algorithm](../modules/quantum.md#shors-algorithm) · `QuantumAlgorithms.OrderFinding` |
+| Continued-fraction post-processing of measurement outcomes | Recovers the order from a measured phase | [Shor's algorithm](../modules/quantum.md#shors-algorithm) · `QuantumAlgorithms.Shor` |
+| Scope of exact quantum simulation | Size limits and excluded algorithms (QAOA, thermal states) | [Scope of the exact simulation](../modules/quantum.md#scope-of-the-exact-simulation) · `QuantumState` |
+
+## Topology
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Finite topological spaces (open sets, subbasis generation) | Bitmask topology on up to 62 points with axiom check | [Finite topological spaces](../modules/topology.md#finite-topological-spaces) · `FiniteTopology<T>` |
+| Interior, closure and boundary | Topological operators on subsets | [Finite topological spaces](../modules/topology.md#finite-topological-spaces) · `FiniteTopology<T>` |
+| Separation axioms T0, T1, T2 (Hausdorff), connectedness | Exact property tests of a finite space | [Finite topological spaces](../modules/topology.md#finite-topological-spaces) · `FiniteTopology<T>` |
+| Continuity, homeomorphism, subspace topology | Maps between finite spaces | [Finite topological spaces](../modules/topology.md#finite-topological-spaces) · `FiniteTopology<T>.Subspace` |
+| Finite metric spaces and metric axiom check | Lists every violated axiom exactly | [Finite metric spaces](../modules/topology.md#finite-metric-spaces) · `FiniteMetricSpace<T>.Violations` |
+| Open and closed balls, induced topology | Metric balls and generated topology | [Finite metric spaces](../modules/topology.md#finite-metric-spaces) · `FiniteMetricSpace<T>.OpenBall / Topology` |
+| Manhattan, Chebyshev and Hamming metrics | Ready-made rational metrics | [Finite metric spaces](../modules/topology.md#finite-metric-spaces) · `Metrics` |
+| Simplicial complexes and Euler characteristic | Complexes from facets, standard spaces (sphere, torus, projective plane) | [Simplicial homology](../modules/topology.md#simplicial-homology) · `SimplicialComplex` |
+| Betti numbers over Q and Z/p | Homology ranks by exact elimination | [Simplicial homology](../modules/topology.md#simplicial-homology) · `SimplicialComplex.BettiNumbers` |
+| Integral homology and torsion (Smith normal form) | Free rank and torsion coefficients from boundary matrices | [Integral homology and torsion](../modules/topology.md#integral-homology-and-torsion) · `SimplicialComplex.IntegerHomology / InvariantFactors` |
+| Universal coefficient theorem | Relates mod-p Betti numbers and torsion | [Integral homology and torsion](../modules/topology.md#integral-homology-and-torsion) · `SimplicialComplex.IntegerHomology` |
+| Cubical homology | Homology of pixel and voxel images without triangulation | [Cubical homology](../modules/topology.md#cubical-homology) · `CubicalComplex.IntegerHomology` |
+| Integral cohomology | Cohomology groups from homology | [Cohomology](../modules/topology.md#cohomology) · `SimplicialComplex.IntegerCohomology` |
+| Cup product and cohomology ring | Cocycle bases and cup product tables over Q or Z/p | [Cohomology](../modules/topology.md#cohomology) · `SimplicialComplex.CupProductTable / CohomologyBasis` |
+| Simplex link | Link of a simplex in a complex | [Triangulated manifolds](../modules/topology.md#triangulated-manifolds) · `SimplicialComplex.Link` |
+| Pseudomanifold and boundary complex test | Checks face-sharing conditions and extracts boundary | [Triangulated manifolds](../modules/topology.md#triangulated-manifolds) · `IsPseudomanifold / BoundaryComplex` |
+| Combinatorial and homology manifold test | Vertex link sphere or ball recognition up to dimension 3, homology manifold in any dimension | [Triangulated manifolds](../modules/topology.md#triangulated-manifolds) · `IsCombinatorialManifold / IsHomologyManifold` |
+| Orientability test | Sign propagation through shared faces by breadth-first search | [Triangulated manifolds](../modules/topology.md#triangulated-manifolds) · `SimplicialComplex.IsOrientable` |
+| Classification of surfaces (sphere, torus, projective plane, Klein bottle, disk, Möbius strip) | Classifies by Euler characteristic, orientability and boundary | [Triangulated manifolds](../modules/topology.md#triangulated-manifolds) · `SimplicialComplex.ClassifySurface` |
+| Fundamental group (edge-path group, Tietze moves) | Group presentation with spanning tree and simplification, abelianisation | [Triangulated manifolds](../modules/topology.md#triangulated-manifolds) · `SimplicialComplex.FundamentalGroup` |
+| Riemannian metric, Christoffel symbols, curvature tensors | Symbolic Levi-Civita connection, Riemann, Ricci and scalar curvature | [Riemannian geometry](../modules/topology.md#riemannian-geometry) · `RiemannianMetric` |
+| Standard metrics (Euclidean, polar, sphere, hyperbolic plane) | Ready-made metrics with known curvature | [Riemannian geometry](../modules/topology.md#riemannian-geometry) · `RiemannianMetric.UnitSphere / HyperbolicPlane` |
+| Coordinate change of a metric (pull-back, chart transitions) | Metric in new coordinates by symbolic Jacobian | [Riemannian geometry](../modules/topology.md#riemannian-geometry) · `RiemannianMetric.ChangeCoordinates` |
+| Geodesic equation and integration (Runge–Kutta 4) | Initial-value geodesics with speed check | [Riemannian geometry](../modules/topology.md#riemannian-geometry) · `IntegrateGeodesic / GeodesicAcceleration` |
+| Curve length (composite Simpson rule) | Length of a parametrised curve in a metric | [Riemannian geometry](../modules/topology.md#riemannian-geometry) · `CurveLength` |
+| Geodesic distance (shooting method, relaxation, Richardson error estimate) | Boundary-value geodesic by Newton shooting | [Riemannian geometry](../modules/topology.md#riemannian-geometry) · `GeodesicDistance` |
+
+## Algorithms
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Vectorised sorting network | Sorts integers and floating-point numbers with AVX-512, AVX2 or 128-bit vectors; the running time does not depend on the values | [Sorting](../modules/algorithms.md#sorting-networks) · `NetworkSort.Sort, SortDescending` |
+| Stable sorting permutation | Indices in sorted order, and items that move with their keys | [Sorting](../modules/algorithms.md#sorting-networks) · `NetworkSort.ArgSort` |
+| Smallest and largest values (top-k) | The k best values without sorting everything | [Sorting](../modules/algorithms.md#sorting-networks) · `NetworkSort.Smallest, NetworkSort.Largest` |
+| Comparison sorts as objects | Merge, quick, heap, insertion, shell, smooth, patience, cycle sort and many more, with stability and running times | [Comparison sorts](../modules/algorithms.md#comparison-sorts) · `SortAlgorithm.All` |
+| Timsort, powersort, driftsort | Stable sorts of modern standard libraries that use existing order | [Comparison sorts](../modules/algorithms.md#comparison-sorts) · `SortAlgorithm.Tim, Power, Drift` |
+| Introsort, pattern-defeating quicksort | Quicksorts with a guaranteed $n \log n$ | [Comparison sorts](../modules/algorithms.md#comparison-sorts) · `SortAlgorithm.Intro, PatternDefeatingQuick` |
+| Parallel merge sort and sample sort | Sorting on several threads | [Comparison sorts](../modules/algorithms.md#comparison-sorts) · `SortAlgorithm.ParallelMerge, Sample` |
+| Counting, radix, American flag, bucket and flash sort | Sorting of numbers without comparisons | [Sorting without comparisons](../modules/algorithms.md#sorting-without-comparisons) · `DistributionSort` |
+| Fractal sort and learned sort | Radix sort with a compressed histogram; buckets from a learned distribution | [Sorting without comparisons](../modules/algorithms.md#sorting-without-comparisons) · `DistributionSort.Fractal, Learned` |
+| Multikey quicksort and burstsort | Sorting of strings character by character | [Sorting strings](../modules/algorithms.md#sorting-strings) · `StringSort` |
+
+## Visualization
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| LaTeX output of expressions | Typesets expressions with correct parenthesisation | [ExpressionRenderer: text formats](../modules/visualization.md#expressionrenderer-text-formats) · `ExpressionRenderer.ToLatex` |
+| MathML output (renderer) | Presentation MathML for an expression | [ExpressionRenderer: text formats](../modules/visualization.md#expressionrenderer-text-formats) · `ExpressionRenderer.ToMathML` |
+| SVG typesetting of formulas | Standalone SVG of a rendered expression | [ExpressionRenderer: text formats](../modules/visualization.md#expressionrenderer-text-formats) · `ExpressionRenderer.ToSVG` |
+| Interactive HTML formula page (MathJax) | Page with typeset formula and variable list | [ExpressionRenderer: text formats](../modules/visualization.md#expressionrenderer-text-formats) · `ExpressionRenderer.ToInteractiveHTML` |
+| Bitmap rendering of formulas | Skia bitmap of an expression | [ExpressionRenderer: text formats](../modules/visualization.md#expressionrenderer-text-formats) · `ExpressionRenderer.RenderToBitmap` |
+| Function plotting (y = f(x)) | Plots functions and several curves with legend | [PlottingEngine: coordinate mapping](../modules/visualization.md#plottingengine-coordinate-mapping) · `PlottingEngine.PlotFunction / PlotFunctions` |
+| Parametric and polar plots | Plots parametric curves and polar functions with auto-scaling | [PlottingEngine: coordinate mapping](../modules/visualization.md#plottingengine-coordinate-mapping) · `PlottingEngine.PlotParametric / PlotPolar` |
+| Contour plots | Level lines of f(x,y) by marching squares | [PlottingEngine: coordinate mapping](../modules/visualization.md#plottingengine-coordinate-mapping) · `PlottingEngine.PlotContour` |
+| Vector field / direction field plots | Arrow plots of planar vector fields | [PlottingEngine: coordinate mapping](../modules/visualization.md#plottingengine-coordinate-mapping) · `PlottingEngine.PlotVectorField` |
+| Histogram plots | Equal-width histogram of data | [PlottingEngine: coordinate mapping](../modules/visualization.md#plottingengine-coordinate-mapping) · `PlottingEngine.PlotHistogram` |
+| PNG, JPEG, WebP export | Encodes plot surface to image files | [PlottingEngine: coordinate mapping](../modules/visualization.md#plottingengine-coordinate-mapping) · `PlottingEngine.SaveToFile` |
+| Vector (SVG) export of Skia plots | Records plot primitives as SVG | [Vector output: `ExportToSVG`](../modules/visualization.md#vector-output-exporttosvg) · `PlottingEngine.ExportToSVG` |
+| Managed SVG and PNG plots (no native library) | Series-based plots written as SVG or rasterised | [Managed 2D plots: SvgPlot](../modules/visualization.md#managed-2d-plots-svgplot) · `SvgPlot` |
+| Liang–Barsky line clipping | Clips polylines to the plot view | [Managed 2D plots: SvgPlot](../modules/visualization.md#managed-2d-plots-svgplot) · `SvgPlot` |
+| Nice tick values (1-2-5 rule) | Exact rational axis ticks | [Nice ticks](../modules/visualization.md#nice-ticks) · `Ticks.Nice` |
+| Pole and jump detection in function graphs (adaptive bisection) | Splits curves at asymptotes and discontinuities, robust y range | [Function graphs with poles and jumps](../modules/visualization.md#function-graphs-with-poles-and-jumps) · `CurveSampler.SampleFunction` |
+| Parametric and polar curve sampling | Break-aware sampling of curves | [Parametric and polar curves](../modules/visualization.md#parametric-and-polar-curves) · `CurveSampler.SampleParametric / SamplePolar` |
+| Marching squares contour lines | Traces level sets with saddle disambiguation and polyline joining | [Contour lines: marching squares](../modules/visualization.md#contour-lines-marching-squares) · `MarchingSquares.Contours` |
+| Anti-aliased raster drawing, bitmap font and PNG encoder | Pure-managed rasterisation with built-in font | [Raster output without native code](../modules/visualization.md#raster-output-without-native-code) · `RasterImage / BitmapFont / ToPng` |
+| Interactive 2D, 3D, parameter-explorer and comparison pages | HTML/JavaScript plots with Chart.js and Plotly | [InteractivePlotter: HTML/JavaScript](../modules/visualization.md#interactiveplotter-htmljavascript) · `InteractivePlotter` |
+| Expression to JavaScript translation | Translates expressions and special functions (Gamma, erf, zeta, Bessel, elliptic integrals) for browser evaluation | [InteractivePlotter: HTML/JavaScript](../modules/visualization.md#interactiveplotter-htmljavascript) · `JavaScriptTranslator.Translate` |

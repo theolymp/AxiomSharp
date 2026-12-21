@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Normed, Banach and Hilbert spaces, linear functionals and operators for the AxiomSharp framework.</Description>
+    <PackageTags>$(PackageTags);functional-analysis;banach;hilbert;operators</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.NumericalAnalysis/AxiomSharp.NumericalAnalysis.csproj" />
+  </ItemGroup>
+
+</Project>

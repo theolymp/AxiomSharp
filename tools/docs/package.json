@@ -1,0 +1,8 @@
+{
+  "name": "axiomsharp-docs-tools",
+  "private": true,
+  "type": "module",
+  "description": "Validates every LaTeX formula in docs/**/*.md and in /// XML doc comments with the KaTeX parser.",
+  "scripts": { "check-latex": "node check-latex.mjs" },
+  "dependencies": { "katex": "0.16.22" }
+}

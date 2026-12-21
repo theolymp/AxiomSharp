@@ -1,0 +1,961 @@
+#nullable enable
+
+using System.Collections.Immutable;
+using System.Numerics;
+using AxiomSharp.Core.NumberSystems;
+
+namespace AxiomSharp.Core.Expressions;
+
+/// <summary>
+/// Base class for all symbolic mathematical expressions.
+/// Provides a strongly-typed expression tree for symbolic computation.
+/// </summary>
+public abstract partial record Expression : IFormattable, IMathFormattable,
+    IAdditionOperators<Expression, Expression, Expression>, ISubtractionOperators<Expression, Expression, Expression>,
+    IMultiplyOperators<Expression, Expression, Expression>, IDivisionOperators<Expression, Expression, Expression>,
+    IUnaryNegationOperators<Expression, Expression>, IAdditiveIdentity<Expression, Expression>,
+    IMultiplicativeIdentity<Expression, Expression>, IEqualityOperators<Expression, Expression, bool>
+{
+    /// <summary>The constant $0$, the additive identity (BCL generic math; <c>Matrix&lt;Expression&gt;</c>).</summary>
+    public static Expression AdditiveIdentity => Constant(Rational.Zero);
+
+    /// <summary>The constant $1$, the multiplicative identity (BCL generic math).</summary>
+    public static Expression MultiplicativeIdentity => Constant(Rational.One);
+
+    /// <summary>
+    /// Evaluates this expression with the given variable values.
+    /// </summary>
+    /// <param name="variables">Dictionary mapping variable names to their values</param>
+    /// <returns>The evaluated result as a Rational number</returns>
+    public abstract Rational Evaluate(IReadOnlyDictionary<string, Rational> variables);
+
+    /// <summary>
+    /// Gets all variables used in this expression.
+    /// </summary>
+    /// <returns>Set of variable names</returns>
+    public abstract ImmutableHashSet<string> GetVariables();
+
+    /// <summary>
+    /// Simplifies this expression using algebraic rules with caching for performance.
+    /// </summary>
+    /// <returns>A simplified expression</returns>
+    public virtual Expression Simplify()
+    {
+        // While steps are recorded the cache is bypassed, otherwise a cache hit would hide the steps.
+        if (Steps.IsRecording || Simplification.RationalFunctions.IsSuppressed || Assumptions.HasAmbient) return SimplifyInternal();
+        return Optimization.ExpressionCache.GetOrComputeSimplified(this, () => SimplifyInternal());
+    }
+
+    /// <summary>
+    /// Internal simplification logic without caching - to be overridden by subclasses.
+    /// </summary>
+    /// <returns>A simplified expression</returns>
+    protected abstract Expression SimplifyInternal();
+
+    /// <summary>Folds <c>left op right</c> through the scalar leaf among the operands (null when no domain folds it).</summary>
+    private protected static Expression? FoldScalar(char op, Expression left, Expression right) =>
+        left is IScalarLeaf l ? l.TryFold(op, left, right) : ((IScalarLeaf)right).TryFold(op, left, right);
+
+    /// <summary>
+    /// Checks if this expression is constant (contains no variables).
+    /// </summary>
+    public virtual bool IsConstant => GetVariables().IsEmpty;
+
+    /// <summary>
+    /// Checks if this expression is zero.
+    /// </summary>
+    public virtual bool IsZero => this is ConstantExpression { Value: var v } && v.IsZero;
+
+    /// <summary>
+    /// Checks if this expression is one.
+    /// </summary>
+    public virtual bool IsOne => this is ConstantExpression { Value: var v } && v.IsOne;
+
+    /// <summary>
+    /// Accepts a visitor for expression transformation.
+    /// </summary>
+    /// <typeparam name="T">Return type of the visitor</typeparam>
+    /// <param name="visitor">The visitor to accept</param>
+    /// <returns>Result of the visitor operation</returns>
+    public abstract T Accept<T>(IExpressionVisitor<T> visitor);
+
+    /// <summary>
+    /// Addition operator.
+    /// </summary>
+    public static Expression operator +(Expression left, Expression right) => new AddExpression(left, right);
+
+    /// <summary>
+    /// Subtraction operator.
+    /// </summary>
+    public static Expression operator -(Expression left, Expression right) => new SubtractExpression(left, right);
+
+    /// <summary>
+    /// Multiplication operator.
+    /// </summary>
+    public static Expression operator *(Expression left, Expression right) => new MultiplyExpression(left, right);
+
+    /// <summary>
+    /// Division operator.
+    /// </summary>
+    public static Expression operator /(Expression left, Expression right) => new DivideExpression(left, right);
+
+    /// <summary>
+    /// Unary negation operator.
+    /// </summary>
+    public static Expression operator -(Expression operand) => new NegateExpression(operand);
+
+    /// <summary>
+    /// Power operator with optimized performance.
+    /// </summary>
+    public static Expression Pow(Expression @base, Expression exponent) => new PowerExpression(@base, exponent);
+
+    #region Comparison Methods
+
+    /// <summary>
+    /// Checks if this expression is greater than another when evaluated with given variables.
+    /// </summary>
+    /// <param name="other">The expression to compare with</param>
+    /// <param name="variables">Variable values for evaluation</param>
+    /// <returns>True if this expression evaluates to a value greater than the other</returns>
+    public bool IsGreaterThan(Expression other, IReadOnlyDictionary<string, Rational> variables)
+    {
+        var thisValue = this.Evaluate(variables);
+        var otherValue = other.Evaluate(variables);
+        return thisValue > otherValue;
+    }
+
+    /// <summary>
+    /// Checks if this expression is less than another when evaluated with given variables.
+    /// </summary>
+    /// <param name="other">The expression to compare with</param>
+    /// <param name="variables">Variable values for evaluation</param>
+    /// <returns>True if this expression evaluates to a value less than the other</returns>
+    public bool IsLessThan(Expression other, IReadOnlyDictionary<string, Rational> variables)
+    {
+        var thisValue = this.Evaluate(variables);
+        var otherValue = other.Evaluate(variables);
+        return thisValue < otherValue;
+    }
+
+    /// <summary>
+    /// Checks if this expression is greater than or equal to another when evaluated with given variables.
+    /// </summary>
+    /// <param name="other">The expression to compare with</param>
+    /// <param name="variables">Variable values for evaluation</param>
+    /// <returns>True if this expression evaluates to a value greater than or equal to the other</returns>
+    public bool IsGreaterThanOrEqual(Expression other, IReadOnlyDictionary<string, Rational> variables)
+    {
+        var thisValue = this.Evaluate(variables);
+        var otherValue = other.Evaluate(variables);
+        return thisValue >= otherValue;
+    }
+
+    /// <summary>
+    /// Checks if this expression is less than or equal to another when evaluated with given variables.
+    /// </summary>
+    /// <param name="other">The expression to compare with</param>
+    /// <param name="variables">Variable values for evaluation</param>
+    /// <returns>True if this expression evaluates to a value less than or equal to the other</returns>
+    public bool IsLessThanOrEqual(Expression other, IReadOnlyDictionary<string, Rational> variables)
+    {
+        var thisValue = this.Evaluate(variables);
+        var otherValue = other.Evaluate(variables);
+        return thisValue <= otherValue;
+    }
+
+    /// <summary>
+    /// Checks if this expression equals another when evaluated with given variables.
+    /// </summary>
+    /// <param name="other">The expression to compare with</param>
+    /// <param name="variables">Variable values for evaluation</param>
+    /// <returns>True if this expression evaluates to the same value as the other</returns>
+    public bool IsEqualTo(Expression other, IReadOnlyDictionary<string, Rational> variables)
+    {
+        var thisValue = this.Evaluate(variables);
+        var otherValue = other.Evaluate(variables);
+        return thisValue == otherValue;
+    }
+
+    #endregion
+
+    /// <summary>
+    /// Convenience method for integer powers with optimized performance.
+    /// </summary>
+    public Expression Power(int exponent) => new PowerExpression(this, new ConstantExpression(new Rational(exponent, 1)));
+
+    /// <summary>
+    /// Convenience method for rational powers.
+    /// </summary>
+    public Expression Power(Rational exponent) => new PowerExpression(this, new ConstantExpression(exponent));
+
+    /// <summary>
+    /// Expands this expression (distributes multiplication over addition).
+    /// </summary>
+    public virtual Expression Expand()
+    {
+        return Optimization.ExpressionCache.GetOrComputeExpanded(this, () => ExpandInternal());
+    }
+
+    /// <summary>
+    /// Internal expansion logic without caching.
+    /// </summary>
+    protected virtual Expression ExpandInternal()
+    {
+        return this switch
+        {
+            MultiplyExpression mul => ExpandMultiply(mul),
+            PowerExpression pow => ExpandPower(pow),
+            AddExpression add => new AddExpression(add.Left.Expand(), add.Right.Expand()),
+            SubtractExpression sub => new SubtractExpression(sub.Left.Expand(), sub.Right.Expand()),
+            DivideExpression div => new DivideExpression(div.Left.Expand(), div.Right.Expand()),
+            NegateExpression neg => new NegateExpression(neg.Operand.Expand()),
+            FunctionExpression func when func.GetType() != typeof(FunctionExpression) => func.WithChildren([.. func.GetChildren().Select(c => c.Expand())]),
+            FunctionExpression func => new FunctionExpression(func.FunctionName, func.Argument.Expand()),
+            _ => this
+        };
+    }
+
+    /// <summary>
+    /// Expands multiplication expressions using distributive law.
+    /// </summary>
+    private static Expression ExpandMultiply(MultiplyExpression multiply)
+    {
+        var left = multiply.Left.Expand();
+        var right = multiply.Right.Expand();
+
+        // Distribute: (a + b) * c = a*c + b*c
+        if (left is AddExpression leftAdd)
+        {
+            return new AddExpression(
+                new MultiplyExpression(leftAdd.Left, right).Expand(),
+                new MultiplyExpression(leftAdd.Right, right).Expand()
+            );
+        }
+
+        // Distribute: a * (b + c) = a*b + a*c
+        if (right is AddExpression rightAdd)
+        {
+            return new AddExpression(
+                new MultiplyExpression(left, rightAdd.Left).Expand(),
+                new MultiplyExpression(left, rightAdd.Right).Expand()
+            );
+        }
+
+        // Distribute over differences: (a - b) * c = a*c - b*c, a * (b - c) = a*b - a*c
+        if (left is SubtractExpression leftSub)
+        {
+            return new SubtractExpression(
+                new MultiplyExpression(leftSub.Left, right).Expand(),
+                new MultiplyExpression(leftSub.Right, right).Expand()
+            );
+        }
+
+        if (right is SubtractExpression rightSub)
+        {
+            return new SubtractExpression(
+                new MultiplyExpression(left, rightSub.Left).Expand(),
+                new MultiplyExpression(left, rightSub.Right).Expand()
+            );
+        }
+
+        return new MultiplyExpression(left, right);
+    }
+
+    /// <summary>
+    /// Expands power expressions for integer exponents.
+    /// </summary>
+    private static Expression ExpandPower(PowerExpression power)
+    {
+        var baseExpanded = power.Base.Expand();
+        var exponent = power.Exponent;
+
+        // Only expand for small positive integer exponents
+        if (exponent is ConstantExpression { Value: var expValue } &&
+            expValue.Denominator.IsOne &&
+            expValue.Numerator > 0 &&
+            expValue.Numerator <= 10)
+        {
+            var exp = (int)expValue.Numerator;
+
+            // Expand (a + b)^n using binomial theorem
+            if (baseExpanded is AddExpression add)
+            {
+                return ExpandBinomial(add.Left, add.Right, exp);
+            }
+        }
+
+        return new PowerExpression(baseExpanded, exponent);
+    }
+
+    /// <summary>
+    /// Expands binomial expressions using the binomial theorem.
+    /// </summary>
+    private static Expression ExpandBinomial(Expression a, Expression b, int n)
+    {
+        if (n == 0) return new ConstantExpression(Rational.One);
+        if (n == 1) return new AddExpression(a, b);
+
+        // For small n, expand explicitly for better performance
+        return n switch
+        {
+            2 => new AddExpression(
+                new AddExpression(new PowerExpression(a, new ConstantExpression(new Rational(2, 1))),
+                                new MultiplyExpression(new ConstantExpression(new Rational(2, 1)), new MultiplyExpression(a, b))),
+                new PowerExpression(b, new ConstantExpression(new Rational(2, 1)))),
+            3 => ExpandCube(a, b),
+            _ => ExpandMultiply(new MultiplyExpression(new AddExpression(a, b), ExpandBinomial(a, b, n - 1)))
+        };
+    }
+
+    /// <summary>
+    /// Expands (a + b)³ = a³ + 3a²b + 3ab² + b³
+    /// </summary>
+    private static Expression ExpandCube(Expression a, Expression b)
+    {
+        var a3 = new PowerExpression(a, new ConstantExpression(new Rational(3, 1)));
+        var a2b = new MultiplyExpression(new ConstantExpression(new Rational(3, 1)),
+                    new MultiplyExpression(new PowerExpression(a, new ConstantExpression(new Rational(2, 1))), b));
+        var ab2 = new MultiplyExpression(new ConstantExpression(new Rational(3, 1)),
+                    new MultiplyExpression(a, new PowerExpression(b, new ConstantExpression(new Rational(2, 1)))));
+        var b3 = new PowerExpression(b, new ConstantExpression(new Rational(3, 1)));
+
+        return new AddExpression(new AddExpression(a3, a2b), new AddExpression(ab2, b3));
+    }
+
+    /// <summary>
+    /// Implicit conversion from integers.
+    /// </summary>
+    public static implicit operator Expression(int value) => new ConstantExpression(new Rational(value, 1));
+
+    /// <summary>
+    /// Implicit conversion from rational numbers.
+    /// </summary>
+    public static implicit operator Expression(Rational value) => new ConstantExpression(value);
+
+    /// <summary>
+    /// The process-wide shared symbol of this name (low level, unscoped): the same name gives the same variable
+    /// everywhere, independent of any ambient scope. For the variable of the current scope use <c>Var.Get(name)</c>,
+    /// for fresh, distinct variables <c>Var.New()</c>.
+    /// </summary>
+    public static VariableExpression Variable(string name) => new(name);
+
+    /// <summary>
+    /// Creates a constant expression.
+    /// </summary>
+    public static Expression Constant(Rational value) => new ConstantExpression(value);
+
+    /// <summary>
+    /// Creates a constant expression for π (pi)
+    /// </summary>
+    public static Expression Pi => new FunctionExpression("pi", Constant(new Rational(1)));
+
+    #region Standard Functions
+
+    /// <summary>
+    /// Natural logarithm $\ln x$. The canonical function name is <c>ln</c>; the legacy name <c>log</c>
+    /// (also natural) is still evaluated, differentiated and simplified, and simplifies to <c>ln</c>.
+    /// </summary>
+    public static Expression Log(Expression argument) => new FunctionExpression("ln", argument);
+
+    /// <summary>
+    /// Logarithm to the given base, $\log_b x = \ln x / \ln b$.
+    /// </summary>
+    public static Expression Log(Expression argument, Expression @base) => Log(argument) / Log(@base);
+
+    /// <summary>Euler's number $e$ (symbolic constant, exact until evaluated).</summary>
+    public static Expression E => new FunctionExpression("e", Constant(Rational.One));
+
+    /// <summary>Arc sine $\arcsin x$.</summary>
+    public static Expression Asin(Expression argument) => new FunctionExpression("asin", argument);
+
+    /// <summary>Arc cosine $\arccos x$.</summary>
+    public static Expression Acos(Expression argument) => new FunctionExpression("acos", argument);
+
+    /// <summary>Arc tangent $\arctan x$.</summary>
+    public static Expression Atan(Expression argument) => new FunctionExpression("atan", argument);
+
+    /// <summary>Hyperbolic sine.</summary>
+    public static Expression Sinh(Expression argument) => new FunctionExpression("sinh", argument);
+
+    /// <summary>Hyperbolic cosine.</summary>
+    public static Expression Cosh(Expression argument) => new FunctionExpression("cosh", argument);
+
+    /// <summary>Hyperbolic tangent.</summary>
+    public static Expression Tanh(Expression argument) => new FunctionExpression("tanh", argument);
+
+    /// <summary>Floor function $\lfloor x \rfloor$.</summary>
+    public static Expression Floor(Expression argument) => new FunctionExpression("floor", argument);
+
+    /// <summary>Ceiling function $\lceil x \rceil$.</summary>
+    public static Expression Ceiling(Expression argument) => new FunctionExpression("ceil", argument);
+
+    /// <summary>Sign function $\operatorname{sgn} x \in \{-1, 0, 1\}$.</summary>
+    public static Expression Sign(Expression argument) => new FunctionExpression("sign", argument);
+
+    /// <summary>The $n$-th root $\sqrt[n]{x} = x^{1/n}$.</summary>
+    public static Expression Root(Expression argument, Expression n) => Pow(argument, 1 / n);
+
+    /// <summary>
+    /// Exponential function (e^x).
+    /// </summary>
+    public static Expression Exp(Expression argument) => new FunctionExpression("exp", argument);
+
+    /// <summary>
+    /// Sine function.
+    /// </summary>
+    public static Expression Sin(Expression argument) => new FunctionExpression("sin", argument);
+
+    /// <summary>
+    /// Cosine function.
+    /// </summary>
+    public static Expression Cos(Expression argument) => new FunctionExpression("cos", argument);
+
+    /// <summary>
+    /// Tangent function.
+    /// </summary>
+    public static Expression Tan(Expression argument) => new FunctionExpression("tan", argument);
+
+    /// <summary>
+    /// Creates a general function expression with the specified name.
+    /// </summary>
+    public static Expression Function(string functionName, Expression argument) => new FunctionExpression(functionName, argument);
+
+    /// <summary>
+    /// Square root function.
+    /// </summary>
+    public static Expression Sqrt(Expression argument) => Pow(argument, new ConstantExpression(new Rational(1, 2)));
+
+
+    /// <summary>
+    /// Absolute value function.
+    /// </summary>
+    public static Expression Abs(Expression argument) => new FunctionExpression("abs", argument);
+
+    #endregion
+
+    #region Formatting
+
+    /// <inheritdoc/>
+    public override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <summary>
+    /// Formats the value with the given format string and the current culture.
+    /// </summary>
+    public string ToString(string? format) => ToString(format, null);
+
+    /// <summary>
+    /// Formats the value. Format specifiers are type specific, see the remarks of the type.
+    /// </summary>
+    public abstract string ToString(string? format, IFormatProvider? formatProvider);
+
+    #endregion
+}
+
+/// <summary>
+/// Represents a constant numerical value.
+/// </summary>
+/// <param name="Value">The exact value</param>
+public record ConstantExpression(Rational Value) : Expression
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) => Value;
+
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables() => ImmutableHashSet<string>.Empty;
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal() => this;
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitConstant(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) => Value.ToString(format, formatProvider);
+}
+
+/// <summary>
+/// Represents a variable: a reference to a <see cref="Symbol"/>.
+/// </summary>
+/// <remarks>
+/// Equality is the identity of the <see cref="Symbol"/>, never the name: two variables with the same name
+/// are equal only if they share the symbol. <c>new VariableExpression("x")</c> and <c>Expression.Variable("x")</c>
+/// use the shared symbol of that name (<see cref="Symbol.Named"/>); fresh symbols come from <see cref="SymbolScope"/>.
+/// </remarks>
+/// <param name="Symbol">The symbol this variable stands for.</param>
+public partial record VariableExpression(Symbol Symbol) : Expression
+{
+    /// <summary>Creates a variable for the shared symbol of this name (see <see cref="Symbol.Named"/>).</summary>
+    public VariableExpression(string name) : this(Symbol.Named(name)) { }
+
+    /// <summary>The name as text (display metadata, not identity); <c>#n</c> for an unnamed symbol.</summary>
+    public string Name => Symbol.ToString();
+
+    /// <summary>The declared kind of the symbol.</summary>
+    public SymbolKind Kind => Symbol.Kind;
+
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+    {
+        if (variables is EvaluationContext ctx && ctx.TryGetSymbol(Symbol, out var bound))
+            return bound;
+        if (variables.TryGetValue(Name, out var value))
+            return value;
+        throw new ArgumentException($"Variable '{Name}' not found in the provided variables.");
+    }
+
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables() => ImmutableHashSet.Create(Name);
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal() => this;
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitVariable(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider)
+        => SymbolNaming.IndexOf(Symbol) is { } n ? $"{Name}_({n})" : Name;
+}
+
+/// <summary>
+/// Base class for binary operations.
+/// </summary>
+/// <param name="Left">The left operand</param>
+/// <param name="Right">The right operand</param>
+public abstract record BinaryExpression(Expression Left, Expression Right) : Expression
+{
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables() => Left.GetVariables().Union(Right.GetVariables());
+}
+
+/// <summary>
+/// Represents addition of two expressions.
+/// </summary>
+/// <param name="Left">The left summand</param>
+/// <param name="Right">The right summand</param>
+public record AddExpression(Expression Left, Expression Right) : BinaryExpression(Left, Right)
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
+        Left.Evaluate(variables) + Right.Evaluate(variables);
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var left = Left.Simplify();
+        var right = Right.Simplify();
+
+        // 0 + x = x
+        if (left.IsZero) return right;
+        if (right.IsZero) return left;
+
+        // Constant folding
+        if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
+        {
+            var folded = new ConstantExpression(leftConst.Value + rightConst.Value);
+            Steps.Add("Add the constants", folded, "constant folding");
+            return folded;
+        }
+
+        // Scalar leaves of one coefficient domain fold with the domain's arithmetic
+        if ((left is IScalarLeaf || right is IScalarLeaf) && FoldScalar('+', left, right) is { } scalar)
+        {
+            Steps.Add("Add the constants", scalar, "constant folding");
+            return scalar;
+        }
+
+        // Collect like terms: x + x = 2x
+        var plain = new AddExpression(left, right);
+        var collected = Simplification.LikeTerms.SimplifySum(plain);
+        if (Steps.IsRecording && !collected.Equals(plain)) Steps.Add("Collect like terms", collected, "collect like terms");
+        return collected;
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitAdd(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} + {Right})";
+}
+
+/// <summary>
+/// Represents subtraction of two expressions.
+/// </summary>
+/// <param name="Left">The minuend</param>
+/// <param name="Right">The subtrahend</param>
+public record SubtractExpression(Expression Left, Expression Right) : BinaryExpression(Left, Right)
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
+        Left.Evaluate(variables) - Right.Evaluate(variables);
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var left = Left.Simplify();
+        var right = Right.Simplify();
+
+        // x - 0 = x
+        if (right.IsZero) return left;
+        // 0 - x = -x
+        if (left.IsZero) return Simplification.LikeTerms.SimplifySum(new NegateExpression(right));
+
+        // Constant folding
+        if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
+        {
+            var folded = new ConstantExpression(leftConst.Value - rightConst.Value);
+            Steps.Add("Subtract the constants", folded, "constant folding");
+            return folded;
+        }
+
+        // Scalar leaves of one coefficient domain fold with the domain's arithmetic
+        if ((left is IScalarLeaf || right is IScalarLeaf) && FoldScalar('-', left, right) is { } scalar)
+        {
+            Steps.Add("Subtract the constants", scalar, "constant folding");
+            return scalar;
+        }
+
+        // Collect like terms: 3x - x = 2x, x - x = 0
+        var plain = new SubtractExpression(left, right);
+        var collected = Simplification.LikeTerms.SimplifySum(plain);
+        if (Steps.IsRecording && !collected.Equals(plain)) Steps.Add("Collect like terms", collected, "collect like terms");
+        return collected;
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitSubtract(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} - {Right})";
+}
+
+/// <summary>
+/// Represents multiplication of two expressions.
+/// </summary>
+/// <param name="Left">The left factor</param>
+/// <param name="Right">The right factor</param>
+public record MultiplyExpression(Expression Left, Expression Right) : BinaryExpression(Left, Right)
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
+        Left.Evaluate(variables) * Right.Evaluate(variables);
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var left = Left.Simplify();
+        var right = Right.Simplify();
+
+        // 0 * x = 0
+        if (left.IsZero || right.IsZero)
+            return left is IScalarLeaf && left.IsZero ? left : right is IScalarLeaf && right.IsZero ? right : new ConstantExpression(Rational.Zero);
+        // 1 * x = x
+        if (left.IsOne) return right;
+        if (right.IsOne) return left;
+
+        // Constant folding
+        if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
+        {
+            var folded = new ConstantExpression(leftConst.Value * rightConst.Value);
+            Steps.Add("Multiply the constants", folded, "constant folding");
+            return folded;
+        }
+
+        // Scalar leaves of one coefficient domain fold with the domain's arithmetic
+        if ((left is IScalarLeaf || right is IScalarLeaf) && FoldScalar('*', left, right) is { } scalar)
+        {
+            Steps.Add("Multiply the constants", scalar, "constant folding");
+            return scalar;
+        }
+
+        // Collect numeric factors and merge equal bases: x * x = x^2, 2x * 3x = 6x^2
+        var plain = new MultiplyExpression(left, right);
+        var collected = Simplification.LikeTerms.SimplifyProduct(plain);
+        if (Steps.IsRecording && !collected.Equals(plain)) Steps.Add("Combine factors", collected, "combine like factors");
+        return collected;
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitMultiply(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} * {Right})";
+}
+
+/// <summary>
+/// Represents division of two expressions.
+/// </summary>
+/// <param name="Left">The dividend (numerator)</param>
+/// <param name="Right">The divisor (denominator)</param>
+public record DivideExpression(Expression Left, Expression Right) : BinaryExpression(Left, Right)
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+    {
+        var rightValue = Right.Evaluate(variables);
+        if (rightValue.IsZero)
+            throw new DivideByZeroException("Cannot divide by zero.");
+        return Left.Evaluate(variables) / rightValue;
+    }
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var left = Left.Simplify();
+        var right = Right.Simplify();
+
+        // 0 / x = 0 (if x ≠ 0)
+        if (left.IsZero && !right.IsZero) return new ConstantExpression(Rational.Zero);
+        // x / 1 = x
+        if (right.IsOne) return left;
+
+        // Constant folding
+        if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
+        {
+            if (rightConst.Value.IsZero)
+                throw new DivideByZeroException("Cannot divide by zero.");
+            var folded = new ConstantExpression(leftConst.Value / rightConst.Value);
+            Steps.Add("Divide the constants", folded, "constant folding");
+            return folded;
+        }
+
+        // Division by a constant is multiplication by its reciprocal: 2x / 2 = x
+        if (right is ConstantExpression { Value: var divisor } && !divisor.IsZero)
+            return Simplification.LikeTerms.SimplifyProduct(new DivideExpression(left, right));
+
+        // P(x)/Q(x) with a non-constant gcd: cancel it, (x^2 - 1)/(x - 1) = x + 1
+        if (Simplification.RationalFunctions.TryCancel(left, right) is { } cancelled)
+            return cancelled;
+
+        return new DivideExpression(left, right);
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitDivide(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) => $"({Left} / {Right})";
+}
+
+/// <summary>
+/// Represents exponentiation of two expressions.
+/// </summary>
+/// <param name="Base">The base</param>
+/// <param name="Exponent">The exponent</param>
+public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpression(Base, Exponent)
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+    {
+        var baseValue = Base.Evaluate(variables);
+        var expValue = Exponent.Evaluate(variables);
+
+        // Integer exponents are exact; rational exponents x^(p/q) are exact for perfect powers and
+        // otherwise accurate to the context's digits (see RationalMath.Pow).
+        if (expValue.IsInteger && expValue.Numerator >= int.MinValue && expValue.Numerator <= int.MaxValue)
+            return Rational.Power(baseValue, (int)expValue.Numerator);
+        return RationalMath.Pow(baseValue, expValue, EvaluationContext.For(variables).Digits);
+    }
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var @base = Base.Simplify();
+        var exponent = Exponent.Simplify();
+
+        // x^0 = 1
+        if (exponent.IsZero) return new ConstantExpression(Rational.One);
+        // x^1 = x
+        if (exponent.IsOne) return @base;
+        // 0^x = 0 (if x > 0)
+        if (@base.IsZero && exponent is ConstantExpression { Value: var exp } && exp > Rational.Zero)
+            return new ConstantExpression(Rational.Zero);
+        // 1^x = 1
+        if (@base.IsOne) return new ConstantExpression(Rational.One);
+
+        // Constant folding: integer exponents and exact roots (4^(1/2) = 2, 8^(2/3) = 4)
+        if (@base is ConstantExpression baseConst && exponent is ConstantExpression expConst)
+        {
+            if (expConst.Value.Denominator.IsOne && expConst.Value.Numerator >= int.MinValue && expConst.Value.Numerator <= int.MaxValue
+                && !(baseConst.Value.IsZero && expConst.Value.Numerator < 0))
+            {
+                var result = Rational.Power(baseConst.Value, (int)expConst.Value.Numerator);
+                Steps.Add("Evaluate the power", new ConstantExpression(result), "constant folding");
+                return new ConstantExpression(result);
+            }
+            if (Simplification.LikeTerms.ExactPower(baseConst.Value, expConst.Value) is { } exact)
+            {
+                Steps.Add("Evaluate the exact root", new ConstantExpression(exact), "exact root");
+                return new ConstantExpression(exact);
+            }
+            if (Simplification.RadicalReduction.Reduce(baseConst.Value, expConst.Value) is { } reduced)
+            {
+                Steps.Add("Take perfect powers out of the root", reduced, "partial root");
+                return reduced;
+            }
+            return new PowerExpression(@base, exponent);
+        }
+
+        // nested square roots of numbers: √(5 + 2√6) = √2 + √3
+        if (exponent is ConstantExpression { Value: var half } && half == new Rational(1, 2) && @base is AddExpression or SubtractExpression
+            && Simplification.RadicalReduction.DenestSquareRoot(@base) is { } denested)
+        {
+            Steps.Add("Denest the square root", denested, "denesting");
+            return denested;
+        }
+
+        // square roots of perfect squares: sqrt(x^2 + 2x + 1) = |x + 1|
+        if (exponent is ConstantExpression { Value: var sqrtExponent } && sqrtExponent == new Rational(1, 2) && @base is AddExpression or SubtractExpression
+            && Simplification.RadicalReduction.PerfectSquareRoot(@base) is { } square)
+        {
+            Steps.Add("The radicand is a perfect square", square, "root of a square");
+            return square.Simplify();
+        }
+
+        // integer powers of roots of numbers: (2^(1/2))^2 = 2, (8^(1/3))^2 = 4; for an integer n always (c^a)^n = c^(a n)
+        if (@base is PowerExpression { Base: ConstantExpression rootBase, Exponent: ConstantExpression rootExponent }
+            && exponent is ConstantExpression { Value: { Denominator.IsOne: true } n } && BigInteger.Abs(n.Numerator) <= 64)
+            return new PowerExpression(rootBase, new ConstantExpression(rootExponent.Value * n)).Simplify();
+
+        // roots and powers of powers that need a sign: (x^2)^(1/2) = x for x >= 0
+        if (Assumptions.Active && AssumptionRules.Power(@base, exponent) is { } refined) return refined;
+
+        // (x^a)^n = x^(a n), (2x)^2 = 4x^2
+        var plain = new PowerExpression(@base, exponent);
+        var combined = Simplification.LikeTerms.SimplifyProduct(plain);
+        if (Steps.IsRecording && !combined.Equals(plain)) Steps.Add("Combine powers", combined, "power rule");
+        return combined;
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitPower(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) =>
+        Exponent is ConstantExpression { Value: var e } && (!e.IsInteger || e.IsNegative) ? $"({Base}^({Exponent}))" : $"({Base}^{Exponent})";
+}
+
+/// <summary>
+/// Represents unary negation.
+/// </summary>
+/// <param name="Operand">The negated expression</param>
+public record NegateExpression(Expression Operand) : Expression
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
+        -Operand.Evaluate(variables);
+
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables() => Operand.GetVariables();
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var operand = Operand.Simplify();
+
+        // Double negation: -(-x) = x
+        if (operand is NegateExpression negated)
+            return negated.Operand;
+
+        // Constant folding
+        if (operand is ConstantExpression constant)
+            return new ConstantExpression(-constant.Value);
+
+        // a negative constant factor absorbs the sign: -((-c)/u) = c/u, -((-c)·u) = c·u
+        if (operand is DivideExpression { Left: ConstantExpression { Value.IsNegative: true } top } quotient)
+            return new DivideExpression(new ConstantExpression(-top.Value), quotient.Right);
+        if (operand is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } factor } product)
+            return new MultiplyExpression(new ConstantExpression(-factor.Value), product.Right).Simplify();
+
+        return new NegateExpression(operand);
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitNegate(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) => $"(-{Operand})";
+}
+
+/// <summary>
+/// Represents a function call with a single argument.
+/// </summary>
+/// <param name="FunctionName">The function name, e.g. <c>log</c></param>
+/// <param name="Argument">The argument expression</param>
+public record FunctionExpression(string FunctionName, Expression Argument) : Expression
+{
+    /// <summary>Prints the expression with <c>ToString("G")</c> (replaces the compiler-generated record output).</summary>
+    public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
+
+    /// <inheritdoc/>
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+    {
+        // Functions come from the evaluation context and the global FunctionRegistry (sqrt, abs, ln, sin, arcsin,
+        // sinh, pi, … and functions registered by other modules); exact where the result is rational.
+        var context = EvaluationContext.For(variables);
+        var argValue = Argument.Evaluate(context);
+        return context.CallFunction(FunctionName, argValue);
+    }
+
+    /// <inheritdoc/>
+    public override ImmutableHashSet<string> GetVariables() => Argument.GetVariables();
+
+    /// <inheritdoc/>
+    protected override Expression SimplifyInternal()
+    {
+        var argument = Argument.Simplify();
+
+        // Function-specific simplifications
+        return FunctionName.ToLowerInvariant() switch
+        {
+            "log" => new FunctionExpression("ln", argument).Simplify(), // legacy alias of the canonical natural-log name
+            "exp" when argument.IsZero => new ConstantExpression(Rational.One), // exp(0) = 1
+            "kronecker" when argument is ConstantExpression { Value: var d } => new ConstantExpression(d.IsZero ? Rational.One : Rational.Zero), // δ_{i,k} with i − k known
+            "sin" or "cos" or "tan" when Simplification.RadicalReduction.SpecialAngle(FunctionName.ToLowerInvariant(), argument) is { } angle => angle,
+            "sin" or "cos" or "tan" when Simplification.RadicalReduction.NormalizeTrig(FunctionName.ToLowerInvariant(), argument) is { } normal => normal,
+            "sin" when argument.IsZero => new ConstantExpression(Rational.Zero), // sin(0) = 0
+            "cos" when argument.IsZero => new ConstantExpression(Rational.One), // cos(0) = 1
+            "tan" when argument.IsZero => new ConstantExpression(Rational.Zero), // tan(0) = 0
+            "ln" when argument.IsOne => new ConstantExpression(Rational.Zero), // ln(1) = 0
+            "ln" when argument is FunctionExpression { FunctionName: "e" } => new ConstantExpression(Rational.One), // ln(e) = 1
+            "arcsin" or "asin" or "arctan" or "atan" or "sinh" or "tanh" or "abs" when argument.IsZero
+                => new ConstantExpression(Rational.Zero), // odd functions vanish at 0
+            "cosh" when argument.IsZero => new ConstantExpression(Rational.One), // cosh(0) = 1
+            "arccos" or "acos" when argument.IsOne => new ConstantExpression(Rational.Zero), // arccos(1) = 0
+            "arcsin" or "asin" or "arccos" or "acos" or "arctan" or "atan" when Simplification.RadicalReduction.InverseSpecialAngle(FunctionName.ToLowerInvariant(), argument) is { } inverse => inverse,
+            // simplifications that are only valid under assumptions about the symbols (domains, guards, Assumptions.That)
+            "sqrt" or "abs" or "ln" or "exp" when Assumptions.Active && AssumptionRules.Function(FunctionName.ToLowerInvariant(), argument) is { } r => r,
+            _ => new FunctionExpression(FunctionName, argument)
+        };
+    }
+
+    /// <inheritdoc/>
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitFunction(this);
+
+    /// <inheritdoc/>
+    public override string ToString(string? format, IFormatProvider? formatProvider) => $"{FunctionName}({Argument})";
+}

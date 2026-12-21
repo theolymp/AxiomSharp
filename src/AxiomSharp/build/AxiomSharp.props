@@ -1,0 +1,6 @@
+<Project>
+  <!-- var x = Var.New(); takes its name "x" through the interceptors that AxiomSharp.Generators emits into this namespace. -->
+  <PropertyGroup>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);AxiomSharp.Generated</InterceptorsNamespaces>
+  </PropertyGroup>
+</Project>

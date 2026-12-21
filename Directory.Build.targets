@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    Dogfooding: every project in the repository is checked by the library's own analyzers (AXS0001-AXS0005,
+    docs/articles/analyzers.md), the same way consumers of the NuGet package are. The analyzer project and its tests
+    are excluded (they build the analyzer itself); the meta-package references it for packing anyway.
+  -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'AxiomSharp.Analyzers' and '$(MSBuildProjectName)' != 'AxiomSharp.Generators' and '$(MSBuildProjectName)' != 'AxiomSharp.Analyzers.Tests' and '$(MSBuildProjectName)' != 'AxiomSharp'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/AxiomSharp.Analyzers/AxiomSharp.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/AxiomSharp.Generators/AxiomSharp.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- var x = Var.New(); takes its name "x" through the interceptors of AxiomSharp.Generators (same as the package's build props) -->
+  <PropertyGroup>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);AxiomSharp.Generated</InterceptorsNamespaces>
+  </PropertyGroup>
+</Project>

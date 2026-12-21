@@ -1,0 +1,604 @@
+#nullable enable
+
+using System.Numerics;
+
+namespace AxiomSharp.Core.NumberSystems;
+
+/// <summary>
+/// Elementary functions on <see cref="Rational"/> with a guaranteed accuracy.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Results are <b>exact</b> whenever the mathematical value is rational and can be detected cheaply:
+/// $\sqrt{4/9} = 2/3$, $\sqrt[3]{-8} = -2$, $8^{2/3} = 4$, $e^0 = 1$, $\ln 1 = 0$, $\sin 0 = 0$, $|x|$, …
+/// </para>
+/// <para>
+/// Otherwise the value is approximated with an absolute error below $10^{-d}$, where $d$ is the requested
+/// number of decimal <c>digits</c> (default <see cref="DefaultDigits"/>). The approximation is computed in
+/// BigInteger fixed-point arithmetic (not via <c>double</c>), so any precision can be requested; the result
+/// is a dyadic rational $m / 2^k$.
+/// </para>
+/// <para>
+/// Algorithms: Newton iteration for roots; $e^x$ by halving $x$ and squaring back with a Taylor series;
+/// $\ln x = k\ln 2 + 2\operatorname{artanh}\frac{m-1}{m+1}$; $\pi$ by Machin's formula
+/// $\pi = 16\arctan\frac15 - 4\arctan\frac{1}{239}$; $\sin$/$\cos$ by reduction modulo $2\pi$ and Taylor series;
+/// $\arctan$ by argument halving $\arctan x = 2\arctan\frac{x}{1+\sqrt{1+x^2}}$.
+/// </para>
+/// </remarks>
+public static class RationalMath
+{
+    /// <summary>Default accuracy in decimal digits (absolute error $\lt 10^{-30}$).</summary>
+    public const int DefaultDigits = 30;
+
+    /// <summary>Largest accuracy accepted, to keep run time bounded.</summary>
+    public const int MaxDigits = 10_000;
+
+    #region Precision helpers
+
+    // Working precision in bits for d decimal digits plus guard bits.
+    private static int Bits(int digits)
+    {
+        if (digits < 1 || digits > MaxDigits)
+            throw new ArgumentOutOfRangeException(nameof(digits), digits, $"Digits must be between 1 and {MaxDigits}.");
+        return (int)Math.Ceiling(digits * 3.3219280948873622) + 24;
+    }
+
+    /// <summary>Converts a rational to a fixed-point integer ⌊x·2^bits⌉ (rounded).</summary>
+    private static BigInteger ToFixed(Rational x, int bits)
+    {
+        var scaled = x.Numerator << bits;
+        var q = BigInteger.DivRem(scaled, x.Denominator, out var r);
+        if (BigInteger.Abs(r) * 2 >= x.Denominator)
+            q += scaled.Sign;
+        return q;
+    }
+
+    /// <summary>Converts a fixed-point integer back to a rational rounded to the target bits.</summary>
+    private static Rational FromFixed(BigInteger value, int workBits, int resultBits)
+    {
+        int drop = workBits - resultBits;
+        if (drop > 0)
+        {
+            var half = BigInteger.One << (drop - 1);
+            value = value.Sign >= 0 ? (value + half) >> drop : -((-value + half) >> drop);
+            workBits = resultBits;
+        }
+        return Rational.FromDyadic(value, workBits);
+    }
+
+    // Truncates toward zero (an arithmetic shift would floor negative values to -1 forever,
+    // so alternating series terms would never reach zero).
+    private static BigInteger Mul(BigInteger a, BigInteger b, int bits)
+    {
+        var p = a * b;
+        return p.Sign >= 0 ? p >> bits : -((-p) >> bits);
+    }
+
+    private static BigInteger Div(BigInteger a, BigInteger b, int bits) => (a << bits) / b;
+
+    // Limb buffers up to this size (8 KB) live on the stack; larger precisions use a heap array.
+    private const int StackLimbs = 1024;
+
+    private static void SetPowerOfTwo(Span<ulong> dst, int exponent)
+    {
+        dst.Clear();
+        dst[exponent >> 6] = 1UL << (exponent & 63);
+    }
+
+    private static void AddSigned(Span<ulong> acc, ReadOnlySpan<ulong> magnitude, bool negative)
+    {
+        if (negative) FixedPointLimbs.Subtract(acc, magnitude);
+        else FixedPointLimbs.Add(acc, magnitude);
+    }
+
+    /// <summary>Integer square root ⌊√n⌋ for n ≥ 0.</summary>
+    public static BigInteger IntegerSqrt(BigInteger n)
+    {
+        if (n.Sign < 0) throw new ArgumentOutOfRangeException(nameof(n), "Square root of a negative integer.");
+        if (n < 2) return n;
+        // Initial guess from the bit length, then Newton (monotone decreasing from above).
+        var x = BigInteger.One << (int)((n.GetBitLength() + 1) / 2);
+        while (true)
+        {
+            var y = (x + n / x) >> 1;
+            if (y >= x) return x;
+            x = y;
+        }
+    }
+
+    /// <summary>Integer k-th root ⌊n^{1/k}⌋ for n ≥ 0, k ≥ 1.</summary>
+    public static BigInteger IntegerRoot(BigInteger n, int k)
+    {
+        if (k < 1) throw new ArgumentOutOfRangeException(nameof(k));
+        if (n.Sign < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (k == 1 || n < 2) return n;
+        if (k == 2) return IntegerSqrt(n);
+        var x = BigInteger.One << (int)(n.GetBitLength() / k + 1);
+        while (true)
+        {
+            var y = ((k - 1) * x + n / BigInteger.Pow(x, k - 1)) / k;
+            if (y >= x) return x;
+            x = y;
+        }
+    }
+
+    /// <summary>Exact k-th root of a non-negative integer, if it exists.</summary>
+    private static bool TryExactRoot(BigInteger n, int k, out BigInteger root)
+    {
+        root = IntegerRoot(n, k);
+        return BigInteger.Pow(root, k) == n;
+    }
+
+    #endregion
+
+    #region Roots and powers
+
+    /// <summary>Square root $\sqrt{x}$ for $x \ge 0$; exact if numerator and denominator are perfect squares.</summary>
+    public static Rational Sqrt(Rational x, int digits = DefaultDigits) => Root(x, 2, digits);
+
+    /// <summary>
+    /// Real $k$-th root $\sqrt[k]{x}$. For even $k$ requires $x \ge 0$; for odd $k$, $\sqrt[k]{-x} = -\sqrt[k]{x}$.
+    /// Exact when $x = (p/q)^k$.
+    /// </summary>
+    public static Rational Root(Rational x, int k, int digits = DefaultDigits)
+    {
+        if (k < 1) throw new ArgumentOutOfRangeException(nameof(k), "Root index must be positive.");
+        if (x.IsZero || k == 1) return x;
+        if (x.IsNegative)
+        {
+            if (k % 2 == 0) throw new ArgumentOutOfRangeException(nameof(x), $"Even root of the negative number {x}.");
+            return -Root(-x, k, digits);
+        }
+
+        if (TryExactRoot(x.Numerator, k, out var p) && TryExactRoot(x.Denominator, k, out var q))
+            return new Rational(p, q);
+
+        // ⌊(n/d · 2^{k·bits})^{1/k}⌋ / 2^bits
+        int bits = Bits(digits);
+        var scaled = (x.Numerator << (k * bits)) / x.Denominator;
+        return FromFixed(IntegerRoot(scaled, k), bits, bits);
+    }
+
+    /// <summary>
+    /// Power with a rational exponent $x^{p/q} = \left(\sqrt[q]{x}\right)^p$.
+    /// Exact for integer exponents and for perfect powers; otherwise accurate to <paramref name="digits"/>.
+    /// </summary>
+    public static Rational Pow(Rational x, Rational exponent, int digits = DefaultDigits)
+    {
+        if (exponent.IsInteger)
+        {
+            if (BigInteger.Abs(exponent.Numerator) > int.MaxValue)
+                throw new OverflowException("Integer exponent too large.");
+            return Rational.Pow(x, (int)exponent.Numerator);
+        }
+
+        if (x.IsZero)
+        {
+            if (exponent.IsNegative) throw new DivideByZeroException("0 raised to a negative power.");
+            return Rational.Zero;
+        }
+
+        if (exponent.Denominator <= 64)
+        {
+            int q = (int)exponent.Denominator;
+            var p = exponent.Numerator;
+            if (x.IsNegative && q % 2 == 0)
+                throw new ArgumentOutOfRangeException(nameof(x), $"{x}^({exponent}) is not real.");
+
+            // Exact root available? Then raise exactly.
+            var ax = Rational.Abs(x);
+            if (TryExactRoot(ax.Numerator, q, out var rn) && TryExactRoot(ax.Denominator, q, out var rd) &&
+                BigInteger.Abs(p) <= int.MaxValue)
+            {
+                var r = Rational.Pow(new Rational(rn, rd), (int)p);
+                return x.IsNegative && !p.IsEven ? -r : r;
+            }
+
+            // Odd root of a negative number: x^{p/q} = sign · |x|^{p/q}
+            if (x.IsNegative)
+            {
+                var r = Pow(ax, exponent, digits);
+                return p.IsEven ? r : -r;
+            }
+
+            // Small numerator: x^{p/q} = (x^p)^{1/q} with the exact rational power x^p and one integer root
+            // (absolute error below 2^{-bits}, as for every other result) instead of exp(y ln x).
+            if (BigInteger.Abs(p) <= 64 && (long)BigInteger.Abs(p) * (ax.Numerator.GetBitLength() + ax.Denominator.GetBitLength()) <= 8192)
+                return Root(Rational.Pow(ax, (int)p), q, digits);
+        }
+        else if (x.IsNegative)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), $"{x}^({exponent}) is not real.");
+        }
+
+        // General case: x^y = exp(y · ln x), with extra guard digits for the error amplification.
+        // An error δ in z = y·ln x becomes ≈ e^z·δ in e^z: add ⌈z / ln 10⌉ guard digits.
+        double z = exponent.ToDouble() * Math.Log(x.ToDouble());
+        int extra = 5 + (double.IsFinite(z) && z > 0 ? (int)Math.Ceiling(z / Math.Log(10)) : 0);
+        return Round(Exp(exponent * Ln(x, digits + extra), digits + extra), digits);
+    }
+
+    #endregion
+
+    #region Exponential and logarithm
+
+    /// <summary>Exponential function $e^x$; exact for $x = 0$.</summary>
+    public static Rational Exp(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.One;
+
+        // Result magnitude ~ e^x: request enough fractional bits for an absolute error < 10^-digits,
+        // plus extra bits for the relative error growth of the squaring steps.
+        int bits = Bits(digits);
+        double approx = x.ToDouble();
+        if (approx > 1e6) throw new OverflowException("Exponent too large for Exp.");
+        int magnitudeBits = Math.Max(0, (int)(approx / Math.Log(2)) + 2);
+
+        // Halve until |x| ≤ 1/2^8, Taylor, then square back.
+        int halvings = 8 + Math.Max(0, (int)Math.Ceiling(Math.Log2(Math.Abs(approx) + 1)));
+        int work = bits + magnitudeBits + halvings + 16;
+        var t = ToFixed(x, work) >> halvings;
+
+        // Series Σ tⁿ/n! and the squarings in the limb kernel (|t| < 2^-8, so every partial sum is positive).
+        int limbs = FixedPointLimbs.LimbsFor(work + magnitudeBits + 2);
+        int total = 5 * limbs;
+        Span<ulong> buffer = total <= StackLimbs ? stackalloc ulong[total] : new ulong[total];
+        Span<ulong> sum = buffer.Slice(0, limbs), term = buffer.Slice(limbs, limbs), tm = buffer.Slice(2 * limbs, limbs);
+        Span<ulong> scratch = buffer.Slice(3 * limbs, 2 * limbs);
+        SetPowerOfTwo(sum, work);
+        SetPowerOfTwo(term, work);
+        FixedPointLimbs.Load(t, tm);
+        bool tNegative = t.Sign < 0, termNegative = false;
+        for (int n = 1; ; n++)
+        {
+            FixedPointLimbs.MultiplyShiftRight(term, tm, work, term, scratch);
+            FixedPointLimbs.DivideInPlace(term, (ulong)n);
+            if (FixedPointLimbs.IsZero(term)) break;
+            termNegative ^= tNegative;
+            AddSigned(sum, term, termNegative);
+        }
+        for (int i = 0; i < halvings; i++)
+            FixedPointLimbs.MultiplyShiftRight(sum, sum, work, sum, scratch);
+        return FromFixed(FixedPointLimbs.ToBigInteger(sum), work, bits);
+    }
+
+    /// <summary>Natural logarithm $\ln x$ for $x \gt 0$; exact for $x = 1$.</summary>
+    public static Rational Ln(Rational x, int digits = DefaultDigits)
+    {
+        if (!x.IsPositive) throw new ArgumentOutOfRangeException(nameof(x), "Logarithm of a non-positive number.");
+        if (x.IsOne) return Rational.Zero;
+
+        int bits = Bits(digits);
+        int work = bits + 16;
+
+        // x = m · 2^k with m in [1/√2, √2) approximately (via bit lengths), ln x = k ln2 + ln m
+        long k = x.Numerator.GetBitLength() - x.Denominator.GetBitLength();
+        var m = k >= 0 ? new Rational(x.Numerator, x.Denominator << (int)k) : new Rational(x.Numerator << (int)-k, x.Denominator);
+        if (m > new Rational(3, 2)) { m /= 2; k++; }
+        else if (m < new Rational(3, 4)) { m *= 2; k--; }
+
+        var lnM = AtanhSeries2((m - 1) / (m + 1), work);   // 2·artanh((m-1)/(m+1))
+        var result = lnM + k * Ln2Fixed(work);
+        return FromFixed(result, work, bits);
+    }
+
+    /// <summary>Logarithm to an arbitrary base $\log_b x = \ln x / \ln b$; exact if $x = b^n$ for an integer $n$.</summary>
+    public static Rational Log(Rational x, Rational @base, int digits = DefaultDigits)
+    {
+        if (!@base.IsPositive || @base.IsOne) throw new ArgumentOutOfRangeException(nameof(@base));
+        if (!x.IsPositive) throw new ArgumentOutOfRangeException(nameof(x));
+
+        // exact integer powers (e.g. log10 1000 = 3, log2 1/8 = -3)
+        var approx = Math.Log(x.ToDouble()) / Math.Log(@base.ToDouble());
+        if (double.IsFinite(approx) && Math.Abs(approx) < 100_000)
+        {
+            var n = (int)Math.Round(approx);
+            if (Rational.Pow(@base, n) == x) return n;
+        }
+        int extra = 4;
+        return Round(Ln(x, digits + extra) / Ln(@base, digits + extra), digits);
+    }
+
+    // 2·artanh(z) = 2(z + z³/3 + z⁵/5 + …) in fixed point, for |z| ≤ 1/5 (fast convergence)
+    private static BigInteger AtanhSeries2(Rational z, int work)
+    {
+        var zf = ToFixed(z, work);
+        int limbs = FixedPointLimbs.LimbsFor(work + 2);
+        int total = 6 * limbs;
+        Span<ulong> buffer = total <= StackLimbs ? stackalloc ulong[total] : new ulong[total];
+        Span<ulong> power = buffer.Slice(0, limbs), z2 = buffer.Slice(limbs, limbs), term = buffer.Slice(2 * limbs, limbs);
+        Span<ulong> sum = buffer.Slice(3 * limbs, limbs), scratch = buffer.Slice(4 * limbs, 2 * limbs);
+        // All terms have the sign of z: sum the magnitudes, apply the sign at the end.
+        FixedPointLimbs.Load(zf, power);
+        FixedPointLimbs.MultiplyShiftRight(power, power, work, z2, scratch);
+        for (int n = 1; !FixedPointLimbs.IsZero(power); n += 2)
+        {
+            power.CopyTo(term);
+            FixedPointLimbs.DivideInPlace(term, (ulong)n);
+            FixedPointLimbs.Add(sum, term);
+            FixedPointLimbs.MultiplyShiftRight(power, z2, work, power, scratch);
+        }
+        return FixedPointLimbs.ToBigInteger(sum, zf.Sign < 0) << 1;
+    }
+
+    // ln 2 = 2 artanh(1/3); cached per working precision (the value only depends on it)
+    private static BigInteger Ln2Fixed(int work) => ConstantCache.Get(Ln2Cache, work, static w => AtanhSeries2(new Rational(1, 3), w));
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, BigInteger> Ln2Cache = new();
+
+    #endregion
+
+    #region Constants
+
+    /// <summary>The circle constant $\pi$ (Machin's formula).</summary>
+    public static Rational Pi(int digits = DefaultDigits)
+    {
+        int bits = Bits(digits);
+        return FromFixed(PiFixed(bits + 16), bits + 16, bits);
+    }
+
+    /// <summary>Euler's number $e = \exp(1)$.</summary>
+    public static Rational E(int digits = DefaultDigits) => Exp(Rational.One, digits);
+
+    // Cached per working precision: the fixed-point value only depends on it, so results stay bit-identical.
+    private static BigInteger PiFixed(int work)
+        => ConstantCache.Get(PiCache, work, static w => 16 * AtanInverseInteger(5, w) - 4 * AtanInverseInteger(239, w));
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, BigInteger> PiCache = new();
+
+    /// <summary>Bounded per-precision cache of fixed-point constants (cleared when it grows beyond a few hundred precisions).</summary>
+    private static class ConstantCache
+    {
+        private const int MaxEntries = 256;
+
+        public static BigInteger Get(System.Collections.Concurrent.ConcurrentDictionary<int, BigInteger> cache, int work, Func<int, BigInteger> compute)
+        {
+            if (cache.TryGetValue(work, out var value)) return value;
+            value = compute(work);
+            if (cache.Count >= MaxEntries) cache.Clear();
+            cache.TryAdd(work, value);
+            return value;
+        }
+    }
+
+    // arctan(1/n) = Σ (-1)^k / ((2k+1) n^{2k+1})
+    private static BigInteger AtanInverseInteger(int n, int work)
+    {
+        int limbs = FixedPointLimbs.LimbsFor(work + 2);
+        int total = 3 * limbs;
+        Span<ulong> buffer = total <= StackLimbs ? stackalloc ulong[total] : new ulong[total];
+        Span<ulong> power = buffer.Slice(0, limbs), term = buffer.Slice(limbs, limbs), sum = buffer.Slice(2 * limbs, limbs);
+        SetPowerOfTwo(power, work);
+        FixedPointLimbs.DivideInPlace(power, (ulong)n);
+        ulong n2 = (ulong)n * (ulong)n;
+        for (int k = 0; !FixedPointLimbs.IsZero(power); k++)
+        {
+            power.CopyTo(term);
+            FixedPointLimbs.DivideInPlace(term, (ulong)(2 * k + 1));
+            AddSigned(sum, term, (k & 1) != 0);
+            FixedPointLimbs.DivideInPlace(power, n2);
+        }
+        return FixedPointLimbs.TwosComplementToBigInteger(sum);
+    }
+
+    #endregion
+
+    #region Trigonometric functions
+
+    /// <summary>Sine $\sin x$ (radians); exact for $x = 0$.</summary>
+    public static Rational Sin(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.Zero;
+        var (s, _) = SinCos(x, digits);
+        return s;
+    }
+
+    /// <summary>Cosine $\cos x$ (radians); exact for $x = 0$.</summary>
+    public static Rational Cos(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.One;
+        var (_, c) = SinCos(x, digits);
+        return c;
+    }
+
+    /// <summary>Tangent $\tan x = \sin x / \cos x$.</summary>
+    public static Rational Tan(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.Zero;
+        var (s, c) = SinCos(x, digits + 10);
+        if (c.IsZero) throw new ArgumentOutOfRangeException(nameof(x), "tan is undefined at odd multiples of π/2.");
+        return Round(s / c, digits);
+    }
+
+    /// <summary>Sine and cosine together (shared argument reduction).</summary>
+    public static (Rational Sin, Rational Cos) SinCos(Rational x, int digits = DefaultDigits)
+    {
+        int bits = Bits(digits);
+        double approx = Math.Abs(x.ToDouble());
+        int work = bits + 32 + Math.Max(0, (int)Math.Log2(approx + 1));
+
+        // reduce x to r = x - 2πk ∈ [-π, π]
+        var pi = PiFixed(work);
+        var xf = ToFixed(x, work);
+        var twoPi = pi << 1;
+        var k = BigInteger.Divide(xf + pi, twoPi);
+        if ((xf + pi).Sign < 0 && !BigInteger.Remainder(xf + pi, twoPi).IsZero) k -= 1;
+        var r = xf - k * twoPi;
+
+        // halve 4 times, Taylor for sin/cos, then double-angle formulas
+        const int halvings = 4;
+        var t = r >> halvings;
+
+        // Taylor series and double-angle steps in the limb kernel; values are kept as magnitude + sign.
+        int limbs = FixedPointLimbs.LimbsFor(work + 4);
+        int total = 9 * limbs;
+        Span<ulong> buffer = total <= StackLimbs ? stackalloc ulong[total] : new ulong[total];
+        Span<ulong> termS = buffer.Slice(0, limbs), termC = buffer.Slice(limbs, limbs), t2 = buffer.Slice(2 * limbs, limbs);
+        Span<ulong> sin = buffer.Slice(3 * limbs, limbs), cos = buffer.Slice(4 * limbs, limbs);
+        Span<ulong> tmpA = buffer.Slice(5 * limbs, limbs), tmpB = buffer.Slice(6 * limbs, limbs);
+        Span<ulong> scratch = buffer.Slice(7 * limbs, 2 * limbs);
+        FixedPointLimbs.Load(t, termS);
+        SetPowerOfTwo(termC, work);
+        FixedPointLimbs.MultiplyShiftRight(termS, termS, work, t2, scratch);
+        bool sNegative = t.Sign < 0, cNegative = false;
+        for (int n = 1; !FixedPointLimbs.IsZero(termS) || !FixedPointLimbs.IsZero(termC); n += 2)
+        {
+            AddSigned(sin, termS, sNegative);
+            AddSigned(cos, termC, cNegative);
+            FixedPointLimbs.MultiplyShiftRight(termS, t2, work, termS, scratch);
+            FixedPointLimbs.DivideInPlace(termS, (ulong)((long)(n + 1) * (n + 2)));
+            sNegative = !sNegative;
+            FixedPointLimbs.MultiplyShiftRight(termC, t2, work, termC, scratch);
+            FixedPointLimbs.DivideInPlace(termC, (ulong)((long)n * (n + 1)));
+            cNegative = !cNegative;
+        }
+
+        // two's-complement accumulators -> magnitude + sign
+        sNegative = FixedPointLimbs.IsNegative(sin);
+        if (sNegative) FixedPointLimbs.Negate(sin);
+        cNegative = FixedPointLimbs.IsNegative(cos);
+        if (cNegative) FixedPointLimbs.Negate(cos);
+        for (int i = 0; i < halvings; i++)
+        {
+            // sin 2a = 2 sin a cos a
+            FixedPointLimbs.MultiplyShiftRight(sin, cos, work, tmpA, scratch);
+            FixedPointLimbs.Add(tmpA, tmpA);
+            bool s2Negative = sNegative ^ cNegative;
+            // cos 2a = cos² a - sin² a
+            FixedPointLimbs.MultiplyShiftRight(cos, cos, work, tmpB, scratch);
+            FixedPointLimbs.MultiplyShiftRight(sin, sin, work, cos, scratch);
+            if (FixedPointLimbs.Compare(tmpB, cos) >= 0)
+            {
+                FixedPointLimbs.Subtract(tmpB, cos);
+                tmpB.CopyTo(cos);
+                cNegative = false;
+            }
+            else
+            {
+                FixedPointLimbs.Subtract(cos, tmpB);
+                cNegative = true;
+            }
+            tmpA.CopyTo(sin);
+            sNegative = s2Negative;
+        }
+        return (FromFixed(FixedPointLimbs.ToBigInteger(sin, sNegative), work, bits),
+                FromFixed(FixedPointLimbs.ToBigInteger(cos, cNegative), work, bits));
+    }
+
+    /// <summary>Arc tangent $\arctan x \in (-\pi/2, \pi/2)$; exact for $x = 0$.</summary>
+    public static Rational Atan(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.Zero;
+        int bits = Bits(digits);
+        int work = bits + 32;
+        return FromFixed(AtanFixed(x, work), work, bits);
+    }
+
+    private static BigInteger AtanFixed(Rational x, int work)
+    {
+        bool negative = x.IsNegative;
+        if (negative) x = -x;
+        bool invert = x > Rational.One;
+        if (invert) x = x.Reciprocal();       // arctan x = π/2 - arctan(1/x)
+
+        var one = BigInteger.One << work;
+        var xf = ToFixed(x, work);
+        // halve the angle 3 times: arctan x = 2 arctan(x / (1 + √(1 + x²)))
+        const int halvings = 3;
+        for (int i = 0; i < halvings; i++)
+        {
+            var root = IntegerSqrt((one + Mul(xf, xf, work)) << work);
+            xf = Div(xf, one + root, work);
+        }
+        var sum = AtanSeries(xf, work) << halvings;
+        if (invert) sum = (PiFixed(work) >> 1) - sum;
+        return negative ? -sum : sum;
+    }
+
+    // arctan x = x - x³/3 + x⁵/5 - … in fixed point for 0 ≤ x ≤ tan(π/32) (after the halvings)
+    private static BigInteger AtanSeries(BigInteger xf, int work)
+    {
+        int limbs = FixedPointLimbs.LimbsFor(work + 2);
+        int total = 6 * limbs;
+        Span<ulong> buffer = total <= StackLimbs ? stackalloc ulong[total] : new ulong[total];
+        Span<ulong> power = buffer.Slice(0, limbs), x2 = buffer.Slice(limbs, limbs), term = buffer.Slice(2 * limbs, limbs);
+        Span<ulong> sum = buffer.Slice(3 * limbs, limbs), scratch = buffer.Slice(4 * limbs, 2 * limbs);
+        FixedPointLimbs.Load(xf, power);
+        FixedPointLimbs.MultiplyShiftRight(power, power, work, x2, scratch);
+        for (int n = 1; !FixedPointLimbs.IsZero(power); n += 2)
+        {
+            power.CopyTo(term);
+            FixedPointLimbs.DivideInPlace(term, (ulong)n);
+            AddSigned(sum, term, ((n >> 1) & 1) != 0);
+            FixedPointLimbs.MultiplyShiftRight(power, x2, work, power, scratch);
+        }
+        return FixedPointLimbs.TwosComplementToBigInteger(sum);
+    }
+
+    /// <summary>Two-argument arc tangent $\operatorname{atan2}(y, x) \in (-\pi, \pi]$.</summary>
+    public static Rational Atan2(Rational y, Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero && y.IsZero) throw new ArgumentException("atan2(0, 0) is undefined.");
+        if (x.IsPositive) return Atan(y / x, digits);
+        var pi = Pi(digits + 2);
+        if (x.IsZero) return Round(y.IsPositive ? pi / 2 : -pi / 2, digits);
+        var a = Atan(y / x, digits + 2);
+        return Round(y.IsNegative ? a - pi : a + pi, digits);
+    }
+
+    /// <summary>Arc sine $\arcsin x$ for $|x| \le 1$: $\arcsin x = \arctan\frac{x}{\sqrt{1-x^2}}$.</summary>
+    public static Rational Asin(Rational x, int digits = DefaultDigits)
+    {
+        if (Rational.Abs(x) > Rational.One) throw new ArgumentOutOfRangeException(nameof(x), "arcsin requires |x| ≤ 1.");
+        if (x.IsZero) return Rational.Zero;
+        if (Rational.Abs(x).IsOne) return Round(x.Sign() * Pi(digits + 2) / 2, digits);
+        return Round(Atan(x / Sqrt(1 - x * x, digits + 10), digits + 2), digits);
+    }
+
+    /// <summary>Arc cosine $\arccos x = \frac{\pi}{2} - \arcsin x$ for $|x| \le 1$; exact for $x = 1$.</summary>
+    public static Rational Acos(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsOne) return Rational.Zero;
+        return Round(Pi(digits + 2) / 2 - Asin(x, digits + 2), digits);
+    }
+
+    #endregion
+
+    #region Hyperbolic functions
+
+    /// <summary>Hyperbolic sine $\sinh x = \frac{e^x - e^{-x}}{2}$.</summary>
+    public static Rational Sinh(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.Zero;
+        var e = Exp(x, digits + 4);
+        return Round((e - e.Reciprocal()) / 2, digits);
+    }
+
+    /// <summary>Hyperbolic cosine $\cosh x = \frac{e^x + e^{-x}}{2}$.</summary>
+    public static Rational Cosh(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.One;
+        var e = Exp(x, digits + 4);
+        return Round((e + e.Reciprocal()) / 2, digits);
+    }
+
+    /// <summary>Hyperbolic tangent $\tanh x = \frac{e^{2x} - 1}{e^{2x} + 1}$.</summary>
+    public static Rational Tanh(Rational x, int digits = DefaultDigits)
+    {
+        if (x.IsZero) return Rational.Zero;
+        var e2 = Exp(2 * x, digits + 4);
+        return Round((e2 - 1) / (e2 + 1), digits);
+    }
+
+    #endregion
+
+    /// <summary>Rounds <paramref name="x"/> to a dyadic rational with absolute error $\lt 10^{-d}$ (shortens huge denominators).</summary>
+    public static Rational Round(Rational x, int digits = DefaultDigits)
+    {
+        int bits = Bits(digits);
+        if (x.Denominator.GetBitLength() <= bits) return x;
+        return FromFixed(ToFixed(x, bits), bits, bits);
+    }
+
+    private static int Sign(this Rational x) => x.Numerator.Sign;
+}

@@ -1,0 +1,42 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BCL packages: track the runtime of the target framework -->
+    <PackageVersion Include="System.Numerics.Tensors" Version="10.0.15" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="System.Numerics.Tensors" Version="11.0.0" Condition="'$(TargetFramework)' != 'net10.0'" />
+    <PackageVersion Include="System.Drawing.Common" Version="10.0.15" />
+
+    <!-- Roslyn analyzers (src/AxiomSharp.Analyzers, netstandard2.0; 4.8 = Visual Studio 2022 17.8 and later) -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.8.0" />
+    <!-- generators: interceptors need GetInterceptableLocation (Roslyn 4.12+) -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" Version="1.1.3" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" Version="1.1.3" />
+
+    <!-- Packaging (src/Directory.Build.props) -->
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.404" />
+
+    <!-- Testing (xUnit v2 line; FluentAssertions pinned to 7.x = last Apache-2.0 release) -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="FluentAssertions" Version="7.2.0" />
+    <PackageVersion Include="FsCheck" Version="2.16.6" />
+    <PackageVersion Include="FsCheck.Xunit" Version="2.16.6" />
+    <PackageVersion Include="Moq" Version="4.20.72" />
+    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+
+    <!-- Benchmarking -->
+    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+
+    <!-- Visualization / tooling -->
+    <PackageVersion Include="SkiaSharp" Version="2.88.9" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
+    <PackageVersion Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
+    <PackageVersion Include="Spectre.Console" Version="0.47.0" />
+  </ItemGroup>
+</Project>

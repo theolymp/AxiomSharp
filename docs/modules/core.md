@@ -1,0 +1,1116 @@
+# Core
+
+`AxiomSharp.Core` is the foundation of the library: exact rational arithmetic (<xref:AxiomSharp.Core.NumberSystems.Rational>),
+complex numbers with rational components, fixed-point decimals of three widths, an immutable expression tree with
+evaluation, simplification and expansion, a rule/pattern engine, an equation-solver framework and a domain system.
+Every other module depends on it. The mathematics covers positional number representation (fixed-point numbers), arithmetic with real and complex
+numbers, and the algebra of equations (linear and quadratic equations and systems, polynomial equations of any degree).
+
+> [!NOTE]
+> Equation solving is exact for polynomials up to degree 4 and for every factor of degree $\le 4$ of a polynomial of any
+> degree (factorisation over $\mathbb{Q}$); roots of irreducible factors of degree $\ge 5$ are exact `RootOf` values
+> (generators of a number field) that evaluate to any accuracy. `Simplify()`
+> collects like terms, and `sqrt`, `abs` and $\pi$ are evaluable. What is still approximate or missing is listed under
+> [Limitations and known issues](#limitations-and-known-issues).
+
+Variables are references to named, structured `Symbol`s whose identity is the object, not the name; see
+[Symbols, names and kinds](../articles/symbols.md) (`SymbolScope`, `scope.Variable(out var x)`, `KindInference`).
+Variables also carry a domain, guards and assumptions that the solver and `Simplify()` use, see
+[Domains, guards and assumptions](../articles/domains.md) (`Domain`, `Condition`, `Guard`, `Assumptions`, `Problem`).
+`AxiomSharp.Core.Domains.Domain` (the older rational-valued proof of concept) and `AxiomSharp.Core.Expressions.Domain`
+share a name; add `using Domain = AxiomSharp.Core.Expressions.Domain;` when both namespaces are imported.
+
+## Namespaces
+
+```csharp
+using AxiomSharp.Core.NumberSystems;   // Integer, Rational, Real, ComplexOf<T>, FixedPoint32/64/128
+using AxiomSharp.Core.Algebra;         // field/Euclidean witnesses, Euclid (gcd), GF<P>
+using AxiomSharp.Core.Expressions;     // Expression tree, visitors, domain-aware evaluation
+using AxiomSharp.Core.Simplification;  // SimplificationEngine, rules
+using AxiomSharp.Core.Solving;         // EquationSolver
+using AxiomSharp.Core.Domains;         // Domain, IDomain<T>, intervals, products
+using AxiomSharp.Core.Extensions;      // Sum/Average/Sqrt helpers for Rational
+```
+
+The exact complex numbers are `ComplexOf<Rational>`; the name `ComplexOf<T>` never clashes with `System.Numerics.Complex`,
+so both namespaces can be imported together.
+
+| Area | Types |
+|---|---|
+| Numbers | <xref:AxiomSharp.Core.NumberSystems.Integer>, <xref:AxiomSharp.Core.NumberSystems.Rational>, <xref:AxiomSharp.Core.NumberSystems.Rational`2>, <xref:AxiomSharp.Core.NumberSystems.Rational`1>, <xref:AxiomSharp.Core.NumberSystems.Real>, <xref:AxiomSharp.Core.NumberSystems.ComplexOf`1>, <xref:AxiomSharp.Core.NumberSystems.AlgebraicNumber>, <xref:AxiomSharp.Core.NumberSystems.CyclotomicNumber>, <xref:AxiomSharp.Core.NumberSystems.NumberField>, <xref:AxiomSharp.Core.NumberSystems.FixedPoint32>, <xref:AxiomSharp.Core.NumberSystems.FixedPoint64>, <xref:AxiomSharp.Core.NumberSystems.FixedPoint128> |
+| Expressions | <xref:AxiomSharp.Core.Expressions.Expression> and its node records, <xref:AxiomSharp.Core.Expressions.IExpressionVisitor`1>, <xref:AxiomSharp.Core.Expressions.ExpressionRewriter> |
+| Simplification | <xref:AxiomSharp.Core.Simplification.SimplificationEngine>, <xref:AxiomSharp.Core.Simplification.AlgebraicRules>, <xref:AxiomSharp.Core.PatternMatching.Pattern> |
+| Equations | <xref:AxiomSharp.Core.Solving.EquationSolver>, <xref:AxiomSharp.Core.Solving.InequalitySolver>, <xref:AxiomSharp.Core.Solving.IntervalSet> |
+| Domains | <xref:AxiomSharp.Core.Domains.Domain>, <xref:AxiomSharp.Core.Domains.IDomain`1>, <xref:AxiomSharp.Core.Expressions.DomainAwareEvaluator> |
+
+## Integers and the generic rational family
+
+`Rational` (below) stores `BigInteger` parts. For numbers that stay small that is more than needed, and for fixed
+widths it is the wrong tool, so Core offers rational numbers over **any .NET integer type** and an integer that
+grows on demand.
+
+### `Integer`: grows on demand
+
+`Integer` is an unbounded integer that keeps values in 64 bits while they fit and switches to a `BigInteger` only when
+needed (and back when a result fits again). The *type* stays `Integer`, the *representation* adapts, so there is no
+overflow and small values never allocate. It implements `IBinaryInteger<Integer>` and `ISignedNumber<Integer>`
+(the BCL generic-math algorithms accept it), converts implicitly from every built-in integer type and from `BigInteger`,
+and explicitly (checked) back.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/IntegerExamples.cs#IntegerGrowsOnDemand)]
+
+Bit operations follow two's complement with infinite sign extension (like `BigInteger`); shifts never overflow.
+`default(Integer)` is a valid zero.
+
+### `Rational<T>` and `Rational<TNum, TDen>`
+
+`Rational<TNum, TDen>` is $p/q$ in lowest terms with numerator type `TNum` (signed) and denominator type `TDen`;
+`Rational<T>` is the common case $T = TNum = TDen$. Both are structs implementing `INumber<>` and
+`ISignedNumber<>` through the interface `IRational<TSelf, TNum, TDen>`, which `Rational` implements too (with
+`BigInteger` parts), so generic algorithms can accept every member of the family.
+
+* **Overflow is checked.** For fixed-width types every operation throws `OverflowException` instead of wrapping;
+  comparison never overflows (it falls back to `BigInteger`). With `Integer` or `BigInteger` nothing overflows.
+* **`default` is zero.** The denominator is stored minus one, so `default(Rational<int>)` is $0/1$
+  (`default(Rational)` is zero as well, see below).
+* **Conversions.** Lossless implicit: the integer type to `Rational<TNum, TDen>`, `Rational<T>` to `Rational<T, T>`, and
+  every member to `Rational`. Explicit and checked: `Rational` to the narrower types. Mixed arithmetic such as
+  `fast + 1` promotes the `int` literal along int, long, `Rational<long>`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/IntegerExamples.cs#RationalOverAnyIntegerType)]
+
+### Generic exact algorithms
+
+`IntegerMath` holds the small, hot kernels over the BCL interfaces, each asking for the weakest interface it needs:
+`Gcd`, `Lcm`, `ExtendedGcd` (`IBinaryInteger<T>`), `Pow` (only `*` and the multiplicative identity, so it also works for
+`Rational`, `double`, matrices), and `Sum`, `Dot` (addition/multiplication, delegated to `TensorPrimitives`, which is
+vectorised for primitive element types and a plain loop for `Rational` or `Integer`). `SumExact` adds fixed-width
+integers without wrapping.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/IntegerExamples.cs#GenericAlgorithms)]
+
+### Generic algebra: witnesses, `Euclid`, `GF<P>`
+
+The design behind these types is described in [Generic numerics and the number tower](../articles/generic-numerics.md); expressions with constants in such a domain are described in [Expressions over a coefficient domain](../articles/expressions-over-rings.md).
+
+.NET's generic-math interfaces know `+ - * /` but not what those operations *mean*: `int` has `/` without being a field,
+`double` is only approximately one, and a prime field has no built-in type. Core therefore adds a few **witnesses**
+(`AxiomSharp.Core.Algebra`): small structs with static abstract members, so the JIT specialises generic algorithms per
+witness (no virtual calls, no boxing) and built-in types need no wrapper. Algorithms still constrain on the
+fine-grained BCL interfaces (`IAdditionOperators`, `IMultiplicativeIdentity`, ...), never on `INumber<T>`.
+
+| Witness | Meaning | Default instances |
+|---|---|---|
+| `IRingOps<T>` | `+ - *`, 0, 1, zero test | `RingOf<T>` for anything with the BCL operators |
+| `IFieldOps<T>` | adds exact `/`, `Characteristic`, `IsExact`, pivot/tolerance hooks | `ElementField<T>` (our `Rational`, `Rational<T>`, `GF<P>`), `FieldOf<T>` (`decimal`), `ApproxField<T>` (`double`, `float`, `Half`), `ApproxComplexField` (`System.Numerics.Complex`; on .NET 11 `ApproxComplexField<T>` for `Complex<T>`) |
+| `IOrderedFieldOps<T>` | adds `Compare` | `OrderedElementField<T>`, `ApproxField<T>` |
+| `IEuclideanOps<T>` | division with remainder, normal form of associates | `IntegerEuclid<T>` for every signed integer type, `PolynomialEuclid<T, TField>` for $K[x]$ |
+
+Our own field types implement the marker `IFieldElement<TSelf>` (bundles the operator interfaces), which is how
+`m.Det` on a `Matrix<Rational>` finds `ElementField<Rational>` without being told. (The runtime-structure interfaces
+`IRing<T>`, `IField<T>` of [AlgebraicStructures](algebraic-structures.md) are a different concept: values describing a
+structure, not types.) `double` is documented as an **approximate field**: field laws hold up to rounding, so
+elimination pivots on the largest magnitude and treats entries below $n\varepsilon\max|a_{ij}|$ as zero; the same holds
+for `System.Numerics.Complex` with the modulus. The marker cannot be replaced by the operator interfaces alone: `double` has them too,
+and C# does not rank extension blocks by their constraints, so the exact and approximate matrix operations would be
+ambiguous. Every witness is checked against the field axioms by one generic law suite (`FieldLawTests`: exact witnesses
+exactly, approximate ones up to a few ulps).
+
+Algorithms written once over a witness live in two kernels: `FieldMath` (`Horner`, `Determinant`, `Solve`, `Inverse`,
+`RowReduce` on plain arrays) and `PolyMath` (`Degree`, `DivRem` of dense coefficient spans, lowest degree first). The
+polynomial and matrix helpers of the modules forward to them instead of keeping their own copies. Runtime
+structures (a ring chosen at run time) pass their operations as a value: `PolyMath.DivRemByUnit(a, b, leadInverse, ops)`
+takes any `IRingValues<T>` struct; `RingValuesOf<T, TRing>` is the value form of a static witness, and the
+`PolynomialRing<T>` of AlgebraicStructures and the Risch integrator divide through it.
+`ICoefficientRing<T>` extends it to a full coefficient domain as a value (`One`, `Add`, `Negate`, `AreEqual`,
+`TryInverse`, `IsField`, `Characteristic`): `WitnessRing<T, TRing>.Instance` and `WitnessField<T, TField>.Instance`
+wrap static witnesses, and the runtime `Ring<T>`/`Field<T>` of AlgebraicStructures implement it directly.
+
+`Polynomial<T>` (namespace `AxiomSharp.Core.Algebra`) is the dense univariate polynomial over such a domain:
+immutable, trimmed, lowest degree first, with operators (also with scalars), `Evaluate`, `Derivative`, `Compose`,
+`Pow`, `DivRem` (`/`, `%` for a unit leading coefficient), `Map` and `ToString`/`ToLatex` in a chosen variable.
+`Polynomial.Of(1, -3, 2)` builds $2x^2 - 3x + 1$ over $\mathbb{Q}$, `Polynomial.Approx` over `double`,
+`Polynomial.Of<GF<P7>>(…)` over a field element type and `Polynomial.Over(domain, …)` over any domain. The
+algorithms are in `PolyMath`: Karatsuba `Multiply`, monic `Gcd` with $\gcd(0,0)=0$, `ExtendedGcd`, `Lcm`,
+`Diophantine` ($sa + tb = c$), `Resultant`, `PowerMod` and Yun's `SquarefreeDecomposition` (characteristic $0$,
+as `FactorPower<Polynomial<T>>` records; `Factored<Polynomial<T>, T>` holds a full factorisation). The polynomial rings of
+AlgebraicStructures (`PolynomialRing<T>`, finite and number fields) and the Risch integrator (over its tower fields)
+and the exact $\mathbb{Q}[x]$ code of Core and Calculus use this type (see [One polynomial type](../articles/polynomials.md)). The packages record their steps (Euclidean
+remainders, Yun's gcds) when a `Steps.Capture` is active; callers that report their own derivation wrap them in
+`Steps.Suppress()`.
+
+`Euclid` holds the algorithms over `IEuclideanOps<T>` with witness-free overloads for the integer types:
+`Gcd`, `Lcm`, `ExtendedGcd` (Bézout coefficients), `ModInverse` (result in $[0, m)$, `ArithmeticException` if
+$\gcd \ne 1$) and `ModPow` (the modulus may use the full range of the type, e.g. $2^{61} - 1$ for `long`); powers by squaring are `IntegerMath.Pow`. `GF<TModulus>` is $\mathbb{F}_p$ with the prime
+fixed in the type (`struct P7 : IPrimeModulus { public static int Value => 7; }`; `P2 ... P13`, `P998244353` and
+`P1000000007` are predefined): static, allocation-free, no mixing of moduli, integers convert implicitly (and reduce).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#GcdAndModularInverse)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#PrimeFieldElements)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#FieldWitnessesByHand)]
+
+`PowerSeries<T>` is the formal power series $\sum_{n \ge 0} f_n x^n$ over a coefficient domain, with lazily computed,
+memoised coefficients (a `LazySequence<T>`: term $n$ from $n$ and the earlier terms, thread-safe, a term that depends
+on itself throws). Operators build new lazy series: the Cauchy product $(fg)_n = \sum_{k} f_k g_{n-k}$, the
+reciprocal for a unit $f_0$ ($g_n = -f_0^{-1}\sum_{k=1}^{n} f_k g_{n-k}$), `Pow`, `Derivative` and `Integral`. Over a
+field of characteristic zero `Exp` ($f_0 = 0$, from $g' = f'g$), `Log` ($f_0 = 1$, $\int f'/f$) and `Sqrt` ($f_0 = 1$,
+from $g^2 = f$) follow from their differential or algebraic equations. `PowerSeries.Fix(f => …)` solves recursive
+definitions such as $C = 1 + xC^2$ when coefficient $n$ of the right-hand side needs only $f_0 \dots f_{n-1}$.
+`PowerSeries.X` and `PowerSeries.Of` work over $\mathbb{Q}$, `PowerSeries.XOver(domain)` over any domain, and
+`Truncate(d)` returns the polynomial up to degree $d$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#LazyPowerSeries)]
+
+Polynomials in several variables take the same coefficient witnesses: `MultivariatePolynomialRing<T>` is $R[x_1, \dots, x_n]$
+with a monomial order, and `MultivariatePolynomial<T>` adds, multiplies, substitutes and evaluates (`ValueAt`) over any
+ring; `MakeMonic` needs an invertible leading coefficient. Over $\mathbb{Q}$, `new MultivariatePolynomialRing("x", "y")`
+also reads expressions and drives Gröbner bases ([AlgebraicStructures](algebraic-structures.md#multivariate-polynomials-and-gröbner-bases)).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#MultivariateOverAnyRing)]
+
+Expressions take a coefficient domain too: `Expression<R>` is a typed view of an `Expression` tree whose constants lie in
+$R$ (`ScalarExpression<R>` leaves; rational constants stay `ConstantExpression`, so `Expression<Rational>` is an ordinary
+expression). `domain.Variable("x")` and `domain.Constant(c)` start one; the operators fold constants with the domain's
+arithmetic and divide by a constant through its inverse, while a non-invertible divisor stays a division in the tree.
+`Simplify()` folds every constant subexpression the same way (the shared `Expression.Simplify` does too: sums, differences and products of `ScalarExpression<R>` leaves of one domain, and integers, fold with the domain's arithmetic; different domains never fold), `Substitute(x, value)` replaces a variable and
+`Evaluate(("x", a))` returns the value in $R$. `p.ToExpressionOver()` turns a `Polynomial<R>` or `MultivariatePolynomial<R>` into an
+expression, and `e.ToPolynomial("x")` / `e.ToPolynomial(ring)` reads it back (division only by invertible constants). `e.Differentiate("x")` applies the sum, product,
+quotient and power rules in $R$, so $(x^7)' = 7x^6 = 0$ in $\mathrm{GF}(7)$, and the chain rule for `sin`, `cos`, `exp` and
+`log`. A domain that also implements `IFunctionDomain<R>` evaluates named functions at its constants in `Simplify` and
+`Evaluate`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#ExpressionOverAField)]
+
+The generic matrices that use these witnesses are described in [LinearAlgebra](linear-algebra.md#generic-matrices-over-any-ring-or-field).
+
+## Rational numbers
+
+### Definition and normal form
+
+The rational numbers are $\mathbb{Q} = \left\{ \tfrac{p}{q} \;\middle|\; p \in \mathbb{Z},\ q \in \mathbb{N}^* \right\}$
+. A `Rational` stores a `BigInteger` numerator and denominator in the *normal form*
+:
+
+$$
+\frac{p}{q} = \frac{p/g}{q/g}, \qquad g = \gcd(|p|, q), \qquad q > 0 .
+$$
+
+The sign always sits in the numerator, so two equal values have identical representations and
+`==`, `GetHashCode` and `Equals` agree with the mathematical equality $\tfrac{a}{b} = \tfrac{c}{d} \iff ad = bc$.
+Because the numerator and denominator are `BigInteger`, there is no overflow.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#RationalLowestTerms)]
+
+`FromDecimal` converts a `decimal` exactly. `FromDouble` is *not* exact: it runs a continued-fraction
+expansion until the error is below `tolerance` (default $10^{-15}$), so `0.1` becomes $\tfrac{1}{10}$ but a
+general double is only approximated, and the tolerance is absolute, so small values lose relative accuracy
+($10^{-9}$ becomes $\tfrac{1}{999999999}$). `FromShortestDecimal` instead takes the decimal that the shortest round-trip
+representation shows, exactly ($10^{-9}\mapsto\tfrac{1}{10^9}$, $1.602176634\times10^{-19}\mapsto\tfrac{1602176634}{10^{28}}$).
+The implicit conversions from `float` and `double` use `FromDouble`, those from the integer types and `decimal` are exact.
+
+### Writing rationals
+
+Every form below gives the same exact `Rational` in normal form; pick the one that reads best. Integers convert
+implicitly (`Rational r = 3;`, `half + 1`), `1.Over(2)` is the fraction shorthand (also on `long` and `BigInteger`;
+a negative numerator in parentheses, `(-1).Over(2)`), `(Rational)1 / 3` divides exactly once one operand is a
+`Rational` (a bare `1 / 3` is C# integer division, which analyzer AXS0002 flags), `Rational.Parse("-3/4")` reads text and
+`new Rational(5, 6)` is the explicit constructor. All of them, and plain `int`s, go straight into formulas:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#RationalSyntaxes)]
+
+### Arithmetic
+
+For $\tfrac{a}{b}, \tfrac{c}{d} \in \mathbb{Q}$:
+
+$$
+\frac{a}{b} \pm \frac{c}{d} = \frac{ad \pm cb}{bd}, \qquad
+\frac{a}{b} \cdot \frac{c}{d} = \frac{ac}{bd}, \qquad
+\frac{a/b}{c/d} = \frac{ad}{bc}\ (c \ne 0).
+$$
+
+The implementation reduces before multiplying (via the gcd of the denominators) so intermediates stay small, and
+has fast paths for values that fit into 62 bits. Division by zero throws `DivideByZeroException`;
+`Pow(x, n)` accepts negative integer exponents, `Reciprocal()` inverts. `%` is the truncated remainder
+$a - b \cdot \operatorname{trunc}(a/b)$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RationalExamples.cs#ExactArithmetic)]
+
+### Generic math
+
+`Rational` implements `INumber<Rational>` and `ISignedNumber<Rational>`, so generic algorithms written against
+`T : INumber<T>` run unchanged and give exact results:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RationalExamples.cs#GenericMath)]
+
+`Rational.CreateChecked<T>` converts from every built-in integer type, `double`, `float`, `Half` and `decimal`.
+The explicit `ToDouble()` and `ToDecimal()` are the only lossy conversions; `ToDouble()` also works for numerators
+and denominators with thousands of bits, where a naive `(double)n / (double)d` would give `NaN`.
+
+### Floor, ceiling, rounding
+
+With $\lfloor x \rfloor = \max\{ n \in \mathbb{Z} \mid n \le x \}$ and $\lceil x \rceil = \min\{ n \in \mathbb{Z} \mid n \ge x \}$
+:
+
+$$
+\lfloor x \rfloor = \left\lfloor \tfrac{p}{q} \right\rfloor, \qquad
+\lceil x \rceil = -\lfloor -x \rfloor, \qquad
+\operatorname{trunc}(x) = \operatorname{sgn}(x)\,\lfloor |x| \rfloor .
+$$
+
+`Rational.Round(x, mode)` rounds to the nearest integer and resolves ties with a `MidpointRounding` value with
+the same semantics as `Math.Round(double, MidpointRounding)` (default `ToEven`):
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#RationalRounding)]
+
+`ToString("F")` gives `a/b` (or `a` for integers), `"D"` the decimal expansion, `"E"` scientific notation and
+`"M"` the mixed number. Formats with a precision (`"F2"`, `"N0"`, `"E3"`) and custom patterns (`"0.00"`) format the decimal value with the given culture.
+
+### `default(Rational)` is zero
+
+`Rational` is a struct, so `default(Rational)`, `new Rational[n]`, uninitialised fields and `out` parameters exist
+without a constructor call: their memory is zero-filled. A stored denominator of $0$ is therefore read as $1$, and
+such a value is the number $0 = \tfrac{0}{1}$ (equal to `Rational.Zero`, with the same hash code), as for `int` or
+`double`. The constructor still rejects a zero denominator with `DivideByZeroException`, so a value built by hand is
+always a valid fraction:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#RationalDefaultIsZero)]
+
+### Transcendental functions
+
+`Rational.Log`, `Exp`, `Sin`, `Cos` and `Tan` compute with `double` and convert the result back with `FromDouble`: the
+result is a rational *approximation* with about 15 significant digits. Use `RationalMath` (`Ln`, `Exp`, `Sin`, `Atan2`,
+`Sqrt`, `Pi`, ...) instead: it is exact whenever the result is rational and otherwise accurate to
+`EvaluationContext.Digits` decimal digits. Expression trees and `ComplexOf<Rational>` use `RationalMath`.
+
+## Real numbers
+
+`Real` is the top of the numeric tower $\mathbb{Z} \to \mathbb{Q} \to \mathbb{R}$ (`int`/`long` → `Integer` → `Rational` →
+`Real`, all conversions implicit and lossless). It is a *computable real*: stored exactly where possible, refinable to
+any number of digits on demand.
+
+| Stored as | Examples | Operations |
+|---|---|---|
+| a `Rational` | $\tfrac13$, $-7$, $\sqrt{16}$ | exact, same speed class as `Rational` |
+| a surd sum $\sum q_i\sqrt{d_i}$ | $\sqrt2$, $2\sqrt2 + 1$, $\sqrt2+\sqrt3$, $\sqrt{3+2\sqrt2}=1+\sqrt2$ | $+ - \times /$ exact, equality exact |
+| a lazy expression tree | $\pi$, $e$, $\sqrt[3]{2}$, $\sin 1$, $e^{\sqrt2}$ | rigorous rational enclosures to any precision |
+
+The $\sqrt{d_i}$ with distinct square-free $d_i$ are linearly independent over $\mathbb{Q}$, so a surd sum is zero only if
+all its coefficients are, which makes `==` on surd sums exact. Special values stay exact: $\sin\frac\pi6=\frac12$,
+$e^{\ln 5}=5$, $\arctan 1=\frac\pi4$, $\log_2 8=3$, $8^{2/3}=4$, $\pi-\pi=0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RealExamples.cs#RealExactAlgebra)]
+
+### Digits and comparison
+
+`ToString(digits)` rounds to any number of digits; the explicit conversion to `double` is correctly rounded.
+Comparing two numbers refines both enclosures (doubling the precision) until they separate. For **algebraic numbers** equality is *proven*: for an
+expression of rationals, $+, -, \cdot, /$, roots of any index, and sines and cosines of rational multiples of $\pi$ one can compute a bound
+$\varepsilon \gt 0$ such that the value is either $0$ or at least $\varepsilon$ in absolute value (the norm of an algebraic integer other than 0 is at least 1). An
+enclosure around 0 that is narrower than $\varepsilon$ leaves only 0.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RealExamples.cs#RealAlgebraicProof)]
+
+Equality of other computable reals is undecidable in general, so there the loop stops at `Real.ComparisonDigits` (default 1000) decimal digits: two non-exact values whose
+enclosures still overlap are **treated as equal** by `==`, `CompareTo` and `Sign`. That happens for provably equal values
+that are not detected structurally and, in principle, for distinct values closer than $10^{-1000}$. `Real.TryCompare(a, b, digits, out sign)`
+reports "undecided" instead.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RealExamples.cs#RealDigitsAndComparison)]
+
+### Generic math and the tower
+
+`Real` implements `INumber<Real>`, `ISignedNumber<Real>`, `IRootFunctions`, `IPowerFunctions`, `IExponentialFunctions`,
+`ILogarithmicFunctions`, `ITrigonometricFunctions` and `IHyperbolicFunctions`, but not the floating-point interfaces (no NaN,
+no infinity, no bit layout). `%` is the truncating remainder.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RealExamples.cs#RealGenericMathAndTower)]
+
+### From expressions
+
+`Expression.ToReal()` evaluates a *closed* expression exactly (no variables), `Real.ToExpression()` and `ToLatex()` go back.
+This is the exact decision procedure behind questions such as "is $\sqrt2\cdot\sqrt2 = 2$?".
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/RealExamples.cs#RealFromExpression)]
+
+## Complex numbers
+
+A complex number is $z = x + iy$ with $x, y \in \mathbb{R}$ and $i^2 = -1$.
+`ComplexOf<Rational>` (the Gaussian rationals $\mathbb{Q}(i)$) stores both parts as `Rational`, so field operations are exact:
+
+$$
+(x_1 + iy_1)(x_2 + iy_2) = (x_1x_2 - y_1y_2) + i(x_1y_2 + x_2y_1), \qquad
+\frac{z_1}{z_2} = \frac{z_1 \overline{z_2}}{|z_2|^2} = \frac{(x_1x_2 + y_1y_2) + i(y_1x_2 - x_1y_2)}{x_2^2 + y_2^2},
+$$
+
+$$
+\overline{z} = x - iy, \qquad \frac{1}{z} = \frac{\overline{z}}{x^2 + y^2}.
+$$
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ComplexArithmetic)]
+
+Further members: `ComplexOf<Rational>.Zero/One/I`, `Parse`/`TryParse` (`"3-4i"`), `FromPolar`, `ToPolar`,
+`Exp`, `Log`, `Pow`, `Sqrt`, `Sin`, `Cos`, `Tan`, `Sinh`, `Cosh`, `Tanh` (static, an extension block in
+<xref:AxiomSharp.Core.NumberSystems.ComplexOfRational>), `Magnitude`, `Argument`, `IsImaginary`, `IsOne` and `ToSystemComplex()` /
+`FromSystemComplex(...)` for `System.Numerics.Complex`. The magnitude $|z| = \sqrt{x^2 + y^2}$ is exact when $x^2 + y^2$ is a rational square
+(so $|3 + 4i| = 5$); the argument is $\operatorname{atan2}(y, x)$. Both, and the transcendental functions, are computed
+with `RationalMath` and are accurate to 30 digits when irrational.
+
+> [!NOTE]
+> The complex numbers carry no ordering; to sort by modulus compare `Magnitude` explicitly.
+
+### Other component fields
+
+`ComplexOf<T>(Re, Im)` is one generic construction over any component field $T$: `Rational` gives the exact Gaussian
+rationals $\mathbb{Q}(i)$, `Real` lazily exact components. With `double` components it behaves like `System.Numerics.Complex`:
+`Matrix<T>` pivots on the largest modulus with a rank tolerance. It has `+ - * /`, unary
+minus, `Conjugate()`, the exact $|z|^2$ as `NormSquared`, `Reciprocal()`, `Pow(int)` by squaring (negative exponents
+included), the constants `Zero`, `One`, `I`, implicit conversion from `T` and `int`, `ToString`/`ToLatex` (`a + bi`) and
+`Parse`/`TryParse`. For `Real` and floating-point components there are also `Abs`, `Arg`, `ToPolar()`, `Roots(n)`, `RootsOfUnity(n)` and the principal branches
+`Sqrt`, `Exp`, `Log`, `Pow`, `Sin`, `Cos`, `Tan`, `Sinh`, `Cosh`, `Tanh` with their inverses. With `Real` they stay exact: $|3+4i| = 5$, $e^{i\pi} = -1$, and the cube roots of $8i$
+are $\sqrt3 + i$, $-\sqrt3 + i$, $-2i$. `z.Convert<Real>()` changes the component type. The type is an `INumberBase`, so it works in generic .NET code, and an `IFieldElement`, hence `Matrix<ComplexOf<Rational>>` has
+`Det`, `Inverse()`, `Solve`, `Rank`.
+The name differs from .NET 11's `System.Numerics.Complex<T>` on purpose: that type requires an IEEE floating-point
+component (`T : IFloatingPointIeee754<T>`), so it cannot hold `Rational` or `Real`, and it does not exist on .NET 10.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericComplexExamples.cs#GenericComplexArithmetic)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericComplexExamples.cs#GenericComplexFunctions)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericComplexExamples.cs#GenericComplexMatrix)]
+
+## Number fields and cyclotomic numbers
+
+<xref:AxiomSharp.Core.NumberSystems.NumberField> is the field $K = \mathbb{Q}[x]/(f)$ for an irreducible polynomial $f$ of
+degree $n$. An element (<xref:AxiomSharp.Core.NumberSystems.NumberFieldElement>) is stored as its unique remainder
+$a_0 + a_1\theta + \dots + a_{n-1}\theta^{n-1}$ with $\theta = x \bmod f$; products are reduced modulo $f$ and the reciprocal
+comes from the extended Euclidean algorithm, $u f + v g = 1 \Rightarrow g^{-1} = v \bmod f$. `Evaluate(root)` maps an element
+to a complex number by substituting a numerical root of $f$ for $\theta$. Linear algebra uses this field to compute
+eigenvectors and Jordan chains exactly for eigenvalues that are roots of an irreducible factor of degree $\ge 3$.
+
+<xref:AxiomSharp.Core.NumberSystems.CyclotomicNumber> is an exact number of the form
+$$ z = \sum_m \sqrt m\, P_m(\zeta_N), \qquad \zeta_N = e^{2\pi i/N}, $$
+with rational polynomials $P_m$ reduced modulo the cyclotomic polynomial $\Phi_N$ and distinct squarefree $m$. Square roots
+that already lie in $\mathbb{Q}(\zeta_N)$ are rewritten through Gauss sums ($\sqrt p$ or $i\sqrt p$ for an odd prime $p \mid N$,
+$\sqrt 2 = \zeta_8 + \zeta_8^{-1}$), so the representation is unique and equality is a comparison of coefficients.
+`CosPi(r)`, `SinPi(r)` and `ExpIPi(r)` give $\cos(r\pi)$, $\sin(r\pi)$ and $e^{ir\pi}$ exactly for rational $r$, and
+`SumOfRootsOfUnity(w)` gives $\sum_{k=0}^{n-1} w_k\zeta_n^k$ (a discrete Fourier coefficient) in one reduction; the
+quantum module uses these numbers as amplitudes. The type is an `IFieldElement`, so `Matrix<CyclotomicNumber>`
+eliminates exactly over $\mathbb{Q}(\zeta_N, \sqrt m)$ (determinant, inverse and solve of a discrete Fourier matrix).
+
+## Coercion and retraction
+
+Up the number tower the conversions are implicit and lossless: integers to `Rational`, `Rational` to
+`AlgebraicNumber`, `ComplexOf<Rational>` and `Expression`, a coefficient to a constant `Polynomial<T>`, a number to
+a dimensionless `Quantity<T>`. Down the tower there is one pattern everywhere: `TryRetract(out target)` returns false
+when the value is not in the smaller type, and `Retract()` returns it or throws `InvalidCastException`
+(`Quantity<T>`: `DimensionalAnalysisException`). The retractions are `Expression` → `Rational` (constant after
+simplification) and → `BigInteger`, `Rational` → `BigInteger`, `AlgebraicNumber`, `CyclotomicNumber`,
+`NumberFieldElement` and `Real` → `Rational`, `ComplexOf<T>` → `T`, `Polynomial<T>` → `T` and `Quantity<T>` → `T`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#RetractionDownTheTower)]
+
+## Fixed-point numbers
+
+A fixed-point representation writes a real number as $a = \pm\sum_{k=-m}^{n} a_k B^k$. The three fixed-point
+types are the decimal case $B = 10$ with a fixed number $d$ of fractional digits: the value is stored as the
+integer $r$ and denotes
+
+$$
+a = \frac{r}{10^{d}} .
+$$
+
+| Type | Storage | Decimal places $d$ |
+|---|---|---|
+| <xref:AxiomSharp.Core.NumberSystems.FixedPoint32> | `int` | 0-9 |
+| <xref:AxiomSharp.Core.NumberSystems.FixedPoint64> | `long` | 0-18 |
+| <xref:AxiomSharp.Core.NumberSystems.FixedPoint128> | `BigInteger` | 0-38 |
+
+Addition, subtraction and comparison act on the raw integers; multiplication and division rescale,
+
+$$
+r_1 \odot r_2 = \left\lfloor \frac{r_1 r_2}{10^{d}} \right\rfloor, \qquad
+r_1 \oslash r_2 = \left\lfloor \frac{r_1 \cdot 10^{d}}{r_2} \right\rfloor ,
+$$
+
+where $\lfloor\cdot\rfloor$ is integer division truncating towards zero: **products and quotients are truncated, not
+rounded**. Both operands must have the same $d$, otherwise `InvalidOperationException` is thrown. `checked`
+arithmetic makes overflow throw `OverflowException`. Use fixed-point where binary floating point is unwelcome,
+for example for money:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#FixedPointMoney)]
+
+`Round` rounds half away from zero ($-1.235 \to -1.24$), `Truncate` towards zero. `Pi(d)` and `E(d)` are correctly rounded
+to $d$ decimals (computed with `RationalMath`). `ToString()` and `ToString(null, provider)` print exactly `DecimalPlaces`
+digits; `FixedPoint128` formats from its `BigInteger` and is exact for any magnitude, while `ToString(format)` with a
+.NET format string goes through `decimal` (28 digits). `default(FixedPoint32)` is a valid zero. `FixedPoint128` additionally
+offers `Sqrt` and `ConvertPrecision`:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#FixedPointPrecision)]
+
+## Expressions
+
+`Expression` is an immutable abstract record; the operators `+ - * /`, unary `-` and `Expression.Pow` build trees
+of `AddExpression`, `SubtractExpression`, `MultiplyExpression`, `DivideExpression`, `NegateExpression` and
+`PowerExpression` over leaves `ConstantExpression` (a `Rational`) and `VariableExpression`. `int` and `Rational`
+convert implicitly to constants. Single-argument functions are `FunctionExpression` nodes
+(`Expression.Log/Exp/Sin/Cos/Tan/Asin/Acos/Atan/Sinh/Cosh/Tanh/Sqrt/Root/Abs/Floor/Ceiling/Sign/Function`).
+The static class `Fn` is the short form of the same factories: `Fn.Sin(x) * Fn.Exp(x)` builds the tree of
+`Expression.Sin(x) * Expression.Exp(x)`, with `Fn.Pi` and `Fn.E` for the constants. The natural logarithm has the
+canonical function name `ln` (`Fn.Ln(x)`, `Fn.Log(x)` and `Expression.Log(x)` are the same tree; `Fn.Log(x, b)` is
+$\ln x / \ln b$); the legacy name `log` is still evaluated, differentiated and simplified as the natural logarithm and
+simplifies to `ln`. Nothing is computed while the tree is built.
+
+The other modules add their own factories to `Expression` as C# 14 static extensions. They appear in IntelliSense as soon as the namespace is
+imported, and the original factories (`SetExpression.FiniteSet`, `Matrix.Identity`, ...) stay:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ExpressionFactoryExamples.cs#ExpressionFactories)]
+
+| Namespace | On `Expression` |
+|---|---|
+| `AxiomSharp.Sets` | `FiniteSet`, `EmptySet`, `UniversalSet`, `SetWhere` |
+| `AxiomSharp.Logic` | `True`, `False`, `Proposition`, `ParseLogic`, `ForAll`, `Exists` |
+| `AxiomSharp.LinearAlgebra` | `Matrix`, `Vector`, `IdentityMatrix`, `ZeroMatrix`, `DiagonalMatrix`, `ZeroVector`, `UnitVector` |
+| `AxiomSharp.Calculus` | `Sinh`, `Cosh`, ..., `Min`, `Max`, `Gamma`, `LogGamma`, `Digamma`, `Beta`, `Erf`, `Erfc`, `Erfi`, `BesselJ/Y/I/K`, `LegendreP`, `HermiteH`, `LaguerreL`, `ChebyshevT/U`, `EllipticK/E` |
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ShortFunctions)]
+`Evaluate(variables)` computes the exact `Rational` value, `GetVariables()` lists the free variables, and
+`Evaluate` throws `ArgumentException` for an unbound variable and `DivideByZeroException` for a zero divisor.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExpressionBuildEvaluate)]
+
+`ToString()` (equal to `ToString("G")`) prints the expression fully parenthesised, `ToLatex()` gives LaTeX.
+
+### Reading typed text
+
+`Expression.Parse` reads an expression the way it is typed: juxtaposition multiplies (`2x`, `x y`, `(x+1)(x-1)`) with the same
+precedence as `*` and `/`, so `1/2x` is $\tfrac12 x$; `^` (or `**`) binds right to left and stronger than a leading minus, so `-x^2` is $-(x^2)$.
+A run of letters splits into the longest known names (functions, `pi`, `e`, Greek letter names) and single-letter variables: `2xsinx` is
+$2x\sin x$, `theta` one variable, `x1` and `x_max` names of their own. A function takes a parenthesised argument or, without parentheses,
+the following product up to the next function: `sin 2x cos x` is $\sin(2x)\cos(x)$; `sin^2 x` is $(\sin x)^2$, `log_2(x)` the logarithm
+to base 2, `|x - 1|` the absolute value, `e^x` the exponential function. Decimals are exact. Errors raise a `FormatException` that names the position; `TryParse` returns false instead.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExpressionParse)]
+
+### LaTeX, Typst and MathML
+
+`ToLatex()`, `ToTypst()` and `ToMathMl()` (presentation MathML, `display: true` for a block formula) are three writers
+of one format-neutral notation tree (`AxiomSharp.Core.Notation.MathNode`): fractions, scripts, roots, fences, matrices,
+cases, accents, styles and spacing. Parentheses are decided once in the tree, so the three formats agree. Typst output
+uses Typst's own names (`frac`, `sqrt`, `sum`, `alpha`, `dot.op`, `op("arsinh")`), so it reads like hand-written Typst.
+`LatexReader.Parse` reads the LaTeX subset the library writes into the same tree; through it every type with a
+`ToLatex()` (it implements `IMathFormattable`: polynomials, matrices, interval sets, conditions, domains, quantities,
+algebraic and cyclotomic numbers, Karnaugh maps, ...) also has `ToTypst()` and `ToMathMl()`, and a worked solution
+(`Derivation`) has `ToTypst()` (a Typst numbered list) and `ToMathMl()` (an aligned table).
+`TypstReader.Parse` is the way back from Typst: it reads Typst math (`(a+1)/b`, `sum_(k=1)^n`, `mat(1, 2; 3, 4)`,
+`cases(...)`, symbol names and shorthands such as `RR`, `<=`, `->`) into the tree, so a formula written in Typst can be
+written out as LaTeX or MathML; `TypstReader.Read` also lists the names it did not know. Simple definitions are expanded
+where they are used: `#let norm(x) = $||x||$` followed by `norm(v + w) <= 1`, or `#let R = $RR$` and `x in R^2` (a composite
+constant under a script is parenthesised). `#for` over integer ranges and `#if` with a comparison of integer constants are expanded
+to terms the same way: `#for k in range(1, 4) [x_k #if k < 3 [+]]` reads as `x_1 + x_2 + x_3` (`range(n)`, `range(a, b)` and
+`range(a, b, step)`, bodies in `[...]`, `{...}` or `$...$`, `else` and `else #if` branches; the loop variable replaces the name
+and `#name`, and numeric `#let` constants can serve as bounds). The expansion is capped at 1000 iterations, 8 nested levels and
+100000 characters; what exceeds the cap or cannot be evaluated is dropped and listed in `Unknown`. `LatexReader` expands user macros
+before reading: `\newcommand{\R}{\mathbb{R}}`, `\newcommand{\abs}[1]{\left|#1\right|}` (also with an optional first
+parameter `[2][x]`), `\def\half#1{\frac{#1}{2}}` and `\DeclareMathOperator{\rank}{rank}`; a recursive definition stops
+after 1000 replacements.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#MathOutput)]
+
+### Simplification and expansion
+
+`Simplify()` works bottom-up (cached). Besides the identities $x + 0 = x$, $x \cdot 1 = x$, $0 \cdot x = 0$, $x - 0 = x$,
+$x / 1 = x$, $x^0 = 1$, $x^1 = x$, $1^x = 1$, double negation, $\ln 1 = 0$, $\exp 0 = 1$, $\sin 0 = \tan 0 = 0$ and constant folding
+(including exact roots such as $4^{1/2} = 2$ and $8^{2/3} = 4$, partial roots such as $\sqrt 8 = 2\sqrt 2$, $\sqrt{3/4} = \tfrac12\sqrt 3$ and
+$\sqrt 2\cdot\sqrt 2 = 2$, and $\sin$, $\cos$, $\tan$ at multiples of $\pi/6$ and $\pi/4$, such as $\sin\tfrac{\pi}{6} = \tfrac12$ and
+$\tan\tfrac{2\pi}{3} = -\sqrt 3$, their inverses at the same values, such as $\arccos(-\tfrac12) = \tfrac{2\pi}{3}$, and
+denesting $\sqrt{a + b\sqrt c} = \sqrt{\tfrac{a + d}{2}} \pm \sqrt{\tfrac{a - d}{2}}$ when $a^2 - b^2 c = d^2$ is a rational square, such as
+$\sqrt{5 + 2\sqrt 6} = \sqrt 3 + \sqrt 2$, and the normal form of $\sin$, $\cos$, $\tan$ at other multiples of $\pi$ and at negated arguments:
+$\cos(-u) = \cos u$, $\sin(-u) = -\sin u$, $\tan(-u) = -\tan u$, and the angle $q\pi$ is reduced by the period and the reflections to
+$[0, \pi]$ for $\cos$ and to $[0, \tfrac\pi2]$ for $\sin$ and $\tan$, so $\cos\tfrac{14\pi}{9} = \cos\tfrac{4\pi}{9}$) it brings sums and products into a normal form:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExactValues)]
+
+
+* a sum is reduced to distinct *monomials* with one rational coefficient each (*collect like terms*):
+  $x + x = 2x$, $3x - x = 2x$, $x - x = 0$, $xy + yx = 2xy$;
+* squares of sine and cosine of the same argument with the same coefficient and cofactor merge (*Pythagorean identity*):
+  $\sin^2 u + \cos^2 u = 1$, $3y\sin^2 2x + 3y\cos^2 2x = 3y$, $1 - \sin^2 x = \cos^2 x$;
+* a product collects its numeric factors and merges equal bases into powers (*combine like factors*):
+  $x \cdot x = x^2$, $2x \cdot 3x = 6x^2$, $(2x)^2 = 4x^2$, $2x/2 = x$.
+
+The operands of a monomial are ordered by their printed form, so the result does not depend on the order in which a
+user wrote a product; the terms of a sum keep their order of first appearance, the constant comes last.
+`Expand()` distributes products over sums and expands $(a+b)^n$ for $n \le 3$ with the binomial theorem,
+
+$$
+(a + b)^2 = a^2 + 2ab + b^2, \qquad (a + b)^3 = a^3 + 3a^2b + 3ab^2 + b^3 ,
+$$
+
+larger exponents are left as powers; apply `Simplify()` afterwards to collect terms.
+`Simplify()` keeps the shape of a sum: it does not factor sums into products (except the common factor of a quotient, see
+below), does not distribute products over sums (that is `Expand()`) and leaves functions of products such as
+$\ln(xy)$ as they are.
+When a `Steps.Capture` is active, `Simplify()` reports the rules it applies (*constant folding*, *collect like terms*,
+*combine like factors*, *power rule*, *exact root*) and bypasses its cache so that every step is visible.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExpressionSimplifyExpand)]
+
+A quotient $P(x)/Q(x)$ of two polynomials in one variable with rational coefficients is reduced by their
+greatest common divisor $g = \gcd(P, Q)$ (Euclidean algorithm over $\mathbb{Q}$, rule *cancel common factor*):
+
+$$
+\frac{P}{Q} = \frac{P/g}{Q/g}, \qquad \frac{x^2 - 1}{x^2 + 2x + 1} = \frac{(x-1)(x+1)}{(x+1)^2} = \frac{x - 1}{x + 1} .
+$$
+
+The new denominator is made monic (a constant denominator is divided into the numerator), and a quotient whose gcd is
+constant is left unchanged. As in every computer algebra system the cancelled form agrees with the original wherever
+$g(x) \ne 0$; the removable points $g(x) = 0$ are dropped. The solvers keep them: `EquationSolver` discards every rational
+solution at which a denominator of the original equation vanishes (so $\frac{x^2-1}{x-1} = 2$ has no solution, not $x = 1$),
+and `InequalitySolver` works on the uncancelled quotient.
+
+An equation with denominators $D_1, \dots, D_k$ that contain the variable, such as $y - 1/x = 0$, $3/x + 1 = 0$ or
+$\frac1x + \frac1{x+1} = 1$, is multiplied by the product $D_1 \cdots D_k$ (each term cancels its own denominator), or by
+$\operatorname{lcm}(D_1, \dots, D_k)$ if denominators with rational coefficients share a factor (as in
+$\frac1{x-1} + \frac1{x^2-1} = 1$), and
+the polynomial equation that remains is solved ($xy - 1 = 0$, so $x = 1/y$ with the requirement $y \ne 0$; the last
+example gives $x^2 - x - 1 = 0$). Solutions at which some $D_i$ vanishes are discarded, and the step list reports the
+multiplication.
+
+Quotients of polynomials in several variables are cancelled in the same way. The gcd is computed recursively: a polynomial
+in $x_1, \dots, x_k$ (variables in ordinal order) is a polynomial in $x_1$ whose coefficients lie in
+$\mathbb{Q}[x_2, \dots, x_k]$. Its *content* $\operatorname{cont}(A)$ is the gcd of these coefficients (recursion on one
+variable fewer) and its *primitive part* is $\operatorname{pp}(A) = A/\operatorname{cont}(A)$. By Gauss's lemma
+
+$$
+\gcd(A, B) = \gcd\bigl(\operatorname{cont} A, \operatorname{cont} B\bigr) \cdot \operatorname{pp}(R_m),
+$$
+
+where $R_m$ is the last non-zero member of the primitive pseudo-remainder sequence $R_0 = \operatorname{pp}A$,
+$R_1 = \operatorname{pp}B$, $R_{i+1} = \operatorname{pp}\bigl(\operatorname{lc}(R_i)^{k} R_{i-1} \bmod R_i\bigr)$ in $x_1$.
+Pseudo-division multiplies by powers of the leading coefficient $\operatorname{lc}$ instead of dividing by it, so every
+step stays a polynomial. Example: $\frac{x^2 - y^2}{x^2 + 2xy + y^2} = \frac{(x-y)(x+y)}{(x+y)^2} = \frac{x-y}{x+y}$. The new
+denominator gets leading coefficient $1$ in lexicographic order. Intermediate polynomials are limited to 4000 terms and degree
+64 per variable; beyond that the quotient is left unchanged The polynomials are elements of the public
+<xref:AxiomSharp.Core.Algebra.MultivariatePolynomialRing> (lexicographic order), the same type the Gröbner bases and the
+multivariate factorisation of AxiomSharp.AlgebraicStructures work on.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#CancelCommonFactors)]
+
+### Visitors and rewriters
+
+`Expression.Accept<T>(IExpressionVisitor<T>)` dispatches to one `Visit...` method per node type. Derive from
+`ExpressionVisitor<T>` and override what you need (the default throws `NotImplementedException`), or from
+`ExpressionRewriter`, which rebuilds the tree and preserves reference identity of unchanged subtrees:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#VisitorNodeCount)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#NodeCounterClass)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#RewriterSubstitution)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SubstituteClass)]
+
+## Rule-based simplification
+
+`SimplificationEngine` applies a prioritised list of `ISimplificationRule` objects to the tree until nothing
+changes or `SimplificationContext.MaxSteps` (default 1000) is reached. Rules are built from patterns
+(`Pattern.Var`, `Pattern.Add`, `AdvancedPattern.CommutativeAdd`, ...) and a replacement function; `CreateDefault()`
+registers `AlgebraicRules.All` (identities, self-subtraction $x - x = 0$, $x + x = 2x$, negation rules, constant
+folding), `CreateArithmetic()` only the arithmetic subset. `SimplifyWithDetails` records a trace of every application. Unlike
+`Simplify()` it does not reorder terms; it rewrites only what its patterns match.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SimplificationEngineRules)]
+
+## Equation solving
+
+For systems, conditions and an automatic choice of the method use `Solver.Solve` or `Problem`, see
+[Solving problems](../articles/solving.md). This section describes the solver for one equation.
+
+`EquationSolver.Solve(f, "x")` takes an expression $f$ meaning $f(x) = 0$ and returns a `SolutionResult`: the solutions
+as expressions, the name of the method, an exactness flag and the transformation steps (text). If $f$ is a polynomial in $x$
+the solution is exact; the coefficients are collected with exact arithmetic (they may contain other variables, then
+only linear and quadratic equations are solved).
+
+**Linear:** $ax + b = 0 \Rightarrow x = -b/a$.
+
+**Quadratic** $ax^2 + bx + c = 0$ with the discriminant $D = b^2 - 4ac$:
+
+$$
+x_{1,2} = \frac{-b \pm \sqrt{D}}{2a}, \qquad
+D > 0:\ \text{two real roots},\quad D = 0:\ \text{one double root},\quad D < 0:\ \text{two conjugate complex roots}.
+$$
+
+For rational coefficients the square root is simplified to $k\sqrt{m}$ with squarefree $m$, so $x^2 - 8 = 0$ gives
+$\pm 2\sqrt 2$, and perfect squares give rational roots. Complex roots are written with the variable `i` as
+imaginary unit.
+
+**Cubic** $ax^3 + bx^2 + cx + d = 0$: first the rational roots (rational root theorem: every rational root is $\pm p/q$ with
+$p \mid d$ and $q \mid a$) are removed. For the rest substitute $x = t - \tfrac{b}{3a}$ to obtain $t^3 + pt + q = 0$ with
+
+$$
+p = \frac{3ac - b^2}{3a^2}, \qquad q = \frac{2b^3 - 9abc + 27a^2d}{27a^3}, \qquad \Delta = \frac{q^2}{4} + \frac{p^3}{27}.
+$$
+
+For $\Delta > 0$ Cardano's formula gives one real root $t = \sqrt[3]{-q/2 + \sqrt\Delta} + \sqrt[3]{-q/2 - \sqrt\Delta}$ and a complex pair;
+for $\Delta < 0$ there are three real roots (the *casus irreducibilis*), given without complex numbers by the trigonometric method
+
+$$
+t_k = 2\sqrt{-\tfrac{p}{3}}\,\cos\!\left(\tfrac13 \arccos\!\left(\tfrac{3q}{2p}\sqrt{-\tfrac{3}{p}}\right) - \tfrac{2\pi k}{3}\right), \quad k = 0, 1, 2 .
+$$
+
+**Quartic:** after $x = y - \tfrac b{4a}$ the equation is $y^4 + py^2 + qy + r = 0$. If $q = 0$ it is biquadratic: solve
+$z^2 + pz + r = 0$ and take $y = \pm\sqrt z$. Otherwise Ferrari's method uses a positive root $m$ of the resolvent cubic
+$8m^3 + 8pm^2 + (2p^2 - 8r)m - q^2 = 0$ and solves the two quadratics
+$y^2 \mp \sqrt{2m}\,y + \tfrac p2 + m \pm \tfrac{q}{2\sqrt{2m}} = 0$.
+
+Irrational roots stay symbolic (`sqrt` as the power $x^{1/2}$, `cbrt`, `arccos`, `cos`, $\pi$) and evaluate to the
+requested digits; complex roots are written $a + b\,i$ with the variable `i`. For higher degrees all rational roots are found and removed; a remaining factor of degree $\ge 5$ is
+factored over $\mathbb{Q}$ (next section), factors of degree $\le 4$ are solved by the formulas above, and the roots of
+irreducible factors $f$ of degree $n \ge 5$ (for which no general solution in radicals exists) are returned exactly as
+<xref:AxiomSharp.Core.Solving.RootOfExpression> values $\operatorname{RootOf}(f, k)$, $k = 0, \dots, n - 1$: the real roots first in
+increasing order, then the non-real ones by real and imaginary part, numbered with pairwise disjoint isolating disks (next
+section). $\theta = \operatorname{RootOf}(f, k)$ generates the number field $\mathbb{Q}(\theta) \cong \mathbb{Q}[x]/(f)$ (`Field`,
+`ToNumberFieldElement()`), in which arithmetic is exact ($\theta^5 = \theta + 1$ for $f = x^5 - x - 1$). A real root evaluates to
+`EvaluationContext.Digits` digits, `Approximate(digits)` gives any root with its guaranteed error bound, and a non-real root
+reports the variable `i` (like all complex solutions), so filters for real solutions keep working. Its real and imaginary parts, and those of
+any polynomial $r(\theta)$ with rational coefficients, are real numbers of their own: <xref:AxiomSharp.Core.Solving.AlgebraicPartExpression>
+($\operatorname{Re} r(\theta)$, $\operatorname{Im} r(\theta)$, evaluable to any number of digits). Only a factor that could
+not be proven irreducible (degree $\gt 16$, see below) still gives approximations with `IsExact = false`.
+`SolveSystem` solves linear systems exactly by Gauss-Jordan elimination (a singular system has no unique solution and
+returns no solutions).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveEquations)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#QuinticRootOf)]
+
+**Sums over all roots.** <xref:AxiomSharp.Core.Solving.RootSumExpression> is the exact sum $\sum_{f(\alpha) = 0} g(\alpha, x)$ over the complex roots of a
+square-free $f \in \mathbb{Q}[\alpha]$. `Simplify()` adds up a summand that is a rational function of $\alpha$ alone: the sum is a trace in
+$\mathbb{Q}[\alpha]/(f)$ and therefore rational, $\sum_{\alpha^4 + \alpha + 1 = 0} \alpha^3 = -3$. `RootSumExpression.Of` also takes coefficients with letters
+(`IsParametric`; the caller ensures simple roots): it evaluates with numbers for the letters and becomes the rational sum when they are substituted, and
+differentiating by a letter in $f$ throws. Integrals and inverse transforms return such sums,
+see [Integration](calculus.md#integration).
+
+**Equations with one invertible function.** If $x$ occurs only inside one function application $u = F(g(x))$
+(the same $u$ everywhere, e.g. $2\sin^2 x - \sin x - 1 = 0$ or $(e^x)^2 - 3e^x + 2 = 0$), the solver substitutes $t = u$,
+solves the polynomial equation in $t$, inverts $F$ for every real root $t_i$ and solves $g(x) = F^{-1}(t_i)$ (again a
+polynomial, or another such function). The real inverses, with $k \in \mathbb{Z}$:
+
+$$
+\begin{aligned}
+e^{g} = c &\iff g = \ln c \quad (c > 0), & \ln g = c &\iff g = e^{c},\\
+a^{g} = c &\iff g = \frac{\ln c}{\ln a} \quad (a > 0,\ a \ne 1,\ c > 0), & g^{p/q} = c &\iff g = c^{q/p} \quad (q \text{ even: } c \ge 0),\\
+\sin g = c &\iff g = \arcsin c + 2k\pi \ \vee\ g = \pi - \arcsin c + 2k\pi, & \cos g = c &\iff g = \pm\arccos c + 2k\pi \quad (|c| \le 1),\\
+\tan g = c &\iff g = \arctan c + k\pi .
+\end{aligned}
+$$
+
+Periodic solutions contain the variable `k`; `Conditions["k"]` is then `integer(k)`. Roots $t_i$ outside the range of $F$
+(e.g. $e^x = -1$, $\sin x = 2$) give no solution; for $g^{2m/q} = c$ both $\pm c^{q/(2m)}$ are returned. The same algorithms
+are available as the solution methods `LinearSolutionMethod`, `QuadraticSolutionMethod`, `PolynomialSolutionMethod`
+(`CanSolve` checks the degree) and `ExponentialSolutionMethod`, `LogarithmicSolutionMethod`, `TrigonometricSolutionMethod`
+(`CanSolve` checks the kind of the single function).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveFunctionEquations)]
+
+### Mixed transcendental equations
+
+Equations that mix a function with the bare variable ($\sin x = x$, $e^x + x = 1$) have no closed form in general. The solver finds
+all their real roots by the [interval Newton method](#certified-real-roots). If it proves that the list is complete and every root has a
+simple closed form, the result is exact, even for the default goal. Otherwise the roots are returned for `SolutionGoal.NumericalSolution`
+with `IsExact = false`. `IsComplete` tells whether other real roots are excluded.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#MixedTranscendental)]
+
+### Certified real roots
+
+`CertifiedRoots.Find(f, x)` returns all real roots of $f$ on the whole line, `CertifiedRoots.Find(f, x, a, b)` those in $[a, b]$, with a proof that
+none is missing. Ranges for which the proof fails are listed in `Undecided`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#CertifiedRoots)]
+
+The method computes with intervals whose ends are always rounded outwards, so the result contains every possible value:
+
+* **No root.** $0 \notin f(X)$ proves that $X$ has no root. The enclosure
+  $f(X) \subseteq f(m) + f'(m)(X - m) + \frac12 f''(X)(X - m)^2$ with the midpoint $m$ becomes sharp quickly when $X$ shrinks. The derivatives
+  come from automatic differentiation.
+* **Exactly one root.** If $0 \notin f'(X)$, $f$ is strictly monotone on $X$. Opposite signs at the ends prove one root, equal signs none. The
+  interval Newton step $N(X) = m - \frac{f(m)}{f'(X)}$ contains the root and shrinks $X$ to about 15 digits. Further Newton steps give 40.
+* **Multiple roots.** No finite accuracy shows that a value is exactly $0$. Simple closed forms $c$ (fractions, multiples of $\pi$, square roots,
+  logarithms, powers of $e$) are tried: if $f(c) = \dots = f^{(m-1)}(c) = 0$ exactly and $0 \notin f^{(m)}(X)$, then $c$ is the only root in
+  $X$ and has multiplicity $m$.
+* **Unbounded ranges.** If $f^{(n)}$ has one sign on $[a, \infty)$ and $f(a), \dots, f^{(n-1)}(a)$ have the same one, there is no root in $[a, \infty)$.
+* **Poles.** $f = \frac ND$ is searched through $N$; a root of $N$ counts only where $f$ is defined.
+
+A box that is not settled is divided. $\sin x = 0$ has infinitely many roots, so a search on the whole line stays incomplete; give a range then.
+
+Systems $f_1 = \dots = f_n = 0$ with as many equations as unknowns: `CertifiedSystems.Find(equations, unknowns, a, b)` returns every
+solution in the cube $[a, b]^n$, each with a box that proves it. A box without a solution is excluded when some $f_i(X)$ misses $0$; the
+Krawczyk operator $K(X) = m - Y f(m) + (I - Y J(X))(X - m)$, with the Jacobian matrix $J(X)$ enclosed over the box and
+$Y \approx J(m)^{-1}$, contains every solution in $X$. $K(X)$ strictly inside $X$ proves exactly one solution. Short fractions that solve
+the system exactly come out exact. Solutions with a singular Jacobian matrix, such as a line that touches a parabola, stay in undecided
+boxes (`IsComplete` is then `false`).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#CertifiedSystems)]
+
+`CertifiedRoots.IsContinuousOn(f, x, a, b, out gap)` proves that $f$ is continuous on $[a, b]$ (every piece of a
+subdivision has a finite enclosure), or finds a point `gap` of $[a, b]$ where $f$ is not defined: a proved root of the
+denominator at which the numerator is proved not to vanish. Definite integrals use it before the fundamental theorem.
+
+Every step is reported through `Steps` (see [Evaluation](../articles/evaluation.md)): wrap the call in `Steps.Capture`
+to get the worked solution, with the rule or formula of each step:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveWithSteps)]
+
+## Polynomials of any degree
+
+<xref:AxiomSharp.Core.Solving.PolynomialRoots> handles polynomials $p(x) = \sum_{k=0}^n a_k x^k$ with rational coefficients
+of any degree: an exact factorisation over $\mathbb{Q}$, and all complex roots, exact where possible and otherwise with a
+guaranteed error bound. The equation solver, the eigenvalue computation of [LinearAlgebra](linear-algebra.md) and the
+partial fractions of [Calculus](calculus.md) build on it.
+
+Over $\mathbb{Q}$ the same type, `Polynomial<Rational>` (built with `Polynomial.Of(...)`, `Polynomial.X`,
+`Polynomial.Monomial(c, k)`, `Polynomial.Linear(r)`), has extension members for real-root work: `Integral`, `SignAt`,
+squarefree factorisation, rational roots (with multiplicities via `RationalRootsWithMultiplicity`), Sturm sequences and
+root isolation, `Polynomial.CountRoots`, and `Polynomial.TryFrom(expression, x, out p)` / `p.ToExpression(x)` to convert from and to an
+expression. [Calculus](calculus.md) uses it
+for partial fractions, limits and algebraic roots; [Functional analysis](functional-analysis.md) for its polynomial spaces.
+
+**1. Square-free decomposition.** A multiple root of $p$ is also a root of $p'$, so $\gcd(p, p')$ collects the repeated
+factors. Yun's algorithm writes
+
+$$
+p = c\,\prod_{i\ge1} a_i^{\,i}, \qquad a_i \text{ monic, square-free and pairwise coprime},
+$$
+
+($a_1$ holds the simple roots, $a_2$ the double roots, ...), with $b_0 = p/\gcd(p,p')$, $d_0 = p'/\gcd(p,p') - b_0'$ and
+$a_i = \gcd(b_{i-1}, d_{i-1})$, $b_i = b_{i-1}/a_i$, $d_i = d_{i-1}/a_i - b_i'$.
+
+**2. Rational roots.** Every rational root $r/s$ (in lowest terms) of an integer polynomial satisfies $r \mid a_0$ and
+$s \mid a_n$ (insert $x = r/s$ and multiply by $s^n$). The candidates are tested exactly and divided out.
+
+**3. Factors of higher degree.** A polynomial of degree $2$ or $3$ without a rational root is irreducible over $\mathbb{Q}$
+(a factorisation would contain a linear factor). For larger degree, let $F$ be the square-free factor scaled to a primitive
+integer polynomial with leading coefficient $L$. By Gauss's lemma every factor of $F$ over $\mathbb{Q}$ can be taken with
+integer coefficients and a leading coefficient dividing $L$; hence for the set $S$ of its roots
+
+$$
+L\prod_{z\in S}(x - z) \in \mathbb{Z}[x] .
+$$
+
+The roots of $F$ are approximated (step 4) so accurately that every such product is known to within $\tfrac14$: then the
+nearest integer polynomial is the only candidate, and exact polynomial division confirms or rejects it. Sets $S$ closed
+under complex conjugation are tried by increasing size up to $\deg F/2$; the first factor found is irreducible (a smaller
+factor would have been found first). If none exists, $F$ is proven irreducible. For example $x^4 + 4$ has no rational
+root but the pair $1 \pm i$ gives $x^2 - 2x + 2$, so $x^4 + 4 = (x^2 - 2x + 2)(x^2 + 2x + 2)$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#PolynomialFactorisation)]
+
+**4. Roots.** The roots of linear and quadratic factors are exact
+($x = -\tfrac b2 \pm \tfrac12\sqrt{b^2 - 4c}$, with $\sqrt{|b^2-4c|} = k\sqrt d$, $d$ square-free). An irreducible quartic can have
+all its roots in a field $\mathbb{Q}(\sqrt d, i)$ (like $x^4 + 1$ with roots $\tfrac{\sqrt2}{2}(\pm1 \pm i)$); such roots are found
+and checked by exact evaluation. They are returned as <xref:AxiomSharp.Core.NumberSystems.AlgebraicNumber>
+$z = (a + b\sqrt d) + i\,(c + e\sqrt d)$, an exact field element (sum, product, conjugate, reciprocal
+$\frac1z = \frac{\bar z}{z\bar z}$ with $\frac{1}{n_0 + n_1\sqrt d} = \frac{n_0 - n_1\sqrt d}{n_0^2 - d\,n_1^2}$, exact sign of
+$a + b\sqrt d$ by comparing $a^2$ with $d\,b^2$). It is an `IFieldElement`, so `Matrix<AlgebraicNumber>` eliminates exactly
+in $\mathbb{Q}(\sqrt d, i)$; entries with surds of two different $d$ throw `InvalidOperationException`.
+
+The roots of all other irreducible factors are approximated with a **guaranteed error bound**. For a monic square-free $p$ of
+degree $n$ and distinct approximations $z_1, \dots, z_n$ let
+
+$$
+W_i = \frac{p(z_i)}{\prod_{j\ne i}(z_i - z_j)} .
+$$
+
+Lagrange interpolation at the nodes $z_j$ gives $p(x) = \prod_j(x - z_j) + \sum_i W_i\prod_{j\ne i}(x - z_j)$, which is the
+characteristic polynomial of the matrix $M = \operatorname{diag}(z_1, \dots, z_n) - W\,\mathbf 1^{\mathsf T}$. By Gerschgorin's
+theorem for $M$ all roots lie in the union of the disks
+
+$$
+|x - (z_i - W_i)| \le (n-1)\,|W_i| ,
+$$
+
+and a disk that is disjoint from all others contains exactly one root. The approximations are improved by the
+Weierstrass (Durand-Kerner) iteration $z_i \leftarrow z_i - W_i$ in exact rational arithmetic until the disks are disjoint
+and their radii below $10^{-\text{digits}}$ (`EvaluationContext.Digits`). Real roots are counted with a Sturm sequence;
+a disk with a real centre contains a real root, because the root set of a real polynomial is symmetric to the real axis.
+Each `PolynomialRoot` carries its centre `Real + i Imaginary`, the radius `ErrorBound` and the multiplicity.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#RootsWithErrorBounds)]
+
+## Inequalities
+
+`InequalitySolver.Solve(lhs, kind, rhs, x)` solves an inequality $f(x) \mathrel{R} g(x)$ in one real variable with
+$R \in \{<, \le, >, \ge, \ne\}$ (`InequalityKind`) and returns an `InequalityResult`: the solution set as an
+`IntervalSet`, an exactness flag, the methods used and the steps as text. `SolveSystem` solves several inequalities
+(`Inequality` records) at once; its solution set is the intersection $L = L_1 \cap L_2 \cap \dots \cap L_n$ of the
+individual solution sets.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#SolveInequalities)]
+
+### Interval sets
+
+A real interval has a lower endpoint $a$ and an upper endpoint $b$, each either included (closed bracket) or excluded
+(open bracket); the ends $\pm\infty$ are always open:
+
+$$
+[a, b] = \{x : a \le x \le b\}, \quad [a, b) = \{x : a \le x < b\}, \quad (a, \infty) = \{x : x > a\}, \quad \{a\} = [a, a].
+$$
+
+`RealInterval` stores the endpoints as variable-free expressions, so an endpoint such as $\tfrac12 + \tfrac12\sqrt{13}$
+stays exact. `IntervalSet` is a finite union of intervals kept in a normal form: sorted, pairwise disjoint, and two
+intervals that overlap or touch in an included point are merged, e.g. $[1, 2) \cup [2, 3] = [1, 3]$, while
+$(1, 2) \cup (2, 3)$ stays a union of two intervals. Because the normal form is unique, two sets are equal (`Equals`)
+exactly when they contain the same numbers. The operations are union $A \cup B$, intersection $A \cap B$, complement
+$\mathbb{R} \setminus A$ and difference $A \setminus B = A \cap (\mathbb{R} \setminus B)$; for example
+$\mathbb{R} \setminus \big((-\infty, 2) \cup [3, \infty)\big) = [2, 3)$. `Contains(x)` tests membership, `ToString()`
+prints `(-∞, 2) ∪ (3, ∞)` and `ToLatex()` prints `(-\infty, 2) \cup (3, \infty)`.
+
+### Polynomial and rational inequalities: the sign chart
+
+First every term is moved to one side, $h = f - g \mathrel{R} 0$ (adding the same expression to both sides does not
+change the solutions). If $h$ is a rational function it is written as a quotient of polynomials with rational
+coefficients, $h = P/Q$. Common factors are **not** cancelled and nothing is multiplied by an expression of unknown
+sign (multiplying by a negative number would reverse the relation); instead the sign of $h$ is determined everywhere.
+
+1. **Squarefree factorisation.** Every polynomial can be written as $P = c \prod_i a_i^{\,i}$ with a constant $c$ and
+   squarefree, pairwise coprime $a_i$; each root of $a_i$ is a root of multiplicity $i$ of $P$. The factors are computed
+   exactly from greatest common divisors of $P$ and its derivative: $\gcd(P, P')$ contains every multiple root of $P$
+   with multiplicity one less.
+2. **Critical points.** These are the real roots of the numerator, the real zeros of the denominator (poles) and the
+   zeros of every denominator that occurs in the original expression, e.g. $x = 1$ for $\tfrac{x^2 - 1}{x - 1}$,
+   which equals $x + 1$ only for $x \ne 1$. Rational roots are found with the rational root theorem (a root $p/q$ in
+   lowest terms of an integer polynomial $a_n x^n + \dots + a_0$ has $p \mid a_0$ and $q \mid a_n$). The other real roots
+   are separated with Sturm's theorem: for the sequence $p_0 = p$, $p_1 = p'$, $p_{k+1} = -(p_{k-1} \bmod p_k)$ of a
+   squarefree $p$, the number of distinct roots in $(\alpha, \beta]$ is $V(\alpha) - V(\beta)$, where $V(t)$ counts the
+   sign changes in $p_0(t), p_1(t), \dots$. Bisecting $(-B, B)$ with the bound $B = 1 + \max_k |a_k/a_n|$ gives one
+   isolating interval with rational endpoints per root. The exact value of an irrational root comes from the solution
+   formulas of the [equation solver](#equation-solving) (quadratic formula, Cardano's formula or the trigonometric
+   method, Ferrari's method): the formula whose value lies in the isolating interval is chosen.
+3. **Sign chart.** Between two consecutive critical points $h$ is continuous and has no zero, so by the intermediate value
+   theorem its sign is constant there. It equals the sign of $P(t) \cdot Q(t)$ at a rational test point $t$, evaluated
+   exactly. A root of odd multiplicity changes the sign of its factor; a root of even multiplicity does not, because
+   $(x - r)^{2k} > 0$ for $x \ne r$.
+4. **Solution set.** It is the union of the open intervals with the required sign, plus the roots of the numerator for
+   $\le$ and $\ge$; poles never belong to it. For $\ne$ it is the domain without the roots.
+
+Example: $\frac{x + 1}{x - 2} \le 0$ has the root $-1$ and the pole $2$:
+
+$$
+\begin{array}{c|ccccc}
+x & (-\infty, -1) & -1 & (-1, 2) & 2 & (2, \infty) \\ \hline
+x + 1 & - & 0 & + & + & + \\
+x - 2 & - & - & - & 0 & + \\
+h & + & 0 & - & \text{n.d.} & +
+\end{array}
+\qquad\Longrightarrow\qquad L = [-1, 2).
+$$
+
+For $(x - 1)^2 (x + 2) \ge 0$ the double root $1$ does not change the sign, so
+$L = [-2, 1) \cup \{1\} \cup (1, \infty) = [-2, \infty)$. A linear inequality $ax + b \mathrel{R} 0$ with irrational
+constant coefficients (e.g. $x < \sqrt 2$) is solved directly: $x \mathrel{R} -b/a$ for $a > 0$, with the reversed
+relation for $a < 0$.
+
+### Absolute values
+
+By definition $|u| = u$ for $u \ge 0$ and $|u| = -u$ for $u < 0$. The solver splits the real line into the regions
+$\{u \ge 0\}$ and $\{u < 0\}$ (each found with a sign chart), replaces $|u|$ in each region by $u$ or $-u$, solves the
+resulting inequality and intersects it with its region; the solution set is the union of both cases. This covers
+$|f| < c$ (equivalent to $-c < f < c$), $|f| > c$ (equivalent to $f < -c$ or $f > c$), $|f| \mathrel{R} |g|$ and nested
+absolute values. Example: $|2x - 3| < 5$ gives $[\tfrac32, 4)$ for $2x - 3 \ge 0$ and $(-1, \tfrac32)$ for $2x - 3 < 0$,
+together $L = (-1, 4)$.
+
+`EquationSolver` splits equations with absolute values the same way: both equations are solved and a root is kept only if
+$u$ has the sign its case assumed ($|x - 2| = x$: $x - 2 = x$ has no root, $2 - x = x$ gives $x = 1$ with $x - 2 < 0$, so $x = 1$).
+`Simplify()` turns the root of a perfect square into an absolute value, $\sqrt{x^2 + 2x + 1} = |x + 1|$, which the equation and
+inequality solvers then handle.
+
+### Square roots
+
+$\sqrt u$ is defined only on the domain $D = \{u \ge 0\}$ and is never negative there. Squaring preserves an inequality
+only between non-negative numbers ($0 \le a < b \iff a^2 < b^2$ for $a, b \ge 0$), so $\sqrt u \mathrel{R} g$ is split as
+follows:
+
+$$
+\begin{aligned}
+\sqrt u < g &\iff u \ge 0 \ \wedge\ g > 0 \ \wedge\ u < g^2, \\
+\sqrt u \le g &\iff u \ge 0 \ \wedge\ g \ge 0 \ \wedge\ u \le g^2, \\
+\sqrt u > g &\iff u \ge 0 \ \wedge\ \big(g < 0 \ \vee\ (g \ge 0 \ \wedge\ u > g^2)\big), \\
+\sqrt u \ge g &\iff u \ge 0 \ \wedge\ \big(g < 0 \ \vee\ (g \ge 0 \ \wedge\ u \ge g^2)\big),
+\end{aligned}
+$$
+
+and $\sqrt u \ne g$ is the union of the cases $<$ and $>$. An inequality of the form $A + B\sqrt u \mathrel{R} 0$ is
+divided by a constant $B$ (reversing the relation for $B < 0$); a non-constant $B$ is split into the regions $B > 0$,
+$B < 0$ and $B = 0$ instead. Example: $\sqrt{x + 3} > x$ on $D = [-3, \infty)$: for $x < 0$ it holds; for $x \ge 0$
+squaring gives $x^2 - x - 3 < 0$, i.e. $\tfrac{1 - \sqrt{13}}2 < x < \tfrac{1 + \sqrt{13}}2$, so
+$L = [-3, 0) \cup [0, \tfrac{1 + \sqrt{13}}2) = [-3, \tfrac{1 + \sqrt{13}}2)$.
+
+### Other functions
+
+Functions such as $\sin$, $\exp$ and $\ln$ are solved with the [certified real roots](#certified-real-roots) of $f$, of its denominators and of the
+arguments that limit its domain. Between two neighbouring ones $f$ is continuous without a root, so one test point decides the sign. If there
+are infinitely many roots, bound the variable by another inequality.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#TranscendentalInequalities)]
+
+### Exactness and steps
+
+All decisions use exact rational arithmetic: test points and isolating intervals are rational, and the symbolic
+endpoints are exact. A root of an irreducible factor $f$ of degree $\ge 5$ is the exact endpoint $\operatorname{RootOf}(f, k)$, where
+$k$ is the number of real roots of $f$ below its isolating interval (Sturm count). `IsExact` is `false` only if an endpoint had to
+be approximated: a root of a factor that could not be proven irreducible (isolated with Sturm's theorem and bisected to
+`EvaluationContext.Digits` digits), or an irrational coefficient in a non-linear inequality. Every step is reported through `Steps`: the transformation to $h \mathrel{R} 0$,
+the factorisation, the roots with their multiplicities, the excluded poles, the sign chart as a LaTeX array, the case
+splits and the resulting set.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#InequalitySteps)]
+
+## Domains
+
+A domain is a set of admissible values. `Domain` is an abstract class with `Contains(Rational)`; the predefined instances are
+`RealDomain` ($\mathbb{R}$), `NaturalDomain` ($\mathbb{N} = \{1, 2, \dots\}$), `IntegerDomain`, `PositiveRealDomain`
+($(0,\infty)$), `NonNegativeRealDomain`, `UnitIntervalDomain` ($[0,1]$), plus `IntervalDomain`, `OpenIntervalDomain`,
+`ClosedIntervalDomain`, `UnionDomain`, `IntersectionDomain`, `ComplementDomain`, `ConstantDomain` and
+`ExclusionDomain<T>`. `ProductDomain`, `SphericalDomain` and `RectangularDomain` model subsets of $\mathbb{R}^n$.
+The static class `Domains` offers the same sets as `IDomain<Rational>`.
+
+`DomainAwareEvaluator` checks each variable assignment against its declared domain and the arguments of
+partial functions before evaluating: $\ln x$ requires $x > 0$, $\sqrt{x}$ requires $x \ge 0$,
+$\arcsin x, \arccos x$ require $|x| \le 1$, and $a/b$ requires $b \ne 0$. A violation throws `DomainViolationException`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#DomainChecks)]
+
+`SphericalDomain` (closed balls), `RectangularDomain` (boxes), `ComplexDomain` and `ModularDomain` are point sets of
+$\mathbb{R}^n$ with an exact `Intersect`: membership in a ball is $\lVert p - c \rVert^2 \le r^2$, and two balls with centre
+distance $d$ are disjoint iff $d^2 > (r_1 + r_2)^2$, nested iff $r_2 - r_1 \ge 0$ and $d^2 \le (r_2 - r_1)^2$; a ball and a box
+are disjoint iff the squared distance from the centre to the box (every coordinate clamped to its interval) exceeds $r^2$.
+Intersections without a simpler form (a lens of two balls, a ball cut by a box) are a `PointSetIntersection`, which
+contains a point iff every part does. Its `Project` throws `NotSupportedException`: the projection of such an intersection onto a
+coordinate is in general smaller than the intersection of the projections and has no closed form here. `ComplexDomain`, `RiemannSphereDomain` and `ModularDomain` are these
+multidimensional point sets, not scalar `Domain`s.
+
+## Exact vs. approximate
+
+| Exact | Approximate |
+|---|---|
+| `Rational` arithmetic, comparison, `Floor/Ceiling/Round/Truncate`, `Pow` with integer exponent | `Rational.FromDouble`, implicit `double`/`float` conversions, `ToDouble`, `ToDecimal` |
+| `Real` rational and surd forms ($\sqrt2\cdot\sqrt2=2$), exact special values, `==` between exact forms | `Real` lazy values ($\pi$, $e$, $\sin 1$): digits on demand; comparison up to `Real.ComparisonDigits` |
+| `ComplexOf<Rational>` field operations (`+ - * /`, conjugate, reciprocal) | `ComplexOf<Rational>.Exp/Log/Pow/Sqrt/Sin/Cos/...`, `FromPolar` |
+| `Expression.Evaluate` for `+ - * /`, integer powers, perfect roots | irrational roots, `log`, `exp`, trigonometry: to `EvaluationContext.Digits` digits |
+| `FixedPoint*` addition, subtraction, comparison | `FixedPoint*` multiplication/division (truncating), `Sqrt`, `ToDouble` |
+| `EquationSolver`: rational roots, `Sqrt` forms, `RootOf` for degree $\ge 5$ | solutions in radicals and `RootOf` evaluated numerically |
+| `PolynomialRoots.Factor`, `AlgebraicNumber` arithmetic, roots in $\mathbb{Q}(\sqrt d, i)$ | roots of other irreducible factors (with guaranteed `ErrorBound`) |
+| `InequalitySolver`: sign charts, endpoints in radicals or `RootOf` | roots of factors of degree $\gt 16$ not proven irreducible (`IsExact = false`) |
+
+## Limitations and known issues
+
+* **`ComplexOf<T>`.** The elementary functions need components that have them: `Real` and floating point; those of `ComplexOf<Rational>` are rounded to 30 digits when
+  the result is irrational (`z.Convert<Real>()` keeps it exact). As an `INumberBase`, `T.Abs` throws for rational components whose modulus is irrational.
+  An order does not exist by design: none is compatible with the arithmetic of $\mathbb{C}$.
+
+* **Generic algebra.** `GF<TModulus>` needs a prime below $2^{31}$; a non-prime `IPrimeModulus` is rejected by a
+  `TypeInitializationException` on first use (`GfCharacteristicAndRejectedModulus`). `Euclid` has witness-free overloads for the
+  signed integer types and for `Polynomial<T>` over a field only,
+  and `ApproxField<T>` is documented as approximate (field laws up to rounding). Fixed-width `IntegerEuclid<T>` arithmetic is
+  checked and throws `OverflowException`. `Expression<R>` folds its constants through its own operators and
+  `Simplify()`; the shared `Expression.Simplify` folds adjacent `ScalarExpression<R>` leaves of one domain but does not collect like
+  terms over $R$, integration is ℚ-only, and named functions are evaluated only by domains that implement
+  `IFunctionDomain<R>`.
+
+* **Rational equations.** `EquationSolver` clears denominators by their least common multiple if they are polynomials (also with letters), otherwise by their product. Nested fractions
+  such as `1/(1 + 1/x)` are combined into one fraction first. Cleared equations that are not polynomial are not handled this way.
+  Solutions that make a denominator vanish are discarded by the pole check: exactly for rational, simplifiable and surd
+  roots (through `Real`), otherwise when the denominator is below $10^{-30}$ at 60 digits.
+* **Truth value of conditions.** A closed `Condition` is decided through `Real` first: exact forms (rationals and
+  surd sums, so $\sqrt2\cdot\sqrt2 = 2$ holds) compare exactly, equality of other algebraic numbers is proven, remaining values by rigorous enclosures up to 100 digits.
+  If that fails, both sides are evaluated at 40 and 80 digits with a margin of $10^{-20}$. Equality of transcendental
+  values (e.g. $\arctan\frac12 + \arctan\frac13 = \frac\pi4$) is therefore only decided when `Simplify` proves the
+  difference zero; otherwise it stays undecided (neither `true` nor `false`), never wrong.
+* **Real numbers.** (1) Equality is proven for algebraic numbers as long as the proof needs at most 30,000 binary digits (about 9,000 decimal ones); the need grows with
+  the product of the root indices. Beyond that, and for transcendental values, comparison stops at `Real.ComparisonDigits` (default 1000, process-wide): equal
+  values that are not detected structurally ($\sin^21+\cos^21$ against $1$) and distinct values closer than about $10^{-1000}$ compare equal;
+  `Real.TryCompare` reports undecided. (2) Rationals, sums of square roots and $n$-th roots of rationals ($\sqrt[3]{16} = 2\sqrt[3]2$, $\sqrt[4]4 = \sqrt2$) have a
+  normal form, and the $n$-th root of a sum of square roots over at most three primes (five for odd $n$) denests into the same field when that exists with
+  small denominators ($\sqrt[3]{7+5\sqrt2} = 1+\sqrt2$, $\sqrt{10+2\sqrt6+2\sqrt{10}+2\sqrt{15}} = \sqrt2+\sqrt3+\sqrt5$; the coefficients come
+  from the Galois conjugates by continued fractions and are checked exactly). Square roots of such sums over any number of primes denest one prime
+  at a time: with the largest prime $p$, $x = \alpha + \beta\sqrt p$ and $\delta = \sqrt{\alpha^2 - p\beta^2}$ give
+  $\sqrt x = \sqrt{\frac{\alpha + \delta}{2}} + \operatorname{sgn}\beta\sqrt{\frac{\alpha - \delta}{2}}$ when all three roots denest again
+  ($\sqrt{17 + 2\sqrt6 + 2\sqrt{10} + 2\sqrt{14} + 2\sqrt{15} + 2\sqrt{21} + 2\sqrt{35}} = \sqrt2 + \sqrt3 + \sqrt5 + \sqrt7$).
+  One level deeper, $\sqrt{\alpha + \beta\sqrt\gamma}$ with such sums $\alpha, \beta, \gamma$ splits the same way when $\alpha^2 - \beta^2\gamma$ has a
+  denested root ($\sqrt{2 + \sqrt2 + 2\sqrt{1 + \sqrt2}} = \sqrt{1 + \sqrt2} + 1$). Two levels deep, $\alpha, \beta, \gamma$ may contain one root
+  $n = \sqrt{\gamma_0}$ of such a sum: they are computed as $p + q\,n$ with $n^2 = \gamma_0$ ($\sqrt{2 + \sqrt{1 + \sqrt2} + 2\sqrt{1 + \sqrt{1 + \sqrt2}}} = \sqrt{1 + \sqrt{1 + \sqrt2}} + 1$),
+  and the root of a square kept as a product is its absolute value. With several inner roots $n_1, \dots, n_k$ (each $n_j = \sqrt{\gamma_j}$ with $\gamma_j$ built
+  from the roots before it, up to four roots) the argument is taken as $a + b\,n_k$ with $a, b$ built from $n_1, \dots, n_{k-1}$, and the same formula runs one level
+  lower; for $b = 0$ the root is either that of $a$ or $n_k\sqrt{a/\gamma_k}$
+  ($\sqrt{2 + \sqrt2 + \sqrt3 + 2\sqrt{1 + \sqrt2}\sqrt{1 + \sqrt3}} = \sqrt{1 + \sqrt2} + \sqrt{1 + \sqrt3}$).
+  Even roots over more primes take the square root first. Other radicals (odd roots over more than five primes, roots outside the field of the inner roots, or more than four inner roots) are compared
+  correctly but printed as they were written; `TryGetRational` recognises rational values. The same holds for square roots whose square-free part cannot be certified
+  (a cofactor above $10^{15}$ without small prime factors) and for reciprocals of sums with more than four independent square roots.
+  (3) There is no NaN or infinity and no `IFloatingPoint` interface; a divisor that is 0 but not recognised at once throws `DivideByZeroException` when evaluated.
+
+* **Symbols (stage B1).** `var x = Var.New()` / `scope.Variable()` take the name only where the call initializes a
+  declaration or is assigned (`list.Add(Var.New())` stays unnamed; `VariableNameCaptureTests.OtherPositionsStayUnnamed`),
+  and only with the source generator of the AxiomSharp meta-package (single module packages do not carry it; use
+  `scope.Variable(out var x)` there). Kinds are checked by `KindInference`, not by the C# type system (no typed `ScalarSymbol`/`VectorSymbol`
+  yet), and `FunctionExpression` still names its function by string, so function symbols (`scope.Function(out f)`)
+  do not exist. Visitors implementing `IExpressionVisitor<T>` directly throw `NotSupportedException` on a symbolic
+  family member `a[i]` unless they override `VisitIndexed` (`ExpressionVisitor<T>` calls `DefaultVisit`,
+  `ExpressionRewriter` rewrites the indices). When two different symbols share a name, evaluation, substitution, derivatives, integrals, limits, equations, inequalities,
+  systems, problems, Taylor polynomials, transforms and numerical integration keep them apart if the variable is passed as an object (through
+  `SymbolIsolation`). `Solver.Differential` and `DifferentialSystem` name their own variable `x_(2)` if a letter is called `x` (`Variable` returns it); they reject two letters of the same
+  name, and `FourierSeries` rejects a letter with the name of the variable. Rendering disambiguates homonyms only when the outermost call is
+  `ToString()` / `ToLatex()` (not `ToString(format, provider)`), and a node type that exposes no children
+  (`GetChildren`) is rendered without disambiguation.
+* **Domains, guards and assumptions (stage B2).** Domain checks on evaluation apply to bindings made with the variable
+  object (`x.Is(v)`, `(x, v)`), not to bindings by name. Domain predicates and single-symbol guards must reduce to real
+  intervals of one variable (`InequalitySolver`: rational functions, `abs`, square roots). Integer and rational
+  domains filter constant solutions but are not expressed in symbolic requirements (`n = a/2` states $a \ge 0$, not
+  "$a/2$ is an integer") nor in inequality solutions (real intervals). Guards over several symbols are substituted into
+  solutions as requirements but do not feed the range analysis; ranges are interval-arithmetic supersets that ignore
+  dependencies ($x - x$) and know only $+, -, \cdot, /$, powers, `abs`, `sqrt`, `exp`, `ln`, `sin`, `cos`, `arctan` and the hyperbolic functions
+  (`sin` and `cos` have a known sign only on $[0, \pi]$ and $[-\pi/2, \pi/2]$).
+  `Problem` uses
+  inequalities in several unknowns only as filters, see [Solving problems](../articles/solving.md#limitations), and `SolveSystem` ignores domains. Guards added to or removed from a symbol
+  clear the simplification cache; shared by-name variables take no domain or guards. Unit-derived default guards
+  (`Length<T>`, section 10 of the design) are not wired; `scope.Length/Count/Probability` are the current defaults.
+* **Generic numerics.** `Rational` itself still stores `BigInteger` parts (public `Numerator`/`Denominator` are
+  `BigInteger`); `Rational<Integer>` is the Integer-backed type and converts to and from it; its add, multiply, divide and compare use allocation-free 64-bit / `Int128` kernels (`IntegerRationalKernel`). On .NET 10 add and multiply take 0.6 times the time of `Rational` for small values and compare 1.2 times; on .NET 11 add is 0.8 times, multiply 1.3 times and compare 1.1 times (3.4 times inside a full benchmark class run, a JIT effect, see [.NET 10 and .NET 11](../articles/dotnet-10-11.md)); `Rational<long>` is about 1.3 to 2.1 times faster for small values. Values at or above $2^{62}$ leave the kernels and use the general `BigInteger` path. The rest of the library
+  (Expression constants, LinearAlgebra, Geometry, ...) is not yet generic over the numeric type. `Rational<TNum, TDen>`
+  with different types converts the denominator to the numerator type for the gcd and therefore throws
+  `OverflowException` when it does not fit; parsing and non-trivial conversions (`double`, `decimal`, `Half`) go through
+  `Rational` and are slower than the arithmetic. `IntegerMath.Sum` on fixed-width integers wraps like the BCL.
+* **Equation solver.** Non-polynomial equations are solved in closed form only when the variable occurs inside a single
+  invertible function (see above). For mixed equations such as $\cos x = x$ see
+  [certified real roots](#certified-real-roots): irrational roots without a simple closed form are numbers with 40 digits, multiple roots without one
+  stay undecided, and two roots closer than about $10^{-8}$ are not separated. Functions without interval arithmetic
+  (`erf`, `Gamma`, ...) fall back to the secant method from the starting points $0, \pm 1, \pm 10$.
+  For a non-linear `SolveSystem` the result is only as good as the substitution method.
+* **Polynomial factorisation.** The factor search is complete (every factor proven irreducible) up to degree 16 of a
+  square-free part; above that only factors with up to 6 roots are searched and the rest is flagged
+  `IsIrreducible = false`. Its cost grows like $2^{n/2}$ in the degree $n$, and the root approximations need
+  $O(n \log \text{(coefficient size)})$ digits, so very large degrees are slow. Exact roots are produced only in fields
+  $\mathbb{Q}(\sqrt d, i)$ (degree $1$, $2$ and suitable quartics); cubic factors are solved in radicals by the equation
+  solver, not by `PolynomialRoots`.
+* **Inequality solver.** Only one variable. With functions other than `abs` and square roots all roots in the range must be proved:
+  $\sin x \lt 0$ on the whole line throws `NotSupportedException`, together with $0 \lt x$ and $x \lt 10$ it is solved. Irrational
+  endpoints are compared by evaluation to 60 digits, so two different irrational endpoints closer than $10^{-45}$ would be
+  treated as equal.
+* **LaTeX reader.** `LatexReader` understands the LaTeX the library writes (a test scans every LaTeX command in the
+  sources), not arbitrary LaTeX: an unknown command is kept as text and reported in `LatexReader.Read(...).Unknown`,
+  and user macros are expanded only for `\newcommand`, `\renewcommand`, `\providecommand`, `\def` with `#1`...`#9` and
+  `\DeclareMathOperator` (not `\let`, `\newenvironment`, delimited parameters or category codes).
+* **Typst reader.** `TypstReader` reads Typst *math* only, not the scripting language: imports, `#for` over anything but `range(...)` of
+  integer constants, `#if` with anything but a comparison of two integer constants (no `and`, `or`, `not`, arithmetic) and
+  `#let` with a computed value are not evaluated (only `#let name = $math$`, `#let f(a, b) = $math$`, numbers and strings are
+  expanded at their use), and an unknown name is kept as an identifier and reported in
+  `TypstReader.Read(...).Unknown`.
+
+## See also
+
+* [Architecture](../articles/architecture.md) - how the expression tree, visitors and the simplification engine fit together
+* [Getting started](../articles/getting-started.md)
+* <xref:AxiomSharp.Core.NumberSystems.Rational>, <xref:AxiomSharp.Core.Expressions.Expression>, <xref:AxiomSharp.Core.Solving.EquationSolver>
+* [NumberSystems.Conversion](number-systems-conversion.md) - polyadic number systems and BCD
+* [Logic](logic.md) and [Sets](sets.md) - the other parts of the logic, sets and number systems area

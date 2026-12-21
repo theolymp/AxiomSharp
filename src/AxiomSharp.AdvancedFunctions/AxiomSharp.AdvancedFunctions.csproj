@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Special functions (gamma, beta, Bessel, elliptic, hypergeometric) and orthogonal polynomials with exact or bounded-error evaluation.</Description>
+    <PackageTags>$(PackageTags);special-functions;bessel;gamma;orthogonal-polynomials;elliptic</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AxiomSharp.Core\AxiomSharp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

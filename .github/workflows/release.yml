@@ -1,0 +1,254 @@
+name: Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g., 1.0.0)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Is this a pre-release?'
+        required: false
+        type: boolean
+        default: false
+
+env:
+  DOTNET_VERSION: |
+    10.0.x
+    11.0.x
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  # Validate release
+  validate-release:
+    name: Validate Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Determine version
+      id: version
+      run: |
+        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          VERSION="${{ github.event.inputs.version }}"
+          TAG="v${VERSION}"
+        else
+          TAG="${{ github.ref_name }}"
+          VERSION="${TAG#v}"
+        fi
+        
+        echo "version=${VERSION}" >> $GITHUB_OUTPUT
+        echo "tag=${TAG}" >> $GITHUB_OUTPUT
+        echo "Release version: ${VERSION}"
+        echo "Release tag: ${TAG}"
+
+    - name: Validate version format
+      run: |
+        VERSION="${{ steps.version.outputs.version }}"
+        if [[ ! $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9\.-]+)?$ ]]; then
+          echo "❌ Invalid version format: $VERSION"
+          echo "Expected format: X.Y.Z or X.Y.Z-suffix"
+          exit 1
+        fi
+        echo "✅ Version format is valid: $VERSION"
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build solution
+      run: dotnet build --no-restore --configuration Release
+
+    - name: Run all tests
+      run: |
+        dotnet test --no-build --configuration Release \
+          --logger trx --results-directory TestResults/ \
+          --collect:"XPlat Code Coverage"
+
+  # Build release artifacts
+  build-artifacts:
+    name: Build Release Artifacts
+    runs-on: ${{ matrix.os }}
+    needs: validate-release
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            runtime: linux-x64
+          - os: windows-latest
+            runtime: win-x64
+          - os: macos-latest
+            runtime: osx-x64
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build solution
+      run: dotnet build --no-restore --configuration Release
+
+    - name: Create NuGet packages
+      if: matrix.os == 'ubuntu-latest'
+      run: |
+        VERSION="${{ needs.validate-release.outputs.version }}"
+        
+        # Core packages
+        dotnet pack src/AxiomSharp.Core/AxiomSharp.Core.csproj \
+          --configuration Release --no-build \
+          -p:PackageVersion=${VERSION} \
+          --output ./packages/
+        
+        dotnet pack src/AxiomSharp.Sets/AxiomSharp.Sets.csproj \
+          --configuration Release --no-build \
+          -p:PackageVersion=${VERSION} \
+          --output ./packages/
+        
+        dotnet pack src/AxiomSharp.Logic/AxiomSharp.Logic.csproj \
+          --configuration Release --no-build \
+          -p:PackageVersion=${VERSION} \
+          --output ./packages/
+
+    - name: Upload NuGet packages
+      if: matrix.os == 'ubuntu-latest'
+      uses: actions/upload-artifact@v4
+      with:
+        name: nuget-packages
+        path: ./packages/*.nupkg
+
+    - name: Create runtime-specific build
+      run: |
+        VERSION="${{ needs.validate-release.outputs.version }}"
+        RUNTIME="${{ matrix.runtime }}"
+        
+        # Create sample console application build
+        dotnet publish samples/AxiomSharp.Samples.Console/AxiomSharp.Samples.Console.csproj \
+          --configuration Release \
+          --runtime ${RUNTIME} \
+          --self-contained true \
+          -p:PublishSingleFile=true \
+          -p:Version=${VERSION} \
+          --output ./publish/${RUNTIME}/
+      continue-on-error: true
+
+    - name: Upload runtime artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: runtime-${{ matrix.runtime }}
+        path: ./publish/${{ matrix.runtime }}/
+
+  # Create GitHub release
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: [validate-release, build-artifacts]
+    permissions:
+      contents: write
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Download all artifacts
+      uses: actions/download-artifact@v4
+      with:
+        path: ./artifacts/
+
+    - name: Generate release notes
+      id: release-notes
+      run: |
+        VERSION="${{ needs.validate-release.outputs.version }}"
+        
+        # Generate changelog from git commits
+        echo "## What's Changed in v${VERSION}" > release-notes.md
+        echo "" >> release-notes.md
+        
+        # Prefer the curated section of CHANGELOG.md for this version
+        NOTES=$(awk -v v="${VERSION}" 'index($0,"## [" v "]")==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md 2>/dev/null || true)
+        if [[ -n "${NOTES//[[:space:]]/}" ]]; then
+          echo "$NOTES" >> release-notes.md
+        fi
+
+        # Get commits since last tag
+        LAST_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+        if [[ -n "${NOTES//[[:space:]]/}" ]]; then
+          :
+        elif [[ -n "$LAST_TAG" ]]; then
+          echo "### Changes since ${LAST_TAG}:" >> release-notes.md
+          git log ${LAST_TAG}..HEAD --pretty=format:"- %s (%h)" --no-merges >> release-notes.md
+        else
+          echo "### Initial release" >> release-notes.md
+          echo "- Initial version of AxiomSharp mathematical framework" >> release-notes.md
+        fi
+        
+        echo "" >> release-notes.md
+        echo "## 📦 NuGet Packages" >> release-notes.md
+        echo "- \`AxiomSharp.Core\` - Core mathematical expressions and number systems" >> release-notes.md
+        echo "- \`AxiomSharp.Sets\` - Set theory operations and pattern matching" >> release-notes.md
+        echo "- \`AxiomSharp.Logic\` - Boolean logic and propositional calculus" >> release-notes.md
+        echo "" >> release-notes.md
+        echo "## 🔧 Installation" >> release-notes.md
+        echo "\`\`\`bash" >> release-notes.md
+        echo "dotnet add package AxiomSharp.Core --version ${VERSION}" >> release-notes.md
+        echo "\`\`\`" >> release-notes.md
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ needs.validate-release.outputs.tag }}
+        name: Release ${{ needs.validate-release.outputs.version }}
+        body_path: release-notes.md
+        draft: false
+        prerelease: ${{ github.event.inputs.prerelease || contains(needs.validate-release.outputs.version, '-') }}
+        files: |
+          ./artifacts/nuget-packages/*.nupkg
+          ./artifacts/runtime-*/*
+        generate_release_notes: true
+
+  # Post-release notifications
+  notify:
+    name: Post-Release Notifications
+    runs-on: ubuntu-latest
+    needs: [validate-release, create-release]
+    if: always()
+    
+    steps:
+    - name: Notify success
+      if: needs.create-release.result == 'success'
+      run: |
+        VERSION="${{ needs.validate-release.outputs.version }}"
+        echo "🎉 Successfully released AxiomSharp v${VERSION}!"
+        echo "🔖 GitHub release created"
+
+    - name: Notify failure
+      if: failure()
+      run: |
+        VERSION="${{ needs.validate-release.outputs.version }}"
+        echo "❌ Release pipeline failed for v${VERSION}"
+        echo "Please check the workflow logs for details"

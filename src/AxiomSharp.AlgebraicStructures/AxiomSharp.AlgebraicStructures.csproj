@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Groups, rings, fields, vector spaces, modules, Lie algebras and categories with axiom checking and exact computation.</Description>
+    <PackageTags>$(PackageTags);abstract-algebra;groups;rings;fields;modules;lie-algebra</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AxiomSharp.Core\AxiomSharp.Core.csproj" />
+    <ProjectReference Include="..\AxiomSharp.LinearAlgebra\AxiomSharp.LinearAlgebra.csproj" />
+  </ItemGroup>
+
+</Project>

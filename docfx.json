@@ -1,0 +1,104 @@
+{
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": ".",
+          "files": [
+            "src/AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj",
+            "src/AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj",
+            "src/AxiomSharp.Calculus/AxiomSharp.Calculus.csproj",
+            "src/AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj",
+            "src/AxiomSharp.Core/AxiomSharp.Core.csproj",
+            "src/AxiomSharp.Formulas/AxiomSharp.Formulas.csproj",
+            "src/AxiomSharp.FunctionalAnalysis/AxiomSharp.FunctionalAnalysis.csproj",
+            "src/AxiomSharp.Geometry/AxiomSharp.Geometry.csproj",
+            "src/AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj",
+            "src/AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj",
+            "src/AxiomSharp.Logic/AxiomSharp.Logic.csproj",
+            "src/AxiomSharp.NumberSystems.Conversion/AxiomSharp.NumberSystems.Conversion.csproj",
+            "src/AxiomSharp.NumberTheory/AxiomSharp.NumberTheory.csproj",
+            "src/AxiomSharp.NumericalAnalysis/AxiomSharp.NumericalAnalysis.csproj",
+            "src/AxiomSharp.Optimization/AxiomSharp.Optimization.csproj",
+            "src/AxiomSharp.Physics/AxiomSharp.Physics.csproj",
+            "src/AxiomSharp.Quantum/AxiomSharp.Quantum.csproj",
+            "src/AxiomSharp.Sets/AxiomSharp.Sets.csproj",
+            "src/AxiomSharp.Statistics/AxiomSharp.Statistics.csproj",
+            "src/AxiomSharp.Topology/AxiomSharp.Topology.csproj",
+            "src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj",
+            "src/AxiomSharp.Units/AxiomSharp.Units.csproj",
+            "src/AxiomSharp.Visualization/AxiomSharp.Visualization.csproj"
+          ]
+        }
+      ],
+      "dest": "docs/api",
+      "properties": {
+        "TargetFramework": "net10.0",
+        "EnableSourceLink": "false",
+        "EnableSourceControlManagerQueries": "false"
+      },
+      "namespaceLayout": "nested",
+      "memberLayout": "separatePages",
+      "enumSortOrder": "declaringOrder",
+      "allowCompilationErrors": false
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": [
+          "**/*.{md,yml}"
+        ],
+        "src": "docs",
+        "exclude": [
+          "template/**",
+          "internal/**",
+          "README.md"
+        ]
+      }
+    ],
+    "resource": [
+      {
+        "files": [
+          "images/**"
+        ],
+        "src": "docs"
+      },
+      {
+        "files": [
+          "LICENSE",
+          "COMMERCIAL.md",
+          "CHANGELOG.md"
+        ],
+        "src": "."
+      }
+    ],
+    "output": "_site",
+    "template": [
+      "default",
+      "modern",
+      "docs/template"
+    ],
+    "globalMetadata": {
+      "_appName": "AxiomSharp",
+      "_appTitle": "AxiomSharp",
+      "_appFooter": "AxiomSharp \u2014 exact symbolic mathematics for .NET 10/11.",
+      "_enableSearch": true,
+      "pdf": false
+    },
+    "markdownEngineProperties": {
+      "markdigExtensions": [
+        "mathematics",
+        "tasklists",
+        "diagrams",
+        "pipetables",
+        "gridtables",
+        "footnotes",
+        "definitionlists"
+      ]
+    },
+    "sitemap": {
+      "baseUrl": "https://axiomsharp.github.io/axiom-sharp/"
+    }
+  }
+}

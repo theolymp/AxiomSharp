@@ -1,0 +1,105 @@
+using AxiomSharp.Calculus;
+
+namespace AxiomSharp.Docs.Tests;
+
+/// <summary>Samples for docs/modules/calculus.md: oscillating improper integrals, transforms and series beyond the basic rules.</summary>
+public class CalculusLimitsExamples
+{
+    private static readonly Expression x = Expression.Variable("x");
+
+    [Fact]
+    public void DirichletIntegral()
+    {
+        #region DirichletIntegral
+        // no elementary antiderivative, |sin x / x| is not integrable: decided by the Dirichlet test
+        var r = ImproperIntegrals.Evaluate(Expression.Sin(x) / x, x, 0, null);
+        // r.Convergence == Convergent, r.Reason mentions the Dirichlet test, r.Value ≈ 1.5707963268 (= π/2, 9+ digits)
+
+        // (1 + 1/x) sin x: the factor tends to 1, so every half period contributes about ±2 (Cauchy criterion fails)
+        var d = ImproperIntegrals.Evaluate((1 + 1 / x) * Expression.Sin(x), x, 1, null);   // Divergent
+
+        // polynomial phase: u = x² turns sin x² into sin u/(2√u); ∫_0^∞ sin x² dx = √(π/8) (Fresnel)
+        var fresnel = ImproperIntegrals.Evaluate(Expression.Sin(x * x), x, 0, null);
+        #endregion
+
+        Assert.Equal(Convergence.Convergent, fresnel.Convergence);
+        Assert.True(Math.Abs(fresnel.Value!.Value.ToDouble() - Math.Sqrt(Math.PI / 8)) < 1e-8);
+        Assert.Equal(Convergence.Convergent, r.Convergence);
+        Assert.True(Math.Abs(r.Value!.Value.ToDouble() - Math.PI / 2) < 1e-9);
+        Assert.Equal(Convergence.Divergent, d.Convergence);
+    }
+
+    [Fact]
+    public void FourierRational()
+    {
+        #region FourierRational
+        var t = Expression.Variable("t");
+        var w = Expression.Variable("w");
+        // poles e^{±iπ/4}, e^{±3iπ/4}: F(ω) = (π/√2) e^{-|ω|/√2} (cos(ω/√2) + sin(|ω|/√2))
+        var F = Transforms.Fourier.Transform(1 / (1 + Expression.Pow(t, 4)), t, w);
+        // F(0) = ∫ dt/(1 + t⁴) = π/√2 ≈ 2.2214414691
+        #endregion
+
+        var zero = F.Real.Evaluate(EvaluationContext.Empty.With("w", 0));
+        Assert.True(Math.Abs(zero.ToDouble() - Math.PI / Math.Sqrt(2)) < 1e-12);
+        Assert.Equal(Rational.Zero, F.Imaginary.Evaluate(EvaluationContext.Empty.With("w", 1)));
+    }
+
+    [Fact]
+    public void LaurentAtInfinity()
+    {
+        #region LaurentAtInfinity
+        var z = Expression.Variable("z");
+        // (z² + 1)/(z - 2) for |z| > 2: z + 2 + 5/z + 10/z² + 20/z³ + …
+        var series = ComplexAnalysis.LaurentAtInfinity((z * z + 1) / (z - 2), "z", -3, 1);
+        // a polynomial of degree 3 has a pole of order 3 at ∞, e^z an essential singularity
+        var cubic = ComplexAnalysis.ClassifySingularityAtInfinity(z * z * z - 1, "z");     // Pole, Order = 3
+        var exp = ComplexAnalysis.ClassifySingularityAtInfinity(Expression.Exp(z), "z");   // Essential
+        #endregion
+
+        var ctx = EvaluationContext.Empty;
+        Assert.Equal(new Rational(5), series.Coefficient(-1).Real.Evaluate(ctx));
+        Assert.Equal(new Rational(20), series.Coefficient(-3).Real.Evaluate(ctx));
+        Assert.Equal((ComplexAnalysis.SingularityKind.Pole, 3), (cubic.Kind, cubic.Order));
+        Assert.Equal(ComplexAnalysis.SingularityKind.Essential, exp.Kind);
+    }
+
+    [Fact]
+    public void RationalSeriesSums()
+    {
+        #region RationalSeriesSums
+        var n = Expression.Variable("n");
+        var apery = SeriesAnalysis.Sum(1 / (n * n * n), n);                 // zeta(3) ≈ 1.2020569031595942854
+        var digamma = SeriesAnalysis.Sum(1 / (n * (2 * n + 1)), n);         // 2 - 2 ln 2 (from ψ(3/2) - ψ(1))
+        var shifted = SeriesAnalysis.Sum(1 / (n * n * (n + 1)), n);         // π²/6 - 1
+        var quadratic = SeriesAnalysis.Sum(1 / (n * n + 1), n);             // (π coth π - 1)/2 from Im ψ(1 + i)
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        Assert.True(Math.Abs(quadratic!.Evaluate(ctx).ToDouble() - (Math.PI / Math.Tanh(Math.PI) - 1) / 2) < 1e-14);
+        Assert.True(Math.Abs(apery!.Evaluate(ctx).ToDouble() - 1.2020569031595942) < 1e-15);
+        Assert.True(Math.Abs(digamma!.Evaluate(ctx).ToDouble() - (2 - 2 * Math.Log(2))) < 1e-15);
+        Assert.True(Math.Abs(shifted!.Evaluate(ctx).ToDouble() - (Math.PI * Math.PI / 6 - 1)) < 1e-15);
+    }
+
+    [Fact]
+    public void LaplaceDivisionLogPeriodic()
+    {
+        #region LaplaceDivisionLogPeriodic
+        var t = Expression.Variable("t");
+        var s = Expression.Variable("s");
+        // division by t: ∫_s^∞ dσ/(σ² + 1) = π/2 - arctan s
+        var si = Transforms.Laplace.Transform(Expression.Sin(t) / t, t, s);
+        // ln t: -(γ + ln s)/s, written with digamma(1) = -γ
+        var ln = Transforms.Laplace.Transform(Expression.Function("ln", t), t, s);
+        // square wave of period 2: one period is 1 - u(t - 1); F = (1 - e^{-s}) / (s (1 - e^{-2s})) = 1/(s (1 + e^{-s}))
+        var square = Transforms.Laplace.Periodic(1 - Transforms.Heaviside(t - 1), t, s, Expression.Constant(2));
+        #endregion
+
+        var pi = RationalMath.Pi(30);
+        var one = EvaluationContext.Empty.With("s", 1);
+        Assert.True(Rational.Abs(si.Evaluate(one) - pi / 4) < new Rational(1, 1_000_000_000_000));
+        Assert.True(Math.Abs(ln.Evaluate(one).ToDouble() + 0.5772156649015329) < 1e-12);
+        Assert.True(Rational.Abs(square.Evaluate(one) - 1 / (1 + RationalMath.Exp(-1, 30))) < new Rational(1, 1_000_000_000_000));
+    }
+}

@@ -1,0 +1,262 @@
+#nullable enable
+
+using System.Collections;
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using AxiomSharp.Core.NumberSystems;
+
+namespace AxiomSharp.Core.Expressions;
+
+/// <summary>
+/// Everything an evaluation needs besides the expression: variable values, the accuracy for
+/// irrational results, and user-defined functions.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The context <b>is</b> an <see cref="IReadOnlyDictionary{TKey, TValue}"/> of variable values, so it can be
+/// passed to every existing <c>Evaluate(IReadOnlyDictionary&lt;string, Rational&gt;)</c> implementation;
+/// built-in nodes (powers, functions) detect it and use its <see cref="Digits"/> and <see cref="Functions"/>.
+/// </para>
+/// <para>Contexts are immutable; the <c>With…</c> methods return modified copies.</para>
+/// <code>
+/// var ctx = EvaluationContext.Of(x.Is(2), ("y", 3)).WithDigits(50);
+/// Rational v = f.Evaluate(ctx);
+/// </code>
+/// </remarks>
+public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
+{
+    private readonly ImmutableDictionary<string, Rational> _values;
+    private readonly ImmutableDictionary<Symbol, Rational> _symbolValues;
+
+    /// <summary>A context without variables and with default accuracy.</summary>
+    public static EvaluationContext Empty { get; } = new(ImmutableDictionary<string, Rational>.Empty, ImmutableDictionary<Symbol, Rational>.Empty,
+        RationalMath.DefaultDigits, ImmutableDictionary<string, Func<Rational, EvaluationContext, Rational>>.Empty);
+
+    private EvaluationContext(ImmutableDictionary<string, Rational> values, ImmutableDictionary<Symbol, Rational> symbolValues, int digits,
+        ImmutableDictionary<string, Func<Rational, EvaluationContext, Rational>> functions)
+    {
+        _values = values;
+        _symbolValues = symbolValues;
+        Digits = digits;
+        Functions = functions;
+    }
+
+    /// <summary>
+    /// Accuracy in decimal digits for results that are not rational (roots, $\pi$, $e^x$, $\sin x$, …):
+    /// the absolute error is below $10^{-\text{Digits}}$. Rational results are always exact.
+    /// </summary>
+    public int Digits { get; }
+
+    /// <summary>User-defined unary functions by name (take precedence over <see cref="FunctionRegistry"/>).</summary>
+    public ImmutableDictionary<string, Func<Rational, EvaluationContext, Rational>> Functions { get; }
+
+    /// <summary>Creates a context from bindings, e.g. <c>EvaluationContext.Of(x.Is(2), ("y", 3), Var.Of(z))</c>.</summary>
+    public static EvaluationContext Of(params ReadOnlySpan<Binding> bindings) => Empty.With(bindings);
+
+    /// <summary>Creates a context from an existing dictionary of values.</summary>
+    public static EvaluationContext From(IReadOnlyDictionary<string, Rational> variables)
+        => variables as EvaluationContext
+           ?? new EvaluationContext(ImmutableDictionary.CreateRange(variables), Empty._symbolValues, RationalMath.DefaultDigits, Empty.Functions);
+
+    /// <summary>
+    /// The context to use for an evaluation that received <paramref name="variables"/>: the context itself
+    /// if it is one, otherwise a default-accuracy context over the dictionary.
+    /// </summary>
+    public static EvaluationContext For(IReadOnlyDictionary<string, Rational> variables)
+        => variables as EvaluationContext ?? From(variables);
+
+    /// <summary>Returns a copy with additional or replaced bindings.</summary>
+    public EvaluationContext With(params ReadOnlySpan<Binding> bindings)
+    {
+        if (bindings.IsEmpty) return this;
+        var builder = _values.ToBuilder();
+        var symbols = _symbolValues.ToBuilder();
+        foreach (var b in bindings)
+        {
+            if (b.Symbol is { } sym)
+            {
+                symbols[sym] = b.Value;
+                if (sym.IsShared) builder[b.Name] = b.Value;   // the shared symbol of a name is what name-based code means
+            }
+            else builder[b.Name] = b.Value;
+        }
+        return new EvaluationContext(builder.ToImmutable(), symbols.ToImmutable(), Digits, Functions);
+    }
+
+    /// <summary>Returns a copy with a value bound to a symbol (identity, not name).</summary>
+    public EvaluationContext With(Symbol symbol, Rational value) => new(_values, _symbolValues.SetItem(symbol, value), Digits, Functions);
+
+    /// <summary>Looks up the value bound to this exact symbol (see <see cref="Binding.Symbol"/>).</summary>
+    public bool TryGetSymbol(Symbol symbol, out Rational value) => _symbolValues.TryGetValue(symbol, out value);
+
+    /// <summary>Returns a copy with one more binding.</summary>
+    public EvaluationContext With(string name, Rational value) => new(_values.SetItem(name, value), _symbolValues, Digits, Functions);
+
+    /// <summary>Returns a copy without the given variable.</summary>
+    public EvaluationContext Without(string name) => new(_values.Remove(name), _symbolValues, Digits, Functions);
+
+    /// <summary>Returns a copy with a different accuracy for irrational results.</summary>
+    public EvaluationContext WithDigits(int digits)
+    {
+        if (digits < 1 || digits > RationalMath.MaxDigits)
+            throw new ArgumentOutOfRangeException(nameof(digits));
+        return new EvaluationContext(_values, _symbolValues, digits, Functions);
+    }
+
+    /// <summary>Returns a copy with a user-defined function, usable as <c>Expression.Function(name, x)</c>.</summary>
+    public EvaluationContext WithFunction(string name, Func<Rational, Rational> function)
+        => WithFunction(name, (x, _) => function(x));
+
+    /// <summary>Returns a copy with a user-defined function that can use the context (e.g. its accuracy).</summary>
+    public EvaluationContext WithFunction(string name, Func<Rational, EvaluationContext, Rational> function)
+        => new(_values, _symbolValues, Digits, Functions.SetItem(name.ToLowerInvariant(), function));
+
+    /// <summary>Evaluates a unary function by name: context functions first, then the <see cref="FunctionRegistry"/>.</summary>
+    public Rational CallFunction(string name, Rational argument)
+    {
+        var key = name.ToLowerInvariant();
+        if (Functions.TryGetValue(key, out var f)) return f(argument, this);
+        if (FunctionRegistry.TryGet(key, out var g)) return g(argument, this);
+        throw new NotSupportedException(
+            $"Function '{name}' is not known. Register it with FunctionRegistry.Register or EvaluationContext.WithFunction.");
+    }
+
+    /// <summary>Returns true if a function with this name can be evaluated in this context.</summary>
+    public bool HasFunction(string name)
+        => Functions.ContainsKey(name.ToLowerInvariant()) || FunctionRegistry.Contains(name);
+
+    #region IReadOnlyDictionary
+
+    /// <inheritdoc/>
+    public Rational this[string key] => TryGetValue(key, out var v) ? v
+        : throw new KeyNotFoundException($"Variable '{key}' has no value in this evaluation context.");
+
+    /// <inheritdoc/>
+    public IEnumerable<string> Keys => _values.Keys;
+
+    /// <inheritdoc/>
+    public IEnumerable<Rational> Values => _values.Values;
+
+    /// <inheritdoc/>
+    public int Count => _values.Count;
+
+    /// <inheritdoc/>
+    public bool ContainsKey(string key) => _values.ContainsKey(key);
+
+    /// <summary>Looks up a variable; the symbol <c>π</c> resolves to $\pi$ at the context's accuracy unless bound explicitly.</summary>
+    public bool TryGetValue(string key, [MaybeNullWhen(false)] out Rational value)
+    {
+        if (_values.TryGetValue(key, out value)) return true;
+        if (key == "π") { value = RationalMath.Pi(Digits); return true; }
+        value = default;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public IEnumerator<KeyValuePair<string, Rational>> GetEnumerator() => _values.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    #endregion
+
+    /// <inheritdoc/>
+    public override string ToString()
+        => $"{{{string.Join(", ", _values.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key} = {kv.Value}"))}}} ({Digits} digits)";
+}
+
+/// <summary>
+/// Global table of the unary functions that <see cref="FunctionExpression"/> can evaluate.
+/// Modules register their special functions here (for example the Gamma function).
+/// </summary>
+/// <remarks>
+/// Built in: <c>sqrt, cbrt, abs, sign, floor, ceil, exp, ln/log, log10, lg, log2, ld, sin, cos, tan, cot,
+/// sec, csc, arcsin/asin, arccos/acos, arctan/atan, arccot, sinh, cosh, tanh, coth, sech, csch,
+/// arsinh/asinh, arcosh/acosh, artanh/atanh</c>, and the constants <c>pi</c> and <c>e</c> (argument ignored).
+/// Names are case-insensitive. Results are exact where the value is rational, otherwise accurate to
+/// <see cref="EvaluationContext.Digits"/>.
+/// </remarks>
+public static class FunctionRegistry
+{
+    private static readonly Lock Gate = new();
+    private static FrozenDictionary<string, Func<Rational, EvaluationContext, Rational>> _functions = BuiltIns().ToFrozenDictionary();
+
+    /// <summary>Registers (or replaces) a function, e.g. <c>FunctionRegistry.Register("gamma", (x, ctx) =&gt; …)</c>.</summary>
+    public static void Register(string name, Func<Rational, EvaluationContext, Rational> function)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(function);
+        lock (Gate)
+        {
+            var copy = new Dictionary<string, Func<Rational, EvaluationContext, Rational>>(_functions) { [name.ToLowerInvariant()] = function };
+            _functions = copy.ToFrozenDictionary();
+        }
+    }
+
+    /// <summary>Looks up a function by (case-insensitive) name.</summary>
+    public static bool TryGet(string name, [MaybeNullWhen(false)] out Func<Rational, EvaluationContext, Rational> function)
+        => _functions.TryGetValue(name.ToLowerInvariant(), out function);
+
+    /// <summary>Identity of the current registry contents: changes whenever a function is registered (for caches of evaluated values).</summary>
+    internal static object Snapshot => _functions;
+
+    /// <summary>Returns true if a function with this name is registered.</summary>
+    public static bool Contains(string name) => _functions.ContainsKey(name.ToLowerInvariant());
+
+    /// <summary>Names of all registered functions.</summary>
+    public static IEnumerable<string> Names => _functions.Keys;
+
+    private static Dictionary<string, Func<Rational, EvaluationContext, Rational>> BuiltIns()
+    {
+        static Rational Inv(Rational v, string name) => v.IsZero ? throw new DivideByZeroException($"{name} is undefined here.") : v.Reciprocal();
+
+        var f = new Dictionary<string, Func<Rational, EvaluationContext, Rational>>
+        {
+            ["sqrt"] = (x, c) => RationalMath.Sqrt(x, c.Digits),
+            ["cbrt"] = (x, c) => RationalMath.Root(x, 3, c.Digits),
+            ["abs"] = (x, _) => Rational.Abs(x),
+            ["sign"] = (x, _) => x.Numerator.Sign,
+            ["kronecker"] = (x, _) => x.IsZero ? Rational.One : Rational.Zero,
+            ["sgn"] = (x, _) => x.Numerator.Sign,
+            ["floor"] = (x, _) => Rational.Floor(x),
+            ["ceil"] = (x, _) => Rational.Ceiling(x),
+            ["exp"] = (x, c) => RationalMath.Exp(x, c.Digits),
+            ["ln"] = (x, c) => RationalMath.Ln(x, c.Digits),
+            ["log"] = (x, c) => RationalMath.Ln(x, c.Digits),
+            ["log10"] = (x, c) => RationalMath.Log(x, 10, c.Digits),
+            ["lg"] = (x, c) => RationalMath.Log(x, 10, c.Digits),
+            ["log2"] = (x, c) => RationalMath.Log(x, 2, c.Digits),
+            ["ld"] = (x, c) => RationalMath.Log(x, 2, c.Digits),
+            ["lb"] = (x, c) => RationalMath.Log(x, 2, c.Digits),
+            ["sin"] = (x, c) => RationalMath.Sin(x, c.Digits),
+            ["cos"] = (x, c) => RationalMath.Cos(x, c.Digits),
+            ["tan"] = (x, c) => RationalMath.Tan(x, c.Digits),
+            ["cot"] = (x, c) => Inv(RationalMath.Tan(x, c.Digits + 10), "cot"),
+            ["sec"] = (x, c) => Inv(RationalMath.Cos(x, c.Digits + 10), "sec"),
+            ["csc"] = (x, c) => Inv(RationalMath.Sin(x, c.Digits + 10), "csc"),
+            ["arcsin"] = (x, c) => RationalMath.Asin(x, c.Digits),
+            ["arccos"] = (x, c) => RationalMath.Acos(x, c.Digits),
+            ["arctan"] = (x, c) => RationalMath.Atan(x, c.Digits),
+            ["arccot"] = (x, c) => x.IsZero ? RationalMath.Pi(c.Digits) / 2 : RationalMath.Atan(x.Reciprocal(), c.Digits) + (x.IsNegative ? RationalMath.Pi(c.Digits) : 0),
+            ["sinh"] = (x, c) => RationalMath.Sinh(x, c.Digits),
+            ["cosh"] = (x, c) => RationalMath.Cosh(x, c.Digits),
+            ["tanh"] = (x, c) => RationalMath.Tanh(x, c.Digits),
+            ["coth"] = (x, c) => Inv(RationalMath.Tanh(x, c.Digits + 10), "coth"),
+            ["sech"] = (x, c) => Inv(RationalMath.Cosh(x, c.Digits + 10), "sech"),
+            ["csch"] = (x, c) => Inv(RationalMath.Sinh(x, c.Digits + 10), "csch"),
+            // area functions: arsinh x = ln(x + √(x²+1)), arcosh x = ln(x + √(x²-1)), artanh x = ½ ln((1+x)/(1-x))
+            ["arsinh"] = (x, c) => RationalMath.Ln(x + RationalMath.Sqrt(x * x + 1, c.Digits + 10), c.Digits),
+            ["arcosh"] = (x, c) => x < 1 ? throw new ArgumentOutOfRangeException(nameof(x), "arcosh requires x ≥ 1.")
+                : RationalMath.Ln(x + RationalMath.Sqrt(x * x - 1, c.Digits + 10), c.Digits),
+            ["artanh"] = (x, c) => Rational.Abs(x) >= 1 ? throw new ArgumentOutOfRangeException(nameof(x), "artanh requires |x| < 1.")
+                : RationalMath.Ln((1 + x) / (1 - x), c.Digits + 2) / 2,
+            ["pi"] = (_, c) => RationalMath.Pi(c.Digits),
+            ["e"] = (_, c) => RationalMath.E(c.Digits),
+        };
+        f["asin"] = f["arcsin"]; f["acos"] = f["arccos"]; f["atan"] = f["arctan"]; f["acot"] = f["arccot"];
+        f["asinh"] = f["arsinh"]; f["acosh"] = f["arcosh"]; f["atanh"] = f["artanh"];
+        f["arsinh"] = f["arsinh"]; f["arcsinh"] = f["arsinh"]; f["arccosh"] = f["arcosh"]; f["arctanh"] = f["artanh"];
+        f["ceiling"] = f["ceil"];
+        return f;
+    }
+}

@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Core of AxiomSharp: exact Rational and Complex numbers, immutable expression trees, simplification, evaluation and worked-solution steps.</Description>
+    <PackageTags>$(PackageTags);core;rational;expression-trees;simplification</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AxiomSharp.Tests" />
+    <InternalsVisibleTo Include="AxiomSharp.AlgebraicStructures" />
+    <InternalsVisibleTo Include="AxiomSharp.Optimization" />
+    <InternalsVisibleTo Include="AxiomSharp.Units" />
+    <InternalsVisibleTo Include="AxiomSharp.Calculus" />
+    <PackageReference Include="System.Numerics.Tensors" />
+  </ItemGroup>
+
+</Project>

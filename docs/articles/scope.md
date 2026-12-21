@@ -1,0 +1,208 @@
+# Mathematical Scope
+
+This page lists the topics that AxiomSharp covers, ordered by its modules. A topic that several modules share stands at the module that does most
+of the work; the links lead to the details.
+
+Status legend:
+
+* ✅ implemented: the topic is available and the known tests pass.
+* ⚠️ partial: only special cases exist, or the module has documented bugs (see the
+  *Limitations and known issues* section of the linked module page).
+* ❌ missing: no implementation.
+
+The status was derived from the sources and from the limitation lists of the module pages, so it is deliberately
+conservative: a topic with a known wrong result is marked ⚠️ even though the type exists.
+
+## Core
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Fixed-point numbers | ✅ | [Core](../modules/core.md): `FixedPoint32/64/128`; multiplication and division truncate by definition |
+| Exact rational numbers, integer powers | ✅ | [Core](../modules/core.md): `Rational`, `RationalMath` |
+| Exact real numbers (surd algebra, $\pi$, $e$, arbitrary precision) | ✅ | [Core](../modules/core.md): `Real` (exact $\sqrt2\cdot\sqrt2=2$, digits on demand, `Expression.ToReal()`) |
+| Roots and non-integer powers | ✅ | [Core](../modules/core.md): `RationalMath`, exact for perfect powers, otherwise to `EvaluationContext.Digits` |
+| Logarithms and exponentials | ✅ | [Core](../modules/core.md): `RationalMath.Ln/Exp`, `FunctionExpression` evaluated to `EvaluationContext.Digits` |
+| Complex numbers (rational components) | ✅ | [Core](../modules/core.md): generic `ComplexOf<T>` (`ComplexOf<Rational>` = exact Gaussian rationals with `Exp/Log/Sqrt/...`) (Gaussian rationals, `Real`, `double`; matrices over them); exact field operations, magnitude and argument through `RationalMath` |
+| Linear, quadratic, cubic and quartic equations | ✅ | [Core](../modules/core.md): `EquationSolver` (solution formulas, Cardano, Ferrari, rational roots, exponential, logarithmic and trigonometric equations by inverse functions, worked steps) |
+| General polynomial equations | ✅ | [Core](../modules/core.md): `PolynomialRoots` – exact factorisation over $\mathbb{Q}$, exact roots in $\mathbb{Q}(\sqrt d, i)$, exact `RootOf` for irreducible factors of degree $\ge 5$ in `EquationSolver`, guaranteed error bounds for the numerical values |
+| Inequalities | ✅ | [Core](../modules/core.md#inequalities): `InequalitySolver`, `IntervalSet` – polynomial, rational, absolute-value and square-root inequalities, systems; exact endpoints, steps |
+| Elementary functions (polynomial, rational, exponential, logarithmic, trigonometric, hyperbolic) | ✅ | [Core](../modules/core.md): symbolic and evaluable through the function registry; [Calculus](../modules/calculus.md) |
+
+## NumberSystems.Conversion
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Positional number systems (bases 2 to 36), BCD | ✅ | [NumberSystems.Conversion](../modules/number-systems-conversion.md): `PolyadicNumber` (exact `Rational` value, sign, exact or rounded base change), `BCDNumber` (signed, fractional, packed decimal) |
+| Roman numerals, floating-point machine numbers | ✅ | [NumberSystems.Conversion](../modules/number-systems-conversion.md): `RomanNumeral` (with bar notation up to 3 999 999), `FloatFormat`/`MachineNumber` (IEEE 754 binary formats, special values, correctly rounded arithmetic, `Sqrt`, fused multiply-add, rounding modes), `DecimalFloatFormat`/`DecimalMachineNumber` (decimal32/64/128, BID and DPD encodings, cohorts and preferred exponents, binary-decimal conversion) |
+
+## Logic
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Propositional logic: connectives, truth tables, tautology, equivalence | ✅ | [Logic](../modules/logic.md): `BooleanExpression`, `PropositionalLogic`; truth tables with a defined row order and per-row steps |
+| Boolean algebra laws, normal forms (DNF, CNF), minimization | ✅ | [Logic](../modules/logic.md): `BooleanNormalForms` (NNF/DNF/CNF by rewriting with steps), `QuineMcCluskey` (minimal DNF/CNF, don't cares), `KarnaughMap` (KV diagrams of 2–6 variables, groups, minimal DNF/CNF), `BooleanAlgebra` (canonical forms) |
+| Predicate logic with quantifiers $\forall$, $\exists$ | ✅ | [Logic](../modules/logic.md): `Interpretation<T>` evaluation over finite structures, `PredicateLogic` (substitution, NNF, miniscoping, prenex normal form, Skolemisation with minimal arity), `Resolution` (clause form, unification, refutation proofs of validity, built-in equality by ordered paramodulation and demodulation with the Knuth–Bendix ordering) |
+
+## Sets
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Set operations, laws of set algebra, power set, Cartesian product | ✅ | [Sets](../modules/sets.md): `SetExpression`, `SetRewriter` (laws, explicit sets, steps), `SetAlgebra` |
+| Relations, intervals | ✅ | [Sets](../modules/sets.md): `RelationAlgebra`, `IntervalAlgebra.Interval` (union, intersection, difference) |
+| Fuzzy sets | ✅ | [Sets](../modules/sets.md): `FuzzySet<T>` with t-norms, t-conorms and $\alpha$-cuts |
+
+## AlgebraicStructures
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Algebraic structures: groups, rings, fields | ✅ | [AlgebraicStructures](../modules/algebraic-structures.md): `PolynomialRing<T>`, factorisation over $\mathbb{Z}_p$, $\mathbb{Q}$ (Zassenhaus with LLL/van Hoeij recombination) and number fields (Trager), multivariate gcd and factorisation (Hensel lifting), ideals and Gröbner bases (Buchberger, F4; membership, elimination, exact solving with algebraic solutions), `GaloisField` (Conway polynomials), permutation groups (Schreier–Sims) and Cayley-table groups, cosets, quotients, $\mathbb{Z}_n$ |
+| Tensor, Lie and category theory | ✅ | [AlgebraicStructures](../modules/algebraic-structures.md): index notation, Levi-Civita, metric raising/lowering, Lie exp/log exact or with proven bound (log far from $I$ by inverse scaling and squaring), tensor algebra normal form, typed categories, monads and adjunctions on finite data |
+
+## Geometry
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Plane figures: triangle, circle, polygons, quadrilaterals | ✅ | [Geometry](../modules/geometry.md): `Triangle`, `Circle`, `Polygon`; roots and $\pi$ evaluate exactly or to the context accuracy |
+| Solids: volume and surface area | ✅ | [Geometry](../modules/geometry.md): `Solids` (cube, cuboid, prism, pyramid, frustums, cylinder, cone, sphere, cap, segment, sector, torus) |
+| Plane trigonometry | ✅ | [Geometry](../modules/geometry.md): `Trigonometry`; see also [Functions](../modules/advanced-functions.md) |
+| Spherical trigonometry | ✅ | [Geometry](../modules/geometry.md): `SphericalTrigonometry` (cosine laws, law of sines, excess, area, great-circle distance) |
+| Conic sections (circle, ellipse, parabola, hyperbola) | ✅ | [Geometry](../modules/geometry.md): `ConicSections` (exact `Contains`, degenerate classification) |
+| Quadric surfaces | ✅ | [Geometry](../modules/geometry.md): `GeneralConic`, `GeneralQuadric` – exact classification by invariants, principal-axis form (exact also for irrational eigenvalues, in $\mathbb{Q}(\sqrt d)$ or $\mathbb{Q}(\theta)$), foci, directrices, asymptotes, tangents |
+| Coordinate transformations | ✅ | [Geometry](../modules/geometry.md): `CoordinateTransform3D` (rotation, translation, polar, cylindrical, spherical) |
+
+## LinearAlgebra
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Systems of linear equations | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `LinearSystems` – Rouché–Capelli ranks, general solution, Cramer, least squares, elimination tableau as steps; `ParametricLinearSystems` case analysis in one parameter, `ParametricLinearAlgebra` (Gröbner bases) in several |
+| Matrix arithmetic, transpose, trace | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `Matrix`, `MatrixOperations`; generic `Matrix<T>` over any ring (`int`, `Integer`, `Rational`, `double`, `GF<P>`) |
+| Determinant and inverse | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `Matrix`, `LinearSystems` (Laplace expansion, division-free Berkowitz for symbolic n ≥ 5, Gauss-Jordan with steps); generic `Matrix<T>`: exact Gauss-Jordan over fields (`Rational`, `GF<P>`), Bareiss for integer types, pivoting for `double` |
+| Rank | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `Matrix.Rank`, `Decompositions.Rank` (exact elimination) |
+| Linear systems (Gaussian elimination, LU) | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `LinearSystems.Solve/RowReduce` with steps, `Decompositions.LU` with row exchanges; generic `Matrix<T>.LU()` ($PA=LU$, exact over `Rational`/`GF<P>`) |
+| Eigenvalues and eigenvectors | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `Spectral` – exact over $\mathbb{Q}(\sqrt d, i)$, roots of other irreducible factors exact in $\mathbb{Q}(\theta)$ (closed form for cubics) with guaranteed bounds; multiplicities, diagonalisation, spectral theorem, principal axes, definiteness; generic `Matrix<Rational>.Eigen()` (rational eigenvalues/eigenvectors), Berkowitz `CharacteristicPolynomial()`, Jacobi `SymmetricEigen()` |
+| QR, Cholesky | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `Decompositions` (exact Gram-Schmidt, roots symbolic); generic `Matrix<T>.QR()` (unnormalised exact, Householder for `double`), exact `Ldlt()`, numeric `Cholesky()` |
+| Singular value decomposition, Jordan form | ✅ | [LinearAlgebra](../modules/linear-algebra.md): full SVD, pseudo-inverse, `Spectral.Jordan`, `MatrixFunctions.Exp` ($e^{At}$); generic `Matrix<double>.SVD()` (one-sided Jacobi), `Matrix<Rational>.SquaredSingularValues()` |
+| Scalar, cross and triple products | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `Vector`; [Geometry](../modules/geometry.md): `Vector3D` |
+| Lines and planes in space | ✅ | [LinearAlgebra](../modules/linear-algebra.md): `VectorGeometry`; [Geometry](../modules/geometry.md): `Line3D`, `Plane3D` (exact predicates and intersections) |
+
+## AdvancedFunctions
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Gamma, beta, error function, Bessel, elliptic, zeta | ✅ | [AdvancedFunctions](../modules/advanced-functions.md): `SpecialFunctions` (double/complex), `RationalSpecialFunctions` (any precision), registered for `Expression.Evaluate`; Bessel of real order (Hankel expansion for large $x$) and of complex order and argument, ${}_2F_1$ continued to the whole plane, ${}_1F_1$ and ${}_2F_1$ in any precision for real arguments |
+| Orthogonal polynomials (Legendre, Hermite, Laguerre, Chebyshev) | ✅ | [AdvancedFunctions](../modules/advanced-functions.md) |
+
+## Formulas
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Definite integrals | ✅ | [Formulas](../modules/formulas.md): `DefiniteIntegral` (rejects poles of polynomial denominators); [Calculus](../modules/calculus.md): `DefiniteIntegral` |
+
+## Calculus
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Function properties (domain, zeros, poles, symmetry) | ✅ | [Calculus](../modules/calculus.md): `CurveAnalysis.AnalyzeFunction` – domain, zeros, poles, symmetry, monotonicity, extrema, inflection points, asymptotes |
+| Limits | ✅ | [Calculus](../modules/calculus.md): `Limits` (cancellation, L'Hôpital, poles, $x\to\pm\infty$), `Sequences.ComputeLimit` |
+| Complex functions, residues | ✅ | [Calculus](../modules/calculus.md): `ResidueCalculus` (exact residues, also at roots of irreducible cubics; contour and real integrals), Cauchy–Riemann, Möbius transformations, Laurent series, singularity classification, branches |
+| Derivatives of one variable, standard rules | ✅ | [Calculus](../modules/calculus.md), [Formulas](../modules/formulas.md): `SymbolicDifferentiation`, `SymbolicDerivative` |
+| Partial derivatives, gradient, Jacobian, Hessian | ✅ | [Calculus](../modules/calculus.md): `MultivariableFunction` |
+| Taylor series | ✅ | [Calculus](../modules/calculus.md): `TaylorSeries.Expand`, `Coefficients`, `MaclaurinSeries` |
+| Extrema of one variable | ✅ | [Calculus](../modules/calculus.md): `ExtremaFinder` (exact roots for polynomials, scan otherwise), higher-derivative test |
+| Extrema of several variables, Lagrange multipliers | ✅ | [Calculus](../modules/calculus.md): `MultivariableExtrema` – exact critical points, Hessian classification, Lagrange with bordered Hessian |
+| Curve discussion (tangent, curvature) | ✅ | [Calculus](../modules/calculus.md): `CurveAnalysis` – tangent, normal, curvature, osculating circle, arc length |
+| Antiderivatives: power rule, sums, substitution, by parts | ✅ | [Calculus](../modules/calculus.md): `Antiderivatives` engine (substitution, partial fractions, by parts; results verified; transcendental Risch algorithm as fallback, proves non-elementarity e.g. of $e^{x^2}$), used by `SymbolicIntegration`, `Integration`, [Formulas](../modules/formulas.md) |
+| Improper integrals | ✅ | [Calculus](../modules/calculus.md): `ImproperIntegrals` – limits of the antiderivative, p-integral comparison; undecided only for conditionally convergent integrals without antiderivative |
+| Multiple integrals | ✅ | [Calculus](../modules/calculus.md): `IteratedIntegrals` – variable bounds, change of variables with Jacobian, mass, centroid, moments of inertia; [Formulas](../modules/formulas.md): `MultipleIntegral` |
+| Line and surface integrals | ✅ | [Calculus](../modules/calculus.md): `FieldIntegrals` – line, surface, flux and volume integrals, exact via the antiderivative engine, numerical fallback flagged |
+| Applications (area, volume, arc length, centroid) | ✅ | [Calculus](../modules/calculus.md): `IntegralApplications` (exact by the fundamental theorem when possible, exact $\pi$) |
+| Gradient, divergence, curl | ✅ | [Calculus](../modules/calculus.md): `VectorField` (curl needs three components) |
+| Conservative fields and potentials | ✅ | [Calculus](../modules/calculus.md): `VectorField.IsConservative`, `FindPotential` |
+| Integral theorems (Gauss, Stokes, Green) | ✅ | [Calculus](../modules/calculus.md): `IntegralTheorems` computes both sides and reports the check as steps |
+| Curvilinear coordinates | ✅ | [Calculus](../modules/calculus.md): `CoordinateSystem` – Jacobian, metric, scale factors, grad/div/curl/Laplacian for any orthogonal system (Cartesian, polar, cylindrical, spherical predefined) |
+| First-order ODEs (separable, linear, Bernoulli, exact) | ✅ | [Calculus](../modules/calculus.md): `FirstOrderODE`, `OrdinaryDifferentialEquations` (with steps; `IsExact = false` if an integral has no closed form) |
+| Higher-order linear ODEs with constant coefficients | ✅ | [Calculus](../modules/calculus.md): `LinearODESolver` (characteristic equation of any order, multiplicities, complex pairs, undetermined coefficients) |
+| Systems of ODEs | ✅ | [Calculus](../modules/calculus.md): $x' = Ax + b(t)$ exactly via the matrix exponential; `Solver.Differential` for systems |
+| Numerical ODE solvers (Euler, Runge-Kutta) | ✅ | [Calculus](../modules/calculus.md): `OrdinaryDifferentialEquations` |
+| Laplace-transform solution methods | ✅ | [Calculus](../modules/calculus.md): `SolveInitialValueProblem` with steps and verification by substitution |
+| Partial differential equations (basics) | ✅ | [Calculus](../modules/calculus.md): classification, separation of variables (heat, wave, Laplace on rectangle and disk; Dirichlet/Neumann, non-zero boundary values), d'Alembert, Sturm–Liouville incl. Robin conditions; [Numerical Analysis](../modules/numerical-analysis.md#partial-differential-equations-by-finite-differences): heat, wave and elliptic equations with variable coefficients |
+| Special-function ODEs (Bessel, Legendre) | ✅ | [Calculus](../modules/calculus.md): Frobenius series, Legendre and Bessel solutions (no logarithmic second solution) |
+| Sequences, convergence tests, power series | ✅ | [Calculus](../modules/calculus.md): `SeriesAnalysis` – proven convergence tests, closed-form sums (rational terms via digamma/zeta), exact radius and endpoint tests |
+| Fourier series | ✅ | [Calculus](../modules/calculus.md): `FourierSeries.Compute` – closed-form $a_n$, $b_n$, $c_n$, piecewise functions, partial sums, Parseval |
+| Fourier transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Fourier` – table and rules (shift, scaling, modulation, derivative, convolution), rational functions by residues, inverse by duality |
+| Laplace transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Laplace` – rule-based table (incl. $f(t)/t$, $\ln t$, erf, periodic functions), shift/scaling/derivative/integral/convolution rules, exact inverse via partial fractions |
+| Z-transform | ✅ | [Calculus](../modules/calculus.md): `ZTransform` – table, shift theorems, inverse via partial fractions, `SolveDifferenceEquation` |
+| Tabulated antiderivatives | ✅ | [Calculus](../modules/calculus.md): `IntegralTables.LookupIntegral` (pattern list, falls back to the rule engine), `IntegralRules` |
+| Special-function integrals | ✅ | [Calculus](../modules/calculus.md): exact table (gamma, beta, Gaussian moments, Wallis, Dirichlet, Fresnel, Bessel), each entry verified |
+| Reduction formulas and substitutions | ✅ | [Calculus](../modules/calculus.md): `TransformationRules`, `IntegralTables.ApplyReductionFormula` |
+
+## Statistics
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Descriptive statistics (location, spread, shape, correlation) | ✅ | [Statistics](../modules/statistics.md): `DescriptiveStatistics` (exact roots where rational, steps) |
+| Probability distributions | ✅ | [Statistics](../modules/statistics.md): normal, $t$, $\chi^2$, F, gamma, beta, exponential, Poisson, binomial, hypergeometric, uniform with PDF, CDF, quantile |
+| Estimation, confidence intervals | ✅ | [Statistics](../modules/statistics.md): `ConfidenceIntervals` (mean, proportion, variance) |
+| Hypothesis tests (t, $\chi^2$, ANOVA, non-parametric) | ✅ | [Statistics](../modules/statistics.md): `StatisticalTests`, `AdvancedHypothesisTesting` with p-values, critical values and steps; Shapiro–Wilk, sign test, Pearson/Spearman correlation tests (exact Spearman for $n \le 16$, Edgeworth beyond), Kruskal–Wallis with tie correction |
+| Regression | ✅ | [Statistics](../modules/statistics.md): `Regression` (simple, polynomial, multiple; exact normal equations) |
+| Bayesian inference, time series | ✅ | [Statistics](../modules/statistics.md): `BayesianInference`, `TimeSeriesAnalysis` (ARIMA by conditional least squares or exact maximum likelihood, forecasts with prediction intervals, exact stationarity test) |
+
+## Combinatorics
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Binomial theorem, factorials, Pascal's triangle | ✅ | [Combinatorics](../modules/combinatorics.md): `Combinatorics`, `PascalsTriangle` (grows on demand, steps per row) |
+| Permutations, variations, combinations | ✅ | [Combinatorics](../modules/combinatorics.md): `Permutations` (also multisets), `Variations`, `Combinations`, inclusion-exclusion, generating-function coefficients |
+| Finite sums and series of numbers, means, inequalities | ✅ | [Combinatorics](../modules/combinatorics.md): `FiniteSums` (arithmetic, geometric, Faulhaber power sums, Bernoulli numbers, `Sum`/`Product` over expressions), `Means` ($H \le G \le A \le Q$ decided exactly), `Inequalities` (Cauchy-Schwarz, Bernoulli, triangle); infinite series: [Calculus](../modules/calculus.md) |
+| Combinatorial probability | ✅ | [Combinatorics](../modules/combinatorics.md): `Probability` (Laplace, conditional, Bayes, urn models), `FiniteProbabilitySpace<T>`; exact |
+
+## NumericalAnalysis
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Nonlinear systems | ✅ | [NumericalAnalysis](../modules/numerical-analysis.md): Newton (symbolic Jacobian) and Broyden; [Core](solving.md): `Solver.Solve` chooses substitution, Gröbner bases or Newton |
+| Numerical integration (trapezoid, Simpson, Gauss) | ✅ | [NumericalAnalysis](../modules/numerical-analysis.md): `NumericalIntegration` (Newton-Cotes, Romberg, Gauss-Legendre/Kronrod, Clenshaw-Curtis, double-exponential for improper integrals, adaptive Simpson) |
+| Numerical analysis (root finding, interpolation, quadrature) | ✅ | [NumericalAnalysis](../modules/numerical-analysis.md) |
+
+## Optimization
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Optimization, linear programming | ✅ | [Optimization](../modules/optimization.md): Newton, BFGS, L-BFGS, trust region, conjugate gradients; SQP, barrier, augmented Lagrangian; simplex, dual, revised, interior point |
+
+## NumberTheory
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Number theory (primes, modular arithmetic, factorisation) | ✅ | [NumberTheory](../modules/number-theory.md): BigInteger primality (Miller–Rabin, Baillie–PSW, n − 1 proofs with certificates) and Pollard–Brent, elliptic-curve (ECM) and quadratic-sieve (SIQS) factorisation, CRT, discrete log (Pohlig–Hellman, index calculus for large prime factors), continued fractions, linear and Pell equations |
+
+## GraphTheory
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Graph theory | ✅ | [GraphTheory](../modules/graph-theory.md): shortest paths, spanning trees, flows, exact planarity, Euler/Hamilton, colourings, bipartite and general (blossom) matching, multigraphs (parallel edges, loops, Euler tours over edge ids, walk counts) |
+
+## FunctionalAnalysis
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Vector norms, matrix norms | ✅ | [FunctionalAnalysis](../modules/functional-analysis.md): exact or 30-digit roots; spectral operator norm |
+| Functional analysis | ✅ | [FunctionalAnalysis](../modules/functional-analysis.md): function spaces, Gram–Schmidt and orthogonal polynomials, best approximation, exact norms, finite-dimensional spectra (Hermitian and normal spectral theorem), complex function spaces, improper inner products, Nyström spectra and certified eigenvalue enclosures (Weyl bound) of integral operators |
+
+## Units
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Physical units and dimensional analysis | ✅ | [Units](../modules/units.md): unit parsing, dimension-checked `Quantity` arithmetic, Buckingham $\pi$, rational dimension exponents, exact angle units and affine °C/°F, `IDimensional` on all quantity types, [units in the solver](solving.md#solving-with-units) |
+
+## Physics
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Physics formulas | ✅ | [Physics](../modules/physics.md): 70 exact formulas (mechanics, rotation, waves, electromagnetism, thermodynamics, optics) with units and steps; solving for any variable (isolation, radical elimination with check of spurious roots); vector laws |
+
+## Visualization
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Plotting and expression rendering | ✅ | [Visualization](../modules/visualization.md): managed SVG/PNG, marching-squares contours, pole/jump splitting, parametric and polar plots, Core LaTeX |

@@ -1,0 +1,130 @@
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Solving;
+using Xunit;
+
+namespace AxiomSharp.Tests.Core.Solving;
+
+/// <summary>
+/// Equations with the variable in one denominator: multiply by it and solve the polynomial. Independent of any
+/// state left by earlier tests (the equation used to be reported as unsolvable, whatever ran before).
+/// </summary>
+public class RationalEquationTests
+{
+    private static readonly Expression X = Expression.Variable("x");
+    private static readonly Expression Y = Expression.Variable("y");
+
+    [Fact]
+    public void Reciprocal_with_a_parameter_is_solved_symbolically()
+    {
+        // y - 1/x = 0  <=>  x*y = 1  =>  x = 1/y
+        var r = new EquationSolver().Solve(Y - 1 / X, "x");
+        var root = Assert.Single(r.Solutions);
+        Assert.Equal(Rational.One, root.Evaluate(new Dictionary<string, Rational> { ["y"] = Rational.One }));
+        Assert.Equal(new Rational(1, 4), root.Evaluate(new Dictionary<string, Rational> { ["y"] = new Rational(4) }));
+    }
+
+    [Fact]
+    public void Irrational_root_of_a_denominator_is_discarded_as_pole()
+    {
+        // x/(x^2 - 2) - 2/(x^2 - 2) = 0: clearing gives (x - 2)(x^2 - 2) = 0 with the roots 2 and +-sqrt(2),
+        // but x^2 - 2 vanishes at +-sqrt(2), so only x = 2 solves the original equation
+        var d = X * X - 2;
+        var r = new EquationSolver().Solve(X / d - 2 / d, "x");
+        Assert.Equal(new Rational(2), Assert.Single(r.Solutions).Evaluate());
+    }
+
+    [Fact]
+    public void Numerator_over_the_variable_is_solved_exactly()
+    {
+        // (x + 1)/x - 2 = 0  <=>  x + 1 = 2x  =>  x = 1
+        var r = new EquationSolver().Solve((X + 1) / X - 2, "x");
+        Assert.Equal("1", Assert.Single(r.Solutions).ToString());
+    }
+
+    [Fact]
+    public void Constant_numerator_over_the_variable()
+    {
+        // 3/x + 1 = 0  <=>  3 + x = 0  =>  x = -3
+        var r = new EquationSolver().Solve(3 / X + 1, "x");
+        Assert.Equal("-3", Assert.Single(r.Solutions).ToString());
+    }
+
+    [Fact]
+    public void Two_different_denominators_are_cleared()
+    {
+        // 1/x + 1/(x+1) = 5/6  <=>  6(2x + 1) = 5x(x + 1)  <=>  5x^2 - 7x - 6 = 0  =>  x = 2 or x = -3/5
+        var r = new EquationSolver().Solve(1 / X + 1 / (X + 1) - Expression.Constant(new Rational(5, 6)), "x");
+        Assert.Equal(["-3/5", "2"], r.Solutions.Select(s => s.ToString()).Order().ToArray());
+        Assert.Contains(r.TransformationSteps, t => t.Contains("product of the denominators"));
+    }
+
+    [Fact]
+    public void Common_factors_with_letters_are_multiplied_once()
+    {
+        // 1/(x-a) + 1/(x+a) + 1/(x^2-a^2) = 0, times x^2-a^2:  2x + 1 = 0. The product of the denominators would give degree 3
+        var a = Expression.Variable("a");
+        var r = new EquationSolver().Solve(1 / (X - a) + 1 / (X + a) + 1 / (X * X - a * a), "x");
+        Assert.Equal("-1/2", Assert.Single(r.Solutions).ToString());
+        Assert.Contains(r.TransformationSteps, t => t.Contains("least common denominator"));
+    }
+
+    [Fact]
+    public void Common_factors_of_the_denominators_are_multiplied_once()
+    {
+        // 1/(x-1) + 1/(x+1) + 1/(x^2-1) = 1, times x^2-1:  2x + 1 = x^2 - 1  <=>  x^2 - 2x - 2 = 0  =>  x = 1 +- sqrt(3)
+        var r = new EquationSolver().Solve(1 / (X - 1) + 1 / (X + 1) + 1 / (X * X - 1) - 1, "x");
+        Assert.Equal(2, r.Solutions.Length);
+        Assert.Equal([1 - Math.Sqrt(3), 1 + Math.Sqrt(3)], r.Solutions.Select(s => s.Evaluate(30).ToDouble()).Order(), (a, b) => Math.Abs(a - b) < 1e-12);
+        Assert.Contains(r.TransformationSteps, t => t.Contains("least common denominator"));
+
+        // proportional denominators: 1/(2x+2) + 1/(3x+3) = 5/6 * 1/(x+1) = 5/12  =>  x + 1 = 2
+        var p = new EquationSolver().Solve(1 / (2 * X + 2) + 1 / (3 * X + 3) - Expression.Constant(new Rational(5, 12)), "x");
+        Assert.Equal("1", Assert.Single(p.Solutions).ToString());
+
+        // x/(x-1) - 2/(x^2-1) = 0, times x^2-1: x(x+1) - 2 = (x-1)(x+2); x = 1 is a pole
+        var q = new EquationSolver().Solve(X / (X - 1) - 2 / (X * X - 1), "x");
+        Assert.Equal("-2", Assert.Single(q.Solutions).ToString());
+    }
+
+    [Fact]
+    public void Two_different_denominators_give_irrational_roots()
+    {
+        // 1/x + 1/(x+1) = 1  <=>  x^2 - x - 1 = 0  =>  (1 ± sqrt 5)/2 (golden ratio and its conjugate)
+        var r = new EquationSolver().Solve(1 / X + 1 / (X + 1) - 1, "x");
+        Assert.Equal(2, r.Solutions.Length);
+        var values = r.Solutions.Select(s => s.Evaluate(30).ToDouble()).Order().ToArray();
+        Assert.Equal(-0.6180339887498949, values[0], 12);
+        Assert.Equal(1.618033988749895, values[1], 12);
+    }
+
+    [Fact]
+    public void Root_that_zeroes_a_denominator_is_discarded()
+    {
+        // 1/(x-1) + 1/(x-2) = 1/((x-1)(x-2)):  (x-2) + (x-1) = 1  =>  x = 2, but x = 2 is a pole
+        var r = new EquationSolver().Solve(1 / (X - 1) + 1 / (X - 2) - 1 / ((X - 1) * (X - 2)), "x");
+        Assert.Empty(r.Solutions);
+    }
+
+    private static string[] Roots(Expression e) => [.. new EquationSolver().Solve(e, "x").Solutions.Select(s => s.ToString()).Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public void Nested_denominators_are_combined()
+    {
+        // (1/x)/(x+1) = 1/6  <=>  x^2 + x - 6 = 0  =>  x = 2 or x = -3
+        Assert.Equal(["-3", "2"], Roots((1 / X) / (X + 1) - Expression.Constant(new Rational(1, 6))));
+        // 1/(1 + 1/x) = 2  <=>  x/(x+1) = 2  =>  x = -2
+        Assert.Equal(["-2"], Roots(1 / (1 + 1 / X) - 2));
+        // 1/(1 + 1/x) = 0: the numerator x vanishes at 0, but 1/x has a pole there
+        Assert.Empty(Roots(1 / (1 + 1 / X)));
+    }
+
+    [Fact]
+    public void Products_and_powers_of_fractions_are_combined()
+    {
+        // (1/x)(1/(x+1)) = 1/2  <=>  x^2 + x - 2 = 0  =>  x = 1 or x = -2
+        Assert.Equal(["-2", "1"], Roots((1 / X) * (1 / (X + 1)) - Expression.Constant(new Rational(1, 2))));
+        // (1 + 1/x)^2 = 4  =>  1 + 1/x = 2 or -2  =>  x = 1 or x = -1/3
+        Assert.Equal(["-1/3", "1"], Roots(Expression.Pow(1 + 1 / X, 2) - 4));
+    }
+}

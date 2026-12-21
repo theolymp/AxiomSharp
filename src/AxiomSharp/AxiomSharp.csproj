@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Meta-package: installs every AxiomSharp module (core, algebra, calculus, statistics, geometry, physics and more) with a single reference.</Description>
+    <PackageTags>$(PackageTags);meta-package</PackageTags>
+    <!-- No code of its own: the package only carries dependencies on all modules. -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <EnablePackageValidation>false</EnablePackageValidation>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <!-- Roslyn analyzers, code fixes and source generators ship inside the package; consumers get them automatically. -->
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Analyzers/AxiomSharp.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../AxiomSharp.Analyzers/bin/$(Configuration)/netstandard2.0/AxiomSharp.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <ProjectReference Include="../AxiomSharp.Generators/AxiomSharp.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../AxiomSharp.Generators/bin/$(Configuration)/netstandard2.0/AxiomSharp.Generators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <!-- enables the generator's interceptors in consuming projects (direct and transitive references) -->
+    <None Include="build/AxiomSharp.props" Pack="true" PackagePath="build/AxiomSharp.props;buildTransitive/AxiomSharp.props" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj" />
+    <ProjectReference Include="../AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj" />
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
+    <ProjectReference Include="../AxiomSharp.FunctionalAnalysis/AxiomSharp.FunctionalAnalysis.csproj" />
+    <ProjectReference Include="../AxiomSharp.Geometry/AxiomSharp.Geometry.csproj" />
+    <ProjectReference Include="../AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Logic/AxiomSharp.Logic.csproj" />
+    <ProjectReference Include="../AxiomSharp.NumberSystems.Conversion/AxiomSharp.NumberSystems.Conversion.csproj" />
+    <ProjectReference Include="../AxiomSharp.NumberTheory/AxiomSharp.NumberTheory.csproj" />
+    <ProjectReference Include="../AxiomSharp.NumericalAnalysis/AxiomSharp.NumericalAnalysis.csproj" />
+    <ProjectReference Include="../AxiomSharp.Optimization/AxiomSharp.Optimization.csproj" />
+    <ProjectReference Include="../AxiomSharp.Physics/AxiomSharp.Physics.csproj" />
+    <ProjectReference Include="../AxiomSharp.Quantum/AxiomSharp.Quantum.csproj" />
+    <ProjectReference Include="../AxiomSharp.Sets/AxiomSharp.Sets.csproj" />
+    <ProjectReference Include="../AxiomSharp.Statistics/AxiomSharp.Statistics.csproj" />
+    <ProjectReference Include="../AxiomSharp.Topology/AxiomSharp.Topology.csproj" />
+    <ProjectReference Include="../AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../AxiomSharp.Visualization/AxiomSharp.Visualization.csproj" />
+  </ItemGroup>
+
+</Project>

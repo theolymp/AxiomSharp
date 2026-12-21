@@ -1,0 +1,11 @@
+/* Math is rendered by MathJax (built into the DocFX modern template).
+   Wide display formulas scroll horizontally instead of being clipped (also on phones). */
+div.math {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 0.25rem 0;
+}
+div.math mjx-container[display="true"] {
+  margin: 0.5em 0 !important;
+}

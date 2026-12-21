@@ -1,0 +1,72 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AxiomSharp/AxiomSharp.csproj" />
+    <Project Path="src/AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj" />
+    <Project Path="src/AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj" />
+    <Project Path="src/AxiomSharp.Analyzers/AxiomSharp.Analyzers.csproj" />
+    <Project Path="src/AxiomSharp.Generators/AxiomSharp.Generators.csproj" />
+    <Project Path="src/AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <Project Path="src/AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj" />
+    <Project Path="src/AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <Project Path="src/AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
+    <Project Path="src/AxiomSharp.FunctionalAnalysis/AxiomSharp.FunctionalAnalysis.csproj" />
+    <Project Path="src/AxiomSharp.Geometry/AxiomSharp.Geometry.csproj" />
+    <Project Path="src/AxiomSharp.GraphTheory/AxiomSharp.GraphTheory.csproj" />
+    <Project Path="src/AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <Project Path="src/AxiomSharp.Quantum/AxiomSharp.Quantum.csproj" />
+    <Project Path="src/AxiomSharp.Topology/AxiomSharp.Topology.csproj" />
+    <Project Path="src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj" />
+    <Project Path="src/AxiomSharp.Logic/AxiomSharp.Logic.csproj" />
+    <Project Path="src/AxiomSharp.NumberSystems.Conversion/AxiomSharp.NumberSystems.Conversion.csproj" />
+    <Project Path="src/AxiomSharp.NumberTheory/AxiomSharp.NumberTheory.csproj" />
+    <Project Path="src/AxiomSharp.NumericalAnalysis/AxiomSharp.NumericalAnalysis.csproj" />
+    <Project Path="src/AxiomSharp.Optimization/AxiomSharp.Optimization.csproj" />
+    <Project Path="src/AxiomSharp.Physics/AxiomSharp.Physics.csproj" />
+    <Project Path="src/AxiomSharp.Sets/AxiomSharp.Sets.csproj" />
+    <Project Path="src/AxiomSharp.Statistics/AxiomSharp.Statistics.csproj" />
+    <Project Path="src/AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <Project Path="src/AxiomSharp.Visualization/AxiomSharp.Visualization.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AxiomSharp.AlgebraicStructures.Tests/AxiomSharp.AlgebraicStructures.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Analyzers.Tests/AxiomSharp.Analyzers.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Geometry.Tests/AxiomSharp.Geometry.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.LinearAlgebra.Tests/AxiomSharp.LinearAlgebra.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Quantum.Tests/AxiomSharp.Quantum.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Topology.Tests/AxiomSharp.Topology.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Algorithms.Tests/AxiomSharp.Algorithms.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Calculus.Tests/AxiomSharp.Calculus.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Docs.Tests/AxiomSharp.Docs.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Combinatorics.Tests/AxiomSharp.Combinatorics.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.GraphTheory.Tests/AxiomSharp.GraphTheory.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.IntegrationTests/AxiomSharp.IntegrationTests.csproj" />
+    <Project Path="tests/AxiomSharp.Logic.Tests/AxiomSharp.Logic.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.NumberTheory.Tests/AxiomSharp.NumberTheory.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.NumericalAnalysis.Tests/AxiomSharp.NumericalAnalysis.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Optimization.Tests/AxiomSharp.Optimization.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.PerformanceTests/AxiomSharp.PerformanceTests.csproj" />
+    <Project Path="tests/AxiomSharp.Sets.Tests/AxiomSharp.Sets.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Statistics.Tests/AxiomSharp.Statistics.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Tests/AxiomSharp.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Units.Tests/AxiomSharp.Units.Tests.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/AxiomSharp.Benchmarks/AxiomSharp.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/AxiomSharp.Demo/AxiomSharp.Demo.csproj" />
+    <Project Path="samples/AxiomSharp.Samples.AdvancedMath/AxiomSharp.Samples.AdvancedMath.csproj" />
+    <Project Path="samples/AxiomSharp.Samples.Console/AxiomSharp.Samples.Console.csproj" />
+    <Project Path="samples/AxiomSharp.Samples.DataScience/AxiomSharp.Samples.DataScience.csproj" />
+    <Project Path="samples/AxiomSharp.Samples.Physics/AxiomSharp.Samples.Physics.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/AxiomSharp.InteractiveTools/AxiomSharp.InteractiveTools.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="global.json" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="README.md" />
+  </Folder>
+</Solution>

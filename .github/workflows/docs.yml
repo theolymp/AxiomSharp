@@ -1,0 +1,111 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'src/**', 'tests/AxiomSharp.Docs.Tests/**', 'docfx.json', 'tools/docs/**', '.github/workflows/docs.yml', 'README.md', 'LICENSE', 'COMMERCIAL.md']
+  # The playground repository can trigger a rebuild with a repository_dispatch event of this type.
+  repository_dispatch:
+    types: [playground]
+  pull_request:
+    paths: ['docs/**', 'src/**', 'tests/AxiomSharp.Docs.Tests/**', 'docfx.json', 'tools/docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/docs/package-lock.json
+
+      - name: Validate LaTeX (KaTeX parser)
+        run: |
+          npm ci --prefix tools/docs
+          node tools/docs/check-latex.mjs
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Run documentation samples
+        run: dotnet test tests/AxiomSharp.Docs.Tests -c Release --no-build
+
+      - name: Build site
+        run: |
+          dotnet tool restore
+          dotnet docfx metadata docfx.json
+          dotnet docfx build docfx.json --warningsAsErrors
+
+      - name: Check heading anchors
+        run: node tools/docs/check-anchors.mjs _site
+
+      # The browser playground (repository theolymp/AxiomSharp.Playground) is served under /playground/ of the same site.
+      # It is built against the library of this commit, packed into its local NuGet feed.
+      - name: Look for the playground repository
+        id: playground
+        run: |
+          if git ls-remote --exit-code https://github.com/theolymp/AxiomSharp.Playground HEAD >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The playground repository is not published yet; the site is built without /playground/."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the playground
+        if: steps.playground.outputs.exists == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: theolymp/AxiomSharp.Playground
+          path: playground-src
+
+      - name: Build the playground
+        if: steps.playground.outputs.exists == 'true'
+        run: |
+          for p in Core AlgebraicStructures LinearAlgebra Units AdvancedFunctions Statistics Calculus; do
+            dotnet pack src/AxiomSharp.$p/AxiomSharp.$p.csproj -c Release -nodeReuse:false \
+              -p:EnablePackageValidation=false -p:IncludeSymbols=false -o playground-src/local-feed
+          done
+          cd playground-src
+          dotnet test -c Release -nodeReuse:false
+          dotnet publish src/AxiomPlayground.Web -c Release -nodeReuse:false -o out
+          cd out/wwwroot
+          base="/${GITHUB_REPOSITORY#*/}/playground/"
+          sed -i "s#<base href=\"/\" />#<base href=\"$base\" />#" index.html
+          grep -q "<base href=\"$base\" />" index.html
+          rm -f index.html.br index.html.gz
+          cp -r . "$GITHUB_WORKSPACE/_site/playground"
+          touch "$GITHUB_WORKSPACE/_site/.nojekyll"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

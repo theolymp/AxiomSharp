@@ -1,0 +1,220 @@
+# Optimization
+
+`AxiomSharp.Optimization` offers minimisation methods for symbolic objective functions (unconstrained and
+constrained) and linear programming. The underlying theory comes from differential calculus and linear algebra.
+Objectives are <xref:AxiomSharp.Core.Expressions.Expression> trees; gradients and Hessians are derived
+symbolically with the [Calculus](calculus.md) module, compiled once and evaluated with exact
+<xref:AxiomSharp.Core.NumberSystems.Rational> arithmetic. Iterates are exact fractions: they are rounded only
+when the denominator grows beyond the working accuracy of the
+<xref:AxiomSharp.Core.Expressions.EvaluationContext> (default 30 digits), so quadratic problems stay exact and long runs stay cheap.
+
+## Namespaces
+
+```csharp
+using AxiomSharp.Core.Expressions;      // Expression, EvaluationContext, Steps
+using AxiomSharp.Core.NumberSystems;    // Rational
+using AxiomSharp.LinearAlgebra;         // Vector, Matrix
+using AxiomSharp.Optimization;          // UnconstrainedOptimization, ConstrainedOptimization, LinearProgramming
+```
+
+By default the coordinates of the objective are the variables `x0`, `x1`, ... (one per component of the start point):
+
+```csharp
+Expression f = Expression.Variable("x0") * Expression.Variable("x0") + Expression.Variable("x1") * Expression.Variable("x1");
+```
+
+Every method also has an overload taking the variables explicitly, `Method(objective, Expression[] variables, Rational[] start, ...)`,
+and an optional `EvaluationContext` (constants, user functions, accuracy of `exp`, `ln`, `sqrt`, ...). Core functions
+including `abs` are evaluable; the derivative-free methods (`NelderMead`, `Powell`) accept non-smooth objectives.
+
+Every method reports its work through <xref:AxiomSharp.Core.Expressions.Steps>: one section per iteration with the iterate, the objective value
+and the stopping criterion (use `Steps.Capture(() => ...)`).
+
+## Unconstrained optimization
+
+Minimise $f:\mathbb{R}^n\to\mathbb{R}$. A local minimum $x^*$ satisfies the necessary condition
+$\nabla f(x^*)=0$ and, if the Hessian $H_f(x^*)$ is positive definite, is a strict local minimum. All gradient-based solvers stop when
+$\|\nabla f(x_k)\|\lt\text{tol}$ (default $10^{-6}$, compared exactly as $\|\nabla f\|^2\lt\text{tol}^2$) and return an
+<xref:AxiomSharp.Optimization.UnconstrainedOptimization.OptimizationResult> with solution, objective value,
+gradient, iteration count and a `Converged` flag (`Point` and `Value` give the exact numbers).
+
+| Method | Step | Convergence |
+|---|---|---|
+| `GradientDescent` | $x_{k+1}=x_k-\alpha\nabla f(x_k)$, fixed $\alpha$ | linear for $0\lt\alpha\lt 2/L$ |
+| `SteepestDescent` | same direction; exact line search $\alpha=\frac{g^{\top}g}{g^{\top}Hg}$ for quadratics, else Armijo backtracking | linear |
+| `NewtonsMethod` | $x_{k+1}=x_k-H_f(x_k)^{-1}\nabla f(x_k)$ (exact solve) | quadratic near $x^*$, exact in one step for quadratic $f$ |
+| `TrustRegion` | dogleg step inside $\|p\|\le\Delta$, radius adapted from $\rho=\frac{f(x)-f(x+p)}{m(0)-m(p)}$ | quadratic near $x^*$; works for indefinite Hessians |
+| `BFGS` | $x_{k+1}=x_k-\alpha_kH_k\nabla f(x_k)$ with BFGS update of $H_k\approx H_f^{-1}$ | superlinear |
+| `LBFGS` | same, $H_k\nabla f$ from the last $m$ pairs $(s_i,y_i)$ by the two-loop recursion | superlinear in practice, $O(mn)$ per step |
+| `ConjugateGradient` | Fletcher-Reeves with exact line search on quadratics; Polak-Ribière with restart and Armijo otherwise | $n$ steps (exact) on quadratics |
+| `NelderMead` | derivative-free simplex: reflect $\alpha=1$, expand $\gamma=2$, contract/shrink $\tfrac12$ | none guaranteed |
+| `Powell` | derivative-free: line searches along a set of directions that becomes conjugate | $n$ cycles on quadratics (in theory) |
+| `SimulatedAnnealing` | random neighbour, accepted with probability $e^{-\Delta f/T}$, $T$ falls geometrically | global heuristic (floating point, seeded) |
+
+For a quadratic $f(x)=\tfrac12x^{\top}Ax-b^{\top}x$ with $A$ symmetric positive definite and eigenvalues in $[\mu,L]$,
+gradient descent contracts the error by $\max(|1-\alpha\mu|,|1-\alpha L|)$ per step. Exact line search steepest
+descent contracts the energy error by $\left(\frac{\kappa-1}{\kappa+1}\right)^2$ per step, $\kappa=L/\mu$. Conjugate gradients
+use the directions $d_{k+1}=-g_{k+1}+\beta_kd_k$, $\beta_k=\frac{\|g_{k+1}\|^2}{\|g_k\|^2}$, that are $A$-conjugate, and
+therefore reach the exact minimiser after $n$ steps. The BFGS update is
+
+$$
+H_{k+1}=\left(I-\rho_k s_k y_k^{\top}\right)H_k\left(I-\rho_k y_k s_k^{\top}\right)+\rho_k s_k s_k^{\top},\quad
+\rho_k=\frac{1}{y_k^{\top}s_k},\ s_k=x_{k+1}-x_k,\ y_k=\nabla f(x_{k+1})-\nabla f(x_k);
+$$
+
+it is skipped if $y_k^{\top}s_k\le0$, which keeps $H_k$ positive definite. L-BFGS computes $r=H_k\nabla f$ with
+$\alpha_i=\rho_is_i^{\top}q$, $q\leftarrow q-\alpha_iy_i$ (newest to oldest), $r=\gamma q$ with
+$\gamma=\frac{s^{\top}y}{y^{\top}y}$, $\beta=\rho_iy_i^{\top}r$, $r\leftarrow r+s_i(\alpha_i-\beta)$ (oldest to newest).
+The trust-region method minimises the quadratic model $m(p)=f+g^{\top}p+\tfrac12p^{\top}Hp$ along the dogleg path
+(steepest-descent point, then the Newton point; for negative curvature to the boundary along $-g$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#GradientDescent)]
+
+With exact arithmetic Newton's method on a quadratic objective lands exactly on the minimiser:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#NewtonQuadratic)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#NewtonCrossTerm)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#ConjugateGradient)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#BFGS)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#LBFGSTrustRegion)]
+
+For objectives given as delegates, `BFGS`, `LBFGS` (two-loop recursion, $O(mn)$ per step) and
+`ConjugateGradient` (Polak–Ribière+) also run in any number type with roots (`double`, `float`, `Half`,
+<xref:AxiomSharp.Core.NumberSystems.Real>): $f$ and $\nabla f$ are passed as functions of `T[]`, the step is found by
+Armijo backtracking and the result is an `OptimizationResult<T>` (converged when $\|\nabla f\|_\infty\lt10^{-10}$ by default).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#BFGSApproximate)]
+
+## Constrained optimization
+
+Minimise $f(x)$ subject to $h_i(x)=0$ and $g_j(x)\le0$. The constraint type is given by
+<xref:AxiomSharp.Optimization.ConstrainedOptimization.ConstraintType> (`Equality` for $h$, `Inequality` for $g$,
+always in the form "$\le 0$"). Every solver returns the solution, the objective value, one multiplier per constraint
+(in the order given) and the slacks $-g_j(x)$ of the inequalities; both vectors are `null` when empty.
+
+**Lagrange multipliers (equality constraints).** With $L(x,\lambda)=f(x)+\sum_i\lambda_ih_i(x)$ a regular
+minimiser satisfies
+
+$$
+\nabla_x L = \nabla f+\sum_i\lambda_i\nabla h_i=0,\qquad h_i(x)=0.
+$$
+
+`LagrangeMultipliers` solves these $n+m$ equations by Newton's method (exact linear solves, least-squares start for
+$\lambda$). It finds a stationary point of $L$ near the start, which need not be a minimum: check the second-order condition.
+
+**KKT conditions (with inequalities).** For $L=f+\sum\lambda_ih_i+\sum\mu_jg_j$ a regular local minimiser satisfies
+$\nabla_xL=0$, $h=0$, $g\le0$, $\mu_j\ge0$ and the complementarity $\mu_jg_j(x)=0$.
+
+**Penalty, barrier, augmented Lagrangian.**
+
+$$
+P_\mu(x)=f+\tfrac{\mu}{2}\Bigl(\sum h_i^2+\sum\max(0,g_j)^2\Bigr),\qquad
+B_\mu(x)=f-\mu\sum_j\ln(-g_j(x)),\qquad
+L_\rho(x,\lambda)=f+\sum\lambda_ih_i+\tfrac{\rho}{2}\sum h_i^2
+$$
+
+* `PenaltyMethod` minimises $P_\mu$ (gradient $\nabla f+\mu\sum h_i\nabla h_i+\mu\sum\max(0,g_j)\nabla g_j$, no `abs`
+  needed) for $\mu=10,100,\dots$; the violation of the solution of $P_\mu$ is $O(1/\mu)$ and $\mu h_i$ estimates $\lambda_i$.
+* `BarrierMethod` takes damped Newton steps on $B_\mu$ from a strictly feasible start, halving the step until the
+  point stays feasible and the Armijo condition holds, and lets $\mu\to0^{+}$; it stops when $m\mu\lt$ tol, the multiplier estimates are $-\mu/g_j$.
+* `AugmentedLagrangian` minimises $L_\rho$ (for inequalities the term $\frac1{2\rho}(\max(0,\nu_j+\rho g_j)^2-\nu_j^2)$)
+  and updates $\lambda_i\leftarrow\lambda_i+\rho h_i$, $\nu_j\leftarrow\max(0,\nu_j+\rho g_j)$; $\rho$ grows only if the
+  violation does not drop to a quarter, so the multipliers converge to their exact values without an ill-conditioned penalty.
+* `SQP` solves in every step the quadratic subproblem
+  $\min\frac12d^{\top}H_Ld+\nabla f^{\top}d$ s.t. $h+\nabla h^{\top}d=0$, $g+\nabla g^{\top}d\le0$ with the exact Hessian
+  $H_L$ of the Lagrangian, by an active-set method on the KKT system
+  $\begin{pmatrix}H_L&A^{\top}\\A&0\end{pmatrix}\begin{pmatrix}d\\\lambda\end{pmatrix}=\begin{pmatrix}-\nabla f\\-c\end{pmatrix}$
+  (inequalities are added when the linearisation violates them and dropped when their multiplier is negative), and chooses the step length by backtracking on the
+  $\ell_1$ merit function $f+\rho\left(\sum|h_i|+\sum\max(0,g_j)\right)$. It converges quadratically and does not need a feasible start.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#LagrangeMultipliers)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#SQP)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#BarrierAugmented)]
+
+The stationarity condition of the Lagrangian can also be solved with `NewtonsMethod` by treating
+$\lambda$ as an additional variable (here $x_2=\lambda$). For
+$\min x_0^2+x_1^2$ s.t. $x_0+x_1=1$ the system $2x_0+\lambda=0$, $2x_1+\lambda=0$, $x_0+x_1=1$ has the solution
+$x=(\tfrac12,\tfrac12)$, $\lambda=-1$:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#LagrangeViaNewton)]
+
+Note that this only finds a stationary point of $L$ (a saddle of $L$, not a minimum), so check the second-order
+condition yourself.
+
+## Linear programming
+
+Standard form: minimise $c^{\top}x$ subject to $Ax=b$, $x\ge0$; inequalities become equations by adding slack
+variables, and maximisation is minimisation of $-c^{\top}x$. The dual problem is
+$\max b^{\top}y$ s.t. $A^{\top}y\le c$ (strong duality: equal optimal values). For a basis $B$ with non-basic part
+$N$: $x_B=B^{-1}b$, $y=B^{-\top}c_B$, reduced costs $r_N=c_N-N^{\top}y$. The basis is optimal if $x_B\ge0$ and
+$r_N\ge0$. The simplex step enters the column $q$ with $r_q\lt0$ and leaves the row given by the ratio test
+
+$$
+\min_{d_i\gt0}\frac{(B^{-1}b)_i}{d_i},\qquad d=B^{-1}a_q;
+$$
+
+if no $d_i\gt0$ exists the problem is unbounded.
+
+| Method | Idea |
+|---|---|
+| `SimplexMethod` | tableau primal simplex with two phases: Phase I minimises the sum of artificial variables (infeasible if positive), Phase II optimises; Dantzig's rule with Bland's rule after many degenerate pivots prevents cycling |
+| `RevisedSimplex` | same pivots, but only $B$ is kept: $x_B$, $y$, $r_j$ and $d$ are solved for in every iteration |
+| `DualSimplex` | for a dual-feasible basis ($r\ge0$) repairs primal infeasibility: the row with the most negative $x_B$ leaves, the entering column minimises $\frac{r_j}{-a_{ij}}$ over $a_{ij}\lt0$; falls back to the primal simplex if the start basis is not dual feasible |
+| `InteriorPointMethod` | primal-dual path following: Newton steps on $A^{\top}y+s=c$, $Ax=b$, $x_is_i=\sigma\mu$ via the normal equations, iterates rounded to 128 bits; the result is an approximation. Without convergence (iteration limit, iterates above $10^{15}$, singular normal equations) the exact two-phase simplex decides: status "Infeasible", "Unbounded" or its exact optimum |
+| `SolveInequalityForm` | maximise or minimise $c^{\top}x$ s.t. $Ax\le b$, $x\ge0$ (adds the slacks); `DualVariables` are the shadow prices |
+
+The simplex methods work in exact rational arithmetic without any tolerance: the result is the exact vertex, and
+`Status` is `"Optimal"`, `"Infeasible"`, `"Unbounded"` or `"Max iterations reached"`. The textbook example
+*maximise $3x+5y$ s.t. $x\le4$, $2y\le12$, $3x+2y\le18$* has the optimum
+$(x,y)=(2,6)$ with value $36$; the shadow prices $y=(0,\tfrac32,1)$ satisfy $b^{\top}y=4\cdot0+12\cdot\tfrac32+18\cdot1=36$ (strong duality).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#LinearProgram)]
+
+Each pivot is a section of the steps: entering variable with its reduced cost, leaving variable with the minimum ratio, new objective value.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#SimplexSteps)]
+
+Linear programs can be written with expressions and conditions instead of matrices: `Solver.Maximize(3 * x + 5 * y, [x, y], x <= 4, ...)`.
+Unknowns may be negative unless a condition forbids it, integer unknowns use branch and bound, and strict inequalities are
+handled exactly. See [Largest and smallest values](../articles/solving.md#largest-and-smallest-values).
+
+## Exact vs. approximate
+
+* All iterates are exact `Rational`s: Newton on a quadratic is exact, conjugate gradients on a quadratic form
+  terminate in $n$ steps with the exact minimiser and the simplex methods give exact vertices. For non-quadratic
+  objectives the sizes of the fractions would grow quickly, therefore iterates are rounded to the working accuracy of
+  the context once their denominators exceed it.
+* The convergence test compares $\|\nabla f\|^2$ with $\text{tol}^2$ exactly (no square root).
+* Results of iterative methods (gradient descent, BFGS, penalty/barrier, interior point) are rational approximations of the
+  minimiser, not exact solutions. `SimulatedAnnealing` uses floating-point random numbers (seed for reproducibility).
+
+## Limitations and known issues
+
+| # | Where | Limitation |
+|---|---|---|
+| 1 | `NewtonsMethod` | pure Newton (no damping): finds stationary points and can diverge from a poor start; use `TrustRegion` |
+| 2 | `LagrangeMultipliers` | equality constraints only; finds stationary points of the Lagrangian (check second-order conditions) |
+| 3 | `BarrierMethod` | needs a strictly feasible start and inequality constraints only |
+| 4 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
+| 5 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |
+| 6 | `SimulatedAnnealing` | stochastic heuristic without convergence test; polish with a local method |
+| 7 | Non-smooth objectives | gradient-based methods need derivatives; use `NelderMead` or `Powell` |
+
+The skipped tests and pinning tests of earlier versions (constrained solvers failing on `Vector.Zero(0)`, the
+`default(Rational)` simplex tableau, `abs` in the penalty method, conjugate gradients not terminating in $n$ steps, missing
+L-BFGS, trust region, steepest descent with line search, Powell and simulated annealing) are now regular tests
+in `tests/AxiomSharp.Optimization.Tests`.
+
+## See also
+
+* <xref:AxiomSharp.Optimization.UnconstrainedOptimization>, <xref:AxiomSharp.Optimization.ConstrainedOptimization>,
+  <xref:AxiomSharp.Optimization.LinearProgramming>
+* [Calculus](calculus.md): the symbolic gradients and Hessians used by the solvers
+* [LinearAlgebra](linear-algebra.md): `Vector` and `Matrix`
+* [NumericalAnalysis](numerical-analysis.md): one-dimensional minimisation (golden section) and Newton's method for systems
