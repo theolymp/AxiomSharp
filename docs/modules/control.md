@@ -168,8 +168,13 @@ Two discretisations are available on `TransferFunction` and `StateSpace`:
 * `ZeroOrderHold(Ts)` gives $A_d=e^{AT_s}$, $B_d=\int_0^{T_s}e^{A\tau}d\tau\,B$ ($=A^{-1}(A_d-I)B$ for invertible $A$) from the single exponential of
   $\begin{bmatrix}A&B\\0&0\end{bmatrix}T_s$. For a nilpotent $A$ (integrators) the series ends and the result is exact: $1/s$ becomes $T_s/(z-1)$.
   Otherwise the entries $e^{\lambda T_s}$ are irrational and the matrices are rational approximations (`IsExact` is `false`).
+* `ZeroOrderHoldSymbolic(Ts)` is exact for every $A$ that is diagonalisable over $\mathbb{Q}$ (all eigenvalues rational, enough independent eigenvectors):
+  with $A=V\Lambda V^{-1}$, $A_d=V\,\mathrm{diag}(e^{\lambda_iT_s})\,V^{-1}$ and $B_d=V\,\mathrm{diag}\big((e^{\lambda_iT_s}-1)/\lambda_i\big)\,V^{-1}B$
+  (the entry for $\lambda_i=0$ is $T_s$). The entries are `Expression`s in exponentials of rational numbers, returned as a `SymbolicZeroOrderHold`.
+  A defective or non-rational spectrum throws `NotSupportedException`; at most 8 states.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DiscreteTime)]
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SymbolicZeroOrderHold)]
 
 ## State feedback and observers
 
@@ -178,6 +183,12 @@ $\varphi(s)=\prod(s-p_i)$ (control law $u=-Kx$). Poles are rationals or conjugat
 $A-BK$ is verified against $\varphi$, and a model that is not controllable throws `InvalidOperationException`. `PlaceObserver(poles)` applies the same formula
 to $(A^T,C^T)$ and returns $L$ with $A-LC$ having the requested poles. For the double integrator and the poles $-1,-2$: $\varphi=s^2+3s+2$,
 $\varphi(A)=\begin{bmatrix}2&3\\0&2\end{bmatrix}$, $K=[2,\ 3]$.
+
+`PlacePoles(poles)` places the poles of a model with several inputs ($m\le 8$) by reduction to one input. For a direction $k\in\mathbb{Z}^m$ such that
+$(A,Bk)$ is controllable, Ackermann's gain $K$ of $(A,Bk)$ gives $F=kK$ ($m\times n$), and $A-BF=A-(Bk)K$ has the requested poles. The direction is the first
+vector with entries $0\ldots3$ in counting order that makes $(A,Bk)$ controllable (at most 4095 are tried); $\det(sI-A+BF)$ is verified against $\varphi$.
+Directions such as $k=(1,0)$ can fail even when $(A,B)$ is controllable, so the search may move on. `PlaceObserver` accepts several outputs through the
+same reduction applied to $(A^T,C^T)$, and returns the $n\times p$ gain.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#PolePlacement)]
 
@@ -206,6 +217,14 @@ $p\times m$ matrix $G(s)=C(sI-A)^{-1}B+D$ of `TransferFunction` entries in lowes
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#TransferMatrix)]
 
+Frequency tools for the transfer matrix work in doubles. `SingularValuesAt(w)` returns $\sigma_1\ge\dots\ge\sigma_{\min(p,m)}$ of $G(j\omega)$, the gains
+in the strongest and weakest directions. They come from one-sided Jacobi rotations on the real embedding
+$\begin{bmatrix}\operatorname{Re}G&-\operatorname{Im}G\\\operatorname{Im}G&\operatorname{Re}G\end{bmatrix}$, whose singular values are those of $G$ listed twice.
+`SingularValueResponse(from, to, points)` gives the largest and smallest singular values on a logarithmic grid; the grid maximum approximates the
+$\mathcal{H}_\infty$ norm from below. Up to 16 inputs and outputs. An entry with a pole at $\omega$ throws `NotSupportedException`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MimoDesign)]
+
 ## Exact vs. approximate
 
 Everything is exact over $\mathbb{Q}$: polynomial arithmetic, the Routh array, ranks, the transfer function of a state-space model. Poles
@@ -214,11 +233,13 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 
 ## Limitations and known issues
 
-* Ackermann placement and the observer need a single input (single output), at most 8 states; MIMO placement is not implemented.
-* The zero-order hold is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
+* Pole placement handles at most 8 states and 8 inputs. The single-input reduction of `PlacePoles` searches directions with entries $0\ldots3$; for a
+  controllable model where none of them works it throws `NotSupportedException`. Ackermann's formula itself is single-input only.
+* The numeric `ZeroOrderHold` is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
+  `ZeroOrderHoldSymbolic` covers diagonalisable $A$ with rational eigenvalues; defective or complex spectra have no symbolic form here.
 * `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter` are numeric (`double`, at most 16 states); only the scalar and single-input $2\times2$ cases are exact, and the
-  $2\times2$ closed form returns the gain but no $P$. Transfer matrices have no MIMO frequency-domain tools (no poles of the matrix, no Smith–McMillan form).
-* Discrete time has no delays, no multi-rate systems and no discrete frequency response.
+  $2\times2$ closed form returns the gain but no $P$. Transfer matrices have singular values over frequency (doubles) but no poles of the matrix and no Smith–McMillan form.
+* Discrete time has no delays and no multi-rate systems. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound); a pole or zero on the imaginary axis away from the
   origin makes `PhaseRadians` throw `NotSupportedException`. Margins assume a stable open loop and use the largest gain crossover and the smallest gain margin.
 * Transfer functions have rational coefficients; a symbolic parameter is supported only through `Routh.StabilityRange` (one gain) and

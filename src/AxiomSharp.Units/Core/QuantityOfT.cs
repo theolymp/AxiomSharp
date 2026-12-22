@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -168,24 +170,39 @@ public readonly record struct Quantity<T>(T Value, PhysicalUnit? Unit) :
             ? quantity.SIValue
             : throw new DimensionalAnalysisException($"{quantity} [{quantity.Dimensions}] is not dimensionless.");
 
-    // Rational <-> T: Expression via constants, INumber<T> via QuantityNumbers (bound once per T)
+    // Rational <-> T: Expression via constants, the known number types via QuantityNumbers without reflection.
+    // Other INumber<T> types are bound by reflection where the runtime can generate code (not under NativeAOT).
     private static class Numbers
     {
         public static readonly Func<Rational, T> FromRational = typeof(T) == typeof(Expression)
             ? r => (T)(object)Expression.Constant(r)
-            : Bind<Func<Rational, T>>(nameof(QuantityNumbers.FromRational)) ?? (_ => throw Unsupported());
+            : r => QuantityNumbers.TryFromRationalKnown(r, out T result) ? result : OtherFromRational(r);
 
         public static readonly Func<T, Rational> ToRational = typeof(T) == typeof(Expression)
             ? v => v is ConstantExpression c ? c.Value
                 : throw new NotSupportedException($"{v} is not a constant; substitute its variables first.")
-            : Bind<Func<T, Rational>>(nameof(QuantityNumbers.ToRational)) ?? (_ => throw Unsupported());
+            : v => QuantityNumbers.TryToRationalKnown(v, out Rational result) ? result : OtherToRational(v);
+
+        private static Func<Rational, T>? s_fromRational;
+        private static Func<T, Rational>? s_toRational;
+
+        private static T OtherFromRational(Rational r) =>
+            (s_fromRational ??= Bind<Func<Rational, T>>(nameof(QuantityNumbers.FromRational)) ?? (_ => throw Unsupported()))(r);
+
+        private static Rational OtherToRational(T v) =>
+            (s_toRational ??= Bind<Func<T, Rational>>(nameof(QuantityNumbers.ToRational)) ?? (_ => throw Unsupported()))(v);
+
+        [UnconditionalSuppressMessage("Trimming", "IL2090", Justification = "If trimming removed the interface, the conversion reports NotSupportedException.")]
+        [UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "Guarded by IsDynamicCodeSupported; a missing instantiation reports NotSupportedException.")]
+        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Guarded by IsDynamicCodeSupported.")]
+        private static TDelegate? Bind<TDelegate>(string name) where TDelegate : Delegate
+        {
+            if (!RuntimeFeature.IsDynamicCodeSupported) return null;
+            if (!typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INumber<>))) return null;
+            return typeof(QuantityNumbers).GetMethod(name, BindingFlags.Public | BindingFlags.Static)?
+                .MakeGenericMethod(typeof(T)).CreateDelegate<TDelegate>();
+        }
 
         private static NotSupportedException Unsupported() => new($"{typeof(T).Name} has no conversion from or to Rational.");
-
-        private static TDelegate? Bind<TDelegate>(string name) where TDelegate : Delegate =>
-            typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INumber<>))
-                ? typeof(QuantityNumbers).GetMethod(name, BindingFlags.Public | BindingFlags.Static)!
-                    .MakeGenericMethod(typeof(T)).CreateDelegate<TDelegate>()
-                : null;
     }
 }

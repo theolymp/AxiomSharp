@@ -119,7 +119,8 @@ $$
 
 * `PenaltyMethod` minimises $P_\mu$ (gradient $\nabla f+\mu\sum h_i\nabla h_i+\mu\sum\max(0,g_j)\nabla g_j$, no `abs`
   needed) for $\mu=10,100,\dots$; the violation of the solution of $P_\mu$ is $O(1/\mu)$ and $\mu h_i$ estimates $\lambda_i$.
-* `BarrierMethod` takes damped Newton steps on $B_\mu$ from a strictly feasible start, halving the step until the
+* `BarrierMethod` takes damped Newton steps on $B_\mu$ from a strictly feasible start (a start that is not strictly feasible
+  first goes through a phase I that minimises a slack $s$ with $g_j(x)-s\lt0$ and stops as soon as all $g_j\lt0$), halving the step until the
   point stays feasible and the Armijo condition holds, and lets $\mu\to0^{+}$; it stops when $m\mu\lt$ tol, the multiplier estimates are $-\mu/g_j$.
 * `AugmentedLagrangian` minimises $L_\rho$ (for inequalities the term $\frac1{2\rho}(\max(0,\nu_j+\rho g_j)^2-\nu_j^2)$)
   and updates $\lambda_i\leftarrow\lambda_i+\rho h_i$, $\nu_j\leftarrow\max(0,\nu_j+\rho g_j)$; $\rho$ grows only if the
@@ -132,6 +133,8 @@ $$
   $\ell_1$ merit function $f+\rho\left(\sum|h_i|+\sum\max(0,g_j)\right)$. It converges quadratically and does not need a feasible start.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#LagrangeMultipliers)]
+
+`IsSecondOrderSufficient(objective, constraints, point, multipliers)` tests the second-order sufficient condition: with $H=\nabla^2 f+\sum_i\lambda_i\nabla^2 h_i$ and a basis $Z$ of the tangent space $\{d : \nabla h(x)\,d = 0\}$, the reduced matrix $Z^{\top}HZ$ must be positive definite. The basis comes from exact row reduction and definiteness from exact pivots. A true result means a strict local minimum; the curvature of the constraints enters through $\lambda_i\nabla^2 h_i$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#SQP)]
 
@@ -199,8 +202,8 @@ handled exactly. See [Largest and smallest values](../articles/solving.md#larges
 | # | Where | Limitation |
 |---|---|---|
 | 1 | `NewtonsMethod` | pure Newton (no damping): finds stationary points and can diverge from a poor start; use `TrustRegion` |
-| 2 | `LagrangeMultipliers` | equality constraints only; finds stationary points of the Lagrangian (check second-order conditions) |
-| 3 | `BarrierMethod` | needs a strictly feasible start and inequality constraints only |
+| 2 | `LagrangeMultipliers` | equality constraints only; finds stationary points of the Lagrangian. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
+| 3 | `BarrierMethod` | inequality constraints only; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
 | 4 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 5 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |
 | 6 | `SimulatedAnnealing` | stochastic heuristic without convergence test; polish with a local method |

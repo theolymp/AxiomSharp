@@ -147,8 +147,10 @@ public static class Lqr
     /// For $a = b = q = r = 1$: $p^2 - p - 1 = 0$, $p = (1+\sqrt5)/2$.
     /// </summary>
     /// <param name="system">The model; its matrices are read as the discrete $A, B$.</param>
+    /// <param name="q">The state weight $Q$ (symmetric, positive semidefinite).</param>
+    /// <param name="r">The input weight $R$ (symmetric, positive definite).</param>
     /// <param name="tolerance">Relative convergence tolerance on $H_k$.</param>
-    /// <param name="maxIterations">At most 10000 doublings (about 30 are needed).</param>
+    /// <param name="maxIterations">The cap on doublings (default 200; about 30 are needed).</param>
     /// <exception cref="InvalidOperationException">The iteration does not converge within the cap (e.g. an unstabilisable pair).</exception>
     public static LqrResult Discrete(StateSpace system, Matrix q, Matrix r, double tolerance = 1e-12, int maxIterations = 200)
     {

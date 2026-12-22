@@ -267,6 +267,52 @@ internal static class DMat
     }
 
     /// <summary>The characteristic polynomial coefficients (ascending, monic) by Faddeev–LeVerrier.</summary>
+    /// <summary>The singular values of a real matrix, descending, by one-sided (Hestenes) Jacobi rotations on the columns.</summary>
+    public static double[] SingularValues(double[,] a)
+    {
+        int rows = a.GetLength(0), cols = a.GetLength(1);
+        var u = (double[,])a.Clone();
+        for (int sweep = 0; sweep < 60; sweep++)
+        {
+            double largest = 0;
+            for (int p = 0; p < cols - 1; p++)
+                for (int q = p + 1; q < cols; q++)
+                {
+                    double alpha = 0, beta = 0, gamma = 0;
+                    for (int i = 0; i < rows; i++)
+                    {
+                        alpha += u[i, p] * u[i, p];
+                        beta += u[i, q] * u[i, q];
+                        gamma += u[i, p] * u[i, q];
+                    }
+                    if (alpha == 0 || beta == 0 || gamma == 0) continue;
+                    double correlation = Math.Abs(gamma) / Math.Sqrt(alpha * beta);
+                    if (correlation <= 1e-15) continue;
+                    largest = Math.Max(largest, correlation);
+                    double zeta = (beta - alpha) / (2 * gamma);
+                    double t = zeta >= 0 ? 1 / (zeta + Math.Sqrt(1 + zeta * zeta)) : -1 / (-zeta + Math.Sqrt(1 + zeta * zeta));
+                    double c = 1 / Math.Sqrt(1 + t * t), s = c * t;
+                    for (int i = 0; i < rows; i++)
+                    {
+                        double up = u[i, p], uq = u[i, q];
+                        u[i, p] = c * up - s * uq;
+                        u[i, q] = s * up + c * uq;
+                    }
+                }
+            if (largest <= 1e-15) break;
+        }
+        var sv = new double[cols];
+        for (int j = 0; j < cols; j++)
+        {
+            double sum = 0;
+            for (int i = 0; i < rows; i++) sum += u[i, j] * u[i, j];
+            sv[j] = Math.Sqrt(sum);
+        }
+        Array.Sort(sv);
+        Array.Reverse(sv);
+        return sv;
+    }
+
     public static double[] CharPoly(double[,] a)
     {
         int n = a.GetLength(0);

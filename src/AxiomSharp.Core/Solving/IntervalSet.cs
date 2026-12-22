@@ -273,7 +273,8 @@ internal static class RealOrder
 
     /// <summary>
     /// Compares two variable-free expressions: exactly for rational constants and identical expressions, otherwise by
-    /// evaluation to 60 digits (values closer than $10^{-45}$ that do not simplify to the same constant count as equal).
+    /// evaluation to 60 digits; values closer than $10^{-45}$ are compared through <see cref="Real"/> (exact for algebraic
+    /// numbers up to its digit limit) and count as equal only if that cannot separate them.
     /// </summary>
     public static int Compare(Expression a, Expression b)
     {
@@ -283,7 +284,17 @@ internal static class RealOrder
         if (Rational.Abs(d) > Tolerance) return d.IsNegative ? -1 : 1;
         using (Steps.Record())
             if ((a - b).Simplify() is ConstantExpression { Value: var exact }) return exact.CompareTo(Rational.Zero);
-        return 0;
+        // closer than the tolerance: the exact order of the real numbers decides whenever it can be proved (close irrational roots)
+        try
+        {
+            var (ra, rb) = (a.ToReal(), b.ToReal());
+            if (ra.IsExact && rb.IsExact) return ra.CompareTo(rb);
+            return Real.TryCompare(ra, rb, Real.ComparisonDigits, out int sign) ? sign : 0;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException)
+        {
+            return 0; // no Real form (for example RootOf): equal to the precision available
+        }
     }
 
     // Sorting and merging interval endpoints compares the same endpoint expressions many times; their 60-digit values

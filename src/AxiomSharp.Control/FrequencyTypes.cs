@@ -10,6 +10,12 @@ namespace AxiomSharp.Control;
 /// <param name="PhaseDegrees">The phase of $G(j\omega)$ in degrees (continuous, see <see cref="TransferFunction.PhaseRadiansAt"/>).</param>
 public sealed record BodeData(double[] Omega, double[] MagnitudeDb, double[] PhaseDegrees);
 
+/// <summary>Largest and smallest singular values of a transfer matrix over a logarithmic frequency grid.</summary>
+/// <param name="Omega">Angular frequencies in rad/s.</param>
+/// <param name="MaxSingularValue">$\bar\sigma(G(j\omega))$, the gain in the strongest direction.</param>
+/// <param name="MinSingularValue">$\underline\sigma(G(j\omega))$, the gain in the weakest direction.</param>
+public sealed record SingularValueData(double[] Omega, double[] MaxSingularValue, double[] MinSingularValue);
+
 /// <summary>Samples of the Nyquist curve $G(j\omega)$.</summary>
 /// <param name="Omega">Angular frequencies in rad/s.</param>
 /// <param name="Real">Real parts.</param>

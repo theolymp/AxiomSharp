@@ -357,4 +357,25 @@ public class InequalitySolverTests
         Assert.False(cos.IsExact);
         Assert.True(cos.Contains(new Rational(7391, 10000)) && !cos.Contains(new Rational(7390, 10000)));
     }
+
+
+    [Fact]
+    public void CloseIrrationalRoots_AreSeparatedAndNotDropped()
+    {
+        // f = (x^2 - A)(x^2 - (A + 1)) with A = 10^100 is negative exactly when A < x^2 < A + 1, i.e. a < |x| < b
+        // with a = 10^50 and b = sqrt(A + 1). Since b - a = 1/(a + b) is about 5 * 10^-51, the two roots of
+        // each factor lie closer than 10^-45 and the solution is (-b, -a) and (a, b).
+        var a = new Rational(BigInteger.Pow(10, 50));
+        var A = Expression.Constant(new Rational(BigInteger.Pow(10, 100)));
+        var B = Expression.Constant(new Rational(BigInteger.Pow(10, 100) + 1));
+        var f = (X * X - A) * (X * X - B);
+        var r = Solve(f, InequalityKind.Less, N(0));
+        Assert.True(r.IsExact);
+        var ulp = new Rational(BigInteger.One, BigInteger.Pow(10, 51));
+        Assert.True(r.Contains(a + ulp));                // inside (a, b): a + 10^-51 < b
+        Assert.True(r.Contains(-a - ulp));               // inside (-b, -a)
+        Assert.False(r.Contains(a + ulp * 10));          // 10^-50 > b - a: beyond b
+        Assert.False(r.Contains(a - ulp));               // below a: |x| < a makes f positive
+        Assert.False(r.Contains(a));                     // the root itself is excluded by the strict relation
+    }
 }

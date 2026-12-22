@@ -63,4 +63,28 @@ public class QuantityConvertibleTests
         var big = new Rational(System.Numerics.BigInteger.Pow(10, 30));
         Assert.Equal(big, QuantityNumbers.FromRational<Rational>(big));
     }
+
+    [Fact]
+    public void IntegerAndRealNumberTypes_ConvertWithoutReflection()
+    {
+        // 3000 m held as long and as Real (integer values convert exactly)
+        Assert.Equal(new Rational(3000), new Quantity<long>(3000L, null).ToQuantity().Value);
+        Assert.Equal(new Rational(3000), new Quantity<Real>(Real.Of(new Rational(3000)), null).ToQuantity().Value);
+
+        // 3 km as int: the factor 1000 is an integer, so 3000 m; 1 cm needs the factor 1/100, which int cannot hold
+        Assert.Equal(new Rational(3000), new Length<int>(3, LengthUnit.Kilometer).ToQuantity().SIValue);
+        Assert.Throws<ArgumentException>(() => new Length<int>(1, LengthUnit.Centimeter).ToQuantity());
+
+        // 7 m as int is 7; 2.5 m is not an integer and is rejected; 300 m does not fit into a byte
+        Assert.Equal(7, Quantity<int>.From(Quantity.FromSI(new Rational(7), Dimensions.LengthDimension)).Value);
+        Assert.Throws<ArgumentException>(() => Quantity<int>.From(Quantity.FromSI(new Rational(5, 2), Dimensions.LengthDimension)));
+        Assert.Throws<OverflowException>(() => Quantity<byte>.From(Quantity.FromSI(new Rational(300), Dimensions.LengthDimension)));
+    }
+
+    [Fact]
+    public void UnknownNumberType_SaysSoInsteadOfReflecting()
+    {
+        var q = new Quantity<System.Numerics.Complex>(System.Numerics.Complex.One, null);
+        Assert.Throws<NotSupportedException>(() => q.ToQuantity());
+    }
 }

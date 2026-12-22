@@ -38,6 +38,60 @@ public sealed class TransferMatrix
         return r;
     }
 
+    /// <summary>
+    /// The singular values $\sigma_1 \ge \dots \ge \sigma_{\min(p,m)}$ of $G(j\omega)$, the gains of the model in its strongest and weakest
+    /// directions. Computed in doubles: $G(j\omega)$ is embedded as the real $2p \times 2m$ matrix $\begin{bmatrix} \operatorname{Re} G &amp; -\operatorname{Im} G \\ \operatorname{Im} G &amp; \operatorname{Re} G \end{bmatrix}$,
+    /// whose singular values are those of $G$ each listed twice; one-sided Jacobi rotations give them.
+    /// </summary>
+    /// <param name="omega">The angular frequency, finite and non-negative; at most 16 inputs and 16 outputs.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The frequency is negative or not finite.</exception>
+    /// <exception cref="NotSupportedException">An entry has a pole at this frequency or the matrix is larger than 16 by 16.</exception>
+    public double[] SingularValuesAt(double omega)
+    {
+        if (!double.IsFinite(omega) || omega < 0) throw new ArgumentOutOfRangeException(nameof(omega), "The angular frequency must be finite and non-negative.");
+        if (Rows > DMat.Limit || Columns > DMat.Limit) throw new NotSupportedException($"At most {DMat.Limit} outputs and inputs are supported.");
+        int p = Rows, m = Columns;
+        var embedded = new double[2 * p, 2 * m];
+        for (int i = 0; i < p; i++)
+            for (int j = 0; j < m; j++)
+            {
+                var g = _g[i, j].ResponseAt(omega);
+                if (double.IsNaN(g.Real) || double.IsInfinity(g.Real) || double.IsNaN(g.Imaginary) || double.IsInfinity(g.Imaginary))
+                    throw new NotSupportedException($"Entry ({i}, {j}) has a pole at omega = {omega}.");
+                embedded[i, j] = g.Real;
+                embedded[i, j + m] = -g.Imaginary;
+                embedded[i + p, j] = g.Imaginary;
+                embedded[i + p, j + m] = g.Real;
+            }
+        var doubled = DMat.SingularValues(embedded);
+        return Enumerable.Range(0, Math.Min(p, m)).Select(k => doubled[2 * k]).ToArray();
+    }
+
+    /// <summary>
+    /// The largest and smallest singular values of $G(j\omega)$ at <paramref name="points"/> logarithmically spaced frequencies in
+    /// [<paramref name="from"/>, <paramref name="to"/>]. The maximum over the grid approximates the $\mathcal{H}_\infty$ norm from below.
+    /// </summary>
+    /// <param name="from">First frequency, $&gt; 0$.</param>
+    /// <param name="to">Last frequency, $&gt;$ <paramref name="from"/>.</param>
+    /// <param name="points">Number of samples, 2 to 10000.</param>
+    public SingularValueData SingularValueResponse(double from, double to, int points)
+    {
+        if (!(from > 0) || !double.IsFinite(from) || !(to > from) || !double.IsFinite(to))
+            throw new ArgumentOutOfRangeException(nameof(from), "The frequencies must satisfy 0 < from < to.");
+        if (points < 2 || points > 10_000) throw new ArgumentOutOfRangeException(nameof(points), "The number of points must be between 2 and 10000.");
+        var omega = new double[points];
+        var max = new double[points];
+        var min = new double[points];
+        for (int k = 0; k < points; k++)
+        {
+            omega[k] = from * Math.Pow(to / from, k / (double)(points - 1));
+            var sv = SingularValuesAt(omega[k]);
+            max[k] = sv[0];
+            min[k] = sv[^1];
+        }
+        return new SingularValueData(omega, max, min);
+    }
+
     /// <inheritdoc />
     public override string ToString()
         => string.Join("; ", Enumerable.Range(0, Rows).Select(i => string.Join(", ", Enumerable.Range(0, Columns).Select(j => _g[i, j].ToString()))));

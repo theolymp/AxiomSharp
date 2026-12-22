@@ -1,0 +1,136 @@
+namespace AxiomSharp.SignalProcessing;
+
+/// <summary>The result of an adaptive run: final weights and, per sample, the filter output and the error $e = d - y$.</summary>
+public sealed record AdaptiveResult(double[] Weights, double[] Output, double[] Error);
+
+/// <summary>
+/// Least-mean-squares (LMS) and normalised LMS adaptive FIR filters (floating point), trained sample by sample on a desired signal.
+/// </summary>
+/// <remarks>
+/// With regressor $u[n] = (x[n], x[n-1], \dots, x[n-M+1])$ (zeros before the start), output $y[n] = w^T u[n]$ and error $e[n] = d[n] - y[n]$:
+/// LMS updates $w \leftarrow w + \mu\,e[n]\,u[n]$; NLMS updates $w \leftarrow w + \mu\,e[n]\,u[n] / (\varepsilon + \lVert u[n]\rVert^2)$.
+/// For a single tap and a regressor with $u^2 = 1$ the LMS error contracts as $e \to (1 - \mu)e$ per step, and NLMS with $\varepsilon = 0$ is the same
+/// recursion. Convergence needs a small step: LMS is stable for $0 &lt; \mu &lt; 2/(M\,\sigma_x^2)$, NLMS for $0 &lt; \mu &lt; 2$.
+/// </remarks>
+public static class AdaptiveFilter
+{
+    /// <summary>The largest number of taps accepted.</summary>
+    public const int MaxTaps = 512;
+
+    // bound on samples times taps (work per call)
+    private const long MaxWork = 1L << 24;
+
+    /// <summary>The least-mean-squares filter with step size $\mu \in (0, 2)$.</summary>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or the work exceeds the limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to 512 or a step size outside (0, 2).</exception>
+    /// <exception cref="InvalidOperationException">The iteration diverged (the error became infinite or undefined); a step above the stability bound does this.</exception>
+    public static AdaptiveResult Lms(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double stepSize)
+    {
+        CheckArguments(input, desired, taps, stepSize);
+        return Run(input, desired, taps, stepSize, normalised: false, regularization: 0);
+    }
+
+    /// <summary>
+    /// The normalised LMS filter with step size $\mu \in (0, 2)$ and regularisation $\varepsilon \ge 0$ added to the regressor energy.
+    /// </summary>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or the work exceeds the limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to 512, a step size outside (0, 2), or a negative regularisation.</exception>
+    /// <exception cref="InvalidOperationException">The iteration diverged (the error became infinite or undefined); a step above the stability bound does this.</exception>
+    public static AdaptiveResult Nlms(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double stepSize, double regularization = 1e-12)
+    {
+        CheckArguments(input, desired, taps, stepSize);
+        if (!(regularization >= 0 && double.IsFinite(regularization))) throw new ArgumentOutOfRangeException(nameof(regularization), regularization, "The regularisation must be finite and not negative.");
+        return Run(input, desired, taps, stepSize, normalised: true, regularization);
+    }
+
+    /// <summary>The largest number of taps of <see cref="Rls"/> (the cost per sample is quadratic in the taps).</summary>
+    public const int MaxRlsTaps = 64;
+
+    /// <summary>
+    /// Recursive least squares: the exact least-squares solution of the weighted problem $\sum_n \lambda^{N-n} e[n]^2$, updated per sample.
+    /// With $P_0 = I/\delta$, the gain is $k = P u/(\lambda + u^{\mathsf T} P u)$, the error $e = d - w^{\mathsf T} u$ with the old weights,
+    /// $w \leftarrow w + k\,e$ and $P \leftarrow (P - k\,(Pu)^{\mathsf T})/\lambda$. The forgetting factor $\lambda \in (0, 1]$ weights recent samples;
+    /// $\delta > 0$ regularises the start.
+    /// </summary>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or the work exceeds the limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to <see cref="MaxRlsTaps"/>, a forgetting factor outside (0, 1], or a non-positive regularisation.</exception>
+    /// <exception cref="InvalidOperationException">The iteration diverged (the error became infinite or undefined).</exception>
+    public static AdaptiveResult Rls(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double forgetting = 1.0, double delta = 1.0)
+    {
+        if (input.Length != desired.Length) throw new ArgumentException("The input and the desired signal must have the same length.", nameof(desired));
+        if (input.Length == 0) throw new ArgumentException("The signals must not be empty.", nameof(input));
+        if (taps < 1 || taps > MaxRlsTaps) throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxRlsTaps}.");
+        if (!(forgetting > 0 && forgetting <= 1)) throw new ArgumentOutOfRangeException(nameof(forgetting), forgetting, "The forgetting factor must be in (0, 1].");
+        if (!(delta > 0 && double.IsFinite(delta))) throw new ArgumentOutOfRangeException(nameof(delta), delta, "The regularisation must be finite and positive.");
+        if ((long)input.Length * taps * taps > MaxWork) throw new ArgumentException($"The work (samples times taps squared) is limited to {MaxWork}.", nameof(input));
+        var w = new double[taps];
+        var u = new double[taps];
+        var pu = new double[taps];
+        var p = new double[taps, taps];
+        for (int i = 0; i < taps; i++) p[i, i] = 1 / delta;
+        var y = new double[input.Length];
+        var e = new double[input.Length];
+        for (int n = 0; n < input.Length; n++)
+        {
+            Array.Copy(u, 0, u, 1, taps - 1);
+            u[0] = input[n];
+            double output = 0, quadratic = 0;
+            for (int i = 0; i < taps; i++)
+            {
+                double sum = 0;
+                for (int j = 0; j < taps; j++) sum += p[i, j] * u[j];
+                pu[i] = sum;
+                output += w[i] * u[i];
+                quadratic += u[i] * sum;
+            }
+            double error = desired[n] - output;
+            if (!double.IsFinite(error)) throw new InvalidOperationException($"The adaptive iteration diverged at sample {n}.");
+            y[n] = output;
+            e[n] = error;
+            double denominator = forgetting + quadratic;
+            for (int i = 0; i < taps; i++)
+            {
+                double gain = pu[i] / denominator;
+                w[i] += gain * error;
+                for (int j = 0; j < taps; j++) p[i, j] = (p[i, j] - gain * pu[j]) / forgetting;
+            }
+        }
+        return new AdaptiveResult(w, y, e);
+    }
+
+    private static AdaptiveResult Run(ReadOnlySpan<double> x, ReadOnlySpan<double> d, int taps, double mu, bool normalised, double regularization)
+    {
+        var w = new double[taps];
+        var u = new double[taps];
+        var y = new double[x.Length];
+        var e = new double[x.Length];
+        for (int n = 0; n < x.Length; n++)
+        {
+            // shift the delay line: u[i] = x[n - i]
+            Array.Copy(u, 0, u, 1, taps - 1);
+            u[0] = x[n];
+            double output = 0, energy = 0;
+            for (int i = 0; i < taps; i++)
+            {
+                output += w[i] * u[i];
+                energy += u[i] * u[i];
+            }
+            double error = d[n] - output;
+            if (!double.IsFinite(error)) throw new InvalidOperationException($"The adaptive iteration diverged at sample {n}; reduce the step size.");
+            y[n] = output;
+            e[n] = error;
+            double gain = normalised ? mu / (regularization + energy) : mu;
+            for (int i = 0; i < taps; i++) w[i] += gain * error * u[i];
+        }
+        return new AdaptiveResult(w, y, e);
+    }
+
+    private static void CheckArguments(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double stepSize)
+    {
+        if (input.Length != desired.Length) throw new ArgumentException("The input and the desired signal must have the same length.", nameof(desired));
+        if (input.Length == 0) throw new ArgumentException("The signals must not be empty.", nameof(input));
+        if (taps < 1 || taps > MaxTaps) throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxTaps}.");
+        if (!(stepSize > 0 && stepSize < 2)) throw new ArgumentOutOfRangeException(nameof(stepSize), stepSize, "The step size must be in (0, 2).");
+        if ((long)input.Length * taps > MaxWork) throw new ArgumentException($"The signal length times the number of taps is limited to {MaxWork}.", nameof(input));
+    }
+}

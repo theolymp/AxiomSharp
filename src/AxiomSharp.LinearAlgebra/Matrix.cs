@@ -816,6 +816,10 @@ public record Vector : Expression, IEnumerable<Expression>
     /// <summary>A six-dimensional vector from a tuple: <c>Vector v = (1, 2, 3, 4, 5, 6);</c></summary>
     public static implicit operator Vector((Expression, Expression, Expression, Expression, Expression, Expression) t) => new(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6);
 
+    /// <summary>A seven-dimensional vector from a tuple: <c>Vector v = (1, 2, 3, 4, 5, 6, 7);</c></summary>
+    public static implicit operator Vector((Expression, Expression, Expression, Expression, Expression, Expression, Expression) t) =>
+        new(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7);
+
     /// <summary>Deconstructs a 2-vector: <c>var (x, y) = v;</c></summary>
     public void Deconstruct(out Expression x, out Expression y)
     {

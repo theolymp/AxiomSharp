@@ -4,8 +4,10 @@
 **convolution and correlation**, **moving averages and differences**, the bridge to the **z-transform**, **digital filters** with exact
 difference-equation evaluation, impulse and step responses, poles and zeros and the **Jury stability test**, and the exact squared magnitude as a
 rational function of $\cos\omega$. Designs that need irrational numbers are floating point and cross-checked by exact properties:
-**window functions**, **FIR design** by windowed sinc, **Butterworth** low-pass filters, the **discrete Fourier transform** (exact for up to eight points),
-the **FFT** and the **Hilbert transform**. Operations report worked steps (`Steps.Capture`).
+**window functions**, **FIR design** by windowed sinc, **Butterworth** and **Chebyshev** (types I and II) low- and high-pass filters, the **discrete Fourier transform**
+(exact for up to 24 points), the **FFT**, the **Hilbert transform**, **multirate** processing (exact, polyphase resampling), **power spectral density**
+estimates (periodogram and Welch), **orthogonal wavelets** (Haar and Daubechies-4, multi-level), the **biorthogonal CDF 5/3 wavelet** (exact lifting) and **LMS, NLMS and RLS adaptive filters**.
+Operations report worked steps (`Steps.Capture`).
 
 ```csharp
 using AxiomSharp.SignalProcessing;
@@ -100,11 +102,69 @@ For $N = 2$, $t = 1$ the filter is $\dfrac{1 + 2w + w^2}{(2+\sqrt2) + (2-\sqrt2)
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Design)]
 
+## Chebyshev filters
+
+`ChebyshevI` has the analog squared magnitude $1/(1 + \varepsilon^2 T_N^2(\Omega/t))$ with $\varepsilon = \sqrt{10^{R_p/10} - 1}$ for a passband ripple of $R_p$ dB
+and Chebyshev polynomials $T_N$. Its gain at the cutoff is exactly $10^{-R_p/20}$; the passband oscillates between that level and the DC gain,
+which is $1$ for odd orders and $10^{-R_p/20}$ for even orders. `ChebyshevII` has the stopband ripple $\delta = 10^{-A_s/20}$ with
+$\varepsilon = \delta/\sqrt{1 - \delta^2}$ and is maximally flat in the passband: its gain at the stopband edge is exactly $\delta$ and its DC gain is $1$.
+
+Both use the bilinear transform of Butterworth with the pre-warped edge $t = \tan(\omega/2)$ (a rational number), so `ChebyshevI.LowPass(N, Rp, t)`,
+`ChebyshevI.HighPass`, `ChebyshevII.LowPass(N, As, t)` and `ChebyshevII.HighPass` have the same shape as `Butterworth.LowPass`; `...At(N, ..., f)` takes the
+frequency in cycles per sample. The high-pass is the low-pass prototype under $s \mapsto t/s$. Orders are 1 to 8; the ripple is at most 10 dB and the
+stopband attenuation at most 100 dB. The poles are real algebraic numbers, so the coefficients are rounded to rationals (accuracy about $10^{-14}$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Chebyshev)]
+
+**Band-pass and band-stop** designs follow the same route: `Butterworth.BandPassAt(N, f1, f2)` and `Butterworth.BandStopAt(N, f1, f2)` (order 1 to 8) and `ChebyshevI.BandPassAt(N, Rp, f1, f2)` and `ChebyshevI.BandStopAt(N, Rp, f1, f2)` take the edges $0 < f_1 < f_2 < 0.5$ in cycles per sample. The prototype poles are transformed analogly ($s^2 - Bp\,s + \Omega_0^2 = 0$ for the band-pass, $s^2 - (B/p)\,s + \Omega_0^2 = 0$ for the band-stop, with $\Omega = \tan(\pi f)$, $B = \Omega_2 - \Omega_1$, $\Omega_0^2 = \Omega_1\Omega_2$) and then mapped bilinearly. The result has order $2N$. For Butterworth the $-3$ dB points lie exactly at $f_1$ and $f_2$; the band-pass has unit gain at the centre frequency, the band-stop unit gain at DC and at Nyquist (for Chebyshev I the prototype's DC value sets the gain). The coefficients are rounded to rationals as for the low-pass designs.
+
+## Multirate processing
+
+`Multirate` changes the sampling rate of an exact `Sequence`: `Downsample(x, M)` keeps $x[Mk]$, `Upsample(x, L)` inserts zeros, and `Decimate` and `Interpolate`
+filter with an anti-alias or anti-image filter first (default: the moving average of the factor, which holds a constant input; interpolation multiplies by $L$).
+`Resample(x, L, M, h)` changes the rate by $L/M$ with the FIR taps $h$ in polyphase form: $y[m] = L\sum_j h[j]\,x_{\mathrm{up}}[Mm - j]$, where $x_{\mathrm{up}}$ is the
+zero-stuffed input, so only the nonzero products are summed. The output is not delay compensated.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Multirate)]
+
+## Spectral estimation
+
+`SpectralEstimation.Periodogram(x, fs, window)` returns the one-sided density $P_k = \frac{2}{f_s U}\lvert\sum_n w_n x_n e^{-2\pi jkn/N}\rvert^2$ for
+$0 < k < N/2$ with $U = \sum_n w_n^2$ (the factor 2 folds the negative frequencies). Summed over the bins with the width $f_s/N$, it gives the mean square of $x$ for a rectangular window: a cosine
+of period 8 has $P_1 = 4$ at $f_s = 1$, because $|X_1| = 4$. `Welch(x, L, overlap, fs, window)` averages the periodograms of segments of length $L$
+(Hann window by default); without overlap, a signal of two identical periods of length $L$ gives the periodogram of one period.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Spectrum)]
+
+## Wavelets
+
+`Wavelets` implements the orthogonal transforms of `WaveletFamily.Haar` (the averages and differences with $1/\sqrt2$) and `WaveletFamily.Daubechies4`
+(low-pass $(1 + \sqrt3,\ 3 + \sqrt3,\ 3 - \sqrt3,\ 1 - \sqrt3)/(4\sqrt2)$) with periodic boundaries. One level is
+$a[k] = \sum_n h[n]\,x[(2k + n) \bmod N]$ and $d[k] = \sum_n g[n]\,x[(2k+n) \bmod N]$ with $g[n] = (-1)^n h[L - 1 - n]$; `Forward` and `Inverse` are one level,
+`Decompose(x, family, levels)` and `Reconstruct` the multi-level pair (the length must be divisible by $2^{\text{levels}}$). The transform preserves energy:
+$\sum_k a_k^2 + \sum_k d_k^2 = \sum_n x_n^2$. Daubechies-4 has two vanishing moments, so its details vanish on constants and linear ramps away from the wrap-around.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Wavelets)]
+
+`BiorthogonalWavelets.Cdf53Forward` and `Cdf53Inverse` give one level of the biorthogonal (5,3) lifting transform (the LeGall wavelet) over the rationals, with periodic boundaries. It is exact: the inverse reproduces the input, a constant has zero details, and a linear ramp has zero details away from the wrap-around. Its analysis high-pass has two vanishing moments, so a quadratic has a constant detail $-1$ there.
+
+## Adaptive filters
+
+`AdaptiveFilter.Lms(x, d, taps, mu)` and `Nlms(x, d, taps, mu, regularization)` train an FIR filter on the input $x$ towards the desired signal $d$:
+$y[n] = w^{\mathsf T}u[n]$, $e[n] = d[n] - y[n]$ and $w \leftarrow w + \mu\,e[n]\,u[n]$ (LMS) or $w \leftarrow w + \mu\,e[n]\,u[n]/(\varepsilon + \lVert u[n]\rVert^2)$ (NLMS),
+where $u[n]$ is the delay line of $x$. The result holds the final weights and the output and error sequences. With one tap and $u^2 = 1$ the LMS error
+contracts by $1 - \mu$ per sample, and NLMS with $\varepsilon = 0$ and $\mu = 1$ reaches the exact weight in one step. The step is not checked against the stability bound $2/(M\sigma_x^2)$ before the run (that bound is sufficient, not necessary); a run that diverges raises `InvalidOperationException` instead of returning infinities. The taps are limited to 512 and
+the work (samples times taps) to $2^{24}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Adaptive)]
+
+`AdaptiveFilter.Rls(x, d, taps, forgetting, delta)` is recursive least squares: the exact least-squares solution of the exponentially weighted problem, updated per sample with the inverse correlation matrix $P$ (starting at $I/\delta$). With forgetting factor $\lambda = 1$ and constant input 1 it gives the running mean $w_n = n/(n+1)$ for desired value 1. The cost per sample is quadratic in the taps (at most 64).
+
 ## Fourier transforms
 
-The discrete Fourier transform is $X[k] = \sum_{n=0}^{N-1} x[n]\,e^{-2\pi j kn/N}$. `Dft.Exact(x)` computes it for $N \le 8$ with the roots of unity as exact
+The discrete Fourier transform is $X[k] = \sum_{n=0}^{N-1} x[n]\,e^{-2\pi j kn/N}$. `Dft.Exact(x)` computes it for $N \le 24$ with the roots of unity as exact
 cyclotomic numbers (`Dft.InverseExact` inverts it); for $x = (1, 2, 3, 4)$ the result is $(10, -2+2j, -2, -2-2j)$, for $(1, 0, 0, 0)$ all ones, for $(1, 1, 1, 1)$ it is $(4, 0, 0, 0)$.
-`Dft.Transform` is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the iterative radix-2 FFT for lengths that are powers of two up to $2^{20}$.
+`Dft.Transform` is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the FFT: iterative radix-2 for lengths that are powers of two up to $2^{20}$, Bluestein's chirp method for any other length up to $2^{18}$ (`Fft.MaxArbitraryLength`).
 `Hilbert.AnalyticSignal` zeroes the negative frequencies of the spectrum and doubles the positive ones; its imaginary part is the Hilbert transform
 (`Hilbert.Transform`, $\cos \mapsto \sin$) and its magnitude the envelope (`Hilbert.Envelope`).
 
@@ -118,9 +178,12 @@ or the exact DFT is the reference the tests compare with.
 
 ## Limitations and known issues
 
-* **Not in this slice:** IIR design beyond Butterworth low-pass (Chebyshev, elliptic, high-pass and band-pass transformations), multirate processing, adaptive filters, spectral estimation
-  and wavelets are not available.
-* `Dft.Exact` is limited to $N \le 8$; the FFT needs a power-of-two length (test `FftChecksTheLength`), and so does the Hilbert transform.
+* **Not in this slice:** elliptic filters, Chebyshev II band designs, the exact (algebraic) coefficients of the Chebyshev and band designs, and wavelet families beyond
+  Haar, Daubechies-4 and CDF 5/3 (no other biorthogonal or packet transforms). Adaptive filters have no lattice or frequency-domain forms.
+* The multirate resampler is exact but quadratic in the output length times the taps (bounded to $2^{20}$ products per call); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
+* `Decimate` and `Interpolate` default to a moving average, which is a weak anti-alias filter for factors above 65 (the moving-average limit); pass an explicit `DigitalFilter` there.
+* Causal filters delay the output; no multirate function compensates the delay.
+* `Dft.Exact` is limited to $N \le 24$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
 * `Jury.Analyze` decides marginal versus unstable by the roots of the polynomial; a root within the numeric error bound of the unit circle that has no exact form counts as on the circle.
 * Butterworth poles are not given in exact algebraic form (the filter has rounded rational coefficients); the exact property is `Butterworth.MagnitudeSquared`.
 * Sequences are causal and start at $n = 0$; filters are causal ($a_0 \ne 0$). Exact IIR output grows in digit count with the length, so `ImpulseResponse(count)` is limited to 65536 samples.

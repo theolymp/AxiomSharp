@@ -304,6 +304,16 @@ value, so $x + y = 10$ gives the point $(10 - y,\ y)$.
 
 Domains, guards and their strengths are described in [Domains, guards and assumptions](domains.md#word-problems).
 
+## Options for production code
+
+`Problem.Solve(SolverOptions)` takes switches. `RecordSteps = false` skips building the worked steps (`Steps` is empty).
+The solutions, `Status`, `Method`, `Discarded`, `Requirements` and `Warnings` are the same as with the default options.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SolverOptionsExamples.cs#SolverOptions)]
+
+`RecordSteps` is the only switch so far. Skipping the result checks or a final simplification is not offered: each check
+in the solver either filters solutions, which must stay, or decides whether a value is exact, which changes the answer.
+
 ## Numerical solutions
 
 One equation with one unknown is solved by the [interval Newton method](../modules/core.md#certified-real-roots): it proves every root and, where possible,

@@ -63,6 +63,31 @@ public class GraphTests
     }
 
     [Fact]
+    public void Replacing_an_edge_keeps_the_degrees_and_index_consistent()
+    {
+        // Simple graph: a second AddEdge between the same endpoints replaces the first one. The in-degree of 3 stays 2
+        // (edges 1->3 and 2->3), the out-degree of 1 stays 1, and the replaced weight is the new one.
+        var directed = new Graph<int>(isDirected: true);
+        directed.AddEdge(1, 3, 5);
+        directed.AddEdge(2, 3);
+        directed.AddEdge(1, 3, 7);
+        Assert.Equal(2, directed.GetInDegree(3));
+        Assert.Equal(1, directed.GetOutDegree(1));
+        Assert.Equal(7, directed.GetEdges(1).Single(e => e.Target == 3).Weight.ToDouble());
+        Assert.True(directed.RemoveEdge(1, 3));
+        Assert.Equal(1, directed.GetInDegree(3));
+        Assert.False(directed.HasEdge(1, 3));
+
+        // Undirected: the replacement covers both stored directions, so the neighbour set has one entry per pair
+        var undirected = new Graph<int>(isDirected: false);
+        undirected.AddEdge(1, 2, 1);
+        undirected.AddEdge(2, 1, 4);
+        Assert.Equal(1, undirected.GetDegree(1));
+        Assert.True(undirected.HasEdge(1, 2) && undirected.HasEdge(2, 1));
+        Assert.Equal(4, undirected.GetEdges(1).Single().Weight.ToDouble());
+    }
+
+    [Fact]
     public void Graph_IsConnected()
     {
         var connected = new Graph<int>(isDirected: false);

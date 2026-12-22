@@ -9,6 +9,9 @@
     <EnablePackageValidation>false</EnablePackageValidation>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <!-- meta-package aggregating the Units-dependent libraries -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
 
   <!-- Roslyn analyzers, code fixes and source generators ship inside the package; consumers get them automatically. -->

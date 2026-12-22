@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.GraphTheory;
@@ -130,32 +131,40 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     {
         Rational w = weight ?? Rational.One;
 
-        AddVertex(source);
-        AddVertex(target);
+        var outgoing = GetOrAddAdjacency(source);
+        var incoming = GetOrAddAdjacency(target);
 
-        // Simple graph: replace an existing edge between the same endpoints
+        // Simple graph: an existing edge between the same endpoints is replaced. Its in-degree contribution
+        // stays, so only a new directed edge increments the in-degree counter.
         if (_edgeIndex.Remove((source, target), out var old))
         {
-            _adjacencyList[source].Remove(old);
-            if (_isDirected) _inDegree[target]--;
+            outgoing.Remove(old);
+            if (!_isDirected && _edgeIndex.Remove((target, source), out var oldBack))
+            {
+                incoming.Remove(oldBack);
+            }
         }
-        if (!_isDirected && _edgeIndex.Remove((target, source), out var oldBack))
-            _adjacencyList[target].Remove(oldBack);
-
-        var edge = new Edge<TVertex>(source, target, w);
-        _adjacencyList[source].Add(edge);
-        _edgeIndex[(source, target)] = edge;
-
-        if (_isDirected)
+        else if (_isDirected)
         {
             _inDegree[target] = _inDegree.GetValueOrDefault(target) + 1;
         }
-        else
+
+        var edge = new Edge<TVertex>(source, target, w);
+        outgoing.Add(edge);
+        _edgeIndex[(source, target)] = edge;
+
+        if (!_isDirected)
         {
             var reverseEdge = edge.Reverse();
-            _adjacencyList[target].Add(reverseEdge);
+            incoming.Add(reverseEdge);
             _edgeIndex[(target, source)] = reverseEdge;
         }
+    }
+
+    private HashSet<Edge<TVertex>> GetOrAddAdjacency(TVertex vertex)
+    {
+        ref var set = ref CollectionsMarshal.GetValueRefOrAddDefault(_adjacencyList, vertex, out _);
+        return set ??= new HashSet<Edge<TVertex>>();
     }
 
     /// <summary>

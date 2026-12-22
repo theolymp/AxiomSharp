@@ -239,6 +239,9 @@ of the steps), not `BigInteger` arithmetic.
   `Steps.Record` scope is active. Only inside such a scope is the text built.
 * **Discard what you do not need.** Inside a recording, `Steps.Suppress()` pauses it for a helper whose inner steps would only
   clutter the derivation; the helper then also skips building them. Prefer it to `Steps.Record()` when the recorded steps are never read.
+* **Solve without steps in production.** `Problem.Solve(new SolverOptions { RecordSteps = false })` returns the same solutions
+  and status without building the worked steps. Measured with `quick Solver` (net10.0, minimum of 25 runs): quadratic 0.067 to
+  0.050 ms, cubic 0.132 to 0.104 ms, sum and product system 0.244 to 0.172 ms; allocations drop by 2 to 21 percent.
 * **Compile repeated evaluations.** `Compile(x, y)` turns an expression into a delegate once; calling `Evaluate` on the tree in a
   loop walks it every time.
 * **Variable tests do not build sets.** `ContainsVariable(name)` and `DependsOn(name)` stop at the first match, whereas
@@ -247,6 +250,24 @@ of the steps), not `BigInteger` arithmetic.
   `Dictionary` or `HashSet` and repeated `Simplify()` calls on the same node do not re-hash it.
 * **Parallel helpers report failures.** The methods of `ParallelExpressionProcessor` process all items and then throw one
   `AggregateException` with the failures instead of printing them to the console.
+
+## Trimming and NativeAOT
+
+The library projects under `src/` set `IsAotCompatible` and `IsTrimmable`, so the trim and AOT analyzers check every build.
+Only the meta-package (`AxiomSharp`), `AxiomSharp.Analyzers` and `AxiomSharp.Generators` opt out, because they are packaging
+and Roslyn components rather than runtime libraries.
+
+`Quantity<T>` (in `AxiomSharp.Units`) converts between `T` and `Rational` with type tests on the built-in number types
+(`double`, `float`, `decimal`, `Half`, the integer types, `Int128`, `UInt128`, `BigInteger`, `Rational`, `Real`) instead of
+reflection on `INumber<T>`, so `Units`, `Calculus` and `Physics` are trimmable and NativeAOT-compatible too. Other
+`INumber<T>` implementations convert integer values only, by reflection when the runtime allows dynamic code.
+
+The other libraries have no trim or AOT warnings. A probe app that publishes with `PublishAot` and uses `Core`, `NumericalAnalysis` and `GraphTheory` builds without warnings
+and runs (measured before `Units` was made AOT-compatible; the trim analyzers check `Units` on every build).
+
+Measured and rejected: `Op.Apply` in `ParabolicEquations` with `TensorPrimitives.Multiply` and `MultiplyAdd` took 33.1 ms against
+30.4 ms for the loop (`ParabolicBenchmarks.Linear`, 400 cells, 200 steps, net10.0, minimum of 25 runs). The solve time is spent elsewhere,
+so the loop stays.
 
 ## Guidelines
 

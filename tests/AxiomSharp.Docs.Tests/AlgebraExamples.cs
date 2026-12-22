@@ -263,6 +263,28 @@ public class AlgebraExamples
     }
 
     [Fact]
+    public void PullbackInSet()
+    {
+        #region PullbackInSet
+        var x = new SetObject("X", "integers", typeof(int));
+        var a = new SetObject("A", "integers", typeof(int));
+        var b = new SetObject("B", "integers", typeof(int));
+        var pb = new SetObject("P", "pairs", typeof(object));
+        var p1 = new SetMorphism("p1", pb, a, pair => ((ValueTuple<object, object>)pair).Item1);
+        var p2 = new SetMorphism("p2", pb, b, pair => ((ValueTuple<object, object>)pair).Item2);
+        var pullback = new Pullback<SetObject, SetMorphism>(pb, a, b, p1, p2,
+            (v, h1, h2) => new SetMorphism($"<{h1.Id}, {h2.Id}>", v, pb, n => (h1.Function(n), h2.Function(n))));
+
+        var h1 = new SetMorphism("h1", x, a, n => (int)n);       // x
+        var h2 = new SetMorphism("h2", x, b, n => (int)n + 3);   // x + 3, same residue mod 3 as x
+        var u = pullback.UniversalMorphism(x, [h1, h2]);
+        object pair = u.Function(4);                             // (4, 7)
+        #endregion
+
+        Assert.Equal(((object)4, (object)7), pair);
+    }
+
+    [Fact]
     public void SchreierSims()
     {
         #region SchreierSims

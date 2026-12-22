@@ -698,10 +698,14 @@ Dimension $\mathrm{L^{3}\,T^{-1}}$, base unit m³/s.
 
 ## Limitations and known issues
 
-No open limitations: the conversion factors are exact (see above), dimension exponents are exact rationals, and angle
-units and affine temperature scales are part of the catalogue. Design facts: a unit factor other than a power of $\pi$
+The conversion factors are exact (see above), dimension exponents are exact rationals, and angle units and affine
+temperature scales are part of the catalogue. Design facts: a unit factor other than a power of $\pi$
 must be rational (so $\mathrm{km}^{1/2}$ is rejected as a unit, while `Quantity.Root` handles it in SI units), and only
 conversions that change the power of $\pi$ are rounded to `Digits` digits.
+
+`Quantity<T>` converts to and from `Rational` for the built-in number types (`double`, `float`, `decimal`, `Half`, the integer
+types, `Int128`, `UInt128`, `BigInteger`, `Rational`, `Rational<int|long|BigInteger>`, `Real`). Other `INumber<T>` implementations
+convert integer values only (through reflection, so not under NativeAOT) and throw `NotSupportedException` otherwise.
 
 ## See also
 

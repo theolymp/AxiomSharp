@@ -50,4 +50,13 @@ public class IntegerMatrixTests
         // components are kept in order, so the last one is the sixth entry
         Assert.Equal(new Rational(6), six[5].Evaluate(new Dictionary<string, Rational>()));
     }
+
+    [Fact]
+    public void TupleConversionsReachSevenComponents()
+    {
+        // (1, ..., 7): seven components, the last one is 7
+        Vector seven = (1, 2, 3, 4, 5, 6, 7);
+        Assert.Equal(7, seven.Dimension);
+        Assert.Equal(new Rational(7), seven[6].Evaluate(new Dictionary<string, Rational>()));
+    }
 }

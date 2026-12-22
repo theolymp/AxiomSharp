@@ -7,6 +7,60 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.6] - 2026-12-22
+
+### Added
+
+- `AxiomSharp.SignalProcessing`: `BiorthogonalWavelets.Cdf53Forward` and `Cdf53Inverse` (one level of the biorthogonal CDF 5/3 lifting transform,
+  exact over the rationals, periodic boundaries); `AdaptiveFilter.Rls` (recursive least squares, at most 64 taps); `Butterworth.BandPassAt`,
+  `Butterworth.BandStopAt`, `ChebyshevI.BandPassAt` and `ChebyshevI.BandStopAt` (order $2N$ band designs from the low-pass prototype).
+- `ConstrainedOptimization.IsSecondOrderSufficient`: exact test of the second-order sufficient condition (positive definite reduced Lagrangian Hessian
+  on the tangent space) at a point of the equality-constrained problem.
+- `ProvePrime` also proves primality from a factored part of $n + 1$ (Morrison's Lucas-sequence theorem, method
+  `PrimalityProofMethod.Morrison`, parameters in the new `PrimalityCertificate.Lucas`). `Verify()` checks all Lucas
+  conditions and rejects a Morrison certificate without them; the $n - 1$ method is still tried first.
+- `Vector` accepts seven-component tuples (`Vector v = (1, 2, 3, 4, 5, 6, 7);`).
+- `Dft.Exact` and `Dft.InverseExact` accept lengths up to 24 (was 8): roots of unity of any order are cyclotomic numbers.
+- `BarrierMethod` accepts a start point that is not strictly feasible: a phase I finds the interior point (or throws
+  `ArgumentException` when the inequalities have none).
+- `Fft` accepts any length up to $2^{18}$ (Bluestein's method; `Fft.MaxArbitraryLength`). `Hilbert.AnalyticSignal` and the periodogram
+  and Welch estimators of `SpectralEstimation` therefore accept any length as well.
+- `AxiomSharp.SignalProcessing`: `ChebyshevI` and `ChebyshevII` low- and high-pass designs (bilinear transform, ripple and stopband attenuation in dB,
+  order up to 8, consistent with `Butterworth`), `Multirate` (exact downsampling, upsampling, decimation, interpolation and polyphase rational
+  resampling), `SpectralEstimation` (periodogram and Welch power spectral density with the FFT), `Wavelets` (orthogonal Haar and Daubechies-4 transform
+  with inverse and multi-level decomposition, periodic boundaries) and `AdaptiveFilter` (LMS and normalised LMS).
+- `SolverOptions` with `RecordSteps`, and `Problem.Solve(SolverOptions)`: `RecordSteps = false` skips the worked steps in the unified
+  solver; solutions, status and discarded points are unchanged. Measured 20 to 30 percent less time on small problems.
+- `AxiomSharp.Control`: `StateSpace.PlacePoles` places the poles of a model with several inputs exactly, by a reduction to one input (the closed-loop
+  polynomial is verified); `StateSpace.ZeroOrderHoldSymbolic` gives the exact zero-order hold of a model whose $A$ is diagonalisable over the rationals,
+  with symbolic exponentials (`SymbolicZeroOrderHold`); `TransferMatrix.SingularValuesAt` and `SingularValueResponse` give the singular values of
+  $G(j\omega)$ over frequency (`SingularValueData`); `DiscreteTransferFunction.FrequencyResponseAt` evaluates $G(e^{j\omega T_s})$.
+- `AxiomSharp.AlgebraicStructures.CategoryTheory`: `Pullback` (fibre product, pairing delegate) and `Equalizer` (factorization delegate) implement `ILimit`.
+- `Calculus`: integrals $\int e^{rx}(A + B\sqrt{q})\,dx$ with rational $r \ne 0$, $A, B \in \mathbb{Q}(x)$ and linear $q$ are decided
+  (`RischIntegration`, the verdict is `NotElementary` for $\int\sqrt x\,e^x\,dx$ and $\int\frac{e^x}{\sqrt{x+1}}\,dx$, which were `Undecided`);
+  elementary results are checked by differentiation as before.
+
+### Changed
+
+- `AdaptiveFilter.Lms` and `Nlms` throw `InvalidOperationException` when the iteration diverges (the error becomes infinite) instead of returning infinite weights.
+- `Half` is documented as a supported type of the generic `Cholesky`, `Svd` and `ConditionNumber` (it satisfies `IFloatingPointIeee754<T>`); the docs said `double`/`float` only.
+- `StateSpace.PlaceObserver` accepts several outputs, through the same reduction applied to the dual model.
+- `AxiomSharp.Units`, `AxiomSharp.Calculus` and `AxiomSharp.Physics` are marked `IsAotCompatible` and `IsTrimmable`.
+  `Quantity<T>` converts to and from `Rational` by type tests on the built-in number types (`double`, `float`, `decimal`,
+  `Half`, the integer types, `Int128`, `UInt128`, `BigInteger`, `Rational`, `Rational<int|long|BigInteger>`, `Real`) instead of reflection. Other `INumber<T>`
+  implementations convert integer values only, through reflection where dynamic code is available (not under NativeAOT).
+
+### Fixed
+
+- `InequalitySolver` no longer returns an empty solution for a polynomial whose two irrational roots lie closer than $10^{-45}$
+  (e.g. the roots $10^{50}$ and $\sqrt{10^{100}+1}$): `RealOrder` orders such endpoints through `Real`.
+- Typed quantities of integer number types (for example `Length<int>`) convert every unit whose factor the type can hold; a unit
+  whose factor is fractional (such as centimeter) throws `ArgumentException` only when it is used, instead of on any conversion.
+- The XML documentation of `Lqr.Discrete` lists all parameters and states the iteration cap correctly.
+- `Graph.AddEdge` is faster again after the edge index and in-degree counter were added: 20k undirected edges take 2.9 ms
+  (was 4.5 ms; 3.6 ms before the index), and `HasEdge` and `GetInDegree` keep their O(1) cost.
+- `JavaScriptTranslator.StringLiteral` uses source-generated JSON metadata instead of reflection; the output is unchanged.
+
 ## [0.1.0-alpha.5] - 2026-12-22
 
 ### Added
@@ -104,7 +158,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.5...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.6...HEAD
+[0.1.0-alpha.6]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
 [0.1.0-alpha.5]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/theolymp/AxiomSharp/releases/tag/v0.1.0-alpha.3

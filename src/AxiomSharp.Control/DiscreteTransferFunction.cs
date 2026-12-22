@@ -74,6 +74,30 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     /// <summary>The value $H(z_0)$ at a rational point that is not a pole.</summary>
     public Rational Evaluate(Rational z0) => _g.Evaluate(z0);
 
+    /// <summary>
+    /// The discrete frequency response $G(e^{j\omega T_s})$ at angular frequency $\omega$ (rad per time unit, $0 \le \omega$); it is periodic
+    /// with period $2\pi/T_s$, and $\omega T_s = \pi$ is the Nyquist frequency.
+    /// </summary>
+    /// <param name="omega">The angular frequency, finite and non-negative.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The frequency is negative or not finite.</exception>
+    /// <exception cref="NotSupportedException">A pole lies on the unit circle at this frequency.</exception>
+    public System.Numerics.Complex FrequencyResponseAt(double omega)
+    {
+        if (!double.IsFinite(omega) || omega < 0) throw new ArgumentOutOfRangeException(nameof(omega), "The angular frequency must be finite and non-negative.");
+        double theta = omega * SampleTime.ToDouble();
+        var z = new System.Numerics.Complex(Math.Cos(theta), Math.Sin(theta));
+        var den = ComplexHorner(Denominator, z);
+        if (den.Magnitude < 1e-12) throw new NotSupportedException("A pole lies on the unit circle at this frequency.");
+        return ComplexHorner(Numerator, z) / den;
+    }
+
+    private static System.Numerics.Complex ComplexHorner(Polynomial<Rational> p, System.Numerics.Complex x)
+    {
+        var y = System.Numerics.Complex.Zero;
+        for (int k = p.Degree; k >= 0; k--) y = y * x + p[k].ToDouble();
+        return y;
+    }
+
     /// <summary>The Jury test of the denominator, with the conditions checked.</summary>
     public JuryResult Jury() => SignalProcessing.Jury.Analyze(Denominator);
 

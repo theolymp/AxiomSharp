@@ -5,6 +5,9 @@
     <PackageTags>$(PackageTags);calculus;differentiation;integration;ode;taylor-series;laplace</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- UnitCalculus and IntegralApplications use Quantity<T> -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
   <ItemGroup>

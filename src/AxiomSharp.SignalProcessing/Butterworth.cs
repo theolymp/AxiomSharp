@@ -88,4 +88,33 @@ public static class Butterworth
         if (!(cutoff > 0 && cutoff < 0.5)) throw new ArgumentOutOfRangeException(nameof(cutoff), cutoff, "The cutoff must be in (0, 0.5) cycles per sample.");
         return LowPass(order, Rational.FromDouble(Math.Tan(Math.PI * cutoff), 1e-12));
     }
+
+
+    /// <summary>
+    /// The band-pass of the given order (1 to 8) between the -3 dB edges $f_1 &lt; f_2$ (cycles per sample, $0 &lt; f_1 &lt; f_2 &lt; 0.5$),
+    /// with unit gain at the centre frequency. The result has order $2N$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order is outside 1 to 8, or the edges are not $0 &lt; f_1 &lt; f_2 &lt; 0.5$.</exception>
+    public static DigitalFilter BandPassAt(int order, double lower, double upper)
+    {
+        Check(order);
+        BandDesign.CheckEdges(lower, upper);
+        return BandDesign.Design(Prototype(order), lower, upper, stop: false, target: 1);
+    }
+
+    /// <summary>
+    /// The band-stop of the given order (1 to 8) between the -3 dB edges $f_1 &lt; f_2$ (cycles per sample), with unit gain at DC and at Nyquist.
+    /// The result has order $2N$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order is outside 1 to 8, or the edges are not $0 &lt; f_1 &lt; f_2 &lt; 0.5$.</exception>
+    public static DigitalFilter BandStopAt(int order, double lower, double upper)
+    {
+        Check(order);
+        BandDesign.CheckEdges(lower, upper);
+        return BandDesign.Design(Prototype(order), lower, upper, stop: true, target: 1);
+    }
+
+    // unit-cutoff analog Butterworth poles
+    private static Complex[] Prototype(int order) =>
+        Enumerable.Range(1, order).Select(k => Complex.FromPolarCoordinates(1, Math.PI * (2 * k + order - 1) / (2.0 * order))).ToArray();
 }

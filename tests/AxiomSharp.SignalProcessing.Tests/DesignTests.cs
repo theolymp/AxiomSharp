@@ -127,6 +127,9 @@ public class FourierTests
     [InlineData(3)]
     [InlineData(5)]
     [InlineData(8)]
+    [InlineData(10)]
+    [InlineData(12)]
+    [InlineData(24)]
     public void ExactDftAgreesWithTheNumericOne(int n)
     {
         var x = Enumerable.Range(1, n).Select(i => new Rational(i * i % 7 - 2)).ToArray();
@@ -134,6 +137,18 @@ public class FourierTests
         var numeric = Dft.Transform(x.Select(v => v.ToDouble()).ToArray());
         for (int k = 0; k < n; k++) Assert.True((exact[k].ToComplex() - numeric[k]).Magnitude < 1e-12);
         Assert.Equal(x, Dft.InverseExact(exact).Select(v => v.ToRational()));
+    }
+
+    [Fact]
+    public void ExactDftOfTwelvePoints()
+    {
+        // the impulse has the flat spectrum 1 and the constant 1 has X_0 = 12 with X_k = 0 otherwise (sum of all 12th roots of unity is 0)
+        var impulse = new Rational[12];
+        impulse[0] = 1;
+        Assert.All(Dft.Exact(impulse), c => Assert.Equal(CyclotomicNumber.One, c));
+        var ones = Dft.Exact(Enumerable.Repeat(Rational.One, 12).ToArray());
+        Assert.Equal(CyclotomicNumber.Of(new Rational(12)), ones[0]);
+        for (int k = 1; k < 12; k++) Assert.Equal(CyclotomicNumber.Zero, ones[k]);
     }
 
     [Fact]
@@ -150,9 +165,53 @@ public class FourierTests
     [Fact]
     public void FftChecksTheLength()
     {
-        Assert.Throws<ArgumentException>(() => Fft.Transform(new double[6]));
-        Assert.Throws<ArgumentException>(() => Dft.Exact(new Rational[9]));
-        Assert.Throws<ArgumentException>(() => Hilbert.AnalyticSignal(new double[3]));
+        Assert.Throws<ArgumentException>(() => Fft.Transform(new double[0]));
+        Assert.Throws<ArgumentException>(() => Fft.Transform(new double[Fft.MaxArbitraryLength + 1]));
+        Assert.Throws<ArgumentException>(() => Hilbert.AnalyticSignal(new double[1]));
+        Assert.Throws<ArgumentException>(() => Dft.Exact(new Rational[Dft.MaxExactLength + 1]));
+    }
+
+    [Fact]
+    public void FftOfAnyLengthMatchesTheDirectSum()
+    {
+        // Bluestein's method for N = 6, 9, 12 agrees with the direct sum (both computed independently in double precision)
+        var rng = new Random(7);
+        foreach (int n in new[] { 3, 6, 9, 12, 100 })
+        {
+            var x = Enumerable.Range(0, n).Select(_ => rng.NextDouble() - 0.5).ToArray();
+            var fast = Fft.Transform(x);
+            var direct = Dft.Transform(x);
+            for (int k = 0; k < n; k++) Assert.True(Complex.Abs(fast[k] - direct[k]) < 1e-12, $"N={n}, k={k}");
+            var back = Fft.Inverse(fast);
+            for (int i = 0; i < n; i++) Assert.Equal(x[i], back[i].Real, 12);
+        }
+    }
+
+    [Fact]
+    public void FftOfAnyLengthOfAnImpulseAndAConstant()
+    {
+        // delta[0] has the flat spectrum 1; a constant 1 of length 6 has X[0] = 6 and X[k] = 0 otherwise
+        var impulse = new double[6];
+        impulse[0] = 1;
+        Assert.All(Fft.Transform(impulse), c => Assert.True(Complex.Abs(c - 1) < 1e-12));
+        var ones = Fft.Transform(Enumerable.Repeat(1.0, 6).ToArray());
+        Assert.True(Complex.Abs(ones[0] - 6) < 1e-12);
+        for (int k = 1; k < 6; k++) Assert.True(Complex.Abs(ones[k]) < 1e-12);
+    }
+
+    [Fact]
+    public void HilbertTransformOfACosineOfAnyLength()
+    {
+        // n = 60 is not a power of two: the analytic signal of cos(2 pi 5 n / 60) is e^{j 2 pi 5 n / 60}
+        int n = 60;
+        var x = Enumerable.Range(0, n).Select(i => Math.Cos(2 * Math.PI * 5 * i / n)).ToArray();
+        var h = Hilbert.Transform(x);
+        var env = Hilbert.Envelope(x);
+        for (int i = 0; i < n; i++)
+        {
+            Assert.Equal(Math.Sin(2 * Math.PI * 5 * i / n), h[i], 10);
+            Assert.Equal(1, env[i], 10);
+        }
     }
 
     [Fact]

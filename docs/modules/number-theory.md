@@ -14,8 +14,8 @@ The implementation was recently modernized for speed and for correctness on the 
 * primality is decided by a **deterministic Miller–Rabin test** that is exact for every `long`;
 * factorization uses trial division, Miller–Rabin, **Pollard–Brent rho** and, beyond 64 bits, Lenstra's
   **elliptic-curve method** and the **self-initialising quadratic sieve**;
-* above $3.317 \cdot 10^{24}$ primes can be **proven** by the $n - 1$ method (Pocklington, Brillhart–Lehmer–Selfridge),
-  with a certificate that can be checked independently;
+* above $3.317 \cdot 10^{24}$ primes can be **proven** by the $n - 1$ method (Pocklington, Brillhart–Lehmer–Selfridge)
+  or by the $n + 1$ method (Morrison, with Lucas sequences), with a certificate that can be checked independently;
 * the prime sieve is **odd-only** (half the memory), and `PrimePi` uses a segmented sieve.
 
 ## Namespaces
@@ -235,8 +235,9 @@ both is known, and there is none below $2^{64}$. It is not proven, however, so a
 "prime" means "probable prime"; "composite" is always certain. `IsStrongProbablePrime(n, a)` and
 `IsStrongLucasProbablePrime(n)` expose the two parts.
 
-**Primality proofs.** `ProvePrime(n)` turns "probable prime" into a proof whenever $n - 1$ can be factored far enough,
-and returns a `PrimalityCertificate` (or `null` for a composite $n$ or when $n - 1$ resists). Write $n - 1 = F R$ with a
+**Primality proofs.** `ProvePrime(n)` turns "probable prime" into a proof whenever $n - 1$ or $n + 1$ can be factored far
+enough, and returns a `PrimalityCertificate` (or `null` for a composite $n$ or when both resist). The $n - 1$ method is
+tried first. Write $n - 1 = F R$ with a
 completely factored part $F = \prod q_i^{e_i}$, where $q_i^{e_i}$ is the full power of $q_i$ in $n - 1$. If for every
 $q_i$ there is a base $a_i$ with
 
@@ -253,12 +254,22 @@ divides the order and thus $p - 1$, so every prime factor satisfies $p \equiv 1 
   $n = c_2 F^2 + c_1 F + 1$ with $0 \le c_1 < F$. A composite $n = (aF + 1)(bF + 1)$ has $c_2 = ab$ and $c_1 = a + b$
   (the bound $F^3 \ge n$ excludes a carry), so $c_1^2 - 4c_2 = (a - b)^2$ is a square. Hence $n$ is prime iff
   $c_1^2 - 4c_2$ is not a perfect square.
+* **Morrison ($n + 1$):** write $n + 1 = F R$ with completely factored $F$ and suppose $F - 1 > \sqrt n$. Choose the first
+  $P$, $Q$ with $1 \le P \le 50$, $Q \le 200$ among the first four with $\left(\frac{Q}{n}\right) = -1$, $D = P^2 - 4Q$, $\left(\frac{D}{n}\right) = -1$,
+  $U_{n+1} \equiv 0 \pmod n$ and $\gcd(U_{(n+1)/q}, n) = 1$ for every prime $q \mid F$, where $U_k$ is the Lucas
+  sequence with parameters $P$, $Q$. For a prime $p \mid n$, the roots $a, b$ of $x^2 - Px + Q$ modulo $p$ give
+  $g = a/b$ with $g^{n+1} = 1$ and $g^{(n+1)/q} \ne 1$, so $F$ divides the order of $g$. That order divides
+  $p - \left(\frac{D}{p}\right)$ (split: $g \in \mathbb F_p^{*}$; inert: $g$ lies in the norm-one group of order $p + 1$).
+  Thus every prime factor satisfies $p \ge F - 1 > \sqrt n$, which is impossible for a composite $n$. The certificate
+  stores $P$ and $Q$ (`PrimalityCertificate.Lucas`) and the witnesses $U_{(n+1)/q} \bmod n$, and `Verify()` recomputes them.
 
 The factored part comes from trial division up to $10^5$, Pollard's rho, the elliptic-curve method and, for cofactors
 up to 60 digits, the quadratic sieve. Prime factors of $F$ above $3.317 \cdot 10^{24}$ get their own certificate
 (recursively), smaller ones are covered by the exact 13-base Miller–Rabin test. The witnesses are tried in the order
 $a = 2, 3, 4, \dots$, so the certificate is deterministic. `Verify()` re-checks every condition and every nested
-certificate; it needs only modular powers and gcds, no factorization. The method needs $F \ge n^{1/3}$. A prime whose
+certificate; it needs only modular powers, Lucas sequences and gcds, no factorization. The $n - 1$ methods need
+$F \ge n^{1/3}$, the Morrison method needs $F > \sqrt n + 1$ for $n + 1$. The Morrison branch is reached through
+`ProvePrime` when $n - 1$ resists; the combined Brillhart–Lehmer–Selfridge bound on $n - 1$ and $n + 1$ is not implemented. A prime whose
 $n - 1$ consists mostly of two or more large primes has no such certificate; it would need an elliptic-curve or
 cyclotomic primality proof, which is not implemented.
 
@@ -510,8 +521,8 @@ $4n$-byte divisor-sum table for $n \le 5 \cdot 10^7$ and factorizes each candida
 
 ## Limitations and known issues
 
-* **Primality proofs need $n - 1$ to factor.** `ProvePrime` proves primality above $3.317 \cdot 10^{24}$ only when a
-  factored part $F \ge n^{1/3}$ of $n - 1$ can be found. Otherwise only the Baillie–PSW answer remains: no
+* **Primality proofs need $n - 1$ or $n + 1$ to factor.** `ProvePrime` proves primality above $3.317 \cdot 10^{24}$ only when a
+  factored part $F \ge n^{1/3}$ of $n - 1$ or $F > \sqrt n + 1$ of $n + 1$ can be found. Otherwise only the Baillie–PSW answer remains: no
   counterexample is known, but none is ruled out (test: `IsPrime_StrongPseudoprimesToManyBases_AreRejected`).
   Elliptic-curve primality proving (ECPP), which works for every prime, is not implemented.
 * **Factoring beyond 70 digits.** The quadratic sieve takes about two minutes at 70 digits, and every further 10 digits

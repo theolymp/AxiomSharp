@@ -539,7 +539,7 @@ The same extension-member style gives the factorizations of $m \times n$ matrice
   matrices over `double`; otherwise rows and columns are exchanged together. If that does not give a pivot, as for
   $\begin{pmatrix}0&1\\1&0\end{pmatrix}$, $D$ gets a $2 \times 2$ block (`OffDiagonal`). `Inertia` counts the positive, negative and zero eigenvalues without
   computing them, because $A$ and $D$ have the same signs (Sylvester). `IsPositiveDefinite` tests $d_i > 0$ (also `A.IsPositiveDefinite` for
-  rational matrices). `A.Cholesky()` for `double`/`float` returns $L$ with $A = LL^{\mathsf T}$ and throws `ArgumentException` (not symmetric)
+  rational matrices). `A.Cholesky()` for the IEEE 754 types `double`, `float` and `Half` returns $L$ with $A = LL^{\mathsf T}$ and throws `ArgumentException` (not symmetric)
   or `InvalidOperationException` (not positive definite).
 * `A.SVD()` for `double`/`float` is the thin decomposition $A = U\Sigma V^{\mathsf T}$ by one-sided Jacobi rotations (descending
   singular values; columns of $U$ for zero singular values are completed orthonormally); `SvdResult` offers `Rank(tolerance)`
@@ -605,11 +605,11 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   of the digits only, as for every algorithm in `double`; there is no
   exact Cholesky $LL^{\mathsf T}$ or SVD over $\mathbb{Q}$ (square roots), only `Ldlt` and `SquaredSingularValues` (whose irrational
   eigenvalues stay in `Remainder`, `SquaredSingularValuesAreExactRationals`); `SVD`, `Cholesky` and `ConditionNumber` exist only for
-  `double`/`float`.
+  the IEEE 754 types `double`, `float` and `Half` (`decimal` is not IEEE 754).
 
 * **Literals and conversions:** `Matrix`/`Vector` collection expressions need element type `Expression` (so `int`,
   `Rational`, `Expression`; no `double`), `A.Rank` returns an `Expression` constant (not an `int`; use
-  `LinearSystems.Rank(A)` for the integer), and there is no backslash operator (`A.Solve(b)` instead). Tuple conversions to `Vector` cover dimensions 2 to 6 (use a collection expression beyond that).
+  `LinearSystems.Rank(A)` for the integer), and there is no backslash operator (`A.Solve(b)` instead). Tuple conversions to `Vector` cover dimensions 2 to 7 (use a collection expression beyond that).
 
 * **Symbolic eigenvalues** of $4\times 4$ and larger matrices (`SymbolicEigenvalues`) are found only where the matrix is block-triangular
   or the characteristic polynomial splits into linear factors that are rational in the parameters, a factor that is rational after a shift

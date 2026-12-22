@@ -11,13 +11,14 @@ namespace AxiomSharp.SignalProcessing;
 public static class Dft
 {
     /// <summary>The longest sequence of the exact transform.</summary>
-    public const int MaxExactLength = 8;
+    public const int MaxExactLength = 24;
 
     /// <summary>The longest sequence of the direct $O(N^2)$ floating-point transform (use <see cref="Fft"/> beyond).</summary>
     public const int MaxDirectLength = 1 << 13;
 
     /// <summary>
-    /// The exact DFT of a rational sequence of length 1 to 8: <c>Dft.Exact([1, 2, 3, 4])</c> is $[10, -2+2j, -2, -2-2j]$.
+    /// The exact DFT of a rational sequence of length 1 to 24: <c>Dft.Exact([1, 2, 3, 4])</c> is $[10, -2+2j, -2, -2-2j]$.
+    /// Roots of unity of any order are cyclotomic numbers, so the sum is exact for every length in this range.
     /// </summary>
     /// <exception cref="ArgumentException">Length outside 1 to 8.</exception>
     public static CyclotomicNumber[] Exact(ReadOnlySpan<Rational> x)
@@ -36,7 +37,7 @@ public static class Dft
         return result;
     }
 
-    /// <summary>The exact inverse DFT $x[n] = \frac{1}{N}\sum_k X[k]\,e^{2\pi j kn/N}$ (length 1 to 8).</summary>
+    /// <summary>The exact inverse DFT $x[n] = \frac{1}{N}\sum_k X[k]\,e^{2\pi j kn/N}$ (length 1 to 24).</summary>
     public static CyclotomicNumber[] InverseExact(ReadOnlySpan<CyclotomicNumber> spectrum)
     {
         CheckExact(spectrum.Length);
@@ -100,14 +101,14 @@ public static class Dft
     }
 }
 
-/// <summary>The fast Fourier transform (iterative radix-2 decimation in time, floating point) for lengths that are powers of two.</summary>
+/// <summary>The fast Fourier transform (iterative radix-2 decimation in time, floating point); other lengths use Bluestein's method.</summary>
 public static class Fft
 {
     /// <summary>Whether <paramref name="n"/> is a power of two (1, 2, 4, ...).</summary>
     public static bool IsPowerOfTwo(int n) => n > 0 && (n & (n - 1)) == 0;
 
-    /// <summary>The transform $X[k] = \sum_n x[n] e^{-2\pi j kn/N}$; $N$ a power of two up to $2^{20}$.</summary>
-    /// <exception cref="ArgumentException">$N$ is not a power of two or exceeds $2^{20}$.</exception>
+    /// <summary>The transform $X[k] = \sum_n x[n] e^{-2\pi j kn/N}$; a power of two up to $2^{20}$, or any other length up to $2^{18}$ (Bluestein).</summary>
+    /// <exception cref="ArgumentException">$N$ is zero, exceeds the limit of its kind, or is not a power of two above $2^{18}$.</exception>
     public static Complex[] Transform(ReadOnlySpan<Complex> x) => Run(x, -1, false);
 
     /// <summary>The transform of a real sequence.</summary>
@@ -121,10 +122,15 @@ public static class Fft
     /// <summary>The inverse transform $x[n] = \frac{1}{N}\sum_k X[k] e^{2\pi j kn/N}$.</summary>
     public static Complex[] Inverse(ReadOnlySpan<Complex> spectrum) => Run(spectrum, 1, true);
 
+    /// <summary>The longest length of a non-power-of-two transform (Bluestein's method pads to a power of two of at least $2N - 1$).</summary>
+    public const int MaxArbitraryLength = 1 << 18;
+
     private static Complex[] Run(ReadOnlySpan<Complex> x, int sign, bool scale)
     {
         int n = x.Length;
-        if (!IsPowerOfTwo(n) || n > Sequence.MaxLength) throw new ArgumentException("The FFT length must be a power of two between 1 and 2^20.");
+        if (n < 1 || n > Sequence.MaxLength || (!IsPowerOfTwo(n) && n > MaxArbitraryLength))
+            throw new ArgumentException("The FFT length must be between 1 and 2^20 (a power of two) or between 1 and 2^18 (any other length).");
+        if (!IsPowerOfTwo(n)) return Bluestein(x, sign, scale);
         var a = x.ToArray();
         // twiddle table w[t] = e^{sign*2*pi*j*t/n}; stage len uses t = k*(n/len): the same angle bit for bit (power-of-two scaling is exact)
         var w = new Complex[n / 2 + 1];
@@ -154,6 +160,37 @@ public static class Fft
         if (scale) for (int i = 0; i < n; i++) a[i] /= n;
         return a;
     }
+
+    // Bluestein's chirp z-transform: with k n = (k^2 + n^2 - (k - n)^2) / 2 the transform is a convolution of
+    // x_n c_n with the chirp conj(c_t), c_t = e^{sign pi j t^2 / N}, computed by power-of-two FFTs of length M >= 2N - 1.
+    private static Complex[] Bluestein(ReadOnlySpan<Complex> x, int sign, bool scale)
+    {
+        int n = x.Length, m = 1;
+        while (m < 2 * n - 1) m <<= 1;
+        var chirp = new Complex[n];
+        for (int t = 0; t < n; t++)
+        {
+            // t^2 mod 2N: the chirp is periodic in t^2 with period 2N, so the angle stays in [0, 2 pi) and is accurate
+            long q = (long)t * t % (2L * n);
+            chirp[t] = Complex.FromPolarCoordinates(1, sign * Math.PI * q / n);
+        }
+        var a = new Complex[m];
+        for (int t = 0; t < n; t++) a[t] = x[t] * chirp[t];
+        var b = new Complex[m];
+        b[0] = Complex.Conjugate(chirp[0]);
+        for (int t = 1; t < n; t++) b[t] = b[m - t] = Complex.Conjugate(chirp[t]);
+        var fa = Run(a, -1, false);
+        var fb = Run(b, -1, false);
+        for (int i = 0; i < m; i++) fa[i] *= fb[i];
+        var conv = Run(fa, 1, true);
+        var result = new Complex[n];
+        for (int k = 0; k < n; k++)
+        {
+            result[k] = conv[k] * chirp[k];
+            if (scale) result[k] /= n;
+        }
+        return result;
+    }
 }
 
 /// <summary>The analytic signal and the Hilbert transform by the FFT (floating point).</summary>
@@ -161,13 +198,13 @@ public static class Hilbert
 {
     /// <summary>
     /// The analytic signal $x + j\,\mathcal{H}\{x\}$: the spectrum is doubled at positive frequencies, kept at 0 and $N/2$ and zeroed at negative ones.
-    /// The length must be a power of two, at least 2.
+    /// The length may be any number from 2 up to $2^{18}$ (see <see cref="Fft"/>).
     /// </summary>
-    /// <exception cref="ArgumentException">Length not a power of two, below 2 or above $2^{20}$.</exception>
+    /// <exception cref="ArgumentException">Length below 2 or above the FFT limit.</exception>
     public static Complex[] AnalyticSignal(ReadOnlySpan<double> x)
     {
         int n = x.Length;
-        if (n < 2 || !Fft.IsPowerOfTwo(n)) throw new ArgumentException("The length must be a power of two, at least 2.");
+        if (n < 2) throw new ArgumentException("The length must be at least 2.");
         var spectrum = Fft.Transform(x);
         for (int k = 1; k < n / 2; k++) spectrum[k] *= 2;
         for (int k = n / 2 + 1; k < n; k++) spectrum[k] = Complex.Zero;

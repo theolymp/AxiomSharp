@@ -696,6 +696,131 @@ public class Product<TObj, TArr> : ILimit<TObj, TArr>
 }
 
 /// <summary>
+/// Pullback (fibre product) of $f: A \to C$ and $g: B \to C$ in a category (a type of limit): the object $P$ with
+/// projections $p_1: P \to A$, $p_2: P \to B$ and $f \circ p_1 = g \circ p_2$, universal among such cones.
+/// </summary>
+public class Pullback<TObj, TArr> : ILimit<TObj, TArr>
+    where TObj : IObject
+    where TArr : IArrow<TObj, TObj>
+{
+    private readonly Func<TObj, TArr, TArr, TArr>? _pairing;
+
+    /// <inheritdoc/>
+    public TObj LimitObject { get; }
+    /// <summary>The object $A$ of the first leg $f: A \to C$.</summary>
+    public TObj LeftObject { get; }
+    /// <summary>The object $B$ of the second leg $g: B \to C$.</summary>
+    public TObj RightObject { get; }
+    /// <summary>The projection $p_1: P \to A$.</summary>
+    public TArr LeftProjection { get; }
+    /// <summary>The projection $p_2: P \to B$.</summary>
+    public TArr RightProjection { get; }
+
+    /// <inheritdoc/>
+    public IEnumerable<TArr> Projections => [LeftProjection, RightProjection];
+
+    /// <summary>
+    /// Creates a pullback from the pullback object, the two objects of the legs and the two projections.
+    /// </summary>
+    public Pullback(TObj pullback, TObj left, TObj right, TArr leftProj, TArr rightProj)
+        : this(pullback, left, right, leftProj, rightProj, null) { }
+
+    /// <summary>
+    /// Creates a pullback with the category-specific pairing $(X, h_1, h_2) \mapsto \langle h_1, h_2 \rangle: X \to P$ used by
+    /// <see cref="UniversalMorphism"/>. The pairing is responsible for the cone condition $f \circ h_1 = g \circ h_2$.
+    /// </summary>
+    public Pullback(TObj pullback, TObj left, TObj right, TArr leftProj, TArr rightProj, Func<TObj, TArr, TArr, TArr>? pairing)
+    {
+        _pairing = pairing;
+        LimitObject = pullback;
+        LeftObject = left;
+        RightObject = right;
+        LeftProjection = leftProj;
+        RightProjection = rightProj;
+    }
+
+    /// <summary>
+    /// The unique morphism $u = \langle h_1, h_2 \rangle: X \to P$ with $p_1 \circ u = h_1$ and $p_2 \circ u = h_2$.
+    /// </summary>
+    /// <exception cref="ArgumentException">Not exactly two cone morphisms $h_1: X \to A$, $h_2: X \to B$.</exception>
+    /// <exception cref="NotSupportedException">No pairing was supplied.</exception>
+    public TArr UniversalMorphism(TObj coneVertex, IEnumerable<TArr> coneMorphisms)
+    {
+        ArgumentNullException.ThrowIfNull(coneVertex);
+        ArgumentNullException.ThrowIfNull(coneMorphisms);
+        var morphismList = coneMorphisms.ToList();
+        if (morphismList.Count != 2)
+            throw new ArgumentException("Pullback requires exactly two cone morphisms");
+        var (h1, h2) = (morphismList[0], morphismList[1]);
+        if (h1.Source.Id != coneVertex.Id || h2.Source.Id != coneVertex.Id
+            || h1.Target.Id != LeftObject.Id || h2.Target.Id != RightObject.Id)
+            throw new ArgumentException("The cone morphisms must be h1: X -> A and h2: X -> B.");
+        if (_pairing is null)
+            throw new NotSupportedException("This pullback has no pairing; construct it with a pairing function.");
+        return _pairing(coneVertex, h1, h2);
+    }
+}
+
+/// <summary>
+/// Equalizer of two parallel morphisms $f, g: A \to B$ in a category (a type of limit): the object $E$ with an
+/// inclusion $e: E \to A$ satisfying $f \circ e = g \circ e$, universal among such morphisms.
+/// </summary>
+public class Equalizer<TObj, TArr> : ILimit<TObj, TArr>
+    where TObj : IObject
+    where TArr : IArrow<TObj, TObj>
+{
+    private readonly Func<TObj, TArr, TArr>? _factor;
+
+    /// <inheritdoc/>
+    public TObj LimitObject { get; }
+    /// <summary>The domain $A$ of the parallel morphisms.</summary>
+    public TObj SourceObject { get; }
+    /// <summary>The inclusion $e: E \to A$.</summary>
+    public TArr Inclusion { get; }
+
+    /// <inheritdoc/>
+    public IEnumerable<TArr> Projections => [Inclusion];
+
+    /// <summary>
+    /// Creates an equalizer from the equalizer object, the object $A$ and the inclusion $e$.
+    /// </summary>
+    public Equalizer(TObj equalizer, TObj source, TArr inclusion)
+        : this(equalizer, source, inclusion, null) { }
+
+    /// <summary>
+    /// Creates an equalizer with the category-specific factorization $(X, u) \mapsto u': X \to E$ with $e \circ u' = u$ used by
+    /// <see cref="UniversalMorphism"/>.
+    /// </summary>
+    public Equalizer(TObj equalizer, TObj source, TArr inclusion, Func<TObj, TArr, TArr>? factor)
+    {
+        _factor = factor;
+        LimitObject = equalizer;
+        SourceObject = source;
+        Inclusion = inclusion;
+    }
+
+    /// <summary>
+    /// The unique morphism $u': X \to E$ with $e \circ u' = u$ for a morphism $u: X \to A$ that equalizes $f$ and $g$.
+    /// </summary>
+    /// <exception cref="ArgumentException">Not exactly one cone morphism, or it does not start at $X$ and end at $A$.</exception>
+    /// <exception cref="NotSupportedException">No factorization was supplied.</exception>
+    public TArr UniversalMorphism(TObj coneVertex, IEnumerable<TArr> coneMorphisms)
+    {
+        ArgumentNullException.ThrowIfNull(coneVertex);
+        ArgumentNullException.ThrowIfNull(coneMorphisms);
+        var morphismList = coneMorphisms.ToList();
+        if (morphismList.Count != 1)
+            throw new ArgumentException("Equalizer requires exactly one cone morphism");
+        var u = morphismList[0];
+        if (u.Source.Id != coneVertex.Id || u.Target.Id != SourceObject.Id)
+            throw new ArgumentException("The cone morphism must be u: X -> A.");
+        if (_factor is null)
+            throw new NotSupportedException("This equalizer has no factorization; construct it with a factor function.");
+        return _factor(coneVertex, u);
+    }
+}
+
+/// <summary>
 /// Coproduct (sum) in a category (a type of colimit).
 /// </summary>
 public class Coproduct<TObj, TArr>

@@ -64,6 +64,117 @@ public static class ConstrainedOptimization
 
     // ------------------------------------------------------------------ constraint set
 
+    /// <summary>
+    /// Second-order sufficient condition for a local minimum at a point of the Lagrange system (equality constraints only).
+    /// </summary>
+    /// <remarks>
+    /// With the Hessian $H=\nabla^2f(x)+\sum_i\lambda_i\nabla^2h_i(x)$ of the Lagrangian and a basis $Z$ of the tangent space
+    /// $\{d:\nabla h(x)\,d=0\}$, the test is whether $Z^{\top}HZ$ is positive definite; then $x$ is a strict local minimiser. The basis comes from
+    /// exact row reduction of the constraint Jacobian, and definiteness is decided by exact pivots (all pivots of the Schur complements positive).
+    /// It returns <c>false</c> when the point is infeasible, the reduced Hessian is not positive definite (a saddle or a degenerate case), so a
+    /// <c>false</c> does not prove that the point is not a minimum.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Some constraint is an inequality, or the dimensions differ.</exception>
+    public static bool IsSecondOrderSufficient(Expression objective, IReadOnlyList<Constraint> constraints, Vector point, Vector? multipliers, EvaluationContext? context = null) =>
+        IsSecondOrderSufficient(objective, constraints, DefaultVariables(point.Dimension), ToArray(point, context),
+            multipliers is null ? [] : ToArray(multipliers, context), context);
+
+    /// <summary>The second-order sufficiency test for an objective in the given variables (see the <see cref="Vector"/> overload).</summary>
+    public static bool IsSecondOrderSufficient(Expression objective, IReadOnlyList<Constraint> constraints, Expression[] variables, Rational[] point,
+        Rational[] multipliers, EvaluationContext? context = null)
+    {
+        int n = variables.Length;
+        if (point.Length != n) throw new ArgumentException("The point must have one coordinate per variable.", nameof(point));
+        if (multipliers.Length != constraints.Count) throw new ArgumentException("There must be one multiplier per constraint.", nameof(multipliers));
+        if (constraints.Any(c => c.Type != ConstraintType.Equality))
+            throw new ArgumentException("The second-order test handles equality constraints only.", nameof(constraints));
+        var f = Smooth.FromExpression(objective, variables, context, true);
+        var cs = ConSet.Build(constraints, variables, context, true);
+        if (cs.Values(point).Any(v => !v.IsZero)) return false;
+        int m = cs.M;
+        var jac = Zeros(m, n);
+        var h = f.H!(point);
+        for (int i = 0; i < m; i++)
+        {
+            var g = cs.C[i].G(point);
+            var hi = cs.C[i].H!(point);
+            for (int j = 0; j < n; j++)
+            {
+                jac[i, j] = g[j];
+                for (int l = 0; l < n; l++) h[j, l] += multipliers[i] * hi[j, l];
+            }
+        }
+        var basis = TangentBasis(jac, n);
+        int k = basis.Count;
+        var reduced = Zeros(k, k);
+        for (int a = 0; a < k; a++)
+        {
+            var hz = new Rational[n];
+            for (int j = 0; j < n; j++)
+                for (int l = 0; l < n; l++) hz[j] += h[j, l] * basis[a][l];
+            for (int b = 0; b < k; b++) reduced[a, b] = Dot(basis[b], hz);
+        }
+        return IsPositiveDefinite(reduced, k);
+    }
+
+    // basis of the null space of the m x n matrix a (columns of the free variables of its reduced row echelon form)
+    private static List<Rational[]> TangentBasis(Rational[,] a, int n)
+    {
+        int m = a.GetLength(0);
+        var r = (Rational[,])a.Clone();
+        var pivots = new List<int>();
+        int row = 0;
+        for (int c = 0; c < n && row < m; c++)
+        {
+            int p = -1;
+            for (int i = row; i < m; i++)
+            {
+                if (!r[i, c].IsZero) { p = i; break; }
+            }
+            if (p < 0) continue;
+            for (int j = 0; j < n; j++) (r[row, j], r[p, j]) = (r[p, j], r[row, j]);
+            var pivot = r[row, c];
+            for (int j = 0; j < n; j++) r[row, j] /= pivot;
+            for (int i = 0; i < m; i++)
+            {
+                if (i == row || r[i, c].IsZero) continue;
+                var factor = r[i, c];
+                for (int j = 0; j < n; j++) r[i, j] -= factor * r[row, j];
+            }
+            pivots.Add(c);
+            row++;
+        }
+        var isPivot = new bool[n];
+        foreach (int c in pivots) isPivot[c] = true;
+        var basis = new List<Rational[]>();
+        for (int free = 0; free < n; free++)
+        {
+            if (isPivot[free]) continue;
+            var z = Zeros(n);
+            z[free] = Rational.One;
+            for (int i = 0; i < pivots.Count; i++) z[pivots[i]] = -r[i, free];
+            basis.Add(z);
+        }
+        return basis;
+    }
+
+    // exact Schur-complement test: a symmetric matrix is positive definite iff every pivot in turn is positive
+    private static bool IsPositiveDefinite(Rational[,] s, int k)
+    {
+        for (int i = 0; i < k; i++)
+        {
+            var d = s[i, i];
+            if (!d.IsPositive) return false;
+            for (int j = i + 1; j < k; j++)
+            {
+                if (s[j, i].IsZero) continue;
+                var factor = s[j, i] / d;
+                for (int l = i + 1; l < k; l++) s[j, l] -= factor * s[i, l];
+            }
+        }
+        return true;
+    }
+
     private sealed class ConSet
     {
         public required Smooth[] C { get; init; }
@@ -290,12 +401,52 @@ public static class ConstrainedOptimization
     }
 
     /// <summary>Barrier method for an objective in the given variables.</summary>
+    /// <remarks>
+    /// A start point that is not strictly feasible is first moved into the interior by a phase I: the auxiliary problem minimises a slack $s$
+    /// subject to $g_j(x) - s \lt 0$, started at $s = \max_j g_j(x_0) + 1$, and stops as soon as an iterate has $g_j(x) \lt 0$ for all $j$.
+    /// If the phase I reaches its tolerance with $s \ge 0$, the inequalities have no strictly feasible point and an <see cref="ArgumentException"/> is thrown.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Equality constraints are given, or the constraints have no strictly feasible point.</exception>
     public static ConstrainedOptimizationResult BarrierMethod(Expression objective, IReadOnlyList<Constraint> inequalityConstraints,
         Expression[] variables, Rational[] start, Rational initialBarrier = default, int maxIterations = 1000,
         Rational tolerance = default, EvaluationContext? context = null)
     {
         if (inequalityConstraints.Any(c => c.Type != ConstraintType.Inequality))
             throw new ArgumentException("The barrier method handles inequality constraints only.", nameof(inequalityConstraints));
+        var cs = ConSet.Build(inequalityConstraints, variables, context, false);
+        if (cs.Values(start).Any(g => g >= Rational.Zero))
+            start = StrictlyFeasiblePoint(inequalityConstraints, variables, start, maxIterations, tolerance, context);
+        return BarrierCore(objective, inequalityConstraints, variables, start, initialBarrier, maxIterations, tolerance, context, null).Result;
+    }
+
+    // Phase I of the barrier method: min s subject to g_j(x) - s < 0 in the variables (x, s). Named symbols are shared by name,
+    // so the slack gets a name that no variable uses.
+    private static Rational[] StrictlyFeasiblePoint(IReadOnlyList<Constraint> constraints, Expression[] variables, Rational[] start,
+        int maxIterations, Rational tolerance, EvaluationContext? context)
+    {
+        int n = variables.Length;
+        var cs = ConSet.Build(constraints, variables, context, false);
+        var names = variables.OfType<VariableExpression>().Select(v => v.Symbol.Name).ToHashSet();
+        string slackName = "s";
+        while (names.Contains(slackName)) slackName += "'";
+        var slack = Expression.Variable(slackName);
+        var aux = new Expression[n + 1];
+        variables.CopyTo(aux, 0);
+        aux[n] = slack;
+        var auxConstraints = constraints.Select(c => new Constraint(c.Function - slack, ConstraintType.Inequality)).ToList();
+        var x0 = new Rational[n + 1];
+        start.CopyTo(x0, 0);
+        x0[n] = cs.Values(start).Max() + Rational.One;
+        var (_, x, stopped) = BarrierCore(slack, auxConstraints, aux, x0, default, maxIterations, tolerance, context,
+            y => cs.Values(y[..n]).All(g => g < Rational.Zero));
+        if (stopped) return x[..n];
+        throw new ArgumentException("The inequality constraints have no strictly feasible point, so the barrier method cannot start.", nameof(constraints));
+    }
+
+    private static (ConstrainedOptimizationResult Result, Rational[] X, bool Stopped) BarrierCore(Expression objective,
+        IReadOnlyList<Constraint> inequalityConstraints, Expression[] variables, Rational[] start, Rational initialBarrier,
+        int maxIterations, Rational tolerance, EvaluationContext? context, Func<Rational[], bool>? stopWhen)
+    {
         var tol = Tol(tolerance);
         var mu = initialBarrier == default ? new Rational(10) : initialBarrier;
         var f = Smooth.FromExpression(objective, variables, context, true);
@@ -304,8 +455,6 @@ public static class ConstrainedOptimization
         int digits = (context ?? EvaluationContext.Empty).Digits;
         int n = variables.Length, m = cs.M;
         var x = start;
-        if (cs.Values(x).Any(g => g >= Rational.Zero))
-            throw new ArgumentException("Initial point must be strictly feasible for barrier method");
         if (Steps.IsRecording)
             Steps.AddFormula("Minimise the barrier function for decreasing $\\mu$", @"B_\mu(x) = f(x) - \mu\sum_j \ln(-g_j(x))", rule: "barrier method");
 
@@ -319,11 +468,13 @@ public static class ConstrainedOptimization
         int total = 0;
         bool converged = false;
         var lam = Zeros(m);
+        bool stopped = false;
         for (int outer = 0; outer < 25; outer++)
         {
             int inner = 0;
             for (; inner < Math.Max(maxIterations / 10, 1); inner++)
             {
+                if (stopWhen is not null && stopWhen(x)) { stopped = true; break; }
                 var g = f.G(x);
                 var H = f.H!(x);
                 for (int j = 0; j < m; j++)
@@ -354,6 +505,7 @@ public static class ConstrainedOptimization
                 x = xn;
             }
             total += inner;
+            if (stopped) break;
             for (int j = 0; j < m; j++) lam[j] = -mu / cs.C[j].F(x);
             var gap = mu * m;
             if (Steps.IsRecording)
@@ -366,7 +518,7 @@ public static class ConstrainedOptimization
             if (gap < tol) { converged = true; break; }
             mu /= 10;
         }
-        return Result(f, cs, x, lam, total, converged, "Barrier Method");
+        return (Result(f, cs, x, lam, total, converged, "Barrier Method"), x, stopped);
     }
 
     // ------------------------------------------------------------------ augmented Lagrangian

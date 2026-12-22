@@ -248,7 +248,8 @@ public class RischIntegrationTests(ITestOutputHelper output)
     [Fact]
     public void Unsupported_inputs_are_undecided()
     {
-        Assert.Equal(RischOutcome.Undecided, RischIntegration.Integrate(Expression.Sqrt(x) * Exp(x), "x").Outcome);
+        // √x e^x is an exponential over a root: decided by ExponentialOverRoot (erf-type, not elementary)
+        Assert.Equal(RischOutcome.NotElementary, RischIntegration.Integrate(Expression.Sqrt(x) * Exp(x), "x").Outcome);
         Assert.Equal(RischOutcome.Undecided, RischIntegration.Integrate(Expression.Sqrt(x) * Expression.Function("tan", x), "x").Outcome);
         // a tangent above two other monomials is not covered
         Assert.Equal(RischOutcome.Undecided, RischIntegration.Integrate(Exp(x) * Ln(x) * Tan(x), "x").Outcome);
@@ -674,6 +675,24 @@ public class RischIntegrationTests(ITestOutputHelper output)
         // b'(x⁴ + 1) + 2x³b = x². A pole of order k at a root ρ of x⁴ + 1 leaves (2 - 4k)ρ³ times its leading coefficient, a pole elsewhere one of order k + 1,
         // so b is a polynomial, and degree m gives the leading term (m + 2)x^(m+3) ≠ x². So ∫x²/√(3x⁴ + 3) dx is not elementary.
         Assert.Equal(RischOutcome.NotElementary, RischIntegration.Integrate(x * x / three, "x").Outcome);
+    }
+
+    [Fact]
+    public void Conics_without_a_rational_point_are_decided()
+    {
+        // y^2 = 2x^2 + 3 has no rational point: (Y/q)^2 = 2(p/q)^2 + 3 needs Y^2 = 2p^2 (mod 3), and 2 is not a square mod 3.
+        // The slopes of the antiderivatives found are compared with the integrands by central differences
+        var root = Expression.Sqrt(2 * Expression.Pow(x, 2) + 3);
+        foreach (var f in new[] { 1 / root, 1 / ((x * x + 1) * root) })
+        {
+            var found = RischIntegration.Integrate(f, "x");
+            Assert.Equal(RischOutcome.Elementary, found.Outcome);
+            foreach (var at in new[] { 0.5, 2.0 })
+            {
+                double F(double t) => found.Antiderivative!.Substitute(x, Rational.FromDouble(t)).Evaluate().ToDouble();
+                Assert.Equal(f.Substitute(x, Rational.FromDouble(at)).Evaluate().ToDouble(), (F(at + 1e-5) - F(at - 1e-5)) / 2e-5, 1e-6);
+            }
+        }
     }
 
     [Fact]

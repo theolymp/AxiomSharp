@@ -96,6 +96,45 @@ public sealed partial class StateSpace
         return RMat.ToMatrix(k);
     }
 
+    /// <summary>
+    /// Exact pole placement for any number of inputs by reduction to one input. For a direction $k \in \mathbb{Z}^{m}$ with
+    /// $(A, Bk)$ controllable, Ackermann's gain $K$ of the single-input model $(A, Bk)$ gives $F = kK$ ($m \times n$) and
+    /// $A - BF = A - (Bk)K$ has exactly the requested poles. The direction is the first vector with entries $0..3$ (in counting order)
+    /// that makes $(A, Bk)$ controllable; at most 4095 directions are tried. The closed-loop polynomial $\det(sI - A + BF)$ is verified.
+    /// </summary>
+    /// <param name="poles">The requested poles; <c>DesiredPole.Pair(re, im)</c> is a conjugate pair (two poles).</param>
+    /// <returns>The $m \times n$ gain $F$ for $u = -Fx$.</returns>
+    /// <exception cref="InvalidOperationException">The model is not controllable.</exception>
+    /// <exception cref="NotSupportedException">More than 8 inputs, or no direction in the search box makes $(A, Bk)$ controllable.</exception>
+    public Matrix PlacePoles(ReadOnlySpan<DesiredPole> poles)
+    {
+        RMat.CheckSize(States, nameof(poles));
+        if (Inputs == 1) return Ackermann(poles);
+        int n = States, m = Inputs;
+        if (m > 8) throw new NotSupportedException("At most 8 inputs are supported.");
+        var phi = FromPoles(poles, n);
+        using var section = Steps.Section("Pole placement for several inputs: reduction to a single input");
+        if (!IsControllable) throw new InvalidOperationException("The system is not controllable, so the poles cannot be placed.");
+        var a = RMat.From(A); var b = RMat.From(B);
+        int tries = Math.Min(4095, (1 << (2 * m)) - 1);
+        for (int t = 1; t <= tries; t++)
+        {
+            var kv = new Rational[m, 1];
+            for (int i = 0; i < m; i++) kv[i, 0] = new Rational((t >> (2 * i)) & 3);
+            var bk = RMat.Mul(b, kv);
+            var single = new StateSpace(A, RMat.ToMatrix(bk), C);
+            if (!single.IsControllable) continue;
+            Steps.Add($"Direction k = [{string.Join(", ", Enumerable.Range(0, m).Select(i => kv[i, 0]))}]: (A, Bk) is controllable");
+            var k = single.Ackermann(poles);
+            var f = RMat.Mul(kv, RMat.From(k));
+            var cl = RMat.CharPoly(RMat.Add(a, RMat.Mul(b, f), subtract: true));
+            if (cl != phi) throw new InvalidOperationException("The closed-loop poles differ from the requested ones.");
+            Steps.Add("Closed-loop characteristic polynomial of A - BF equals phi: verified");
+            return RMat.ToMatrix(f);
+        }
+        throw new NotSupportedException("No direction with entries 0..3 makes (A, Bk) controllable; the poles cannot be placed by this reduction.");
+    }
+
     /// <summary>The closed loop $A - BK$ under the state feedback $u = -Kx$ ($K$ is $m \times n$); the output matrices are kept.</summary>
     public StateSpace ClosedLoop(Matrix k)
     {
@@ -113,10 +152,9 @@ public sealed partial class StateSpace
     /// <exception cref="InvalidOperationException">The model is not observable.</exception>
     public Matrix PlaceObserver(ReadOnlySpan<DesiredPole> poles)
     {
-        if (Outputs != 1) throw new NotSupportedException("The observer design needs a single output.");
         var dual = new StateSpace(A.Transpose(), C.Transpose(), B.Transpose());
         using var section = Steps.Section("Observer design by duality: place the poles of (A^T, C^T)");
-        try { return dual.Ackermann(poles).Transpose(); }
+        try { return dual.PlacePoles(poles).Transpose(); }
         catch (InvalidOperationException e) when (e.Message.Contains("controllable", StringComparison.Ordinal))
         { throw new InvalidOperationException("The system is not observable, so the observer poles cannot be placed.", e); }
     }

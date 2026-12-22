@@ -4,8 +4,13 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AxiomSharp.Visualization;
+
+/// <summary>Source-generated JSON metadata for <see cref="JavaScriptTranslator.StringLiteral"/> (no reflection, so the library stays trimmable and AOT-compatible).</summary>
+[JsonSerializable(typeof(string))]
+internal sealed partial class StringLiteralJson : JsonSerializerContext { }
 
 /// <summary>
 /// Translates an <see cref="Expression"/> into a JavaScript expression in IEEE double arithmetic, so that the
@@ -95,7 +100,7 @@ public static class JavaScriptTranslator
     }
 
     /// <summary>A JSON/JavaScript string literal for <paramref name="text"/> that is also safe inside an HTML <c>&lt;script&gt;</c> element.</summary>
-    public static string StringLiteral(string text) => JsonSerializer.Serialize(text); // escapes quotes, \, <, >, & and control characters
+    public static string StringLiteral(string text) => JsonSerializer.Serialize(text, StringLiteralJson.Default.String); // escapes quotes, \, <, >, & and control characters
 
     /// <summary>A JavaScript number literal (invariant culture, round-trip); <c>NaN</c> and infinities become <c>null</c>.</summary>
     public static string Number(double value) =>

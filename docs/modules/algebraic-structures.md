@@ -859,6 +859,14 @@ is exactly one $u = \langle f_1, f_2\rangle$ with $\pi_1 \circ u = f_1$, $\pi_2 
 has $[g_1, g_2]$ with $[g_1, g_2] \circ \iota_k = g_k$. In **Set** these are the pairs and the tagged disjoint union
 (`SetConstructions.Product/Coproduct`); for other categories pass the pairing to the `Product` constructor.
 
+A pullback of $f: A \to C$ and $g: B \to C$ is the limit of the cospan $A \to C \leftarrow B$: an object $P$ with $f p_1 = g p_2$ such that
+every pair $h_1: X \to A$, $h_2: X \to B$ with $f h_1 = g h_2$ factors uniquely through $P$. The `Pullback` class takes the pairing as
+a delegate and checks the sources and targets of the cone; the commutativity $f h_1 = g h_2$ is the caller's responsibility.
+An equalizer of $f, g: A \to B$ is an inclusion $e: E \to A$ with $f e = g e$, and every $u: X \to A$ with $f u = g u$ factors
+uniquely through $e$; `Equalizer` takes the factorization as a delegate.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraExamples.cs#PullbackInSet)]
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresExamples.cs#CategoryOfSets)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraExamples.cs#ProductsInSet)]
@@ -975,7 +983,8 @@ Open gaps that need substantial new algorithms:
   $\mathbb{Q}$ systems with many variables or high degrees can be slow because of coefficient growth, which also limits
   `ParametricLinearAlgebra` to small matrices. Over $\mathbb{F}_p$ the coefficients stay small, but the generic arithmetic goes
   through the domain interface.
-* **Category theory.** Toposes and abelian categories are not modelled; `ILimit` is implemented by `Product` only.
+* **Category theory.** Toposes and abelian categories are not modelled. Products, pullbacks and equalizers are the limits
+  implemented (`Pullback` and `Equalizer` take their pairing or factorization as delegates); pushouts and general finite limits are not.
 
 ## See also
 

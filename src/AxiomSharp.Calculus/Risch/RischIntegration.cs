@@ -118,6 +118,7 @@ public static class RischIntegration
             catch (RischUndecidedException e)
             {
                 if (BinomialDifferentials.Decide(f, variable) is { } binomial) return binomial;
+                if (ExponentialOverRoot.Decide(f, variable) is { } expRoot) return expRoot;
                 if (AlgebraicGenusZero.Decide(f, variable) is { } genusZero) return genusZero;
                 if (IntegrateBySignedParameter(f, variable) is { } signed) return signed;
                 if (EllipticIntegrals.Decide(f, variable) is { } elliptic)

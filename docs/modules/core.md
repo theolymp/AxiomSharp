@@ -1095,8 +1095,8 @@ multidimensional point sets, not scalar `Domain`s.
   solver, not by `PolynomialRoots`.
 * **Inequality solver.** Only one variable. With functions other than `abs` and square roots all roots in the range must be proved:
   $\sin x \lt 0$ on the whole line throws `NotSupportedException`, together with $0 \lt x$ and $x \lt 10$ it is solved. Irrational
-  endpoints are compared by evaluation to 60 digits, so two different irrational endpoints closer than $10^{-45}$ would be
-  treated as equal.
+  endpoints are ordered by evaluation to 60 digits; values closer than $10^{-45}$ are ordered through `Real`, which separates
+  algebraic endpoints exactly (`x^2 < 10^100 + 1` keeps the root pairs of $\pm 10^{50}$ and $\pm\sqrt{10^{100}+1}$ apart).
 * **LaTeX reader.** `LatexReader` understands the LaTeX the library writes (a test scans every LaTeX command in the
   sources), not arbitrary LaTeX: an unknown command is kept as text and reported in `LatexReader.Read(...).Unknown`,
   and user macros are expanded only for `\newcommand`, `\renewcommand`, `\providecommand`, `\def` with `#1`...`#9` and

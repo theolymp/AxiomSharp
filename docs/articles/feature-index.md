@@ -663,7 +663,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Lagrange multipliers | Equality-constrained stationary points via Newton | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `LagrangeMultipliers` |
 | KKT conditions | Optimality conditions with inequalities and multipliers | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `ConstrainedOptimization` |
 | Penalty method | Quadratic penalty with growing weight | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `PenaltyMethod` |
-| Barrier (interior-point) method | Logarithmic barrier from a feasible start | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `BarrierMethod` |
+| Barrier (interior-point) method | Logarithmic barrier (phase I finds the interior) | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `BarrierMethod` |
 | Augmented Lagrangian (method of multipliers) | Penalty with multiplier updates | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `AugmentedLagrangian` |
 | Sequential quadratic programming (SQP) | Active-set QP subproblems with l1 merit function | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `SQP` |
 | Primal simplex method (two-phase, Dantzig, Bland's rule) | Exact tableau linear programming | [Linear programming](../modules/optimization.md#linear-programming) · `SimplexMethod` |
@@ -945,6 +945,11 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Butterworth low-pass | Bilinear transform with rational pre-warped cutoff, exact squared magnitude | [Butterworth filters](../modules/signal-processing.md#butterworth-filters) · `Butterworth` |
 | Discrete Fourier transform | Exact for up to 8 points with cyclotomic numbers, direct numeric sum | [Fourier transforms](../modules/signal-processing.md#fourier-transforms) · `Dft` |
 | FFT and Hilbert transform | Radix-2 FFT, analytic signal, envelope | [Fourier transforms](../modules/signal-processing.md#fourier-transforms) · `Fft`, `Hilbert` |
+| Chebyshev filters (type I and II) | Low-pass and high-pass via the bilinear transform | [Chebyshev filters](../modules/signal-processing.md#chebyshev-filters) · `ChebyshevI`, `ChebyshevII` |
+| Multirate processing | Down- and upsampling, decimation, interpolation, rational resampling | [Multirate processing](../modules/signal-processing.md#multirate-processing) · `Multirate` |
+| Periodogram and Welch | Power spectrum estimates with windows | [Spectral estimation](../modules/signal-processing.md#spectral-estimation) · `SpectralEstimation` |
+| Discrete wavelet transform | Haar and Daubechies-4, inverse and multi-level | [Wavelets](../modules/signal-processing.md#wavelets) · `Wavelets` |
+| LMS and normalized LMS | Adaptive FIR filters | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter` |
 
 ## Topology
 

@@ -11,12 +11,12 @@
 #                                                    concurrently (separate artifacts trees), then check-latex and
 #                                                    check-anchors. Prints Passed/Failed and the DocFX warning count.
 #
-# <name> (artifacts tree, log folder) defaults to the current git branch name; override with NAME=<x>.
+# <name> (artifacts tree, log folder) defaults to the current git branch name; override with AXIOM_TIER_NAME=<x>.
 # Example: tools/dev/tier.sh t1 tests/AxiomSharp.Control.Tests 'FullyQualifiedName~Routh'
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 MODE="${1:?usage: tier.sh t0|t1 <TestProjectDir> [filter] | t2}"
-NAME="${NAME:-$(git rev-parse --abbrev-ref HEAD | tr '/' '-')}"
+NAME="${AXIOM_TIER_NAME:-$(git rev-parse --abbrev-ref HEAD | tr '/' '-')}"
 ART="$HOME/.axiom-art/$NAME"
 LOGS="$ART/logs"; mkdir -p "$LOGS"
 

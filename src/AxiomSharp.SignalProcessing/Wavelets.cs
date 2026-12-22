@@ -1,0 +1,133 @@
+namespace AxiomSharp.SignalProcessing;
+
+/// <summary>The orthogonal wavelet families of <see cref="Wavelets"/>.</summary>
+public enum WaveletFamily
+{
+    /// <summary>The Haar wavelet: two-tap averages and differences with $1/\sqrt{2}$.</summary>
+    Haar,
+
+    /// <summary>The Daubechies wavelet with four taps (two vanishing moments), coefficients $(1 \pm \sqrt{3}, 3 \pm \sqrt{3}, \dots)/(4\sqrt{2})$.</summary>
+    Daubechies4,
+}
+
+/// <summary>A multi-level wavelet decomposition: the coarsest approximation and the details, finest first.</summary>
+public sealed record WaveletDecomposition(double[] Approximation, IReadOnlyList<double[]> Details);
+
+/// <summary>
+/// Orthogonal discrete wavelet transforms (floating point) with periodic (circular) boundary handling.
+/// </summary>
+/// <remarks>
+/// One level maps $x$ of even length $N$ to $a[k] = \sum_n h[n]\,x[(2k+n) \bmod N]$ and $d[k] = \sum_n g[n]\,x[(2k+n) \bmod N]$
+/// with the quadrature mirror $g[n] = (-1)^n h[L-1-n]$. The transform is orthogonal: $\sum_k a_k^2 + \sum_k d_k^2 = \sum_n x_n^2$, and the
+/// inverse is the transpose. A Daubechies-4 detail of a polynomial of degree at most one vanishes away from the wrap-around, and a constant signal
+/// has zero details and approximation $\sqrt{2}\,c$ for constant $c$.
+/// </remarks>
+public static class Wavelets
+{
+    /// <summary>The largest signal length accepted.</summary>
+    public const int MaxLength = 1 << 20;
+
+    /// <summary>The largest number of decomposition levels accepted.</summary>
+    public const int MaxLevels = 20;
+
+    private static readonly double Root3 = Math.Sqrt(3);
+    private static readonly double Root2 = Math.Sqrt(2);
+
+    /// <summary>The low-pass analysis filter $h$ of a family.</summary>
+    public static double[] LowPass(WaveletFamily family) => family switch
+    {
+        WaveletFamily.Haar => [1 / Root2, 1 / Root2],
+        WaveletFamily.Daubechies4 => [(1 + Root3) / (4 * Root2), (3 + Root3) / (4 * Root2), (3 - Root3) / (4 * Root2), (1 - Root3) / (4 * Root2)],
+        _ => throw new ArgumentOutOfRangeException(nameof(family)),
+    };
+
+    /// <summary>The high-pass analysis filter $g[n] = (-1)^n h[L-1-n]$ of a family.</summary>
+    public static double[] HighPass(WaveletFamily family)
+    {
+        var h = LowPass(family);
+        int l = h.Length;
+        return [.. Enumerable.Range(0, l).Select(n => (n % 2 == 0 ? 1.0 : -1.0) * h[l - 1 - n])];
+    }
+
+    /// <summary>One analysis level: returns the approximation and the detail coefficients, each of length $N/2$.</summary>
+    /// <exception cref="ArgumentException">The length is zero, odd or exceeds $2^{20}$.</exception>
+    public static (double[] Approximation, double[] Detail) Forward(ReadOnlySpan<double> x, WaveletFamily family)
+    {
+        CheckLength(x.Length, 2);
+        var h = LowPass(family);
+        var g = HighPass(family);
+        int n = x.Length, half = n / 2;
+        var a = new double[half];
+        var d = new double[half];
+        for (int k = 0; k < half; k++)
+        {
+            double sa = 0, sd = 0;
+            for (int i = 0; i < h.Length; i++)
+            {
+                double v = x[(2 * k + i) % n];
+                sa += h[i] * v;
+                sd += g[i] * v;
+            }
+            a[k] = sa;
+            d[k] = sd;
+        }
+        return (a, d);
+    }
+
+    /// <summary>One synthesis level: the inverse of <see cref="Forward"/>, of length twice the coefficient length.</summary>
+    /// <exception cref="ArgumentException">The coefficient lengths differ, are zero, or the result exceeds $2^{20}$.</exception>
+    public static double[] Inverse(ReadOnlySpan<double> approximation, ReadOnlySpan<double> detail, WaveletFamily family)
+    {
+        if (approximation.Length != detail.Length) throw new ArgumentException("The approximation and detail must have the same length.", nameof(detail));
+        CheckLength(2 * approximation.Length, 2);
+        var h = LowPass(family);
+        var g = HighPass(family);
+        int n = 2 * approximation.Length;
+        var x = new double[n];
+        for (int k = 0; k < approximation.Length; k++)
+        {
+            for (int i = 0; i < h.Length; i++) x[(2 * k + i) % n] += h[i] * approximation[k] + g[i] * detail[k];
+        }
+        return x;
+    }
+
+    /// <summary>
+    /// Decomposes $x$ over <paramref name="levels"/> levels: the length must be divisible by $2^{\text{levels}}$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Levels outside 1 to 20.</exception>
+    /// <exception cref="ArgumentException">The length is not divisible by $2^{\text{levels}}$, or it exceeds $2^{20}$.</exception>
+    public static WaveletDecomposition Decompose(ReadOnlySpan<double> x, WaveletFamily family, int levels)
+    {
+        if (levels < 1 || levels > MaxLevels) throw new ArgumentOutOfRangeException(nameof(levels), levels, $"The number of levels must be between 1 and {MaxLevels}.");
+        CheckLength(x.Length, 1 << levels);
+        var details = new List<double[]>(levels);
+        var approximation = x.ToArray();
+        for (int level = 0; level < levels; level++)
+        {
+            var (a, d) = Forward(approximation, family);
+            details.Add(d);
+            approximation = a;
+        }
+        return new WaveletDecomposition(approximation, details);
+    }
+
+    /// <summary>Reconstructs the signal from a decomposition: the inverse of <see cref="Decompose"/>.</summary>
+    public static double[] Reconstruct(WaveletDecomposition decomposition, WaveletFamily family)
+    {
+        ArgumentNullException.ThrowIfNull(decomposition);
+        var x = decomposition.Approximation;
+        for (int level = decomposition.Details.Count - 1; level >= 0; level--)
+        {
+            x = Inverse(x, decomposition.Details[level], family);
+        }
+        return x;
+    }
+
+    private static void CheckLength(int length, int multiple)
+    {
+        if (length == 0 || length > MaxLength || length % multiple != 0)
+        {
+            throw new ArgumentException($"The length must be a positive multiple of {multiple} up to 2^20.", nameof(length));
+        }
+    }
+}

@@ -254,4 +254,41 @@ public class ControlExamples
         Assert.Equal(TransferFunction.Of([1], [1, 2]), g[1, 1]);
         Assert.Equal(2, rank);
     }
+
+    [Fact]
+    public void MimoDesignAndFrequencyExample()
+    {
+        #region MimoDesign
+        var plant = new StateSpace(Matrix.Parse("[[0,1],[0,0]]"), Matrix.Parse("[[1,0],[0,1]]"), Matrix.Parse("[[1,0],[0,1]]"));
+        var f = plant.PlacePoles([-1, -2]);                       // two inputs: F is 2 x 2
+        var closed = plant.ClosedLoop(f).CharacteristicPolynomial;   // s^2 + 3s + 2
+        var g = plant.ToTransferMatrix();                         // identity outputs and inputs: the transfer matrix is C (sI - A)^-1 B
+        var sv = g.SingularValuesAt(1);                           // strongest and weakest gain at w = 1
+        var band = g.SingularValueResponse(0.1, 10, 50);          // grid of 50 log-spaced frequencies
+        var l = plant.PlaceObserver([-3, -4]);                    // observer gain of the two-output model
+        #endregion
+
+        Assert.Equal(Polynomial.Of(2, 3, 1), closed);
+        Assert.Equal(2, f.Rows);
+        Assert.Equal(2, sv.Length);
+        Assert.True(sv[0] >= sv[1]);
+        Assert.Equal(50, band.Omega.Length);
+        Assert.Equal(2, l.Columns);
+    }
+
+    [Fact]
+    public void SymbolicZeroOrderHoldExample()
+    {
+        #region SymbolicZeroOrderHold
+        var plant = new StateSpace(Matrix.Parse("[[-1,0],[0,-2]]"), Matrix.Parse("[[1],[1]]"), Matrix.Parse("[[1,0]]"));
+        var zoh = plant.ZeroOrderHoldSymbolic(new Rational(1, 2));   // Ad = diag(e^(-1/2), e^(-1)) as expressions
+        var discreteTransfer = DiscreteTransferFunction.Of([1], [1, new Rational(-1, 2)], Rational.One);   // 1/(z - 1/2)
+        var gainAtNyquist = discreteTransfer.FrequencyResponseAt(Math.PI);   // -2/3
+        #endregion
+
+        var exact = zoh.Ad[0, 0].EvaluateDouble();
+        Assert.Equal(Math.Exp(-0.5), exact, 12);
+        Assert.Equal(Math.Exp(-1), zoh.Ad[1, 1].EvaluateDouble(), 12);
+        Assert.Equal(-2.0 / 3, gainAtNyquist.Real, 12);
+    }
 }

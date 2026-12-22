@@ -117,16 +117,24 @@ public sealed class Problem
     /// <see cref="ProblemSolution.Status"/> tells whether the list is complete.
     /// </summary>
     /// <exception cref="InvalidOperationException">Nothing to solve, or the unknowns cannot be determined.</exception>
-    public ProblemSolution Solve()
+    public ProblemSolution Solve() => Solve(SolverOptions.Default);
+
+    /// <summary>
+    /// Solves the problem with the given <see cref="SolverOptions"/>. With <see cref="SolverOptions.RecordSteps"/> = <c>false</c>
+    /// the solutions, status, discarded points, requirements and warnings are the same as with the default options;
+    /// only <see cref="ProblemSolution.Steps"/> stays empty and the worked steps are not built.
+    /// </summary>
+    public ProblemSolution Solve(SolverOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         Check?.Invoke(_equations, [.. _guards.Select(g => g.Condition)], _objective?.Function);
-        return SolveUnchecked();
+        return SolveUnchecked(options.RecordSteps);
     }
 
     /// <summary>A check before solving that throws for a meaningless problem: set by the units module once a variable carries a unit.</summary>
     internal static Action<IReadOnlyList<Expression>, IReadOnlyList<Condition>, Expression?>? Check { get; set; }
 
-    internal ProblemSolution SolveUnchecked()
+    internal ProblemSolution SolveUnchecked(bool recordSteps = true)
     {
         if (_equations.Count == 0 && _guards.Count == 0 && _objective is null) throw new InvalidOperationException("The problem has no equation, no condition and no objective.");
         var symbols = _equations.SelectMany(e => e.GetSymbols()).Concat(_equations.Count == 0 || _objective is not null ? _guards.SelectMany(g => g.Condition.Symbols) : [])
@@ -141,11 +149,11 @@ public sealed class Problem
             joint = unknowns.Any(x => x.Domain.Equals(Domain.Binary) || !symbols.Contains(x.Symbol));
             symbols.AddRange(_guards.SelectMany(g => g.Condition.Symbols));
         }
-        if (SymbolIsolation.Renaming.For(symbols.Concat(_guards.SelectMany(g => g.Condition.Symbols)), unknowns) is { } names) return SolveRenamed(names, unknowns);
+        if (SymbolIsolation.Renaming.For(symbols.Concat(_guards.SelectMany(g => g.Condition.Symbols)), unknowns) is { } names) return SolveRenamed(names, unknowns, recordSteps);
         foreach (var x in unknowns)
             if (!symbols.Contains(x.Symbol)) throw new InvalidOperationException($"The unknown {x} does not occur in the {(_objective is not null ? "problem" : _equations.Count == 0 ? "conditions" : "equations")}.");
 
-        var captured = Steps.Capture(() =>
+        Func<ProblemSolution> body = () =>
         {
             if (Title is not null) Steps.Add(Title);
             foreach (var e in _equations) Steps.Add("Equation", e, "given");
@@ -164,18 +172,26 @@ public sealed class Problem
             {
                 foreach (var s in Enumerable.Reverse(scopes)) s.Dispose();
             }
-        });
-        return captured.Value with { Steps = captured.Steps };
+        };
+        if (recordSteps)
+        {
+            var captured = Steps.Capture(body);
+            return captured.Value with { Steps = captured.Steps };
+        }
+        // no derivation: the helpers find no recording and skip the step text
+        ProblemSolution quiet;
+        using (Steps.Suppress()) quiet = body();
+        return quiet with { Steps = new Derivation() };
     }
 
     // the methods identify variables by name: solves the problem with one symbol per name and translates the answer
-    private ProblemSolution SolveRenamed(SymbolIsolation.Renaming names, VariableList unknowns)
+    private ProblemSolution SolveRenamed(SymbolIsolation.Renaming names, VariableList unknowns, bool recordSteps)
     {
         var renamed = new Problem(Title) { _unknowns = VariableList.Of([.. unknowns.Select(names.Forward)]) };
         renamed._equations.AddRange(_equations.Select(names.Forward));
         renamed._guards.AddRange(_guards.Select(names.Forward));
         if (_objective is { } o) renamed._objective = (names.Forward(o.Function), o.IsMaximum);
-        var r = names.Run(renamed.SolveUnchecked);
+        var r = names.Run(() => renamed.SolveUnchecked(recordSteps));
         return r with
         {
             Problem = this,

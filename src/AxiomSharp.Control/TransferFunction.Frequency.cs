@@ -158,6 +158,21 @@ public sealed partial class TransferFunction
         return Math.Sqrt(Horner(p.MagNum, omega) / Horner(p.MagDen, omega));
     }
 
+    /// <summary>The complex value $G(j\omega)$ as a double pair (Horner evaluation of $N(j\omega)$ and $D(j\omega)$).</summary>
+    internal System.Numerics.Complex ResponseAt(double omega)
+    {
+        CheckFrequency(omega, nameof(omega));
+        var s = new System.Numerics.Complex(0, omega);
+        return ComplexHorner(Numerator, s) / ComplexHorner(Denominator, s);
+    }
+
+    private static System.Numerics.Complex ComplexHorner(Polynomial<Rational> p, System.Numerics.Complex x)
+    {
+        var y = System.Numerics.Complex.Zero;
+        for (int k = p.Degree; k >= 0; k--) y = y * x + p[k].ToDouble();
+        return y;
+    }
+
     /// <summary>$20\log_{10}|G(j\omega)|$ as a double.</summary>
     public double MagnitudeDbAt(double omega) => 20 * Math.Log10(MagnitudeAt(omega));
 

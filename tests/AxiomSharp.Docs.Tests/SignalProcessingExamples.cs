@@ -108,4 +108,55 @@ public class SignalProcessingExamples
         Assert.Equal(10, fast[0].Real, 12);
         Assert.Equal(Math.Sin(2 * Math.PI * 3 * 5 / 64), sine[5], 10);
     }
+
+    [Fact]
+    public void ChebyshevMultirateSpectrumWaveletsAdaptive()
+    {
+        #region Chebyshev
+        var lp = ChebyshevI.LowPassAt(4, 1, 0.1);          // 1 dB ripple, cutoff 0.1 cycles per sample
+        var hp = ChebyshevII.HighPassAt(3, 40, 0.2);       // 40 dB stopband attenuation, stopband edge 0.2 cycles per sample
+        #endregion
+
+        Assert.True(lp.IsStable && hp.IsStable);
+        Assert.Equal(Math.Pow(10, -1 / 20.0), lp.ResponseAt(2 * Math.PI * 0.1).Magnitude, 9);
+        Assert.Equal(0.01, hp.ResponseAt(2 * Math.PI * 0.2).Magnitude, 9);
+
+        #region Multirate
+        var down = Multirate.Downsample(Sequence.Of(1, 2, 3, 4, 5, 6), 2);      // (1, 3, 5)
+        var up = Multirate.Upsample(Sequence.Of(1, 2), 2);                     // (1, 0, 2, 0)
+        var smooth = Multirate.Interpolate(Sequence.Of(1, 2), 2);              // (1, 1, 2, 2)
+        var rate = Multirate.Resample(Sequence.Of(1, 2, 3, 4), 2, 1, Sequence.Of(0.5, 0.5));   // (1, 1, 2, 2, 3, 3, 4)
+        #endregion
+
+        Assert.Equal(Sequence.Of(1, 3, 5), down);
+        Assert.Equal(Sequence.Of(1, 0, 2, 0), up);
+        Assert.Equal(Sequence.Of(1, 1, 2, 2), smooth);
+        Assert.Equal(Sequence.Of(1, 1, 2, 2, 3, 3, 4), rate);
+
+        #region Spectrum
+        var tone = Enumerable.Range(0, 8).Select(i => Math.Cos(2 * Math.PI * i / 8)).ToArray();
+        var periodogram = SpectralEstimation.Periodogram(tone);                 // power 4 at frequency 1/8
+        var welch = SpectralEstimation.Welch(tone.Concat(tone).ToArray(), 8, 0, 1, WindowType.Rectangular);
+        #endregion
+
+        Assert.Equal(4, periodogram.Power[1], 9);
+        for (int k = 0; k < welch.Power.Length; k++) Assert.Equal(periodogram.Power[k], welch.Power[k], 9);
+
+        #region Wavelets
+        var signal = new double[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var levels = Wavelets.Decompose(signal, WaveletFamily.Daubechies4, 2);  // approximation of length 2, details of length 4 and 2
+        var back = Wavelets.Reconstruct(levels, WaveletFamily.Daubechies4);
+        #endregion
+
+        Assert.Equal(2, levels.Approximation.Length);
+        for (int i = 0; i < signal.Length; i++) Assert.Equal(signal[i], back[i], 9);
+
+        #region Adaptive
+        var input = new double[] { 1, -1, 1, -1 };
+        var desired = new double[] { 0.5, -0.5, 0.5, -0.5 };
+        var fit = AdaptiveFilter.Nlms(input, desired, 1, 1, 0);                 // one tap: the weight jumps to 0.5
+        #endregion
+
+        Assert.Equal(0.5, fit.Weights[0], 12);
+    }
 }

@@ -11,4 +11,8 @@
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="AxiomSharp.NumberTheory.Tests" />
+  </ItemGroup>
+
 </Project>

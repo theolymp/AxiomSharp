@@ -15,12 +15,27 @@ public enum PrimalityProofMethod
 
     /// <summary>The Brillhart–Lehmer–Selfridge theorem with a factored part $N^{1/3} \le F \le \sqrt N - 1$.</summary>
     BrillhartLehmerSelfridge,
+
+    /// <summary>
+    /// Morrison's theorem with a factored part $F \mid N + 1$, $F - 1 &gt; \sqrt N$, and Lucas parameters
+    /// <see cref="PrimalityCertificate.Lucas"/>.
+    /// </summary>
+    Morrison,
 }
 
-/// <summary>One prime power $q^e$ of the factored part of $N - 1$ with its Pocklington witness $a$.</summary>
+/// <summary>The Lucas parameters $P$ and $Q$ of a <see cref="PrimalityProofMethod.Morrison"/> proof, with $D = P^2 - 4Q$.</summary>
+/// <param name="P">The parameter $P$.</param>
+/// <param name="Q">The parameter $Q$.</param>
+public sealed record LucasParameters(BigInteger P, BigInteger Q);
+
+/// <summary>One prime power $q^e$ of the factored part of $N \mp 1$ with its witness.</summary>
 /// <param name="Prime">The prime $q$.</param>
-/// <param name="Exponent">The exponent $e$ of $q$ in $N - 1$.</param>
-/// <param name="Witness">A base $a$ with $a^{N-1} \equiv 1$ and $\gcd\bigl(a^{(N-1)/q} - 1, N\bigr) = 1$.</param>
+/// <param name="Exponent">The exponent $e$ of $q$ in the factored part.</param>
+/// <param name="Witness">
+/// For Pocklington and Brillhart–Lehmer–Selfridge: a base $a$ with $a^{N-1} \equiv 1$ and
+/// $\gcd\bigl(a^{(N-1)/q} - 1, N\bigr) = 1$. For Morrison: the residue $U_{(N+1)/q} \bmod N$ of the Lucas sequence, which
+/// must be a unit modulo $N$.
+/// </param>
 /// <param name="Certificate">The certificate that $q$ is prime.</param>
 public sealed record PocklingtonFactor(BigInteger Prime, int Exponent, BigInteger Witness, PrimalityCertificate Certificate);
 
@@ -30,10 +45,15 @@ public sealed record PocklingtonFactor(BigInteger Prime, int Exponent, BigIntege
 /// </summary>
 /// <param name="N">The prime.</param>
 /// <param name="Method">The theorem the proof uses.</param>
-/// <param name="Factors">The prime powers of the factored part $F$ of $N - 1$ (empty for the Miller–Rabin method).</param>
+/// <param name="Factors">
+/// The prime powers of the factored part $F$ of $N - 1$ (of $N + 1$ for Morrison); empty for the Miller–Rabin method.
+/// </param>
 public sealed record PrimalityCertificate(BigInteger N, PrimalityProofMethod Method, IReadOnlyList<PocklingtonFactor> Factors)
 {
-    /// <summary>The factored part $F = \prod q^e$ of $N - 1$.</summary>
+    /// <summary>The Lucas parameters of a <see cref="PrimalityProofMethod.Morrison"/> proof; <c>null</c> for the other methods.</summary>
+    public LucasParameters? Lucas { get; init; }
+
+    /// <summary>The factored part $F = \prod q^e$ of $N - 1$ (of $N + 1$ for Morrison).</summary>
     public BigInteger FactoredPart
     {
         get
@@ -50,9 +70,15 @@ public sealed record PrimalityCertificate(BigInteger N, PrimalityProofMethod Met
 
 public static partial class PrimeNumbers
 {
+    /// <summary>Largest $P$ tried for the Morrison method.</summary>
+    private const int LucasSearchLimitP = 50;
+
+    /// <summary>Largest $Q$ tried for the Morrison method (the search starts at $Q = 2$: for prime $n$ with even $n + 1$, $Q = 1$ gives $g = \alpha^2$ and fails).</summary>
+    private const int LucasSearchLimitQ = 200;
+
     /// <summary>
     /// Proves that <paramref name="n"/> is prime and returns the certificate, or <c>null</c> if <paramref name="n"/> is
-    /// composite or $n - 1$ does not factor far enough for the proof.
+    /// composite or neither $n - 1$ nor $n + 1$ factors far enough for the proof.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -71,9 +97,19 @@ public static partial class PrimeNumbers
     /// $c_1 = a + b$, so $c_1^2 - 4c_2 = (a - b)^2$ is a square; hence $n$ is prime iff $c_1^2 - 4c_2$ is not a square.
     /// </para>
     /// <para>
-    /// The method needs a factored part of at least $n^{1/3}$; numbers whose $n - 1$ has two large prime factors are
-    /// out of reach (an elliptic-curve primality proof would be needed). The witnesses are $a = 2, 3, 5, \dots$, so the
-    /// certificate is deterministic.
+    /// If $n + 1 = F R$ factors far enough instead, the Morrison method applies. Choose the first pair $(P, Q)$ with
+    /// $1 \le P \le 50$, $Q \le 200$ among the first four with $\left(\frac{Q}{n}\right) = -1$, $\gcd(Q, n) = 1$, $D = P^2 - 4Q$ with $\left(\frac{D}{n}\right) = -1$, such that
+    /// $U_{n+1} \equiv 0 \pmod n$ and $\gcd(U_{(n+1)/q}, n) = 1$ for every prime $q \mid F$. For a prime $p \mid n$ let $a, b$ be the roots of
+    /// $x^2 - Px + Q$ modulo $p$ and $g = a / b$. Then $g^{n+1} = 1$ and $g^{(n+1)/q} \ne 1$, so $q^{e} \mid \operatorname{ord} g$
+    /// for every $q^e \,\|\, F$. As $g$ lies in $\mathbb F_p^{*}$ (split $p$) or in the norm-one group of order $p + 1$
+    /// (inert $p$), $\operatorname{ord} g$ divides $p - \left(\frac{D}{p}\right)$. Hence $F \mid p - \left(\frac{D}{p}\right)$
+    /// and $p \ge F - 1$ for every prime factor $p$ of $n$. If $(F - 1)^2 &gt; n$, a composite $n$ would have a prime factor
+    /// $p \le \sqrt n &lt; F - 1$, so $n$ is prime.
+    /// </para>
+    /// <para>
+    /// The method needs a factored part of at least $n^{1/3}$ (or $n^{1/2}$ for Morrison); numbers whose $n \mp 1$ have
+    /// large prime factors are out of reach (an elliptic-curve primality proof would be needed). The witnesses are
+    /// $a = 2, 3, 5, \dots$ (the Lucas parameters are searched in a fixed order), so the certificate is deterministic.
     /// </para>
     /// </remarks>
     public static PrimalityCertificate? ProvePrime(BigInteger n)
@@ -93,27 +129,32 @@ public static partial class PrimeNumbers
             return new PrimalityCertificate(n, PrimalityProofMethod.DeterministicMillerRabin, []);
         }
         if (n.IsEven || !IsPrimeQuiet(n)) return null;
+        return ProveByFactoredPart(n) ?? ProveByLucasFactoredPart(n);
+    }
 
-        BigInteger m = n - 1;
-        var primes = new List<(BigInteger Q, PrimalityCertificate Cert)>();
-        BigInteger rest = m, f = BigInteger.One;
+    /// <summary>
+    /// Collects prime powers of <paramref name="m"/> (each with a proof of primality) until <paramref name="complete"/>
+    /// holds for the product <paramref name="f"/> of them; returns whether <paramref name="enough"/> holds at the end.
+    /// Cofactors are split with bounded effort once <paramref name="enough"/> holds.
+    /// </summary>
+    private static bool CollectFactoredPart(BigInteger m, Func<BigInteger, bool> complete, Func<BigInteger, bool> enough,
+        List<(BigInteger Q, PrimalityCertificate Cert)> primes, out BigInteger f)
+    {
+        BigInteger rest = m, product = BigInteger.One;
 
         void Take(BigInteger q, PrimalityCertificate cert)
         {
             primes.Add((q, cert));
-            while ((rest % q).IsZero) { rest /= q; f *= q; }
+            while ((rest % q).IsZero) { rest /= q; product *= q; }
         }
 
         foreach (int p in ProofTrialPrimes.Value)
             if ((rest % p).IsZero) Take(p, new PrimalityCertificate(p, PrimalityProofMethod.DeterministicMillerRabin, []));
 
-        bool Enough() => BigInteger.Pow(f, 3) >= n;
-        bool Complete() => (f + 1) * (f + 1) > n;
-
-        // Factor on until Pocklington applies; once F^3 >= n (enough for Brillhart–Lehmer–Selfridge) only cheap steps.
+        // Factor on until the method's bound holds; once it is sufficient only cheap splitting is used.
         var work = new Stack<BigInteger>();
         if (!rest.IsOne) work.Push(rest);
-        while (!Complete() && work.Count > 0)
+        while (!complete(product) && work.Count > 0)
         {
             var c = work.Pop();
             c = RemoveKnown(c, primes);
@@ -124,12 +165,22 @@ public static partial class PrimeNumbers
                 if (sub is not null) Take(c, sub);
                 continue;
             }
-            var d = SplitForProof(c, cheap: Enough());
+            var d = SplitForProof(c, cheap: enough(product));
             if (d.IsOne || d == c) continue;   // cofactor out of reach
             work.Push(c / d);
             work.Push(d);
         }
-        if (!Enough()) return null;
+        f = product;
+        return enough(product);
+    }
+
+    /// <summary>The Pocklington and Brillhart–Lehmer–Selfridge proof from the factored part of $n - 1$.</summary>
+    private static PrimalityCertificate? ProveByFactoredPart(BigInteger n)
+    {
+        BigInteger m = n - 1;
+        var primes = new List<(BigInteger Q, PrimalityCertificate Cert)>();
+        if (!CollectFactoredPart(m, x => (x + 1) * (x + 1) > n, x => BigInteger.Pow(x, 3) >= n, primes, out var f))
+            return null;
 
         // Witnesses: the factored part may contain more than needed; keep it, all factors are proven.
         primes.Sort((x, y) => x.Q.CompareTo(y.Q));
@@ -160,6 +211,103 @@ public static partial class PrimeNumbers
                 $@"n - 1 = F R,\ F = {string.Join(@" \cdot ", factors.Select(q => q.Exponent == 1 ? $"{q.Prime}" : $"{q.Prime}^{{{q.Exponent}}}"))}\ \Rightarrow\ {n} \text{{ is prime}}",
                 rule: "n - 1 primality proof");
         return certificate;
+    }
+
+    /// <summary>
+    /// The Morrison proof from the factored part of $n + 1$: the first Lucas pair in the search range whose witnesses
+    /// satisfy the theorem. Does not test primality itself; <see cref="ProvePrimeCore"/> does.
+    /// </summary>
+    internal static PrimalityCertificate? ProveByLucasFactoredPart(BigInteger n)
+    {
+        if (n < 3 || n.IsEven) return null;
+        BigInteger m = n + 1;
+        var primes = new List<(BigInteger Q, PrimalityCertificate Cert)>();
+        if (!CollectFactoredPart(m, x => (x - 1) * (x - 1) > n, x => (x - 1) * (x - 1) > n, primes, out _))
+            return null;
+
+        primes.Sort((x, y) => x.Q.CompareTo(y.Q));
+        // For a prime n the witness condition at q = 2 can only hold when (Q/n) = -1, so only such Q are tried.
+        var candidates = Enumerable.Range(2, LucasSearchLimitQ - 1).Where(q => JacobiSymbol(q, n) == -1).Take(4).ToList();
+        for (int p = 1; p <= LucasSearchLimitP; p++)
+            foreach (int q in candidates)
+            {
+                var lucas = new LucasParameters(p, q);
+                if (!TryLucasWitnesses(n, m, lucas, primes, out var factors)) continue;
+                if (Steps.IsRecording)
+                    Steps.AddFormula("Morrison's theorem: every prime factor is -(D/p) mod F and F - 1 > sqrt(n)",
+                        $@"n + 1 = F R,\ F = {string.Join(@" \cdot ", factors.Select(q => q.Exponent == 1 ? $"{q.Prime}" : $"{q.Prime}^{{{q.Exponent}}}"))}\ \Rightarrow\ {n} \text{{ is prime}}",
+                        rule: "n + 1 primality proof");
+                return new PrimalityCertificate(n, PrimalityProofMethod.Morrison, factors) { Lucas = lucas };
+            }
+        return null;
+    }
+
+    /// <summary>Lucas witnesses $U_{(n+1)/q}$ for the given parameters; false if the conditions fail for them.</summary>
+    private static bool TryLucasWitnesses(BigInteger n, BigInteger m, LucasParameters lucas,
+        List<(BigInteger Q, PrimalityCertificate Cert)> primes, out List<PocklingtonFactor> factors)
+    {
+        factors = [];
+        if (!BigInteger.GreatestCommonDivisor(lucas.Q, n).IsOne) return false;
+        if (JacobiSymbol(lucas.P * lucas.P - 4 * lucas.Q, n) != -1) return false;
+        if (!LucasU(lucas, n, m).IsZero) return false;
+        foreach (var (q, cert) in primes)
+        {
+            int e = 0;
+            for (BigInteger t = m; (t % q).IsZero; t /= q) e++;
+            BigInteger w = LucasU(lucas, n, m / q);
+            if (!BigInteger.GreatestCommonDivisor(w, n).IsOne) return false;
+            factors.Add(new PocklingtonFactor(q, e, w, cert));
+        }
+        return true;
+    }
+
+    /// <summary>$U_k \bmod n$ of the Lucas sequence with parameters $P$, $Q$ (the doubling ladder); $n$ odd, $k \ge 0$.</summary>
+    private static BigInteger LucasU(LucasParameters lucas, BigInteger n, BigInteger k)
+    {
+        BigInteger p = Residue(lucas.P, n), q = Residue(lucas.Q, n);
+        BigInteger d = Residue(p * p - 4 * q, n), inv2 = (n + 1) / 2;
+        BigInteger u = BigInteger.Zero, v = Residue(2, n), qk = Residue(BigInteger.One, n);   // (U_0, V_0), Q^0
+        for (long bit = k.GetBitLength() - 1; bit >= 0; bit--)
+        {
+            // k -> 2k: U_2k = U_k V_k, V_2k = V_k^2 - 2 Q^k
+            u = u * v % n;
+            v = Residue(v * v - 2 * qk, n);
+            qk = qk * qk % n;
+            if (((k >> (int)bit) & 1).IsZero) continue;
+            // 2k -> 2k + 1: U = (P U + V) / 2, V = (D U + P V) / 2
+            BigInteger nu = Residue(p * u + v, n) * inv2 % n;
+            BigInteger nv = Residue(d * u + p * v, n) * inv2 % n;
+            u = nu;
+            v = nv;
+            qk = qk * q % n;
+        }
+        return u;
+    }
+
+    private static BigInteger Residue(BigInteger x, BigInteger n)
+    {
+        var r = x % n;
+        return r.Sign < 0 ? r + n : r;
+    }
+
+    /// <summary>Jacobi symbol $(a/n)$ for odd $n > 0$ (0 if $\gcd(a, n) \ne 1$).</summary>
+    private static int JacobiSymbol(BigInteger a, BigInteger n)
+    {
+        a = Residue(a, n);
+        int result = 1;
+        while (!a.IsZero)
+        {
+            while (a.IsEven)
+            {
+                a >>= 1;
+                int r8 = (int)(n & 7);
+                if (r8 == 3 || r8 == 5) result = -result;
+            }
+            (a, n) = (n, a);
+            if ((a & 3) == 3 && (n & 3) == 3) result = -result;
+            a %= n;
+        }
+        return n.IsOne ? result : 0;
     }
 
     private static BigInteger RemoveKnown(BigInteger c, List<(BigInteger Q, PrimalityCertificate Cert)> primes)
@@ -203,9 +351,10 @@ public static partial class PrimeNumbers
     }
 
     /// <summary>
-    /// Checks a <see cref="PrimalityCertificate"/>: the Miller–Rabin range, or $F \mid N - 1$, the witness conditions for
-    /// every prime power of $F$, the certificates of its primes, and $(F + 1)^2 &gt; N$ (Pocklington) or $F^3 \ge N$ with
-    /// $c_1^2 - 4c_2$ not a square (Brillhart–Lehmer–Selfridge).
+    /// Checks a <see cref="PrimalityCertificate"/>: the Miller–Rabin range, or $F \mid N \mp 1$ with distinct prime factors,
+    /// the witness conditions for every prime power of $F$, the certificates of its primes, and $(F + 1)^2 &gt; N$
+    /// (Pocklington), $F^3 \ge N$ with $c_1^2 - 4c_2$ not a square (Brillhart–Lehmer–Selfridge), or $(F - 1)^2 &gt; N$ with
+    /// the Lucas conditions (Morrison).
     /// </summary>
     public static bool VerifyPrimalityCertificate(PrimalityCertificate certificate)
     {
@@ -215,12 +364,31 @@ public static partial class PrimeNumbers
             return n >= 2 && n < ThirteenBaseLimit && certificate.Factors.Count == 0 && IsPrimeQuiet(n);
         if (n < 3 || n.IsEven || certificate.Factors.Count == 0) return false;
 
-        BigInteger m = n - 1, f = BigInteger.One;
+        bool lucas = certificate.Method == PrimalityProofMethod.Morrison;
+        if (lucas != (certificate.Lucas is not null)) return false;
+        if (certificate.Factors.Select(q => q.Prime).Distinct().Count() != certificate.Factors.Count) return false;
+
+        BigInteger m = lucas ? n + 1 : n - 1, f = BigInteger.One;
+        if (lucas)
+        {
+            var l = certificate.Lucas!;
+            if (JacobiSymbol(l.P * l.P - 4 * l.Q, n) != -1) return false;
+            if (!BigInteger.GreatestCommonDivisor(l.Q, n).IsOne) return false;
+            if (!LucasU(l, n, m).IsZero) return false;
+        }
         foreach (var q in certificate.Factors)
         {
             if (q.Prime < 2 || q.Exponent < 1 || q.Certificate is null || q.Certificate.N != q.Prime) return false;
+            // Checked before recursing: q < n rules out certificates that contain themselves, the exponent bound huge powers
+            if (q.Prime >= n || !(m % q.Prime).IsZero || q.Exponent > m.GetBitLength()) return false;
             if (!q.Certificate.Verify()) return false;
             f *= BigInteger.Pow(q.Prime, q.Exponent);
+            if (lucas)
+            {
+                if (q.Witness != LucasU(certificate.Lucas!, n, m / q.Prime)) return false;
+                if (!BigInteger.GreatestCommonDivisor(q.Witness, n).IsOne) return false;
+                continue;
+            }
             BigInteger a = q.Witness;
             if (a < 2 || a >= n) return false;
             if (!BigInteger.ModPow(a, m, n).IsOne) return false;
@@ -232,6 +400,7 @@ public static partial class PrimeNumbers
             PrimalityProofMethod.Pocklington => (f + 1) * (f + 1) > n,
             PrimalityProofMethod.BrillhartLehmerSelfridge =>
                 BigInteger.Pow(f, 3) >= n && (f + 1) * (f + 1) <= n && BlsDiscriminantIsNonSquare(n, f),
+            PrimalityProofMethod.Morrison => (f - 1) * (f - 1) > n,
             _ => false,
         };
     }

@@ -110,9 +110,21 @@ public class ConstrainedOptimizationTests
     }
 
     [Fact]
-    public void BarrierMethod_InfeasibleStart_Throws()
+    public void BarrierMethod_InfeasibleStart_PhaseOneFindsTheInterior()
     {
-        Assert.Throws<ArgumentException>(() => BarrierMethod(X(0), [Le(X(0) - 1)], Point(2)));
+        // min (x-2)^2 s.t. x <= 1 from x = 3 (infeasible): phase I moves into x < 1, then the solution is x = 1 with multiplier 2
+        var result = BarrierMethod((X(0) - 2) * (X(0) - 2), [Le(X(0) - 1)], Point(3), tolerance: new Rational(1, 1_000_000));
+
+        Assert.True(result.Converged);
+        Assert.True(Math.Abs(Near(result.Point[0]) - 1) < 1e-5);
+        Assert.True(Math.Abs(Near(Multiplier(result, 0)) - 2) < 1e-3);
+    }
+
+    [Fact]
+    public void BarrierMethod_NoStrictlyFeasiblePoint_Throws()
+    {
+        // x <= 0 and x >= 1 have no common point: the phase I minimum of the slack is 1/2 > 0
+        Assert.Throws<ArgumentException>(() => BarrierMethod(X(0), [Le(X(0)), Le(-X(0) + 1)], Point(5)));
     }
 
     [Fact]

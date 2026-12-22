@@ -120,4 +120,108 @@ public class PrimalityCertificateTests
         Assert.False(fake.Verify());
         Assert.Null(PrimeNumbers.ProvePrime(n));
     }
+
+    [Fact]
+    public void ProvePrime_LargeSmoothNPlusOne_ProvesAndVerifies()
+    {
+        // n = 3 · 2^216 − 1 is prime (66 digits) and n + 1 = 3 · 2^216 is completely factored. The public proof takes the
+        // n − 1 branch first; its factoring of 3 · 2^215 − 1 succeeds, so this checks the result, not the method. The
+        // Morrison branch itself is covered by the direct tests below.
+        BigInteger n = 3 * BigInteger.Pow(2, 216) - 1;
+        var cert = PrimeNumbers.ProvePrime(n);
+        Assert.NotNull(cert);
+        Assert.True(cert.Verify());
+        Assert.Equal(n, cert.N);
+    }
+
+    [Fact]
+    public void Morrison_CompositesAndLucasPseudoprimes_AreNeverProven()
+    {
+        // The Morrison branch is called directly (it does not test primality itself). For every odd composite up to 6000
+        // and the Lucas pseudoprimes 5459, 5777, 10877, the Lucas hypotheses must fail for every (P, Q) tried: the
+        // theorem says a composite with F | n + 1, (F - 1)^2 > n and these conditions cannot exist.
+        var lucasPseudoprimes = new BigInteger[] { 5459, 5777, 10877 };
+        foreach (var c in lucasPseudoprimes)
+        {
+            Assert.False(IsPrimeSimple(c));
+            Assert.Null(PrimeNumbers.ProveByLucasFactoredPart(c));
+        }
+        for (int n = 3; n <= 6000; n += 2)
+        {
+            if (IsPrimeSimple(n))
+            {
+                var cert = PrimeNumbers.ProveByLucasFactoredPart(n);
+                if (cert is not null) Assert.True(cert.Verify());
+                continue;
+            }
+            Assert.Null(PrimeNumbers.ProveByLucasFactoredPart(n));
+        }
+    }
+
+    [Fact]
+    public void Morrison_PrimesWithSmoothNPlusOne_AreProvenAndVerify()
+    {
+        // Most primes below 6000 have a completely factored n + 1 and the search finds (P, Q) for them; each certificate
+        // must verify. Other primes stay unproven within the search range.
+        int proven = 0;
+        for (int n = 3; n <= 6000; n += 2)
+        {
+            if (!IsPrimeSimple(n)) continue;
+            var cert = PrimeNumbers.ProveByLucasFactoredPart(n);
+            if (cert is null) continue;
+            proven++;
+            Assert.Equal(PrimalityProofMethod.Morrison, cert.Method);
+            Assert.True(cert.Verify());
+        }
+        Assert.True(proven >= 10, $"only {proven} primes proven");
+    }
+
+    [Fact]
+    public void VerifyPrimalityCertificate_RejectsTamperedMorrisonCertificates()
+    {
+        // n = 239 is prime and n + 1 = 240 = 2^4 · 3 · 5 is completely factored.
+        var cert = PrimeNumbers.ProveByLucasFactoredPart(239);
+        Assert.NotNull(cert);
+        Assert.True(cert.Verify());
+        var l = cert.Lucas!;
+        Assert.False(new PrimalityCertificate(239, PrimalityProofMethod.Morrison, cert.Factors)
+        { Lucas = null }.Verify());
+        Assert.False(new PrimalityCertificate(239, PrimalityProofMethod.Morrison, cert.Factors)
+        { Lucas = new LucasParameters(l.P + 1, l.Q) }.Verify());
+        Assert.False(new PrimalityCertificate(239, PrimalityProofMethod.Morrison, cert.Factors.Take(1).ToList())
+        { Lucas = l }.Verify());
+        Assert.False(new PrimalityCertificate(239, PrimalityProofMethod.Pocklington, cert.Factors)
+        { Lucas = l }.Verify());
+    }
+
+    private static bool IsPrimeSimple(BigInteger n)
+    {
+        if (n < 2) return false;
+        for (BigInteger d = 2; d * d <= n; d++)
+            if ((n % d).IsZero) return false;
+        return true;
+    }
+
+    [Fact]
+    public void Tampered_certificates_are_rejected_without_recursing()
+    {
+        // a certificate that lists itself as the proof of a factor must be refused, not followed
+        var factors = new List<PocklingtonFactor>();
+        var cyclic = new PrimalityCertificate(101, PrimalityProofMethod.Pocklington, factors);
+        factors.Add(new PocklingtonFactor(101, 1, 2, cyclic));
+        Assert.False(cyclic.Verify());
+
+        // 5 divides 101 - 1 = 100, but no exponent above the bit length of 100 can divide it
+        var five = new PrimalityCertificate(5, PrimalityProofMethod.DeterministicMillerRabin, []);
+        Assert.False(new PrimalityCertificate(101, PrimalityProofMethod.Pocklington, [new PocklingtonFactor(5, int.MaxValue, 2, five)]).Verify());
+    }
+
+    [Fact]
+    public void The_n_plus_1_search_finds_parameters_when_2_to_11_are_residues()
+    {
+        // 12! - 1 = 479001599 is prime and -1 mod 9240 = 8*3*5*7*11, so 2, 3, 5, 7 and 11 are quadratic residues modulo it
+        var certificate = PrimeNumbers.ProveByLucasFactoredPart(479001599);
+        Assert.NotNull(certificate);
+        Assert.True(certificate.Verify());
+    }
 }

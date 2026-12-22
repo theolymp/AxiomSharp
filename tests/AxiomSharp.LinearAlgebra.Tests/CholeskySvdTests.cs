@@ -198,4 +198,21 @@ public class CholeskySvdTests
         Assert.False(irr.IsFullySplit);
         Assert.Empty(irr.Eigenspaces);
     }
+
+    [Fact]
+    public void HalfIsIeeeFloatingPointSoCholeskyAndConditionNumberWork()
+    {
+        // Half is an IEEE 754 binary floating-point type, so the generic Cholesky and SVD members apply to it too.
+        // A = [[4, 2], [2, 5]] has the exact factor L = [[2, 0], [1, 2]]: L L^T = [[4, 2], [2, 1 + 4]].
+        var a = Matrix<Half>.FromRows([(Half)4.0, (Half)2.0], [(Half)2.0, (Half)5.0]);
+        var l = a.Cholesky();
+        Assert.Equal((double)2, (double)l[0, 0]);
+        Assert.Equal((double)0, (double)l[0, 1]);
+        Assert.Equal((double)1, (double)l[1, 0]);
+        Assert.Equal((double)2, (double)l[1, 1]);
+
+        // diag(4, 1) has singular values 4 and 1, so the condition number is 4 (Half is coarse: compare with a tolerance)
+        var d = Matrix<Half>.FromRows([(Half)4.0, (Half)0.0], [(Half)0.0, (Half)1.0]);
+        Assert.True(Math.Abs((double)d.ConditionNumber() - 4.0) < 0.01);
+    }
 }

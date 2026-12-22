@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.Units.Core;
@@ -101,12 +102,41 @@ public static class TypedUnits
     private static class FactorCache<TNumber, TUnit> where TNumber : INumber<TNumber> where TUnit : struct, Enum
     {
         private static TNumber[]? factors;
+        private static bool[]? representable;
 
+        // A factor that the number type cannot hold (say 1/100 for an integer type) only fails for the unit that needs it,
+        // so the other units of an integer-typed quantity keep working.
         public static TNumber Get(int unit, Func<TUnit, PhysicalUnit> map)
         {
-            var table = factors ??= Array.ConvertAll(Enum.GetValues<TUnit>(),
-                u => QuantityNumbers.FromRational<TNumber>(map(u).Factor));
-            return table[unit];
+            if (factors is null || representable is null)
+            {
+                var units = Enum.GetValues<TUnit>();
+                var values = new TNumber[units.Length];
+                var ok = new bool[units.Length];
+                for (int i = 0; i < units.Length; i++)
+                {
+                    ok[i] = TryConvert(map(units[i]).Factor, out values[i]);
+                }
+                representable = ok;
+                factors = values;
+            }
+            return representable[unit]
+                ? factors[unit]
+                : QuantityNumbers.FromRational<TNumber>(map(Enum.GetValues<TUnit>()[unit]).Factor);
+        }
+
+        private static bool TryConvert(Rational factor, out TNumber value)
+        {
+            try
+            {
+                value = QuantityNumbers.FromRational<TNumber>(factor);
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                value = default!;
+                return false;
+            }
         }
     }
 }
