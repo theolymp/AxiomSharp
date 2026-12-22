@@ -7,6 +7,35 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - 2026-12-22
+
+### Added
+- New module `AxiomSharp.SignalProcessing`: `Sequence` (exact convolution and correlation as polynomial products in z^-1, moving average,
+  difference, running sum, z-transform bridge), `Signal` (the same on `double` spans), `DigitalFilter` (difference equations over the rationals,
+  exact direct form II transposed, impulse and step response with closed forms, poles and zeros, exact squared magnitude as a rational function of cos w),
+  `Jury` (exact stability test with conditions and table), `WindowFunctions`, `FirDesign` (windowed-sinc low-, high- and band-pass), `Butterworth`
+  (bilinear transform, exact squared magnitude), `Dft` (exact for up to 8 points with cyclotomic numbers), radix-2 `Fft` and `Hilbert`.
+- `AxiomSharp.Control`: discrete time (`DiscreteTransferFunction`, `DiscreteStateSpace`, exact Tustin, zero-order hold through the matrix exponential,
+  Jury stability, step response by recursion), Ackermann pole placement and observer design, LQR (exact scalar and 2x2, numeric continuous and
+  discrete Riccati), `KalmanFilter` with steady-state gain, and `StateSpace.ToTransferMatrix` for multi-input multi-output models.
+
+### Changed
+- Worked solutions are free when nothing records: `Steps.Add`, `Steps.AddFormula` and `Steps.AddValue` have interpolated-string-handler overloads
+  that do not evaluate the interpolation holes unless a derivation is being recorded (no call-site changes needed).
+- Solver helpers whose steps were only discarded (`Condition`, `CertifiedRoots`, `DomainFilter`, `InequalitySolver`) use `Steps.Suppress()` instead of a recording.
+- `Expression.ContainsVariable(name)` is a virtual early-exit test that builds no variable set; `DependsOn` uses it.
+- The structural hash code of `BinaryExpression`, `NegateExpression` and `FunctionExpression` nodes is computed once per node.
+- `SimplificationEngine` caches its priority-sorted rule list; `Median`, `Quantile` and `PercentileRank` sort a copy in place instead of using `OrderBy`.
+- `ParallelExpressionProcessor` no longer prints failures to the console and drops or replaces the item: all items are processed and the
+  failures are then thrown together as one `AggregateException`.
+- Culture-independent `ToLowerInvariant()` in the integral tables; the asynchronous `Matrix` wrappers use `ConfigureAwait(false)`.
+- `BooleanAlgebra.MaxTruthTableVariables` is 24 instead of 30: a truth table keeps one assignment per row, so more than $2^{24}$ rows ran out
+  of memory; larger inputs now fail at once with an `ArgumentException`.
+- Faster graph edge lookup, in-degree, Dijkstra, Kruskal and maximum flow; results and their order are unchanged.
+- Faster FFT and direct DFT (twiddle-factor tables, bit-identical results) and faster Quine-McCluskey merging and covering.
+- `GraphTheory`: edge index and in-degree counters, Dijkstra with a priority queue, Kruskal and max flow on integer indices; the prime sieve uses a bit set
+  with trailing-zero enumeration; exact convolution has a 64-bit integer path for small common denominators; `Control` dense matrix helpers walk flat spans.
+
 ## [0.1.0-alpha.4] - 2026-12-21
 
 ### Added
@@ -75,6 +104,7 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.4...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.5...HEAD
+[0.1.0-alpha.5]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/theolymp/AxiomSharp/releases/tag/v0.1.0-alpha.3

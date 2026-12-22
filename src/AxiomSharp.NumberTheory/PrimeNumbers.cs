@@ -121,13 +121,21 @@ public static partial class PrimeNumbers
     {
         if (n < 2) return new List<long>();
 
-        bool[] sieve = OddSieve(n); // sieve[k] <=> 2k+1 is prime
+        var sieve = OddSieve(n); // sieve[k] <=> 2k+1 is prime
         long kMax = (n - 1) / 2;
 
         var primes = new List<long>(EstimatePrimeCount(n)) { 2 };
-        for (long k = 1; k <= kMax; k++)
+        var words = sieve.Words;
+        for (int w = 0; w < words.Length; w++)
         {
-            if (sieve[k]) primes.Add(2 * k + 1);
+            ulong bits = words[w];
+            while (bits != 0)
+            {
+                int bit = System.Numerics.BitOperations.TrailingZeroCount(bits);
+                bits &= bits - 1;
+                long k = ((long)w << 6) + bit;
+                if (k != 0) primes.Add(2 * k + 1);
+            }
         }
 
         return primes;
@@ -141,27 +149,34 @@ public static partial class PrimeNumbers
         return est > Array.MaxLength ? Array.MaxLength : (int)est;
     }
 
-    /// <summary>Odd-only sieve: result[k] is true iff 2k+1 is prime (k ≥ 1); index 0 (the number 1) is false.</summary>
-    private static bool[] OddSieve(long n)
+    /// <summary>Odd-only sieve as a bit set: bit k is set iff 2k+1 is prime (k ≥ 1); bit 0 (the number 1) is clear, bits above kMax are clear.</summary>
+    private static OddSieveBits OddSieve(long n)
     {
         long kMax = (n - 1) / 2;
         if (kMax + 1 > Array.MaxLength)
             throw new ArgumentOutOfRangeException(nameof(n), "n is too large for an in-memory sieve; use PrimePi to count primes.");
 
-        var sieve = new bool[kMax + 1];
-        sieve.AsSpan().Fill(true);
-        sieve[0] = false;
+        long length = kMax + 1;
+        var words = new ulong[(length + 63) >> 6];
+        words.AsSpan().Fill(ulong.MaxValue);
+        words[0] &= ~1UL;
+        if ((length & 63) != 0) words[^1] &= (1UL << (int)(length & 63)) - 1;
 
         for (long k = 1; ; k++)
         {
             long p = 2 * k + 1;
             long start = (p * p - 1) / 2;
             if (start > kMax) break;
-            if (!sieve[k]) continue;
-            for (long j = start; j <= kMax; j += p) sieve[j] = false;
+            if ((words[k >> 6] >> (int)(k & 63) & 1) == 0) continue;
+            for (long j = start; j <= kMax; j += p) words[j >> 6] &= ~(1UL << (int)(j & 63));
         }
 
-        return sieve;
+        return new OddSieveBits(words, length);
+    }
+
+    private readonly record struct OddSieveBits(ulong[] Words, long Length)
+    {
+        public bool this[long k] => (Words[k >> 6] >> (int)(k & 63) & 1) != 0;
     }
 
     /// <summary>
@@ -332,7 +347,7 @@ public static partial class PrimeNumbers
         long sqrtN = ISqrt(n);
 
         // Odd base primes up to √n
-        bool[] small = OddSieve(sqrtN);
+        var small = OddSieve(sqrtN);
         var basePrimes = new List<long>();
         for (long k = 1; k < small.Length; k++)
             if (small[k]) basePrimes.Add(2 * k + 1);
@@ -381,7 +396,7 @@ public static partial class PrimeNumbers
         // Rosser: p_n < n (ln n + ln ln n) for n ≥ 6, so one sieve is always enough.
         long upperBound = n < 6 ? 13 : (long)(n * (Math.Log(n) + Math.Log(Math.Log(n)))) + 3;
 
-        bool[] sieve = OddSieve(upperBound);
+        var sieve = OddSieve(upperBound);
         int remaining = n - 1; // the prime 2 is the first
         for (long k = 1; k < sieve.Length; k++)
         {

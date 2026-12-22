@@ -189,7 +189,7 @@ public static class QuineMcCluskey
                         var key = (a.Value & ~diff, a.Mask | diff);
                         merged.Add(a); merged.Add(b);
                         if (!next.ContainsKey(key))
-                            next[key] = current[a].Union(current[b]).Order().ToList();
+                            next[key] = MergeSorted(current[a], current[b]);
                         if (Steps.IsRecording)
                             Steps.AddFormula($"Merge {new Implicant(a.Value, a.Mask, []).ToPattern(n)} and {new Implicant(b.Value, b.Mask, []).ToPattern(n)}",
                                 new Implicant(key.Item1, key.Item2, []).ToPattern(n), "adjacency (x p or x not p = x)");
@@ -209,13 +209,32 @@ public static class QuineMcCluskey
         return primes;
     }
 
+    /// <summary>The sorted union of two sorted minterm lists (the lists of two merged implicants are disjoint; equal entries are kept once).</summary>
+    private static List<int> MergeSorted(List<int> a, List<int> b)
+    {
+        var r = new List<int>(a.Count + b.Count);
+        int i = 0, j = 0;
+        while (i < a.Count && j < b.Count)
+        {
+            int x = a[i], y = b[j];
+            if (x < y) { r.Add(x); i++; }
+            else if (y < x) { r.Add(y); j++; }
+            else { r.Add(x); i++; j++; }
+        }
+        for (; i < a.Count; i++) r.Add(a[i]);
+        for (; j < b.Count; j++) r.Add(b[j]);
+        return r;
+    }
+
     private static (List<Implicant> Essential, IReadOnlyList<IReadOnlyList<Implicant>> Covers) ChooseCover(List<Implicant> primes, List<int> minterms, int n)
     {
         // Essential primes: the only cover of some minterm
         var essential = new List<Implicant>();
+        var sets = new Dictionary<Implicant, HashSet<int>>(primes.Count);
+        foreach (var p in primes) sets[p] = p.Minterms.ToHashSet();
         foreach (var m in minterms)
         {
-            var covering = primes.Where(p => p.Minterms.Contains(m)).ToList();
+            var covering = primes.Where(p => sets[p].Contains(m)).ToList();
             if (covering.Count == 1 && !essential.Contains(covering[0])) essential.Add(covering[0]);
         }
         if (Steps.IsRecording)
@@ -224,7 +243,8 @@ public static class QuineMcCluskey
 
         var covered = new HashSet<int>(essential.SelectMany(e => e.Minterms));
         var remaining = minterms.Where(m => !covered.Contains(m)).ToList();
-        var candidates = primes.Where(p => !essential.Contains(p) && p.Minterms.Any(remaining.Contains)).ToList();
+        var remainingSet = remaining.ToHashSet();
+        var candidates = primes.Where(p => !essential.Contains(p) && remainingSet.Overlaps(sets[p])).ToList();
 
         var chosen = new List<Implicant>();
         if (remaining.Count > 0 && candidates.Count > 62)
@@ -237,7 +257,7 @@ public static class QuineMcCluskey
             var terms = new List<ulong> { 0UL };
             foreach (var m in remaining)
             {
-                var options = Enumerable.Range(0, candidates.Count).Where(i => candidates[i].Minterms.Contains(m)).ToList();
+                var options = Enumerable.Range(0, candidates.Count).Where(i => sets[candidates[i]].Contains(m)).ToList();
                 var expanded = new HashSet<ulong>();
                 foreach (var t in terms)
                     foreach (var o in options)

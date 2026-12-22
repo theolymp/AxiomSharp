@@ -42,6 +42,8 @@
   href: quantum.md
 - name: Control
   href: control.md
+- name: SignalProcessing
+  href: signal-processing.md
 - name: Topology
   href: topology.md
 - name: Algorithms

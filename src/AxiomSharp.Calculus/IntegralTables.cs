@@ -294,7 +294,7 @@ public static class IntegralTables
             var arg = func.Arguments[0];
             var isSimpleVar = arg is VariableExpression varExpr && varExpr.Name == variable;
 
-            switch (func.Name.ToLower())
+            switch (func.Name.ToLowerInvariant())
             {
                 case "sin" when isSimpleVar:
                     return new IntegralResult(
@@ -357,7 +357,7 @@ public static class IntegralTables
                 var coefficient = FindLinearCoefficient(arg, variable);
                 if (coefficient != null && !coefficient.Value.IsZero)
                 {
-                    switch (func.Name.ToLower())
+                    switch (func.Name.ToLowerInvariant())
                     {
                         case "sin":
                             var sinResult = -Expression.Function("cos", arg) / Expression.Constant(coefficient.Value);
@@ -390,7 +390,7 @@ public static class IntegralTables
                 var isSimpleVar = arg is VariableExpression varExpr && varExpr.Name == variable;
                 var x = Expression.Variable(variable);
 
-                switch (trigFunc.Name.ToLower())
+                switch (trigFunc.Name.ToLowerInvariant())
                 {
                     case "sin" when isSimpleVar:
 
@@ -443,7 +443,7 @@ public static class IntegralTables
             var arg = func.Arguments[0];
             var isSimpleVar = arg is VariableExpression varExpr && varExpr.Name == variable;
 
-            switch (func.Name.ToLower())
+            switch (func.Name.ToLowerInvariant())
             {
                 case "sinh" when isSimpleVar:
                     return new IntegralResult(
@@ -1550,7 +1550,7 @@ public static class IntegralTables
             {
                 var x = Expression.Variable(variable);
 
-                switch (func.Name.ToLower())
+                switch (func.Name.ToLowerInvariant())
                 {
                     case "arcsin":
                         var arcsinResult = x * Expression.Function("arcsin", x) +
@@ -1759,7 +1759,7 @@ public static class IntegralTables
                 (expr, x) => expr is MultiplyExpression m &&
                     m.Operands.Any(op => op is FunctionExpression f && f.Name == "exp") &&
                     m.Operands.Any(op => op is FunctionExpression f2 &&
-                        new[] { "sin", "cos" }.Contains(f2.Name.ToLower())),
+                        new[] { "sin", "cos" }.Contains(f2.Name.ToLowerInvariant())),
                 (expr, var) => IntegrateExponentialTrigonometric(expr, var),
                 "Exponential-Trigonometric Product",
                 83
@@ -1769,7 +1769,7 @@ public static class IntegralTables
             new IntegrationPattern(
                 (expr, x) => expr is MultiplyExpression m && m.Operands.Count == 2 &&
                     m.Operands.All(op => op is FunctionExpression f &&
-                        new[] { "sin", "cos", "tan", "cot", "sec", "csc" }.Contains(f.Name.ToLower())),
+                        new[] { "sin", "cos", "tan", "cot", "sec", "csc" }.Contains(f.Name.ToLowerInvariant())),
                 (expr, var) => IntegrateTrigonometricProducts(expr, var),
                 "Trigonometric Products",
                 82
@@ -1778,7 +1778,7 @@ public static class IntegralTables
             // Trigonometric functions
             new IntegrationPattern(
                 (expr, x) => expr is FunctionExpression f &&
-                    new[] { "sin", "cos", "tan", "cot", "sec", "csc" }.Contains(f.Name.ToLower()),
+                    new[] { "sin", "cos", "tan", "cot", "sec", "csc" }.Contains(f.Name.ToLowerInvariant()),
                 (expr, var) => IntegrateTrigonometric(expr, var),
                 "Trigonometric",
                 80
@@ -1787,7 +1787,7 @@ public static class IntegralTables
             // Powers of trigonometric functions
             new IntegrationPattern(
                 (expr, x) => expr is PowerExpression p && p.Base is FunctionExpression f &&
-                    new[] { "sin", "cos", "tan", "cot", "sec", "csc" }.Contains(f.Name.ToLower()),
+                    new[] { "sin", "cos", "tan", "cot", "sec", "csc" }.Contains(f.Name.ToLowerInvariant()),
                 (expr, var) => IntegrateTrigonometric(expr, var),
                 "Trigonometric Powers",
                 79
@@ -1796,7 +1796,7 @@ public static class IntegralTables
             // Hyperbolic functions
             new IntegrationPattern(
                 (expr, x) => expr is FunctionExpression f &&
-                    new[] { "sinh", "cosh", "tanh", "coth", "sech", "csch" }.Contains(f.Name.ToLower()),
+                    new[] { "sinh", "cosh", "tanh", "coth", "sech", "csch" }.Contains(f.Name.ToLowerInvariant()),
                 (expr, var) => IntegrateHyperbolic(expr, var),
                 "Hyperbolic",
                 75
@@ -1808,7 +1808,7 @@ public static class IntegralTables
                     new[] { "arcsin", "arccos", "arctan", "arccot", "arcsec", "arccsc",
                             "arcsinh", "arccosh", "arctanh", "arccoth", "arcsech", "arccsch",
                             "sinh^-1", "cosh^-1", "tanh^-1", "coth^-1", "sech^-1", "csch^-1" }
-                        .Contains(f.Name.ToLower()),
+                        .Contains(f.Name.ToLowerInvariant()),
                 (expr, var) => IntegrateInverseTrigonometric(expr, var),
                 "Inverse Trigonometric/Hyperbolic",
                 70

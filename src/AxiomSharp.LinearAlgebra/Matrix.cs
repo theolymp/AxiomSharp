@@ -320,7 +320,7 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
-        return await Task.Run(() => self.Add(other), cancellationToken);
+        return await Task.Run(() => self.Add(other), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -338,7 +338,7 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
-        return await Task.Run(() => self.Subtract(other), cancellationToken);
+        return await Task.Run(() => self.Subtract(other), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -355,7 +355,7 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
-        return await Task.Run(() => self.Multiply(other), cancellationToken);
+        return await Task.Run(() => self.Multiply(other), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -373,7 +373,7 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
-        return await Task.Run(() => self.ScalarMultiply(scalar), cancellationToken);
+        return await Task.Run(() => self.ScalarMultiply(scalar), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -390,7 +390,7 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
-        return await Task.Run(() => self.Transpose(), cancellationToken);
+        return await Task.Run(() => self.Transpose(), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -500,7 +500,7 @@ public record Matrix : Expression, IEnumerable<Vector>
 
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
-        return await Task.Run(() => self.Determinant, cancellationToken);
+        return await Task.Run(() => self.Determinant, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -523,7 +523,7 @@ public record Matrix : Expression, IEnumerable<Vector>
 
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
-        return await Task.Run(() => self.Inverse, cancellationToken);
+        return await Task.Run(() => self.Inverse, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

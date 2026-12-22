@@ -181,7 +181,7 @@ public static class InequalitySolver
 
     private static T Mute<T>(Func<T> f)
     {
-        using (Steps.Record())
+        using (Steps.Suppress())
         using (Simplification.RationalFunctions.Suppress()) return f();
     }
 

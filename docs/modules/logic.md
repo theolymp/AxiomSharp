@@ -76,7 +76,7 @@ $n$ variables: they are sorted by name and the first variable is the most signif
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LogicExamples.cs#TruthTable)]
 
 `PropositionalLogic.GenerateTruthTable` enumerates the rows in the same order (variables sorted by name, first variable
-most significant). More than 30 variables are rejected with an `ArgumentException`. With a recording active
+most significant). More than 24 variables are rejected with an `ArgumentException`. With a recording active
 (`Steps.Capture`) every row is reported as a step with the value of every compound subexpression:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LogicExamples.cs#TruthTableSteps)]
@@ -415,7 +415,7 @@ does not unify with $2$; arithmetic facts must be stated as premises.
 
 Everything in this module is exact: truth values are `bool`, there is no floating-point arithmetic and no
 heuristic answers. Truth-table based operations (`GenerateTruthTable`, `PropositionalLogic.ToDNF`, the canonical forms of
-`BooleanAlgebra`, `FindSatisfyingAssignments`) visit $2^n$ rows for $n$ variables, so truth tables with more than 30
+`BooleanAlgebra`, `FindSatisfyingAssignments`) visit $2^n$ rows for $n$ variables, so truth tables with more than 24
 variables are rejected. `SatSolver` has no such limit, but its running time is exponential in the worst case. Quine–McCluskey accepts at most 20 variables, and Petrick's method can become expensive for
 functions with many overlapping prime implicants: beyond 62 candidates an exact branch and bound search replaces it (a greedy cover only if its budget of two million nodes runs out),
 and an expansion with more than 200000 products switches to the same search.

@@ -10,6 +10,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
 {
     private readonly Dictionary<TVertex, HashSet<Edge<TVertex>>> _adjacencyList;
     private readonly bool _isDirected;
+    // O(1) lookup of the stored edge per ordered pair (the graph is simple) and, for directed graphs, the in-degree per vertex
+    private readonly Dictionary<(TVertex, TVertex), Edge<TVertex>> _edgeIndex = new();
+    private readonly Dictionary<TVertex, int> _inDegree = new();
 
     /// <summary>
     /// Edge representation with optional weight
@@ -131,17 +134,27 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         AddVertex(target);
 
         // Simple graph: replace an existing edge between the same endpoints
-        _adjacencyList[source].RemoveWhere(e => e.Target.Equals(target));
-        if (!_isDirected)
-            _adjacencyList[target].RemoveWhere(e => e.Target.Equals(source));
+        if (_edgeIndex.Remove((source, target), out var old))
+        {
+            _adjacencyList[source].Remove(old);
+            if (_isDirected) _inDegree[target]--;
+        }
+        if (!_isDirected && _edgeIndex.Remove((target, source), out var oldBack))
+            _adjacencyList[target].Remove(oldBack);
 
         var edge = new Edge<TVertex>(source, target, w);
         _adjacencyList[source].Add(edge);
+        _edgeIndex[(source, target)] = edge;
 
-        if (!_isDirected)
+        if (_isDirected)
+        {
+            _inDegree[target] = _inDegree.GetValueOrDefault(target) + 1;
+        }
+        else
         {
             var reverseEdge = edge.Reverse();
             _adjacencyList[target].Add(reverseEdge);
+            _edgeIndex[(target, source)] = reverseEdge;
         }
     }
 
@@ -156,8 +169,21 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         // Remove all edges pointing to this vertex
         foreach (var v in _adjacencyList.Keys)
         {
-            _adjacencyList[v].RemoveWhere(e => e.Target.Equals(vertex));
+            _adjacencyList[v].RemoveWhere(e =>
+            {
+                if (!e.Target.Equals(vertex)) return false;
+                _edgeIndex.Remove((e.Source, e.Target));
+                return true;
+            });
         }
+
+        // The remaining edges of the vertex leave it: they are gone with it
+        foreach (var e in _adjacencyList[vertex])
+        {
+            _edgeIndex.Remove((e.Source, e.Target));
+            if (_isDirected) _inDegree[e.Target]--;
+        }
+        _inDegree.Remove(vertex);
 
         // Remove the vertex itself
         _adjacencyList.Remove(vertex);
@@ -172,11 +198,17 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         if (!_adjacencyList.ContainsKey(source))
             return false;
 
-        var removed = _adjacencyList[source].RemoveWhere(e => e.Target.Equals(target)) > 0;
-
-        if (!_isDirected && _adjacencyList.ContainsKey(target))
+        var removed = false;
+        if (_edgeIndex.Remove((source, target), out var edge))
         {
-            _adjacencyList[target].RemoveWhere(e => e.Target.Equals(source));
+            _adjacencyList[source].Remove(edge);
+            if (_isDirected) _inDegree[target]--;
+            removed = true;
+        }
+
+        if (!_isDirected && _adjacencyList.ContainsKey(target) && _edgeIndex.Remove((target, source), out var back))
+        {
+            _adjacencyList[target].Remove(back);
         }
 
         return removed;
@@ -187,8 +219,7 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     /// </summary>
     public bool HasEdge(TVertex source, TVertex target)
     {
-        return _adjacencyList.ContainsKey(source) &&
-               _adjacencyList[source].Any(e => e.Target.Equals(target));
+        return _edgeIndex.ContainsKey((source, target));
     }
 
     /// <summary>
@@ -203,7 +234,7 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         {
             // For directed graphs, return total degree (in + out)
             var outDegree = _adjacencyList[vertex].Count;
-            var inDegree = _adjacencyList.Values.Sum(edges => edges.Count(e => e.Target.Equals(vertex)));
+            var inDegree = _inDegree.GetValueOrDefault(vertex);
             return outDegree + inDegree;
         }
         else
@@ -221,7 +252,7 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         if (!_isDirected)
             throw new InvalidOperationException("In-degree is only defined for directed graphs");
 
-        return _adjacencyList.Values.Sum(edges => edges.Count(e => e.Target.Equals(vertex)));
+        return _inDegree.GetValueOrDefault(vertex);
     }
 
     /// <summary>

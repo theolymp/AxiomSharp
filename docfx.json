@@ -25,6 +25,7 @@
             "src/AxiomSharp.Sets/AxiomSharp.Sets.csproj",
             "src/AxiomSharp.Statistics/AxiomSharp.Statistics.csproj",
             "src/AxiomSharp.Control/AxiomSharp.Control.csproj",
+            "src/AxiomSharp.SignalProcessing/AxiomSharp.SignalProcessing.csproj",
             "src/AxiomSharp.Topology/AxiomSharp.Topology.csproj",
             "src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj",
             "src/AxiomSharp.Units/AxiomSharp.Units.csproj",

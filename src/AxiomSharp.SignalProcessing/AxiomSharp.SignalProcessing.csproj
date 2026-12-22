@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Signal processing: exact discrete sequences, convolution and correlation, z-transform bridging, digital filters over the rationals with Jury stability test, window functions, FIR and Butterworth design, exact and fast Fourier transforms.</Description>
+    <PackageTags>$(PackageTags);signal-processing;dsp;fft;digital-filter;convolution;z-transform</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+  </ItemGroup>
+
+</Project>

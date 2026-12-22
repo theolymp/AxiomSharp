@@ -2,7 +2,8 @@
 
 `AxiomSharp.Control` is the module for linear time-invariant control systems in continuous time, computed exactly over $\mathbb{Q}$:
 **transfer functions** with series, parallel and feedback algebra, the **Routh–Hurwitz stability test** (also with one symbolic gain),
-**state-space models** with controllability and observability, and the exact **step and impulse responses**. Everything is built on the
+**state-space models** with controllability and observability, the exact **step and impulse responses**, **discrete-time** systems with
+Jury stability, **pole placement** by Ackermann's formula, **LQR** and a **Kalman filter**. Everything is built on the
 exact polynomial, root, matrix and inverse-Laplace machinery of the other modules; results come with worked steps (`Steps.Capture`).
 
 ```csharp
@@ -153,6 +154,58 @@ crosses the axis at $K=6$, $s=\pm j\sqrt2$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#RootLocus)]
 
+## Discrete time
+
+`DiscreteTransferFunction` is $H(z)=N(z)/D(z)$ over $\mathbb{Q}$ with a sample time $T_s$ (reduced like `TransferFunction`). `IsStable` and `Jury()` apply the
+exact Jury test of the SignalProcessing module (all poles strictly inside the unit circle), `DcGain` is $H(1)$, and `StepResponse(n)`,
+`ImpulseResponse(n)` and `Response(u)` run the difference equation $y_k=\sum_j b_{n-j}u_{k-j}-\sum_{j\ge1}a_{n-j}y_{k-j}$ in exact rationals.
+`DiscreteStateSpace` is the model $x_{k+1}=Ax_k+Bu_k$ with `Simulate`, `StepResponse`, `ToTransferFunction` and the same rank tests.
+
+Two discretisations are available on `TransferFunction` and `StateSpace`:
+
+* `Tustin(Ts)` substitutes $s=\frac{2}{T_s}\frac{z-1}{z+1}$ and is exact over $\mathbb{Q}$. For $1/(s+1)$ and $T_s=2$ it gives $(z+1)/(2z)$. For a state-space
+  model with $h=T_s/2$, $Q=(I-hA)^{-1}$: $A_d=Q(I+hA)$, $B_d=T_sQ^2B$, $C_d=C$, $D_d=D+hCQB$.
+* `ZeroOrderHold(Ts)` gives $A_d=e^{AT_s}$, $B_d=\int_0^{T_s}e^{A\tau}d\tau\,B$ ($=A^{-1}(A_d-I)B$ for invertible $A$) from the single exponential of
+  $\begin{bmatrix}A&B\\0&0\end{bmatrix}T_s$. For a nilpotent $A$ (integrators) the series ends and the result is exact: $1/s$ becomes $T_s/(z-1)$.
+  Otherwise the entries $e^{\lambda T_s}$ are irrational and the matrices are rational approximations (`IsExact` is `false`).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DiscreteTime)]
+
+## State feedback and observers
+
+`Ackermann(poles)` places the poles of a single-input model exactly: $K=[0\ \cdots\ 0\ 1]\,W_c^{-1}\varphi(A)$ with $W_c$ the controllability matrix and
+$\varphi(s)=\prod(s-p_i)$ (control law $u=-Kx$). Poles are rationals or conjugate pairs `DesiredPole.Pair(re, im)`; the closed-loop characteristic polynomial of
+$A-BK$ is verified against $\varphi$, and a model that is not controllable throws `InvalidOperationException`. `PlaceObserver(poles)` applies the same formula
+to $(A^T,C^T)$ and returns $L$ with $A-LC$ having the requested poles. For the double integrator and the poles $-1,-2$: $\varphi=s^2+3s+2$,
+$\varphi(A)=\begin{bmatrix}2&3\\0&2\end{bmatrix}$, $K=[2,\ 3]$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#PolePlacement)]
+
+## LQR and Kalman filter
+
+`Lqr` minimises $\int(x^TQx+u^TRu)\,dt$. `Lqr.Scalar(a, b, q, r)` is exact: the Riccati equation $b^2p^2-2arp-qr=0$ has the positive root
+$p=\frac{ar+\sqrt{a^2r^2+b^2qr}}{b^2}$, $K=bp/r$ and the closed-loop pole is $-\sqrt{a^2+b^2q/r}$ ($a=b=q=r=1$: $p=1+\sqrt2$, pole $-\sqrt2$).
+`Lqr.TwoByTwo(system, Q, r)` solves single-input $2\times2$ problems in closed form: the Hamiltonian polynomial is $s^4+c_2s^2+c_0=\varphi(s)\varphi(-s)$ with
+$\varphi=s^2+\alpha s+\beta$, so $\beta=\sqrt{c_0}$, $\alpha=\sqrt{2\beta-c_2}$ and $K$ follows from Ackermann (double integrator, $Q=I$, $R=1$: $K=[1,\sqrt3]$).
+`Lqr.Continuous` (up to 16 states, `double`) finds the stable subspace of the Hamiltonian with the matrix sign function and returns $P$, $K$, the
+closed-loop poles and `IsStable`; `Lqr.Discrete` solves the discrete equation by the doubling algorithm with a tolerance and an iteration cap and throws
+`InvalidOperationException` when it does not converge (scalar $a=b=q=r=1$: $p^2-p-1=0$, $p=(1+\sqrt5)/2$).
+
+`KalmanFilter` runs the discrete `Predict()` / `Update(z)` steps on `double` matrices. `KalmanFilter.SteadyState(F, H, Q, R)` solves the dual Riccati equation,
+and `ScalarSteadyState` is exact: for $x'=x$, $y=x$, $Q=R=1$ the prior variance satisfies $p=p/(p+1)+1$, so $p=(1+\sqrt5)/2$ and the gain is
+$K=p/(p+1)=(\sqrt5-1)/2$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Lqr)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Kalman)]
+
+## Multi-input multi-output models
+
+`StateSpace` accepts several inputs and outputs: `ControllabilityRank` and `ObservabilityRank` use the stacked matrices, and `ToTransferMatrix()` returns the
+$p\times m$ matrix $G(s)=C(sI-A)^{-1}B+D$ of `TransferFunction` entries in lowest terms.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#TransferMatrix)]
+
 ## Exact vs. approximate
 
 Everything is exact over $\mathbb{Q}$: polynomial arithmetic, the Routh array, ranks, the transfer function of a state-space model. Poles
@@ -161,7 +214,11 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 
 ## Limitations and known issues
 
-* **Not in this slice:** LQR and pole placement, Kalman filters, MIMO models and discrete-time systems (z-domain Routh/Jury test) are not available.
+* Ackermann placement and the observer need a single input (single output), at most 8 states; MIMO placement is not implemented.
+* The zero-order hold is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
+* `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter` are numeric (`double`, at most 16 states); only the scalar and single-input $2\times2$ cases are exact, and the
+  $2\times2$ closed form returns the gain but no $P$. Transfer matrices have no MIMO frequency-domain tools (no poles of the matrix, no Smith–McMillan form).
+* Discrete time has no delays, no multi-rate systems and no discrete frequency response.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound); a pole or zero on the imaginary axis away from the
   origin makes `PhaseRadians` throw `NotSupportedException`. Margins assume a stable open loop and use the largest gain crossover and the smallest gain margin.
 * Transfer functions have rational coefficients; a symbolic parameter is supported only through `Routh.StabilityRange` (one gain) and
@@ -175,5 +232,5 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 
 ## See also
 
-<xref:AxiomSharp.Control.TransferFunction>, <xref:AxiomSharp.Control.Routh>, <xref:AxiomSharp.Control.RouthResult>, <xref:AxiomSharp.Control.StateSpace>.
+<xref:AxiomSharp.Control.TransferFunction>, <xref:AxiomSharp.Control.Routh>, <xref:AxiomSharp.Control.RouthResult>, <xref:AxiomSharp.Control.StateSpace>, <xref:AxiomSharp.Control.DiscreteTransferFunction>, <xref:AxiomSharp.Control.Lqr>, <xref:AxiomSharp.Control.KalmanFilter>.
 Related modules: [Calculus](calculus.md) (Laplace transforms), [LinearAlgebra](linear-algebra.md) (matrices, eigenvalues), [Core](core.md) (polynomials and roots).

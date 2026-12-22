@@ -1,0 +1,111 @@
+using System.Numerics;
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.SignalProcessing;
+
+namespace AxiomSharp.Docs.Tests;
+
+/// <summary>Samples for docs/modules/signal-processing.md.</summary>
+public class SignalProcessingExamples
+{
+    [Fact]
+    public void SequenceBasics()
+    {
+        #region Sequences
+        var x = Sequence.Of(1, 2, 3);
+        var y = Sequence.Of(0, 1, 0.5);
+        var conv = x * y;                     // (0, 1, 5/2, 4, 3/2): the product of the polynomials in z^-1
+        var auto = x.AutoCorrelate();         // (3, 8, 14, 8, 3), the middle value is the energy
+        var avg = Sequence.Of(2, 4, 6, 8).MovingAverage(2);   // (1, 3, 5, 7)
+        var back = Sequence.Of(2, 4, 6, 8).Difference().Cumulate();   // (2, 4, 6, 8)
+        var xz = x.ZTransform();              // 1 + 2 z^-1 + 3 z^-2
+        #endregion
+
+        Assert.Equal(Sequence.Of(0, 1, 2.5, 4, 1.5), conv);
+        Assert.Equal(Sequence.Of(3, 8, 14, 8, 3), auto);
+        Assert.Equal(x.Energy, auto[2]);
+        Assert.Equal(Sequence.Of(1, 3, 5, 7), avg);
+        Assert.Equal(Sequence.Of(2, 4, 6, 8), back);
+        Assert.Equal(new Rational(11, 4), xz.Evaluate(new Dictionary<string, Rational> { ["z"] = 2 }));
+    }
+
+    [Fact]
+    public void FilterBasics()
+    {
+        #region Filter
+        var f = DigitalFilter.MovingAverage(2);       // y[n] = (x[n] + x[n-1]) / 2
+        var equation = f.DifferenceEquation();         // "y[n] = 1/2 x[n] + 1/2 x[n-1]"
+        var pole = f.Poles;                            // 0
+        var zero = f.Zeros;                            // -1
+        var gain = f.MagnitudeSquared();               // (1 + c) / 2 with c = cos(omega)
+
+        // a recursive filter: y[n] = x[n] + y[n-1] / 2
+        var g = DigitalFilter.Of([1], [1, new Rational(-1, 2)]);
+        var h = g.ImpulseResponse(4);                  // 1, 1/2, 1/4, 1/8
+        var n = Expression.Variable("n");
+        var closed = g.ImpulseResponse(n);             // (1/2)^n
+        var output = g.Apply(Sequence.Of(1, 1, 1));    // exact, direct form II transposed
+        #endregion
+
+        Assert.Equal("y[n] = 1/2 x[n] + 1/2 x[n-1]", equation);
+        Assert.Equal(Rational.Zero, Assert.Single(pole).Real);
+        Assert.Equal(new Rational(-1), Assert.Single(zero).Real);
+        Assert.Equal(new Rational(3, 4), gain.Evaluate(new Rational(1, 2)));
+        Assert.Equal(Sequence.Of(1, new Rational(1, 2), new Rational(1, 4), new Rational(1, 8)), h);
+        Assert.Equal(new Rational(1, 8), closed.Evaluate(new Dictionary<string, Rational> { ["n"] = 3 }));
+        Assert.Equal(Sequence.Of(1, new Rational(3, 2), new Rational(7, 4)), output);
+    }
+
+    [Fact]
+    public void JuryStability()
+    {
+        #region Jury
+        var z = Expression.Variable("z");
+        var stable = Jury.Analyze(z * z - z + new Rational(1, 4), z);               // (z - 1/2)^2
+        var marginal = Jury.Analyze(z * z - new Rational(3, 2) * z + new Rational(1, 2), z);   // roots 1 and 1/2
+        var unstable = Jury.Analyze(z * z + new Rational(1, 2) * z - 2, z);
+        var viaFilter = DigitalFilter.Of([1], [1, new Rational(-1, 2)]).IsStable;    // pole at 1/2
+        #endregion
+
+        Assert.Equal(Stability.Stable, stable.Stability);
+        Assert.Equal(Stability.Marginal, marginal.Stability);
+        Assert.Equal(Stability.Unstable, unstable.Stability);
+        Assert.True(viaFilter);
+    }
+
+    [Fact]
+    public void WindowsAndDesign()
+    {
+        #region Design
+        var hann = WindowFunctions.Hann(5);                         // 0, 0.5, 1, 0.5, 0
+        var lowPass = FirDesign.LowPass(31, 0.2);           // cutoff 0.2 cycles per sample, symmetric, sums to 1
+        var passGain = FirDesign.Gain(lowPass, 0.02);       // close to 1
+        var stopGain = FirDesign.Gain(lowPass, 0.4);        // close to 0
+
+        // Butterworth of order 2 with pre-warped cutoff t = tan(wc/2) = 1 (wc = pi/2)
+        var butter = Butterworth.LowPass(2, 1);
+        var half = Butterworth.MagnitudeSquared(2, 1).Evaluate(0);   // exactly 1/2 at c = cos(wc) = 0
+        #endregion
+
+        Assert.Equal([0, 0.5, 1, 0.5, 0], hann.Select(v => Math.Round(v, 12)));
+        Assert.Equal(1, lowPass.Sum(), 12);
+        Assert.True(passGain > 0.99 && stopGain < 0.01);
+        Assert.Equal(3 - 2 * Math.Sqrt(2), butter.Denominator[2].ToDouble(), 12);
+        Assert.Equal(new Rational(1, 2), half);
+    }
+
+    [Fact]
+    public void FourierTransforms()
+    {
+        #region Dft
+        var exact = Dft.Exact([1, 2, 3, 4]);                // 10, -2+2j, -2, -2-2j as cyclotomic numbers
+        var fast = Fft.Transform(new double[] { 1, 2, 3, 4, 0, 0, 0, 0 });   // radix-2 FFT
+        var tone = Enumerable.Range(0, 64).Select(i => Math.Cos(2 * Math.PI * 3 * i / 64)).ToArray();
+        var sine = Hilbert.Transform(tone);                  // the Hilbert transform of a cosine is the sine
+        #endregion
+
+        Assert.Equal(CyclotomicNumber.Gaussian(-2, 2), exact[1]);
+        Assert.Equal(10, fast[0].Real, 12);
+        Assert.Equal(Math.Sin(2 * Math.PI * 3 * 5 / 64), sine[5], 10);
+    }
+}

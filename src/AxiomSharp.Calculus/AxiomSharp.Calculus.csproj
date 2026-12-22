@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AxiomSharp.Control" />
+    <InternalsVisibleTo Include="AxiomSharp.SignalProcessing" />
   </ItemGroup>
 
   <ItemGroup>

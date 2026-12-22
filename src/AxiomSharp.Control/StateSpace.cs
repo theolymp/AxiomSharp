@@ -16,7 +16,7 @@ namespace AxiomSharp.Control;
 /// $[C;\ CA;\ \dots;\ CA^{n-1}]$; the transfer function of a single-input single-output model is $C(sI-A)^{-1}B + D$,
 /// computed exactly with the Faddeev–LeVerrier recursion for $\operatorname{adj}(sI-A)$.
 /// </remarks>
-public sealed class StateSpace
+public sealed partial class StateSpace
 {
     /// <summary>The state matrix $A$ ($n \times n$).</summary>
     public Matrix A { get; }

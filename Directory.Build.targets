@@ -4,9 +4,14 @@
     docs/articles/analyzers.md), the same way consumers of the NuGet package are. The analyzer project and its tests
     are excluded (they build the analyzer itself); the meta-package references it for packing anyway.
   -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'AxiomSharp.Analyzers' and '$(MSBuildProjectName)' != 'AxiomSharp.Generators' and '$(MSBuildProjectName)' != 'AxiomSharp.Analyzers.Tests' and '$(MSBuildProjectName)' != 'AxiomSharp'">
+  <ItemGroup Condition="'$(AxiomNoAnalyzers)' != 'true' and '$(MSBuildProjectName)' != 'AxiomSharp.Analyzers' and '$(MSBuildProjectName)' != 'AxiomSharp.Generators' and '$(MSBuildProjectName)' != 'AxiomSharp.Analyzers.Tests' and '$(MSBuildProjectName)' != 'AxiomSharp'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/AxiomSharp.Analyzers/AxiomSharp.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/AxiomSharp.Generators/AxiomSharp.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- -p:AxiomNoAnalyzers=true skips the analyzers above (inner loop); the source generator stays active because code depends on its interceptors -->
+  <ItemGroup Condition="'$(AxiomNoAnalyzers)' == 'true' and '$(MSBuildProjectName)' != 'AxiomSharp.Analyzers' and '$(MSBuildProjectName)' != 'AxiomSharp.Generators' and '$(MSBuildProjectName)' != 'AxiomSharp.Analyzers.Tests' and '$(MSBuildProjectName)' != 'AxiomSharp'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/AxiomSharp.Generators/AxiomSharp.Generators.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>

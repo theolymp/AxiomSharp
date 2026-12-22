@@ -26,6 +26,7 @@ public static class ParallelExpressionProcessor
         Func<Expression, IReadOnlyDictionary<string, object>, T> evaluator)
     {
         var expressionList = expressions.ToList();
+        var errors = new ConcurrentQueue<Exception>();
         var result = new ConcurrentDictionary<Expression, T>();
 
         Parallel.ForEach(expressionList, DefaultParallelOptions, expression =>
@@ -37,11 +38,11 @@ public static class ParallelExpressionProcessor
             }
             catch (Exception ex)
             {
-                // Log error but continue processing other expressions
-                Console.WriteLine($"Error evaluating expression {expression}: {ex.Message}");
+                errors.Enqueue(ex);
             }
         });
 
+        ThrowIfAny(errors);
         return new Dictionary<Expression, T>(result);
     }
 
@@ -51,6 +52,7 @@ public static class ParallelExpressionProcessor
     public static Dictionary<Expression, Expression> SimplifyInParallel(IEnumerable<Expression> expressions)
     {
         var expressionList = expressions.ToList();
+        var errors = new ConcurrentQueue<Exception>();
         var result = new ConcurrentDictionary<Expression, Expression>();
 
         Parallel.ForEach(expressionList, DefaultParallelOptions, expression =>
@@ -62,11 +64,11 @@ public static class ParallelExpressionProcessor
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error simplifying expression {expression}: {ex.Message}");
-                result.TryAdd(expression, expression); // Return original on error
+                errors.Enqueue(ex);
             }
         });
 
+        ThrowIfAny(errors);
         return new Dictionary<Expression, Expression>(result);
     }
 
@@ -80,6 +82,7 @@ public static class ParallelExpressionProcessor
     {
         var expressionList = expressions.ToList();
         var results = new TResult[expressionList.Count];
+        var errors = new ConcurrentQueue<Exception>();
 
         var options = new ParallelOptions
         {
@@ -94,11 +97,11 @@ public static class ParallelExpressionProcessor
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error processing expression {expressionList[i]}: {ex.Message}");
-                results[i] = default(TResult)!;
+                errors.Enqueue(ex);
             }
         });
 
+        ThrowIfAny(errors);
         return results.ToList();
     }
 
@@ -151,6 +154,7 @@ public static class ParallelExpressionProcessor
         Func<Expression, IReadOnlyDictionary<string, object>, T> evaluator)
     {
         var contextList = contexts.ToList();
+        var errors = new ConcurrentQueue<Exception>();
         var result = new ConcurrentDictionary<IReadOnlyDictionary<string, object>, T>();
 
         Parallel.ForEach(contextList, DefaultParallelOptions, context =>
@@ -162,10 +166,17 @@ public static class ParallelExpressionProcessor
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error evaluating expression with context: {ex.Message}");
+                errors.Enqueue(ex);
             }
         });
 
+        ThrowIfAny(errors);
         return new Dictionary<IReadOnlyDictionary<string, object>, T>(result);
+    }
+
+    // All items are processed first; failures are then reported together instead of being printed and dropped.
+    private static void ThrowIfAny(ConcurrentQueue<Exception> errors)
+    {
+        if (!errors.IsEmpty) throw new AggregateException("Some items failed.", errors);
     }
 }

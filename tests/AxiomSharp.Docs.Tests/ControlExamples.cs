@@ -174,4 +174,84 @@ public class ControlExamples
         Assert.InRange(breakaway, -0.42265, -0.42264);
         Assert.Equal(6.0, gain!.Value, 9);
     }
+
+    [Fact]
+    public void PolePlacementExample()
+    {
+        #region PolePlacement
+        var plant = new StateSpace(Matrix.Parse("[[0,1],[0,0]]"), Matrix.Parse("[[0],[1]]"), Matrix.Parse("[[1,0]]"));
+        var k = plant.Ackermann([-1, -2]);                        // K = [2, 3]
+        var closed = plant.ClosedLoop(k);                         // characteristic polynomial s^2 + 3s + 2
+        var pair = plant.Ackermann([DesiredPole.Pair(-1, 1)]);    // poles -1 +- i: K = [2, 2]
+        var l = plant.PlaceObserver([-3, -4]);                    // observer gain L = [7, 12]^T
+        #endregion
+
+        var none = new Dictionary<string, Rational>();
+        Assert.Equal(new Rational(3), k[0, 1].Evaluate(none));
+        Assert.Equal(Polynomial.Of(2, 3, 1), closed.CharacteristicPolynomial);
+        Assert.Equal(new Rational(2), pair[0, 1].Evaluate(none));
+        Assert.Equal(new Rational(12), l[1, 0].Evaluate(none));
+    }
+
+    [Fact]
+    public void DiscreteTimeExample()
+    {
+        #region DiscreteTime
+        var g = TransferFunction.Of([1], [1, 1]);                 // 1/(s+1)
+        var tustin = g.Tustin(2);                                 // (z + 1) / (2z)
+        var stable = tustin.IsStable;                             // Jury: pole 0 is inside the unit circle
+        var integrator = TransferFunction.Of([1], [1, 0]).ZeroOrderHold(new Rational(1, 2));   // (1/2) / (z - 1)
+        var step = integrator.StepResponse(4);                    // 0, 1/2, 1, 3/2 by recursion
+        #endregion
+
+        Assert.Equal(DiscreteTransferFunction.Of([1, 1], [2, 0], 2), tustin);
+        Assert.True(stable);
+        Assert.Equal(new Rational(1, 2), integrator.Numerator[0]);
+        Assert.Equal(new Rational(3, 2), step[3]);
+    }
+
+    [Fact]
+    public void LqrAndKalmanExample()
+    {
+        #region Lqr
+        var exact = Lqr.Scalar(1, 1, 1, 1);                       // p = 1 + sqrt 2, K = 1 + sqrt 2, pole -sqrt 2
+        var plant = new StateSpace(Matrix.Parse("[[0,1],[0,0]]"), Matrix.Parse("[[0],[1]]"), Matrix.Parse("[[1,0]]"));
+        var q = Matrix.Parse("[[1,0],[0,1]]");
+        var numeric = Lqr.Continuous(plant, q, Matrix.Parse("[[1]]"));   // K = [1, sqrt 3]
+        var closedForm = Lqr.TwoByTwo(plant, q, 1);               // the same K, exactly: [1, sqrt 3]
+        var discrete = Lqr.Discrete(new StateSpace(Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]")),
+            Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"));            // p = (1 + sqrt 5) / 2
+        #endregion
+
+        Assert.Equal(1 + Math.Sqrt(2), exact.P!.ToReal().ToDouble(), 10);
+        Assert.Equal(Math.Sqrt(3), numeric.K[0, 1], 9);
+        Assert.Equal(Math.Sqrt(3), closedForm.K[1].ToReal().ToDouble(), 10);
+        Assert.Equal((1 + Math.Sqrt(5)) / 2, discrete.P[0, 0], 10);
+
+        #region Kalman
+        double[,] one = { { 1 } };
+        var (gain, prior) = KalmanFilter.SteadyState(one, one, one, one);   // x' = x, y = x, Q = R = 1
+        var filter = new KalmanFilter(one, one, one, one, [0], one);
+        filter.Predict();
+        filter.Update([1]);                                       // K = 2/3, estimate 2/3
+        #endregion
+
+        Assert.Equal((Math.Sqrt(5) - 1) / 2, gain[0, 0], 10);
+        Assert.Equal((1 + Math.Sqrt(5)) / 2, prior[0, 0], 10);
+        Assert.Equal(2.0 / 3, filter.State[0], 12);
+    }
+
+    [Fact]
+    public void TransferMatrixExample()
+    {
+        #region TransferMatrix
+        var plant = new StateSpace(Matrix.Parse("[[-1,0],[0,-2]]"), Matrix.Parse("[[1,0],[0,1]]"),
+            Matrix.Parse("[[1,0],[0,1]]"), Matrix.Parse("[[0,0],[0,0]]"));
+        var g = plant.ToTransferMatrix();                         // diag(1/(s+1), 1/(s+2))
+        var rank = plant.ControllabilityRank;                     // 2
+        #endregion
+
+        Assert.Equal(TransferFunction.Of([1], [1, 2]), g[1, 1]);
+        Assert.Equal(2, rank);
+    }
 }

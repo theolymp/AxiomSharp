@@ -1,0 +1,120 @@
+using AxiomSharp.Core.Algebra;
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Solving;
+
+namespace AxiomSharp.SignalProcessing;
+
+/// <summary>The stability class of a polynomial or filter with respect to the unit circle.</summary>
+public enum Stability
+{
+    /// <summary>All roots lie strictly inside the unit circle.</summary>
+    Stable,
+
+    /// <summary>No root lies outside, but simple roots lie on the unit circle (bounded but not asymptotically stable).</summary>
+    Marginal,
+
+    /// <summary>A root lies outside the unit circle, or a repeated root on it.</summary>
+    Unstable,
+}
+
+/// <summary>One inequality of the Jury test with its truth value.</summary>
+public sealed record JuryCondition(string Description, bool Satisfied);
+
+/// <summary>The result of the Jury test: the class, the conditions checked and the rows of the Jury table.</summary>
+public sealed record JuryResult(Stability Stability, IReadOnlyList<JuryCondition> Conditions, IReadOnlyList<Rational[]> Table)
+{
+    /// <summary>Whether all roots lie strictly inside the unit circle.</summary>
+    public bool IsStable => Stability == Stability.Stable;
+}
+
+/// <summary>The Jury stability criterion for polynomials in $z$: all roots inside the unit circle, exactly over $\mathbb{Q}$.</summary>
+public static class Jury
+{
+    /// <summary>The largest degree accepted.</summary>
+    public const int MaxDegree = 64;
+
+    /// <summary>
+    /// Tests $P(z) = a_n z^n + \dots + a_0$ ($a_n > 0$ after a sign change): all roots satisfy $|z| &lt; 1$ exactly when
+    /// $P(1) > 0$, $(-1)^n P(-1) > 0$, $|a_0| &lt; a_n$ and, for $n \ge 3$, $|b_0| > |b_{n-1}|$ and so on for every row of the Jury table
+    /// ($b_k = a_0 a_k - a_n a_{n-k}$, then the same rule on the new row).
+    /// A failed inequality does not say how it fails; the roots then decide between <see cref="Stability.Marginal"/> and <see cref="Stability.Unstable"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The zero polynomial or a degree above <see cref="MaxDegree"/>.</exception>
+    public static JuryResult Analyze(Polynomial<Rational> polynomial)
+    {
+        ArgumentNullException.ThrowIfNull(polynomial);
+        if (polynomial.IsZero) throw new ArgumentException("The zero polynomial has no stability class.", nameof(polynomial));
+        if (polynomial.Degree > MaxDegree) throw new ArgumentException($"The degree is limited to {MaxDegree}.", nameof(polynomial));
+        int n = polynomial.Degree;
+        var conditions = new List<JuryCondition>();
+        var table = new List<Rational[]>();
+        if (n == 0) return new JuryResult(Stability.Stable, conditions, table);
+        if (polynomial.LeadingCoefficient.IsNegative) polynomial = -polynomial;
+        using var section = Steps.Section("Jury test");
+        Steps.AddFormula("Polynomial", $"P(z) = {polynomial.ToLatex("z")}");
+
+        void Check(string description, bool ok)
+        {
+            conditions.Add(new JuryCondition(description, ok));
+            Steps.Add($"{description}: {(ok ? "satisfied" : "violated")}");
+        }
+
+        var p1 = polynomial.Evaluate(Rational.One);
+        var pm1 = polynomial.Evaluate(Rational.NegativeOne);
+        if (n % 2 == 1) pm1 = -pm1;
+        Check($"P(1) = {p1} > 0", p1.IsPositive);
+        Check($"(-1)^{n} P(-1) = {pm1} > 0", pm1.IsPositive);
+        var a0 = Rational.Abs(polynomial[0]);
+        var an = polynomial.LeadingCoefficient;
+        Check($"|a0| = {a0} < a{n} = {an}", a0 < an);
+
+        var cur = polynomial.Coefficients.ToArray();
+        table.Add(cur);
+        while (cur.Length > 3)
+        {
+            int m = cur.Length - 1;
+            var next = new Rational[m];
+            for (int k = 0; k < m; k++) next[k] = cur[0] * cur[k] - cur[m] * cur[m - k];
+            table.Add(next);
+            Check($"|{next[0]}| > |{next[m - 1]}| (row of length {m})", Rational.Abs(next[0]) > Rational.Abs(next[m - 1]));
+            cur = next;
+        }
+
+        var result = conditions.All(c => c.Satisfied) ? Stability.Stable : Classify(polynomial);
+        Steps.Add($"Result: {result}");
+        return new JuryResult(result, conditions, table);
+    }
+
+    /// <summary>Tests an expression that is a polynomial in <paramref name="z"/> with rational coefficients.</summary>
+    /// <exception cref="ArgumentException">Not a polynomial in $z$ with rational coefficients.</exception>
+    public static JuryResult Analyze(Expression polynomial, VariableExpression z)
+    {
+        ArgumentNullException.ThrowIfNull(polynomial);
+        ArgumentNullException.ThrowIfNull(z);
+        System.Collections.Immutable.ImmutableArray<Rational> c;
+        try { c = PolynomialRoots.CoefficientsOf(polynomial, z); }
+        catch (Exception e) when (e is not OutOfMemoryException) { throw new ArgumentException($"{polynomial} is not a polynomial in {z.Name} with rational coefficients.", nameof(polynomial), e); }
+        return Analyze(Polynomial.Of(c.AsSpan()));
+    }
+
+    // some inequality failed: the roots decide between marginal and unstable
+    private static Stability Classify(Polynomial<Rational> p)
+    {
+        var onCircle = false;
+        foreach (var r in PolynomialRoots.Roots(p.Coefficients))
+        {
+            double modulus = Math.Sqrt((r.Real * r.Real + r.Imaginary * r.Imaginary).ToDouble());
+            double error = r.ErrorBound.ToDouble();
+            bool rational = r.Imaginary.IsZero && r.ErrorBound.IsZero;
+            double tolerance = rational ? 0 : Math.Max(error, 1e-12);
+            if (modulus > 1 + tolerance) return Stability.Unstable;
+            if (modulus >= 1 - tolerance)
+            {
+                if (r.Multiplicity > 1) return Stability.Unstable;
+                onCircle = true;
+            }
+        }
+        return onCircle ? Stability.Marginal : Stability.Stable;
+    }
+}

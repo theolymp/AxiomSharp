@@ -78,7 +78,7 @@ public static class CertifiedRoots
         if (a > b) throw new ArgumentException("The lower end must not be above the upper end.", nameof(a));
         if (f.GetVariables().Remove(x) is { IsEmpty: false } others) throw new NotSupportedException($"Other variables than {x}: {string.Join(", ", others)}.");
         RealRootSet result;
-        using (Steps.Record()) result = new Search(f, x, a, b).Run();
+        using (Steps.Suppress()) result = new Search(f, x, a, b).Run();
         Steps.Add(result.IsComplete ? $"Interval Newton method: {result} are all real roots" : $"Interval Newton method: {result}", rule: "certified roots");
         return result;
     }

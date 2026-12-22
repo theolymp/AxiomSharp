@@ -90,7 +90,7 @@ internal static class DomainFilter
     {
         if (symbol is null || (domain.IsDynamic && guards.Count == 0 && expects.Count == 0)) return null;
         Expression exact;
-        using (Steps.Record()) exact = s.Simplify();
+        using (Steps.Suppress()) exact = s.Simplify();
         Rational value;
         if (exact is ConstantExpression c) value = c.Value;
         else

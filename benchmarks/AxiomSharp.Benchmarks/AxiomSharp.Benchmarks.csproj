@@ -15,6 +15,9 @@
     <ProjectReference Include="..\..\src\AxiomSharp.Algorithms\AxiomSharp.Algorithms.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.Sets\AxiomSharp.Sets.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.Logic\AxiomSharp.Logic.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.SignalProcessing\AxiomSharp.SignalProcessing.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Control\AxiomSharp.Control.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Optimization\AxiomSharp.Optimization.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.NumberTheory\AxiomSharp.NumberTheory.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.GraphTheory\AxiomSharp.GraphTheory.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.LinearAlgebra\AxiomSharp.LinearAlgebra.csproj" />

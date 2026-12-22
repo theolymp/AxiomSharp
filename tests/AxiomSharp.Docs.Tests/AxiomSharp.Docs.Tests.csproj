@@ -42,6 +42,7 @@
     <ProjectReference Include="../../src/AxiomSharp.Sets/AxiomSharp.Sets.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Statistics/AxiomSharp.Statistics.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Control/AxiomSharp.Control.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.SignalProcessing/AxiomSharp.SignalProcessing.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Topology/AxiomSharp.Topology.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Units/AxiomSharp.Units.csproj" />

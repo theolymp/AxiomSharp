@@ -352,7 +352,7 @@ public abstract record Condition : IMathFormattable
             if (symbols.Any(s => s != variable.Symbol)) return null;
             if (Kind == RelationKind.Equal)
             {
-                using (Steps.Record())
+                using (Steps.Suppress())
                 {
                     var sol = new EquationSolver().Solve(Left - Right, variable.Name);
                     if (!sol.IsComplete && !SystemDispatch.IsDecided(Left - Right, variable.Name))
@@ -362,7 +362,7 @@ public abstract record Condition : IMathFormattable
             }
             // By name: the symbol-based overload restricts the result to the domain of the variable, which is computed
             // from its guards through this method again (endless recursion while the guard cache is still empty).
-            using (Steps.Record()) return InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable)).Solution;
+            using (Steps.Suppress()) return InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable)).Solution;
         }
     }
 

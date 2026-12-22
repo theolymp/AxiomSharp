@@ -56,11 +56,18 @@ public class TypstFormulaSync
         Assert.Equal("\n$$\n\\frac{a}{b}\n$$", Generated(" a/b "));
     }
 
-    private static string FindRepositoryRoot()
+    private static string FindRepositoryRoot([System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        // Start at this source file (the build output may live outside the checkout, e.g. with AxiomArtifacts in a worktree).
+        var dir = new DirectoryInfo(Path.GetDirectoryName(sourceFile) ?? AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AxiomSharp.slnx")))
             dir = dir.Parent;
+        if (dir is null)
+        {
+            dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AxiomSharp.slnx")))
+                dir = dir.Parent;
+        }
         return dir?.FullName ?? throw new InvalidOperationException("repository root not found");
     }
 }

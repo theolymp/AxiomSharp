@@ -74,7 +74,9 @@ public static partial class GraphAlgorithms
         var distances = new Dictionary<TVertex, Rational>();
         var predecessors = new Dictionary<TVertex, TVertex?>();
         var visited = new HashSet<TVertex>();
-        var queue = new SortedSet<(Rational Distance, TVertex Vertex, int TieBreaker)>();
+        // ordered by (distance, vertex, tie breaker) as before; settled duplicates are skipped on dequeue (lazy deletion)
+        var queue = new PriorityQueue<(Rational Distance, TVertex Vertex, int TieBreaker), (Rational Distance, TVertex Vertex, int TieBreaker)>(
+            Comparer<(Rational Distance, TVertex Vertex, int TieBreaker)>.Default);
         var tieBreaker = 0;
         var labelled = new HashSet<TVertex> { source };   // vertices with a finite tentative distance (no sentinel test)
 
@@ -85,12 +87,11 @@ public static partial class GraphAlgorithms
             predecessors[vertex] = default;
         }
 
-        queue.Add((Rational.Zero, source, tieBreaker++));
+        queue.Enqueue((Rational.Zero, source, tieBreaker), (Rational.Zero, source, tieBreaker)); tieBreaker++;
 
         while (queue.Count > 0)
         {
-            var current = queue.Min;
-            queue.Remove(current);
+            var current = queue.Dequeue();
             var currentVertex = current.Vertex;
 
             if (visited.Contains(currentVertex))
@@ -98,7 +99,7 @@ public static partial class GraphAlgorithms
 
             visited.Add(currentVertex);
 
-            using var section = Steps.Section($"Settle {currentVertex} (distance {distances[currentVertex]})");
+            using var section = Steps.IsRecording ? Steps.Section($"Settle {currentVertex} (distance {distances[currentVertex]})") : null;
             foreach (var edge in graph.GetEdges(currentVertex))
             {
                 if (edge.Weight < Rational.Zero)
@@ -110,7 +111,7 @@ public static partial class GraphAlgorithms
                 {
                     distances[edge.Target] = altDistance;
                     predecessors[edge.Target] = currentVertex;
-                    queue.Add((altDistance, edge.Target, tieBreaker++));
+                    queue.Enqueue((altDistance, edge.Target, tieBreaker), (altDistance, edge.Target, tieBreaker)); tieBreaker++;
                     if (Steps.IsRecording)
                         Steps.AddFormula($"Relax {currentVertex} to {edge.Target}",
                             $@"d({edge.Target}) = d({currentVertex}) + w = {LatexFormatter.Format(altDistance)}", rule: "relaxation");
@@ -351,63 +352,53 @@ public static partial class GraphAlgorithms
         Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         var mst = new List<Graph<TVertex>.Edge<TVertex>>();
-        var edges = graph.Edges.OrderBy(e => e.Weight).ToList();
-        var parent = new Dictionary<TVertex, TVertex>();
-        var rank = new Dictionary<TVertex, int>();
-
-        // Initialize disjoint set
-        foreach (var vertex in graph.Vertices)
+        var edges = graph.Edges.ToArray();
+        var index = new Dictionary<TVertex, int>();
+        foreach (var vertex in graph.Vertices) index[vertex] = index.Count;
+        var from = new int[edges.Length];
+        var to = new int[edges.Length];
+        var order = new int[edges.Length];
+        for (int i = 0; i < edges.Length; i++)
         {
-            parent[vertex] = vertex;
-            rank[vertex] = 0;
+            from[i] = index[edges[i].Source];
+            to[i] = index[edges[i].Target];
+            order[i] = i;
+        }
+        // by weight, ties in the original edge order (the same order as a stable sort)
+        Array.Sort(order, (a, b) =>
+        {
+            int c = edges[a].Weight.CompareTo(edges[b].Weight);
+            return c != 0 ? c : a.CompareTo(b);
+        });
+
+        // disjoint sets over vertex numbers: union by rank, path halving
+        var parent = new int[index.Count];
+        var rank = new byte[index.Count];
+        for (int i = 0; i < parent.Length; i++) parent[i] = i;
+
+        int Find(int x)
+        {
+            while (parent[x] != x)
+            {
+                parent[x] = parent[parent[x]];
+                x = parent[x];
+            }
+            return x;
         }
 
-        TVertex Find(TVertex x)
+        foreach (var e in order)
         {
-            if (!parent[x].Equals(x))
-            {
-                parent[x] = Find(parent[x]); // Path compression
-            }
-            return parent[x];
-        }
+            int rootSource = Find(from[e]);
+            int rootTarget = Find(to[e]);
+            if (rootSource == rootTarget) continue;
 
-        void Union(TVertex x, TVertex y)
-        {
-            var rootX = Find(x);
-            var rootY = Find(y);
+            mst.Add(edges[e]);
+            if (rank[rootSource] < rank[rootTarget]) parent[rootSource] = rootTarget;
+            else if (rank[rootSource] > rank[rootTarget]) parent[rootTarget] = rootSource;
+            else { parent[rootTarget] = rootSource; rank[rootSource]++; }
 
-            if (rootX.Equals(rootY))
-                return;
-
-            // Union by rank
-            if (rank[rootX] < rank[rootY])
-            {
-                parent[rootX] = rootY;
-            }
-            else if (rank[rootX] > rank[rootY])
-            {
-                parent[rootY] = rootX;
-            }
-            else
-            {
-                parent[rootY] = rootX;
-                rank[rootX]++;
-            }
-        }
-
-        foreach (var edge in edges)
-        {
-            var rootSource = Find(edge.Source);
-            var rootTarget = Find(edge.Target);
-
-            if (!rootSource.Equals(rootTarget))
-            {
-                mst.Add(edge);
-                Union(edge.Source, edge.Target);
-
-                if (mst.Count == graph.VertexCount - 1)
-                    break;
-            }
+            if (mst.Count == graph.VertexCount - 1)
+                break;
         }
 
         return mst;
@@ -721,49 +712,76 @@ public static partial class GraphAlgorithms
         if (source.Equals(sink))
             throw new ArgumentException("Source and sink must differ");
 
-        var residual = new Dictionary<(TVertex, TVertex), Rational>();
-        var neighbors = new Dictionary<TVertex, HashSet<TVertex>>();
-        foreach (var v in graph.Vertices) neighbors[v] = new HashSet<TVertex>();
-        foreach (var e in graph.Vertices.SelectMany(graph.GetEdges))
+        // Arcs are numbered in order of creation (an edge's arc, then its reverse arc with capacity 0 unless it exists);
+        // the residual graph is searched on int indices with reused buffers. Exact Rational residuals.
+        var verts = graph.Vertices.ToArray();
+        int n = verts.Length;
+        var vindex = new Dictionary<TVertex, int>(n);
+        for (int i = 0; i < n; i++) vindex[verts[i]] = i;
+        var arcOf = new Dictionary<(int, int), int>();
+        var arcFrom = new List<int>();
+        var arcTo = new List<int>();
+        var residual = new List<Rational>();
+        var capacity = new List<Rational>();
+        var adjacency = new List<int>[n];
+        for (int i = 0; i < n; i++) adjacency[i] = [];
+
+        int Arc(int u, int v)
+        {
+            if (arcOf.TryGetValue((u, v), out var id)) return id;
+            id = arcFrom.Count;
+            arcOf[(u, v)] = id;
+            arcFrom.Add(u); arcTo.Add(v);
+            residual.Add(Rational.Zero);
+            adjacency[u].Add(id);
+            return id;
+        }
+
+        foreach (var e in verts.SelectMany(graph.GetEdges))
         {
             if (e.Weight < Rational.Zero) throw new ArgumentException("Capacities must not be negative");
-            residual[(e.Source, e.Target)] = residual.GetValueOrDefault((e.Source, e.Target), Rational.Zero) + e.Weight;
-            residual.TryAdd((e.Target, e.Source), Rational.Zero);
-            neighbors[e.Source].Add(e.Target);
-            neighbors[e.Target].Add(e.Source);
+            int u = vindex[e.Source], v = vindex[e.Target];
+            int forward = Arc(u, v);
+            residual[forward] += e.Weight;
+            Arc(v, u);
         }
-        var capacity = new Dictionary<(TVertex, TVertex), Rational>(residual);
+        capacity.AddRange(residual);
+        int src = vindex[source], snk = vindex[sink];
 
         var total = Rational.Zero;
         int round = 0;
+        var parentArc = new int[n];
+        var seen = new bool[n];
+        var queue = new int[n];
         while (true)
         {
             // Breadth-first search for a shortest augmenting path
-            var parent = new Dictionary<TVertex, TVertex>();
-            var seen = new HashSet<TVertex> { source };
-            var queue = new Queue<TVertex>();
-            queue.Enqueue(source);
-            while (queue.Count > 0 && !seen.Contains(sink))
+            Array.Clear(seen);
+            int head = 0, tail = 0;
+            queue[tail++] = src;
+            seen[src] = true;
+            while (head < tail && !seen[snk])
             {
-                var u = queue.Dequeue();
-                foreach (var w in neighbors[u])
+                int u = queue[head++];
+                foreach (var a in adjacency[u])
                 {
-                    if (!seen.Contains(w) && residual[(u, w)].IsPositive)
+                    int w = arcTo[a];
+                    if (!seen[w] && residual[a].IsPositive)
                     {
-                        seen.Add(w);
-                        parent[w] = u;
-                        queue.Enqueue(w);
+                        seen[w] = true;
+                        parentArc[w] = a;
+                        queue[tail++] = w;
                     }
                 }
             }
 
-            if (!seen.Contains(sink))
+            if (!seen[snk])
             {
                 var flow = new Dictionary<(TVertex, TVertex), Rational>();
-                foreach (var (arc, cap) in capacity)
+                for (int a = 0; a < arcFrom.Count; a++)
                 {
-                    var f = cap - residual[arc];
-                    if (f.IsPositive) flow[arc] = f;
+                    var f = capacity[a] - residual[a];
+                    if (f.IsPositive) flow[(verts[arcFrom[a]], verts[arcTo[a]])] = f;
                 }
                 // The cancelling arcs of opposite flow cancel out
                 foreach (var arc in flow.Keys.ToList())
@@ -778,28 +796,32 @@ public static partial class GraphAlgorithms
                     }
                 }
                 Steps.AddFormula("No augmenting path remains", $@"|f| = {LatexFormatter.Format(total)}", rule: "max-flow min-cut theorem");
-                return new FlowResult<TVertex>(total, flow, seen);
+                var cut = new HashSet<TVertex>();
+                for (int i = 0; i < tail; i++) cut.Add(verts[queue[i]]);
+                return new FlowResult<TVertex>(total, flow, cut);
             }
 
             // Bottleneck capacity along the path, then augment
             var bottleneck = (Rational?)null;
-            for (var v = sink; !v.Equals(source); v = parent[v])
+            for (int v = snk; v != src; v = arcFrom[parentArc[v]])
             {
-                var r = residual[(parent[v], v)];
+                var r = residual[parentArc[v]];
                 if (bottleneck is null || r < bottleneck.Value) bottleneck = r;
             }
-            for (var v = sink; !v.Equals(source); v = parent[v])
+            for (int v = snk; v != src; v = arcFrom[parentArc[v]])
             {
-                residual[(parent[v], v)] -= bottleneck!.Value;
-                residual[(v, parent[v])] += bottleneck.Value;
+                int a = parentArc[v];
+                residual[a] -= bottleneck!.Value;
+                residual[arcOf[(arcTo[a], arcFrom[a])]] += bottleneck.Value;
             }
             total += bottleneck!.Value;
-            using (Steps.Section($"Augmentation {++round}"))
+            round++;
+            if (Steps.IsRecording)
             {
-                if (Steps.IsRecording)
+                using (Steps.Section($"Augmentation {round}"))
                 {
                     var path = new List<TVertex>();
-                    for (var v = sink; ; v = parent[v]) { path.Add(v); if (v.Equals(source)) break; }
+                    for (int v = snk; ; v = arcFrom[parentArc[v]]) { path.Add(verts[v]); if (v == src) break; }
                     path.Reverse();
                     Steps.AddFormula($"Path {string.Join(" - ", path)}", $@"\delta = {LatexFormatter.Format(bottleneck.Value)}, \; |f| = {LatexFormatter.Format(total)}", rule: "augmenting path");
                 }

@@ -923,6 +923,28 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Frequency response | Exact real and imaginary part, magnitude and phase expressions, Bode and Nyquist samples, corner frequencies | [Frequency response](../modules/control.md#frequency-response) · `TransferFunction.Magnitude / PhaseRadians / Bode` |
 | Gain and phase margins | Crossover frequencies from polynomials in the squared frequency, exact margins, Nyquist criterion count through Routh | [Margins and the Nyquist criterion](../modules/control.md#margins-and-the-nyquist-criterion) · `TransferFunction.GainMargin / PhaseMargin` |
 | Root locus basics | Asymptotes, centroid, breakaway points, imaginary-axis crossing gain | [Root locus](../modules/control.md#root-locus) · `TransferFunction.RootLocus` |
+| Discrete-time transfer function | $H(z)$ over $\mathbb{Q}$, Jury stability, DC gain, step response by recursion | [Discrete time](../modules/control.md#discrete-time) · `DiscreteTransferFunction` |
+| Tustin and zero-order-hold discretisation | Exact bilinear transform; ZOH through the matrix exponential (exact for nilpotent $A$) | [Discrete time](../modules/control.md#discrete-time) · `TransferFunction.Tustin`, `StateSpace.ZeroOrderHold` |
+| Pole placement and observers | Ackermann's formula over $\mathbb{Q}$, verified closed-loop poles, observer by duality | [State feedback and observers](../modules/control.md#state-feedback-and-observers) · `StateSpace.Ackermann`, `PlaceObserver` |
+| LQR | Exact scalar and $2\times2$ solutions, numeric Riccati (sign function, doubling) | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `Lqr` |
+| Kalman filter | Predict/update steps, steady-state gain through the dual Riccati equation | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `KalmanFilter` |
+| MIMO transfer matrix | $C(sI-A)^{-1}B+D$ as a matrix of rational functions | [Multi-input multi-output models](../modules/control.md#multi-input-multi-output-models) · `StateSpace.ToTransferMatrix` |
+
+## Signal processing
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Convolution and correlation | Exact convolution as polynomial product in $z^{-1}$, cross- and autocorrelation, `double` versions with TensorPrimitives | [Sequences](../modules/signal-processing.md#sequences) · `Sequence`, `Signal.Convolve` |
+| Moving average, difference, running sum | Length-preserving causal filters on exact sequences | [Sequences](../modules/signal-processing.md#sequences) · `Sequence.MovingAverage / Difference / Cumulate` |
+| Digital filters | Difference equation over $\mathbb{Q}$, exact application, poles, zeros, series and parallel connection | [Digital filters](../modules/signal-processing.md#digital-filters) · `DigitalFilter` |
+| Impulse and step response | Exact samples and closed form by the inverse z-transform | [Digital filters](../modules/signal-processing.md#digital-filters) · `DigitalFilter.ImpulseResponse / StepResponse` |
+| Jury stability test | Exact conditions and table, stable, marginal or unstable | [The Jury criterion](../modules/signal-processing.md#the-jury-criterion) · `Jury.Analyze` |
+| Digital frequency response | Squared magnitude as an exact rational function of $\cos\omega$, numeric magnitude and phase | [Frequency response](../modules/signal-processing.md#frequency-response) · `DigitalFilter.MagnitudeSquared / FrequencyResponse` |
+| Window functions | Rectangular, Bartlett, Hann, Hamming, Blackman | [Windows and FIR design](../modules/signal-processing.md#windows-and-fir-design) · `WindowFunctions` |
+| FIR design | Windowed-sinc low-pass, high-pass and band-pass with symmetric coefficients | [Windows and FIR design](../modules/signal-processing.md#windows-and-fir-design) · `FirDesign` |
+| Butterworth low-pass | Bilinear transform with rational pre-warped cutoff, exact squared magnitude | [Butterworth filters](../modules/signal-processing.md#butterworth-filters) · `Butterworth` |
+| Discrete Fourier transform | Exact for up to 8 points with cyclotomic numbers, direct numeric sum | [Fourier transforms](../modules/signal-processing.md#fourier-transforms) · `Dft` |
+| FFT and Hilbert transform | Radix-2 FFT, analytic signal, envelope | [Fourier transforms](../modules/signal-processing.md#fourier-transforms) · `Fft`, `Hilbert` |
 
 ## Topology
 

@@ -158,6 +158,45 @@ public sealed record Solution<T>(T Value, Derivation Steps)
 }
 
 /// <summary>
+/// Interpolated string handler for step descriptions: when nothing is recording, the holes are not evaluated and
+/// nothing is allocated. Created by the compiler for <c>Steps.Add($"...")</c>.
+/// </summary>
+[System.Runtime.CompilerServices.InterpolatedStringHandler]
+public ref struct StepTextHandler
+{
+    private System.Runtime.CompilerServices.DefaultInterpolatedStringHandler _inner;
+    private readonly bool _active;
+
+    /// <summary>Compiler entry point.</summary>
+    public StepTextHandler(int literalLength, int formattedCount, out bool shouldAppend)
+    {
+        _active = shouldAppend = Steps.IsRecording;
+        _inner = _active ? new(literalLength, formattedCount) : default;
+    }
+
+    /// <summary>Appends literal text.</summary>
+    public void AppendLiteral(string value) { if (_active) _inner.AppendLiteral(value); }
+
+    /// <summary>Appends a hole.</summary>
+    public void AppendFormatted<T>(T value) { if (_active) _inner.AppendFormatted(value); }
+
+    /// <summary>Appends a hole with a format string.</summary>
+    public void AppendFormatted<T>(T value, string? format) { if (_active) _inner.AppendFormatted(value, format); }
+
+    /// <summary>Appends a hole with an alignment.</summary>
+    public void AppendFormatted<T>(T value, int alignment) { if (_active) _inner.AppendFormatted(value, alignment); }
+
+    /// <summary>Appends a hole with alignment and format.</summary>
+    public void AppendFormatted<T>(T value, int alignment, string? format) { if (_active) _inner.AppendFormatted(value, alignment, format); }
+
+    /// <summary>Appends a string hole.</summary>
+    public void AppendFormatted(string? value) { if (_active) _inner.AppendFormatted(value); }
+
+    /// <summary>Returns the text and releases the buffer; empty when nothing was recording.</summary>
+    public string ToStringAndClear() => _active ? _inner.ToStringAndClear() : "";
+}
+
+/// <summary>
 /// Records worked solutions ("show the steps") for any computation in AxiomSharp.
 /// </summary>
 /// <remarks>
@@ -192,9 +231,32 @@ public static class Steps
     public static void Add(string description, Expression? expression = null, string? rule = null)
         => CurrentDerivation.Value?.Add(new DerivationStep(description, expression, rule));
 
+    /// <summary>Records a step; the interpolated holes are only evaluated while a derivation is recording.</summary>
+    public static void Add(StepTextHandler description, Expression? expression = null, string? rule = null)
+        => CurrentDerivation.Value?.Add(new DerivationStep(description.ToStringAndClear(), expression, rule));
+
     /// <summary>Records a step with a LaTeX formula (e.g. <c>"\\bar x = \\frac{1}{n}\\sum x_i = 5"</c>).</summary>
     public static void AddFormula(string description, string latex, string? rule = null, bool approximate = false)
         => CurrentDerivation.Value?.Add(new DerivationStep(description, null, rule, latex, 0, approximate));
+
+    /// <summary>Records a formula step; interpolated holes are only evaluated while recording.</summary>
+    public static void AddFormula(StepTextHandler description, string latex, string? rule = null, bool approximate = false)
+        => CurrentDerivation.Value?.Add(new DerivationStep(description.ToStringAndClear(), null, rule, latex, 0, approximate));
+
+    /// <summary>Records a formula step; interpolated holes are only evaluated while recording.</summary>
+    public static void AddFormula(string description, StepTextHandler latex, string? rule = null, bool approximate = false)
+        => CurrentDerivation.Value?.Add(new DerivationStep(description, null, rule, latex.ToStringAndClear(), 0, approximate));
+
+    /// <summary>Records a formula step; interpolated holes are only evaluated while recording.</summary>
+    public static void AddFormula(StepTextHandler description, StepTextHandler latex, string? rule = null, bool approximate = false)
+        => CurrentDerivation.Value?.Add(new DerivationStep(description.ToStringAndClear(), null, rule, latex.ToStringAndClear(), 0, approximate));
+
+    /// <summary>Records a numeric intermediate result as a step (interpolated description, holes only evaluated while recording).</summary>
+    public static void AddValue(StepTextHandler description, string symbolLatex, Rational value, bool approximate = false)
+    {
+        if (CurrentDerivation.Value is { } d)
+            d.Add(new DerivationStep(description.ToStringAndClear(), null, null, $"{symbolLatex} = {LatexFormatter.Format(value)}", 0, approximate));
+    }
 
     /// <summary>Records a numeric intermediate result as a step (<c>name = value</c>).</summary>
     public static void AddValue(string description, string symbolLatex, Rational value, bool approximate = false)

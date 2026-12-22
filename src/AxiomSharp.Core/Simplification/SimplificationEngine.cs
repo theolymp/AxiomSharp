@@ -16,7 +16,13 @@ public sealed class SimplificationEngine
     /// <summary>
     /// Gets the currently registered rules, ordered by priority (highest first).
     /// </summary>
-    public IReadOnlyList<ISimplificationRule> Rules => _rules.OrderByDescending(r => r.Priority).ToList();
+    public IReadOnlyList<ISimplificationRule> Rules => Ordered();
+
+    // Priority-sorted snapshot, rebuilt only after the rule list changed (stable sort: equal priorities keep their order).
+    private ISimplificationRule[]? _ordered;
+
+    private ISimplificationRule[] Ordered()
+        => _ordered ??= _rules.OrderByDescending(static r => r.Priority).ToArray();
 
     /// <summary>
     /// Creates a new simplification engine with default algebraic rules.
@@ -51,6 +57,7 @@ public sealed class SimplificationEngine
     {
         ArgumentNullException.ThrowIfNull(rule);
         _rules.Add(rule);
+        _ordered = null;
     }
 
     /// <summary>
@@ -59,6 +66,7 @@ public sealed class SimplificationEngine
     public void RemoveRule(string name)
     {
         _rules.RemoveAll(r => r.Name == name);
+        _ordered = null;
     }
 
     /// <summary>
@@ -67,6 +75,7 @@ public sealed class SimplificationEngine
     public void ClearRules()
     {
         _rules.Clear();
+        _ordered = null;
     }
 
     /// <summary>
@@ -99,7 +108,7 @@ public sealed class SimplificationEngine
         }
 
         // Apply rules in priority order until no more changes
-        var orderedRules = _rules.OrderByDescending(r => r.Priority).ToList();
+        var orderedRules = Ordered();
         bool changed;
         do
         {
@@ -136,12 +145,12 @@ public sealed class SimplificationEngine
     {
         return expression switch
         {
-            AddExpression add => SimplifyBinary(add, (l, r) => l + r, context),
-            SubtractExpression sub => SimplifyBinary(sub, (l, r) => l - r, context),
-            MultiplyExpression mul => SimplifyBinary(mul, (l, r) => l * r, context),
-            DivideExpression div => SimplifyBinary(div, (l, r) => l / r, context),
-            PowerExpression pow => SimplifyBinary(pow, (b, e) => Expression.Pow(b, e), context),
-            NegateExpression neg => SimplifyUnary(neg, operand => -operand, context),
+            AddExpression add => SimplifyBinary(add, static (l, r) => l + r, context),
+            SubtractExpression sub => SimplifyBinary(sub, static (l, r) => l - r, context),
+            MultiplyExpression mul => SimplifyBinary(mul, static (l, r) => l * r, context),
+            DivideExpression div => SimplifyBinary(div, static (l, r) => l / r, context),
+            PowerExpression pow => SimplifyBinary(pow, static (b, e) => Expression.Pow(b, e), context),
+            NegateExpression neg => SimplifyUnary(neg, static operand => -operand, context),
             FunctionExpression func => SimplifyFunction(func, context),
             _ => expression
         };

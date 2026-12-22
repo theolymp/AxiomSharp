@@ -36,6 +36,13 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     public abstract ImmutableHashSet<string> GetVariables();
 
     /// <summary>
+    /// Returns <c>true</c> if the variable <paramref name="name"/> occurs in this expression. Same answer as
+    /// <c>GetVariables().Contains(name)</c>, but without building the set (stops at the first match).
+    /// </summary>
+    /// <param name="name">The variable name; <c>null</c> never occurs.</param>
+    public virtual bool ContainsVariable(string name) => name is not null && GetVariables().Contains(name);
+
+    /// <summary>
     /// Simplifies this expression using algebraic rules with caching for performance.
     /// </summary>
     /// <returns>A simplified expression</returns>
@@ -53,6 +60,8 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     protected abstract Expression SimplifyInternal();
 
     /// <summary>Folds <c>left op right</c> through the scalar leaf among the operands (null when no domain folds it).</summary>
+    private protected static int Hashed(int h) => h == 0 ? 1 : h;
+
     private protected static Expression? FoldScalar(char op, Expression left, Expression right) =>
         left is IScalarLeaf l ? l.TryFold(op, left, right) : ((IScalarLeaf)right).TryFold(op, left, right);
 
@@ -467,6 +476,9 @@ public record ConstantExpression(Rational Value) : Expression
     public override ImmutableHashSet<string> GetVariables() => ImmutableHashSet<string>.Empty;
 
     /// <inheritdoc/>
+    public override bool ContainsVariable(string name) => false;
+
+    /// <inheritdoc/>
     protected override Expression SimplifyInternal() => this;
 
     /// <inheritdoc/>
@@ -513,6 +525,9 @@ public partial record VariableExpression(Symbol Symbol) : Expression
     public override ImmutableHashSet<string> GetVariables() => ImmutableHashSet.Create(Name);
 
     /// <inheritdoc/>
+    public override bool ContainsVariable(string name) => name is not null && string.Equals(Name, name, StringComparison.Ordinal);
+
+    /// <inheritdoc/>
     protected override Expression SimplifyInternal() => this;
 
     /// <inheritdoc/>
@@ -532,6 +547,27 @@ public abstract record BinaryExpression(Expression Left, Expression Right) : Exp
 {
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables() => Left.GetVariables().Union(Right.GetVariables());
+
+    /// <inheritdoc/>
+    public override bool ContainsVariable(string name) => Left.ContainsVariable(name) || Right.ContainsVariable(name);
+
+    /// <summary>Structural hash, computed once per node (the nodes are immutable); the cached field takes no part in equality.</summary>
+    public override int GetHashCode()
+    {
+        var h = _hash;
+        if (h == 0) _hash = h = Hashed(HashCode.Combine(EqualityContract, Left, Right));
+        return h;
+    }
+
+    private int _hash;
+
+    // 'with' must not copy the cached hash (the changed property would make it stale).
+    protected BinaryExpression(BinaryExpression original) : base(original) { Left = original.Left; Right = original.Right; }
+
+    /// <summary>Structural equality as the compiler generates it, but without the cached hash field.</summary>
+    public virtual bool Equals(BinaryExpression? other)
+        => (object)this == other || (other is not null && EqualityContract == other.EqualityContract && base.Equals((Expression?)other) && EqualityComparer<Expression>.Default.Equals(Left, other.Left) && EqualityComparer<Expression>.Default.Equals(Right, other.Right));
+
 }
 
 /// <summary>
@@ -873,6 +909,27 @@ public record NegateExpression(Expression Operand) : Expression
     public override ImmutableHashSet<string> GetVariables() => Operand.GetVariables();
 
     /// <inheritdoc/>
+    public override bool ContainsVariable(string name) => Operand.ContainsVariable(name);
+
+    /// <summary>Structural hash, computed once per node (the nodes are immutable); the cached field takes no part in equality.</summary>
+    public override int GetHashCode()
+    {
+        var h = _hash;
+        if (h == 0) _hash = h = Hashed(HashCode.Combine(EqualityContract, Operand));
+        return h;
+    }
+
+    private int _hash;
+
+    // 'with' must not copy the cached hash (the changed property would make it stale).
+    protected NegateExpression(NegateExpression original) : base(original) { Operand = original.Operand; }
+
+    /// <summary>Structural equality as the compiler generates it, but without the cached hash field.</summary>
+    public virtual bool Equals(NegateExpression? other)
+        => (object)this == other || (other is not null && EqualityContract == other.EqualityContract && base.Equals((Expression?)other) && EqualityComparer<Expression>.Default.Equals(Operand, other.Operand));
+
+
+    /// <inheritdoc/>
     protected override Expression SimplifyInternal()
     {
         var operand = Operand.Simplify();
@@ -923,6 +980,28 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
 
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables() => Argument.GetVariables();
+
+    /// <inheritdoc/>
+    public override bool ContainsVariable(string name)
+        => GetType() == typeof(FunctionExpression) ? Argument.ContainsVariable(name) : base.ContainsVariable(name); // subclasses may carry more than the argument
+
+    /// <summary>Structural hash, computed once per node (the nodes are immutable); the cached field takes no part in equality.</summary>
+    public override int GetHashCode()
+    {
+        var h = _hash;
+        if (h == 0) _hash = h = Hashed(HashCode.Combine(EqualityContract, FunctionName, Argument));
+        return h;
+    }
+
+    private int _hash;
+
+    // 'with' must not copy the cached hash (the changed property would make it stale).
+    protected FunctionExpression(FunctionExpression original) : base(original) { FunctionName = original.FunctionName; Argument = original.Argument; }
+
+    /// <summary>Structural equality as the compiler generates it, but without the cached hash field.</summary>
+    public virtual bool Equals(FunctionExpression? other)
+        => (object)this == other || (other is not null && EqualityContract == other.EqualityContract && base.Equals((Expression?)other) && EqualityComparer<string>.Default.Equals(FunctionName, other.FunctionName) && EqualityComparer<Expression>.Default.Equals(Argument, other.Argument));
+
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal()

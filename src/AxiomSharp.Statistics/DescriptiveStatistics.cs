@@ -121,6 +121,13 @@ public static partial class DescriptiveStatistics
         return harmonic;
     }
 
+    private static List<Rational> SortedCopy(IEnumerable<Rational> values)
+    {
+        var list = new List<Rational>(values);
+        list.Sort(); // equal rationals are indistinguishable, so the instability of the sort does not matter
+        return list;
+    }
+
     /// <summary>
     /// Median (Median/Zentralwert)
     /// </summary>
@@ -129,7 +136,7 @@ public static partial class DescriptiveStatistics
     /// </remarks>
     public static Rational Median(IEnumerable<Rational> values)
     {
-        var sorted = values.OrderBy(x => x).ToList();
+        var sorted = SortedCopy(values);
         if (sorted.Count == 0)
             throw new ArgumentException("Cannot compute median of empty dataset");
 
@@ -182,7 +189,7 @@ public static partial class DescriptiveStatistics
         if (p < Rational.Zero || p > Rational.One)
             throw new ArgumentException("Quantile parameter must be between 0 and 1");
 
-        var sorted = values.OrderBy(x => x).ToList();
+        var sorted = SortedCopy(values);
         if (sorted.Count == 0)
             throw new ArgumentException("Cannot compute quantile of empty dataset");
 
@@ -817,7 +824,7 @@ public static partial class DescriptiveStatistics
     /// </remarks>
     public static Rational PercentileRank(IEnumerable<Rational> values, Rational value)
     {
-        var sorted = values.OrderBy(x => x).ToList();
+        var sorted = SortedCopy(values);
         if (sorted.Count == 0)
             return Rational.Zero;
 

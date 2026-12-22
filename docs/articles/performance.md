@@ -232,6 +232,22 @@ Allocations fell from 217 KB to 95 KB for the polynomial inequality. The .NET 11
 1.65× to about 1.2×; what remains is mostly the construction of the worked solution (expression trees, LaTeX and text
 of the steps), not `BigInteger` arithmetic.
 
+## Performance notes for production use
+
+* **Steps are free when nothing records.** The `Steps.Add`, `Steps.AddFormula` and `Steps.AddValue` overloads for interpolated
+  strings do not evaluate the interpolation holes (no `ToString` of expressions, no LaTeX) unless a `Steps.Capture` or
+  `Steps.Record` scope is active. Only inside such a scope is the text built.
+* **Discard what you do not need.** Inside a recording, `Steps.Suppress()` pauses it for a helper whose inner steps would only
+  clutter the derivation; the helper then also skips building them. Prefer it to `Steps.Record()` when the recorded steps are never read.
+* **Compile repeated evaluations.** `Compile(x, y)` turns an expression into a delegate once; calling `Evaluate` on the tree in a
+  loop walks it every time.
+* **Variable tests do not build sets.** `ContainsVariable(name)` and `DependsOn(name)` stop at the first match, whereas
+  `GetVariables()` builds a set for the whole tree.
+* **Hash codes are cached.** The structural hash of an expression node is computed once, so expressions are cheap keys of a
+  `Dictionary` or `HashSet` and repeated `Simplify()` calls on the same node do not re-hash it.
+* **Parallel helpers report failures.** The methods of `ParallelExpressionProcessor` process all items and then throw one
+  `AggregateException` with the failures instead of printing them to the console.
+
 ## Guidelines
 
 * Stay in `Rational` as long as possible and convert with `ToDouble()` at the end.

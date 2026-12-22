@@ -201,10 +201,10 @@ public static class CoreCompat
     extension(Expression e)
     {
         /// <summary>Returns <c>true</c> if the variable <paramref name="name"/> occurs in the expression.</summary>
-        public bool ContainsVariable(string name) => e.GetVariables().Contains(name);
+        public bool ContainsVariable(string name) => e.ContainsVariable(name);
 
         /// <summary>Returns <c>true</c> if the expression depends on the variable <paramref name="name"/> (same test as <c>ContainsVariable</c>).</summary>
-        public bool DependsOn(string name) => e.GetVariables().Contains(name);
+        public bool DependsOn(string name) => e.ContainsVariable(name);
 
         /// <summary>Replaces every occurrence of the variable <paramref name="name"/> by <paramref name="replacement"/>; see <see cref="SubstituteVariable"/>.</summary>
         public Expression Substitute(string name, Expression replacement) => SubstituteVariable(e, name, replacement);

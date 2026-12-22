@@ -10,7 +10,7 @@ namespace AxiomSharp.Logic;
 public static class BooleanAlgebra
 {
     /// <summary>Largest number of variables for which a truth table is built ($2^{30}$ rows would not fit in memory anyway).</summary>
-    public const int MaxTruthTableVariables = 30;
+    public const int MaxTruthTableVariables = 24;
 
     /// <summary>
     /// Generates a truth table for the given Boolean expression
@@ -25,11 +25,11 @@ public static class BooleanAlgebra
         if (variables.Count > MaxTruthTableVariables)
             throw new ArgumentException($"A truth table supports at most {MaxTruthTableVariables} variables, got {variables.Count}.");
         var numRows = 1 << variables.Count;
-        var rows = new List<TruthTableRow>();
+        var rows = new List<TruthTableRow>(numRows);
 
         for (int i = 0; i < numRows; i++)
         {
-            var assignment = new Dictionary<string, bool>();
+            var assignment = new Dictionary<string, bool>(variables.Count);
             for (int j = 0; j < variables.Count; j++)
             {
                 assignment[variables[j]] = ((i >> (variables.Count - 1 - j)) & 1) == 1;

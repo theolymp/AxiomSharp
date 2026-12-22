@@ -211,6 +211,21 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Step and impulse responses | ✅ | [Control](../modules/control.md): exact time-domain expressions by partial fractions and inverse Laplace transform |
 | Frequency response, Bode and Nyquist data, gain and phase margins, Nyquist criterion | ✅ | [Control](../modules/control.md): exact $G(j\omega)$, magnitude and phase expressions, crossover polynomials in $\omega^2$, closed-loop right-half-plane poles through Routh |
 | Root locus basics | ✅ | [Control](../modules/control.md): asymptotes, centroid, breakaway points, imaginary-axis crossing gain |
+| Discrete-time systems, Tustin and zero-order-hold discretisation, Jury stability | ✅ | [Control](../modules/control.md#discrete-time): `DiscreteTransferFunction`, `DiscreteStateSpace`, exact Tustin, ZOH by the matrix exponential |
+| State feedback, observers, LQR, Kalman filter, MIMO transfer matrix | ✅ | [Control](../modules/control.md#state-feedback-and-observers): Ackermann placement, `Lqr`, `KalmanFilter`, `ToTransferMatrix` |
+
+## Signal processing
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Discrete sequences: convolution, correlation, moving average, differences and running sums | ✅ | [SignalProcessing](../modules/signal-processing.md): `Sequence` over $\mathbb{Q}$ (convolution is polynomial multiplication in $z^{-1}$), `Signal` for `double` spans |
+| z-transform of finite sequences, polynomial bridge | ✅ | [SignalProcessing](../modules/signal-processing.md): `Sequence.ToPolynomial`, `ZTransform` |
+| Digital filters, difference equations, impulse and step response | ✅ | [SignalProcessing](../modules/signal-processing.md): `DigitalFilter` with exact direct form II transposed, closed forms by the inverse z-transform |
+| Stability of discrete systems (Jury criterion) | ✅ | [SignalProcessing](../modules/signal-processing.md): `Jury.Analyze` with exact conditions and table, stable, marginal or unstable |
+| Frequency response of digital filters | ✅ | [SignalProcessing](../modules/signal-processing.md): exact $\lvert H\rvert^2$ as a rational function of $\cos\omega$, numeric samples of magnitude and phase |
+| Window functions and FIR design | ✅ | [SignalProcessing](../modules/signal-processing.md): `WindowFunctions`, `FirDesign` (low-, high-, band-pass by windowed sinc) |
+| Butterworth low-pass design | ✅ | [SignalProcessing](../modules/signal-processing.md): bilinear transform, exact squared magnitude, order up to 8 |
+| Discrete Fourier transform, FFT, Hilbert transform | ✅ | [SignalProcessing](../modules/signal-processing.md): `Dft.Exact` with cyclotomic numbers for $N \le 8$, radix-2 `Fft`, `Hilbert` analytic signal |
 
 ## Visualization
 

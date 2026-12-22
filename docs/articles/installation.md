@@ -48,6 +48,7 @@ dotnet add package AxiomSharp --prerelease
 | `AxiomSharp.Sets` | Set theory: finite and symbolic sets, relations, functions, set operations and identities. |
 | `AxiomSharp.Statistics` | Descriptive statistics, probability distributions, hypothesis tests and regression. |
 | `AxiomSharp.Control` | Linear control systems: transfer functions, Routh–Hurwitz stability with a symbolic gain, state-space models, controllability and observability, step and impulse responses. |
+| `AxiomSharp.SignalProcessing` | Signal processing: exact discrete sequences, convolution and correlation, z-transform bridging, digital filters over the rationals with Jury stability test, window functions, FIR and Butterworth design, exact and fast Fourier transforms. |
 | `AxiomSharp.Topology` | Topology and geometry of spaces: finite topological spaces, metric spaces, simplicial homology and Riemannian curvature. |
 | `AxiomSharp.Algorithms` | Fast general algorithms on spans: vectorised sorting networks, sorting permutations and top-k. Needs no other package. |
 | `AxiomSharp.Units` | Dimensional analysis and unit-safe quantities, including absolute temperatures, with exact conversion. |
