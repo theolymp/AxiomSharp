@@ -717,7 +717,8 @@ public static class Decompositions
             e is ConstantExpression { Value.IsNegative: true } neg ? Expression.Sqrt(C(-neg.Value)) * Expression.Variable("i") : Expression.Sqrt(e);
         static void Factors(Expression e, List<Expression> into)
         {
-            if (e is MultiplyExpression mul) { Factors(mul.Left, into); Factors(mul.Right, into); } else
+            if (e is MultiplyExpression mul) { Factors(mul.Left, into); Factors(mul.Right, into); }
+            else
             {
                 into.Add(e);
             }
@@ -952,7 +953,9 @@ public static class Decompositions
                 }
 
                 var r = new Rational[k, k];
-                for (int i = 0; i < k; i++) { r[i, k - 1] = -((ConstantExpression)sh[i]).Value; if (i > 0)
+                for (int i = 0; i < k; i++)
+                {
+                    r[i, k - 1] = -((ConstantExpression)sh[i]).Value; if (i > 0)
                     {
                         r[i, i - 1] = Rational.One;
                     }

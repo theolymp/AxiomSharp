@@ -532,7 +532,7 @@ $4n$-byte divisor-sum table for $n \le 5 \cdot 10^7$ and factorizes each candida
 * **`DiscreteLog` beyond index calculus.** A prime factor $q \gtrsim 4.5\cdot 10^{15}$ of the order is solved by index
   calculus only for a prime modulus $p \lt 2^{124}$ with $q \lt 2^{63}$ and $q^2 \nmid p - 1$; its running time
   grows like $\exp\bigl(c\sqrt{\ln p\ln\ln p}\bigr)$, so it is practical up to about 25 digits of $p$. Other cases
-  (composite moduli with such a factor, $q \ge 2^{63}$, upper bounds that are not a multiple of the order) throw
+  (composite moduli with such a factor, $q \ge 2^{63}$) throw
   `ArgumentOutOfRangeException`; there is no number field sieve.
 
 ## See also

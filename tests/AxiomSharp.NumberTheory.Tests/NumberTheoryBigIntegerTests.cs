@@ -369,6 +369,22 @@ public class NumberTheoryBigIntegerTests
     }
 
     [Fact]
+    public void DiscreteLog_LargeOrderBoundThatIsNoMultiple_UsesGroupOrder()
+    {
+        // p = 2^127 - 1 has the smooth group order p - 1; the bound p - 2 is not a multiple of ord(3) (3^(p-2) = 3^-1 != 1)
+        var p = BigInteger.Pow(2, 127) - 1;
+        var x0 = BigInteger.Pow(10, 30);
+        var h = BigInteger.ModPow(3, x0, p);
+        var x = ModularArithmetic.DiscreteLog(new BigInteger(3), h, p, order: p - 2);
+        Assert.NotNull(x);
+        Assert.True(x <= x0);                                   // least solution is at most the known exponent
+        Assert.Equal(h, BigInteger.ModPow(3, x!.Value, p));
+        Assert.Equal(x, ModularArithmetic.DiscreteLog(new BigInteger(3), h, p));
+        // a bound below the least solution has no solution
+        Assert.Null(ModularArithmetic.DiscreteLog(new BigInteger(3), h, p, order: x.Value - 1 > (1L << 32) ? x.Value - 1 : (BigInteger)(1L << 33)));
+    }
+
+    [Fact]
     public void DiscreteLog_PohligHellman_SmoothGroupOrders()
     {
         // p = 2^89 - 1: p - 1 = 2 (2^88 - 1) has only prime factors below 3 * 10^9, so Pohlig-Hellman needs at most

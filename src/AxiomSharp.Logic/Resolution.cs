@@ -813,7 +813,9 @@ public static class Resolution
         private static int Weight(Clause c)
         {
             int w = 0;
-            foreach (var l in c.Literals) { w++; foreach (var a in l.Arguments)
+            foreach (var l in c.Literals)
+            {
+                w++; foreach (var a in l.Arguments)
                 {
                     w += Size(a);
                 }

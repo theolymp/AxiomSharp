@@ -279,8 +279,12 @@ public static partial class ModularArithmetic
     /// the linear relation $k + L(\ell) = \sum_i (e_i - f_i) L(\ell_i)$ modulo $q$. Once the relations have full rank they are
     /// solved by Gaussian elimination modulo $q$; one smooth $t g^j$ then gives $L(t)$, and the digit is
     /// $d = L(t) / L(\gamma)$. The cost depends on $p$, not on $q$. A prime factor above $\approx 4.5 \cdot 10^{15}$ that index
-    /// calculus cannot take (composite $n$, $q \ge 2^{63}$, $q^2 \mid p - 1$, $p \ge 2^{124}$), or an upper bound that is not a
-    /// multiple of the order and exceeds that size, throws <see cref="ArgumentOutOfRangeException"/>.</para>
+    /// calculus cannot take (composite $n$, $q \ge 2^{63}$, $q^2 \mid p - 1$, $p \ge 2^{124}$) throws
+    /// <see cref="ArgumentOutOfRangeException"/>.</para>
+    /// <para><b>Order bounds.</b> A large <paramref name="order"/> that is not a multiple of the order of $g$ (so
+    /// $g^{M} \not\equiv 1$) is treated as a bound: the logarithm is computed against $\varphi(n)$, which is always a
+    /// multiple of the order by Euler's theorem, and the least solution is returned only if it does not exceed the
+    /// bound, otherwise <c>null</c>.</para>
     /// </remarks>
     public static BigInteger? DiscreteLog(BigInteger g, BigInteger h, BigInteger n, BigInteger? order = null)
     {
@@ -295,6 +299,14 @@ public static partial class ModularArithmetic
         BigInteger multiple = order ?? (n - 1 <= Small || PrimeNumbers.IsPrime(n) ? n - 1 : NumberTheoreticFunctions.EulerTotient(n));
         // Small problems: a direct baby-step giant-step search is cheaper than factorizing; a bound that is not a
         // multiple of the order is only usable as a bound.
+        if (multiple > Small && !BigInteger.ModPow(g, multiple, n).IsOne)
+        {
+            // A large bound that is no multiple of the order: solve against the group order phi(n) (a multiple of the
+            // order by Euler's theorem) and keep the least solution only if it lies within the bound.
+            BigInteger bound = multiple;
+            var viaGroupOrder = DiscreteLog(g, h, n, n - 1 <= Small || PrimeNumbers.IsPrime(n) ? n - 1 : NumberTheoreticFunctions.EulerTotient(n));
+            return viaGroupOrder is { } found && found <= bound ? found : null;
+        }
         if (multiple <= Small || !BigInteger.ModPow(g, multiple, n).IsOne)
         {
             var direct = BabyStepGiantStep(g, h, n, multiple);

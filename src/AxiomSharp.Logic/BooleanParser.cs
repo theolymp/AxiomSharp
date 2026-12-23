@@ -46,7 +46,9 @@ public static class BooleanParser
     private sealed class State(string s)
     {
         public int Pos;
-        public void SkipWs() { while (Pos < s.Length && char.IsWhiteSpace(s[Pos]))
+        public void SkipWs()
+        {
+            while (Pos < s.Length && char.IsWhiteSpace(s[Pos]))
             {
                 Pos++;
             }

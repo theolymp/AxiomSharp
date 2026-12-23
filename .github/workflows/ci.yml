@@ -16,13 +16,17 @@ env:
 jobs:
   # Build and test across multiple platforms
   build-and-test:
-    name: Build & Test (${{ matrix.os }}, ${{ matrix.tfm }})
+    name: Build & Test (${{ matrix.os }}, ${{ matrix.tfm || 'both' }})
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         # one job per framework: they run side by side instead of one after the other
         tfm: [net10.0, net11.0]
+        # macOS runners are scarce, so one job covers both frameworks there
+        include:
+          - os: macos-latest
+            tfm: ''
       fail-fast: false
 
     steps:
