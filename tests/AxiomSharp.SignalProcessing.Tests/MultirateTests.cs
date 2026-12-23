@@ -59,6 +59,29 @@ public class MultirateTests
     }
 
     [Fact]
+    public void DecimateCanCompensateTheDelay()
+    {
+        var x = Sequence.Of(1, 2, 3, 4, 5, 6);
+        // M = 3: centred averages (0+1+2)/3 = 1 and (3+4+5)/3 = 4
+        Assert.Equal(Sequence.Of(1, 4), Multirate.Decimate(x, 3, compensateDelay: true));
+        // M = 2: taps (1/4, 1/2, 1/4): (2*1+2)/4 = 1, (2+2*3+4)/4 = 3, (4+2*5+6)/4 = 5
+        Assert.Equal(Sequence.Of(1, 3, 5), Multirate.Decimate(x, 2, compensateDelay: true));
+        // explicit taps (-1, 3, -1): y[0] = 3*1 - 2 = 1, y[1] = -x[2] + 3 x[3] - x[4] at index 3 = -3 + 12 - 5 = 4
+        Assert.Equal(Sequence.Of(1, 4), Multirate.Decimate(x, 3, DigitalFilter.Fir(-1, 3, -1), compensateDelay: true));
+    }
+
+    [Fact]
+    public void InterpolateCanCompensateTheDelay()
+    {
+        // linear interpolation between 3 and 6 in thirds, then towards the zero after the end
+        Assert.Equal(Sequence.Of(3, 4, 5, 6, 4, 2), Multirate.Interpolate(Sequence.Of(3, 6), 3, compensateDelay: true));
+        Assert.Equal(Sequence.Of(7, 0), Multirate.Interpolate(Sequence.Of(7), 2, DigitalFilter.Fir(Rational.Half), compensateDelay: true));
+        var iir = DigitalFilter.Of([1], [2, -1]);
+        Assert.Throws<ArgumentException>(() => Multirate.Interpolate(Sequence.Of(1), 2, iir, compensateDelay: true));
+        Assert.Throws<ArgumentException>(() => Multirate.Decimate(Sequence.Of(1), 2, DigitalFilter.MovingAverage(2), compensateDelay: true));
+    }
+
+    [Fact]
     public void DelayCompensationNeedsSymmetricOddTaps()
     {
         var x = Sequence.Of(1, 2);

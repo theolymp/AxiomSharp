@@ -214,7 +214,7 @@ or the exact DFT is the reference the tests compare with.
   Haar, Daubechies-4 and CDF 5/3 (no other biorthogonal or packet transforms). Adaptive filters have no lattice or frequency-domain forms.
 * The multirate resampler is exact but quadratic in the output length times the taps (bounded to $2^{20}$ products per call); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
 * `Decimate` and `Interpolate` default to a moving average, which is a weak anti-alias filter for factors above 65 (the moving-average limit); pass an explicit `DigitalFilter` there.
-* Causal filters delay the output; `Multirate.Resample` compensates it only for symmetric taps of odd length, `Decimate` and `Interpolate` not at all.
+* Causal filters delay the output; `Multirate.Resample`, `Decimate` and `Interpolate` compensate it (`compensateDelay`) only for symmetric FIR taps of odd length; IIR anti-alias filters keep their phase.
 * `Dft.Exact` is limited to $N \le 24$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
 * `Jury.Analyze` decides marginal versus unstable by the roots of the polynomial; a root within the numeric error bound of the unit circle that has no exact form counts as on the circle.
 * Butterworth poles are not given in exact algebraic form (the filter has rounded rational coefficients); the exact property is `Butterworth.MagnitudeSquared`.

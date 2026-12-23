@@ -397,6 +397,15 @@ public class NumberTheoryBigIntegerTests
     }
 
     [Fact]
+    public void DiscreteLog_SmallOrderBoundIsRespected()
+    {
+        // 2 is a primitive root mod 101 and 2^50 = -1, so the only solution below 100 is 50
+        Assert.Null(ModularArithmetic.DiscreteLog(new BigInteger(2), 100, 101, order: 40));
+        Assert.Null(ModularArithmetic.DiscreteLog(new BigInteger(2), 100, 101, order: 49));
+        Assert.Equal(new BigInteger(50), ModularArithmetic.DiscreteLog(new BigInteger(2), 100, 101, order: 50));
+    }
+
+    [Fact]
     public void DiscreteLog_BeyondLongWithOrderBound()
     {
         // For p = 2^89 - 1 the element 2 has order 89 (2^89 = 1 mod p); 2^77 is found with the order bound 89.

@@ -233,6 +233,14 @@ $p\times m$ matrix $G(s)=C(sI-A)^{-1}B+D$ of `TransferFunction` entries in lowes
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#TransferMatrix)]
 
+`SmithMcMillan()` reduces the matrix to the form $\operatorname{diag}(\varepsilon_i/\psi_i)$ with $\varepsilon_i \mid \varepsilon_{i+1}$ and $\psi_{i+1} \mid \psi_i$
+by unimodular row and column operations over $\mathbb{Q}[s]$: the Smith form of $dG$ with the least common denominator $d$, divided by $d$. The pole
+polynomial $\prod\psi_i$ gives the poles of the matrix and the McMillan degree (the order of a minimal realization), the zero polynomial
+$\prod\varepsilon_i$ the transmission zeros. Both can differ from what the entries suggest: $\operatorname{diag}\left(\frac{1}{s+1}, \frac{s+1}{s+2}\right)$
+has a pole and a zero at $-1$. Poles and zeros at infinity are not counted; up to 16 inputs and outputs.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SmithMcMillan)]
+
 Frequency tools for the transfer matrix work in doubles. `SingularValuesAt(w)` returns $\sigma_1\ge\dots\ge\sigma_{\min(p,m)}$ of $G(j\omega)$, the gains
 in the strongest and weakest directions. They come from one-sided Jacobi rotations on the real embedding
 $\begin{bmatrix}\operatorname{Re}G&-\operatorname{Im}G\\\operatorname{Im}G&\operatorname{Re}G\end{bmatrix}$, whose singular values are those of $G$ listed twice.
@@ -254,7 +262,7 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 * The numeric `ZeroOrderHold` is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
   `ZeroOrderHoldSymbolic` covers diagonalisable $A$ with rational eigenvalues; defective or complex spectra have no symbolic form here.
 * `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states); only the scalar problems (`Lqr.Scalar`,
-  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have no exact $P$. Transfer matrices have singular values over frequency (doubles) but no poles of the matrix and no Smith–McMillan form.
+  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have no exact $P$. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
 * Multi-rate systems (several sample times in one loop, samplers and holds between the rates, periodic time-varying models) are not supported: they are not a
   single rational transfer function over one $T_s$. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound); a pole or zero on the imaginary axis away from the

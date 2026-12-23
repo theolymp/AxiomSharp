@@ -9,7 +9,7 @@ namespace AxiomSharp.SignalProcessing;
 /// <remarks>
 /// Downsampling by $M$ keeps $x[Mk]$; upsampling by $L$ inserts $L - 1$ zeros between samples. Decimation and interpolation
 /// filter with an anti-alias or anti-image filter (default: the moving average of the factor, unit DC gain). Causal filters
-/// introduce a delay; only <see cref="Resample"/> can compensate it (for symmetric taps of odd length). The resampler computes $y[m] = L \sum_j h[j]\,x_{up}[Mm - j]$ with $x_{up}$ the zero-stuffed input,
+/// introduce a delay; <c>compensateDelay</c> removes it for symmetric FIR taps of odd length. The resampler computes $y[m] = L \sum_j h[j]\,x_{up}[Mm - j]$ with $x_{up}$ the zero-stuffed input,
 /// so only the nonzero products are summed.
 /// </remarks>
 public static class Multirate
@@ -69,11 +69,41 @@ public static class Multirate
     /// <summary>
     /// Decimation by $M$: the anti-alias filter (default: the moving average of length $M$) followed by downsampling.
     /// </summary>
+    /// <remarks>
+    /// With <paramref name="compensateDelay"/> the output $y[k]$ is centred at the input time $kM$. The filter must then be an FIR
+    /// filter with symmetric taps of odd length. The default is the centred moving average of length $M$ for odd $M$; for even $M$
+    /// it has $M + 1$ taps $1/M$ whose two end taps are halved. Samples outside the input count as zero.
+    /// </remarks>
+    /// <example><code>Multirate.Decimate(Sequence.Of(1, 2, 3, 4, 5, 6), 3, compensateDelay: true)  // (1, 4)</code></example>
     /// <exception cref="ArgumentOutOfRangeException">The factor is outside 1 to 1024.</exception>
-    public static Sequence Decimate(Sequence x, int factor, DigitalFilter? antiAlias = null)
+    /// <exception cref="ArgumentException">
+    /// The delay is to be compensated and the filter is not a symmetric FIR filter of odd length, or the work exceeds $2^{20}$.
+    /// </exception>
+    public static Sequence Decimate(Sequence x, int factor, DigitalFilter? antiAlias = null, bool compensateDelay = false)
     {
         ArgumentNullException.ThrowIfNull(x);
         CheckFactor(factor, nameof(factor));
+        if (compensateDelay)
+        {
+            Sequence taps;
+            if (antiAlias is null)
+            {
+                var values = Enumerable.Repeat(new Rational(1, factor), factor + 1 - factor % 2).ToArray();
+                if (factor % 2 == 0)
+                {
+                    values[0] = values[^1] = new Rational(1, 2 * factor);
+                }
+
+                taps = Sequence.From(values);
+            }
+            else
+            {
+                taps = FirTaps(antiAlias, nameof(antiAlias));
+            }
+
+            return Resample(x, 1, factor, taps, compensateDelay: true);
+        }
+
         var filter = antiAlias ?? DigitalFilter.MovingAverage(Math.Min(factor, DigitalFilter.MaxOrder + 1));
         return Downsample(filter.Apply(x), factor);
     }
@@ -82,13 +112,58 @@ public static class Multirate
     /// Interpolation by $L$: zero insertion, the anti-image filter (default: the moving average of length $L$, which holds each value) and the gain $L$
     /// that compensates the zeros. With the default filter, $(1, 2)$ becomes $(1, 1, 2, 2)$.
     /// </summary>
+    /// <remarks>
+    /// With <paramref name="compensateDelay"/> the output $y[m]$ belongs to the input time $m/L$ and has the same length $LN$. The
+    /// filter must then be an FIR filter with symmetric taps of odd length. The default is the triangle $(L - |k|)/L^2$,
+    /// $|k| \lt L$, which interpolates linearly; past the last sample the input counts as zero.
+    /// </remarks>
+    /// <example><code>Multirate.Interpolate(Sequence.Of(2, 4), 2, compensateDelay: true)  // (2, 3, 4, 2)</code></example>
     /// <exception cref="ArgumentOutOfRangeException">The factor is outside 1 to 1024.</exception>
-    public static Sequence Interpolate(Sequence x, int factor, DigitalFilter? antiImage = null)
+    /// <exception cref="ArgumentException">
+    /// The delay is to be compensated and the filter is not a symmetric FIR filter of odd length, or the work exceeds $2^{20}$.
+    /// </exception>
+    public static Sequence Interpolate(Sequence x, int factor, DigitalFilter? antiImage = null, bool compensateDelay = false)
     {
         ArgumentNullException.ThrowIfNull(x);
         CheckFactor(factor, nameof(factor));
+        if (compensateDelay)
+        {
+            var taps = antiImage is null
+                ? Sequence.From(Enumerable.Range(1 - factor, 2 * factor - 1)
+                    .Select(k => new Rational(factor - Math.Abs(k), (long)factor * factor)).ToArray())
+                : FirTaps(antiImage, nameof(antiImage));
+            int delay = SymmetricDelay(taps, nameof(antiImage));
+            return x.Length == 0 ? x : Convolve(x, factor, 1, taps, delay, (long)x.Length * factor);
+        }
+
         var filter = antiImage ?? DigitalFilter.MovingAverage(Math.Min(factor, DigitalFilter.MaxOrder + 1));
         return new Rational(factor) * filter.Apply(Upsample(x, factor));
+    }
+
+    private static Sequence FirTaps(DigitalFilter filter, string name)
+    {
+        if (filter.Denominator.Degree != 0 || filter.Numerator.IsZero)
+        {
+            throw new ArgumentException("Delay compensation needs a nonzero FIR filter.", name);
+        }
+
+        return Sequence.From(filter.Numerator.Coefficients.ToArray());
+    }
+
+    private static int SymmetricDelay(Sequence taps, string name)
+    {
+        bool symmetric = taps.Length % 2 == 1;
+        for (int j = 0; symmetric && j < taps.Length / 2; j++)
+        {
+            symmetric = taps[j] == taps[taps.Length - 1 - j];
+        }
+
+        if (!symmetric)
+        {
+            throw new ArgumentException("Delay compensation needs symmetric taps of odd length.", name);
+        }
+
+        return taps.Length / 2;
     }
 
     /// <summary>
@@ -116,29 +191,14 @@ public static class Multirate
             throw new ArgumentException($"The number of taps must be between 1 and {MaxTaps}.", nameof(taps));
         }
 
-        int delay = 0;
-        if (compensateDelay)
-        {
-            bool symmetric = taps.Length % 2 == 1;
-            for (int j = 0; symmetric && j < taps.Length / 2; j++)
-            {
-                symmetric = taps[j] == taps[taps.Length - 1 - j];
-            }
+        int delay = compensateDelay ? SymmetricDelay(taps, nameof(taps)) : 0;
+        return x.Length == 0 ? x : Convolve(x, up, down, taps, delay, (long)(x.Length - 1) * up / down + 1);
+    }
 
-            if (!symmetric)
-            {
-                throw new ArgumentException("Delay compensation needs symmetric taps of odd length.", nameof(taps));
-            }
-
-            delay = taps.Length / 2;
-        }
-        if (x.Length == 0)
-        {
-            return x;
-        }
-
-        long outLength = (long)(x.Length - 1) * up / down + 1;
-        if (outLength * taps.Length > MaxWork)
+    // y[m] = up * sum_j taps[j] x_up[m * down + delay - j]
+    private static Sequence Convolve(Sequence x, int up, int down, Sequence taps, int delay, long outLength)
+    {
+        if (outLength > Sequence.MaxLength || outLength * taps.Length > MaxWork)
         {
             throw new ArgumentException($"The output length times the number of taps is limited to {MaxWork}.", nameof(x));
         }

@@ -110,6 +110,26 @@ jobs:
     - name: Check code formatting
       run: dotnet format whitespace --verify-no-changes --verbosity diagnostic
 
+  # Proofs of primitive kernels (tools/prove.sh)
+  proofs:
+    name: Proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Informative while the tool is young; it does not block the pipeline yet.
+    continue-on-error: true
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Prove kernel specs
+      run: tools/prove.sh
+
   # Security scanning
   security-scan:
     name: Security Scan

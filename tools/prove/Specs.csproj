@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Proof project for DotNetProve, run by tools/prove.sh (docs/articles/extending.md). Not part of AxiomSharp.slnx. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);CONTRACTS_FULL</DefineConstants>
+    <IsPackable>false</IsPackable>
+    <Src>../../src</Src>
+  </PropertyGroup>
+  <!-- One pass per trusted contract (-p:ProofPass=...): without it the checks must be unconditional. -->
+  <ItemGroup>
+    <Compile Remove="TrustedContracts.cs" Condition="'$(ProofPass)' != 'bits'" />
+    <Compile Remove="GcdContract.cs" Condition="'$(ProofPass)' != 'modular'" />
+  </ItemGroup>
+  <!-- Private methods are copied out of their source files before each compile. -->
+  <ItemGroup>
+    <Kernel Include="IntegerRationalKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/IntegerRationalKernel.cs" Members="Limit31 Limit62 Fits31 Fits62 Gcd AddSmall" />
+    <Kernel Include="ModularKernel" File="$(Src)/AxiomSharp.NumberTheory/ModularArithmetic.cs" Members="Mod ModAdd ModSub" />
+    <Kernel Include="TheoreticKernel" File="$(Src)/AxiomSharp.NumberTheory/NumberTheoreticFunctions.cs" Members="Magnitude GcdU" />
+    <Kernel Include="PlaneKernel" File="$(Src)/AxiomSharp.Geometry/PlaneGeometry.cs" Members="Gcd" />
+    <Kernel Include="KarnaughKernel" File="$(Src)/AxiomSharp.Logic/KarnaughMap.cs" Members="Gray" />
+    <Kernel Include="SatKernel" File="$(Src)/AxiomSharp.Logic/SatSolver.cs" Members="Code" />
+    <Kernel Include="StatisticsKernel" File="$(Src)/AxiomSharp.Statistics/StatisticalTests.cs" Members="NextSameBitCount" />
+    <Kernel Include="FftKernel" File="$(Src)/AxiomSharp.SignalProcessing/Fourier.cs" Members="IsPowerOfTwo" />
+  </ItemGroup>
+  <Target Name="ExtractKernels" BeforeTargets="CoreCompile">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="bash extract.sh &quot;%(Kernel.File)&quot; $(IntermediateOutputPath)%(Kernel.Identity).g.cs %(Kernel.Identity) %(Kernel.Members)" />
+    <ItemGroup>
+      <Compile Include="@(Kernel->'$(IntermediateOutputPath)%(Identity).g.cs')" />
+    </ItemGroup>
+  </Target>
+</Project>

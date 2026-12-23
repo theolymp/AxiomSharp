@@ -19,7 +19,7 @@ namespace AxiomSharp.Core.NumberSystems;
 internal static class IntegerRationalKernel
 {
     private const long Limit31 = int.MaxValue;   // |value| <= 2^31 - 1
-    private const long Limit62 = 1L << 62;       // |value| < 2^62
+    private const long Limit62 = 1L << 62;       // -2^62 <= value < 2^62
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool Fits31(long v) => (ulong)(v + Limit31) <= 2UL * Limit31;

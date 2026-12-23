@@ -90,3 +90,21 @@ belongs there as a new `AXSnnnn` diagnostic with a test.
   (`Rational.Abs(actual - expected) < tolerance`).
 * Reference values come from first principles or a second independent computation, never from the
   implementation under test.
+
+## 8. Proofs for primitive kernels
+
+A new or changed kernel that works on primitive integers only (overflow tiers, bit tricks, residues, encodings)
+gets a specification in `tools/prove`, next to its unit tests. `tools/prove.sh` checks the specifications with
+[DotNetProve](https://github.com/OnurGumus/DotNetProve) on the .NET 10 SDK. The continuous integration reports the
+result without blocking. The shipped packages do not depend on the tool.
+
+* A specification states the property independently of the implementation, not by repeating its expression.
+* Private methods are listed in `tools/prove/Specs.csproj`; `extract.sh` copies them from the source file before
+  each build, so the proof covers the current code.
+* Add each new check to `tools/prove/expected.txt`. A check that disappears or becomes conditional fails the run.
+* Compare an optimised kernel with a plain version of it where possible (`Reference.cs`).
+* Never narrow an assumption only to remove a counterexample.
+* State bounds openly: a proof for operands below 16 says nothing about larger ones.
+* Generic number types, `BigInteger`, expression trees and floating-point algorithms are out of reach. Keep testing
+  them with unit tests.
+

@@ -35,6 +35,14 @@ public sealed class TransferMatrix
         return new Matrix(e);
     }
 
+    /// <summary>
+    /// The Smith-McMillan form of $G(s)$: with the least common denominator $d$ and the Smith form of the polynomial matrix $dG$ with
+    /// invariant factors $\lambda_i$, the diagonal entries are $\lambda_i/d = \varepsilon_i/\psi_i$ in lowest terms. It gives the finite poles and
+    /// transmission zeros of the matrix with their multiplicities, exactly over $\mathbb{Q}$.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The matrix is larger than 16 by 16.</exception>
+    public SmithMcMillanForm SmithMcMillan() => SmithMcMillanForm.Of(this);
+
     /// <summary>The numeric matrix $G(s_0)$ at a rational point that is no pole of any entry.</summary>
     public Rational[,] Evaluate(Rational s0)
     {

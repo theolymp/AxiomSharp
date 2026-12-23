@@ -260,6 +260,23 @@ public class ControlExamples
     }
 
     [Fact]
+    public void SmithMcMillanExample()
+    {
+        #region SmithMcMillan
+        var plant = new StateSpace(Matrix.Parse("[[-1,0],[0,-2]]"), Matrix.Parse("[[1,0],[0,1]]"),
+            Matrix.Parse("[[1,0],[0,1]]"), Matrix.Parse("[[0,0],[0,0]]"));
+        var form = plant.ToTransferMatrix().SmithMcMillan();      // diag(1/((s+1)(s+2)), 1)
+        var poles = form.Poles;                                   // -2 and -1
+        var degree = form.McMillanDegree;                         // 2
+        #endregion
+
+        Assert.Equal(TransferFunction.Of([1], [1, 3, 2]), form.Diagonal[0]);
+        Assert.Equal(TransferFunction.Gain(1), form.Diagonal[1]);
+        Assert.Equal(2, poles.Length);
+        Assert.Equal(2, degree);
+    }
+
+    [Fact]
     public void MimoDesignAndFrequencyExample()
     {
         #region MimoDesign

@@ -1,0 +1,20 @@
+# Every check tools/prove.sh must report, as "pass name status". A vanished, new or weakened check fails the run.
+plain FalseEnsures refuted-as-expected
+plain Fits31Range proved
+plain Fits62Range proved
+plain Fits62IsSymmetric refuted-as-expected
+plain GcdOfZero proved
+plain ModAddSmall proved
+plain ModSubSmall proved
+plain MagnitudeIsAbsoluteValue proved
+plain GcdUIsEuclid proved
+plain PlaneGcdIsEuclid proved
+plain GrayNeighboursDifferInOneBit proved
+plain GrayWrapsAround proved
+plain NegationFlipsTheLowBit proved
+plain NextSameBitCountSmall proved
+plain PowerOfTwoHasOneBit proved
+bits BinaryGcd conditional
+bits TrailingZeros contract-only
+modular AddSmallValue conditional
+modular Gcd contract-only

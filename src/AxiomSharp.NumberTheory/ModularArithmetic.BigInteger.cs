@@ -391,6 +391,12 @@ public static partial class ModularArithmetic
         if (multiple <= Small || !BigInteger.ModPow(g, multiple, n).IsOne)
         {
             var direct = BabyStepGiantStep(g, h, n, multiple);
+            // the search runs up to the square of the step count, which can exceed the bound
+            if (direct > multiple)
+            {
+                direct = null;
+            }
+
             Steps.AddFormula(direct is null ? "Baby-step giant-step: h is not a power of g" : "Baby-step giant-step",
                 direct is null ? $@"{h} \notin \langle {g} \rangle" : $@"{g}^{{{direct}}} \equiv {h} \pmod{{{n}}}", rule: "baby-step giant-step");
             return direct;

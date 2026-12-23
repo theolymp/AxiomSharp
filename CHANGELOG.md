@@ -7,13 +7,23 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- `AxiomSharp.Control`: `TransferMatrix.SmithMcMillan()` gives the exact Smith-McMillan form of a MIMO transfer matrix with its
+  poles, transmission zeros and McMillan degree.
+- `AxiomSharp.SignalProcessing`: `Multirate.Decimate` and `Interpolate` can compensate the filter delay (`compensateDelay`).
+
 ### Changed
 
 - `AxiomSharp.Core`: `PolyMath.Gcd` over $\mathbb{Q}$ runs on integer coefficients with a modular coprimality test; same monic result,
   several to hundreds of times faster (degree 8 and above).
+- `AxiomSharp.Core`: `Expression.Substitute` no longer collects the variables of every subtree; same result, about 7 times faster or more
+  with over 90 % less allocation.
 
 ### Fixed
 
+- `AxiomSharp.NumberTheory`: `ModularArithmetic.DiscreteLog` with a small order bound below the true order returns `null` instead of a
+  solution above the bound.
 - `AxiomSharp.AlgebraicStructures`: `SetConstructions.Pushout` no longer overflows the stack for long chains of identifications, and
   `UniversalMorphism` of `SetConstructions.Limit` throws `ArgumentException` for morphisms that are no cone.
 - `AxiomSharp.Core`: `LatexReader` stops a recursive macro whose replacement grows with every step instead of running out of memory.

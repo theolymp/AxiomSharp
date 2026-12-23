@@ -130,28 +130,69 @@ public abstract partial record Expression
             return v.Name == name ? replacement : this;
         }
 
-        if (!GetVariables().Contains(name))
+        // The built-in operator nodes depend on a variable exactly when a child does: they are rebuilt from their
+        // substituted children directly, without first collecting the variables of the whole subtree.
+        var type = GetType();
+        bool isBinary = type == typeof(AddExpression) || type == typeof(SubtractExpression) || type == typeof(MultiplyExpression)
+            || type == typeof(DivideExpression) || type == typeof(PowerExpression);
+        bool isUnary = type == typeof(NegateExpression) || type == typeof(FunctionExpression);
+        if (!isBinary && !isUnary && !GetVariables().Contains(name))
         {
             return this;
         }
 
-        var children = GetChildren();
-        if (children.Count == 0)
-        {
-            throw new NotSupportedException(
-                $"{GetType().Name} depends on '{name}' but does not expose its structure (override GetChildren/WithChildren or Substitute).");
-        }
-
-        var replaced = new Expression[children.Count];
-        bool changed = false;
         s_inSubstitute = true;
         try
         {
+            if (isBinary)
+            {
+                var binary = (BinaryExpression)this;
+                var left = binary.Left.Substitute(name, replacement);
+                var right = binary.Right.Substitute(name, replacement);
+                if (ReferenceEquals(left, binary.Left) && ReferenceEquals(right, binary.Right))
+                {
+                    return this;
+                }
+
+                return this switch
+                {
+                    AddExpression => new AddExpression(left, right),
+                    SubtractExpression => new SubtractExpression(left, right),
+                    MultiplyExpression => new MultiplyExpression(left, right),
+                    DivideExpression => new DivideExpression(left, right),
+                    _ => new PowerExpression(left, right),
+                };
+            }
+
+            if (isUnary)
+            {
+                var negate = this as NegateExpression;
+                var child = negate is not null ? negate.Operand : ((FunctionExpression)this).Argument;
+                var result = child.Substitute(name, replacement);
+                if (ReferenceEquals(result, child))
+                {
+                    return this;
+                }
+
+                return negate is not null ? new NegateExpression(result) : new FunctionExpression(((FunctionExpression)this).FunctionName, result);
+            }
+
+            var children = GetChildren();
+            if (children.Count == 0)
+            {
+                throw new NotSupportedException(
+                    $"{type.Name} depends on '{name}' but does not expose its structure (override GetChildren/WithChildren or Substitute).");
+            }
+
+            var replaced = new Expression[children.Count];
+            bool changed = false;
             for (int i = 0; i < children.Count; i++)
             {
                 replaced[i] = children[i].Substitute(name, replacement);
                 changed |= !ReferenceEquals(replaced[i], children[i]);
             }
+
+            return changed ? WithChildren(replaced) : this;
         }
         finally
         {
@@ -160,7 +201,6 @@ public abstract partial record Expression
                 s_inSubstitute = false;
             }
         }
-        return changed ? WithChildren(replaced) : this;
     }
 
     [ThreadStatic]
