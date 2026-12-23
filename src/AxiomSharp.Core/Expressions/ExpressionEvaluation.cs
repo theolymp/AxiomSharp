@@ -130,13 +130,8 @@ public abstract partial record Expression
             return v.Name == name ? replacement : this;
         }
 
-        // The built-in operator nodes depend on a variable exactly when a child does: they are rebuilt from their
-        // substituted children directly, without first collecting the variables of the whole subtree.
-        var type = GetType();
-        bool isBinary = type == typeof(AddExpression) || type == typeof(SubtractExpression) || type == typeof(MultiplyExpression)
-            || type == typeof(DivideExpression) || type == typeof(PowerExpression);
-        bool isUnary = type == typeof(NegateExpression) || type == typeof(FunctionExpression);
-        if (!isBinary && !isUnary && !GetVariables().Contains(name))
+        bool builtIn = IsBuiltInOperator(this);
+        if (!builtIn && !GetVariables().Contains(name))
         {
             return this;
         }
@@ -144,55 +139,7 @@ public abstract partial record Expression
         s_inSubstitute = true;
         try
         {
-            if (isBinary)
-            {
-                var binary = (BinaryExpression)this;
-                var left = binary.Left.Substitute(name, replacement);
-                var right = binary.Right.Substitute(name, replacement);
-                if (ReferenceEquals(left, binary.Left) && ReferenceEquals(right, binary.Right))
-                {
-                    return this;
-                }
-
-                return this switch
-                {
-                    AddExpression => new AddExpression(left, right),
-                    SubtractExpression => new SubtractExpression(left, right),
-                    MultiplyExpression => new MultiplyExpression(left, right),
-                    DivideExpression => new DivideExpression(left, right),
-                    _ => new PowerExpression(left, right),
-                };
-            }
-
-            if (isUnary)
-            {
-                var negate = this as NegateExpression;
-                var child = negate is not null ? negate.Operand : ((FunctionExpression)this).Argument;
-                var result = child.Substitute(name, replacement);
-                if (ReferenceEquals(result, child))
-                {
-                    return this;
-                }
-
-                return negate is not null ? new NegateExpression(result) : new FunctionExpression(((FunctionExpression)this).FunctionName, result);
-            }
-
-            var children = GetChildren();
-            if (children.Count == 0)
-            {
-                throw new NotSupportedException(
-                    $"{type.Name} depends on '{name}' but does not expose its structure (override GetChildren/WithChildren or Substitute).");
-            }
-
-            var replaced = new Expression[children.Count];
-            bool changed = false;
-            for (int i = 0; i < children.Count; i++)
-            {
-                replaced[i] = children[i].Substitute(name, replacement);
-                changed |= !ReferenceEquals(replaced[i], children[i]);
-            }
-
-            return changed ? WithChildren(replaced) : this;
+            return builtIn ? Rebuild(this, name, replacement) : SubstituteChildren(name, replacement);
         }
         finally
         {
@@ -201,6 +148,69 @@ public abstract partial record Expression
                 s_inSubstitute = false;
             }
         }
+    }
+
+    private static bool IsBuiltInOperator(Expression node)
+    {
+        var type = node.GetType();
+        return type == typeof(AddExpression) || type == typeof(SubtractExpression) || type == typeof(MultiplyExpression)
+            || type == typeof(DivideExpression) || type == typeof(PowerExpression)
+            || type == typeof(NegateExpression) || type == typeof(FunctionExpression);
+    }
+
+    // The built-in operator nodes depend on a variable exactly when a child does: they are rebuilt from their
+    // substituted children directly, without first collecting the variables of the whole subtree. This recursion
+    // runs once per level of the tree, so it is kept small: deep trees must fit on a 1 MB thread stack.
+    private static Expression Rebuild(Expression node, string name, Expression replacement)
+    {
+        if (!IsBuiltInOperator(node))
+        {
+            return node.Substitute(name, replacement);
+        }
+
+        if (node is BinaryExpression binary)
+        {
+            var left = Rebuild(binary.Left, name, replacement);
+            var right = Rebuild(binary.Right, name, replacement);
+            return ReferenceEquals(left, binary.Left) && ReferenceEquals(right, binary.Right) ? node : NewBinary(node, left, right);
+        }
+
+        var child = node is NegateExpression negate ? negate.Operand : ((FunctionExpression)node).Argument;
+        var result = Rebuild(child, name, replacement);
+        return ReferenceEquals(result, child) ? node : NewUnary(node, result);
+    }
+
+    private static Expression NewBinary(Expression node, Expression left, Expression right) => node switch
+    {
+        AddExpression => new AddExpression(left, right),
+        SubtractExpression => new SubtractExpression(left, right),
+        MultiplyExpression => new MultiplyExpression(left, right),
+        DivideExpression => new DivideExpression(left, right),
+        _ => new PowerExpression(left, right),
+    };
+
+    private static Expression NewUnary(Expression node, Expression child) => node is FunctionExpression function
+        ? new FunctionExpression(function.FunctionName, child)
+        : new NegateExpression(child);
+
+    private Expression SubstituteChildren(string name, Expression replacement)
+    {
+        var children = GetChildren();
+        if (children.Count == 0)
+        {
+            throw new NotSupportedException(
+                $"{GetType().Name} depends on '{name}' but does not expose its structure (override GetChildren/WithChildren or Substitute).");
+        }
+
+        var replaced = new Expression[children.Count];
+        bool changed = false;
+        for (int i = 0; i < children.Count; i++)
+        {
+            replaced[i] = children[i].Substitute(name, replacement);
+            changed |= !ReferenceEquals(replaced[i], children[i]);
+        }
+
+        return changed ? WithChildren(replaced) : this;
     }
 
     [ThreadStatic]

@@ -82,6 +82,15 @@ public class MultirateTests
     }
 
     [Fact]
+    public void DelayCompensationAcceptsSymmetricTapsWithZeroEnds()
+    {
+        // (0, 1, 0) is a delay by one sample, which the compensation removes again
+        var taps = DigitalFilter.Fir(0, 1, 0);
+        Assert.Equal(Sequence.Of(1, 2, 3), Multirate.Interpolate(Sequence.Of(1, 2, 3), 1, taps, compensateDelay: true));
+        Assert.Equal(Sequence.Of(1, 3), Multirate.Decimate(Sequence.Of(1, 2, 3, 4), 2, taps, compensateDelay: true));
+    }
+
+    [Fact]
     public void DelayCompensationNeedsSymmetricOddTaps()
     {
         var x = Sequence.Of(1, 2);

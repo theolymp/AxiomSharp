@@ -22,6 +22,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- `AxiomSharp.SignalProcessing`: delay compensation in `Multirate.Decimate` and `Interpolate` accepts symmetric FIR filters whose end
+  taps are zero.
 - `AxiomSharp.NumberTheory`: `ModularArithmetic.DiscreteLog` with a small order bound below the true order returns `null` instead of a
   solution above the bound.
 - `AxiomSharp.AlgebraicStructures`: `SetConstructions.Pushout` no longer overflows the stack for long chains of identifications, and

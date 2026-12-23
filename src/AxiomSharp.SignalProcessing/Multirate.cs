@@ -147,7 +147,15 @@ public static class Multirate
             throw new ArgumentException("Delay compensation needs a nonzero FIR filter.", name);
         }
 
-        return Sequence.From(filter.Numerator.Coefficients.ToArray());
+        // The polynomial drops trailing zero taps; symmetric taps have as many of them as leading zeros.
+        var coefficients = filter.Numerator.Coefficients.ToArray();
+        int leadingZeros = 0;
+        while (coefficients[leadingZeros].IsZero)
+        {
+            leadingZeros++;
+        }
+
+        return Sequence.From([.. coefficients, .. Enumerable.Repeat(Rational.Zero, leadingZeros)]);
     }
 
     private static int SymmetricDelay(Sequence taps, string name)
