@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.10] - 2026-12-23
+
 ### Added
 
 - `AxiomSharp.Control`: `TransferMatrix.SmithMcMillan()` gives the exact Smith-McMillan form of a MIMO transfer matrix with its
@@ -245,7 +247,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.9...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.10...HEAD
+[0.1.0-alpha.10]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
 [0.1.0-alpha.9]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
 [0.1.0-alpha.8]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
 [0.1.0-alpha.7]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
