@@ -7,6 +7,14 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- `AxiomSharp.Optimization`: `LagrangeMultipliers` accepts inequality constraints (KKT conditions over all active sets, at most 10
+  inequalities) instead of throwing.
+- `AxiomSharp.Core`: `TypstReader` evaluates integer `+ - *`, `and`, `or`, `not` and parentheses in `#if` conditions and computed
+  `#let` constants.
+- Documentation: tutorials for new users on solving equations, calculus, linear algebra, and control and signals.
+
 ## [0.1.0-alpha.11] - 2026-12-23
 
 ### Fixed

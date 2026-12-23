@@ -71,6 +71,8 @@ the main one; all three come from the same [notation tree](../modules/core.md#la
 
 ## Where next
 
+* Tutorials: [solving equations](tutorials/equations.md), [calculus](tutorials/calculus.md),
+  [linear algebra](tutorials/linear-algebra.md), [control and signals](tutorials/control-signals.md)
 * [Module overview](../modules/index.md) - what each assembly offers
 * [Core](../modules/core.md) - rational and complex numbers, fixed point, expressions, domains
 * [Architecture](architecture.md) - how the pieces fit together

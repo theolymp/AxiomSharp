@@ -12,8 +12,8 @@ namespace AxiomSharp.Core.Notation;
 /// <c>\frac{a}{b}</c>. It covers the math syntax used for formulas (fractions with <c>/</c> or <c>frac</c>, scripts,
 /// roots, sums and integrals, matrices, cases, alignment, accents, styles, symbol names and shorthands, quoted text),
 /// not Typst's scripting language, except simple <c>#let</c> definitions of constants and functions whose body is math
-/// (<c>#let norm(x) = $||x||$</c>), which are expanded where they are used, and <c>#for</c> over integer ranges and <c>#if</c> with comparisons
-/// of integer constants, which are expanded to terms (<c>#for k in range(1, 4) [x_k #if k &lt; 3 [+]]</c> is <c>x_1 + x_2 + x_3</c>).
+/// (<c>#let norm(x) = $||x||$</c>), which are expanded where they are used, and <c>#for</c> over integer ranges and <c>#if</c> with conditions
+/// over integer constants (<c>+ - *</c>, comparisons, <c>and</c>, <c>or</c>, <c>not</c>), which are expanded to terms (<c>#for k in range(1, 4) [x_k #if k &lt; 3 [+]]</c> is <c>x_1 + x_2 + x_3</c>).
 /// </summary>
 public sealed partial class TypstReader
 {
@@ -97,6 +97,11 @@ public sealed partial class TypstReader
                     end++;
                 }
                 body = s[i..end].Trim();
+                // A computed constant (`#let n = 2 * 3`) is stored as its value, as Typst would show it.
+                if (!m.Groups[2].Success && CodeExpression.Evaluate(body, defs) is long computed)
+                {
+                    body = computed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
             }
             string[]? parameters = m.Groups[2].Success
                 ? [.. m.Groups[2].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]

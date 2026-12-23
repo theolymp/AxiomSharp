@@ -58,9 +58,37 @@ public class ConstrainedOptimizationTests
     }
 
     [Fact]
-    public void LagrangeMultipliers_InequalityConstraint_IsRejected()
+    public void LagrangeMultipliers_UnboundedBelow_HasNoKktPoint()
     {
-        Assert.Throws<ArgumentException>(() => LagrangeMultipliers(X(0), [Le(X(0) - 1)], Point(0)));
+        // min x s.t. x <= 1: inactive gives gradient 1 != 0, active gives 1 + mu = 0, so mu = -1 < 0
+        Assert.False(LagrangeMultipliers(X(0), [Le(X(0) - 1)], Point(0)).Converged);
+    }
+
+    [Fact]
+    public void LagrangeMultipliers_Inequalities_ExactKktPoint()
+    {
+        // min (x-2)^2 + (y-1)^2 s.t. x + y <= 2, -x <= 0: the free minimum (2,1) violates the first constraint.
+        // Active: 2(x-2) + mu = 0, 2(y-1) + mu = 0, x + y = 2, so x = y + 1 = 3/2, y = 1/2, mu = 1; -x <= 0 stays inactive.
+        var f = (X(0) - 2) * (X(0) - 2) + (X(1) - 1) * (X(1) - 1);
+        var result = LagrangeMultipliers(f, [Le(X(0) + X(1) - 2), Le(-X(0))], Point(0, 0));
+
+        Assert.True(result.Converged);
+        Assert.Equal([new Rational(3, 2), new Rational(1, 2)], result.Point);
+        Assert.Equal(Rational.One, Multiplier(result, 0));
+        Assert.Equal(Rational.Zero, Multiplier(result, 1));
+    }
+
+    [Fact]
+    public void LagrangeMultipliers_EqualityAndInequality()
+    {
+        // min x^2 + y^2 s.t. x + y = 1, x >= 3/4 (3/4 - x <= 0): y = 1/4; 2x + l - mu = 0 and 2y + l = 0 give l = -1/2, mu = 1.
+        var result = LagrangeMultipliers(X(0) * X(0) + X(1) * X(1),
+            [Eq(X(0) + X(1) - 1), Le(Expression.Constant(new Rational(3, 4)) - X(0))], Point(0, 0));
+
+        Assert.True(result.Converged);
+        Assert.Equal([new Rational(3, 4), new Rational(1, 4)], result.Point);
+        Assert.Equal(new Rational(-1, 2), Multiplier(result, 0));
+        Assert.Equal(Rational.One, Multiplier(result, 1));
     }
 
     [Fact]

@@ -191,37 +191,178 @@ public sealed partial class TypstReader
     private static partial Regex ForHeader();
 
     private static long? ToInteger(string text, Dictionary<string, Definition> defs)
-    {
-        text = text.Trim().TrimStart('#');
-        if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long n))
-        {
-            return n;
-        }
+        => CodeExpression.Evaluate(text, defs) is long n ? n : null;
 
-        return defs.TryGetValue(text, out var d) && d.Parameters is null
-               && long.TryParse(d.Body, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n) ? n : null;
-    }
-
-    // `a < b`, `a == b`, ... over integers; `and`, `or`, `not` and parentheses are not supported (null = cannot evaluate).
+    // Comparisons of integer expressions, combined with `and`, `or`, `not` and parentheses (null = cannot evaluate).
     private static bool? EvaluateCondition(string cond, Dictionary<string, Definition> defs)
+        => CodeExpression.Evaluate(cond, defs) is bool b ? b : null;
+
+    // The part of Typst's code expressions the reader evaluates: integer `+ - *`, comparisons and `and`, `or`, `not`.
+    // A value is a long or a bool; null means the text is something else. As in Typst, `n-1` is a name and `n - 1` a difference.
+    private sealed class CodeExpression
     {
-        var m = Comparison().Match(cond.Trim());
-        if (!m.Success || ToInteger(m.Groups[1].Value, defs) is not { } a || ToInteger(m.Groups[3].Value, defs) is not { } b)
+        private const int MaxTokens = 200;
+
+        private readonly string[] _tokens;
+        private readonly Dictionary<string, Definition> _defs;
+        private int _next;
+
+        private CodeExpression(string[] tokens, Dictionary<string, Definition> defs)
         {
-            return null;
+            _tokens = tokens;
+            _defs = defs;
         }
 
-        return m.Groups[2].Value switch
+        public static object? Evaluate(string text, Dictionary<string, Definition> defs)
         {
-            "==" => a == b,
-            "!=" => a != b,
-            "<" => a < b,
-            "<=" => a <= b,
-            ">" => a > b,
-            _ => a >= b,
-        };
+            var matches = Token().Matches(text);
+            if (matches.Count is 0 or > MaxTokens || Token().Replace(text, "").AsSpan().Trim().Length > 0)
+            {
+                return null;
+            }
+
+            var reader = new CodeExpression([.. matches.Select(m => m.Value)], defs);
+            try
+            {
+                var value = reader.Or();
+                return reader._next == reader._tokens.Length ? value : null;
+            }
+            catch (OverflowException)
+            {
+                return null;
+            }
+        }
+
+        private bool Take(string token)
+        {
+            if (_next < _tokens.Length && _tokens[_next] == token)
+            {
+                _next++;
+                return true;
+            }
+
+            return false;
+        }
+
+        private object? Or()
+        {
+            var value = And();
+            while (Take("or"))
+            {
+                var right = And();
+                value = value is bool a && right is bool b ? a || b : null;
+            }
+
+            return value;
+        }
+
+        private object? And()
+        {
+            var value = Not();
+            while (Take("and"))
+            {
+                var right = Not();
+                value = value is bool a && right is bool b ? a && b : null;
+            }
+
+            return value;
+        }
+
+        private object? Not()
+        {
+            if (Take("not"))
+            {
+                return Not() is bool b ? !b : null;
+            }
+
+            return Compare();
+        }
+
+        private object? Compare()
+        {
+            var value = Sum();
+            if (_next >= _tokens.Length || _tokens[_next] is not ("==" or "!=" or "<" or "<=" or ">" or ">="))
+            {
+                return value;
+            }
+
+            string op = _tokens[_next++];
+            var right = Sum();
+            if (value is not long a || right is not long b)
+            {
+                return null;
+            }
+
+            return op switch
+            {
+                "==" => a == b,
+                "!=" => a != b,
+                "<" => a < b,
+                "<=" => a <= b,
+                ">" => a > b,
+                _ => a >= b,
+            };
+        }
+
+        private object? Sum()
+        {
+            var value = Product();
+            while (_next < _tokens.Length && _tokens[_next] is "+" or "-")
+            {
+                bool plus = _tokens[_next++] == "+";
+                var right = Product();
+                value = value is long a && right is long b ? checked(plus ? a + b : a - b) : null;
+            }
+
+            return value;
+        }
+
+        private object? Product()
+        {
+            var value = Factor();
+            while (Take("*"))
+            {
+                var right = Factor();
+                value = value is long a && right is long b ? checked(a * b) : null;
+            }
+
+            return value;
+        }
+
+        private object? Factor()
+        {
+            if (Take("-"))
+            {
+                return Factor() is long n ? checked(-n) : null;
+            }
+
+            if (Take("+"))
+            {
+                return Factor() is long n ? n : null;
+            }
+
+            if (Take("("))
+            {
+                var inner = Or();
+                return Take(")") ? inner : null;
+            }
+
+            if (_next >= _tokens.Length)
+            {
+                return null;
+            }
+
+            var token = _tokens[_next++].TrimStart('#');
+            if (long.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out long number))
+            {
+                return number;
+            }
+
+            return _defs.TryGetValue(token, out var d) && d.Parameters is null
+                   && long.TryParse(d.Body, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number) ? number : null;
+        }
     }
 
-    [GeneratedRegex(@"^(#?[\p{L}\p{N}_+-]+)\s*(==|!=|<=|>=|<|>)\s*(#?[\p{L}\p{N}_+-]+)$")]
-    private static partial Regex Comparison();
+    [GeneratedRegex(@"#?[\p{L}_][\p{L}\p{N}_-]*|[0-9]+|==|!=|<=|>=|[<>+*()-]")]
+    private static partial Regex Token();
 }

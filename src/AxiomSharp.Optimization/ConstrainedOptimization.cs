@@ -297,12 +297,17 @@ public static class ConstrainedOptimization
     // ------------------------------------------------------------------ Lagrange multipliers
 
     /// <summary>
-    /// Lagrange multiplier method for equality constraints
+    /// Lagrange multiplier method; inequality constraints are handled through the KKT conditions
     /// </summary>
     /// <remarks>
     /// Stationarity of $L(x,\lambda)=f(x)+\sum_i\lambda_ih_i(x)$, i.e. $\nabla_xL=0$ and $h(x)=0$, solved by Newton iteration on this system of $n+m$ equations (Jacobian: Hessian of $L$ in the upper left block, $\nabla h^{\top}$ and its transpose in the off-diagonal blocks, $0$ in the lower right block); the linear systems are solved exactly. It finds a stationary point of $L$ near the start, which need not be a minimum (check the second-order condition).
-    /// Only equality constraints are allowed (an inequality raises <see cref="ArgumentException"/>; use <see cref="SQP(Expression, List{Constraint}, Vector, int, Rational, EvaluationContext?)"/>, <see cref="AugmentedLagrangian(Expression, List{Constraint}, Vector, int, Rational, EvaluationContext?)"/> or <see cref="BarrierMethod(Expression, List{Constraint}, Vector, Rational, int, Rational, EvaluationContext?)"/>).
+    /// With inequalities $g_j(x)\le0$ every active set $W$ is tried: the constraints in $W$ become equations, the others are dropped
+    /// ($\mu_j=0$), and the solution is kept if it is feasible and $\mu_j\ge0$ for $j\in W$ (the KKT conditions, up to the tolerance).
+    /// The KKT point with the smallest objective value is returned; <c>Converged</c> is <c>false</c> if none is found (for example when the
+    /// objective is unbounded below). Each set starts Newton's method at the given point and runs at most 100 iterations, so a KKT point
+    /// far from the start can be missed. There are $2^k$ sets for $k$ inequalities, therefore $k\le10$.
     /// </remarks>
+    /// <exception cref="ArgumentException">More than 10 inequality constraints.</exception>
     public static ConstrainedOptimizationResult LagrangeMultipliers(Expression objective, List<Constraint> constraints, Vector initialPoint,
         int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null)
     {
@@ -316,7 +321,7 @@ public static class ConstrainedOptimization
     {
         if (constraints.Any(c => c.Type != ConstraintType.Equality))
         {
-            throw new ArgumentException("The Lagrange multiplier method handles equality constraints only; use SQP, AugmentedLagrangian or BarrierMethod for inequalities.", nameof(constraints));
+            return ActiveSets(objective, constraints, variables, start, maxIterations, Tol(tolerance), context);
         }
 
         var tol = Tol(tolerance);
@@ -398,6 +403,78 @@ public static class ConstrainedOptimization
             lam = Limit(Add(lam, dz[n..], Rational.One), bits);
         }
         return Result(f, cs, x, lam, k, converged, "Lagrange Multipliers");
+    }
+
+    // Enumerates the active sets of the inequalities and keeps the KKT point with the smallest objective value.
+    private static ConstrainedOptimizationResult ActiveSets(Expression objective, IReadOnlyList<Constraint> constraints,
+        Expression[] variables, Rational[] start, int maxIterations, Rational tolerance, EvaluationContext? context)
+    {
+        var inequalities = Enumerable.Range(0, constraints.Count).Where(i => constraints[i].Type == ConstraintType.Inequality).ToArray();
+        if (inequalities.Length > 10)
+        {
+            throw new ArgumentException("The active-set enumeration handles at most 10 inequality constraints; use SQP, AugmentedLagrangian or BarrierMethod.", nameof(constraints));
+        }
+
+        var f = Smooth.FromExpression(objective, variables, context, false);
+        var cs = ConSet.Build(constraints, variables, context, false);
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("KKT conditions: try every active set and keep feasible points with non-negative multipliers",
+                @"\nabla f + \sum_i \lambda_i \nabla h_i + \sum_j \mu_j \nabla g_j = 0,\quad g_j \le 0,\quad \mu_j \ge 0,\quad \mu_j g_j = 0",
+                rule: "KKT conditions");
+        }
+
+        Rational[]? best = null;
+        var bestLambda = Zeros(constraints.Count);
+        var bestValue = Rational.Zero;
+        int total = 0;
+        for (int set = 0; set < 1 << inequalities.Length; set++)
+        {
+            var used = Enumerable.Range(0, constraints.Count)
+                .Where(i => constraints[i].Type == ConstraintType.Equality || (set & 1 << Array.IndexOf(inequalities, i)) != 0)
+                .ToArray();
+            ConstrainedOptimizationResult r;
+            using (Steps.Suppress())
+            {
+                r = LagrangeMultipliers(objective, used.Select(i => constraints[i] with { Type = ConstraintType.Equality }).ToArray(),
+                    variables, start, Math.Min(maxIterations, 100), tolerance, context);
+            }
+
+            total += r.Iterations;
+            var names = string.Join(", ", used.Where(i => constraints[i].Type == ConstraintType.Inequality).Select(i => i + 1));
+            if (!r.Converged)
+            {
+                Steps.Add($"Active set {{{names}}}: no stationary point found");
+                continue;
+            }
+
+            var x = ToArray(r.Solution, context);
+            var multipliers = r.LagrangeMultipliers is null ? [] : ToArray(r.LagrangeMultipliers, context);
+            var lambda = Zeros(constraints.Count);
+            for (int k = 0; k < used.Length; k++)
+            {
+                lambda[used[k]] = multipliers[k];
+            }
+
+            if (cs.Violation(x) > tolerance || inequalities.Any(i => lambda[i] < -tolerance))
+            {
+                Steps.Add($"Active set {{{names}}}: rejected (infeasible or a negative multiplier)");
+                continue;
+            }
+
+            var value = f.F(x);
+            if (Steps.IsRecording)
+            {
+                Steps.AddValue($"Active set {{{names}}}: KKT point", "f", value);
+            }
+
+            if (best is null || value < bestValue)
+            {
+                (best, bestLambda, bestValue) = (x, lambda, value);
+            }
+        }
+
+        return Result(f, cs, best ?? start, bestLambda, total, best is not null, "KKT active sets");
     }
 
     // ------------------------------------------------------------------ penalty

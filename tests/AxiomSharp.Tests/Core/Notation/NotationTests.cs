@@ -351,6 +351,21 @@ public class NotationTests
     }
 
     [Fact]
+    public void TypstConditionsAndConstantsAreComputed()
+    {
+        // k = 1..5: k = 2 (even, written 1 + 1) or k > 2 + 1 = 3, so the kept terms are x_2, x_4, x_5.
+        const string source = "#for k in range(1, 6) [#if not (k != 1 + 1) or k > 2 + 1 and k <= 5 [+ x_k]]";
+        Assert.Equal(TypstReader.Parse("+ x_2 + x_4 + x_5").ToString(), TypstReader.Parse(source).ToString());
+
+        // n = 2 * 3 - 1 = 5 is shown as its value; range(n - 3) = 0, 1.
+        Assert.Equal(TypstReader.Parse("5 0 1").ToString(), TypstReader.Parse("#let n = 2 * 3 - 1\nn #for k in range(n - 3) [#k]").ToString());
+
+        // Division and unknown names are still reported.
+        Assert.Contains("#if", TypstReader.Read("#if 4 / 2 == 2 [a]").Unknown);
+        Assert.Contains("#if", TypstReader.Read("#if y < 3 and 1 < 2 [a]").Unknown);
+    }
+
+    [Fact]
     public void TypstControlFlowThatCannotBeEvaluatedIsReportedAndCapped()
     {
         // a bound that is not an integer constant, or a condition on a variable: dropped and reported

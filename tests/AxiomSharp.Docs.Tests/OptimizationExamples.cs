@@ -161,6 +161,23 @@ public class OptimizationExamples
     }
 
     [Fact]
+    public void KarushKuhnTucker()
+    {
+        #region KktActiveSets
+        // minimize (x0 - 2)^2 + (x1 - 1)^2 subject to x0 + x1 <= 2: the free minimum (2, 1) is infeasible.
+        var g = new ConstrainedOptimization.Constraint(X(0) + X(1) - C(2), ConstrainedOptimization.ConstraintType.Inequality);
+        var result = ConstrainedOptimization.LagrangeMultipliers((X(0) - C(2)) * (X(0) - C(2)) + (X(1) - C(1)) * (X(1) - C(1)), [g], Pt(0, 0));
+
+        Rational[] point = result.Point;                   // (3/2, 1/2)
+        Rational mu = Num(result.LagrangeMultipliers![0]); // 1
+        #endregion
+
+        // 2(x0 - 2) + mu = 0, 2(x1 - 1) + mu = 0 and x0 + x1 = 2 give x0 = x1 + 1.
+        Assert.Equal([new Rational(3, 2), new Rational(1, 2)], point);
+        Assert.Equal(new Rational(1), mu);
+    }
+
+    [Fact]
     public void SequentialQuadraticProgramming()
     {
         #region SQP

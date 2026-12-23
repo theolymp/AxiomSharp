@@ -4,6 +4,16 @@
   href: installation.md
 - name: Getting Started
   href: getting-started.md
+- name: Tutorials
+  items:
+  - name: Solving Equations
+    href: tutorials/equations.md
+  - name: Calculus
+    href: tutorials/calculus.md
+  - name: Linear Algebra
+    href: tutorials/linear-algebra.md
+  - name: Control and Signals
+    href: tutorials/control-signals.md
 - name: Mathematical Scope
   href: scope.md
 - name: Feature Index

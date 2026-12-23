@@ -507,10 +507,11 @@ algebraic and cyclotomic numbers, Karnaugh maps, ...) also has `ToTypst()` and `
 `cases(...)`, symbol names and shorthands such as `RR`, `<=`, `->`) into the tree, so a formula written in Typst can be
 written out as LaTeX or MathML; `TypstReader.Read` also lists the names it did not know. Simple definitions are expanded
 where they are used: `#let norm(x) = $||x||$` followed by `norm(v + w) <= 1`, or `#let R = $RR$` and `x in R^2` (a composite
-constant under a script is parenthesised). `#for` over integer ranges and `#if` with a comparison of integer constants are expanded
+constant under a script is parenthesised). `#for` over integer ranges and `#if` with a condition over integer constants (`+`, `-`, `*`, the comparisons, `and`, `or`,
+`not`, parentheses) are expanded
 to terms the same way: `#for k in range(1, 4) [x_k #if k < 3 [+]]` reads as `x_1 + x_2 + x_3` (`range(n)`, `range(a, b)` and
 `range(a, b, step)`, bodies in `[...]`, `{...}` or `$...$`, `else` and `else #if` branches; the loop variable replaces the name
-and `#name`, and numeric `#let` constants can serve as bounds). The expansion is capped at 1000 iterations, 8 nested levels and
+and `#name`, and numeric `#let` constants can serve as bounds; a computed constant such as `#let n = 2 * 3` is stored as `6`). The expansion is capped at 1000 iterations, 8 nested levels and
 100000 characters; what exceeds the cap or cannot be evaluated is dropped and listed in `Unknown`. `LatexReader` expands user macros
 before reading: `\newcommand{\R}{\mathbb{R}}`, `\newcommand{\abs}[1]{\left|#1\right|}` (also with an optional first
 parameter `[2][x]`), `\def\half#1{\frac{#1}{2}}` and `\DeclareMathOperator{\rank}{rank}`; a recursive definition stops
@@ -1106,9 +1107,8 @@ multidimensional point sets, not scalar `Domain`s.
   `\DeclareMathOperator` (not `\newenvironment`, delimited parameters or category codes). Definitions apply to the whole
   formula, wherever they stand; `\let` copies only a macro defined before it.
 * **Typst reader.** `TypstReader` reads Typst *math* only, not the scripting language: imports, `#for` over anything but `range(...)` of
-  integer constants, `#if` with anything but a comparison of two integer constants (no `and`, `or`, `not`, arithmetic) and
-  `#let` with a computed value are not evaluated (only `#let name = $math$`, `#let f(a, b) = $math$`, numbers and strings are
-  expanded at their use), and an unknown name is kept as an identifier and reported in
+  integer constants, `#if` and `#let` computations beyond integer `+`, `-`, `*`, comparisons and `and`, `or`, `not` (no division,
+  `calc` functions, strings or bounds with parentheses in `range(...)`) are not evaluated, and an unknown name is kept as an identifier and reported in
   `TypstReader.Read(...).Unknown`.
 
 ## See also

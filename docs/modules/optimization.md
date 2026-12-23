@@ -96,7 +96,7 @@ Minimise $f(x)$ subject to $h_i(x)=0$ and $g_j(x)\le0$. The constraint type is g
 always in the form "$\le 0$"). Every solver returns the solution, the objective value, one multiplier per constraint
 (in the order given) and the slacks $-g_j(x)$ of the inequalities; both vectors are `null` when empty.
 
-**Lagrange multipliers (equality constraints).** With $L(x,\lambda)=f(x)+\sum_i\lambda_ih_i(x)$ a regular
+**Lagrange multipliers.** With $L(x,\lambda)=f(x)+\sum_i\lambda_ih_i(x)$ a regular
 minimiser satisfies
 
 $$
@@ -107,7 +107,12 @@ $$
 $\lambda$). It finds a stationary point of $L$ near the start, which need not be a minimum: check the second-order condition.
 
 **KKT conditions (with inequalities).** For $L=f+\sum\lambda_ih_i+\sum\mu_jg_j$ a regular local minimiser satisfies
-$\nabla_xL=0$, $h=0$, $g\le0$, $\mu_j\ge0$ and the complementarity $\mu_jg_j(x)=0$.
+$\nabla_xL=0$, $h=0$, $g\le0$, $\mu_j\ge0$ and the complementarity $\mu_jg_j(x)=0$. With inequalities
+`LagrangeMultipliers` tries every active set $W$: the constraints in $W$ become equations, the others get $\mu_j=0$, and a
+solution is kept if it is feasible and $\mu_j\ge0$. It returns the KKT point with the smallest objective value
+(`Converged` is `false` if there is none):
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#KktActiveSets)]
 
 **Penalty, barrier, augmented Lagrangian.**
 
@@ -202,7 +207,7 @@ handled exactly. See [Largest and smallest values](../articles/solving.md#larges
 | # | Where | Limitation |
 |---|---|---|
 | 1 | `NewtonsMethod` | pure Newton (no damping): finds stationary points and can diverge from a poor start; use `TrustRegion` |
-| 2 | `LagrangeMultipliers` | equality constraints only; finds stationary points of the Lagrangian. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
+| 2 | `LagrangeMultipliers` | finds stationary points near the start (Newton), at most 10 inequalities ($2^k$ active sets, 100 iterations each), so a KKT point can be missed. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
 | 3 | `BarrierMethod` | inequality constraints only; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
 | 4 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 5 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |
