@@ -21,43 +21,50 @@ internal static class LikeTerms
 
     // ---- products -------------------------------------------------------------------------------
 
-    private static void Collect(Expression e, Rational power, ref Rational coef, List<Factor> factors)
+    // An explicit stack instead of recursion: long products must not use one stack frame per factor.
+    private static void Collect(Expression root, Rational rootPower, ref Rational coef, List<Factor> factors)
     {
-        switch (e)
+        var pending = new Stack<(Expression Node, Rational Power)>();
+        pending.Push((root, rootPower));
+        while (pending.TryPop(out var item))
         {
-            case ConstantExpression c when power.IsOne:
-                coef *= c.Value;
-                return;
-            case ConstantExpression c when power.IsInteger && !c.Value.IsZero && power.Numerator >= -64 && power.Numerator <= 64:
-                coef *= Rational.Power(c.Value, (int)power.Numerator);
-                return;
-            case NegateExpression n when power.IsOne:
-                coef = -coef;
-                Collect(n.Operand, power, ref coef, factors);
-                return;
-            case MultiplyExpression m when power.IsInteger:
-                Collect(m.Left, power, ref coef, factors);
-                Collect(m.Right, power, ref coef, factors);
-                return;
-            case DivideExpression { Right: ConstantExpression d } dv when power.IsOne && !d.Value.IsZero:
-                coef /= d.Value;
-                Collect(dv.Left, power, ref coef, factors);
-                return;
-            case PowerExpression { Exponent: ConstantExpression q } p when power.IsInteger && p.Base is not ConstantExpression:
-                Collect(p.Base, power * q.Value, ref coef, factors);
-                return;
-            default:
-                var existing = factors.Find(f => f.Base.Equals(e));
-                if (existing is not null)
-                {
-                    existing.Exponent += power;
-                }
-                else
-                {
-                    factors.Add(new Factor(e, power));
-                }
+            var (e, power) = item;
+            switch (e)
+            {
+                case ConstantExpression c when power.IsOne:
+                    coef *= c.Value;
+                    continue;
+                case ConstantExpression c when power.IsInteger && !c.Value.IsZero && power.Numerator >= -64 && power.Numerator <= 64:
+                    coef *= Rational.Power(c.Value, (int)power.Numerator);
+                    continue;
+                case NegateExpression n when power.IsOne:
+                    coef = -coef;
+                    pending.Push((n.Operand, power));
+                    continue;
+                case MultiplyExpression m when power.IsInteger:
+                    pending.Push((m.Right, power));
+                    pending.Push((m.Left, power));
+                    continue;
+                case DivideExpression { Right: ConstantExpression d } dv when power.IsOne && !d.Value.IsZero:
+                    coef /= d.Value;
+                    pending.Push((dv.Left, power));
+                    continue;
+                case PowerExpression { Exponent: ConstantExpression q } p when power.IsInteger && p.Base is not ConstantExpression:
+                    pending.Push((p.Base, power * q.Value));
+                    continue;
+                default:
+                    var existing = factors.Find(f => f.Base.Equals(e));
+                    if (existing is not null)
+                    {
+                        existing.Exponent += power;
+                    }
+                    else
+                    {
+                        factors.Add(new Factor(e, power));
+                    }
 
-                return;
+                    continue;
+            }
         }
     }
 
@@ -142,34 +149,41 @@ internal static class LikeTerms
 
     // ---- sums -----------------------------------------------------------------------------------
 
-    private static void CollectTerms(Expression e, int sign, List<(Rational Coef, Expression Mono)> terms, ref Rational constant)
+    // The signed summands from left to right, with an explicit stack instead of recursion (long sums).
+    private static void CollectTerms(Expression root, int rootSign, List<(Rational Coef, Expression Mono)> terms, ref Rational constant)
     {
-        switch (e)
+        var pending = new Stack<(Expression Node, int Sign)>();
+        pending.Push((root, rootSign));
+        while (pending.TryPop(out var item))
         {
-            case AddExpression a:
-                CollectTerms(a.Left, sign, terms, ref constant);
-                CollectTerms(a.Right, sign, terms, ref constant);
-                return;
-            case SubtractExpression s:
-                CollectTerms(s.Left, sign, terms, ref constant);
-                CollectTerms(s.Right, -sign, terms, ref constant);
-                return;
-            case NegateExpression n:
-                CollectTerms(n.Operand, -sign, terms, ref constant);
-                return;
-        }
+            var (e, sign) = item;
+            switch (e)
+            {
+                case AddExpression a:
+                    pending.Push((a.Right, sign));
+                    pending.Push((a.Left, sign));
+                    continue;
+                case SubtractExpression s:
+                    pending.Push((s.Right, -sign));
+                    pending.Push((s.Left, sign));
+                    continue;
+                case NegateExpression n:
+                    pending.Push((n.Operand, -sign));
+                    continue;
+            }
 
-        var (coef, mono) = Split(e);
-        coef = sign > 0 ? coef : -coef;
-        if (mono is null) { constant += coef; return; }
-        int i = terms.FindIndex(t => t.Mono.Equals(mono));
-        if (i >= 0)
-        {
-            terms[i] = (terms[i].Coef + coef, mono);
-        }
-        else
-        {
-            terms.Add((coef, mono));
+            var (coef, mono) = Split(e);
+            coef = sign > 0 ? coef : -coef;
+            if (mono is null) { constant += coef; continue; }
+            int i = terms.FindIndex(t => t.Mono.Equals(mono));
+            if (i >= 0)
+            {
+                terms[i] = (terms[i].Coef + coef, mono);
+            }
+            else
+            {
+                terms.Add((coef, mono));
+            }
         }
     }
 
@@ -210,8 +224,20 @@ internal static class LikeTerms
     private static bool SquareOf(Expression mono, string name, out Expression argument, out Expression? rest)
     {
         var factors = new List<Expression>();
-        void Flatten(Expression m) { if (m is MultiplyExpression mm) { Flatten(mm.Left); Flatten(mm.Right); } else { factors.Add(m); } }
-        Flatten(mono);
+        var pending = new Stack<Expression>();
+        pending.Push(mono);
+        while (pending.TryPop(out var m))
+        {
+            if (m is MultiplyExpression mm)
+            {
+                pending.Push(mm.Right);
+                pending.Push(mm.Left);
+            }
+            else
+            {
+                factors.Add(m);
+            }
+        }
         for (int i = 0; i < factors.Count; i++)
         {
             if (factors[i] is PowerExpression { Base: FunctionExpression f, Exponent: ConstantExpression { Value: var q } } && f.FunctionName == name && q == 2)

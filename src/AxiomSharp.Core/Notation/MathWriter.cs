@@ -16,6 +16,26 @@ public static class MathWriter
     /// <summary>Function application (U+2061): between a function name and its argument, <c>sin x</c>.</summary>
     public const string FunctionApplication = "⁡";
 
+    // The nodes of a row in order, with nested rows resolved by a loop: a long sum is a deeply nested row.
+    private static IEnumerable<MathNode> Flatten(MathRow row)
+    {
+        var pending = new Stack<MathNode>();
+        pending.Push(row);
+        while (pending.TryPop(out var node))
+        {
+            if (node is not MathRow r)
+            {
+                yield return node;
+                continue;
+            }
+
+            for (int i = r.Children.Length - 1; i >= 0; i--)
+            {
+                pending.Push(r.Children[i]);
+            }
+        }
+    }
+
     #region LaTeX
 
     /// <summary>LaTeX for <paramref name="node"/>.</summary>
@@ -73,7 +93,7 @@ public static class MathWriter
                 break;
             case MathText t: AppendLatex(sb, $"\\text{{{EscapeLatexText(t.Text)}}}"); break;
             case MathSpace s: AppendLatex(sb, LatexSpace(s.Em)); break;
-            case MathRow r: foreach (var c in r.Children) { WriteLatex(sb, c); } break;
+            case MathRow r: foreach (var c in Flatten(r)) { WriteLatex(sb, c); } break;
             case MathFraction fr:
                 sb.Append(fr.Small ? "\\tfrac{" : "\\frac{");
                 WriteLatex(sb, fr.Numerator);
@@ -314,7 +334,7 @@ public static class MathWriter
                 break;
             case MathText t: o.Add(TypstString(t.Text)); break;
             case MathSpace s: o.Add(TypstSpace(s.Em)); break;
-            case MathRow r: foreach (var c in r.Children) { WriteTypst(o, c, inArgument); } break;
+            case MathRow r: foreach (var c in Flatten(r)) { WriteTypst(o, c, inArgument); } break;
             case MathFraction fr:
                 {
                     string f = $"frac({ArgumentOf(fr.Numerator)}, {ArgumentOf(fr.Denominator)})";
@@ -527,11 +547,19 @@ public static class MathWriter
 
     private static string TypstFenced(MathFenced fe)
     {
+        // Each form of the body is only written when needed: writing both doubles the work at every nesting level.
+        if ((fe.Open, fe.Close) is ("(", ")") or ("[", "]"))
+        {
+            string plain = TypstOf(fe.Body, inArgument: false);
+            if (IsBalanced(plain))
+            {
+                return $"{fe.Open}{plain}{fe.Close}";
+            }
+        }
+
         string body = ArgumentOf(fe.Body);
-        string plain = TypstOf(fe.Body, inArgument: false);
         return (fe.Open, fe.Close) switch
         {
-            ("(", ")") or ("[", "]") when IsBalanced(plain) => $"{fe.Open}{plain}{fe.Close}",
             ("|", "|") => $"abs({body})",
             ("‖", "‖") => $"norm({body})",
             ("⌊", "⌋") => $"floor({body})",
@@ -701,7 +729,7 @@ public static class MathWriter
             case MathFunctionName f: sb.Append("<mi>").Append(Xml(f.Name)).Append("</mi>"); break;
             case MathText t: sb.Append("<mtext>").Append(Xml(t.Text)).Append("</mtext>"); break;
             case MathSpace s: sb.Append($"<mspace width=\"{s.Em.ToString("0.###", CultureInfo.InvariantCulture)}em\"/>"); break;
-            case MathRow r: foreach (var c in r.Children) { WriteMl(sb, c, style); } break;
+            case MathRow r: foreach (var c in Flatten(r)) { WriteMl(sb, c, style); } break;
             case MathFraction fr:
                 if (fr.Small)
                 {

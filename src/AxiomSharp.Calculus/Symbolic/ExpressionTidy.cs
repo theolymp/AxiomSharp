@@ -48,11 +48,16 @@ public static class ExpressionTidy
     /// <summary>Number of nodes of an expression tree.</summary>
     internal static int Size(Expression e)
     {
-        var children = e is MultiArgFunctionExpression m ? m.Args : (IReadOnlyList<Expression>)e.GetChildren();
-        int n = 1;
-        foreach (var c in children)
+        var pending = new Stack<Expression>();
+        pending.Push(e);
+        int n = 0;
+        while (pending.TryPop(out var node))
         {
-            n += Size(c);
+            n++;
+            foreach (var c in node is MultiArgFunctionExpression m ? m.Args : (IReadOnlyList<Expression>)node.GetChildren())
+            {
+                pending.Push(c);
+            }
         }
 
         return n;
@@ -67,6 +72,27 @@ public static class ExpressionTidy
 
     private static Expression C(Rational v) => Expression.Constant(v);
 
+    private static bool IsSum(Expression e) => e.GetType() == typeof(AddExpression) || e.GetType() == typeof(SubtractExpression);
+
+    // The left spine of a sum is tidied in a loop, so long sums do not recurse once per term.
+    private static Expression CleanSum(Expression e)
+    {
+        var spine = new Stack<BinaryExpression>();
+        while (IsSum(e))
+        {
+            spine.Push((BinaryExpression)e);
+            e = ((BinaryExpression)e).Left;
+        }
+
+        var sum = Clean(e);
+        while (spine.TryPop(out var node))
+        {
+            sum = node is AddExpression ? Add(sum, Clean(node.Right)) : Sub(sum, Clean(node.Right));
+        }
+
+        return sum;
+    }
+
     private static Expression Clean(Expression e)
     {
         switch (e)
@@ -74,11 +100,8 @@ public static class ExpressionTidy
             case ConstantExpression or VariableExpression:
                 return e;
 
-            case AddExpression a when a.GetType() == typeof(AddExpression):
-                return Add(Clean(a.Left), Clean(a.Right));
-
-            case SubtractExpression s when s.GetType() == typeof(SubtractExpression):
-                return Sub(Clean(s.Left), Clean(s.Right));
+            case AddExpression or SubtractExpression when IsSum(e):
+                return CleanSum(e);
 
             case MultiplyExpression m when m.GetType() == typeof(MultiplyExpression):
                 return Mul(Clean(m.Left), Clean(m.Right));

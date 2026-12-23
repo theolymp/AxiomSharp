@@ -73,6 +73,26 @@ public static class ExpressionCache
         return result;
     }
 
+    // Lookup without computing (and without counting a miss).
+    internal static bool TryGetSimplified(Expression expression, out Expression? result)
+    {
+        if (CachingEnabled && SimplificationCache.TryGetValue(expression.GetHashCode(), out var bucket))
+        {
+            foreach (var entry in bucket)
+            {
+                if (entry.Key.TryGetTarget(out var key) && entry.Value.TryGetTarget(out var cached) && key.Equals(expression))
+                {
+                    Interlocked.Increment(ref _cacheHits);
+                    result = cached;
+                    return true;
+                }
+            }
+        }
+
+        result = null;
+        return false;
+    }
+
     /// <summary>
     /// Attempts to get a simplified expression from cache, or computes and caches it.
     /// </summary>

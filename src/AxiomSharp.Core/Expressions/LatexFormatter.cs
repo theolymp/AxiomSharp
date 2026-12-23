@@ -91,7 +91,15 @@ public static class LatexFormatter
         _ => Precedence(operand) <= 1,
     };
 
-    private static Expression Leftmost(MultiplyExpression m) => m.Left is MultiplyExpression l ? Leftmost(l) : m.Left;
+    private static Expression Leftmost(MultiplyExpression m)
+    {
+        while (m.Left is MultiplyExpression l)
+        {
+            m = l;
+        }
+
+        return m.Left;
+    }
 
     private static MathNode Paren(MathNode body) => new MathFenced("(", body, ")");
 
@@ -107,44 +115,8 @@ public static class LatexFormatter
             case VariableExpression v:
                 return v.Symbol.ToMathNode(SymbolNaming.IndexOf(v.Symbol));
 
-            case AddExpression a:
-                // x + (-y) is shown as x - y
-                if (a.Right is NegateExpression n)
-                {
-                    return MathNode.Row(Build(a.Left), InfixMinus, Wrap(n.Operand, Precedence(n.Operand) <= 1));
-                }
-
-                if (a.Right is ConstantExpression { Value.IsNegative: true } k)
-                {
-                    return MathNode.Row(Build(a.Left), InfixMinus, ToMathNode(-k.Value));
-                }
-                // x + (-2)y is shown as x - 2y
-                if (a.Right is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } ka } ma)
-                {
-                    return MathNode.Row(Build(a.Left), InfixMinus, Build(new MultiplyExpression(new ConstantExpression(-ka.Value), ma.Right)));
-                }
-
-                return MathNode.Row(Build(a.Left), Plus, Wrap(a.Right, Precedence(a.Right) == 3 && a.Right is not ConstantExpression));
-
-            case SubtractExpression s:
-                // x - (-2)y is shown as x + 2y
-                if (s.Right is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } ks } ms)
-                {
-                    return MathNode.Row(Build(s.Left), Plus, Build(new MultiplyExpression(new ConstantExpression(-ks.Value), ms.Right)));
-                }
-
-                return MathNode.Row(Build(s.Left), InfixMinus, Wrap(s.Right, Precedence(s.Right) <= 1 || Precedence(s.Right) == 3));
-
-            case MultiplyExpression m:
-                {
-                    // 2x, 2\sin x – omit the dot between a number and a symbol
-                    bool implicitProduct = m.Left is ConstantExpression { Value.IsInteger: true, Value.IsNegative: false }
-                                           && m.Right is VariableExpression or FunctionExpression or PowerExpression { Left: VariableExpression };
-                    return MathNode.Row(Wrap(m.Left, Precedence(m.Left) < 2), implicitProduct ? Invisible : Dot,
-                        // a product on the right needs no parentheses (2 \cdot \cos x \cdot \sin x) unless it starts with a number
-                        Wrap(m.Right, Precedence(m.Right) < 2 || Precedence(m.Right) == 3
-                                      || (Precedence(m.Right) == 2 && (m.Right is not MultiplyExpression mr || Leftmost(mr) is ConstantExpression))));
-                }
+            case AddExpression or SubtractExpression or MultiplyExpression:
+                return BuildChain((BinaryExpression)e);
 
             case DivideExpression d:
                 return new MathFraction(Build(d.Left), Build(d.Right));
@@ -216,6 +188,75 @@ public static class LatexFormatter
                 }
                 return new MathText(e.ToString("G", null));
         }
+    }
+
+    // Sums and products are left-deep: their left spine is built bottom-up in a loop, not by recursion.
+    private static MathNode BuildChain(BinaryExpression root)
+    {
+        var spine = new Stack<BinaryExpression>();
+        Expression node = root;
+        while (node is AddExpression or SubtractExpression or MultiplyExpression)
+        {
+            spine.Push((BinaryExpression)node);
+            node = ((BinaryExpression)node).Left;
+        }
+
+        var result = Build(node);
+        while (spine.TryPop(out var parent))
+        {
+            result = parent switch
+            {
+                AddExpression a => BuildAdd(a, result),
+                SubtractExpression s => BuildSubtract(s, result),
+                _ => BuildMultiply((MultiplyExpression)parent, result),
+            };
+        }
+
+        return result;
+    }
+
+    private static MathNode BuildAdd(AddExpression a, MathNode left)
+    {
+        // x + (-y) is shown as x - y
+        if (a.Right is NegateExpression n)
+        {
+            return MathNode.Row(left, InfixMinus, Wrap(n.Operand, Precedence(n.Operand) <= 1));
+        }
+
+        if (a.Right is ConstantExpression { Value.IsNegative: true } k)
+        {
+            return MathNode.Row(left, InfixMinus, ToMathNode(-k.Value));
+        }
+
+        // x + (-2)y is shown as x - 2y
+        if (a.Right is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } ka } ma)
+        {
+            return MathNode.Row(left, InfixMinus, Build(new MultiplyExpression(new ConstantExpression(-ka.Value), ma.Right)));
+        }
+
+        return MathNode.Row(left, Plus, Wrap(a.Right, Precedence(a.Right) == 3 && a.Right is not ConstantExpression));
+    }
+
+    private static MathNode BuildSubtract(SubtractExpression s, MathNode left)
+    {
+        // x - (-2)y is shown as x + 2y
+        if (s.Right is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } ks } ms)
+        {
+            return MathNode.Row(left, Plus, Build(new MultiplyExpression(new ConstantExpression(-ks.Value), ms.Right)));
+        }
+
+        return MathNode.Row(left, InfixMinus, Wrap(s.Right, Precedence(s.Right) <= 1 || Precedence(s.Right) == 3));
+    }
+
+    private static MathNode BuildMultiply(MultiplyExpression m, MathNode left)
+    {
+        // 2x, 2\sin x – omit the dot between a number and a symbol
+        bool implicitProduct = m.Left is ConstantExpression { Value.IsInteger: true, Value.IsNegative: false }
+                               && m.Right is VariableExpression or FunctionExpression or PowerExpression { Left: VariableExpression };
+        return MathNode.Row(Precedence(m.Left) < 2 ? Paren(left) : left, implicitProduct ? Invisible : Dot,
+            // a product on the right needs no parentheses (2 \cdot \cos x \cdot \sin x) unless it starts with a number
+            Wrap(m.Right, Precedence(m.Right) < 2 || Precedence(m.Right) == 3
+                          || (Precedence(m.Right) == 2 && (m.Right is not MultiplyExpression mr || Leftmost(mr) is ConstantExpression))));
     }
 
     private static MathNode BuildFunction(string name, Expression argument)

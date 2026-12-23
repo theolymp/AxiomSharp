@@ -22,6 +22,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- `AxiomSharp.Core`, `.Calculus`: long sums (a few thousand terms) no longer overflow a 1 MB thread stack in `Simplify`,
+  `Differentiate`, `Compile`, LaTeX/Typst/MathML output, equality and hashing; nested fences in Typst output are no longer exponential.
 - `AxiomSharp.SignalProcessing`: delay compensation in `Multirate.Decimate` and `Interpolate` accepts symmetric FIR filters whose end
   taps are zero.
 - `AxiomSharp.NumberTheory`: `ModularArithmetic.DiscreteLog` with a small order bound below the true order returns `null` instead of a

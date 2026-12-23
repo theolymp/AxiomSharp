@@ -146,18 +146,8 @@ public static class SymbolicDifferentiation
                 return Zero;
             case VariableExpression v:
                 return v.Name == x ? One : Zero;
-            case AddExpression add:
-                {
-                    var r = D(add.Left, x) + D(add.Right, x);
-                    Record("Sum rule", expr, r, x, "sum rule");
-                    return r;
-                }
-            case SubtractExpression sub:
-                {
-                    var r = D(sub.Left, x) - D(sub.Right, x);
-                    Record("Difference rule", expr, r, x, "sum rule");
-                    return r;
-                }
+            case AddExpression or SubtractExpression:
+                return Sum((BinaryExpression)expr, x);
             case NegateExpression neg:
                 return -D(neg.Operand, x);
             case MultiplyExpression mul:
@@ -206,6 +196,28 @@ public static class SymbolicDifferentiation
                 // other node types (for example definite integrals with variable bounds) stay symbolic
                 return expr.GetVariables().Contains(x) ? new FunctionExpression("d/d" + x, expr) : Zero;
         }
+    }
+
+    // Sum and difference rule along the left spine in a loop, innermost first (long sums must not recurse per term).
+    private static Expression Sum(BinaryExpression expr, string x)
+    {
+        var spine = new Stack<BinaryExpression>();
+        Expression node = expr;
+        while (node is AddExpression or SubtractExpression && node.DependsOn(x))
+        {
+            spine.Push((BinaryExpression)node);
+            node = ((BinaryExpression)node).Left;
+        }
+
+        var result = D(node, x);
+        while (spine.TryPop(out var parent))
+        {
+            bool add = parent is AddExpression;
+            result = add ? result + D(parent.Right, x) : result - D(parent.Right, x);
+            Record(add ? "Sum rule" : "Difference rule", parent, result, x, "sum rule");
+        }
+
+        return result;
     }
 
     private static Expression Product(MultiplyExpression m, string x)

@@ -54,7 +54,44 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
             return SimplifyInternal();
         }
 
-        return Optimization.ExpressionCache.GetOrComputeSimplified(this, () => SimplifyInternal());
+        // A long sum or product is a deep left spine: it is simplified bottom-up in a loop, not by recursion.
+        return IsChainOperator(this) && IsChainOperator(((BinaryExpression)this).Left)
+            ? SimplifyChain((BinaryExpression)this)
+            : Optimization.ExpressionCache.GetOrComputeSimplified(this, () => SimplifyInternal());
+    }
+
+    // The built-in +, -, *, / nodes (not subclasses): their left spines are walked iteratively.
+    private protected static bool IsChainOperator(Expression node)
+    {
+        var type = node.GetType();
+        return type == typeof(AddExpression) || type == typeof(SubtractExpression)
+            || type == typeof(MultiplyExpression) || type == typeof(DivideExpression);
+    }
+
+    // Same order of work as the recursion: the cache is asked from the top down, then the nodes without a cached
+    // result are combined from the bottom up, each left operand before its right operand.
+    private static Expression SimplifyChain(BinaryExpression root)
+    {
+        bool cached = !(Steps.IsRecording || Simplification.RationalFunctions.IsSuppressed || Assumptions.HasAmbient);
+        var spine = new Stack<BinaryExpression>();
+        Expression node = root;
+        Expression? result = null;
+        while (IsChainOperator(node) && !(cached && Optimization.ExpressionCache.TryGetSimplified(node, out result)))
+        {
+            spine.Push((BinaryExpression)node);
+            node = ((BinaryExpression)node).Left;
+        }
+
+        result ??= node.Simplify();
+        while (spine.TryPop(out var parent))
+        {
+            var left = result;
+            result = cached
+                ? Optimization.ExpressionCache.GetOrComputeSimplified(parent, () => parent.Combine(left, parent.Right.Simplify()))
+                : parent.Combine(left, parent.Right.Simplify());
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -566,7 +603,25 @@ public abstract record BinaryExpression(Expression Left, Expression Right) : Exp
     public override ImmutableHashSet<string> GetVariables() => Left.GetVariables().Union(Right.GetVariables());
 
     /// <inheritdoc/>
-    public override bool ContainsVariable(string name) => Left.ContainsVariable(name) || Right.ContainsVariable(name);
+    public override bool ContainsVariable(string name)
+    {
+        var node = this;
+        while (IsChainOperator(node.Left))
+        {
+            if (node.Right.ContainsVariable(name))
+            {
+                return true;
+            }
+
+            node = (BinaryExpression)node.Left;
+        }
+
+        return node.Left.ContainsVariable(name) || node.Right.ContainsVariable(name);
+    }
+
+    // Combines the already simplified operands; overridden by the four chain operators.
+    internal virtual Expression Combine(Expression left, Expression right)
+        => throw new NotSupportedException($"{GetType().Name} is not a chain operator.");
 
     /// <summary>Structural hash, computed once per node (the nodes are immutable); the cached field takes no part in equality.</summary>
     public override int GetHashCode()
@@ -574,6 +629,11 @@ public abstract record BinaryExpression(Expression Left, Expression Right) : Exp
         var h = _hash;
         if (h == 0)
         {
+            if (Left is BinaryExpression { _hash: 0 })
+            {
+                HashSpine();
+            }
+
             _hash = h = Hashed(HashCode.Combine(EqualityContract, Left, Right));
         }
 
@@ -582,12 +642,61 @@ public abstract record BinaryExpression(Expression Left, Expression Right) : Exp
 
     private int _hash;
 
+    // Fills the hashes of the left spine bottom-up, so hashing a long sum does not recurse once per term.
+    private void HashSpine()
+    {
+        var spine = new Stack<BinaryExpression>();
+        for (var node = Left; node is BinaryExpression { _hash: 0 } binary; node = binary.Left)
+        {
+            spine.Push(binary);
+        }
+
+        while (spine.TryPop(out var binary))
+        {
+            _ = binary.GetHashCode();
+        }
+    }
+
     // 'with' must not copy the cached hash (the changed property would make it stale).
     protected BinaryExpression(BinaryExpression original) : base(original) { Left = original.Left; Right = original.Right; }
 
     /// <summary>Structural equality as the compiler generates it, but without the cached hash field.</summary>
     public virtual bool Equals(BinaryExpression? other)
-        => (object)this == other || (other is not null && EqualityContract == other.EqualityContract && base.Equals((Expression?)other) && EqualityComparer<Expression>.Default.Equals(Left, other.Left) && EqualityComparer<Expression>.Default.Equals(Right, other.Right));
+    {
+        if ((object)this == other)
+        {
+            return true;
+        }
+
+        if (other is null || EqualityContract != other.EqualityContract || !base.Equals((Expression?)other))
+        {
+            return false;
+        }
+
+        // The left spines of the built-in operators are compared in a loop (their equality is the contract and the operands).
+        BinaryExpression a = this, b = other;
+        while (IsChainOperator(a.Left) && IsChainOperator(b.Left))
+        {
+            if (!EqualityComparer<Expression>.Default.Equals(a.Right, b.Right))
+            {
+                return false;
+            }
+
+            a = (BinaryExpression)a.Left;
+            b = (BinaryExpression)b.Left;
+            if (ReferenceEquals(a, b))
+            {
+                return true;
+            }
+
+            if (a.GetType() != b.GetType())
+            {
+                return false;
+            }
+        }
+
+        return EqualityComparer<Expression>.Default.Equals(a.Left, b.Left) && EqualityComparer<Expression>.Default.Equals(a.Right, b.Right);
+    }
 
 }
 
@@ -606,10 +715,10 @@ public record AddExpression(Expression Left, Expression Right) : BinaryExpressio
         Left.Evaluate(variables) + Right.Evaluate(variables);
 
     /// <inheritdoc/>
-    protected override Expression SimplifyInternal()
+    protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
+
+    internal override Expression Combine(Expression left, Expression right)
     {
-        var left = Left.Simplify();
-        var right = Right.Simplify();
 
         // 0 + x = x
         if (left.IsZero)
@@ -670,10 +779,10 @@ public record SubtractExpression(Expression Left, Expression Right) : BinaryExpr
         Left.Evaluate(variables) - Right.Evaluate(variables);
 
     /// <inheritdoc/>
-    protected override Expression SimplifyInternal()
+    protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
+
+    internal override Expression Combine(Expression left, Expression right)
     {
-        var left = Left.Simplify();
-        var right = Right.Simplify();
 
         // x - 0 = x
         if (right.IsZero)
@@ -734,10 +843,10 @@ public record MultiplyExpression(Expression Left, Expression Right) : BinaryExpr
         Left.Evaluate(variables) * Right.Evaluate(variables);
 
     /// <inheritdoc/>
-    protected override Expression SimplifyInternal()
+    protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
+
+    internal override Expression Combine(Expression left, Expression right)
     {
-        var left = Left.Simplify();
-        var right = Right.Simplify();
 
         // 0 * x = 0
         if (left.IsZero || right.IsZero)
@@ -811,10 +920,10 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
     }
 
     /// <inheritdoc/>
-    protected override Expression SimplifyInternal()
+    protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
+
+    internal override Expression Combine(Expression left, Expression right)
     {
-        var left = Left.Simplify();
-        var right = Right.Simplify();
 
         // 0 / x = 0 (if x ≠ 0)
         if (left.IsZero && !right.IsZero)

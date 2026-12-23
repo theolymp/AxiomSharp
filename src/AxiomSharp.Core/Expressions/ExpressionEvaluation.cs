@@ -261,6 +261,26 @@ public abstract partial record Expression
             return map.TryGetValue(v.Symbol, out var r) ? r : this;
         }
 
+        if (IsChainOperator(this))
+        {
+            var spine = new Stack<BinaryExpression>();
+            Expression bottom = this;
+            while (IsChainOperator(bottom))
+            {
+                spine.Push((BinaryExpression)bottom);
+                bottom = ((BinaryExpression)bottom).Left;
+            }
+
+            var result = bottom.ReplaceSymbols(map);
+            while (spine.TryPop(out var node))
+            {
+                var right = node.Right.ReplaceSymbols(map);
+                result = ReferenceEquals(result, node.Left) && ReferenceEquals(right, node.Right) ? node : NewBinary(node, result, right);
+            }
+
+            return result;
+        }
+
         var children = GetChildren();
         if (children.Count == 0)
         {
@@ -283,20 +303,33 @@ public abstract partial record Expression
         var seen = new List<Symbol>();
         // Shared sub-expressions are visited once, so a tree that reuses nodes is walked in linear time.
         var visited = new HashSet<Expression>(ReferenceEqualityComparer.Instance);
-        void Walk(Expression e)
+        // An explicit stack (children pushed last first) gives the depth-first order without recursion.
+        var pending = new Stack<Expression>();
+        pending.Push(this);
+        while (pending.TryPop(out var e))
         {
-            if (e is VariableExpression v) { if (!seen.Contains(v.Symbol)) { seen.Add(v.Symbol); } return; }
-            if (!visited.Add(e))
+            if (e is VariableExpression v)
             {
-                return;
+                if (!seen.Contains(v.Symbol))
+                {
+                    seen.Add(v.Symbol);
+                }
+
+                continue;
             }
 
-            foreach (var c in e.GetChildren())
+            if (!visited.Add(e))
             {
-                Walk(c);
+                continue;
+            }
+
+            var children = e.GetChildren();
+            for (int i = children.Count - 1; i >= 0; i--)
+            {
+                pending.Push(children[i]);
             }
         }
-        Walk(this);
+
         return seen;
     }
 
@@ -574,6 +607,59 @@ public sealed class CompiledExpression
         }
     }
 
+    // The left spine of +, -, *, / becomes one loop, so neither compiling nor calling a long sum recurses per term.
+    private Func<Rational[], Rational> BuildChain(BinaryExpression root, Dictionary<string, int> index)
+    {
+        var spine = new List<BinaryExpression>();
+        Expression node = root;
+        while (node.GetType() is var type && (type == typeof(AddExpression) || type == typeof(SubtractExpression)
+            || type == typeof(MultiplyExpression) || type == typeof(DivideExpression)))
+        {
+            spine.Add((BinaryExpression)node);
+            node = ((BinaryExpression)node).Left;
+        }
+
+        var first = Build(node, index);
+        var steps = new (Type Operator, Func<Rational[], Rational> Right)[spine.Count];
+        for (int i = 0; i < steps.Length; i++)
+        {
+            var binary = spine[spine.Count - 1 - i];
+            steps[i] = (binary.GetType(), Build(binary.Right, index));
+        }
+
+        return a =>
+        {
+            var value = first(a);
+            foreach (var (op, right) in steps)
+            {
+                var r = right(a);
+                if (op == typeof(AddExpression))
+                {
+                    value += r;
+                }
+                else if (op == typeof(SubtractExpression))
+                {
+                    value -= r;
+                }
+                else if (op == typeof(MultiplyExpression))
+                {
+                    value *= r;
+                }
+                else
+                {
+                    if (r.IsZero)
+                    {
+                        throw new DivideByZeroException();
+                    }
+
+                    value /= r;
+                }
+            }
+
+            return value;
+        };
+    }
+
     private Func<Rational[], Rational> Build(Expression e, Dictionary<string, int> index)
     {
         var ctx = _context;
@@ -588,34 +674,7 @@ public sealed class CompiledExpression
         var t = e.GetType();
         if (t == typeof(AddExpression) || t == typeof(SubtractExpression) || t == typeof(MultiplyExpression) || t == typeof(DivideExpression))
         {
-            var b = (BinaryExpression)e;
-            var l = Build(b.Left, index);
-            var r = Build(b.Right, index);
-            if (t == typeof(AddExpression))
-            {
-                return a => l(a) + r(a);
-            }
-
-            if (t == typeof(SubtractExpression))
-            {
-                return a => l(a) - r(a);
-            }
-
-            if (t == typeof(MultiplyExpression))
-            {
-                return a => l(a) * r(a);
-            }
-
-            return a =>
-            {
-                var d = r(a);
-                if (d.IsZero)
-                {
-                    throw new DivideByZeroException();
-                }
-
-                return l(a) / d;
-            };
+            return BuildChain((BinaryExpression)e, index);
         }
         if (t == typeof(NegateExpression))
         {

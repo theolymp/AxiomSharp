@@ -36,8 +36,7 @@ public sealed class SymbolicDerivative : IDerivative
             VariableExpression var => var.Name == variable
                 ? Expression.Constant(Rational.One)
                 : Expression.Constant(Rational.Zero),
-            AddExpression add => DifferentiateAdd(add, variable),
-            SubtractExpression sub => DifferentiateSubtract(sub, variable),
+            AddExpression or SubtractExpression => DifferentiateSum(expression, variable),
             MultiplyExpression mul => DifferentiateMultiply(mul, variable),
             DivideExpression div => DifferentiateDivide(div, variable),
             PowerExpression pow => DifferentiatePower(pow, variable),
@@ -86,16 +85,23 @@ public sealed class SymbolicDerivative : IDerivative
         return global::AxiomSharp.Calculus.ExpressionTidy.Tidy(result);
     }
 
-    private Expression DifferentiateAdd(AddExpression add, string variable)
+    // d/dx (f ± g) = f' ± g', along the left spine in a loop (long sums must not recurse per term).
+    private Expression DifferentiateSum(Expression expression, string variable)
     {
-        // d/dx (f + g) = d/dx f + d/dx g
-        return Raw(add.Left, variable) + Raw(add.Right, variable);
-    }
+        var spine = new Stack<BinaryExpression>();
+        while (expression is AddExpression or SubtractExpression)
+        {
+            spine.Push((BinaryExpression)expression);
+            expression = ((BinaryExpression)expression).Left;
+        }
 
-    private Expression DifferentiateSubtract(SubtractExpression sub, string variable)
-    {
-        // d/dx (f - g) = d/dx f - d/dx g
-        return Raw(sub.Left, variable) - Raw(sub.Right, variable);
+        var result = Raw(expression, variable);
+        while (spine.TryPop(out var node))
+        {
+            result = node is AddExpression ? result + Raw(node.Right, variable) : result - Raw(node.Right, variable);
+        }
+
+        return result;
     }
 
     private Expression DifferentiateMultiply(MultiplyExpression mul, string variable)

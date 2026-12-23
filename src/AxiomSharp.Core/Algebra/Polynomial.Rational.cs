@@ -45,8 +45,7 @@ public static partial class Polynomial
         {
             case ConstantExpression c: return Of(c.Value);
             case VariableExpression v: return v.Name == x ? X : null;
-            case AddExpression a: return From(a.Left, x) is { } l1 && From(a.Right, x) is { } r1 ? l1 + r1 : null;
-            case SubtractExpression s: return From(s.Left, x) is { } l2 && From(s.Right, x) is { } r2 ? l2 - r2 : null;
+            case AddExpression or SubtractExpression: return FromSum(e, x);
             case MultiplyExpression m: return From(m.Left, x) is { } l3 && From(m.Right, x) is { } r3 ? l3 * r3 : null;
             case NegateExpression n: return From(n.Operand, x) is { } o ? -o : null;
             case DivideExpression d:
@@ -66,6 +65,25 @@ public static partial class Polynomial
                 return null;
             default: return null;
         }
+    }
+
+    // The left spine of a sum is added up in a loop, so long sums do not recurse once per term.
+    private static Polynomial<Rational>? FromSum(Expression e, string x)
+    {
+        var spine = new Stack<BinaryExpression>();
+        while (e is AddExpression or SubtractExpression)
+        {
+            spine.Push((BinaryExpression)e);
+            e = ((BinaryExpression)e).Left;
+        }
+
+        var sum = From(e, x);
+        while (sum is not null && spine.TryPop(out var node))
+        {
+            sum = From(node.Right, x) is { } right ? node is AddExpression ? sum + right : sum - right : null;
+        }
+
+        return sum;
     }
 
     /// <summary>Number of distinct real roots in $(a, b]$ (Sturm's theorem; <paramref name="a"/> must not be a root).</summary>
