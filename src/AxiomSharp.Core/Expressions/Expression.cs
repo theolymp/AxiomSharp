@@ -310,36 +310,56 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <summary>
     /// Internal expansion logic without caching.
     /// </summary>
-    protected virtual Expression ExpandInternal()
+    protected virtual Expression ExpandInternal() => ExpandNode(this, new Dictionary<Expression, Expression>(ReferenceEqualityComparer.Instance));
+
+    // Distributing builds new products from already expanded operands, so the same node objects are expanded many times.
+    // They are remembered by reference for one call; asking the global cache for every node compared whole trees.
+    private static Expression Expanded(Expression node, Dictionary<Expression, Expression> done)
     {
-        return this switch
+        if (node is ConstantExpression or VariableExpression)
         {
-            MultiplyExpression mul => ExpandMultiply(mul),
-            PowerExpression pow => ExpandPower(pow),
-            AddExpression add => new AddExpression(add.Left.Expand(), add.Right.Expand()),
-            SubtractExpression sub => new SubtractExpression(sub.Left.Expand(), sub.Right.Expand()),
-            DivideExpression div => new DivideExpression(div.Left.Expand(), div.Right.Expand()),
-            NegateExpression neg => new NegateExpression(neg.Operand.Expand()),
-            FunctionExpression func when func.GetType() != typeof(FunctionExpression) => func.WithChildren([.. func.GetChildren().Select(c => c.Expand())]),
-            FunctionExpression func => new FunctionExpression(func.FunctionName, func.Argument.Expand()),
-            _ => this
+            return node;
+        }
+
+        if (!done.TryGetValue(node, out var result))
+        {
+            result = ExpandNode(node, done);
+            done[node] = result;
+        }
+
+        return result;
+    }
+
+    private static Expression ExpandNode(Expression node, Dictionary<Expression, Expression> done)
+    {
+        return node switch
+        {
+            MultiplyExpression mul => ExpandMultiply(mul, done),
+            PowerExpression pow => ExpandPower(pow, done),
+            AddExpression add => new AddExpression(Expanded(add.Left, done), Expanded(add.Right, done)),
+            SubtractExpression sub => new SubtractExpression(Expanded(sub.Left, done), Expanded(sub.Right, done)),
+            DivideExpression div => new DivideExpression(Expanded(div.Left, done), Expanded(div.Right, done)),
+            NegateExpression neg => new NegateExpression(Expanded(neg.Operand, done)),
+            FunctionExpression func when func.GetType() != typeof(FunctionExpression) => func.WithChildren([.. func.GetChildren().Select(c => Expanded(c, done))]),
+            FunctionExpression func => new FunctionExpression(func.FunctionName, Expanded(func.Argument, done)),
+            _ => node
         };
     }
 
     /// <summary>
     /// Expands multiplication expressions using distributive law.
     /// </summary>
-    private static Expression ExpandMultiply(MultiplyExpression multiply)
+    private static Expression ExpandMultiply(MultiplyExpression multiply, Dictionary<Expression, Expression> done)
     {
-        var left = multiply.Left.Expand();
-        var right = multiply.Right.Expand();
+        var left = Expanded(multiply.Left, done);
+        var right = Expanded(multiply.Right, done);
 
         // Distribute: (a + b) * c = a*c + b*c
         if (left is AddExpression leftAdd)
         {
             return new AddExpression(
-                new MultiplyExpression(leftAdd.Left, right).Expand(),
-                new MultiplyExpression(leftAdd.Right, right).Expand()
+                ExpandMultiply(new MultiplyExpression(leftAdd.Left, right), done),
+                ExpandMultiply(new MultiplyExpression(leftAdd.Right, right), done)
             );
         }
 
@@ -347,8 +367,8 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
         if (right is AddExpression rightAdd)
         {
             return new AddExpression(
-                new MultiplyExpression(left, rightAdd.Left).Expand(),
-                new MultiplyExpression(left, rightAdd.Right).Expand()
+                ExpandMultiply(new MultiplyExpression(left, rightAdd.Left), done),
+                ExpandMultiply(new MultiplyExpression(left, rightAdd.Right), done)
             );
         }
 
@@ -356,16 +376,16 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
         if (left is SubtractExpression leftSub)
         {
             return new SubtractExpression(
-                new MultiplyExpression(leftSub.Left, right).Expand(),
-                new MultiplyExpression(leftSub.Right, right).Expand()
+                ExpandMultiply(new MultiplyExpression(leftSub.Left, right), done),
+                ExpandMultiply(new MultiplyExpression(leftSub.Right, right), done)
             );
         }
 
         if (right is SubtractExpression rightSub)
         {
             return new SubtractExpression(
-                new MultiplyExpression(left, rightSub.Left).Expand(),
-                new MultiplyExpression(left, rightSub.Right).Expand()
+                ExpandMultiply(new MultiplyExpression(left, rightSub.Left), done),
+                ExpandMultiply(new MultiplyExpression(left, rightSub.Right), done)
             );
         }
 
@@ -375,9 +395,9 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <summary>
     /// Expands power expressions for integer exponents.
     /// </summary>
-    private static Expression ExpandPower(PowerExpression power)
+    private static Expression ExpandPower(PowerExpression power, Dictionary<Expression, Expression> done)
     {
-        var baseExpanded = power.Base.Expand();
+        var baseExpanded = Expanded(power.Base, done);
         var exponent = power.Exponent;
 
         // Only expand for small positive integer exponents
@@ -391,7 +411,7 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
             // Expand (a + b)^n using binomial theorem
             if (baseExpanded is AddExpression add)
             {
-                return ExpandBinomial(add.Left, add.Right, exp);
+                return ExpandBinomial(add.Left, add.Right, exp, done);
             }
         }
 
@@ -401,7 +421,7 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <summary>
     /// Expands binomial expressions using the binomial theorem.
     /// </summary>
-    private static Expression ExpandBinomial(Expression a, Expression b, int n)
+    private static Expression ExpandBinomial(Expression a, Expression b, int n, Dictionary<Expression, Expression> done)
     {
         if (n == 0)
         {
@@ -421,7 +441,7 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
                                 new MultiplyExpression(new ConstantExpression(new Rational(2, 1)), new MultiplyExpression(a, b))),
                 new PowerExpression(b, new ConstantExpression(new Rational(2, 1)))),
             3 => ExpandCube(a, b),
-            _ => ExpandMultiply(new MultiplyExpression(new AddExpression(a, b), ExpandBinomial(a, b, n - 1)))
+            _ => ExpandMultiply(new MultiplyExpression(new AddExpression(a, b), ExpandBinomial(a, b, n - 1, done)), done)
         };
     }
 

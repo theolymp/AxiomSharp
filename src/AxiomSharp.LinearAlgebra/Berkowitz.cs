@@ -23,6 +23,12 @@ public static class Berkowitz
         }
 
         int n = a.Rows;
+        // Numbers only: the same algorithm on rationals gives the same constants without building and simplifying trees.
+        if (!Steps.IsRecording && TryConstants(a, out var numbers))
+        {
+            return [.. Coefficients(numbers, n).Select(Expression.Constant)];
+        }
+
         static Expression N(Expression e) => e.Expand().Simplify();
         var zero = Expression.Constant(Rational.Zero);
         var one = Expression.Constant(Rational.One);
@@ -81,6 +87,88 @@ public static class Berkowitz
         }
         Steps.Add($"Berkowitz algorithm: characteristic polynomial of the {n}x{n} matrix without divisions", rule: "Berkowitz algorithm");
         return [.. c.Reverse()];
+    }
+
+    private static bool TryConstants(Matrix<Expression> a, out Rational[,] numbers)
+    {
+        numbers = new Rational[a.Rows, a.Rows];
+        for (int i = 0; i < a.Rows; i++)
+        {
+            for (int j = 0; j < a.Rows; j++)
+            {
+                if (a[i, j] is not ConstantExpression constant || constant.GetType() != typeof(ConstantExpression))
+                {
+                    return false;
+                }
+
+                numbers[i, j] = constant.Value;
+            }
+        }
+
+        return true;
+    }
+
+    // The loops of CharacteristicCoefficients on rationals; ascending order.
+    private static Rational[] Coefficients(Rational[,] a, int n)
+    {
+        Rational[] c = [Rational.One];
+        for (int k = 0; k < n; k++)
+        {
+            var column = new Rational[k + 2];
+            column[0] = Rational.One;
+            column[1] = -a[k, k];
+            var v = new Rational[k];
+            for (int i = 0; i < k; i++)
+            {
+                v[i] = a[i, k];
+            }
+
+            for (int j = 2; j <= k + 1; j++)
+            {
+                var rs = Rational.Zero;
+                for (int i = 0; i < k; i++)
+                {
+                    rs += a[k, i] * v[i];
+                }
+
+                column[j] = -rs;
+                if (j == k + 1)
+                {
+                    break;
+                }
+
+                var next = new Rational[k];
+                for (int i = 0; i < k; i++)
+                {
+                    var s = Rational.Zero;
+                    for (int l = 0; l < k; l++)
+                    {
+                        s += a[i, l] * v[l];
+                    }
+
+                    next[i] = s;
+                }
+
+                v = next;
+            }
+
+            var nc = new Rational[k + 2];
+            for (int i = 0; i < k + 2; i++)
+            {
+                var s = Rational.Zero;
+                for (int j = 0; j <= Math.Min(i, k); j++)
+                {
+                    s += column[i - j] * c[j];
+                }
+
+                nc[i] = s;
+            }
+
+            c = nc;
+        }
+
+        Array.Reverse(c);
+        return c;
     }
 
     /// <summary>$\det A = (-1)^n p_0$ from <see cref="CharacteristicCoefficients"/> (division-free, $O(n^4)$ entry operations).</summary>

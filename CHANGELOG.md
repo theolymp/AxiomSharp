@@ -15,6 +15,11 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - `AxiomSharp.Calculus`: the steps of `ResidueCalculus.RealIntegral` no longer repeat gcd and factorisation blocks, and the list of poles is
   typeset as `$...$`.
 
+### Changed
+
+- `AxiomSharp.Core`, `.LinearAlgebra`: `Expand` of powers and products is about 15 times faster, and determinants and characteristic
+  polynomials of numeric `Matrix<Expression>` from 5x5 on are computed on rationals (20x20: seconds to milliseconds); same results.
+
 ### Added
 
 - `AxiomSharp.Logic`: `KarnaughMap.ToTypst()` writes the map as Typst tables with Gray-code labels, group letters and a legend of the terms.
