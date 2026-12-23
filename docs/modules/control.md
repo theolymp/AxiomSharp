@@ -60,6 +60,14 @@ Two degenerate cases are handled exactly:
   replaces the zero row, and the number of imaginary-axis roots is $\deg A - 2\,V_A$ where $V_A$ is the number of sign changes from the row
   of $A$ downwards. (Example: $s^3+s^2+4s+4 = (s+1)(s^2+4)$ has the two roots $\pm 2i$ on the axis; $s(s+1)(s+2)$ has one root at the origin.)
 
+If the $\varepsilon$ rule is followed by a second zero pivot or an all-zero row, or is used while $p$ has roots in pairs $\pm r$, the array
+cannot be trusted and the roots are counted exactly another way (`UsedCauchyIndex` is `true`; `Rows` ends where the array broke down, if it did).
+(Example: $s(s^2+1)(s^3+1)$ has two roots in the right half plane, three on the axis and one in the left.) $g(s)=\gcd(p(s),p(-s))$ holds the roots that come in
+pairs $\pm r$; the roots of $g$ on the axis are counted with Sturm chains, the others split evenly between the half planes. The quotient
+$q=p/g$ has no root on the axis, so the argument of $q(i\omega)$ changes by $\pi(L-R)$ along the real line, where $L$ and $R$ are the numbers
+of roots of $q$ in the left and right half plane; this change is a Cauchy index of the ratio of $\operatorname{Re}q(i\omega)$ and
+$\operatorname{Im}q(i\omega)$, again a Sturm chain.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Routh)]
 
 ### A symbolic gain
@@ -204,6 +212,8 @@ For $a=2$, $b=q=r=1$: $p=2+\sqrt5$.
 
 `Lqr.TwoByTwo(system, Q, r)` solves single-input $2\times2$ problems in closed form: the Hamiltonian polynomial is $s^4+c_2s^2+c_0=\varphi(s)\varphi(-s)$ with
 $\varphi=s^2+\alpha s+\beta$, so $\beta=\sqrt{c_0}$, $\alpha=\sqrt{2\beta-c_2}$ and $K$ follows from Ackermann (double integrator, $Q=I$, $R=1$: $K=[1,\sqrt3]$).
+`RiccatiMatrix` holds the exact $P$, from the linear equations $B^TP=RK$ and $A^TP+PA=K^TRK-Q$ (same example:
+$P=\begin{bmatrix}\sqrt3&1\\1&\sqrt3\end{bmatrix}$); its entries are exact but nested radicals are not denested.
 `Lqr.Continuous` (up to 16 states, `double`) finds the stable subspace of the Hamiltonian with the matrix sign function and returns $P$, $K$, the
 closed-loop poles and `IsStable`; `Lqr.Discrete` solves the discrete equation by the doubling algorithm with a tolerance and an iteration cap and throws
 `InvalidOperationException` when it does not converge (scalar $a=b=q=r=1$: $p^2-p-1=0$, $p=(1+\sqrt5)/2$).
@@ -244,8 +254,7 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 * The numeric `ZeroOrderHold` is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
   `ZeroOrderHoldSymbolic` covers diagonalisable $A$ with rational eigenvalues; defective or complex spectra have no symbolic form here.
 * `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states); only the scalar problems (`Lqr.Scalar`,
-  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact, and that closed form returns the gain but no $P$.
-  Rational $Q$, $R$ with a $2\times2$ or larger model have no exact $P$ here; a $P$ from the gain would need the Lyapunov equation over the field of the surds. Transfer matrices have singular values over frequency (doubles) but no poles of the matrix and no Smith–McMillan form.
+  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have no exact $P$. Transfer matrices have singular values over frequency (doubles) but no poles of the matrix and no Smith–McMillan form.
 * Multi-rate systems (several sample times in one loop, samplers and holds between the rates, periodic time-varying models) are not supported: they are not a
   single rational transfer function over one $T_s$. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound); a pole or zero on the imaginary axis away from the
@@ -253,8 +262,7 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 * Transfer functions have rational coefficients; a symbolic parameter is supported only through `Routh.StabilityRange` (one gain) and
   `StableGainRange`, not as a coefficient of `TransferFunction`.
 * `StabilityRange` allows one symbol $K$ with polynomial dependence and rational coefficients; several symbols are not supported.
-* `Routh.Analyze` throws `NotSupportedException` when a second zero pivot appears after the $\varepsilon$ rule was used, and when an all-zero row
-  follows the $\varepsilon$ rule (the auxiliary polynomial would not have rational coefficients). Tests `PivotThatVanishesForEveryGainMeansNeverStable` and `ZeroPivotUsesEpsilon` cover the handled cases.
+* In the cases counted without the array (`UsedCauchyIndex`), the returned rows may stop early and do not show the sign changes.
 * `StateSpace.ToTransferFunction` needs single-input single-output models with constant rational matrices; MIMO models throw `NotSupportedException`
   (test `MimoModelsHaveNoScalarTransferFunction`). A static gain has no state-space realization, and improper transfer functions have none either.
 * Continuous-time delays are not supported ($e^{-sT}$ is not rational, so the model leaves the exact $\mathbb{Q}(s)$ framework; use `Delay` in discrete time), and the step response of systems with poles that have no exact form stays symbolic.

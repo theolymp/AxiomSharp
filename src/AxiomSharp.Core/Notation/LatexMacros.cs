@@ -7,12 +7,14 @@ namespace AxiomSharp.Core.Notation;
 /// <summary>
 /// Expands user macros of a LaTeX formula before it is read: <c>\newcommand</c>, <c>\renewcommand</c>,
 /// <c>\providecommand</c> (with up to nine parameters and an optional first parameter with a default),
-/// <c>\def\name#1#2{...}</c> and <c>\DeclareMathOperator</c> (also the starred form).
+/// <c>\def\name#1#2{...}</c>, <c>\let\name\target</c> (also with <c>=</c>) and <c>\DeclareMathOperator</c> (also the starred form).
 /// </summary>
 /// <remarks>
 /// The definitions are removed from the text and every use is replaced by the body with <c>#1</c> ... <c>#9</c>
 /// substituted by the arguments (a brace group or a single token). Bodies may use other macros; the expansion stops after
-/// <see cref="MaxExpansions"/> replacements, so a recursive definition cannot loop. Not supported: <c>\let</c>,
+/// <see cref="MaxExpansions"/> replacements, so a recursive definition cannot loop. <c>\let</c> copies a macro defined
+/// before it; any other target (a built-in command or a character) is inserted as written and not expanded again, so
+/// <c>\let\oldphi\phi</c> survives a later redefinition of <c>\phi</c>. Not supported:
 /// <c>\newenvironment</c>, delimited parameters and category codes.
 /// </remarks>
 internal static class LatexMacros
@@ -20,14 +22,14 @@ internal static class LatexMacros
     /// <summary>Upper bound for the number of replacements, which stops recursive definitions.</summary>
     internal const int MaxExpansions = 1000;
 
-    private sealed record Macro(int Parameters, string? Default, string Body);
+    private sealed record Macro(int Parameters, string? Default, string Body, bool Literal = false);
 
     /// <summary>Returns <paramref name="latex"/> without macro definitions and with every use expanded.</summary>
     internal static string Expand(string latex)
     {
         if (latex.IndexOf("\\newcommand", StringComparison.Ordinal) < 0 && latex.IndexOf("\\renewcommand", StringComparison.Ordinal) < 0
             && latex.IndexOf("\\providecommand", StringComparison.Ordinal) < 0 && latex.IndexOf("\\def", StringComparison.Ordinal) < 0
-            && latex.IndexOf("\\DeclareMathOperator", StringComparison.Ordinal) < 0)
+            && latex.IndexOf("\\DeclareMathOperator", StringComparison.Ordinal) < 0 && latex.IndexOf("\\let", StringComparison.Ordinal) < 0)
             return latex;
 
         var macros = new Dictionary<string, Macro>();
@@ -54,6 +56,7 @@ internal static class LatexMacros
                 {
                     case "newcommand" or "renewcommand" or "providecommand": end = ReadNewCommand(s, j, macros, name == "providecommand"); break;
                     case "def": end = ReadDef(s, j, macros); break;
+                    case "let": end = ReadLet(s, j, macros); break;
                     case "DeclareMathOperator": end = ReadOperator(s, j, macros); break;
                 }
                 if (end >= 0) { i = end; continue; }
@@ -139,6 +142,19 @@ internal static class LatexMacros
         return end;
     }
 
+    private static int ReadLet(string s, int i, Dictionary<string, Macro> macros)
+    {
+        var (name, p) = ReadName(s, i);
+        if (name == null) return -1;
+        p = SkipSpaces(s, p);
+        if (p < s.Length && s[p] == '=') p = SkipSpaces(s, p + 1);
+        if (p >= s.Length || s[p] is '{' or '}') return -1;
+        var (target, end) = ReadArgument(s, p);
+        if (target == null) return -1;
+        macros[name] = target.Length > 1 && macros.TryGetValue(target[1..], out var known) ? known : new Macro(0, null, target, true);
+        return end;
+    }
+
     private static int ReadOperator(string s, int i, Dictionary<string, Macro> macros)
     {
         if (i < s.Length && s[i] == '*') i++;
@@ -181,14 +197,23 @@ internal static class LatexMacros
             if (!ok) { sb.Append(s, i, j - i); i = j; continue; }
             budget--;
             string body = ReplaceParameters(m.Body, args);
-            sb.Append(Substitute(body, macros, ref budget));
+            string expanded = m.Literal ? body : Substitute(body, macros, ref budget);
+            sb.Append(expanded);
             // a macro without parameters keeps a following letter apart, as TeX does
             i = m.Parameters == 0 ? SkipSpacesAfterWord(s, j) : p;
+            if (i < s.Length && char.IsLetter(s[i]) && EndsWithCommand(expanded)) sb.Append(' ');
         }
         return sb.ToString();
     }
 
     private static int SkipSpacesAfterWord(string s, int j) => j < s.Length && s[j] == ' ' ? j + 1 : j;
+
+    private static bool EndsWithCommand(string s)
+    {
+        int i = s.Length;
+        while (i > 0 && char.IsLetter(s[i - 1])) i--;
+        return i > 0 && i < s.Length && s[i - 1] == '\\';
+    }
 
     private static (string? Arg, int End) ReadArgument(string s, int i)
     {

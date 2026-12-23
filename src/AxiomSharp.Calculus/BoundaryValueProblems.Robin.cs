@@ -269,11 +269,32 @@ public static partial class BoundaryValueProblems
     public static SeparatedSolution HeatEquation(Expression f, Expression x, Expression t, Expression alpha, Rational length,
         RobinCondition left, RobinCondition right, int terms = 5, Rational? leftValue = null, Rational? rightValue = null,
         EvaluationContext? context = null)
+        => RobinHeat(f, x, t, alpha, length, left, right, C(Rational.Zero), terms, leftValue, rightValue, context);
+
+    /// <summary>
+    /// Heat equation with a time-independent source, $u_t = a^2u_{xx} + q(x)$, and Robin conditions, otherwise as
+    /// <see cref="HeatEquation(Expression, Expression, Expression, Expression, Rational, RobinCondition, RobinCondition, int, Rational?, Rational?, EvaluationContext?)"/>.
+    /// The steady state is $w = Q + A + Bx$ with $Q'' = -q/a^2$, where $A$, $B$ satisfy
+    /// $\alpha_0A + \beta_0B = v_0 - \alpha_0Q(0) - \beta_0Q'(0)$ and $\alpha_1A + (\alpha_1L + \beta_1)B = v_1 - \alpha_1Q(L) - \beta_1Q'(L)$.
+    /// </summary>
+    /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked). With a
+    /// non-zero source, $q$ and $a$ must not contain further letters.</param>
+    /// <exception cref="NotSupportedException">The source depends on $t$ or contains letters, no second antiderivative of it is
+    /// found, or the stationary problem is singular ($k = 0$ is an eigenvalue).</exception>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]   // an int after the conditions means terms
+    public static SeparatedSolution HeatEquation(Expression f, Expression x, Expression t, Expression alpha, Rational length,
+        RobinCondition left, RobinCondition right, Expression source, int terms = 5, Rational? leftValue = null,
+        Rational? rightValue = null, EvaluationContext? context = null)
+        => RobinHeat(f, x, t, alpha, length, left, right, source, terms, leftValue, rightValue, context);
+
+    private static SeparatedSolution RobinHeat(Expression f, Expression x, Expression t, Expression alpha, Rational length,
+        RobinCondition left, RobinCondition right, Expression source, int terms, Rational? leftValue, Rational? rightValue,
+        EvaluationContext? context)
     {
         ArgumentNullException.ThrowIfNull(f);
         ArgumentNullException.ThrowIfNull(alpha);
-        VariableNames.Of(t);
-        var (w, modes) = RobinModes(f, x, length, left, right, terms, leftValue, rightValue, context);
+        var particular = RobinParticular(source, x, t, alpha, length);
+        var (w, modes) = RobinModes(f, x, length, left, right, terms, leftValue, rightValue, context, particular);
         Expression sum = w;
         foreach (var (pair, coefficient) in modes)
             sum += C(coefficient) * Expression.Exp((-(alpha * alpha) * C(pair.Eigenvalue) * t).Tidy()) * pair.Eigenfunction;
@@ -293,12 +314,32 @@ public static partial class BoundaryValueProblems
     public static SeparatedSolution WaveEquation(Expression f, Expression g, Expression x, Expression t, Expression c, Rational length,
         RobinCondition left, RobinCondition right, int terms = 5, Rational? leftValue = null, Rational? rightValue = null,
         EvaluationContext? context = null)
+        => RobinWave(f, g, x, t, c, length, left, right, C(Rational.Zero), terms, leftValue, rightValue, context);
+
+    /// <summary>
+    /// Wave equation with a time-independent source, $u_{tt} = c^2u_{xx} + q(x)$, and Robin conditions, otherwise as
+    /// <see cref="WaveEquation(Expression, Expression, Expression, Expression, Expression, Rational, RobinCondition, RobinCondition, int, Rational?, Rational?, EvaluationContext?)"/>;
+    /// the steady state $w$ is that of the heat equation with a source, with $c$ in place of $a$.
+    /// </summary>
+    /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked). With a
+    /// non-zero source, $q$ and $c$ must not contain further letters.</param>
+    /// <exception cref="NotSupportedException">The source depends on $t$ or contains letters, no second antiderivative of it is
+    /// found, or the stationary problem is singular ($k = 0$ is an eigenvalue).</exception>
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]   // an int after the conditions means terms
+    public static SeparatedSolution WaveEquation(Expression f, Expression g, Expression x, Expression t, Expression c, Rational length,
+        RobinCondition left, RobinCondition right, Expression source, int terms = 5, Rational? leftValue = null,
+        Rational? rightValue = null, EvaluationContext? context = null)
+        => RobinWave(f, g, x, t, c, length, left, right, source, terms, leftValue, rightValue, context);
+
+    private static SeparatedSolution RobinWave(Expression f, Expression g, Expression x, Expression t, Expression c, Rational length,
+        RobinCondition left, RobinCondition right, Expression source, int terms, Rational? leftValue, Rational? rightValue,
+        EvaluationContext? context)
     {
         ArgumentNullException.ThrowIfNull(f);
         ArgumentNullException.ThrowIfNull(g);
         ArgumentNullException.ThrowIfNull(c);
-        VariableNames.Of(t);
-        var (w, modes) = RobinModes(f, x, length, left, right, terms, leftValue, rightValue, context);
+        var particular = RobinParticular(source, x, t, c, length);
+        var (w, modes) = RobinModes(f, x, length, left, right, terms, leftValue, rightValue, context, particular);
         var velocity = g is ConstantExpression { Value.IsZero: true } ? null : RobinModes(g, x, length, left, right, terms, Rational.Zero, Rational.Zero, context).Modes;
         Expression sum = w;
         for (int i = 0; i < modes.Count; i++)
@@ -323,22 +364,50 @@ public static partial class BoundaryValueProblems
         return result;
     }
 
-    /// <summary>The steady state $w = A + Bx$ and the projections of $f - w$ onto the first eigenfunctions.</summary>
+    /// <summary>$Q$, $Q'$ at both ends for $Q'' = -q/\text{speed}^2$; <c>null</c> for a zero source.</summary>
+    private static (Expression Q, Expression Q0, Expression D0, Expression Q1, Expression D1)? RobinParticular(Expression source,
+        Expression x, Expression t, Expression speed, Rational length)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
+        if (PolynomialSystems.IsZero(source)) return null;
+        if (source.DependsOn(tn)) throw new NotSupportedException($"The source must not depend on {tn}.");
+        if (source.GetVariables().Concat(speed.GetVariables()).Any(v => v != xn))
+            throw new NotSupportedException("With Robin ends the source and the speed must not contain letters.");
+        Expression Antiderivative(Expression e) => PolynomialSystems.Normal(
+            Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(e, xn))
+            ?? throw new NotSupportedException($"No antiderivative found for {e} (source {source})."));
+        var first = Antiderivative(PolynomialSystems.Normal(-source / (speed * speed)));
+        var q = Antiderivative(first);
+        Steps.AddFormula("Source term", $"Q = {q.ToLatex()}, \\quad Q'' = -\\frac{{{source.ToLatex()}}}{{({speed.ToLatex()})^2}}",
+            "two integrations");
+        Expression At(Expression e, Rational point) => PolynomialSystems.Normal(e.Substitute(xn, C(point)));
+        return (q, At(q, Rational.Zero), At(first, Rational.Zero), At(q, length), At(first, length));
+    }
+
+    /// <summary>The steady state $w = Q + A + Bx$ and the projections of $f - w$ onto the first eigenfunctions.</summary>
     private static (Expression W, List<(ApproximateEigenpair Pair, Rational Coefficient)> Modes) RobinModes(Expression f, Expression x,
-        Rational length, RobinCondition left, RobinCondition right, int terms, Rational? leftValue, Rational? rightValue, EvaluationContext? context)
+        Rational length, RobinCondition left, RobinCondition right, int terms, Rational? leftValue, Rational? rightValue, EvaluationContext? context,
+        (Expression Q, Expression Q0, Expression D0, Expression Q1, Expression D1)? particular = null)
     {
         var xn = VariableNames.Of(x);
         var (v0, v1) = (leftValue ?? Rational.Zero, rightValue ?? Rational.Zero);
         var (a0, b0, a1, b1) = (left.ValueCoefficient, left.DerivativeCoefficient, right.ValueCoefficient, right.DerivativeCoefficient);
         var det = a0 * (a1 * length + b1) - b0 * a1;
         Expression w = C(Rational.Zero);
-        if (!v0.IsZero || !v1.IsZero)
+        if (!v0.IsZero || !v1.IsZero || particular is not null)
         {
-            if (det.IsZero) throw new NotSupportedException("The stationary problem w'' = 0 with these Robin conditions is singular (k = 0 is an eigenvalue).");
-            var A = (v0 * (a1 * length + b1) - b0 * v1) / det;
-            var B = (a0 * v1 - a1 * v0) / det;
-            w = (C(A) + C(B) * x).Tidy();
-            Steps.AddFormula("Steady state carrying the boundary values", $"w = {w.ToLatex()}", "steady state");
+            if (det.IsZero) throw new NotSupportedException("The stationary problem for w with these Robin conditions is singular (k = 0 is an eigenvalue).");
+            Expression r0 = C(v0), r1 = C(v1);
+            if (particular is { } p)
+            {
+                r0 -= C(a0) * p.Q0 + C(b0) * p.D0;
+                r1 -= C(a1) * p.Q1 + C(b1) * p.D1;
+            }
+            var A = PolynomialSystems.Normal((r0 * C(a1 * length + b1) - C(b0) * r1) / C(det));
+            var B = PolynomialSystems.Normal((C(a0) * r1 - C(a1) * r0) / C(det));
+            w = PolynomialSystems.Normal((particular?.Q ?? C(Rational.Zero)) + A + B * x);
+            Steps.AddFormula("Steady state carrying the source and boundary values", $"w = {w.ToLatex()}", "steady state");
         }
         var data = PolynomialSystems.Normal(f - w);
         var ctx = context ?? EvaluationContext.Empty;

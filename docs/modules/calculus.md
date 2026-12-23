@@ -1316,6 +1316,9 @@ The heat solution is $u = w + \sum c_ne^{-a^2\lambda_nt}X_n$; the wave solution 
 $\cosh$, $\sinh$ for $\lambda_n \lt 0$). Because $\lambda_n$ are certified approximations, the modes carry rational approximations
 and there is no general term in $n$.
 
+A time-independent source $q(x)$ is passed after the two conditions; then $w = Q + A + Bx$ with $Q'' = -q/a^2$ (or $-q/c^2$), and $A$, $B$
+follow from the two end conditions. For example $u_t = u_{xx} + 2$, $u(0) = 0$, $u_x(1) + u(1) = 0$ has $w = \frac32x - x^2$.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#RobinHeatEquation)]
 
 ### Boundary values, d'Alembert and the Laplace equation
@@ -2083,7 +2086,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   irrational or complex).
 * Separation of variables covers constant boundary values (Dirichlet/Neumann in any combination, Robin ends with a rational
   $L$), the rectangle and the disk; time-dependent boundary values and time-dependent sources are not supported, and a source $q(x)$ only for the heat and
-  wave equation with Dirichlet/Neumann ends (not with Robin ends, the rectangle or the disk). For Dirichlet/Neumann
+  wave equation on an interval (not on the rectangle or the disk). With Robin ends a source needs a letter-free $q$ and speed and
+  end conditions for which $k = 0$ is not an eigenvalue (Neumann at both ends with a source: use the `EndCondition` overloads). For Dirichlet/Neumann
   ends $L$ must be rational or a rational multiple of $\pi$, and non-polynomial data need an antiderivative of each term times
   $\sin$/$\cos$. `DAlembert` needs an antiderivative of $g$.
 

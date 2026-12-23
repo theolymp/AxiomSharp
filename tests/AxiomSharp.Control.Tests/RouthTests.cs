@@ -97,6 +97,39 @@ public class RouthTests
     }
 
     [Fact]
+    public void CountsAgreeWithKnownFactorisations()
+    {
+        // factor, roots in the right half plane, on the axis, in the left half plane (read off the factor)
+        (Polynomial<Rational> P, int Right, int Axis, int Left)[] factors =
+        [
+            (Polynomial.Of(0, 1), 0, 1, 0),        // s
+            (Polynomial.Of(1, 1), 0, 0, 1),        // s + 1
+            (Polynomial.Of(-1, 1), 1, 0, 0),       // s - 1
+            (Polynomial.Of(1, 0, 1), 0, 2, 0),     // s^2 + 1
+            (Polynomial.Of(1, 1, 1), 0, 0, 2),     // s^2 + s + 1
+            (Polynomial.Of(1, -1, 1), 2, 0, 0),    // s^2 - s + 1
+            (Polynomial.Of(5, -2, 1), 2, 0, 0),    // 1 +- 2i
+            (Polynomial.Of(1, 0, 0, 0, 1), 2, 0, 2), // s^4 + 1
+        ];
+        int fallbacks = 0;
+        void Extend(int start, int depth, Polynomial<Rational> p, int right, int axis, int left)
+        {
+            if (depth > 0)
+            {
+                var r = Routh.Analyze(p);
+                Assert.True((right, axis, left) == (r.RightHalfPlaneRoots, r.ImaginaryAxisRoots, r.LeftHalfPlaneRoots),
+                    $"{p.ToString("s")}: expected {(right, axis, left)}, got {(r.RightHalfPlaneRoots, r.ImaginaryAxisRoots, r.LeftHalfPlaneRoots)}");
+                if (r.UsedCauchyIndex) fallbacks++;
+            }
+            if (depth == 4) return;
+            for (int i = start; i < factors.Length; i++)
+                Extend(i, depth + 1, p * factors[i].P, right + factors[i].Right, axis + factors[i].Axis, left + factors[i].Left);
+        }
+        Extend(0, 0, Polynomial.Of(1), 0, 0, 0);
+        Assert.True(fallbacks > 0);   // the sweep reaches polynomials on which the array breaks down
+    }
+
+    [Fact]
     public void GainRangeOfACubic()
     {
         // s^3+3s^2+2s+K: rows [1 2], [3 K], [(6-K)/3], [K]. Stable iff (6-K)/3 > 0 and K > 0: 0 < K < 6.

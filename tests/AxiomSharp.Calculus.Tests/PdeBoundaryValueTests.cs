@@ -252,6 +252,49 @@ public class PdeBoundaryValueTests
     }
 
     [Fact]
+    public void Heat_equation_with_robin_ends_and_a_source()
+    {
+        // u_t = u_xx + 2, u(0) = 0, u_x(1) + u(1) = 0: w'' = -2 gives w = -x² + Bx, and (B - 2) + (B - 1) = 0, B = 3/2.
+        var robin = new RobinCondition(1, 1);
+        var w = 3 * x / 2 - x * x;
+        var u = BoundaryValueProblems.HeatEquation(w, x, t, 1, 1, RobinCondition.Dirichlet, robin, (Expression)2, 4);
+        Close(new Rational(5, 16), At(u.Particular!, ("x", new Rational(1, 4))), 30);   // 3/8 - 1/16
+        Close(new Rational(1, 2), At(u.PartialSum, ("x", new Rational(1, 2)), ("t", 1)), 12);   // w(1/2) = 3/4 - 1/4
+        // from u(x, 0) = 0 the transient satisfies the homogeneous end conditions and dies out
+        var v = BoundaryValueProblems.HeatEquation(Expression.Constant(Rational.Zero), x, t, 1, 1, RobinCondition.Dirichlet, robin,
+            (Expression)2, 6);
+        var flux = v.PartialSum.Differentiate("x") + v.PartialSum;
+        Close(0, At(flux, ("x", 1), ("t", new Rational(1, 2))), 10);
+        Close(new Rational(1, 2), At(v.PartialSum, ("x", 1), ("t", 10)), 8);   // w(1) = 1/2
+    }
+
+    [Fact]
+    public void Robin_ends_with_a_non_polynomial_source_and_end_values()
+    {
+        // u_tt = 4 u_xx + 4 sin x, u(0) = 1, u_x(1) = 0: w'' = -sin x, w = sin x + A + Bx with A = 1, cos 1 + B = 0,
+        // so w = 1 + sin x - x cos 1.
+        var sin = Expression.Sin(x);
+        var w = 1 + sin - x * Expression.Cos(Expression.Constant(Rational.One));
+        var u = BoundaryValueProblems.WaveEquation(w, Expression.Constant(Rational.Zero), x, t, 2, 1, RobinCondition.Dirichlet,
+            RobinCondition.Neumann, 4 * sin, 3, leftValue: 1);
+        var half = new Rational(1, 2);
+        var expected = 1 + RationalMath.Sin(half, 40) - half * RationalMath.Cos(1, 40);
+        Close(expected, At(u.PartialSum, ("x", half), ("t", 3)), 10);
+    }
+
+    [Fact]
+    public void Robin_source_rejects_singular_ends_time_and_letters()
+    {
+        var zero = Expression.Constant(Rational.Zero);
+        Assert.Throws<NotSupportedException>(() => BoundaryValueProblems.HeatEquation(zero, x, t, 1, 1, RobinCondition.Neumann,
+            RobinCondition.Neumann, (Expression)1));
+        Assert.Throws<NotSupportedException>(() => BoundaryValueProblems.HeatEquation(zero, x, t, 1, 1, RobinCondition.Dirichlet,
+            RobinCondition.Dirichlet, t));
+        Assert.Throws<NotSupportedException>(() => BoundaryValueProblems.HeatEquation(zero, x, t, 1, 1, RobinCondition.Dirichlet,
+            RobinCondition.Dirichlet, y));
+    }
+
+    [Fact]
     public void Wave_equation_with_robin_ends()
     {
         // Same conditions as above (u_x = 2u at both ends): u(x, 0) = e^{2x}, u_t(x, 0) = 0 gives T'' = 4T, T = cosh 2t,

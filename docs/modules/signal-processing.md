@@ -4,7 +4,7 @@
 **convolution and correlation**, **moving averages and differences**, the bridge to the **z-transform**, **digital filters** with exact
 difference-equation evaluation, impulse and step responses, poles and zeros and the **Jury stability test**, and the exact squared magnitude as a
 rational function of $\cos\omega$. Designs that need irrational numbers are floating point and cross-checked by exact properties:
-**window functions**, **FIR design** by windowed sinc, **Butterworth**, **Chebyshev** (types I and II) and **elliptic** (Cauer) low- and high-pass filters, the **discrete Fourier transform**
+**window functions**, **FIR design** by windowed sinc, **Butterworth**, **Chebyshev** (types I and II) and **elliptic** (Cauer) low-, high-, band-pass and band-stop filters, the **discrete Fourier transform**
 (exact for up to 24 points), the **FFT**, the **Hilbert transform**, **multirate** processing (exact, polyphase resampling), **power spectral density**
 estimates (periodogram and Welch), **orthogonal wavelets** (Haar and Daubechies-4, multi-level), the **biorthogonal CDF 5/3 wavelet** (exact lifting) and **LMS, NLMS and RLS adaptive filters**.
 Operations report worked steps (`Steps.Capture`).
@@ -134,6 +134,13 @@ for the Chebyshev designs. Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Elliptic)]
 
+**Elliptic band-pass and band-stop** filters are specified by four edges: `EllipticFilter.BandPassAt(Rp, As, fp1, fp2, fs1, fs2)` with
+$f_{s1} < f_{p1} < f_{p2} < f_{s2}$ and `BandStopAt(Rp, As, fp1, fp2, fs1, fs2)` with $f_{p1} < f_{s1} < f_{s2} < f_{p2}$. Each stopband edge is mapped to the
+prototype frequency $|\Omega^2 - \Omega_0^2|/(B\,\Omega)$ (its reciprocal for the band-stop); the smaller value sets the selectivity, so the passband edges are
+exact and at most one stopband edge is tight. `BandPassOrder` and `BandStopOrder` return the prototype order $N$ (1 to 8); the filter has order $2N$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#EllipticBands)]
+
 **Band-pass and band-stop** designs follow the same route: `Butterworth.BandPassAt(N, f1, f2)` and `Butterworth.BandStopAt(N, f1, f2)` (order 1 to 8) and `ChebyshevI.BandPassAt(N, Rp, f1, f2)` and `ChebyshevI.BandStopAt(N, Rp, f1, f2)` take the edges $0 < f_1 < f_2 < 0.5$ in cycles per sample.
 `ChebyshevII.BandPassAt(N, As, f1, f2)` and `ChebyshevII.BandStopAt(N, As, f1, f2)` take the stopband edges, where the magnitude equals $10^{-A_s/20}$: the
 band-pass is monotonic between them (unit gain at the centre) and equiripple outside; the band-stop is equiripple between them (unit gain at DC and Nyquist).
@@ -147,7 +154,8 @@ band-pass, $s = \pm j\Omega_0$ for the band-stop). The prototype poles are trans
 `Multirate` changes the sampling rate of an exact `Sequence`: `Downsample(x, M)` keeps $x[Mk]$, `Upsample(x, L)` inserts zeros, and `Decimate` and `Interpolate`
 filter with an anti-alias or anti-image filter first (default: the moving average of the factor, which holds a constant input; interpolation multiplies by $L$).
 `Resample(x, L, M, h)` changes the rate by $L/M$ with the FIR taps $h$ in polyphase form: $y[m] = L\sum_j h[j]\,x_{\mathrm{up}}[Mm - j]$, where $x_{\mathrm{up}}$ is the
-zero-stuffed input, so only the nonzero products are summed. The output is not delay compensated.
+zero-stuffed input, so only the nonzero products are summed. By default the output keeps the delay of the causal filter; with `compensateDelay: true`
+and symmetric taps of odd length $T$ the delay $D = (T-1)/2$ (at the upsampled rate) is removed, $y[m] = L\sum_j h[j]\,x_{up}[Mm + D - j]$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Multirate)]
 
@@ -202,11 +210,11 @@ or the exact DFT is the reference the tests compare with.
 
 ## Limitations and known issues
 
-* **Not in this slice:** elliptic band-pass and band-stop filters (only low-pass and high-pass), the exact (algebraic) coefficients of the Chebyshev and band designs, and wavelet families beyond
+* **Not in this slice:** the exact (algebraic) coefficients of the Chebyshev and band designs, and wavelet families beyond
   Haar, Daubechies-4 and CDF 5/3 (no other biorthogonal or packet transforms). Adaptive filters have no lattice or frequency-domain forms.
 * The multirate resampler is exact but quadratic in the output length times the taps (bounded to $2^{20}$ products per call); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
 * `Decimate` and `Interpolate` default to a moving average, which is a weak anti-alias filter for factors above 65 (the moving-average limit); pass an explicit `DigitalFilter` there.
-* Causal filters delay the output; no multirate function compensates the delay.
+* Causal filters delay the output; `Multirate.Resample` compensates it only for symmetric taps of odd length, `Decimate` and `Interpolate` not at all.
 * `Dft.Exact` is limited to $N \le 24$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
 * `Jury.Analyze` decides marginal versus unstable by the roots of the polynomial; a root within the numeric error bound of the unit circle that has no exact form counts as on the circle.
 * Butterworth poles are not given in exact algebraic form (the filter has rounded rational coefficients); the exact property is `Butterworth.MagnitudeSquared`.

@@ -142,7 +142,8 @@ same total order. With $n$ numbers whose range has $p$ bits:
 | `Learned` | the buckets follow a distribution function learned from a sample | $n$ for most distributions |
 | `Fractal` | compressed histogram: the bin replaces the leading $\log_2 n$ bits of a number | $n$, if at most $\log_2 n$ bits remain |
 
-`Radix` also sorts `Int128` and `UInt128`: a stable pass over the low 64 bits, then one over the high 64 bits. The other methods need a range of at most 64 bits.
+All methods sort `Int128` and `UInt128`. If the values span at most $2^{64}$, a method works on their offsets from the smallest one. For a wider range
+`Radix` makes a stable pass over the low 64 bits and then one over the high 64 bits, the other methods use this radix sort too, and `Counting` throws.
 Types without digits, such as `Rational`, have no distribution sort; use the comparer overloads of `NetworkSort`.
 
 `Fractal` follows the idea of *FractalSort* (M. Dang'ana, [FractalSortCPU](https://arxiv.org/abs/2605.10390), 2026). The histogram is one level of a binary tree over
@@ -188,7 +189,7 @@ sorted*: every hundredth number is random.
 
 * The network is written for speed. It has no comparisons that branch on the values, but it is **not** certified for secrets in cryptography: the .NET
   runtime gives no guarantee of constant time. `ArgSort` and `Sort(keys, items)` read memory in an order that depends on the values.
-* `DistributionSort` has no comparer version: it needs digits. Its digit methods other than `Radix` do not take `Int128` or `UInt128`. `NetworkSort` runs `Int128` and `UInt128`
+* `DistributionSort` has no comparer version: it needs digits. `NetworkSort` runs `Int128` and `UInt128`
   through two network passes over the 64-bit halves, and types without vector support (`Rational`, others) through the scalar network with comparer calls. `NetworkSort`
   sorts `Half` through the network (as 16-bit keys) and `decimal` with the scalar sort (no vector speed-up).
 * `SortAlgorithm` works with one comparison at a time, not with vectors. Its algorithms are complete, but not tuned like the original libraries. `Quick`,

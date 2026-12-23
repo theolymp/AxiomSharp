@@ -9,7 +9,7 @@ namespace AxiomSharp.SignalProcessing;
 /// <remarks>
 /// Downsampling by $M$ keeps $x[Mk]$; upsampling by $L$ inserts $L - 1$ zeros between samples. Decimation and interpolation
 /// filter with an anti-alias or anti-image filter (default: the moving average of the factor, unit DC gain). Causal filters
-/// introduce a delay, which is not compensated. The resampler computes $y[m] = L \sum_j h[j]\,x_{up}[Mm - j]$ with $x_{up}$ the zero-stuffed input,
+/// introduce a delay; only <see cref="Resample"/> can compensate it (for symmetric taps of odd length). The resampler computes $y[m] = L \sum_j h[j]\,x_{up}[Mm - j]$ with $x_{up}$ the zero-stuffed input,
 /// so only the nonzero products are summed.
 /// </remarks>
 public static class Multirate
@@ -77,18 +77,33 @@ public static class Multirate
 
     /// <summary>
     /// Rational rate change by $L/M$ with the FIR filter <paramref name="taps"/> (unit DC gain expected; the output is multiplied by $L$).
-    /// The output has length $\lfloor (N-1)L/M \rfloor + 1$ and is not delay compensated.
+    /// The output has length $\lfloor (N-1)L/M \rfloor + 1$.
     /// </summary>
+    /// <remarks>
+    /// With <paramref name="compensateDelay"/> the delay $D = (T-1)/2$ of $T$ symmetric taps (at the upsampled rate) is removed:
+    /// $y[m] = L \sum_j h[j]\,x_{up}[Mm + D - j]$, so that $y[m]$ belongs to the input time $mM/L$.
+    /// </remarks>
     /// <example><code>Multirate.Resample(Sequence.Of(1, 2, 3, 4), 2, 1, Sequence.Of(0.5, 0.5))  // (1, 1, 2, 2, 3, 3, 4)</code></example>
     /// <exception cref="ArgumentOutOfRangeException">The factors are outside 1 to 1024.</exception>
-    /// <exception cref="ArgumentException">The taps are empty or longer than 4096, or the work $(\text{output} \times \text{taps})$ exceeds $2^{20}$.</exception>
-    public static Sequence Resample(Sequence x, int up, int down, Sequence taps)
+    /// <exception cref="ArgumentException">
+    /// The taps are empty or longer than 4096, the work $(\text{output} \times \text{taps})$ exceeds $2^{20}$, or the delay is to be compensated
+    /// and the taps are not symmetric with odd length.
+    /// </exception>
+    public static Sequence Resample(Sequence x, int up, int down, Sequence taps, bool compensateDelay = false)
     {
         ArgumentNullException.ThrowIfNull(x);
         ArgumentNullException.ThrowIfNull(taps);
         CheckFactor(up, nameof(up));
         CheckFactor(down, nameof(down));
         if (taps.Length == 0 || taps.Length > MaxTaps) throw new ArgumentException($"The number of taps must be between 1 and {MaxTaps}.", nameof(taps));
+        int delay = 0;
+        if (compensateDelay)
+        {
+            bool symmetric = taps.Length % 2 == 1;
+            for (int j = 0; symmetric && j < taps.Length / 2; j++) symmetric = taps[j] == taps[taps.Length - 1 - j];
+            if (!symmetric) throw new ArgumentException("Delay compensation needs symmetric taps of odd length.", nameof(taps));
+            delay = taps.Length / 2;
+        }
         if (x.Length == 0) return x;
         long outLength = (long)(x.Length - 1) * up / down + 1;
         if (outLength * taps.Length > MaxWork) throw new ArgumentException($"The output length times the number of taps is limited to {MaxWork}.", nameof(x));
@@ -99,8 +114,8 @@ public static class Multirate
             var sum = Rational.Zero;
             for (int j = 0; j < taps.Length; j++)
             {
-                long i = (long)m * down - j;
-                if (i < 0 || i % up != 0) continue;
+                long i = (long)m * down + delay - j;
+                if (i < 0 || i % up != 0 || i / up >= x.Length) continue;
                 sum += taps[j] * x[(int)(i / up)];
             }
             y[m] = factor * sum;

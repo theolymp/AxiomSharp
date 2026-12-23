@@ -3,7 +3,7 @@ using System.Numerics;
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
-/// Elliptic (Cauer) low-pass and high-pass filters: equiripple in the passband and in the stopband, with the sharpest transition
+/// Elliptic (Cauer) low-pass, high-pass, band-pass and band-stop filters: equiripple in the passband and in the stopband, with the sharpest transition
 /// of all IIR designs of the same order, by the bilinear transform $s = (1 - z^{-1})/(1 + z^{-1})$.
 /// </summary>
 /// <remarks>
@@ -56,6 +56,65 @@ public static class EllipticFilter
         return Realize(Plan(rippleDb, stopbandDb, passEdge, stopEdge), passEdge, highPass: true);
     }
 
+    /// <summary>
+    /// The band-pass with passband ripple <paramref name="rippleDb"/> (dB) between <paramref name="passLower"/> and <paramref name="passUpper"/>
+    /// and stopband attenuation <paramref name="stopbandDb"/> (dB) below <paramref name="stopLower"/> and above <paramref name="stopUpper"/>.
+    /// The edges are in cycles per sample with $0 &lt; f_{s1} &lt; f_{p1} &lt; f_{p2} &lt; f_{s2} &lt; 0.5$. The filter has order $2N$ with
+    /// $N$ from <see cref="BandPassOrder"/>.
+    /// </summary>
+    /// <remarks>
+    /// Both passband edges are met exactly. The transformation is geometrically symmetric in $\Omega = \tan(\pi f)$, so the stricter of
+    /// the two stopband edges sets the order and the other one has some margin.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
+    public static DigitalFilter BandPassAt(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
+        => Band(PlanBand(rippleDb, stopbandDb, passLower, passUpper, stopLower, stopUpper, stop: false), passLower, passUpper, stop: false);
+
+    /// <summary>
+    /// The band-stop with passband ripple <paramref name="rippleDb"/> (dB) below <paramref name="passLower"/> and above <paramref name="passUpper"/>
+    /// and stopband attenuation <paramref name="stopbandDb"/> (dB) between <paramref name="stopLower"/> and <paramref name="stopUpper"/>.
+    /// The edges are in cycles per sample with $0 &lt; f_{p1} &lt; f_{s1} &lt; f_{s2} &lt; f_{p2} &lt; 0.5$. The filter has order $2N$ with
+    /// $N$ from <see cref="BandStopOrder"/>.
+    /// </summary>
+    /// <remarks>Both passband edges are met exactly; the stricter of the two stopband edges sets the order.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
+    public static DigitalFilter BandStopAt(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
+        => Band(PlanBand(rippleDb, stopbandDb, passLower, passUpper, stopLower, stopUpper, stop: true), passLower, passUpper, stop: true);
+
+    /// <summary>The prototype order $N$ of <see cref="BandPassAt"/> (the filter has order $2N$).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
+    public static int BandPassOrder(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
+        => PlanBand(rippleDb, stopbandDb, passLower, passUpper, stopLower, stopUpper, stop: false).Order;
+
+    /// <summary>The prototype order $N$ of <see cref="BandStopAt"/> (the filter has order $2N$).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
+    public static int BandStopOrder(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
+        => PlanBand(rippleDb, stopbandDb, passLower, passUpper, stopLower, stopUpper, stop: true).Order;
+
+    private static DigitalFilter Band(Prototype p, double lower, double upper, bool stop)
+        => BandDesign.Design(p.Poles, p.Zeros, lower, upper, stop, p.Target);
+
+    private static Prototype PlanBand(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper, bool stop)
+    {
+        CheckSpecification(rippleDb, stopbandDb);
+        BandDesign.CheckEdges(passLower, passUpper);
+        bool ordered = stop
+            ? passLower < stopLower && stopLower < stopUpper && stopUpper < passUpper
+            : stopLower > 0 && stopLower < passLower && passUpper < stopUpper && stopUpper < 0.5;
+        if (!ordered)
+            throw new ArgumentOutOfRangeException(nameof(stopLower), stopLower,
+                stop ? "The band-stop needs passLower < stopLower < stopUpper < passUpper." : "The band-pass needs 0 < stopLower < passLower and passUpper < stopUpper < 0.5.");
+        double w1 = Math.Tan(Math.PI * passLower), w2 = Math.Tan(Math.PI * passUpper);
+        // prototype frequency of a stopband edge (above 1 by the ordering); the smaller one is the stricter
+        double Mapped(double f)
+        {
+            double w = Math.Tan(Math.PI * f);
+            double q = Math.Abs((w * w - w1 * w2) / ((w2 - w1) * w));
+            return stop ? 1 / q : q;
+        }
+        return DesignPrototype(rippleDb, stopbandDb, 1 / Math.Min(Mapped(stopLower), Mapped(stopUpper)));
+    }
+
     private static DigitalFilter Realize(Prototype p, double passEdge, bool highPass)
         => Chebyshev.Realize(p.Poles, p.Zeros, p.Order, Math.Tan(Math.PI * passEdge), highPass, p.Target);
 
@@ -63,14 +122,19 @@ public static class EllipticFilter
 
     private static Prototype Plan(double rippleDb, double stopbandDb, double passEdge, double stopEdge)
     {
-        if (!(rippleDb > 0 && rippleDb <= 10)) throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
-        if (!(stopbandDb > 0 && stopbandDb <= 100)) throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
+        CheckSpecification(rippleDb, stopbandDb);
         if (!(passEdge > 0 && passEdge < 0.5 && stopEdge > 0 && stopEdge < 0.5 && passEdge != stopEdge))
             throw new ArgumentOutOfRangeException(nameof(passEdge), passEdge, "The edges must lie in (0, 0.5) cycles per sample and differ.");
         // selectivity of the pre-warped edges, always below 1
         double tp = Math.Tan(Math.PI * passEdge), ts = Math.Tan(Math.PI * stopEdge);
         double kSpec = passEdge < stopEdge ? tp / ts : ts / tp;
         return DesignPrototype(rippleDb, stopbandDb, kSpec);
+    }
+
+    private static void CheckSpecification(double rippleDb, double stopbandDb)
+    {
+        if (!(rippleDb > 0 && rippleDb <= 10)) throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
+        if (!(stopbandDb > 0 && stopbandDb <= 100)) throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
     }
 
     // the unit-edge prototype (passband edge 1, stopband edge 1/k) with the order and the selectivity fitted to the specification

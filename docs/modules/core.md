@@ -679,7 +679,9 @@ any polynomial $r(\theta)$ with rational coefficients, are real numbers of their
 ($\operatorname{Re} r(\theta)$, $\operatorname{Im} r(\theta)$, evaluable to any number of digits). Only a factor that could
 not be proven irreducible (degree $\gt 16$, see below) still gives approximations with `IsExact = false`.
 `SolveSystem` solves linear systems exactly by Gauss-Jordan elimination (a singular system has no unique solution and
-returns no solutions).
+returns no solutions). Its solutions are one tuple in the order of the unknowns. Domains and required guards of the unknowns
+apply to it: one disallowed value discards the whole tuple (reason in `Discarded`), and what a symbolic tuple needs is
+listed in `Requirements`, also for guards that relate several unknowns.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveEquations)]
 
@@ -1072,7 +1074,7 @@ multidimensional point sets, not scalar `Domain`s.
   dependencies ($x - x$) and know only $+, -, \cdot, /$, powers, `abs`, `sqrt`, `exp`, `ln`, `sin`, `cos`, `arctan` and the hyperbolic functions
   (`sin` and `cos` have a known sign only on $[0, \pi]$ and $[-\pi/2, \pi/2]$).
   `Problem` uses
-  inequalities in several unknowns only as filters, see [Solving problems](../articles/solving.md#limitations), and `SolveSystem` ignores domains. Guards added to or removed from a symbol
+  inequalities in several unknowns only as filters, see [Solving problems](../articles/solving.md#limitations). Guards added to or removed from a symbol
   clear the simplification cache; shared by-name variables take no domain or guards. Unit-derived default guards
   (`Length<T>`, section 10 of the design) are not wired; `scope.Length/Count/Probability` are the current defaults.
 * **Generic numerics.** `Rational` itself still stores `BigInteger` parts (public `Numerator`/`Denominator` are
@@ -1086,7 +1088,8 @@ multidimensional point sets, not scalar `Domain`s.
   [certified real roots](#certified-real-roots): irrational roots without a simple closed form are numbers with 40 digits, multiple roots without one
   stay undecided, and two roots closer than about $10^{-8}$ are not separated. Functions without interval arithmetic
   (`erf`, `Gamma`, ...) fall back to the secant method from the starting points $0, \pm 1, \pm 10$.
-  For a non-linear `SolveSystem` the result is only as good as the substitution method.
+  For a non-linear `SolveSystem` the result is only as good as the substitution method: it follows one branch, so when that
+  tuple violates a domain or guard, another allowed tuple is not searched.
 * **Polynomial factorisation.** The factor search is complete (every factor proven irreducible) up to degree 16 of a
   square-free part; above that only factors with up to 6 roots are searched and the rest is flagged
   `IsIrreducible = false`. Its cost grows like $2^{n/2}$ in the degree $n$, and the root approximations need
@@ -1099,8 +1102,9 @@ multidimensional point sets, not scalar `Domain`s.
   algebraic endpoints exactly (`x^2 < 10^100 + 1` keeps the root pairs of $\pm 10^{50}$ and $\pm\sqrt{10^{100}+1}$ apart).
 * **LaTeX reader.** `LatexReader` understands the LaTeX the library writes (a test scans every LaTeX command in the
   sources), not arbitrary LaTeX: an unknown command is kept as text and reported in `LatexReader.Read(...).Unknown`,
-  and user macros are expanded only for `\newcommand`, `\renewcommand`, `\providecommand`, `\def` with `#1`...`#9` and
-  `\DeclareMathOperator` (not `\let`, `\newenvironment`, delimited parameters or category codes).
+  and user macros are expanded only for `\newcommand`, `\renewcommand`, `\providecommand`, `\def` with `#1`...`#9`, `\let` and
+  `\DeclareMathOperator` (not `\newenvironment`, delimited parameters or category codes). Definitions apply to the whole
+  formula, wherever they stand; `\let` copies only a macro defined before it.
 * **Typst reader.** `TypstReader` reads Typst *math* only, not the scripting language: imports, `#for` over anything but `range(...)` of
   integer constants, `#if` with anything but a comparison of two integer constants (no `and`, `or`, `not`, arithmetic) and
   `#let` with a computed value are not evaluated (only `#let name = $math$`, `#let f(a, b) = $math$`, numbers and strings are

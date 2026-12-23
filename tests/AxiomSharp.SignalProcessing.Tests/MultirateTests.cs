@@ -46,6 +46,27 @@ public class MultirateTests
     }
 
     [Fact]
+    public void ResampleCompensatesTheDelayOfSymmetricTaps()
+    {
+        // taps (1/4, 1/2, 1/4) and L = 2 give y[m] = x_up[m]/2 + x_up[m+1] + x_up[m-1]/2 ... centred at m: linear interpolation;
+        // past the last sample the missing neighbour counts as zero
+        var x = Sequence.Of(1, 2, 3, 4);
+        var taps = Sequence.Of(0.25, 0.5, 0.25);
+        Assert.Equal(Sequence.Of(1, 1.5, 2, 2.5, 3, 3.5, 4), Multirate.Resample(x, 2, 1, taps, compensateDelay: true));
+        Assert.Equal(Sequence.Of(1, 2, 3, 4), Multirate.Resample(x, 2, 2, taps, compensateDelay: true));
+        // centred three-point average at rate 1: (0+1+2, 1+2+3, 2+3+0) / 4 weighted (1, 2, 1)
+        Assert.Equal(Sequence.Of(1, 2, 2), Multirate.Resample(Sequence.Of(1, 2, 3), 1, 1, taps, compensateDelay: true));
+    }
+
+    [Fact]
+    public void DelayCompensationNeedsSymmetricOddTaps()
+    {
+        var x = Sequence.Of(1, 2);
+        Assert.Throws<ArgumentException>(() => Multirate.Resample(x, 1, 1, Sequence.Of(0.5, 0.5), compensateDelay: true));
+        Assert.Throws<ArgumentException>(() => Multirate.Resample(x, 1, 1, Sequence.Of(1, 2, 3), compensateDelay: true));
+    }
+
+    [Fact]
     public void ResampleUpByTwoWithAverageTaps()
     {
         // upsampled (1,0,2,0,3,0,4), taps (1/2, 1/2), gain 2: y[m] = xu[m] + xu[m-1] = (1, 1, 2, 2, 3, 3, 4), length 3*2 + 1 = 7

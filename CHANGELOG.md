@@ -7,6 +7,27 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- `AxiomSharp.SignalProcessing`: elliptic band-pass and band-stop filters (`EllipticFilter.BandPassAt`, `BandStopAt`,
+  `BandPassOrder`, `BandStopOrder`).
+- `AxiomSharp.SignalProcessing`: `Multirate.Resample` can compensate the delay of symmetric odd-length taps (`compensateDelay`).
+- `AxiomSharp.Calculus`: `BoundaryValueProblems.HeatEquation` and `WaveEquation` with Robin ends accept a time-independent source
+  term `q(x)`.
+- `AxiomSharp.Control`: `Lqr.TwoByTwo` also returns the exact Riccati solution as `ExactLqrResult.RiccatiMatrix`.
+
+### Fixed
+
+- `AxiomSharp.Control`: `Routh.Analyze` no longer throws `NotSupportedException` when a second zero pivot or an all-zero row follows the
+  epsilon rule; the roots are then counted exactly with a Cauchy index (`RouthResult.UsedCauchyIndex`). The same count fixes wrong
+  axis and left half plane numbers when the epsilon rule met roots in pairs `r, -r` (e.g. `s(s^2+1)(s^3+1)`).
+- `AxiomSharp.Core`: `LatexReader` expands `\let` definitions.
+- `AxiomSharp.Core`: `EquationSolver.SolveSystem` applies the domains and guards of the unknowns; a tuple with a disallowed
+  value is discarded and reported in `Discarded`.
+- `AxiomSharp.AlgebraicStructures`: `SetConstructions.Pushout` and `SetConstructions.Limit` construct pushouts and limits of finite
+  diagrams of finite sets (`Pushout<,>`, `Limit<,>`, `CompatibleFamily`).
+- `AxiomSharp.Algorithms`: every `DistributionSort` method, and `Radix` with items, sorts `Int128` and `UInt128`.
+
 ## [0.1.0-alpha.8] - 2026-12-23
 
 ### Added

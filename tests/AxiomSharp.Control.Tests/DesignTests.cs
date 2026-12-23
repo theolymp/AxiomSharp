@@ -167,6 +167,41 @@ public class DesignTests
         Assert.Equal(Math.Sqrt(3), Num(e.K[1]), 12);
         Assert.Equal(Math.Sqrt(3), Num(e.ClosedLoopPolynomial[1]), 12);
         Assert.Equal(1, Num(e.ClosedLoopPolynomial[2]), 12);
+        // Riccati by hand: 1 = p12^2, p11 = p12 p22, 2 p12 + 1 = p22^2, hence P = [[sqrt3, 1], [1, sqrt3]]
+        var p = e.RiccatiMatrix!;
+        Assert.Equal(Math.Sqrt(3), Num(p[0, 0]), 12);
+        Assert.Equal(1, Num(p[0, 1]), 12);
+        Assert.Equal(1, Num(p[1, 0]), 12);
+        Assert.Equal(Math.Sqrt(3), Num(p[1, 1]), 12);
+    }
+
+    [Theory]
+    [InlineData("[[0,1],[-2,-3]]", "[[0],[1]]", "[[2,0],[0,1]]", 1)]
+    [InlineData("[[1,2],[0,-1]]", "[[1],[1]]", "[[1,0],[0,1]]", 2)]
+    [InlineData("[[2,0],[0,3]]", "[[1],[1]]", "[[1,1],[1,2]]", 3)]
+    public void LqrTwoByTwoRiccatiMatrixSolvesTheEquation(string a, string b, string q, int r)
+    {
+        // independent check: the residual A^T P + P A - P B B^T P / r + Q vanishes, P is positive definite, and the numeric solver agrees
+        var system = new StateSpace(Matrix.Parse(a), Matrix.Parse(b), Matrix.Parse("[[1,0]]"));
+        var qm = Matrix.Parse(q);
+        var p = Lqr.TwoByTwo(system, qm, r).RiccatiMatrix!;
+        var numeric = Lqr.Continuous(system, qm, Matrix.Parse($"[[{r}]]"));
+        double[,] am = new double[2, 2], pm = new double[2, 2];
+        var bv = new double[2];
+        for (int i = 0; i < 2; i++)
+        {
+            bv[i] = Num(system.B[i, 0]);
+            for (int j = 0; j < 2; j++) { am[i, j] = Num(system.A[i, j]); pm[i, j] = Num(p[i, j]); }
+        }
+        for (int i = 0; i < 2; i++)
+            for (int j = 0; j < 2; j++)
+            {
+                double pbi = pm[i, 0] * bv[0] + pm[i, 1] * bv[1], pbj = pm[j, 0] * bv[0] + pm[j, 1] * bv[1];
+                double residual = am[0, i] * pm[0, j] + am[1, i] * pm[1, j] + pm[i, 0] * am[0, j] + pm[i, 1] * am[1, j] - pbi * pbj / r + Num(qm[i, j]);
+                Assert.Equal(0, residual, 9);
+                Assert.Equal(numeric.P[i, j], pm[i, j], 7);
+            }
+        Assert.True(pm[0, 0] > 0 && pm[0, 0] * pm[1, 1] > pm[0, 1] * pm[1, 0]);
     }
 
     [Fact]

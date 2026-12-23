@@ -122,6 +122,22 @@ public class SignalProcessingExamples
     }
 
     [Fact]
+    public void EllipticBandExample()
+    {
+        #region EllipticBands
+        // passband 0.1 to 0.2 cycles per sample, stopbands up to 0.07 and from 0.26
+        var pass = EllipticFilter.BandPassAt(0.5, 40, 0.1, 0.2, 0.07, 0.26);
+        var stop = EllipticFilter.BandStopAt(0.5, 40, 0.08, 0.30, 0.12, 0.20);
+        var smooth = Multirate.Resample(Sequence.Of(1, 2, 3, 4), 2, 1, Sequence.Of(0.25, 0.5, 0.25), compensateDelay: true); // (1, 3/2, 2, 5/2, 3, 7/2, 4)
+        #endregion
+
+        Assert.True(pass.IsStable && stop.IsStable);
+        Assert.Equal(Math.Pow(10, -0.5 / 20), pass.ResponseAt(2 * Math.PI * 0.1).Magnitude, 7);
+        Assert.True(stop.ResponseAt(2 * Math.PI * 0.16).Magnitude <= 0.01 + 1e-7);
+        Assert.Equal(Sequence.Of(1, 1.5, 2, 2.5, 3, 3.5, 4), smooth);
+    }
+
+    [Fact]
     public void ChebyshevMultirateSpectrumWaveletsAdaptive()
     {
         #region Chebyshev

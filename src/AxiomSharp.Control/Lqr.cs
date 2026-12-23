@@ -14,10 +14,14 @@ namespace AxiomSharp.Control;
 public sealed record LqrResult(double[,] P, double[,] K, Complex[] ClosedLoopPoles, bool IsStable);
 
 /// <summary>An exact LQR solution in closed form (entries may contain square roots).</summary>
-/// <param name="P">The Riccati solution, or <c>null</c> when only the gain is known in closed form (the $2 \times 2$ case).</param>
+/// <param name="P">The scalar Riccati solution, or <c>null</c> in the $2 \times 2$ case (see <see cref="RiccatiMatrix"/>).</param>
 /// <param name="K">The gain $K$ (one row) for $u = -Kx$.</param>
 /// <param name="ClosedLoopPolynomial">The monic closed-loop characteristic polynomial, coefficients in descending powers of $s$.</param>
-public sealed record ExactLqrResult(Expression? P, Expression[] K, Expression[] ClosedLoopPolynomial);
+public sealed record ExactLqrResult(Expression? P, Expression[] K, Expression[] ClosedLoopPolynomial)
+{
+    /// <summary>The symmetric $2 \times 2$ Riccati solution of <see cref="Lqr.TwoByTwo"/>; <c>null</c> for the scalar problems, which use <see cref="P"/>.</summary>
+    public Matrix? RiccatiMatrix { get; init; }
+}
 
 /// <summary>
 /// Linear-quadratic regulator design: minimise $\int_0^\infty (x^T Q x + u^T R u)\,dt$ (continuous) or $\sum_k (x_k^T Q x_k + u_k^T R u_k)$ (discrete).
@@ -77,6 +81,9 @@ public static class Lqr
     /// $s^4 + c_2 s^2 + c_0$, and equals $\varphi(s)\varphi(-s)$ for the stable closed-loop polynomial $\varphi(s) = s^2 + \alpha s + \beta$,
     /// where $\varphi(s)\varphi(-s) = s^4 + (2\beta - \alpha^2)s^2 + \beta^2$. Hence $\beta = \sqrt{c_0}$ and $\alpha = \sqrt{2\beta - c_2}$;
     /// the gain follows from Ackermann's formula $K = e_2^T W_c^{-1}(A^2 + \alpha A + \beta I)$.
+    /// The Riccati solution $P$ (<see cref="ExactLqrResult.RiccatiMatrix"/>) solves the linear equations $B^T P = r K$ and
+    /// $A^T P + P A = r K^T K - Q$ (the Riccati equation with $P B r^{-1} B^T P = r K^T K$). For the double integrator with $Q = I$, $r = 1$:
+    /// $P = \begin{bmatrix} \sqrt3 &amp; 1 \\ 1 &amp; \sqrt3 \end{bmatrix}$.
     /// </summary>
     /// <exception cref="NotSupportedException">The model is not a single-input $2 \times 2$ system.</exception>
     /// <exception cref="InvalidOperationException">Not controllable, or no stabilising solution (Hamiltonian roots on the imaginary axis).</exception>
@@ -115,7 +122,50 @@ public static class Lqr
         var k = new Expression[2];
         for (int i = 0; i < 2; i++)
             k[i] = (Expression.Constant(r2[0, i]) + alpha * Expression.Constant(r1[0, i]) + beta * Expression.Constant(r0[0, i])).Tidy();
-        return new ExactLqrResult(null, k, [Expression.Constant(Rational.One), alpha, beta]);
+        return new ExactLqrResult(null, k, [Expression.Constant(Rational.One), alpha, beta])
+        {
+            RiccatiMatrix = SolveRiccatiEntries(a, b, qm, r, k),
+        };
+    }
+
+    /// <summary>
+    /// $P$ from the gain: the unknowns $p_{11}, p_{12}, p_{22}$ satisfy $B^T P = r K$ (two equations) and $A^T P + P A = r K^T K - Q$
+    /// (three equations), all linear with rational coefficients. Exact elimination picks three independent ones.
+    /// </summary>
+    private static Matrix SolveRiccatiEntries(Rational[,] a, Rational[,] b, Rational[,] q, Rational r, Expression[] k)
+    {
+        Rational two = 2, zero = Rational.Zero;
+        Rational[][] coefficients =
+        [
+            [b[0, 0], b[1, 0], zero],
+            [zero, b[0, 0], b[1, 0]],
+            [two * a[0, 0], two * a[1, 0], zero],
+            [a[0, 1], a[0, 0] + a[1, 1], a[1, 0]],
+            [zero, two * a[0, 1], two * a[1, 1]],
+        ];
+        Expression Right(int i, int j) => Expression.Constant(r) * k[i] * k[j] - Expression.Constant(q[i, j]);
+        Expression[] right = [Expression.Constant(r) * k[0], Expression.Constant(r) * k[1], Right(0, 0), Right(0, 1), Right(1, 1)];
+
+        // Gauss-Jordan over Q; row operations act on the symbolic right-hand sides too
+        for (int column = 0; column < 3; column++)
+        {
+            int pivot = column;
+            while (pivot < 5 && coefficients[pivot][column].IsZero) pivot++;
+            if (pivot == 5) throw new InvalidOperationException("The Riccati solution is not determined by the gain.");
+            (coefficients[column], coefficients[pivot]) = (coefficients[pivot], coefficients[column]);
+            (right[column], right[pivot]) = (right[pivot], right[column]);
+            var scale = Rational.One / coefficients[column][column];
+            coefficients[column] = [.. coefficients[column].Select(c => c * scale)];
+            right[column] = (Expression.Constant(scale) * right[column]).Tidy();
+            for (int row = 0; row < 5; row++)
+            {
+                var factor = coefficients[row][column];
+                if (row == column || factor.IsZero) continue;
+                coefficients[row] = [.. coefficients[row].Select((c, j) => c - factor * coefficients[column][j])];
+                right[row] = (right[row] - Expression.Constant(factor) * right[column]).Tidy();
+            }
+        }
+        return new Matrix(new Expression[,] { { right[0], right[1] }, { right[1], right[2] } });
     }
 
     /// <summary>

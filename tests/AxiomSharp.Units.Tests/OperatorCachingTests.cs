@@ -245,29 +245,30 @@ public class OperatorCachingTests
     [Fact]
     public void PerformanceBenchmark_CachedOperations_AreFast()
     {
-        const int iterations = 100000;
+        // Load on the machine (other processes, preemption, GC) only ever makes a batch slower, so the fastest of many
+        // short batches measures the code itself. A real slowdown (e.g. reflection per call) still slows every batch.
+        const int batches = 100;
+        const int batchSize = 1000;
 
         var length1 = new Length<double>(5.0, LengthUnit.Meter);
         var length2 = new Length<double>(3.0, LengthUnit.Meter);
 
-        // Warm up
-        for (int i = 0; i < 1000; i++)
+        var best = TimeSpan.MaxValue;
+        double sum = 0;
+        for (int batch = 0; batch < batches; batch++)
         {
-            var _ = OperatorCaching.CachedMultiply(length1, length2);
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < batchSize; i++)
+            {
+                sum += OperatorCaching.CachedMultiply(length1, length2).SquareMeters;
+            }
+            sw.Stop();
+            if (sw.Elapsed < best) best = sw.Elapsed;
         }
 
-        var sw = Stopwatch.StartNew();
-        for (int i = 0; i < iterations; i++)
-        {
-            var area = OperatorCaching.CachedMultiply(length1, length2);
-        }
-        sw.Stop();
-
-        _output.WriteLine($"Cached operations: {iterations} in {sw.ElapsedMilliseconds} ms");
-        _output.WriteLine($"Operations per second: {iterations * 1000.0 / sw.ElapsedMilliseconds:F0}");
-
-        // Should achieve >1M ops/sec on modern hardware
-        var opsPerSecond = iterations * 1000.0 / sw.ElapsedMilliseconds;
+        Assert.Equal(15.0 * batches * batchSize, sum, 6);
+        var opsPerSecond = batchSize / Math.Max(best.TotalSeconds, 1e-9);
+        _output.WriteLine($"Cached operations, fastest batch: {opsPerSecond:F0} ops/sec");
         Assert.True(opsPerSecond > 500000, $"Expected >500K ops/sec, got {opsPerSecond:F0}");
     }
 }

@@ -221,7 +221,7 @@ public class NetworkSortTests
     public void Wrong_arguments_are_refused()
     {
         Assert.False(NetworkSort.IsSupported<string>());
-        Assert.Throws<NotSupportedException>(() => DistributionSort.Counting<Int128>([2, 1]));
+        Assert.Throws<ArgumentException>(() => DistributionSort.Counting<Int128>([Int128.MaxValue, 0]));
         Assert.Throws<ArgumentOutOfRangeException>(() => NetworkSort.Smallest<int>([1, 2], 3));
         Assert.Throws<ArgumentOutOfRangeException>(() => NetworkSort.Largest<int>([1, 2], -1));
     }

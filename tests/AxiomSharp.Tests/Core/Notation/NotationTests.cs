@@ -266,6 +266,10 @@ public class NotationTests
     [InlineData(@"\newcommand{\sw}[2]{#2 + #1} \sw ab", @"b + a")]
     // optional first parameter with a default: [2] parameters, default x
     [InlineData(@"\newcommand{\pw}[2][2]{#2^{#1}} \pw{y} + \pw[3]{z}", @"y^{2} + z^{3}")]
+    // \let copies a macro as it is then; a built-in target is inserted as written
+    [InlineData(@"\newcommand{\a}{u} \let\b\a \renewcommand{\a}{v} \b", "u")]
+    [InlineData(@"\let\old=\phi \renewcommand{\phi}{\old_0} \phi", @"\phi_0")]
+    [InlineData(@"\let\p\pi \p r", @"\pi r")]
     // \def with #1 and a macro that uses another macro
     [InlineData(@"\def\half#1{\frac{#1}{2}} \newcommand{\hh}{\half{x}} \hh", @"\frac{x}{2}")]
     // \DeclareMathOperator becomes \operatorname; \renewcommand replaces the earlier meaning

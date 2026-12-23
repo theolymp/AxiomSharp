@@ -30,6 +30,15 @@ public sealed record RouthResult(
 {
     /// <summary>Whether all roots lie in the open left half plane (asymptotic stability).</summary>
     public bool IsStable => RightHalfPlaneRoots == 0 && ImaginaryAxisRoots == 0;
+
+    /// <summary>
+    /// Whether the roots were counted with a Cauchy index instead of the array, because the $\varepsilon$ rule was followed by a second
+    /// zero pivot or a zero row, or was used while $p$ has roots in pairs $r, -r$. <see cref="Rows"/> and <see cref="FirstColumn"/> then end
+    /// where the array broke down (if it did),
+    /// <see cref="SignChanges"/> is set to <see cref="RightHalfPlaneRoots"/> and <see cref="AuxiliaryPolynomial"/> is
+    /// $\gcd(p(s), p(-s))$ (or <c>null</c> when that is constant).
+    /// </summary>
+    public bool UsedCauchyIndex { get; init; }
 }
 
 /// <summary>
@@ -42,6 +51,10 @@ public sealed record RouthResult(
 /// column has no zero. A zero pivot in a row that is not zero is replaced by $\varepsilon \to 0^{+}$ (all entries stay
 /// exact rational functions of $\varepsilon$); an all-zero row is replaced by the derivative of the auxiliary polynomial
 /// built from the row above, whose roots are the (symmetric) roots of $p$ that are not separated by the axis.
+/// When the $\varepsilon$ rule is followed by a second zero pivot or a zero row, or is used while $p$ has roots in pairs $\pm r$,
+/// <see cref="Analyze(Polynomial{Rational})"/> counts the roots
+/// exactly without the array: $g = \gcd(p(s), p(-s))$ collects the roots that occur in pairs $\pm r$, and $p/g$ has no root on the
+/// axis, so the Cauchy index of $\operatorname{Im}/\operatorname{Re}$ of $(p/g)(i\omega)$, evaluated with a Sturm chain, gives its split.
 /// </remarks>
 public static class Routh
 {
@@ -53,7 +66,9 @@ public static class Routh
         var p = polynomial.LeadingCoefficient.IsNegative ? -polynomial : polynomial;
         Steps.AddFormula("Polynomial to test", p.ToLatex("s"));
         var coefficients = Enumerable.Range(0, p.Degree + 1).Select(k => Rf.Of(p[p.Degree - k])).ToArray();
-        return Evaluate(Build(coefficients, symbolic: false));
+        var raw = Build(coefficients, symbolic: false);
+        // the epsilon rule miscounts roots on the axis when p also has roots in pairs r, -r
+        return raw.BrokeDown || (raw.UsedEpsilon && !PairedPart(p).IsConstant) ? CountByCauchyIndex(p, raw) : Evaluate(raw);
     }
 
     /// <summary>Runs the Routh test on an expression that is a polynomial in <paramref name="s"/> with rational coefficients.</summary>
@@ -165,6 +180,9 @@ public static class Routh
         public int AuxiliaryRow { get; set; } = -1;
         public bool UsedEpsilon { get; set; }
         public bool NeverStable { get; set; }
+        /// <summary>The array cannot be continued; only the first <see cref="ValidRows"/> rows are meaningful.</summary>
+        public bool BrokeDown => ValidRows >= 0;
+        public int ValidRows { get; set; } = -1;
     }
 
     private static RawArray Build(Rf[] a, bool symbolic)
@@ -190,7 +208,7 @@ public static class Routh
                 var coefficients = new Rational[power + 1];
                 for (int j = 0; 2 * j <= power; j++)
                 {
-                    if (!above[j].IsConstant) throw new NotSupportedException("An all-zero row after the epsilon rule is not handled.");
+                    if (!above[j].IsConstant) { raw.ValidRows = last; return raw; }
                     coefficients[power - 2 * j] = above[j].Num[0];
                 }
                 var aux = Polynomial<Rational>.Create(Polynomial.Of(1).Domain, coefficients);
@@ -205,7 +223,7 @@ public static class Routh
             if (prev[0].IsZero)
             {
                 if (symbolic) { raw.NeverStable = true; return raw; }
-                if (raw.UsedEpsilon) throw new NotSupportedException("A second zero pivot appears after the epsilon rule was used; this case is not handled.");
+                if (raw.UsedEpsilon) { raw.ValidRows = last; return raw; }
                 prev[0] = Rf.Parameter;
                 raw.UsedEpsilon = true;
                 Steps.Add($"Zero pivot in the row of s^{n - last}: replace it by epsilon > 0, epsilon -> 0");
@@ -238,6 +256,85 @@ public static class Routh
         Steps.Add($"Sign changes in the first column: {rhp}; roots in the right half plane: {rhp}, on the imaginary axis: {imaginary}, in the left half plane: {left}");
         Steps.Add(result.IsStable ? "All roots lie in the open left half plane: stable" : "Not stable");
         return result;
+    }
+
+    /// <summary>Exact root count per half plane without the array, for a polynomial with positive leading coefficient.</summary>
+    private static RouthResult CountByCauchyIndex(Polynomial<Rational> p, RawArray raw)
+    {
+        var g = PairedPart(p);
+        var q = p / g;
+        Steps.Add("The array cannot decide this case after the epsilon rule: count the roots with a Cauchy index instead");
+        Steps.AddFormula("Roots in pairs r, -r: g(s) = gcd(p(s), p(-s))", g.ToLatex("s"));
+
+        // g(s) = s^m h(s^2): a root on the axis is s = 0, or s^2 = x for a root x < 0 of h (two roots each)
+        int m = 0;
+        while (g[m].IsZero) m++;
+        var h = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, (g.Degree - m) / 2 + 1).Select(k => g[m + 2 * k]));
+        int imaginary = m;
+        // repeating with gcd(d, d') counts every root with its multiplicity
+        for (var d = h; d.Degree > 0;)
+        {
+            var (chain, last) = SturmChain(d, d.Derivative());
+            imaginary += 2 * (SignVariations(chain, x => x.Degree % 2 == 0 ? x.LeadingCoefficient : -x.LeadingCoefficient)
+                - SignVariations(chain, x => x[0]));
+            d = last.MakeMonic();
+        }
+
+        // q(i w) = re(w) + i im(w); the argument changes by pi (L - R) over the real line
+        var re = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, q.Degree + 1).Select(k => k % 4 == 0 ? q[k] : k % 4 == 2 ? -q[k] : Rational.Zero));
+        var im = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, q.Degree + 1).Select(k => k % 4 == 1 ? q[k] : k % 4 == 3 ? -q[k] : Rational.Zero));
+        int Index(Polynomial<Rational> numerator, Polynomial<Rational> denominator)
+        {
+            var chain = SturmChain(denominator, numerator).Chain;
+            return SignVariations(chain, x => x.Degree % 2 == 0 ? x.LeadingCoefficient : -x.LeadingCoefficient)
+                - SignVariations(chain, x => x.LeadingCoefficient);
+        }
+        int leftMinusRight = q.Degree % 2 == 0 ? -Index(im, re) : Index(re, im);
+
+        int paired = (g.Degree - imaginary) / 2;
+        int right = (q.Degree - leftMinusRight) / 2 + paired;
+        int left = p.Degree - right - imaginary;
+        var rows = raw.Rows.Take(raw.BrokeDown ? raw.ValidRows : raw.Rows.Count).Select(r => (IReadOnlyList<Expression>)[.. r.Select(x => x.ToExpression("epsilon"))]).ToArray();
+        var result = new RouthResult(p.Degree, rows, [.. rows.Select(r => r[0])], right, right, imaginary, left, g.IsConstant ? null : g, raw.UsedEpsilon)
+        {
+            UsedCauchyIndex = true,
+        };
+        Steps.Add($"Roots in the right half plane: {right}, on the imaginary axis: {imaginary}, in the left half plane: {left}");
+        Steps.Add(result.IsStable ? "All roots lie in the open left half plane: stable" : "Not stable");
+        return result;
+    }
+
+    /// <summary>The monic $\gcd(p(s), p(-s))$: the roots of $p$ that occur in pairs $r, -r$.</summary>
+    private static Polynomial<Rational> PairedPart(Polynomial<Rational> p)
+    {
+        var mirrored = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, p.Degree + 1).Select(k => k % 2 == 0 ? p[k] : -p[k]));
+        return SturmChain(p, mirrored).Last.MakeMonic();
+    }
+
+    /// <summary>The Sturm chain $a, b, -(a \bmod b), \dots$ and its last nonzero member, a greatest common divisor of $a$ and $b$.</summary>
+    private static (List<Polynomial<Rational>> Chain, Polynomial<Rational> Last) SturmChain(Polynomial<Rational> a, Polynomial<Rational> b)
+    {
+        List<Polynomial<Rational>> chain = [a];
+        while (!b.IsZero)
+        {
+            chain.Add(b);
+            (a, b) = (b, -(a % b));
+        }
+        return (chain, chain[^1]);
+    }
+
+    private static int SignVariations(List<Polynomial<Rational>> chain, Func<Polynomial<Rational>, Rational> value)
+    {
+        int changes = 0, previous = 0;
+        foreach (var member in chain)
+        {
+            var v = value(member);
+            if (v.IsZero) continue;
+            int sign = v.IsNegative ? -1 : 1;
+            if (previous * sign < 0) changes++;
+            previous = sign;
+        }
+        return changes;
     }
 
     /// <summary>True when <paramref name="e"/> is built from sums, products, negations and non-negative integer powers of anything free of <paramref name="name"/> and <paramref name="name"/> itself.</summary>

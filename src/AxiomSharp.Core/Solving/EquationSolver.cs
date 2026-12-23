@@ -476,19 +476,33 @@ public partial class EquationSolver
     }
 
     /// <summary>
-    /// Solve a system of equations
+    /// Solves a system of equations for the variable <b>objects</b>. The solutions are one tuple, aligned with
+    /// <paramref name="variables"/>. If a value is outside the domain of its variable or violates a required guard, the
+    /// whole tuple is discarded and the reason is listed in <see cref="SolutionResult.Discarded"/>; the conditions the
+    /// tuple needs are listed in <see cref="SolutionResult.Requirements"/>. A non-linear system follows one branch of
+    /// the substitution, so another, allowed branch is not searched after a discard.
     /// </summary>
     public SolutionResult SolveSystem(Expression[] equations, VariableList variables)
-        => SymbolIsolation.Distinct(equations, [.. variables], (e, v) => SolveSystemByName(e, [.. v.Select(u => u.Name)]), static (r, back) => r with
+    {
+        var result = SymbolIsolation.Distinct(equations, [.. variables], (e, v) => SolveSystemByName(e, [.. v.Select(u => u.Name)]), static (r, back) => r with
         {
             Solutions = [.. r.Solutions.Select(back)],
             Conditions = r.Conditions?.ToImmutableDictionary(c => c.Key, c => back(c.Value)),
             Requirements = [.. r.Requirements.Select(q => q.Condition is Condition.Relation c ? q with { Condition = c with { Left = back(c.Left), Right = back(c.Right) } } : q)],
         });
+        return DomainFilter.ApplyToTuple(equations, [.. variables.Select(v => v.Symbol)], result);
+    }
 
-    /// <summary>Solves a system for variables given by name (the shared symbols of those names): <c>SolveSystem(eqs, ["x", "y"])</c>.</summary>
+    /// <summary>
+    /// Solves a system for variables given by name: <c>SolveSystem(eqs, ["x", "y"])</c>. A name means the symbol of that
+    /// name in the equations; its domain and guards apply as in <see cref="SolveSystem(Expression[], VariableList)"/>.
+    /// </summary>
     public SolutionResult SolveSystem(Expression[] equations, string[] variables)
-        => SolveSystemByName(equations, variables);
+    {
+        var result = SolveSystemByName(equations, variables);
+        var symbols = equations.SelectMany(e => e.GetSymbols()).Distinct().ToList();
+        return DomainFilter.ApplyToTuple(equations, [.. variables.Select(n => SymbolIsolation.Meant(symbols, n).Symbol)], result);
+    }
 
     private SolutionResult SolveSystemByName(Expression[] equations, string[] variables)
     {

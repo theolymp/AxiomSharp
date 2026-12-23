@@ -867,6 +867,18 @@ uniquely through $e$; `Equalizer` takes the factorization as a delegate.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraExamples.cs#PullbackInSet)]
 
+A pushout of $f: C \to A$ and $g: C \to B$ is the dual: $i_1 f = i_2 g$, and every such pair $h_1: A \to Y$, $h_2: B \to Y$ factors uniquely
+through $Q$. For finite sets, `SetConstructions.Pushout(f, g)` glues $f(c)$ to $g(c)$ in the disjoint union. The limit of any finite diagram
+of finite sets consists of the compatible families,
+
+$$
+\varprojlim D = \Big\{ (x_i) \in \prod_i D_i \;:\; f(x_i) = x_j \text{ for every } f: D_i \to D_j \Big\},
+$$
+
+and `SetConstructions.Limit(objects, morphisms)` enumerates them.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraExamples.cs#PushoutAndLimit)]
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresExamples.cs#CategoryOfSets)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraExamples.cs#ProductsInSet)]
@@ -983,8 +995,9 @@ Open gaps that need substantial new algorithms:
   $\mathbb{Q}$ systems with many variables or high degrees can be slow because of coefficient growth, which also limits
   `ParametricLinearAlgebra` to small matrices. Over $\mathbb{F}_p$ the coefficients stay small, but the generic arithmetic goes
   through the domain interface.
-* **Category theory.** Toposes and abelian categories are not modelled. Products, pullbacks and equalizers are the limits
-  implemented (`Pullback` and `Equalizer` take their pairing or factorization as delegates); pushouts and general finite limits are not.
+* **Category theory.** Toposes and abelian categories are not modelled. Pushouts and limits of general diagrams are computed for
+  finite sets only (`SetConstructions.Pushout` and `Limit`, the latter by backtracking over the product); in other categories
+  `Pushout`, `Limit`, `Pullback` and `Equalizer` take the universal morphism as a delegate.
 
 ## See also
 

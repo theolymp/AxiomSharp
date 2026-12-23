@@ -11,7 +11,8 @@ namespace AxiomSharp.Algorithms;
 /// </summary>
 /// <remarks>Element types and order are those of <see cref="NetworkSort"/>: all integer types up to 64 bits, <c>char</c>, <c>float</c> and <c>double</c>, the
 /// latter in the IEEE 754 total order. Only the range between the smallest and the largest value counts, not the width of the type.
-/// <see cref="Radix{T}(Span{T})"/> also sorts <c>Int128</c> and <c>UInt128</c>; the other methods need a digit range of at most 64 bits. Digits are the
+/// <c>Int128</c> and <c>UInt128</c> are sorted too: if the values span at most $2^{64}$, every method works on their offsets from the smallest one;
+/// for a wider range all methods except <see cref="Counting{T}"/> fall back to the radix sort over both 64-bit halves. Digits are the
 /// only keys here: a type without them (for example <c>Rational</c>) is sorted with <see cref="NetworkSort.Sort{T}(Span{T}, IComparer{T})"/>.</remarks>
 public static class DistributionSort
 {
@@ -21,6 +22,14 @@ public static class DistributionSort
     /// <exception cref="ArgumentException">The values span more than $2^{28}$ different integers.</exception>
     public static void Counting<T>(Span<T> values) where T : unmanaged, IBinaryInteger<T>
     {
+        if (NetworkSort.Wide<T>())
+        {
+            if (!Narrowed(values, static v => Counting<ulong>(v)))
+            {
+                throw new ArgumentException("Counting sort needs a counter for every value between the smallest and the largest one; use Radix.", nameof(values));
+            }
+            return;
+        }
         if (!Range<T>(values, out ulong min, out int bits)) return;
         if (bits > 28) throw new ArgumentException("Counting sort needs a counter for every value between the smallest and the largest one; use Radix.", nameof(values));
         var count = new int[1 << bits];
@@ -50,10 +59,22 @@ public static class DistributionSort
 
     /// <summary>Sorts the items by their keys with <see cref="Radix{T}(Span{T})"/>. Items with equal keys keep their order.</summary>
     /// <exception cref="ArgumentException">The spans have different lengths.</exception>
-    /// <exception cref="NotSupportedException">The key type is <c>Int128</c> or <c>UInt128</c>, or not a number type of this module.</exception>
+    /// <exception cref="NotSupportedException">The key type is not a number type of this module.</exception>
     public static void Radix<TKey, TItem>(Span<TKey> keys, Span<TItem> items) where TKey : unmanaged, INumberBase<TKey>
     {
         if (keys.Length != items.Length) throw new ArgumentException("Keys and items must have the same length.", nameof(items));
+        if (NetworkSort.Wide<TKey>())
+        {
+            int[] index = WideOrder<TKey>(keys);
+            var oldKeys = keys.ToArray();
+            var oldItems = items.ToArray();
+            for (int i = 0; i < index.Length; i++)
+            {
+                keys[i] = oldKeys[index[i]];
+                items[i] = oldItems[index[i]];
+            }
+            return;
+        }
         Lsd(keys, items, true);
     }
 
@@ -99,6 +120,14 @@ public static class DistributionSort
     /// <summary>Radix sort from the highest byte (MSD) in place: every exchange brings a number into its part ("American flag sort", McIlroy et al. 1993).</summary>
     public static void AmericanFlag<T>(Span<T> values) where T : unmanaged, INumberBase<T>
     {
+        if (NetworkSort.Wide<T>())
+        {
+            if (!Narrowed(values, static v => AmericanFlag<ulong>(v)))
+            {
+                RadixWide(values);
+            }
+            return;
+        }
         Check<T>();
         Rest(values);
     }
@@ -106,6 +135,14 @@ public static class DistributionSort
     /// <summary>One bucket per element over the range of the values, then every bucket is sorted: linear for evenly spread numbers.</summary>
     public static void Bucket<T>(Span<T> values) where T : unmanaged, INumberBase<T>
     {
+        if (NetworkSort.Wide<T>())
+        {
+            if (!Narrowed(values, static v => Bucket<ulong>(v)))
+            {
+                RadixWide(values);
+            }
+            return;
+        }
         if (!Range<T>(values, out ulong min, out int bits)) return;
         var place = new int[values.Length];
         double scale = Scale(values.Length, bits);
@@ -116,6 +153,14 @@ public static class DistributionSort
     /// <summary>Bucket sort in place: the numbers move along the cycles of the permutation into their classes (Neubert 1998).</summary>
     public static void Flash<T>(Span<T> values) where T : unmanaged, INumberBase<T>
     {
+        if (NetworkSort.Wide<T>())
+        {
+            if (!Narrowed(values, static v => Flash<ulong>(v)))
+            {
+                RadixWide(values);
+            }
+            return;
+        }
         if (!Range<T>(values, out ulong min, out int bits)) return;
         int classes = Math.Max(2, (int)(0.43 * values.Length));
         double scale = Scale(classes, bits);
@@ -144,6 +189,14 @@ public static class DistributionSort
     /// </summary>
     public static void Learned<T>(Span<T> values) where T : unmanaged, INumberBase<T>
     {
+        if (NetworkSort.Wide<T>())
+        {
+            if (!Narrowed(values, static v => Learned<ulong>(v)))
+            {
+                RadixWide(values);
+            }
+            return;
+        }
         int n = values.Length;
         if (n < 4096) { AmericanFlag(values); return; }
         if (!Range<T>(values, out _, out _)) return;
@@ -181,6 +234,14 @@ public static class DistributionSort
     /// <see cref="NetworkSort"/>.</remarks>
     public static void Fractal<T>(Span<T> values) where T : unmanaged, INumberBase<T>
     {
+        if (NetworkSort.Wide<T>())
+        {
+            if (!Narrowed(values, static v => Fractal<ulong>(v)))
+            {
+                RadixWide(values);
+            }
+            return;
+        }
         if (!Range<T>(values, out ulong min, out int bits)) return;
         int level = Math.Min(BitOperations.Log2((uint)values.Length) + 1, 22);
         if (bits <= level) Bins<T, byte>(values, min, bits, 0);
@@ -300,11 +361,18 @@ public static class DistributionSort
     // 128-bit numbers: the indices follow a stable pass on the low halves, then a stable pass on the high halves, which keeps the order of ties
     private static void RadixWide<T>(Span<T> x) where T : unmanaged, INumberBase<T>
     {
-        int n = x.Length;
-        if (n < 2)
+        int[] index = WideOrder<T>(x);
+        var copy = x.ToArray();
+        for (int i = 0; i < index.Length; i++)
         {
-            return;
+            x[i] = copy[index[i]];
         }
+    }
+
+    // the stable sorting permutation of 128-bit numbers
+    private static int[] WideOrder<T>(ReadOnlySpan<T> x) where T : unmanaged, INumberBase<T>
+    {
+        int n = x.Length;
         var low = new ulong[n];
         var high = new ulong[n];
         NetworkSort.WideKeys(x, low, high);
@@ -320,11 +388,40 @@ public static class DistributionSort
             byHigh[i] = high[index[i]];
         }
         Radix(byHigh.AsSpan(), index.AsSpan());
-        var copy = x.ToArray();
-        for (int i = 0; i < n; i++)
+        return index;
+    }
+
+    // sorts 128-bit numbers through their 64-bit offsets from the smallest one; false (nothing done) if they span more than 2^64
+    private static bool Narrowed<T>(Span<T> x, Action<ulong[]> sort) where T : unmanaged, INumberBase<T>
+    {
+        if (x.Length < 2)
         {
-            x[i] = copy[index[i]];
+            return true;
         }
+        // flipping the sign bit puts Int128 in unsigned order
+        UInt128 flip = typeof(T) == typeof(Int128) ? (UInt128)1 << 127 : 0;
+        UInt128 min = UInt128.MaxValue, max = 0;
+        foreach (T v in x)
+        {
+            UInt128 key = UInt128.CreateTruncating(v) ^ flip;
+            min = UInt128.Min(min, key);
+            max = UInt128.Max(max, key);
+        }
+        if (max - min > ulong.MaxValue)
+        {
+            return false;
+        }
+        var offsets = new ulong[x.Length];
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            offsets[i] = (ulong)((UInt128.CreateTruncating(x[i]) ^ flip) - min);
+        }
+        sort(offsets);
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            x[i] = T.CreateTruncating((min + offsets[i]) ^ flip);
+        }
+        return true;
     }
 
     // false if there is nothing to sort

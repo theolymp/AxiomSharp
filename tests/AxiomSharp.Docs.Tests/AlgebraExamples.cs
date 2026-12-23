@@ -285,6 +285,37 @@ public class AlgebraExamples
     }
 
     [Fact]
+    public void PushoutAndLimit()
+    {
+        #region PushoutAndLimit
+        var c = SetObject.Finite("C", "point", new[] { 0 });
+        var a = SetObject.Finite("A", "A", new[] { 0, 1, 2 });
+        var b = SetObject.Finite("B", "B", new[] { 0, 1 });
+        var f = new SetMorphism("f", c, a, _ => 0);
+        var g = new SetMorphism("g", c, b, _ => 0);
+        var pushout = SetConstructions.Pushout(f, g);              // glue the two points 0
+        int glued = pushout.PushoutObject.Elements!.Count;         // 3 + 2 - 1 = 4
+
+        var parity = new SetMorphism("r", a, b, x => (int)x % 2);
+        var graph = SetConstructions.Limit([a, b], parity);        // the graph of r: (0, 0), (1, 1), (2, 0)
+        var id = new SetMorphism("id", a, a, x => x);
+        var u = graph.UniversalMorphism(a, [id, parity]);          // x -> (x, r(x))
+        var image = (CompatibleFamily)u.Apply(2);                  // (2, 0)
+        #endregion
+
+        Assert.Equal(4, glued);
+        Assert.Equal(3, graph.LimitObject.Elements!.Count);
+        Assert.Equal(new CompatibleFamily(2, 0), image);
+        var toB = new SetMorphism("h", a, b, x => (int)x % 2);
+        var idB = new SetMorphism("idB", b, b, x => x);
+        var induced = pushout.UniversalMorphism(b, toB, idB);
+        Assert.Equal(1, induced.Apply(pushout.LeftInjection.Apply(1)));
+        Assert.Throws<ArgumentException>(() => pushout.UniversalMorphism(b, new SetMorphism("one", a, b, _ => 1), idB));
+        Assert.Single(SetConstructions.Limit([]).LimitObject.Elements!);
+        Assert.Equal(6, SetConstructions.Limit([a, b]).LimitObject.Elements!.Count);
+    }
+
+    [Fact]
     public void SchreierSims()
     {
         #region SchreierSims

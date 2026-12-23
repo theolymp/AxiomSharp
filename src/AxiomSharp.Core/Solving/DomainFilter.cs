@@ -84,6 +84,54 @@ internal static class DomainFilter
         };
     }
 
+    /// <summary>
+    /// The same checks for the solution of a system, where <c>result.Solutions[i]</c> belongs to <c>unknowns[i]</c>:
+    /// the values form one tuple, which is kept or discarded as a whole.
+    /// </summary>
+    public static EquationSolver.SolutionResult ApplyToTuple(Expression[] equations, Symbol[] unknowns, EquationSolver.SolutionResult result)
+    {
+        if (result.Solutions.Length != unknowns.Length) return result;
+        var values = new Dictionary<Symbol, Expression>();
+        for (int i = 0; i < unknowns.Length; i++) values[unknowns[i]] = result.Solutions[i];
+
+        var discarded = new List<EquationSolver.DiscardedSolution>();
+        var requirements = new List<Requirement>();
+        var warnings = ImmutableArray.CreateBuilder<string>();
+        var steps = result.TransformationSteps;
+        for (int i = 0; i < unknowns.Length; i++)
+        {
+            var one = Apply(equations[i], new VariableExpression(unknowns[i]).Name, unknowns[i], result with
+            {
+                Solutions = [result.Solutions[i]],
+                TransformationSteps = [],
+                Requirements = [],
+            });
+            discarded.AddRange(one.Discarded);
+            warnings.AddRange(one.Warnings);
+            steps = steps.AddRange(one.TransformationSteps);
+            // a guard may relate several unknowns: put in the other values as well
+            foreach (var r in one.Requirements)
+            {
+                var c = r.Condition.ReplaceSymbols(values).Simplify();
+                if (c is Condition.Constant { Value: true }) continue;
+                if (c is Condition.Constant { Value: false })
+                    discarded.Add(new(result.Solutions[i], r.Reason.Length == 0 ? r.Condition.ToString() : $"{r.Condition} ({r.Reason})"));
+                else requirements.Add(new(c, r.Reason));
+            }
+        }
+
+        var pruned = Prune(requirements);
+        if (discarded.Count == 0 && pruned.Count == 0 && warnings.Count == 0) return result;
+        return result with
+        {
+            Solutions = discarded.Count == 0 ? result.Solutions : [],
+            TransformationSteps = steps,
+            Requirements = [.. pruned],
+            Discarded = [.. discarded],
+            Warnings = warnings.ToImmutable(),
+        };
+    }
+
     // null if allowed; otherwise the violated domain / guard
     private static string? CheckNumeric(Expression s, string name, Symbol? symbol, Domain domain, List<Guard> guards, List<Guard> expects,
         List<Requirement> own, ImmutableArray<string>.Builder warnings)

@@ -878,6 +878,143 @@ public class Coproduct<TObj, TArr>
 }
 
 /// <summary>
+/// Pushout of $f: C \to A$ and $g: C \to B$ in a category (a type of colimit): the object $Q$ with injections $i_1: A \to Q$,
+/// $i_2: B \to Q$ and $i_1 \circ f = i_2 \circ g$, universal among such cocones.
+/// </summary>
+public class Pushout<TObj, TArr>
+    where TObj : IObject
+    where TArr : IArrow<TObj, TObj>
+{
+    private readonly Func<TObj, TArr, TArr, TArr>? _copairing;
+
+    /// <summary>The pushout object $Q$.</summary>
+    public TObj PushoutObject { get; }
+    /// <summary>The injection $i_1: A \to Q$.</summary>
+    public TArr LeftInjection { get; }
+    /// <summary>The injection $i_2: B \to Q$.</summary>
+    public TArr RightInjection { get; }
+
+    /// <summary>
+    /// Creates a pushout from the object, the two injections and the category-specific copairing
+    /// $(Y, h_1, h_2) \mapsto [h_1, h_2]: Q \to Y$ (see <see cref="SetConstructions.Pushout"/> for finite sets).
+    /// </summary>
+    public Pushout(TObj pushout, TArr leftInj, TArr rightInj, Func<TObj, TArr, TArr, TArr>? copairing = null)
+    {
+        PushoutObject = pushout;
+        LeftInjection = leftInj;
+        RightInjection = rightInj;
+        _copairing = copairing;
+    }
+
+    /// <summary>The unique morphism $u: Q \to Y$ with $u \circ i_1 = h_1$ and $u \circ i_2 = h_2$.</summary>
+    /// <exception cref="ArgumentException">$h_1$, $h_2$ are not a cocone with vertex $Y$.</exception>
+    /// <exception cref="NotSupportedException">No copairing was supplied.</exception>
+    public TArr UniversalMorphism(TObj coconeVertex, TArr h1, TArr h2)
+    {
+        ArgumentNullException.ThrowIfNull(coconeVertex);
+        ArgumentNullException.ThrowIfNull(h1);
+        ArgumentNullException.ThrowIfNull(h2);
+        if (h1.Target.Id != coconeVertex.Id || h2.Target.Id != coconeVertex.Id
+            || h1.Source.Id != LeftInjection.Source.Id || h2.Source.Id != RightInjection.Source.Id)
+        {
+            throw new ArgumentException("The cocone morphisms must be h1: A -> Y and h2: B -> Y.");
+        }
+        if (_copairing is null)
+        {
+            throw new NotSupportedException("This pushout has no copairing; construct it with one (e.g. SetConstructions.Pushout).");
+        }
+        return _copairing(coconeVertex, h1, h2);
+    }
+}
+
+/// <summary>
+/// Limit of a finite diagram: an object $L$ with one projection $p_i: L \to D_i$ per object of the diagram, compatible with all
+/// its morphisms, and universal among such cones. Terminal object, product, equalizer and pullback are special cases.
+/// </summary>
+public class Limit<TObj, TArr> : ILimit<TObj, TArr>
+    where TObj : IObject
+    where TArr : IArrow<TObj, TObj>
+{
+    private readonly TArr[] _projections;
+    private readonly Func<TObj, IReadOnlyList<TArr>, TArr>? _factor;
+
+    /// <inheritdoc/>
+    public TObj LimitObject { get; }
+    /// <inheritdoc/>
+    public IEnumerable<TArr> Projections => _projections;
+
+    /// <summary>
+    /// Creates a limit from the object, the projections (one per object of the diagram, in its order) and the category-specific
+    /// factorization of a cone through $L$ (see <see cref="SetConstructions.Limit"/> for finite sets).
+    /// </summary>
+    public Limit(TObj limit, IEnumerable<TArr> projections, Func<TObj, IReadOnlyList<TArr>, TArr>? factor = null)
+    {
+        LimitObject = limit;
+        _projections = [.. projections];
+        _factor = factor;
+    }
+
+    /// <summary>The unique morphism $u: X \to L$ with $p_i \circ u = h_i$ for the cone $(h_i: X \to D_i)$.</summary>
+    /// <exception cref="ArgumentException">The morphisms do not go from $X$ to the objects of the diagram, in order.</exception>
+    /// <exception cref="NotSupportedException">No factorization was supplied.</exception>
+    public TArr UniversalMorphism(TObj coneVertex, IEnumerable<TArr> coneMorphisms)
+    {
+        ArgumentNullException.ThrowIfNull(coneVertex);
+        ArgumentNullException.ThrowIfNull(coneMorphisms);
+        var cone = coneMorphisms.ToList();
+        if (cone.Count != _projections.Length
+            || cone.Where((h, i) => h.Source.Id != coneVertex.Id || h.Target.Id != _projections[i].Target.Id).Any())
+        {
+            throw new ArgumentException("The cone needs one morphism from X to every object of the diagram, in order.");
+        }
+        if (_factor is null)
+        {
+            throw new NotSupportedException("This limit has no factorization; construct it with a factor function.");
+        }
+        return _factor(coneVertex, cone);
+    }
+}
+
+/// <summary>An element of a limit of finite sets: one component per object of the diagram, compared component by component.</summary>
+public sealed class CompatibleFamily : IEquatable<CompatibleFamily>
+{
+    private readonly object[] _components;
+
+    /// <summary>Creates the family $(x_1, \dots, x_n)$.</summary>
+    public CompatibleFamily(params object[] components)
+    {
+        ArgumentNullException.ThrowIfNull(components);
+        _components = [.. components];
+    }
+
+    /// <summary>The component in the $i$-th object of the diagram (zero-based).</summary>
+    public object this[int i] => _components[i];
+
+    /// <summary>The number of components.</summary>
+    public int Count => _components.Length;
+
+    /// <inheritdoc/>
+    public bool Equals(CompatibleFamily? other) => other is not null && _components.SequenceEqual(other._components);
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => Equals(obj as CompatibleFamily);
+
+    /// <inheritdoc/>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var x in _components)
+        {
+            hash.Add(x);
+        }
+        return hash.ToHashCode();
+    }
+
+    /// <inheritdoc/>
+    public override string ToString() => $"({string.Join(", ", _components)})";
+}
+
+/// <summary>
 /// Examples and common categories, populated with concrete objects and all (or a generating set of) morphisms.
 /// </summary>
 public static class CategoryExamples
@@ -1244,4 +1381,108 @@ public static class SetConstructions
                 return tag == 0 ? g1.Function(value) : g2.Function(value);
             }));
     }
+
+    /// <summary>
+    /// The pushout of $f: C \to A$ and $g: C \to B$ between finite sets: the disjoint union $A + B$ with $f(c)$ and $g(c)$ identified
+    /// for every $c$. An element of $Q$ is a representative $(0, a)$ or $(1, b)$ of its class.
+    /// </summary>
+    /// <exception cref="ArgumentException">$f$ and $g$ have different sources, or one of the sets is not enumerated.</exception>
+    public static Pushout<SetObject, SetMorphism> Pushout(SetMorphism f, SetMorphism g)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        ArgumentNullException.ThrowIfNull(g);
+        if (f.Source.Id != g.Source.Id)
+        {
+            throw new ArgumentException("f and g must have the same source.", nameof(g));
+        }
+        SetObject a = f.Target, b = g.Target;
+        var shared = ElementsOf(f.Source);
+
+        var parent = new Dictionary<(int, object), (int, object)>();
+        foreach (var x in ElementsOf(a))
+        {
+            parent[(0, x)] = (0, x);
+        }
+        foreach (var x in ElementsOf(b))
+        {
+            parent[(1, x)] = (1, x);
+        }
+        (int, object) Root((int, object) x) => parent[x].Equals(x) ? x : parent[x] = Root(parent[x]);
+        foreach (var c in shared)
+        {
+            parent[Root((1, g.Apply(c)))] = Root((0, f.Apply(c)));
+        }
+
+        var classes = parent.Keys.ToList().Select(Root).Distinct().ToList();
+        var q = SetObject.Finite($"{a.Id}⊔{b.Id}", $"{a.Name} ⊔ {b.Name}", classes);
+        var i1 = new SetMorphism("i1", a, q, x => Root((0, x)));
+        var i2 = new SetMorphism("i2", b, q, x => Root((1, x)));
+        return new Pushout<SetObject, SetMorphism>(q, i1, i2, (y, h1, h2) =>
+        {
+            if (shared.Any(c => !Equals(h1.Apply(f.Apply(c)), h2.Apply(g.Apply(c)))))
+            {
+                throw new ArgumentException("h1 ∘ f and h2 ∘ g differ, so there is no induced map.");
+            }
+            return new SetMorphism($"[{h1.Id},{h2.Id}]", q, y, v =>
+            {
+                var (tag, value) = ((int, object))v;
+                return tag == 0 ? h1.Function(value) : h2.Function(value);
+            });
+        });
+    }
+
+    /// <summary>
+    /// The limit of a finite diagram of finite sets: all families $(x_i) \in \prod_i D_i$ with $f(x_i) = x_j$ for every morphism
+    /// $f: D_i \to D_j$ of the diagram, found by backtracking. Without morphisms this is the product; without objects, a one-element set.
+    /// </summary>
+    /// <param name="objects">The sets $D_i$, with distinct ids.</param>
+    /// <param name="morphisms">Functions between these sets.</param>
+    /// <exception cref="ArgumentException">A set is not enumerated, or a morphism does not join two of the objects.</exception>
+    public static Limit<SetObject, SetMorphism> Limit(IReadOnlyList<SetObject> objects, params IReadOnlyList<SetMorphism> morphisms)
+    {
+        ArgumentNullException.ThrowIfNull(objects);
+        ArgumentNullException.ThrowIfNull(morphisms);
+        int IndexOf(SetObject o)
+        {
+            for (int i = 0; i < objects.Count; i++)
+            {
+                if (objects[i].Id == o.Id)
+                {
+                    return i;
+                }
+            }
+            throw new ArgumentException($"{o.Name} is not an object of the diagram.", nameof(morphisms));
+        }
+
+        var elements = objects.Select(ElementsOf).ToArray();
+        var arrows = morphisms.Select(m => (Map: m, From: IndexOf(m.Source), To: IndexOf(m.Target))).ToList();
+        var families = new List<CompatibleFamily>();
+        var current = new object[objects.Count];
+        void Extend(int k)
+        {
+            if (k == current.Length)
+            {
+                families.Add(new CompatibleFamily(current));
+                return;
+            }
+            foreach (var x in elements[k])
+            {
+                current[k] = x;
+                // every morphism is checked as soon as both of its ends are chosen
+                if (arrows.All(a => Math.Max(a.From, a.To) != k || Equals(a.Map.Apply(current[a.From]), current[a.To])))
+                {
+                    Extend(k + 1);
+                }
+            }
+        }
+        Extend(0);
+
+        var limit = SetObject.Finite("lim", "limit", families);
+        var projections = objects.Select((o, i) => new SetMorphism($"p{i + 1}", limit, o, v => ((CompatibleFamily)v)[i]));
+        return new Limit<SetObject, SetMorphism>(limit, projections, (x, cone) =>
+            new SetMorphism("u", x, limit, v => new CompatibleFamily([.. cone.Select(h => h.Function(v))])));
+    }
+
+    private static IReadOnlyList<object> ElementsOf(SetObject set)
+        => set.Elements ?? throw new ArgumentException($"{set.Name} is not a finite set with listed elements.", nameof(set));
 }
