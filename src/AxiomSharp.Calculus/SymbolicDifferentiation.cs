@@ -146,12 +146,10 @@ public static class SymbolicDifferentiation
                 return Zero;
             case VariableExpression v:
                 return v.Name == x ? One : Zero;
-            case AddExpression or SubtractExpression:
-                return Sum((BinaryExpression)expr, x);
+            case AddExpression or SubtractExpression or MultiplyExpression:
+                return Spine((BinaryExpression)expr, x);
             case NegateExpression neg:
                 return -D(neg.Operand, x);
-            case MultiplyExpression mul:
-                return Product(mul, x);
             case DivideExpression div:
                 return Quotient(div, x);
             case PowerExpression pow:
@@ -198,12 +196,12 @@ public static class SymbolicDifferentiation
         }
     }
 
-    // Sum and difference rule along the left spine in a loop, innermost first (long sums must not recurse per term).
-    private static Expression Sum(BinaryExpression expr, string x)
+    // Sum, difference and product rule along the left spine in a loop, innermost first (long chains must not recurse per operand).
+    private static Expression Spine(BinaryExpression expr, string x)
     {
         var spine = new Stack<BinaryExpression>();
         Expression node = expr;
-        while (node is AddExpression or SubtractExpression && node.DependsOn(x))
+        while (node is AddExpression or SubtractExpression or MultiplyExpression && node.DependsOn(x))
         {
             spine.Push((BinaryExpression)node);
             node = ((BinaryExpression)node).Left;
@@ -212,6 +210,12 @@ public static class SymbolicDifferentiation
         var result = D(node, x);
         while (spine.TryPop(out var parent))
         {
+            if (parent is MultiplyExpression product)
+            {
+                result = Product(product, result, x);
+                continue;
+            }
+
             bool add = parent is AddExpression;
             result = add ? result + D(parent.Right, x) : result - D(parent.Right, x);
             Record(add ? "Sum rule" : "Difference rule", parent, result, x, "sum rule");
@@ -220,7 +224,8 @@ public static class SymbolicDifferentiation
         return result;
     }
 
-    private static Expression Product(MultiplyExpression m, string x)
+    // df is the derivative of the left factor (zero if that factor does not depend on x).
+    private static Expression Product(MultiplyExpression m, Expression df, string x)
     {
         var f = m.Left;
         var g = m.Right;
@@ -232,11 +237,11 @@ public static class SymbolicDifferentiation
         }
         if (!g.DependsOn(x))
         {
-            var r = D(f, x) * g;
+            var r = df * g;
             Record("Constant factor rule", m, r, x, "constant factor rule");
             return r;
         }
-        var result = D(f, x) * g + f * D(g, x);
+        var result = df * g + f * D(g, x);
         Record("Product rule (fg)' = f'g + fg'", m, result, x, "product rule");
         return result;
     }

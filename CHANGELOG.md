@@ -9,6 +9,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- `AxiomSharp.Core`, `.Calculus`: long products (`Differentiate`, `Tidy`) and deeply nested functions (`Simplify`, LaTeX and Typst
+  output) no longer overflow a 1 MB thread stack; `Expression.Parse` throws a `FormatException` for text nested more than 400 levels deep
+  instead of crashing.
 - `AxiomSharp.Calculus`: the steps of `ResidueCalculus.RealIntegral` no longer repeat gcd and factorisation blocks, and the list of poles is
   typeset as `$...$`.
 

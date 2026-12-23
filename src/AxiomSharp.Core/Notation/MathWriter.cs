@@ -36,13 +36,31 @@ public static class MathWriter
         }
     }
 
+    // Runs a writer that yields one writer per nested node, on an explicit stack: deeply nested formulas do not recurse.
+    private static void Run(IEnumerator<object> writer)
+    {
+        var pending = new Stack<IEnumerator<object>>();
+        pending.Push(writer);
+        while (pending.TryPeek(out var current))
+        {
+            if (current.MoveNext())
+            {
+                pending.Push((IEnumerator<object>)current.Current);
+            }
+            else
+            {
+                pending.Pop().Dispose();
+            }
+        }
+    }
+
     #region LaTeX
 
     /// <summary>LaTeX for <paramref name="node"/>.</summary>
     public static string Latex(MathNode node)
     {
         var sb = new StringBuilder();
-        WriteLatex(sb, node);
+        Run(WriteLatex(sb, node));
         return sb.ToString();
     }
 
@@ -73,7 +91,7 @@ public static class MathWriter
         return i >= 0 && sb[i] == '\\' && (i == 0 || sb[i - 1] != '\\');
     }
 
-    private static void WriteLatex(StringBuilder sb, MathNode node)
+    private static IEnumerator<object> WriteLatex(StringBuilder sb, MathNode node)
     {
         switch (node)
         {
@@ -93,29 +111,29 @@ public static class MathWriter
                 break;
             case MathText t: AppendLatex(sb, $"\\text{{{EscapeLatexText(t.Text)}}}"); break;
             case MathSpace s: AppendLatex(sb, LatexSpace(s.Em)); break;
-            case MathRow r: foreach (var c in Flatten(r)) { WriteLatex(sb, c); } break;
+            case MathRow r: foreach (var c in Flatten(r)) { yield return WriteLatex(sb, c); } break;
             case MathFraction fr:
                 sb.Append(fr.Small ? "\\tfrac{" : "\\frac{");
-                WriteLatex(sb, fr.Numerator);
+                yield return WriteLatex(sb, fr.Numerator);
                 sb.Append("}{");
-                WriteLatex(sb, fr.Denominator);
+                yield return WriteLatex(sb, fr.Denominator);
                 sb.Append('}');
                 break;
             case MathScripts sc:
-                WriteLatex(sb, sc.Base);
-                if (sc.Subscript is { } sub) { sb.Append("_{"); WriteLatex(sb, sub); sb.Append('}'); }
-                if (sc.Superscript is { } sup) { sb.Append("^{"); WriteLatex(sb, sup); sb.Append('}'); }
+                yield return WriteLatex(sb, sc.Base);
+                if (sc.Subscript is { } sub) { sb.Append("_{"); yield return WriteLatex(sb, sub); sb.Append('}'); }
+                if (sc.Superscript is { } sup) { sb.Append("^{"); yield return WriteLatex(sb, sup); sb.Append('}'); }
                 break;
             case MathRadical rad:
                 AppendLatex(sb, "\\sqrt");
-                if (rad.Index is { } idx) { sb.Append('['); WriteLatex(sb, idx); sb.Append(']'); }
+                if (rad.Index is { } idx) { sb.Append('['); yield return WriteLatex(sb, idx); sb.Append(']'); }
                 sb.Append('{');
-                WriteLatex(sb, rad.Radicand);
+                yield return WriteLatex(sb, rad.Radicand);
                 sb.Append('}');
                 break;
             case MathFenced fe when fe.Stretchy:
                 AppendLatex(sb, "\\left" + MathSymbols.LatexDelimiter(fe.Open));
-                WriteLatex(sb, fe.Body);
+                yield return WriteLatex(sb, fe.Body);
                 AppendLatex(sb, "\\right" + MathSymbols.LatexDelimiter(fe.Close));
                 break;
             case MathFenced fe:
@@ -123,7 +141,7 @@ public static class MathWriter
                     string open = fe.Open.Length == 0 ? "" : MathSymbols.LatexDelimiter(fe.Open);
                     string close = fe.Close.Length == 0 ? "" : MathSymbols.LatexDelimiter(fe.Close);
                     AppendLatex(sb, open.StartsWith('\\') && char.IsAsciiLetter(open[^1]) ? open + " " : open);
-                    WriteLatex(sb, fe.Body);
+                    yield return WriteLatex(sb, fe.Body);
                     AppendLatex(sb, close.StartsWith('\\') && char.IsAsciiLetter(close[^1]) ? " " + close : close);
                     break;
                 }
@@ -138,12 +156,12 @@ public static class MathWriter
                     '→' => "\\vec{",
                     _ => "\\overline{",
                 });
-                WriteLatex(sb, a.Base);
+                yield return WriteLatex(sb, a.Base);
                 sb.Append('}');
                 break;
             case MathStyled st:
                 AppendLatex(sb, LatexStyle(st.Variant) + "{");
-                WriteLatex(sb, st.Body);
+                yield return WriteLatex(sb, st.Body);
                 sb.Append('}');
                 break;
             case MathTable tb:
@@ -180,7 +198,7 @@ public static class MathWriter
                                 sb.Append(" & ");
                             }
 
-                            WriteLatex(sb, tb.Rows[i][j]);
+                            yield return WriteLatex(sb, tb.Rows[i][j]);
                         }
                     }
                     sb.Append("\\end{").Append(env).Append('}');
@@ -193,9 +211,9 @@ public static class MathWriter
                 }
             case MathBinomial b:
                 AppendLatex(sb, "\\binom{");
-                WriteLatex(sb, b.Top);
+                yield return WriteLatex(sb, b.Top);
                 sb.Append("}{");
-                WriteLatex(sb, b.Bottom);
+                yield return WriteLatex(sb, b.Bottom);
                 sb.Append('}');
                 break;
             case MathRaw raw:
@@ -205,7 +223,7 @@ public static class MathWriter
                 }
                 else
                 {
-                    WriteLatex(sb, raw.Fallback);
+                    yield return WriteLatex(sb, raw.Fallback);
                 }
 
                 break;
@@ -266,7 +284,7 @@ public static class MathWriter
     public static string Typst(MathNode node)
     {
         var parts = new List<string>();
-        WriteTypst(parts, node, inArgument: false);
+        Run(WriteTypst(parts, node, inArgument: false));
         return Join(parts);
     }
 
@@ -307,14 +325,14 @@ public static class MathWriter
     private static string TypstOf(MathNode node, bool inArgument)
     {
         var parts = new List<string>();
-        WriteTypst(parts, node, inArgument);
+        Run(WriteTypst(parts, node, inArgument));
         return Join(parts);
     }
 
     // Separators inside function arguments (frac(a, b), mat(...)) must not split the argument.
     private static string ArgumentOf(MathNode node) => TypstOf(node, inArgument: true);
 
-    private static void WriteTypst(List<string> o, MathNode node, bool inArgument)
+    private static IEnumerator<object> WriteTypst(List<string> o, MathNode node, bool inArgument)
     {
         switch (node)
         {
@@ -334,7 +352,7 @@ public static class MathWriter
                 break;
             case MathText t: o.Add(TypstString(t.Text)); break;
             case MathSpace s: o.Add(TypstSpace(s.Em)); break;
-            case MathRow r: foreach (var c in Flatten(r)) { WriteTypst(o, c, inArgument); } break;
+            case MathRow r: foreach (var c in Flatten(r)) { yield return WriteTypst(o, c, inArgument); } break;
             case MathFraction fr:
                 {
                     string f = $"frac({ArgumentOf(fr.Numerator)}, {ArgumentOf(fr.Denominator)})";
@@ -343,32 +361,49 @@ public static class MathWriter
                 }
             case MathScripts sc:
                 {
-                    string b = TypstOf(sc.Base, inArgument);
+                    var baseParts = new List<string>();
+                    yield return WriteTypst(baseParts, sc.Base, inArgument);
+                    string b = Join(baseParts);
+                    var scripts = new string?[2];
+                    var nodes = new[] { sc.Subscript, sc.Superscript };
                     if (!IsTypstAtom(b, sc.Base))
                     {
-                        var args = new List<string> { ArgumentOf(sc.Base) };
-                        if (sc.Subscript is { } s1)
+                        var parts = new List<string>();
+                        yield return WriteTypst(parts, sc.Base, inArgument: true);
+                        var args = new List<string> { Join(parts) };
+                        for (int i = 0; i < 2; i++)
                         {
-                            args.Add("b: " + ArgumentOf(s1));
-                        }
-
-                        if (sc.Superscript is { } s2)
-                        {
-                            args.Add("t: " + ArgumentOf(s2));
+                            if (nodes[i] is { } part)
+                            {
+                                var written = new List<string>();
+                                yield return WriteTypst(written, part, inArgument: true);
+                                args.Add((i == 0 ? "b: " : "t: ") + Join(written));
+                            }
                         }
 
                         o.Add($"attach({string.Join(", ", args)})");
                         break;
                     }
-                    var text = new StringBuilder(b);
-                    if (sc.Subscript is { } sub)
+
+                    for (int i = 0; i < 2; i++)
                     {
-                        text.Append('_').Append(TypstScript(sub));
+                        if (nodes[i] is { } part)
+                        {
+                            var written = new List<string>();
+                            yield return WriteTypst(written, part, inArgument: false);
+                            scripts[i] = TypstScript(part, Join(written));
+                        }
                     }
 
-                    if (sc.Superscript is { } sup)
+                    var text = new StringBuilder(b);
+                    if (scripts[0] is { } sub)
                     {
-                        text.Append('^').Append(TypstScript(sup));
+                        text.Append('_').Append(sub);
+                    }
+
+                    if (scripts[1] is { } sup)
+                    {
+                        text.Append('^').Append(sup);
                     }
 
                     o.Add(text.ToString());
@@ -378,8 +413,25 @@ public static class MathWriter
                 o.Add(rad.Index is { } idx ? $"root({ArgumentOf(idx)}, {ArgumentOf(rad.Radicand)})" : $"sqrt({ArgumentOf(rad.Radicand)})");
                 break;
             case MathFenced fe:
-                o.Add(TypstFenced(fe));
-                break;
+                {
+                    // Each form of the body is only written when needed: writing both doubles the work at every nesting level.
+                    if ((fe.Open, fe.Close) is ("(", ")") or ("[", "]"))
+                    {
+                        var written = new List<string>();
+                        yield return WriteTypst(written, fe.Body, inArgument: false);
+                        string plain = Join(written);
+                        if (IsBalanced(plain))
+                        {
+                            o.Add($"{fe.Open}{plain}{fe.Close}");
+                            break;
+                        }
+                    }
+
+                    var parts = new List<string>();
+                    yield return WriteTypst(parts, fe.Body, inArgument: true);
+                    o.Add(TypstFenced(fe, Join(parts)));
+                    break;
+                }
             case MathAccent a:
                 {
                     string fn = a.Mark switch
@@ -405,7 +457,7 @@ public static class MathWriter
                 }
                 else
                 {
-                    WriteTypst(o, raw.Fallback, inArgument);
+                    yield return WriteTypst(o, raw.Fallback, inArgument);
                 }
 
                 break;
@@ -491,9 +543,8 @@ public static class MathWriter
     }
 
     // Typst removes one pair of parentheses around a script, so a fenced script keeps its own inside them.
-    private static string TypstScript(MathNode n)
+    private static string TypstScript(MathNode n, string s)
     {
-        string s = TypstOf(n, inArgument: false);
         return n is not MathFenced && IsTypstAtom(s, n) ? s : "(" + s + ")";
     }
 
@@ -545,19 +596,8 @@ public static class MathWriter
         _ => TypstSymbol(text),
     };
 
-    private static string TypstFenced(MathFenced fe)
+    private static string TypstFenced(MathFenced fe, string body)
     {
-        // Each form of the body is only written when needed: writing both doubles the work at every nesting level.
-        if ((fe.Open, fe.Close) is ("(", ")") or ("[", "]"))
-        {
-            string plain = TypstOf(fe.Body, inArgument: false);
-            if (IsBalanced(plain))
-            {
-                return $"{fe.Open}{plain}{fe.Close}";
-            }
-        }
-
-        string body = ArgumentOf(fe.Body);
         return (fe.Open, fe.Close) switch
         {
             ("|", "|") => $"abs({body})",

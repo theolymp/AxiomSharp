@@ -23,7 +23,7 @@ public abstract partial record Expression
     /// The symbols <c>π</c>, <c>√</c>, <c>·</c>, <c>×</c>, <c>−</c>, <c>²</c> and <c>³</c> are understood too.</para>
     /// </remarks>
     /// <param name="text">The text.</param>
-    /// <exception cref="FormatException">The text is no expression; the message names the position.</exception>
+    /// <exception cref="FormatException">The text is no expression, or it is nested more than 400 levels deep; the message names the position.</exception>
     public static Expression Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -52,6 +52,11 @@ public abstract partial record Expression
 
     private sealed class TextParser
     {
+        // Nesting of parentheses, functions, signs and exponents; deeper text would overflow a 1 MB thread stack.
+        private const int MaxDepth = 400;
+
+        private int _depth;
+
         private enum Kind { Number, Name, Function, Op, End }
 
         private readonly record struct Token(Kind Kind, string Text, int Position, Rational Value = default);
@@ -151,17 +156,29 @@ public abstract partial record Expression
             }
         }
 
+        private Expression Nested(Func<bool, Expression> parse, bool stopAtFunction)
+        {
+            if (++_depth > MaxDepth)
+            {
+                throw Error($"The expression is nested more than {MaxDepth} levels deep.", Peek);
+            }
+
+            var e = parse(stopAtFunction);
+            _depth--;
+            return e;
+        }
+
         private Expression Unary(bool stopAtFunction)
         {
             if (IsOp("-"))
             {
                 _next++;
-                return -Unary(stopAtFunction);
+                return -Nested(Unary, stopAtFunction);
             }
             if (IsOp("+"))
             {
                 _next++;
-                return Unary(stopAtFunction);
+                return Nested(Unary, stopAtFunction);
             }
             return Power(stopAtFunction);
         }
@@ -175,7 +192,7 @@ public abstract partial record Expression
             }
 
             _next++;
-            var exponent = Unary(stopAtFunction: true);
+            var exponent = Nested(Unary, stopAtFunction: true);
             return b is FunctionExpression { FunctionName: "e" } ? Exp(exponent) : Pow(b, exponent);
         }
 
@@ -191,12 +208,12 @@ public abstract partial record Expression
                 case Kind.Name:
                     return t.Text switch { "pi" => Pi, "e" => E, _ => Variable(t.Text) };
                 case Kind.Function:
-                    return Apply(t);
+                    return Nested(_ => Apply(t), false);
                 case Kind.Op when t.Text == "(":
                     {
                         var outer = _inBars;
                         _inBars = false;
-                        var e = Sum();
+                        var e = Nested(_ => Sum(), false);
                         _inBars = outer;
                         Expect(")");
                         return e;
@@ -204,13 +221,13 @@ public abstract partial record Expression
                 case Kind.Op when t.Text == "|" && !_inBars:
                     {
                         _inBars = true;
-                        var e = Sum();
+                        var e = Nested(_ => Sum(), false);
                         _inBars = false;
                         Expect("|");
                         return Abs(e);
                     }
                 case Kind.Op when t.Text == "√":
-                    return Sqrt(Power(stopAtFunction: true));
+                    return Sqrt(Nested(Power, stopAtFunction: true));
                 default:
                     throw Error(t.Kind == Kind.End ? "The expression ends too early." : $"Unexpected '{t.Text}'.", t);
             }
@@ -228,7 +245,7 @@ public abstract partial record Expression
             if (IsOp("^"))
             {
                 _next++;
-                power = Unary(stopAtFunction: true);
+                power = Nested(Unary, stopAtFunction: true);
             }
             Expression argument;
             if (IsOp("("))

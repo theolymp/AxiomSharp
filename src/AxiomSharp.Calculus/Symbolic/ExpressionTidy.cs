@@ -72,25 +72,33 @@ public static class ExpressionTidy
 
     private static Expression C(Rational v) => Expression.Constant(v);
 
-    private static bool IsSum(Expression e) => e.GetType() == typeof(AddExpression) || e.GetType() == typeof(SubtractExpression);
+    private static bool IsChain(Expression e) => e.GetType() == typeof(AddExpression) || e.GetType() == typeof(SubtractExpression)
+        || e.GetType() == typeof(MultiplyExpression) || e.GetType() == typeof(DivideExpression);
 
-    // The left spine of a sum is tidied in a loop, so long sums do not recurse once per term.
-    private static Expression CleanSum(Expression e)
+    // The left spine of +, -, * and / is tidied in a loop, so long chains do not recurse once per operand.
+    private static Expression CleanChain(Expression e)
     {
         var spine = new Stack<BinaryExpression>();
-        while (IsSum(e))
+        while (IsChain(e))
         {
             spine.Push((BinaryExpression)e);
             e = ((BinaryExpression)e).Left;
         }
 
-        var sum = Clean(e);
+        var result = Clean(e);
         while (spine.TryPop(out var node))
         {
-            sum = node is AddExpression ? Add(sum, Clean(node.Right)) : Sub(sum, Clean(node.Right));
+            var right = Clean(node.Right);
+            result = node switch
+            {
+                AddExpression => Add(result, right),
+                SubtractExpression => Sub(result, right),
+                MultiplyExpression => Mul(result, right),
+                _ => Div(result, right),
+            };
         }
 
-        return sum;
+        return result;
     }
 
     private static Expression Clean(Expression e)
@@ -100,14 +108,8 @@ public static class ExpressionTidy
             case ConstantExpression or VariableExpression:
                 return e;
 
-            case AddExpression or SubtractExpression when IsSum(e):
-                return CleanSum(e);
-
-            case MultiplyExpression m when m.GetType() == typeof(MultiplyExpression):
-                return Mul(Clean(m.Left), Clean(m.Right));
-
-            case DivideExpression d when d.GetType() == typeof(DivideExpression):
-                return Div(Clean(d.Left), Clean(d.Right));
+            case BinaryExpression when IsChain(e):
+                return CleanChain(e);
 
             case PowerExpression p when p.GetType() == typeof(PowerExpression):
                 return Pow(Clean(p.Base), Clean(p.Exponent));

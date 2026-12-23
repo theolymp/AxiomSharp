@@ -116,7 +116,7 @@ public static class LatexFormatter
                 return v.Symbol.ToMathNode(SymbolNaming.IndexOf(v.Symbol));
 
             case AddExpression or SubtractExpression or MultiplyExpression:
-                return BuildChain((BinaryExpression)e);
+                return BuildChain(e);
 
             case DivideExpression d:
                 return new MathFraction(Build(d.Left), Build(d.Right));
@@ -167,7 +167,7 @@ public static class LatexFormatter
                 }
 
             case FunctionExpression f when f.GetType() == typeof(FunctionExpression):
-                return BuildFunction(f.FunctionName, f.Argument);
+                return BuildChain(f);
 
             default:
                 var children = e.GetChildren();
@@ -190,15 +190,27 @@ public static class LatexFormatter
         }
     }
 
-    // Sums and products are left-deep: their left spine is built bottom-up in a loop, not by recursion.
-    private static MathNode BuildChain(BinaryExpression root)
+    // Sums and products are left-deep and functions may be deeply nested: this spine is built bottom-up in a loop.
+    private static MathNode BuildChain(Expression root)
     {
-        var spine = new Stack<BinaryExpression>();
+        var spine = new Stack<Expression>();
         Expression node = root;
-        while (node is AddExpression or SubtractExpression or MultiplyExpression)
+        while (true)
         {
-            spine.Push((BinaryExpression)node);
-            node = ((BinaryExpression)node).Left;
+            if (node is AddExpression or SubtractExpression or MultiplyExpression)
+            {
+                spine.Push(node);
+                node = ((BinaryExpression)node).Left;
+            }
+            else if (node.GetType() == typeof(FunctionExpression))
+            {
+                spine.Push(node);
+                node = ((FunctionExpression)node).Argument;
+            }
+            else
+            {
+                break;
+            }
         }
 
         var result = Build(node);
@@ -208,7 +220,8 @@ public static class LatexFormatter
             {
                 AddExpression a => BuildAdd(a, result),
                 SubtractExpression s => BuildSubtract(s, result),
-                _ => BuildMultiply((MultiplyExpression)parent, result),
+                MultiplyExpression m => BuildMultiply(m, result),
+                _ => BuildFunction((FunctionExpression)parent, result),
             };
         }
 
@@ -259,29 +272,31 @@ public static class LatexFormatter
                           || (Precedence(m.Right) == 2 && (m.Right is not MultiplyExpression mr || Leftmost(mr) is ConstantExpression))));
     }
 
-    private static MathNode BuildFunction(string name, Expression argument)
+    private static MathNode BuildFunction(FunctionExpression function, MathNode body)
     {
+        var name = function.FunctionName;
+        var argument = function.Argument;
         switch (name.ToLowerInvariant())
         {
-            case "sqrt": return new MathRadical(Build(argument));
-            case "cbrt": return new MathRadical(Build(argument), new MathNumber("3"));
-            case "abs": return new MathFenced("|", Build(argument), "|");
-            case "floor": return new MathFenced("⌊", Build(argument), "⌋", Stretchy: false);
-            case "ceil" or "ceiling": return new MathFenced("⌈", Build(argument), "⌉", Stretchy: false);
+            case "sqrt": return new MathRadical(body);
+            case "cbrt": return new MathRadical(body, new MathNumber("3"));
+            case "abs": return new MathFenced("|", body, "|");
+            case "floor": return new MathFenced("⌊", body, "⌋", Stretchy: false);
+            case "ceil" or "ceiling": return new MathFenced("⌈", body, "⌉", Stretchy: false);
             case "pi": return new MathIdentifier("π");
             case "e": return new MathIdentifier("e");
             case "exp" when argument is ConstantExpression { Value.IsOne: true }: return new MathIdentifier("e");
-            case "exp": return new MathScripts(new MathIdentifier("e"), null, Build(argument));
-            case "heaviside" or "step": return MathNode.Row(new MathIdentifier("u"), Paren(Build(argument)));
-            case "delta": return MathNode.Row(new MathIdentifier("δ"), Paren(Build(argument)));
-            case "elliptick" or "elliptice" or "ellipticf" or "ellipticpi": return MathNode.Row(FunctionName(name), Paren(Build(argument)));
-            case "kronecker": return MathNode.Row(new MathIdentifier("δ"), new MathFenced("[", Build(argument), "]"));
+            case "exp": return new MathScripts(new MathIdentifier("e"), null, body);
+            case "heaviside" or "step": return MathNode.Row(new MathIdentifier("u"), Paren(body));
+            case "delta": return MathNode.Row(new MathIdentifier("δ"), Paren(body));
+            case "elliptick" or "elliptice" or "ellipticf" or "ellipticpi": return MathNode.Row(FunctionName(name), Paren(body));
+            case "kronecker": return MathNode.Row(new MathIdentifier("δ"), new MathFenced("[", body, "]"));
         }
 
         bool simpleArgument = argument is VariableExpression or ConstantExpression { Value.IsInteger: true, Value.IsNegative: false };
         return simpleArgument
-            ? MathNode.Row(FunctionName(name), Apply, Build(argument))
-            : MathNode.Row(FunctionName(name), Paren(Build(argument)));
+            ? MathNode.Row(FunctionName(name), Apply, body)
+            : MathNode.Row(FunctionName(name), Paren(body));
     }
 
     private static MathNode FunctionName(string name)

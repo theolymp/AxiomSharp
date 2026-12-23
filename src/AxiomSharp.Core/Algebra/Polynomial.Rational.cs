@@ -45,8 +45,7 @@ public static partial class Polynomial
         {
             case ConstantExpression c: return Of(c.Value);
             case VariableExpression v: return v.Name == x ? X : null;
-            case AddExpression or SubtractExpression: return FromSum(e, x);
-            case MultiplyExpression m: return From(m.Left, x) is { } l3 && From(m.Right, x) is { } r3 ? l3 * r3 : null;
+            case AddExpression or SubtractExpression or MultiplyExpression: return FromChain(e, x);
             case NegateExpression n: return From(n.Operand, x) is { } o ? -o : null;
             case DivideExpression d:
                 if (From(d.Right, x) is { Degree: 0 } den && From(d.Left, x) is { } num)
@@ -67,23 +66,25 @@ public static partial class Polynomial
         }
     }
 
-    // The left spine of a sum is added up in a loop, so long sums do not recurse once per term.
-    private static Polynomial<Rational>? FromSum(Expression e, string x)
+    // The left spine of sums and products is combined in a loop, so long chains do not recurse once per operand.
+    private static Polynomial<Rational>? FromChain(Expression e, string x)
     {
         var spine = new Stack<BinaryExpression>();
-        while (e is AddExpression or SubtractExpression)
+        while (e is AddExpression or SubtractExpression or MultiplyExpression)
         {
             spine.Push((BinaryExpression)e);
             e = ((BinaryExpression)e).Left;
         }
 
-        var sum = From(e, x);
-        while (sum is not null && spine.TryPop(out var node))
+        var result = From(e, x);
+        while (result is not null && spine.TryPop(out var node))
         {
-            sum = From(node.Right, x) is { } right ? node is AddExpression ? sum + right : sum - right : null;
+            result = From(node.Right, x) is { } right
+                ? node switch { AddExpression => result + right, SubtractExpression => result - right, _ => result * right }
+                : null;
         }
 
-        return sum;
+        return result;
     }
 
     /// <summary>Number of distinct real roots in $(a, b]$ (Sturm's theorem; <paramref name="a"/> must not be a root).</summary>
