@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.11] - 2026-12-23
+
 ### Fixed
 
 - `AxiomSharp.Core`, `.Calculus`: long products (`Differentiate`, `Tidy`) and deeply nested functions (`Simplify`, LaTeX and Typst
@@ -264,7 +266,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.10...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.11...HEAD
+[0.1.0-alpha.11]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
 [0.1.0-alpha.10]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
 [0.1.0-alpha.9]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
 [0.1.0-alpha.8]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
