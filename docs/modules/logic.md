@@ -424,8 +424,9 @@ and an expansion with more than 200000 products switches to the same search.
 
 * `KarnaughMap` supports $1$ to $6$ variables (pinned by `ConstantsAndErrors`); `ToLatex` marks the
   groups by letters, outlines are drawn by `ToSvg` only.
-* For more than $62$ candidate implicants (or a Petrick product above 200000 terms) `QuineMcCluskey` finds one minimal cover by branch and bound (not all ties: `MinimalCovers`
-  then contains only this one); only if the search exceeds two million nodes does it keep a greedy cover that need not be minimal.
+* For more than $62$ candidate implicants (or a Petrick product above 200000 terms) `QuineMcCluskey` finds a minimal cover by branch and bound
+  and lists every cover of the same cost in `MinimalCovers`; only if the first search exceeds two million nodes does it keep a greedy
+  cover that need not be minimal, and only if the second search exceeds the budget does `MinimalCovers` contain just the optimum.
 * Otherwise only the inherent limits stated above (exponential truth tables, semi-decidability of first-order validity).
 
 ## See also

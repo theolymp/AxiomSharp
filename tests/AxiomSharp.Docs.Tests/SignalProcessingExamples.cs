@@ -110,6 +110,18 @@ public class SignalProcessingExamples
     }
 
     [Fact]
+    public void EllipticFilterExample()
+    {
+        #region Elliptic
+        var ell = EllipticFilter.LowPassAt(0.5, 40, 0.1, 0.15); // 0.5 dB ripple, 40 dB stopband, edges 0.1 and 0.15 cycles per sample
+        #endregion
+
+        Assert.True(ell.IsStable);
+        Assert.Equal(Math.Pow(10, -0.5 / 20), ell.ResponseAt(2 * Math.PI * 0.1).Magnitude, 8);
+        Assert.True(ell.ResponseAt(2 * Math.PI * 0.15).Magnitude <= 0.01 + 1e-9);
+    }
+
+    [Fact]
     public void ChebyshevMultirateSpectrumWaveletsAdaptive()
     {
         #region Chebyshev
@@ -120,6 +132,14 @@ public class SignalProcessingExamples
         Assert.True(lp.IsStable && hp.IsStable);
         Assert.Equal(Math.Pow(10, -1 / 20.0), lp.ResponseAt(2 * Math.PI * 0.1).Magnitude, 9);
         Assert.Equal(0.01, hp.ResponseAt(2 * Math.PI * 0.2).Magnitude, 9);
+
+        #region ChebyshevIIBand
+        var band = ChebyshevII.BandPassAt(2, 40, 0.1, 0.2); // 40 dB stopband attenuation, stopband edges 0.1 and 0.2 cycles per sample
+        #endregion
+
+        Assert.True(band.IsStable && band.Denominator.Degree == 4);
+        Assert.Equal(0.01, band.ResponseAt(2 * Math.PI * 0.1).Magnitude, 8);
+        Assert.Equal(0.01, band.ResponseAt(2 * Math.PI * 0.2).Magnitude, 8);
 
         #region Multirate
         var down = Multirate.Downsample(Sequence.Of(1, 2, 3, 4, 5, 6), 2);      // (1, 3, 5)

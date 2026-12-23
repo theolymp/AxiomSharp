@@ -45,8 +45,10 @@ public sealed record MinimizationResult(
     BooleanExpression Expression)
 {
     /// <summary>
-    /// All covers of minimal cost (equally many terms and literals), <see cref="Cover"/> first. For more than 62 candidate implicants a
-    /// branch and bound search finds one minimal cover (greedy if it exceeds its budget); it then contains only <see cref="Cover"/>.
+    /// All covers of minimal cost (equally many terms and literals), <see cref="Cover"/> first. Large instances (more than 62 candidate
+    /// implicants, or a Petrick product above 200000 terms) are covered by an exact branch and bound search that lists every tie; if
+    /// its second pass exceeds the node budget, only <see cref="Cover"/> is listed, and if the first pass exceeds it, <see cref="Cover"/>
+    /// is a greedy cover that need not be minimal.
     /// </summary>
     public IReadOnlyList<IReadOnlyList<Implicant>> MinimalCovers { get; init; } = [Cover];
 
@@ -246,43 +248,41 @@ public static class QuineMcCluskey
         var remainingSet = remaining.ToHashSet();
         var candidates = primes.Where(p => !essential.Contains(p) && remainingSet.Overlaps(sets[p])).ToList();
 
-        var chosen = new List<Implicant>();
-        if (remaining.Count > 0 && candidates.Count > 62)
-            chosen = BoundedCover(candidates, remaining, n, "More than 62 candidates");
-        else if (remaining.Count > 0)
-        {
-            bool tooBig = false;
-            // Petrick's method: product over minterms of (sum of covering primes), expanded with absorption.
-            // Each product term is a bit set over `candidates`.
-            var terms = new List<ulong> { 0UL };
-            foreach (var m in remaining)
-            {
-                var options = Enumerable.Range(0, candidates.Count).Where(i => sets[candidates[i]].Contains(m)).ToList();
-                var expanded = new HashSet<ulong>();
-                foreach (var t in terms)
-                    foreach (var o in options)
-                        expanded.Add(t | (1UL << o));
-                terms = Absorb(expanded);
-                if (terms.Count > 200_000) { tooBig = true; break; }
-            }
-            if (tooBig)
-                return (essential, [[.. essential, .. BoundedCover(candidates, remaining, n, "Petrick's product exceeds 200000 terms")]]);
+        if (remaining.Count == 0)
+            return (essential, [[.. essential]]);
+        if (candidates.Count > 62)
+            return (essential, WithEssential(essential, BoundedCover(candidates, remaining, n, "More than 62 candidates")));
 
-            // cheapest product terms: fewest implicants, then fewest literals; absorption keeps every irredundant cover, so all ties are here
-            List<Implicant> Pick(ulong t) => [.. candidates.Where((_, i) => (t >> i & 1) == 1)];
-            var cheapest = terms.GroupBy(t => (System.Numerics.BitOperations.PopCount(t), Pick(t).Sum(c => c.LiteralCount(n))))
-                .MinBy(g => g.Key)!.Order().Select(Pick).ToList();
-            chosen = cheapest[0];
-            if (Steps.IsRecording)
-                Steps.Add($"Petrick's method chooses {chosen.Count} further implicant(s): " + string.Join(", ", chosen.Select(c => c.ToPattern(n))), rule: "Petrick's method");
-            if (cheapest.Count > 1) Steps.Add($"{cheapest.Count} covers have the same minimal cost", rule: "Petrick's method");
-            return (essential, [.. cheapest.Select(c => (IReadOnlyList<Implicant>)[.. essential, .. c])]);
+        // Petrick's method: product over minterms of (sum of covering primes), expanded with absorption.
+        // Each product term is a bit set over `candidates`.
+        var terms = new List<ulong> { 0UL };
+        foreach (var m in remaining)
+        {
+            var options = Enumerable.Range(0, candidates.Count).Where(i => sets[candidates[i]].Contains(m)).ToList();
+            var expanded = new HashSet<ulong>();
+            foreach (var t in terms)
+                foreach (var o in options)
+                    expanded.Add(t | (1UL << o));
+            terms = Absorb(expanded);
+            if (terms.Count > 200_000)
+                return (essential, WithEssential(essential, BoundedCover(candidates, remaining, n, "Petrick's product exceeds 200000 terms")));
         }
 
-        return (essential, [[.. essential, .. chosen]]);
+        // cheapest product terms: fewest implicants, then fewest literals; absorption keeps every irredundant cover, so all ties are here
+        List<Implicant> Pick(ulong t) => [.. candidates.Where((_, i) => (t >> i & 1) == 1)];
+        var cheapest = terms.GroupBy(t => (System.Numerics.BitOperations.PopCount(t), Pick(t).Sum(c => c.LiteralCount(n))))
+            .MinBy(g => g.Key)!.Order().Select(Pick).ToList();
+        if (Steps.IsRecording)
+            Steps.Add($"Petrick's method chooses {cheapest[0].Count} further implicant(s): " + string.Join(", ", cheapest[0].Select(c => c.ToPattern(n))), rule: "Petrick's method");
+        if (Steps.IsRecording && cheapest.Count > 1)
+            Steps.Add($"{cheapest.Count} covers have the same minimal cost", rule: "Petrick's method");
+        return (essential, WithEssential(essential, cheapest));
     }
 
-    private static List<Implicant> BoundedCover(List<Implicant> candidates, List<int> remaining, int n, string reason)
+    private static IReadOnlyList<IReadOnlyList<Implicant>> WithEssential(List<Implicant> essential, List<List<Implicant>> chosen)
+        => [.. chosen.Select(c => (IReadOnlyList<Implicant>)[.. essential, .. c])];
+
+    private static List<List<Implicant>> BoundedCover(List<Implicant> candidates, List<int> remaining, int n, string reason)
     {
         // Petrick's product is not feasible: exact branch and bound on (implicant count, literal count); the greedy cover
         // seeds the bound and is returned only if the node budget runs out.
@@ -298,15 +298,21 @@ public static class QuineMcCluskey
         if (exact is null)
         {
             Steps.Add($"{reason}: node budget exceeded, greedy cover with {chosen.Count} further implicant(s)", rule: "greedy covering");
-            return chosen;
+            return [chosen];
         }
-        Steps.Add($"{reason}: branch and bound finds a minimal cover with {exact.Count} further implicant(s)", rule: "branch and bound covering");
+        Steps.Add($"{reason}: branch and bound finds a minimal cover with {exact[0].Count} further implicant(s)"
+            + (exact.Count > 1 ? $"; {exact.Count} covers of the same cost" : ""), rule: "branch and bound covering");
         return exact;
     }
 
-    /// <summary>Minimal cover of <paramref name="remaining"/> by (count, literals), or null when the node budget is exceeded.</summary>
-    private static List<Implicant>? BranchAndBoundCover(List<Implicant> candidates, List<int> remaining, int n, List<Implicant> seed)
+    /// <summary>
+    /// All covers of <paramref name="remaining"/> with minimal cost (implicant count, then literal count), the first one being the
+    /// optimum found by the first search; null when that search exceeds its node budget. The second search lists every cover of
+    /// the optimal cost; if it exceeds its budget only the optimum is returned.
+    /// </summary>
+    internal static List<List<Implicant>>? BranchAndBoundCover(List<Implicant> candidates, List<int> remaining, int n, List<Implicant> seed)
     {
+        const long NodeBudget = 2_000_000;
         int r = remaining.Count, k = candidates.Count;
         var index = new Dictionary<int, int>();
         for (int i = 0; i < r; i++) index[remaining[i]] = i;
@@ -326,16 +332,26 @@ public static class QuineMcCluskey
         var rowOrder = Enumerable.Range(0, r).OrderBy(i => byRow[i].Count).ToArray();
         List<int>? best = null;
         int bestCount = seed.Count + 1, bestLits = int.MaxValue;   // the greedy size is only a bound; it need not be optimal
+        var ties = new List<List<int>>();
+        var seen = new HashSet<string>();
+        bool enumerate = false;   // false: find the optimum; true: list all covers of the optimal cost
         long nodes = 0;
         bool aborted = false;
+
+        static string Key(List<int> set) => string.Join(',', set.Order());
 
         void Dfs(int uncovered, int used, int literals)
         {
             if (aborted) return;
-            if (++nodes > 2_000_000) { aborted = true; return; }
+            if (++nodes > NodeBudget) { aborted = true; return; }
             if (uncovered == 0)
             {
-                if (used < bestCount || (used == bestCount && literals < bestLits)) { best = [.. path]; bestCount = used; bestLits = literals; }
+                if (!enumerate)
+                {
+                    if (used < bestCount || (used == bestCount && literals < bestLits)) { best = [.. path]; bestCount = used; bestLits = literals; }
+                }
+                else if (used == bestCount && literals == bestLits && seen.Add(Key(path)))
+                    ties.Add([.. path]);
                 return;
             }
             // lower bound: rows whose candidate sets are pairwise disjoint each need their own implicant
@@ -351,7 +367,8 @@ public static class QuineMcCluskey
                 foreach (int c in byRow[i]) blocked[c] = true;
             }
             int lower = used + Math.Max(independent, (uncovered + maxSize - 1) / maxSize);
-            if (lower > bestCount || (lower == bestCount && literals >= bestLits)) return;
+            // a partial cover with more literals than the optimum cannot be a tie, one with equal literals still can
+            if (lower > bestCount || (lower == bestCount && (enumerate ? literals > bestLits : literals >= bestLits))) return;
             int row = -1, fewest = int.MaxValue;
             for (int i = 0; i < r; i++)
                 if (count[i] == 0 && byRow[i].Count < fewest) { fewest = byRow[i].Count; row = i; }
@@ -367,7 +384,17 @@ public static class QuineMcCluskey
         }
 
         Dfs(r, 0, 0);
-        return aborted || best is null ? null : [.. best.Select(c => candidates[c])];
+        if (aborted || best is null) return null;
+        var optimum = best!;
+        ties.Add([.. optimum]);
+        seen.Add(Key(optimum));
+
+        enumerate = true;
+        nodes = 0;
+        aborted = false;
+        Dfs(r, 0, 0);
+        if (aborted) return [[.. optimum.Select(c => candidates[c])]];
+        return [.. ties.Select(t => t.Select(c => candidates[c]).ToList())];
     }
 
     private static List<ulong> Absorb(HashSet<ulong> sets)

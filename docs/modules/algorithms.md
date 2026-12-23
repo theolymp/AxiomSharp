@@ -32,14 +32,20 @@ and random ones beyond, for every vector width.
 | Member | Result |
 |---|---|
 | `Sort(values)`, `SortDescending(values)` | sorted in place |
+| `Sort(values, comparer)`, `SortDescending(values, comparer)` | sorted in place by an `IComparer<T>` |
 | `Sort(keys, items)` | the items move along with their keys, equal keys keep their order |
 | `ArgSort(values)` | the stable permutation $p$ with $x_{p_0} \le x_{p_1} \le \dots$ |
 | `Smallest(values, k)`, `Largest(values, k)` | the $k$ best values in order, $O(n\log^2 k)$ comparisons; the input stays unchanged |
+| `ArgSort(values, comparer)`, `Smallest(values, k, comparer)`, `Largest(values, k, comparer)` | the same with a comparer, for any type |
 | `IsSupported<T>()` | whether the element type is supported |
 
-Supported are all integer types from 8 to 64 bits, `char`, `Half`, `float` and `double`, and `decimal` (scalar sort). Floating-point numbers follow the IEEE 754 total order: negative NaN
+Supported are all integer types from 8 to 64 bits, `Int128`, `UInt128`, `char`, `Half`, `float` and `double`, and `decimal` (scalar sort). Floating-point numbers follow the IEEE 754 total order: negative NaN
 (`double.NaN` in .NET), $-\infty$, negative numbers, $-0$, $+0$, positive numbers, $+\infty$, positive NaN. This agrees with `Array.Sort`, except that
 `Array.Sort` treats $-0$ and $+0$ as equal and puts every NaN first.
+
+Any other type, for example `Rational`, is sorted with a comparer: `NetworkSort.Sort(values, comparer)`, `SortDescending`, `ArgSort`, `Smallest` and `Largest` take an `IComparer<T>`
+(here `Comparer<Rational>.Default`). These run a scalar network, so they make $O(n\log^2 n)$ calls of the comparer and use no vector instructions. `ArgSort` with a comparer
+is stable; `Sort` with a comparer is not.
 
 ### Speed
 
@@ -136,6 +142,9 @@ same total order. With $n$ numbers whose range has $p$ bits:
 | `Learned` | the buckets follow a distribution function learned from a sample | $n$ for most distributions |
 | `Fractal` | compressed histogram: the bin replaces the leading $\log_2 n$ bits of a number | $n$, if at most $\log_2 n$ bits remain |
 
+`Radix` also sorts `Int128` and `UInt128`: a stable pass over the low 64 bits, then one over the high 64 bits. The other methods need a range of at most 64 bits.
+Types without digits, such as `Rational`, have no distribution sort; use the comparer overloads of `NetworkSort`.
+
 `Fractal` follows the idea of *FractalSort* (M. Dang'ana, [FractalSortCPU](https://arxiv.org/abs/2605.10390), 2026). The histogram is one level of a binary tree over
 the leading bits of the numbers. Because the bin already says what the leading bits are, only the remaining bits are stored, for `int` usually 16 instead of 32. That halves the
 memory traffic; the bins are sorted with `NetworkSort`, and the numbers are put together again. For 16-bit numbers nothing remains, and the histogram alone gives the
@@ -179,7 +188,9 @@ sorted*: every hundredth number is random.
 
 * The network is written for speed. It has no comparisons that branch on the values, but it is **not** certified for secrets in cryptography: the .NET
   runtime gives no guarantee of constant time. `ArgSort` and `Sort(keys, items)` read memory in an order that depends on the values.
-* `NetworkSort` and `DistributionSort` have no own comparison functions and no `Int128` or `Rational`; use `SortAlgorithm` for them. `NetworkSort` sorts `Half` through the network (as 16-bit keys) and `decimal` with the scalar sort (no vector speed-up).
+* `DistributionSort` has no comparer version: it needs digits. Its digit methods other than `Radix` do not take `Int128` or `UInt128`. `NetworkSort` runs `Int128` and `UInt128`
+  through two network passes over the 64-bit halves, and types without vector support (`Rational`, others) through the scalar network with comparer calls. `NetworkSort`
+  sorts `Half` through the network (as 16-bit keys) and `decimal` with the scalar sort (no vector speed-up).
 * `SortAlgorithm` works with one comparison at a time, not with vectors. Its algorithms are complete, but not tuned like the original libraries. `Quick`,
   `ThreeWayQuick` and `DualPivotQuick` are the plain algorithms and can take $n^2$ steps for unlucky input; `Intro` and `PatternDefeatingQuick` cannot.
 * `NetworkSort` runs on one thread. Lengths that are not a multiple of the block (up to 256 elements) are sorted in a rented buffer of about the same size.

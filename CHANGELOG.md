@@ -7,6 +7,28 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.7] - 2026-12-23
+
+### Changed
+
+- `AxiomSharp.Logic`: `QuineMcCluskey` lists every minimal cover in `MinimalCovers` also for more than 62 candidate implicants or a
+  Petrick product above 200000 terms (exact branch and bound, second pass for ties; the optimum stays first).
+
+### Added
+
+- `AxiomSharp.SignalProcessing`: `EllipticFilter` (Cauer) low-pass and high-pass filters, `LowPassAt` and `HighPassAt` with passband ripple, stopband attenuation and two edges, plus `Order` and `MaxOrder` 8; equiripple in both bands, poles and zeros from the Jacobi functions with the nome series.
+- `AxiomSharp.Control`: `DiscreteTransferFunction.Delay(d)` adds a pure delay of $d$ sampling periods, $z^{-d}H(z)=N(z)/(z^dD(z))$, exactly.
+- `Lqr.DiscreteScalar(a, b, q, r)`: exact solution of the scalar discrete LQR problem (the Riccati quadratic in closed form, gain and closed-loop pole).
+- `AxiomSharp.SignalProcessing`: `ChebyshevII.BandPassAt` and `ChebyshevII.BandStopAt` (order $2N$ band designs from the Chebyshev II low-pass
+  prototype with its finite zeros; the edges are the stopband edges).
+- `AxiomSharp.Algorithms`: `NetworkSort` sorts `Int128` and `UInt128` (two stable network passes over the 64-bit halves) and takes an `IComparer<T>` for any type
+  (`Sort`, `SortDescending`, `ArgSort`, `Smallest`, `Largest`; a scalar network, stable for `ArgSort`). `DistributionSort.Radix` sorts `Int128` and `UInt128`.
+
+### Changed
+
+- `AxiomSharp.LinearAlgebra`: the exact `QR` over $\mathrm{GF}(p)$ is pinned for dependent columns (a zero column of $Q$, no error); the documented
+  limitation now names only the isotropic-pivot case.
+
 ## [0.1.0-alpha.6] - 2026-12-22
 
 ### Added
@@ -158,7 +180,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.6...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.7...HEAD
+[0.1.0-alpha.7]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
 [0.1.0-alpha.6]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
 [0.1.0-alpha.5]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.3...v0.1.0-alpha.4

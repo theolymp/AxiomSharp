@@ -4,7 +4,7 @@
 **convolution and correlation**, **moving averages and differences**, the bridge to the **z-transform**, **digital filters** with exact
 difference-equation evaluation, impulse and step responses, poles and zeros and the **Jury stability test**, and the exact squared magnitude as a
 rational function of $\cos\omega$. Designs that need irrational numbers are floating point and cross-checked by exact properties:
-**window functions**, **FIR design** by windowed sinc, **Butterworth** and **Chebyshev** (types I and II) low- and high-pass filters, the **discrete Fourier transform**
+**window functions**, **FIR design** by windowed sinc, **Butterworth**, **Chebyshev** (types I and II) and **elliptic** (Cauer) low- and high-pass filters, the **discrete Fourier transform**
 (exact for up to 24 points), the **FFT**, the **Hilbert transform**, **multirate** processing (exact, polyphase resampling), **power spectral density**
 estimates (periodogram and Welch), **orthogonal wavelets** (Haar and Daubechies-4, multi-level), the **biorthogonal CDF 5/3 wavelet** (exact lifting) and **LMS, NLMS and RLS adaptive filters**.
 Operations report worked steps (`Steps.Capture`).
@@ -116,7 +116,31 @@ stopband attenuation at most 100 dB. The poles are real algebraic numbers, so th
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Chebyshev)]
 
-**Band-pass and band-stop** designs follow the same route: `Butterworth.BandPassAt(N, f1, f2)` and `Butterworth.BandStopAt(N, f1, f2)` (order 1 to 8) and `ChebyshevI.BandPassAt(N, Rp, f1, f2)` and `ChebyshevI.BandStopAt(N, Rp, f1, f2)` take the edges $0 < f_1 < f_2 < 0.5$ in cycles per sample. The prototype poles are transformed analogly ($s^2 - Bp\,s + \Omega_0^2 = 0$ for the band-pass, $s^2 - (B/p)\,s + \Omega_0^2 = 0$ for the band-stop, with $\Omega = \tan(\pi f)$, $B = \Omega_2 - \Omega_1$, $\Omega_0^2 = \Omega_1\Omega_2$) and then mapped bilinearly. The result has order $2N$. For Butterworth the $-3$ dB points lie exactly at $f_1$ and $f_2$; the band-pass has unit gain at the centre frequency, the band-stop unit gain at DC and at Nyquist (for Chebyshev I the prototype's DC value sets the gain). The coefficients are rounded to rationals as for the low-pass designs.
+## Elliptic filters
+
+`EllipticFilter` (Cauer) is equiripple in the passband and in the stopband, so for a given order it has the sharpest transition of the designs here.
+The specification is the passband ripple $R_p$ (dB), the stopband attenuation $A_s$ (dB) and the two edges in cycles per sample: `LowPassAt(Rp, As, fp, fs)`
+with $f_p < f_s$ and `HighPassAt(Rp, As, fp, fs)` with $f_s < f_p$. `EllipticFilter.Order(...)` returns the order that meets both specifications.
+
+The analog prototype has the squared magnitude $1/(1 + \varepsilon^2 R_N^2(\Omega))$ with $\varepsilon = \sqrt{10^{R_p/10} - 1}$, where $R_N(\Omega) = \mathrm{cd}(N u, k)$
+for $\Omega = \mathrm{sn}(u, k)$. Its selectivity is $k = \Omega_p/\Omega_s$ (the unit passband edge, stopband edge $1/k$) and its discrimination is
+$k_1 = \varepsilon/\sqrt{10^{A_s/10} - 1}$. The order is the smallest $N$ with $N K'(k)/K(k) \ge K'(k_1)/K(k_1)$, where $K$ is the complete elliptic integral
+of the first kind and $K' = K(\sqrt{1 - k^2})$ (AGM). The selectivity is then fitted to equality, $N K'(k)/K(k) = K'(k_1)/K(k_1)$, which keeps the passband
+edge exact and moves the stopband edge inward, so the attenuation holds from the requested stopband edge on. The poles are
+$p_i = j\,\mathrm{cd}((u_i - j v_0)K, k)$ with $u_i = (2i - 1)/N$ and $v_0 = F/(N K(k_1))$, where $F = \operatorname{sc}^{-1}(1/\varepsilon, k_1')$ is the real incomplete
+integral of the first kind; the finite zeros are $\pm j/(k\,\mathrm{cd}(u_i K, k))$ for $i \le \lfloor N/2 \rfloor$. Jacobi functions with complex argument come from
+the nome series. Odd orders have unit gain at DC (low-pass) or Nyquist (high-pass), even orders $10^{-R_p/20}$, and the coefficients are rounded to rationals as
+for the Chebyshev designs. Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Elliptic)]
+
+**Band-pass and band-stop** designs follow the same route: `Butterworth.BandPassAt(N, f1, f2)` and `Butterworth.BandStopAt(N, f1, f2)` (order 1 to 8) and `ChebyshevI.BandPassAt(N, Rp, f1, f2)` and `ChebyshevI.BandStopAt(N, Rp, f1, f2)` take the edges $0 < f_1 < f_2 < 0.5$ in cycles per sample.
+`ChebyshevII.BandPassAt(N, As, f1, f2)` and `ChebyshevII.BandStopAt(N, As, f1, f2)` take the stopband edges, where the magnitude equals $10^{-A_s/20}$: the
+band-pass is monotonic between them (unit gain at the centre) and equiripple outside; the band-stop is equiripple between them (unit gain at DC and Nyquist).
+Their prototype is the Chebyshev II low-pass with its finite zeros, which the band transform maps as the poles are (zeros at infinity become $s=0$ and $s=\infty$ for the
+band-pass, $s = \pm j\Omega_0$ for the band-stop). The prototype poles are transformed analogly ($s^2 - Bp\,s + \Omega_0^2 = 0$ for the band-pass, $s^2 - (B/p)\,s + \Omega_0^2 = 0$ for the band-stop, with $\Omega = \tan(\pi f)$, $B = \Omega_2 - \Omega_1$, $\Omega_0^2 = \Omega_1\Omega_2$) and then mapped bilinearly. The result has order $2N$. For Butterworth the $-3$ dB points lie exactly at $f_1$ and $f_2$; the band-pass has unit gain at the centre frequency, the band-stop unit gain at DC and at Nyquist (for Chebyshev I the prototype's DC value sets the gain). The coefficients are rounded to rationals as for the low-pass designs.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ChebyshevIIBand)]
 
 ## Multirate processing
 
@@ -178,7 +202,7 @@ or the exact DFT is the reference the tests compare with.
 
 ## Limitations and known issues
 
-* **Not in this slice:** elliptic filters, Chebyshev II band designs, the exact (algebraic) coefficients of the Chebyshev and band designs, and wavelet families beyond
+* **Not in this slice:** elliptic band-pass and band-stop filters (only low-pass and high-pass), the exact (algebraic) coefficients of the Chebyshev and band designs, and wavelet families beyond
   Haar, Daubechies-4 and CDF 5/3 (no other biorthogonal or packet transforms). Adaptive filters have no lattice or frequency-domain forms.
 * The multirate resampler is exact but quadratic in the output length times the taps (bounded to $2^{20}$ products per call); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
 * `Decimate` and `Interpolate` default to a moving average, which is a weak anti-alias filter for factors above 65 (the moving-average limit); pass an explicit `DigitalFilter` there.

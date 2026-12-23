@@ -240,6 +240,50 @@ public class NormalFormTests
         Assert.True(checkedCases > 0);
     }
 
+    // The branch and bound lists every cover of minimal cost. Checked directly on random covering instances against brute force over
+    // all subsets of candidates (small enough to enumerate); the instances need not exceed 62 candidates.
+    [Fact]
+    public void BranchAndBoundListsEveryMinimalCover()
+    {
+        var rng = new Random(5);
+        int tiesSeen = 0;
+        for (int trial = 0; trial < 300; trial++)
+        {
+            int rows = rng.Next(3, 9), k = rng.Next(4, 13), n = 6;
+            var remaining = Enumerable.Range(0, rows).Select(i => i * 3).ToList();   // minterm indices
+            // candidate i has Value i (so the cover key is unique), a random dash mask and a random subset of the rows
+            var candidates = Enumerable.Range(0, k).Select(i =>
+            {
+                var minterms = remaining.Where(_ => rng.Next(100) < 40).ToList();
+                if (minterms.Count == 0) minterms.Add(remaining[rng.Next(rows)]);
+                return new Implicant(i, rng.Next(1 << n), minterms);
+            }).ToList();
+            if (!candidates.SelectMany(c => c.Minterms).ToHashSet().SetEquals(remaining)) continue;
+
+            // brute force: minimal (count, literals) over all subsets covering every row, and every subset of that cost
+            int bestCount = int.MaxValue, bestLits = int.MaxValue;
+            var expected = new List<int>();
+            for (int subset = 0; subset < 1 << k; subset++)
+            {
+                var chosen = Enumerable.Range(0, k).Where(i => (subset >> i & 1) == 1).ToList();
+                if (!remaining.All(m => chosen.Any(i => candidates[i].Minterms.Contains(m)))) continue;
+                int count = chosen.Count, lits = chosen.Sum(i => candidates[i].LiteralCount(n));
+                if (count < bestCount || (count == bestCount && lits < bestLits)) { bestCount = count; bestLits = lits; expected.Clear(); }
+                if (count == bestCount && lits == bestLits) expected.Add(subset);
+            }
+
+            var seed = candidates.ToList();   // a loose bound (every candidate), so the search starts from scratch
+            var found = QuineMcCluskey.BranchAndBoundCover(candidates, remaining, n, seed);
+            if (expected.Count == 0) { Assert.Null(found); continue; }
+            Assert.NotNull(found);
+            tiesSeen += expected.Count > 1 ? 1 : 0;
+            var foundKeys = found!.Select(cover => cover.Sum(c => 1 << c.Value)).ToList();
+            Assert.Equal(expected.OrderBy(x => x).ToList(), foundKeys.OrderBy(x => x).ToList());
+            Assert.Equal(expected.Count, foundKeys.Distinct().Count());
+        }
+        Assert.True(tiesSeen > 0);
+    }
+
     [Fact]
     public void QuineMcCluskey_ConstantsAndXor()
     {

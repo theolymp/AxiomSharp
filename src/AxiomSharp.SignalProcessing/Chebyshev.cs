@@ -93,6 +93,39 @@ public static class ChebyshevII
     /// <summary>The low-pass for a stopband edge in cycles per sample ($0 &lt; f_s &lt; 0.5$), pre-warped as $t = \tan(\pi f_s)$.</summary>
     public static DigitalFilter LowPassAt(int order, double stopbandDb, double edge) => LowPass(order, stopbandDb, Chebyshev.PrewarpAt(edge));
 
+    /// <summary>
+    /// The band-pass of the given order (1 to 8) and minimum stopband attenuation (dB) between the stopband edges $f_1 &lt; f_2$ (cycles per sample).
+    /// Inside the band the response decreases monotonically from its centre value $1$ to $10^{-A_s/20}$ at both edges; outside the band it
+    /// is equiripple with magnitude at most $10^{-A_s/20}$. The result has order $2N$.
+    /// </summary>
+    /// <remarks>
+    /// The band transform of the low-pass prototype with the stopband edge at $\Omega = 1$: the prototype point $p = \pm 1$ maps to the edges,
+    /// $p = 0$ to the centre frequency $\Omega_0 = \sqrt{\Omega_1 \Omega_2}$. The gain is $1$ at the centre frequency.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The order, attenuation or edges are out of range.</exception>
+    public static DigitalFilter BandPassAt(int order, double stopbandDb, double lower, double upper) => Band(order, stopbandDb, lower, upper, stop: false);
+
+    /// <summary>
+    /// The band-stop of the given order (1 to 8) and minimum stopband attenuation (dB) inside the stop band $f_1 &lt; f_2$ (cycles per sample).
+    /// The magnitude is $1$ at DC and at Nyquist, decreases monotonically to $10^{-A_s/20}$ at both edges and is equiripple with magnitude
+    /// at most $10^{-A_s/20}$ inside the stop band. The result has order $2N$.
+    /// </summary>
+    /// <remarks>The prototype point $p = 0$ maps to DC; the gain is $1$ at DC, and the zeros lie at the centre frequency $\Omega_0$.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The order, attenuation or edges are out of range.</exception>
+    public static DigitalFilter BandStopAt(int order, double stopbandDb, double lower, double upper) => Band(order, stopbandDb, lower, upper, stop: true);
+
+    private static DigitalFilter Band(int order, double stopbandDb, double lower, double upper, bool stop)
+    {
+        Chebyshev.Check(order, MaxOrder, Rational.One);
+        if (!(stopbandDb > 0 && stopbandDb <= 100))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
+        }
+        BandDesign.CheckEdges(lower, upper);
+        var (poles, zeros) = Prototype(order, stopbandDb);
+        return BandDesign.Design(poles, zeros, lower, upper, stop, 1);
+    }
+
     /// <summary>The high-pass for a stopband edge in cycles per sample ($0 &lt; f_s &lt; 0.5$), pre-warped as $t = \tan(\pi f_s)$.</summary>
     public static DigitalFilter HighPassAt(int order, double stopbandDb, double edge) => HighPass(order, stopbandDb, Chebyshev.PrewarpAt(edge));
 
@@ -100,6 +133,13 @@ public static class ChebyshevII
     {
         Chebyshev.Check(order, MaxOrder, t);
         if (!(stopbandDb > 0 && stopbandDb <= 100)) throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
+        var (poles, zeros) = Prototype(order, stopbandDb);
+        return Chebyshev.Realize(poles, zeros, order, t.ToDouble(), highPass, 1);
+    }
+
+    // poles and finite zeros of the unit-edge low-pass prototype (zeros at infinity are not listed)
+    private static (Complex[] Poles, Complex[] Zeros) Prototype(int order, double stopbandDb)
+    {
         double delta = Math.Pow(10, -stopbandDb / 20);
         double eps = delta / Math.Sqrt(1 - delta * delta);
         var poles = Chebyshev.Type1Poles(order, eps).Select(s => 1 / s).ToArray();
@@ -109,7 +149,7 @@ public static class ChebyshevII
             double c = Math.Cos(Math.PI * (2 * k - 1) / (2.0 * order));
             if (Math.Abs(c) > 1e-12) zeros.Add(new Complex(0, 1 / c));
         }
-        return Chebyshev.Realize(poles, [.. zeros], order, t.ToDouble(), highPass, 1);
+        return (poles, zeros.ToArray());
     }
 }
 

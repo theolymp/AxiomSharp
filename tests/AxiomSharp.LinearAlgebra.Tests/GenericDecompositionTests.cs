@@ -247,6 +247,26 @@ public class GenericDecompositionTests
         Assert.Throws<InvalidOperationException>(() => a.QR());
     }
 
+    [Fact]
+    public void ExactQrOverGfHandlesDependentColumnsWithNonIsotropicPivots()
+    {
+        // over GF(5): c1 = (1,0), c2 = 2 c1 = (2,0), c3 = (0,1). q1 = c1 (norm 1), c2 - 2 q1 = 0 (zero column, norm 0), c3 is independent.
+        // The isotropic-vector error is only for a non-zero vector with q . q = 0, so a dependent column must not throw.
+        Matrix<GF<P5>> a = [[1, 2, 0], [0, 0, 1]];
+        var qr = a.QR();
+        GF<P5> zero = 0, two = 2;
+        for (int i = 0; i < 2; i++) Assert.Equal(zero, qr.Q[i, 1]);
+        Assert.Equal(two, qr.R[0, 1]);
+        Assert.Equal(zero, qr.R[1, 2]);
+        for (int i = 0; i < 2; i++)
+            for (int j = 0; j < 3; j++)
+            {
+                var s = zero;
+                for (int k = 0; k < 3; k++) s += qr.Q[i, k] * qr.R[k, j];
+                Assert.Equal(a[i, j], s);
+            }
+    }
+
     private static void AssertClose(Matrix<double> expected, Matrix<double> actual, double tol)
     {
         Assert.Equal(expected.Rows, actual.Rows);

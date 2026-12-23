@@ -144,6 +144,22 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
         return Response(u);
     }
 
+    /// <summary>
+    /// The transfer function with a pure delay of <paramref name="samples"/> sampling periods, $z^{-d}H(z) = N(z)/(z^d D(z))$: the output
+    /// is the output of $H$ shifted by $d$ samples, $y_k = y^{H}_{k-d}$, with zeros before the first sample.
+    /// </summary>
+    /// <param name="samples">The delay $d \ge 0$ in samples.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The delay is negative.</exception>
+    /// <exception cref="ArgumentException">The resulting degree exceeds 64.</exception>
+    public DiscreteTransferFunction Delay(int samples)
+    {
+        if (samples < 0) throw new ArgumentOutOfRangeException(nameof(samples), "The delay must not be negative.");
+        if (samples == 0) return this;
+        var shift = new Rational[samples + 1];
+        shift[samples] = Rational.One;
+        return new(Numerator, Denominator * Polynomial.Of(shift), SampleTime);
+    }
+
     /// <summary>The series connection (both sample times must agree).</summary>
     public static DiscreteTransferFunction operator *(DiscreteTransferFunction g, DiscreteTransferFunction h)
     {

@@ -199,6 +199,33 @@ public class DesignTests
     }
 
     [Fact]
+    public void LqrDiscreteScalarExact()
+    {
+        // a = 2, b = q = r = 1: p^2 - 4p - 1 = 0, so p = 2 + sqrt5 (check: p = 4p + 1 - 4p^2/(1+p) holds). K = 2p/(1+p), pole 2/(1+p) = (3 - sqrt5)/2
+        var exact = Lqr.DiscreteScalar(2, 1, 1, 1);
+        double p = 2 + Math.Sqrt(5);
+        Assert.Equal(p, Num(exact.P!), 12);
+        Assert.Equal(2 * p / (1 + p), Num(exact.K[0]), 12);
+        Assert.Equal((3 - Math.Sqrt(5)) / 2, -Num(exact.ClosedLoopPolynomial[1]), 12);
+        // the doubling algorithm on the same model gives the same numbers
+        var numeric = Lqr.Discrete(Model("[[2]]", "[[1]]", "[[1]]"), Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"));
+        Assert.Equal(p, numeric.P[0, 0], 9);
+        Assert.Equal(2 * p / (1 + p), numeric.K[0, 0], 9);
+    }
+
+    [Fact]
+    public void DiscreteDelayShiftsTheResponse()
+    {
+        // H = 1/(z - 1/2): y[k] = u[k-1] + y[k-1]/2, step 0, 1, 3/2, 7/4. Two more samples of delay: z^-2 H = 1/(z^3 - z^2/2)
+        var h = DiscreteTransferFunction.Of([1], [1, new Rational(-1, 2)], Rational.One);
+        var delayed = h.Delay(2);
+        Assert.Equal(DiscreteTransferFunction.Of([1], [1, new Rational(-1, 2), 0, 0], Rational.One), delayed);
+        Assert.Equal(new Rational[] { 0, 0, 0, 1, new Rational(3, 2), new Rational(7, 4) }, delayed.StepResponse(6));
+        Assert.Equal(h, h.Delay(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => h.Delay(-1));
+    }
+
+    [Fact]
     public void LqrDiscreteReportsNonConvergence()
     {
         // x+ = 2x + 0 u: the unstable mode cannot be stabilised

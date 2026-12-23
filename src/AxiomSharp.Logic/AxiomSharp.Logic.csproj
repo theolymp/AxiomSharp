@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <InternalsVisibleTo Include="AxiomSharp.Logic.Tests" />
   </ItemGroup>
 
 </Project>

@@ -22,26 +22,44 @@ internal static class BandDesign
     }
 
     public static DigitalFilter Design(Complex[] prototype, double lower, double upper, bool stop, double target)
+        => Design(prototype, [], lower, upper, stop, target);
+
+    /// <summary>
+    /// Band design from a low-pass prototype with poles <paramref name="prototype"/> and finite zeros <paramref name="zeros"/>
+    /// (at most as many as poles; the missing zeros are at infinity). The band-pass maps a finite zero $z$ to the roots of
+    /// $s^2 - Bz\,s + \Omega_0^2$ and each missing zero to $s = 0$ and to $s = \infty$; the band-stop maps $z$ to the roots of
+    /// $s^2 - (B/z)\,s + \Omega_0^2$ and each missing zero to $s = \pm j\Omega_0$.
+    /// </summary>
+    public static DigitalFilter Design(Complex[] prototype, Complex[] zeros, double lower, double upper, bool stop, double target)
     {
         double w1 = Math.Tan(Math.PI * lower), w2 = Math.Tan(Math.PI * upper);
         double b = w2 - w1, w0Sq = w1 * w2, w0 = Math.Sqrt(w0Sq);
         int n = prototype.Length;
+        if (zeros.Length > n)
+        {
+            throw new ArgumentException("The prototype has more zeros than poles.", nameof(zeros));
+        }
         var den = new Complex[] { 1 };
         var num = new Complex[] { 1 };
         foreach (var p in prototype)
         {
             // the two analog poles of each prototype pole
-            var (s1, s2) = stop
-                ? Roots(b / p, w0Sq)
-                : Roots(b * p, w0Sq);
+            var (s1, s2) = stop ? Roots(b / p, w0Sq) : Roots(b * p, w0Sq);
             den = Multiply(den, 1, -Digital(s1));
             den = Multiply(den, 1, -Digital(s2));
         }
+        foreach (var z in zeros)
+        {
+            var (s1, s2) = stop ? Roots(b / z, w0Sq) : Roots(b * z, w0Sq);
+            num = Multiply(num, 1, -Digital(s1));
+            num = Multiply(num, 1, -Digital(s2));
+        }
+        int missing = n - zeros.Length;
         if (stop)
         {
             var zPlus = Digital(new Complex(0, w0));
             var zMinus = Digital(new Complex(0, -w0));
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < missing; i++)
             {
                 num = Multiply(num, 1, -zPlus);
                 num = Multiply(num, 1, -zMinus);
@@ -49,8 +67,9 @@ internal static class BandDesign
         }
         else
         {
-            // (1 - w)^N from the zeros at s = 0 and (1 + w)^N from the zeros at infinity
-            for (int i = 0; i < n; i++)
+            // each missing prototype zero gives one zero at s = 0 (factor 1 - w) and one at infinity (factor 1 + w);
+            // with 2m finite band zeros the total numerator degree is 2m + 2(N - m) = 2N, the order of the band-pass
+            for (int i = 0; i < missing; i++)
             {
                 num = Multiply(num, 1, -1);
                 num = Multiply(num, 1, 1);

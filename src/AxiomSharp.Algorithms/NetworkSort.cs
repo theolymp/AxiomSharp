@@ -14,18 +14,37 @@ namespace AxiomSharp.Algorithms;
 /// </summary>
 /// <remarks>
 /// <para>Element types: <c>sbyte</c>, <c>byte</c>, <c>short</c>, <c>ushort</c>, <c>char</c>, <c>int</c>, <c>uint</c>, <c>long</c>, <c>ulong</c>,
-/// <c>Half</c>, <c>float</c>, <c>double</c> (the network), and <c>decimal</c> (no vector instructions: the values are sorted with the scalar
-/// <see cref="MemoryExtensions.Sort{T}(Span{T})"/>). Floating-point numbers follow the IEEE 754 total order: negative NaN (this is <c>double.NaN</c> in .NET), $-\infty$, ...,
-/// $-0$, $+0$, ..., $+\infty$, positive NaN.</para>
+/// <c>Half</c>, <c>float</c>, <c>double</c> (the network), <c>Int128</c> and <c>UInt128</c> (two stable network passes over the 64-bit halves), and
+/// <c>decimal</c> (no vector instructions: the values are sorted with the scalar <see cref="MemoryExtensions.Sort{T}(Span{T})"/>). Floating-point numbers follow the
+/// IEEE 754 total order: negative NaN (this is <c>double.NaN</c> in .NET), $-\infty$, ..., $-0$, $+0$, ..., $+\infty$, positive NaN.</para>
 /// <para>The network needs $O(n\log^2 n)$ comparisons, but 4 to 16 of them run in one instruction. The instruction set (AVX-512, AVX2 or 128-bit vectors) is
 /// chosen at run time.</para>
+/// <para>Any other type, for example <c>Rational</c>, is sorted by a comparer: the overloads with <c>IComparer&lt;T&gt;</c> run a scalar network
+/// (<see cref="SortAlgorithm.Bitonic"/>), so they make $O(n\log^2 n)$ calls of the comparer and use no vector instructions.</para>
 /// </remarks>
 public static class NetworkSort
 {
     private static readonly int Widest = Vector512.IsHardwareAccelerated && Avx512F.IsSupported ? 512 : Avx2.IsSupported ? 256 : 128;
 
     /// <summary><c>true</c> if <typeparamref name="T"/> is one of the supported element types.</summary>
-    public static bool IsSupported<T>() => Narrow<T>() || Four<T>() || Eight<T>() || typeof(T) == typeof(decimal);
+    public static bool IsSupported<T>() => Narrow<T>() || Four<T>() || Eight<T>() || Wide<T>() || typeof(T) == typeof(decimal);
+
+    /// <summary>Sorts in ascending order by <paramref name="comparer"/>, in place. Any element type is allowed.</summary>
+    /// <remarks>Scalar network with $O(n\log^2 n)$ calls of the comparer; not stable (equal elements may swap).</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="comparer"/> is <c>null</c>.</exception>
+    public static void Sort<T>(Span<T> values, IComparer<T> comparer)
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        SortAlgorithm.Bitonic.Sort(values, comparer);
+    }
+
+    /// <summary>Sorts in descending order by <paramref name="comparer"/>, in place.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="comparer"/> is <c>null</c>.</exception>
+    public static void SortDescending<T>(Span<T> values, IComparer<T> comparer)
+    {
+        Sort(values, comparer);
+        values.Reverse();
+    }
 
     /// <summary>Sorts in ascending order, in place.</summary>
     /// <exception cref="NotSupportedException">The element type is not supported.</exception>
@@ -38,6 +57,16 @@ public static class NetworkSort
         if (typeof(T) == typeof(decimal))
         {
             MemoryMarshal.Cast<T, decimal>(values).Sort();
+            return;
+        }
+        if (Wide<T>())
+        {
+            var order = ArgSortWide(values);
+            var copy = values.ToArray();
+            for (int i = 0; i < order.Length; i++)
+            {
+                values[i] = copy[order[i]];
+            }
             return;
         }
         if (Four<T>())
@@ -94,6 +123,10 @@ public static class NetworkSort
     public static int[] ArgSort<T>(ReadOnlySpan<T> values) where T : unmanaged, INumberBase<T>
     {
         Check<T>();
+        if (Wide<T>())
+        {
+            return ArgSortWide(values);
+        }
         int n = values.Length;
         var order = new int[n];
         if (typeof(T) == typeof(decimal))
@@ -143,6 +176,36 @@ public static class NetworkSort
         return order;
     }
 
+    /// <summary>
+    /// The permutation $p$ that sorts the values by <paramref name="comparer"/>: $x_{p_0} \le x_{p_1} \le \dots$. Equal values keep their order (stable).
+    /// </summary>
+    /// <remarks>Scalar network on the indices, the tie is broken by the position; $O(n\log^2 n)$ calls of the comparer.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="comparer"/> is <c>null</c>.</exception>
+    public static int[] ArgSort<T>(ReadOnlySpan<T> values, IComparer<T> comparer)
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        var keys = values.ToArray();
+        var order = new int[keys.Length];
+        for (int i = 0; i < order.Length; i++)
+        {
+            order[i] = i;
+        }
+        SortAlgorithm.Bitonic.Sort(order.AsSpan(), Comparer<int>.Create((p, q) => comparer.Compare(keys[p], keys[q]) is var c and not 0 ? c : p.CompareTo(q)));
+        return order;
+    }
+
+    /// <summary>The <paramref name="count"/> smallest values in ascending order, by <paramref name="comparer"/>. The input is not changed.</summary>
+    /// <remarks>The whole input is sorted, $O(n\log^2 n)$ comparer calls.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative or larger than the number of values.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="comparer"/> is <c>null</c>.</exception>
+    public static T[] Smallest<T>(ReadOnlySpan<T> values, int count, IComparer<T> comparer) => TopBy(values, count, comparer, largest: false);
+
+    /// <summary>The <paramref name="count"/> largest values in descending order, by <paramref name="comparer"/>. The input is not changed.</summary>
+    /// <remarks>The whole input is sorted, $O(n\log^2 n)$ comparer calls.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative or larger than the number of values.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="comparer"/> is <c>null</c>.</exception>
+    public static T[] Largest<T>(ReadOnlySpan<T> values, int count, IComparer<T> comparer) => TopBy(values, count, comparer, largest: true);
+
     /// <summary>The <paramref name="count"/> smallest values in ascending order. The input is not changed.</summary>
     /// <remarks>The input is read in blocks; every block is sorted and merged with the best values so far, $O(n\log^2 k)$ comparisons.</remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative or larger than the number of values.</exception>
@@ -154,6 +217,20 @@ public static class NetworkSort
     /// <exception cref="NotSupportedException">The element type is not supported.</exception>
     public static T[] Largest<T>(ReadOnlySpan<T> values, int count) where T : unmanaged, INumberBase<T> => Top(values, count, largest: true);
 
+    private static T[] TopBy<T>(ReadOnlySpan<T> values, int count, IComparer<T> comparer, bool largest)
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, values.Length);
+        var all = values.ToArray();
+        Sort(all.AsSpan(), comparer);
+        if (largest)
+        {
+            Array.Reverse(all);
+        }
+        return all[..count];
+    }
+
     private static T[] Top<T>(ReadOnlySpan<T> values, int count, bool largest) where T : unmanaged, INumberBase<T>
     {
         Check<T>();
@@ -164,7 +241,7 @@ public static class NetworkSort
 
         // the best values so far in the first half, the next block in the second; a power of two of at least 256 elements fits every vector width
         int block = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(count, 256));
-        if (block > values.Length / 4 || typeof(T) == typeof(decimal))
+        if (block > values.Length / 4 || typeof(T) == typeof(decimal) || Wide<T>())
         {
             var copy = ArrayPool<T>.Shared.Rent(values.Length);
             var all = copy.AsSpan(0, values.Length);
@@ -248,6 +325,42 @@ public static class NetworkSort
     private static void Complement(Span<long> keys)
     {
         for (int i = 0; i < keys.Length; i++) keys[i] = ~keys[i];
+    }
+
+    /// <summary><c>true</c> for <see cref="Int128"/> and <see cref="UInt128"/>.</summary>
+    internal static bool Wide<T>() => typeof(T) == typeof(Int128) || typeof(T) == typeof(UInt128);
+
+    // the low and high 64-bit halves as unsigned keys in the order of T: for Int128 the sign of the high half is flipped
+    internal static void WideKeys<T>(ReadOnlySpan<T> values, ulong[] low, ulong[] high) where T : unmanaged, INumberBase<T>
+    {
+        bool signed = typeof(T) == typeof(Int128);
+        for (int i = 0; i < values.Length; i++)
+        {
+            UInt128 bits = UInt128.CreateTruncating(values[i]);
+            low[i] = ulong.CreateTruncating(bits);
+            high[i] = ulong.CreateTruncating(bits >> 64) ^ (signed ? 1UL << 63 : 0);
+        }
+    }
+
+    // stable: the order of the low halves, then a stable sort by the high halves, so ties in both keep their positions
+    private static int[] ArgSortWide<T>(ReadOnlySpan<T> values) where T : unmanaged, INumberBase<T>
+    {
+        int n = values.Length;
+        var low = new ulong[n];
+        var high = new ulong[n];
+        WideKeys(values, low, high);
+        int[] first = ArgSort<ulong>(low);
+        var byHigh = new ulong[n];
+        for (int i = 0; i < n; i++)
+        {
+            byHigh[i] = high[first[i]];
+        }
+        int[] second = ArgSort<ulong>(byHigh);
+        for (int i = 0; i < n; i++)
+        {
+            second[i] = first[second[i]];
+        }
+        return second;
     }
 
     private static bool Narrow<T>() => typeof(T) == typeof(sbyte) || typeof(T) == typeof(byte) || typeof(T) == typeof(short) || typeof(T) == typeof(ushort) || typeof(T) == typeof(char) || typeof(T) == typeof(Half);

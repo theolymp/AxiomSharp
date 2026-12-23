@@ -520,7 +520,7 @@ The same extension-member style gives the factorizations of $m \times n$ matrice
   without pivot is skipped). Explicit witness: `A.LU<TField>()` (`decimal`: `A.LU<FieldOf<decimal>>()`).
 * `A.QR()` over $\mathbb{Q}$ or $\mathrm{GF}(p)$ is the *unnormalised* Gram-Schmidt factorization $A = QR$: the columns of $Q$ are
   pairwise orthogonal ($Q^{\mathsf T}Q$ is diagonal), $R$ is unit upper triangular, no square roots occur, a dependent column gives a zero
-  column of $Q$. For `double`/`float` it is the orthogonal $m \times m$ matrix $Q$ and upper triangular $R$ by Householder reflections.
+  column of $Q$ (also over $\mathrm{GF}(p)$ when the dependent column is reduced to zero exactly; the error below is only for an isotropic pivot). For `double`/`float` it is the orthogonal $m \times m$ matrix $Q$ and upper triangular $R$ by Householder reflections.
 * `A.CharacteristicPolynomial()` returns $\det(\lambda I - A)$ as a `Polynomial<T>` (see [Core](core.md)) by the division-free
   Berkowitz algorithm, so it is valid over every ring (`CharacteristicPolynomial<TField>()` takes any ring witness, e.g. `RingOf<int>`);
   over $\mathbb{Q}$ it shares the domain of `Polynomial.Of`, so it mixes with other ℚ polynomials.
@@ -599,8 +599,8 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   functions exist only for the symbolic and rational matrices, not yet generically;
   the product is the plain $O(n^3)$ loop (SIMD only for `double`, `float`, `int`, `long`), and the `Rational` product is 1.1 to 1.6 times slower than the Expression matrix product (see the benchmark table).
 
-* **Generic decompositions:** the exact `QR` is unnormalised and throws `InvalidOperationException` when a vector has
-  $q \cdot q = 0$ (`ExactQrNeedsAnOrderedField`, over $\mathrm{GF}(p)$); `Matrix<Rational>.Eigen()` finds only rational eigenvalues (all of them;
+* **Generic decompositions:** the exact `QR` is unnormalised and throws `InvalidOperationException` when a non-zero orthogonalised column has
+  $q \cdot q = 0$ (`ExactQrNeedsAnOrderedField`, over $\mathrm{GF}(p)$, e.g. the column $(1, 2)^{\mathsf T}$ over $\mathrm{GF}(5)$; dependent columns are fine); `Matrix<Rational>.Eigen()` finds only rational eigenvalues (all of them;
   the rest stays in `Remainder`); the numerical `Eigen()` has no error bound, and a multiple eigenvalue with a single eigenvector is accurate to about half
   of the digits only, as for every algorithm in `double`; there is no
   exact Cholesky $LL^{\mathsf T}$ or SVD over $\mathbb{Q}$ (square roots), only `Ldlt` and `SquaredSingularValues` (whose irrational

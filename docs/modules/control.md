@@ -161,6 +161,8 @@ exact Jury test of the SignalProcessing module (all poles strictly inside the un
 `ImpulseResponse(n)` and `Response(u)` run the difference equation $y_k=\sum_j b_{n-j}u_{k-j}-\sum_{j\ge1}a_{n-j}y_{k-j}$ in exact rationals.
 `DiscreteStateSpace` is the model $x_{k+1}=Ax_k+Bu_k$ with `Simulate`, `StepResponse`, `ToTransferFunction` and the same rank tests.
 
+`Delay(d)` adds a pure delay of $d\ge 0$ sampling periods: $z^{-d}H(z)=N(z)/(z^dD(z))$, exact, so the output is the output of $H$ shifted by $d$ samples.
+
 Two discretisations are available on `TransferFunction` and `StateSpace`:
 
 * `Tustin(Ts)` substitutes $s=\frac{2}{T_s}\frac{z-1}{z+1}$ and is exact over $\mathbb{Q}$. For $1/(s+1)$ and $T_s=2$ it gives $(z+1)/(2z)$. For a state-space
@@ -196,6 +198,10 @@ same reduction applied to $(A^T,C^T)$, and returns the $n\times p$ gain.
 
 `Lqr` minimises $\int(x^TQx+u^TRu)\,dt$. `Lqr.Scalar(a, b, q, r)` is exact: the Riccati equation $b^2p^2-2arp-qr=0$ has the positive root
 $p=\frac{ar+\sqrt{a^2r^2+b^2qr}}{b^2}$, $K=bp/r$ and the closed-loop pole is $-\sqrt{a^2+b^2q/r}$ ($a=b=q=r=1$: $p=1+\sqrt2$, pole $-\sqrt2$).
+`Lqr.DiscreteScalar(a, b, q, r)` is the exact discrete scalar problem $x_{k+1}=ax_k+bu_k$: multiplying the Riccati equation $p=a^2p+q-a^2b^2p^2/(r+b^2p)$
+by $r+b^2p$ gives $b^2p^2+\bigl(r(1-a^2)-qb^2\bigr)p-qr=0$, whose nonnegative root is $p$; then $K=abp/(r+b^2p)$ and the closed-loop pole is $ar/(r+b^2p)$.
+For $a=2$, $b=q=r=1$: $p=2+\sqrt5$.
+
 `Lqr.TwoByTwo(system, Q, r)` solves single-input $2\times2$ problems in closed form: the Hamiltonian polynomial is $s^4+c_2s^2+c_0=\varphi(s)\varphi(-s)$ with
 $\varphi=s^2+\alpha s+\beta$, so $\beta=\sqrt{c_0}$, $\alpha=\sqrt{2\beta-c_2}$ and $K$ follows from Ackermann (double integrator, $Q=I$, $R=1$: $K=[1,\sqrt3]$).
 `Lqr.Continuous` (up to 16 states, `double`) finds the stable subspace of the Hamiltonian with the matrix sign function and returns $P$, $K$, the
@@ -237,9 +243,11 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
   controllable model where none of them works it throws `NotSupportedException`. Ackermann's formula itself is single-input only.
 * The numeric `ZeroOrderHold` is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
   `ZeroOrderHoldSymbolic` covers diagonalisable $A$ with rational eigenvalues; defective or complex spectra have no symbolic form here.
-* `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter` are numeric (`double`, at most 16 states); only the scalar and single-input $2\times2$ cases are exact, and the
-  $2\times2$ closed form returns the gain but no $P$. Transfer matrices have singular values over frequency (doubles) but no poles of the matrix and no Smith–McMillan form.
-* Discrete time has no delays and no multi-rate systems. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
+* `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states); only the scalar problems (`Lqr.Scalar`,
+  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact, and that closed form returns the gain but no $P$.
+  Rational $Q$, $R$ with a $2\times2$ or larger model have no exact $P$ here; a $P$ from the gain would need the Lyapunov equation over the field of the surds. Transfer matrices have singular values over frequency (doubles) but no poles of the matrix and no Smith–McMillan form.
+* Multi-rate systems (several sample times in one loop, samplers and holds between the rates, periodic time-varying models) are not supported: they are not a
+  single rational transfer function over one $T_s$. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound); a pole or zero on the imaginary axis away from the
   origin makes `PhaseRadians` throw `NotSupportedException`. Margins assume a stable open loop and use the largest gain crossover and the smallest gain margin.
 * Transfer functions have rational coefficients; a symbolic parameter is supported only through `Routh.StabilityRange` (one gain) and
@@ -249,7 +257,7 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
   follows the $\varepsilon$ rule (the auxiliary polynomial would not have rational coefficients). Tests `PivotThatVanishesForEveryGainMeansNeverStable` and `ZeroPivotUsesEpsilon` cover the handled cases.
 * `StateSpace.ToTransferFunction` needs single-input single-output models with constant rational matrices; MIMO models throw `NotSupportedException`
   (test `MimoModelsHaveNoScalarTransferFunction`). A static gain has no state-space realization, and improper transfer functions have none either.
-* Time delays are not supported, and the step response of systems with poles that have no exact form stays symbolic.
+* Continuous-time delays are not supported ($e^{-sT}$ is not rational, so the model leaves the exact $\mathbb{Q}(s)$ framework; use `Delay` in discrete time), and the step response of systems with poles that have no exact form stays symbolic.
 
 ## See also
 

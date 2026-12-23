@@ -163,10 +163,65 @@ public class NetworkSortTests
     }
 
     [Fact]
+    public void Int128_and_UInt128_are_sorted_by_both_halves()
+    {
+        // the reference order is the lexicographic order of (high, low) halves, which is the order of the numbers
+        Assert.True(NetworkSort.IsSupported<Int128>() && NetworkSort.IsSupported<UInt128>());
+        var random = new Random(5);
+        var edge = new Int128[] { Int128.MinValue, Int128.MaxValue, -1, 0, 1, Int128.MinValue + 1, (Int128)long.MinValue, (Int128)long.MaxValue, (Int128)ulong.MaxValue };
+        foreach (int n in new[] { 0, 1, 2, 5, 17, 300, 2500 })
+        {
+            // few distinct high halves so that ties in the first pass occur and the second pass has to be stable
+            var data = Enumerable.Range(0, n).Select(i => i % 4 == 0 && n > 10 ? edge[random.Next(edge.Length)]
+                : ((Int128)random.NextInt64(-3, 3) << 64) | (Int128)(UInt128)(ulong)random.NextInt64(-2, 2)).ToArray();
+            var reference = data.OrderBy(v => v).ToArray();
+            var sorted = (Int128[])data.Clone();
+            NetworkSort.Sort<Int128>(sorted);
+            Assert.Equal(reference, sorted);
+            Assert.Equal(Enumerable.Range(0, n).OrderBy(i => data[i]).ToArray(), NetworkSort.ArgSort<Int128>(data));
+            var unsigned = data.Select(v => (UInt128)(v ^ Int128.MinValue)).ToArray();
+            var unsignedSorted = (UInt128[])unsigned.Clone();
+            NetworkSort.Sort<UInt128>(unsignedSorted);
+            Assert.Equal(unsigned.OrderBy(v => v).ToArray(), unsignedSorted);
+            if (n >= 300)
+            {
+                Assert.Equal(reference.Take(5), NetworkSort.Smallest<Int128>(data, 5));
+                Assert.Equal(reference.TakeLast(5).Reverse(), NetworkSort.Largest<Int128>(data, 5));
+            }
+        }
+    }
+
+    [Fact]
+    public void Comparer_overloads_sort_any_type_and_are_stable_in_ArgSort()
+    {
+        // ordered by length only: equal lengths are ties, so ArgSort has to keep their positions
+        var byLength = Comparer<string>.Create((a, b) => a.Length.CompareTo(b.Length));
+        var random = new Random(9);
+        foreach (int n in new[] { 0, 1, 2, 7, 300, 2000 })
+        {
+            var words = Enumerable.Range(0, n).Select(i => new string('a', random.Next(1, 8)) + i % 3).ToArray();
+            var reference = words.OrderBy(w => w.Length).ToArray();
+            var sorted = (string[])words.Clone();
+            NetworkSort.Sort(sorted.AsSpan(), byLength);
+            Assert.Equal(reference.Select(w => w.Length), sorted.Select(w => w.Length));
+            Assert.Equal(Enumerable.Range(0, n).OrderBy(i => words[i].Length).ToArray(), NetworkSort.ArgSort(words.AsSpan(), byLength));
+            var descending = (string[])words.Clone();
+            NetworkSort.SortDescending(descending.AsSpan(), byLength);
+            Assert.Equal(reference.Reverse().Select(w => w.Length), descending.Select(w => w.Length));
+            if (n >= 300)
+            {
+                Assert.Equal(reference.Take(4).Select(w => w.Length), NetworkSort.Smallest(words.AsSpan(), 4, byLength).Select(w => w.Length));
+                Assert.Equal(reference.TakeLast(4).Reverse().Select(w => w.Length), NetworkSort.Largest(words.AsSpan(), 4, byLength).Select(w => w.Length));
+            }
+        }
+        Assert.Throws<ArgumentNullException>(() => NetworkSort.Sort(new[] { "b", "a" }.AsSpan(), null!));
+    }
+
+    [Fact]
     public void Wrong_arguments_are_refused()
     {
-        Assert.False(NetworkSort.IsSupported<Int128>());
-        Assert.Throws<NotSupportedException>(() => NetworkSort.Sort<Int128>([2, 1]));
+        Assert.False(NetworkSort.IsSupported<string>());
+        Assert.Throws<NotSupportedException>(() => DistributionSort.Counting<Int128>([2, 1]));
         Assert.Throws<ArgumentOutOfRangeException>(() => NetworkSort.Smallest<int>([1, 2], 3));
         Assert.Throws<ArgumentOutOfRangeException>(() => NetworkSort.Largest<int>([1, 2], -1));
     }

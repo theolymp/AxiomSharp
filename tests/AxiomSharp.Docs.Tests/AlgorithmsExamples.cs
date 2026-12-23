@@ -25,6 +25,22 @@ public class AlgorithmsExamples
     }
 
     [Fact]
+    public void Comparers()
+    {
+        #region Comparers
+        Rational[] fractions = [3.Over(4), 1.Over(3), 1.Over(2)];
+        NetworkSort.Sort(fractions.AsSpan(), Comparer<Rational>.Default);     // 1/3, 1/2, 3/4
+
+        Int128[] big = [Int128.MaxValue, -5, Int128.One << 100];
+        NetworkSort.Sort(big.AsSpan());                                       // -5, 2^100, Int128.MaxValue
+        DistributionSort.Radix(big);                                          // the same order, by radix passes
+        #endregion
+
+        Assert.Equal([1.Over(3), 1.Over(2), 3.Over(4)], fractions);
+        Assert.Equal([-5, Int128.One << 100, Int128.MaxValue], big);
+    }
+
+    [Fact]
     public void Algorithms()
     {
         #region SortAlgorithms

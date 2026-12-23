@@ -49,6 +49,29 @@ public static class Lqr
     }
 
     /// <summary>
+    /// The exact solution of the scalar discrete problem $x_{k+1} = a x_k + b u_k$ with cost $\sum (q x_k^2 + r u_k^2)$, $q \ge 0$, $r > 0$, $b \ne 0$.
+    /// Multiplying the discrete Riccati equation $p = a^2 p + q - a^2 b^2 p^2/(r + b^2 p)$ by $r + b^2 p$ gives the quadratic
+    /// $b^2 p^2 + \bigl(r(1 - a^2) - q b^2\bigr)p - qr = 0$. Its roots have product $-qr/b^2 \le 0$, so the nonnegative root is
+    /// $p = \dfrac{-B + \sqrt{B^2 + 4 b^2 q r}}{2 b^2}$ with $B = r(1-a^2) - q b^2$ (the stabilising solution). The gain is
+    /// $K = \dfrac{a b p}{r + b^2 p}$ and the closed-loop pole is $a - bK = \dfrac{a r}{r + b^2 p}$.
+    /// For $a = b = q = r = 1$: $p = (1+\sqrt5)/2$, $K = 1/p$, pole $(3-\sqrt5)/2$. For $a = 2$, $b = q = r = 1$: $p^2 - 4p - 1 = 0$, $p = 2 + \sqrt5$.
+    /// </summary>
+    /// <exception cref="ArgumentException">$b = 0$, $r \le 0$ or $q &lt; 0$.</exception>
+    public static ExactLqrResult DiscreteScalar(Rational a, Rational b, Rational q, Rational r)
+    {
+        if (b.IsZero) throw new ArgumentException("The input gain b must not be zero.", nameof(b));
+        if (!(r > Rational.Zero)) throw new ArgumentException("R must be positive.", nameof(r));
+        if (q.IsNegative) throw new ArgumentException("Q must not be negative.", nameof(q));
+        var bb = r * (Rational.One - a * a) - q * b * b;
+        var root = Expression.Sqrt(Expression.Constant(bb * bb + 4 * b * b * q * r));
+        var p = ((Expression.Constant(-bb) + root) / Expression.Constant(2 * b * b)).Tidy();
+        var k = (Expression.Constant(a * b) * p / (Expression.Constant(r) + Expression.Constant(b * b) * p)).Tidy();
+        var pole = (Expression.Constant(a) - Expression.Constant(b) * k).Tidy();
+        Steps.AddFormula("Discrete Riccati equation", "p = a^2 p + q - \\frac{a^2 b^2 p^2}{r + b^2 p}");
+        return new ExactLqrResult(p, [k], [Expression.Constant(Rational.One), -pole]);
+    }
+
+    /// <summary>
     /// The exact solution for a controllable single-input $2 \times 2$ model with rational $Q$ (symmetric) and $r > 0$, in closed form.
     /// The characteristic polynomial of the Hamiltonian $H = \begin{bmatrix} A &amp; -BR^{-1}B^T \\ -Q &amp; -A^T \end{bmatrix}$ is even,
     /// $s^4 + c_2 s^2 + c_0$, and equals $\varphi(s)\varphi(-s)$ for the stable closed-loop polynomial $\varphi(s) = s^2 + \alpha s + \beta$,

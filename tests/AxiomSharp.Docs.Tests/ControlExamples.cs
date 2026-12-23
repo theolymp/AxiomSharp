@@ -202,12 +202,14 @@ public class ControlExamples
         var stable = tustin.IsStable;                             // Jury: pole 0 is inside the unit circle
         var integrator = TransferFunction.Of([1], [1, 0]).ZeroOrderHold(new Rational(1, 2));   // (1/2) / (z - 1)
         var step = integrator.StepResponse(4);                    // 0, 1/2, 1, 3/2 by recursion
+        var late = integrator.Delay(2);                           // two samples of delay: 0, 0, 0, 1/2, ...
         #endregion
 
         Assert.Equal(DiscreteTransferFunction.Of([1, 1], [2, 0], 2), tustin);
         Assert.True(stable);
         Assert.Equal(new Rational(1, 2), integrator.Numerator[0]);
         Assert.Equal(new Rational(3, 2), step[3]);
+        Assert.Equal(new Rational(1, 2), late.StepResponse(4)[3]);
     }
 
     [Fact]
@@ -221,12 +223,14 @@ public class ControlExamples
         var closedForm = Lqr.TwoByTwo(plant, q, 1);               // the same K, exactly: [1, sqrt 3]
         var discrete = Lqr.Discrete(new StateSpace(Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]")),
             Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"));            // p = (1 + sqrt 5) / 2
+        var discreteExact = Lqr.DiscreteScalar(2, 1, 1, 1);       // p = 2 + sqrt 5 from p^2 - 4p - 1 = 0
         #endregion
 
         Assert.Equal(1 + Math.Sqrt(2), exact.P!.ToReal().ToDouble(), 10);
         Assert.Equal(Math.Sqrt(3), numeric.K[0, 1], 9);
         Assert.Equal(Math.Sqrt(3), closedForm.K[1].ToReal().ToDouble(), 10);
         Assert.Equal((1 + Math.Sqrt(5)) / 2, discrete.P[0, 0], 10);
+        Assert.Equal(2 + Math.Sqrt(5), discreteExact.P!.ToReal().ToDouble(), 10);
 
         #region Kalman
         double[,] one = { { 1 } };

@@ -10,7 +10,9 @@ namespace AxiomSharp.Algorithms;
 /// $O(n \cdot p)$ steps, so the bound $n\log_2 n$ for comparison sorts does not apply.
 /// </summary>
 /// <remarks>Element types and order are those of <see cref="NetworkSort"/>: all integer types up to 64 bits, <c>char</c>, <c>float</c> and <c>double</c>, the
-/// latter in the IEEE 754 total order. Only the range between the smallest and the largest value counts, not the width of the type.</remarks>
+/// latter in the IEEE 754 total order. Only the range between the smallest and the largest value counts, not the width of the type.
+/// <see cref="Radix{T}(Span{T})"/> also sorts <c>Int128</c> and <c>UInt128</c>; the other methods need a digit range of at most 64 bits. Digits are the
+/// only keys here: a type without them (for example <c>Rational</c>) is sorted with <see cref="NetworkSort.Sort{T}(Span{T}, IComparer{T})"/>.</remarks>
 public static class DistributionSort
 {
     private const int Small = 24;
@@ -32,11 +34,23 @@ public static class DistributionSort
         }
     }
 
-    /// <summary>Radix sort from the lowest to the highest byte (LSD) with a second array; digits that are the same everywhere are skipped.</summary>
-    public static void Radix<T>(Span<T> values) where T : unmanaged, INumberBase<T> => Lsd(values, default(Span<byte>), false);
+    /// <summary>
+    /// Radix sort from the lowest to the highest byte (LSD) with a second array; digits that are the same everywhere are skipped. For <c>Int128</c> and
+    /// <c>UInt128</c> it makes one stable pass per 64-bit half.
+    /// </summary>
+    public static void Radix<T>(Span<T> values) where T : unmanaged, INumberBase<T>
+    {
+        if (NetworkSort.Wide<T>())
+        {
+            RadixWide(values);
+            return;
+        }
+        Lsd(values, default(Span<byte>), false);
+    }
 
     /// <summary>Sorts the items by their keys with <see cref="Radix{T}(Span{T})"/>. Items with equal keys keep their order.</summary>
     /// <exception cref="ArgumentException">The spans have different lengths.</exception>
+    /// <exception cref="NotSupportedException">The key type is <c>Int128</c> or <c>UInt128</c>, or not a number type of this module.</exception>
     public static void Radix<TKey, TItem>(Span<TKey> keys, Span<TItem> items) where TKey : unmanaged, INumberBase<TKey>
     {
         if (keys.Length != items.Length) throw new ArgumentException("Keys and items must have the same length.", nameof(items));
@@ -277,7 +291,40 @@ public static class DistributionSort
 
     private static void Check<T>() where T : unmanaged, INumberBase<T>
     {
-        if (!NetworkSort.IsSupported<T>()) throw new NotSupportedException($"Elements of type {typeof(T).Name} are not supported; use SortAlgorithm.");
+        if (!NetworkSort.IsSupported<T>() || NetworkSort.Wide<T>())
+        {
+            throw new NotSupportedException($"Elements of type {typeof(T).Name} are not supported by this method; use Radix or SortAlgorithm.");
+        }
+    }
+
+    // 128-bit numbers: the indices follow a stable pass on the low halves, then a stable pass on the high halves, which keeps the order of ties
+    private static void RadixWide<T>(Span<T> x) where T : unmanaged, INumberBase<T>
+    {
+        int n = x.Length;
+        if (n < 2)
+        {
+            return;
+        }
+        var low = new ulong[n];
+        var high = new ulong[n];
+        NetworkSort.WideKeys(x, low, high);
+        var index = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            index[i] = i;
+        }
+        Radix(low.AsSpan(), index.AsSpan());
+        var byHigh = new ulong[n];
+        for (int i = 0; i < n; i++)
+        {
+            byHigh[i] = high[index[i]];
+        }
+        Radix(byHigh.AsSpan(), index.AsSpan());
+        var copy = x.ToArray();
+        for (int i = 0; i < n; i++)
+        {
+            x[i] = copy[index[i]];
+        }
     }
 
     // false if there is nothing to sort
