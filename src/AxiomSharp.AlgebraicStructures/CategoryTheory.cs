@@ -1561,7 +1561,22 @@ public static class SetConstructions
         {
             parent[(1, x)] = (1, x);
         }
-        (int, object) Root((int, object) x) => parent[x].Equals(x) ? x : parent[x] = Root(parent[x]);
+        // iterative: a chain of identifications can be as long as the sets are large
+        (int, object) Root((int, object) x)
+        {
+            var root = x;
+            while (!parent[root].Equals(root))
+            {
+                root = parent[root];
+            }
+            while (!x.Equals(root))
+            {
+                var next = parent[x];
+                parent[x] = root;
+                x = next;
+            }
+            return root;
+        }
         foreach (var c in shared)
         {
             parent[Root((1, g.Apply(c)))] = Root((0, f.Apply(c)));
@@ -1634,7 +1649,13 @@ public static class SetConstructions
         var limit = SetObject.Finite("lim", "limit", families);
         var projections = objects.Select((o, i) => new SetMorphism($"p{i + 1}", limit, o, v => ((CompatibleFamily)v)[i]));
         return new Limit<SetObject, SetMorphism>(limit, projections, (x, cone) =>
-            new SetMorphism("u", x, limit, v => new CompatibleFamily([.. cone.Select(h => h.Function(v))])));
+        {
+            if (ElementsOf(x).Any(v => arrows.Any(a => !Equals(a.Map.Apply(cone[a.From].Apply(v)), cone[a.To].Apply(v)))))
+            {
+                throw new ArgumentException("The morphisms do not commute with the diagram, so they are no cone and there is no induced map.");
+            }
+            return new SetMorphism("u", x, limit, v => new CompatibleFamily([.. cone.Select(h => h.Function(v))]));
+        });
     }
 
     private static IReadOnlyList<object> ElementsOf(SetObject set)

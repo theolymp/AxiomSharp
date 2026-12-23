@@ -2,6 +2,7 @@
 
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.Core.Algebra;
 
@@ -216,6 +217,13 @@ public static class PolyMath
 
         Polynomial<T>.RequireSameDomain(a, b);
         RequireField(a.Domain, "gcd");
+        // Over Q with the built-in arithmetic the gcd is computed on integer coefficients (same monic result, much faster).
+        if (a is Polynomial<Rational> p && b is Polynomial<Rational> q && !p.IsZero && !q.IsZero
+            && p.Domain is WitnessField<Rational, FieldOf<Rational>>)
+        {
+            return (Polynomial<T>)(object)IntegerGcd.Monic(p, q);
+        }
+
         // Monic remainders keep the divisions free of coefficient inverses and the coefficients small over Q.
         b = b.MakeMonic();
         while (!b.IsZero)

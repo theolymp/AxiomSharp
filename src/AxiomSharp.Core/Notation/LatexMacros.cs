@@ -12,7 +12,8 @@ namespace AxiomSharp.Core.Notation;
 /// <remarks>
 /// The definitions are removed from the text and every use is replaced by the body with <c>#1</c> ... <c>#9</c>
 /// substituted by the arguments (a brace group or a single token). Bodies may use other macros; the expansion stops after
-/// <see cref="MaxExpansions"/> replacements, so a recursive definition cannot loop. <c>\let</c> copies a macro defined
+/// <see cref="MaxExpansions"/> replacements or <see cref="MaxExpandedLength"/> inserted characters, so a recursive definition cannot loop or
+/// exhaust the memory. <c>\let</c> copies a macro defined
 /// before it; any other target (a built-in command or a character) is inserted as written and not expanded again, so
 /// <c>\let\oldphi\phi</c> survives a later redefinition of <c>\phi</c>. Not supported:
 /// <c>\newenvironment</c>, delimited parameters and category codes.
@@ -21,6 +22,9 @@ internal static class LatexMacros
 {
     /// <summary>Upper bound for the number of replacements, which stops recursive definitions.</summary>
     internal const int MaxExpansions = 1000;
+
+    /// <summary>Upper bound for the total length of all inserted bodies, which stops definitions that grow with every step.</summary>
+    internal const int MaxExpandedLength = 100_000;
 
     private sealed record Macro(int Parameters, string? Default, string Body, bool Literal = false);
 
@@ -41,8 +45,8 @@ internal static class LatexMacros
             return rest;
         }
 
-        int budget = MaxExpansions;
-        return Substitute(rest, macros, ref budget);
+        int budget = MaxExpansions, length = MaxExpandedLength;
+        return Substitute(rest, macros, ref budget, ref length);
     }
 
     private static string ExtractDefinitions(string s, Dictionary<string, Macro> macros)
@@ -271,7 +275,7 @@ internal static class LatexMacros
         return end;
     }
 
-    private static string Substitute(string s, Dictionary<string, Macro> macros, ref int budget)
+    private static string Substitute(string s, Dictionary<string, Macro> macros, ref int budget, ref int length)
     {
         var sb = new StringBuilder();
         int i = 0;
@@ -308,8 +312,12 @@ internal static class LatexMacros
             }
             if (!ok) { sb.Append(s, i, j - i); i = j; continue; }
             budget--;
+            // the length is known before the body is built: every parameter adds at most its argument
+            long size = m.Body.Length + args.Select((a, k) => (long)a.Length * Occurrences(m.Body, k)).Sum();
+            if (size > length) { budget = 0; sb.Append(s, i, j - i); i = j; continue; }
+            length -= (int)size;
             string body = ReplaceParameters(m.Body, args);
-            string expanded = m.Literal ? body : Substitute(body, macros, ref budget);
+            string expanded = m.Literal ? body : Substitute(body, macros, ref budget, ref length);
             sb.Append(expanded);
             // a macro without parameters keeps a following letter apart, as TeX does
             i = m.Parameters == 0 ? SkipSpacesAfterWord(s, j) : p;
@@ -319,6 +327,19 @@ internal static class LatexMacros
             }
         }
         return sb.ToString();
+    }
+
+    private static int Occurrences(string body, int parameter)
+    {
+        int count = 0;
+        for (int i = body.IndexOf('#'); i >= 0 && i + 1 < body.Length; i = body.IndexOf('#', i + 1))
+        {
+            if (body[i + 1] == (char)('1' + parameter))
+            {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static int SkipSpacesAfterWord(string s, int j) => j < s.Length && s[j] == ' ' ? j + 1 : j;

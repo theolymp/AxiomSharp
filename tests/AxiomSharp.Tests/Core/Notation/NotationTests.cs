@@ -272,6 +272,13 @@ public class NotationTests
         Assert.Equal(@"-\left(-2 \cdot x\right)", neg(Expression.Constant(-2) * X).ToLatex());
     }
 
+    [Fact]
+    public void GrowingRecursiveMacroDoesNotExhaustTheMemory()
+    {
+        // every step doubles the argument, so only a bound on the inserted length ends it
+        Assert.NotNull(LatexReader.Parse(@"\def\a#1{\a{#1#1}} \a{x}"));
+    }
+
     [Theory]
     // \newcommand without parameters: \R becomes \mathbb{R}
     [InlineData(@"\newcommand{\R}{\mathbb{R}} x \in \R", @"x \in \mathbb{R}")]

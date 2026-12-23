@@ -7,6 +7,19 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Changed
+
+- `AxiomSharp.Core`: `PolyMath.Gcd` over $\mathbb{Q}$ runs on integer coefficients with a modular coprimality test; same monic result,
+  several to hundreds of times faster (degree 8 and above).
+
+### Fixed
+
+- `AxiomSharp.AlgebraicStructures`: `SetConstructions.Pushout` no longer overflows the stack for long chains of identifications, and
+  `UniversalMorphism` of `SetConstructions.Limit` throws `ArgumentException` for morphisms that are no cone.
+- `AxiomSharp.Core`: `LatexReader` stops a recursive macro whose replacement grows with every step instead of running out of memory.
+- `AxiomSharp.Logic`: `KarnaughMap.ToLatex` names the groups beyond the 26th `AA`, `AB`, ... instead of using punctuation characters that
+  break the formula.
+
 ## [0.1.0-alpha.9] - 2026-12-23
 
 ### Added

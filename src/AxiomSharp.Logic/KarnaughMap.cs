@@ -345,9 +345,12 @@ public sealed class KarnaughMap : IMathFormattable
         return sb.ToString();
     }
 
+    // A, ..., Z, AA, AB, ... (8 variables allow up to 128 groups)
+    private static string GroupName(int i) => i < 26 ? ((char)('A' + i)).ToString() : GroupName(i / 26 - 1) + GroupName(i % 26);
+
     /// <summary>
     /// LaTeX <c>array</c> per layer with Gray-code labels. A cell that belongs to groups of the minimal cover of the ones
-    /// carries the group letters as an index (A, B, …, in the order of <see cref="Groups"/>); the legend below lists
+    /// carries the group letters as an index (A, B, …, Z, AA, …, in the order of <see cref="Groups"/>); the legend below lists
     /// every group with its term.
     /// </summary>
     public string ToLatex()
@@ -373,7 +376,9 @@ public sealed class KarnaughMap : IMathFormattable
                 for (int c = 0; c < Columns; c++)
                 {
                     int cell = CellNumber(layer, r, c);
-                    var letters = string.Concat(Groups.Select((g, i) => g.Cells.Contains(cell) && _cells[cell] != KarnaughCell.Zero ? ((char)('A' + i)).ToString() : ""));
+                    // beyond 26 groups the names have two letters and need a separator
+                    var letters = string.Join(Groups.Count > 26 ? "," : "",
+                        Enumerable.Range(0, Groups.Count).Where(i => _cells[cell] != KarnaughCell.Zero && Groups[i].Cells.Contains(cell)).Select(GroupName));
                     string text = _cells[cell] == KarnaughCell.DontCare ? "\\times" : CellText(_cells[cell]);
                     sb.Append(" & ").Append(letters.Length > 0 ? $"{text}_{{\\mathrm{{{letters}}}}}" : text);
                 }
@@ -387,7 +392,7 @@ public sealed class KarnaughMap : IMathFormattable
         }
         for (int i = 0; i < Groups.Count; i++)
         {
-            sb.Append(@"\\ \mathrm{").Append((char)('A' + i)).Append(@"}: ").AppendLine(BooleanNormalForms.ToLatex(Groups[i].Term));
+            sb.Append(@"\\ \mathrm{").Append(GroupName(i)).Append(@"}: ").AppendLine(BooleanNormalForms.ToLatex(Groups[i].Term));
         }
 
         return sb.ToString().TrimEnd();

@@ -298,6 +298,17 @@ public class KarnaughMapTests
     }
 
     [Fact]
+    public void MoreThanTwentySixGroupsGetTwoLetterNames()
+    {
+        // parity of 6 variables has no two adjacent ones: each of the 32 minterms is its own group, so names run A..Z, AA..AF
+        var ones = Enumerable.Range(0, 64).Where(m => int.PopCount(m) % 2 == 1);
+        var latex = KarnaughMap.From(ones).ToLatex();
+        Assert.Contains(@"\mathrm{Z}:", latex);
+        Assert.Contains(@"\mathrm{AF}:", latex);
+        Assert.DoesNotContain(@"\mathrm{[}", latex);
+    }
+
+    [Fact]
     public void LatexAndStepsAreProduced()
     {
         BooleanExpression a = "a", b = "b", c = "c";
