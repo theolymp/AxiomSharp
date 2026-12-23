@@ -155,9 +155,16 @@ public static class Spectral
     /// <exception cref="NotSupportedException">An entry is not rational.</exception>
     public static EigenSystem Eigen(Matrix<Expression> a, EvaluationContext? context = null)
     {
-        if (!a.IsSquare) throw new ArgumentException("Eigenvalues require a square matrix.", nameof(a));
+        if (!a.IsSquare)
+        {
+            throw new ArgumentException("Eigenvalues require a square matrix.", nameof(a));
+        }
+
         if (!Exact.TryRationals(a, context, out var r))
+        {
             throw new NotSupportedException("The eigen analysis needs a matrix with rational entries.");
+        }
+
         return Eigen(r, context ?? EvaluationContext.Empty);
     }
 
@@ -168,7 +175,9 @@ public static class Spectral
         Steps.AddFormula("Characteristic polynomial (Berkowitz)", $@"\chi(\lambda) = \det(\lambda I - A) = {PolyLatex(cp)}", "characteristic polynomial");
         Factored<Polynomial<Rational>, Rational> factorization;
         using (Steps.Section("Factor the characteristic polynomial over Q"))
+        {
             factorization = PolynomialRoots.Factor(cp);
+        }
 
         var list = new List<EigenvalueInfo>();
         foreach (var factor in factorization.Factors)
@@ -232,9 +241,12 @@ public static class Spectral
             ? x.Approximation.Re.CompareTo(y.Approximation.Re)
             : x.Approximation.Im.CompareTo(y.Approximation.Im));
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Eigenvalues (algebraic / geometric multiplicity)",
                 string.Join(@",\; ", list.Select(e => $@"\lambda = {(e.Exact is { } z ? z.ToLatex() : LatexFormatter.Format(e.Value))}\ ({e.AlgebraicMultiplicity}/{e.GeometricMultiplicity})")),
                 "eigenvalues", approximate: list.Any(e => !e.IsExact));
+        }
+
         return new EigenSystem([.. cp], factorization, [.. list]);
     }
 
@@ -293,13 +305,10 @@ public static class Spectral
             for (int k = 0; k < x.Coefficients.Count; k++)
             {
                 var g = x.Coefficients[k];
-                if (g.IsZero) continue;
-                a += Expression.Constant(g) * re[k];
-                if (!real) b += Expression.Constant(g) * im[k];
-            }
+                if (g.IsZero) { continue; } a += Expression.Constant(g) * re[k];
+                if (!real) { b += Expression.Constant(g) * im[k]; } }
             a = a.Simplify();
-            if (real) return a;
-            b = b.Simplify();
+            if (real) { return a; } b = b.Simplify();
             return b is ConstantExpression { Value.IsZero: true } ? a : (a + b * i).Simplify();
         })]);
     }
@@ -317,17 +326,31 @@ public static class Spectral
     {
         int n = a.GetLength(0);
         var result = new Rational[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) result[i, j] = Rational.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                result[i, j] = Rational.Zero;
+            }
+        }
+
         for (int k = f.Degree; k >= 0; k--)
         {
             var next = new Rational[n, n];
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < n; j++)
                 {
                     var s = i == j ? f.Factor.Coefficients[k] : Rational.Zero;
-                    for (int t = 0; t < n; t++) s += result[i, t] * a[t, j];
+                    for (int t = 0; t < n; t++)
+                    {
+                        s += result[i, t] * a[t, j];
+                    }
+
                     next[i, j] = s;
                 }
+            }
+
             result = next;
         }
         return result;
@@ -339,11 +362,19 @@ public static class Spectral
         int n = a.GetLength(0);
         var shifted = AlgebraicMatrices.Shift(a, AlgebraicNumber.Of(mu));
         var v = new AlgebraicNumber[n];
-        for (int i = 0; i < n; i++) v[i] = AlgebraicNumber.Of(new Rational(i + 1));
+        for (int i = 0; i < n; i++)
+        {
+            v[i] = AlgebraicNumber.Of(new Rational(i + 1));
+        }
+
         for (int it = 0; it < 3; it++)
         {
             var x = AlgebraicMatrices.Solve(shifted, v);
-            if (x is null) break;
+            if (x is null)
+            {
+                break;
+            }
+
             v = Normalize(x, digits + 4);
         }
         return Normalize(v, digits);
@@ -365,12 +396,22 @@ public static class Spectral
         var sb = new StringBuilder();
         for (int i = c.Length - 1; i >= 0; i--)
         {
-            if (c[i].IsZero) continue;
+            if (c[i].IsZero)
+            {
+                continue;
+            }
+
             var abs = Rational.Abs(c[i]);
             var term = i == 0 ? LatexFormatter.Format(abs)
                 : (abs.IsOne ? "" : LatexFormatter.Format(abs)) + (i == 1 ? @"\lambda" : $@"\lambda^{{{i}}}");
-            if (sb.Length == 0) sb.Append(c[i].IsNegative ? "-" : "").Append(term);
-            else sb.Append(c[i].IsNegative ? " - " : " + ").Append(term);
+            if (sb.Length == 0)
+            {
+                sb.Append(c[i].IsNegative ? "-" : "").Append(term);
+            }
+            else
+            {
+                sb.Append(c[i].IsNegative ? " - " : " + ").Append(term);
+            }
         }
         return sb.Length == 0 ? "0" : sb.ToString();
     }
@@ -392,28 +433,50 @@ public static class Spectral
         var sys = Eigen(a, context);
         int n = a.Rows;
         foreach (var e in sys.Eigenvalues)
+        {
             if (e.IsDefective)
+            {
                 throw new InvalidOperationException(
                     $"The matrix is not diagonalisable: the eigenvalue {e.Value} has geometric multiplicity {e.GeometricMultiplicity} < algebraic multiplicity {e.AlgebraicMultiplicity}.");
+            }
+        }
+
         var p = new Expression[n, n];
         var d = new Expression[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) d[i, j] = Expression.Constant(Rational.Zero);
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                d[i, j] = Expression.Constant(Rational.Zero);
+            }
+        }
+
         int col = 0;
         foreach (var e in sys.Eigenvalues)
         {
             if (e.Eigenvectors.Length < e.AlgebraicMultiplicity)
+            {
                 throw new NotSupportedException("An approximate eigenvalue with several eigenvectors is not supported.");
+            }
+
             foreach (var v in e.Eigenvectors)
             {
-                for (int i = 0; i < n; i++) p[i, col] = v[i];
+                for (int i = 0; i < n; i++)
+                {
+                    p[i, col] = v[i];
+                }
+
                 d[col, col] = e.Value;
                 col++;
             }
         }
         var result = new Diagonalization(new Matrix(p), new Matrix(d), sys.IsExact);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Eigenvectors as columns of P, eigenvalues on the diagonal of D",
                 $@"A = PDP^{{-1}},\quad P = {Exact.MatrixLatex(result.P)},\; D = {Exact.MatrixLatex(result.D)}", "diagonalisation");
+        }
+
         return result;
     }
 
@@ -429,26 +492,43 @@ public static class Spectral
     public static OrthogonalDiagonalization OrthogonalDiagonalize(Matrix<Expression> a, EvaluationContext? context = null)
     {
         if (!a.IsSquare || !Exact.TryRationals(a, context, out var r))
+        {
             throw new NotSupportedException("Orthogonal diagonalisation needs a square matrix with rational entries.");
+        }
+
         int n = a.Rows;
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < i; j++)
-                if (r[i, j] != r[j, i]) throw new ArgumentException("Orthogonal diagonalisation requires a symmetric matrix.", nameof(a));
+            {
+                if (r[i, j] != r[j, i])
+                {
+                    throw new ArgumentException("Orthogonal diagonalisation requires a symmetric matrix.", nameof(a));
+                }
+            }
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         var sys = Eigen(r, ctx);
         var (q, values, exact, _) = OrthonormalEigenbasis(sys, n, ctx);
         var qm = new Expression[n, n];
         var d = new Expression[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 qm[i, j] = q[j][i];
                 d[i, j] = i == j ? values[i] : Expression.Constant(Rational.Zero);
             }
+        }
+
         var result = new OrthogonalDiagonalization(new Matrix(qm), new Matrix(d), exact);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Orthonormal eigenvectors as columns of Q",
                 $@"Q^{{\mathsf T}}AQ = D,\quad Q = {Exact.MatrixLatex(result.Q)},\; D = {Exact.MatrixLatex(result.D)}", "spectral theorem");
+        }
+
         return result;
     }
 
@@ -463,21 +543,33 @@ public static class Spectral
         {
             if (e.Exact is { } z)
             {
-                if (!z.IsReal) throw new InvalidOperationException("A symmetric matrix has real eigenvalues.");
+                if (!z.IsReal)
+                {
+                    throw new InvalidOperationException("A symmetric matrix has real eigenvalues.");
+                }
+
                 var ortho = new List<AlgebraicNumber[]>();
                 using (Steps.Section($"Gram-Schmidt in the eigenspace of lambda = {z.ToLatex()}"))
+                {
                     foreach (var v in e.FieldVectors)
                     {
                         var w = (AlgebraicNumber[])v.Clone();
                         foreach (var u in ortho)
                         {
                             var mu = AlgebraicMatrices.Dot(v, u) / AlgebraicMatrices.Dot(u, u);
-                            for (int i = 0; i < n; i++) w[i] -= mu * u[i];
+                            for (int i = 0; i < n; i++)
+                            {
+                                w[i] -= mu * u[i];
+                            }
                         }
                         ortho.Add(w);
                         if (Steps.IsRecording)
+                        {
                             Steps.AddFormula("Orthogonal eigenvector", $@"w = {AlgebraicMatrices.VectorLatex(w)},\; \langle w,w\rangle = {AlgebraicMatrices.Dot(w, w).ToLatex()}", "Gram-Schmidt");
+                        }
                     }
+                }
+
                 foreach (var w in ortho)
                 {
                     var norm2 = AlgebraicMatrices.Dot(w, w);
@@ -491,7 +583,9 @@ public static class Spectral
             {
                 exact = false;
                 if (e.FieldVectors.Length < e.AlgebraicMultiplicity)
+                {
                     throw new NotSupportedException("An approximate multiple eigenvalue whose eigenspace is not known exactly is not supported.");
+                }
                 // Gram-Schmidt on the (real, approximate) eigenspace basis, then normalisation
                 var ortho = new List<Rational[]>();
                 foreach (var fv in e.FieldVectors)
@@ -500,7 +594,10 @@ public static class Spectral
                     foreach (var u in ortho)
                     {
                         var mu = Dot(w, u);
-                        for (int i = 0; i < n; i++) w[i] -= mu * u[i];
+                        for (int i = 0; i < n; i++)
+                        {
+                            w[i] -= mu * u[i];
+                        }
                     }
                     var norm = RationalMath.Sqrt(Dot(w, w), context.Digits + 8);
                     ortho.Add([.. w.Select(x => RationalMath.Round(x / norm, context.Digits + 6))]);
@@ -519,7 +616,11 @@ public static class Spectral
     private static Rational Dot(Rational[] u, Rational[] v)
     {
         var s = Rational.Zero;
-        for (int i = 0; i < u.Length; i++) s += u[i] * v[i];
+        for (int i = 0; i < u.Length; i++)
+        {
+            s += u[i] * v[i];
+        }
+
         return s;
     }
 
@@ -540,37 +641,78 @@ public static class Spectral
     public static DefinitenessResult ClassifyDefiniteness(Matrix<Expression> a, EvaluationContext? context = null)
     {
         if (!a.IsSquare || !Exact.TryRationals(a, context, out var r))
+        {
             throw new NotSupportedException("Definiteness needs a square matrix with rational entries.");
+        }
+
         int n = a.Rows;
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < i; j++)
-                if (r[i, j] != r[j, i]) throw new ArgumentException("Definiteness is defined for symmetric matrices.", nameof(a));
+            {
+                if (r[i, j] != r[j, i])
+                {
+                    throw new ArgumentException("Definiteness is defined for symmetric matrices.", nameof(a));
+                }
+            }
+        }
 
         var minors = new Rational[n];
         for (int k = 1; k <= n; k++)
         {
             var sub = new Rational[k, k];
-            for (int i = 0; i < k; i++) for (int j = 0; j < k; j++) sub[i, j] = r[i, j];
+            for (int i = 0; i < k; i++)
+            {
+                for (int j = 0; j < k; j++)
+                {
+                    sub[i, j] = r[i, j];
+                }
+            }
+
             minors[k - 1] = DeterminantQuiet(sub);
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Leading principal minors", string.Join(@",\; ", minors.Select((m, k) => $"D_{{{k + 1}}} = {LatexFormatter.Format(m)}")), "Sylvester's criterion");
+        }
 
         Rational[] cp = [.. new Matrix<Rational>(r).CharacteristicPolynomial().Coefficients];
         int zero = 0;
-        while (zero < cp.Length && cp[zero].IsZero) zero++;
+        while (zero < cp.Length && cp[zero].IsZero)
+        {
+            zero++;
+        }
+
         int positive = SignChanges(cp.Skip(zero));
         int negative = SignChanges(cp.Skip(zero).Select((c, k) => (k + zero) % 2 == 0 ? c : -c));
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Descartes' rule of signs for the (real-rooted) characteristic polynomial",
                 $@"\chi(\lambda) = {PolyLatex(cp)}:\; {positive}\ \text{{positive}},\ {negative}\ \text{{negative}},\ {zero}\ \text{{zero eigenvalues}}", "rule of signs");
+        }
 
         Definiteness kind;
-        if (minors.All(m => m.IsPositive)) kind = Definiteness.PositiveDefinite;
-        else if (minors.Select((m, k) => k % 2 == 0 ? -m : m).All(m => m.IsPositive)) kind = Definiteness.NegativeDefinite;
-        else if (negative == 0) kind = Definiteness.PositiveSemidefinite;
-        else if (positive == 0) kind = Definiteness.NegativeSemidefinite;
-        else kind = Definiteness.Indefinite;
+        if (minors.All(m => m.IsPositive))
+        {
+            kind = Definiteness.PositiveDefinite;
+        }
+        else if (minors.Select((m, k) => k % 2 == 0 ? -m : m).All(m => m.IsPositive))
+        {
+            kind = Definiteness.NegativeDefinite;
+        }
+        else if (negative == 0)
+        {
+            kind = Definiteness.PositiveSemidefinite;
+        }
+        else if (positive == 0)
+        {
+            kind = Definiteness.NegativeSemidefinite;
+        }
+        else
+        {
+            kind = Definiteness.Indefinite;
+        }
+
         Steps.Add($"The matrix is {kind}", rule: kind is Definiteness.PositiveDefinite or Definiteness.NegativeDefinite ? "Sylvester's criterion" : "inertia");
         return new DefinitenessResult(kind, positive, negative, zero, [.. minors]);
     }
@@ -580,9 +722,17 @@ public static class Spectral
         int changes = 0, last = 0;
         foreach (var c in coefficients)
         {
-            if (c.IsZero) continue;
+            if (c.IsZero)
+            {
+                continue;
+            }
+
             int s = c.IsPositive ? 1 : -1;
-            if (last != 0 && s != last) changes++;
+            if (last != 0 && s != last)
+            {
+                changes++;
+            }
+
             last = s;
         }
         return changes;
@@ -607,21 +757,43 @@ public static class Spectral
         Rational Q(Func<int, Rational> x)
         {
             var ctx = EvaluationContext.Empty;
-            for (int i = 0; i < n; i++) ctx = ctx.With(variables[i], x(i));
+            for (int i = 0; i < n; i++)
+            {
+                ctx = ctx.With(variables[i], x(i));
+            }
+
             return form.Evaluate(ctx);
         }
         var a = new Rational[n, n];
-        for (int i = 0; i < n; i++) a[i, i] = Q(k => k == i ? Rational.One : Rational.Zero);
         for (int i = 0; i < n; i++)
+        {
+            a[i, i] = Q(k => k == i ? Rational.One : Rational.Zero);
+        }
+
+        for (int i = 0; i < n; i++)
+        {
             for (int j = i + 1; j < n; j++)
+            {
                 a[i, j] = a[j, i] = (Q(k => k == i || k == j ? Rational.One : Rational.Zero) - a[i, i] - a[j, j]) / 2;
+            }
+        }
         // check q(x) = x^T A x at two points (a quadratic form is determined by these values)
         foreach (var seed in new[] { 3, 7 })
         {
             Rational X(int k) => new(seed * (k + 2) - k * k, k + seed);
             var s = Rational.Zero;
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) s += a[i, j] * X(i) * X(j);
-            if (Q(X) != s) throw new ArgumentException("The expression is not a quadratic form in the given variables.", nameof(form));
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    s += a[i, j] * X(i) * X(j);
+                }
+            }
+
+            if (Q(X) != s)
+            {
+                throw new ArgumentException("The expression is not a quadratic form in the given variables.", nameof(form));
+            }
         }
         return Exact.ToMatrix(a);
     }
@@ -646,7 +818,11 @@ public static class Spectral
         Expression? sum = null;
         for (int i = 0; i < n; i++)
         {
-            if (Exact.IsZero(coefficients[i], context)) continue;
+            if (Exact.IsZero(coefficients[i], context))
+            {
+                continue;
+            }
+
             var y = Expression.Variable(newVariables[i]);
             Expression term = Exact.IsOne(coefficients[i], context) ? y * y : coefficients[i] * (y * y);
             sum = sum is null ? term : sum + term;
@@ -677,7 +853,10 @@ public static class Spectral
     public static JordanDecomposition Jordan(Matrix<Expression> a, EvaluationContext? context = null)
     {
         if (!a.IsSquare || !Exact.TryRationals(a, context, out var r))
+        {
             throw new NotSupportedException("The Jordan form needs a square matrix with rational entries.");
+        }
+
         int n = a.Rows;
         var sys = Eigen(r, context ?? EvaluationContext.Empty);
         int digits = (context ?? EvaluationContext.Empty).Digits;
@@ -702,19 +881,26 @@ public static class Spectral
                 {
                     var fk = Fields.Of(k);
                     using (Steps.Section($"Jordan chains over Q(theta), theta a root of {PolyLatex([.. e.Factor!.Factor.Coefficients])}"))
+                    {
                         kc = FieldMatrices.JordanChains(r, k.Generator, e.AlgebraicMultiplicity, k.FromRational, fk,
                             v => Exact.MatrixLatex(v.Length, 1, (i, _) => v[i].ToString(), -1));
+                    }
+
                     fieldChains[e.Factor!] = kc;
                 }
                 foreach (var (chain, size) in kc)
                 {
                     foreach (var v in chain)
+                    {
                         columns.Add([.. Round(AtRoot(v, e.Approximation), digits).Select(AlgebraicMatrices.ToExpression)]);
+                    }
+
                     blocks.Add(new JordanBlock(e.Value, null, size));
                 }
                 continue;
             }
             using (Steps.Section($"Jordan chains for lambda = {z.ToLatex()}"))
+            {
                 foreach (var (chain, size) in JordanChains(r, z, e.AlgebraicMultiplicity))
                 {
                     foreach (var v in chain)
@@ -724,22 +910,29 @@ public static class Spectral
                     }
                     blocks.Add(new JordanBlock(e.Value, z, size));
                 }
+            }
         }
         var p = new Expression[n, n];
         var j = new Expression[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int k = 0; k < n; k++)
             {
                 p[i, k] = columns[k][i];
                 j[i, k] = Expression.Constant(Rational.Zero);
             }
+        }
+
         int pos = 0;
         foreach (var b in blocks)
         {
             for (int k = 0; k < b.Size; k++)
             {
                 j[pos + k, pos + k] = b.Eigenvalue;
-                if (k + 1 < b.Size) j[pos + k, pos + k + 1] = Expression.Constant(Rational.One);
+                if (k + 1 < b.Size)
+                {
+                    j[pos + k, pos + k + 1] = Expression.Constant(Rational.One);
+                }
             }
             pos += b.Size;
         }
@@ -748,7 +941,10 @@ public static class Spectral
             ExactColumns = sys.IsExact ? [.. exactColumns.Select(c => c.ToImmutableArray())] : [],
         };
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Jordan normal form", $@"AP = PJ,\quad P = {Exact.MatrixLatex(result.P)},\; J = {Exact.MatrixLatex(result.J)}", "Jordan normal form");
+        }
+
         return result;
     }
 

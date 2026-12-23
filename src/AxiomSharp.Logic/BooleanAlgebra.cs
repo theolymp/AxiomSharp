@@ -23,7 +23,10 @@ public static class BooleanAlgebra
     {
         var variables = expression.GetVariables().OrderBy(v => v, StringComparer.Ordinal).ToList();
         if (variables.Count > MaxTruthTableVariables)
+        {
             throw new ArgumentException($"A truth table supports at most {MaxTruthTableVariables} variables, got {variables.Count}.");
+        }
+
         var numRows = 1 << variables.Count;
         var rows = new List<TruthTableRow>(numRows);
 
@@ -38,7 +41,9 @@ public static class BooleanAlgebra
             var result = expression.Evaluate(assignment);
             rows.Add(new TruthTableRow(assignment, result));
             if (Steps.IsRecording)
+            {
                 TraceRow(expression, variables, assignment, i, result);
+            }
         }
 
         return new TruthTable(variables, rows, expression);
@@ -62,7 +67,9 @@ public static class BooleanAlgebra
                 default: return; // variables, constants and opaque nodes are not listed
             }
             if (seen.Add(e) && !ReferenceEquals(e, expression))
+            {
                 parts.Add($@"{BooleanNormalForms.ToLatex(e)} = {(e.Evaluate(assignment) ? 1 : 0)}");
+            }
         }
         Visit(expression);
         var values = string.Join(", ", variables.Select(v => $"{v} = {(assignment[v] ? 1 : 0)}"));
@@ -98,8 +105,10 @@ public static class BooleanAlgebra
         var variables = truthTable.Variables;
         var trueRows = truthTable.Rows.Where(row => row.Result).ToList();
 
-        if (!trueRows.Any())
+        if (trueRows.Count == 0)
+        {
             return BooleanExpression.False;
+        }
 
         var minTerms = trueRows.Select(row =>
         {
@@ -128,8 +137,10 @@ public static class BooleanAlgebra
         var variables = truthTable.Variables;
         var falseRows = truthTable.Rows.Where(row => !row.Result).ToList();
 
-        if (!falseRows.Any())
+        if (falseRows.Count == 0)
+        {
             return BooleanExpression.True;
+        }
 
         var maxTerms = falseRows.Select(row =>
         {

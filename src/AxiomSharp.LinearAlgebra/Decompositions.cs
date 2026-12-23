@@ -87,14 +87,27 @@ public static class Decompositions
     /// </summary>
     public static Expression CharacteristicPolynomial(Matrix<Expression> a, string variable = "lambda", EvaluationContext? context = null)
     {
-        if (!a.IsSquare) throw new ArgumentException("Characteristic polynomial requires a square matrix");
+        if (!a.IsSquare)
+        {
+            throw new ArgumentException("Characteristic polynomial requires a square matrix");
+        }
+
         if (!Exact.TryRationals(a, context, out var r))
+        {
             return Berkowitz.CharacteristicPolynomial(a, variable);
+        }
+
         var c = new Matrix<Rational>(r).CharacteristicPolynomial().Coefficients;
         var x = Expression.Variable(variable);
         Expression sum = Expression.Constant(Rational.Zero);
         for (int i = c.Length - 1; i >= 0; i--)
-            if (!c[i].IsZero) sum = sum + Expression.Constant(c[i]) * Expression.Pow(x, Expression.Constant(new Rational(i)));
+        {
+            if (!c[i].IsZero)
+            {
+                sum = sum + Expression.Constant(c[i]) * Expression.Pow(x, Expression.Constant(new Rational(i)));
+            }
+        }
+
         return sum.Simplify();
     }
 
@@ -120,11 +133,20 @@ public static class Decompositions
     public static EigenDecomposition Eigenvalues(Matrix<Expression> a, int maxIterations = 100, EvaluationContext? context = null)
     {
         if (!a.IsSquare)
+        {
             throw new ArgumentException("Eigenvalues require square matrix");
+        }
+
         if (Exact.TryRationals(a, context, out var r))
+        {
             return EigenRational(a, r, context ?? EvaluationContext.Empty);
+        }
+
         if (a.Rows == 2)
+        {
             return Eigen2Symbolic(a, context);
+        }
+
         if (a.Rows == 3)
         {
             var cubic = SymbolicCubicEigenvalues(a, context);
@@ -134,7 +156,10 @@ public static class Decompositions
         var groups = new List<IrreducibleGroup>();
         var spectrum = SymbolicEigenvaluesCore(a, context, groups);
         if (!spectrum.IsComplete)
+        {
             throw new NotSupportedException("Eigenvectors of symbolic matrices are only supported up to 3x3; for the eigenvalues of larger ones see SymbolicEigenvalues.");
+        }
+
         return EigenSymbolicLarge(a, spectrum.Eigenvalues, groups);
     }
 
@@ -146,7 +171,13 @@ public static class Decompositions
         var r = new Expression[x.Length + y.Length - 1];
         Array.Fill(r, Expression.Constant(Rational.Zero));
         for (int i = 0; i < x.Length; i++)
-            for (int j = 0; j < y.Length; j++) r[i + j] = r[i + j] + x[i] * y[j];
+        {
+            for (int j = 0; j < y.Length; j++)
+            {
+                r[i + j] = r[i + j] + x[i] * y[j];
+            }
+        }
+
         return [.. r.Select(Norm)];
     }
 
@@ -158,8 +189,15 @@ public static class Decompositions
         for (int len = w.Length; len > m; len--)
         {
             var lead = w[len - 1];
-            if (IsZeroDeep(lead)) continue;
-            for (int k = 0; k < m; k++) w[len - 1 - m + k] = Norm(w[len - 1 - m + k] - lead * g[k]);
+            if (IsZeroDeep(lead))
+            {
+                continue;
+            }
+
+            for (int k = 0; k < m; k++)
+            {
+                w[len - 1 - m + k] = Norm(w[len - 1 - m + k] - lead * g[k]);
+            }
         }
         return [.. w.Take(m).Select(Norm)];
     }
@@ -176,15 +214,26 @@ public static class Decompositions
         Expression[] Entry(int r, int c) => r == c ? [a[r, c], Expression.Constant(-Rational.One)] : [a[r, c]];
         Expression[] Det(int[] rows, int[] cols)
         {
-            if (rows.Length == 1) return Entry(rows[0], cols[0]);
+            if (rows.Length == 1)
+            {
+                return Entry(rows[0], cols[0]);
+            }
+
             var total = new Expression[] { Expression.Constant(Rational.Zero) };
             for (int k = 0; k < cols.Length; k++)
             {
                 var term = PolyMul(Entry(rows[0], cols[k]), Det(rows[1..], [.. cols.Where((_, i) => i != k)]));
-                if (k % 2 == 1) term = [.. term.Select(t => -t)];
+                if (k % 2 == 1)
+                {
+                    term = [.. term.Select(t => -t)];
+                }
+
                 var sum = new Expression[Math.Max(total.Length, term.Length)];
                 for (int i = 0; i < sum.Length; i++)
+                {
                     sum[i] = Norm((i < total.Length ? total[i] : Expression.Constant(Rational.Zero)) + (i < term.Length ? term[i] : Expression.Constant(Rational.Zero)));
+                }
+
                 total = sum;
             }
             return total;
@@ -197,17 +246,33 @@ public static class Decompositions
             for (int i = 0; i < n; i++)
             {
                 var cof = Det([.. all.Where(r => r != j)], [.. all.Where(c => c != i)]);
-                if ((i + j) % 2 == 1) cof = [.. cof.Select(t => -t)];
+                if ((i + j) % 2 == 1)
+                {
+                    cof = [.. cof.Select(t => -t)];
+                }
+
                 reduced[i] = PolyRem(cof, group.Coefficients);
             }
-            if (reduced.All(r => r.All(IsZeroDeep))) continue;
-            if (!CoprimeAtSamples(group.Coefficients, reduced)) continue;
+            if (reduced.All(r => r.All(IsZeroDeep)))
+            {
+                continue;
+            }
+
+            if (!CoprimeAtSamples(group.Coefficients, reduced))
+            {
+                continue;
+            }
+
             Steps.Add($"Eigenvector from the cofactors of row {j + 1} of A - L I modulo the factor of L containing {lambda.ToLatex()}", rule: "eigenvectors");
             var vector = new Expression[n];
             for (int i = 0; i < n; i++)
             {
                 Expression value = Expression.Constant(Rational.Zero);
-                for (int k = m - 1; k >= 0; k--) value = value * lambda + reduced[i][k];
+                for (int k = m - 1; k >= 0; k--)
+                {
+                    value = value * lambda + reduced[i][k];
+                }
+
                 vector[i] = Norm(value);
             }
             return vector;
@@ -226,16 +291,26 @@ public static class Decompositions
         foreach (int shiftBy in new[] { 2, 5, 7 })
         {
             var env = new Dictionary<string, Rational>();
-            for (int j = 0; j < names.Length; j++) env[names[j]] = new Rational(shiftBy + 3 * j + (j % 2));
+            for (int j = 0; j < names.Length; j++)
+            {
+                env[names[j]] = new Rational(shiftBy + 3 * j + (j % 2));
+            }
+
             try
             {
                 var g = factor.Select(e => e.Evaluate(env)).ToList();
                 foreach (var row in entries)
                 {
                     g = RationalPolyGcd(g, row.Select(e => e.Evaluate(env)).ToList());
-                    if (g.Count == 1) break;
+                    if (g.Count == 1)
+                    {
+                        break;
+                    }
                 }
-                if (g.Count > 1) return false;
+                if (g.Count > 1)
+                {
+                    return false;
+                }
             }
             catch (Exception) { return false; }
         }
@@ -245,7 +320,7 @@ public static class Decompositions
     /// <summary>Euclidean gcd of rational polynomials (ascending coefficients); a constant result (count 1) means coprime.</summary>
     private static List<Rational> RationalPolyGcd(List<Rational> x, List<Rational> y)
     {
-        static List<Rational> Trim(List<Rational> p) { while (p.Count > 0 && p[^1].IsZero) p.RemoveAt(p.Count - 1); return p; }
+        static List<Rational> Trim(List<Rational> p) { while (p.Count > 0 && p[^1].IsZero) { p.RemoveAt(p.Count - 1); } return p; }
         var (a, b) = (Trim([.. x]), Trim([.. y]));
         while (b.Count > 0)
         {
@@ -254,7 +329,11 @@ public static class Decompositions
             {
                 var q = r[^1] / b[^1];
                 int shift = r.Count - b.Count;
-                for (int i = 0; i < b.Count; i++) r[shift + i] -= q * b[i];
+                for (int i = 0; i < b.Count; i++)
+                {
+                    r[shift + i] -= q * b[i];
+                }
+
                 r.RemoveAt(r.Count - 1);
                 Trim(r);
             }
@@ -269,13 +348,25 @@ public static class Decompositions
         int n = a.Rows;
         var distinct = new List<Expression>();
         foreach (var v in values)
-            if (!distinct.Any(d => IsZeroDeep(d - v))) distinct.Add(v);
+        {
+            if (!distinct.Any(d => IsZeroDeep(d - v)))
+            {
+                distinct.Add(v);
+            }
+        }
+
         var spaces = new List<List<Expression[]>>();
         foreach (var lambda in distinct)
         {
             var shifted = new Expression[n, n];
             for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) shifted[i, j] = Norm(i == j ? a[i, j] - lambda : a[i, j]);
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    shifted[i, j] = Norm(i == j ? a[i, j] - lambda : a[i, j]);
+                }
+            }
+
             Steps.Add($"Null space of A - ({lambda.ToLatex()}) I", rule: "eigenvectors");
             spaces.Add(NullSpaceDivisionFree(shifted));
         }
@@ -290,7 +381,10 @@ public static class Decompositions
                 var group = groups.FirstOrDefault(g => g.Roots.Any(r => ReferenceEquals(r, v)));
                 var vector = group is null ? null : CofactorEigenvector(a, v, group);
                 if (vector is null)
+                {
                     throw new NotSupportedException("No eigenvector basis found for a symbolic matrix larger than 3x3: the eigenvalue is defective, or it is not a simple root of a factor of the characteristic polynomial that is known.");
+                }
+
                 columns.Add(vector);
                 used[k]++;
                 continue;
@@ -299,7 +393,13 @@ public static class Decompositions
         }
         var vectors = new Expression[n, n];
         for (int j = 0; j < n; j++)
-            for (int i = 0; i < n; i++) vectors[i, j] = columns[j][i];
+        {
+            for (int i = 0; i < n; i++)
+            {
+                vectors[i, j] = columns[j][i];
+            }
+        }
+
         return new EigenDecomposition(new Vector([.. values]), new Matrix(vectors));
     }
 
@@ -369,7 +469,11 @@ public static class Decompositions
     /// </summary>
     public static CubicEigenvalues SymbolicCubicEigenvalues(Matrix<Expression> a, EvaluationContext? context = null)
     {
-        if (a.Rows != 3 || a.Columns != 3) throw new ArgumentException("A 3x3 matrix is required.", nameof(a));
+        if (a.Rows != 3 || a.Columns != 3)
+        {
+            throw new ArgumentException("A 3x3 matrix is required.", nameof(a));
+        }
+
         Expression C(Rational r) => Expression.Constant(r);
         Expression S(Expression e) => e.Simplify();
         var t = S(a[0, 0] + a[1, 1] + a[2, 2]);
@@ -384,10 +488,16 @@ public static class Decompositions
         var factored = ImmutableArray<Expression>.Empty;
         var candidates = new List<Expression> { shift, a[0, 0], a[1, 1], a[2, 2] };
         if (p is ConstantExpression { Value: var pc } && q is ConstantExpression { Value: var qc })
+        {
             candidates.AddRange(Polynomial.Of(qc, pc, Rational.Zero, Rational.One).RationalRoots().Select(r => S(shift + C(r))));
+        }
+
         foreach (var lambda0 in candidates)
         {
-            if (!Exact.IsEqual(S(lambda0 * lambda0 * lambda0 - t * lambda0 * lambda0 + m * lambda0 - d), C(Rational.Zero), context)) continue;
+            if (!Exact.IsEqual(S(lambda0 * lambda0 * lambda0 - t * lambda0 * lambda0 + m * lambda0 - d), C(Rational.Zero), context))
+            {
+                continue;
+            }
             // lambda^3 - t lambda^2 + s lambda - d = (lambda - lambda0)(lambda^2 + b lambda + c) with b = lambda0 - t, c = s + lambda0 b
             var b = S(lambda0 - t);
             var c = S(m + lambda0 * b);
@@ -425,35 +535,79 @@ public static class Decompositions
 
     private static SymbolicSpectrum SymbolicEigenvaluesCore(Matrix<Expression> a, EvaluationContext? context, List<IrreducibleGroup>? groups)
     {
-        if (!a.IsSquare) throw new ArgumentException("Eigenvalues require a square matrix.", nameof(a));
+        if (!a.IsSquare)
+        {
+            throw new ArgumentException("Eigenvalues require a square matrix.", nameof(a));
+        }
+
         int n = a.Rows;
         var reach = new bool[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) reach[i, j] = i == j || !Exact.IsZero(a[i, j], context);
+        {
+            for (int j = 0; j < n; j++)
+            {
+                reach[i, j] = i == j || !Exact.IsZero(a[i, j], context);
+            }
+        }
+
         for (int k = 0; k < n; k++)
+        {
             for (int i = 0; i < n; i++)
-                if (reach[i, k]) for (int j = 0; j < n; j++) if (reach[k, j]) reach[i, j] = true;
+            {
+                if (reach[i, k])
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (reach[k, j])
+                        {
+                            reach[i, j] = true;
+                        }
+                    }
+                }
+            }
+        }
+
         var seen = new bool[n];
         var found = new List<Expression>();
         var rest = new List<Expression>();
         for (int i = 0; i < n; i++)
         {
-            if (seen[i]) continue;
+            if (seen[i])
+            {
+                continue;
+            }
+
             var block = Enumerable.Range(0, n).Where(j => reach[i, j] && reach[j, i]).ToArray();
-            foreach (var j in block) seen[j] = true;
+            foreach (var j in block)
+            {
+                seen[j] = true;
+            }
+
             var sub = new Expression[block.Length, block.Length];
             for (int r = 0; r < block.Length; r++)
-                for (int c = 0; c < block.Length; c++) sub[r, c] = a[block[r], block[c]];
+            {
+                for (int c = 0; c < block.Length; c++)
+                {
+                    sub[r, c] = a[block[r], block[c]];
+                }
+            }
+
             var m = new Matrix(sub);
             if (block.Length > 1 && block.Length < n)
+            {
                 Steps.Add($"Block of size {block.Length} (rows and columns {string.Join(", ", block.Select(b => b + 1))}) of a block-triangular matrix", rule: "block triangular");
+            }
+
             if (block.Length == 1) { found.Add(m[0, 0].Simplify()); continue; }
             if (groups is not null && block.Length == 3 && !Exact.TryRationals(m, context, out _))
             {
                 var cub = SymbolicCubicEigenvalues(m, context);
                 var vals = !cub.Factored.IsEmpty ? cub.Factored : cub.IsSymmetric ? cub.Trigonometric : cub.Cardano;
                 if (cub.Factored.IsEmpty)
+                {
                     groups.Add(new IrreducibleGroup(vals, [-cub.Determinant, cub.MinorSum, -cub.Trace, Expression.Constant(Rational.One)]));
+                }
+
                 found.AddRange(vals);
                 continue;
             }
@@ -464,18 +618,33 @@ public static class Decompositions
             }
             var (roots, remainder) = SplitPolynomial(m, context, IsStructurallySymmetric(m, context), groups);
             found.AddRange(roots);
-            if (remainder is not null) rest.Add(remainder);
+            if (remainder is not null)
+            {
+                rest.Add(remainder);
+            }
         }
         Expression rem = Expression.Constant(Rational.One);
-        foreach (var r in rest) rem = rem * r;
+        foreach (var r in rest)
+        {
+            rem = rem * r;
+        }
+
         return new SymbolicSpectrum([.. found], rest.Count == 0 ? rem : rem.Expand().Simplify(), rest.Count == 0);
     }
 
     private static bool IsStructurallySymmetric(Matrix<Expression> m, EvaluationContext? context)
     {
         for (int i = 0; i < m.Rows; i++)
+        {
             for (int j = i + 1; j < m.Columns; j++)
-                if (!Exact.IsEqual(m[i, j], m[j, i], context)) return false;
+            {
+                if (!Exact.IsEqual(m[i, j], m[j, i], context))
+                {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 
@@ -489,7 +658,11 @@ public static class Decompositions
         var coef = Berkowitz.CharacteristicCoefficients(m).ToList();   // ascending, monic
         var roots = new List<Expression>();
         var diagonal = new List<Expression>();
-        for (int i = 0; i < n; i++) diagonal.Add(m[i, i]);
+        for (int i = 0; i < n; i++)
+        {
+            diagonal.Add(m[i, i]);
+        }
+
         var lambdaVar = Expression.Variable("lambda");
 
         // p(s + mu) by repeated synthetic division by (lambda - s)
@@ -504,7 +677,15 @@ public static class Decompositions
                 for (int i = work.Count - 1; i >= 0; i--)
                 {
                     var value = N(work[i] + carry * s);
-                    if (i == 0) result.Add(value); else next[i - 1] = value;
+                    if (i == 0)
+                    {
+                        result.Add(value);
+                    }
+                    else
+                    {
+                        next[i - 1] = value;
+                    }
+
                     carry = value;
                 }
                 work = [.. next];
@@ -514,14 +695,21 @@ public static class Decompositions
         Expression Horner(List<Expression> c, Expression x)
         {
             var v = zero;
-            for (int i = c.Count - 1; i >= 0; i--) v = N(v * x + c[i]);
+            for (int i = c.Count - 1; i >= 0; i--)
+            {
+                v = N(v * x + c[i]);
+            }
+
             return v;
         }
         Expression Poly(List<Expression> c)
         {
             Expression sum = zero;
             for (int i = c.Count - 1; i >= 0; i--)
+            {
                 sum += c[i] * (i == 0 ? C(Rational.One) : i == 1 ? lambdaVar : Expression.Pow(lambdaVar, C(new Rational(i))));
+            }
+
             return sum.Simplify();
         }
 
@@ -529,7 +717,10 @@ public static class Decompositions
             e is ConstantExpression { Value.IsNegative: true } neg ? Expression.Sqrt(C(-neg.Value)) * Expression.Variable("i") : Expression.Sqrt(e);
         static void Factors(Expression e, List<Expression> into)
         {
-            if (e is MultiplyExpression mul) { Factors(mul.Left, into); Factors(mul.Right, into); } else into.Add(e);
+            if (e is MultiplyExpression mul) { Factors(mul.Left, into); Factors(mul.Right, into); } else
+            {
+                into.Add(e);
+            }
         }
 
         // A monic quartic with parameter coefficients, solved only where the formulas stay small: with lambda = mean + mu it is
@@ -573,8 +764,12 @@ public static class Decompositions
             Factors(q, parts);
             var candidates = new List<Expression>();
             foreach (var f in parts.Prepend(q))
+            {
                 foreach (var scale in new[] { new Rational(1), new Rational(2), new Rational(1, 2), new Rational(4), new Rational(1, 4) })
+                {
                     candidates.Add(f * C(scale));
+                }
+            }
             // cheap exact pre-test of the resolvent cubic at sample points, so that the expensive symbolic zero test runs only for real candidates
             var names = p.GetVariables().Union(q.GetVariables()).Union(r.GetVariables()).Union(candidates.SelectMany(x => x.GetVariables())).Where(v => v != "i").ToArray();
             bool Plausible(Expression alpha)
@@ -582,12 +777,19 @@ public static class Decompositions
                 foreach (int shiftBy in new[] { 2, 5 })
                 {
                     var env = new Dictionary<string, Rational>();
-                    for (int j = 0; j < names.Length; j++) env[names[j]] = new Rational(shiftBy + 3 * j + (j % 2));
+                    for (int j = 0; j < names.Length; j++)
+                    {
+                        env[names[j]] = new Rational(shiftBy + 3 * j + (j % 2));
+                    }
+
                     try
                     {
                         var (av, pv, qv, rv) = (alpha.Evaluate(env), p.Evaluate(env), q.Evaluate(env), r.Evaluate(env));
                         var bigv = av * av;
-                        if (av.IsZero || bigv * bigv * bigv + new Rational(2) * pv * bigv * bigv + (pv * pv - new Rational(4) * rv) * bigv - qv * qv != Rational.Zero) return false;
+                        if (av.IsZero || bigv * bigv * bigv + new Rational(2) * pv * bigv * bigv + (pv * pv - new Rational(4) * rv) * bigv - qv * qv != Rational.Zero)
+                        {
+                            return false;
+                        }
                     }
                     catch (Exception) { return false; }
                 }
@@ -595,11 +797,23 @@ public static class Decompositions
             }
             foreach (var raw in candidates)
             {
-                if (!Plausible(raw)) continue;
+                if (!Plausible(raw))
+                {
+                    continue;
+                }
+
                 var alpha = N(raw);
-                if (alpha.IsZero) continue;
+                if (alpha.IsZero)
+                {
+                    continue;
+                }
+
                 var big = N(alpha * alpha);
-                if (!Exact.IsZero(N(big * big * big + two * p * big * big + (p * p - four * r) * big - q * q), context)) continue;
+                if (!Exact.IsZero(N(big * big * big + two * p * big * big + (p * p - four * r) * big - q * q), context))
+                {
+                    continue;
+                }
+
                 var beta = N((p + big - q / alpha) / two);
                 var gamma = N((p + big + q / alpha) / two);
                 var d1 = Sq(N(big - four * beta));
@@ -629,9 +843,16 @@ public static class Decompositions
         // roots satisfy the quartic numerically (complex double) at sample points; otherwise the factor stays unsolved.
         bool TryFerrari(List<Expression> c, Expression mean, Expression p, Expression q, Expression r, List<Expression> into)
         {
-            if (q.IsZero) return false;
+            if (q.IsZero)
+            {
+                return false;
+            }
             // the nested radicals of coefficients with many letters grow beyond what the simplifier handles (it does not terminate in reasonable time)
-            if (p.ToString().Length + q.ToString().Length + r.ToString().Length > 60) return false;
+            if (p.ToString().Length + q.ToString().Length + r.ToString().Length > 60)
+            {
+                return false;
+            }
+
             int start = into.Count;
             var two = C(new Rational(2));
             var four = C(new Rational(4));
@@ -641,11 +862,19 @@ public static class Decompositions
             foreach (int shiftBy in names.Length == 0 ? new[] { 0 } : new[] { 2, 5 })
             {
                 var env = new Dictionary<string, Rational>();
-                for (int j = 0; j < names.Length; j++) env[names[j]] = new Rational(shiftBy + 3 * j + (j % 2));
+                for (int j = 0; j < names.Length; j++)
+                {
+                    env[names[j]] = new Rational(shiftBy + 3 * j + (j % 2));
+                }
+
                 samples.Add(env);
             }
             var resolvents = new List<Expression> { cf.Cardano[0] };
-            if (!cf.P.IsZero) resolvents.Add(cf.Trig[0]);
+            if (!cf.P.IsZero)
+            {
+                resolvents.Add(cf.Trig[0]);
+            }
+
             foreach (var big in resolvents)
             {
                 var alpha = Expression.Sqrt(big);
@@ -665,10 +894,21 @@ public static class Decompositions
                         double scale = 1 + System.Numerics.Complex.Abs(z * z * z * z) + System.Numerics.Complex.Abs(pv * z * z) + System.Numerics.Complex.Abs(qv * z) + System.Numerics.Complex.Abs(rv);
                         if (System.Numerics.Complex.Abs(res) > 1e-8 * scale) { ok = false; break; }
                     }
-                    if (!ok) break;
+                    if (!ok)
+                    {
+                        break;
+                    }
                 }
-                if (!ok) continue;
-                foreach (var m in mu) into.Add(N(mean + m));
+                if (!ok)
+                {
+                    continue;
+                }
+
+                foreach (var m in mu)
+                {
+                    into.Add(N(mean + m));
+                }
+
                 groups?.Add(new IrreducibleGroup(into.Skip(start).ToList(), [.. c]));
                 Steps.AddFormula("General quartic factor (Ferrari)", $@"\mu^4 + ({LatexFormatter.Format(p)})\mu^2 + ({LatexFormatter.Format(q)})\mu + ({LatexFormatter.Format(r)}),\; A = {LatexFormatter.Format(big)},\; \lambda = {LatexFormatter.Format(mean)} + \mu", "Ferrari's formula");
                 return true;
@@ -694,33 +934,63 @@ public static class Decompositions
             }
             var mean = N(-coef[k - 1] / C(k));
             var shifts = new List<Expression> { mean };
-            foreach (var d in diagonal) if (!shifts.Any(x => Exact.IsEqual(x, d, context))) shifts.Add(d);
+            foreach (var d in diagonal)
+            {
+                if (!shifts.Any(x => Exact.IsEqual(x, d, context)))
+                {
+                    shifts.Add(d);
+                }
+            }
             // 1. a shift that makes all coefficients rational numbers: solve over Q
             bool solved = false;
             foreach (var s in shifts)
             {
                 var sh = Shift(coef, s).Select(e => Exact.Fold(e, context)).ToList();
-                if (!sh.All(e => e is ConstantExpression)) continue;
+                if (!sh.All(e => e is ConstantExpression))
+                {
+                    continue;
+                }
+
                 var r = new Rational[k, k];
-                for (int i = 0; i < k; i++) { r[i, k - 1] = -((ConstantExpression)sh[i]).Value; if (i > 0) r[i, i - 1] = Rational.One; }
+                for (int i = 0; i < k; i++) { r[i, k - 1] = -((ConstantExpression)sh[i]).Value; if (i > 0)
+                    {
+                        r[i, i - 1] = Rational.One;
+                    }
+                }
                 var sys = Spectral.Eigen(r, context ?? EvaluationContext.Empty);
-                if (!sys.Eigenvalues.All(e => e.IsExact)) continue;
+                if (!sys.Eigenvalues.All(e => e.IsExact))
+                {
+                    continue;
+                }
+
                 int rootStart = roots.Count;
                 foreach (var e in sys.Eigenvalues)
-                    for (int t = 0; t < e.AlgebraicMultiplicity; t++) roots.Add(N(s + e.Value));
+                {
+                    for (int t = 0; t < e.AlgebraicMultiplicity; t++)
+                    {
+                        roots.Add(N(s + e.Value));
+                    }
+                }
+
                 groups?.Add(new IrreducibleGroup(roots.Skip(rootStart).ToList(), [.. coef]));
                 Steps.AddFormula("Shift to rational coefficients", $@"\lambda = {LatexFormatter.Format(s)} + \mu", "shift");
                 coef = [C(Rational.One)];
                 solved = true;
                 break;
             }
-            if (solved) break;
+            if (solved)
+            {
+                break;
+            }
             // 2. a root that is rational in the parameters splits off a linear factor
             Expression? root = shifts.FirstOrDefault(s => Exact.IsZero(Horner(coef, s), context));
             if (root is null)
             {
                 if (k == 4 && TryQuartic(coef, mean, roots)) { coef = [C(Rational.One)]; break; }
-                if (k != 3) break;
+                if (k != 3)
+                {
+                    break;
+                }
                 // an irreducible cubic: trigonometric form if all roots are real (real symmetric block, or a discriminant that is a constant <= 0),
                 // otherwise Cardano's closed form (valid where the discriminant is >= 0, complex pair with i), see SymbolicCubicEigenvalues
                 var cf = CubicClosedForms(N(-coef[2]), coef[1], N(-coef[0]));
@@ -753,9 +1023,20 @@ public static class Decompositions
             Expression[] Cross(Expression[] x, Expression[] y) =>
                 [(x[1] * y[2] - x[2] * y[1]).Simplify(), (x[2] * y[0] - x[0] * y[2]).Simplify(), (x[0] * y[1] - x[1] * y[0]).Simplify()];
             var v = Cross(Row(0), Row(1));
-            if (v.All(e => e.IsZero)) v = Cross(Row(0), Row(2));
-            if (v.All(e => e.IsZero)) v = Cross(Row(1), Row(2));
-            for (int r = 0; r < 3; r++) vectors[r, k] = v[r];
+            if (v.All(e => e.IsZero))
+            {
+                v = Cross(Row(0), Row(2));
+            }
+
+            if (v.All(e => e.IsZero))
+            {
+                v = Cross(Row(1), Row(2));
+            }
+
+            for (int r = 0; r < 3; r++)
+            {
+                vectors[r, k] = v[r];
+            }
         }
         return new Matrix(vectors);
     }
@@ -766,7 +1047,11 @@ public static class Decompositions
         for (int i = 0; i < 4; i++)
         {
             var next = e.Expand().Simplify();
-            if (next.Equals(e)) break;
+            if (next.Equals(e))
+            {
+                break;
+            }
+
             e = next;
         }
         return e;
@@ -786,14 +1071,33 @@ public static class Decompositions
         for (int col = 0; col < n && r < n; col++)
         {
             int p = -1;
-            for (int i = r; i < n && p < 0; i++) if (!IsZeroDeep(m[i, col])) p = i;
-            if (p < 0) continue;
-            for (int j = 0; j < n; j++) (m[r, j], m[p, j]) = (m[p, j], m[r, j]);
+            for (int i = r; i < n && p < 0; i++)
+            {
+                if (!IsZeroDeep(m[i, col]))
+                {
+                    p = i;
+                }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                (m[r, j], m[p, j]) = (m[p, j], m[r, j]);
+            }
+
             for (int i = r + 1; i < n; i++)
             {
                 if (IsZeroDeep(m[i, col])) { m[i, col] = Expression.Constant(Rational.Zero); continue; }
                 var (pr, f) = (m[r, col], m[i, col]);
-                for (int j = col; j < n; j++) m[i, j] = Norm(pr * m[i, j] - f * m[r, j]);
+                for (int j = col; j < n; j++)
+                {
+                    m[i, j] = Norm(pr * m[i, j] - f * m[r, j]);
+                }
+
                 m[i, col] = Expression.Constant(Rational.Zero);
             }
             pivotCols.Add(col);
@@ -802,7 +1106,11 @@ public static class Decompositions
         var basis = new List<Expression[]>();
         for (int free = 0; free < n; free++)
         {
-            if (pivotCols.Contains(free)) continue;
+            if (pivotCols.Contains(free))
+            {
+                continue;
+            }
+
             var x = new Expression[n];
             Array.Fill(x, Expression.Constant(Rational.Zero));
             x[free] = Expression.Constant(Rational.One);
@@ -810,13 +1118,23 @@ public static class Decompositions
             {
                 int c = pivotCols[k];
                 Expression sum = Expression.Constant(Rational.Zero);
-                for (int j = c + 1; j < n; j++) sum += m[k, j] * x[j];
+                for (int j = c + 1; j < n; j++)
+                {
+                    sum += m[k, j] * x[j];
+                }
+
                 var pivot = m[k, c];
                 if (pivot is ConstantExpression pc)
+                {
                     x[c] = Norm(-sum / pc);
+                }
                 else
                 {
-                    for (int j = 0; j < n; j++) x[j] = Norm(x[j] * pivot);
+                    for (int j = 0; j < n; j++)
+                    {
+                        x[j] = Norm(x[j] * pivot);
+                    }
+
                     x[c] = Norm(-sum);
                 }
             }
@@ -838,18 +1156,33 @@ public static class Decompositions
             Steps.Add("A defective eigenvalue: the missing columns are generalised eigenvectors (Jordan chains)");
             var jordan = Spectral.Jordan(a, context);
             foreach (var e in sys.Eigenvalues)
-                for (int k = 0; k < e.AlgebraicMultiplicity; k++) values.Add(e.Value);
+            {
+                for (int k = 0; k < e.AlgebraicMultiplicity; k++)
+                {
+                    values.Add(e.Value);
+                }
+            }
+
             return new EigenDecomposition(new Vector([.. values]), jordan.P);
         }
         foreach (var e in sys.Eigenvalues)
+        {
             for (int k = 0; k < e.AlgebraicMultiplicity; k++)
             {
                 values.Add(e.Value);
                 columns.Add(k < e.Eigenvectors.Length ? [.. e.Eigenvectors[k].Elements] : [.. Enumerable.Repeat(zero, n)]);
             }
+        }
+
         var vectors = new Expression[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) vectors[i, j] = columns[j][i];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                vectors[i, j] = columns[j][i];
+            }
+        }
+
         return new EigenDecomposition(new Vector([.. values]), new Matrix(vectors));
     }
 
@@ -869,8 +1202,16 @@ public static class Decompositions
 
         Expression[] Vec(Expression lambda)
         {
-            if (!Exact.IsZero(c, context)) return [(lambda - d).Simplify(), c];
-            if (!Exact.IsZero(b, context)) return [b, (lambda - p).Simplify()];
+            if (!Exact.IsZero(c, context))
+            {
+                return [(lambda - d).Simplify(), c];
+            }
+
+            if (!Exact.IsZero(b, context))
+            {
+                return [b, (lambda - p).Simplify()];
+            }
+
             return Exact.IsEqual(lambda, p, context) ? [one, zero] : [zero, one];
         }
         var v1 = Vec(l1);
@@ -887,9 +1228,15 @@ public static class Decompositions
     public static (Expression eigenvalue, Vector eigenvector) PowerIteration(Matrix a, int maxIterations = 100, EvaluationContext? context = null)
     {
         if (!MatrixOperations.IsSquare(a))
+        {
             throw new ArgumentException("Power iteration requires square matrix");
+        }
+
         if (!Exact.TryRationals(a, context, out var r))
+        {
             throw new NotSupportedException("Power iteration requires a matrix with rational entries.");
+        }
+
         int n = a.Rows;
         int digits = (context ?? EvaluationContext.Empty).Digits;
         var tol = new Rational(1, BigInteger.Pow(10, Math.Max(1, digits - 2)));
@@ -903,7 +1250,11 @@ public static class Decompositions
             for (int i = 0; i < n; i++)
             {
                 var s = Rational.Zero;
-                for (int j = 0; j < n; j++) s += r[i, j] * v[j];
+                for (int j = 0; j < n; j++)
+                {
+                    s += r[i, j] * v[j];
+                }
+
                 w[i] = s;
             }
             var big = w.OrderByDescending(t => Rational.Abs(t)).First();
@@ -911,10 +1262,16 @@ public static class Decompositions
             var next = w.Select(t => RationalMath.Round(t / big, digits)).ToArray();
             var change = Enumerable.Range(0, n).Max(i => Rational.Abs(next[i] - v[i]));
             using (Steps.Section($"Iteration {iter}"))
+            {
                 Steps.AddValue("Eigenvalue estimate", @"\mu", big, approximate: true);
+            }
+
             mu = big;
             v = next;
-            if (change < tol) break;
+            if (change < tol)
+            {
+                break;
+            }
         }
         return (Expression.Constant(mu), new Vector([.. v.Select(x => (Expression)Expression.Constant(x))]));
     }

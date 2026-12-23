@@ -39,7 +39,10 @@ public static class PredicateLogic
         void Visit(BooleanExpression f)
         {
             if (Quantifier.TryMatch(f, out var q)) { result.Add(q.Variable); Visit(q.Body); return; }
-            foreach (var c in Children(f)) Visit(c);
+            foreach (var c in Children(f))
+            {
+                Visit(c);
+            }
         }
     }
 
@@ -49,7 +52,11 @@ public static class PredicateLogic
     /// <summary>True if the formula is in prenex form: a quantifier prefix followed by a quantifier-free matrix.</summary>
     public static bool IsPrenex(BooleanExpression formula)
     {
-        while (Quantifier.TryMatch(formula, out var q)) formula = q.Body;
+        while (Quantifier.TryMatch(formula, out var q))
+        {
+            formula = q.Body;
+        }
+
         return !ContainsQuantifier(formula);
     }
 
@@ -99,7 +106,11 @@ public static class PredicateLogic
             }
             if (Quantifier.TryMatch(f, out var q))
             {
-                if (q.Variable == variable || !Free(q.Body).Contains(variable)) return f;
+                if (q.Variable == variable || !Free(q.Body).Contains(variable))
+                {
+                    return f;
+                }
+
                 var body = q.Body;
                 var y = q.Variable;
                 if (termVariables.Contains(y))
@@ -189,7 +200,11 @@ public static class PredicateLogic
     /// </summary>
     public static BooleanExpression Skolemize(BooleanExpression formula, bool miniscope)
     {
-        if (miniscope) return SkolemizeMiniscoped(formula);
+        if (miniscope)
+        {
+            return SkolemizeMiniscoped(formula);
+        }
+
         var prenex = ToPrenexNormalForm(formula);
         var symbols = Symbols(prenex);
         var (prefix, matrix) = Pull(prenex, false);
@@ -221,7 +236,11 @@ public static class PredicateLogic
 
         BooleanExpression Visit(BooleanExpression f)
         {
-            if (!Quantifier.TryMatch(f, out var q)) return MapChildren(f, Visit);
+            if (!Quantifier.TryMatch(f, out var q))
+            {
+                return MapChildren(f, Visit);
+            }
+
             if (q.Universal)
             {
                 universals.Add(q.Variable);
@@ -239,7 +258,11 @@ public static class PredicateLogic
     private static Expression SkolemTerm(HashSet<string> symbols, ref int counter, IEnumerable<string> arguments)
     {
         string name;
-        do name = "sk" + ++counter; while (symbols.Contains(name));
+        do
+        {
+            name = "sk" + ++counter;
+        }
+        while (symbols.Contains(name));
         symbols.Add(name);
         Expression[] args = [.. arguments.Select(u => (Expression)new VariableExpression(u))];
         return args.Length == 0 ? Term.Constant(name) : Term.Function(name, args);
@@ -248,13 +271,19 @@ public static class PredicateLogic
     private static void ReportSkolem(string x, Expression skolem)
     {
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Replace the existential variable {x} by {skolem}", $"{x} := {TermLatex(skolem)}", "Skolemisation");
+        }
     }
 
     // miniscoping of a formula in negation normal form without bounded quantifiers
     private static BooleanExpression Mini(BooleanExpression f)
     {
-        if (Quantifier.TryMatch(f, out var q)) return Push(q.Universal, q.Variable, Mini(q.Body));
+        if (Quantifier.TryMatch(f, out var q))
+        {
+            return Push(q.Universal, q.Variable, Mini(q.Body));
+        }
+
         return f switch
         {
             AndExpression a => new AndExpression(Mini(a.Left), Mini(a.Right)),
@@ -269,8 +298,12 @@ public static class PredicateLogic
         string Q() => universal ? @"\forall" : @"\exists";
         if (!Free(body).Contains(x))
         {
-            if (Steps.IsRecording) Steps.AddFormula($"Drop the quantifier over {x}: {x} does not occur",
+            if (Steps.IsRecording)
+            {
+                Steps.AddFormula($"Drop the quantifier over {x}: {x} does not occur",
                 $@"{Q()} {x}\, \varphi \equiv \varphi \quad ({x} \notin \mathrm{{FV}}(\varphi))", "miniscoping");
+            }
+
             return body;
         }
         bool isAnd = body is AndExpression;
@@ -281,18 +314,28 @@ public static class PredicateLogic
             if (universal == isAnd)
             {
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"Distribute the quantifier over {x} over {(isAnd ? "∧" : "∨")}",
                         $@"{Q()} {x}\, (\varphi {op} \psi) \equiv {Q()} {x}\, \varphi {op} {Q()} {x}\, \psi", "miniscoping");
+                }
+
                 return Combine(isAnd, Push(universal, x, l), Push(universal, x, r));
             }
             var parts = new List<BooleanExpression>();
             Flatten(body, isAnd, parts);
             var with = parts.Where(p => Free(p).Contains(x)).ToList();
             var without = parts.Where(p => !Free(p).Contains(x)).ToList();
-            if (without.Count == 0) return Make(universal, x, body);
+            if (without.Count == 0)
+            {
+                return Make(universal, x, body);
+            }
+
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Move the quantifier over {x} past the parts without {x}",
                     $@"{Q()} {x}\, (\varphi {op} \psi) \equiv \varphi {op} {Q()} {x}\, \psi \quad ({x} \notin \mathrm{{FV}}(\varphi))", "miniscoping");
+            }
+
             var inner = with.Count == 1 ? Push(universal, x, with[0]) : Make(universal, x, with.Aggregate((p, s) => Combine(isAnd, p, s)));
             // keep the order of the parts: the quantified group takes the place of its first member
             int first = parts.FindIndex(p => Free(p).Contains(x));
@@ -305,7 +348,11 @@ public static class PredicateLogic
         {
             // Q x Q y phi == Q y Q x phi: try to move x further in below y
             var inner = Push(universal, x, q.Body);
-            if (inner.Equals(Make(universal, x, q.Body))) return Make(universal, x, body);
+            if (inner.Equals(Make(universal, x, q.Body)))
+            {
+                return Make(universal, x, body);
+            }
+
             return Push(q.Universal, q.Variable, inner);
         }
         return Make(universal, x, body);
@@ -315,7 +362,10 @@ public static class PredicateLogic
     {
         if (isAnd && f is AndExpression a) { Flatten(a.Left, true, parts); Flatten(a.Right, true, parts); }
         else if (!isAnd && f is OrExpression o) { Flatten(o.Left, false, parts); Flatten(o.Right, false, parts); }
-        else parts.Add(f);
+        else
+        {
+            parts.Add(f);
+        }
     }
 
     private static BooleanExpression Combine(bool isAnd, BooleanExpression l, BooleanExpression r)
@@ -343,7 +393,11 @@ public static class PredicateLogic
                 return Recorded("Eliminate the exclusive or", "exclusive or",
                     new OrExpression(new AndExpression(Nnf(x.Left), Neg(x.Right)), new AndExpression(Neg(x.Left), Nnf(x.Right))));
         }
-        if (Quantifier.TryMatch(f, out var q)) return q.With(q.Variable, Nnf(q.Body));
+        if (Quantifier.TryMatch(f, out var q))
+        {
+            return q.With(q.Variable, Nnf(q.Body));
+        }
+
         return f;
     }
 
@@ -365,8 +419,11 @@ public static class PredicateLogic
                     new AndExpression(new OrExpression(Neg(x.Left), Nnf(x.Right)), new OrExpression(Nnf(x.Left), Neg(x.Right))));
         }
         if (Quantifier.TryMatch(f, out var q))
+        {
             return Recorded(q.Universal ? "Negate the universal quantifier" : "Negate the existential quantifier",
                 "quantifier negation", q.Flip(Neg(q.Body)));
+        }
+
         return new NotExpression(f);
     }
 
@@ -376,7 +433,11 @@ public static class PredicateLogic
         if (Quantifier.TryMatch(f, out var q))
         {
             var body = Unbound(q.Body);
-            if (q.Domain is null) return q.With(q.Variable, body);
+            if (q.Domain is null)
+            {
+                return q.With(q.Variable, body);
+            }
+
             var member = new UnaryPredicateExpression(NameOf(q.Domain), new VariableExpression(q.Variable));
             var x = new VariableExpression(q.Variable);
             return Recorded("Expand the bounded quantifier", "bounded quantifier", q.Universal
@@ -394,7 +455,11 @@ public static class PredicateLogic
 
         BooleanExpression Visit(BooleanExpression f)
         {
-            if (!Quantifier.TryMatch(f, out var q)) return MapChildren(f, Visit);
+            if (!Quantifier.TryMatch(f, out var q))
+            {
+                return MapChildren(f, Visit);
+            }
+
             var y = q.Variable;
             var body = q.Body;
             if (used.Contains(y))
@@ -437,10 +502,22 @@ public static class PredicateLogic
             int i = 0, j = 0;
             while (i < pl.Count || j < pr.Count)
             {
-                if (i < pl.Count && !pl[i].Universal) merged.Add(pl[i++]);
-                else if (j < pr.Count && !pr[j].Universal) merged.Add(pr[j++]);
-                else if (i < pl.Count) merged.Add(pl[i++]);
-                else merged.Add(pr[j++]);
+                if (i < pl.Count && !pl[i].Universal)
+                {
+                    merged.Add(pl[i++]);
+                }
+                else if (j < pr.Count && !pr[j].Universal)
+                {
+                    merged.Add(pr[j++]);
+                }
+                else if (i < pl.Count)
+                {
+                    merged.Add(pl[i++]);
+                }
+                else
+                {
+                    merged.Add(pr[j++]);
+                }
             }
             return (merged, matrix);
         }
@@ -471,7 +548,10 @@ public static class PredicateLogic
         for (int i = 1; ; i++)
         {
             var candidate = baseName + i;
-            if (!avoid.Contains(candidate)) return candidate;
+            if (!avoid.Contains(candidate))
+            {
+                return candidate;
+            }
         }
     }
 
@@ -490,14 +570,28 @@ public static class PredicateLogic
                 case BooleanVariable b: symbols.Add(b.Name); return;
             }
             if (Quantifier.TryMatch(f, out var q)) { Visit(q.Body); return; }
-            foreach (var c in Children(f)) Visit(c);
+            foreach (var c in Children(f))
+            {
+                Visit(c);
+            }
         }
 
         void Terms(Expression t)
         {
-            if (t is FunctionTerm ft) symbols.Add(ft.Name);
-            if (t is FunctionExpression fe) symbols.Add(fe.FunctionName);
-            foreach (var c in t.GetChildren()) Terms(c);
+            if (t is FunctionTerm ft)
+            {
+                symbols.Add(ft.Name);
+            }
+
+            if (t is FunctionExpression fe)
+            {
+                symbols.Add(fe.FunctionName);
+            }
+
+            foreach (var c in t.GetChildren())
+            {
+                Terms(c);
+            }
         }
     }
 
@@ -536,7 +630,10 @@ public static class PredicateLogic
 
     private static void Record(string description, string rule, BooleanExpression result)
     {
-        if (Steps.IsRecording) Steps.AddFormula(description, BooleanNormalForms.ToLatex(result), rule);
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula(description, BooleanNormalForms.ToLatex(result), rule);
+        }
     }
 
     /// <summary>LaTeX of a term: variables, function terms $f(t_1, \dots, t_n)$, otherwise the Core formatter.</summary>

@@ -22,7 +22,11 @@ public static class BooleanParser
         var p = new State(text);
         var result = p.Iff();
         p.SkipWs();
-        if (p.Pos < text.Length) throw p.Error($"unexpected '{text[p.Pos]}'");
+        if (p.Pos < text.Length)
+        {
+            throw p.Error($"unexpected '{text[p.Pos]}'");
+        }
+
         return result;
     }
 
@@ -30,7 +34,11 @@ public static class BooleanParser
     public static bool TryParse(string? text, out BooleanExpression? result)
     {
         result = null;
-        if (text is null) return false;
+        if (text is null)
+        {
+            return false;
+        }
+
         try { result = Parse(text); return true; }
         catch (FormatException) { return false; }
     }
@@ -38,21 +46,32 @@ public static class BooleanParser
     private sealed class State(string s)
     {
         public int Pos;
-        public void SkipWs() { while (Pos < s.Length && char.IsWhiteSpace(s[Pos])) Pos++; }
+        public void SkipWs() { while (Pos < s.Length && char.IsWhiteSpace(s[Pos]))
+            {
+                Pos++;
+            }
+        }
         public FormatException Error(string msg) => new($"{msg} at position {Pos} in \"{s}\"");
 
         private bool Eat(params string[] tokens)
         {
             SkipWs();
             foreach (var t in tokens)
+            {
                 if (string.CompareOrdinal(s, Pos, t, 0, t.Length) == 0) { Pos += t.Length; return true; }
+            }
+
             return false;
         }
 
         public BooleanExpression Iff()
         {
             var left = Implies();
-            while (Eat("<->", "<=>", "↔", "⇔")) left = left.Iff(Implies());
+            while (Eat("<->", "<=>", "↔", "⇔"))
+            {
+                left = left.Iff(Implies());
+            }
+
             return left;
         }
 
@@ -65,21 +84,33 @@ public static class BooleanParser
         private BooleanExpression Or()
         {
             var left = Xor();
-            while (Eat("||", "|", "∨")) left = left | Xor();
+            while (Eat("||", "|", "∨"))
+            {
+                left = left | Xor();
+            }
+
             return left;
         }
 
         private BooleanExpression Xor()
         {
             var left = And();
-            while (Eat("^", "⊕")) left = left ^ And();
+            while (Eat("^", "⊕"))
+            {
+                left = left ^ And();
+            }
+
             return left;
         }
 
         private BooleanExpression And()
         {
             var left = Not();
-            while (Eat("&&", "&", "∧")) left = left & Not();
+            while (Eat("&&", "&", "∧"))
+            {
+                left = left & Not();
+            }
+
             return left;
         }
 
@@ -88,17 +119,37 @@ public static class BooleanParser
 
         private BooleanExpression Atom()
         {
-            if (Eat("(")) { var e = Iff(); if (!Eat(")")) throw Error("expected ')'"); return e; }
-            if (Eat("⊤")) return BooleanExpression.True;
-            if (Eat("⊥")) return BooleanExpression.False;
+            if (Eat("(")) { var e = Iff(); if (!Eat(")")) { throw Error("expected ')'"); } return e; }
+            if (Eat("⊤"))
+            {
+                return BooleanExpression.True;
+            }
+
+            if (Eat("⊥"))
+            {
+                return BooleanExpression.False;
+            }
+
             SkipWs();
             int start = Pos;
             if (Pos < s.Length && (char.IsLetter(s[Pos]) || s[Pos] == '_'))
             {
-                while (Pos < s.Length && (char.IsLetterOrDigit(s[Pos]) || s[Pos] == '_' || s[Pos] == '\'')) Pos++;
+                while (Pos < s.Length && (char.IsLetterOrDigit(s[Pos]) || s[Pos] == '_' || s[Pos] == '\''))
+                {
+                    Pos++;
+                }
+
                 var name = s[start..Pos];
-                if (name.Equals("true", StringComparison.OrdinalIgnoreCase)) return BooleanExpression.True;
-                if (name.Equals("false", StringComparison.OrdinalIgnoreCase)) return BooleanExpression.False;
+                if (name.Equals("true", StringComparison.OrdinalIgnoreCase))
+                {
+                    return BooleanExpression.True;
+                }
+
+                if (name.Equals("false", StringComparison.OrdinalIgnoreCase))
+                {
+                    return BooleanExpression.False;
+                }
+
                 return BooleanExpression.Variable(name);
             }
             throw Error(Pos < s.Length ? $"unexpected '{s[Pos]}'" : "unexpected end of input");

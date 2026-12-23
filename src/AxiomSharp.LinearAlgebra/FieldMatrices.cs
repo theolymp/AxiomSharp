@@ -12,7 +12,13 @@ internal static class FieldMatrices
         int n = r.GetLength(0);
         var a = new T[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) a[i, j] = i == j ? f.Sub(embed(r[i, j]), lambda) : embed(r[i, j]);
+        {
+            for (int j = 0; j < n; j++)
+            {
+                a[i, j] = i == j ? f.Sub(embed(r[i, j]), lambda) : embed(r[i, j]);
+            }
+        }
+
         return a;
     }
 
@@ -20,7 +26,13 @@ internal static class FieldMatrices
     {
         var a = new T[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) a[i, j] = i == j ? f.One : f.Zero;
+        {
+            for (int j = 0; j < n; j++)
+            {
+                a[i, j] = i == j ? f.One : f.Zero;
+            }
+        }
+
         return a;
     }
 
@@ -29,13 +41,22 @@ internal static class FieldMatrices
         int m = a.GetLength(0), k = a.GetLength(1), n = b.GetLength(1);
         var c = new T[m, n];
         for (int i = 0; i < m; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 var s = f.Zero;
                 for (int t = 0; t < k; t++)
-                    if (!f.IsZero(a[i, t]) && !f.IsZero(b[t, j])) s = f.Add(s, f.Mul(a[i, t], b[t, j]));
+                {
+                    if (!f.IsZero(a[i, t]) && !f.IsZero(b[t, j]))
+                    {
+                        s = f.Add(s, f.Mul(a[i, t], b[t, j]));
+                    }
+                }
+
                 c[i, j] = s;
             }
+        }
+
         return c;
     }
 
@@ -47,7 +68,13 @@ internal static class FieldMatrices
         {
             var s = f.Zero;
             for (int j = 0; j < n; j++)
-                if (!f.IsZero(a[i, j]) && !f.IsZero(v[j])) s = f.Add(s, f.Mul(a[i, j], v[j]));
+            {
+                if (!f.IsZero(a[i, j]) && !f.IsZero(v[j]))
+                {
+                    s = f.Add(s, f.Mul(a[i, j], v[j]));
+                }
+            }
+
             r[i] = s;
         }
         return r;
@@ -65,7 +92,11 @@ internal static class FieldMatrices
             var v = new T[cols];
             Array.Fill(v, f.Zero);
             v[fc] = f.One;
-            for (int i = 0; i < pivots.Count; i++) v[pivots[i]] = f.Sub(f.Zero, red[i, fc]);
+            for (int i = 0; i < pivots.Count; i++)
+            {
+                v[pivots[i]] = f.Sub(f.Zero, red[i, fc]);
+            }
+
             basis.Add(v);
         }
         return basis;
@@ -74,11 +105,21 @@ internal static class FieldMatrices
     /// <summary>Rank of a list of vectors (as the rows of a matrix).</summary>
     public static int Rank<T>(IReadOnlyList<T[]> vectors, Field<T> f)
     {
-        if (vectors.Count == 0) return 0;
+        if (vectors.Count == 0)
+        {
+            return 0;
+        }
+
         int n = vectors[0].Length;
         var m = new T[vectors.Count, n];
         for (int i = 0; i < vectors.Count; i++)
-            for (int j = 0; j < n; j++) m[i, j] = vectors[i][j];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = vectors[i][j];
+            }
+        }
+
         return LinearSystems.Eliminate(m, n, f, false, false, -1, "", true).Rank;
     }
 
@@ -88,16 +129,29 @@ internal static class FieldMatrices
         int n = a.GetLength(0);
         var aug = new T[n, 2 * n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 aug[i, j] = a[i, j];
                 aug[i, n + j] = i == j ? f.One : f.Zero;
             }
+        }
+
         var (rank, _, _, _) = LinearSystems.Eliminate(aug, n, f, true, true, n, "", true);
-        if (rank < n) return null;
+        if (rank < n)
+        {
+            return null;
+        }
+
         var inv = new T[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) inv[i, j] = aug[i, n + j];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                inv[i, j] = aug[i, n + j];
+            }
+        }
+
         return inv;
     }
 
@@ -109,25 +163,47 @@ internal static class FieldMatrices
     {
         int n = nm.GetLength(0);
         var power = Identity(n, f);
-        for (int k = 0; k < m; k++) power = Mul(power, nm, f);
+        for (int k = 0; k < m; k++)
+        {
+            power = Mul(power, nm, f);
+        }
+
         var kernel = NullSpace(power, f, "", quiet: true);
         var image = LinearSystems.Eliminate((T[,])power.Clone(), n, f, false, false, -1, "", true).Pivots;
-        if (kernel.Count + image.Count != n) throw new InvalidOperationException("Kernel and image do not span the space.");
+        if (kernel.Count + image.Count != n)
+        {
+            throw new InvalidOperationException("Kernel and image do not span the space.");
+        }
+
         var t = new T[n, n];
         for (int i = 0; i < n; i++)
         {
-            for (int k = 0; k < kernel.Count; k++) t[i, k] = kernel[k][i];
-            for (int k = 0; k < image.Count; k++) t[i, kernel.Count + k] = power[i, image[k]];
+            for (int k = 0; k < kernel.Count; k++)
+            {
+                t[i, k] = kernel[k][i];
+            }
+
+            for (int k = 0; k < image.Count; k++)
+            {
+                t[i, kernel.Count + k] = power[i, image[k]];
+            }
         }
         var inv = Inverse(t, f) ?? throw new InvalidOperationException("Kernel and image are not complementary.");
         var p = new T[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 var s = f.Zero;
-                for (int k = 0; k < kernel.Count; k++) s = f.Add(s, f.Mul(t[i, k], inv[k, j]));
+                for (int k = 0; k < kernel.Count; k++)
+                {
+                    s = f.Add(s, f.Mul(t[i, k], inv[k, j]));
+                }
+
                 p[i, j] = s;
             }
+        }
+
         return p;
     }
 
@@ -138,10 +214,22 @@ internal static class FieldMatrices
         var c = Projector(nm, m, f);
         for (int k = 0; k < m; k++)
         {
-            if (k > 0) c = Mul(nm, c, f);
+            if (k > 0)
+            {
+                c = Mul(nm, c, f);
+            }
+
             bool any = false;
-            foreach (var x in c) if (!f.IsZero(x)) { any = true; break; }
-            if (!any) break;
+            foreach (var x in c)
+            {
+                if (!f.IsZero(x)) { any = true; break; }
+            }
+
+            if (!any)
+            {
+                break;
+            }
+
             list.Add(c);
         }
         return list;
@@ -162,7 +250,10 @@ internal static class FieldMatrices
         {
             power = Mul(power, nm, f);
             kernels.Add(NullSpace(power, f, "", quiet: true));
-            if (kernels.Count > n + 1) throw new InvalidOperationException("The generalised eigenspace did not reach the algebraic multiplicity.");
+            if (kernels.Count > n + 1)
+            {
+                throw new InvalidOperationException("The generalised eigenspace did not reach the algebraic multiplicity.");
+            }
         }
         int s = kernels.Count - 1;
         if (Steps.IsRecording)
@@ -181,7 +272,11 @@ internal static class FieldMatrices
             foreach (var (v, len) in tops)
             {
                 var x = v;
-                for (int t = 0; t < len - k; t++) x = Mul(nm, x, f);
+                for (int t = 0; t < len - k; t++)
+                {
+                    x = Mul(nm, x, f);
+                }
+
                 w.Add(x);
             }
             int rank = Rank(w, f);
@@ -190,17 +285,26 @@ internal static class FieldMatrices
                 w.Add(b);
                 int next = Rank(w, f);
                 if (next > rank) { rank = next; tops.Add((b, k)); }
-                else w.RemoveAt(w.Count - 1);
+                else
+                {
+                    w.RemoveAt(w.Count - 1);
+                }
             }
         }
         var chains = new List<(List<T[]>, int)>();
         foreach (var (v, len) in tops.OrderByDescending(t => t.Length))
         {
             var chain = new List<T[]> { v };
-            for (int t = 1; t < len; t++) chain.Insert(0, Mul(nm, chain[0], f));
+            for (int t = 1; t < len; t++)
+            {
+                chain.Insert(0, Mul(nm, chain[0], f));
+            }
+
             chains.Add((chain, len));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Chain of length {len}", string.Join(@",\; ", chain.Select(vectorLatex)), "Jordan chain");
+            }
         }
         return chains;
     }

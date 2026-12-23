@@ -83,7 +83,11 @@ public sealed class KarnaughMap : IMathFormattable
         int n = variables.Count;
         for (int row = 0; row < cells.Length; row++)
         {
-            for (int j = 0; j < n; j++) assignment[variables[j]] = ((row >> (n - 1 - j)) & 1) == 1;
+            for (int j = 0; j < n; j++)
+            {
+                assignment[variables[j]] = ((row >> (n - 1 - j)) & 1) == 1;
+            }
+
             cells[row] = expression.Evaluate(assignment) ? KarnaughCell.One : KarnaughCell.Zero;
         }
         return new KarnaughMap(variables, cells);
@@ -100,22 +104,40 @@ public sealed class KarnaughMap : IMathFormattable
     {
         var ones = minterms.Distinct().ToList();
         var free = (dontCares ?? []).Distinct().ToList();
-        if (ones.Concat(free).Any(m => m < 0)) throw new ArgumentOutOfRangeException(nameof(minterms), "Row numbers must be non-negative.");
+        if (ones.Concat(free).Any(m => m < 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(minterms), "Row numbers must be non-negative.");
+        }
+
         int max = ones.Concat(free).DefaultIfEmpty(0).Max();
         int n = variables?.Count ?? Math.Max(2, 32 - BitOperations.LeadingZeroCount((uint)max));
         CheckCount(n);
-        if (max >= (1 << n)) throw new ArgumentOutOfRangeException(nameof(minterms), "A row number is outside the truth table.");
+        if (max >= (1 << n))
+        {
+            throw new ArgumentOutOfRangeException(nameof(minterms), "A row number is outside the truth table.");
+        }
+
         variables ??= Enumerable.Range(0, n).Select(i => ((char)('a' + i)).ToString()).ToList();
         var cells = new KarnaughCell[1 << n];
-        foreach (var d in free) cells[d] = KarnaughCell.DontCare;
-        foreach (var m in ones) cells[m] = KarnaughCell.One;
+        foreach (var d in free)
+        {
+            cells[d] = KarnaughCell.DontCare;
+        }
+
+        foreach (var m in ones)
+        {
+            cells[m] = KarnaughCell.One;
+        }
+
         return new KarnaughMap(variables, cells);
     }
 
     private static void CheckCount(int n)
     {
         if (n < 1 || n > MaxVariables)
+        {
             throw new ArgumentException($"A Karnaugh map needs 1 to {MaxVariables} variables, got {n}.");
+        }
     }
 
     // ---------- layout ----------
@@ -158,7 +180,7 @@ public sealed class KarnaughMap : IMathFormattable
 
     private (int Layer, int Row, int Column) Position(int cell)
     {
-        static int InverseGray(int g) { int i = 0; for (; g != 0; g >>= 1) i ^= g; return i; }
+        static int InverseGray(int g) { int i = 0; for (; g != 0; g >>= 1) { i ^= g; } return i; }
         int column = InverseGray(cell & ((1 << ColumnBits) - 1));
         int row = InverseGray((cell >> ColumnBits) & ((1 << RowBits) - 1));
         int layer = InverseGray(cell >> (RowBits + ColumnBits));
@@ -197,7 +219,11 @@ public sealed class KarnaughMap : IMathFormattable
     private IReadOnlyList<BooleanExpression> AllMinimal(bool zeros)
     {
         var required = zeros ? Maxterms : Minterms;
-        if (required.Count == 0) return [zeros ? MinimalCnf : MinimalDnf];
+        if (required.Count == 0)
+        {
+            return [zeros ? MinimalCnf : MinimalDnf];
+        }
+
         return [.. QuineMcCluskey.Minimize(Variables, required, DontCares).MinimalCovers.Select(cover =>
             Combine([.. cover.OrderBy(i => i.Minterms.Min()).Select(i => i.ToPattern(VariableCount))], zeros))];
     }
@@ -213,7 +239,10 @@ public sealed class KarnaughMap : IMathFormattable
         var free = DontCares;
         using var section = Steps.Section(zeros ? "Groups of zeros (product of sums)" : "Groups of ones (sum of products)");
         if (required.Count == 0)
+        {
             return ([], zeros ? BooleanExpression.True : BooleanExpression.False);
+        }
+
         var result = QuineMcCluskey.Minimize(Variables, required, free);
         var essential = result.Essential.Select(e => e.Value | (e.Mask << 20)).ToHashSet();
         int n = VariableCount;
@@ -239,12 +268,20 @@ public sealed class KarnaughMap : IMathFormattable
         var lits = new List<BooleanExpression>();
         for (int i = 0; i < pattern.Length; i++)
         {
-            if (pattern[i] == '-') continue;
+            if (pattern[i] == '-')
+            {
+                continue;
+            }
+
             var v = BooleanExpression.Variable(Variables[i]);
             // a product term uses the variable where the bit is 1; a sum term (zeros) the negation
             lits.Add((pattern[i] == '1') ^ sum ? v : !v);
         }
-        if (lits.Count == 0) return sum ? BooleanExpression.False : BooleanExpression.True;
+        if (lits.Count == 0)
+        {
+            return sum ? BooleanExpression.False : BooleanExpression.True;
+        }
+
         return lits.Aggregate((a, b) => sum ? a | b : a & b);
     }
 
@@ -255,7 +292,10 @@ public sealed class KarnaughMap : IMathFormattable
                  { (p => p.Row, Rows), (p => p.Column, Columns) })
         {
             var set = positions.Select(select).Distinct().Order().ToList();
-            if (set.Count < length && set[^1] - set[0] != set.Count - 1) return true;
+            if (set.Count < length && set[^1] - set[0] != set.Count - 1)
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -275,17 +315,31 @@ public sealed class KarnaughMap : IMathFormattable
         for (int layer = 0; layer < Layers; layer++)
         {
             if (Layers > 1)
+            {
                 sb.AppendLine(string.Join(" ", LayerVariables.Select((v, i) => $"{v}={(Gray(layer) >> (LayerBits - 1 - i)) & 1}")));
+            }
+
             sb.Append(corner.PadRight(w));
-            for (int c = 0; c < Columns; c++) sb.Append(' ').Append(Bits(Gray(c), ColumnBits).PadLeft(Math.Max(2, ColumnBits)));
+            for (int c = 0; c < Columns; c++)
+            {
+                sb.Append(' ').Append(Bits(Gray(c), ColumnBits).PadLeft(Math.Max(2, ColumnBits)));
+            }
+
             sb.AppendLine();
             for (int r = 0; r < Rows; r++)
             {
                 sb.Append(Bits(Gray(r), RowBits).PadRight(w));
-                for (int c = 0; c < Columns; c++) sb.Append(' ').Append(CellText(this[layer, r, c]).PadLeft(Math.Max(2, ColumnBits)));
+                for (int c = 0; c < Columns; c++)
+                {
+                    sb.Append(' ').Append(CellText(this[layer, r, c]).PadLeft(Math.Max(2, ColumnBits)));
+                }
+
                 sb.AppendLine();
             }
-            if (layer < Layers - 1) sb.AppendLine();
+            if (layer < Layers - 1)
+            {
+                sb.AppendLine();
+            }
         }
         sb.Append("f = ").Append(MinimalDnf);
         return sb.ToString();
@@ -307,7 +361,11 @@ public sealed class KarnaughMap : IMathFormattable
             }
             sb.Append(@"\begin{array}{c|").Append(new string('c', Columns)).AppendLine("}");
             sb.Append(@"\scriptstyle ").Append(string.Concat(RowVariables)).Append(@"\backslash ").Append(string.Concat(ColumnVariables));
-            for (int c = 0; c < Columns; c++) sb.Append(" & ").Append(Bits(Gray(c), ColumnBits));
+            for (int c = 0; c < Columns; c++)
+            {
+                sb.Append(" & ").Append(Bits(Gray(c), ColumnBits));
+            }
+
             sb.AppendLine(@" \\ \hline");
             for (int r = 0; r < Rows; r++)
             {
@@ -322,10 +380,16 @@ public sealed class KarnaughMap : IMathFormattable
                 sb.AppendLine(@" \\");
             }
             sb.AppendLine(@"\end{array}");
-            if (layer < Layers - 1) sb.AppendLine(@"\qquad");
+            if (layer < Layers - 1)
+            {
+                sb.AppendLine(@"\qquad");
+            }
         }
         for (int i = 0; i < Groups.Count; i++)
+        {
             sb.Append(@"\\ \mathrm{").Append((char)('A' + i)).Append(@"}: ").AppendLine(BooleanNormalForms.ToLatex(Groups[i].Term));
+        }
+
         return sb.ToString().TrimEnd();
     }
 
@@ -354,10 +418,17 @@ public sealed class KarnaughMap : IMathFormattable
         {
             double x0 = layer * gridWidth + left;
             if (Layers > 1)
+            {
                 Text(x0 + Columns * size / 2, 16, string.Join(", ", LayerVariables.Select((v, i) => $"{v}={(Gray(layer) >> (LayerBits - 1 - i)) & 1}")));
+            }
+
             Text(x0 + Columns * size / 2, 36, string.Join(" ", ColumnVariables));
             Text(x0 - 8, top - 8, string.Join(" ", RowVariables), "end");
-            for (int c = 0; c < Columns; c++) Text(x0 + (c + 0.5) * size, top - 8, Bits(Gray(c), ColumnBits));
+            for (int c = 0; c < Columns; c++)
+            {
+                Text(x0 + (c + 0.5) * size, top - 8, Bits(Gray(c), ColumnBits));
+            }
+
             for (int r = 0; r < Rows; r++)
             {
                 Text(x0 - 8, top + (r + 0.5) * size + 5, Bits(Gray(r), RowBits), "end");
@@ -371,7 +442,9 @@ public sealed class KarnaughMap : IMathFormattable
             {
                 string path = Outline(Groups[g], layer, x0, top, size, 4 + 3 * (g % 5), F);
                 if (path.Length > 0)
+                {
                     sb.AppendLine($"<path class=\"group\" d=\"{path}\" fill=\"none\" stroke=\"{GroupColors[g % GroupColors.Length]}\" stroke-width=\"2\" stroke-linecap=\"round\"/>");
+                }
             }
         }
         for (int g = 0; g < Groups.Count; g++)
@@ -396,10 +469,25 @@ public sealed class KarnaughMap : IMathFormattable
             bool up = Has(r - 1, c), down = Has(r + 1, c), west = Has(r, c - 1), east = Has(r, c + 1);
             double x = x0 + c * size, y = y0 + r * size;
             double xl = x + (west ? 0 : inset), xr = x + size - (east ? 0 : inset), yt = y + (up ? 0 : inset), yb = y + size - (down ? 0 : inset);
-            if (!up) d.Append($"M{f(xl)} {f(yt)}H{f(xr)}");
-            if (!down) d.Append($"M{f(xl)} {f(yb)}H{f(xr)}");
-            if (!west) d.Append($"M{f(xl)} {f(yt)}V{f(yb)}");
-            if (!east) d.Append($"M{f(xr)} {f(yt)}V{f(yb)}");
+            if (!up)
+            {
+                d.Append($"M{f(xl)} {f(yt)}H{f(xr)}");
+            }
+
+            if (!down)
+            {
+                d.Append($"M{f(xl)} {f(yb)}H{f(xr)}");
+            }
+
+            if (!west)
+            {
+                d.Append($"M{f(xl)} {f(yt)}V{f(yb)}");
+            }
+
+            if (!east)
+            {
+                d.Append($"M{f(xr)} {f(yt)}V{f(yb)}");
+            }
         }
         return d.ToString();
     }

@@ -85,17 +85,26 @@ public static class BooleanNormalForms
     private static BooleanExpression Join<T>(IReadOnlyList<BooleanExpression> operands) where T : BooleanExpression
     {
         bool and = typeof(T) == typeof(AndExpression);
-        if (operands.Count == 0) return and ? BooleanExpression.True : BooleanExpression.False;
+        if (operands.Count == 0)
+        {
+            return and ? BooleanExpression.True : BooleanExpression.False;
+        }
+
         var result = operands[0];
         for (int i = 1; i < operands.Count; i++)
+        {
             result = and ? new AndExpression(result, operands[i]) : new OrExpression(result, operands[i]);
+        }
+
         return result;
     }
 
     private static void Record(string description, string rule, BooleanExpression result)
     {
         if (Steps.IsRecording)
+        {
             Steps.AddFormula(description, ToLatex(result), rule);
+        }
     }
 
     // ------------------------------------------------------------------------------------------ NNF
@@ -118,7 +127,10 @@ public static class BooleanNormalForms
                 return BooleanExpression.Constant(c.Value ^ negate);
             case NotExpression n:
                 if (!negate && Steps.IsRecording && n.Operand is NotExpression)
+                {
                     Steps.AddFormula("Remove a double negation", ToLatex(n), "double negation");
+                }
+
                 return Nnf(n.Operand, !negate);
             case AndExpression a:
                 {
@@ -247,14 +259,27 @@ public static class BooleanNormalForms
             var right = Normalize(r, d);
             var result = new List<List<Literal>>();
             foreach (var x in left)
+            {
                 foreach (var y in right)
                 {
                     var merged = new List<Literal>(x);
                     foreach (var lit in y)
-                        if (!merged.Contains(lit)) merged.Add(lit);
-                    if (IsContradictory(merged)) continue; // p and not p (DNF) / p or not p (CNF)
+                    {
+                        if (!merged.Contains(lit))
+                        {
+                            merged.Add(lit);
+                        }
+                    }
+
+                    if (IsContradictory(merged))
+                    {
+                        continue; // p and not p (DNF) / p or not p (CNF)
+                    }
+
                     result.Add(merged);
                 }
+            }
+
             return Absorb(result);
         }
     }
@@ -268,7 +293,11 @@ public static class BooleanNormalForms
         var result = new List<List<Literal>>();
         foreach (var g in groups)
         {
-            if (result.Any(existing => existing.All(g.Contains))) continue;   // g is absorbed by (or equals) an earlier group
+            if (result.Any(existing => existing.All(g.Contains)))
+            {
+                continue;   // g is absorbed by (or equals) an earlier group
+            }
+
             result.RemoveAll(existing => g.All(existing.Contains));          // g absorbs earlier groups
             result.Add(g);
         }
@@ -288,7 +317,10 @@ public static class BooleanNormalForms
     {
         var result = SimplifyNode(expression);
         if (!result.Equals(expression))
+        {
             Record("Simplified expression", "Boolean algebra laws", result);
+        }
+
         return result;
     }
 
@@ -299,8 +331,16 @@ public static class BooleanNormalForms
             case NotExpression n:
                 {
                     var operand = SimplifyNode(n.Operand);
-                    if (operand is NotExpression nn) return nn.Operand;                     // double negation
-                    if (operand is BooleanConstant c) return BooleanExpression.Constant(!c.Value);
+                    if (operand is NotExpression nn)
+                    {
+                        return nn.Operand;                     // double negation
+                    }
+
+                    if (operand is BooleanConstant c)
+                    {
+                        return BooleanExpression.Constant(!c.Value);
+                    }
+
                     return ReferenceEquals(operand, n.Operand) || operand.Equals(n.Operand) ? n : new NotExpression(operand);
                 }
             case AndExpression a:
@@ -323,8 +363,16 @@ public static class BooleanNormalForms
     private static BooleanExpression SimplifyQuantifier(BooleanExpression e, PredicateLogic.Quantifier q)
     {
         var body = SimplifyNode(q.Body);
-        if (body is BooleanConstant c && (q.Domain is null || c.Value == q.Universal)) return c;
-        if (q.Domain is null && !PredicateLogic.FreeVariables(body).Contains(q.Variable)) return body;
+        if (body is BooleanConstant c && (q.Domain is null || c.Value == q.Universal))
+        {
+            return c;
+        }
+
+        if (q.Domain is null && !PredicateLogic.FreeVariables(body).Contains(q.Variable))
+        {
+            return body;
+        }
+
         return body.Equals(q.Body) ? e : q.With(q.Variable, body);
     }
 
@@ -357,15 +405,30 @@ public static class BooleanNormalForms
         var list = new List<BooleanExpression>();
         foreach (var x in operands)
         {
-            if (x.Equals(absorbing)) return absorbing;
-            if (x.Equals(identity) || list.Contains(x)) continue;
+            if (x.Equals(absorbing))
+            {
+                return absorbing;
+            }
+
+            if (x.Equals(identity) || list.Contains(x))
+            {
+                continue;
+            }
+
             list.Add(x);
         }
 
         // complement: p and not p / p or not p
         for (int i = 0; i < list.Count; i++)
+        {
             for (int j = i + 1; j < list.Count; j++)
-                if (IsComplementPair(list[i], list[j])) return absorbing;
+            {
+                if (IsComplementPair(list[i], list[j]))
+                {
+                    return absorbing;
+                }
+            }
+        }
 
         // absorption: p or (p and q) = p; p and (p or q) = p   (dual operands are those of the other connective)
         bool changed = true;
@@ -375,7 +438,10 @@ public static class BooleanNormalForms
             for (int i = 0; i < list.Count && !changed; i++)
             {
                 var inner = DualOperands(list[i], and);
-                if (inner is null) continue;
+                if (inner is null)
+                {
+                    continue;
+                }
                 // absorbed by another operand that appears among the inner operands
                 if (list.Where((_, k) => k != i).Any(other => inner.Contains(other)))
                 {
@@ -386,9 +452,17 @@ public static class BooleanNormalForms
                 // negated absorption: p or (not p and q) = p or q
                 for (int k = 0; k < list.Count && !changed; k++)
                 {
-                    if (k == i) continue;
+                    if (k == i)
+                    {
+                        continue;
+                    }
+
                     var idx = inner.FindIndex(y => IsComplementPair(y, list[k]));
-                    if (idx < 0) continue;
+                    if (idx < 0)
+                    {
+                        continue;
+                    }
+
                     var rest = inner.Where((_, m) => m != idx).ToList();
                     list[i] = and ? Join<OrExpression>(rest) : Join<AndExpression>(rest);
                     list[i] = SimplifyNode(list[i]);
@@ -402,8 +476,15 @@ public static class BooleanNormalForms
                 {
                     foreach (var y in and ? Flatten<AndExpression>(x) : Flatten<OrExpression>(x))
                     {
-                        if (y.Equals(absorbing)) return absorbing;
-                        if (!y.Equals(identity) && !flat.Contains(y)) flat.Add(y);
+                        if (y.Equals(absorbing))
+                        {
+                            return absorbing;
+                        }
+
+                        if (!y.Equals(identity) && !flat.Contains(y))
+                        {
+                            flat.Add(y);
+                        }
                     }
                 }
                 list = flat;
@@ -411,7 +492,10 @@ public static class BooleanNormalForms
         }
 
         if (list.Count == original.Count && list.SequenceEqual(original))
+        {
             return node; // nothing to do: keep the original association
+        }
+
         return and ? Join<AndExpression>(list) : Join<OrExpression>(list);
     }
 
@@ -422,33 +506,101 @@ public static class BooleanNormalForms
 
     private static BooleanExpression SimplifyXor(BooleanExpression left, BooleanExpression right)
     {
-        if (left is BooleanConstant { Value: false }) return right;
-        if (right is BooleanConstant { Value: false }) return left;
-        if (left is BooleanConstant { Value: true }) return Neg(right);
-        if (right is BooleanConstant { Value: true }) return Neg(left);
-        if (left.Equals(right)) return BooleanExpression.False;
-        if (IsComplementPair(left, right)) return BooleanExpression.True;
+        if (left is BooleanConstant { Value: false })
+        {
+            return right;
+        }
+
+        if (right is BooleanConstant { Value: false })
+        {
+            return left;
+        }
+
+        if (left is BooleanConstant { Value: true })
+        {
+            return Neg(right);
+        }
+
+        if (right is BooleanConstant { Value: true })
+        {
+            return Neg(left);
+        }
+
+        if (left.Equals(right))
+        {
+            return BooleanExpression.False;
+        }
+
+        if (IsComplementPair(left, right))
+        {
+            return BooleanExpression.True;
+        }
+
         return new XorExpression(left, right);
     }
 
     private static BooleanExpression SimplifyImplies(BooleanExpression a, BooleanExpression c)
     {
-        if (a is BooleanConstant { Value: false }) return BooleanExpression.True;
-        if (a is BooleanConstant { Value: true }) return c;
-        if (c is BooleanConstant { Value: true }) return BooleanExpression.True;
-        if (c is BooleanConstant { Value: false }) return Neg(a);
-        if (a.Equals(c)) return BooleanExpression.True;
+        if (a is BooleanConstant { Value: false })
+        {
+            return BooleanExpression.True;
+        }
+
+        if (a is BooleanConstant { Value: true })
+        {
+            return c;
+        }
+
+        if (c is BooleanConstant { Value: true })
+        {
+            return BooleanExpression.True;
+        }
+
+        if (c is BooleanConstant { Value: false })
+        {
+            return Neg(a);
+        }
+
+        if (a.Equals(c))
+        {
+            return BooleanExpression.True;
+        }
+
         return new ImpliesExpression(a, c);
     }
 
     private static BooleanExpression SimplifyIff(BooleanExpression left, BooleanExpression right)
     {
-        if (left.Equals(right)) return BooleanExpression.True;
-        if (left is BooleanConstant { Value: true }) return right;
-        if (right is BooleanConstant { Value: true }) return left;
-        if (left is BooleanConstant { Value: false }) return Neg(right);
-        if (right is BooleanConstant { Value: false }) return Neg(left);
-        if (IsComplementPair(left, right)) return BooleanExpression.False;
+        if (left.Equals(right))
+        {
+            return BooleanExpression.True;
+        }
+
+        if (left is BooleanConstant { Value: true })
+        {
+            return right;
+        }
+
+        if (right is BooleanConstant { Value: true })
+        {
+            return left;
+        }
+
+        if (left is BooleanConstant { Value: false })
+        {
+            return Neg(right);
+        }
+
+        if (right is BooleanConstant { Value: false })
+        {
+            return Neg(left);
+        }
+
+        if (IsComplementPair(left, right))
+        {
+            return BooleanExpression.False;
+        }
+
         return new IffExpression(left, right);
     }
 }

@@ -90,7 +90,11 @@ internal static class Decomp
         double scale = 0;
         if (!TField.IsExact)
         {
-            foreach (var x in a) scale = Math.Max(scale, TField.Magnitude(x));
+            foreach (var x in a)
+            {
+                scale = Math.Max(scale, TField.Magnitude(x));
+            }
+
             scale *= Math.Max(rows, cols);
         }
         int k = 0;
@@ -105,11 +109,23 @@ internal static class Decomp
                 double mag = TField.Magnitude(x);
                 if (mag > bestMag) { best = i; bestMag = mag; }
             }
-            if (best < 0) continue;
+            if (best < 0)
+            {
+                continue;
+            }
+
             if (best != k)
             {
-                for (int j = 0; j < cols; j++) (a[k * cols + j], a[best * cols + j]) = (a[best * cols + j], a[k * cols + j]);
-                for (int j = 0; j < k; j++) (l[k * rows + j], l[best * rows + j]) = (l[best * rows + j], l[k * rows + j]);
+                for (int j = 0; j < cols; j++)
+                {
+                    (a[k * cols + j], a[best * cols + j]) = (a[best * cols + j], a[k * cols + j]);
+                }
+
+                for (int j = 0; j < k; j++)
+                {
+                    (l[k * rows + j], l[best * rows + j]) = (l[best * rows + j], l[k * rows + j]);
+                }
+
                 (perm[k], perm[best]) = (perm[best], perm[k]);
                 sign = -sign;
             }
@@ -119,15 +135,29 @@ internal static class Decomp
                 T f = TField.Divide(a[i * cols + c], p);
                 l[i * rows + k] = f;
                 a[i * cols + c] = TField.Zero;
-                if (TField.IsZero(f)) continue;
+                if (TField.IsZero(f))
+                {
+                    continue;
+                }
+
                 for (int j = c + 1; j < cols; j++)
+                {
                     a[i * cols + j] = TField.Subtract(a[i * cols + j], TField.Multiply(f, a[k * cols + j]));
+                }
             }
             k++;
         }
-        for (int i = 0; i < rows; i++) l[i * rows + i] = TField.One;
+        for (int i = 0; i < rows; i++)
+        {
+            l[i * rows + i] = TField.One;
+        }
+
         var p0 = Matrix<T>.ZeroArray(rows * rows);
-        for (int i = 0; i < rows; i++) p0[i * rows + perm[i]] = TField.One;
+        for (int i = 0; i < rows; i++)
+        {
+            p0[i * rows + perm[i]] = TField.One;
+        }
+
         return new(Matrix<T>.Wrap(rows, rows, p0), Matrix<T>.Wrap(rows, rows, l), Matrix<T>.Wrap(rows, cols, a), sign);
     }
 
@@ -145,7 +175,11 @@ internal static class Decomp
 
     public static ImmutableArray<T> CharPoly<T, TField>(Matrix<T> m) where T : IAdditionOperators<T, T, T>, ISubtractionOperators<T, T, T>, IMultiplyOperators<T, T, T>, IUnaryNegationOperators<T, T>, IAdditiveIdentity<T, T>, IMultiplicativeIdentity<T, T>, IEqualityOperators<T, T, bool> where TField : IRingOps<T>
     {
-        if (!m.IsSquare) throw new InvalidOperationException("The characteristic polynomial needs a square matrix.");
+        if (!m.IsSquare)
+        {
+            throw new InvalidOperationException("The characteristic polynomial needs a square matrix.");
+        }
+
         int n = m.Rows;
         T[] c = [TField.One];
         for (int k = 0; k < n; k++)
@@ -154,18 +188,34 @@ internal static class Decomp
             col[0] = TField.One;
             col[1] = TField.Subtract(TField.Zero, m[k, k]);
             var v = new T[k];                       // A_{k-1}^j S, S = column k above the diagonal
-            for (int i = 0; i < k; i++) v[i] = m[i, k];
+            for (int i = 0; i < k; i++)
+            {
+                v[i] = m[i, k];
+            }
+
             for (int j = 2; j <= k + 1; j++)
             {
                 T rs = TField.Zero;                 // R A^{j-2} S, R = row k left of the diagonal
-                for (int i = 0; i < k; i++) rs = TField.Add(rs, TField.Multiply(m[k, i], v[i]));
+                for (int i = 0; i < k; i++)
+                {
+                    rs = TField.Add(rs, TField.Multiply(m[k, i], v[i]));
+                }
+
                 col[j] = TField.Subtract(TField.Zero, rs);
-                if (j == k + 1) break;
+                if (j == k + 1)
+                {
+                    break;
+                }
+
                 var next = new T[k];
                 for (int i = 0; i < k; i++)
                 {
                     T s = TField.Zero;
-                    for (int t = 0; t < k; t++) s = TField.Add(s, TField.Multiply(m[i, t], v[t]));
+                    for (int t = 0; t < k; t++)
+                    {
+                        s = TField.Add(s, TField.Multiply(m[i, t], v[t]));
+                    }
+
                     next[i] = s;
                 }
                 v = next;
@@ -174,7 +224,11 @@ internal static class Decomp
             for (int i = 0; i < nc.Length; i++)
             {
                 T s = TField.Zero;
-                for (int j = 0; j <= Math.Min(i, k); j++) s = TField.Add(s, TField.Multiply(col[i - j], c[j]));
+                for (int j = 0; j <= Math.Min(i, k); j++)
+                {
+                    s = TField.Add(s, TField.Multiply(col[i - j], c[j]));
+                }
+
                 nc[i] = s;
             }
             c = nc;
@@ -210,27 +264,55 @@ public static class MatrixFieldDecompositionExtensions
             for (int j = 0; j < cols; j++)
             {
                 var v = new T[rows];
-                for (int i = 0; i < rows; i++) v[i] = m[i, j];
+                for (int i = 0; i < rows; i++)
+                {
+                    v[i] = m[i, j];
+                }
+
                 for (int p = 0; p < j; p++)
                 {
-                    if (norms[p] == T.AdditiveIdentity) continue;
+                    if (norms[p] == T.AdditiveIdentity)
+                    {
+                        continue;
+                    }
+
                     T dot = T.AdditiveIdentity;
-                    for (int i = 0; i < rows; i++) dot += q[p][i] * m[i, j];
+                    for (int i = 0; i < rows; i++)
+                    {
+                        dot += q[p][i] * m[i, j];
+                    }
+
                     T f = dot / norms[p];
                     r[p * cols + j] = f;
-                    for (int i = 0; i < rows; i++) v[i] -= f * q[p][i];
+                    for (int i = 0; i < rows; i++)
+                    {
+                        v[i] -= f * q[p][i];
+                    }
                 }
                 T nn = T.AdditiveIdentity;
-                for (int i = 0; i < rows; i++) nn += v[i] * v[i];
+                for (int i = 0; i < rows; i++)
+                {
+                    nn += v[i] * v[i];
+                }
+
                 if (nn == T.AdditiveIdentity && v.Any(x => x != T.AdditiveIdentity))
+                {
                     throw new InvalidOperationException("Gram-Schmidt hit an isotropic vector (q . q = 0); the field is not ordered.");
+                }
+
                 q[j] = v;
                 norms[j] = nn;
                 r[j * cols + j] = T.MultiplicativeIdentity;
             }
             var qd = Matrix<T>.ZeroArray(rows * cols);
             for (int j = 0; j < cols; j++)
-                for (int i = 0; i < rows; i++) qd[i * cols + j] = q[j][i];
+            {
+                for (int i = 0; i < rows; i++)
+                {
+                    qd[i * cols + j] = q[j][i];
+                }
+            }
+
             return new(Matrix<T>.Wrap(rows, cols, qd), Matrix<T>.Wrap(cols, cols, r));
         }
     }
@@ -255,36 +337,77 @@ public static class MatrixApproxDecompositionExtensions
             int rows = m.Rows, cols = m.Columns;
             var r = m.AsSpan().ToArray();
             var q = Matrix<T>.ZeroArray(rows * rows);
-            for (int i = 0; i < rows; i++) q[i * rows + i] = T.One;
+            for (int i = 0; i < rows; i++)
+            {
+                q[i * rows + i] = T.One;
+            }
+
             var two = T.One + T.One;
             for (int k = 0; k < Math.Min(rows - 1, cols); k++)
             {
                 T norm = T.Zero;
-                for (int i = k; i < rows; i++) norm += r[i * cols + k] * r[i * cols + k];
+                for (int i = k; i < rows; i++)
+                {
+                    norm += r[i * cols + k] * r[i * cols + k];
+                }
+
                 norm = T.Sqrt(norm);
-                if (T.IsZero(norm)) continue;
+                if (T.IsZero(norm))
+                {
+                    continue;
+                }
+
                 T alpha = r[k * cols + k] >= T.Zero ? -norm : norm;
                 var v = new T[rows];
-                for (int i = k; i < rows; i++) v[i] = r[i * cols + k];
+                for (int i = k; i < rows; i++)
+                {
+                    v[i] = r[i * cols + k];
+                }
+
                 v[k] -= alpha;
                 T vv = T.Zero;
-                for (int i = k; i < rows; i++) vv += v[i] * v[i];
-                if (T.IsZero(vv)) continue;
+                for (int i = k; i < rows; i++)
+                {
+                    vv += v[i] * v[i];
+                }
+
+                if (T.IsZero(vv))
+                {
+                    continue;
+                }
+
                 for (int j = 0; j < cols; j++)          // R <- (I - 2 v v^T / v^T v) R
                 {
                     T s = T.Zero;
-                    for (int i = k; i < rows; i++) s += v[i] * r[i * cols + j];
+                    for (int i = k; i < rows; i++)
+                    {
+                        s += v[i] * r[i * cols + j];
+                    }
+
                     s = two * s / vv;
-                    for (int i = k; i < rows; i++) r[i * cols + j] -= s * v[i];
+                    for (int i = k; i < rows; i++)
+                    {
+                        r[i * cols + j] -= s * v[i];
+                    }
                 }
                 for (int i = 0; i < rows; i++)          // Q <- Q (I - 2 v v^T / v^T v)
                 {
                     T s = T.Zero;
-                    for (int j = k; j < rows; j++) s += q[i * rows + j] * v[j];
+                    for (int j = k; j < rows; j++)
+                    {
+                        s += q[i * rows + j] * v[j];
+                    }
+
                     s = two * s / vv;
-                    for (int j = k; j < rows; j++) q[i * rows + j] -= s * v[j];
+                    for (int j = k; j < rows; j++)
+                    {
+                        q[i * rows + j] -= s * v[j];
+                    }
                 }
-                for (int i = k + 1; i < rows; i++) r[i * cols + k] = T.Zero;
+                for (int i = k + 1; i < rows; i++)
+                {
+                    r[i * cols + k] = T.Zero;
+                }
             }
             return new(Matrix<T>.Wrap(rows, rows, q), Matrix<T>.Wrap(rows, cols, r));
         }
@@ -295,31 +418,65 @@ public static class MatrixApproxDecompositionExtensions
         /// <exception cref="ArgumentException">The matrix is not symmetric (tolerance $n\varepsilon\max|a_{ij}|$).</exception>
         public SymmetricEigenResult<T> SymmetricEigen()
         {
-            if (!m.IsSquare) throw new InvalidOperationException("Eigenvalues need a square matrix.");
+            if (!m.IsSquare)
+            {
+                throw new InvalidOperationException("Eigenvalues need a square matrix.");
+            }
+
             int n = m.Rows;
             var a = m.AsSpan().ToArray();
             double scale = 0;
-            foreach (var x in a) scale = Math.Max(scale, double.CreateTruncating(T.Abs(x)));
+            foreach (var x in a)
+            {
+                scale = Math.Max(scale, double.CreateTruncating(T.Abs(x)));
+            }
+
             double tol = scale * n * double.CreateTruncating(T.BitIncrement(T.One) - T.One);
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < i; j++)
+                {
                     if (double.CreateTruncating(T.Abs(a[i * n + j] - a[j * n + i])) > tol)
+                    {
                         throw new ArgumentException("The matrix is not symmetric.", nameof(m));
+                    }
+                }
+            }
+
             var v = new T[n * n];
             Array.Fill(v, T.Zero);
-            for (int i = 0; i < n; i++) v[i * n + i] = T.One;
+            for (int i = 0; i < n; i++)
+            {
+                v[i * n + i] = T.One;
+            }
+
             var two = T.One + T.One;
             for (int sweep = 0; sweep < 100; sweep++)
             {
                 T off = T.Zero;
                 for (int i = 0; i < n; i++)
-                    for (int j = i + 1; j < n; j++) off += a[i * n + j] * a[i * n + j];
-                if (T.IsZero(off) || double.CreateTruncating(T.Sqrt(off)) <= tol * 1e-3) break;
+                {
+                    for (int j = i + 1; j < n; j++)
+                    {
+                        off += a[i * n + j] * a[i * n + j];
+                    }
+                }
+
+                if (T.IsZero(off) || double.CreateTruncating(T.Sqrt(off)) <= tol * 1e-3)
+                {
+                    break;
+                }
+
                 for (int p = 0; p < n - 1; p++)
+                {
                     for (int q = p + 1; q < n; q++)
                     {
                         T apq = a[p * n + q];
-                        if (T.IsZero(apq)) continue;
+                        if (T.IsZero(apq))
+                        {
+                            continue;
+                        }
+
                         T theta = (a[q * n + q] - a[p * n + p]) / (two * apq);
                         T t = (theta >= T.Zero ? T.One : -T.One) / (T.Abs(theta) + T.Sqrt(theta * theta + T.One));
                         T c = T.One / T.Sqrt(t * t + T.One), s = t * c;
@@ -342,6 +499,7 @@ public static class MatrixApproxDecompositionExtensions
                             v[k * n + q] = s * vkp + c * vkq;
                         }
                     }
+                }
             }
             var order = Enumerable.Range(0, n).OrderBy(i => a[i * n + i]).ToArray();
             var vals = ImmutableArray.CreateBuilder<T>(n);
@@ -349,7 +507,10 @@ public static class MatrixApproxDecompositionExtensions
             for (int j = 0; j < n; j++)
             {
                 vals.Add(a[order[j] * n + order[j]]);
-                for (int i = 0; i < n; i++) vec[i * n + j] = v[i * n + order[j]];
+                for (int i = 0; i < n; i++)
+                {
+                    vec[i * n + j] = v[i * n + order[j]];
+                }
             }
             return new(vals.MoveToImmutable(), Matrix<T>.Wrap(n, n, vec));
         }

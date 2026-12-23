@@ -135,7 +135,11 @@ public record NaryPredicateExpression(string PredicateName, IReadOnlyList<Expres
     {
         var hash = new HashCode();
         hash.Add(PredicateName);
-        foreach (var a in Arguments) hash.Add(a);
+        foreach (var a in Arguments)
+        {
+            hash.Add(a);
+        }
+
         return hash.ToHashCode();
     }
 
@@ -432,8 +436,16 @@ public class FiniteDomain<T> : IDomain<T>
     public Interpretation<T> ToInterpretation()
     {
         var result = new Interpretation<T>(_elements);
-        foreach (var (name, p) in _naryPredicates) result = result.WithPredicate(name, -1, a => p([.. a]));
-        foreach (var (name, p) in _unaryPredicates) result = result.WithPredicate(name, p);
+        foreach (var (name, p) in _naryPredicates)
+        {
+            result = result.WithPredicate(name, -1, a => p([.. a]));
+        }
+
+        foreach (var (name, p) in _unaryPredicates)
+        {
+            result = result.WithPredicate(name, p);
+        }
+
         return result;
     }
 }

@@ -17,32 +17,54 @@ public static class MatrixOperations
     /// </summary>
     internal static Expression Determinant(Matrix<Expression> a)
     {
-        if (!a.IsSquare) throw new InvalidOperationException("Determinant is only defined for square matrices");
+        if (!a.IsSquare)
+        {
+            throw new InvalidOperationException("Determinant is only defined for square matrices");
+        }
+
         return a.Rows >= 5 ? Berkowitz.Determinant(a) : DeterminantByExpansion(Exact.ToArray(a));
     }
 
     private static Expression DeterminantByExpansion(Expression[,] a)
     {
         int n = a.GetLength(0);
-        if (n == 1) return a[0, 0];
+        if (n == 1)
+        {
+            return a[0, 0];
+        }
+
         if (n == 2)
         {
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Determinant of a 2x2 matrix: ad - bc",
                     $@"{LatexFormatter.Format(a[0, 0])} \cdot {LatexFormatter.Format(a[1, 1])} - {LatexFormatter.Format(a[0, 1])} \cdot {LatexFormatter.Format(a[1, 0])}",
                     "2x2 determinant");
+            }
+
             return a[0, 0] * a[1, 1] - a[0, 1] * a[1, 0];
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Laplace expansion of the {n}x{n} determinant along the first row",
                 @"\det A = \sum_{j} (-1)^{j}\, a_{0j} \det A_{0j}", "Laplace expansion");
+        }
+
         Expression det = Expression.Constant(Rational.Zero);
         for (int j = 0; j < n; j++)
         {
             var minor = new Expression[n - 1, n - 1];
             for (int i = 1; i < n; i++)
+            {
                 for (int c = 0, t = 0; c < n; c++)
-                    if (c != j) minor[i - 1, t++] = a[i, c];
+                {
+                    if (c != j)
+                    {
+                        minor[i - 1, t++] = a[i, c];
+                    }
+                }
+            }
+
             using (Steps.Section($"Minor of the entry in column {j + 1} (sign {(j % 2 == 0 ? "+" : "-")})"))
             {
                 var cofactor = (j % 2 == 0 ? Expression.Constant(Rational.One) : Expression.Constant(new Rational(-1))) * DeterminantByExpansion(minor);
@@ -120,14 +142,19 @@ public static class MatrixOperations
     /// <summary>The same for a generic matrix of expressions.</summary>
     public static bool IsSymmetric(Matrix<Expression> m)
     {
-        if (!IsSquare(m)) return false;
+        if (!IsSquare(m))
+        {
+            return false;
+        }
 
         for (int i = 0; i < m.Rows; i++)
         {
             for (int j = i + 1; j < m.Columns; j++)
             {
                 if (!Exact.IsEqual(m[i, j], m[j, i]))
+                {
                     return false;
+                }
             }
         }
         return true;
@@ -141,7 +168,10 @@ public static class MatrixOperations
     /// <summary>The same for a generic matrix of expressions.</summary>
     public static bool IsDiagonal(Matrix<Expression> m)
     {
-        if (!IsSquare(m)) return false;
+        if (!IsSquare(m))
+        {
+            return false;
+        }
 
         var zero = Expression.Constant(Rational.Zero);
         for (int i = 0; i < m.Rows; i++)
@@ -149,7 +179,9 @@ public static class MatrixOperations
             for (int j = 0; j < m.Columns; j++)
             {
                 if (i != j && !Exact.IsZero(m[i, j]))
+                {
                     return false;
+                }
             }
         }
         return true;
@@ -163,7 +195,10 @@ public static class MatrixOperations
     /// <summary>The same for a generic matrix of expressions.</summary>
     public static bool IsUpperTriangular(Matrix<Expression> m)
     {
-        if (!IsSquare(m)) return false;
+        if (!IsSquare(m))
+        {
+            return false;
+        }
 
         var zero = Expression.Constant(Rational.Zero);
         for (int i = 1; i < m.Rows; i++)
@@ -171,7 +206,9 @@ public static class MatrixOperations
             for (int j = 0; j < i; j++)
             {
                 if (!Exact.IsZero(m[i, j]))
+                {
                     return false;
+                }
             }
         }
         return true;
@@ -185,7 +222,10 @@ public static class MatrixOperations
     /// <summary>The same for a generic matrix of expressions.</summary>
     public static bool IsLowerTriangular(Matrix<Expression> m)
     {
-        if (!IsSquare(m)) return false;
+        if (!IsSquare(m))
+        {
+            return false;
+        }
 
         var zero = Expression.Constant(Rational.Zero);
         for (int i = 0; i < m.Rows; i++)
@@ -193,7 +233,9 @@ public static class MatrixOperations
             for (int j = i + 1; j < m.Columns; j++)
             {
                 if (!Exact.IsZero(m[i, j]))
+                {
                     return false;
+                }
             }
         }
         return true;
@@ -208,7 +250,9 @@ public static class MatrixOperations
     public static Expression Trace(Matrix<Expression> m)
     {
         if (!IsSquare(m))
+        {
             throw new ArgumentException("Trace is only defined for square matrices");
+        }
 
         var sum = m[0, 0];
         for (int i = 1; i < m.Rows; i++)
@@ -227,7 +271,9 @@ public static class MatrixOperations
     public static Vector GetDiagonal(Matrix<Expression> m)
     {
         if (!IsSquare(m))
+        {
             throw new ArgumentException("Diagonal extraction requires square matrix");
+        }
 
         var diag = new Expression[m.Rows];
         for (int i = 0; i < m.Rows; i++)
@@ -246,7 +292,9 @@ public static class MatrixOperations
     public static Matrix<Expression> SkewSymmetric(Matrix<Expression> m)
     {
         if (!IsSquare(m))
+        {
             throw new ArgumentException("Skew-symmetric requires square matrix");
+        }
 
         return ExpressionMatrixKernel.Scale(ExpressionMatrixKernel.Subtract(m, ExpressionMatrixKernel.Transpose(m)), Expression.Constant(new Rational(1, 2)));
     }
@@ -280,7 +328,9 @@ public static class MatrixOperations
     public static Matrix<Expression> Power(Matrix<Expression> m, int n)
     {
         if (!IsSquare(m))
+        {
             throw new ArgumentException("Matrix power requires square matrix");
+        }
 
         if (n < 0)
         {
@@ -290,10 +340,14 @@ public static class MatrixOperations
         }
 
         if (n == 0)
+        {
             return (Matrix<Expression>)Identity(m.Rows);
+        }
 
         if (n == 1)
+        {
             return m;
+        }
 
         // Efficient power by squaring
         if (n % 2 == 0)
@@ -348,7 +402,9 @@ public static class MatrixOperations
     public static Matrix<Expression> HadamardProduct(Matrix<Expression> a, Matrix<Expression> b)
     {
         if (a.Rows != b.Rows || a.Columns != b.Columns)
+        {
             throw new ArgumentException("Hadamard product requires matrices of same size");
+        }
 
         var result = new Expression[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
@@ -411,7 +467,10 @@ public static class MatrixOperations
     /// <summary>The same for a generic matrix of expressions.</summary>
     public static bool IsOrthogonal(Matrix<Expression> m, double tolerance = 1e-10)
     {
-        if (!IsSquare(m)) return false;
+        if (!IsSquare(m))
+        {
+            return false;
+        }
 
         var identity = Identity(m.Rows);
         var product1 = ExpressionMatrixKernel.Multiply(m, ExpressionMatrixKernel.Transpose(m));
@@ -426,9 +485,14 @@ public static class MatrixOperations
 
                 // Compare with identity
                 if (!ApproximatelyEqual(product1[i, j], Expression.Constant(expected), tolerance))
+                {
                     return false;
+                }
+
                 if (!ApproximatelyEqual(product2[i, j], Expression.Constant(expected), tolerance))
+                {
                     return false;
+                }
             }
         }
 
@@ -439,9 +503,15 @@ public static class MatrixOperations
     {
         var diff = a - b;
         if (Exact.IsRational(diff, null))
+        {
             return Exact.IsZero(diff);
+        }
+
         if (!Exact.TryValue(diff, null, out var v))
+        {
             return Exact.IsZero(diff);
+        }
+
         return Math.Abs(v.ToDouble()) <= tolerance;
     }
 

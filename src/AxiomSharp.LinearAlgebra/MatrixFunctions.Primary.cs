@@ -92,11 +92,20 @@ public static partial class MatrixFunctions
         {
             // integer exponent: exact repeated squaring (through the inverse for r < 0), no eigenvalues needed
             if (!a.IsSquare || !Exact.TryRationals(a, context, out var q))
+            {
                 throw new NotSupportedException("Matrix functions need a square matrix with rational entries.");
+            }
+
             var power = MatrixOperations.Power(Exact.ToMatrix(q), (int)r.Numerator);
             var folded = new Expression[power.Rows, power.Columns];
             for (int i = 0; i < power.Rows; i++)
-                for (int j = 0; j < power.Columns; j++) folded[i, j] = Exact.Fold(power[i, j], context);
+            {
+                for (int j = 0; j < power.Columns; j++)
+                {
+                    folded[i, j] = Exact.Fold(power[i, j], context);
+                }
+            }
+
             return new Matrix(folded);
         }
         return Primary(a, $@"A^{{{LatexFormatter.Format(r)}}}", (z, k) => PowerDerivative(z, k, r), context);
@@ -134,7 +143,11 @@ public static partial class MatrixFunctions
         ArgumentNullException.ThrowIfNull(derivative);
         return Primary(a, name, (z, k) =>
         {
-            if (!z.IsReal) throw new NotSupportedException("The matrix has a non-real eigenvalue; use ApplyComplex with real and imaginary parts.");
+            if (!z.IsReal)
+            {
+                throw new NotSupportedException("The matrix has a non-real eigenvalue; use ApplyComplex with real and imaginary parts.");
+            }
+
             return ((derivative(z, k) / Expression.Constant(Factorial(k))).Simplify(), null);
         }, context);
     }
@@ -161,7 +174,11 @@ public static partial class MatrixFunctions
     private static Rational Factorial(int k)
     {
         var f = System.Numerics.BigInteger.One;
-        for (int i = 2; i <= k; i++) f *= i;
+        for (int i = 2; i <= k; i++)
+        {
+            f *= i;
+        }
+
         return new Rational(f);
     }
 
@@ -173,13 +190,23 @@ public static partial class MatrixFunctions
     private static Matrix<Expression> Primary(Matrix<Expression> a, string name, TaylorCoefficient f, EvaluationContext? context)
     {
         if (!a.IsSquare || !Exact.TryRationals(a, context, out var r))
+        {
             throw new NotSupportedException("Matrix functions need a square matrix with rational entries.");
+        }
+
         int n = a.Rows;
         var ctx = context ?? EvaluationContext.Empty;
         var sys = Spectral.Eigen(r, ctx);
 
         var terms = new List<Expression>[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) terms[i, j] = [];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                terms[i, j] = [];
+            }
+        }
+
         foreach (var (z, m, parts) in SpectralCoefficients(r, sys, ctx.Digits))
         {
             using (Steps.Section($"Eigenvalue lambda = {z.ToLatex()} (multiplicity {m})"))
@@ -189,17 +216,27 @@ public static partial class MatrixFunctions
                     var c = parts[k];
                     var (gr, gi) = f(z, k);
                     if (Steps.IsRecording)
+                    {
                         Steps.AddFormula($"Taylor coefficient of order {k}",
                             $@"\frac{{f^{{({k})}}(\lambda)}}{{{k}!}} = {Latex(gr, gi)}, \quad (A - \lambda I)^{{{k}}}\Pi_\lambda = {AlgebraicMatrices.MatrixLatex(c)}",
                             "Taylor series on the Jordan blocks");
+                    }
+
                     for (int i = 0; i < n; i++)
+                    {
                         for (int j = 0; j < n; j++)
                         {
                             var cij = c[i, j];
-                            if (cij.IsZero) continue;
+                            if (cij.IsZero)
+                            {
+                                continue;
+                            }
+
                             Expression? term;
                             if (z.IsReal)
+                            {
                                 term = Scale(cij, gr);
+                            }
                             else
                             {
                                 // 2 Re(c g) = 2 (Re c Re g - Im c Im g)
@@ -208,17 +245,30 @@ public static partial class MatrixFunctions
                                 var im = Scale(two * cij.Im, gi);
                                 term = re is null ? (im is null ? null : -im) : im is null ? re : re - im;
                             }
-                            if (term is not null) terms[i, j].Add(term);
+                            if (term is not null)
+                            {
+                                terms[i, j].Add(term);
+                            }
                         }
+                    }
                 }
             }
         }
         var result = new Expression[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
+            {
                 result[i, j] = terms[i, j].Count == 0 ? Expression.Constant(Rational.Zero) : terms[i, j].Aggregate((x, y) => x + y).Simplify();
+            }
+        }
+
         var fa = new Matrix(result);
-        if (Steps.IsRecording) Steps.AddFormula("Matrix function", $@"{name} = {Exact.MatrixLatex(fa)}", "primary matrix function");
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Matrix function", $@"{name} = {Exact.MatrixLatex(fa)}", "primary matrix function");
+        }
+
         return fa;
     }
 
@@ -234,9 +284,21 @@ public static partial class MatrixFunctions
     /// <summary>The product $c\,g$ of an exact real number and an expression; <c>null</c> if either is zero.</summary>
     private static Expression? Scale(AlgebraicNumber c, Expression? g)
     {
-        if (g is null || c.IsZero) return null;
-        if (c == AlgebraicNumber.One) return g;
-        if (c == -AlgebraicNumber.One) return -g;
+        if (g is null || c.IsZero)
+        {
+            return null;
+        }
+
+        if (c == AlgebraicNumber.One)
+        {
+            return g;
+        }
+
+        if (c == -AlgebraicNumber.One)
+        {
+            return -g;
+        }
+
         return c.ToExpression() * g;
     }
 
@@ -287,13 +349,29 @@ public static partial class MatrixFunctions
             }
         }
         Rational factorial = Rational.One;
-        for (int j = 2; j <= k; j++) factorial *= j;
+        for (int j = 2; j <= k; j++)
+        {
+            factorial *= j;
+        }
+
         Expression? power = k == 0 ? null : k == 1 ? t : Expression.Pow(t, Expression.Constant(new Rational(k)));
         Expression? Factor(Expression? x)
         {
-            if (x is null) return null;
-            if (negative) x = -x;
-            if (power is not null) x = power * x;
+            if (x is null)
+            {
+                return null;
+            }
+
+            if (negative)
+            {
+                x = -x;
+            }
+
+            if (power is not null)
+            {
+                x = power * x;
+            }
+
             return factorial.IsOne ? x : Expression.Constant(Rational.One / factorial) * x;
         }
         return (Factor(re), Factor(im));
@@ -302,7 +380,11 @@ public static partial class MatrixFunctions
     private static Rational GeneralBinomial(Rational r, int k)
     {
         Rational b = Rational.One;
-        for (int j = 0; j < k; j++) b = b * (r - j) / (j + 1);
+        for (int j = 0; j < k; j++)
+        {
+            b = b * (r - j) / (j + 1);
+        }
+
         return b;
     }
 
@@ -310,14 +392,29 @@ public static partial class MatrixFunctions
     private static (Expression? Re, Expression? Im) PowerDerivative(AlgebraicNumber z, int k, Rational r)
     {
         var binomial = GeneralBinomial(r, k);
-        if (binomial.IsZero) return (null, null);
+        if (binomial.IsZero)
+        {
+            return (null, null);
+        }
+
         if (z.IsZero)
         {
             if (r.IsNegative)
+            {
                 throw new ArgumentException("A negative power of a singular matrix does not exist.");
+            }
+
             var e = r - k;
-            if (e > Rational.Zero) return (null, null);                              // 0^(r - k) = 0
-            if (e.IsZero) return (Expression.Constant(binomial), null);        // integer r = k
+            if (e > Rational.Zero)
+            {
+                return (null, null);                              // 0^(r - k) = 0
+            }
+
+            if (e.IsZero)
+            {
+                return (Expression.Constant(binomial), null);        // integer r = k
+            }
+
             throw new ArgumentException(
                 $"The eigenvalue 0 lies in a Jordan block of size {k + 1}; the power {r} has no primary value there.");
         }
@@ -328,11 +425,15 @@ public static partial class MatrixFunctions
             return (Constant(value.Re), Constant(value.Im));
         }
         if (z.IsReal && z.RealSign < 0)
+        {
             throw new ArgumentException($"The eigenvalue {z.ToLatex()} is negative: the principal power {r} is not real.");
+        }
 
         (Expression? Re, Expression? Im) principal;
         if (z.IsReal)
+        {
             principal = (Expression.Pow(z.ToExpression(), Expression.Constant(r)), null);
+        }
         else
         {
             var alpha = z.Re;
@@ -361,7 +462,11 @@ public static partial class MatrixFunctions
     private static Expression Arg(AlgebraicNumber z)
     {
         var halfPi = Expression.Constant(new Rational(1, 2)) * Expression.Pi;
-        if (z.Re.IsZero) return halfPi;
+        if (z.Re.IsZero)
+        {
+            return halfPi;
+        }
+
         return halfPi - Expression.Function("arctan", (z.Re / z.Im).ToExpression());
     }
 
@@ -369,13 +474,20 @@ public static partial class MatrixFunctions
     private static (Expression? Re, Expression? Im) LogDerivative(AlgebraicNumber z, int k)
     {
         if (z.IsReal && z.RealSign <= 0)
+        {
             throw new ArgumentException($"The eigenvalue {z.ToLatex()} lies on (-inf, 0]: there is no real principal logarithm.");
+        }
+
         if (k > 0)
         {
             var value = new Rational(k % 2 == 1 ? 1 : -1, k) * z.Pow(-k);
             return (Constant(value.Re), Constant(value.Im));
         }
-        if (z.IsReal) return (z == AlgebraicNumber.One ? null : Expression.Log(z.ToExpression()), null);
+        if (z.IsReal)
+        {
+            return (z == AlgebraicNumber.One ? null : Expression.Log(z.ToExpression()), null);
+        }
+
         var re = Expression.Constant(new Rational(1, 2)) * Expression.Log(z.AbsSquared.ToExpression());
         return (re, Arg(z));
     }

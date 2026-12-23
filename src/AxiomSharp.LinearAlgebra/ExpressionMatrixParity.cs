@@ -17,10 +17,22 @@ public static class ExpressionMatrixParity
         {
             get
             {
-                if (!m.IsSquare) return false;
+                if (!m.IsSquare)
+                {
+                    return false;
+                }
+
                 for (int i = 0; i < m.Rows; i++)
+                {
                     for (int j = 0; j < m.Columns; j++)
-                        if (i != j && !Exact.IsZero(m[i, j])) return false;
+                    {
+                        if (i != j && !Exact.IsZero(m[i, j]))
+                        {
+                            return false;
+                        }
+                    }
+                }
+
                 return true;
             }
         }
@@ -30,10 +42,22 @@ public static class ExpressionMatrixParity
         {
             get
             {
-                if (!m.IsSquare) return false;
+                if (!m.IsSquare)
+                {
+                    return false;
+                }
+
                 for (int i = 0; i < m.Rows; i++)
+                {
                     for (int j = 0; j < m.Columns; j++)
-                        if (!Exact.IsEqual(m[i, j], Expression.Constant(i == j ? Rational.One : Rational.Zero))) return false;
+                    {
+                        if (!Exact.IsEqual(m[i, j], Expression.Constant(i == j ? Rational.One : Rational.Zero)))
+                        {
+                            return false;
+                        }
+                    }
+                }
+
                 return true;
             }
         }
@@ -43,10 +67,22 @@ public static class ExpressionMatrixParity
         {
             get
             {
-                if (!m.IsSquare) return false;
+                if (!m.IsSquare)
+                {
+                    return false;
+                }
+
                 for (int i = 0; i < m.Rows; i++)
+                {
                     for (int j = i + 1; j < m.Columns; j++)
-                        if (!Exact.IsEqual(m[i, j], m[j, i])) return false;
+                    {
+                        if (!Exact.IsEqual(m[i, j], m[j, i]))
+                        {
+                            return false;
+                        }
+                    }
+                }
+
                 return true;
             }
         }
@@ -55,14 +91,25 @@ public static class ExpressionMatrixParity
         public Matrix<Expression> GetSubmatrix(int excludeRow, int excludeColumn)
         {
             if (m.Rows <= 1 || m.Columns <= 1)
+            {
                 throw new InvalidOperationException("Cannot get submatrix of 1×1 or smaller matrix");
+            }
+
             var r = new Expression[m.Rows - 1, m.Columns - 1];
             for (int i = 0, ti = 0; i < m.Rows; i++)
             {
-                if (i == excludeRow) continue;
+                if (i == excludeRow)
+                {
+                    continue;
+                }
+
                 for (int j = 0, tj = 0; j < m.Columns; j++)
                 {
-                    if (j == excludeColumn) continue;
+                    if (j == excludeColumn)
+                    {
+                        continue;
+                    }
+
                     r[ti, tj++] = m[i, j];
                 }
                 ti++;
@@ -122,7 +169,11 @@ public static class ExpressionMatrixParity
             sb.Append('[');
             for (int j = 0; j < m.Columns; j++)
             {
-                if (j > 0) sb.Append(", ");
+                if (j > 0)
+                {
+                    sb.Append(", ");
+                }
+
                 sb.Append(m[i, j].ToString());
             }
             sb.AppendLine("]");
@@ -132,13 +183,19 @@ public static class ExpressionMatrixParity
 
     private static Rational ParseEntry(string text)
     {
-        if (Rational.TryParse(text, out var r)) return r;
+        if (Rational.TryParse(text, out var r))
+        {
+            return r;
+        }
         // decimal notation such as 2.5 or -0.125 is converted exactly
         var neg = text.StartsWith('-');
         var digits = text.TrimStart('-', '+');
         var dot = digits.IndexOf('.');
         if (dot < 0 || !System.Numerics.BigInteger.TryParse(digits.Remove(dot, 1), out var n))
+        {
             throw new FormatException($"Invalid matrix entry '{text}'.");
+        }
+
         var value = new Rational(n, System.Numerics.BigInteger.Pow(10, digits.Length - dot - 1));
         return neg ? -value : value;
     }
@@ -158,8 +215,15 @@ public static class ExpressionMatrixParity
         var a = new Expression[elements.Count, cols];
         for (int i = 0; i < elements.Count; i++)
         {
-            if (elements[i].Length != cols) throw new ArgumentException("All rows must have the same number of columns");
-            for (int j = 0; j < cols; j++) a[i, j] = elements[i][j];
+            if (elements[i].Length != cols)
+            {
+                throw new ArgumentException("All rows must have the same number of columns");
+            }
+
+            for (int j = 0; j < cols; j++)
+            {
+                a[i, j] = elements[i][j];
+            }
         }
         return new Matrix<Expression>(a);
     }
@@ -171,7 +235,11 @@ public static class ExpressionMatrixParity
     public static Vector ToNode(this Vector<Expression> v)
     {
         var a = new Expression[v.Dimension];
-        for (int i = 0; i < a.Length; i++) a[i] = v[i];
+        for (int i = 0; i < a.Length; i++)
+        {
+            a[i] = v[i];
+        }
+
         return new Vector(a);
     }
 }

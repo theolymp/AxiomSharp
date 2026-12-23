@@ -24,7 +24,13 @@ internal static class Elimination
         if (!TF.IsExact)
         {
             for (int i = 0; i < rows; i++)
-                for (int j = 0; j < pivotCols; j++) scale = Math.Max(scale, TF.Magnitude(a[i * cols + j]));
+            {
+                for (int j = 0; j < pivotCols; j++)
+                {
+                    scale = Math.Max(scale, TF.Magnitude(a[i * cols + j]));
+                }
+            }
+
             scale *= Math.Max(rows, pivotCols);
         }
         det = TF.One;
@@ -40,27 +46,49 @@ internal static class Elimination
                 double m = TF.Magnitude(x);
                 if (m > bestMag) { best = i; bestMag = m; }
             }
-            if (best < 0) continue;
+            if (best < 0)
+            {
+                continue;
+            }
+
             if (best != r)
             {
-                for (int k = 0; k < cols; k++) (a[r * cols + k], a[best * cols + k]) = (a[best * cols + k], a[r * cols + k]);
+                for (int k = 0; k < cols; k++)
+                {
+                    (a[r * cols + k], a[best * cols + k]) = (a[best * cols + k], a[r * cols + k]);
+                }
+
                 det = TF.Subtract(TF.Zero, det);
             }
             T p = a[r * cols + c];
             det = TF.Multiply(det, p);
             if (full)
             {
-                for (int k = c + 1; k < cols; k++) a[r * cols + k] = TF.Divide(a[r * cols + k], p);
+                for (int k = c + 1; k < cols; k++)
+                {
+                    a[r * cols + k] = TF.Divide(a[r * cols + k], p);
+                }
+
                 a[r * cols + c] = TF.One;
             }
             for (int i = full ? 0 : r + 1; i < rows; i++)
             {
-                if (i == r) continue;
+                if (i == r)
+                {
+                    continue;
+                }
+
                 T f = full ? a[i * cols + c] : TF.Divide(a[i * cols + c], p);
                 a[i * cols + c] = TF.Zero;
-                if (TF.IsZero(f)) continue;
+                if (TF.IsZero(f))
+                {
+                    continue;
+                }
+
                 for (int k = c + 1; k < cols; k++)
+                {
                     a[i * cols + k] = TF.Subtract(a[i * cols + k], TF.Multiply(f, a[r * cols + k]));
+                }
             }
             pivots.Add(c);
             r++;
@@ -229,9 +257,17 @@ public static class MatrixIntegerExtensions
         /// <summary>The determinant by Bareiss elimination.</summary>
         public T Determinant()
         {
-            if (!m.IsSquare) throw new InvalidOperationException("The determinant needs a square matrix.");
+            if (!m.IsSquare)
+            {
+                throw new InvalidOperationException("The determinant needs a square matrix.");
+            }
+
             int n = m.Rows;
-            if (n == 0) return T.One;
+            if (n == 0)
+            {
+                return T.One;
+            }
+
             var a = m.AsSpan().ToArray();
             T prev = T.One;
             bool negate = false;
@@ -241,15 +277,31 @@ public static class MatrixIntegerExtensions
                 {
                     int s = -1;
                     for (int i = k + 1; i < n; i++)
+                    {
                         if (!T.IsZero(a[i * n + k])) { s = i; break; }
-                    if (s < 0) return T.Zero;
-                    for (int j = 0; j < n; j++) (a[k * n + j], a[s * n + j]) = (a[s * n + j], a[k * n + j]);
+                    }
+
+                    if (s < 0)
+                    {
+                        return T.Zero;
+                    }
+
+                    for (int j = 0; j < n; j++)
+                    {
+                        (a[k * n + j], a[s * n + j]) = (a[s * n + j], a[k * n + j]);
+                    }
+
                     negate = !negate;
                 }
                 T pivot = a[k * n + k];
                 for (int i = k + 1; i < n; i++)
+                {
                     for (int j = k + 1; j < n; j++)
+                    {
                         a[i * n + j] = checked(a[i * n + j] * pivot - a[i * n + k] * a[k * n + j]) / prev;
+                    }
+                }
+
                 prev = pivot;
             }
             T d = a[n * n - 1];

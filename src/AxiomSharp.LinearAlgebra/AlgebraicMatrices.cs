@@ -11,7 +11,13 @@ internal static class AlgebraicMatrices
         int m = r.GetLength(0), n = r.GetLength(1);
         var a = new AlgebraicNumber[m, n];
         for (int i = 0; i < m; i++)
-            for (int j = 0; j < n; j++) a[i, j] = AlgebraicNumber.Of(r[i, j]);
+        {
+            for (int j = 0; j < n; j++)
+            {
+                a[i, j] = AlgebraicNumber.Of(r[i, j]);
+            }
+        }
+
         return a;
     }
 
@@ -19,7 +25,11 @@ internal static class AlgebraicMatrices
     public static AlgebraicNumber[,] Shift(Rational[,] r, AlgebraicNumber lambda)
     {
         var a = Of(r);
-        for (int i = 0; i < r.GetLength(0); i++) a[i, i] -= lambda;
+        for (int i = 0; i < r.GetLength(0); i++)
+        {
+            a[i, i] -= lambda;
+        }
+
         return a;
     }
 
@@ -27,7 +37,13 @@ internal static class AlgebraicMatrices
     {
         var a = new AlgebraicNumber[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) a[i, j] = i == j ? AlgebraicNumber.One : AlgebraicNumber.Zero;
+        {
+            for (int j = 0; j < n; j++)
+            {
+                a[i, j] = i == j ? AlgebraicNumber.One : AlgebraicNumber.Zero;
+            }
+        }
+
         return a;
     }
 
@@ -36,13 +52,22 @@ internal static class AlgebraicMatrices
         int m = a.GetLength(0), k = a.GetLength(1), n = b.GetLength(1);
         var c = new AlgebraicNumber[m, n];
         for (int i = 0; i < m; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 var s = AlgebraicNumber.Zero;
                 for (int t = 0; t < k; t++)
-                    if (!a[i, t].IsZero && !b[t, j].IsZero) s += a[i, t] * b[t, j];
+                {
+                    if (!a[i, t].IsZero && !b[t, j].IsZero)
+                    {
+                        s += a[i, t] * b[t, j];
+                    }
+                }
+
                 c[i, j] = s;
             }
+        }
+
         return c;
     }
 
@@ -54,7 +79,13 @@ internal static class AlgebraicMatrices
         {
             var s = AlgebraicNumber.Zero;
             for (int j = 0; j < n; j++)
-                if (!a[i, j].IsZero && !v[j].IsZero) s += a[i, j] * v[j];
+            {
+                if (!a[i, j].IsZero && !v[j].IsZero)
+                {
+                    s += a[i, j] * v[j];
+                }
+            }
+
             r[i] = s;
         }
         return r;
@@ -77,7 +108,11 @@ internal static class AlgebraicMatrices
             var v = new AlgebraicNumber[cols];
             Array.Fill(v, AlgebraicNumber.Zero);
             v[fc] = AlgebraicNumber.One;
-            for (int i = 0; i < pivots.Count; i++) v[pivots[i]] = -red[i, fc];
+            for (int i = 0; i < pivots.Count; i++)
+            {
+                v[pivots[i]] = -red[i, fc];
+            }
+
             basis.Add(v);
         }
         return basis;
@@ -88,11 +123,21 @@ internal static class AlgebraicMatrices
     /// <summary>Rank of a list of vectors (as the rows of a matrix).</summary>
     public static int Rank(IReadOnlyList<AlgebraicNumber[]> vectors)
     {
-        if (vectors.Count == 0) return 0;
+        if (vectors.Count == 0)
+        {
+            return 0;
+        }
+
         int n = vectors[0].Length;
         var m = new AlgebraicNumber[vectors.Count, n];
         for (int i = 0; i < vectors.Count; i++)
-            for (int j = 0; j < n; j++) m[i, j] = vectors[i][j];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = vectors[i][j];
+            }
+        }
+
         return Rank(m);
     }
 
@@ -106,16 +151,29 @@ internal static class AlgebraicMatrices
         int n = a.GetLength(0);
         var aug = new AlgebraicNumber[n, 2 * n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 aug[i, j] = a[i, j];
                 aug[i, n + j] = i == j ? AlgebraicNumber.One : AlgebraicNumber.Zero;
             }
+        }
+
         var (rank, _, _, _) = LinearSystems.Eliminate(aug, n, Fields.Algebraic, true, true, n, "(A | I)", quiet);
-        if (rank < n) return null;
+        if (rank < n)
+        {
+            return null;
+        }
+
         var inv = new AlgebraicNumber[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) inv[i, j] = aug[i, n + j];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                inv[i, j] = aug[i, n + j];
+            }
+        }
+
         return inv;
     }
 
@@ -126,11 +184,19 @@ internal static class AlgebraicMatrices
         var aug = new AlgebraicNumber[n, n + 1];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) aug[i, j] = a[i, j];
+            for (int j = 0; j < n; j++)
+            {
+                aug[i, j] = a[i, j];
+            }
+
             aug[i, n] = b[i];
         }
         var (rank, _, _, _) = LinearSystems.Eliminate(aug, n, Fields.Algebraic, true, true, n, "", true);
-        if (rank < n) return null;
+        if (rank < n)
+        {
+            return null;
+        }
+
         return [.. Enumerable.Range(0, n).Select(i => aug[i, n])];
     }
 
@@ -138,7 +204,13 @@ internal static class AlgebraicMatrices
     {
         var s = AlgebraicNumber.Zero;
         for (int i = 0; i < u.Length; i++)
-            if (!u[i].IsZero && !v[i].IsZero) s += u[i] * v[i];
+        {
+            if (!u[i].IsZero && !v[i].IsZero)
+            {
+                s += u[i] * v[i];
+            }
+        }
+
         return s;
     }
 
@@ -150,7 +222,13 @@ internal static class AlgebraicMatrices
     {
         var e = new Expression[m.GetLength(0), m.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
-            for (int j = 0; j < e.GetLength(1); j++) e[i, j] = ToExpression(m[i, j]);
+        {
+            for (int j = 0; j < e.GetLength(1); j++)
+            {
+                e[i, j] = ToExpression(m[i, j]);
+            }
+        }
+
         return new Matrix(e);
     }
 

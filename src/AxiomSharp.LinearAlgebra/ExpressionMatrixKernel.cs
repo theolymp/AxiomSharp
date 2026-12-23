@@ -12,35 +12,63 @@ internal static class ExpressionMatrixKernel
     internal static Matrix<Expression> Multiply(Matrix<Expression> a, Matrix<Expression> b)
     {
         if (a.Columns != b.Rows)
+        {
             throw new ArgumentException($"Cannot multiply matrices: {a.Rows}×{a.Columns} × {b.Rows}×{b.Columns}. Inner dimensions must match.");
+        }
+
         var result = new Expression[a.Rows, b.Columns];
         for (int i = 0; i < a.Rows; i++)
+        {
             for (int j = 0; j < b.Columns; j++)
             {
                 Expression sum = Expression.Constant(Rational.Zero);
-                for (int k = 0; k < a.Columns; k++) sum = sum + a[i, k] * b[k, j];
+                for (int k = 0; k < a.Columns; k++)
+                {
+                    sum = sum + a[i, k] * b[k, j];
+                }
+
                 result[i, j] = sum;
             }
+        }
+
         return new Matrix<Expression>(result);
     }
 
     internal static Matrix<Expression> Add(Matrix<Expression> a, Matrix<Expression> b)
     {
         if (a.Rows != b.Rows || a.Columns != b.Columns)
+        {
             throw new ArgumentException($"Cannot add matrices of different dimensions: {a.Rows}×{a.Columns} vs {b.Rows}×{b.Columns}");
+        }
+
         var result = new Expression[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
-            for (int j = 0; j < a.Columns; j++) result[i, j] = a[i, j] + b[i, j];
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                result[i, j] = a[i, j] + b[i, j];
+            }
+        }
+
         return new Matrix<Expression>(result);
     }
 
     internal static Matrix<Expression> Subtract(Matrix<Expression> a, Matrix<Expression> b)
     {
         if (a.Rows != b.Rows || a.Columns != b.Columns)
+        {
             throw new ArgumentException($"Cannot subtract matrices of different dimensions: {a.Rows}×{a.Columns} vs {b.Rows}×{b.Columns}");
+        }
+
         var result = new Expression[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
-            for (int j = 0; j < a.Columns; j++) result[i, j] = a[i, j] - b[i, j];
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                result[i, j] = a[i, j] - b[i, j];
+            }
+        }
+
         return new Matrix<Expression>(result);
     }
 
@@ -48,7 +76,13 @@ internal static class ExpressionMatrixKernel
     {
         var result = new Expression[a.Columns, a.Rows];
         for (int i = 0; i < a.Rows; i++)
-            for (int j = 0; j < a.Columns; j++) result[j, i] = a[i, j];
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                result[j, i] = a[i, j];
+            }
+        }
+
         return new Matrix<Expression>(result);
     }
 
@@ -56,7 +90,13 @@ internal static class ExpressionMatrixKernel
     {
         var result = new Expression[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
-            for (int j = 0; j < a.Columns; j++) result[i, j] = scalar * a[i, j];
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                result[i, j] = scalar * a[i, j];
+            }
+        }
+
         return new Matrix<Expression>(result);
     }
 
@@ -66,11 +106,19 @@ internal static class ExpressionMatrixKernel
         int targetRow = 0;
         for (int i = 0; i < a.Rows; i++)
         {
-            if (i == excludeRow) continue;
+            if (i == excludeRow)
+            {
+                continue;
+            }
+
             int targetCol = 0;
             for (int j = 0; j < a.Columns; j++)
             {
-                if (j == excludeCol) continue;
+                if (j == excludeCol)
+                {
+                    continue;
+                }
+
                 minor[targetRow, targetCol++] = a[i, j];
             }
             targetRow++;
@@ -83,21 +131,36 @@ internal static class ExpressionMatrixKernel
     {
         var cof = new Expression[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
+        {
             for (int j = 0; j < a.Columns; j++)
             {
                 var sign = (i + j) % 2 == 0 ? Expression.Constant(Rational.One) : Expression.Constant(new Rational(-1));
                 cof[j, i] = sign * MatrixOperations.Determinant(Minor(a, i, j));
             }
+        }
+
         return new Matrix<Expression>(cof);
     }
 
     /// <summary>Inverse: elimination for rational entries, otherwise the adjugate divided by the determinant.</summary>
     internal static Matrix<Expression> Inverse(Matrix<Expression> a)
     {
-        if (!a.IsSquare) throw new InvalidOperationException("Inverse is only defined for square matrices");
-        if (Exact.TryRationals(a, null, out _)) return LinearSystems.Inverse(a);
+        if (!a.IsSquare)
+        {
+            throw new InvalidOperationException("Inverse is only defined for square matrices");
+        }
+
+        if (Exact.TryRationals(a, null, out _))
+        {
+            return LinearSystems.Inverse(a);
+        }
+
         var det = MatrixOperations.Determinant(a);
-        if (Exact.IsZero(det)) throw new InvalidOperationException("Matrix is singular (determinant = 0)");
+        if (Exact.IsZero(det))
+        {
+            throw new InvalidOperationException("Matrix is singular (determinant = 0)");
+        }
+
         if (a.Rows == 2)
         {
             var inv = new Expression[2, 2];

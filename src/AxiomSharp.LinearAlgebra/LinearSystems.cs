@@ -50,30 +50,61 @@ internal static class Exact
     /// </summary>
     internal static bool IsZero(Expression e, EvaluationContext? context = null)
     {
-        if (e is ConstantExpression c) return c.Value.IsZero;
+        if (e is ConstantExpression c)
+        {
+            return c.Value.IsZero;
+        }
+
         context ??= EvaluationContext.Empty;
         if (TryValue(e, context, out var v))
         {
-            if (v.IsZero) return true;
-            if (IsRational(e, context)) return false;
+            if (v.IsZero)
+            {
+                return true;
+            }
+
+            if (IsRational(e, context))
+            {
+                return false;
+            }
+
             var eps = new Rational(1, BigInteger.Pow(10, Math.Max(4, context.Digits / 2)));
             return Rational.Abs(v) < eps;
         }
         // Unbound symbols: polynomial identity testing. The expression is zero if it vanishes at several sample points
         // (exact for rational arithmetic); points where it is undefined are skipped.
         var vars = e.GetVariables().Where(n => !context.ContainsKey(n)).ToList();
-        if (vars.Count == 0) return false;
+        if (vars.Count == 0)
+        {
+            return false;
+        }
+
         int vanished = 0;
         for (int k = 0; k < Samples.Length; k++)
         {
             var sample = context;
             for (int i = 0; i < vars.Count; i++)
+            {
                 sample = sample.With(vars[i], Samples[(k * 3 + i * 5) % Samples.Length]);
-            if (!TryValue(e, sample, out var sv)) continue;
+            }
+
+            if (!TryValue(e, sample, out var sv))
+            {
+                continue;
+            }
+
             if (sv.IsZero) { vanished++; continue; }
-            if (IsRational(e, sample)) return false;
+            if (IsRational(e, sample))
+            {
+                return false;
+            }
+
             var eps = new Rational(1, BigInteger.Pow(10, Math.Max(4, context.Digits / 2)));
-            if (Rational.Abs(sv) >= eps) return false;
+            if (Rational.Abs(sv) >= eps)
+            {
+                return false;
+            }
+
             vanished++;
         }
         return vanished >= 2;
@@ -100,11 +131,17 @@ internal static class Exact
     {
         result = new Rational[m.Rows, m.Columns];
         for (int i = 0; i < m.Rows; i++)
+        {
             for (int j = 0; j < m.Columns; j++)
             {
                 var e = m[i, j];
-                if (!IsRational(e, context) || !TryValue(e, context, out result[i, j])) return false;
+                if (!IsRational(e, context) || !TryValue(e, context, out result[i, j]))
+                {
+                    return false;
+                }
             }
+        }
+
         return true;
     }
 
@@ -113,18 +150,28 @@ internal static class Exact
     {
         result = new Rational[m.Rows, m.Columns];
         for (int i = 0; i < m.Rows; i++)
+        {
             for (int j = 0; j < m.Columns; j++)
             {
                 var e = m[i, j];
-                if (!IsRational(e, context) || !TryValue(e, context, out result[i, j])) return false;
+                if (!IsRational(e, context) || !TryValue(e, context, out result[i, j]))
+                {
+                    return false;
+                }
             }
+        }
+
         return true;
     }
 
     /// <summary>Square root of a rational as an expression: a constant when it is a perfect square, else <c>sqrt(c)</c>.</summary>
     internal static Expression SqrtOf(Rational value)
     {
-        if (value.IsNegative) throw new ArgumentException("Square root of a negative number is not real.", nameof(value));
+        if (value.IsNegative)
+        {
+            throw new ArgumentException("Square root of a negative number is not real.", nameof(value));
+        }
+
         var r = RationalMath.Sqrt(value);
         return r * r == value ? Expression.Constant(r) : Expression.Sqrt(Expression.Constant(value));
     }
@@ -138,9 +185,21 @@ internal static class Exact
     /// </summary>
     internal static Expression SqrtOf(AlgebraicNumber x)
     {
-        if (!x.IsReal) throw new ArgumentException("Square root of a non-real number.", nameof(x));
-        if (x.IsRational) return SqrtOf(x.A);
-        if (x.RealSign < 0) throw new ArgumentException("Square root of a negative number is not real.", nameof(x));
+        if (!x.IsReal)
+        {
+            throw new ArgumentException("Square root of a non-real number.", nameof(x));
+        }
+
+        if (x.IsRational)
+        {
+            return SqrtOf(x.A);
+        }
+
+        if (x.RealSign < 0)
+        {
+            throw new ArgumentException("Square root of a negative number is not real.", nameof(x));
+        }
+
         Rational a = x.A, b = x.B, d = x.D;
         var c2 = a * a - b * b * d;
         if (!c2.IsNegative)
@@ -164,7 +223,11 @@ internal static class Exact
     /// <summary>Square root of an expression, folded to a constant when the radicand is a rational perfect square.</summary>
     internal static Expression SqrtOf(Expression value, EvaluationContext? context = null)
     {
-        if (IsRational(value, context) && TryValue(value, context, out var v) && !v.IsNegative) return SqrtOf(v);
+        if (IsRational(value, context) && TryValue(value, context, out var v) && !v.IsNegative)
+        {
+            return SqrtOf(v);
+        }
+
         return Expression.Sqrt(value.Simplify());
     }
 
@@ -172,8 +235,13 @@ internal static class Exact
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
+        {
             for (int j = 0; j < e.GetLength(1); j++)
+            {
                 e[i, j] = Expression.Constant(a[i, j]);
+            }
+        }
+
         return new Matrix(e);
     }
 
@@ -182,7 +250,14 @@ internal static class Exact
     internal static Expression[,] ToArray(Matrix<Expression> m)
     {
         var a = new Expression[m.Rows, m.Columns];
-        for (int i = 0; i < m.Rows; i++) for (int j = 0; j < m.Columns; j++) a[i, j] = m[i, j];
+        for (int i = 0; i < m.Rows; i++)
+        {
+            for (int j = 0; j < m.Columns; j++)
+            {
+                a[i, j] = m[i, j];
+            }
+        }
+
         return a;
     }
 
@@ -192,15 +267,28 @@ internal static class Exact
     {
         var sb = new StringBuilder();
         if (separatorAfter > 0)
+        {
             sb.Append(@"\left(\begin{array}{").Append(new string('c', separatorAfter)).Append('|').Append(new string('c', cols - separatorAfter)).Append('}');
+        }
         else
+        {
             sb.Append(@"\begin{pmatrix}");
+        }
+
         for (int i = 0; i < rows; i++)
         {
-            if (i > 0) sb.Append(@" \\ ");
+            if (i > 0)
+            {
+                sb.Append(@" \\ ");
+            }
+
             for (int j = 0; j < cols; j++)
             {
-                if (j > 0) sb.Append(" & ");
+                if (j > 0)
+                {
+                    sb.Append(" & ");
+                }
+
                 sb.Append(cell(i, j));
             }
         }
@@ -316,14 +404,24 @@ public sealed record LinearSystemSolution(LinearSystemKind Kind, Vector? Particu
     /// </summary>
     public Vector? GeneralSolution(params string[] parameters)
     {
-        if (Particular is null) return null;
+        if (Particular is null)
+        {
+            return null;
+        }
+
         var names = parameters.Length >= NullSpace.Length ? parameters : [.. Enumerable.Range(1, NullSpace.Length).Select(k => $"t{k}")];
         var x = new Expression[Particular.Dimension];
         for (int i = 0; i < x.Length; i++)
         {
             var e = Particular[i];
             for (int k = 0; k < NullSpace.Length; k++)
-                if (!Exact.IsZero(NullSpace[k][i])) e = e + NullSpace[k][i] * Expression.Variable(names[k]);
+            {
+                if (!Exact.IsZero(NullSpace[k][i]))
+                {
+                    e = e + NullSpace[k][i] * Expression.Variable(names[k]);
+                }
+            }
+
             x[i] = e.Simplify();
         }
         return new Vector(x);
@@ -354,44 +452,82 @@ public static class LinearSystems
         T pivotProduct = default!;
         bool first = true;
 
-        if (record) Steps.AddFormula($"Start: {name}", Snapshot());
+        if (record)
+        {
+            Steps.AddFormula($"Start: {name}", Snapshot());
+        }
 
         for (int col = 0; col < pivotColumns && row < rows; col++)
         {
             int p = -1;
             for (int r = row; r < rows; r++)
+            {
                 if (!f.IsZero(m[r, col])) { p = r; break; }
-            if (p < 0) continue;
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
 
             if (p != row)
             {
-                for (int j = 0; j < cols; j++) (m[row, j], m[p, j]) = (m[p, j], m[row, j]);
+                for (int j = 0; j < cols; j++)
+                {
+                    (m[row, j], m[p, j]) = (m[p, j], m[row, j]);
+                }
+
                 swaps++;
-                if (record) Steps.AddFormula($"The entry in row {row + 1}, column {col + 1} is zero: exchange rows {row + 1} and {p + 1}",
+                if (record)
+                {
+                    Steps.AddFormula($"The entry in row {row + 1}, column {col + 1} is zero: exchange rows {row + 1} and {p + 1}",
                     Snapshot(), "row exchange");
+                }
             }
 
             pivots.Add(col);
             var pivot = m[row, col];
-            if (record) Steps.AddFormula($"Pivot in row {row + 1}, column {col + 1}", $"p = {f.Latex(pivot)}", "pivot");
+            if (record)
+            {
+                Steps.AddFormula($"Pivot in row {row + 1}, column {col + 1}", $"p = {f.Latex(pivot)}", "pivot");
+            }
+
             pivotProduct = first ? pivot : f.Mul(pivotProduct, pivot);
             first = false;
 
             if (normalize && !f.IsOne(pivot))
             {
-                for (int j = col; j < cols; j++) m[row, j] = f.Div(m[row, j], pivot);
-                if (record) Steps.AddFormula($"Divide row {row + 1} by {f.Latex(pivot)} so that the pivot becomes 1",
+                for (int j = col; j < cols; j++)
+                {
+                    m[row, j] = f.Div(m[row, j], pivot);
+                }
+
+                if (record)
+                {
+                    Steps.AddFormula($"Divide row {row + 1} by {f.Latex(pivot)} so that the pivot becomes 1",
                     Snapshot(), "scale row");
+                }
             }
 
             for (int r = backward ? 0 : row + 1; r < rows; r++)
             {
-                if (r == row || f.IsZero(m[r, col])) continue;
+                if (r == row || f.IsZero(m[r, col]))
+                {
+                    continue;
+                }
+
                 var factor = normalize ? m[r, col] : f.Div(m[r, col], m[row, col]);
-                for (int j = col; j < cols; j++) m[r, j] = f.Sub(m[r, j], f.Mul(factor, m[row, j]));
+                for (int j = col; j < cols; j++)
+                {
+                    m[r, j] = f.Sub(m[r, j], f.Mul(factor, m[row, j]));
+                }
+
                 m[r, col] = f.Zero;
-                if (record) Steps.AddFormula($"Row {r + 1} := row {r + 1} - ({f.Latex(factor)}) * row {row + 1}",
+                if (record)
+                {
+                    Steps.AddFormula($"Row {r + 1} := row {r + 1} - ({f.Latex(factor)}) * row {row + 1}",
                     Snapshot(), "row operation");
+                }
             }
             row++;
         }
@@ -454,7 +590,11 @@ public static class LinearSystems
     /// </summary>
     public static Expression Determinant(Matrix<Expression> a, EvaluationContext? context = null)
     {
-        if (!a.IsSquare) throw new InvalidOperationException("Determinant is only defined for square matrices");
+        if (!a.IsSquare)
+        {
+            throw new InvalidOperationException("Determinant is only defined for square matrices");
+        }
+
         int n = a.Rows;
         var r = ToRationalsOrNull(a, context);
         if (r is not null)
@@ -479,18 +619,36 @@ public static class LinearSystems
     /// </summary>
     public static Matrix<Expression> Inverse(Matrix<Expression> a, EvaluationContext? context = null)
     {
-        if (!a.IsSquare) throw new InvalidOperationException("Inverse is only defined for square matrices");
+        if (!a.IsSquare)
+        {
+            throw new InvalidOperationException("Inverse is only defined for square matrices");
+        }
+
         int n = a.Rows;
         var r = ToRationalsOrNull(a, context);
         if (r is not null)
         {
             var aug = new Rational[n, 2 * n];
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < n; j++) { aug[i, j] = r[i, j]; aug[i, n + j] = i == j ? Rational.One : Rational.Zero; }
+            }
+
             var (rank, _, _, _) = Eliminate(aug, n, Fields.Rationals, true, true, n, "(A | I)");
-            if (rank < n) throw new InvalidOperationException("Matrix is singular (determinant = 0)");
+            if (rank < n)
+            {
+                throw new InvalidOperationException("Matrix is singular (determinant = 0)");
+            }
+
             var inv = new Rational[n, n];
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) inv[i, j] = aug[i, n + j];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    inv[i, j] = aug[i, n + j];
+                }
+            }
+
             var result = Exact.ToMatrix(inv);
             Steps.AddFormula("The right half is the inverse", $@"A^{{-1}} = {Exact.MatrixLatex(result)}");
             return result;
@@ -498,11 +656,25 @@ public static class LinearSystems
         var f = Fields.Expressions(context);
         var eaug = new Expression[n, 2 * n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++) { eaug[i, j] = a[i, j]; eaug[i, n + j] = Expression.Constant(i == j ? Rational.One : Rational.Zero); }
+        }
+
         var (rk, _, _, _) = Eliminate(eaug, n, f, true, true, n, "(A | I)");
-        if (rk < n) throw new InvalidOperationException("Matrix is singular (determinant = 0)");
+        if (rk < n)
+        {
+            throw new InvalidOperationException("Matrix is singular (determinant = 0)");
+        }
+
         var einv = new Expression[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) einv[i, j] = eaug[i, n + j];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                einv[i, j] = eaug[i, n + j];
+            }
+        }
+
         return new Matrix<Expression>(einv);
     }
 
@@ -515,12 +687,20 @@ public static class LinearSystems
     /// </summary>
     public static LinearSystemSolution Solve(Matrix<Expression> a, Vector b, EvaluationContext? context = null)
     {
-        if (a.Rows != b.Dimension) throw new ArgumentException("Right-hand side has the wrong dimension.", nameof(b));
+        if (a.Rows != b.Dimension)
+        {
+            throw new ArgumentException("Right-hand side has the wrong dimension.", nameof(b));
+        }
+
         int m = a.Rows, n = a.Columns;
         var aug = new Expression[m, n + 1];
         for (int i = 0; i < m; i++)
         {
-            for (int j = 0; j < n; j++) aug[i, j] = a[i, j];
+            for (int j = 0; j < n; j++)
+            {
+                aug[i, j] = a[i, j];
+            }
+
             aug[i, n] = b[i];
         }
         var f = Fields.Expressions(context);
@@ -540,7 +720,10 @@ public static class LinearSystems
 
         int rank = pivots.Count, augmentedRank = rank, contradiction = -1;
         for (int i = rank; i < m; i++)
+        {
             if (!f.IsZero(red[i, n])) { augmentedRank = rank + 1; contradiction = i; break; }
+        }
+
         Steps.AddFormula("Rank criterion (Rouché–Capelli): solvable iff rank A = rank (A | b); unique iff moreover rank = number of unknowns",
             $@"\operatorname{{rank}} A = {rank},\quad \operatorname{{rank}}(A \mid b) = {augmentedRank},\quad n = {n}", "rank criterion");
         if (contradiction >= 0)
@@ -551,7 +734,10 @@ public static class LinearSystems
 
         var particular = new Expression[n];
         Array.Fill(particular, f.Zero);
-        for (int i = 0; i < pivots.Count; i++) particular[pivots[i]] = red[i, n];
+        for (int i = 0; i < pivots.Count; i++)
+        {
+            particular[pivots[i]] = red[i, n];
+        }
 
         var free = Enumerable.Range(0, n).Where(c => !pivots.Contains(c)).ToList();
         var basis = ImmutableArray.CreateBuilder<Vector>();
@@ -560,7 +746,11 @@ public static class LinearSystems
             var v = new Expression[n];
             Array.Fill(v, f.Zero);
             v[fc] = Expression.Constant(Rational.One);
-            for (int i = 0; i < pivots.Count; i++) v[pivots[i]] = f.Sub(f.Zero, red[i, fc]);
+            for (int i = 0; i < pivots.Count; i++)
+            {
+                v[pivots[i]] = f.Sub(f.Zero, red[i, fc]);
+            }
+
             basis.Add(new Vector(v));
         }
 
@@ -583,25 +773,44 @@ public static class LinearSystems
     /// <exception cref="InvalidOperationException">$\det A = 0$ (the rule does not apply; use <see cref="Solve"/>).</exception>
     public static Vector Cramer(Matrix<Expression> a, Vector b, EvaluationContext? context = null)
     {
-        if (!a.IsSquare) throw new ArgumentException("Cramer's rule needs a square matrix.", nameof(a));
-        if (a.Rows != b.Dimension) throw new ArgumentException("Right-hand side has the wrong dimension.", nameof(b));
+        if (!a.IsSquare)
+        {
+            throw new ArgumentException("Cramer's rule needs a square matrix.", nameof(a));
+        }
+
+        if (a.Rows != b.Dimension)
+        {
+            throw new ArgumentException("Right-hand side has the wrong dimension.", nameof(b));
+        }
+
         int n = a.Rows;
         Expression Det(Matrix<Expression> m)
         {
             var r = ToRationalsOrNull(m, context);
-            if (r is null) return MatrixOperations.Determinant(m).Simplify();
+            if (r is null)
+            {
+                return MatrixOperations.Determinant(m).Simplify();
+            }
+
             var (rank, _, swaps, prod) = Eliminate(r, n, Fields.Rationals, false, false, -1, "", true);
             return Expression.Constant(rank < n ? Rational.Zero : swaps % 2 == 0 ? prod : -prod);
         }
         var d = Det(a);
         Steps.AddFormula("Determinant of the coefficient matrix", $@"D = \det A = {LatexFormatter.Format(d)}", "Cramer's rule");
         if (Exact.IsZero(d, context))
+        {
             throw new InvalidOperationException("det A = 0: Cramer's rule does not apply (the system has no or infinitely many solutions).");
+        }
+
         var x = new Expression[n];
         for (int i = 0; i < n; i++)
         {
             var e = Exact.ToArray(a);
-            for (int k = 0; k < n; k++) e[k, i] = b[k];
+            for (int k = 0; k < n; k++)
+            {
+                e[k, i] = b[k];
+            }
+
             var di = Det(new Matrix<Expression>(e));
             x[i] = Exact.Fold(di / d, context);
             Steps.AddFormula($"Replace column {i + 1} by b",
@@ -620,7 +829,11 @@ public static class LinearSystems
     /// </summary>
     public static Vector LeastSquares(Matrix<Expression> a, Vector b, EvaluationContext? context = null)
     {
-        if (a.Rows != b.Dimension) throw new ArgumentException("Right-hand side has the wrong dimension.", nameof(b));
+        if (a.Rows != b.Dimension)
+        {
+            throw new ArgumentException("Right-hand side has the wrong dimension.", nameof(b));
+        }
+
         var pinv = ExpressionDecompositions.PseudoInverse(a, context);
         var x = pinv * b.ToGeneric();
         var result = new Vector([.. Enumerable.Range(0, x.Dimension).Select(i => Exact.Fold(x[i], context))]);

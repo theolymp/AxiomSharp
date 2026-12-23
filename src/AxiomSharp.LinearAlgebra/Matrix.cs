@@ -16,13 +16,24 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// <summary>Collection-expression support: <c>Matrix m = [[1, 2], [3, 4]];</c> (rows are <see cref="Vector"/> literals).</summary>
     public static Matrix Create(ReadOnlySpan<Vector> rows)
     {
-        if (rows.IsEmpty) throw new ArgumentException("Matrix must have at least one row");
+        if (rows.IsEmpty)
+        {
+            throw new ArgumentException("Matrix must have at least one row");
+        }
+
         var cols = rows[0].Dimension;
         var elements = new Expression[rows.Length, cols];
         for (int i = 0; i < rows.Length; i++)
         {
-            if (rows[i].Dimension != cols) throw new ArgumentException("All rows must have the same length", nameof(rows));
-            for (int j = 0; j < cols; j++) elements[i, j] = rows[i][j];
+            if (rows[i].Dimension != cols)
+            {
+                throw new ArgumentException("All rows must have the same length", nameof(rows));
+            }
+
+            for (int j = 0; j < cols; j++)
+            {
+                elements[i, j] = rows[i][j];
+            }
         }
         return new Matrix(elements);
     }
@@ -30,7 +41,10 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// <summary>The rows as vectors (also the enumeration order of <c>foreach</c> and of collection expressions).</summary>
     public IEnumerator<Vector> GetEnumerator()
     {
-        for (int i = 0; i < Rows; i++) yield return GetRow(i);
+        for (int i = 0; i < Rows; i++)
+        {
+            yield return GetRow(i);
+        }
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -46,7 +60,13 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         var d = new Rational[Rows * Columns];
         for (int i = 0; i < Rows; i++)
-            for (int j = 0; j < Columns; j++) d[i * Columns + j] = _elements[i, j].Evaluate(new Dictionary<string, Rational>());
+        {
+            for (int j = 0; j < Columns; j++)
+            {
+                d[i * Columns + j] = _elements[i, j].Evaluate(new Dictionary<string, Rational>());
+            }
+        }
+
         return Matrix<Rational>.Create(Rows, Columns, d);
     }
 
@@ -65,14 +85,22 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// <summary>Deconstructs a 2x2 matrix into its rows.</summary>
     public void Deconstruct(out Vector row1, out Vector row2)
     {
-        if (Rows != 2) throw new InvalidOperationException("Deconstruct(2) needs exactly 2 rows");
+        if (Rows != 2)
+        {
+            throw new InvalidOperationException("Deconstruct(2) needs exactly 2 rows");
+        }
+
         row1 = GetRow(0); row2 = GetRow(1);
     }
 
     /// <summary>Deconstructs a matrix with three rows.</summary>
     public void Deconstruct(out Vector row1, out Vector row2, out Vector row3)
     {
-        if (Rows != 3) throw new InvalidOperationException("Deconstruct(3) needs exactly 3 rows");
+        if (Rows != 3)
+        {
+            throw new InvalidOperationException("Deconstruct(3) needs exactly 3 rows");
+        }
+
         row1 = GetRow(0); row2 = GetRow(1); row3 = GetRow(2);
     }
 
@@ -88,7 +116,14 @@ public record Matrix : Expression, IEnumerable<Vector>
         Rows = core.Rows;
         Columns = core.Columns;
         var a = new Expression[Rows, Columns];
-        for (int i = 0; i < Rows; i++) for (int j = 0; j < Columns; j++) a[i, j] = core[i, j];
+        for (int i = 0; i < Rows; i++)
+        {
+            for (int j = 0; j < Columns; j++)
+            {
+                a[i, j] = core[i, j];
+            }
+        }
+
         _elements = a;
         _core = core;
     }
@@ -119,7 +154,11 @@ public record Matrix : Expression, IEnumerable<Vector>
             int i = row.GetOffset(Rows);
             var (start, length) = columns.GetOffsetAndLength(Columns);
             var v = new Expression[length];
-            for (int j = 0; j < length; j++) v[j] = _elements[i, start + j];
+            for (int j = 0; j < length; j++)
+            {
+                v[j] = _elements[i, start + j];
+            }
+
             return new Vector(v);
         }
     }
@@ -132,7 +171,11 @@ public record Matrix : Expression, IEnumerable<Vector>
             int j = column.GetOffset(Columns);
             var (start, length) = rows.GetOffsetAndLength(Rows);
             var v = new Expression[length];
-            for (int i = 0; i < length; i++) v[i] = _elements[start + i, j];
+            for (int i = 0; i < length; i++)
+            {
+                v[i] = _elements[start + i, j];
+            }
+
             return new Vector(v);
         }
     }
@@ -146,7 +189,13 @@ public record Matrix : Expression, IEnumerable<Vector>
             var (c, columnCount) = columns.GetOffsetAndLength(Columns);
             var e = new Expression[rowCount, columnCount];
             for (int i = 0; i < rowCount; i++)
-                for (int j = 0; j < columnCount; j++) e[i, j] = _elements[r + i, c + j];
+            {
+                for (int j = 0; j < columnCount; j++)
+                {
+                    e[i, j] = _elements[r + i, c + j];
+                }
+            }
+
             return new Matrix(e);
         }
     }
@@ -159,11 +208,27 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// <summary>Structural equality like every expression node: same shape and equal entries.</summary>
     public virtual bool Equals(Matrix? other)
     {
-        if (ReferenceEquals(this, other)) return true;
-        if (other is null || EqualityContract != other.EqualityContract || Rows != other.Rows || Columns != other.Columns) return false;
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null || EqualityContract != other.EqualityContract || Rows != other.Rows || Columns != other.Columns)
+        {
+            return false;
+        }
+
         for (int i = 0; i < Rows; i++)
+        {
             for (int j = 0; j < Columns; j++)
-                if (!Equals(_elements[i, j], other._elements[i, j])) return false;
+            {
+                if (!Equals(_elements[i, j], other._elements[i, j]))
+                {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 
@@ -173,7 +238,11 @@ public record Matrix : Expression, IEnumerable<Vector>
         var h = new HashCode();
         h.Add(Rows);
         h.Add(Columns);
-        foreach (var e in _elements) h.Add(e);
+        foreach (var e in _elements)
+        {
+            h.Add(e);
+        }
+
         return h.ToHashCode();
     }
 
@@ -182,13 +251,18 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// </summary>
     public Matrix(Expression[,] elements)
     {
-        if (elements == null) throw new ArgumentNullException(nameof(elements));
+        if (elements == null)
+        {
+            throw new ArgumentNullException(nameof(elements));
+        }
 
         Rows = elements.GetLength(0);
         Columns = elements.GetLength(1);
 
         if (Rows == 0 || Columns == 0)
+        {
             throw new ArgumentException("Matrix must have at least one row and column");
+        }
 
         _elements = (Expression[,])elements.Clone();
     }
@@ -218,20 +292,26 @@ public record Matrix : Expression, IEnumerable<Vector>
     private static Expression[,] ConvertToArray2D(Expression[][] rows)
     {
         if (rows == null || rows.Length == 0)
+        {
             throw new ArgumentException("Matrix must have at least one row");
+        }
 
         int rowCount = rows.Length;
         int colCount = rows[0].Length;
 
         if (colCount == 0)
+        {
             throw new ArgumentException("Matrix must have at least one column");
+        }
 
         var result = new Expression[rowCount, colCount];
 
         for (int i = 0; i < rowCount; i++)
         {
             if (rows[i].Length != colCount)
+            {
                 throw new ArgumentException("All rows must have the same number of columns");
+            }
 
             for (int j = 0; j < colCount; j++)
             {
@@ -247,7 +327,10 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// </summary>
     public static Matrix Identity(int size)
     {
-        if (size <= 0) throw new ArgumentException("Size must be positive", nameof(size));
+        if (size <= 0)
+        {
+            throw new ArgumentException("Size must be positive", nameof(size));
+        }
 
         var elements = new Expression[size, size];
 
@@ -268,7 +351,9 @@ public record Matrix : Expression, IEnumerable<Vector>
     public static Matrix Zero(int rows, int columns)
     {
         if (rows <= 0 || columns <= 0)
+        {
             throw new ArgumentException("Dimensions must be positive");
+        }
 
         var elements = new Expression[rows, columns];
 
@@ -289,7 +374,9 @@ public record Matrix : Expression, IEnumerable<Vector>
     public static Matrix Diagonal(params Expression[] diagonalElements)
     {
         if (diagonalElements == null || diagonalElements.Length == 0)
+        {
             throw new ArgumentException("Must provide at least one diagonal element");
+        }
 
         int size = diagonalElements.Length;
         var elements = new Expression[size, size];
@@ -405,14 +492,19 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         get
         {
-            if (!IsSquare) return false;
+            if (!IsSquare)
+            {
+                return false;
+            }
 
             for (int i = 0; i < Rows; i++)
             {
                 for (int j = 0; j < Columns; j++)
                 {
                     if (i != j && !Exact.IsZero(this[i, j]))
+                    {
                         return false;
+                    }
                 }
             }
 
@@ -427,7 +519,10 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         get
         {
-            if (!IsSquare) return false;
+            if (!IsSquare)
+            {
+                return false;
+            }
 
             for (int i = 0; i < Rows; i++)
             {
@@ -435,7 +530,9 @@ public record Matrix : Expression, IEnumerable<Vector>
                 {
                     var expected = i == j ? Expression.Constant(Rational.One) : Expression.Constant(Rational.Zero);
                     if (!Exact.IsEqual(this[i, j], expected))
+                    {
                         return false;
+                    }
                 }
             }
 
@@ -450,14 +547,19 @@ public record Matrix : Expression, IEnumerable<Vector>
     {
         get
         {
-            if (!IsSquare) return false;
+            if (!IsSquare)
+            {
+                return false;
+            }
 
             for (int i = 0; i < Rows; i++)
             {
                 for (int j = i + 1; j < Columns; j++)
                 {
                     if (!Exact.IsEqual(this[i, j], this[j, i]))
+                    {
                         return false;
+                    }
                 }
             }
 
@@ -473,7 +575,9 @@ public record Matrix : Expression, IEnumerable<Vector>
         get
         {
             if (!IsSquare)
+            {
                 throw new InvalidOperationException("Trace is only defined for square matrices");
+            }
 
             return MatrixOperations.Trace(Core);
         }
@@ -496,7 +600,9 @@ public record Matrix : Expression, IEnumerable<Vector>
     public async Task<Expression> DeterminantAsync(CancellationToken cancellationToken = default)
     {
         if (!IsSquare)
+        {
             throw new InvalidOperationException("Determinant is only defined for square matrices");
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
@@ -519,7 +625,9 @@ public record Matrix : Expression, IEnumerable<Vector>
     public async Task<Matrix> InverseAsync(CancellationToken cancellationToken = default)
     {
         if (!IsSquare)
+        {
             throw new InvalidOperationException("Inverse is only defined for square matrices");
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         var self = this;
@@ -547,7 +655,9 @@ public record Matrix : Expression, IEnumerable<Vector>
     public Vector GetRow(int row)
     {
         if (row < 0 || row >= Rows)
+        {
             throw new ArgumentOutOfRangeException(nameof(row));
+        }
 
         var elements = new Expression[Columns];
         for (int j = 0; j < Columns; j++)
@@ -564,7 +674,9 @@ public record Matrix : Expression, IEnumerable<Vector>
     public Vector GetColumn(int column)
     {
         if (column < 0 || column >= Columns)
+        {
             throw new ArgumentOutOfRangeException(nameof(column));
+        }
 
         var elements = new Expression[Rows];
         for (int i = 0; i < Rows; i++)
@@ -604,7 +716,9 @@ public record Matrix : Expression, IEnumerable<Vector>
     public static Vector operator *(Matrix matrix, Vector vector)
     {
         if (matrix.Columns != vector.Dimension)
+        {
             throw new ArgumentException($"Cannot multiply matrix and vector: {matrix.Rows}×{matrix.Columns} × {vector.Dimension}. Inner dimensions must match.");
+        }
 
         var result = new Expression[matrix.Rows];
 
@@ -674,7 +788,9 @@ public record Matrix : Expression, IEnumerable<Vector>
                 for (int j = 0; j < Columns; j++)
                 {
                     if (!this[i, j].IsConstant)
+                    {
                         return false;
+                    }
                 }
             }
             return true;
@@ -694,7 +810,9 @@ public record Matrix : Expression, IEnumerable<Vector>
             {
                 simplified[i, j] = _elements[i, j].Simplify();
                 if (!ReferenceEquals(simplified[i, j], _elements[i, j]))
+                {
                     changed = true;
+                }
             }
         }
 
@@ -727,12 +845,20 @@ public record Matrix : Expression, IEnumerable<Vector>
 
         for (int i = 0; i < Rows; i++)
         {
-            if (i > 0) sb.Append(", ");
+            if (i > 0)
+            {
+                sb.Append(", ");
+            }
+
             sb.Append('[');
 
             for (int j = 0; j < Columns; j++)
             {
-                if (j > 0) sb.Append(", ");
+                if (j > 0)
+                {
+                    sb.Append(", ");
+                }
+
                 sb.Append(_elements[i, j].ToString(format, formatProvider));
             }
 
@@ -760,7 +886,11 @@ public record Matrix : Expression, IEnumerable<Vector>
         for (int i = 0; i < Rows; i++)
         {
             var row = ImmutableArray.CreateBuilder<AxiomSharp.Core.Notation.MathNode>();
-            for (int j = 0; j < Columns; j++) row.Add(LatexFormatter.ToMathNode(_elements[i, j]));
+            for (int j = 0; j < Columns; j++)
+            {
+                row.Add(LatexFormatter.ToMathNode(_elements[i, j]));
+            }
+
             rows.Add(row.ToImmutable());
         }
         return new AxiomSharp.Core.Notation.MathTable(rows.ToImmutable());
@@ -823,14 +953,22 @@ public record Vector : Expression, IEnumerable<Expression>
     /// <summary>Deconstructs a 2-vector: <c>var (x, y) = v;</c></summary>
     public void Deconstruct(out Expression x, out Expression y)
     {
-        if (Dimension != 2) throw new InvalidOperationException("Deconstruct(2) needs a 2-vector");
+        if (Dimension != 2)
+        {
+            throw new InvalidOperationException("Deconstruct(2) needs a 2-vector");
+        }
+
         x = _elements[0]; y = _elements[1];
     }
 
     /// <summary>Deconstructs a 3-vector: <c>var (x, y, z) = v;</c></summary>
     public void Deconstruct(out Expression x, out Expression y, out Expression z)
     {
-        if (Dimension != 3) throw new InvalidOperationException("Deconstruct(3) needs a 3-vector");
+        if (Dimension != 3)
+        {
+            throw new InvalidOperationException("Deconstruct(3) needs a 3-vector");
+        }
+
         x = _elements[0]; y = _elements[1]; z = _elements[2];
     }
 
@@ -860,10 +998,24 @@ public record Vector : Expression, IEnumerable<Expression>
     /// <summary>Structural equality like every expression node: same dimension and equal components.</summary>
     public virtual bool Equals(Vector? other)
     {
-        if (ReferenceEquals(this, other)) return true;
-        if (other is null || EqualityContract != other.EqualityContract || Dimension != other.Dimension) return false;
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null || EqualityContract != other.EqualityContract || Dimension != other.Dimension)
+        {
+            return false;
+        }
+
         for (int i = 0; i < Dimension; i++)
-            if (!Equals(_elements[i], other._elements[i])) return false;
+        {
+            if (!Equals(_elements[i], other._elements[i]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -872,7 +1024,11 @@ public record Vector : Expression, IEnumerable<Expression>
     {
         var h = new HashCode();
         h.Add(Dimension);
-        foreach (var e in _elements) h.Add(e);
+        foreach (var e in _elements)
+        {
+            h.Add(e);
+        }
+
         return h.ToHashCode();
     }
 
@@ -882,7 +1038,9 @@ public record Vector : Expression, IEnumerable<Expression>
     public Vector(params Expression[] elements)
     {
         if (elements == null || elements.Length == 0)
+        {
             throw new ArgumentException("Vector must have at least one element");
+        }
 
         _elements = (Expression[])elements.Clone();
         Dimension = _elements.Length;
@@ -894,7 +1052,9 @@ public record Vector : Expression, IEnumerable<Expression>
     public static Vector Zero(int dimension)
     {
         if (dimension <= 0)
+        {
             throw new ArgumentException("Dimension must be positive");
+        }
 
         var elements = new Expression[dimension];
         for (int i = 0; i < dimension; i++)
@@ -911,7 +1071,9 @@ public record Vector : Expression, IEnumerable<Expression>
     public static Vector Unit(int dimension, int position)
     {
         if (dimension <= 0 || position < 0 || position >= dimension)
+        {
             throw new ArgumentException("Invalid dimension or position");
+        }
 
         var elements = new Expression[dimension];
         for (int i = 0; i < dimension; i++)
@@ -928,7 +1090,9 @@ public record Vector : Expression, IEnumerable<Expression>
     public Vector Add(Vector other)
     {
         if (Dimension != other.Dimension)
+        {
             throw new ArgumentException($"Cannot add vectors of different dimensions: {Dimension} vs {other.Dimension}");
+        }
 
         var result = new Expression[Dimension];
         for (int i = 0; i < Dimension; i++)
@@ -945,7 +1109,9 @@ public record Vector : Expression, IEnumerable<Expression>
     public Vector Subtract(Vector other)
     {
         if (Dimension != other.Dimension)
+        {
             throw new ArgumentException($"Cannot subtract vectors of different dimensions: {Dimension} vs {other.Dimension}");
+        }
 
         var result = new Expression[Dimension];
         for (int i = 0; i < Dimension; i++)
@@ -976,7 +1142,9 @@ public record Vector : Expression, IEnumerable<Expression>
     public Expression DotProduct(Vector other)
     {
         if (Dimension != other.Dimension)
+        {
             throw new ArgumentException($"Cannot compute dot product of vectors with different dimensions: {Dimension} vs {other.Dimension}");
+        }
 
         Expression sum = Expression.Constant(Rational.Zero);
         for (int i = 0; i < Dimension; i++)
@@ -994,7 +1162,9 @@ public record Vector : Expression, IEnumerable<Expression>
     public Vector CrossProduct(Vector other)
     {
         if (Dimension != 3 || other.Dimension != 3)
+        {
             throw new InvalidOperationException("Cross product is only defined for 3D vectors");
+        }
 
         var x = this[1] * other[2] - this[2] * other[1];
         var y = this[2] * other[0] - this[0] * other[2];
@@ -1120,7 +1290,9 @@ public record Vector : Expression, IEnumerable<Expression>
         {
             simplified[i] = _elements[i].Simplify();
             if (!ReferenceEquals(simplified[i], _elements[i]))
+            {
                 changed = true;
+            }
         }
 
         return changed ? new Vector(simplified) : this;
@@ -1149,7 +1321,11 @@ public record Vector : Expression, IEnumerable<Expression>
 
         for (int i = 0; i < Dimension; i++)
         {
-            if (i > 0) sb.Append(", ");
+            if (i > 0)
+            {
+                sb.Append(", ");
+            }
+
             sb.Append(_elements[i].ToString(format, formatProvider));
         }
 
@@ -1174,7 +1350,11 @@ public record Vector : Expression, IEnumerable<Expression>
         for (int i = 0; i < _elements.Length; i++)
         {
             var row = ImmutableArray.CreateBuilder<AxiomSharp.Core.Notation.MathNode>();
-            for (int j = 0; j < 1; j++) row.Add(LatexFormatter.ToMathNode(_elements[i]));
+            for (int j = 0; j < 1; j++)
+            {
+                row.Add(LatexFormatter.ToMathNode(_elements[i]));
+            }
+
             rows.Add(row.ToImmutable());
         }
         return new AxiomSharp.Core.Notation.MathTable(rows.ToImmutable());

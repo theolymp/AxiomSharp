@@ -3,10 +3,13 @@
   <PropertyGroup>
     <!-- The analyzers run inside the compiler; one runtime is enough to test them. -->
     <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(DevTfm)' != ''">$(DevTfm)</TargetFrameworks>
+    <!-- the analyzer test host compiles its samples against the net10.0 reference assemblies -->
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <IsTestProject Condition="'$(DevTfm)' == 'net11.0'">false</IsTestProject>
   </PropertyGroup>
 
   <ItemGroup>

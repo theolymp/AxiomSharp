@@ -18,12 +18,20 @@ public static class MatrixBuilder
             IMultiplyOperators<TElement, TElement, TElement>, IUnaryNegationOperators<TElement, TElement>,
             IAdditiveIdentity<TElement, TElement>, IMultiplicativeIdentity<TElement, TElement>, IEqualityOperators<TElement, TElement, bool>
     {
-        if (rows.IsEmpty) throw new ArgumentException("A matrix needs at least one row.", nameof(rows));
+        if (rows.IsEmpty)
+        {
+            throw new ArgumentException("A matrix needs at least one row.", nameof(rows));
+        }
+
         int n = rows[0].Dimension;
         var data = new TElement[rows.Length * n];
         for (int i = 0; i < rows.Length; i++)
         {
-            if (rows[i].Dimension != n) throw new ArgumentException("All rows must have the same length.", nameof(rows));
+            if (rows[i].Dimension != n)
+            {
+                throw new ArgumentException("All rows must have the same length.", nameof(rows));
+            }
+
             rows[i].AsSpan().CopyTo(data.AsSpan(i * n, n));
         }
         return Matrix<TElement>.Wrap(rows.Length, n, data);
@@ -83,14 +91,22 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     internal static TElement[] ZeroArray(int length)
     {
         var a = new TElement[length];
-        if (length > 0) Array.Fill(a, TElement.AdditiveIdentity);
+        if (length > 0)
+        {
+            Array.Fill(a, TElement.AdditiveIdentity);
+        }
+
         return a;
     }
 
     /// <summary>The zero matrix of the given size.</summary>
     public Matrix(int rows, int columns)
     {
-        if (rows < 0 || columns < 0) throw new ArgumentOutOfRangeException(rows < 0 ? nameof(rows) : nameof(columns));
+        if (rows < 0 || columns < 0)
+        {
+            throw new ArgumentOutOfRangeException(rows < 0 ? nameof(rows) : nameof(columns));
+        }
+
         Rows = rows;
         Columns = columns;
         _d = ZeroArray(rows * columns);
@@ -103,25 +119,42 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         Columns = data.GetLength(1);
         _d = new TElement[Rows * Columns];
         for (int i = 0; i < Rows; i++)
-            for (int j = 0; j < Columns; j++) _d[i * Columns + j] = data[i, j];
+        {
+            for (int j = 0; j < Columns; j++)
+            {
+                _d[i * Columns + j] = data[i, j];
+            }
+        }
     }
 
     /// <summary>A matrix from <paramref name="rows"/> * <paramref name="columns"/> row-major entries (copied).</summary>
     public static Matrix<TElement> Create(int rows, int columns, ReadOnlySpan<TElement> rowMajor)
     {
-        if (rowMajor.Length != rows * columns) throw new ArgumentException("Entry count must be rows * columns.", nameof(rowMajor));
+        if (rowMajor.Length != rows * columns)
+        {
+            throw new ArgumentException("Entry count must be rows * columns.", nameof(rowMajor));
+        }
+
         return new(rows, columns, rowMajor.ToArray());
     }
 
     /// <summary>A matrix from row arrays: <c>Matrix&lt;int&gt;.FromRows([1, 2], [3, 4])</c>.</summary>
     public static Matrix<TElement> FromRows(params TElement[][] rows)
     {
-        if (rows.Length == 0) throw new ArgumentException("A matrix needs at least one row.", nameof(rows));
+        if (rows.Length == 0)
+        {
+            throw new ArgumentException("A matrix needs at least one row.", nameof(rows));
+        }
+
         int n = rows[0].Length;
         var d = new TElement[rows.Length * n];
         for (int i = 0; i < rows.Length; i++)
         {
-            if (rows[i].Length != n) throw new ArgumentException("All rows must have the same length.", nameof(rows));
+            if (rows[i].Length != n)
+            {
+                throw new ArgumentException("All rows must have the same length.", nameof(rows));
+            }
+
             rows[i].CopyTo(d, i * n);
         }
         return new(rows.Length, n, d);
@@ -130,10 +163,20 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>The matrix with entries <c>f(i, j)</c>: <c>Matrix&lt;Rational&gt;.FromFunction(2, 2, (i, j) =&gt; i + j)</c>.</summary>
     public static Matrix<TElement> FromFunction(int rows, int columns, Func<int, int, TElement> f)
     {
-        if (rows < 0 || columns < 0) throw new ArgumentOutOfRangeException(rows < 0 ? nameof(rows) : nameof(columns));
+        if (rows < 0 || columns < 0)
+        {
+            throw new ArgumentOutOfRangeException(rows < 0 ? nameof(rows) : nameof(columns));
+        }
+
         var d = new TElement[rows * columns];
         for (int i = 0; i < rows; i++)
-            for (int j = 0; j < columns; j++) d[i * columns + j] = f(i, j);
+        {
+            for (int j = 0; j < columns; j++)
+            {
+                d[i * columns + j] = f(i, j);
+            }
+        }
+
         return new(rows, columns, d);
     }
 
@@ -141,7 +184,11 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     public static Matrix<TElement> Identity(int size)
     {
         var m = new Matrix<TElement>(size, size);
-        for (int i = 0; i < size; i++) m._d[i * size + i] = TElement.MultiplicativeIdentity;
+        for (int i = 0; i < size; i++)
+        {
+            m._d[i * size + i] = TElement.MultiplicativeIdentity;
+        }
+
         return m;
     }
 
@@ -153,7 +200,11 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     {
         int n = diagonal.Length;
         var m = new Matrix<TElement>(n, n);
-        for (int i = 0; i < n; i++) m._d[i * n + i] = diagonal[i];
+        for (int i = 0; i < n; i++)
+        {
+            m._d[i * n + i] = diagonal[i];
+        }
+
         return m;
     }
 
@@ -162,7 +213,11 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     {
         get
         {
-            if ((uint)row >= (uint)Rows || (uint)column >= (uint)Columns) throw new IndexOutOfRangeException();
+            if ((uint)row >= (uint)Rows || (uint)column >= (uint)Columns)
+            {
+                throw new IndexOutOfRangeException();
+            }
+
             return _d[row * Columns + column];
         }
     }
@@ -176,7 +231,11 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         get
         {
             int i = row.GetOffset(Rows);
-            if ((uint)i >= (uint)Rows) throw new IndexOutOfRangeException();
+            if ((uint)i >= (uint)Rows)
+            {
+                throw new IndexOutOfRangeException();
+            }
+
             var (start, length) = columns.GetOffsetAndLength(Columns);
             return Vector<TElement>.Wrap(_d.AsSpan(i * Columns + start, length).ToArray());
         }
@@ -188,10 +247,18 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         get
         {
             int j = column.GetOffset(Columns);
-            if ((uint)j >= (uint)Columns) throw new IndexOutOfRangeException();
+            if ((uint)j >= (uint)Columns)
+            {
+                throw new IndexOutOfRangeException();
+            }
+
             var (start, length) = rows.GetOffsetAndLength(Rows);
             var c = new TElement[length];
-            for (int i = 0; i < length; i++) c[i] = _d[(start + i) * Columns + j];
+            for (int i = 0; i < length; i++)
+            {
+                c[i] = _d[(start + i) * Columns + j];
+            }
+
             return Vector<TElement>.Wrap(c);
         }
     }
@@ -205,7 +272,10 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
             var (c, columnCount) = columns.GetOffsetAndLength(Columns);
             var m = new Matrix<TElement>(rowCount, columnCount);
             for (int i = 0; i < rowCount; i++)
+            {
                 _d.AsSpan((r + i) * Columns + c, columnCount).CopyTo(m._d.AsSpan(i * columnCount));
+            }
+
             return m;
         }
     }
@@ -216,16 +286,28 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>Row <paramref name="row"/> as a vector.</summary>
     public Vector<TElement> Row(int row)
     {
-        if ((uint)row >= (uint)Rows) throw new IndexOutOfRangeException();
+        if ((uint)row >= (uint)Rows)
+        {
+            throw new IndexOutOfRangeException();
+        }
+
         return Vector<TElement>.Wrap(_d.AsSpan(row * Columns, Columns).ToArray());
     }
 
     /// <summary>Column <paramref name="column"/> as a vector.</summary>
     public Vector<TElement> Column(int column)
     {
-        if ((uint)column >= (uint)Columns) throw new IndexOutOfRangeException();
+        if ((uint)column >= (uint)Columns)
+        {
+            throw new IndexOutOfRangeException();
+        }
+
         var c = new TElement[Rows];
-        for (int i = 0; i < Rows; i++) c[i] = _d[i * Columns + column];
+        for (int i = 0; i < Rows; i++)
+        {
+            c[i] = _d[i * Columns + column];
+        }
+
         return Vector<TElement>.Wrap(c);
     }
 
@@ -237,7 +319,14 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     {
         get
         {
-            foreach (var x in _d) if (x != TElement.AdditiveIdentity) return false;
+            foreach (var x in _d)
+            {
+                if (x != TElement.AdditiveIdentity)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
     }
@@ -245,7 +334,10 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <inheritdoc/>
     public IEnumerator<Vector<TElement>> GetEnumerator()
     {
-        for (int i = 0; i < Rows; i++) yield return Row(i);
+        for (int i = 0; i < Rows; i++)
+        {
+            yield return Row(i);
+        }
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -253,21 +345,31 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>Deconstruction into two rows.</summary>
     public void Deconstruct(out Vector<TElement> row1, out Vector<TElement> row2)
     {
-        if (Rows != 2) throw new InvalidOperationException("Matrix does not have exactly 2 rows.");
+        if (Rows != 2)
+        {
+            throw new InvalidOperationException("Matrix does not have exactly 2 rows.");
+        }
+
         (row1, row2) = (Row(0), Row(1));
     }
 
     /// <summary>Deconstruction into three rows.</summary>
     public void Deconstruct(out Vector<TElement> row1, out Vector<TElement> row2, out Vector<TElement> row3)
     {
-        if (Rows != 3) throw new InvalidOperationException("Matrix does not have exactly 3 rows.");
+        if (Rows != 3)
+        {
+            throw new InvalidOperationException("Matrix does not have exactly 3 rows.");
+        }
+
         (row1, row2, row3) = (Row(0), Row(1), Row(2));
     }
 
     private void RequireSameShape(Matrix<TElement> other)
     {
         if (Rows != other.Rows || Columns != other.Columns)
+        {
             throw new ArgumentException($"Dimensions differ: {Rows}x{Columns} and {other.Rows}x{other.Columns}.");
+        }
     }
 
     /// <summary>$A + B$.</summary>
@@ -308,7 +410,10 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     public Matrix<TElement> Multiply(Matrix<TElement> other)
     {
         if (Columns != other.Rows)
+        {
             throw new ArgumentException($"Cannot multiply {Rows}x{Columns} by {other.Rows}x{other.Columns}.");
+        }
+
         int m = Rows, k = Columns, n = other.Columns;
         var c = ZeroArray(m * n);
         // i-k-j order: the inner loop is one contiguous row update c_i += a_ik * b_k, delegated to the BCL (SIMD for double/float/int/long).
@@ -318,7 +423,9 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
             {
                 var ci = c.AsSpan(i * n, n);
                 for (int t = 0; t < k; t++)
+                {
                     TensorPrimitives.MultiplyAdd<TElement>(other._d.AsSpan(t * n, n), _d[i * k + t], ci, ci);
+                }
             }
         }
         else
@@ -328,13 +435,22 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
             var zero = TElement.AdditiveIdentity;
             var b = other._d;
             for (int i = 0; i < m; i++)
+            {
                 for (int t = 0; t < k; t++)
                 {
                     var aik = _d[i * k + t];
-                    if (aik == zero) continue;
+                    if (aik == zero)
+                    {
+                        continue;
+                    }
+
                     int bi = t * n, ci = i * n;
-                    for (int j = 0; j < n; j++) c[ci + j] += aik * b[bi + j];
+                    for (int j = 0; j < n; j++)
+                    {
+                        c[ci + j] += aik * b[bi + j];
+                    }
                 }
+            }
         }
         return new(m, n, c);
     }
@@ -343,9 +459,16 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     public Vector<TElement> Multiply(Vector<TElement> v)
     {
         if (Columns != v.Dimension)
+        {
             throw new ArgumentException($"Cannot multiply {Rows}x{Columns} by a vector of dimension {v.Dimension}.");
+        }
+
         var r = new TElement[Rows];
-        for (int i = 0; i < Rows; i++) r[i] = TensorPrimitives.Dot<TElement>(_d.AsSpan(i * Columns, Columns), v.AsSpan());
+        for (int i = 0; i < Rows; i++)
+        {
+            r[i] = TensorPrimitives.Dot<TElement>(_d.AsSpan(i * Columns, Columns), v.AsSpan());
+        }
+
         return Vector<TElement>.Wrap(r);
     }
 
@@ -354,7 +477,13 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     {
         var r = new TElement[_d.Length];
         for (int i = 0; i < Rows; i++)
-            for (int j = 0; j < Columns; j++) r[j * Rows + i] = _d[i * Columns + j];
+        {
+            for (int j = 0; j < Columns; j++)
+            {
+                r[j * Rows + i] = _d[i * Columns + j];
+            }
+        }
+
         return new(Columns, Rows, r);
     }
 
@@ -366,9 +495,17 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     {
         get
         {
-            if (!IsSquare) throw new InvalidOperationException("The trace needs a square matrix.");
+            if (!IsSquare)
+            {
+                throw new InvalidOperationException("The trace needs a square matrix.");
+            }
+
             var s = TElement.AdditiveIdentity;
-            for (int i = 0; i < Rows; i++) s += _d[i * Columns + i];
+            for (int i = 0; i < Rows; i++)
+            {
+                s += _d[i * Columns + i];
+            }
+
             return s;
         }
     }
@@ -385,7 +522,11 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <exception cref="NotSupportedException">Negative exponent, and the element type is none of those above.</exception>
     public Matrix<TElement> Pow(int n)
     {
-        if (!IsSquare) throw new InvalidOperationException("Powers need a square matrix.");
+        if (!IsSquare)
+        {
+            throw new InvalidOperationException("Powers need a square matrix.");
+        }
+
         if (n < 0)
         {
             object inverse = this switch
@@ -404,9 +545,16 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         var b = this;
         while (n > 0)
         {
-            if ((n & 1) != 0) result = result.Multiply(b);
+            if ((n & 1) != 0)
+            {
+                result = result.Multiply(b);
+            }
+
             n >>= 1;
-            if (n > 0) b = b.Multiply(b);
+            if (n > 0)
+            {
+                b = b.Multiply(b);
+            }
         }
         return result;
     }
@@ -418,7 +566,11 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
             IAdditiveIdentity<TResult, TResult>, IMultiplicativeIdentity<TResult, TResult>, IEqualityOperators<TResult, TResult, bool>
     {
         var r = new TResult[_d.Length];
-        for (int i = 0; i < r.Length; i++) r[i] = f(_d[i]);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = f(_d[i]);
+        }
+
         return Matrix<TResult>.Wrap(Rows, Columns, r);
     }
 
@@ -446,9 +598,19 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <inheritdoc/>
     public bool Equals(Matrix<TElement>? other)
     {
-        if (other is null || Rows != other.Rows || Columns != other.Columns) return false;
+        if (other is null || Rows != other.Rows || Columns != other.Columns)
+        {
+            return false;
+        }
+
         for (int i = 0; i < _d.Length; i++)
-            if (!(_d[i] == other._d[i])) return false;
+        {
+            if (!(_d[i] == other._d[i]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -461,7 +623,11 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         var h = new HashCode();
         h.Add(Rows);
         h.Add(Columns);
-        foreach (var x in _d) h.Add(x);
+        foreach (var x in _d)
+        {
+            h.Add(x);
+        }
+
         return h.ToHashCode();
     }
 
@@ -471,11 +637,19 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         var sb = new StringBuilder("[");
         for (int i = 0; i < Rows; i++)
         {
-            if (i > 0) sb.Append(", ");
+            if (i > 0)
+            {
+                sb.Append(", ");
+            }
+
             sb.Append('[');
             for (int j = 0; j < Columns; j++)
             {
-                if (j > 0) sb.Append(", ");
+                if (j > 0)
+                {
+                    sb.Append(", ");
+                }
+
                 sb.Append(_d[i * Columns + j]);
             }
             sb.Append(']');
@@ -489,10 +663,18 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         var sb = new StringBuilder("\\begin{pmatrix}");
         for (int i = 0; i < Rows; i++)
         {
-            if (i > 0) sb.Append(" \\\\ ");
+            if (i > 0)
+            {
+                sb.Append(" \\\\ ");
+            }
+
             for (int j = 0; j < Columns; j++)
             {
-                if (j > 0) sb.Append(" & ");
+                if (j > 0)
+                {
+                    sb.Append(" & ");
+                }
+
                 sb.Append(_d[i * Columns + j]);
             }
         }
@@ -504,9 +686,17 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>The determinant by Gaussian elimination over the field of <typeparamref name="TField"/>.</summary>
     public TElement Determinant<TField>() where TField : IFieldOps<TElement>
     {
-        if (!IsSquare) throw new InvalidOperationException("The determinant needs a square matrix.");
+        if (!IsSquare)
+        {
+            throw new InvalidOperationException("The determinant needs a square matrix.");
+        }
+
         int n = Rows;
-        if (n == 0) return TField.One;
+        if (n == 0)
+        {
+            return TField.One;
+        }
+
         var a = (TElement[])_d.Clone();
         var pivots = new List<int>(n);
         Elimination.Run<TElement, TField>(a, n, n, n, false, pivots, out TElement det, out _);
@@ -521,20 +711,41 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>The inverse, or <c>null</c> for a singular matrix.</summary>
     public Matrix<TElement>? TryInverse<TField>() where TField : IFieldOps<TElement>
     {
-        if (!IsSquare) throw new InvalidOperationException("The inverse needs a square matrix.");
+        if (!IsSquare)
+        {
+            throw new InvalidOperationException("The inverse needs a square matrix.");
+        }
+
         int n = Rows, w = 2 * n;
         var a = new TElement[n * w];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) a[i * w + j] = _d[i * n + j];
-            for (int j = 0; j < n; j++) a[i * w + n + j] = i == j ? TField.One : TField.Zero;
+            for (int j = 0; j < n; j++)
+            {
+                a[i * w + j] = _d[i * n + j];
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                a[i * w + n + j] = i == j ? TField.One : TField.Zero;
+            }
         }
         var pivots = new List<int>(n);
         Elimination.Run<TElement, TField>(a, n, w, n, true, pivots, out _, out _);
-        if (pivots.Count < n) return null;
+        if (pivots.Count < n)
+        {
+            return null;
+        }
+
         var r = new TElement[n * n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) r[i * n + j] = a[i * w + n + j];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                r[i * n + j] = a[i * w + n + j];
+            }
+        }
+
         return new(n, n, r);
     }
 
@@ -559,27 +770,44 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>Solves $A x = b$: unique, none, or a particular solution with a null-space basis.</summary>
     public LinearSolution<TElement> Solve<TField>(Vector<TElement> b) where TField : IFieldOps<TElement>
     {
-        if (b.Dimension != Rows) throw new ArgumentException($"b needs dimension {Rows}, got {b.Dimension}.", nameof(b));
+        if (b.Dimension != Rows)
+        {
+            throw new ArgumentException($"b needs dimension {Rows}, got {b.Dimension}.", nameof(b));
+        }
+
         int w = Columns + 1;
         var a = new TElement[Rows * w];
         for (int i = 0; i < Rows; i++)
         {
-            for (int j = 0; j < Columns; j++) a[i * w + j] = _d[i * Columns + j];
+            for (int j = 0; j < Columns; j++)
+            {
+                a[i * w + j] = _d[i * Columns + j];
+            }
+
             a[i * w + Columns] = b[i];
         }
         var pivots = new List<int>();
         Elimination.Run<TElement, TField>(a, Rows, w, Columns, true, pivots, out _, out double scale);
         for (int i = 0; i < Rows; i++)
+        {
             scale = Math.Max(scale, TField.Magnitude(a[i * w + Columns]) * Math.Max(Rows, Columns));
+        }
+
         for (int i = pivots.Count; i < Rows; i++)
         {
             var rhs = a[i * w + Columns];
             if (!TField.IsZero(rhs) && !TField.IsNegligible(rhs, scale))
+            {
                 return LinearSolution<TElement>.Inconsistent();
+            }
         }
         var x = new TElement[Columns];
         Array.Fill(x, TField.Zero);
-        for (int i = 0; i < pivots.Count; i++) x[pivots[i]] = a[i * w + Columns];
+        for (int i = 0; i < pivots.Count; i++)
+        {
+            x[pivots[i]] = a[i * w + Columns];
+        }
+
         return LinearSolution<TElement>.Create(Vector<TElement>.Wrap(x), NullSpaceFrom<TField>(a, w, pivots));
     }
 
@@ -611,11 +839,19 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         var basis = new List<Vector<TElement>>();
         for (int fc = 0; fc < Columns; fc++)
         {
-            if (pivots.Contains(fc)) continue;
+            if (pivots.Contains(fc))
+            {
+                continue;
+            }
+
             var v = new TElement[Columns];
             Array.Fill(v, TField.Zero);
             v[fc] = TField.One;
-            for (int i = 0; i < pivots.Count; i++) v[pivots[i]] = TField.Subtract(TField.Zero, rref[i * stride + fc]);
+            for (int i = 0; i < pivots.Count; i++)
+            {
+                v[pivots[i]] = TField.Subtract(TField.Zero, rref[i * stride + fc]);
+            }
+
             basis.Add(Vector<TElement>.Wrap(v));
         }
         return basis;
@@ -668,7 +904,13 @@ public static class MatrixConversions
     {
         var e = new Expression[m.Rows, m.Columns];
         for (int i = 0; i < m.Rows; i++)
-            for (int j = 0; j < m.Columns; j++) e[i, j] = Expression.Constant(m[i, j]);
+        {
+            for (int j = 0; j < m.Columns; j++)
+            {
+                e[i, j] = Expression.Constant(m[i, j]);
+            }
+        }
+
         return new Matrix(e);
     }
 }

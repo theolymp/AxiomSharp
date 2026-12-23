@@ -160,22 +160,44 @@ public static class Resolution
         {
             var prover = new Prover(maxClauses);
             var inputs = ToClauseLiterals(list);
-            foreach (var lits in inputs) prover.AddInput(lits, "input");
+            foreach (var lits in inputs)
+            {
+                prover.AddInput(lits, "input");
+            }
+
             if (prover.Symbols.Equality)
             {
                 if (equality == EqualityHandling.Axioms)
-                    foreach (var lits in EqualityAxioms(prover.Symbols)) prover.AddInput(lits, "equality axiom");
-                else prover.Equational = true;
+                {
+                    foreach (var lits in EqualityAxioms(prover.Symbols))
+                    {
+                        prover.AddInput(lits, "equality axiom");
+                    }
+                }
+                else
+                {
+                    prover.Equational = true;
+                }
             }
             if (Steps.IsRecording)
+            {
                 foreach (var c in prover.Inputs)
+                {
                     Steps.AddFormula($"Clause {c.Id} ({c.Rule})", c.ToLatex(), "clause form");
+                }
+            }
+
             var result = prover.Run();
             if (Steps.IsRecording)
             {
                 if (result.Status == ResolutionStatus.Proved)
+                {
                     foreach (var c in result.Proof.Where(c => c.Parents.Length > 0))
+                    {
                         Steps.AddFormula($"Clause {c.Id}: {c.Rule} of {string.Join(" and ", c.Parents)}", c.ToLatex(), c.Rule);
+                    }
+                }
+
                 Steps.Add(result.Status switch
                 {
                     ResolutionStatus.Proved => "The empty clause was derived: the clause set is unsatisfiable",
@@ -204,7 +226,11 @@ public static class Resolution
     public static IReadOnlyDictionary<string, Expression>? Unify(Expression s, Expression t)
     {
         var sigma = new Dictionary<string, Expression>();
-        if (!Unifier.Unify(s, t, sigma)) return null;
+        if (!Unifier.Unify(s, t, sigma))
+        {
+            return null;
+        }
+
         return sigma.ToDictionary(kv => kv.Key, kv => Unifier.Apply(kv.Value, sigma));
     }
 
@@ -218,7 +244,10 @@ public static class Resolution
     private static BooleanExpression Close(BooleanExpression f)
     {
         foreach (var x in PredicateLogic.FreeVariables(f).Reverse())
+        {
             f = PredicateExpression.ForAll(new VariableExpression(x), f);
+        }
+
         return f;
     }
 
@@ -226,19 +255,31 @@ public static class Resolution
     {
         // Skolemise every formula separately and give the new symbols names that are unique across all formulas.
         var used = new HashSet<string>();
-        foreach (var f in formulas) used.UnionWith(PredicateLogic.Symbols(f));
+        foreach (var f in formulas)
+        {
+            used.UnionWith(PredicateLogic.Symbols(f));
+        }
+
         int counter = 0;
         var clauses = new List<ImmutableArray<ClauseLiteral>>();
         foreach (var f in formulas)
         {
             HashSet<string> before = PredicateLogic.Symbols(f);
             BooleanExpression skolem;
-            using (Steps.Record()) skolem = PredicateLogic.Skolemize(f);
+            using (Steps.Record())
+            {
+                skolem = PredicateLogic.Skolemize(f);
+            }
+
             var rename = new Dictionary<string, string>();
             foreach (var name in PredicateLogic.Symbols(skolem).Where(n => !before.Contains(n)))
             {
                 string fresh;
-                do fresh = "sk" + ++counter; while (used.Contains(fresh));
+                do
+                {
+                    fresh = "sk" + ++counter;
+                }
+                while (used.Contains(fresh));
                 used.Add(fresh);
                 rename[name] = fresh;
             }
@@ -247,7 +288,10 @@ public static class Resolution
             {
                 var lits = clause.Select(l => rename.Count == 0 ? l : l with { Arguments = [.. l.Arguments.Select(a => RenameSymbols(a, rename))] })
                     .Distinct().ToImmutableArray();
-                if (!IsTautology(lits)) clauses.Add(lits);
+                if (!IsTautology(lits))
+                {
+                    clauses.Add(lits);
+                }
             }
         }
         return clauses;
@@ -262,7 +306,11 @@ public static class Resolution
 
     private static BooleanExpression Matrix(BooleanExpression f)
     {
-        while (PredicateLogic.Quantifier.TryMatch(f, out var q)) f = q.Body;
+        while (PredicateLogic.Quantifier.TryMatch(f, out var q))
+        {
+            f = q.Body;
+        }
+
         return f;
     }
 
@@ -280,8 +328,13 @@ public static class Resolution
                     var right = Cnf(o.Right);
                     var result = new List<List<ClauseLiteral>>(left.Count * right.Count);
                     foreach (var l in left)
+                    {
                         foreach (var r in right)
+                        {
                             result.Add([.. l, .. r]);
+                        }
+                    }
+
                     return result;
                 }
             case NotExpression { Operand: var atom }: return [[Atom(atom, false)]];
@@ -300,9 +353,16 @@ public static class Resolution
     private static bool IsTautology(ImmutableArray<ClauseLiteral> lits)
     {
         for (int i = 0; i < lits.Length; i++)
+        {
             for (int j = i + 1; j < lits.Length; j++)
+            {
                 if (lits[i].Positive != lits[j].Positive && lits[i].Predicate == lits[j].Predicate && lits[i].Arguments.SequenceEqual(lits[j].Arguments))
+                {
                     return true;
+                }
+            }
+        }
+
         return false;
     }
 
@@ -320,16 +380,33 @@ public static class Resolution
         {
             foreach (var l in lits)
             {
-                if (l.Predicate == "=") Equality = true;
-                else Predicates.TryAdd(l.Predicate, l.Arguments.Length);
-                foreach (var a in l.Arguments) Term(a);
+                if (l.Predicate == "=")
+                {
+                    Equality = true;
+                }
+                else
+                {
+                    Predicates.TryAdd(l.Predicate, l.Arguments.Length);
+                }
+
+                foreach (var a in l.Arguments)
+                {
+                    Term(a);
+                }
             }
         }
 
         private void Term(Expression t)
         {
-            if (t is FunctionTerm f && f.Arguments.Count > 0) Functions.TryAdd(f.Name, f.Arguments.Count);
-            foreach (var c in t.GetChildren()) Term(c);
+            if (t is FunctionTerm f && f.Arguments.Count > 0)
+            {
+                Functions.TryAdd(f.Name, f.Arguments.Count);
+            }
+
+            foreach (var c in t.GetChildren())
+            {
+                Term(c);
+            }
         }
     }
 
@@ -342,6 +419,7 @@ public static class Resolution
         yield return [Eq(false, V("x"), V("y")), Eq(true, V("y"), V("x"))];
         yield return [Eq(false, V("x"), V("y")), Eq(false, V("y"), V("z")), Eq(true, V("x"), V("z"))];
         foreach (var (name, arity) in symbols.Functions.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
             for (int k = 0; k < arity; k++)
             {
                 var xs = Enumerable.Range(0, arity).Select(i => V("u" + i)).ToArray();
@@ -349,13 +427,17 @@ public static class Resolution
                 ys[k] = V("w");
                 yield return [Eq(false, xs[k], V("w")), Eq(true, new FunctionTerm(name, xs), new FunctionTerm(name, ys))];
             }
+        }
+
         foreach (var (name, arity) in symbols.Predicates.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
             for (int k = 0; k < arity; k++)
             {
                 var xs = Enumerable.Range(0, arity).Select(i => V("u" + i)).ToImmutableArray();
                 var ys = xs.SetItem(k, V("w"));
                 yield return [Eq(false, xs[k], V("w")), new ClauseLiteral(false, name, xs), new ClauseLiteral(true, name, ys)];
             }
+        }
     }
 
     #endregion
@@ -366,7 +448,11 @@ public static class Resolution
     {
         public static Expression Walk(Expression t, IReadOnlyDictionary<string, Expression> sigma)
         {
-            while (t is VariableExpression v && sigma.TryGetValue(v.Name, out var bound)) t = bound;
+            while (t is VariableExpression v && sigma.TryGetValue(v.Name, out var bound))
+            {
+                t = bound;
+            }
+
             return t;
         }
 
@@ -376,47 +462,111 @@ public static class Resolution
             t = Walk(t, sigma);
             if (s is VariableExpression vs)
             {
-                if (t is VariableExpression vt && vt.Name == vs.Name) return true;
-                if (Occurs(vs.Name, t, sigma)) return false;
+                if (t is VariableExpression vt && vt.Name == vs.Name)
+                {
+                    return true;
+                }
+
+                if (Occurs(vs.Name, t, sigma))
+                {
+                    return false;
+                }
+
                 sigma[vs.Name] = t;
                 return true;
             }
-            if (t is VariableExpression) return Unify(t, s, sigma);
+            if (t is VariableExpression)
+            {
+                return Unify(t, s, sigma);
+            }
+
             if (s is FunctionTerm fs)
             {
-                if (t is not FunctionTerm ft || fs.Name != ft.Name || fs.Arguments.Count != ft.Arguments.Count) return false;
+                if (t is not FunctionTerm ft || fs.Name != ft.Name || fs.Arguments.Count != ft.Arguments.Count)
+                {
+                    return false;
+                }
+
                 for (int i = 0; i < fs.Arguments.Count; i++)
-                    if (!Unify(fs.Arguments[i], ft.Arguments[i], sigma)) return false;
+                {
+                    if (!Unify(fs.Arguments[i], ft.Arguments[i], sigma))
+                    {
+                        return false;
+                    }
+                }
+
                 return true;
             }
-            if (t is FunctionTerm || s.GetType() != t.GetType()) return false;
+            if (t is FunctionTerm || s.GetType() != t.GetType())
+            {
+                return false;
+            }
+
             var cs = s.GetChildren();
             var ct = t.GetChildren();
-            if (cs.Count == 0 || ct.Count == 0) return cs.Count == ct.Count && s.Equals(t);
-            if (cs.Count != ct.Count) return false;
+            if (cs.Count == 0 || ct.Count == 0)
+            {
+                return cs.Count == ct.Count && s.Equals(t);
+            }
+
+            if (cs.Count != ct.Count)
+            {
+                return false;
+            }
             // same node type, unify the children (and require equal node data, e.g. the function name)
-            if (!s.WithChildren(ct).Equals(t)) return false;
+            if (!s.WithChildren(ct).Equals(t))
+            {
+                return false;
+            }
+
             for (int i = 0; i < cs.Count; i++)
-                if (!Unify(cs[i], ct[i], sigma)) return false;
+            {
+                if (!Unify(cs[i], ct[i], sigma))
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
         private static bool Occurs(string x, Expression t, IReadOnlyDictionary<string, Expression> sigma)
         {
             t = Walk(t, sigma);
-            if (t is VariableExpression v) return v.Name == x;
+            if (t is VariableExpression v)
+            {
+                return v.Name == x;
+            }
+
             foreach (var c in t.GetChildren())
-                if (Occurs(x, c, sigma)) return true;
+            {
+                if (Occurs(x, c, sigma))
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
         public static Expression Apply(Expression t, IReadOnlyDictionary<string, Expression> sigma)
         {
-            if (sigma.Count == 0) return t;
+            if (sigma.Count == 0)
+            {
+                return t;
+            }
+
             t = Walk(t, sigma);
-            if (t is VariableExpression) return t;
+            if (t is VariableExpression)
+            {
+                return t;
+            }
+
             if (t is FunctionTerm f)
+            {
                 return f.Arguments.Count == 0 ? f : new FunctionTerm(f.Name, [.. f.Arguments.Select(a => Apply(a, sigma))]);
+            }
+
             var children = t.GetChildren();
             return children.Count == 0 ? t : t.WithChildren([.. children.Select(c => Apply(c, sigma))]);
         }
@@ -424,9 +574,16 @@ public static class Resolution
         // simultaneous variable renaming (no chasing of bindings)
         public static Expression Rename(Expression t, IReadOnlyDictionary<string, Expression> map)
         {
-            if (t is VariableExpression v) return map.TryGetValue(v.Name, out var r) ? r : t;
+            if (t is VariableExpression v)
+            {
+                return map.TryGetValue(v.Name, out var r) ? r : t;
+            }
+
             if (t is FunctionTerm f)
+            {
                 return f.Arguments.Count == 0 ? f : new FunctionTerm(f.Name, [.. f.Arguments.Select(a => Rename(a, map))]);
+            }
+
             var children = t.GetChildren();
             return children.Count == 0 ? t : t.WithChildren([.. children.Select(c => Rename(c, map))]);
         }
@@ -436,9 +593,19 @@ public static class Resolution
 
         public static bool UnifyAtoms(ClauseLiteral a, ClauseLiteral b, Dictionary<string, Expression> sigma)
         {
-            if (a.Predicate != b.Predicate || a.Arguments.Length != b.Arguments.Length) return false;
+            if (a.Predicate != b.Predicate || a.Arguments.Length != b.Arguments.Length)
+            {
+                return false;
+            }
+
             for (int i = 0; i < a.Arguments.Length; i++)
-                if (!Unify(a.Arguments[i], b.Arguments[i], sigma)) return false;
+            {
+                if (!Unify(a.Arguments[i], b.Arguments[i], sigma))
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
@@ -447,24 +614,56 @@ public static class Resolution
         {
             if (pattern is VariableExpression v)
             {
-                if (theta.TryGetValue(v.Name, out var bound)) return bound.Equals(target);
+                if (theta.TryGetValue(v.Name, out var bound))
+                {
+                    return bound.Equals(target);
+                }
+
                 theta[v.Name] = target;
                 return true;
             }
             if (pattern is FunctionTerm fp)
             {
-                if (target is not FunctionTerm ft || fp.Name != ft.Name || fp.Arguments.Count != ft.Arguments.Count) return false;
+                if (target is not FunctionTerm ft || fp.Name != ft.Name || fp.Arguments.Count != ft.Arguments.Count)
+                {
+                    return false;
+                }
+
                 for (int i = 0; i < fp.Arguments.Count; i++)
-                    if (!Match(fp.Arguments[i], ft.Arguments[i], theta)) return false;
+                {
+                    if (!Match(fp.Arguments[i], ft.Arguments[i], theta))
+                    {
+                        return false;
+                    }
+                }
+
                 return true;
             }
-            if (target is FunctionTerm || pattern.GetType() != target.GetType()) return false;
+            if (target is FunctionTerm || pattern.GetType() != target.GetType())
+            {
+                return false;
+            }
+
             var cp = pattern.GetChildren();
             var ct = target.GetChildren();
-            if (cp.Count == 0 || ct.Count == 0) return cp.Count == ct.Count && pattern.Equals(target);
-            if (cp.Count != ct.Count || !pattern.WithChildren(ct).Equals(target)) return false;
+            if (cp.Count == 0 || ct.Count == 0)
+            {
+                return cp.Count == ct.Count && pattern.Equals(target);
+            }
+
+            if (cp.Count != ct.Count || !pattern.WithChildren(ct).Equals(target))
+            {
+                return false;
+            }
+
             for (int i = 0; i < cp.Count; i++)
-                if (!Match(cp[i], ct[i], theta)) return false;
+            {
+                if (!Match(cp[i], ct[i], theta))
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
     }
@@ -483,22 +682,57 @@ public static class Resolution
     {
         public static bool Greater(Expression s, Expression t)
         {
-            if (s is VariableExpression) return false;
-            if (t is VariableExpression v) return s.GetVariables().Contains(v.Name);
+            if (s is VariableExpression)
+            {
+                return false;
+            }
+
+            if (t is VariableExpression v)
+            {
+                return s.GetVariables().Contains(v.Name);
+            }
+
             var vs = VariableCounts(s);
             foreach (var (x, n) in VariableCounts(t))
-                if (vs.GetValueOrDefault(x) < n) return false;
+            {
+                if (vs.GetValueOrDefault(x) < n)
+                {
+                    return false;
+                }
+            }
+
             int ws = Weight(s), wt = Weight(t);
-            if (ws != wt) return ws > wt;
+            if (ws != wt)
+            {
+                return ws > wt;
+            }
+
             var cs = s.GetChildren();
             var ct = t.GetChildren();
             int c = cs.Count.CompareTo(ct.Count);
-            if (c == 0) c = string.CompareOrdinal(Head(s), Head(t));
-            if (c != 0) return c > 0;
+            if (c == 0)
+            {
+                c = string.CompareOrdinal(Head(s), Head(t));
+            }
+
+            if (c != 0)
+            {
+                return c > 0;
+            }
             // same precedence: only comparable if it is really the same symbol
-            if (cs.Count == 0 || !s.WithChildren(ct).Equals(t)) return false;
+            if (cs.Count == 0 || !s.WithChildren(ct).Equals(t))
+            {
+                return false;
+            }
+
             for (int i = 0; i < cs.Count; i++)
-                if (!cs[i].Equals(ct[i])) return Greater(cs[i], ct[i]);
+            {
+                if (!cs[i].Equals(ct[i]))
+                {
+                    return Greater(cs[i], ct[i]);
+                }
+            }
+
             return false;
         }
 
@@ -513,7 +747,11 @@ public static class Resolution
         private static int Weight(Expression t)
         {
             int w = 1;
-            foreach (var c in t.GetChildren()) w += Weight(c);
+            foreach (var c in t.GetChildren())
+            {
+                w += Weight(c);
+            }
+
             return w;
         }
 
@@ -526,7 +764,10 @@ public static class Resolution
             void Count(Expression u)
             {
                 if (u is VariableExpression v) { counts[v.Name] = counts.GetValueOrDefault(v.Name) + 1; return; }
-                foreach (var c in u.GetChildren()) Count(c);
+                foreach (var c in u.GetChildren())
+                {
+                    Count(c);
+                }
             }
         }
     }
@@ -559,7 +800,11 @@ public static class Resolution
 
         private Clause New(ImmutableArray<ClauseLiteral> lits, string rule, ImmutableArray<int> parents)
         {
-            if (parents.Length > 0) lits = Canonical(lits);
+            if (parents.Length > 0)
+            {
+                lits = Canonical(lits);
+            }
+
             var c = new Clause(_all.Count + 1, lits, rule, parents);
             _all.Add(c);
             return c;
@@ -568,14 +813,22 @@ public static class Resolution
         private static int Weight(Clause c)
         {
             int w = 0;
-            foreach (var l in c.Literals) { w++; foreach (var a in l.Arguments) w += Size(a); }
+            foreach (var l in c.Literals) { w++; foreach (var a in l.Arguments)
+                {
+                    w += Size(a);
+                }
+            }
             return w;
         }
 
         private static int Size(Expression t)
         {
             int s = 1;
-            foreach (var c in t.GetChildren()) s += Size(c);
+            foreach (var c in t.GetChildren())
+            {
+                s += Size(c);
+            }
+
             return s;
         }
 
@@ -584,31 +837,61 @@ public static class Resolution
             Clause? empty = Inputs.FirstOrDefault(c => c.IsEmpty);
             while (empty is null && _queue.TryDequeue(out var queued, out _))
             {
-                if (_all.Count > maxClauses) return Unknown();
-                if (_removed.Contains(queued.Id)) continue;
+                if (_all.Count > maxClauses)
+                {
+                    return Unknown();
+                }
+
+                if (_removed.Contains(queued.Id))
+                {
+                    continue;
+                }
+
                 Clause? given = queued;
                 if (Equational)
                 {
                     given = Simplify(given);
-                    if (given is null) continue;
+                    if (given is null)
+                    {
+                        continue;
+                    }
+
                     if (given.IsEmpty) { empty = given; break; }
                 }
-                if (_processed.Any(p => Subsumes(p, given))) continue;
+                if (_processed.Any(p => Subsumes(p, given)))
+                {
+                    continue;
+                }
+
                 _processed.Add(given);
                 if (Equational && IsUnitEquation(given))
                 {
                     _demodulators.Add(given);
                     empty = BackwardDemodulate(given);
-                    if (empty is not null) break;
+                    if (empty is not null)
+                    {
+                        break;
+                    }
                 }
                 foreach (var (lits, rule, parents) in Inferences(given))
                 {
                     empty ??= Offer(lits, rule, parents);
-                    if (empty is not null) break;
-                    if (_all.Count > maxClauses) return Unknown();
+                    if (empty is not null)
+                    {
+                        break;
+                    }
+
+                    if (_all.Count > maxClauses)
+                    {
+                        return Unknown();
+                    }
                 }
             }
-            if (empty is null) return new(ResolutionStatus.NotProvable, [], Inputs, _all.Count);
+            if (empty is null)
+            {
+                return new(ResolutionStatus.NotProvable, [], Inputs, _all.Count);
+            }
+
             return new(ResolutionStatus.Proved, ProofOf(empty), Inputs, _all.Count);
         }
 
@@ -616,38 +899,84 @@ public static class Resolution
 
         private IEnumerable<(ImmutableArray<ClauseLiteral> Literals, string Rule, ImmutableArray<int> Parents)> Inferences(Clause given)
         {
-            foreach (var lits in Factors(given)) yield return (lits, "factoring", [given.Id]);
+            foreach (var lits in Factors(given))
+            {
+                yield return (lits, "factoring", [given.Id]);
+            }
+
             if (Equational)
-                foreach (var lits in EqualityResolvents(given)) yield return (lits, "equality resolution", [given.Id]);
+            {
+                foreach (var lits in EqualityResolvents(given))
+                {
+                    yield return (lits, "equality resolution", [given.Id]);
+                }
+            }
+
             foreach (var other in _processed.ToList())
             {
-                if (_removed.Contains(other.Id)) continue;
+                if (_removed.Contains(other.Id))
+                {
+                    continue;
+                }
+
                 ImmutableArray<int> parents = other.Id == given.Id ? [given.Id] : [other.Id, given.Id];
-                foreach (var lits in Resolvents(given, other)) yield return (lits, "resolution", parents);
-                if (!Equational) continue;
+                foreach (var lits in Resolvents(given, other))
+                {
+                    yield return (lits, "resolution", parents);
+                }
+
+                if (!Equational)
+                {
+                    continue;
+                }
+
                 var renamed = Rename(given.Literals);
-                foreach (var lits in Paramodulants(renamed, other.Literals)) yield return (lits, "paramodulation", parents);
+                foreach (var lits in Paramodulants(renamed, other.Literals))
+                {
+                    yield return (lits, "paramodulation", parents);
+                }
+
                 if (other.Id != given.Id)
-                    foreach (var lits in Paramodulants(other.Literals, renamed)) yield return (lits, "paramodulation", [other.Id, given.Id]);
+                {
+                    foreach (var lits in Paramodulants(other.Literals, renamed))
+                    {
+                        yield return (lits, "paramodulation", [other.Id, given.Id]);
+                    }
+                }
             }
         }
 
         private Clause? Offer(ImmutableArray<ClauseLiteral> lits, string rule, ImmutableArray<int> parents)
         {
-            if (IsTautology(lits) || Equational && HasTrivialEquation(lits)) return null;
+            if (IsTautology(lits) || Equational && HasTrivialEquation(lits))
+            {
+                return null;
+            }
+
             Clause? c = New(lits, rule, parents);
             if (Equational)
             {
                 c = Simplify(c);
-                if (c is null) return null;
+                if (c is null)
+                {
+                    return null;
+                }
             }
             return Enqueue(c);
         }
 
         private Clause? Enqueue(Clause c)
         {
-            if (c.IsEmpty) return c;
-            if (_processed.Any(p => Subsumes(p, c))) return null;
+            if (c.IsEmpty)
+            {
+                return c;
+            }
+
+            if (_processed.Any(p => Subsumes(p, c)))
+            {
+                return null;
+            }
+
             _queue.Enqueue(c, (Weight(c), c.Id));
             return null;
         }
@@ -659,8 +988,15 @@ public static class Resolution
             while (stack.Count > 0)
             {
                 int id = stack.Pop();
-                if (!needed.Add(id)) continue;
-                foreach (var p in _all[id - 1].Parents) stack.Push(p);
+                if (!needed.Add(id))
+                {
+                    continue;
+                }
+
+                foreach (var p in _all[id - 1].Parents)
+                {
+                    stack.Push(p);
+                }
             }
             return [.. needed.Select(id => _all[id - 1])];
         }
@@ -668,17 +1004,32 @@ public static class Resolution
         // C subsumes D if C θ ⊆ D for a substitution θ (and C has at most as many literals)
         private static bool Subsumes(Clause c, Clause d)
         {
-            if (c.Literals.Length > d.Literals.Length) return false;
+            if (c.Literals.Length > d.Literals.Length)
+            {
+                return false;
+            }
+
             return Cover(0, new Dictionary<string, Expression>());
 
             bool Cover(int i, Dictionary<string, Expression> theta)
             {
-                if (i == c.Literals.Length) return true;
+                if (i == c.Literals.Length)
+                {
+                    return true;
+                }
+
                 var l = c.Literals[i];
                 foreach (var m in d.Literals)
                 {
-                    if (m.Positive != l.Positive || m.Predicate != l.Predicate || m.Arguments.Length != l.Arguments.Length) continue;
-                    if (MatchCover(l, m) || l.Predicate == "=" && l.Arguments.Length == 2 && MatchCover(Swap(l), m)) return true;
+                    if (m.Positive != l.Positive || m.Predicate != l.Predicate || m.Arguments.Length != l.Arguments.Length)
+                    {
+                        continue;
+                    }
+
+                    if (MatchCover(l, m) || l.Predicate == "=" && l.Arguments.Length == 2 && MatchCover(Swap(l), m))
+                    {
+                        return true;
+                    }
                 }
                 return false;
 
@@ -686,7 +1037,13 @@ public static class Resolution
                 {
                     var t = new Dictionary<string, Expression>(theta);
                     for (int k = 0; k < l.Arguments.Length; k++)
-                        if (!Unifier.Match(l.Arguments[k], m.Arguments[k], t)) return false;
+                    {
+                        if (!Unifier.Match(l.Arguments[k], m.Arguments[k], t))
+                        {
+                            return false;
+                        }
+                    }
+
                     return Cover(i + 1, t);
                 }
             }
@@ -698,18 +1055,32 @@ public static class Resolution
         {
             var lits = c.Literals;
             for (int i = 0; i < lits.Length; i++)
+            {
                 for (int j = i + 1; j < lits.Length; j++)
                 {
-                    if (lits[i].Positive != lits[j].Positive) continue;
+                    if (lits[i].Positive != lits[j].Positive)
+                    {
+                        continue;
+                    }
+
                     var sigma = new Dictionary<string, Expression>();
                     if (Unifier.UnifyAtoms(lits[i], lits[j], sigma))
+                    {
                         yield return [.. lits.Where((_, k) => k != j).Select(l => Unifier.Apply(l, sigma)).Distinct()];
+                    }
                     // equations also factor with the sides exchanged
-                    if (!Equational || !IsEquation(lits[i]) || !IsEquation(lits[j])) continue;
+                    if (!Equational || !IsEquation(lits[i]) || !IsEquation(lits[j]))
+                    {
+                        continue;
+                    }
+
                     sigma = [];
                     if (Unifier.UnifyAtoms(lits[i], Swap(lits[j]), sigma))
+                    {
                         yield return [.. lits.Where((_, k) => k != j).Select(l => Unifier.Apply(l, sigma)).Distinct()];
+                    }
                 }
+            }
         }
 
         private IEnumerable<ImmutableArray<ClauseLiteral>> Resolvents(Clause given, Clause other)
@@ -718,18 +1089,32 @@ public static class Resolution
             var renamed = Rename(given.Literals);
             var b = other.Literals;
             for (int i = 0; i < renamed.Length; i++)
+            {
                 for (int j = 0; j < b.Length; j++)
                 {
-                    if (renamed[i].Positive == b[j].Positive || renamed[i].Predicate != b[j].Predicate) continue;
+                    if (renamed[i].Positive == b[j].Positive || renamed[i].Predicate != b[j].Predicate)
+                    {
+                        continue;
+                    }
+
                     var sigma = new Dictionary<string, Expression>();
                     if (Unifier.UnifyAtoms(renamed[i], b[j], sigma))
+                    {
                         yield return [.. renamed.Where((_, k) => k != i).Concat(b.Where((_, k) => k != j)).Select(l => Unifier.Apply(l, sigma)).Distinct()];
+                    }
                     // an equation is symmetric: s = t also resolves against t' != s'
-                    if (!Equational || renamed[i].Predicate != "=" || renamed[i].Arguments.Length != 2) continue;
+                    if (!Equational || renamed[i].Predicate != "=" || renamed[i].Arguments.Length != 2)
+                    {
+                        continue;
+                    }
+
                     sigma = [];
                     if (Unifier.UnifyAtoms(Swap(renamed[i]), b[j], sigma))
+                    {
                         yield return [.. renamed.Where((_, k) => k != i).Concat(b.Where((_, k) => k != j)).Select(l => Unifier.Apply(l, sigma)).Distinct()];
+                    }
                 }
+            }
         }
 
         #region Equality reasoning
@@ -749,9 +1134,17 @@ public static class Resolution
             var lits = c.Literals;
             for (int i = 0; i < lits.Length; i++)
             {
-                if (lits[i].Positive || !IsEquation(lits[i])) continue;
+                if (lits[i].Positive || !IsEquation(lits[i]))
+                {
+                    continue;
+                }
+
                 var sigma = new Dictionary<string, Expression>();
-                if (!Unifier.Unify(lits[i].Arguments[0], lits[i].Arguments[1], sigma)) continue;
+                if (!Unifier.Unify(lits[i].Arguments[0], lits[i].Arguments[1], sigma))
+                {
+                    continue;
+                }
+
                 yield return [.. lits.Where((_, k) => k != i).Select(l => Unifier.Apply(l, sigma)).Distinct()];
             }
         }
@@ -762,26 +1155,46 @@ public static class Resolution
         {
             for (int i = 0; i < from.Length; i++)
             {
-                if (!from[i].Positive || !IsEquation(from[i])) continue;
+                if (!from[i].Positive || !IsEquation(from[i]))
+                {
+                    continue;
+                }
+
                 for (int side = 0; side < 2; side++)
                 {
                     var l = from[i].Arguments[side];
                     var r = from[i].Arguments[1 - side];
-                    if (l is VariableExpression || TermOrdering.Greater(r, l)) continue;
+                    if (l is VariableExpression || TermOrdering.Greater(r, l))
+                    {
+                        continue;
+                    }
+
                     for (int j = 0; j < into.Length; j++)
+                    {
                         for (int k = 0; k < into[j].Arguments.Length; k++)
+                        {
                             foreach (var (u, replace) in Positions(into[j].Arguments[k]))
                             {
                                 var sigma = new Dictionary<string, Expression>();
-                                if (!Unifier.Unify(l, u, sigma)) continue;
+                                if (!Unifier.Unify(l, u, sigma))
+                                {
+                                    continue;
+                                }
+
                                 var ls = Unifier.Apply(l, sigma);
                                 var rs = Unifier.Apply(r, sigma);
-                                if (ls.Equals(rs) || TermOrdering.Greater(rs, ls)) continue;
+                                if (ls.Equals(rs) || TermOrdering.Greater(rs, ls))
+                                {
+                                    continue;
+                                }
+
                                 var rewritten = into[j] with { Arguments = into[j].Arguments.SetItem(k, replace(r)) };
                                 yield return [.. from.Where((_, m) => m != i)
                                     .Concat(into.Select((lit, m) => m == j ? rewritten : lit))
                                     .Select(lit => Unifier.Apply(lit, sigma)).Distinct()];
                             }
+                        }
+                    }
                 }
             }
         }
@@ -789,13 +1202,18 @@ public static class Resolution
         // the non-variable subterms of t, each with a function that puts a replacement at its position
         private static IEnumerable<(Expression Subterm, Func<Expression, Expression> Replace)> Positions(Expression t)
         {
-            if (t is VariableExpression) yield break;
+            if (t is VariableExpression)
+            {
+                yield break;
+            }
+
             yield return (t, r => r);
             var children = t.GetChildren();
             for (int i = 0; i < children.Count; i++)
             {
                 int index = i;
                 foreach (var (sub, replace) in Positions(children[index]))
+                {
                     yield return (sub, r =>
                     {
                         var list = children.ToArray();
@@ -803,6 +1221,7 @@ public static class Resolution
                         return t.WithChildren(list);
                     }
                     );
+                }
             }
         }
 
@@ -829,35 +1248,69 @@ public static class Resolution
                 }
                 used.AddRange(local);
                 var nl = l with { Arguments = args };
-                if (!args.SequenceEqual(l.Arguments)) changed = true;
+                if (!args.SequenceEqual(l.Arguments))
+                {
+                    changed = true;
+                }
+
                 if (IsEquation(nl) && nl.Arguments[0].Equals(nl.Arguments[1]))
                 {
-                    if (nl.Positive) return null;   // t = t: the clause is true
+                    if (nl.Positive)
+                    {
+                        return null;   // t = t: the clause is true
+                    }
+
                     changed = true;                 // t != t is false: delete the literal
                     continue;
                 }
-                if (!result.Contains(nl)) result.Add(nl); else changed = true;
+                if (!result.Contains(nl))
+                {
+                    result.Add(nl);
+                }
+                else
+                {
+                    changed = true;
+                }
             }
-            if (!changed) return c;
+            if (!changed)
+            {
+                return c;
+            }
+
             var simplified = result.ToImmutable();
-            if (IsTautology(simplified)) return null;
+            if (IsTautology(simplified))
+            {
+                return null;
+            }
+
             return New(simplified, "demodulation", [c.Id, .. used.Distinct()]);
         }
 
         // rewrite to normal form: innermost, with l theta -> r theta whenever l theta > r theta
         private Expression Normalize(Expression t, int self, List<int> used, Expression? topGuard = null)
         {
-            if (_demodulators.Count == 0 || t is VariableExpression) return t;
+            if (_demodulators.Count == 0 || t is VariableExpression)
+            {
+                return t;
+            }
+
             for (int guard = 0; guard < 10000; guard++)
             {
                 var children = t.GetChildren();
                 if (children.Count > 0)
                 {
                     var normal = children.Select(ch => Normalize(ch, self, used)).ToArray();
-                    if (!normal.SequenceEqual(children)) t = t.WithChildren(normal);
+                    if (!normal.SequenceEqual(children))
+                    {
+                        t = t.WithChildren(normal);
+                    }
                 }
                 var step = RewriteAtRoot(t, self, used, topGuard);
-                if (step is null) return t;
+                if (step is null)
+                {
+                    return t;
+                }
+
                 t = step;
             }
             return t;
@@ -867,17 +1320,33 @@ public static class Resolution
         {
             foreach (var d in _demodulators)
             {
-                if (d.Id == self || _removed.Contains(d.Id)) continue;
+                if (d.Id == self || _removed.Contains(d.Id))
+                {
+                    continue;
+                }
+
                 var eq = d.Literals[0].Arguments;
                 for (int side = 0; side < 2; side++)
                 {
                     var l = eq[side];
                     var r = eq[1 - side];
-                    if (l is VariableExpression) continue;
+                    if (l is VariableExpression)
+                    {
+                        continue;
+                    }
+
                     var theta = new Dictionary<string, Expression>();
-                    if (!Unifier.Match(l, t, theta)) continue;
+                    if (!Unifier.Match(l, t, theta))
+                    {
+                        continue;
+                    }
+
                     var rt = Unifier.Rename(r, theta);
-                    if (!TermOrdering.Greater(t, rt) || topGuard is not null && !TermOrdering.Greater(topGuard, rt)) continue;
+                    if (!TermOrdering.Greater(t, rt) || topGuard is not null && !TermOrdering.Greater(topGuard, rt))
+                    {
+                        continue;
+                    }
+
                     used.Add(d.Id);
                     return rt;
                 }
@@ -890,13 +1359,29 @@ public static class Resolution
         {
             foreach (var p in _processed.ToList())
             {
-                if (p.Id == demodulator.Id) continue;
+                if (p.Id == demodulator.Id)
+                {
+                    continue;
+                }
+
                 var s = Simplify(p);
-                if (ReferenceEquals(s, p)) continue;
+                if (ReferenceEquals(s, p))
+                {
+                    continue;
+                }
+
                 _processed.Remove(p);
                 _removed.Add(p.Id);
-                if (s is null) continue;
-                if (s.IsEmpty) return s;
+                if (s is null)
+                {
+                    continue;
+                }
+
+                if (s.IsEmpty)
+                {
+                    return s;
+                }
+
                 Enqueue(s);
             }
             return null;
@@ -908,21 +1393,42 @@ public static class Resolution
         private static ImmutableArray<ClauseLiteral> Canonical(ImmutableArray<ClauseLiteral> lits)
         {
             var sigma = new Dictionary<string, Expression>();
-            foreach (var l in lits) foreach (var a in l.Arguments) Collect(a);
+            foreach (var l in lits)
+            {
+                foreach (var a in l.Arguments)
+                {
+                    Collect(a);
+                }
+            }
+
             return sigma.Count == 0 ? lits : [.. lits.Select(l => l with { Arguments = [.. l.Arguments.Select(a => Unifier.Rename(a, sigma))] }).Distinct()];
 
             void Collect(Expression t)
             {
-                if (t is VariableExpression v) { if (!sigma.ContainsKey(v.Name)) sigma[v.Name] = new VariableExpression("x" + (sigma.Count + 1)); return; }
-                foreach (var c in t.GetChildren()) Collect(c);
+                if (t is VariableExpression v) { if (!sigma.ContainsKey(v.Name)) { sigma[v.Name] = new VariableExpression("x" + (sigma.Count + 1)); } return; }
+                foreach (var c in t.GetChildren())
+                {
+                    Collect(c);
+                }
             }
         }
 
         private ImmutableArray<ClauseLiteral> Rename(ImmutableArray<ClauseLiteral> lits)
         {
             var names = new HashSet<string>();
-            foreach (var l in lits) foreach (var a in l.Arguments) names.UnionWith(a.GetVariables());
-            if (names.Count == 0) return lits;
+            foreach (var l in lits)
+            {
+                foreach (var a in l.Arguments)
+                {
+                    names.UnionWith(a.GetVariables());
+                }
+            }
+
+            if (names.Count == 0)
+            {
+                return lits;
+            }
+
             int n = ++_renameCounter;
             var sigma = names.ToDictionary(x => x, x => (Expression)new VariableExpression($"{x}§{n}"));
             return [.. lits.Select(l => l with { Arguments = [.. l.Arguments.Select(a => Unifier.Rename(a, sigma))] })];

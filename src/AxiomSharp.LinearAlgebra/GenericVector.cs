@@ -54,20 +54,31 @@ public sealed class Vector<TElement> : IEquatable<Vector<TElement>>, IEnumerable
     /// <summary>Deconstruction of a 2D vector.</summary>
     public void Deconstruct(out TElement x, out TElement y)
     {
-        if (Dimension != 2) throw new InvalidOperationException("Vector is not 2-dimensional.");
+        if (Dimension != 2)
+        {
+            throw new InvalidOperationException("Vector is not 2-dimensional.");
+        }
+
         (x, y) = (_d[0], _d[1]);
     }
 
     /// <summary>Deconstruction of a 3D vector.</summary>
     public void Deconstruct(out TElement x, out TElement y, out TElement z)
     {
-        if (Dimension != 3) throw new InvalidOperationException("Vector is not 3-dimensional.");
+        if (Dimension != 3)
+        {
+            throw new InvalidOperationException("Vector is not 3-dimensional.");
+        }
+
         (x, y, z) = (_d[0], _d[1], _d[2]);
     }
 
     private void RequireSameDimension(Vector<TElement> o)
     {
-        if (Dimension != o.Dimension) throw new ArgumentException($"Dimensions differ: {Dimension} and {o.Dimension}.");
+        if (Dimension != o.Dimension)
+        {
+            throw new ArgumentException($"Dimensions differ: {Dimension} and {o.Dimension}.");
+        }
     }
 
     /// <summary>$v + w$.</summary>
@@ -114,7 +125,11 @@ public sealed class Vector<TElement> : IEquatable<Vector<TElement>>, IEnumerable
     /// <summary>The cross product of two 3D vectors.</summary>
     public Vector<TElement> Cross(Vector<TElement> o)
     {
-        if (Dimension != 3 || o.Dimension != 3) throw new InvalidOperationException("The cross product needs 3D vectors.");
+        if (Dimension != 3 || o.Dimension != 3)
+        {
+            throw new InvalidOperationException("The cross product needs 3D vectors.");
+        }
+
         return new([_d[1] * o._d[2] - _d[2] * o._d[1], _d[2] * o._d[0] - _d[0] * o._d[2], _d[0] * o._d[1] - _d[1] * o._d[0]]);
     }
 
@@ -144,9 +159,19 @@ public sealed class Vector<TElement> : IEquatable<Vector<TElement>>, IEnumerable
     /// <inheritdoc/>
     public bool Equals(Vector<TElement>? other)
     {
-        if (other is null || Dimension != other.Dimension) return false;
+        if (other is null || Dimension != other.Dimension)
+        {
+            return false;
+        }
+
         for (int i = 0; i < _d.Length; i++)
-            if (!(_d[i] == other._d[i])) return false;
+        {
+            if (!(_d[i] == other._d[i]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -157,7 +182,11 @@ public sealed class Vector<TElement> : IEquatable<Vector<TElement>>, IEnumerable
     public override int GetHashCode()
     {
         var h = new HashCode();
-        foreach (var x in _d) h.Add(x);
+        foreach (var x in _d)
+        {
+            h.Add(x);
+        }
+
         return h.ToHashCode();
     }
 

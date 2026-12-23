@@ -3,5 +3,7 @@
   <PropertyGroup>
     <!-- Executables target the LTS release only -->
     <TargetFrameworks>net10.0</TargetFrameworks>
+    <!-- the single-framework switch (see the root props) applies here as well -->
+    <TargetFrameworks Condition="'$(DevTfm)' != ''">$(DevTfm)</TargetFrameworks>
   </PropertyGroup>
 </Project>

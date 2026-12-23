@@ -63,13 +63,21 @@ public static class ParametricLinearSystems
     /// </summary>
     public static ImmutableArray<SolveCase> SolveCases(Matrix a, Vector b, Expression parameter)
     {
-        if (b.Dimension != a.Rows) throw new ArgumentException("The right-hand side must have one entry per row.");
+        if (b.Dimension != a.Rows)
+        {
+            throw new ArgumentException("The right-hand side must have one entry per row.");
+        }
+
         var t = Name(parameter);
         var ma = ToPolynomials(a, t);
         var aug = new Polynomial<Rational>[a.Rows, a.Columns + 1];
         for (int i = 0; i < a.Rows; i++)
         {
-            for (int j = 0; j < a.Columns; j++) aug[i, j] = ma[i, j];
+            for (int j = 0; j < a.Columns; j++)
+            {
+                aug[i, j] = ma[i, j];
+            }
+
             aug[i, a.Columns] = ToPolynomial(b[i], t);
         }
         var (genericA, candA) = Analyse(ma);
@@ -109,7 +117,13 @@ public static class ParametricLinearSystems
     {
         var m = new Polynomial<Rational>[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
-            for (int j = 0; j < a.Columns; j++) m[i, j] = ToPolynomial(a[i, j], t);
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                m[i, j] = ToPolynomial(a[i, j], t);
+            }
+        }
+
         return m;
     }
 
@@ -123,31 +137,68 @@ public static class ParametricLinearSystems
         for (int col = 0; col < cols && row < rows; col++)
         {
             int p = -1;
-            for (int r = row; r < rows; r++) if (!m[r, col].IsZero) { p = r; break; }
-            if (p < 0) continue;
-            for (int j = 0; j < cols; j++) (m[row, j], m[p, j]) = (m[p, j], m[row, j]);
+            for (int r = row; r < rows; r++)
+            {
+                if (!m[r, col].IsZero) { p = r; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < cols; j++)
+            {
+                (m[row, j], m[p, j]) = (m[p, j], m[row, j]);
+            }
+
             var pivot = m[row, col];
             critical.Add(pivot);
             for (int r = row + 1; r < rows; r++)
             {
                 var factor = m[r, col];
-                if (factor.IsZero) continue;
-                for (int j = col; j < cols; j++) m[r, j] = pivot * m[r, j] - factor * m[row, j];
+                if (factor.IsZero)
+                {
+                    continue;
+                }
+
+                for (int j = col; j < cols; j++)
+                {
+                    m[r, j] = pivot * m[r, j] - factor * m[row, j];
+                }
                 // divide the row by the gcd of its entries (its roots become candidates as well)
                 var g = Polynomial.Of();
-                for (int j = col; j < cols; j++) if (!m[r, j].IsZero) g = g.IsZero ? m[r, j].MakeMonic() : PolyMath.Gcd(g, m[r, j]);
+                for (int j = col; j < cols; j++)
+                {
+                    if (!m[r, j].IsZero)
+                    {
+                        g = g.IsZero ? m[r, j].MakeMonic() : PolyMath.Gcd(g, m[r, j]);
+                    }
+                }
+
                 if (!g.IsZero && !g.IsConstant)
                 {
                     critical.Add(g);
-                    for (int j = col; j < cols; j++) m[r, j] /= g;
+                    for (int j = col; j < cols; j++)
+                    {
+                        m[r, j] /= g;
+                    }
                 }
             }
             row++;
         }
         var factors = new List<FactorPower<Polynomial<Rational>>>();
         foreach (var c in critical.Where(c => !c.IsConstant))
+        {
             foreach (var f in PolynomialRoots.Factor(c.Coefficients).Factors)
-                if (!factors.Any(g => g.Factor.Coefficients.SequenceEqual(f.Factor.Coefficients))) factors.Add(f with { Multiplicity = 1 });
+            {
+                if (!factors.Any(g => g.Factor.Coefficients.SequenceEqual(f.Factor.Coefficients)))
+                {
+                    factors.Add(f with { Multiplicity = 1 });
+                }
+            }
+        }
+
         return (row, factors);
     }
 
@@ -158,12 +209,19 @@ public static class ParametricLinearSystems
         int rows = m.GetLength(0), cols = m.GetLength(1);
         var e = new NumberFieldElement[rows, cols];
         for (int i = 0; i < rows; i++)
+        {
             for (int j = 0; j < cols; j++)
             {
                 var acc = k.Zero;
-                for (int d = m[i, j].Degree; d >= 0; d--) acc = acc * k.Generator + k.FromRational(m[i, j][d]);
+                for (int d = m[i, j].Degree; d >= 0; d--)
+                {
+                    acc = acc * k.Generator + k.FromRational(m[i, j][d]);
+                }
+
                 e[i, j] = acc;
             }
+        }
+
         return LinearSystems.Eliminate(e, cols, Fields.Of(k), false, false, -1, "matrix", quiet: true).Rank;
     }
 }

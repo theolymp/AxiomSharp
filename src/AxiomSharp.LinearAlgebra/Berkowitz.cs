@@ -17,7 +17,11 @@ public static class Berkowitz
     /// <summary>The coefficients $p_0, \ldots, p_{n-1}, 1$ of $\det(\lambda I - A)$, ascending, each expanded and simplified.</summary>
     public static ImmutableArray<Expression> CharacteristicCoefficients(Matrix<Expression> a)
     {
-        if (!a.IsSquare) throw new ArgumentException("The characteristic polynomial needs a square matrix.");
+        if (!a.IsSquare)
+        {
+            throw new ArgumentException("The characteristic polynomial needs a square matrix.");
+        }
+
         int n = a.Rows;
         static Expression N(Expression e) => e.Expand().Simplify();
         var zero = Expression.Constant(Rational.Zero);
@@ -30,18 +34,34 @@ public static class Berkowitz
             column[0] = one;
             column[1] = N(-a[k, k]);
             var v = new Expression[k]; // A_{k-1}^j S
-            for (int i = 0; i < k; i++) v[i] = a[i, k];
+            for (int i = 0; i < k; i++)
+            {
+                v[i] = a[i, k];
+            }
+
             for (int j = 2; j <= k + 1; j++)
             {
                 Expression rs = zero;
-                for (int i = 0; i < k; i++) rs += a[k, i] * v[i];
+                for (int i = 0; i < k; i++)
+                {
+                    rs += a[k, i] * v[i];
+                }
+
                 column[j] = N(-rs);
-                if (j == k + 1) break;
+                if (j == k + 1)
+                {
+                    break;
+                }
+
                 var next = new Expression[k];
                 for (int i = 0; i < k; i++)
                 {
                     Expression s = zero;
-                    for (int l = 0; l < k; l++) s += a[i, l] * v[l];
+                    for (int l = 0; l < k; l++)
+                    {
+                        s += a[i, l] * v[l];
+                    }
+
                     next[i] = N(s);
                 }
                 v = next;
@@ -50,7 +70,11 @@ public static class Berkowitz
             for (int i = 0; i < k + 2; i++)
             {
                 Expression s = zero;
-                for (int j = 0; j <= Math.Min(i, k); j++) s += column[i - j] * c[j];
+                for (int j = 0; j <= Math.Min(i, k); j++)
+                {
+                    s += column[i - j] * c[j];
+                }
+
                 nc[i] = N(s);
             }
             c = nc;
@@ -74,7 +98,11 @@ public static class Berkowitz
         Expression sum = Expression.Constant(Rational.Zero);
         for (int i = c.Length - 1; i >= 0; i--)
         {
-            if (c[i] is ConstantExpression { Value.IsZero: true }) continue;
+            if (c[i] is ConstantExpression { Value.IsZero: true })
+            {
+                continue;
+            }
+
             var power = i == 0 ? Expression.Constant(Rational.One) : i == 1 ? x : Expression.Pow(x, Expression.Constant(new Rational(i)));
             sum += c[i] * power;
         }

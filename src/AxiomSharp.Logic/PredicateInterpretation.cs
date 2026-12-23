@@ -42,7 +42,11 @@ public sealed record FunctionTerm(string Name, IReadOnlyList<Expression> Argumen
     {
         var hash = new HashCode();
         hash.Add(Name);
-        foreach (var a in Arguments) hash.Add(a);
+        foreach (var a in Arguments)
+        {
+            hash.Add(a);
+        }
+
         return hash.ToHashCode();
     }
 
@@ -101,7 +105,10 @@ public sealed class Interpretation<T>
             ImmutableDictionary<string, (int, Func<IReadOnlyList<T>, T>)>.Empty, ImmutableDictionary<string, T>.Empty,
             ImmutableDictionary<string, bool>.Empty, DefaultNumbers())
     {
-        if (_domain.Length == 0) throw new ArgumentException("The domain of a structure is not empty.", nameof(domain));
+        if (_domain.Length == 0)
+        {
+            throw new ArgumentException("The domain of a structure is not empty.", nameof(domain));
+        }
     }
 
     private Interpretation(ImmutableArray<T> domain,
@@ -185,7 +192,11 @@ public sealed class Interpretation<T>
     public bool IsModelOf(BooleanExpression sentence)
     {
         var free = PredicateLogic.FreeVariables(sentence).Where(v => !_constants.ContainsKey(v)).ToList();
-        if (free.Count > 0) throw new ArgumentException($"The formula has free variables {string.Join(", ", free)}; use Evaluate with an assignment.", nameof(sentence));
+        if (free.Count > 0)
+        {
+            throw new ArgumentException($"The formula has free variables {string.Join(", ", free)}; use Evaluate with an assignment.", nameof(sentence));
+        }
+
         return Holds(sentence, ImmutableDictionary<string, T>.Empty);
     }
 
@@ -200,8 +211,12 @@ public sealed class Interpretation<T>
     {
         if (i == variables.Count) { yield return current; yield break; }
         foreach (var d in Domain)
+        {
             foreach (var a in Assignments(variables, i + 1, current.SetItem(variables[i], d)))
+            {
                 yield return a;
+            }
+        }
     }
 
     /// <summary>The value $t^{\mathcal{M}}[\beta] \in D$ of a term under an assignment $\beta$.</summary>
@@ -210,12 +225,28 @@ public sealed class Interpretation<T>
         switch (term)
         {
             case VariableExpression v:
-                if (assignment.TryGetValue(v.Name, out var value)) return value;
-                if (_constants.TryGetValue(v.Name, out var c)) return c;
-                if (_functions.TryGetValue(v.Name, out var f0) && f0.Arity is 0 or -1) return f0.Apply([]);
+                if (assignment.TryGetValue(v.Name, out var value))
+                {
+                    return value;
+                }
+
+                if (_constants.TryGetValue(v.Name, out var c))
+                {
+                    return c;
+                }
+
+                if (_functions.TryGetValue(v.Name, out var f0) && f0.Arity is 0 or -1)
+                {
+                    return f0.Apply([]);
+                }
+
                 throw new InvalidOperationException($"The variable {v.Name} has no value (not assigned, not a constant).");
             case FunctionTerm ft:
-                if (ft.Arguments.Count == 0 && _constants.TryGetValue(ft.Name, out var constant)) return constant;
+                if (ft.Arguments.Count == 0 && _constants.TryGetValue(ft.Name, out var constant))
+                {
+                    return constant;
+                }
+
                 return ApplyFunction(ft.Name, ft.Arguments.Select(a => EvaluateTerm(a, assignment)).ToList());
             case FunctionExpression fe when _functions.ContainsKey(fe.FunctionName):
                 return ApplyFunction(fe.FunctionName, [EvaluateTerm(fe.Argument, assignment)]);
@@ -225,7 +256,11 @@ public sealed class Interpretation<T>
         if (typeof(T) == typeof(Rational))
         {
             var values = assignment.ToDictionary(a => a.Key, a => (Rational)(object)a.Value!);
-            foreach (var (name, c) in _constants) values.TryAdd(name, (Rational)(object)c!);
+            foreach (var (name, c) in _constants)
+            {
+                values.TryAdd(name, (Rational)(object)c!);
+            }
+
             return (T)(object)term.Evaluate(values);
         }
         throw new NotSupportedException($"The term {term} cannot be interpreted in this structure.");
@@ -234,9 +269,15 @@ public sealed class Interpretation<T>
     private T ApplyFunction(string name, IReadOnlyList<T> args)
     {
         if (!_functions.TryGetValue(name, out var f))
+        {
             throw new InvalidOperationException($"The function symbol {name} has no interpretation.");
+        }
+
         if (f.Arity >= 0 && f.Arity != args.Count)
+        {
             throw new InvalidOperationException($"{name} has arity {f.Arity}, but {args.Count} arguments were given.");
+        }
+
         return f.Apply(args);
     }
 
@@ -248,10 +289,17 @@ public sealed class Interpretation<T>
         if (_predicates.TryGetValue(name, out var p))
         {
             if (p.Arity >= 0 && p.Arity != args.Count)
+            {
                 throw new InvalidOperationException($"{name} has arity {p.Arity}, but {args.Count} arguments were given.");
+            }
+
             return p.Holds(args);
         }
-        if (name == "=" && args.Count == 2) return EqualityComparer<T>.Default.Equals(args[0], args[1]);
+        if (name == "=" && args.Count == 2)
+        {
+            return EqualityComparer<T>.Default.Equals(args[0], args[1]);
+        }
+
         throw new InvalidOperationException($"The predicate symbol {name} has no interpretation.");
     }
 
@@ -261,8 +309,16 @@ public sealed class Interpretation<T>
         {
             case BooleanConstant c: return c.Value;
             case BooleanVariable v:
-                if (_propositions.TryGetValue(v.Name, out var b)) return b;
-                if (_predicates.ContainsKey(v.Name)) return Atom(v.Name, [], beta);
+                if (_propositions.TryGetValue(v.Name, out var b))
+                {
+                    return b;
+                }
+
+                if (_predicates.ContainsKey(v.Name))
+                {
+                    return Atom(v.Name, [], beta);
+                }
+
                 throw new InvalidOperationException($"The proposition {v.Name} has no truth value.");
             case NotExpression n: return !Holds(n.Operand, beta);
             case AndExpression a: return Holds(a.Left, beta) && Holds(a.Right, beta);
@@ -294,26 +350,52 @@ public sealed class Interpretation<T>
         foreach (var d in range)
         {
             bool value = Holds(body, beta.SetItem(x, d));
-            if (value == universal) continue;
+            if (value == universal)
+            {
+                continue;
+            }
+
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula(universal ? $"Counterexample {x} = {d}" : $"Witness {x} = {d}",
                     $@"{BooleanNormalForms.ToLatex(formula)} \text{{ is {(universal ? "false" : "true")}}}",
                     universal ? "universal quantifier" : "existential quantifier");
+            }
+
             return !universal;
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula(universal ? $"No counterexample for {x} in the domain" : $"No witness for {x} in the domain",
                 $@"{BooleanNormalForms.ToLatex(formula)} \text{{ is {(universal ? "true" : "false")}}}",
                 universal ? "universal quantifier" : "existential quantifier");
+        }
+
         return universal;
     }
 
     private static Func<Rational, T>? DefaultNumbers()
     {
-        if (typeof(T) == typeof(Rational)) return r => (T)(object)r;
-        if (typeof(T) == typeof(int)) return r => r.IsInteger ? (T)(object)(int)r.Numerator : throw new InvalidOperationException($"{r} is not an integer.");
-        if (typeof(T) == typeof(long)) return r => r.IsInteger ? (T)(object)(long)r.Numerator : throw new InvalidOperationException($"{r} is not an integer.");
-        if (typeof(T) == typeof(BigInteger)) return r => r.IsInteger ? (T)(object)r.Numerator : throw new InvalidOperationException($"{r} is not an integer.");
+        if (typeof(T) == typeof(Rational))
+        {
+            return r => (T)(object)r;
+        }
+
+        if (typeof(T) == typeof(int))
+        {
+            return r => r.IsInteger ? (T)(object)(int)r.Numerator : throw new InvalidOperationException($"{r} is not an integer.");
+        }
+
+        if (typeof(T) == typeof(long))
+        {
+            return r => r.IsInteger ? (T)(object)(long)r.Numerator : throw new InvalidOperationException($"{r} is not an integer.");
+        }
+
+        if (typeof(T) == typeof(BigInteger))
+        {
+            return r => r.IsInteger ? (T)(object)r.Numerator : throw new InvalidOperationException($"{r} is not an integer.");
+        }
+
         return null;
     }
 

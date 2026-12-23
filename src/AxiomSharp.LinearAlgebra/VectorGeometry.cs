@@ -38,7 +38,9 @@ public static class VectorGeometry
         public Expression DistanceToPoint(Vector point)
         {
             if (Point.Dimension != 3 || Direction.Dimension != 3 || point.Dimension != 3)
+            {
                 throw new InvalidOperationException("Distance to line requires 3D vectors");
+            }
 
             var diff = point - Point;
             var cross = diff.CrossProduct(Direction);
@@ -73,7 +75,9 @@ public static class VectorGeometry
         public (Expression a, Expression b, Expression c, Expression d) GetGeneralForm()
         {
             if (Normal.Dimension != 3)
+            {
                 throw new InvalidOperationException("General form requires 3D plane");
+            }
 
             var a = Normal[0];
             var b = Normal[1];
@@ -91,12 +95,21 @@ public static class VectorGeometry
     public static bool IsParallel(Vector v1, Vector v2, EvaluationContext? context = null)
     {
         if (v1.Dimension != v2.Dimension)
+        {
             return false;
+        }
 
         for (int i = 0; i < v1.Dimension; i++)
+        {
             for (int j = i + 1; j < v1.Dimension; j++)
+            {
                 if (!Exact.IsZero(v1[i] * v2[j] - v1[j] * v2[i], context))
+                {
                     return false;
+                }
+            }
+        }
+
         return true;
     }
 
@@ -152,7 +165,9 @@ public static class VectorGeometry
 
         // Lines parallel to plane if dot product is zero
         if (Exact.IsZero(dot, context))
+        {
             return null;
+        }
 
         // Solve for parameter t: n · (P0 + t*v - Q0) = 0
         var diff = plane.Point - line.Point;
@@ -170,13 +185,17 @@ public static class VectorGeometry
     public static ParametricLine? IntersectionOfPlanes(Plane plane1, Plane plane2, EvaluationContext? context = null)
     {
         if (plane1.Normal.Dimension != 3 || plane2.Normal.Dimension != 3)
+        {
             throw new InvalidOperationException("Plane intersection requires 3D planes");
+        }
 
         var n1 = plane1.Normal;
         var n2 = plane2.Normal;
         var direction = n1.CrossProduct(n2);
         if (Exact.IsZeroVector(direction, context))
+        {
             return null; // Planes are parallel (or equal)
+        }
 
         var (_, _, _, d1) = plane1.GetGeneralForm();
         var (_, _, _, d2) = plane2.GetGeneralForm();
@@ -198,7 +217,9 @@ public static class VectorGeometry
     public static Expression DistanceBetweenParallelLines(ParametricLine line1, ParametricLine line2, EvaluationContext? context = null)
     {
         if (!IsParallel(line1.Direction, line2.Direction, context))
+        {
             throw new InvalidOperationException("Lines are not parallel");
+        }
 
         return line1.DistanceToPoint(line2.Point);
     }
@@ -209,7 +230,9 @@ public static class VectorGeometry
     public static Expression DistanceBetweenSkewLines(ParametricLine line1, ParametricLine line2)
     {
         if (line1.Direction.Dimension != 3 || line2.Direction.Dimension != 3)
+        {
             throw new InvalidOperationException("Skew lines require 3D space");
+        }
 
         var cross = line1.Direction.CrossProduct(line2.Direction);
         var diff = line2.Point - line1.Point;
@@ -262,7 +285,9 @@ public static class VectorGeometry
     public static Expression TripleScalarProduct(Vector a, Vector b, Vector c)
     {
         if (a.Dimension != 3 || b.Dimension != 3 || c.Dimension != 3)
+        {
             throw new InvalidOperationException("Triple scalar product requires 3D vectors");
+        }
 
         var cross = b.CrossProduct(c);
         return a.DotProduct(cross);

@@ -190,7 +190,10 @@ public sealed record BooleanVariable(string Name) : BooleanExpression
     public override bool Evaluate(IReadOnlyDictionary<string, bool> variables)
     {
         if (!variables.TryGetValue(Name, out var value))
+        {
             throw new ArgumentException($"Variable '{Name}' not found in assignments.");
+        }
+
         return value;
     }
 

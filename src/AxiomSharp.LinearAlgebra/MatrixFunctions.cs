@@ -35,13 +35,23 @@ public static partial class MatrixFunctions
     public static Matrix<Expression> Exp(Matrix<Expression> a, Expression t, EvaluationContext? context = null)
     {
         if (!a.IsSquare || !Exact.TryRationals(a, context, out var r))
+        {
             throw new NotSupportedException("The matrix exponential needs a square matrix with rational entries.");
+        }
+
         int n = a.Rows;
         var ctx = context ?? EvaluationContext.Empty;
         var sys = Spectral.Eigen(r, ctx);
 
         var terms = new List<Expression>[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) terms[i, j] = [];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                terms[i, j] = [];
+            }
+        }
+
         foreach (var (z, m, parts) in SpectralCoefficients(r, sys, ctx.Digits))
         {
             using (Steps.Section($"Eigenvalue lambda = {z.ToLatex()} (multiplicity {m})"))
@@ -49,23 +59,46 @@ public static partial class MatrixFunctions
                 var factorial = Rational.One;
                 for (int k = 0; k < parts.Count; k++)
                 {
-                    if (k > 0) factorial *= k;
+                    if (k > 0)
+                    {
+                        factorial *= k;
+                    }
+
                     var c = parts[k];
                     for (int i = 0; i < n; i++)
+                    {
                         for (int j = 0; j < n; j++)
-                            if (!c[i, j].IsZero) terms[i, j].Add(Term((Rational.One / factorial) * c[i, j], z, k, t));
+                        {
+                            if (!c[i, j].IsZero)
+                            {
+                                terms[i, j].Add(Term((Rational.One / factorial) * c[i, j], z, k, t));
+                            }
+                        }
+                    }
+
                     if (Steps.IsRecording)
+                    {
                         Steps.AddFormula($"Coefficient of t^{k} e^(lambda t)",
                             $@"\frac{{1}}{{{k}!}}(A - \lambda I)^{{{k}}}\Pi_\lambda = {AlgebraicMatrices.MatrixLatex(c)}", "matrix exponential");
+                    }
                 }
             }
         }
         var result = new Expression[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
+            {
                 result[i, j] = terms[i, j].Count == 0 ? Expression.Constant(Rational.Zero) : terms[i, j].Aggregate((x, y) => x + y).Simplify();
+            }
+        }
+
         var exp = new Matrix(result);
-        if (Steps.IsRecording) Steps.AddFormula("Matrix exponential", $@"e^{{At}} = {Exact.MatrixLatex(exp)}", "matrix exponential");
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Matrix exponential", $@"e^{{At}} = {Exact.MatrixLatex(exp)}", "matrix exponential");
+        }
+
         return exp;
     }
 
@@ -84,14 +117,24 @@ public static partial class MatrixFunctions
     /// </summary>
     public static Vector SolveLinearOde(Matrix<Expression> a, Vector x0, Expression t, EvaluationContext? context = null)
     {
-        if (x0.Dimension != a.Rows) throw new ArgumentException("The initial value has the wrong dimension.", nameof(x0));
+        if (x0.Dimension != a.Rows)
+        {
+            throw new ArgumentException("The initial value has the wrong dimension.", nameof(x0));
+        }
+
         var e = Exp(a, t, context);
         var x = new Expression[a.Rows];
         for (int i = 0; i < a.Rows; i++)
         {
             Expression s = Expression.Constant(Rational.Zero);
             for (int j = 0; j < a.Columns; j++)
-                if (!Exact.IsZero(x0[j], context)) s = s + e[i, j] * x0[j];
+            {
+                if (!Exact.IsZero(x0[j], context))
+                {
+                    s = s + e[i, j] * x0[j];
+                }
+            }
+
             x[i] = s.Simplify();
         }
         var result = new Vector(x);
@@ -117,24 +160,41 @@ public static partial class MatrixFunctions
             int m = e.AlgebraicMultiplicity;
             if (e.Exact is { } z)
             {
-                if (z.ImaginarySign < 0) continue;
+                if (z.ImaginarySign < 0)
+                {
+                    continue;
+                }
+
                 var parts = FieldMatrices.NilpotentParts(AlgebraicMatrices.Shift(r, z), m, Fields.Algebraic);
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"Projection onto the generalised eigenspace of lambda = {z.ToLatex()}",
                         $@"\Pi_\lambda = {AlgebraicMatrices.MatrixLatex(parts[0])}", "spectral projection");
+                }
+
                 result.Add((z, m, parts));
                 continue;
             }
-            if (e.Approximation.Im.IsNegative) continue;
+            if (e.Approximation.Im.IsNegative)
+            {
+                continue;
+            }
+
             var factor = e.Factor;
             var field = factor is null ? null : Spectral.FactorField(factor);
             if (field is null)
+            {
                 throw new NotSupportedException("An approximate eigenvalue of a factor not proven irreducible over Q is not supported.");
+            }
+
             if (!cache.TryGetValue(factor!, out var exactParts))
             {
                 var fk = Fields.Of(field);
                 using (Steps.Section("Spectral projection over Q(theta), theta a root of the irreducible factor"))
+                {
                     exactParts = FieldMatrices.NilpotentParts(FieldMatrices.Shift(r, field.Generator, field.FromRational, fk), m, fk);
+                }
+
                 cache[factor!] = exactParts;
             }
             var rho = e.Approximation;
@@ -142,11 +202,14 @@ public static partial class MatrixFunctions
             {
                 var a = new AlgebraicNumber[n, n];
                 for (int i = 0; i < n; i++)
+                {
                     for (int j = 0; j < n; j++)
                     {
                         var v = c[i, j].Evaluate(rho);
                         a[i, j] = AlgebraicNumber.Gaussian(RationalMath.Round(v.Re, digits), RationalMath.Round(v.Im, digits));
                     }
+                }
+
                 return a;
             }).ToList();
             Steps.Add($"Approximate eigenvalue {e.Value}: exact coefficients over Q(theta) evaluated at the root", rule: "spectral projection");
@@ -163,12 +226,19 @@ public static partial class MatrixFunctions
     {
         Expression? power = k == 0 ? null : k == 1 ? t : Expression.Pow(t, Expression.Constant(new Rational(k)));
         Expression? exp(AlgebraicNumber alpha) => alpha.IsZero ? null : Expression.Exp(alpha == AlgebraicNumber.One ? t : alpha.ToExpression() * t);
-        if (lambda.IsReal) return Combine(c.ToExpression(), power, exp(lambda));
+        if (lambda.IsReal)
+        {
+            return Combine(c.ToExpression(), power, exp(lambda));
+        }
+
         var re = lambda.Re;
         var beta = lambda.Im.ToExpression();
         Expression? osc = null;
         if (!c.Re.IsZero)
+        {
             osc = (new Rational(2) * c.Re).ToExpression() * Expression.Cos(beta * t);
+        }
+
         if (!c.Im.IsZero)
         {
             var sin = (new Rational(2) * c.Im).ToExpression() * Expression.Sin(beta * t);
@@ -180,8 +250,16 @@ public static partial class MatrixFunctions
     private static Expression Combine(Expression coefficient, Expression? power, Expression? exp)
     {
         var x = coefficient;
-        if (power is not null) x = x * power;
-        if (exp is not null) x = x * exp;
+        if (power is not null)
+        {
+            x = x * power;
+        }
+
+        if (exp is not null)
+        {
+            x = x * exp;
+        }
+
         return x;
     }
 }

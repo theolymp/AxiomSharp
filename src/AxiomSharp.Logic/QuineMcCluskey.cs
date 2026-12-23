@@ -111,7 +111,10 @@ public static class QuineMcCluskey
     {
         var variables = e.GetVariables().OrderBy(v => v, StringComparer.Ordinal).ToList();
         if (variables.Count > MaxVariables)
+        {
             throw new ArgumentException($"At most {MaxVariables} variables are supported, got {variables.Count}.");
+        }
+
         return variables;
     }
 
@@ -122,8 +125,15 @@ public static class QuineMcCluskey
         var assignment = new Dictionary<string, bool>();
         for (int row = 0; row < (1 << n); row++)
         {
-            for (int j = 0; j < n; j++) assignment[variables[j]] = ((row >> (n - 1 - j)) & 1) == 1;
-            if (e.Evaluate(assignment)) ones.Add(row);
+            for (int j = 0; j < n; j++)
+            {
+                assignment[variables[j]] = ((row >> (n - 1 - j)) & 1) == 1;
+            }
+
+            if (e.Evaluate(assignment))
+            {
+                ones.Add(row);
+            }
         }
         return (ones, 1 << n);
     }
@@ -132,11 +142,16 @@ public static class QuineMcCluskey
     {
         int n = variables.Count;
         if (n > MaxVariables)
+        {
             throw new ArgumentException($"At most {MaxVariables} variables are supported, got {n}.");
+        }
+
         var ones = minterms.Distinct().Order().ToList();
         var free = dontCares.Distinct().Where(d => !ones.Contains(d)).Order().ToList();
         if (ones.Concat(free).Any(m => m < 0 || m >= (1 << n)))
+        {
             throw new ArgumentOutOfRangeException(nameof(minterms), "A minterm index is outside the truth table.");
+        }
 
         using var section = Steps.Section("Quine-McCluskey");
         Steps.AddFormula("Minterms", $@"\sum m({string.Join(", ", ones)})" + (free.Count > 0 ? $@" + d({string.Join(", ", free)})" : ""),
@@ -159,7 +174,10 @@ public static class QuineMcCluskey
 
         BooleanExpression expression = BuildExpression(variables, cover, negateLiterals);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Result", BooleanNormalForms.ToLatex(expression), negateLiterals ? "minimal product of sums" : "minimal sum of products");
+        }
+
         return new MinimizationResult(variables, ones, free, primes, essential, cover, expression) { MinimalCovers = covers };
     }
 
@@ -167,7 +185,10 @@ public static class QuineMcCluskey
     {
         // current generation: (value, mask) -> minterms covered
         var current = new Dictionary<(int Value, int Mask), List<int>>();
-        foreach (var m in ones.Concat(free)) current[(m, 0)] = [m];
+        foreach (var m in ones.Concat(free))
+        {
+            current[(m, 0)] = [m];
+        }
 
         var primes = new List<Implicant>();
         int round = 0;
@@ -181,31 +202,55 @@ public static class QuineMcCluskey
             var groups = current.Keys.GroupBy(k => System.Numerics.BitOperations.PopCount((uint)k.Value)).ToDictionary(g => g.Key, g => g.ToList());
             foreach (var (count, items) in groups.OrderBy(g => g.Key))
             {
-                if (!groups.TryGetValue(count + 1, out var higher)) continue;
+                if (!groups.TryGetValue(count + 1, out var higher))
+                {
+                    continue;
+                }
+
                 foreach (var a in items)
+                {
                     foreach (var b in higher)
                     {
-                        if (a.Mask != b.Mask) continue;
+                        if (a.Mask != b.Mask)
+                        {
+                            continue;
+                        }
+
                         int diff = a.Value ^ b.Value;
-                        if (System.Numerics.BitOperations.PopCount((uint)diff) != 1) continue;
+                        if (System.Numerics.BitOperations.PopCount((uint)diff) != 1)
+                        {
+                            continue;
+                        }
+
                         var key = (a.Value & ~diff, a.Mask | diff);
                         merged.Add(a); merged.Add(b);
                         if (!next.ContainsKey(key))
+                        {
                             next[key] = MergeSorted(current[a], current[b]);
+                        }
+
                         if (Steps.IsRecording)
+                        {
                             Steps.AddFormula($"Merge {new Implicant(a.Value, a.Mask, []).ToPattern(n)} and {new Implicant(b.Value, b.Mask, []).ToPattern(n)}",
                                 new Implicant(key.Item1, key.Item2, []).ToPattern(n), "adjacency (x p or x not p = x)");
+                        }
                     }
+                }
             }
 
             foreach (var (key, minterms) in current)
+            {
                 if (!merged.Contains(key))
                 {
                     var prime = new Implicant(key.Value, key.Mask, minterms);
                     primes.Add(prime);
                     if (Steps.IsRecording)
+                    {
                         Steps.AddFormula("Prime implicant", prime.ToPattern(n) + $@" \; \text{{covers }} {string.Join(", ", minterms)}", "prime implicant");
+                    }
                 }
+            }
+
             current = next;
         }
         return primes;
@@ -223,8 +268,16 @@ public static class QuineMcCluskey
             else if (y < x) { r.Add(y); j++; }
             else { r.Add(x); i++; j++; }
         }
-        for (; i < a.Count; i++) r.Add(a[i]);
-        for (; j < b.Count; j++) r.Add(b[j]);
+        for (; i < a.Count; i++)
+        {
+            r.Add(a[i]);
+        }
+
+        for (; j < b.Count; j++)
+        {
+            r.Add(b[j]);
+        }
+
         return r;
     }
 
@@ -233,15 +286,26 @@ public static class QuineMcCluskey
         // Essential primes: the only cover of some minterm
         var essential = new List<Implicant>();
         var sets = new Dictionary<Implicant, HashSet<int>>(primes.Count);
-        foreach (var p in primes) sets[p] = p.Minterms.ToHashSet();
+        foreach (var p in primes)
+        {
+            sets[p] = p.Minterms.ToHashSet();
+        }
+
         foreach (var m in minterms)
         {
             var covering = primes.Where(p => sets[p].Contains(m)).ToList();
-            if (covering.Count == 1 && !essential.Contains(covering[0])) essential.Add(covering[0]);
+            if (covering.Count == 1 && !essential.Contains(covering[0]))
+            {
+                essential.Add(covering[0]);
+            }
         }
         if (Steps.IsRecording)
+        {
             foreach (var e in essential)
+            {
                 Steps.AddFormula("Essential prime implicant", e.ToPattern(n), "covering table");
+            }
+        }
 
         var covered = new HashSet<int>(essential.SelectMany(e => e.Minterms));
         var remaining = minterms.Where(m => !covered.Contains(m)).ToList();
@@ -249,9 +313,14 @@ public static class QuineMcCluskey
         var candidates = primes.Where(p => !essential.Contains(p) && remainingSet.Overlaps(sets[p])).ToList();
 
         if (remaining.Count == 0)
+        {
             return (essential, [[.. essential]]);
+        }
+
         if (candidates.Count > 62)
+        {
             return (essential, WithEssential(essential, BoundedCover(candidates, remaining, n, "More than 62 candidates")));
+        }
 
         // Petrick's method: product over minterms of (sum of covering primes), expanded with absorption.
         // Each product term is a bit set over `candidates`.
@@ -261,11 +330,18 @@ public static class QuineMcCluskey
             var options = Enumerable.Range(0, candidates.Count).Where(i => sets[candidates[i]].Contains(m)).ToList();
             var expanded = new HashSet<ulong>();
             foreach (var t in terms)
+            {
                 foreach (var o in options)
+                {
                     expanded.Add(t | (1UL << o));
+                }
+            }
+
             terms = Absorb(expanded);
             if (terms.Count > 200_000)
+            {
                 return (essential, WithEssential(essential, BoundedCover(candidates, remaining, n, "Petrick's product exceeds 200000 terms")));
+            }
         }
 
         // cheapest product terms: fewest implicants, then fewest literals; absorption keeps every irredundant cover, so all ties are here
@@ -273,9 +349,15 @@ public static class QuineMcCluskey
         var cheapest = terms.GroupBy(t => (System.Numerics.BitOperations.PopCount(t), Pick(t).Sum(c => c.LiteralCount(n))))
             .MinBy(g => g.Key)!.Order().Select(Pick).ToList();
         if (Steps.IsRecording)
+        {
             Steps.Add($"Petrick's method chooses {cheapest[0].Count} further implicant(s): " + string.Join(", ", cheapest[0].Select(c => c.ToPattern(n))), rule: "Petrick's method");
+        }
+
         if (Steps.IsRecording && cheapest.Count > 1)
+        {
             Steps.Add($"{cheapest.Count} covers have the same minimal cost", rule: "Petrick's method");
+        }
+
         return (essential, WithEssential(essential, cheapest));
     }
 
@@ -315,14 +397,25 @@ public static class QuineMcCluskey
         const long NodeBudget = 2_000_000;
         int r = remaining.Count, k = candidates.Count;
         var index = new Dictionary<int, int>();
-        for (int i = 0; i < r; i++) index[remaining[i]] = i;
+        for (int i = 0; i < r; i++)
+        {
+            index[remaining[i]] = i;
+        }
+
         var covers = new int[k][];
         var byRow = new List<int>[r];
-        for (int i = 0; i < r; i++) byRow[i] = [];
+        for (int i = 0; i < r; i++)
+        {
+            byRow[i] = [];
+        }
+
         for (int c = 0; c < k; c++)
         {
             covers[c] = [.. candidates[c].Minterms.Where(index.ContainsKey).Select(m => index[m])];
-            foreach (var row in covers[c]) byRow[row].Add(c);
+            foreach (var row in covers[c])
+            {
+                byRow[row].Add(c);
+            }
         }
         int maxSize = covers.Max(c => c.Length);
         var lits = candidates.Select(c => c.LiteralCount(n)).ToArray();
@@ -342,7 +435,11 @@ public static class QuineMcCluskey
 
         void Dfs(int uncovered, int used, int literals)
         {
-            if (aborted) return;
+            if (aborted)
+            {
+                return;
+            }
+
             if (++nodes > NodeBudget) { aborted = true; return; }
             if (uncovered == 0)
             {
@@ -351,7 +448,10 @@ public static class QuineMcCluskey
                     if (used < bestCount || (used == bestCount && literals < bestLits)) { best = [.. path]; bestCount = used; bestLits = literals; }
                 }
                 else if (used == bestCount && literals == bestLits && seen.Add(Key(path)))
+                {
                     ties.Add([.. path]);
+                }
+
                 return;
             }
             // lower bound: rows whose candidate sets are pairwise disjoint each need their own implicant
@@ -359,32 +459,68 @@ public static class QuineMcCluskey
             int independent = 0;
             foreach (int i in rowOrder)
             {
-                if (count[i] != 0) continue;
+                if (count[i] != 0)
+                {
+                    continue;
+                }
+
                 bool free = true;
-                foreach (int c in byRow[i]) if (blocked[c]) { free = false; break; }
-                if (!free) continue;
+                foreach (int c in byRow[i])
+                {
+                    if (blocked[c]) { free = false; break; }
+                }
+
+                if (!free)
+                {
+                    continue;
+                }
+
                 independent++;
-                foreach (int c in byRow[i]) blocked[c] = true;
+                foreach (int c in byRow[i])
+                {
+                    blocked[c] = true;
+                }
             }
             int lower = used + Math.Max(independent, (uncovered + maxSize - 1) / maxSize);
             // a partial cover with more literals than the optimum cannot be a tie, one with equal literals still can
-            if (lower > bestCount || (lower == bestCount && (enumerate ? literals > bestLits : literals >= bestLits))) return;
+            if (lower > bestCount || (lower == bestCount && (enumerate ? literals > bestLits : literals >= bestLits)))
+            {
+                return;
+            }
+
             int row = -1, fewest = int.MaxValue;
             for (int i = 0; i < r; i++)
+            {
                 if (count[i] == 0 && byRow[i].Count < fewest) { fewest = byRow[i].Count; row = i; }
+            }
+
             foreach (int c in byRow[row].OrderByDescending(c => covers[c].Count(x => count[x] == 0)).ThenBy(c => lits[c]))
             {
                 int gained = 0;
-                foreach (int x in covers[c]) if (count[x]++ == 0) gained++;
+                foreach (int x in covers[c])
+                {
+                    if (count[x]++ == 0)
+                    {
+                        gained++;
+                    }
+                }
+
                 path.Add(c);
                 Dfs(uncovered - gained, used + 1, literals + lits[c]);
                 path.RemoveAt(path.Count - 1);
-                foreach (int x in covers[c]) count[x]--;
+                foreach (int x in covers[c])
+                {
+                    count[x]--;
+                }
             }
         }
 
         Dfs(r, 0, 0);
-        if (aborted || best is null) return null;
+        if (aborted || best is null)
+        {
+            return null;
+        }
+
         var optimum = best!;
         ties.Add([.. optimum]);
         seen.Add(Key(optimum));
@@ -393,7 +529,11 @@ public static class QuineMcCluskey
         nodes = 0;
         aborted = false;
         Dfs(r, 0, 0);
-        if (aborted) return [[.. optimum.Select(c => candidates[c])]];
+        if (aborted)
+        {
+            return [[.. optimum.Select(c => candidates[c])]];
+        }
+
         return [.. ties.Select(t => t.Select(c => candidates[c]).ToList())];
     }
 
@@ -402,7 +542,13 @@ public static class QuineMcCluskey
         var sorted = sets.OrderBy(s => System.Numerics.BitOperations.PopCount(s)).ToList();
         var result = new List<ulong>();
         foreach (var s in sorted)
-            if (!result.Any(r => (r & s) == r)) result.Add(s);   // s is a superset of a smaller term: absorbed
+        {
+            if (!result.Any(r => (r & s) == r))
+            {
+                result.Add(s);   // s is a superset of a smaller term: absorbed
+            }
+        }
+
         return result;
     }
 
@@ -410,7 +556,9 @@ public static class QuineMcCluskey
     {
         int n = variables.Count;
         if (cover.Count == 0)
+        {
             return negateLiterals ? BooleanExpression.True : BooleanExpression.False;   // no minterms (or no zeros for CNF)
+        }
 
         var terms = new List<BooleanExpression>();
         foreach (var implicant in cover.OrderBy(i => i.Value).ThenBy(i => i.Mask))
@@ -419,21 +567,36 @@ public static class QuineMcCluskey
             for (int i = 0; i < n; i++)
             {
                 int bit = 1 << (n - 1 - i);
-                if ((implicant.Mask & bit) != 0) continue;
+                if ((implicant.Mask & bit) != 0)
+                {
+                    continue;
+                }
+
                 bool positive = (implicant.Value & bit) != 0;
                 // CNF: a term of the complement function (x1 and not x2) becomes the clause (not x1 or x2)
-                if (negateLiterals) positive = !positive;
+                if (negateLiterals)
+                {
+                    positive = !positive;
+                }
+
                 var v = BooleanExpression.Variable(variables[i]);
                 literals.Add(positive ? v : v.Not());
             }
             if (negateLiterals)
+            {
                 terms.Add(literals.Count == 0 ? BooleanExpression.False : literals.Aggregate((a, b) => a.Or(b)));
+            }
             else
+            {
                 terms.Add(literals.Count == 0 ? BooleanExpression.True : literals.Aggregate((a, b) => a.And(b)));
+            }
         }
 
         if (negateLiterals)
+        {
             return terms.Any(t => t is BooleanConstant { Value: false }) ? BooleanExpression.False : terms.Aggregate((a, b) => a.And(b));
+        }
+
         return terms.Any(t => t is BooleanConstant { Value: true }) ? BooleanExpression.True : terms.Aggregate((a, b) => a.Or(b));
     }
 }

@@ -92,7 +92,9 @@ public static class PropositionalLogic
     {
         ArgumentNullException.ThrowIfNull(expressions);
         if (expressions.Length == 0)
+        {
             throw new ArgumentException("At least one expression is required.", nameof(expressions));
+        }
 
         return expressions.Aggregate((acc, expr) => And(acc, expr));
     }
@@ -104,7 +106,9 @@ public static class PropositionalLogic
     {
         ArgumentNullException.ThrowIfNull(expressions);
         if (expressions.Length == 0)
+        {
             throw new ArgumentException("At least one expression is required.", nameof(expressions));
+        }
 
         return expressions.Aggregate((acc, expr) => Or(acc, expr));
     }
@@ -172,7 +176,9 @@ public static class PropositionalLogic
         var satisfyingRows = truthTable.Where(row => row.Result).ToList();
 
         if (satisfyingRows.Count == 0)
+        {
             return False;
+        }
 
         var terms = satisfyingRows.Select(row =>
         {
@@ -195,7 +201,10 @@ public static class PropositionalLogic
     {
         var varList = variables.OrderBy(v => v, StringComparer.Ordinal).ToList();
         if (varList.Count > BooleanAlgebra.MaxTruthTableVariables)
+        {
             throw new ArgumentException($"A truth table supports at most {BooleanAlgebra.MaxTruthTableVariables} variables, got {varList.Count}.");
+        }
+
         var count = 1 << varList.Count; // 2^n combinations
 
         for (int i = 0; i < count; i++)

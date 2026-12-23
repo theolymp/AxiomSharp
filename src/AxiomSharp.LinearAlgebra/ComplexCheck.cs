@@ -23,7 +23,11 @@ internal static class ComplexCheck
         {
             case ConstantExpression c: return c.Value.ToDouble();
             case VariableExpression v:
-                if (v.Name == "i") return Complex.ImaginaryOne;
+                if (v.Name == "i")
+                {
+                    return Complex.ImaginaryOne;
+                }
+
                 return env.TryGetValue(v.Name, out var r) ? r.ToDouble() : throw new ArgumentException(v.Name);
             case AddExpression a: return Eval(a.Left, env) + Eval(a.Right, env);
             case SubtractExpression s: return Eval(s.Left, env) - Eval(s.Right, env);
@@ -37,7 +41,11 @@ internal static class ComplexCheck
                     if (x.Imaginary == 0 && x.Real == Math.Round(x.Real) && Math.Abs(x.Real) < 64)
                     {
                         var res = Complex.One;
-                        for (int k = 0; k < (int)Math.Abs(x.Real); k++) res *= b;
+                        for (int k = 0; k < (int)Math.Abs(x.Real); k++)
+                        {
+                            res *= b;
+                        }
+
                         return x.Real < 0 ? 1 / res : res;
                     }
                     return Complex.Pow(b, x);
@@ -49,7 +57,11 @@ internal static class ComplexCheck
                     {
                         case "pi": return Math.PI * z;
                         case "cbrt":
-                            if (z.Imaginary == 0) return Math.Cbrt(z.Real);
+                            if (z.Imaginary == 0)
+                            {
+                                return Math.Cbrt(z.Real);
+                            }
+
                             return Complex.Pow(z, 1.0 / 3);
                         case "cos": return Complex.Cos(z);
                         case "sin": return Complex.Sin(z);

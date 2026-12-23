@@ -66,15 +66,39 @@ public sealed class SatSolver
         bool satisfied = false;
         foreach (int l in literals)
         {
-            if (l is 0 or int.MinValue) throw new ArgumentException("A literal is a variable number or its negative, not 0.", nameof(literals));
-            while (VariableCount < Math.Abs(l)) AddVariable();
+            if (l is 0 or int.MinValue)
+            {
+                throw new ArgumentException("A literal is a variable number or its negative, not 0.", nameof(literals));
+            }
+
+            while (VariableCount < Math.Abs(l))
+            {
+                AddVariable();
+            }
+
             int code = Code(l);
-            if (Value(code) > 0 || kept.Contains(code ^ 1)) satisfied = true;       // true for good, or p and not p
-            else if (Value(code) == 0 && !kept.Contains(code)) kept.Add(code);
+            if (Value(code) > 0 || kept.Contains(code ^ 1))
+            {
+                satisfied = true;       // true for good, or p and not p
+            }
+            else if (Value(code) == 0 && !kept.Contains(code))
+            {
+                kept.Add(code);
+            }
         }
-        if (satisfied) return;
-        if (kept.Count == 0) _contradiction = true;
-        else if (kept.Count == 1) Assign(kept[0], null);
+        if (satisfied)
+        {
+            return;
+        }
+
+        if (kept.Count == 0)
+        {
+            _contradiction = true;
+        }
+        else if (kept.Count == 1)
+        {
+            Assign(kept[0], null);
+        }
         else
         {
             ClauseCount++;
@@ -86,7 +110,12 @@ public sealed class SatSolver
     public void AddAtMostOne(params ReadOnlySpan<int> literals)
     {
         for (int i = 0; i < literals.Length; i++)
-            for (int j = i + 1; j < literals.Length; j++) AddClause(-literals[i], -literals[j]);
+        {
+            for (int j = i + 1; j < literals.Length; j++)
+            {
+                AddClause(-literals[i], -literals[j]);
+            }
+        }
     }
 
     /// <summary>Exactly one of the literals is true.</summary>
@@ -112,7 +141,11 @@ public sealed class SatSolver
         var assumed = new int[assumptions.Length];
         for (int i = 0; i < assumed.Length; i++)
         {
-            while (VariableCount < Math.Abs(assumptions[i])) AddVariable();
+            while (VariableCount < Math.Abs(assumptions[i]))
+            {
+                AddVariable();
+            }
+
             assumed[i] = Code(assumptions[i]);
         }
         int restarts = 1;
@@ -138,10 +171,20 @@ public sealed class SatSolver
             {
                 int l = assumed[_levelStart.Count];
                 if (Value(l) < 0) { BackTo(0); return false; }
-                if (Value(l) > 0) _levelStart.Add(_trail.Count);        // already true: an empty level
-                else next = l;
+                if (Value(l) > 0)
+                {
+                    _levelStart.Add(_trail.Count);        // already true: an empty level
+                }
+                else
+                {
+                    next = l;
+                }
             }
-            if (next < 0) next = Decide();
+            if (next < 0)
+            {
+                next = Decide();
+            }
+
             if (next < 0)
             {
                 _model = [.. _value.Select(v => v > 0)];
@@ -176,7 +219,11 @@ public sealed class SatSolver
 
     private void BackTo(int level)
     {
-        if (_levelStart.Count <= level) return;
+        if (_levelStart.Count <= level)
+        {
+            return;
+        }
+
         int start = _levelStart[level];
         for (int i = _trail.Count - 1; i >= start; i--)
         {
@@ -195,7 +242,13 @@ public sealed class SatSolver
     {
         // the queue may hold a variable several times with old activities: that only affects the order
         while (_order.TryDequeue(out int v, out _))
-            if (_value[v] == 0) return 2 * v + (_phase[v] ? 0 : 1);
+        {
+            if (_value[v] == 0)
+            {
+                return 2 * v + (_phase[v] ? 0 : 1);
+            }
+        }
+
         return -1;
     }
 
@@ -210,10 +263,18 @@ public sealed class SatSolver
             for (int i = 0; i < watching.Count; i++)
             {
                 var c = watching[i];
-                if (c[0] == falsified) (c[0], c[1]) = (c[1], c[0]);
+                if (c[0] == falsified)
+                {
+                    (c[0], c[1]) = (c[1], c[0]);
+                }
+
                 if (Value(c[0]) > 0) { watching[keep++] = c; continue; }
                 int other = 2;
-                while (other < c.Length && Value(c[other]) < 0) other++;
+                while (other < c.Length && Value(c[other]) < 0)
+                {
+                    other++;
+                }
+
                 if (other < c.Length)
                 {
                     (c[1], c[other]) = (c[other], c[1]);
@@ -223,7 +284,11 @@ public sealed class SatSolver
                 watching[keep++] = c;
                 if (Value(c[0]) < 0)
                 {
-                    for (i++; i < watching.Count; i++) watching[keep++] = watching[i];
+                    for (i++; i < watching.Count; i++)
+                    {
+                        watching[keep++] = watching[i];
+                    }
+
                     watching.RemoveRange(keep, watching.Count - keep);
                     return c;
                 }
@@ -246,12 +311,26 @@ public sealed class SatSolver
             foreach (int l in clause!)
             {
                 int v = l >> 1;
-                if (l == uip || _level[v] == 0 || !seen.Add(v)) continue;
+                if (l == uip || _level[v] == 0 || !seen.Add(v))
+                {
+                    continue;
+                }
+
                 Bump(v);
-                if (_level[v] == current) open++;
-                else learned.Add(l);
+                if (_level[v] == current)
+                {
+                    open++;
+                }
+                else
+                {
+                    learned.Add(l);
+                }
             }
-            while (!seen.Contains(_trail[at] >> 1)) at--;
+            while (!seen.Contains(_trail[at] >> 1))
+            {
+                at--;
+            }
+
             uip = _trail[at--];
             clause = _reason[uip >> 1];
             open--;
@@ -262,21 +341,36 @@ public sealed class SatSolver
 
         int back = 0;
         for (int i = 1; i < learned.Count; i++)
+        {
             if (_level[learned[i] >> 1] > back)
             {
                 back = _level[learned[i] >> 1];
                 (learned[1], learned[i]) = (learned[i], learned[1]);
             }
+        }
+
         BackTo(back);
         var result = learned.ToArray();
-        if (result.Length > 1) Watch(result);
+        if (result.Length > 1)
+        {
+            Watch(result);
+        }
+
         Assign(result[0], result.Length > 1 ? result : null);
     }
 
     private void Bump(int v)
     {
-        if ((_activity[v] += _increment) <= 1e100) return;
-        for (int i = 0; i < _activity.Count; i++) _activity[i] *= 1e-100;
+        if ((_activity[v] += _increment) <= 1e100)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _activity.Count; i++)
+        {
+            _activity[i] *= 1e-100;
+        }
+
         _increment *= 1e-100;
     }
 
@@ -289,7 +383,10 @@ public sealed class SatSolver
         {
             size = (size - 1) / 2;
             power--;
-            if (i > size) i -= size;
+            if (i > size)
+            {
+                i -= size;
+            }
         }
         return 1 << power;
     }
@@ -311,7 +408,11 @@ public sealed class SatSolver
                 AddClause(c.Value ? constant : -constant);
                 return constant;
             case BooleanVariable v:
-                if (!variables.TryGetValue(v.Name, out int number)) variables[v.Name] = number = AddVariable();
+                if (!variables.TryGetValue(v.Name, out int number))
+                {
+                    variables[v.Name] = number = AddVariable();
+                }
+
                 return number;
             case NotExpression n: return -AddDefinition(n.Operand, variables);
             case AndExpression a: return And(AddDefinition(a.Left, variables), AddDefinition(a.Right, variables));
