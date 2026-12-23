@@ -19,6 +19,19 @@ public class ResidueTests
         Assert.True(Rational.Abs(expected - actual) < Tol, $"expected {expected.ToDouble()}, got {actual.ToDouble()}");
 
     [Fact]
+    public void RealIntegralStepsReportTheFactorisationOnceAndTypesetThePoles()
+    {
+        var x = Expression.Variable("x");
+        var solved = Steps.Capture(() => ComplexAnalysis.ResidueCalculus.RealIntegral(1 / (1 + Expression.Pow(x, 4)), x));
+        var texts = solved.Steps.Select(s => s.Description).ToList();
+
+        Assert.Single(texts, d => d.StartsWith("Square-free decomposition", StringComparison.Ordinal));
+        Assert.DoesNotContain(texts, d => d.Contains("gcd(1", StringComparison.Ordinal));
+        // LaTeX in a description stands between dollar signs
+        Assert.All(texts, d => Assert.DoesNotContain("\\", string.Concat(d.Split('$').Where((_, i) => i % 2 == 0))));
+    }
+
+    [Fact]
     public void Residues_at_simple_and_higher_order_poles()
     {
         var i = new ComplexOf<Rational>(0, 1);

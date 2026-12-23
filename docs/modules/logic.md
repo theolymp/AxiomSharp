@@ -214,7 +214,8 @@ of them (`MinimizationResult.MinimalCovers` and `MinimalExpressions` for `QuineM
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LogicExamples.cs#KarnaughMaps)]
 
 `ToString()` prints the grid (`0`, `1`, `-` for don't care) per layer, `ToLatex()` an `array` in which every cell carries the
-letters of the groups it belongs to plus a legend of the terms. `ToSvg()` draws the map as a standalone SVG picture with coloured
+letters of the groups it belongs to plus a legend of the terms. `ToTypst()` gives the same as Typst markup, a `#table` per
+layer and a list of the terms; paste it into a `.typ` document as it is, not between `$ … $`. `ToSvg()` draws the map as a standalone SVG picture with coloured
 group outlines; an outline that wraps around is open at the edge of the map. The cell values are read with `map[row]` (truth table row) or
 `map[layer, row, column]`.
 
@@ -422,7 +423,7 @@ and an expansion with more than 200000 products switches to the same search.
 
 ## Limitations and known issues
 
-* `KarnaughMap`: `ToLatex` marks the groups by letters, outlines are drawn by `ToSvg` only.
+* `KarnaughMap`: `ToLatex` and `ToTypst` mark the groups by letters, outlines are drawn by `ToSvg` only.
 * For more than $62$ candidate implicants (or a Petrick product above 200000 terms) `QuineMcCluskey` finds a minimal cover by branch and bound
   and lists every cover of the same cost in `MinimalCovers`; only if the first search exceeds two million nodes does it keep a greedy
   cover that need not be minimal, and only if the second search exceeds the budget does `MinimalCovers` contain just the optimum.

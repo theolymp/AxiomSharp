@@ -2,6 +2,7 @@ using System.Globalization;
 #nullable enable
 
 using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.Notation;
 
 namespace AxiomSharp.Logic;
 
@@ -348,6 +349,12 @@ public sealed class KarnaughMap : IMathFormattable
     // A, ..., Z, AA, AB, ... (8 variables allow up to 128 groups)
     private static string GroupName(int i) => i < 26 ? ((char)('A' + i)).ToString() : GroupName(i / 26 - 1) + GroupName(i % 26);
 
+    // the names of the groups of ones that contain the cell; beyond 26 groups they have two letters and need a separator
+    private string GroupLetters(int cell) => _cells[cell] == KarnaughCell.Zero
+        ? ""
+        : string.Join(Groups.Count > 26 ? "," : "",
+            Enumerable.Range(0, Groups.Count).Where(i => Groups[i].Cells.Contains(cell)).Select(GroupName));
+
     /// <summary>
     /// LaTeX <c>array</c> per layer with Gray-code labels. A cell that belongs to groups of the minimal cover of the ones
     /// carries the group letters as an index (A, B, …, Z, AA, …, in the order of <see cref="Groups"/>); the legend below lists
@@ -376,9 +383,7 @@ public sealed class KarnaughMap : IMathFormattable
                 for (int c = 0; c < Columns; c++)
                 {
                     int cell = CellNumber(layer, r, c);
-                    // beyond 26 groups the names have two letters and need a separator
-                    var letters = string.Join(Groups.Count > 26 ? "," : "",
-                        Enumerable.Range(0, Groups.Count).Where(i => _cells[cell] != KarnaughCell.Zero && Groups[i].Cells.Contains(cell)).Select(GroupName));
+                    string letters = GroupLetters(cell);
                     string text = _cells[cell] == KarnaughCell.DontCare ? "\\times" : CellText(_cells[cell]);
                     sb.Append(" & ").Append(letters.Length > 0 ? $"{text}_{{\\mathrm{{{letters}}}}}" : text);
                 }
@@ -393,6 +398,59 @@ public sealed class KarnaughMap : IMathFormattable
         for (int i = 0; i < Groups.Count; i++)
         {
             sb.Append(@"\\ \mathrm{").Append(GroupName(i)).Append(@"}: ").AppendLine(BooleanNormalForms.ToLatex(Groups[i].Term));
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// Typst markup (paste into a <c>.typ</c> document) with the content of <see cref="ToLatex"/>: a <c>#table</c> per layer
+    /// with Gray-code labels, the group letters as an index of every grouped cell and a legend of the terms. Unlike
+    /// <c>ToTypst()</c> of a formula the result is not placed between <c>$ … $</c>.
+    /// </summary>
+    public string ToTypst()
+    {
+        static string Math(BooleanExpression e) => LatexReader.Parse(BooleanNormalForms.ToLatex(e)).ToTypst();
+        static string Names(IEnumerable<string> names) => string.Join(" ", names.Select(v => Math(BooleanExpression.Variable(v))));
+        var sb = new StringBuilder();
+        for (int layer = 0; layer < Layers; layer++)
+        {
+            if (Layers > 1)
+            {
+                sb.Append('$').Append(string.Join(", ", LayerVariables.Select((v, i) => $"{Names([v])} = {(Gray(layer) >> (LayerBits - 1 - i)) & 1}"))).AppendLine("$");
+            }
+
+            sb.AppendLine("#table(");
+            sb.Append("  columns: ").Append(Columns + 1).AppendLine(",");
+            sb.AppendLine("  align: center + horizon,");
+            string corner = $"{Names(RowVariables)} backslash {Names(ColumnVariables)}".TrimStart();
+            sb.Append("  table.header([$").Append(corner).Append("$]");
+            for (int c = 0; c < Columns; c++)
+            {
+                sb.Append(", [").Append(Bits(Gray(c), ColumnBits)).Append(']');
+            }
+
+            sb.AppendLine("),");
+            for (int r = 0; r < Rows; r++)
+            {
+                sb.Append("  [").Append(Bits(Gray(r), RowBits)).Append(']');
+                for (int c = 0; c < Columns; c++)
+                {
+                    int cell = CellNumber(layer, r, c);
+                    string letters = GroupLetters(cell);
+                    string text = _cells[cell] == KarnaughCell.DontCare ? "times" : CellText(_cells[cell]);
+                    sb.Append(", [$").Append(text).Append(letters.Length > 0 ? $"_\"{letters}\"" : "").Append("$]");
+                }
+
+                sb.AppendLine(",");
+            }
+
+            sb.AppendLine(")");
+        }
+
+        for (int i = 0; i < Groups.Count; i++)
+        {
+            sb.Append("- ").Append(GroupName(i)).Append(": $").Append(Math(Groups[i].Term)).AppendLine("$");
         }
 
         return sb.ToString().TrimEnd();

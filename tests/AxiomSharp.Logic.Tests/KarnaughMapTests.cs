@@ -319,4 +319,32 @@ public class KarnaughMapTests
         Assert.Contains(@"\begin{array}", latex);
         Assert.Contains(@"\mathrm{A}", latex);
     }
+
+    [Fact]
+    public void TypstTableHasGrayLabelsGroupLettersAndLegend()
+    {
+        // f = sum m(0, 1) + d(3) over a, b: a is the row, b the column. Minterms 0 and 1 are the row a = 0, the one group, term not a.
+        // The don't care 3 (a = 1, b = 1) stays outside.
+        var typst = KarnaughMap.From([0, 1], [3], ["a", "b"]).ToTypst();
+        Assert.Equal("""
+            #table(
+              columns: 3,
+              align: center + horizon,
+              table.header([$a backslash b$], [0], [1]),
+              [0], [$1_"A"$], [$1_"A"$],
+              [1], [$0$], [$times$],
+            )
+            - A: $not a$
+            """.ReplaceLineEndings(Environment.NewLine), typst);
+    }
+
+    [Fact]
+    public void TypstHasOneTablePerLayerAndTwoLetterNames()
+    {
+        // parity of 6 variables: 4 layers selected by a, b and 32 groups of one cell each
+        var typst = KarnaughMap.From(Enumerable.Range(0, 64).Where(m => int.PopCount(m) % 2 == 1)).ToTypst();
+        Assert.Equal(4, typst.Split("#table(").Length - 1);
+        Assert.Contains("$a = 1, b = 1$", typst);
+        Assert.Contains("- AF: $", typst);
+    }
 }

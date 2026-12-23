@@ -325,6 +325,7 @@ public class LogicExamples
         string grid = wrap.ToString();      // text grid in Gray code order, then f = ...
         string latex = wrap.ToLatex();      // LaTeX array with group letters and a legend
         string svg = wrap.ToSvg();          // picture with coloured group outlines
+        string typst = wrap.ToTypst();      // Typst table with group letters and a legend
 
         // Worked solution: fill the cells, find the groups, read off the terms
         Solution<KarnaughMap> run = Steps.Capture(() => ((p & q) | (!p & r)).ToKarnaughMap());
@@ -332,6 +333,7 @@ public class LogicExamples
 
         Assert.Equal(2, both.Count);
         Assert.StartsWith("<svg", svg);
+        Assert.StartsWith("#table(", typst);
         Assert.Equal(BooleanExpression.Variable("d"), odd);
         Assert.Single(bcd.Groups);
         Assert.Equal(8, bcd.Groups[0].Size);

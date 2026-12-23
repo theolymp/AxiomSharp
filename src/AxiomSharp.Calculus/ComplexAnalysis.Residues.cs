@@ -53,9 +53,12 @@ public static partial class ComplexAnalysis
         private static (Polynomial<Rational> Num, Polynomial<Rational> Den, List<CubicPole> Cubic) SplitCubic(
             Polynomial<Rational> num, Polynomial<Rational> den, AlgebraicNumber lambda)
         {
-            if (den.Degree < 3 || !PolynomialRoots.Factor(den.Coefficients).Factors.Any(f => f.Degree == 3 && f.IsIrreducible))
+            using (Steps.Suppress())    // only a probe: the factorisation is reported with the roots
             {
-                return (num, den, []);
+                if (den.Degree < 3 || !PolynomialRoots.Factor(den.Coefficients).Factors.Any(f => f.Degree == 3 && f.IsIrreducible))
+                {
+                    return (num, den, []);
+                }
             }
 
             (num, den) = RationalFunctions.Reduce(num, den);
@@ -469,7 +472,13 @@ public static partial class ComplexAnalysis
             }
             // factors without simple roots: the sum over the half-plane becomes a sum over all roots
             var (sumRe, sumIm) = (Zero, Zero);
-            if (Transforms.SplitCubicFactors(num.DivRem(den).Remainder, den, higher: true) is { } split && split.Cubics.Any(p => p.IsRootSum))
+            (Polynomial<Rational> Num, Polynomial<Rational> Den, List<Transforms.CubicPart> Cubics)? probe;
+            using (Steps.Suppress())    // only a probe: the factorisation is reported with the roots
+            {
+                probe = Transforms.SplitCubicFactors(num.DivRem(den).Remainder, den, higher: true);
+            }
+
+            if (probe is { } split && split.Cubics.Any(p => p.IsRootSum))
             {
                 if (split.Cubics.Any(p => HalfPlaneSums.HasRealRoot(p.Factor)))
                 {
@@ -503,7 +512,7 @@ public static partial class ComplexAnalysis
             }
 
             var chosen = poles.Where(p => p.Location.ImaginarySign == (upper ? 1 : -1)).ToList();
-            Steps.Add($"Poles in the {(upper ? "upper" : "lower")} half-plane: " + string.Join(", ", chosen.Select(p => p.Location.ToLatex())));
+            Steps.Add($"Poles in the {(upper ? "upper" : "lower")} half-plane: " + string.Join(", ", chosen.Select(p => $"${p.Location.ToLatex()}$")));
             var (re, im) = Parts(chosen, Expression.Pi);
             int k = upper ? 1 : -1;
             var result = new ComplexExpression(Transforms.Combination(Scale(im, -2 * k)), Transforms.Combination(Scale(re, 2 * k)));

@@ -7,6 +7,15 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Fixed
+
+- `AxiomSharp.Calculus`: the steps of `ResidueCalculus.RealIntegral` no longer repeat gcd and factorisation blocks, and the list of poles is
+  typeset as `$...$`.
+
+### Added
+
+- `AxiomSharp.Logic`: `KarnaughMap.ToTypst()` writes the map as Typst tables with Gray-code labels, group letters and a legend of the terms.
+
 ## [0.1.0-alpha.10] - 2026-12-23
 
 ### Added

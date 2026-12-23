@@ -184,7 +184,12 @@ internal static class RationalFunctions
             return (Polynomial.Of(), Polynomial.Of(1));
         }
 
-        var g = PolyMath.Gcd(n, d);
+        Polynomial<Rational> g;
+        using (Steps.Suppress())    // cancelling is bookkeeping, not a step of the caller's solution
+        {
+            g = PolyMath.Gcd(n, d);
+        }
+
         if (g.Degree >= 1)
         {
             n = n.DivRem(g).Quotient;
