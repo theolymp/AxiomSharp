@@ -1165,6 +1165,9 @@ The exact series solutions are in <xref:AxiomSharp.Calculus.BoundaryValueProblem
   $\lambda_n = \frac{p\,k_n^{2} - q}{r}$ with eigenfunctions $\sin k_n x$ or $\cos k_n x$; with periodic conditions
   $y(0) = y(L)$, $y'(0) = y'(L)$ (`SturmLiouvillePeriodic`) $A\cos kx + B\sin kx$ needs $\cos kL = 1$, so $k_n = \frac{2\pi n}{L}$ with the
   eigenfunction $1$ for $n = 0$ and the double eigenvalue with $\cos k_n x$ and $\sin k_n x$ for $n \ge 1$;
+* a source $q(x)$ in $u_t = \alpha^2 u_{xx} + q$ or $u_{tt} = c^2 u_{xx} + q$ (last argument before `terms` of
+  `HeatEquation`/`WaveEquation` with two `EndCondition`s): with $Q'' = -q/\alpha^2$ (or $-q/c^2$) the difference $u - Q$
+  solves the problem without source and with the end values reduced by those of $Q$ (of $Q'$ at Neumann ends);
 * separation of variables $u = X(x)\,T(t)$ with the sine coefficients $b_n = \frac2L\int_0^L f\sin\frac{n\pi x}{L}\,dx$
   (closed form in $n$ for polynomial data, otherwise computed for each $n$):
 
@@ -2079,7 +2082,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `Frobenius` and `FrobeniusRadical` need polynomial $p$, $q$ with rational coefficients (the indicial roots may be rational,
   irrational or complex).
 * Separation of variables covers constant boundary values (Dirichlet/Neumann in any combination, Robin ends with a rational
-  $L$), the rectangle and the disk; time-dependent boundary values and source terms are not supported. For Dirichlet/Neumann
+  $L$), the rectangle and the disk; time-dependent boundary values and time-dependent sources are not supported, and a source $q(x)$ only for the heat and
+  wave equation with Dirichlet/Neumann ends (not with Robin ends, the rectangle or the disk). For Dirichlet/Neumann
   ends $L$ must be rational or a rational multiple of $\pi$, and non-polynomial data need an antiderivative of each term times
   $\sin$/$\cos$. `DAlembert` needs an antiderivative of $g$.
 

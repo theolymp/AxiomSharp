@@ -7,6 +7,18 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- `AxiomSharp.Calculus`: `BoundaryValueProblems.HeatEquation` and `WaveEquation` with Dirichlet/Neumann ends accept a
+  time-independent source term `q(x)`.
+- `AxiomSharp.LinearAlgebra`: `Matrix<Rational>.Cholesky()` returns the exact factor $L$ with $A = LL^{\mathsf T}$, square roots kept
+  symbolic.
+
+### Fixed
+
+- `AxiomSharp.NumberTheory`: `DiscreteLog` accepts an order bound above 2^32 that is not a multiple of the order and returns the least
+  solution up to that bound instead of throwing.
+
 ## [0.1.0-alpha.7] - 2026-12-23
 
 ### Changed

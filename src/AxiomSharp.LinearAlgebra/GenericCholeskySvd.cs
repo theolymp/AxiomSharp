@@ -2,6 +2,7 @@
 
 using System.Collections.Immutable;
 using System.Numerics;
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.LinearAlgebra;
@@ -537,6 +538,40 @@ public static class MatrixSpdExtensions
         /// </summary>
         /// <exception cref="ArgumentException">The matrix is not symmetric.</exception>
         public LdltFactorization<Rational> Ldlt() => SpdDecomp.Ldlt(m, Rational.Zero);
+
+        /// <summary>
+        /// The exact Cholesky factor $L$ with $A = LL^{\mathsf T}$ of a symmetric positive definite rational matrix. With the root-free
+        /// factorization $A = L_1 D L_1^{\mathsf T}$ (<c>Ldlt</c>) the entries are $l_{ij} = (L_1)_{ij}\sqrt{d_j}$: each is a rational
+        /// multiple of one square root of a positive rational, so nothing is rounded; a perfect square $d_j$ gives rational entries.
+        /// </summary>
+        /// <returns>The lower triangular factor with positive diagonal, as a symbolic <see cref="Matrix"/>.</returns>
+        /// <exception cref="ArgumentException">The matrix is not symmetric.</exception>
+        /// <exception cref="InvalidOperationException">The matrix is not positive definite.</exception>
+        public Matrix Cholesky()
+        {
+            var f = m.Ldlt();
+            if (!f.IsPositiveDefinite)
+            {
+                throw new InvalidOperationException("The matrix is not positive definite (Cholesky needs all pivots > 0).");
+            }
+
+            int n = m.Rows;
+            var roots = f.D.Select(Exact.SqrtOf).ToArray();
+            var l = new Expression[n, n];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    var c = f.L[i, j];
+                    l[i, j] = c == Rational.Zero ? Expression.Constant(Rational.Zero)
+                        : c == Rational.One ? roots[j]
+                        : roots[j] is ConstantExpression r ? Expression.Constant(c * r.Value)
+                        : Expression.Constant(c) * roots[j];
+                }
+            }
+
+            return new Matrix(l);
+        }
 
         /// <summary>True for a symmetric matrix with all $d_i > 0$ in $L D L^{\mathsf T}$; false when not symmetric or not positive definite.</summary>
         public bool IsPositiveDefinite

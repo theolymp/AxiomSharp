@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.LinearAlgebra.Tests;
@@ -35,6 +36,31 @@ public class CholeskySvdTests
         Assert.True(f.IsPositiveDefinite);
         Assert.True(a.IsPositiveDefinite);
         Assert.Equal(a, f.L * f.DiagonalMatrix * f.L.T);
+    }
+
+    [Fact]
+    public void RationalCholeskyIsExact()
+    {
+        // Perfect square pivots (4, 1, 9): L = unit L times diag(2, 1, 3) is rational.
+        var l = Q([4, 12, -16], [12, 37, -43], [-16, -43, 98]).Cholesky();
+        Assert.Equal(AxiomSharp.LinearAlgebra.Matrix.Parse("[[2, 0, 0], [6, 1, 0], [-8, 5, 3]]"), l);
+
+        // [[2,1],[1,2]]: d = (2, 3/2) and l21 = 1/2, so L = [[sqrt 2, 0], [sqrt 2 / 2, sqrt(3/2)]].
+        var s = Q([2, 1], [1, 2]).Cholesky();
+        var root2 = Expression.Sqrt(Expression.Constant(new Rational(2)));
+        Assert.Equal(root2, s[0, 0]);
+        Assert.Equal(Expression.Constant(Rational.Zero), s[0, 1]);
+        Assert.Equal(Expression.Constant(new Rational(1, 2)) * root2, s[1, 0]);
+        Assert.Equal(Expression.Sqrt(Expression.Constant(new Rational(3, 2))), s[1, 1]);
+    }
+
+    [Fact]
+    public void RationalCholeskyRejectsOtherMatrices()
+    {
+        Assert.Throws<InvalidOperationException>(() => Q([1, 2], [2, 1]).Cholesky());   // indefinite
+        Assert.Throws<InvalidOperationException>(() => Q([1, 1], [1, 1]).Cholesky());   // semidefinite
+        Assert.Throws<InvalidOperationException>(() => Q([0, 1], [1, 0]).Cholesky());   // 2 x 2 pivot block
+        Assert.Throws<ArgumentException>(() => Q([1, 2], [3, 4]).Cholesky());           // not symmetric
     }
 
     [Fact]

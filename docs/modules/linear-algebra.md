@@ -539,7 +539,8 @@ The same extension-member style gives the factorizations of $m \times n$ matrice
   matrices over `double`; otherwise rows and columns are exchanged together. If that does not give a pivot, as for
   $\begin{pmatrix}0&1\\1&0\end{pmatrix}$, $D$ gets a $2 \times 2$ block (`OffDiagonal`). `Inertia` counts the positive, negative and zero eigenvalues without
   computing them, because $A$ and $D$ have the same signs (Sylvester). `IsPositiveDefinite` tests $d_i > 0$ (also `A.IsPositiveDefinite` for
-  rational matrices). `A.Cholesky()` for the IEEE 754 types `double`, `float` and `Half` returns $L$ with $A = LL^{\mathsf T}$ and throws `ArgumentException` (not symmetric)
+  rational matrices). For `Matrix<Rational>`, `A.Cholesky()` returns the exact $L$ with $A = LL^{\mathsf T}$ as a symbolic `Matrix`, with
+  $l_{ij} = (L_1)_{ij}\sqrt{d_j}$ from $A = L_1 D L_1^{\mathsf T}$ (`InvalidOperationException` when not positive definite). `A.Cholesky()` for the IEEE 754 types `double`, `float` and `Half` returns $L$ with $A = LL^{\mathsf T}$ and throws `ArgumentException` (not symmetric)
   or `InvalidOperationException` (not positive definite).
 * `A.SVD()` for `double`/`float` is the thin decomposition $A = U\Sigma V^{\mathsf T}$ by one-sided Jacobi rotations (descending
   singular values; columns of $U$ for zero singular values are completed orthonormally); `SvdResult` offers `Rank(tolerance)`
@@ -603,8 +604,8 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   $q \cdot q = 0$ (`ExactQrNeedsAnOrderedField`, over $\mathrm{GF}(p)$, e.g. the column $(1, 2)^{\mathsf T}$ over $\mathrm{GF}(5)$; dependent columns are fine); `Matrix<Rational>.Eigen()` finds only rational eigenvalues (all of them;
   the rest stays in `Remainder`); the numerical `Eigen()` has no error bound, and a multiple eigenvalue with a single eigenvector is accurate to about half
   of the digits only, as for every algorithm in `double`; there is no
-  exact Cholesky $LL^{\mathsf T}$ or SVD over $\mathbb{Q}$ (square roots), only `Ldlt` and `SquaredSingularValues` (whose irrational
-  eigenvalues stay in `Remainder`, `SquaredSingularValuesAreExactRationals`); `SVD`, `Cholesky` and `ConditionNumber` exist only for
+  exact SVD of a `Matrix<Rational>` (square roots), only `SquaredSingularValues` (whose irrational
+  eigenvalues stay in `Remainder`, `SquaredSingularValuesAreExactRationals`); `SVD` and `ConditionNumber` exist only for
   the IEEE 754 types `double`, `float` and `Half` (`decimal` is not IEEE 754).
 
 * **Literals and conversions:** `Matrix`/`Vector` collection expressions need element type `Expression` (so `int`,

@@ -236,6 +236,10 @@ public class CalculusAnalysisExamples
         // heat equation u_t = u_xx on [0, π], u = 0 at the ends, u(x, 0) = x(π - x):
         // u = Σ b_n e^{-n² t} sin nx with b_n = 4(1 - (-1)^n)/(π n³)
         SeparatedSolution heat = BoundaryValueProblems.HeatEquation(x * (Expression.Pi - x), x, t, 1, Expression.Pi, 3);
+
+        // with a source, u_t = u_xx + sin x, u(x, 0) = 0, u = 0 at the ends: u = (1 - e^{-t}) sin x
+        var zero = EndCondition.Dirichlet(0);
+        SeparatedSolution heated = BoundaryValueProblems.HeatEquation(0, x, t, 1, Expression.Pi, zero, zero, source: Expression.Sin(x), terms: 3);
         #endregion
 
         Assert.Equal(Expression.Cos(t), rotation[0]);
@@ -243,6 +247,7 @@ public class CalculusAnalysisExamples
         var pi = RationalMath.Pi(45);
         Assert.True(Close(pi * pi / 4, Value(modes[0].Eigenvalue)));
         Assert.True(Close(8 / pi, Value(heat.GeneralTerm!.Substitute("n", 1).Substitute("t", 0).Substitute("x", pi / 2))));
+        Assert.True(Close(1 - RationalMath.Exp(-1, 45), Value(heated.PartialSum.Substitute("t", 1).Substitute("x", pi / 2))));
     }
 
     [Fact]

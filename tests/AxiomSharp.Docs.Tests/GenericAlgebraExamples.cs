@@ -168,6 +168,11 @@ public class GenericAlgebraExamples
         Matrix<Rational> form = [[0, 1, 0], [1, 0, 0], [0, 0, 1]];
         Assert.Equal((2, 1, 0), form.Ldlt().Inertia);
 
+        // exact Cholesky A = L L^T: square roots stay symbolic, here the last entry is sqrt 2
+        Matrix<Rational> b = [[4, 2], [2, 3]];
+        var exact = b.Cholesky();
+        Assert.Equal(Expression.Sqrt(Expression.Constant(new Rational(2))), exact[1, 1]);
+
         // numeric Cholesky A = L L^T (throws for a matrix that is not positive definite)
         Matrix<double> s = [[4, 12, -16], [12, 37, -43], [-16, -43, 98]];
         var l = s.Cholesky();

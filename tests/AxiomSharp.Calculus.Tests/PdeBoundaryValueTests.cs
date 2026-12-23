@@ -61,6 +61,29 @@ public class PdeBoundaryValueTests
     }
 
     [Fact]
+    public void Heat_and_wave_with_a_time_independent_source()
+    {
+        var (zero, flat) = (EndCondition.Dirichlet(0), EndCondition.Neumann(0));
+        // u_t = u_xx + 2, u = 0 at 0 and π: the steady state is x(π - x); with u(x,0) equal to it nothing changes
+        var steady = BoundaryValueProblems.HeatEquation(x * (Expression.Pi - x), x, t, 1, Expression.Pi, zero, zero, source: 2, terms: 3);
+        Close(2 * (Pi - 2), At(steady.PartialSum, ("x", 2), ("t", 1)));
+        // u_t = u_xx + sin x, u(x,0) = 0: the steady state sin x minus the decaying mode, u = (1 - e^{-t}) sin x
+        var heated = BoundaryValueProblems.HeatEquation(0, x, t, 1, Expression.Pi, zero, zero, source: Expression.Sin(x), terms: 3);
+        Close((1 - RationalMath.Exp(-2, 40)) * RationalMath.Sin(1, 40), At(heated.PartialSum, ("x", 1), ("t", 2)));
+        // insulated ends and source 1 from u = 0: the heat stays inside, u = t
+        var insulated = BoundaryValueProblems.HeatEquation(0, x, t, 1, Expression.Pi, flat, flat, source: 1, terms: 3);
+        Close(2, At(insulated.PartialSum, ("x", 1), ("t", 2)));
+        // α = 2, u(0) = 0, u_x(1) = 0, source 8: 4p'' = -8, p = 2x - x²
+        var mixed = BoundaryValueProblems.HeatEquation(2 * x - x * x, x, t, 2, 1, zero, flat, source: 8, terms: 3);
+        Close(new Rational(3, 4), At(mixed.PartialSum, ("x", new Rational(1, 2)), ("t", 1)));
+        // u_tt = u_xx + sin x from rest: u = (1 - cos t) sin x
+        var loaded = BoundaryValueProblems.WaveEquation(0, 0, x, t, 1, Expression.Pi, zero, zero, source: Expression.Sin(x), terms: 3);
+        Close((1 - RationalMath.Cos(2, 40)) * RationalMath.Sin(1, 40), At(loaded.PartialSum, ("x", 1), ("t", 2)));
+        Assert.Throws<NotSupportedException>(() =>
+            BoundaryValueProblems.HeatEquation(0, x, t, 1, Expression.Pi, zero, zero, source: t, terms: 3));
+    }
+
+    [Fact]
     public void Heat_with_neumann_ends()
     {
         // insulated ends u_x(0) = u_x(π) = 0, f = 2 + cos x: u = 2 + e^{-t} cos x (the mean 2 is the steady state)

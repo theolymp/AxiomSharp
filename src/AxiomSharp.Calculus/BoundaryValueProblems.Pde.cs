@@ -144,6 +144,34 @@ public static partial class BoundaryValueProblems
         });
     }
 
+    /// <summary>
+    /// The particular solution $p = Q + w$ (with $Q'' = -q/\text{speed}^2$ and $w$ from <see cref="SteadyState"/> for the end
+    /// values reduced by those of $Q$) and the remaining initial value $f - p(x, 0)$.
+    /// </summary>
+    private static (Expression Particular, Expression Initial) Shift(Expression f, Expression source, EndCondition left,
+        EndCondition right, Expression a, Expression b, Expression x, Expression t, Expression speed, Expression length, bool wave)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
+        if (source.DependsOn(tn)) throw new NotSupportedException($"The source must not depend on {tn}.");
+        Expression q = C(Rational.Zero), first = C(Rational.Zero);
+        if (!PolynomialSystems.IsZero(source))
+        {
+            Expression Antiderivative(Expression e) => PolynomialSystems.Normal(
+                Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(e, xn))
+                ?? throw new NotSupportedException($"No antiderivative found for {e} (source {source})."));
+            first = Antiderivative(PolynomialSystems.Normal(-source / (speed * speed)));
+            q = Antiderivative(first);
+            Steps.AddFormula("Source term", $"Q = {q.ToLatex()}, \\quad Q'' = -\\frac{{{source.ToLatex()}}}{{({speed.ToLatex()})^2}}",
+                "two integrations");
+        }
+        Expression At(EndCondition end, Expression value, Expression point) => PolynomialSystems.Normal(
+            value - (end.Kind == BoundaryCondition.Dirichlet ? q : first).Substitute(xn, point));
+        var w = SteadyState(left, right, At(left, a, C(Rational.Zero)), At(right, b, length), x, t, speed, length, wave);
+        var particular = PolynomialSystems.Normal(q + w);
+        return (particular, PolynomialSystems.Normal(f - particular.Substitute(tn, C(Rational.Zero))));
+    }
+
     private static string Letter(BoundaryCondition c) => c == BoundaryCondition.Dirichlet ? "D" : "N";
 
     /// <summary>
@@ -159,16 +187,33 @@ public static partial class BoundaryValueProblems
     /// integrates against $\sin$ and $\cos$ (then $L$ must be a rational multiple of $\pi$).</remarks>
     public static SeparatedSolution HeatEquation(Expression f, Expression x, Expression t, Expression alpha, Expression length,
         EndCondition left, EndCondition right, int terms = 5)
+        => Heat(f, x, t, alpha, length, left, right, C(Rational.Zero), terms);
+
+    /// <summary>
+    /// Heat equation with a time-independent source, $u_t = \alpha^2 u_{xx} + q(x)$, otherwise as
+    /// <see cref="HeatEquation(Expression, Expression, Expression, Expression, Expression, EndCondition, EndCondition, int)"/>.
+    /// With $Q'' = -q/\alpha^2$ the difference $u - Q$ solves the problem without source and with the end values $A - Q(0)$,
+    /// $B - Q(L)$ (Dirichlet) or $A - Q'(0)$, $B - Q'(L)$ (Neumann).
+    /// </summary>
+    /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked).</param>
+    /// <exception cref="NotSupportedException">The source depends on $t$, or no second antiderivative of it is found.</exception>
+    public static SeparatedSolution HeatEquation(Expression f, Expression x, Expression t, Expression alpha, Expression length,
+        EndCondition left, EndCondition right, Expression source, int terms = 5)
+        => Heat(f, x, t, alpha, length, left, right, source, terms);
+
+    private static SeparatedSolution Heat(Expression f, Expression x, Expression t, Expression alpha, Expression length,
+        EndCondition left, EndCondition right, Expression source, int terms)
     {
         ArgumentNullException.ThrowIfNull(f);
         var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
         var a = ConstantValue(left, xn, tn, "left");
         var b = ConstantValue(right, xn, tn, "right");
-        var w = SteadyState(left, right, a, b, x, t, alpha, length, wave: false);
-        var v0 = PolynomialSystems.Normal(f - w.Substitute(tn, C(Rational.Zero)));
+        var (w, v0) = Shift(f, source, left, right, a, b, x, t, alpha, length, wave: false);
         Steps.AddFormula($"Split u = w + v ({Letter(left.Kind)}{Letter(right.Kind)} conditions)",
             $"w = {w.ToLatex()}, \\quad v_t = \\alpha^2 v_{{xx}}, \\quad v({xn}, 0) = {v0.ToLatex()}", "steady state");
-        var (cn, at, c0) = HalfRangeCoefficients(v0, xn, length, left.Kind, right.Kind);
+        var (cn, at, c0) = PolynomialSystems.IsZero(v0)
+            ? (C(Rational.Zero), _ => C(Rational.Zero), C(Rational.Zero))
+            : HalfRangeCoefficients(v0, xn, length, left.Kind, right.Kind);
         Expression Mode(Expression c, Expression k) =>
             c * Expression.Exp(-(alpha * alpha * k * k * t)) * EigenFunction(left.Kind, PolynomialSystems.Normal(k * x));
         var general = cn is null ? null : Mode(cn, EigenFrequency(left.Kind, right.Kind, FourierSeriesResult.N, length)).Tidy();
@@ -192,14 +237,29 @@ public static partial class BoundaryValueProblems
     /// </summary>
     public static SeparatedSolution WaveEquation(Expression f, Expression g, Expression x, Expression t, Expression c, Expression length,
         EndCondition left, EndCondition right, int terms = 5)
+        => Wave(f, g, x, t, c, length, left, right, C(Rational.Zero), terms);
+
+    /// <summary>
+    /// Wave equation with a time-independent source (a constant load such as gravity), $u_{tt} = c^2 u_{xx} + q(x)$, otherwise as
+    /// <see cref="WaveEquation(Expression, Expression, Expression, Expression, Expression, Expression, EndCondition, EndCondition, int)"/>.
+    /// With $Q'' = -q/c^2$ the difference $u - Q$ solves the problem without source and with the end values $A - Q(0)$,
+    /// $B - Q(L)$ (Dirichlet) or $A - Q'(0)$, $B - Q'(L)$ (Neumann).
+    /// </summary>
+    /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked).</param>
+    /// <exception cref="NotSupportedException">The source depends on $t$, or no second antiderivative of it is found.</exception>
+    public static SeparatedSolution WaveEquation(Expression f, Expression g, Expression x, Expression t, Expression c, Expression length,
+        EndCondition left, EndCondition right, Expression source, int terms = 5)
+        => Wave(f, g, x, t, c, length, left, right, source, terms);
+
+    private static SeparatedSolution Wave(Expression f, Expression g, Expression x, Expression t, Expression c, Expression length,
+        EndCondition left, EndCondition right, Expression source, int terms)
     {
         ArgumentNullException.ThrowIfNull(f);
         ArgumentNullException.ThrowIfNull(g);
         var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
         var a = ConstantValue(left, xn, tn, "left");
         var b = ConstantValue(right, xn, tn, "right");
-        var w = SteadyState(left, right, a, b, x, t, c, length, wave: true);
-        var f0 = PolynomialSystems.Normal(f - w.Substitute(tn, C(Rational.Zero)));
+        var (w, f0) = Shift(f, source, left, right, a, b, x, t, c, length, wave: true);
         Steps.AddFormula($"Split u = w + v ({Letter(left.Kind)}{Letter(right.Kind)} conditions)",
             $"w = {w.ToLatex()}, \\quad v({xn}, 0) = {f0.ToLatex()}, \\quad v_t({xn}, 0) = {g.ToLatex()}", "steady state");
         static bool Zero(Expression e) => e is ConstantExpression { Value.IsZero: true };
