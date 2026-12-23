@@ -61,7 +61,11 @@ internal sealed class TrigRationalNormalizer
     public static bool IsZero(Expression e)
     {
         var n = Normalize(e);
-        if (n is ConstantExpression c) return c.Value.IsZero;
+        if (n is ConstantExpression c)
+        {
+            return c.Value.IsZero;
+        }
+
         return SymbolicIdentity.IsZero(n);
     }
 
@@ -76,13 +80,25 @@ internal sealed class TrigRationalNormalizer
         {
             var n = new TrigRationalNormalizer();
             var f = n.ToForm(e);
-            if (!f.D.IsOne || f.N.Terms.Count != 1) return null;
+            if (!f.D.IsOne || f.N.Terms.Count != 1)
+            {
+                return null;
+            }
+
             var (m, c) = f.N.Terms.First();
-            if (c.IsNegative || ExactRoot(c, 2) is not { } rc) return null;
+            if (c.IsNegative || ExactRoot(c, 2) is not { } rc)
+            {
+                return null;
+            }
+
             var half = new (int, int)[m.F.Length];
             for (int i = 0; i < m.F.Length; i++)
             {
-                if (m.F[i].E % 2 != 0) return null;
+                if (m.F[i].E % 2 != 0)
+                {
+                    return null;
+                }
+
                 half[i] = (m.F[i].A, m.F[i].E / 2);
             }
             return n.ToExpression(new Form(Poly.Term(new Mono(half), rc), Poly.One));
@@ -103,7 +119,14 @@ internal sealed class TrigRationalNormalizer
 
         public int Exp(int atom)
         {
-            foreach (var (a, e) in F) if (a == atom) return e;
+            foreach (var (a, e) in F)
+            {
+                if (a == atom)
+                {
+                    return e;
+                }
+            }
+
             return 0;
         }
 
@@ -113,11 +136,18 @@ internal sealed class TrigRationalNormalizer
             bool done = false;
             foreach (var (a, e) in F)
             {
-                if (a == atom) { if (exp != 0) list.Add((a, exp)); done = true; }
-                else if (!done && a > atom) { if (exp != 0) list.Add((atom, exp)); list.Add((a, e)); done = true; }
-                else list.Add((a, e));
+                if (a == atom) { if (exp != 0) { list.Add((a, exp)); } done = true; }
+                else if (!done && a > atom) { if (exp != 0) { list.Add((atom, exp)); } list.Add((a, e)); done = true; }
+                else
+                {
+                    list.Add((a, e));
+                }
             }
-            if (!done && exp != 0) list.Add((atom, exp));
+            if (!done && exp != 0)
+            {
+                list.Add((atom, exp));
+            }
+
             return new Mono([.. list]);
         }
 
@@ -127,12 +157,22 @@ internal sealed class TrigRationalNormalizer
             int i = 0, j = 0;
             while (i < x.F.Length || j < y.F.Length)
             {
-                if (j >= y.F.Length || (i < x.F.Length && x.F[i].A < y.F[j].A)) list.Add(x.F[i++]);
-                else if (i >= x.F.Length || y.F[j].A < x.F[i].A) list.Add(y.F[j++]);
+                if (j >= y.F.Length || (i < x.F.Length && x.F[i].A < y.F[j].A))
+                {
+                    list.Add(x.F[i++]);
+                }
+                else if (i >= x.F.Length || y.F[j].A < x.F[i].A)
+                {
+                    list.Add(y.F[j++]);
+                }
                 else
                 {
                     var e = x.F[i].E + y.F[j].E;
-                    if (e != 0) list.Add((x.F[i].A, e));
+                    if (e != 0)
+                    {
+                        list.Add((x.F[i].A, e));
+                    }
+
                     i++; j++;
                 }
             }
@@ -152,7 +192,10 @@ internal sealed class TrigRationalNormalizer
                 if (ax == ay) { ex = x.F[i].E; ey = y.F[j].E; i++; j++; }
                 else if (ax < ay) { ex = x.F[i].E; ey = 0; i++; }
                 else { ex = 0; ey = y.F[j].E; j++; }
-                if (ex != ey) return ex.CompareTo(ey);
+                if (ex != ey)
+                {
+                    return ex.CompareTo(ey);
+                }
             }
             return 0;
         }
@@ -162,7 +205,11 @@ internal sealed class TrigRationalNormalizer
         public override int GetHashCode()
         {
             var h = new HashCode();
-            foreach (var t in F) h.Add(t);
+            foreach (var t in F)
+            {
+                h.Add(t);
+            }
+
             return h.ToHashCode();
         }
     }
@@ -183,42 +230,80 @@ internal sealed class TrigRationalNormalizer
         public bool IsConstant(out Rational c)
         {
             if (Terms.Count == 0) { c = Rational.Zero; return true; }
-            if (Terms.Count == 1 && Terms.TryGetValue(Mono.One, out c)) return true;
+            if (Terms.Count == 1 && Terms.TryGetValue(Mono.One, out c))
+            {
+                return true;
+            }
+
             c = Rational.Zero;
             return false;
         }
 
         public static void AddTo(Dictionary<Mono, Rational> d, Mono m, Rational c)
         {
-            if (c.IsZero) return;
+            if (c.IsZero)
+            {
+                return;
+            }
+
             if (d.TryGetValue(m, out var old))
             {
                 var s = old + c;
-                if (s.IsZero) d.Remove(m); else d[m] = s;
+                if (s.IsZero)
+                {
+                    d.Remove(m);
+                }
+                else
+                {
+                    d[m] = s;
+                }
             }
-            else d[m] = c;
+            else
+            {
+                d[m] = c;
+            }
         }
 
         public static Poly operator +(Poly x, Poly y)
         {
             var d = new Dictionary<Mono, Rational>(x.Terms);
-            foreach (var (m, c) in y.Terms) AddTo(d, m, c);
+            foreach (var (m, c) in y.Terms)
+            {
+                AddTo(d, m, c);
+            }
+
             return new(d);
         }
 
         public Poly Scale(Rational k)
         {
-            if (k.IsZero) return Zero;
+            if (k.IsZero)
+            {
+                return Zero;
+            }
+
             var d = new Dictionary<Mono, Rational>(Terms.Count);
-            foreach (var (m, c) in Terms) d[m] = c * k;
+            foreach (var (m, c) in Terms)
+            {
+                d[m] = c * k;
+            }
+
             return new(d);
         }
 
         public Poly MulTerm(Mono mono, Rational k)
         {
-            if (k.IsZero) return Zero;
+            if (k.IsZero)
+            {
+                return Zero;
+            }
+
             var d = new Dictionary<Mono, Rational>(Terms.Count);
-            foreach (var (m, c) in Terms) AddTo(d, m * mono, c * k);
+            foreach (var (m, c) in Terms)
+            {
+                AddTo(d, m * mono, c * k);
+            }
+
             return new(d);
         }
 
@@ -226,23 +311,45 @@ internal sealed class TrigRationalNormalizer
         {
             var d = new Dictionary<Mono, Rational>();
             foreach (var (m1, c1) in x.Terms)
+            {
                 foreach (var (m2, c2) in y.Terms)
+                {
                     AddTo(d, m1 * m2, c1 * c2);
+                }
+            }
+
             return new(d);
         }
 
         public (Mono M, Rational C) Leading()
         {
             var best = Terms.First();
-            foreach (var kv in Terms) if (Mono.Compare(kv.Key, best.Key) > 0) best = kv;
+            foreach (var kv in Terms)
+            {
+                if (Mono.Compare(kv.Key, best.Key) > 0)
+                {
+                    best = kv;
+                }
+            }
+
             return (best.Key, best.Value);
         }
 
         public bool SameAs(Poly other)
         {
-            if (Terms.Count != other.Terms.Count) return false;
+            if (Terms.Count != other.Terms.Count)
+            {
+                return false;
+            }
+
             foreach (var (m, c) in Terms)
-                if (!other.Terms.TryGetValue(m, out var c2) || c2 != c) return false;
+            {
+                if (!other.Terms.TryGetValue(m, out var c2) || c2 != c)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
     }
@@ -257,15 +364,31 @@ internal sealed class TrigRationalNormalizer
     {
         var result = new Dictionary<Mono, Rational>();
         var work = new Stack<(Mono, Rational)>();
-        foreach (var (m, c) in p.Terms) work.Push((m, c));
+        foreach (var (m, c) in p.Terms)
+        {
+            work.Push((m, c));
+        }
+
         int guard = 0;
         while (work.Count > 0)
         {
-            if (++guard > 200_000) throw new InvalidOperationException("Normal form does not terminate.");
+            if (++guard > 200_000)
+            {
+                throw new InvalidOperationException("Normal form does not terminate.");
+            }
+
             var (m, c) = work.Pop();
             if (TryRewrite(m, out var rewritten))
-                foreach (var (m2, c2) in rewritten.Terms) work.Push((m2, c * c2));
-            else Poly.AddTo(result, m, c);
+            {
+                foreach (var (m2, c2) in rewritten.Terms)
+                {
+                    work.Push((m2, c * c2));
+                }
+            }
+            else
+            {
+                Poly.AddTo(result, m, c);
+            }
         }
         return new Poly(result);
     }
@@ -309,8 +432,16 @@ internal sealed class TrigRationalNormalizer
     {
         n = Reduce(n);
         d = Reduce(d);
-        if (d.IsZero) throw new DivideByZeroException();
-        if (n.IsZero) return new Form(Poly.Zero, Poly.One);
+        if (d.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
+        if (n.IsZero)
+        {
+            return new Form(Poly.Zero, Poly.One);
+        }
+
         if (d.Terms.Count == 1)
         {
             var (m, c) = d.Terms.First();
@@ -319,18 +450,38 @@ internal sealed class TrigRationalNormalizer
         // Normalize the denominator: no negative exponents, minimal exponents zero, leading coefficient 1.
         var shift = new Dictionary<int, int>();
         foreach (var mono in d.Terms.Keys)
-            foreach (var (a, e) in mono.F) shift[a] = Math.Min(shift.GetValueOrDefault(a, int.MaxValue), e);
+        {
+            foreach (var (a, e) in mono.F)
+            {
+                shift[a] = Math.Min(shift.GetValueOrDefault(a, int.MaxValue), e);
+            }
+        }
+
         foreach (var a in shift.Keys.ToList())
         {
             int count = 0;
-            foreach (var mono in d.Terms.Keys) if (mono.Exp(a) != 0) count++;
-            if (count < d.Terms.Count) shift[a] = Math.Min(shift[a], 0);
+            foreach (var mono in d.Terms.Keys)
+            {
+                if (mono.Exp(a) != 0)
+                {
+                    count++;
+                }
+            }
+
+            if (count < d.Terms.Count)
+            {
+                shift[a] = Math.Min(shift[a], 0);
+            }
         }
         var sm = new Mono([.. shift.Where(kv => kv.Value != 0).OrderBy(kv => kv.Key).Select(kv => (kv.Key, -kv.Value))]);
         var lc = d.Leading().C.Reciprocal();
         d = Reduce(d.MulTerm(sm, lc));
         n = Reduce(n.MulTerm(sm, lc));
-        if (TryDivide(n, d, out var q)) return new Form(q, Poly.One);
+        if (TryDivide(n, d, out var q))
+        {
+            return new Form(q, Poly.One);
+        }
+
         return new Form(n, d);
     }
 
@@ -343,7 +494,11 @@ internal sealed class TrigRationalNormalizer
         for (int i = 0; i < limit; i++)
         {
             if (rem.IsZero) { quotient = new Poly(q); return true; }
-            if (rem.Terms.Count > limit) break;
+            if (rem.Terms.Count > limit)
+            {
+                break;
+            }
+
             var (lm, lcf) = rem.Leading();
             var tm = lm * dm.Pow(-1);
             var tc = lcf / dc;
@@ -361,15 +516,27 @@ internal sealed class TrigRationalNormalizer
 
     private Form Div(Form x, Form y)
     {
-        if (y.N.IsZero) throw new DivideByZeroException();
+        if (y.N.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
         return Make(x.N * y.D, x.D * y.N);
     }
 
     private Form Pow(Form x, int n)
     {
-        if (n < 0) return Pow(Div(Const(Rational.One), x), -n);
+        if (n < 0)
+        {
+            return Pow(Div(Const(Rational.One), x), -n);
+        }
+
         var r = Const(Rational.One);
-        for (int i = 0; i < n; i++) r = Mul(r, x);
+        for (int i = 0; i < n; i++)
+        {
+            r = Mul(r, x);
+        }
+
         return r;
     }
 
@@ -411,13 +578,21 @@ internal sealed class TrigRationalNormalizer
     private Form Opaque(Expression e)
     {
         var t = e.Tidy();
-        if (t is ConstantExpression c) return Const(c.Value);
+        if (t is ConstantExpression c)
+        {
+            return Const(c.Value);
+        }
+
         return FromAtom(PlainAtom(t, Kind.Function));
     }
 
     private int PlainAtom(Expression e, Kind kind)
     {
-        if (_plain.TryGetValue(e, out var id)) return id;
+        if (_plain.TryGetValue(e, out var id))
+        {
+            return id;
+        }
+
         id = _atoms.Count;
         _atoms.Add(new Atom { Kind = kind, Expression = e, SortKey = SortKeyOf(kind, e) });
         _plain[e] = id;
@@ -434,11 +609,22 @@ internal sealed class TrigRationalNormalizer
 
     private Form PowerOf(Form b, Rational k)
     {
-        if (k.Denominator.IsOne) return Pow(b, (int)k.Numerator);
+        if (k.Denominator.IsOne)
+        {
+            return Pow(b, (int)k.Numerator);
+        }
+
         int q = (int)k.Denominator, p = (int)k.Numerator;
-        if (b.N.IsZero) return k.IsNegative ? throw new DivideByZeroException() : Const(Rational.Zero);
+        if (b.N.IsZero)
+        {
+            return k.IsNegative ? throw new DivideByZeroException() : Const(Rational.Zero);
+        }
+
         if (b.D.IsOne && b.N.IsConstant(out var c) && !c.IsNegative && ExactRoot(c, q) is { } r)
+        {
             return Pow(Const(r), p);
+        }
+
         var baseExpr = ToExpression(b);
         var key = (baseExpr, q);
         if (!_roots.TryGetValue(key, out var id))
@@ -460,7 +646,11 @@ internal sealed class TrigRationalNormalizer
     private Form FunctionForm(FunctionExpression f)
     {
         var name = f.FunctionName.ToLowerInvariant();
-        if (name == "pi") return FromAtom(PlainAtom(Expression.Pi, Kind.Pi));
+        if (name == "pi")
+        {
+            return FromAtom(PlainAtom(Expression.Pi, Kind.Pi));
+        }
+
         switch (name)
         {
             case "sqrt": return PowerOf(ToForm(f.Argument), new Rational(1, 2));
@@ -476,13 +666,18 @@ internal sealed class TrigRationalNormalizer
 
     private Form SinCos(Form arg, bool sine)
     {
-        if (arg.N.IsZero) return Const(sine ? Rational.Zero : Rational.One);
+        if (arg.N.IsZero)
+        {
+            return Const(sine ? Rational.Zero : Rational.One);
+        }
         // Exact values at rational multiples of pi.
         if (arg.D.IsOne && arg.N.Terms.Count == 1)
         {
             var (m, c) = arg.N.Terms.First();
             if (m.F.Length == 1 && m.F[0].E == 1 && _atoms[m.F[0].A].Kind == Kind.Pi && SpecialValue(c, sine) is { } special)
+            {
                 return special;
+            }
         }
         // Odd/even symmetry: make the leading coefficient of the argument positive.
         bool flip = false;
@@ -508,13 +703,29 @@ internal sealed class TrigRationalNormalizer
     private Form? SpecialValue(Rational k, bool sine)
     {
         var twelve = k * 12;
-        if (!twelve.Denominator.IsOne) return null;
+        if (!twelve.Denominator.IsOne)
+        {
+            return null;
+        }
+
         var n = (int)(((twelve.Numerator % 24) + 24) % 24);   // angle in units of 15 degrees, [0, 24)
-        if (n % 2 != 0 && n % 3 != 0) return null;
-        if (!sine) n = ((6 - n) % 24 + 24) % 24;            // cos a = sin(pi/2 - a)
+        if (n % 2 != 0 && n % 3 != 0)
+        {
+            return null;
+        }
+
+        if (!sine)
+        {
+            n = ((6 - n) % 24 + 24) % 24;            // cos a = sin(pi/2 - a)
+        }
+
         int sign = 1;
         if (n >= 12) { n -= 12; sign = -1; }                // sin(a + pi) = -sin a
-        if (n > 6) n = 12 - n;                              // sin(pi - a) = sin a
+        if (n > 6)
+        {
+            n = 12 - n;                              // sin(pi - a) = sin a
+        }
+
         Form v = n switch
         {
             0 => Const(Rational.Zero),
@@ -529,7 +740,11 @@ internal sealed class TrigRationalNormalizer
 
     internal static Rational? ExactRoot(Rational c, int q)
     {
-        if (c.IsNegative) return null;
+        if (c.IsNegative)
+        {
+            return null;
+        }
+
         var rn = IntegerRoot(c.Numerator, q);
         var rd = IntegerRoot(c.Denominator, q);
         return rn is { } a && rd is { } b ? new Rational(a, b) : null;
@@ -544,7 +759,13 @@ internal sealed class TrigRationalNormalizer
         }
         var r = (BigInteger)Math.Round(Math.Pow((double)n, 1.0 / q));
         for (var t = BigInteger.Max(0, r - 1); t <= r + 1; t++)
-            if (BigInteger.Pow(t, q) == n) return t;
+        {
+            if (BigInteger.Pow(t, q) == n)
+            {
+                return t;
+            }
+        }
+
         return null;
     }
 
@@ -571,7 +792,11 @@ internal sealed class TrigRationalNormalizer
 
     private Expression PolyToExpression(Poly p)
     {
-        if (p.IsZero) return Expression.Constant(Rational.Zero);
+        if (p.IsZero)
+        {
+            return Expression.Constant(Rational.Zero);
+        }
+
         var terms = p.Terms
             .Select(kv => (Mono: kv.Key, C: kv.Value, Key: TermKey(kv.Key), Degree: kv.Key.F.Sum(t => Math.Max(t.E, 0))))
             .OrderByDescending(t => t.Degree).ThenBy(t => t.Key, StringComparer.Ordinal)
@@ -580,8 +805,14 @@ internal sealed class TrigRationalNormalizer
         foreach (var t in terms)
         {
             var magnitude = TermExpression(t.Mono, Rational.Abs(t.C));
-            if (sum is null) sum = t.C.IsNegative ? -magnitude : magnitude;
-            else sum = t.C.IsNegative ? sum - magnitude : sum + magnitude;
+            if (sum is null)
+            {
+                sum = t.C.IsNegative ? -magnitude : magnitude;
+            }
+            else
+            {
+                sum = t.C.IsNegative ? sum - magnitude : sum + magnitude;
+            }
         }
         return sum!;
     }
@@ -595,14 +826,28 @@ internal sealed class TrigRationalNormalizer
         Expression? num = null, den = null;
         foreach (var (a, e) in factors)
         {
-            if (e > 0) num = num is null ? AtomPower(a, e) : num * AtomPower(a, e);
-            else den = den is null ? AtomPower(a, -e) : den * AtomPower(a, -e);
+            if (e > 0)
+            {
+                num = num is null ? AtomPower(a, e) : num * AtomPower(a, e);
+            }
+            else
+            {
+                den = den is null ? AtomPower(a, -e) : den * AtomPower(a, -e);
+            }
         }
         var cn = new Rational(c.Numerator, 1);
         var cd = new Rational(c.Denominator, 1);
         Expression top = num is null ? Expression.Constant(cn) : cn.IsOne ? num : Expression.Constant(cn) * num;
-        if (den is null && cd.IsOne) return top;
-        if (den is null) return num is null ? Expression.Constant(c) : Expression.Constant(c) * num;
+        if (den is null && cd.IsOne)
+        {
+            return top;
+        }
+
+        if (den is null)
+        {
+            return num is null ? Expression.Constant(c) : Expression.Constant(c) * num;
+        }
+
         Expression bottom = cd.IsOne ? den : Expression.Constant(cd) * den;
         return top / bottom;
     }

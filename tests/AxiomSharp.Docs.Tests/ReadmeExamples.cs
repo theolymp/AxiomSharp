@@ -214,7 +214,11 @@ public class ReadmeExamples
                 names.Add(row.Groups[1].Value.Trim());
                 page ??= Regex.Match(row.Groups[2].Value, @"\.\./modules/([\w-]+\.md)").Groups[1].Value;
             }
-            if (names.Count == 0) continue;
+            if (names.Count == 0)
+            {
+                continue;
+            }
+
             total += names.Count;
             lines.Add($"**[{section.Groups[1].Value.Trim()}](https://theolymp.github.io/AxiomSharp/modules/{page!.Replace(".md", ".html")}):** {string.Join(", ", names)}.");
         }
@@ -234,12 +238,17 @@ public class ReadmeExamples
         // Start at this source file (the build output may live outside the checkout, e.g. with AxiomArtifacts in a worktree).
         var dir = new DirectoryInfo(Path.GetDirectoryName(sourceFile) ?? AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AxiomSharp.slnx")))
+        {
             dir = dir.Parent;
+        }
+
         if (dir is null)
         {
             dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AxiomSharp.slnx")))
+            {
                 dir = dir.Parent;
+            }
         }
         return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
     }

@@ -10,7 +10,11 @@ public sealed class QuantumCircuit
     /// <summary>Creates an empty circuit on <paramref name="numQubits"/> qubits.</summary>
     public QuantumCircuit(int numQubits)
     {
-        if (numQubits < 1) throw new ArgumentOutOfRangeException(nameof(numQubits));
+        if (numQubits < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(numQubits));
+        }
+
         NumQubits = numQubits;
     }
 
@@ -23,15 +27,27 @@ public sealed class QuantumCircuit
     /// <summary>Appends <paramref name="gate"/> acting on <paramref name="qubits"/>.</summary>
     public QuantumCircuit Add(QuantumGate gate, params int[] qubits)
     {
-        if (qubits.Length != gate.NumQubits) throw new ArgumentException($"Gate '{gate.Name}' needs {gate.NumQubits} qubit indices.");
-        if (qubits.Any(q => q < 0 || q >= NumQubits)) throw new ArgumentOutOfRangeException(nameof(qubits));
+        if (qubits.Length != gate.NumQubits)
+        {
+            throw new ArgumentException($"Gate '{gate.Name}' needs {gate.NumQubits} qubit indices.");
+        }
+
+        if (qubits.Any(q => q < 0 || q >= NumQubits))
+        {
+            throw new ArgumentOutOfRangeException(nameof(qubits));
+        }
+
         _ops.Add((gate, (int[])qubits.Clone()));
         return this;
     }
 
     private QuantumCircuit Each(QuantumGate gate, int[] qubits)
     {
-        foreach (var q in qubits) Add(gate, q);
+        foreach (var q in qubits)
+        {
+            Add(gate, q);
+        }
+
         return this;
     }
 
@@ -68,8 +84,16 @@ public sealed class QuantumCircuit
     /// <summary>Runs the circuit on <paramref name="state"/>.</summary>
     public QuantumState Run(QuantumState state)
     {
-        if (state.NumQubits != NumQubits) throw new ArgumentException("State size does not match the circuit.");
-        foreach (var (g, q) in _ops) state = state.Apply(g, q);
+        if (state.NumQubits != NumQubits)
+        {
+            throw new ArgumentException("State size does not match the circuit.");
+        }
+
+        foreach (var (g, q) in _ops)
+        {
+            state = state.Apply(g, q);
+        }
+
         return state;
     }
 
@@ -84,7 +108,10 @@ public sealed class QuantumCircuit
         for (var c = 0; c < d; c++)
         {
             var s = Run(QuantumState.Basis(NumQubits, c));
-            for (var r = 0; r < d; r++) m[r, c] = s[r];
+            for (var r = 0; r < d; r++)
+            {
+                m[r, c] = s[r];
+            }
         }
         return new QuantumGate($"circuit[{_ops.Count}]", m);
     }

@@ -52,21 +52,38 @@ internal static class ExactTests
     /// </summary>
     internal static bool IsZero(Expression e, EvaluationContext? context = null)
     {
-        if (e is ConstantExpression c) return c.Value.IsZero;
+        if (e is ConstantExpression c)
+        {
+            return c.Value.IsZero;
+        }
+
         context ??= EvaluationContext.Empty;
         var eps = new Rational(1, BigInteger.Pow(10, Math.Max(4, context.Digits / 2)));
         if (TryValue(e, context, out var v))
+        {
             return v.IsZero || (!IsRational(e, context) && Rational.Abs(v) < eps);
+        }
 
         var vars = e.GetVariables().Where(n => !context.ContainsKey(n)).ToList();
-        if (vars.Count == 0) return false;
+        if (vars.Count == 0)
+        {
+            return false;
+        }
+
         int vanished = 0;
         for (int k = 0; k < Samples.Length; k++)
         {
             var sample = context;
             for (int i = 0; i < vars.Count; i++)
+            {
                 sample = sample.With(vars[i], Samples[(k * 3 + i * 5) % Samples.Length]);
-            if (!TryValue(e, sample, out var sv)) continue;
+            }
+
+            if (!TryValue(e, sample, out var sv))
+            {
+                continue;
+            }
+
             if (sv.IsZero || (!IsRational(e, sample) && Rational.Abs(sv) < eps)) { vanished++; continue; }
             return false;
         }
@@ -76,8 +93,16 @@ internal static class ExactTests
     /// <summary>Exact sign of an expression that evaluates (−1, 0, 1); <c>null</c> if it cannot be evaluated.</summary>
     internal static int? Sign(Expression e, EvaluationContext? context = null)
     {
-        if (!TryValue(e, context, out var v)) return null;
-        if (IsZero(e, context)) return 0;
+        if (!TryValue(e, context, out var v))
+        {
+            return null;
+        }
+
+        if (IsZero(e, context))
+        {
+            return 0;
+        }
+
         return v.IsPositive ? 1 : -1;
     }
 

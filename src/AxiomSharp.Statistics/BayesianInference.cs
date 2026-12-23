@@ -42,13 +42,19 @@ public static class BayesianInference
         EvaluationContext? context = null)
     {
         if (confidenceLevel == default)
+        {
             confidenceLevel = new Rational(95, 100);
+        }
 
         if (successes < 0 || successes > trials)
+        {
             throw new ArgumentException("Successes must be between 0 and trials");
+        }
 
         if (priorAlpha <= Rational.Zero || priorBeta <= Rational.Zero)
+        {
             throw new ArgumentException("Prior parameters must be positive");
+        }
 
         // Posterior parameters
         var posteriorAlpha = priorAlpha + new Rational(successes);
@@ -96,14 +102,20 @@ public static class BayesianInference
         EvaluationContext? context = null)
     {
         if (confidenceLevel == default)
+        {
             confidenceLevel = new Rational(95, 100);
+        }
 
         var obsList = observations.ToList();
         if (obsList.Count == 0)
+        {
             throw new ArgumentException("Must have at least one observation");
+        }
 
         if (priorShape <= Rational.Zero || priorRate <= Rational.Zero)
+        {
             throw new ArgumentException("Prior parameters must be positive");
+        }
 
         var n = new Rational(obsList.Count);
         var sumX = new Rational(obsList.Sum());
@@ -153,14 +165,20 @@ public static class BayesianInference
         EvaluationContext? context = null)
     {
         if (confidenceLevel == default)
+        {
             confidenceLevel = new Rational(95, 100);
+        }
 
         var obsList = observations.ToList();
         if (obsList.Count == 0)
+        {
             throw new ArgumentException("Must have at least one observation");
+        }
 
         if (priorVariance <= Rational.Zero || knownVariance <= Rational.Zero)
+        {
             throw new ArgumentException("Variances must be positive");
+        }
 
         var n = new Rational(obsList.Count);
         var sampleMean = DescriptiveStatistics.Mean(obsList);
@@ -204,7 +222,9 @@ public static class BayesianInference
         Rational marginalLikelihood2)
     {
         if (marginalLikelihood2.IsZero)
+        {
             throw new ArgumentException("Marginal likelihood for model 2 cannot be zero");
+        }
 
         return marginalLikelihood1 / marginalLikelihood2;
     }
@@ -224,22 +244,30 @@ public static class BayesianInference
         var priorList = priorProbabilities.ToList();
 
         if (bfList.Count != priorList.Count)
+        {
             throw new ArgumentException("Bayes factors and prior probabilities must have same count");
+        }
 
         if (bfList.Count == 0)
+        {
             throw new ArgumentException("Must provide at least one model");
+        }
 
         // Check priors sum to 1
         var priorSum = priorList.Aggregate(Rational.Zero, (acc, p) => acc + p);
         if (Rational.Abs(priorSum - Rational.One) > new Rational(1, 1000))
+        {
             throw new ArgumentException("Prior probabilities must sum to 1");
+        }
 
         // Compute numerators
         var numerators = bfList.Zip(priorList, (bf, prior) => bf * prior).ToList();
         var denominator = numerators.Aggregate(Rational.Zero, (acc, num) => acc + num);
 
         if (denominator.IsZero)
+        {
             throw new ArgumentException("Sum of weighted Bayes factors cannot be zero");
+        }
 
         return numerators.Select(num => num / denominator).ToList();
     }

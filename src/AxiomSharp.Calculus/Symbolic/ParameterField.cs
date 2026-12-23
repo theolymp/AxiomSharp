@@ -37,9 +37,17 @@ internal abstract class ParameterField
     {
         public static Ratio Of(Poly n, Poly d)
         {
-            if (n.IsZero) return new(n, d.Ring.One);
+            if (n.IsZero)
+            {
+                return new(n, d.Ring.One);
+            }
+
             var g = MultivariatePolynomials.Gcd(n, d);
-            if (!g.IsConstant) (n, d) = (MultivariatePolynomials.DivideExact(n, g), MultivariatePolynomials.DivideExact(d, g));
+            if (!g.IsConstant)
+            {
+                (n, d) = (MultivariatePolynomials.DivideExact(n, g), MultivariatePolynomials.DivideExact(d, g));
+            }
+
             var c = d.LeadingCoefficient.Reciprocal();
             return new(n * c, d * c);
         }
@@ -55,20 +63,40 @@ internal abstract class ParameterField
     // everything that is not a rational operation is a ring variable of its own: k, pi, sqrt(2)
     protected void Collect(Expression e)
     {
-        if (e.DependsOn(_x)) throw new NotSupportedException("The coefficient is not constant.");
+        if (e.DependsOn(_x))
+        {
+            throw new NotSupportedException("The coefficient is not constant.");
+        }
+
         switch (e)
         {
             case ConstantExpression or VariableExpression { Name: Lambda }: return;
             case NegateExpression or AddExpression or SubtractExpression or MultiplyExpression or DivideExpression:
-                foreach (var c in e.GetChildren()) Collect(c);
+                foreach (var c in e.GetChildren())
+                {
+                    Collect(c);
+                }
+
                 return;
             case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } } } p: Collect(p.Base); return;
         }
-        if (_atoms.Any(t => Same(t.Original, e))) return;
-        if (e.DependsOn(Lambda)) throw new NotSupportedException("Not a rational function of the unknown.");
+        if (_atoms.Any(t => Same(t.Original, e)))
+        {
+            return;
+        }
+
+        if (e.DependsOn(Lambda))
+        {
+            throw new NotSupportedException("Not a rational function of the unknown.");
+        }
+
         string name = $"ode_p{_atoms.Count}";
         // a parameter without a declared domain is read as a real number
-        if (e is VariableExpression w && _symbols.TryGetValue(w.Name, out var declared)) e = declared;
+        if (e is VariableExpression w && _symbols.TryGetValue(w.Name, out var declared))
+        {
+            e = declared;
+        }
+
         var typed = e is VariableExpression v && !v.EffectiveDomain.IsReal ? new SymbolScope().Variable(v.Name, Domain.Reals)
             : e is PowerExpression { Base: var root } && root.GetVariables().Count > 0 && Assumptions.IsPositive(root) ? new SymbolScope().Variable(name, Domain.PositiveReals) : e;
         _atoms.Add((name, e, typed));
@@ -77,7 +105,11 @@ internal abstract class ParameterField
     protected Ratio Parse(Expression e)
     {
         Ratio Whole(Rational c) => new(_ring.Constant(c), _ring.One);
-        if (_atoms.FindIndex(t => Same(t.Original, e)) is >= 0 and var i) return new(_ring.Variable(_atoms[i].Name), _ring.One);
+        if (_atoms.FindIndex(t => Same(t.Original, e)) is >= 0 and var i)
+        {
+            return new(_ring.Variable(_atoms[i].Name), _ring.One);
+        }
+
         switch (e)
         {
             case ConstantExpression c: return Whole(c.Value);
@@ -98,7 +130,11 @@ internal abstract class ParameterField
     protected Expression Back(Poly p, bool typed = false)
     {
         var e = p.ToExpression();
-        foreach (var (name, original, real) in _atoms) e = e.Substitute(name, typed ? real : original);
+        foreach (var (name, original, real) in _atoms)
+        {
+            e = e.Substitute(name, typed ? real : original);
+        }
+
         return typed ? e : e.Tidy();                                 // keeps the symbols with their domains
     }
 
@@ -113,10 +149,17 @@ internal abstract class ParameterField
     // 1, -1, 0, or null if the parameters decide
     protected int? Sign(Poly p)
     {
-        if (p.IsConstant) return p.IsZero ? 0 : SignOf(p.LeadingCoefficient);
+        if (p.IsConstant)
+        {
+            return p.IsZero ? 0 : SignOf(p.LeadingCoefficient);
+        }
+
         var e = Back(p, typed: true);
         if (e.GetVariables().Count == 0)
+        {
             return SymbolicIdentity.IsZero(e) ? 0 : SignOf(e.Evaluate(40));
+        }
+
         return Assumptions.IsPositive(e) ? 1 : Assumptions.IsNegative(e) ? -1 : null;
     }
 
@@ -129,7 +172,11 @@ internal abstract class ParameterField
         foreach (var f in Factors(p))
         {
             var typed = Back(f.Factor, typed: true);
-            if (Sign(f.Factor) is not null || Assumptions.IsNonZero(typed)) continue;
+            if (Sign(f.Factor) is not null || Assumptions.IsNonZero(typed))
+            {
+                continue;
+            }
+
             Add(needs, f.Factor, RelationKind.NotEqual, reason);
         }
     }
@@ -137,7 +184,11 @@ internal abstract class ParameterField
     protected void Add(List<Requirement> needs, Poly p, RelationKind kind, string reason)
     {
         var condition = new Condition.Relation(Back(p), kind, Zero).Simplify();
-        if (condition is Condition.Constant { Value: true } || needs.Any(n => n.Condition.Equals(condition))) return;
+        if (condition is Condition.Constant { Value: true } || needs.Any(n => n.Condition.Equals(condition)))
+        {
+            return;
+        }
+
         needs.Add(new(condition, reason));
     }
 
@@ -147,17 +198,33 @@ internal abstract class ParameterField
     // resultant in lambda: 0 exactly where the factors have a common root; null if both have a degree above 1 and one above 2
     protected Poly? Resultant(Poly f, Poly g)
     {
-        if (f.DegreeIn(0) < g.DegreeIn(0)) (f, g) = (g, f);
+        if (f.DegreeIn(0) < g.DegreeIn(0))
+        {
+            (f, g) = (g, f);
+        }
+
         if (f.DegreeIn(0) is > 2 and var high)
         {
-            if (g.DegreeIn(0) != 1) return null;
+            if (g.DegreeIn(0) != 1)
+            {
+                return null;
+            }
+
             var (g1, g0) = (Coefficient(g, 1), Coefficient(g, 0));
             return Enumerable.Range(0, high + 1).Aggregate(_ring.Zero, (s, k) => s + Coefficient(f, k) * (-g0).Power(k) * g1.Power(high - k));
         }
         var (a, b, c) = (Coefficient(f, 2), Coefficient(f, 1), Coefficient(f, 0));
         var (d, e, h) = (Coefficient(g, 2), Coefficient(g, 1), Coefficient(g, 0));
-        if (a.IsZero) return b * h - e * c;
-        if (d.IsZero) return a * h * h - b * h * e + c * e * e;
+        if (a.IsZero)
+        {
+            return b * h - e * c;
+        }
+
+        if (d.IsZero)
+        {
+            return a * h * h - b * h * e + c * e * e;
+        }
+
         var u = a * h - d * c;
         return u * u - (a * e - d * b) * (b * h - e * c);
     }
@@ -176,21 +243,36 @@ internal abstract class ParameterField
         foreach (var f in parts.Factors)
         {
             square *= f.Factor.Power(f.Multiplicity / 2);
-            if (f.Multiplicity % 2 == 0) continue;
+            if (f.Multiplicity % 2 == 0)
+            {
+                continue;
+            }
+
             if (Sign(f.Factor) is { } known)
             {
                 if (known == 0) { sign = 0; break; }
                 sign *= known;
                 definite *= f.Factor;
             }
-            else open *= f.Factor;
+            else
+            {
+                open *= f.Factor;
+            }
         }
         // |D|^(1/2) / 2a for D of the given sign
         Expression Root(int s)
         {
-            if (b.IsZero && square.IsConstant) return Expression.Sqrt(Back(Ratio.Of(s > 0 ? -c : c, a))).Tidy();
+            if (b.IsZero && square.IsConstant)
+            {
+                return Expression.Sqrt(Back(Ratio.Of(s > 0 ? -c : c, a))).Tidy();
+            }
+
             var inner = definite * open * parts.Unit;
-            if (s < 0) inner = -inner;
+            if (s < 0)
+            {
+                inner = -inner;
+            }
+
             var number = Rational.Abs(inner.LeadingCoefficient);
             var factorOut = Expression.Sqrt(Expression.Constant(number)).Tidy();
             var rest = inner * number.Reciprocal();

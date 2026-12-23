@@ -22,15 +22,30 @@ internal static class RationalLinear
         for (int c = 0; c < n; c++)
         {
             int p = -1;
-            for (int i = c; i < n; i++) if (!m[i, c].IsZero) { p = i; break; }
-            if (p < 0) return Rational.Zero;
-            if (p != c) { for (int j = 0; j < n; j++) (m[c, j], m[p, j]) = (m[p, j], m[c, j]); det = -det; }
+            for (int i = c; i < n; i++)
+            {
+                if (!m[i, c].IsZero) { p = i; break; }
+            }
+
+            if (p < 0)
+            {
+                return Rational.Zero;
+            }
+
+            if (p != c) { for (int j = 0; j < n; j++) { (m[c, j], m[p, j]) = (m[p, j], m[c, j]); } det = -det; }
             det *= m[c, c];
             for (int i = c + 1; i < n; i++)
             {
-                if (m[i, c].IsZero) continue;
+                if (m[i, c].IsZero)
+                {
+                    continue;
+                }
+
                 var f = m[i, c] / m[c, c];
-                for (int j = c; j < n; j++) m[i, j] -= f * m[c, j];
+                for (int j = c; j < n; j++)
+                {
+                    m[i, j] -= f * m[c, j];
+                }
             }
         }
         return det;
@@ -45,10 +60,18 @@ internal static class RationalLinear
         var basis = new List<Rational[]>();
         for (int free = 0; free < cols; free++)
         {
-            if (pivots.Contains(free)) continue;
+            if (pivots.Contains(free))
+            {
+                continue;
+            }
+
             var v = Zeros(cols);
             v[free] = Rational.One;
-            for (int k = 0; k < pivots.Count; k++) v[pivots[k]] = -m[k, free];
+            for (int k = 0; k < pivots.Count; k++)
+            {
+                v[pivots[k]] = -m[k, free];
+            }
+
             basis.Add(v);
         }
         return basis;
@@ -61,13 +84,25 @@ internal static class RationalLinear
         var m = new Rational[rows, cols + 1];
         for (int i = 0; i < rows; i++)
         {
-            for (int j = 0; j < cols; j++) m[i, j] = a[i, j];
+            for (int j = 0; j < cols; j++)
+            {
+                m[i, j] = a[i, j];
+            }
+
             m[i, cols] = rhs[i];
         }
         var pivots = Rref(m);
-        if (pivots.Contains(cols)) return null;
+        if (pivots.Contains(cols))
+        {
+            return null;
+        }
+
         var x = Zeros(cols);
-        for (int k = 0; k < pivots.Count; k++) x[pivots[k]] = m[k, cols];
+        for (int k = 0; k < pivots.Count; k++)
+        {
+            x[pivots[k]] = m[k, cols];
+        }
+
         return x;
     }
 
@@ -81,7 +116,11 @@ internal static class RationalLinear
     internal static Rational Dot(Rational[] u, Rational[] v)
     {
         var s = Rational.Zero;
-        for (int i = 0; i < u.Length; i++) s += u[i] * v[i];
+        for (int i = 0; i < u.Length; i++)
+        {
+            s += u[i] * v[i];
+        }
+
         return s;
     }
 
@@ -90,7 +129,13 @@ internal static class RationalLinear
         int n = a.GetLength(0);
         var r = Zeros(n);
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < v.Length; j++) r[i] += a[i, j] * v[j];
+        {
+            for (int j = 0; j < v.Length; j++)
+            {
+                r[i] += a[i, j] * v[j];
+            }
+        }
+
         return r;
     }
 
@@ -106,9 +151,15 @@ internal static class RationalLinear
             foreach (var u in result)
             {
                 var f = Dot(v, u) / Dot(u, u);
-                for (int i = 0; i < v.Length; i++) v[i] -= f * u[i];
+                for (int i = 0; i < v.Length; i++)
+                {
+                    v[i] -= f * u[i];
+                }
             }
-            if (!IsZero(v)) result.Add(v);
+            if (!IsZero(v))
+            {
+                result.Add(v);
+            }
         }
         return result;
     }
@@ -116,7 +167,11 @@ internal static class RationalLinear
     /// <summary>Square root of a non-negative rational as an expression, folded to a constant for perfect squares.</summary>
     internal static Expression SqrtOf(Rational value)
     {
-        if (value.IsNegative) throw new ArgumentException("Square root of a negative number is not real.", nameof(value));
+        if (value.IsNegative)
+        {
+            throw new ArgumentException("Square root of a negative number is not real.", nameof(value));
+        }
+
         var r = RationalMath.Sqrt(value);
         return r * r == value ? Expression.Constant(r) : Expression.Sqrt(Expression.Constant(value));
     }
@@ -137,7 +192,10 @@ internal static class RationalLinear
     {
         var rows = new List<string>();
         for (int i = 0; i < m.GetLength(0); i++)
+        {
             rows.Add(string.Join(" & ", Enumerable.Range(0, m.GetLength(1)).Select(j => LatexFormatter.Format(m[i, j]))));
+        }
+
         return @"\begin{pmatrix}" + string.Join(@" \\ ", rows) + @"\end{pmatrix}";
     }
 }
@@ -210,7 +268,10 @@ internal sealed class QuadraticFormCore
         N = b.Length;
         int n = N;
         var rank = RationalLinear.Rank(a);
-        if (rank == 0) throw new ArgumentException($"The equation has no quadratic terms, so it is not a {what}.");
+        if (rank == 0)
+        {
+            throw new ArgumentException($"The equation has no quadratic terms, so it is not a {what}.");
+        }
 
         var cp = CharPoly(a);
         int pos = SignChanges(cp), neg = rank - pos;
@@ -236,7 +297,11 @@ internal sealed class QuadraticFormCore
         {
             Steps.AddFormula("Matrix of the quadratic form and extended matrix",
                 $@"A = {RationalLinear.MatrixLatex(A)},\quad \hat A = {RationalLinear.MatrixLatex(ext)}", "matrix form x^T A x + 2 b^T x + c");
-            if (Negated) Steps.Add("More negative than positive eigenvalues: multiply the equation by -1 (same point set)");
+            if (Negated)
+            {
+                Steps.Add("More negative than positive eigenvalues: multiply the equation by -1 (same point set)");
+            }
+
             Steps.AddFormula("Ranks and determinants (invariant under rotation and translation)",
                 $@"\operatorname{{rank}} A = {Rank},\ \operatorname{{rank}} \hat A = {ExtendedRank},\ \det A = {LatexFormatter.Format(Det)},\ \det \hat A = {LatexFormatter.Format(ExtendedDet)}",
                 "invariants");
@@ -251,7 +316,10 @@ internal sealed class QuadraticFormCore
         foreach (var k in kernel)
         {
             var f = RationalLinear.Dot(B, k) / RationalLinear.Dot(k, k);
-            for (int i = 0; i < n; i++) bKer[i] += f * k[i];
+            for (int i = 0; i < n; i++)
+            {
+                bKer[i] += f * k[i];
+            }
         }
         var bRange = B.Select((x, i) => x - bKer[i]).ToArray();
         var x0 = RationalLinear.Solve(A, bRange.Select(x => -x).ToArray())
@@ -259,7 +327,10 @@ internal sealed class QuadraticFormCore
         foreach (var k in kernel)
         {
             var f = RationalLinear.Dot(x0, k) / RationalLinear.Dot(k, k);
-            for (int i = 0; i < n; i++) x0[i] -= f * k[i];
+            for (int i = 0; i < n; i++)
+            {
+                x0[i] -= f * k[i];
+            }
         }
         KernelPart = bKer;
         KernelSquared = RationalLinear.Dot(bKer, bKer);
@@ -270,9 +341,11 @@ internal sealed class QuadraticFormCore
             Origin = x0;
             CenterConstant = k0;
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula(Rank == n ? "Centre: solve A x = -b" : "Centre (the point of the centre set closest to the origin): solve A x = -b",
                     $@"\mathbf x_0 = {RationalLinear.VectorLatex(x0)},\quad k = Q(\mathbf x_0) = c + \mathbf b^{{\mathsf T}}\mathbf x_0 = {LatexFormatter.Format(k0)}",
                     "completing the square");
+            }
         }
         else
         {
@@ -280,9 +353,11 @@ internal sealed class QuadraticFormCore
             Origin = x0.Select((x, i) => x + s * bKer[i]).ToArray();
             CenterConstant = Rational.Zero;
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("No centre (A x = -b inconsistent): vertex from the null-space part of b",
                     $@"\mathbf b_{{\ker}} = {RationalLinear.VectorLatex(bKer)},\ \lVert\mathbf b_{{\ker}}\rVert^2 = {LatexFormatter.Format(KernelSquared)},\ \mathbf x_V = {RationalLinear.VectorLatex(Origin)}",
                     "vertex");
+            }
         }
     }
 
@@ -292,7 +367,11 @@ internal sealed class QuadraticFormCore
         var m = new Rational[n + 1, n + 1];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) m[i, j] = a[i, j];
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = a[i, j];
+            }
+
             m[i, n] = b[i];
             m[n, i] = b[i];
         }
@@ -304,7 +383,13 @@ internal sealed class QuadraticFormCore
     {
         var m = RationalLinear.Copy(a);
         for (int i = 0; i < m.GetLength(0); i++)
-            for (int j = 0; j < m.GetLength(1); j++) m[i, j] *= f;
+        {
+            for (int j = 0; j < m.GetLength(1); j++)
+            {
+                m[i, j] *= f;
+            }
+        }
+
         return m;
     }
 
@@ -322,7 +407,13 @@ internal sealed class QuadraticFormCore
             {
                 var m = new Rational[k, k];
                 for (int i = 0; i < k; i++)
-                    for (int j = 0; j < k; j++) m[i, j] = a[idx[i], idx[j]];
+                {
+                    for (int j = 0; j < k; j++)
+                    {
+                        m[i, j] = a[idx[i], idx[j]];
+                    }
+                }
+
                 e += RationalLinear.Det(m);
             }
             c[n - k] = (k % 2 == 0 ? e : -e);
@@ -341,8 +432,12 @@ internal sealed class QuadraticFormCore
     private static IEnumerable<int[]> Subsets(int n, int k)
     {
         for (int mask = 0; mask < 1 << n; mask++)
+        {
             if (System.Numerics.BitOperations.PopCount((uint)mask) == k)
+            {
                 yield return Enumerable.Range(0, n).Where(i => (mask & (1 << i)) != 0).ToArray();
+            }
+        }
     }
 
     /// <summary>Number of sign changes of the non-zero coefficients.</summary>
@@ -351,9 +446,17 @@ internal sealed class QuadraticFormCore
         int changes = 0, last = 0;
         for (int i = c.Length - 1; i >= 0; i--)
         {
-            if (c[i].IsZero) continue;
+            if (c[i].IsZero)
+            {
+                continue;
+            }
+
             int s = c[i].IsPositive ? 1 : -1;
-            if (last != 0 && s != last) changes++;
+            if (last != 0 && s != last)
+            {
+                changes++;
+            }
+
             last = s;
         }
         return changes;
@@ -364,7 +467,11 @@ internal sealed class QuadraticFormCore
         var parts = new List<string>();
         for (int i = c.Length - 1; i >= 0; i--)
         {
-            if (c[i].IsZero) continue;
+            if (c[i].IsZero)
+            {
+                continue;
+            }
+
             var abs = Rational.Abs(c[i]);
             var term = i == 0 ? LatexFormatter.Format(abs)
                 : (abs.IsOne ? "" : LatexFormatter.Format(abs)) + (i == 1 ? @"\lambda" : $@"\lambda^{{{i}}}");
@@ -377,8 +484,16 @@ internal sealed class QuadraticFormCore
     internal bool IsScalarMatrix()
     {
         for (int i = 0; i < N; i++)
+        {
             for (int j = 0; j < N; j++)
-                if (i != j ? !A[i, j].IsZero : A[i, i] != A[0, 0]) return false;
+            {
+                if (i != j ? !A[i, j].IsZero : A[i, i] != A[0, 0])
+                {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 
@@ -392,10 +507,18 @@ internal sealed class QuadraticFormCore
         int n = N;
         var m = new Expression[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) m[i, j] = Expression.Constant(A[i, j]);
+        {
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = Expression.Constant(A[i, j]);
+            }
+        }
+
         LA.EigenSystem eig;
         using (Steps.Section("Eigenvalues and eigenvectors of A"))
+        {
             eig = LA.Spectral.Eigen(new LA.Matrix(m), context);
+        }
 
         // exact rational eigenvalues: orthogonal basis per eigenspace (null space of A - λI); the zero eigenspace starts with b_ker.
         // Irrational eigenvalues are simple (their conjugates are eigenvalues too) and are kept exactly in K = Q(sqrt d) or Q(θ).
@@ -407,15 +530,29 @@ internal sealed class QuadraticFormCore
             {
                 var lambda = z.A;
                 var shifted = RationalLinear.Copy(A);
-                for (int i = 0; i < n; i++) shifted[i, i] -= lambda;
+                for (int i = 0; i < n; i++)
+                {
+                    shifted[i, i] -= lambda;
+                }
+
                 var basis = RationalLinear.NullSpace(shifted);
-                if (lambda.IsZero && !HasCenter) basis.Insert(0, KernelPart.Select(x => -x).ToArray());
+                if (lambda.IsZero && !HasCenter)
+                {
+                    basis.Insert(0, KernelPart.Select(x => -x).ToArray());
+                }
+
                 foreach (var v in RationalLinear.Orthogonalize(basis))
+                {
                     axes.Add(PrincipalAxis.OfRational(lambda, v));
+                }
             }
             else if (e.Exact is { IsReal: true } q && e.ExactEigenvectors.Length == 1)
             {
-                if (!quadratic.TryGetValue(q.D, out var field)) quadratic[q.D] = field = FieldEmbedding.Quadratic(q.D);
+                if (!quadratic.TryGetValue(q.D, out var field))
+                {
+                    quadratic[q.D] = field = FieldEmbedding.Quadratic(q.D);
+                }
+
                 var v = e.ExactEigenvectors[0].Select(field.Of).ToArray();
                 axes.Add(new PrincipalAxis(q.ToExpression(), field.Approximate(field.Of(q)), true, [.. v.Select(x => field.Approximate(x))])
                 { Embedding = field, Lambda = field.Of(q), Vector = v });
@@ -431,8 +568,10 @@ internal sealed class QuadraticFormCore
             {
                 // fallback (not reached for symmetric 2×2 and 3×3 matrices): approximate eigenvalue and direction
                 for (int j = 0; j < e.AlgebraicMultiplicity; j++)
+                {
                     axes.Add(new PrincipalAxis(e.Value, e.Approximation.Re, false,
                         [.. Enumerable.Range(0, n).Select(i => e.Eigenvectors[Math.Min(j, e.Eigenvectors.Length - 1)][i].Evaluate(context))]));
+                }
             }
         }
 
@@ -462,9 +601,12 @@ internal sealed class QuadraticFormCore
         }
 
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Principal axes (orthogonal eigenvectors, right-handed order)",
                 string.Join(@",\; ", ordered.Select((a, i) => $@"\lambda_{{{i + 1}}} = {a.Eigenvalue.ToLatex()}:\ \mathbf v_{{{i + 1}}} = \left({string.Join(", ", a.VectorExpressions().Select(x => x.ToLatex()))}\right)")),
                 "spectral theorem", approximate: ordered.Any(a => !a.IsExact));
+        }
+
         return ordered;
     }
 
@@ -473,7 +615,13 @@ internal sealed class QuadraticFormCore
         int n = axes.Count;
         var m = new Rational[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) m[i, j] = axes[j].Direction[i];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = axes[j].Direction[i];
+            }
+        }
+
         return RationalLinear.Det(m);
     }
 
@@ -492,7 +640,10 @@ internal sealed class QuadraticFormCore
         var sq = RationalLinear.Dot(v, v);
         var r = RationalMath.Sqrt(sq, context.Digits);
         if (r * r == sq || !axis.IsExact)
+        {
             return [.. v.Select(x => (Expression)Expression.Constant(x / r))];
+        }
+
         var root = Expression.Sqrt(Expression.Constant(sq));
         return [.. v.Select(x => x.IsZero ? Expression.Constant(Rational.Zero) : (Expression.Constant(x) / root).Simplify())];
     }

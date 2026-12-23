@@ -69,8 +69,14 @@ public static class SpecialFunctions
     public static Rational LnGamma(Rational x, int digits = RationalMath.DefaultDigits)
     {
         if (x <= Rational.Zero)
+        {
             throw new ArgumentOutOfRangeException(nameof(x), "LnGamma requires a positive argument.");
-        if (x.IsInteger && x <= new Rational(2)) return Rational.Zero;
+        }
+
+        if (x.IsInteger && x <= new Rational(2))
+        {
+            return Rational.Zero;
+        }
 
         int d = digits + 8;
         // Shift: ln G(x) = ln G(x+m) - ln(x (x+1) ... (x+m-1)), so that z = x+m is large.
@@ -94,12 +100,20 @@ public static class SpecialFunctions
         for (int k = 1; k < 400; k++)
         {
             var term = R(Bernoulli2k(k) * power / new Rational(2 * k * (2 * k - 1)), d + 4);
-            if (Rational.Abs(term) < eps) break;
+            if (Rational.Abs(term) < eps)
+            {
+                break;
+            }
+
             sum += term;
             power = R(power * zInv2, d + 4);
         }
 
-        if (!product.IsOne) sum -= RationalMath.Ln(product, d);
+        if (!product.IsOne)
+        {
+            sum -= RationalMath.Ln(product, d);
+        }
+
         return R(sum, digits);
     }
 
@@ -110,12 +124,18 @@ public static class SpecialFunctions
     public static Rational Gamma(Rational x, int digits = RationalMath.DefaultDigits)
     {
         if (x <= Rational.Zero)
+        {
             throw new ArgumentOutOfRangeException(nameof(x), "Gamma requires a positive argument.");
+        }
 
         if (x.IsInteger && x < new Rational(400))
         {
             BigInteger f = 1;
-            for (int i = 2; i < (int)x.Numerator; i++) f *= i;
+            for (int i = 2; i < (int)x.Numerator; i++)
+            {
+                f *= i;
+            }
+
             return new Rational(f);
         }
 
@@ -124,7 +144,11 @@ public static class SpecialFunctions
             // Gamma(1/2) = sqrt(pi); Gamma(n + 1/2) = prod_{j=1}^{n} (j - 1/2) * sqrt(pi)
             int n = (int)(x.Numerator / 2);                 // x = n + 1/2
             var factor = Rational.One;
-            for (int j = 1; j <= n; j++) factor *= new Rational(2 * j - 1, 2);
+            for (int j = 1; j <= n; j++)
+            {
+                factor *= new Rational(2 * j - 1, 2);
+            }
+
             return R(factor * RationalMath.Sqrt(RationalMath.Pi(digits + 6), digits + 6), digits);
         }
 
@@ -135,13 +159,21 @@ public static class SpecialFunctions
 
     private static double LnGammaDouble(double x)
     {
-        if (x < 0.5) return Math.Log(Math.PI / Math.Sin(Math.PI * x)) - LnGammaDouble(1 - x);
+        if (x < 0.5)
+        {
+            return Math.Log(Math.PI / Math.Sin(Math.PI * x)) - LnGammaDouble(1 - x);
+        }
+
         x -= 1;
         double a = 0.99999999999980993;
         double[] c = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
             12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
         double t = x + 7.5;
-        for (int i = 0; i < c.Length; i++) a += c[i] / (x + i + 1);
+        for (int i = 0; i < c.Length; i++)
+        {
+            a += c[i] / (x + i + 1);
+        }
+
         return 0.5 * Math.Log(2 * Math.PI) + (x + 0.5) * Math.Log(t) - t + Math.Log(a);
     }
 
@@ -149,7 +181,10 @@ public static class SpecialFunctions
     public static Rational Beta(Rational a, Rational b, int digits = RationalMath.DefaultDigits)
     {
         if (a <= Rational.Zero || b <= Rational.Zero)
+        {
             throw new ArgumentOutOfRangeException(nameof(a), "Beta requires positive arguments.");
+        }
+
         int d = digits + 6;
         // When all three Gamma values are exact multiples of sqrt(pi), the pi factors cancel or combine exactly;
         // the generic product is accurate enough and simple.
@@ -165,9 +200,21 @@ public static class SpecialFunctions
     /// </summary>
     public static Rational RegularizedGammaP(Rational a, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (a <= Rational.Zero) throw new ArgumentOutOfRangeException(nameof(a));
-        if (x <= Rational.Zero) return Rational.Zero;
-        if (x < a + Rational.One) return R(GammaSeries(a, x, digits), digits);
+        if (a <= Rational.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(a));
+        }
+
+        if (x <= Rational.Zero)
+        {
+            return Rational.Zero;
+        }
+
+        if (x < a + Rational.One)
+        {
+            return R(GammaSeries(a, x, digits), digits);
+        }
+
         return R(Rational.One - GammaContinuedFraction(a, x, digits), digits);
     }
 
@@ -176,9 +223,21 @@ public static class SpecialFunctions
     /// </summary>
     public static Rational RegularizedGammaQ(Rational a, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (a <= Rational.Zero) throw new ArgumentOutOfRangeException(nameof(a));
-        if (x <= Rational.Zero) return Rational.One;
-        if (x < a + Rational.One) return R(Rational.One - GammaSeries(a, x, digits), digits);
+        if (a <= Rational.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(a));
+        }
+
+        if (x <= Rational.Zero)
+        {
+            return Rational.One;
+        }
+
+        if (x < a + Rational.One)
+        {
+            return R(Rational.One - GammaSeries(a, x, digits), digits);
+        }
+
         return R(GammaContinuedFraction(a, x, digits), digits);
     }
 
@@ -200,7 +259,10 @@ public static class SpecialFunctions
         {
             term = R(term * x / (a + new Rational(n)), d);
             sum += term;
-            if (term < eps * sum) break;
+            if (term < eps * sum)
+            {
+                break;
+            }
         }
         return R(sum * GammaPrefactor(a, x, d), d);
     }
@@ -220,13 +282,24 @@ public static class SpecialFunctions
             var an = -new Rational(i) * (new Rational(i) - a);
             b += new Rational(2);
             dd = R(an * dd + b, d + 4);
-            if (dd.IsZero) dd = tiny;
+            if (dd.IsZero)
+            {
+                dd = tiny;
+            }
+
             c = R(b + an / c, d + 4);
-            if (c.IsZero) c = tiny;
+            if (c.IsZero)
+            {
+                c = tiny;
+            }
+
             dd = R(Rational.One / dd, d + 4);
             var delta = R(dd * c, d + 4);
             h = R(h * delta, d + 4);
-            if (Rational.Abs(delta - Rational.One) < eps) break;
+            if (Rational.Abs(delta - Rational.One) < eps)
+            {
+                break;
+            }
         }
         return R(h * GammaPrefactor(a, x, d), d);
     }
@@ -236,7 +309,11 @@ public static class SpecialFunctions
     /// </summary>
     public static Rational Erf(Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (x.IsZero) return Rational.Zero;
+        if (x.IsZero)
+        {
+            return Rational.Zero;
+        }
+
         var p = RegularizedGammaP(Rational.Half, x * x, digits);
         return x.IsNegative ? -p : p;
     }
@@ -244,7 +321,11 @@ public static class SpecialFunctions
     /// <summary>Complementary error function $\operatorname{erfc}(x)=1-\operatorname{erf}(x)$ (accurate in the tails).</summary>
     public static Rational Erfc(Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (x.IsZero) return Rational.One;
+        if (x.IsZero)
+        {
+            return Rational.One;
+        }
+
         return x.IsNegative
             ? R(Rational.One + RegularizedGammaP(Rational.Half, x * x, digits), digits)
             : RegularizedGammaQ(Rational.Half, x * x, digits);
@@ -260,11 +341,29 @@ public static class SpecialFunctions
     public static Rational RegularizedBeta(Rational x, Rational a, Rational b, int digits = RationalMath.DefaultDigits)
     {
         if (a <= Rational.Zero || b <= Rational.Zero)
+        {
             throw new ArgumentOutOfRangeException(nameof(a), "Shape parameters must be positive.");
-        if (x <= Rational.Zero) return Rational.Zero;
-        if (x >= Rational.One) return Rational.One;
-        if (a.IsOne && b.IsOne) return x;
-        if (a.IsOne) return R(Rational.One - RationalMath.Pow(Rational.One - x, b, digits + 4), digits);
+        }
+
+        if (x <= Rational.Zero)
+        {
+            return Rational.Zero;
+        }
+
+        if (x >= Rational.One)
+        {
+            return Rational.One;
+        }
+
+        if (a.IsOne && b.IsOne)
+        {
+            return x;
+        }
+
+        if (a.IsOne)
+        {
+            return R(Rational.One - RationalMath.Pow(Rational.One - x, b, digits + 4), digits);
+        }
 
         int d = digits + 8;
         var q = Rational.One - x;
@@ -274,7 +373,10 @@ public static class SpecialFunctions
         var front = R(RationalMath.Exp(logFront, d + extra), d + 4);
 
         if (x < (a + Rational.One) / (a + b + new Rational(2)))
+        {
             return R(front * BetaContinuedFraction(x, a, b, d) / a, digits);
+        }
+
         return R(Rational.One - front * BetaContinuedFraction(q, b, a, d) / b, digits);
     }
 
@@ -287,7 +389,11 @@ public static class SpecialFunctions
         var qam = a - Rational.One;
         var c = Rational.One;
         var dd = Rational.One - qab * x / qap;
-        if (Rational.Abs(dd) < tiny) dd = tiny;
+        if (Rational.Abs(dd) < tiny)
+        {
+            dd = tiny;
+        }
+
         dd = Rational.One / dd;
         var h = dd;
         for (int m = 1; m < MaxIterations; m++)
@@ -296,21 +402,40 @@ public static class SpecialFunctions
             var m2 = new Rational(2 * m);
             var aa = mm * (b - mm) * x / ((qam + m2) * (a + m2));
             dd = R(Rational.One + aa * dd, d + 4);
-            if (Rational.Abs(dd) < tiny) dd = tiny;
+            if (Rational.Abs(dd) < tiny)
+            {
+                dd = tiny;
+            }
+
             c = R(Rational.One + aa / c, d + 4);
-            if (Rational.Abs(c) < tiny) c = tiny;
+            if (Rational.Abs(c) < tiny)
+            {
+                c = tiny;
+            }
+
             dd = R(Rational.One / dd, d + 4);
             h = R(h * dd * c, d + 4);
 
             aa = -(a + mm) * (qab + mm) * x / ((a + m2) * (qap + m2));
             dd = R(Rational.One + aa * dd, d + 4);
-            if (Rational.Abs(dd) < tiny) dd = tiny;
+            if (Rational.Abs(dd) < tiny)
+            {
+                dd = tiny;
+            }
+
             c = R(Rational.One + aa / c, d + 4);
-            if (Rational.Abs(c) < tiny) c = tiny;
+            if (Rational.Abs(c) < tiny)
+            {
+                c = tiny;
+            }
+
             dd = R(Rational.One / dd, d + 4);
             var delta = R(dd * c, d + 4);
             h = R(h * delta, d + 4);
-            if (Rational.Abs(delta - Rational.One) < eps) break;
+            if (Rational.Abs(delta - Rational.One) < eps)
+            {
+                break;
+            }
         }
         return h;
     }

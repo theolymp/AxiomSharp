@@ -55,7 +55,9 @@ public static class IntegralTable
         public static Expression PowerRule(string variable, Rational exponent)
         {
             if (exponent.Equals(new Rational(-1)))
+            {
                 throw new ArgumentException("Use logarithmic integral for x^(-1)");
+            }
 
             var x = Expression.Variable(variable);
             var n = Expression.Constant(exponent);
@@ -135,7 +137,9 @@ public static class IntegralTable
         public static Expression GeneralExp(string variable, Rational baseValue)
         {
             if (baseValue <= Rational.Zero || baseValue.Equals(Rational.One))
+            {
                 throw new ArgumentException("Base must be positive and not equal to 1");
+            }
 
             var x = Expression.Variable(variable);
             var a = Expression.Constant(baseValue);
@@ -401,7 +405,11 @@ public static class IntegrationMethods
     /// </summary>
     public static Expression SubstitutionIntegration(Expression f, Expression g, string variable, string newVariable = "u")
     {
-        if (Antiderivatives.TryIntegrate(f, newVariable) is { } antiderivative) return antiderivative.Substitute(newVariable, g).Tidy();
+        if (Antiderivatives.TryIntegrate(f, newVariable) is { } antiderivative)
+        {
+            return antiderivative.Substitute(newVariable, g).Tidy();
+        }
+
         return Expression.Integral((f.Substitute(newVariable, g) * g.Differentiate(variable)).Tidy(), variable);
     }
 }

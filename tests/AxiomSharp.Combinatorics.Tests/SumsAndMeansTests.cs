@@ -43,7 +43,11 @@ public class SumsAndMeansTests
         for (int n = 0; n <= 12; n++)
         {
             BigInteger direct = 0;
-            for (int k = 1; k <= n; k++) direct += BigInteger.Pow(k, p);
+            for (int k = 1; k <= n; k++)
+            {
+                direct += BigInteger.Pow(k, p);
+            }
+
             Assert.Equal(new Rational(direct), FiniteSums.PowerSum(p, n));
         }
     }
@@ -97,7 +101,10 @@ public class SumsAndMeansTests
             Assert.True(c.IsOrdered);
             Assert.True(c.Harmonic <= c.Geometric && c.Geometric <= c.Arithmetic && c.Arithmetic <= c.Quadratic);
             Assert.Equal(x.All(v => v == x[0]), c.AllEqual);
-            if (!c.AllEqual) Assert.True(c.Harmonic < c.Arithmetic);
+            if (!c.AllEqual)
+            {
+                Assert.True(c.Harmonic < c.Arithmetic);
+            }
         }
         var eq = Means.Chain(R(3, 3, 3));
         Assert.True(eq.AllEqual);

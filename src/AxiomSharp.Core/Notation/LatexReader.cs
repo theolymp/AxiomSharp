@@ -47,9 +47,15 @@ public sealed class LatexReader
                 r._unknown.Clear();
                 return (r.ParseEnvironment("aligned"), r._unknown);
             }
-            if (stop == Stop.Right) r._i += "\\right".Length;       // unmatched \right: skip it
+            if (stop == Stop.Right)
+            {
+                r._i += "\\right".Length;       // unmatched \right: skip it
+            }
             else if (stop == Stop.End) { r._i += "\\end".Length; r.ReadBraced(); }
-            else if (stop != Stop.Brace) break;                      // stray } is skipped as well
+            else if (stop != Stop.Brace)
+            {
+                break;                      // stray } is skipped as well
+            }
         }
         return (parts.Count == 1 ? parts[0] : MathNode.Row(parts), r._unknown);
     }
@@ -61,7 +67,10 @@ public sealed class LatexReader
 
     private void SkipSpaces()
     {
-        while (!AtEnd && char.IsWhiteSpace(Peek)) _i++;
+        while (!AtEnd && char.IsWhiteSpace(Peek))
+        {
+            _i++;
+        }
     }
 
     private MathNode ParseRow(Func<LatexReader, bool> stopAt, out Stop stop)
@@ -71,7 +80,11 @@ public sealed class LatexReader
         while (true)
         {
             SkipSpaces();
-            if (AtEnd) break;
+            if (AtEnd)
+            {
+                break;
+            }
+
             if (stopAt(this)) { stop = Stop.Bracket; break; }
             char c = Peek;
             if (c == '}') { _i++; stop = Stop.Brace; break; }
@@ -84,7 +97,11 @@ public sealed class LatexReader
                 _i++;
                 var arg = ParseArgument();
                 var last = items.Count > 0 ? items[^1] : MathNode.Empty;
-                if (items.Count > 0) items.RemoveAt(items.Count - 1);
+                if (items.Count > 0)
+                {
+                    items.RemoveAt(items.Count - 1);
+                }
+
                 items.Add(last is MathScripts s && (c == '^' ? s.Superscript is null : s.Subscript is null)
                     ? (c == '^' ? s with { Superscript = arg } : s with { Subscript = arg })
                     : c == '^' ? new MathScripts(last, null, arg) : new MathScripts(last, arg, null));
@@ -93,7 +110,10 @@ public sealed class LatexReader
             bool prefix = items.Count == 0 || items[^1] is MathOperator { Form: not OperatorForm.Postfix } or MathSpace;
             if (TryParseGroup(prefix) is { } group) { items.Add(group); continue; }
             var atom = ParseAtom(prefix);
-            if (atom is not null) items.Add(atom);
+            if (atom is not null)
+            {
+                items.Add(atom);
+            }
         }
         return items.Count == 1 ? items[0] : new MathRow([.. items]);
     }
@@ -114,8 +134,16 @@ public sealed class LatexReader
     {
         foreach (var (open, close, text, closeText) in Pairs)
         {
-            if (!At(open)) continue;
-            if (open == close && !prefixPosition) return null;        // a closing | of an outer group
+            if (!At(open))
+            {
+                continue;
+            }
+
+            if (open == close && !prefixPosition)
+            {
+                return null;        // a closing | of an outer group
+            }
+
             int save = _i, mark = _unknown.Count;
             _i += open.Length;
             var body = ParseRow(r => r.At(close), out var stop);
@@ -133,7 +161,11 @@ public sealed class LatexReader
 
     private bool StartsWithCommand(string name)
     {
-        if (!_s.AsSpan(_i).StartsWith("\\" + name, StringComparison.Ordinal)) return false;
+        if (!_s.AsSpan(_i).StartsWith("\\" + name, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         int j = _i + 1 + name.Length;
         return j >= _s.Length || !char.IsAsciiLetter(_s[j]);
     }
@@ -144,7 +176,10 @@ public sealed class LatexReader
         if (!AtEnd && Peek == '[')
         {
             int close = _s.IndexOf(']', _i);
-            if (close > 0) _i = close + 1;
+            if (close > 0)
+            {
+                _i = close + 1;
+            }
         }
     }
 
@@ -152,9 +187,17 @@ public sealed class LatexReader
     private MathNode ParseArgument()
     {
         SkipSpaces();
-        if (AtEnd) return MathNode.Empty;
+        if (AtEnd)
+        {
+            return MathNode.Empty;
+        }
+
         if (Peek == '{') { _i++; return ParseRow(static _ => false, out _); }
-        if (Peek == '\\') return ParseAtom(true) ?? MathNode.Empty;
+        if (Peek == '\\')
+        {
+            return ParseAtom(true) ?? MathNode.Empty;
+        }
+
         char c = Peek;
         _i++;
         return char.IsAsciiDigit(c) ? new MathNumber(c.ToString()) : Simple(c, true);
@@ -163,13 +206,23 @@ public sealed class LatexReader
     private string ReadBraced()
     {
         SkipSpaces();
-        if (AtEnd || Peek != '{') return ReadControlOrChar();
+        if (AtEnd || Peek != '{')
+        {
+            return ReadControlOrChar();
+        }
+
         int depth = 0, start = _i + 1;
         for (; _i < _s.Length; _i++)
         {
             if (_s[_i] == '\\') { _i++; continue; }
-            if (_s[_i] == '{') depth++;
-            else if (_s[_i] == '}' && --depth == 0) break;
+            if (_s[_i] == '{')
+            {
+                depth++;
+            }
+            else if (_s[_i] == '}' && --depth == 0)
+            {
+                break;
+            }
         }
         string inner = _s[start..Math.Min(_i, _s.Length)];
         _i++;
@@ -178,9 +231,20 @@ public sealed class LatexReader
 
     private string ReadControlOrChar()
     {
-        if (AtEnd) return "";
+        if (AtEnd)
+        {
+            return "";
+        }
+
         int start = _i++;
-        if (_s[start] == '\\') while (!AtEnd && char.IsAsciiLetter(Peek)) _i++;
+        if (_s[start] == '\\')
+        {
+            while (!AtEnd && char.IsAsciiLetter(Peek))
+            {
+                _i++;
+            }
+        }
+
         return _s[start.._i];
     }
 
@@ -206,7 +270,11 @@ public sealed class LatexReader
         if (char.IsAsciiDigit(c) || (c == '.' && _i + 1 < _s.Length && char.IsAsciiDigit(_s[_i + 1])))
         {
             int start = _i;
-            while (!AtEnd && (char.IsAsciiDigit(Peek) || (Peek == '.' && _i + 1 < _s.Length && char.IsAsciiDigit(_s[_i + 1])))) _i++;
+            while (!AtEnd && (char.IsAsciiDigit(Peek) || (Peek == '.' && _i + 1 < _s.Length && char.IsAsciiDigit(_s[_i + 1]))))
+            {
+                _i++;
+            }
+
             return new MathNumber(_s[start.._i]);
         }
         if (c != '\\')
@@ -279,7 +347,11 @@ public sealed class LatexReader
                 return new MathText(UnescapeText(ReadBraced()));
             case "operatorname" or "operatorname*":
                 {
-                    if (!AtEnd && Peek == '*') _i++;
+                    if (!AtEnd && Peek == '*')
+                    {
+                        _i++;
+                    }
+
                     return new MathFunctionName(UnescapeText(ReadBraced()));
                 }
             case "mathrm": return Styled(MathVariant.Upright);
@@ -358,7 +430,11 @@ public sealed class LatexReader
         SkipSpaces();
         int save = _i;
         string raw = ReadBraced();
-        if (raw.Length > 0 && raw.All(char.IsLetter)) return new MathIdentifier(raw, variant);
+        if (raw.Length > 0 && raw.All(char.IsLetter))
+        {
+            return new MathIdentifier(raw, variant);
+        }
+
         _i = save;
         var body = ParseArgument();
         return body is MathIdentifier { Variant: MathVariant.Default } id ? id with { Variant = variant } : new MathStyled(body, variant);
@@ -366,25 +442,44 @@ public sealed class LatexReader
 
     private MathNode ParseEnvironment(string env)
     {
-        if (env == "array" || env == "tabular") ReadBraced();           // column spec
+        if (env == "array" || env == "tabular")
+        {
+            ReadBraced();           // column spec
+        }
+
         var rows = new List<ImmutableArray<MathNode>>();
         var cells = new List<MathNode>();
         while (true)
         {
             var cell = ParseRow(static _ => false, out var stop);
             cells.Add(cell);
-            if (stop == Stop.Cell) continue;
+            if (stop == Stop.Cell)
+            {
+                continue;
+            }
+
             if (stop == Stop.RowEnd || stop == Stop.End || stop == Stop.None)
             {
                 if (!(stop != Stop.RowEnd && cells.Count == 1 && cells[0] is MathRow { Children.Length: 0 }))
+                {
                     rows.Add([.. cells]);
+                }
+
                 cells.Clear();
-                if (stop == Stop.RowEnd) continue;
+                if (stop == Stop.RowEnd)
+                {
+                    continue;
+                }
+
                 if (stop == Stop.End) { _i += "\\end".Length; ReadBraced(); }
                 break;
             }
             // stray } or \right inside a cell: end the environment
-            if (cells.Count > 0) rows.Add([.. cells]);
+            if (cells.Count > 0)
+            {
+                rows.Add([.. cells]);
+            }
+
             break;
         }
         var grid = rows.ToImmutableArray();

@@ -22,9 +22,17 @@ public static partial class SymbolIsolation
     {
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(operation);
-        if (!Symbol.HasHomonyms && !Symbol.HasUnshared) return operation(expression, name);
+        if (!Symbol.HasHomonyms && !Symbol.HasUnshared)
+        {
+            return operation(expression, name);
+        }
+
         var matches = expression.GetSymbols().Where(s => s.Name == name).Distinct().ToList();
-        if (matches.Count == 0 || (matches.Count == 1 && matches[0].IsShared)) return operation(expression, name);
+        if (matches.Count == 0 || (matches.Count == 1 && matches[0].IsShared))
+        {
+            return operation(expression, name);
+        }
+
         var meant = matches.Count == 1 ? matches[0]
             : matches.FirstOrDefault(s => s.IsShared)
               ?? throw new ArgumentException($"The expression has several variables named '{name}'; pass the variable itself.", nameof(name));
@@ -55,14 +63,23 @@ public static partial class SymbolIsolation
         ArgumentNullException.ThrowIfNull(variable);
         ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(restore);
-        if (!Symbol.HasHomonyms && !Symbol.HasUnshared) return SymbolScope.WithoutAmbient(() => operation(expressions, variable.Name));
+        if (!Symbol.HasHomonyms && !Symbol.HasUnshared)
+        {
+            return SymbolScope.WithoutAmbient(() => operation(expressions, variable.Name));
+        }
 
         var symbols = expressions.SelectMany(e => e.GetSymbols()).Distinct().ToList();
-        if (!symbols.Contains(variable.Symbol)) symbols.Add(variable.Symbol);
+        if (!symbols.Contains(variable.Symbol))
+        {
+            symbols.Add(variable.Symbol);
+        }
         // Isolate every fresh symbol (the algorithm would otherwise rebuild it as the shared symbol of its name)
         // and every symbol whose name is shared by another one.
         var isolate = symbols.Where(s => !s.IsShared || symbols.Count(t => t.Name == s.Name) > 1).ToList();
-        if (isolate.Count == 0) return SymbolScope.WithoutAmbient(() => operation(expressions, variable.Name));
+        if (isolate.Count == 0)
+        {
+            return SymbolScope.WithoutAmbient(() => operation(expressions, variable.Name));
+        }
 
         var taken = new HashSet<string>(symbols.Select(s => s.Name).OfType<string>(), StringComparer.Ordinal);
         var forward = new Dictionary<Symbol, Expression>();
@@ -90,7 +107,10 @@ public static partial class SymbolIsolation
         string OriginalLatex(string latex) => back.Aggregate(latex, (t, pair) => t
             .Replace(new VariableExpression(pair.Key).ToLatex(), pair.Value.ToLatex(), StringComparison.Ordinal)
             .Replace(pair.Key.Name!, pair.Value.ToLatex(), StringComparison.Ordinal));
-        if (!Steps.IsRecording) return restore(Isolated(), Original, OriginalText);
+        if (!Steps.IsRecording)
+        {
+            return restore(Isolated(), Original, OriginalText);
+        }
 
         // the worked solution names the original symbols, also if the operation throws
         var recording = Steps.Record();
@@ -102,6 +122,7 @@ public static partial class SymbolIsolation
         {
             recording.Dispose();
             foreach (var step in recording.Steps)
+            {
                 Steps.Add(step with
                 {
                     Description = OriginalText(step.Description),
@@ -109,6 +130,7 @@ public static partial class SymbolIsolation
                     Rule = step.Rule is null ? null : OriginalText(step.Rule),
                     Latex = step.Latex is null ? null : OriginalLatex(step.Latex),
                 });
+            }
         }
     }
 }

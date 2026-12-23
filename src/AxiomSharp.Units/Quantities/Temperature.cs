@@ -83,8 +83,16 @@ public readonly struct Temperature<TNumber> :
     /// <summary>Returns this temperature re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Temperature<TNumber> ToUnit(TemperatureUnit unit)
     {
-        if (unit == _unit) return this;
-        if (Steps.IsRecording) UnitSteps.ReportAffine(Value, GetUnitAbbreviation(_unit), AsBaseUnit(), As(unit), GetUnitAbbreviation(unit));
+        if (unit == _unit)
+        {
+            return this;
+        }
+
+        if (Steps.IsRecording)
+        {
+            UnitSteps.ReportAffine(Value, GetUnitAbbreviation(_unit), AsBaseUnit(), As(unit), GetUnitAbbreviation(unit));
+        }
+
         return new Temperature<TNumber>(As(unit), unit);
     }
 

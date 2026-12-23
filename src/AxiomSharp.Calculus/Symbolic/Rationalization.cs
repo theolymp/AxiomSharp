@@ -19,7 +19,11 @@ internal static class Rationalization
     {
         public static Fraction Of(Polynomial<Rational> n, Polynomial<Rational> d)
         {
-            if (d.IsZero) throw new DivideByZeroException();
+            if (d.IsZero)
+            {
+                throw new DivideByZeroException();
+            }
+
             var (p, q) = RationalFunctions.Reduce(n, d);
             return new(p, q);
         }
@@ -49,9 +53,17 @@ internal static class Rationalization
         public Pair Constant(Rational c) => Of(Fraction.Of(c), Fraction.Of(0));
         public Pair Power(int n)
         {
-            if (n < 0) return Constant(1).Over(Power(-n));
+            if (n < 0)
+            {
+                return Constant(1).Over(Power(-n));
+            }
+
             var r = Constant(1);
-            for (int i = 0; i < n; i++) r = r.Times(this);
+            for (int i = 0; i < n; i++)
+            {
+                r = r.Times(this);
+            }
+
             return r;
         }
     }
@@ -59,7 +71,11 @@ internal static class Rationalization
     // e with the atoms given by the caller; null if something else occurs
     private static Pair? Evaluate(Expression e, Pair like, Func<Expression, Pair?> atom)
     {
-        if (atom(e) is { } known) return known;
+        if (atom(e) is { } known)
+        {
+            return known;
+        }
+
         Pair? Both(Expression l, Expression r, Func<Pair, Pair, Pair> f) => Evaluate(l, like, atom) is { } a && Evaluate(r, like, atom) is { } b ? f(a, b) : null;
         return e switch
         {
@@ -78,7 +94,11 @@ internal static class Rationalization
     /// <summary>The expression with every node replaced for which <paramref name="f"/> gives a replacement, from the top down.</summary>
     internal static Expression Replace(Expression e, Func<Expression, Expression?> f)
     {
-        if (f(e) is { } r) return r;
+        if (f(e) is { } r)
+        {
+            return r;
+        }
+
         var children = e.GetChildren();
         return children.Count == 0 ? e : e.WithChildren([.. children.Select(c => Replace(c, f))]);
     }
@@ -100,7 +120,11 @@ internal static class Rationalization
 
     private static Expression Record(string rule, Expression substitution, Expression f, Expression F, string x)
     {
-        if (Steps.IsRecording) Steps.AddFormula(rule, $"\\int {f.ToLatex()}\\,d{x} = {F.ToLatex()}", "substitution");
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula(rule, $"\\int {f.ToLatex()}\\,d{x} = {F.ToLatex()}", "substitution");
+        }
+
         return F;
     }
 
@@ -114,13 +138,21 @@ internal static class Rationalization
         foreach (var a in arguments)
         {
             if (a.Equals(first)) { ratios[a] = Rational.One; continue; }
-            if (PolynomialSystems.Normal(a / first) is not ConstantExpression { Value: var r } || r.IsZero) return null;
+            if (PolynomialSystems.Normal(a / first) is not ConstantExpression { Value: var r } || r.IsZero)
+            {
+                return null;
+            }
+
             ratios[a] = r;
         }
         var lcm = ratios.Values.Aggregate(BigInteger.One, (l, r) => l / BigInteger.GreatestCommonDivisor(l, r.Denominator) * r.Denominator);
         var gcd = ratios.Values.Aggregate(BigInteger.Zero, (g, r) => BigInteger.GreatestCommonDivisor(g, (r * new Rational(lcm)).Numerator));
         var unit = new Rational(gcd, lcm);
-        if (ratios.Values.Any(r => Rational.Abs(r / unit) > 12)) return null;
+        if (ratios.Values.Any(r => Rational.Abs(r / unit) > 12))
+        {
+            return null;
+        }
+
         return ((C(unit) * first).Tidy(), a => (int)(ratios[a] / unit).Numerator);
     }
 
@@ -129,18 +161,37 @@ internal static class Rationalization
     private static Expression? Trigonometric(Expression f, string x, Func<Expression, string, Expression?> find)
     {
         var arguments = Nodes(f).Where(e => IsTrigonometric(e) && e.DependsOn(x)).Select(e => ((FunctionExpression)e).Argument).Distinct().ToList();
-        if (arguments.Count == 0 || CommonArgument(arguments, x) is not var (g, multiple)) return null;
+        if (arguments.Count == 0 || CommonArgument(arguments, x) is not var (g, multiple))
+        {
+            return null;
+        }
+
         var slope = g.Differentiate(x).Tidy();
-        if (slope.DependsOn(x) || slope.IsZero) return null;
+        if (slope.DependsOn(x) || slope.IsZero)
+        {
+            return null;
+        }
 
         Pair? Value(Pair sine, Pair cosine) => Evaluate(f, sine, e =>
         {
-            if (!IsTrigonometric(e) || !e.DependsOn(x)) return null;
+            if (!IsTrigonometric(e) || !e.DependsOn(x))
+            {
+                return null;
+            }
+
             var fn = (FunctionExpression)e;
             int k = multiple(fn.Argument);
             var (s, c) = (sine.Constant(0), sine.Constant(1));
-            for (int i = 0; i < Math.Abs(k); i++) (s, c) = (s.Times(cosine).Plus(c.Times(sine)), c.Times(cosine).Minus(s.Times(sine)));
-            if (k < 0) s = s.Constant(0).Minus(s);
+            for (int i = 0; i < Math.Abs(k); i++)
+            {
+                (s, c) = (s.Times(cosine).Plus(c.Times(sine)), c.Times(cosine).Minus(s.Times(sine)));
+            }
+
+            if (k < 0)
+            {
+                s = s.Constant(0).Minus(s);
+            }
+
             return fn.FunctionName switch
             {
                 "sin" => s,
@@ -157,21 +208,45 @@ internal static class Rationalization
         var v = Expression.Variable(name);
         Expression? Finish(Fraction integrand, Expression back, string rule)
         {
-            if (find(integrand.At(v), name) is not { } F) return null;
+            if (find(integrand.At(v), name) is not { } F)
+            {
+                return null;
+            }
+
             if (back is FunctionExpression { FunctionName: "tan", Argument: var h })
             {
-                if (Continuous(F, name, h) is not { } smooth) return null;
+                if (Continuous(F, name, h) is not { } smooth)
+                {
+                    return null;
+                }
+
                 F = smooth;
             }
             return Record(rule, back, f, (F.Substitute(name, back) / slope).Tidy(), x);
         }
         // odd in the sine: u = cos; odd in the cosine: u = sin; unchanged if both change their sign: u = tan
-        if (Value(new(zero, one, circle), new(u, zero, circle)) is not { } byCosine) return null;
-        if (byCosine.A.IsZero && Finish(zero - byCosine.B, Expression.Cos(g), $"Substitution {name} = cos") is { } c1) return c1;
-        if (Value(new(u, zero, circle), new(zero, one, circle)) is { A.IsZero: true } bySine && Finish(bySine.B, Expression.Sin(g), $"Substitution {name} = sin") is { } c2) return c2;
+        if (Value(new(zero, one, circle), new(u, zero, circle)) is not { } byCosine)
+        {
+            return null;
+        }
+
+        if (byCosine.A.IsZero && Finish(zero - byCosine.B, Expression.Cos(g), $"Substitution {name} = cos") is { } c1)
+        {
+            return c1;
+        }
+
+        if (Value(new(u, zero, circle), new(zero, one, circle)) is { A.IsZero: true } bySine && Finish(bySine.B, Expression.Sin(g), $"Substitution {name} = sin") is { } c2)
+        {
+            return c2;
+        }
+
         var square = one / (one + u * u);
         if (Value(new(zero, u, square), new(zero, one, square)) is { B.IsZero: true } byTangent
-            && Finish(byTangent.A * square, Expression.Function("tan", g), $"Substitution {name} = tan") is { } c3) return c3;
+            && Finish(byTangent.A * square, Expression.Function("tan", g), $"Substitution {name} = tan") is { } c3)
+        {
+            return c3;
+        }
+
         var half = Value(new((u + u) * square, zero, one), new(circle * square, zero, one))!;
         return Finish(half.A * (square + square), Expression.Function("tan", (g / 2).Tidy()), $"Substitution {name} = tan of the half angle");
     }
@@ -186,8 +261,15 @@ internal static class Rationalization
         var twice = (2 * h).Tidy();
         F = Replace(F, e =>
         {
-            if (e is not FunctionExpression { FunctionName: "arctan" or "atan", Argument: var a } || !a.DependsOn(u)) return null;
-            if (PolynomialSystems.CoefficientList(a, u) is not { Count: 2 } c || c.Any(k => k.GetVariables().Count > 0)) return null;
+            if (e is not FunctionExpression { FunctionName: "arctan" or "atan", Argument: var a } || !a.DependsOn(u))
+            {
+                return null;
+            }
+
+            if (PolynomialSystems.CoefficientList(a, u) is not { Count: 2 } c || c.Any(k => k.GetVariables().Count > 0))
+            {
+                return null;
+            }
             // (c₁u + c₀)/1 = (2αu + β)/(2w) with w = 1/2
             bool negative = c[1].Evaluate().IsNegative;
             Expression alpha = (negative ? -c[1] : c[1]) / 2, beta = negative ? -c[0] : c[0];
@@ -208,7 +290,10 @@ internal static class Rationalization
             var (far, beyond) = (g.Evaluate(angle.Is(pole - 2 * step)), g.Evaluate(angle.Is(pole + 2 * step)));
             // a singularity of the integrand at the pole moves the values, a jump does not
             bool regular = Rational.Abs(below - far) < new Rational(1, 100_000) && Rational.Abs(above - beyond) < new Rational(1, 100_000);
-            if (regular && Rational.Abs(above - below) > new Rational(1, 10_000)) return null;
+            if (regular && Rational.Abs(above - below) > new Rational(1, 10_000))
+            {
+                return null;
+            }
         }
         catch (Exception e) when (e is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { }
         return F;
@@ -230,7 +315,11 @@ internal static class Rationalization
 
     private static Expression? PowerOfX(Expression f, string x, Func<Expression, string, Expression?> find)
     {
-        if (!Nodes(f).Any(e => e is FunctionExpression && e.DependsOn(x) || IsRoot(e, x, out _, out _))) return null;
+        if (!Nodes(f).Any(e => e is FunctionExpression && e.DependsOn(x) || IsRoot(e, x, out _, out _)))
+        {
+            return null;
+        }
+
         string name = Fresh(f, x);
         var u = Expression.Variable(name);
         foreach (int k in new[] { 6, 5, 4, 3, 2 })
@@ -238,7 +327,11 @@ internal static class Rationalization
             // e = x^r g(x^k) with 0 <= r < k
             (int R, Expression G)? Split(Expression e)
             {
-                if (!e.DependsOn(x)) return (0, e);
+                if (!e.DependsOn(x))
+                {
+                    return (0, e);
+                }
+
                 (int, Expression) Reduced(int r, Expression g)
                 {
                     int rest = ((r % k) + k) % k, whole = (r - rest) / k;   // r = whole·k + rest exactly
@@ -250,22 +343,40 @@ internal static class Rationalization
                     case NegateExpression n: return Split(n.Operand) is var (r0, g0) ? (r0, -g0) : null;
                     case AddExpression or SubtractExpression:
                         var parts = e.GetChildren().Select(Split).ToArray();
-                        if (parts[0] is not var (ra, ga) || parts[1] is not var (rb, gb) || ra != rb) return null;
+                        if (parts[0] is not var (ra, ga) || parts[1] is not var (rb, gb) || ra != rb)
+                        {
+                            return null;
+                        }
+
                         return (ra, e is AddExpression ? ga + gb : ga - gb);
                     case MultiplyExpression m: return Split(m.Left) is var (r1, g1) && Split(m.Right) is var (r2, g2) ? Reduced(r1 + r2, g1 * g2) : null;
                     case DivideExpression d: return Split(d.Left) is var (r3, g3) && Split(d.Right) is var (r4, g4) ? Reduced(r3 - r4, g3 / g4) : null;
                     case PowerExpression { Exponent: ConstantExpression { Value: var q } } p:
-                        if (Split(p.Base) is not var (r5, g5)) return null;
-                        if (q.IsInteger && BigInteger.Abs(q.Numerator) < 100) return Reduced(r5 * (int)q.Numerator, Expression.Pow(g5, p.Exponent));
+                        if (Split(p.Base) is not var (r5, g5))
+                        {
+                            return null;
+                        }
+
+                        if (q.IsInteger && BigInteger.Abs(q.Numerator) < 100)
+                        {
+                            return Reduced(r5 * (int)q.Numerator, Expression.Pow(g5, p.Exponent));
+                        }
+
                         return r5 == 0 ? (0, Expression.Pow(g5, p.Exponent)) : null;
                     case FunctionExpression fn when fn.GetType() == typeof(FunctionExpression):
                         return Split(fn.Argument) is (0, var a) ? (0, new FunctionExpression(fn.FunctionName, a)) : null;
                     default: return null;
                 }
             }
-            if (Split(f) is not var (r, g) || r != k - 1) continue;
+            if (Split(f) is not var (r, g) || r != k - 1)
+            {
+                continue;
+            }
+
             if (find((g / k).Tidy(), name) is { } F)
+            {
                 return Record($"Substitution {name} = x^{k}", u, f, F.Substitute(name, Expression.Pow(Expression.Variable(x), k)).Tidy(), x);
+            }
         }
         return null;
     }
@@ -277,9 +388,17 @@ internal static class Rationalization
         var roots = Nodes(f).Select(e => (Is: IsRoot(e, x, out var b, out var q), Base: b, Exponent: q)).Where(r => r.Is).Distinct().ToList();
         foreach (var radicand in roots.Select(r => r.Base).Distinct())
         {
-            if (!RationalFunctions.TryParse(radicand, x, out var n, out var d) || n.Degree > 1 || d.Degree > 1) continue;
+            if (!RationalFunctions.TryParse(radicand, x, out var n, out var d) || n.Degree > 1 || d.Degree > 1)
+            {
+                continue;
+            }
+
             var lcm = roots.Where(r => r.Base.Equals(radicand)).Aggregate(BigInteger.One, (l, r) => l / BigInteger.GreatestCommonDivisor(l, r.Exponent.Denominator) * r.Exponent.Denominator);
-            if (lcm > 12) continue;
+            if (lcm > 12)
+            {
+                continue;
+            }
+
             string name = Fresh(f, x);
             var t = Expression.Variable(name);
             var tn = Polynomial.X.Pow((int)lcm);
@@ -289,11 +408,18 @@ internal static class Rationalization
             var inner = value.At(t);
             var g = Replace(f, e => IsRoot(e, x, out var b, out var q) && b.Equals(radicand) ? Expression.Pow(t, C(q * new Rational(lcm))) : e is VariableExpression w && w.Name == x ? inner : null);
             var integrand = (g * slope.At(t)).Tidy();
-            if (RationalFunctions.TryParse(integrand, name, out var top, out var bottom)) integrand = Fraction.Of(top, bottom).At(t);
+            if (RationalFunctions.TryParse(integrand, name, out var top, out var bottom))
+            {
+                integrand = Fraction.Of(top, bottom).At(t);
+            }
             // ln(t^n) = n ln t for the root t
             integrand = Replace(integrand, e => e is FunctionExpression { FunctionName: "ln", Argument: PowerExpression { Base: VariableExpression w, Exponent: ConstantExpression k } } && w.Name == name
                 ? k * Expression.Ln(t) : null).Tidy();
-            if (find(integrand, name) is not { } F) continue;
+            if (find(integrand, name) is not { } F)
+            {
+                continue;
+            }
+
             var root = lcm == 2 ? Expression.Sqrt(radicand) : lcm == 3 ? Expression.Function("cbrt", radicand) : Expression.Pow(radicand, C(new Rational(1, lcm)));
             return Record($"Substitution {name}^{lcm} = radicand", root, f, F.Substitute(name, root).Tidy(), x);
         }
@@ -303,15 +429,31 @@ internal static class Rationalization
     private static Expression? QuadraticRoot(Expression f, string x, Func<Expression, string, Expression?> find)
     {
         var roots = Nodes(f).Select(e => (Is: IsRoot(e, x, out var b, out var q), Base: b, Exponent: q)).Where(r => r.Is).ToList();
-        if (roots.Count == 0 || roots.Any(r => !r.Base.Equals(roots[0].Base) || r.Exponent.Denominator != 2)) return null;
+        if (roots.Count == 0 || roots.Any(r => !r.Base.Equals(roots[0].Base) || r.Exponent.Denominator != 2))
+        {
+            return null;
+        }
+
         var radicand = roots[0].Base;
-        if (!Polynomial.TryFrom(radicand, x, out var q) || q.Degree != 2 || (q[1] * q[1] - 4 * q[0] * q[2]).IsZero) return null;
+        if (!Polynomial.TryFrom(radicand, x, out var q) || q.Degree != 2 || (q[1] * q[1] - 4 * q[0] * q[2]).IsZero)
+        {
+            return null;
+        }
+
         var like = new Pair(Fraction.Of(0), Fraction.Of(1), Fraction.Of(q, Polynomial.Of(1)));
         var value = Evaluate(f, like, e => IsRoot(e, x, out _, out var r) ? like.Power((int)r.Numerator) : e is VariableExpression v && v.Name == x ? new(Fraction.X, Fraction.Of(0), like.Q) : null);
-        if (value is null) return null;
+        if (value is null)
+        {
+            return null;
+        }
+
         var X = Expression.Variable(x);
         var rational = value.A.IsZero ? Zero : find(value.A.At(X), x);
-        if (rational is null || OverRoot(value.B * like.Q, q, X, Expression.Sqrt(radicand)) is not { } rest) return null;
+        if (rational is null || OverRoot(value.B * like.Q, q, X, Expression.Sqrt(radicand)) is not { } rest)
+        {
+            return null;
+        }
+
         return Record("Reduction to integrals over the square root of the quadratic", radicand, f, (rational + rest).Tidy(), x);
     }
 
@@ -321,16 +463,32 @@ internal static class Rationalization
     /// </summary>
     private static Expression? OverRoot(Fraction G, Polynomial<Rational> q, Expression x, Expression y)
     {
-        if (G.IsZero) return Zero;
+        if (G.IsZero)
+        {
+            return Zero;
+        }
+
         var (H, simple) = (Polynomial.Of(1), new List<Polynomial<Rational>>());
         foreach (var f in Antiderivatives.Quiet(() => PolynomialRoots.Factor(G.D.Coefficients)).Factors)
         {
             var p = f.Factor.MakeMonic();
-            if (p.Degree == 0) continue;
+            if (p.Degree == 0)
+            {
+                continue;
+            }
+
             bool shared = q.DivRem(p).Remainder.IsZero;
             H *= p.Pow(shared ? f.Multiplicity : f.Multiplicity - 1);
-            if (shared) continue;
-            if (p.Degree > 1) return null;
+            if (shared)
+            {
+                continue;
+            }
+
+            if (p.Degree > 1)
+            {
+                return null;
+            }
+
             simple.Add(p);
         }
         int growth = Math.Max(G.N.Degree - G.D.Degree - 1, 0);
@@ -349,7 +507,10 @@ internal static class Rationalization
         int rows = scaled.Max(p => p.Degree) + 1;
         var solution = RischLinear.Solve([.. Enumerable.Range(0, rows).Select(i => scaled.Take(columns.Count).Select(p => p[i]).ToArray())],
             [.. Enumerable.Range(0, rows).Select(i => scaled[^1][i])], columns.Count);
-        if (solution is null) return null;
+        if (solution is null)
+        {
+            return null;
+        }
 
         var (a, b, c) = (q[2], q[1], q[0]);
         Expression Ln(Expression e) => Expression.Ln(Expression.Abs(e));
@@ -358,13 +519,21 @@ internal static class Rationalization
         {
             var linear = Polynomial.Of(b, 2 * a).ToExpression(x);
             var root = Expression.Sqrt(C(Rational.Abs(a))).Tidy();
-            if (a.IsNegative && !(b * b - 4 * a * c).IsPositive) return null;                                       // q < 0 everywhere
+            if (a.IsNegative && !(b * b - 4 * a * c).IsPositive)
+            {
+                return null;                                       // q < 0 everywhere
+            }
+
             sum += C(lambda) / root * (a.IsNegative ? Expression.Function("arcsin", Polynomial.Of(-b, -2 * a).ToExpression(x) / Expression.Sqrt(C(b * b - 4 * a * c)).Tidy()) : Ln(linear + 2 * root * y));
         }
         for (int i = 0; i < simple.Count; i++)
         {
             var weight = solution[count + 1 + i];
-            if (weight.IsZero) continue;
+            if (weight.IsZero)
+            {
+                continue;
+            }
+
             var r = -simple[i][0];
             var (value, slope) = (q.Evaluate(r), 2 * a * r + b);
             // 1/((x - r)√q), with q(r) = ρ ≠ 0 and the numerator 2ρ + q'(r)(x - r)
@@ -390,13 +559,19 @@ internal static class Rationalization
             if (exponents.Count > 0 && CommonArgument(exponents, x) is var (theta, multiple) && theta.Differentiate(x).Tidy() is ConstantExpression { Value: var slope })
             {
                 var g = Replace(f, e => e is FunctionExpression { FunctionName: "exp" } w && w.DependsOn(x) ? Expression.Pow(u, C(multiple(w.Argument))) : null);
-                if (Finish(g / (slope * u), Expression.Exp(theta), $"Substitution {name} = exp") is { } r) return r;
+                if (Finish(g / (slope * u), Expression.Exp(theta), $"Substitution {name} = exp") is { } r)
+                {
+                    return r;
+                }
             }
             var tangents = Nodes(f).OfType<FunctionExpression>().Where(e => e.FunctionName == "tan" && e.DependsOn(x)).Distinct().ToList();
             if (tangents.Count == 1 && tangents[0].Argument.Differentiate(x).Tidy() is ConstantExpression { Value: var k })
             {
                 var g = Replace(f, e => e.Equals(tangents[0]) ? u : null);
-                if (Finish(g / (k * (1 + u * u)), tangents[0], $"Substitution {name} = tan") is { } r) return r;
+                if (Finish(g / (k * (1 + u * u)), tangents[0], $"Substitution {name} = tan") is { } r)
+                {
+                    return r;
+                }
             }
         }
         var ln = Expression.Ln(Expression.Variable(x));
@@ -404,7 +579,11 @@ internal static class Rationalization
         {
             var g = Replace(f, e => e.Equals(ln) ? u : e is PowerExpression { Base: VariableExpression b, Exponent: ConstantExpression c } && b.Name == x ? Expression.Exp((c * u).Tidy())
                 : e is VariableExpression v && v.Name == x ? Expression.Exp(u) : null);
-            if (g.DependsOn(x) || find((g * Expression.Exp(u)).Tidy(), name) is not { } F) return null;
+            if (g.DependsOn(x) || find((g * Expression.Exp(u)).Tidy(), name) is not { } F)
+            {
+                return null;
+            }
+
             F = Replace(F, e => e is FunctionExpression { FunctionName: "exp", Argument: var a } && PolynomialSystems.CoefficientList(a, name) is { Count: 2 } c && c[0].IsZero
                 ? Expression.Pow(Expression.Variable(x), c[1]) : null);
             return Record($"Substitution x = e^{name}", ln, f, F.Substitute(name, ln).Tidy(), x);

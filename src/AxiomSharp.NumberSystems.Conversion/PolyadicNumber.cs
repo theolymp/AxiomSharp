@@ -49,15 +49,23 @@ public record PolyadicNumber : Expression
     /// </summary>
     public PolyadicNumber(int @base, IEnumerable<int> digits, int fractionalDigits = 0, bool isNegative = false)
     {
-        if (@base < 2) throw new ArgumentException("Base must be at least 2", nameof(@base));
+        if (@base < 2)
+        {
+            throw new ArgumentException("Base must be at least 2", nameof(@base));
+        }
 
         Base = @base;
         var digitList = digits.ToList();
 
         if (digitList.Any(d => d < 0 || d >= @base))
+        {
             throw new ArgumentException($"All digits must be in range [0, {Base - 1}]", nameof(digits));
+        }
+
         if (fractionalDigits < 0 || fractionalDigits > digitList.Count)
+        {
             throw new ArgumentException("The number of fractional digits must be between 0 and the number of digits", nameof(fractionalDigits));
+        }
 
         Digits = digitList.AsReadOnly();
         FractionalDigits = fractionalDigits;
@@ -77,7 +85,11 @@ public record PolyadicNumber : Expression
     /// </summary>
     public static PolyadicNumber FromInteger(BigInteger value, int targetBase)
     {
-        if (targetBase < 2) throw new ArgumentException("Base must be at least 2", nameof(targetBase));
+        if (targetBase < 2)
+        {
+            throw new ArgumentException("Base must be at least 2", nameof(targetBase));
+        }
+
         var negative = value.Sign < 0;
         return new PolyadicNumber(targetBase, IntegerDigits(BigInteger.Abs(value), targetBase), 0, negative);
     }
@@ -88,7 +100,11 @@ public record PolyadicNumber : Expression
     /// </summary>
     public static PolyadicNumber FromDecimal(double value, int targetBase, int maxFractionalDigits = 10)
     {
-        if (double.IsNaN(value) || double.IsInfinity(value)) throw new ArgumentException("Value must be finite", nameof(value));
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            throw new ArgumentException("Value must be finite", nameof(value));
+        }
+
         return FromRational(ExactRational(value), targetBase, maxFractionalDigits);
     }
 
@@ -99,8 +115,15 @@ public record PolyadicNumber : Expression
     /// </summary>
     public static PolyadicNumber FromRational(Rational value, int targetBase, int maxFractionalDigits = 10)
     {
-        if (targetBase < 2) throw new ArgumentException("Base must be at least 2", nameof(targetBase));
-        if (maxFractionalDigits < 0) throw new ArgumentOutOfRangeException(nameof(maxFractionalDigits));
+        if (targetBase < 2)
+        {
+            throw new ArgumentException("Base must be at least 2", nameof(targetBase));
+        }
+
+        if (maxFractionalDigits < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxFractionalDigits));
+        }
 
         var negative = value < Rational.Zero;
         var abs = negative ? -value : value;
@@ -118,15 +141,32 @@ public record PolyadicNumber : Expression
         {
             // Round the last digit up, carrying into the integer part if necessary.
             int j = fraction.Count - 1;
-            while (j >= 0 && fraction[j] == targetBase - 1) fraction[j--] = 0;
-            if (j >= 0) fraction[j]++;
-            else integerPart += 1;
+            while (j >= 0 && fraction[j] == targetBase - 1)
+            {
+                fraction[j--] = 0;
+            }
+
+            if (j >= 0)
+            {
+                fraction[j]++;
+            }
+            else
+            {
+                integerPart += 1;
+            }
         }
 
-        while (fraction.Count > 0 && fraction[^1] == 0) fraction.RemoveAt(fraction.Count - 1);
+        while (fraction.Count > 0 && fraction[^1] == 0)
+        {
+            fraction.RemoveAt(fraction.Count - 1);
+        }
 
         var digits = new List<int>(fraction.Count + 1);
-        for (int i = fraction.Count - 1; i >= 0; i--) digits.Add(fraction[i]);
+        for (int i = fraction.Count - 1; i >= 0; i--)
+        {
+            digits.Add(fraction[i]);
+        }
+
         digits.AddRange(IntegerDigits(integerPart, targetBase));
         return new PolyadicNumber(targetBase, digits, fraction.Count, negative && (digits.Any(d => d != 0)));
     }
@@ -145,16 +185,36 @@ public record PolyadicNumber : Expression
 
     private static Rational ExactRational(double value)
     {
-        if (value == 0) return Rational.Zero;
+        if (value == 0)
+        {
+            return Rational.Zero;
+        }
+
         long bits = BitConverter.DoubleToInt64Bits(value);
         bool negative = bits < 0;
         int exponent = (int)((bits >> 52) & 0x7FF);
         long mantissa = bits & 0xFFFFFFFFFFFFFL;
-        if (exponent == 0) exponent++; else mantissa |= 1L << 52;
+        if (exponent == 0)
+        {
+            exponent++;
+        }
+        else
+        {
+            mantissa |= 1L << 52;
+        }
+
         exponent -= 1075;
         BigInteger num = mantissa;
         BigInteger den = BigInteger.One;
-        if (exponent > 0) num <<= exponent; else den <<= -exponent;
+        if (exponent > 0)
+        {
+            num <<= exponent;
+        }
+        else
+        {
+            den <<= -exponent;
+        }
+
         return new Rational(negative ? -num : num, den);
     }
 
@@ -179,8 +239,15 @@ public record PolyadicNumber : Expression
     /// </summary>
     public static PolyadicNumber Parse(string value, int @base)
     {
-        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("Value cannot be null or empty", nameof(value));
-        if (@base < 2 || @base > 36) throw new ArgumentException("Base must be between 2 and 36", nameof(@base));
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException("Value cannot be null or empty", nameof(value));
+        }
+
+        if (@base < 2 || @base > 36)
+        {
+            throw new ArgumentException("Base must be between 2 and 36", nameof(@base));
+        }
 
         value = value.Trim().ToUpperInvariant();
         bool negative = false;
@@ -188,19 +255,31 @@ public record PolyadicNumber : Expression
         {
             negative = value[0] == '-';
             value = value[1..];
-            if (value.Length == 0) throw new ArgumentException("Value cannot be only a sign", nameof(value));
+            if (value.Length == 0)
+            {
+                throw new ArgumentException("Value cannot be only a sign", nameof(value));
+            }
         }
 
         var parts = value.Split('.');
-        if (parts.Length > 2) throw new ArgumentException("More than one radix point", nameof(value));
+        if (parts.Length > 2)
+        {
+            throw new ArgumentException("More than one radix point", nameof(value));
+        }
+
         var integerPart = parts[0];
         var fractionalPart = parts.Length > 1 ? parts[1] : "";
 
         var digits = new List<int>();
         for (int i = fractionalPart.Length - 1; i >= 0; i--)
+        {
             digits.Add(ParseDigit(fractionalPart[i], @base));
+        }
+
         for (int i = integerPart.Length - 1; i >= 0; i--)
+        {
             digits.Add(ParseDigit(integerPart[i], @base));
+        }
 
         return new PolyadicNumber(@base, digits, fractionalPart.Length, negative);
     }
@@ -215,7 +294,9 @@ public record PolyadicNumber : Expression
         };
 
         if (value >= @base)
+        {
             throw new ArgumentException($"Digit '{digit}' is not valid for base {@base}");
+        }
 
         return value;
     }
@@ -228,7 +309,11 @@ public record PolyadicNumber : Expression
     public Rational ToRational()
     {
         BigInteger numerator = BigInteger.Zero;
-        for (int k = Digits.Count - 1; k >= 0; k--) numerator = numerator * Base + Digits[k];
+        for (int k = Digits.Count - 1; k >= 0; k--)
+        {
+            numerator = numerator * Base + Digits[k];
+        }
+
         var value = new Rational(numerator, BigInteger.Pow(Base, FractionalDigits));
         return IsNegative ? -value : value;
     }
@@ -246,13 +331,28 @@ public record PolyadicNumber : Expression
     /// </summary>
     public PolyadicNumber ToBase(int targetBase, int? maxFractionalDigits = null)
     {
-        if (targetBase == Base && maxFractionalDigits is null) return this;
+        if (targetBase == Base && maxFractionalDigits is null)
+        {
+            return this;
+        }
+
         var value = ToRational();
-        if (maxFractionalDigits is { } explicitDigits) return FromRational(value, targetBase, explicitDigits);
-        if (FractionalDigits == 0) return FromRational(value, targetBase, 0);
+        if (maxFractionalDigits is { } explicitDigits)
+        {
+            return FromRational(value, targetBase, explicitDigits);
+        }
+
+        if (FractionalDigits == 0)
+        {
+            return FromRational(value, targetBase, 0);
+        }
 
         var exact = FromRational(value, targetBase, 256);
-        if (exact.ToRational() == value) return exact;
+        if (exact.ToRational() == value)
+        {
+            return exact;
+        }
+
         int m = (int)Math.Ceiling(FractionalDigits * Math.Log(Base) / Math.Log(targetBase) - Ln2Guard);
         return FromRational(value, targetBase, Math.Max(m, 1));
     }
@@ -303,7 +403,11 @@ public record PolyadicNumber : Expression
         hash.Add(Base);
         hash.Add(IsNegative);
         hash.Add(FractionalDigits);
-        foreach (var d in Digits) hash.Add(d);
+        foreach (var d in Digits)
+        {
+            hash.Add(d);
+        }
+
         return hash.ToHashCode();
     }
 
@@ -320,7 +424,10 @@ public record PolyadicNumber : Expression
     {
         var sb = new StringBuilder();
         sb.Append('[').Append(Base).Append(']');
-        if (IsNegative) sb.Append('-');
+        if (IsNegative)
+        {
+            sb.Append('-');
+        }
 
         bool wide = Base > 36;
         void Write(IEnumerable<int> msbFirst)
@@ -328,14 +435,24 @@ public record PolyadicNumber : Expression
             bool first = true;
             foreach (var digit in msbFirst)
             {
-                if (wide && !first) sb.Append(':');
+                if (wide && !first)
+                {
+                    sb.Append(':');
+                }
+
                 first = false;
                 sb.Append(wide ? digit.ToString() : FormatDigit(digit));
             }
         }
 
-        if (Digits.Count == FractionalDigits) sb.Append('0');
-        else Write(Digits.Skip(FractionalDigits).Reverse());
+        if (Digits.Count == FractionalDigits)
+        {
+            sb.Append('0');
+        }
+        else
+        {
+            Write(Digits.Skip(FractionalDigits).Reverse());
+        }
 
         if (HasFractionalPart)
         {

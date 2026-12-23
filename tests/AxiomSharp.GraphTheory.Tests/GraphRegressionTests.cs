@@ -35,15 +35,25 @@ public class GraphRegressionTests
         for (int t = 0; t < 20; t++)
         {
             var g = new Graph<int>(isDirected: false);
-            for (int i = 0; i < 8; i++) g.AddVertex(i);
+            for (int i = 0; i < 8; i++)
+            {
+                g.AddVertex(i);
+            }
+
             for (int k = 0; k < 14; k++)
             {
                 int a = rng.Next(8), b = rng.Next(8);
-                if (a != b && !g.HasEdge(a, b)) g.AddEdge(a, b, rng.Next(1, 9));
+                if (a != b && !g.HasEdge(a, b))
+                {
+                    g.AddEdge(a, b, rng.Next(1, 9));
+                }
             }
             var d = GraphAlgorithms.Dijkstra(g, 0).Distances;
             var b2 = GraphAlgorithms.BellmanFord(g, 0).Distances;
-            foreach (var v in g.Vertices) Assert.Equal(d[v], b2[v]);
+            foreach (var v in g.Vertices)
+            {
+                Assert.Equal(d[v], b2[v]);
+            }
         }
     }
 
@@ -121,15 +131,29 @@ public class GraphRegressionTests
         // Crown graph on 6 vertices: bipartite; greedy in the order a1,b1,a2,b2,a3,b3 needs 3 colours
         var crown = new Graph<string>(isDirected: false);
         foreach (var (a, b) in new[] { ("a1", "b2"), ("a1", "b3"), ("a2", "b1"), ("a2", "b3"), ("a3", "b1"), ("a3", "b2") })
+        {
             crown.AddEdge(a, b);
+        }
+
         Assert.Equal(2, crown.GetChromaticNumber());
 
         // Odd cycle C5 needs 3, K4 needs 4, the empty graph on 3 vertices needs 1
         var c5 = new Graph<int>(isDirected: false);
-        for (int i = 0; i < 5; i++) c5.AddEdge(i, (i + 1) % 5);
+        for (int i = 0; i < 5; i++)
+        {
+            c5.AddEdge(i, (i + 1) % 5);
+        }
+
         Assert.Equal(3, c5.GetChromaticNumber());
         var k4 = new Graph<int>(isDirected: false);
-        for (int i = 0; i < 4; i++) for (int j = i + 1; j < 4; j++) k4.AddEdge(i, j);
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = i + 1; j < 4; j++)
+            {
+                k4.AddEdge(i, j);
+            }
+        }
+
         Assert.Equal(4, k4.GetChromaticNumber());
         var empty = new Graph<int>(isDirected: false);
         empty.AddVertex(1); empty.AddVertex(2); empty.AddVertex(3);

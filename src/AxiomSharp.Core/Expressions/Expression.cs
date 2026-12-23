@@ -49,7 +49,11 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     public virtual Expression Simplify()
     {
         // While steps are recorded the cache is bypassed, otherwise a cache hit would hide the steps.
-        if (Steps.IsRecording || Simplification.RationalFunctions.IsSuppressed || Assumptions.HasAmbient) return SimplifyInternal();
+        if (Steps.IsRecording || Simplification.RationalFunctions.IsSuppressed || Assumptions.HasAmbient)
+        {
+            return SimplifyInternal();
+        }
+
         return Optimization.ExpressionCache.GetOrComputeSimplified(this, () => SimplifyInternal());
     }
 
@@ -301,8 +305,15 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// </summary>
     private static Expression ExpandBinomial(Expression a, Expression b, int n)
     {
-        if (n == 0) return new ConstantExpression(Rational.One);
-        if (n == 1) return new AddExpression(a, b);
+        if (n == 0)
+        {
+            return new ConstantExpression(Rational.One);
+        }
+
+        if (n == 1)
+        {
+            return new AddExpression(a, b);
+        }
 
         // For small n, expand explicitly for better performance
         return n switch
@@ -515,9 +526,15 @@ public partial record VariableExpression(Symbol Symbol) : Expression
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (variables is EvaluationContext ctx && ctx.TryGetSymbol(Symbol, out var bound))
+        {
             return bound;
+        }
+
         if (variables.TryGetValue(Name, out var value))
+        {
             return value;
+        }
+
         throw new ArgumentException($"Variable '{Name}' not found in the provided variables.");
     }
 
@@ -555,7 +572,11 @@ public abstract record BinaryExpression(Expression Left, Expression Right) : Exp
     public override int GetHashCode()
     {
         var h = _hash;
-        if (h == 0) _hash = h = Hashed(HashCode.Combine(EqualityContract, Left, Right));
+        if (h == 0)
+        {
+            _hash = h = Hashed(HashCode.Combine(EqualityContract, Left, Right));
+        }
+
         return h;
     }
 
@@ -591,8 +612,15 @@ public record AddExpression(Expression Left, Expression Right) : BinaryExpressio
         var right = Right.Simplify();
 
         // 0 + x = x
-        if (left.IsZero) return right;
-        if (right.IsZero) return left;
+        if (left.IsZero)
+        {
+            return right;
+        }
+
+        if (right.IsZero)
+        {
+            return left;
+        }
 
         // Constant folding
         if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
@@ -612,7 +640,11 @@ public record AddExpression(Expression Left, Expression Right) : BinaryExpressio
         // Collect like terms: x + x = 2x
         var plain = new AddExpression(left, right);
         var collected = Simplification.LikeTerms.SimplifySum(plain);
-        if (Steps.IsRecording && !collected.Equals(plain)) Steps.Add("Collect like terms", collected, "collect like terms");
+        if (Steps.IsRecording && !collected.Equals(plain))
+        {
+            Steps.Add("Collect like terms", collected, "collect like terms");
+        }
+
         return collected;
     }
 
@@ -644,9 +676,15 @@ public record SubtractExpression(Expression Left, Expression Right) : BinaryExpr
         var right = Right.Simplify();
 
         // x - 0 = x
-        if (right.IsZero) return left;
+        if (right.IsZero)
+        {
+            return left;
+        }
         // 0 - x = -x
-        if (left.IsZero) return Simplification.LikeTerms.SimplifySum(new NegateExpression(right));
+        if (left.IsZero)
+        {
+            return Simplification.LikeTerms.SimplifySum(new NegateExpression(right));
+        }
 
         // Constant folding
         if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
@@ -666,7 +704,11 @@ public record SubtractExpression(Expression Left, Expression Right) : BinaryExpr
         // Collect like terms: 3x - x = 2x, x - x = 0
         var plain = new SubtractExpression(left, right);
         var collected = Simplification.LikeTerms.SimplifySum(plain);
-        if (Steps.IsRecording && !collected.Equals(plain)) Steps.Add("Collect like terms", collected, "collect like terms");
+        if (Steps.IsRecording && !collected.Equals(plain))
+        {
+            Steps.Add("Collect like terms", collected, "collect like terms");
+        }
+
         return collected;
     }
 
@@ -699,10 +741,19 @@ public record MultiplyExpression(Expression Left, Expression Right) : BinaryExpr
 
         // 0 * x = 0
         if (left.IsZero || right.IsZero)
+        {
             return left is IScalarLeaf && left.IsZero ? left : right is IScalarLeaf && right.IsZero ? right : new ConstantExpression(Rational.Zero);
+        }
         // 1 * x = x
-        if (left.IsOne) return right;
-        if (right.IsOne) return left;
+        if (left.IsOne)
+        {
+            return right;
+        }
+
+        if (right.IsOne)
+        {
+            return left;
+        }
 
         // Constant folding
         if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
@@ -722,7 +773,11 @@ public record MultiplyExpression(Expression Left, Expression Right) : BinaryExpr
         // Collect numeric factors and merge equal bases: x * x = x^2, 2x * 3x = 6x^2
         var plain = new MultiplyExpression(left, right);
         var collected = Simplification.LikeTerms.SimplifyProduct(plain);
-        if (Steps.IsRecording && !collected.Equals(plain)) Steps.Add("Combine factors", collected, "combine like factors");
+        if (Steps.IsRecording && !collected.Equals(plain))
+        {
+            Steps.Add("Combine factors", collected, "combine like factors");
+        }
+
         return collected;
     }
 
@@ -748,7 +803,10 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
     {
         var rightValue = Right.Evaluate(variables);
         if (rightValue.IsZero)
+        {
             throw new DivideByZeroException("Cannot divide by zero.");
+        }
+
         return Left.Evaluate(variables) / rightValue;
     }
 
@@ -759,15 +817,24 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
         var right = Right.Simplify();
 
         // 0 / x = 0 (if x ≠ 0)
-        if (left.IsZero && !right.IsZero) return new ConstantExpression(Rational.Zero);
+        if (left.IsZero && !right.IsZero)
+        {
+            return new ConstantExpression(Rational.Zero);
+        }
         // x / 1 = x
-        if (right.IsOne) return left;
+        if (right.IsOne)
+        {
+            return left;
+        }
 
         // Constant folding
         if (left is ConstantExpression leftConst && right is ConstantExpression rightConst)
         {
             if (rightConst.Value.IsZero)
+            {
                 throw new DivideByZeroException("Cannot divide by zero.");
+            }
+
             var folded = new ConstantExpression(leftConst.Value / rightConst.Value);
             Steps.Add("Divide the constants", folded, "constant folding");
             return folded;
@@ -775,11 +842,15 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
 
         // Division by a constant is multiplication by its reciprocal: 2x / 2 = x
         if (right is ConstantExpression { Value: var divisor } && !divisor.IsZero)
+        {
             return Simplification.LikeTerms.SimplifyProduct(new DivideExpression(left, right));
+        }
 
         // P(x)/Q(x) with a non-constant gcd: cancel it, (x^2 - 1)/(x - 1) = x + 1
         if (Simplification.RationalFunctions.TryCancel(left, right) is { } cancelled)
+        {
             return cancelled;
+        }
 
         return new DivideExpression(left, right);
     }
@@ -810,7 +881,10 @@ public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpr
         // Integer exponents are exact; rational exponents x^(p/q) are exact for perfect powers and
         // otherwise accurate to the context's digits (see RationalMath.Pow).
         if (expValue.IsInteger && expValue.Numerator >= int.MinValue && expValue.Numerator <= int.MaxValue)
+        {
             return Rational.Power(baseValue, (int)expValue.Numerator);
+        }
+
         return RationalMath.Pow(baseValue, expValue, EvaluationContext.For(variables).Digits);
     }
 
@@ -821,14 +895,25 @@ public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpr
         var exponent = Exponent.Simplify();
 
         // x^0 = 1
-        if (exponent.IsZero) return new ConstantExpression(Rational.One);
+        if (exponent.IsZero)
+        {
+            return new ConstantExpression(Rational.One);
+        }
         // x^1 = x
-        if (exponent.IsOne) return @base;
+        if (exponent.IsOne)
+        {
+            return @base;
+        }
         // 0^x = 0 (if x > 0)
         if (@base.IsZero && exponent is ConstantExpression { Value: var exp } && exp > Rational.Zero)
+        {
             return new ConstantExpression(Rational.Zero);
+        }
         // 1^x = 1
-        if (@base.IsOne) return new ConstantExpression(Rational.One);
+        if (@base.IsOne)
+        {
+            return new ConstantExpression(Rational.One);
+        }
 
         // Constant folding: integer exponents and exact roots (4^(1/2) = 2, 8^(2/3) = 4)
         if (@base is ConstantExpression baseConst && exponent is ConstantExpression expConst)
@@ -872,15 +957,24 @@ public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpr
         // integer powers of roots of numbers: (2^(1/2))^2 = 2, (8^(1/3))^2 = 4; for an integer n always (c^a)^n = c^(a n)
         if (@base is PowerExpression { Base: ConstantExpression rootBase, Exponent: ConstantExpression rootExponent }
             && exponent is ConstantExpression { Value: { Denominator.IsOne: true } n } && BigInteger.Abs(n.Numerator) <= 64)
+        {
             return new PowerExpression(rootBase, new ConstantExpression(rootExponent.Value * n)).Simplify();
+        }
 
         // roots and powers of powers that need a sign: (x^2)^(1/2) = x for x >= 0
-        if (Assumptions.Active && AssumptionRules.Power(@base, exponent) is { } refined) return refined;
+        if (Assumptions.Active && AssumptionRules.Power(@base, exponent) is { } refined)
+        {
+            return refined;
+        }
 
         // (x^a)^n = x^(a n), (2x)^2 = 4x^2
         var plain = new PowerExpression(@base, exponent);
         var combined = Simplification.LikeTerms.SimplifyProduct(plain);
-        if (Steps.IsRecording && !combined.Equals(plain)) Steps.Add("Combine powers", combined, "power rule");
+        if (Steps.IsRecording && !combined.Equals(plain))
+        {
+            Steps.Add("Combine powers", combined, "power rule");
+        }
+
         return combined;
     }
 
@@ -915,7 +1009,11 @@ public record NegateExpression(Expression Operand) : Expression
     public override int GetHashCode()
     {
         var h = _hash;
-        if (h == 0) _hash = h = Hashed(HashCode.Combine(EqualityContract, Operand));
+        if (h == 0)
+        {
+            _hash = h = Hashed(HashCode.Combine(EqualityContract, Operand));
+        }
+
         return h;
     }
 
@@ -936,17 +1034,26 @@ public record NegateExpression(Expression Operand) : Expression
 
         // Double negation: -(-x) = x
         if (operand is NegateExpression negated)
+        {
             return negated.Operand;
+        }
 
         // Constant folding
         if (operand is ConstantExpression constant)
+        {
             return new ConstantExpression(-constant.Value);
+        }
 
         // a negative constant factor absorbs the sign: -((-c)/u) = c/u, -((-c)·u) = c·u
         if (operand is DivideExpression { Left: ConstantExpression { Value.IsNegative: true } top } quotient)
+        {
             return new DivideExpression(new ConstantExpression(-top.Value), quotient.Right);
+        }
+
         if (operand is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } factor } product)
+        {
             return new MultiplyExpression(new ConstantExpression(-factor.Value), product.Right).Simplify();
+        }
 
         return new NegateExpression(operand);
     }
@@ -989,7 +1096,11 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
     public override int GetHashCode()
     {
         var h = _hash;
-        if (h == 0) _hash = h = Hashed(HashCode.Combine(EqualityContract, FunctionName, Argument));
+        if (h == 0)
+        {
+            _hash = h = Hashed(HashCode.Combine(EqualityContract, FunctionName, Argument));
+        }
+
         return h;
     }
 

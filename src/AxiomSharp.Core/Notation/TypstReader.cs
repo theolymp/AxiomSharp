@@ -53,9 +53,17 @@ public sealed partial class TypstReader
     // `#let R = $RR$`, `#let norm(x) = $||x||$`, `#let n = 5`, `#let t = "text"`: removed from the text, expanded at use.
     private static string ExtractDefinitions(string s, Dictionary<string, Definition> defs)
     {
-        if (!s.Contains("#let", StringComparison.Ordinal)) return s;
+        if (!s.Contains("#let", StringComparison.Ordinal))
+        {
+            return s;
+        }
+
         var m = LetStatement().Match(s);
-        if (!m.Success) return s;
+        if (!m.Success)
+        {
+            return s;
+        }
+
         var sb = new System.Text.StringBuilder();
         int pos = 0;
         while (m.Success)
@@ -67,7 +75,11 @@ public sealed partial class TypstReader
             if (i < s.Length && s[i] == '$')
             {
                 end = s.IndexOf('$', i + 1);
-                if (end < 0) end = s.Length - 1;
+                if (end < 0)
+                {
+                    end = s.Length - 1;
+                }
+
                 body = s[(i + 1)..end].Trim();
                 end++;
             }
@@ -77,7 +89,11 @@ public sealed partial class TypstReader
                 bool inString = false;
                 while (end < s.Length && (inString || s[end] is not (';' or '\n')))
                 {
-                    if (s[end] == '"') inString = !inString;
+                    if (s[end] == '"')
+                    {
+                        inString = !inString;
+                    }
+
                     end++;
                 }
                 body = s[i..end].Trim();
@@ -86,7 +102,11 @@ public sealed partial class TypstReader
                 ? [.. m.Groups[2].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
                 : null;
             defs[m.Groups[1].Value] = new Definition(parameters, body);
-            if (end < s.Length && s[end] == ';') end++;
+            if (end < s.Length && s[end] == ';')
+            {
+                end++;
+            }
+
             pos = end;
             m = LetStatement().Match(s, pos);
         }
@@ -101,9 +121,17 @@ public sealed partial class TypstReader
     private bool TryExpand(string name, out MathNode node)
     {
         node = MathNode.Empty;
-        if (_depth > 20 || !_defs.TryGetValue(name, out var def)) return false;
+        if (_depth > 20 || !_defs.TryGetValue(name, out var def))
+        {
+            return false;
+        }
+
         if (def.Parameters is null) { node = Group(Sub(def.Body)); return true; }
-        if (!At('(')) return false;
+        if (!At('('))
+        {
+            return false;
+        }
+
         var args = SplitTop(ReadBalanced('(', ')'), ',');
         string body = def.Body;
         for (int k = 0; k < def.Parameters.Length; k++)
@@ -130,7 +158,11 @@ public sealed partial class TypstReader
         while (true)
         {
             SkipSpace();
-            if (_i >= _s.Length) break;
+            if (_i >= _s.Length)
+            {
+                break;
+            }
+
             char c = _s[_i];
             if (c == '&') { _i++; aligned = true; cells.Add(MathNode.Row(items)); items = []; continue; }
             if (c == '\\' && (_i + 1 >= _s.Length || char.IsWhiteSpace(_s[_i + 1])))
@@ -152,7 +184,11 @@ public sealed partial class TypstReader
             }
             items.Add(item);
         }
-        if (!aligned) return items.Count == 1 ? items[0] : MathNode.Row(items);
+        if (!aligned)
+        {
+            return items.Count == 1 ? items[0] : MathNode.Row(items);
+        }
+
         cells.Add(MathNode.Row(items));
         rows.Add([.. cells]);
         return new MathTable([.. rows], MathTableKind.Aligned);
@@ -167,14 +203,20 @@ public sealed partial class TypstReader
         var b = ParsePrimary(prefixPosition);
         // f(x), sin(x), f_1(x): a group right after a name is its argument and binds tighter than / and scripts.
         if (At('(') && b is MathIdentifier or MathFunctionName or MathScripts { Base: MathIdentifier or MathFunctionName })
+        {
             return MathNode.Row(b, ParseScripted(prefixPosition: true));
+        }
+
         MathNode? sub = null, sup = null;
         while (_i < _s.Length)
         {
             if (At('_') && sub is null) { _i++; sub = Ungroup(ParsePrimary(prefixPosition: true)); }
             else if (At('^') && sup is null) { _i++; sup = Ungroup(ParsePrimary(prefixPosition: true)); }
             else if (At('\'') && sub is null && sup is null) { _i++; b = MathNode.Row(b, new MathOperator("′", "'", OperatorForm.Postfix)); }
-            else break;
+            else
+            {
+                break;
+            }
         }
         return sub is null && sup is null ? b : new MathScripts(b, sub, sup);
     }
@@ -187,10 +229,22 @@ public sealed partial class TypstReader
     private MathNode ParsePrimary(bool prefixPosition)
     {
         SkipSpace();
-        if (_i >= _s.Length) return MathNode.Empty;
+        if (_i >= _s.Length)
+        {
+            return MathNode.Empty;
+        }
+
         char c = _s[_i];
-        if (char.IsAsciiDigit(c)) return ParseNumber();
-        if (c == '"') return new MathText(ReadString());
+        if (char.IsAsciiDigit(c))
+        {
+            return ParseNumber();
+        }
+
+        if (c == '"')
+        {
+            return new MathText(ReadString());
+        }
+
         if (c is '(' or '[' or '{')
         {
             char close = c switch { '(' => ')', '[' => ']', _ => '}' };
@@ -198,7 +252,11 @@ public sealed partial class TypstReader
             var body = Sub(inner);
             return new MathFenced(c.ToString(), body, close.ToString(), IsTall(body));
         }
-        if (c == '#') return ParseHash();
+        if (c == '#')
+        {
+            return ParseHash();
+        }
+
         if (c == '\\' && _i + 1 < _s.Length)
         {
             char e = _s[_i + 1];
@@ -210,7 +268,11 @@ public sealed partial class TypstReader
                 _ => SymbolNode(e.ToString(), prefixPosition),
             };
         }
-        if (char.IsLetter(c)) return ParseWord(prefixPosition);
+        if (char.IsLetter(c))
+        {
+            return ParseWord(prefixPosition);
+        }
+
         foreach (var (shorthand, text) in Shorthands)
         {
             if (At(shorthand))
@@ -226,11 +288,18 @@ public sealed partial class TypstReader
     private MathNode ParseNumber()
     {
         int start = _i;
-        while (_i < _s.Length && char.IsAsciiDigit(_s[_i])) _i++;
+        while (_i < _s.Length && char.IsAsciiDigit(_s[_i]))
+        {
+            _i++;
+        }
+
         if (_i + 1 < _s.Length && _s[_i] == '.' && char.IsAsciiDigit(_s[_i + 1]))
         {
             _i++;
-            while (_i < _s.Length && char.IsAsciiDigit(_s[_i])) _i++;
+            while (_i < _s.Length && char.IsAsciiDigit(_s[_i]))
+            {
+                _i++;
+            }
         }
         return new MathNumber(_s[start.._i]);
     }
@@ -240,13 +309,19 @@ public sealed partial class TypstReader
     {
         _i++;
         string name = ReadName();
-        if (TryExpand(name, out var expanded)) return expanded;
+        if (TryExpand(name, out var expanded))
+        {
+            return expanded;
+        }
+
         if (name == "h" && At('('))
         {
             string arg = ReadBalanced('(', ')').Trim();
             if (arg.EndsWith("em", StringComparison.Ordinal)
                 && double.TryParse(arg[..^2], NumberStyles.Float, CultureInfo.InvariantCulture, out double em))
+            {
                 return new MathSpace(em);
+            }
         }
         _unknown.Add("#" + name);
         return MathNode.Empty;
@@ -255,23 +330,55 @@ public sealed partial class TypstReader
     private MathNode ParseWord(bool prefixPosition)
     {
         string name = ReadName();
-        if (TryExpand(name, out var expanded)) return expanded;
-        if (name.Length == 1 && char.IsLetter(name[0])) return new MathIdentifier(name);
-        if (At('(') && TryFunction(name, out var call)) return call;
+        if (TryExpand(name, out var expanded))
+        {
+            return expanded;
+        }
+
+        if (name.Length == 1 && char.IsLetter(name[0]))
+        {
+            return new MathIdentifier(name);
+        }
+
+        if (At('(') && TryFunction(name, out var call))
+        {
+            return call;
+        }
 
         if (name is "thin" or "med" or "thick" or "quad" or "wide")
+        {
             return new MathSpace(name switch { "thin" => 1.0 / 6, "med" => 2.0 / 9, "thick" => 5.0 / 18, "quad" => 1, _ => 2 });
+        }
+
         if (name is "NN" or "ZZ" or "QQ" or "RR" or "CC")
+        {
             return new MathIdentifier(name[..1], MathVariant.DoubleStruck);
-        if (name == "dif") return MathNode.Row(new MathSpace(1.0 / 6), new MathIdentifier("d", MathVariant.Upright));
-        if (name == "oo") return new MathIdentifier("∞");
-        if (name is "limsup" or "liminf") return new MathFunctionName(name == "limsup" ? "lim sup" : "lim inf", HasLimits: true);
+        }
+
+        if (name == "dif")
+        {
+            return MathNode.Row(new MathSpace(1.0 / 6), new MathIdentifier("d", MathVariant.Upright));
+        }
+
+        if (name == "oo")
+        {
+            return new MathIdentifier("∞");
+        }
+
+        if (name is "limsup" or "liminf")
+        {
+            return new MathFunctionName(name == "limsup" ? "lim sup" : "lim inf", HasLimits: true);
+        }
+
         if (MathSymbols.TypstFunctions.Contains(name) || MathSymbols.ByLatex.TryGetValue(name, out var f) && f.Kind is SymbolKind.Function or SymbolKind.LimitFunction)
         {
             bool limits = MathSymbols.ByLatex.TryGetValue(name, out var g) && g.Kind == SymbolKind.LimitFunction;
             return new MathFunctionName(name, limits);
         }
-        if (Names.TryGetValue(name, out var text)) return SymbolNode(text, prefixPosition);
+        if (Names.TryGetValue(name, out var text))
+        {
+            return SymbolNode(text, prefixPosition);
+        }
 
         _unknown.Add(name);
         return new MathIdentifier(name);
@@ -280,7 +387,11 @@ public sealed partial class TypstReader
     // A Unicode symbol (or ASCII operator character) with the role the symbol table gives it.
     private static MathNode SymbolNode(string text, bool prefixPosition)
     {
-        if (text.Length == 1 && char.IsLetter(text[0]) && !MathSymbols.ByText.ContainsKey(text)) return new MathIdentifier(text);
+        if (text.Length == 1 && char.IsLetter(text[0]) && !MathSymbols.ByText.ContainsKey(text))
+        {
+            return new MathIdentifier(text);
+        }
+
         if (MathSymbols.ByText.TryGetValue(text, out var sym))
         {
             string latex = "\\" + sym.Latex;
@@ -428,7 +539,11 @@ public sealed partial class TypstReader
         string s = inner.Trim();
         var open = Delimiters.FirstOrDefault(d => s.StartsWith(d.Typst, StringComparison.Ordinal));
         var close = Delimiters.FirstOrDefault(d => s.EndsWith(d.Typst, StringComparison.Ordinal) && s.Length > d.Typst.Length);
-        if (open.Typst is null || close.Typst is null || open.Typst.Length + close.Typst.Length > s.Length) return Sub(s);
+        if (open.Typst is null || close.Typst is null || open.Typst.Length + close.Typst.Length > s.Length)
+        {
+            return Sub(s);
+        }
+
         return new MathFenced(open.Text, Sub(s[open.Typst.Length..^close.Typst.Length]), close.Text);
     }
 
@@ -452,11 +567,19 @@ public sealed partial class TypstReader
             {
                 int colon = arg.IndexOf(':', StringComparison.Ordinal);
                 if (colon > 0 && ArgumentNames.Contains(arg[..colon].Trim()))
+                {
                     named[arg[..colon].Trim()] = arg[(colon + 1)..];
+                }
                 else if (arg.Trim().Length > 0 || rowText.Contains(',', StringComparison.Ordinal))
+                {
                     row.Add(arg);
+                }
             }
-            if (row.Count > 0) rows.Add(row);
+            if (row.Count > 0)
+            {
+                rows.Add(row);
+            }
+
             positional.AddRange(row);
         }
         return new Arguments(positional, named, rows);
@@ -472,10 +595,24 @@ public sealed partial class TypstReader
         {
             char c = s[i];
             if (c == '\\' && i + 1 < s.Length) { i++; continue; }
-            if (c == '"') inString = !inString;
-            if (inString) continue;
-            if (c is '(' or '[' or '{') depth++;
-            else if (c is ')' or ']' or '}') depth--;
+            if (c == '"')
+            {
+                inString = !inString;
+            }
+
+            if (inString)
+            {
+                continue;
+            }
+
+            if (c is '(' or '[' or '{')
+            {
+                depth++;
+            }
+            else if (c is ')' or ']' or '}')
+            {
+                depth--;
+            }
             else if (c == separator && depth == 0) { parts.Add(s[start..i]); start = i + 1; }
         }
         parts.Add(s[start..]);
@@ -493,9 +630,20 @@ public sealed partial class TypstReader
         {
             char c = _s[_i];
             if (c == '\\' && _i + 1 < _s.Length) { _i++; continue; }
-            if (c == '"') inString = !inString;
-            if (inString) continue;
-            if (c is '(' or '[' or '{') depth++;
+            if (c == '"')
+            {
+                inString = !inString;
+            }
+
+            if (inString)
+            {
+                continue;
+            }
+
+            if (c is '(' or '[' or '{')
+            {
+                depth++;
+            }
             else if (c is ')' or ']' or '}' && --depth == 0)
             {
                 string inner = _s[start.._i];
@@ -513,7 +661,11 @@ public sealed partial class TypstReader
         _i++;
         for (; _i < _s.Length && _s[_i] != '"'; _i++)
         {
-            if (_s[_i] == '\\' && _i + 1 < _s.Length) _i++;
+            if (_s[_i] == '\\' && _i + 1 < _s.Length)
+            {
+                _i++;
+            }
+
             sb.Append(_s[_i]);
         }
         _i++;
@@ -525,13 +677,19 @@ public sealed partial class TypstReader
     {
         int start = _i;
         while (_i < _s.Length && (char.IsLetter(_s[_i]) || _s[_i] == '.' && _i + 1 < _s.Length && char.IsLetter(_s[_i + 1]) && _i > start))
+        {
             _i++;
+        }
+
         return _s[start.._i];
     }
 
     private void SkipSpace()
     {
-        while (_i < _s.Length && char.IsWhiteSpace(_s[_i])) _i++;
+        while (_i < _s.Length && char.IsWhiteSpace(_s[_i]))
+        {
+            _i++;
+        }
     }
 
     private bool At(char c) => _i < _s.Length && _s[_i] == c;

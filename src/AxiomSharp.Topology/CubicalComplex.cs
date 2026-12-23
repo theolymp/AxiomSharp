@@ -28,8 +28,15 @@ public sealed class CubicalComplex
         while (stack.Count > 0)
         {
             var q = stack.Pop();
-            if (!all.Add(q)) continue;
-            foreach (var (face, _) in Faces(q)) stack.Push(face);
+            if (!all.Add(q))
+            {
+                continue;
+            }
+
+            foreach (var (face, _) in Faces(q))
+            {
+                stack.Push(face);
+            }
         }
         _byDim = all.GroupBy(Dim).ToImmutableDictionary(g => g.Key, g => g.Order(Comparer.Instance).ToImmutableArray());
     }
@@ -42,11 +49,19 @@ public sealed class CubicalComplex
     public static CubicalComplex FromCubes(params (int Low, int High)[][] cubes)
     {
         ArgumentNullException.ThrowIfNull(cubes);
-        if (cubes.Length == 0) return new CubicalComplex(0, []);
+        if (cubes.Length == 0)
+        {
+            return new CubicalComplex(0, []);
+        }
+
         int d = cubes[0].Length;
         return new CubicalComplex(d, cubes.Select(c =>
         {
-            if (c.Length != d) throw new ArgumentException("All cubes must lie in the same space.", nameof(cubes));
+            if (c.Length != d)
+            {
+                throw new ArgumentException("All cubes must lie in the same space.", nameof(cubes));
+            }
+
             return c.Select(iv => (iv.High - iv.Low) switch { 0 => 2 * iv.Low, 1 => 2 * iv.Low + 1, _ => throw new ArgumentException("An interval of an elementary cube has length 0 or 1.", nameof(cubes)) }).ToArray();
         }));
     }
@@ -57,8 +72,16 @@ public sealed class CubicalComplex
         ArgumentNullException.ThrowIfNull(image);
         var cubes = new List<int[]>();
         for (int i = 0; i < image.GetLength(0); i++)
+        {
             for (int j = 0; j < image.GetLength(1); j++)
-                if (image[i, j]) cubes.Add([2 * i + 1, 2 * j + 1]);
+            {
+                if (image[i, j])
+                {
+                    cubes.Add([2 * i + 1, 2 * j + 1]);
+                }
+            }
+        }
+
         return new CubicalComplex(2, cubes);
     }
 
@@ -68,9 +91,19 @@ public sealed class CubicalComplex
         ArgumentNullException.ThrowIfNull(image);
         var cubes = new List<int[]>();
         for (int i = 0; i < image.GetLength(0); i++)
+        {
             for (int j = 0; j < image.GetLength(1); j++)
+            {
                 for (int k = 0; k < image.GetLength(2); k++)
-                    if (image[i, j, k]) cubes.Add([2 * i + 1, 2 * j + 1, 2 * k + 1]);
+                {
+                    if (image[i, j, k])
+                    {
+                        cubes.Add([2 * i + 1, 2 * j + 1, 2 * k + 1]);
+                    }
+                }
+            }
+        }
+
         return new CubicalComplex(3, cubes);
     }
 
@@ -90,14 +123,28 @@ public sealed class CubicalComplex
     /// <summary>The matrix of $\partial_k$: rows are the $(k-1)$-cubes, columns the $k$-cubes, both in the order of <see cref="Cubes"/>.</summary>
     public int[,] BoundaryMatrix(int k)
     {
-        if (k < 1 || k > Dimension) return new int[0, 0];
+        if (k < 1 || k > Dimension)
+        {
+            return new int[0, 0];
+        }
+
         var rows = _byDim.TryGetValue(k - 1, out var r) ? r : [];
         var cols = _byDim[k];
         var index = new Dictionary<int[], int>(Comparer.Instance);
-        for (int i = 0; i < rows.Length; i++) index[rows[i]] = i;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            index[rows[i]] = i;
+        }
+
         var m = new int[rows.Length, cols.Length];
         for (int j = 0; j < cols.Length; j++)
-            foreach (var (face, sign) in Faces(cols[j])) m[index[face], j] += sign;
+        {
+            foreach (var (face, sign) in Faces(cols[j]))
+            {
+                m[index[face], j] += sign;
+            }
+        }
+
         return m;
     }
 
@@ -107,7 +154,10 @@ public sealed class CubicalComplex
         var f = FVector();
         var factors = new List<BigInteger>[f.Length + 1];
         for (int k = 1; k <= f.Length; k++)
+        {
             factors[k] = k <= Dimension ? SimplicialComplex.InvariantFactors(BoundaryMatrix(k)) : [];
+        }
+
         var result = new List<HomologyGroup>();
         for (int k = 0; k < f.Length; k++)
         {
@@ -132,7 +182,11 @@ public sealed class CubicalComplex
         int j = 0;
         for (int i = 0; i < q.Length; i++)
         {
-            if ((q[i] & 1) == 0) continue;
+            if ((q[i] & 1) == 0)
+            {
+                continue;
+            }
+
             int sign = j++ % 2 == 0 ? 1 : -1;
             var upper = (int[])q.Clone();
             upper[i]++;
@@ -150,7 +204,11 @@ public sealed class CubicalComplex
         public int GetHashCode(int[] a)
         {
             var h = new HashCode();
-            foreach (var c in a) h.Add(c);
+            foreach (var c in a)
+            {
+                h.Add(c);
+            }
+
             return h.ToHashCode();
         }
         public int Compare(int[]? a, int[]? b) => a.AsSpan().SequenceCompareTo(b);

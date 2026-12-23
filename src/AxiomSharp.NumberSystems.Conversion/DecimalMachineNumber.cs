@@ -25,7 +25,11 @@ public sealed record DecimalFloatFormat
     /// <summary>Creates the interchange format of the given width; throws unless it is a multiple of 32 from 32 to 256.</summary>
     public DecimalFloatFormat(int totalBits)
     {
-        if (totalBits < 32 || totalBits > 256 || totalBits % 32 != 0) throw new ArgumentOutOfRangeException(nameof(totalBits));
+        if (totalBits < 32 || totalBits > 256 || totalBits % 32 != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(totalBits));
+        }
+
         TotalBits = totalBits;
         Precision = 9 * totalBits / 32 - 2;
         ExponentContinuationBits = totalBits / 16 + 4;
@@ -89,8 +93,16 @@ public readonly record struct DecimalMachineNumber
     public DecimalMachineNumber(DecimalFloatFormat format, bool isNegative, BigInteger coefficient, int exponent)
     {
         ArgumentNullException.ThrowIfNull(format);
-        if (coefficient.Sign < 0 || coefficient >= format.CoefficientLimit) throw new ArgumentOutOfRangeException(nameof(coefficient));
-        if (exponent < format.MinQuantum || exponent > format.MaxQuantum) throw new ArgumentOutOfRangeException(nameof(exponent));
+        if (coefficient.Sign < 0 || coefficient >= format.CoefficientLimit)
+        {
+            throw new ArgumentOutOfRangeException(nameof(coefficient));
+        }
+
+        if (exponent < format.MinQuantum || exponent > format.MaxQuantum)
+        {
+            throw new ArgumentOutOfRangeException(nameof(exponent));
+        }
+
         Format = format;
         IsNegative = isNegative;
         Coefficient = coefficient;
@@ -125,7 +137,11 @@ public readonly record struct DecimalMachineNumber
     /// <summary>The exact value; throws for infinity and NaN.</summary>
     public Rational ToRational()
     {
-        if (!IsFinite) throw new InvalidOperationException("Infinity and NaN have no rational value.");
+        if (!IsFinite)
+        {
+            throw new InvalidOperationException("Infinity and NaN have no rational value.");
+        }
+
         var value = new Rational(Coefficient) * Pow10(Exponent);
         return IsNegative ? -value : value;
     }
@@ -141,13 +157,25 @@ public readonly record struct DecimalMachineNumber
     public override string ToString()
     {
         string sign = IsNegative ? "-" : "";
-        if (IsNaN) return sign + (IsSignalingNaN ? "sNaN" : "NaN") + (Coefficient.IsZero ? "" : Coefficient.ToString(CultureInfo.InvariantCulture));
-        if (IsInfinity) return sign + "Infinity";
+        if (IsNaN)
+        {
+            return sign + (IsSignalingNaN ? "sNaN" : "NaN") + (Coefficient.IsZero ? "" : Coefficient.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (IsInfinity)
+        {
+            return sign + "Infinity";
+        }
+
         string digits = Coefficient.ToString(CultureInfo.InvariantCulture);
         int adjusted = Exponent + digits.Length - 1;
         if (Exponent <= 0 && adjusted >= -6)
         {
-            if (Exponent == 0) return sign + digits;
+            if (Exponent == 0)
+            {
+                return sign + digits;
+            }
+
             int n = -Exponent;
             return digits.Length > n
                 ? sign + digits[..^n] + "." + digits[^n..]
@@ -167,7 +195,11 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber NaN(DecimalFloatFormat format, bool signaling = false, BigInteger payload = default, bool negative = false)
     {
         ArgumentNullException.ThrowIfNull(format);
-        if (payload.Sign < 0 || payload >= format.CoefficientLimit / 10) throw new ArgumentOutOfRangeException(nameof(payload));
+        if (payload.Sign < 0 || payload >= format.CoefficientLimit / 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(payload));
+        }
+
         return new(format, negative, payload, signaling ? NumberKind.SignalingNaN : NumberKind.QuietNaN);
     }
 
@@ -209,7 +241,11 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber Round(Rational value, DecimalFloatFormat format, RoundingMode mode = RoundingMode.NearestEven, int preferredExponent = 0)
     {
         ArgumentNullException.ThrowIfNull(format);
-        if (value.IsZero) return Zero(format, false, preferredExponent);
+        if (value.IsZero)
+        {
+            return Zero(format, false, preferredExponent);
+        }
+
         bool negative = value.IsNegative;
         var a = negative ? -value : value;
         int p = format.Precision;
@@ -231,7 +267,10 @@ public readonly record struct DecimalMachineNumber
                 RoundingMode.TowardNegative => negative,
                 _ => throw new ArgumentOutOfRangeException(nameof(mode)),
             };
-            if (up) c += 1;
+            if (up)
+            {
+                c += 1;
+            }
         }
         if (c == format.CoefficientLimit) { c /= 10; q++; }       // rounding carried into the next decade
 
@@ -263,20 +302,40 @@ public readonly record struct DecimalMachineNumber
         ArgumentNullException.ThrowIfNull(format);
         var m = Regex.Match(text.Trim(), @"^(?<sign>[+-]?)(?:(?<inf>inf(?:inity)?)|(?<nan>s?nan)(?<payload>\d*)|(?<int>\d*)(?:\.(?<frac>\d*))?(?:e(?<exp>[+-]?\d+))?)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (!m.Success) throw new FormatException($"'{text}' is not a decimal number.");
+        if (!m.Success)
+        {
+            throw new FormatException($"'{text}' is not a decimal number.");
+        }
+
         bool negative = m.Groups["sign"].Value == "-";
-        if (m.Groups["inf"].Success) return Infinity(format, negative);
+        if (m.Groups["inf"].Success)
+        {
+            return Infinity(format, negative);
+        }
+
         if (m.Groups["nan"].Success)
         {
             var payload = m.Groups["payload"].Value.Length == 0 ? BigInteger.Zero : BigInteger.Parse(m.Groups["payload"].Value, CultureInfo.InvariantCulture);
-            if (payload >= format.CoefficientLimit / 10) payload = BigInteger.Zero;
+            if (payload >= format.CoefficientLimit / 10)
+            {
+                payload = BigInteger.Zero;
+            }
+
             return NaN(format, m.Groups["nan"].Value.Length == 4, payload, negative);
         }
         string intPart = m.Groups["int"].Value, frac = m.Groups["frac"].Value;
-        if (intPart.Length + frac.Length == 0) throw new FormatException($"'{text}' has no digits.");
+        if (intPart.Length + frac.Length == 0)
+        {
+            throw new FormatException($"'{text}' has no digits.");
+        }
+
         var coefficient = BigInteger.Parse("0" + intPart + frac, CultureInfo.InvariantCulture);
         long exponent = (m.Groups["exp"].Success ? long.Parse(m.Groups["exp"].Value, CultureInfo.InvariantCulture) : 0) - frac.Length;
-        if (coefficient.IsZero) return Zero(format, negative, (int)Math.Clamp(exponent, format.MinQuantum, format.MaxQuantum));
+        if (coefficient.IsZero)
+        {
+            return Zero(format, negative, (int)Math.Clamp(exponent, format.MinQuantum, format.MaxQuantum));
+        }
+
         long adjusted = exponent + DigitCount(coefficient) - 1;
         // far outside the range: an equivalent representative avoids huge powers of ten (beyond 10^(emax+1) every mode overflows
         // the same way, below 10^(qmin-1) every mode rounds the same way)
@@ -291,9 +350,21 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber FromMachineNumber(MachineNumber value, DecimalFloatFormat format, RoundingMode mode = RoundingMode.NearestEven)
     {
         ArgumentNullException.ThrowIfNull(format);
-        if (value.IsNaN) return NaN(format);
-        if (value.IsInfinity) return Infinity(format, value.IsNegative);
-        if (value.IsZero) return Zero(format, value.IsNegative);
+        if (value.IsNaN)
+        {
+            return NaN(format);
+        }
+
+        if (value.IsInfinity)
+        {
+            return Infinity(format, value.IsNegative);
+        }
+
+        if (value.IsZero)
+        {
+            return Zero(format, value.IsNegative);
+        }
+
         return Round(value.ToRational(), format, mode);
     }
 
@@ -305,9 +376,21 @@ public readonly record struct DecimalMachineNumber
     public MachineNumber ToMachineNumber(FloatFormat format, RoundingMode mode = RoundingMode.NearestEven)
     {
         ArgumentNullException.ThrowIfNull(format);
-        if (IsNaN) return MachineNumber.NaN(format);
-        if (IsInfinity) return MachineNumber.Infinity(format, IsNegative);
-        if (IsZero) return MachineNumber.Zero(format, IsNegative);
+        if (IsNaN)
+        {
+            return MachineNumber.NaN(format);
+        }
+
+        if (IsInfinity)
+        {
+            return MachineNumber.Infinity(format, IsNegative);
+        }
+
+        if (IsZero)
+        {
+            return MachineNumber.Zero(format, IsNegative);
+        }
+
         return MachineNumber.Round(ToRational(), format, mode);
     }
 
@@ -318,9 +401,21 @@ public readonly record struct DecimalMachineNumber
     public DecimalMachineNumber ToFormat(DecimalFloatFormat format, RoundingMode mode = RoundingMode.NearestEven)
     {
         ArgumentNullException.ThrowIfNull(format);
-        if (IsNaN) return NaN(format, false, Coefficient < format.CoefficientLimit / 10 ? Coefficient : BigInteger.Zero, IsNegative);
-        if (IsInfinity) return Infinity(format, IsNegative);
-        if (IsZero) return Zero(format, IsNegative, Exponent);
+        if (IsNaN)
+        {
+            return NaN(format, false, Coefficient < format.CoefficientLimit / 10 ? Coefficient : BigInteger.Zero, IsNegative);
+        }
+
+        if (IsInfinity)
+        {
+            return Infinity(format, IsNegative);
+        }
+
+        if (IsZero)
+        {
+            return Zero(format, IsNegative, Exponent);
+        }
+
         return Round(ToRational(), format, mode, Exponent);
     }
 
@@ -337,8 +432,14 @@ public readonly record struct DecimalMachineNumber
         var f = Format;
         int k = f.TotalBits, t = f.TrailingSignificandBits;
         BigInteger bits;
-        if (IsInfinity) bits = new BigInteger(0b11110) << (k - 6);
-        else if (IsNaN) bits = (new BigInteger(0b11111) << (k - 6)) | (IsSignalingNaN ? BigInteger.One << (k - 7) : BigInteger.Zero) | Coefficient;
+        if (IsInfinity)
+        {
+            bits = new BigInteger(0b11110) << (k - 6);
+        }
+        else if (IsNaN)
+        {
+            bits = (new BigInteger(0b11111) << (k - 6)) | (IsSignalingNaN ? BigInteger.One << (k - 7) : BigInteger.Zero) | Coefficient;
+        }
         else
         {
             var e = new BigInteger(Exponent + f.Bias);
@@ -357,9 +458,17 @@ public readonly record struct DecimalMachineNumber
     {
         ArgumentNullException.ThrowIfNull(format);
         int k = format.TotalBits, t = format.TrailingSignificandBits, ew = format.ExponentContinuationBits + 2;
-        if (bits.Sign < 0 || bits >> k != 0) throw new ArgumentOutOfRangeException(nameof(bits));
+        if (bits.Sign < 0 || bits >> k != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bits));
+        }
+
         bool negative = !((bits >> (k - 1)) & 1).IsZero;
-        if (((bits >> (k - 5)) & 0xF) == 0xF) return DecodeSpecial(bits, format, negative, bits & Mask(t));
+        if (((bits >> (k - 5)) & 0xF) == 0xF)
+        {
+            return DecodeSpecial(bits, format, negative, bits & Mask(t));
+        }
+
         BigInteger e, c;
         if (((bits >> (k - 3)) & 3) == 3)
         {
@@ -371,7 +480,11 @@ public readonly record struct DecimalMachineNumber
             e = (bits >> (t + 3)) & Mask(ew);
             c = bits & Mask(t + 3);
         }
-        if (c >= format.CoefficientLimit) c = BigInteger.Zero;
+        if (c >= format.CoefficientLimit)
+        {
+            c = BigInteger.Zero;
+        }
+
         return new DecimalMachineNumber(format, negative, c, (int)e - format.Bias);
     }
 
@@ -385,8 +498,14 @@ public readonly record struct DecimalMachineNumber
         var f = Format;
         int k = f.TotalBits, t = f.TrailingSignificandBits, w = f.ExponentContinuationBits;
         BigInteger bits;
-        if (IsInfinity) bits = new BigInteger(0b11110) << (k - 6);
-        else if (IsNaN) bits = (new BigInteger(0b11111) << (k - 6)) | (IsSignalingNaN ? BigInteger.One << (k - 7) : BigInteger.Zero) | EncodeDeclets(Coefficient, t / 10);
+        if (IsInfinity)
+        {
+            bits = new BigInteger(0b11110) << (k - 6);
+        }
+        else if (IsNaN)
+        {
+            bits = (new BigInteger(0b11111) << (k - 6)) | (IsSignalingNaN ? BigInteger.One << (k - 7) : BigInteger.Zero) | EncodeDeclets(Coefficient, t / 10);
+        }
         else
         {
             var lead = BigInteger.DivRem(Coefficient, f.CoefficientLimit / 10, out var rest);
@@ -402,11 +521,19 @@ public readonly record struct DecimalMachineNumber
     {
         ArgumentNullException.ThrowIfNull(format);
         int k = format.TotalBits, t = format.TrailingSignificandBits, w = format.ExponentContinuationBits;
-        if (bits.Sign < 0 || bits >> k != 0) throw new ArgumentOutOfRangeException(nameof(bits));
+        if (bits.Sign < 0 || bits >> k != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bits));
+        }
+
         bool negative = !((bits >> (k - 1)) & 1).IsZero;
         int combination = (int)((bits >> (k - 6)) & 0x1F);
         var rest = DecodeDeclets(bits & Mask(t), t / 10);
-        if (combination >> 1 == 0xF) return DecodeSpecial(bits, format, negative, rest);
+        if (combination >> 1 == 0xF)
+        {
+            return DecodeSpecial(bits, format, negative, rest);
+        }
+
         int top, d0;
         if (combination >> 3 == 3) { top = (combination >> 1) & 3; d0 = 8 + (combination & 1); }
         else { top = combination >> 3; d0 = combination & 7; }
@@ -417,15 +544,27 @@ public readonly record struct DecimalMachineNumber
     private static DecimalMachineNumber DecodeSpecial(BigInteger bits, DecimalFloatFormat format, bool negative, BigInteger payload)
     {
         int k = format.TotalBits;
-        if (((bits >> (k - 6)) & 1).IsZero) return Infinity(format, negative);
-        if (payload >= format.CoefficientLimit / 10) payload = BigInteger.Zero;
+        if (((bits >> (k - 6)) & 1).IsZero)
+        {
+            return Infinity(format, negative);
+        }
+
+        if (payload >= format.CoefficientLimit / 10)
+        {
+            payload = BigInteger.Zero;
+        }
+
         return NaN(format, !((bits >> (k - 7)) & 1).IsZero, payload, negative);
     }
 
     /// <summary>Packs three decimal digits $0 \le d \le 999$ into a 10-bit DPD declet <c>pqr stu v wxy</c>.</summary>
     public static int EncodeDeclet(int value)
     {
-        if (value is < 0 or > 999) throw new ArgumentOutOfRangeException(nameof(value));
+        if (value is < 0 or > 999)
+        {
+            throw new ArgumentOutOfRangeException(nameof(value));
+        }
+
         int d2 = value / 100, d1 = value / 10 % 10, d0 = value % 10;
         int b = d2 & 7, f = d1 & 7, j = d0 & 7, d = d2 & 1, h = d1 & 1, m = d0 & 1;
         int aei = ((d2 >> 3) << 2) | ((d1 >> 3) << 1) | (d0 >> 3);
@@ -447,7 +586,11 @@ public readonly record struct DecimalMachineNumber
     /// <summary>Unpacks a 10-bit DPD declet into its value $0 \dots 999$ (the 24 non-canonical declets decode to 888 to 999).</summary>
     public static int DecodeDeclet(int declet)
     {
-        if (declet is < 0 or > 1023) throw new ArgumentOutOfRangeException(nameof(declet));
+        if (declet is < 0 or > 1023)
+        {
+            throw new ArgumentOutOfRangeException(nameof(declet));
+        }
+
         int pqr = declet >> 7, stu = (declet >> 4) & 7, v = (declet >> 3) & 1, wxy = declet & 7;
         int r = pqr & 1, u = stu & 1, y = wxy & 1, pq = pqr & 6, st = stu & 6;
         (int d2, int d1, int d0) = v == 0 ? (pqr, stu, wxy) : (wxy >> 1) switch
@@ -480,7 +623,11 @@ public readonly record struct DecimalMachineNumber
     private static BigInteger DecodeDeclets(BigInteger bits, int count)
     {
         var value = BigInteger.Zero;
-        for (int i = count - 1; i >= 0; i--) value = value * 1000 + DecodeDeclet((int)((bits >> (10 * i)) & 0x3FF));
+        for (int i = count - 1; i >= 0; i--)
+        {
+            value = value * 1000 + DecodeDeclet((int)((bits >> (10 * i)) & 0x3FF));
+        }
+
         return value;
     }
 
@@ -488,19 +635,47 @@ public readonly record struct DecimalMachineNumber
 
     private static DecimalFloatFormat SameFormat(DecimalMachineNumber a, DecimalMachineNumber b)
     {
-        if (!a.Format.Equals(b.Format)) throw new InvalidOperationException("Operands must have the same format.");
+        if (!a.Format.Equals(b.Format))
+        {
+            throw new InvalidOperationException("Operands must have the same format.");
+        }
+
         return a.Format;
     }
 
     // NaN operands: a signalling NaN wins (and is quietened), then a quiet NaN; the payload is kept.
     private static DecimalMachineNumber? PropagateNaN(DecimalMachineNumber a, DecimalMachineNumber b, DecimalMachineNumber? c = null)
     {
-        if (a.IsSignalingNaN) return a.Quiet();
-        if (b.IsSignalingNaN) return b.Quiet();
-        if (c is { IsSignalingNaN: true } sc) return sc.Quiet();
-        if (a.IsNaN) return a;
-        if (b.IsNaN) return b;
-        if (c is { IsNaN: true } qc) return qc;
+        if (a.IsSignalingNaN)
+        {
+            return a.Quiet();
+        }
+
+        if (b.IsSignalingNaN)
+        {
+            return b.Quiet();
+        }
+
+        if (c is { IsSignalingNaN: true } sc)
+        {
+            return sc.Quiet();
+        }
+
+        if (a.IsNaN)
+        {
+            return a;
+        }
+
+        if (b.IsNaN)
+        {
+            return b;
+        }
+
+        if (c is { IsNaN: true } qc)
+        {
+            return qc;
+        }
+
         return null;
     }
 
@@ -514,16 +689,27 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber Add(DecimalMachineNumber a, DecimalMachineNumber b, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = SameFormat(a, b);
-        if (PropagateNaN(a, b) is { } nan) return nan;
+        if (PropagateNaN(a, b) is { } nan)
+        {
+            return nan;
+        }
+
         if (a.IsInfinity || b.IsInfinity)
         {
-            if (a.IsInfinity && b.IsInfinity && a.IsNegative != b.IsNegative) return Invalid(format);
+            if (a.IsInfinity && b.IsInfinity && a.IsNegative != b.IsNegative)
+            {
+                return Invalid(format);
+            }
+
             return a.IsInfinity ? a : b;
         }
         int preferred = Math.Min(a.Exponent, b.Exponent);
         var exact = a.ToRational() + b.ToRational();
         if (exact.IsZero)
+        {
             return Zero(format, MachineNumber.ZeroSumIsNegative(a.IsZero && b.IsZero && a.IsNegative == b.IsNegative, a.IsNegative, mode), preferred);
+        }
+
         return Round(exact, format, mode, preferred);
     }
 
@@ -538,11 +724,23 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber Multiply(DecimalMachineNumber a, DecimalMachineNumber b, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = SameFormat(a, b);
-        if (PropagateNaN(a, b) is { } nan) return nan;
+        if (PropagateNaN(a, b) is { } nan)
+        {
+            return nan;
+        }
+
         bool sign = a.IsNegative != b.IsNegative;
-        if (a.IsInfinity || b.IsInfinity) return a.IsZero || b.IsZero ? Invalid(format) : Infinity(format, sign);
+        if (a.IsInfinity || b.IsInfinity)
+        {
+            return a.IsZero || b.IsZero ? Invalid(format) : Infinity(format, sign);
+        }
+
         int preferred = a.Exponent + b.Exponent;
-        if (a.IsZero || b.IsZero) return Zero(format, sign, preferred);
+        if (a.IsZero || b.IsZero)
+        {
+            return Zero(format, sign, preferred);
+        }
+
         return Round(a.ToRational() * b.ToRational(), format, mode, preferred);
     }
 
@@ -553,13 +751,33 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber Divide(DecimalMachineNumber a, DecimalMachineNumber b, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = SameFormat(a, b);
-        if (PropagateNaN(a, b) is { } nan) return nan;
+        if (PropagateNaN(a, b) is { } nan)
+        {
+            return nan;
+        }
+
         bool sign = a.IsNegative != b.IsNegative;
-        if (a.IsInfinity) return b.IsInfinity ? Invalid(format) : Infinity(format, sign);
-        if (b.IsInfinity) return Zero(format, sign, format.MinQuantum);
-        if (b.IsZero) return a.IsZero ? Invalid(format) : Infinity(format, sign);
+        if (a.IsInfinity)
+        {
+            return b.IsInfinity ? Invalid(format) : Infinity(format, sign);
+        }
+
+        if (b.IsInfinity)
+        {
+            return Zero(format, sign, format.MinQuantum);
+        }
+
+        if (b.IsZero)
+        {
+            return a.IsZero ? Invalid(format) : Infinity(format, sign);
+        }
+
         int preferred = a.Exponent - b.Exponent;
-        if (a.IsZero) return Zero(format, sign, preferred);
+        if (a.IsZero)
+        {
+            return Zero(format, sign, preferred);
+        }
+
         return Round(a.ToRational() / b.ToRational(), format, mode, preferred);
     }
 
@@ -571,20 +789,39 @@ public readonly record struct DecimalMachineNumber
     {
         var format = SameFormat(a, b);
         SameFormat(a, c);
-        if (PropagateNaN(a, b, c) is { } nan) return nan;
+        if (PropagateNaN(a, b, c) is { } nan)
+        {
+            return nan;
+        }
+
         bool productSign = a.IsNegative != b.IsNegative;
         if (a.IsInfinity || b.IsInfinity)
         {
-            if (a.IsZero || b.IsZero) return Invalid(format);
-            if (c.IsInfinity && c.IsNegative != productSign) return Invalid(format);
+            if (a.IsZero || b.IsZero)
+            {
+                return Invalid(format);
+            }
+
+            if (c.IsInfinity && c.IsNegative != productSign)
+            {
+                return Invalid(format);
+            }
+
             return Infinity(format, productSign);
         }
-        if (c.IsInfinity) return c;
+        if (c.IsInfinity)
+        {
+            return c;
+        }
+
         int preferred = Math.Min(a.Exponent + b.Exponent, c.Exponent);
         var product = a.ToRational() * b.ToRational();
         var exact = product + c.ToRational();
         if (exact.IsZero)
+        {
             return Zero(format, MachineNumber.ZeroSumIsNegative(product.IsZero && c.IsZero && productSign == c.IsNegative, productSign, mode), preferred);
+        }
+
         return Round(exact, format, mode, preferred);
     }
 
@@ -601,11 +838,27 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber Sqrt(DecimalMachineNumber a, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = a.Format;
-        if (a.IsNaN) return a.IsSignalingNaN ? a.Quiet() : a;
+        if (a.IsNaN)
+        {
+            return a.IsSignalingNaN ? a.Quiet() : a;
+        }
+
         int preferred = FloorDiv(a.Exponent, 2);
-        if (a.IsZero) return Zero(format, a.IsNegative, preferred);
-        if (a.IsNegative) return Invalid(format);
-        if (a.IsInfinity) return a;
+        if (a.IsZero)
+        {
+            return Zero(format, a.IsNegative, preferred);
+        }
+
+        if (a.IsNegative)
+        {
+            return Invalid(format);
+        }
+
+        if (a.IsInfinity)
+        {
+            return a;
+        }
+
         int resultExponent = Math.Max(FloorDiv(FloorLog10(a.ToRational()), 2) - format.Precision + 1, format.MinQuantum);
         int k = Math.Max(1 - resultExponent, FloorDiv(1 - a.Exponent, 2));     // grid 10^-k fine enough, a * 100^k an integer
         var n = a.Coefficient * BigInteger.Pow(10, a.Exponent + 2 * k);
@@ -621,8 +874,16 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber Quantize(DecimalMachineNumber a, DecimalMachineNumber b, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = SameFormat(a, b);
-        if (PropagateNaN(a, b) is { } nan) return nan;
-        if (a.IsInfinity || b.IsInfinity) return a.IsInfinity && b.IsInfinity ? a : Invalid(format);
+        if (PropagateNaN(a, b) is { } nan)
+        {
+            return nan;
+        }
+
+        if (a.IsInfinity || b.IsInfinity)
+        {
+            return a.IsInfinity && b.IsInfinity ? a : Invalid(format);
+        }
+
         var n = BigInteger.Abs(MachineNumber.RoundToInteger(a.ToRational() / Pow10(b.Exponent), mode));
         return n >= format.CoefficientLimit ? Invalid(format) : new DecimalMachineNumber(format, a.IsNegative, n, b.Exponent);
     }
@@ -634,9 +895,21 @@ public readonly record struct DecimalMachineNumber
     public static DecimalMachineNumber Remainder(DecimalMachineNumber a, DecimalMachineNumber b)
     {
         var format = SameFormat(a, b);
-        if (PropagateNaN(a, b) is { } nan) return nan;
-        if (a.IsInfinity || b.IsZero) return Invalid(format);
-        if (b.IsInfinity) return a;
+        if (PropagateNaN(a, b) is { } nan)
+        {
+            return nan;
+        }
+
+        if (a.IsInfinity || b.IsZero)
+        {
+            return Invalid(format);
+        }
+
+        if (b.IsInfinity)
+        {
+            return a;
+        }
+
         var x = a.ToRational();
         var y = b.ToRational();
         var r = x - y * new Rational(MachineNumber.RoundToInteger(x / y, RoundingMode.NearestEven));
@@ -650,8 +923,16 @@ public readonly record struct DecimalMachineNumber
     /// </summary>
     public static DecimalMachineNumber RoundToIntegral(DecimalMachineNumber a, RoundingMode mode = RoundingMode.NearestEven)
     {
-        if (a.IsNaN) return a.IsSignalingNaN ? a.Quiet() : a;
-        if (a.IsInfinity || a.Exponent >= 0) return a;
+        if (a.IsNaN)
+        {
+            return a.IsSignalingNaN ? a.Quiet() : a;
+        }
+
+        if (a.IsInfinity || a.Exponent >= 0)
+        {
+            return a;
+        }
+
         var n = BigInteger.Abs(MachineNumber.RoundToInteger(a.ToRational(), mode));
         return new DecimalMachineNumber(a.Format, a.IsNegative, n, 0);
     }
@@ -681,8 +962,15 @@ public readonly record struct DecimalMachineNumber
     private static int DigitCount(BigInteger n)
     {
         int digits = (int)Math.Floor((n.GetBitLength() - 1) * 0.30102999566398120) + 1;
-        if (n >= BigInteger.Pow(10, digits)) digits++;
-        else if (digits > 1 && n < BigInteger.Pow(10, digits - 1)) digits--;
+        if (n >= BigInteger.Pow(10, digits))
+        {
+            digits++;
+        }
+        else if (digits > 1 && n < BigInteger.Pow(10, digits - 1))
+        {
+            digits--;
+        }
+
         return digits;
     }
 
@@ -690,8 +978,16 @@ public readonly record struct DecimalMachineNumber
     private static int FloorLog10(Rational a)
     {
         int e = (int)Math.Floor((a.Numerator.GetBitLength() - a.Denominator.GetBitLength()) * 0.30102999566398120);
-        while (a < Pow10(e)) e--;
-        while (a >= Pow10(e + 1)) e++;
+        while (a < Pow10(e))
+        {
+            e--;
+        }
+
+        while (a >= Pow10(e + 1))
+        {
+            e++;
+        }
+
         return e;
     }
 }

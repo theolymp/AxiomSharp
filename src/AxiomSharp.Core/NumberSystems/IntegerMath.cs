@@ -23,17 +23,32 @@ public static class IntegerMath
     /// <exception cref="OverflowException">The gcd of <c>MinValue</c> and 0 does not fit a fixed-width signed type.</exception>
     public static T Gcd<T>(T a, T b) where T : IBinaryInteger<T>
     {
-        if (typeof(T) == typeof(Integer)) return (T)(object)Integer.Gcd((Integer)(object)a, (Integer)(object)b);
-        if (typeof(T) == typeof(BigInteger)) return (T)(object)BigInteger.GreatestCommonDivisor((BigInteger)(object)a, (BigInteger)(object)b);
+        if (typeof(T) == typeof(Integer))
+        {
+            return (T)(object)Integer.Gcd((Integer)(object)a, (Integer)(object)b);
+        }
+
+        if (typeof(T) == typeof(BigInteger))
+        {
+            return (T)(object)BigInteger.GreatestCommonDivisor((BigInteger)(object)a, (BigInteger)(object)b);
+        }
+
         while (!T.IsZero(b))
+        {
             (a, b) = (b, a % b);
+        }
+
         return T.IsNegative(a) ? checked(-a) : a;
     }
 
     /// <summary>Least common multiple $\operatorname{lcm}(a, b) \ge 0$ (0 if either argument is 0).</summary>
     public static T Lcm<T>(T a, T b) where T : IBinaryInteger<T>
     {
-        if (T.IsZero(a) || T.IsZero(b)) return T.Zero;
+        if (T.IsZero(a) || T.IsZero(b))
+        {
+            return T.Zero;
+        }
+
         T g = Gcd(a, b);
         T r = checked(a / g * b);
         return T.IsNegative(r) ? checked(-r) : r;
@@ -49,9 +64,16 @@ public static class IntegerMath
         T result = T.MultiplicativeIdentity;
         while (exponent > 0)
         {
-            if ((exponent & 1) != 0) result = result * value;
+            if ((exponent & 1) != 0)
+            {
+                result = result * value;
+            }
+
             exponent >>= 1;
-            if (exponent > 0) value = value * value;
+            if (exponent > 0)
+            {
+                value = value * value;
+            }
         }
         return result;
     }
@@ -70,7 +92,10 @@ public static class IntegerMath
     {
         Integer total = Integer.Zero;
         foreach (T v in values)
+        {
             total += Integer.CreateChecked(v);
+        }
+
         return total;
     }
 

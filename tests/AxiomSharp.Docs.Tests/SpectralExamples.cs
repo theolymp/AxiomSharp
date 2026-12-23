@@ -21,7 +21,13 @@ public class SpectralExamples
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
-            for (int j = 0; j < e.GetLength(1); j++) e[i, j] = C(a[i, j]);
+        {
+            for (int j = 0; j < e.GetLength(1); j++)
+            {
+                e[i, j] = C(a[i, j]);
+            }
+        }
+
         return new Matrix(e);
     }
     private static Rational Val(Expression e, EvaluationContext? ctx = null) => e.Evaluate(ctx ?? Ctx);
@@ -115,8 +121,13 @@ public class SpectralExamples
 
         Assert.Equal(new Rational[] { 1, 1, 4 }, Enumerable.Range(0, 3).Select(i => Val(od.D[i, i])).ToArray());
         for (int i = 0; i < 3; i++)
+        {
             for (int j = 0; j < 3; j++)
+            {
                 Assert.True(Rational.Abs(Val(identity[i, j]) - (i == j ? 1 : 0)) < Tol);
+            }
+        }
+
         Assert.Equal(Definiteness.PositiveDefinite, def.Kind);
         Assert.Equal(new Rational[] { 2, 3, 4 }, def.LeadingMinors.ToArray());
         Assert.Equal(new Rational(1 * 4 + 6 * 9), normal.Evaluate(EvaluationContext.Empty.With("y1", 2).With("y2", 3)));
@@ -244,7 +255,10 @@ public class SpectralExamples
         Assert.Equal(4, f.Factors.Count);
         Assert.True(proven);
         foreach (var v in new[] { 2, 3, -5 })
+        {
             Assert.Equal(new Rational(BigInteger.Pow(v, 6) - 1), product.Evaluate(EvaluationContext.Empty.With("x", v)));
+        }
+
         Assert.Equal(new[] { 2, 2 }, g.Factors.Select(h => h.Degree).ToArray());
     }
 

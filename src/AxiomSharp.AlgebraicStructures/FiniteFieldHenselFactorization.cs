@@ -26,16 +26,31 @@ internal static class FiniteFieldHensel
         where T : IEquatable<T>
     {
         var domain = f.Ring.Domain;
-        if (!domain.IsField || domain.Characteristic <= 0 || domain.Cardinality <= 0) return null;
+        if (!domain.IsField || domain.Characteristic <= 0 || domain.Cardinality <= 0)
+        {
+            return null;
+        }
+
         var parts = SquareFree(f.MakeMonic());
-        if (parts is null) return null;
+        if (parts is null)
+        {
+            return null;
+        }
+
         var result = new List<(MultivariatePolynomial<T>, int)>();
         bool reached = true;
         foreach (var (part, multiplicity) in parts)
         {
             var found = Irreducibles(part, maxCandidates, ref reached);
-            if (found is null) return null;
-            foreach (var g in found) result.Add((g.MakeMonic(), multiplicity));
+            if (found is null)
+            {
+                return null;
+            }
+
+            foreach (var g in found)
+            {
+                result.Add((g.MakeMonic(), multiplicity));
+            }
         }
         complete &= reached;
         return [.. result.GroupBy(p => p.Item1).Select(g => (g.Key, g.Sum(p => p.Item2)))];
@@ -47,24 +62,50 @@ internal static class FiniteFieldHensel
     private static List<(MultivariatePolynomial<T> Part, int Multiplicity)>? SquareFree<T>(MultivariatePolynomial<T> f) where T : IEquatable<T>
     {
         var parts = new List<(MultivariatePolynomial<T>, int)>();
-        if (!Decompose(f, parts)) return null;
+        if (!Decompose(f, parts))
+        {
+            return null;
+        }
+
         var product = f.Ring.One;
-        foreach (var (g, m) in parts) product *= g.Power(m);
+        foreach (var (g, m) in parts)
+        {
+            product *= g.Power(m);
+        }
+
         return product.MakeMonic().Equals(f.MakeMonic()) ? parts : null;
     }
 
     private static bool Decompose<T>(MultivariatePolynomial<T> f, List<(MultivariatePolynomial<T>, int)> parts) where T : IEquatable<T>
     {
-        if (f.IsConstant) return true;
+        if (f.IsConstant)
+        {
+            return true;
+        }
+
         int n = f.Ring.Variables.Count;
         int x = -1;
         for (int v = 0; v < n; v++)
-            if (f.DegreeIn(v) > 0 && !Derivative(f, v).IsZero && (x < 0 || f.DegreeIn(v) < f.DegreeIn(x))) x = v;
-        if (x < 0) return false;                                      // f is a p-th power: not handled here
+        {
+            if (f.DegreeIn(v) > 0 && !Derivative(f, v).IsZero && (x < 0 || f.DegreeIn(v) < f.DegreeIn(x)))
+            {
+                x = v;
+            }
+        }
+
+        if (x < 0)
+        {
+            return false;                                      // f is a p-th power: not handled here
+        }
+
         var content = Content(f, x);
         if (!content.IsConstant)
         {
-            if (!Decompose(content.MakeMonic(), parts)) return false;
+            if (!Decompose(content.MakeMonic(), parts))
+            {
+                return false;
+            }
+
             f = DivideExact(f, content);
         }
         // Yun: with g = gcd(f, f_x), c_1 = f/g and d_1 = f_x/g - c_1', the k-th part is gcd(c_k, d_k)
@@ -74,11 +115,18 @@ internal static class FiniteFieldHensel
         for (int k = 1; !c.IsConstant; k++)
         {
             var part = MultivariatePolynomials.Gcd(c, d);
-            if (!part.IsConstant) parts.Add((part.MakeMonic(), k));
+            if (!part.IsConstant)
+            {
+                parts.Add((part.MakeMonic(), k));
+            }
+
             var next = DivideExact(c, part);
             d = DivideExact(d, part) - Derivative(next, x);
             c = next;
-            if (k > f.TotalDegree + 1) return false;
+            if (k > f.TotalDegree + 1)
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -91,8 +139,19 @@ internal static class FiniteFieldHensel
         var domain = ring.Domain;
         int n = ring.Variables.Count;
         int x = -1;
-        for (int v = 0; v < n; v++) if (f.DegreeIn(v) > 0 && (x < 0 || f.DegreeIn(v) < f.DegreeIn(x))) x = v;
-        if (x < 0) return [];
+        for (int v = 0; v < n; v++)
+        {
+            if (f.DegreeIn(v) > 0 && (x < 0 || f.DegreeIn(v) < f.DegreeIn(x)))
+            {
+                x = v;
+            }
+        }
+
+        if (x < 0)
+        {
+            return [];
+        }
+
         var others = Enumerable.Range(0, n).Where(v => v != x && f.DegreeIn(v) > 0).ToArray();
         var univariate = new PolynomialRing<T>(domain);
         if (others.Length == 0)
@@ -100,30 +159,58 @@ internal static class FiniteFieldHensel
             var image = univariate.Factor(f.ToUnivariate(x));
             return [.. image.Factors.SelectMany(p => Enumerable.Repeat(FromUnivariate(ring, x, p.Factor), p.Multiplicity))];
         }
-        if (f.DegreeIn(x) == 1) return [f];
+        if (f.DegreeIn(x) == 1)
+        {
+            return [f];
+        }
 
         var point = ChoosePoint(f, x, others);
-        if (point is null) return Extension(f, maxCandidates, ref complete);
+        if (point is null)
+        {
+            return Extension(f, maxCandidates, ref complete);
+        }
 
         var shifted = f;
-        for (int i = 0; i < others.Length; i++) shifted = Shift(shifted, others[i], point[i]);
+        for (int i = 0; i < others.Length; i++)
+        {
+            shifted = Shift(shifted, others[i], point[i]);
+        }
+
         var images = ImageFactors(shifted, x, others, univariate);
-        if (images is null) return null;
-        if (images.Count == 1) return [f];
+        if (images is null)
+        {
+            return null;
+        }
+
+        if (images.Count == 1)
+        {
+            return [f];
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.Add($"Evaluate at {string.Join(", ", others.Select((v, i) => $"{ring.Variables[v]} = {Text(domain, point[i])}"))}: {images.Count} univariate factors", rule: "evaluation");
+        }
 
         var lc = CoefficientIn(shifted, x, shifted.DegreeIn(x));
         int bound = YDegree(lc, x) + YDegree(shifted, x);
         var lifts = HenselLift(shifted, x, images, bound, univariate);
-        if (lifts is null) return null;
+        if (lifts is null)
+        {
+            return null;
+        }
+
         Steps.Add($"Hensel lifting of {images.Count} factors to total degree {bound}", rule: "multivariate Hensel lifting");
         var found = Recombine(shifted, x, lifts, bound, maxCandidates, ref complete);
         var result = new List<MultivariatePolynomial<T>>();
         foreach (var h in found)
         {
             var back = h;
-            for (int i = 0; i < others.Length; i++) back = Shift(back, others[i], domain.Negate(point[i]));
+            for (int i = 0; i < others.Length; i++)
+            {
+                back = Shift(back, others[i], domain.Negate(point[i]));
+            }
+
             result.Add(back);
         }
         return result;
@@ -140,14 +227,33 @@ internal static class FiniteFieldHensel
         for (long t = 0; t < 20_000; t++)
         {
             var point = new T[others.Length];
-            for (int i = 0; i < others.Length; i++) point[i] = elements[index[i]];
+            for (int i = 0; i < others.Length; i++)
+            {
+                point[i] = elements[index[i]];
+            }
+
             var image = f;
-            for (int i = 0; i < others.Length; i++) image = image.Substitute(f.Ring.Variables[others[i]], point[i]);
+            for (int i = 0; i < others.Length; i++)
+            {
+                image = image.Substitute(f.Ring.Variables[others[i]], point[i]);
+            }
+
             var u = image.ToUnivariate(x);
-            if (u.Degree == degree && univariate.IsSquareFree(u)) return point;
+            if (u.Degree == degree && univariate.IsSquareFree(u))
+            {
+                return point;
+            }
+
             int k = 0;
-            while (k < index.Length && ++index[k] == elements.Count) index[k++] = 0;
-            if (k == index.Length) return null;
+            while (k < index.Length && ++index[k] == elements.Count)
+            {
+                index[k++] = 0;
+            }
+
+            if (k == index.Length)
+            {
+                return null;
+            }
         }
         return null;
     }
@@ -155,11 +261,23 @@ internal static class FiniteFieldHensel
     private static List<Polynomial<T>>? ImageFactors<T>(MultivariatePolynomial<T> shifted, int x, int[] others, PolynomialRing<T> univariate) where T : IEquatable<T>
     {
         var image = shifted;
-        foreach (int v in others) image = image.Substitute(shifted.Ring.Variables[v], shifted.Ring.Domain.Zero);
+        foreach (int v in others)
+        {
+            image = image.Substitute(shifted.Ring.Variables[v], shifted.Ring.Domain.Zero);
+        }
+
         var u = image.ToUnivariate(x);
-        if (u.Degree != shifted.DegreeIn(x)) return null;
+        if (u.Degree != shifted.DegreeIn(x))
+        {
+            return null;
+        }
+
         var factored = univariate.Factor(u);
-        if (!factored.IsComplete) return null;
+        if (!factored.IsComplete)
+        {
+            return null;
+        }
+
         return [.. factored.Factors.SelectMany(p => Enumerable.Repeat(p.Factor.MakeMonic(), p.Multiplicity))];
     }
 
@@ -172,7 +290,11 @@ internal static class FiniteFieldHensel
         var domain = ring.Domain;
         var lc = CoefficientIn(F, x, F.DegreeIn(x));
         var inverse = SeriesInverse(lc, x, bound);
-        if (inverse is null) return null;
+        if (inverse is null)
+        {
+            return null;
+        }
+
         var m = Truncate(Multiply(inverse, F, x, bound), x, bound);
         var lifts = u.Select(p => FromUnivariate(ring, x, p)).ToList();
         var product = u.Aggregate(univariate.One, (a, b) => a * b);
@@ -181,8 +303,16 @@ internal static class FiniteFieldHensel
         {
             var cofactor = univariate.DivideExact(product, ui);
             var (g, s, _) = univariate.ExtendedGcd(cofactor % ui, ui);
-            if (g.Degree != 0) return null;                            // the image factors are not coprime
-            if (!domain.TryInverse(g.LeadingCoefficient, out var scale)) return null;
+            if (g.Degree != 0)
+            {
+                return null;                            // the image factors are not coprime
+            }
+
+            if (!domain.TryInverse(g.LeadingCoefficient, out var scale))
+            {
+                return null;
+            }
+
             sigma.Add(univariate.Scale(scale, s) % ui);
         }
         for (int k = 1; k <= bound; k++)
@@ -192,7 +322,11 @@ internal static class FiniteFieldHensel
             foreach (var (mono, c) in Homogeneous(m, x, k).Terms.Concat(Homogeneous(approx, x, k).Terms.Select(t => (t.Monomial, domain.Negate(t.Coefficient)))))
             {
                 var beta = WithExponent(mono, x, 0);
-                if (!error.TryGetValue(beta, out var e)) error[beta] = e = [];
+                if (!error.TryGetValue(beta, out var e))
+                {
+                    error[beta] = e = [];
+                }
+
                 e[mono[x]] = e.TryGetValue(mono[x], out var old) ? domain.Add(old, c) : c;
             }
             foreach (var (beta, e) in error)
@@ -200,13 +334,25 @@ internal static class FiniteFieldHensel
                 int degree = e.Count == 0 ? 0 : e.Keys.Max();
                 var coefficients = new T[degree + 1];
                 Array.Fill(coefficients, domain.Zero);
-                foreach (var (d, c) in e) coefficients[d] = c;
+                foreach (var (d, c) in e)
+                {
+                    coefficients[d] = c;
+                }
+
                 var eb = univariate.Create(coefficients);
-                if (eb.IsZero) continue;
+                if (eb.IsZero)
+                {
+                    continue;
+                }
+
                 for (int i = 0; i < lifts.Count; i++)
                 {
                     var s = (eb * sigma[i]) % u[i];
-                    if (s.IsZero) continue;
+                    if (s.IsZero)
+                    {
+                        continue;
+                    }
+
                     lifts[i] += Multiply(FromUnivariate(ring, x, s), ring.Term(domain.One, beta), x, bound);
                 }
             }
@@ -230,15 +376,30 @@ internal static class FiniteFieldHensel
                 var lc = CoefficientIn(current, x, current.DegreeIn(x));
                 var candidate = subset.Aggregate(lc, (p, i) => Multiply(p, lifts[remaining[i]], x, bound));
                 candidate = PrimitivePart(candidate, x);
-                if (candidate.DegreeIn(x) < 1 || !TryDivide(current, candidate, out var quotient)) continue;
-                if (Steps.IsRecording) Steps.Add($"True factor {candidate.MakeMonic()} from {size} lifted factor(s)", rule: "recombination");
+                if (candidate.DegreeIn(x) < 1 || !TryDivide(current, candidate, out var quotient))
+                {
+                    continue;
+                }
+
+                if (Steps.IsRecording)
+                {
+                    Steps.Add($"True factor {candidate.MakeMonic()} from {size} lifted factor(s)", rule: "recombination");
+                }
+
                 result.Add(candidate);
                 current = quotient;
-                foreach (int i in subset.OrderByDescending(i => i)) remaining.RemoveAt(i);
+                foreach (int i in subset.OrderByDescending(i => i))
+                {
+                    remaining.RemoveAt(i);
+                }
+
                 split = true;
                 break;
             }
-            if (!split) size++;
+            if (!split)
+            {
+                size++;
+            }
         }
         result.Add(current);
         return result;
@@ -246,16 +407,31 @@ internal static class FiniteFieldHensel
 
     private static IEnumerable<int[]> Subsets(int n, int k)
     {
-        if (k > n) yield break;
+        if (k > n)
+        {
+            yield break;
+        }
+
         var c = Enumerable.Range(0, k).ToArray();
         while (true)
         {
             yield return (int[])c.Clone();
             int i = k - 1;
-            while (i >= 0 && c[i] == n - k + i) i--;
-            if (i < 0) yield break;
+            while (i >= 0 && c[i] == n - k + i)
+            {
+                i--;
+            }
+
+            if (i < 0)
+            {
+                yield break;
+            }
+
             c[i]++;
-            for (int j = i + 1; j < k; j++) c[j] = c[j - 1] + 1;
+            for (int j = i + 1; j < k; j++)
+            {
+                c[j] = c[j - 1] + 1;
+            }
         }
     }
 
@@ -264,8 +440,15 @@ internal static class FiniteFieldHensel
     private static List<MultivariatePolynomial<T>>? Extension<T>(MultivariatePolynomial<T> f, int maxCandidates, ref bool complete) where T : IEquatable<T>
     {
         if (f is MultivariatePolynomial<Polynomial<int>> { Ring.Domain: GaloisField small } source)
+        {
             return Tower(source, small, maxCandidates, ref complete)?.Cast<MultivariatePolynomial<T>>().ToList();
-        if (f is not MultivariatePolynomial<int> prime || f.Ring.Domain.Cardinality != f.Ring.Domain.Characteristic) return null;
+        }
+
+        if (f is not MultivariatePolynomial<int> prime || f.Ring.Domain.Cardinality != f.Ring.Domain.Characteristic)
+        {
+            return null;
+        }
+
         int p = (int)f.Ring.Domain.Characteristic;
         for (int m = 2; m <= 8 && Math.Pow(p, m) <= 1e6; m++)
         {
@@ -274,7 +457,11 @@ internal static class FiniteFieldHensel
             var lifted = ring.Create(prime.Terms.Select(t => (t.Monomial, big.Element(t.Coefficient))));
             bool reached = true;
             var over = Irreducibles(lifted, maxCandidates, ref reached);
-            if (over is null) continue;
+            if (over is null)
+            {
+                continue;
+            }
+
             var orbits = FrobeniusOrbits(over, big, p);
             var result = new List<MultivariatePolynomial<int>>();
             foreach (var orbit in orbits)
@@ -283,8 +470,16 @@ internal static class FiniteFieldHensel
                 if (!Descend(g, prime.Ring, out var down)) { result.Clear(); break; }
                 result.Add(down);
             }
-            if (result.Count != orbits.Count) continue;
-            if (!result.Aggregate(prime.Ring.One, (a, b) => a * b).Equals(prime.MakeMonic())) continue;
+            if (result.Count != orbits.Count)
+            {
+                continue;
+            }
+
+            if (!result.Aggregate(prime.Ring.One, (a, b) => a * b).Equals(prime.MakeMonic()))
+            {
+                continue;
+            }
+
             Steps.Add($"No evaluation point over F_{p}: factored over F_{{{p}^{m}}} and multiplied the {orbits.Count} Frobenius orbit(s)", rule: "Frobenius descent");
             complete &= reached;
             return [.. result.Cast<MultivariatePolynomial<T>>()];
@@ -307,7 +502,11 @@ internal static class FiniteFieldHensel
             // a root β of the modulus of the small field in the large one
             var modulus = new PolynomialRing<Polynomial<int>>(big).Create(small.Modulus.Coefficients.Select(c => big.Element(c)));
             var beta = big.Elements.FirstOrDefault(e => modulus.Evaluate(e).IsZero);
-            if (beta is null) continue;
+            if (beta is null)
+            {
+                continue;
+            }
+
             Polynomial<int> Embed(Polynomial<int> a)
             {
                 var (sum, power) = (big.Zero, big.One);
@@ -323,7 +522,11 @@ internal static class FiniteFieldHensel
             var lifted = ring.Create(f.Terms.Select(t => (t.Monomial, Embed(t.Coefficient))));
             bool reached = true;
             var over = Irreducibles(lifted, maxCandidates, ref reached);
-            if (over is null) continue;
+            if (over is null)
+            {
+                continue;
+            }
+
             var orbits = FrobeniusOrbits(over, big, (int)q);
             var result = new List<MultivariatePolynomial<Polynomial<int>>>();
             foreach (var orbit in orbits)
@@ -335,10 +538,18 @@ internal static class FiniteFieldHensel
                     if (!table.TryGetValue(c, out var back)) { terms = null; break; }
                     terms.Add((mono, back));
                 }
-                if (terms is null) break;
+                if (terms is null)
+                {
+                    break;
+                }
+
                 result.Add(f.Ring.Create(terms));
             }
-            if (result.Count != orbits.Count || !result.Aggregate(f.Ring.One, (a, b) => a * b).Equals(f.MakeMonic())) continue;
+            if (result.Count != orbits.Count || !result.Aggregate(f.Ring.One, (a, b) => a * b).Equals(f.MakeMonic()))
+            {
+                continue;
+            }
+
             Steps.Add($"No evaluation point over F_{q}: factored over F_{{{q}^{m}}} and multiplied the {orbits.Count} Frobenius orbit(s)", rule: "Frobenius descent");
             complete &= reached;
             return result;
@@ -358,7 +569,11 @@ internal static class FiniteFieldHensel
             for (var image = Frobenius(orbit[0], field, q); !image.Equals(orbit[0]); image = Frobenius(image, field, q))
             {
                 int i = open.FindIndex(g => g.Equals(image));
-                if (i < 0) break;
+                if (i < 0)
+                {
+                    break;
+                }
+
                 orbit.Add(open[i]);
                 open.RemoveAt(i);
             }
@@ -377,7 +592,11 @@ internal static class FiniteFieldHensel
         var terms = new List<(Monomial, int)>();
         foreach (var (m, c) in g.Terms)
         {
-            if (c.Degree > 0) return false;
+            if (c.Degree > 0)
+            {
+                return false;
+            }
+
             terms.Add((m, c.IsZero ? 0 : c[0]));
         }
         result = ring.Create(terms);
@@ -408,7 +627,11 @@ internal static class FiniteFieldHensel
         var (sum, add) = (domain.Zero, domain.One);
         for (int k = n; k > 0; k >>= 1)
         {
-            if ((k & 1) == 1) sum = domain.Add(sum, add);
+            if ((k & 1) == 1)
+            {
+                sum = domain.Add(sum, add);
+            }
+
             add = domain.Add(add, add);
         }
         return sum;
@@ -421,7 +644,11 @@ internal static class FiniteFieldHensel
     private static MultivariatePolynomial<T> Shift<T>(MultivariatePolynomial<T> f, int v, T a) where T : IEquatable<T>
     {
         var domain = f.Ring.Domain;
-        if (domain.IsZero(a)) return f;
+        if (domain.IsZero(a))
+        {
+            return f;
+        }
+
         var terms = new List<(Monomial, T)>();
         foreach (var (m, c) in f.Terms)
         {
@@ -439,7 +666,11 @@ internal static class FiniteFieldHensel
     private static long Binomial(int n, int k)
     {
         long r = 1;
-        for (int i = 1; i <= k; i++) r = r * (n - k + i) / i;
+        for (int i = 1; i <= k; i++)
+        {
+            r = r * (n - k + i) / i;
+        }
+
         return r;
     }
 
@@ -459,10 +690,18 @@ internal static class FiniteFieldHensel
         foreach (var (ma, ca) in a.Terms)
         {
             int da = ma.TotalDegree - ma[x];
-            if (da > bound) continue;
+            if (da > bound)
+            {
+                continue;
+            }
+
             foreach (var (mb, cb) in b.Terms)
             {
-                if (da + mb.TotalDegree - mb[x] > bound) continue;
+                if (da + mb.TotalDegree - mb[x] > bound)
+                {
+                    continue;
+                }
+
                 var m = ma.Multiply(mb);
                 var c = domain.Multiply(ca, cb);
                 sum[m] = sum.TryGetValue(m, out var old) ? domain.Add(old, c) : c;
@@ -476,11 +715,18 @@ internal static class FiniteFieldHensel
     {
         var domain = lc.Ring.Domain;
         var l0 = lc.Terms.Where(t => t.Monomial.IsOne).Select(t => t.Coefficient).DefaultIfEmpty(domain.Zero).First();
-        if (domain.IsZero(l0) || !domain.TryInverse(l0, out var invert)) return null;
+        if (domain.IsZero(l0) || !domain.TryInverse(l0, out var invert))
+        {
+            return null;
+        }
+
         var rest = lc - lc.Ring.Constant(l0);
         var inverse = lc.Ring.Constant(invert);
         for (int k = 1; k <= bound; k++)
+        {
             inverse = (lc.Ring.One - Multiply(rest, inverse, x, bound)) * invert;
+        }
+
         return inverse;
     }
 
@@ -489,14 +735,21 @@ internal static class FiniteFieldHensel
         var parts = new Dictionary<int, List<(Monomial, T)>>();
         foreach (var (m, c) in f.Terms)
         {
-            if (!parts.TryGetValue(m[v], out var list)) parts[m[v]] = list = [];
+            if (!parts.TryGetValue(m[v], out var list))
+            {
+                parts[m[v]] = list = [];
+            }
+
             list.Add((WithExponent(m, v, 0), c));
         }
         var content = f.Ring.Zero;
         foreach (var list in parts.Values)
         {
             content = MultivariatePolynomials.Gcd(content, f.Ring.Create(list));
-            if (content.IsConstant && !content.IsZero) return f.Ring.One;
+            if (content.IsConstant && !content.IsZero)
+            {
+                return f.Ring.One;
+            }
         }
         return content.IsZero ? f.Ring.One : content.MakeMonic();
     }

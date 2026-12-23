@@ -16,13 +16,27 @@ public sealed class DensityMatrix
     {
         var d = matrix.GetLength(0);
         if (d != matrix.GetLength(1) || !Amplitude.IsPowerOfTwo(d) || d < 2)
+        {
             throw new ArgumentException("Density matrix must be square with dimension 2^n (n >= 1).");
+        }
+
         _r = (CyclotomicNumber[,])matrix.Clone();
         NumQubits = System.Numerics.BitOperations.Log2((uint)d);
         for (var i = 0; i < d; i++)
+        {
             for (var j = 0; j < d; j++)
-                if (_r[i, j] != _r[j, i].Conjugate()) throw new ArgumentException("Density matrix must be Hermitian.");
-        if (Trace != CyclotomicNumber.One) throw new ArgumentException("Density matrix must have trace 1.");
+            {
+                if (_r[i, j] != _r[j, i].Conjugate())
+                {
+                    throw new ArgumentException("Density matrix must be Hermitian.");
+                }
+            }
+        }
+
+        if (Trace != CyclotomicNumber.One)
+        {
+            throw new ArgumentException("Density matrix must have trace 1.");
+        }
     }
 
     /// <summary>Number of qubits.</summary>
@@ -39,21 +53,46 @@ public sealed class DensityMatrix
     {
         var d = state.Dimension;
         var m = new CyclotomicNumber[d, d];
-        for (var i = 0; i < d; i++) for (var j = 0; j < d; j++) m[i, j] = state[i] * state[j].Conjugate();
+        for (var i = 0; i < d; i++)
+        {
+            for (var j = 0; j < d; j++)
+            {
+                m[i, j] = state[i] * state[j].Conjugate();
+            }
+        }
+
         return new DensityMatrix(m);
     }
 
     /// <summary>Mixture $\rho = \sum_k p_k |\psi_k\rangle\langle\psi_k|$ with rational weights summing to 1.</summary>
     public static DensityMatrix Mixture(params (Rational Probability, QuantumState State)[] ensemble)
     {
-        if (ensemble.Length == 0) throw new ArgumentException("Ensemble is empty.");
+        if (ensemble.Length == 0)
+        {
+            throw new ArgumentException("Ensemble is empty.");
+        }
+
         var d = ensemble[0].State.Dimension;
         var m = Amplitude.Filled(d, d);
         foreach (var (p, st) in ensemble)
         {
-            if (p.Numerator.Sign < 0) throw new ArgumentException("Probabilities must be non-negative.");
-            if (st.Dimension != d) throw new ArgumentException("All states must have the same dimension.");
-            for (var i = 0; i < d; i++) for (var j = 0; j < d; j++) m[i, j] += p * (st[i] * st[j].Conjugate());
+            if (p.Numerator.Sign < 0)
+            {
+                throw new ArgumentException("Probabilities must be non-negative.");
+            }
+
+            if (st.Dimension != d)
+            {
+                throw new ArgumentException("All states must have the same dimension.");
+            }
+
+            for (var i = 0; i < d; i++)
+            {
+                for (var j = 0; j < d; j++)
+                {
+                    m[i, j] += p * (st[i] * st[j].Conjugate());
+                }
+            }
         }
         return new DensityMatrix(m);
     }
@@ -63,7 +102,11 @@ public sealed class DensityMatrix
     {
         var d = 1 << numQubits;
         var m = Amplitude.Filled(d, d);
-        for (var i = 0; i < d; i++) m[i, i] = CyclotomicNumber.Of(new Rational(1, d));
+        for (var i = 0; i < d; i++)
+        {
+            m[i, i] = CyclotomicNumber.Of(new Rational(1, d));
+        }
+
         return new DensityMatrix(m);
     }
 
@@ -73,7 +116,11 @@ public sealed class DensityMatrix
         get
         {
             var s = CyclotomicNumber.Zero;
-            for (var i = 0; i < Dimension; i++) s += _r[i, i];
+            for (var i = 0; i < Dimension; i++)
+            {
+                s += _r[i, i];
+            }
+
             return s;
         }
     }
@@ -86,7 +133,14 @@ public sealed class DensityMatrix
         {
             // Tr(rho^2) = sum_ij rho_ij rho_ji = sum_ij |rho_ij|^2 for Hermitian rho
             var s = CyclotomicNumber.Zero;
-            for (var i = 0; i < Dimension; i++) for (var j = 0; j < Dimension; j++) s += _r[i, j] * _r[j, i];
+            for (var i = 0; i < Dimension; i++)
+            {
+                for (var j = 0; j < Dimension; j++)
+                {
+                    s += _r[i, j] * _r[j, i];
+                }
+            }
+
             return Amplitude.ToRational(s);
         }
     }
@@ -97,7 +151,14 @@ public sealed class DensityMatrix
         get
         {
             var s = CyclotomicNumber.Zero;
-            for (var i = 0; i < Dimension; i++) for (var j = 0; j < Dimension; j++) s += _r[i, j] * _r[j, i];
+            for (var i = 0; i < Dimension; i++)
+            {
+                for (var j = 0; j < Dimension; j++)
+                {
+                    s += _r[i, j] * _r[j, i];
+                }
+            }
+
             return s;
         }
     }
@@ -111,41 +172,81 @@ public sealed class DensityMatrix
     /// <summary>Expectation value $\mathrm{Tr}(\rho\,G)$ of a Hermitian gate $G$ acting on all qubits (e.g. <c>X</c>, <c>Z</c>).</summary>
     public CyclotomicNumber Expectation(QuantumGate observable)
     {
-        if (observable.NumQubits != NumQubits) throw new ArgumentException("Observable must act on all qubits.");
+        if (observable.NumQubits != NumQubits)
+        {
+            throw new ArgumentException("Observable must act on all qubits.");
+        }
+
         var s = CyclotomicNumber.Zero;
-        for (var i = 0; i < Dimension; i++) for (var j = 0; j < Dimension; j++) s += _r[i, j] * observable[j, i];
+        for (var i = 0; i < Dimension; i++)
+        {
+            for (var j = 0; j < Dimension; j++)
+            {
+                s += _r[i, j] * observable[j, i];
+            }
+        }
+
         return s;
     }
 
     /// <summary>Fidelity with a pure state, $F = \langle\psi|\rho|\psi\rangle$.</summary>
     public CyclotomicNumber Fidelity(QuantumState psi)
     {
-        if (psi.Dimension != Dimension) throw new ArgumentException("Dimension mismatch.");
+        if (psi.Dimension != Dimension)
+        {
+            throw new ArgumentException("Dimension mismatch.");
+        }
+
         var s = CyclotomicNumber.Zero;
-        for (var i = 0; i < Dimension; i++) for (var j = 0; j < Dimension; j++) s += psi[i].Conjugate() * _r[i, j] * psi[j];
+        for (var i = 0; i < Dimension; i++)
+        {
+            for (var j = 0; j < Dimension; j++)
+            {
+                s += psi[i].Conjugate() * _r[i, j] * psi[j];
+            }
+        }
+
         return s;
     }
 
     /// <summary>Unitary evolution $\rho \mapsto U\rho U^\dagger$ with <paramref name="gate"/> on the given qubits.</summary>
     public DensityMatrix ApplyUnitary(QuantumGate gate, params int[] qubits)
     {
-        if (qubits.Length == 0 && gate.NumQubits == NumQubits) qubits = Enumerable.Range(0, NumQubits).ToArray();
+        if (qubits.Length == 0 && gate.NumQubits == NumQubits)
+        {
+            qubits = Enumerable.Range(0, NumQubits).ToArray();
+        }
+
         var d = Dimension;
         var tmp = new CyclotomicNumber[d, d];
         var col = new CyclotomicNumber[d];
         for (var c = 0; c < d; c++)                       // U * rho, column by column
         {
-            for (var r = 0; r < d; r++) col[r] = _r[r, c];
+            for (var r = 0; r < d; r++)
+            {
+                col[r] = _r[r, c];
+            }
+
             var o = QuantumState.ApplyGate(col, NumQubits, gate, qubits, false);
-            for (var r = 0; r < d; r++) tmp[r, c] = o[r];
+            for (var r = 0; r < d; r++)
+            {
+                tmp[r, c] = o[r];
+            }
         }
         var res = new CyclotomicNumber[d, d];
         var row = new CyclotomicNumber[d];
         for (var r = 0; r < d; r++)                       // (.) * U^dagger, row by row: (M U†)_{rc} = sum_k M_{rk} conj(U_{ck})
         {
-            for (var c = 0; c < d; c++) row[c] = tmp[r, c];
+            for (var c = 0; c < d; c++)
+            {
+                row[c] = tmp[r, c];
+            }
+
             var o = QuantumState.ApplyGate(row, NumQubits, gate, qubits, true);
-            for (var c = 0; c < d; c++) res[r, c] = o[c];
+            for (var c = 0; c < d; c++)
+            {
+                res[r, c] = o[c];
+            }
         }
         return new DensityMatrix(res);
     }
@@ -159,19 +260,37 @@ public sealed class DensityMatrix
         var res = Amplitude.Filled(d, d);
         foreach (var k in ops)
         {
-            if (k.GetLength(0) != d || k.GetLength(1) != d) throw new ArgumentException("Kraus operators must be d x d.");
+            if (k.GetLength(0) != d || k.GetLength(1) != d)
+            {
+                throw new ArgumentException("Kraus operators must be d x d.");
+            }
+
             for (var i = 0; i < d; i++)
+            {
                 for (var j = 0; j < d; j++)
+                {
                     for (var a = 0; a < d; a++)
                     {
                         completeness[i, j] += k[a, i].Conjugate() * k[a, j];
-                        for (var b = 0; b < d; b++) res[i, j] += k[i, a] * _r[a, b] * k[j, b].Conjugate();
+                        for (var b = 0; b < d; b++)
+                        {
+                            res[i, j] += k[i, a] * _r[a, b] * k[j, b].Conjugate();
+                        }
                     }
+                }
+            }
         }
         for (var i = 0; i < d; i++)
+        {
             for (var j = 0; j < d; j++)
+            {
                 if (completeness[i, j] != (i == j ? CyclotomicNumber.One : CyclotomicNumber.Zero))
+                {
                     throw new ArgumentException("Kraus operators are not trace preserving (sum K†K != I).");
+                }
+            }
+        }
+
         return new DensityMatrix(res);
     }
 
@@ -183,15 +302,25 @@ public sealed class DensityMatrix
     {
         var kept = keep.Distinct().OrderBy(q => q).ToArray();
         if (kept.Length == 0 || kept.Any(q => q < 0 || q >= NumQubits))
+        {
             throw new ArgumentException("Keep a non-empty set of valid qubit indices.");
+        }
+
         var traced = Enumerable.Range(0, NumQubits).Where(q => !kept.Contains(q)).ToArray();
         var dk = 1 << kept.Length;
         var dt = 1 << traced.Length;
         var m = Amplitude.Filled(dk, dk);
         for (var i = 0; i < dk; i++)
+        {
             for (var j = 0; j < dk; j++)
+            {
                 for (var t = 0; t < dt; t++)
+                {
                     m[i, j] += _r[Combine(i, t, kept, traced), Combine(j, t, kept, traced)];
+                }
+            }
+        }
+
         return new DensityMatrix(m);
     }
 
@@ -199,9 +328,21 @@ public sealed class DensityMatrix
     {
         var full = 0;
         for (var b = 0; b < kept.Length; b++)
-            if (((keptIndex >> (kept.Length - 1 - b)) & 1) == 1) full |= 1 << (NumQubits - 1 - kept[b]);
+        {
+            if (((keptIndex >> (kept.Length - 1 - b)) & 1) == 1)
+            {
+                full |= 1 << (NumQubits - 1 - kept[b]);
+            }
+        }
+
         for (var b = 0; b < traced.Length; b++)
-            if (((tracedIndex >> (traced.Length - 1 - b)) & 1) == 1) full |= 1 << (NumQubits - 1 - traced[b]);
+        {
+            if (((tracedIndex >> (traced.Length - 1 - b)) & 1) == 1)
+            {
+                full |= 1 << (NumQubits - 1 - traced[b]);
+            }
+        }
+
         return full;
     }
 
@@ -213,8 +354,16 @@ public sealed class DensityMatrix
     public double VonNeumannEntropy()
     {
         var p = ExactPurity;
-        if (p == CyclotomicNumber.One) return 0.0;
-        if (p == CyclotomicNumber.Of(new Rational(1, Dimension))) return NumQubits;
+        if (p == CyclotomicNumber.One)
+        {
+            return 0.0;
+        }
+
+        if (p == CyclotomicNumber.Of(new Rational(1, Dimension)))
+        {
+            return NumQubits;
+        }
+
         return ApproximateEigenvalues().Sum(l => l <= 1e-15 ? 0.0 : -l * Math.Log2(l));
     }
 
@@ -236,12 +385,19 @@ public sealed class DensityMatrix
         var diff = new CyclotomicNumber[d, d];
         var zero = true;
         for (var i = 0; i < d; i++)
+        {
             for (var j = 0; j < d; j++)
             {
                 diff[i, j] = _r[i, j] - other._r[i, j];
                 zero &= diff[i, j].IsZero;
             }
-        if (zero) return 0.0;
+        }
+
+        if (zero)
+        {
+            return 0.0;
+        }
+
         return 0.5 * HermitianEigen(Approximate(diff)).Values.Sum(Math.Abs);
     }
 
@@ -263,14 +419,31 @@ public sealed class DensityMatrix
         for (var k = 0; k < 2 * d; k++)
         {
             var v = new System.Numerics.Complex[d];
-            for (var i = 0; i < d; i++) v[i] = new System.Numerics.Complex(vectors[i, k], vectors[d + i, k]);
+            for (var i = 0; i < d; i++)
+            {
+                v[i] = new System.Numerics.Complex(vectors[i, k], vectors[d + i, k]);
+            }
+
             var weight = 0.0;
             for (var i = 0; i < d; i++)
+            {
                 for (var j = 0; j < d; j++)
+                {
                     weight += (System.Numerics.Complex.Conjugate(v[i]) * rho[i, j] * v[j]).Real;
+                }
+            }
+
             weight /= 2;
-            if (weight <= 1e-12) continue;
-            if (mu[k] <= 1e-12) return double.PositiveInfinity;
+            if (weight <= 1e-12)
+            {
+                continue;
+            }
+
+            if (mu[k] <= 1e-12)
+            {
+                return double.PositiveInfinity;
+            }
+
             cross += weight * Math.Log2(mu[k]);
         }
         return Math.Max(0.0, self - cross);
@@ -278,14 +451,24 @@ public sealed class DensityMatrix
 
     private void CheckSameSize(DensityMatrix other)
     {
-        if (other.Dimension != Dimension) throw new ArgumentException("Density matrices must have the same dimension.");
+        if (other.Dimension != Dimension)
+        {
+            throw new ArgumentException("Density matrices must have the same dimension.");
+        }
     }
 
     private static System.Numerics.Complex[,] Approximate(CyclotomicNumber[,] m)
     {
         var d = m.GetLength(0);
         var r = new System.Numerics.Complex[d, d];
-        for (var i = 0; i < d; i++) for (var j = 0; j < d; j++) r[i, j] = m[i, j].ToComplex();
+        for (var i = 0; i < d; i++)
+        {
+            for (var j = 0; j < d; j++)
+            {
+                r[i, j] = m[i, j].ToComplex();
+            }
+        }
+
         return r;
     }
 
@@ -296,23 +479,46 @@ public sealed class DensityMatrix
         var n = 2 * d;
         var a = new double[n, n];
         for (var i = 0; i < d; i++)
+        {
             for (var j = 0; j < d; j++)
             {
                 a[i, j] = a[d + i, d + j] = h[i, j].Real;
                 a[d + i, j] = h[i, j].Imaginary;
                 a[i, d + j] = -h[i, j].Imaginary;
             }
+        }
+
         var v = new double[n, n];
-        for (var i = 0; i < n; i++) v[i, i] = 1.0;
+        for (var i = 0; i < n; i++)
+        {
+            v[i, i] = 1.0;
+        }
+
         for (var sweep = 0; sweep < 100; sweep++)
         {
             var off = 0.0;
-            for (var p = 0; p < n; p++) for (var q = p + 1; q < n; q++) off += a[p, q] * a[p, q];
-            if (off < 1e-30) break;
             for (var p = 0; p < n; p++)
+            {
                 for (var q = p + 1; q < n; q++)
                 {
-                    if (Math.Abs(a[p, q]) < 1e-300) continue;
+                    off += a[p, q] * a[p, q];
+                }
+            }
+
+            if (off < 1e-30)
+            {
+                break;
+            }
+
+            for (var p = 0; p < n; p++)
+            {
+                for (var q = p + 1; q < n; q++)
+                {
+                    if (Math.Abs(a[p, q]) < 1e-300)
+                    {
+                        continue;
+                    }
+
                     var theta = (a[q, q] - a[p, p]) / (2 * a[p, q]);
                     var t = Math.Sign(theta == 0 ? 1 : theta) / (Math.Abs(theta) + Math.Sqrt(theta * theta + 1));
                     var c = 1 / Math.Sqrt(t * t + 1);
@@ -339,14 +545,26 @@ public sealed class DensityMatrix
                         v[k, q] = s * vkp + c * vkq;
                     }
                 }
+            }
         }
         var order = Enumerable.Range(0, n).OrderBy(k => a[k, k]).ToArray();
         var vectors = new double[n, n];
-        for (var c = 0; c < n; c++) for (var r = 0; r < n; r++) vectors[r, c] = v[r, order[c]];
+        for (var c = 0; c < n; c++)
+        {
+            for (var r = 0; r < n; r++)
+            {
+                vectors[r, c] = v[r, order[c]];
+            }
+        }
+
         var all = order.Select(k => a[k, k]).ToArray();
         // every eigenvalue appears twice: keep each pair once for the values, all columns for the vectors
         var values = new double[d];
-        for (var k = 0; k < d; k++) values[k] = 0.5 * (all[2 * k] + all[2 * k + 1]);
+        for (var k = 0; k < d; k++)
+        {
+            values[k] = 0.5 * (all[2 * k] + all[2 * k + 1]);
+        }
+
         return (values, all, vectors);
     }
 

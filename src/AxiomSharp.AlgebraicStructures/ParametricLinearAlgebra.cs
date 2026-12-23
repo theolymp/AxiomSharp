@@ -63,9 +63,17 @@ public static class ParametricLinearAlgebra
         for (int k = ideals.Count - 2; k >= 0; k--)
         {
             var vanishing = new PolynomialIdeal(ring, ideals[k + 1]);
-            if (vanishing.IsWholeRing) continue;
+            if (vanishing.IsWholeRing)
+            {
+                continue;
+            }
+
             var nonVanishing = Reduce(vanishing, ideals[k]);
-            if (IsEmpty(vanishing, [nonVanishing])) continue;
+            if (IsEmpty(vanishing, [nonVanishing]))
+            {
+                continue;
+            }
+
             result.Add(new ParametricRankCase(k, vanishing, [nonVanishing]));
             Steps.Add($"rank {k} where the {k + 1}×{k + 1} minors vanish ({string.Join(", ", vanishing.GroebnerBasis)}) and some {k}×{k} minor does not");
         }
@@ -78,28 +86,47 @@ public static class ParametricLinearAlgebra
     /// <summary>Classifies $A(p)x = b(p)$ on every non-empty cell of the parameter space.</summary>
     public static ImmutableArray<ParametricSolveCase> SolveCases(LaMatrix a, LaVector b, params string[] parameters)
     {
-        if (b.Dimension != a.Rows) throw new ArgumentException("The right-hand side must have one entry per row.", nameof(b));
+        if (b.Dimension != a.Rows)
+        {
+            throw new ArgumentException("The right-hand side must have one entry per row.", nameof(b));
+        }
+
         var ring = new MultivariatePolynomialRing(parameters);
         var m = Convert(ring, a);
         var augmented = new MultivariatePolynomial<Rational>[a.Rows, a.Columns + 1];
         for (int i = 0; i < a.Rows; i++)
         {
-            for (int j = 0; j < a.Columns; j++) augmented[i, j] = m[i, j];
+            for (int j = 0; j < a.Columns; j++)
+            {
+                augmented[i, j] = m[i, j];
+            }
+
             augmented[i, a.Columns] = ring.FromExpression(b[i]);
         }
         var ia = DeterminantalIdeals(ring, m);
         var ib = DeterminantalIdeals(ring, augmented);
         var result = new List<ParametricSolveCase>();
         for (int k = ia.Count - 2; k >= 0; k--)
+        {
             for (int l = Math.Min(k + 1, ib.Count - 2); l >= k; l--)
             {
                 var vanishing = new PolynomialIdeal(ring, ia[k + 1].Concat(ib[l + 1]));
-                if (vanishing.IsWholeRing) continue;
+                if (vanishing.IsWholeRing)
+                {
+                    continue;
+                }
+
                 IReadOnlyList<IReadOnlyList<MultivariatePolynomial<Rational>>> nonVanishing = [Reduce(vanishing, ia[k]), Reduce(vanishing, ib[l])];
-                if (IsEmpty(vanishing, nonVanishing)) continue;
+                if (IsEmpty(vanishing, nonVanishing))
+                {
+                    continue;
+                }
+
                 var kind = l > k ? LinearSystemKind.Inconsistent : k == a.Columns ? LinearSystemKind.Unique : LinearSystemKind.Infinite;
                 result.Add(new ParametricSolveCase(k, l, kind, vanishing, nonVanishing));
             }
+        }
+
         return [.. result];
     }
 
@@ -110,7 +137,13 @@ public static class ParametricLinearAlgebra
     {
         var m = new MultivariatePolynomial<Rational>[a.Rows, a.Columns];
         for (int i = 0; i < a.Rows; i++)
-            for (int j = 0; j < a.Columns; j++) m[i, j] = ring.FromExpression(a[i, j]);
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                m[i, j] = ring.FromExpression(a[i, j]);
+            }
+        }
+
         return m;
     }
 
@@ -123,13 +156,22 @@ public static class ParametricLinearAlgebra
         {
             var minors = new HashSet<MultivariatePolynomial<Rational>>();
             foreach (var r in Subsets(rows, k))
+            {
                 foreach (var c in Subsets(cols, k))
                 {
                     var d = Determinant(m, r, c);
-                    if (!d.IsZero) minors.Add(d.MakeMonic());
+                    if (!d.IsZero)
+                    {
+                        minors.Add(d.MakeMonic());
+                    }
                 }
+            }
+
             ideals.Add([.. minors]);
-            if (minors.Count == 0) return ideals;
+            if (minors.Count == 0)
+            {
+                return ideals;
+            }
         }
         ideals.Add([]);
         return ideals;
@@ -137,14 +179,22 @@ public static class ParametricLinearAlgebra
 
     private static MultivariatePolynomial<Rational> Determinant(MultivariatePolynomial<Rational>[,] m, int[] rows, int[] cols)
     {
-        if (rows.Length == 1) return m[rows[0], cols[0]];
+        if (rows.Length == 1)
+        {
+            return m[rows[0], cols[0]];
+        }
+
         var ring = m[0, 0].Ring;
         var sum = ring.Zero;
         var rest = rows[1..];
         for (int j = 0; j < cols.Length; j++)
         {
             var e = m[rows[0], cols[j]];
-            if (e.IsZero) continue;
+            if (e.IsZero)
+            {
+                continue;
+            }
+
             var minor = Determinant(m, rest, [.. cols.Where((_, idx) => idx != j)]);
             sum = j % 2 == 0 ? sum + e * minor : sum - e * minor;
         }
@@ -158,10 +208,21 @@ public static class ParametricLinearAlgebra
         {
             yield return (int[])c.Clone();
             int i = k - 1;
-            while (i >= 0 && c[i] == n - k + i) i--;
-            if (i < 0) yield break;
+            while (i >= 0 && c[i] == n - k + i)
+            {
+                i--;
+            }
+
+            if (i < 0)
+            {
+                yield break;
+            }
+
             c[i]++;
-            for (int j = i + 1; j < k; j++) c[j] = c[j - 1] + 1;
+            for (int j = i + 1; j < k; j++)
+            {
+                c[j] = c[j - 1] + 1;
+            }
         }
     }
 
@@ -174,7 +235,11 @@ public static class ParametricLinearAlgebra
         IEnumerable<MultivariatePolynomial<Rational>> products = [vanishing.Ring.One];
         foreach (var list in nonVanishing)
         {
-            if (list.Count == 0) return true;
+            if (list.Count == 0)
+            {
+                return true;
+            }
+
             products = [.. products.SelectMany(p => list.Select(f => p * f))];
         }
         return products.All(vanishing.RadicalContains);

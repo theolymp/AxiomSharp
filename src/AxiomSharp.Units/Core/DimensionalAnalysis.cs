@@ -167,7 +167,11 @@ public readonly record struct Dimensions
     /// <exception cref="ArgumentException">The span does not have seven entries.</exception>
     public static Dimensions FromArray(ReadOnlySpan<Rational> e)
     {
-        if (e.Length != 7) throw new ArgumentException("Seven exponents (L, M, T, I, Θ, N, J) are required.", nameof(e));
+        if (e.Length != 7)
+        {
+            throw new ArgumentException("Seven exponents (L, M, T, I, Θ, N, J) are required.", nameof(e));
+        }
+
         return new Dimensions
         {
             Length = e[0],
@@ -184,9 +188,17 @@ public readonly record struct Dimensions
     /// <exception cref="ArgumentException">The span does not have seven entries.</exception>
     public static Dimensions FromArray(ReadOnlySpan<int> e)
     {
-        if (e.Length != 7) throw new ArgumentException("Seven exponents (L, M, T, I, Θ, N, J) are required.", nameof(e));
+        if (e.Length != 7)
+        {
+            throw new ArgumentException("Seven exponents (L, M, T, I, Θ, N, J) are required.", nameof(e));
+        }
+
         var r = new Rational[7];
-        for (int i = 0; i < 7; i++) r[i] = e[i];
+        for (int i = 0; i < 7; i++)
+        {
+            r[i] = e[i];
+        }
+
         return FromArray(r);
     }
 
@@ -194,7 +206,11 @@ public readonly record struct Dimensions
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="n"/> is less than 1.</exception>
     public Dimensions Root(int n)
     {
-        if (n < 1) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         return Power(new Rational(1, n));
     }
 
@@ -236,13 +252,23 @@ public readonly record struct Dimensions
         var parts = new List<string>();
         var e = ToArray();
         for (int i = 0; i < 7; i++)
-            if (!e[i].IsZero) parts.Add(FormatDimension(BaseSymbols[i], e[i]));
+        {
+            if (!e[i].IsZero)
+            {
+                parts.Add(FormatDimension(BaseSymbols[i], e[i]));
+            }
+        }
+
         return parts.Count == 0 ? "1" : string.Join(" ", parts);
     }
 
     private static string FormatDimension(string symbol, Rational exponent)
     {
-        if (!exponent.IsInteger) return $"{symbol}^({exponent.Numerator}/{exponent.Denominator})";
+        if (!exponent.IsInteger)
+        {
+            return $"{symbol}^({exponent.Numerator}/{exponent.Denominator})";
+        }
+
         var k = exponent.Numerator;
         return k == 1 ? symbol : k == -1 ? $"{symbol}⁻¹" : k > 0 ? $"{symbol}{ToSuperscript(k)}" : $"{symbol}⁻{ToSuperscript(-k)}";
     }
@@ -251,7 +277,10 @@ public readonly record struct Dimensions
     {
         var sb = new System.Text.StringBuilder();
         foreach (char c in value.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        {
             sb.Append("⁰¹²³⁴⁵⁶⁷⁸⁹"[c - '0']);
+        }
+
         return sb.ToString();
     }
 }

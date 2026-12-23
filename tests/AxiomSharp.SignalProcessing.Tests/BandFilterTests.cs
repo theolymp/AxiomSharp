@@ -108,8 +108,14 @@ public class ChebyshevIIBandFilterTests
         {
             double x = 0.5 * i / 500;
             double m = Magnitude(f, x);
-            if (x > F1 && x < F2) Assert.InRange(m, Delta - 1e-9, 1 + 1e-9);
-            else Assert.True(m <= Delta + 1e-9, $"|H({x})| = {m} exceeds the stopband bound {Delta}");
+            if (x > F1 && x < F2)
+            {
+                Assert.InRange(m, Delta - 1e-9, 1 + 1e-9);
+            }
+            else
+            {
+                Assert.True(m <= Delta + 1e-9, $"|H({x})| = {m} exceeds the stopband bound {Delta}");
+            }
         }
         // DC and Nyquist are in the stopband; the band-pass has zeros there only for the missing prototype zeros (odd order)
         Assert.True(Magnitude(f, 0) <= Delta + 1e-9);
@@ -140,8 +146,14 @@ public class ChebyshevIIBandFilterTests
         {
             double x = 0.5 * i / 500;
             double m = Magnitude(f, x);
-            if (x > F1 && x < F2) Assert.True(m <= Delta + 1e-9, $"|H({x})| = {m} exceeds the stopband bound {Delta}");
-            else Assert.InRange(m, Delta - 1e-9, 1 + 1e-9);
+            if (x > F1 && x < F2)
+            {
+                Assert.True(m <= Delta + 1e-9, $"|H({x})| = {m} exceeds the stopband bound {Delta}");
+            }
+            else
+            {
+                Assert.InRange(m, Delta - 1e-9, 1 + 1e-9);
+            }
         }
         // odd order: the prototype has a zero at infinity, which becomes the zero pair at the centre frequency
         Assert.True(Magnitude(f, CentreCycles()) < 1e-9);

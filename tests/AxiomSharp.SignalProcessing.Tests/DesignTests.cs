@@ -25,7 +25,11 @@ public class DesignTests
     {
         var h = FirDesign.LowPass(31, 0.2);
         Assert.Equal(1, h.Sum(), 12);
-        for (int i = 0; i < h.Length; i++) Assert.Equal(h[i], h[^(i + 1)], 14);
+        for (int i = 0; i < h.Length; i++)
+        {
+            Assert.Equal(h[i], h[^(i + 1)], 14);
+        }
+
         Assert.True(FirDesign.Gain(h, 0.02) > 0.99);
         Assert.True(FirDesign.Gain(h, 0.4) < 0.01);
         // the exact filter built from the coefficients has the same DC gain
@@ -135,7 +139,11 @@ public class FourierTests
         var x = Enumerable.Range(1, n).Select(i => new Rational(i * i % 7 - 2)).ToArray();
         var exact = Dft.Exact(x);
         var numeric = Dft.Transform(x.Select(v => v.ToDouble()).ToArray());
-        for (int k = 0; k < n; k++) Assert.True((exact[k].ToComplex() - numeric[k]).Magnitude < 1e-12);
+        for (int k = 0; k < n; k++)
+        {
+            Assert.True((exact[k].ToComplex() - numeric[k]).Magnitude < 1e-12);
+        }
+
         Assert.Equal(x, Dft.InverseExact(exact).Select(v => v.ToRational()));
     }
 
@@ -148,7 +156,10 @@ public class FourierTests
         Assert.All(Dft.Exact(impulse), c => Assert.Equal(CyclotomicNumber.One, c));
         var ones = Dft.Exact(Enumerable.Repeat(Rational.One, 12).ToArray());
         Assert.Equal(CyclotomicNumber.Of(new Rational(12)), ones[0]);
-        for (int k = 1; k < 12; k++) Assert.Equal(CyclotomicNumber.Zero, ones[k]);
+        for (int k = 1; k < 12; k++)
+        {
+            Assert.Equal(CyclotomicNumber.Zero, ones[k]);
+        }
     }
 
     [Fact]
@@ -157,9 +168,16 @@ public class FourierTests
         var x = new Rational[] { 1, -2, 3, 0, 5, -1, 2, 4 };
         var exact = Dft.Exact(x);
         var fft = Fft.Transform(x.Select(v => v.ToDouble()).ToArray());
-        for (int k = 0; k < 8; k++) Assert.True((exact[k].ToComplex() - fft[k]).Magnitude < 1e-12);
+        for (int k = 0; k < 8; k++)
+        {
+            Assert.True((exact[k].ToComplex() - fft[k]).Magnitude < 1e-12);
+        }
+
         var back = Fft.Inverse(fft);
-        for (int k = 0; k < 8; k++) Assert.True((back[k] - (Complex)x[k].ToDouble()).Magnitude < 1e-12);
+        for (int k = 0; k < 8; k++)
+        {
+            Assert.True((back[k] - (Complex)x[k].ToDouble()).Magnitude < 1e-12);
+        }
     }
 
     [Fact]
@@ -181,9 +199,16 @@ public class FourierTests
             var x = Enumerable.Range(0, n).Select(_ => rng.NextDouble() - 0.5).ToArray();
             var fast = Fft.Transform(x);
             var direct = Dft.Transform(x);
-            for (int k = 0; k < n; k++) Assert.True(Complex.Abs(fast[k] - direct[k]) < 1e-12, $"N={n}, k={k}");
+            for (int k = 0; k < n; k++)
+            {
+                Assert.True(Complex.Abs(fast[k] - direct[k]) < 1e-12, $"N={n}, k={k}");
+            }
+
             var back = Fft.Inverse(fast);
-            for (int i = 0; i < n; i++) Assert.Equal(x[i], back[i].Real, 12);
+            for (int i = 0; i < n; i++)
+            {
+                Assert.Equal(x[i], back[i].Real, 12);
+            }
         }
     }
 
@@ -196,7 +221,10 @@ public class FourierTests
         Assert.All(Fft.Transform(impulse), c => Assert.True(Complex.Abs(c - 1) < 1e-12));
         var ones = Fft.Transform(Enumerable.Repeat(1.0, 6).ToArray());
         Assert.True(Complex.Abs(ones[0] - 6) < 1e-12);
-        for (int k = 1; k < 6; k++) Assert.True(Complex.Abs(ones[k]) < 1e-12);
+        for (int k = 1; k < 6; k++)
+        {
+            Assert.True(Complex.Abs(ones[k]) < 1e-12);
+        }
     }
 
     [Fact]

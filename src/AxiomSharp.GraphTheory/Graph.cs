@@ -51,7 +51,11 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     private static Graph<TVertex> Build(bool directed, IEnumerable<(TVertex From, TVertex To, Rational Weight)> edges)
     {
         var g = new Graph<TVertex>(directed);
-        foreach (var (from, to, weight) in edges) g.AddEdge(from, to, weight);
+        foreach (var (from, to, weight) in edges)
+        {
+            g.AddEdge(from, to, weight);
+        }
+
         return g;
     }
 
@@ -71,7 +75,10 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         get
         {
             var count = _adjacencyList.Values.Sum(edges => edges.Count);
-            if (_isDirected) return count;
+            if (_isDirected)
+            {
+                return count;
+            }
             // An undirected edge {u, v} with u != v is stored twice, a loop {u, u} once
             var loops = _adjacencyList.Values.Sum(edges => edges.Count(e => e.Source.Equals(e.Target)));
             return (count - loops) / 2 + loops;
@@ -173,14 +180,20 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public bool RemoveVertex(TVertex vertex)
     {
         if (!_adjacencyList.ContainsKey(vertex))
+        {
             return false;
+        }
 
         // Remove all edges pointing to this vertex
         foreach (var v in _adjacencyList.Keys)
         {
             _adjacencyList[v].RemoveWhere(e =>
             {
-                if (!e.Target.Equals(vertex)) return false;
+                if (!e.Target.Equals(vertex))
+                {
+                    return false;
+                }
+
                 _edgeIndex.Remove((e.Source, e.Target));
                 return true;
             });
@@ -190,7 +203,10 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         foreach (var e in _adjacencyList[vertex])
         {
             _edgeIndex.Remove((e.Source, e.Target));
-            if (_isDirected) _inDegree[e.Target]--;
+            if (_isDirected)
+            {
+                _inDegree[e.Target]--;
+            }
         }
         _inDegree.Remove(vertex);
 
@@ -205,13 +221,19 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public bool RemoveEdge(TVertex source, TVertex target)
     {
         if (!_adjacencyList.ContainsKey(source))
+        {
             return false;
+        }
 
         var removed = false;
         if (_edgeIndex.Remove((source, target), out var edge))
         {
             _adjacencyList[source].Remove(edge);
-            if (_isDirected) _inDegree[target]--;
+            if (_isDirected)
+            {
+                _inDegree[target]--;
+            }
+
             removed = true;
         }
 
@@ -237,7 +259,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public int GetDegree(TVertex vertex)
     {
         if (!_adjacencyList.ContainsKey(vertex))
+        {
             return 0;
+        }
 
         if (_isDirected)
         {
@@ -259,7 +283,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public int GetInDegree(TVertex vertex)
     {
         if (!_isDirected)
+        {
             throw new InvalidOperationException("In-degree is only defined for directed graphs");
+        }
 
         return _inDegree.GetValueOrDefault(vertex);
     }
@@ -270,7 +296,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public int GetOutDegree(TVertex vertex)
     {
         if (!_isDirected)
+        {
             throw new InvalidOperationException("Out-degree is only defined for directed graphs");
+        }
 
         return _adjacencyList.ContainsKey(vertex) ? _adjacencyList[vertex].Count : 0;
     }
@@ -281,7 +309,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public IEnumerable<TVertex> GetNeighbors(TVertex vertex)
     {
         if (!_adjacencyList.ContainsKey(vertex))
+        {
             return Enumerable.Empty<TVertex>();
+        }
 
         var neighbors = new HashSet<TVertex>();
 
@@ -377,18 +407,28 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
                 if (_isDirected)
                 {
                     if (edge.Source.Equals(vertex))
+                    {
                         matrix[i, j] = Rational.One;
+                    }
                     else if (edge.Target.Equals(vertex))
+                    {
                         matrix[i, j] = new Rational(-1);
+                    }
                     else
+                    {
                         matrix[i, j] = Rational.Zero;
+                    }
                 }
                 else
                 {
                     if (edge.Source.Equals(vertex) || edge.Target.Equals(vertex))
+                    {
                         matrix[i, j] = Rational.One;
+                    }
                     else
+                    {
                         matrix[i, j] = Rational.Zero;
+                    }
                 }
             }
         }
@@ -402,7 +442,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public bool IsConnected()
     {
         if (VertexCount == 0)
+        {
             return true;
+        }
 
         var visited = new HashSet<TVertex>();
         var start = Vertices.First();
@@ -419,7 +461,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
             // Need to reach all vertices from any vertex and vice versa
             DFS(start, visited);
             if (visited.Count != VertexCount)
+            {
                 return false;
+            }
 
             // Check reverse reachability
             var reverseGraph = GetReverseGraph();
@@ -440,10 +484,18 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         while (stack.Count > 0)
         {
             var u = stack.Pop();
-            if (!_adjacencyList.TryGetValue(u, out var edges)) continue;
+            if (!_adjacencyList.TryGetValue(u, out var edges))
+            {
+                continue;
+            }
+
             foreach (var edge in edges)
+            {
                 if (visited.Add(edge.Target))
+                {
                     stack.Push(edge.Target);
+                }
+            }
         }
     }
 
@@ -474,10 +526,14 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     {
         // A tree is a connected acyclic graph with n-1 edges
         if (_isDirected)
+        {
             return false; // Trees are typically undirected
+        }
 
         if (EdgeCount != VertexCount - 1)
+        {
             return false;
+        }
 
         return IsConnected() && !HasCycle();
     }
@@ -498,7 +554,11 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
 
         foreach (var root in Vertices)
         {
-            if (state.ContainsKey(root)) continue;
+            if (state.ContainsKey(root))
+            {
+                continue;
+            }
+
             var stack = new Stack<(TVertex Vertex, IEnumerator<Edge<TVertex>> Next)>();
             state[root] = 1;
             stack.Push((root, _adjacencyList[root].GetEnumerator()));
@@ -520,12 +580,19 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
                 }
                 else if (_isDirected)
                 {
-                    if (sw == 1) return true;
+                    if (sw == 1)
+                    {
+                        return true;
+                    }
                 }
                 else
                 {
                     // Undirected: any visited vertex other than the tree parent closes a cycle (a loop always does)
-                    if (!w.Equals(u) && parent.TryGetValue(u, out var pu) && pu.Equals(w)) continue;
+                    if (!w.Equals(u) && parent.TryGetValue(u, out var pu) && pu.Equals(w))
+                    {
+                        continue;
+                    }
+
                     return true;
                 }
             }
@@ -543,7 +610,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         partition2 = new HashSet<TVertex>();
 
         if (VertexCount == 0)
+        {
             return true;
+        }
 
         var color = new Dictionary<TVertex, int>();
         var queue = new Queue<TVertex>();
@@ -561,9 +630,13 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
                     var currentColor = color[vertex];
 
                     if (currentColor == 0)
+                    {
                         partition1.Add(vertex);
+                    }
                     else
+                    {
                         partition2.Add(vertex);
+                    }
 
                     if (_adjacencyList.ContainsKey(vertex))
                     {
@@ -641,7 +714,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     public int GetGreedyColoringNumber()
     {
         if (VertexCount == 0)
+        {
             return 0;
+        }
 
         var colors = new Dictionary<TVertex, int>();
 
@@ -651,12 +726,16 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
             foreach (var neighbor in GetNeighbors(vertex))
             {
                 if (colors.TryGetValue(neighbor, out var c) && !neighbor.Equals(vertex))
+                {
                     usedColors.Add(c);
+                }
             }
 
             int color = 0;
             while (usedColors.Contains(color))
+            {
                 color++;
+            }
 
             colors[vertex] = color;
         }

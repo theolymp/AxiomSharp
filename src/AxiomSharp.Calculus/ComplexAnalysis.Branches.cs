@@ -29,26 +29,57 @@ public static partial class ComplexAnalysis
         /// </summary>
         public static Expression Argument(ComplexOf<Rational> z)
         {
-            if (z.IsZero) throw new ArgumentException("0 has no argument.");
+            if (z.IsZero)
+            {
+                throw new ArgumentException("0 has no argument.");
+            }
+
             var (a, b) = (z.Re, z.Im);
             var pi = Expression.Pi;
             Expression Frac(int p, int q) => (Expression.Constant(new Rational(p, q)) * pi).Tidy();
-            if (b.IsZero) return a.IsPositive ? Zero : pi;
-            if (a.IsZero) return Frac(b.IsPositive ? 1 : -1, 2);
+            if (b.IsZero)
+            {
+                return a.IsPositive ? Zero : pi;
+            }
+
+            if (a.IsZero)
+            {
+                return Frac(b.IsPositive ? 1 : -1, 2);
+            }
+
             if (Rational.Abs(a) == Rational.Abs(b))
+            {
                 return a.IsPositive ? Frac(b.IsPositive ? 1 : -1, 4) : Frac(b.IsPositive ? 3 : -3, 4);
+            }
+
             var atan = Expression.Atan(Expression.Constant(b / a));
-            if (a.IsPositive) return atan;
+            if (a.IsPositive)
+            {
+                return atan;
+            }
+
             return (b.IsPositive ? atan + pi : atan - pi).Tidy();
         }
 
         /// <summary>$\ln|z|$ exactly: $\ln r$ if $|z| = r$ is rational, otherwise $\tfrac12\ln(a^2 + b^2)$.</summary>
         public static Expression LnModulus(ComplexOf<Rational> z)
         {
-            if (z.IsZero) throw new ArgumentException("ln|0| is undefined.");
+            if (z.IsZero)
+            {
+                throw new ArgumentException("ln|0| is undefined.");
+            }
+
             var m2 = z.Re * z.Re + z.Im * z.Im;
-            if (m2.IsOne) return Zero;
-            if (PolynomialRoots.IsSquare(m2, out var r)) return Expression.Ln(Expression.Constant(r));
+            if (m2.IsOne)
+            {
+                return Zero;
+            }
+
+            if (PolynomialRoots.IsSquare(m2, out var r))
+            {
+                return Expression.Ln(Expression.Constant(r));
+            }
+
             return (Expression.Constant(new Rational(1, 2)) * Expression.Ln(Expression.Constant(m2))).Tidy();
         }
 
@@ -73,7 +104,11 @@ public static partial class ComplexAnalysis
         /// </summary>
         public static int? DistinctPowerValues(ComplexOf<Rational> w)
         {
-            if (!w.Im.IsZero) return null;
+            if (!w.Im.IsZero)
+            {
+                return null;
+            }
+
             var q = w.Re.Denominator;
             return q <= int.MaxValue ? (int)q : null;
         }
@@ -86,7 +121,11 @@ public static partial class ComplexAnalysis
         {
             if (z.IsZero)
             {
-                if (w.Im.IsZero && w.Re.IsPositive) return ComplexExpression.FromReal(Zero);
+                if (w.Im.IsZero && w.Re.IsPositive)
+                {
+                    return ComplexExpression.FromReal(Zero);
+                }
+
                 throw new ArgumentException("0^w is defined only for real w > 0.");
             }
             if (w.Im.IsZero && w.Re.IsInteger && BigInteger.Abs(w.Re.Numerator) <= 1 << 16)
@@ -135,12 +174,26 @@ public static partial class ComplexAnalysis
         public static ComplexOf<Rational>? SqrtExact(ComplexOf<Rational> z)
         {
             var (p, q) = (z.Re, z.Im);
-            if (z.IsZero) return ComplexOf<Rational>.Zero;
-            if (!PolynomialRoots.IsSquare(p * p + q * q, out var m)) return null;
+            if (z.IsZero)
+            {
+                return ComplexOf<Rational>.Zero;
+            }
+
+            if (!PolynomialRoots.IsSquare(p * p + q * q, out var m))
+            {
+                return null;
+            }
             // x^2 = (m + p)/2, y = q/(2x)
-            if (!PolynomialRoots.IsSquare((m + p) / 2, out var x)) return null;
+            if (!PolynomialRoots.IsSquare((m + p) / 2, out var x))
+            {
+                return null;
+            }
+
             if (x.IsZero)   // p = -m, q = 0: sqrt of a negative real
+            {
                 return PolynomialRoots.IsSquare(-p, out var t) ? new ComplexOf<Rational>(Rational.Zero, t) : null;
+            }
+
             return new ComplexOf<Rational>(x, q / (2 * x));
         }
     }

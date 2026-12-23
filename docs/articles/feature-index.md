@@ -131,7 +131,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Canonical DNF / CNF (minterms, maxterms) | Normal forms read off the truth table | [Normal forms](../modules/logic.md#normal-forms) · `BooleanAlgebra.ToDNF`, `ToCNF` |
 | Negation normal form, DNF/CNF by rewriting | Step-reporting normal-form derivation | [Normal forms by rewriting](../modules/logic.md#normal-forms-by-rewriting) · `BooleanNormalForms.ToNegationNormalForm` |
 | Quine-McCluskey minimisation (Petrick's method, prime implicants) | Minimal sum of products or product of sums with don't-cares | [Minimal forms: Quine-McCluskey](../modules/logic.md#minimal-forms-quinemccluskey) · `QuineMcCluskey.MinimalDNF` |
-| Karnaugh maps (K-map, Gray code) | 1 to 6 variable maps with groups, all minimal forms and SVG output | [Karnaugh maps](../modules/logic.md#karnaugh-maps) · `KarnaughMap` |
+| Karnaugh maps (K-map, Gray code) | 1 to 8 variable maps with groups, all minimal forms and SVG output | [Karnaugh maps](../modules/logic.md#karnaugh-maps) · `KarnaughMap` |
 | Functional completeness (Sheffer stroke, Nicod function) | NAND/NOR as complete bases | [Functional completeness](../modules/logic.md#functional-completeness) · `Nand`, `Nor` |
 | Predicate logic, quantifiers (forall, exists, bounded) | First-order formulas with predicates, function terms, equality | [Predicate logic](../modules/logic.md#predicate-logic) · `PredicateExpression`, `FunctionTerm` |
 | Finite-structure semantics (model checking) | Evaluates formulas over finite interpretations; lists satisfying assignments | [Semantics in a finite structure](../modules/logic.md#semantics-in-a-finite-structure) · `Interpretation<T>`, `QuantifierEvaluator` |

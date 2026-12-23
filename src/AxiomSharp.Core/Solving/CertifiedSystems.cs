@@ -57,8 +57,16 @@ public static class CertifiedSystems
         ArgumentNullException.ThrowIfNull(equations);
         ArgumentNullException.ThrowIfNull(unknowns);
         int n = unknowns.Length;
-        if (equations.Length != n) throw new ArgumentException($"{equations.Length} equations for {n} unknowns: the system must be square.");
-        if (lower >= upper) throw new ArgumentException("The lower end must be below the upper end.");
+        if (equations.Length != n)
+        {
+            throw new ArgumentException($"{equations.Length} equations for {n} unknowns: the system must be square.");
+        }
+
+        if (lower >= upper)
+        {
+            throw new ArgumentException("The lower end must be below the upper end.");
+        }
+
         var names = unknowns.Select(u => u is VariableExpression v ? v.Name : throw new ArgumentException($"{u} is not a variable.")).ToArray();
         var start = Enumerable.Repeat(new Bounds(Bounds.Around(lower).Lo, Bounds.Around(upper).Hi), n).ToArray();
         return new Search(equations, names, limit).Run(start);
@@ -90,7 +98,11 @@ public static class CertifiedSystems
                     case Verdict.Unique:
                         // inflated regions overlap their neighbours: a solution whose enclosure lies in the other's region is the same one
                         var enclosure = X;
-                        if (!found.Any(p => Within(p.Box, region) || Within(enclosure, p.Region))) found.Add((region, X, Point(X)));
+                        if (!found.Any(p => Within(p.Box, region) || Within(enclosure, p.Region)))
+                        {
+                            found.Add((region, X, Point(X)));
+                        }
+
                         break;
                     default:
                         int k = Widest(X);
@@ -115,7 +127,13 @@ public static class CertifiedSystems
         private static int Lexicographic(Rational[] a, Rational[] b)
         {
             for (int i = 0; i < a.Length; i++)
-                if (a[i].CompareTo(b[i]) is var c and not 0) return c;
+            {
+                if (a[i].CompareTo(b[i]) is var c and not 0)
+                {
+                    return c;
+                }
+            }
+
             return 0;
         }
 
@@ -124,7 +142,14 @@ public static class CertifiedSystems
         private int Widest(Bounds[] X)
         {
             int k = 0;
-            for (int i = 1; i < n; i++) if (X[i].Width > X[k].Width) k = i;
+            for (int i = 1; i < n; i++)
+            {
+                if (X[i].Width > X[k].Width)
+                {
+                    k = i;
+                }
+            }
+
             return k;
         }
 
@@ -139,7 +164,11 @@ public static class CertifiedSystems
             var values = new Bounds[n];
             for (int i = 0; i < n; i++)
             {
-                if (IntervalJet.Of(f[i], x[0], X[0], 0, box) is not { } j) return null;
+                if (IntervalJet.Of(f[i], x[0], X[0], 0, box) is not { } j)
+                {
+                    return null;
+                }
+
                 values[i] = j[0];
             }
             return values;
@@ -152,18 +181,33 @@ public static class CertifiedSystems
             try
             {
                 var values = Values(X);
-                if (values is null || values.Any(v => !v.HasZero)) return Verdict.Empty;
+                if (values is null || values.Any(v => !v.HasZero))
+                {
+                    return Verdict.Empty;
+                }
+
                 for (int round = 0; ; round++)
                 {
-                    if (Krawczyk(X) is not { } K) return Verdict.Unknown;
+                    if (Krawczyk(X) is not { } K)
+                    {
+                        return Verdict.Unknown;
+                    }
+
                     if (Inside(K, X)) { region = X; X = Refine(Meet(K, X)!); return Verdict.Unique; }
-                    if (Meet(K, X) is not { } next) return Verdict.Empty;
+                    if (Meet(K, X) is not { } next)
+                    {
+                        return Verdict.Empty;
+                    }
                     // epsilon inflation: a side that has shrunk to a few units in the last place can never hold K strictly inside
                     var wide = next.Select(b => new Bounds(b.Lo - Inflation(b), b.Hi + Inflation(b))).ToArray();
                     if (Krawczyk(wide) is { } W && Inside(W, wide) && Meet(W, wide) is { } at)
                     {
                         // the only solution of the wider box lies in W; X holds a solution only if W meets X
-                        if (Meet(at, X) is null) return Verdict.Empty;
+                        if (Meet(at, X) is null)
+                        {
+                            return Verdict.Empty;
+                        }
+
                         region = wide;
                         X = Refine(at);
                         return Verdict.Unique;
@@ -188,7 +232,11 @@ public static class CertifiedSystems
             for (int i = 0; i < a.Length; i++)
             {
                 double lo = Math.Max(a[i].Lo, b[i].Lo), hi = Math.Min(a[i].Hi, b[i].Hi);
-                if (lo > hi) return null;
+                if (lo > hi)
+                {
+                    return null;
+                }
+
                 m[i] = new(lo, hi);
             }
             return m;
@@ -199,7 +247,11 @@ public static class CertifiedSystems
         {
             for (int r = 0; r < 60 && Krawczyk(X) is { } L && Meet(L, X) is { } narrower; r++)
             {
-                if (narrower.Zip(X).All(t => t.First.Width >= t.Second.Width)) break;
+                if (narrower.Zip(X).All(t => t.First.Width >= t.Second.Width))
+                {
+                    break;
+                }
+
                 X = narrower;
             }
             return X;
@@ -211,26 +263,56 @@ public static class CertifiedSystems
             var box = Box(X);
             var J = new Bounds[n, n];
             for (int i = 0; i < n; i++)
+            {
                 for (int k = 0; k < n; k++)
                 {
-                    if (IntervalJet.Of(f[i], x[k], X[k], 1, box) is not { Smooth: true } j || !j[1].IsFinite) return null;
+                    if (IntervalJet.Of(f[i], x[k], X[k], 1, box) is not { Smooth: true } j || !j[1].IsFinite)
+                    {
+                        return null;
+                    }
+
                     J[i, k] = j[1];
                 }
+            }
+
             var m = X.Select(b => b.Middle).ToArray();
             var point = m.Select(v => new Bounds(v, v)).ToArray();
-            if (Values(point) is not { } fm || fm.Any(v => !v.IsFinite)) return null;
+            if (Values(point) is not { } fm || fm.Any(v => !v.IsFinite))
+            {
+                return null;
+            }
+
             var mid = new double[n, n];
-            for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) mid[i, k] = J[i, k].Middle;
-            if (Inverse(mid) is not { } Y) return null;
+            for (int i = 0; i < n; i++)
+            {
+                for (int k = 0; k < n; k++)
+                {
+                    mid[i, k] = J[i, k].Middle;
+                }
+            }
+
+            if (Inverse(mid) is not { } Y)
+            {
+                return null;
+            }
+
             var K = new Bounds[n];
             for (int i = 0; i < n; i++)
             {
                 var s = point[i];
-                for (int k = 0; k < n; k++) s -= new Bounds(Y[i, k], Y[i, k]) * fm[k];
+                for (int k = 0; k < n; k++)
+                {
+                    s -= new Bounds(Y[i, k], Y[i, k]) * fm[k];
+                }
+
                 for (int k = 0; k < n; k++)
                 {
                     var c = i == k ? Bounds.One : Bounds.Zero;
-                    for (int l = 0; l < n; l++) c -= new Bounds(Y[i, l], Y[i, l]) * J[l, k];
+                    for (int l = 0; l < n; l++)
+                    {
+                        c -= new Bounds(Y[i, l], Y[i, l]) * J[l, k];
+                    }
+
                     s += c * (X[k] - point[k]);
                 }
                 K[i] = s;
@@ -242,22 +324,51 @@ public static class CertifiedSystems
         {
             int n = a.GetLength(0);
             var m = new double[n, 2 * n];
-            for (int i = 0; i < n; i++) { for (int k = 0; k < n; k++) m[i, k] = a[i, k]; m[i, n + i] = 1; }
+            for (int i = 0; i < n; i++) { for (int k = 0; k < n; k++) { m[i, k] = a[i, k]; } m[i, n + i] = 1; }
             for (int c = 0; c < n; c++)
             {
                 int p = c;
-                for (int r = c + 1; r < n; r++) if (Math.Abs(m[r, c]) > Math.Abs(m[p, c])) p = r;
-                if (!(Math.Abs(m[p, c]) > 1e-300)) return null;
-                for (int k = 0; k < 2 * n; k++) (m[c, k], m[p, k]) = (m[p, k], m[c, k]);
+                for (int r = c + 1; r < n; r++)
+                {
+                    if (Math.Abs(m[r, c]) > Math.Abs(m[p, c]))
+                    {
+                        p = r;
+                    }
+                }
+
+                if (!(Math.Abs(m[p, c]) > 1e-300))
+                {
+                    return null;
+                }
+
+                for (int k = 0; k < 2 * n; k++)
+                {
+                    (m[c, k], m[p, k]) = (m[p, k], m[c, k]);
+                }
+
                 for (int r = 0; r < n; r++)
                 {
-                    if (r == c) continue;
+                    if (r == c)
+                    {
+                        continue;
+                    }
+
                     double q = m[r, c] / m[c, c];
-                    for (int k = 0; k < 2 * n; k++) m[r, k] -= q * m[c, k];
+                    for (int k = 0; k < 2 * n; k++)
+                    {
+                        m[r, k] -= q * m[c, k];
+                    }
                 }
             }
             var inv = new double[n, n];
-            for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) inv[i, k] = m[i, n + k] / m[i, i];
+            for (int i = 0; i < n; i++)
+            {
+                for (int k = 0; k < n; k++)
+                {
+                    inv[i, k] = m[i, n + k] / m[i, i];
+                }
+            }
+
             return inv;
         }
 
@@ -267,7 +378,10 @@ public static class CertifiedSystems
             // a short fraction inside the box that solves the system exactly is the solution (it is unique there)
             var snapped = X.Select(b => Rational.FromDouble(b.Middle, 1e-12)).ToArray();
             if (snapped.Select((v, i) => v >= lower[i] && v <= upper[i]).All(b => b) && Solves(snapped))
+            {
                 return new(snapped, lower, upper, true);
+            }
+
             return new([.. X.Select(b => Bounds.Exact(b.Middle)!.Value)], lower, upper, false);
         }
 

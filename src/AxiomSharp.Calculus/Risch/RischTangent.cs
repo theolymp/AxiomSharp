@@ -44,15 +44,35 @@ internal sealed partial class RischAlgorithm
         var cur = rest;
         for (int guard = 0; ; guard++)
         {
-            if (guard > 200) throw new RischUndecidedException("Pole reduction did not terminate.");
-            if (cur.IsZero) return;
+            if (guard > 200)
+            {
+                throw new RischUndecidedException("Pole reduction did not terminate.");
+            }
+
+            if (cur.IsZero)
+            {
+                return;
+            }
+
             int m = 0;
             var q = cur.Den!;
             while (q.Degree >= 2 && (q % s).IsZero) { q = q / s; m++; }
-            if (q.Degree > 0) throw new RischUndecidedException("The reduction left a denominator.");
-            if (m == 0) break;
+            if (q.Degree > 0)
+            {
+                throw new RischUndecidedException("The reduction left a denominator.");
+            }
+
+            if (m == 0)
+            {
+                break;
+            }
+
             var r = cur.Num! % s;
-            if (r.IsZero) throw new RischUndecidedException("Unexpected zero residue class.");
+            if (r.IsZero)
+            {
+                throw new RischUndecidedException("Unexpected zero residue class.");
+            }
+
             var sol = SolveRotation(r[0], r[1], eta, m, L);
             if (sol is null)
             {
@@ -65,22 +85,37 @@ internal sealed partial class RischAlgorithm
             result.G = result.G.Add(piece);
             cur = cur.Sub(piece.Derivative());
             if (!cur.IsZero && cur.Den!.Degree >= 2 * m && (cur.Den % s.Pow(m)).IsZero)
+            {
                 throw new RischUndecidedException("The pole order did not decrease.");
+            }
+
             Steps.AddFormula($"Special pole of order {m} removed", Tex(piece), "Hermite reduction");
         }
         // polynomial part: lower the degree with D(c t^(n-1)) = (n-1) c u' t^n + ...
         for (int guard = 0; !cur.IsZero && cur.Num!.Degree >= 2; guard++)
         {
-            if (guard > 200) throw new RischUndecidedException("Polynomial reduction did not terminate.");
+            if (guard > 200)
+            {
+                throw new RischUndecidedException("Polynomial reduction did not terminate.");
+            }
+
             int n = cur.Num.Degree;
             var c = cur.Num[n].Div(eta.Scale(new Rational(n - 1)));
             var q0 = t.Pow(n - 1).Mul(c.ToLevel(L));
             result.G = result.G.Add(q0);
             var next = cur.Sub(q0.Derivative());
-            if (!next.IsPolynomial || (!next.IsZero && next.Num!.Degree >= n)) throw new RischUndecidedException("Polynomial reduction failed.");
+            if (!next.IsPolynomial || (!next.IsZero && next.Num!.Degree >= n))
+            {
+                throw new RischUndecidedException("Polynomial reduction failed.");
+            }
+
             cur = next;
         }
-        if (cur.IsZero) return;
+        if (cur.IsZero)
+        {
+            return;
+        }
+
         var p1 = cur.Num![1];
         var p0 = cur.Num[0];
         if (!p1.IsZero)
@@ -102,7 +137,10 @@ internal sealed partial class RischAlgorithm
         {
             RischPart sub;
             using (Steps.Section($"Remaining coefficient free of $t$: integrate ${Tex(p0)}$"))
+            {
                 sub = Integrate(p0, L - 1);
+            }
+
             result.G = result.G.Add(sub.G);
             result.Psi = result.Psi.Add(sub.Psi);
             result.Logs.AddRange(sub.Logs);
@@ -115,8 +153,16 @@ internal sealed partial class RischAlgorithm
     private (TowerElement B0, TowerElement B1)? SolveRotation(TowerElement a0, TowerElement a1, TowerElement eta, int m, int L)
     {
         int lb = L - 1;
-        if (lb <= 1) return SolveRotationBase(a0, a1, eta, m, []);
-        if (lb != 2) throw new RischUndecidedException("The tangent can only follow a single exponential or logarithm.");
+        if (lb <= 1)
+        {
+            return SolveRotationBase(a0, a1, eta, m, []);
+        }
+
+        if (lb != 2)
+        {
+            throw new RischUndecidedException("The tangent can only follow a single exponential or logarithm.");
+        }
+
         var ext = T[2];
         var th = T.T(2);
         var e1 = eta.ToLevel(1);
@@ -128,9 +174,16 @@ internal sealed partial class RischAlgorithm
             // c' - 2 m i u' c a pole of order one more than that of c, which a does not have; for a Laurent right-hand side c is Laurent
             int s0 = a0.IsZero ? 0 : a0.Den!.Order, s1 = a1.IsZero ? 0 : a1.Den!.Order;
             if ((!a0.IsZero && a0.Den!.Degree != s0) || (!a1.IsZero && a1.Den!.Degree != s1))
+            {
                 throw new RischUndecidedException("The coefficient has a denominator in the exponential.");
+            }
+
             var (gn, gd) = Fraction(ext.Eta.ToLevel(1));
-            if (gd.Length != 1) throw new RischUndecidedException("The derivative of the exponent is not a polynomial.");
+            if (gd.Length != 1)
+            {
+                throw new RischUndecidedException("The derivative of the exponent is not a polynomial.");
+            }
+
             var gp = PScale(gn, Param.One.Div(gd[0]));
             int lo = Math.Min(a0.IsZero ? int.MaxValue : -s0, a1.IsZero ? int.MaxValue : -s1);
             int hi = Math.Max(a0.IsZero ? int.MinValue : a0.Num!.Degree - s0, a1.IsZero ? int.MinValue : a1.Num!.Degree - s1);
@@ -140,9 +193,17 @@ internal sealed partial class RischAlgorithm
             {
                 var ck0 = Coef(a0, k + s0);
                 var ck1 = Coef(a1, k + s1);
-                if (ck0.IsZero && ck1.IsZero) continue;
+                if (ck0.IsZero && ck1.IsZero)
+                {
+                    continue;
+                }
+
                 var sol = SolveRotationBase(ck0, ck1, eta, m, PScale(gp, Param.Of(new Rational(k))));
-                if (sol is null) return null;
+                if (sol is null)
+                {
+                    return null;
+                }
+
                 var f = k >= 0 ? th.Pow(k) : th.Pow(-k).Inverse();
                 b0 = b0.Add(sol.Value.B0.ToLevel(2).Mul(f));
                 b1 = b1.Add(sol.Value.B1.ToLevel(2).Mul(f));
@@ -154,7 +215,10 @@ internal sealed partial class RischAlgorithm
             // c = sum c_k th^k with th' = g'/g: the top coefficient solves the equation over Q(i)(x) and is forced (the homogeneous equation has no
             // rational solution), then c_k' - 2 m i u' c_k = a_k - (k + 1) c_{k+1} th'
             if ((!a0.IsZero && a0.Den!.Degree != 0) || (!a1.IsZero && a1.Den!.Degree != 0))
+            {
                 throw new RischUndecidedException("The coefficient has a denominator in the logarithm.");
+            }
+
             int n = Math.Max(a0.IsZero ? 0 : a0.Num!.Degree, a1.IsZero ? 0 : a1.Num!.Degree);
             var thp = ext.Eta.ToLevel(1);
             var b0 = T.Zero(2);
@@ -165,7 +229,11 @@ internal sealed partial class RischAlgorithm
                 var r0 = Coef(a0, k).Sub(prev0.Scale(new Rational(k + 1)).Mul(thp));
                 var r1 = Coef(a1, k).Sub(prev1.Scale(new Rational(k + 1)).Mul(thp));
                 var sol = SolveRotationBase(r0, r1, eta, m, []);
-                if (sol is null) return null;
+                if (sol is null)
+                {
+                    return null;
+                }
+
                 (prev0, prev1) = sol.Value;
                 var f = th.Pow(k);
                 b0 = b0.Add(prev0.ToLevel(2).Mul(f));
@@ -187,7 +255,11 @@ internal sealed partial class RischAlgorithm
         var (n0, d0) = Fraction(a0);
         var (n1, d1) = Fraction(a1);
         var (we, wd) = Fraction(eta);
-        if (wd.Length != 1) throw new RischUndecidedException("The derivative of the tangent argument is not a polynomial.");
+        if (wd.Length != 1)
+        {
+            throw new RischUndecidedException("The derivative of the tangent argument is not a polynomial.");
+        }
+
         var W = PScale(we, Param.Of(new Rational(2 * m)).Div(wd[0]));
         var dg = PDiv(PMul(d0, d1), PGcd(d0, d1));
         var gr = PMul(n0, PDiv(dg, d0));
@@ -197,13 +269,28 @@ internal sealed partial class RischAlgorithm
         var dc2 = PMul(dc, dc);
         var (qr, rr) = PDivRem(PMul(gr, dc2), dg);
         var (qi, ri) = PDivRem(PMul(gi, dc2), dg);
-        if (rr.Length > 0 || ri.Length > 0) return null;
+        if (rr.Length > 0 || ri.Length > 0)
+        {
+            return null;
+        }
+
         int degR = Math.Max(qr.Length, qi.Length) - 1;
-        if (degR < 0) return (T.Zero(1), T.Zero(1));
+        if (degR < 0)
+        {
+            return (T.Zero(1), T.Zero(1));
+        }
         // -i W N Dc has degree deg N + deg Dc + deg W, which no other term reaches
         int dN = degR - (dc.Length - 1) - (Math.Max(W.Length, R.Length) - 1);
-        if (dN < 0) return null;
-        if (dN > 60) throw new RischUndecidedException("Degree too large.");
+        if (dN < 0)
+        {
+            return null;
+        }
+
+        if (dN > 60)
+        {
+            throw new RischUndecidedException("Degree too large.");
+        }
+
         var dcd = PDer(dc);
         (Param[] Re, Param[] Im) Apply(Param[] nr, Param[] ni)
         {
@@ -213,25 +300,46 @@ internal sealed partial class RischAlgorithm
         }
         int unknowns = 2 * (dN + 1);
         var cols = new List<(Param[] Re, Param[] Im)>();
-        for (int j = 0; j <= dN; j++) cols.Add(Apply(Mono(j), []));
-        for (int j = 0; j <= dN; j++) cols.Add(Apply([], Mono(j)));
+        for (int j = 0; j <= dN; j++)
+        {
+            cols.Add(Apply(Mono(j), []));
+        }
+
+        for (int j = 0; j <= dN; j++)
+        {
+            cols.Add(Apply([], Mono(j)));
+        }
+
         int rows = Math.Max(Math.Max(qr.Length, qi.Length), cols.Max(c => Math.Max(c.Re.Length, c.Im.Length)));
         var mat = new Param[2 * rows, unknowns + 1];
         for (int i = 0; i < 2 * rows; i++)
-            for (int j = 0; j <= unknowns; j++) mat[i, j] = Param.Zero;
+        {
+            for (int j = 0; j <= unknowns; j++)
+            {
+                mat[i, j] = Param.Zero;
+            }
+        }
+
         for (int j = 0; j < unknowns; j++)
+        {
             for (int i = 0; i < rows; i++)
             {
                 mat[i, j] = i < cols[j].Re.Length ? cols[j].Re[i] : Param.Zero;
                 mat[rows + i, j] = i < cols[j].Im.Length ? cols[j].Im[i] : Param.Zero;
             }
+        }
+
         for (int i = 0; i < rows; i++)
         {
             mat[i, unknowns] = i < qr.Length ? qr[i] : Param.Zero;
             mat[rows + i, unknowns] = i < qi.Length ? qi[i] : Param.Zero;
         }
         var x = GaussSolve(mat, 2 * rows, unknowns);
-        if (x is null) return null;
+        if (x is null)
+        {
+            return null;
+        }
+
         var nrC = Trim(x[..(dN + 1)]);
         var niC = Trim(x[(dN + 1)..]);
         return (FromFraction(nrC, dc), FromFraction(niC, dc));
@@ -245,22 +353,56 @@ internal sealed partial class RischAlgorithm
         for (int c = 0; c < cols && r < rows; c++)
         {
             int p = -1;
-            for (int i = r; i < rows; i++) if (!a[i, c].IsZero) { p = i; break; }
-            if (p < 0) continue;
-            for (int j = 0; j <= cols; j++) (a[r, j], a[p, j]) = (a[p, j], a[r, j]);
+            for (int i = r; i < rows; i++)
+            {
+                if (!a[i, c].IsZero) { p = i; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
+            for (int j = 0; j <= cols; j++)
+            {
+                (a[r, j], a[p, j]) = (a[p, j], a[r, j]);
+            }
+
             var inv = a[r, c].Inverse();
-            for (int j = 0; j <= cols; j++) a[r, j] = a[r, j].Mul(inv);
+            for (int j = 0; j <= cols; j++)
+            {
+                a[r, j] = a[r, j].Mul(inv);
+            }
+
             for (int i = 0; i < rows; i++)
             {
-                if (i == r || a[i, c].IsZero) continue;
+                if (i == r || a[i, c].IsZero)
+                {
+                    continue;
+                }
+
                 var f = a[i, c];
-                for (int j = 0; j <= cols; j++) a[i, j] = a[i, j].Sub(f.Mul(a[r, j]));
+                for (int j = 0; j <= cols; j++)
+                {
+                    a[i, j] = a[i, j].Sub(f.Mul(a[r, j]));
+                }
             }
             pivots[c] = r++;
         }
-        for (int i = r; i < rows; i++) if (!a[i, cols].IsZero) return null;
+        for (int i = r; i < rows; i++)
+        {
+            if (!a[i, cols].IsZero)
+            {
+                return null;
+            }
+        }
+
         var x = new Param[cols];
-        for (int c = 0; c < cols; c++) x[c] = pivots[c] < 0 ? Param.Zero : a[pivots[c], cols];
+        for (int c = 0; c < cols; c++)
+        {
+            x[c] = pivots[c] < 0 ? Param.Zero : a[pivots[c], cols];
+        }
+
         return x;
     }
 
@@ -268,15 +410,29 @@ internal sealed partial class RischAlgorithm
     {
         if (e.Level == 0)
         {
-            if (!e.IsConstant(out var v)) throw new RischUndecidedException("Not a constant.");
+            if (!e.IsConstant(out var v))
+            {
+                throw new RischUndecidedException("Not a constant.");
+            }
+
             return (Trim([v]), [Param.One]);
         }
-        if (e.Level != 1) throw new RischUndecidedException("Not a function of x.");
+        if (e.Level != 1)
+        {
+            throw new RischUndecidedException("Not a function of x.");
+        }
+
         Param[] Coeffs(Polynomial<TowerElement> p)
         {
             var r = new Param[p.Degree + 1];
             for (int i = 0; i < r.Length; i++)
-                if (!p[i].IsConstant(out r[i])) throw new RischUndecidedException("Not a polynomial in x over the parameters.");
+            {
+                if (!p[i].IsConstant(out r[i]))
+                {
+                    throw new RischUndecidedException("Not a polynomial in x over the parameters.");
+                }
+            }
+
             return Trim(r);
         }
         return (Coeffs(e.Num!), Coeffs(e.Den!));
@@ -284,7 +440,11 @@ internal sealed partial class RischAlgorithm
 
     private TowerElement FromFraction(Param[] n, Param[] d)
     {
-        if (n.Length == 0) return T.Zero(1);
+        if (n.Length == 0)
+        {
+            return T.Zero(1);
+        }
+
         Polynomial<TowerElement> P(Param[] c) => RischPoly.Of(T.Zero(0), c.Select(v => TowerElement.Constant(T, v)));
         return TowerElement.Make(T, 1, P(n), P(d));
     }
@@ -293,7 +453,11 @@ internal sealed partial class RischAlgorithm
     private static Param[] Trim(Param[] a)
     {
         int n = a.Length;
-        while (n > 0 && a[n - 1].IsZero) n--;
+        while (n > 0 && a[n - 1].IsZero)
+        {
+            n--;
+        }
+
         return n == a.Length ? a : a[..n];
     }
 
@@ -308,7 +472,11 @@ internal sealed partial class RischAlgorithm
     private static Param[] PAdd(Param[] a, Param[] b)
     {
         var r = new Param[Math.Max(a.Length, b.Length)];
-        for (int i = 0; i < r.Length; i++) r[i] = (i < a.Length ? a[i] : Param.Zero).Add(i < b.Length ? b[i] : Param.Zero);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = (i < a.Length ? a[i] : Param.Zero).Add(i < b.Length ? b[i] : Param.Zero);
+        }
+
         return Trim(r);
     }
 
@@ -318,11 +486,21 @@ internal sealed partial class RischAlgorithm
 
     private static Param[] PMul(Param[] a, Param[] b)
     {
-        if (a.Length == 0 || b.Length == 0) return [];
+        if (a.Length == 0 || b.Length == 0)
+        {
+            return [];
+        }
+
         var r = new Param[a.Length + b.Length - 1];
         Array.Fill(r, Param.Zero);
         for (int i = 0; i < a.Length; i++)
-            for (int j = 0; j < b.Length; j++) r[i + j] = r[i + j].Add(a[i].Mul(b[j]));
+        {
+            for (int j = 0; j < b.Length; j++)
+            {
+                r[i + j] = r[i + j].Add(a[i].Mul(b[j]));
+            }
+        }
+
         return Trim(r);
     }
 
@@ -332,7 +510,11 @@ internal sealed partial class RischAlgorithm
     private static (Param[] Q, Param[] R) PDivRem(Param[] a, Param[] b)
     {
         var r = (Param[])a.Clone();
-        if (a.Length < b.Length) return ([], Trim(r));
+        if (a.Length < b.Length)
+        {
+            return ([], Trim(r));
+        }
+
         var q = new Param[a.Length - b.Length + 1];
         Array.Fill(q, Param.Zero);
         var binv = b[^1].Inverse();
@@ -340,8 +522,15 @@ internal sealed partial class RischAlgorithm
         {
             var f = r[i + b.Length - 1].Mul(binv);
             q[i] = f;
-            if (f.IsZero) continue;
-            for (int j = 0; j < b.Length; j++) r[i + j] = r[i + j].Sub(f.Mul(b[j]));
+            if (f.IsZero)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < b.Length; j++)
+            {
+                r[i + j] = r[i + j].Sub(f.Mul(b[j]));
+            }
         }
         return (Trim(q), Trim(r));
     }
@@ -350,7 +539,11 @@ internal sealed partial class RischAlgorithm
 
     private static Param[] PGcd(Param[] a, Param[] b)
     {
-        while (b.Length > 0) (a, b) = (b, PDivRem(a, b).R);
+        while (b.Length > 0)
+        {
+            (a, b) = (b, PDivRem(a, b).R);
+        }
+
         return a.Length == 0 ? a : PScale(a, a[^1].Inverse());
     }
 }

@@ -67,9 +67,21 @@ public sealed record SymbolKind(KindCategory Category, int? Rows = null, int? Co
     /// </summary>
     public static SymbolKind? Unify(SymbolKind a, SymbolKind b)
     {
-        if (!a.IsKnown) return b;
-        if (!b.IsKnown) return a;
-        if (a.Category != b.Category) return null;
+        if (!a.IsKnown)
+        {
+            return b;
+        }
+
+        if (!b.IsKnown)
+        {
+            return a;
+        }
+
+        if (a.Category != b.Category)
+        {
+            return null;
+        }
+
         int? r = Merge(a.Rows, b.Rows, out bool okR), c = Merge(a.Columns, b.Columns, out bool okC);
         return okR && okC ? new SymbolKind(a.Category, r, c) : null;
     }
@@ -185,9 +197,15 @@ public static class KindInference
 
         public KindInferenceResult Run(Expression[] sides)
         {
-            foreach (var s in sides) Collect(s);
+            foreach (var s in sides)
+            {
+                Collect(s);
+            }
+
             foreach (var s in _symbols.Where(s => s.Kind.IsKnown))
+            {
                 _kinds[s] = new InferredKind(s.Kind, KindOrigin.Declared, "declared");
+            }
 
             for (int pass = 0; pass < 8; pass++)
             {
@@ -198,18 +216,37 @@ public static class KindInference
                 foreach (var side in sides)
                 {
                     var k = KindOf(side);
-                    if (!k.IsKnown) continue;
+                    if (!k.IsKnown)
+                    {
+                        continue;
+                    }
+
                     if (common is null) { common = k; first = side; }
                     else
                     {
                         var u = SymbolKind.Unify(common, k);
-                        if (u is null) _conflicts.Add(new KindConflict(side, $"{k} does not equal {common} (kind of {first})"));
-                        else common = u;
+                        if (u is null)
+                        {
+                            _conflicts.Add(new KindConflict(side, $"{k} does not equal {common} (kind of {first})"));
+                        }
+                        else
+                        {
+                            common = u;
+                        }
                     }
                 }
                 if (common is not null)
-                    foreach (var side in sides) Assign(side, common, $"equal to {first} of kind {common}");
-                if (!_changed) break;
+                {
+                    foreach (var side in sides)
+                    {
+                        Assign(side, common, $"equal to {first} of kind {common}");
+                    }
+                }
+
+                if (!_changed)
+                {
+                    break;
+                }
             }
 
             // Defaults: symbols never involved in a non-scalar context are scalars (recorded, not silent).
@@ -217,9 +254,19 @@ public static class KindInference
             bool nonScalarPresent = _kinds.Values.Any(k => k.Kind.IsKnown && !k.Kind.IsScalar);
             foreach (var s in _symbols)
             {
-                if (_kinds.ContainsKey(s)) continue;
-                if (nonScalarPresent && sides.Any(side => Mixes(side, s))) ambiguous.Add(s);
-                else _kinds[s] = new InferredKind(SymbolKind.Scalar, KindOrigin.Defaulted, "no non-scalar context");
+                if (_kinds.ContainsKey(s))
+                {
+                    continue;
+                }
+
+                if (nonScalarPresent && sides.Any(side => Mixes(side, s)))
+                {
+                    ambiguous.Add(s);
+                }
+                else
+                {
+                    _kinds[s] = new InferredKind(SymbolKind.Scalar, KindOrigin.Defaulted, "no non-scalar context");
+                }
             }
             return new KindInferenceResult(_kinds, [.. _conflicts], ambiguous);
         }
@@ -227,18 +274,28 @@ public static class KindInference
         private void Collect(Expression e)
         {
             if (e is VariableExpression v) { _symbols.Add(v.Symbol); return; }
-            foreach (var c in e.GetChildren()) Collect(c);
+            foreach (var c in e.GetChildren())
+            {
+                Collect(c);
+            }
         }
 
         // true if s is multiplied or added with something of non-scalar or unknown kind
         private bool Mixes(Expression e, Symbol s)
         {
-            if (e is VariableExpression) return false;
+            if (e is VariableExpression)
+            {
+                return false;
+            }
+
             if (e is MultiplyExpression or AddExpression or SubtractExpression)
             {
                 var children = e.GetChildren();
                 bool here = children.Any(c => Contains(c, s)) && children.Any(c => !Contains(c, s) && KindOfQuiet(c) is { IsScalar: false });
-                if (here) return true;
+                if (here)
+                {
+                    return true;
+                }
             }
             return e.GetChildren().Any(c => Mixes(c, s));
         }
@@ -250,7 +307,11 @@ public static class KindInference
         {
             var saveC = _conflicts.Count; var saveCh = _changed;
             var k = KindOf(e);
-            if (_conflicts.Count > saveC) _conflicts.RemoveRange(saveC, _conflicts.Count - saveC);
+            if (_conflicts.Count > saveC)
+            {
+                _conflicts.RemoveRange(saveC, _conflicts.Count - saveC);
+            }
+
             _changed = saveCh;
             return k;
         }
@@ -262,7 +323,11 @@ public static class KindInference
         /// <summary>Requires <paramref name="e"/> to be of kind <paramref name="k"/>; pushes the kind down to variables.</summary>
         private void Assign(Expression e, SymbolKind k, string reason)
         {
-            if (!k.IsKnown) return;
+            if (!k.IsKnown)
+            {
+                return;
+            }
+
             switch (e)
             {
                 case VariableExpression v:
@@ -276,7 +341,11 @@ public static class KindInference
                     }
                     break;
                 case AddExpression or SubtractExpression:
-                    foreach (var c in e.GetChildren()) Assign(c, k, reason);
+                    foreach (var c in e.GetChildren())
+                    {
+                        Assign(c, k, reason);
+                    }
+
                     break;
                 case NegateExpression n:
                     Assign(n.Operand, k, reason);
@@ -289,13 +358,25 @@ public static class KindInference
                     var kl = KindOfQuiet(m.Left);
                     var kr = KindOfQuiet(m.Right);
                     if (k.IsScalar) { Assign(m.Left, SymbolKind.Scalar, reason); Assign(m.Right, SymbolKind.Scalar, reason); }
-                    else if (kl.IsScalar) Assign(m.Right, k, reason);
-                    else if (kr.IsScalar) Assign(m.Left, k, reason);
+                    else if (kl.IsScalar)
+                    {
+                        Assign(m.Right, k, reason);
+                    }
+                    else if (kr.IsScalar)
+                    {
+                        Assign(m.Left, k, reason);
+                    }
                     else if (kl.Category == KindCategory.Matrix && !kr.IsKnown)
                     {
                         // M (m×n) times X = k: vector(m) -> X vector(n); matrix(m,p) -> X matrix(n,p)
-                        if (k.Category == KindCategory.Vector) Assign(m.Right, SymbolKind.Vector(kl.Columns), $"{reason}; {m.Left} is {kl} and the product is {k}");
-                        else if (k.Category == KindCategory.Matrix) Assign(m.Right, SymbolKind.Matrix(kl.Columns, k.Columns), $"{reason}; {m.Left} is {kl} and the product is {k}");
+                        if (k.Category == KindCategory.Vector)
+                        {
+                            Assign(m.Right, SymbolKind.Vector(kl.Columns), $"{reason}; {m.Left} is {kl} and the product is {k}");
+                        }
+                        else if (k.Category == KindCategory.Matrix)
+                        {
+                            Assign(m.Right, SymbolKind.Matrix(kl.Columns, k.Columns), $"{reason}; {m.Left} is {kl} and the product is {k}");
+                        }
                     }
                     break;
             }
@@ -328,29 +409,60 @@ public static class KindInference
                     {
                         var l = KindOf(d.Left);
                         var r = KindOf(d.Right);
-                        if (r.IsKnown && !r.IsScalar) Conflict(d, $"the denominator is {r}, not a scalar");
-                        else Assign(d.Right, SymbolKind.Scalar, $"denominator of {d}");
+                        if (r.IsKnown && !r.IsScalar)
+                        {
+                            Conflict(d, $"the denominator is {r}, not a scalar");
+                        }
+                        else
+                        {
+                            Assign(d.Right, SymbolKind.Scalar, $"denominator of {d}");
+                        }
+
                         return l;
                     }
                 case PowerExpression p:
                     {
                         var b = KindOf(p.Left);
                         var x = KindOf(p.Right);
-                        if (x.IsKnown && !x.IsScalar) Conflict(p, $"the exponent is {x}, not a scalar");
-                        else Assign(p.Right, SymbolKind.Scalar, $"exponent of {p}");
+                        if (x.IsKnown && !x.IsScalar)
+                        {
+                            Conflict(p, $"the exponent is {x}, not a scalar");
+                        }
+                        else
+                        {
+                            Assign(p.Right, SymbolKind.Scalar, $"exponent of {p}");
+                        }
+
                         if (b.Category == KindCategory.Matrix && b.Rows is { } r1 && b.Columns is { } c1 && r1 != c1)
+                        {
                             Conflict(p, $"only a square matrix has powers, got {b}");
+                        }
                         else if (b.Category is KindCategory.Vector or KindCategory.Set or KindCategory.Function or KindCategory.Proposition)
+                        {
                             Conflict(p, $"a {b} has no power");
+                        }
+
                         return b;
                     }
                 case MultiplyExpression m:
                     {
                         var l = KindOf(m.Left);
                         var r = KindOf(m.Right);
-                        if (l.IsScalar) return r;
-                        if (r.IsScalar) return l;
-                        if (!l.IsKnown || !r.IsKnown) return SymbolKind.Unknown;
+                        if (l.IsScalar)
+                        {
+                            return r;
+                        }
+
+                        if (r.IsScalar)
+                        {
+                            return l;
+                        }
+
+                        if (!l.IsKnown || !r.IsKnown)
+                        {
+                            return SymbolKind.Unknown;
+                        }
+
                         if (l.Category == KindCategory.Matrix && r.Category == KindCategory.Matrix)
                         {
                             if (l.Columns is { } a && r.Rows is { } b && a != b) { Conflict(m, $"cannot multiply {l} by {r}"); return SymbolKind.Unknown; }
@@ -367,12 +479,23 @@ public static class KindInference
                 case FunctionExpression f:
                     {
                         var a = KindOf(f.Argument);
-                        if (a.IsKnown && !a.IsScalar) Conflict(f, $"the argument of {f.FunctionName} is {a}, not a scalar");
-                        else Assign(f.Argument, SymbolKind.Scalar, $"argument of {f.FunctionName}");
+                        if (a.IsKnown && !a.IsScalar)
+                        {
+                            Conflict(f, $"the argument of {f.FunctionName} is {a}, not a scalar");
+                        }
+                        else
+                        {
+                            Assign(f.Argument, SymbolKind.Scalar, $"argument of {f.FunctionName}");
+                        }
+
                         return SymbolKind.Scalar;
                     }
                 default:
-                    foreach (var c in e.GetChildren()) KindOf(c);
+                    foreach (var c in e.GetChildren())
+                    {
+                        KindOf(c);
+                    }
+
                     return SymbolKind.Unknown;
             }
         }

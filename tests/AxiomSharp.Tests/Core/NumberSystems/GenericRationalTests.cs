@@ -19,6 +19,7 @@ public class GenericRationalTests
         where TD : IBinaryInteger<TD>
     {
         foreach (var (an, ad) in Samples)
+        {
             foreach (var (bn, bd) in Samples)
             {
                 TR x = make(an, ad), y = make(bn, bd);
@@ -26,10 +27,15 @@ public class GenericRationalTests
                 Assert.Equal(rx + ry, (Rational)Widen<TR, TN, TD>(x + y));
                 Assert.Equal(rx - ry, (Rational)Widen<TR, TN, TD>(x - y));
                 Assert.Equal(rx * ry, (Rational)Widen<TR, TN, TD>(x * y));
-                if (!ry.IsZero) Assert.Equal(rx / ry, (Rational)Widen<TR, TN, TD>(x / y));
+                if (!ry.IsZero)
+                {
+                    Assert.Equal(rx / ry, (Rational)Widen<TR, TN, TD>(x / y));
+                }
+
                 Assert.Equal(rx.CompareTo(ry), x.CompareTo(y));
                 Assert.Equal(rx == ry, x == y);
             }
+        }
     }
 
     private static Rational Widen<TR, TN, TD>(TR r)
@@ -129,7 +135,7 @@ public class GenericRationalTests
     [Fact]
     public void GenericMathAndConversions()
     {
-        static T Mean<T>(ReadOnlySpan<T> v) where T : INumber<T> { T s = T.Zero; foreach (var x in v) s += x; return s / T.CreateChecked(v.Length); }
+        static T Mean<T>(ReadOnlySpan<T> v) where T : INumber<T> { T s = T.Zero; foreach (var x in v) { s += x; } return s / T.CreateChecked(v.Length); }
         Rational<long>[] data = [new(1, 2), new(1, 3), new(1, 6)];
         Assert.Equal(new Rational<long>(1, 3), Mean<Rational<long>>(data));
         Assert.Equal(new Rational<Integer>(1, 8), Rational<Integer>.CreateChecked(0.125));

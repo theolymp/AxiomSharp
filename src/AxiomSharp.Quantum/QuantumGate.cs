@@ -27,7 +27,14 @@ public sealed class QuantumGate
     private static CyclotomicNumber[,] Convert(AlgebraicNumber[,] m)
     {
         var r = new CyclotomicNumber[m.GetLength(0), m.GetLength(1)];
-        for (var i = 0; i < m.GetLength(0); i++) for (var j = 0; j < m.GetLength(1); j++) r[i, j] = m[i, j];
+        for (var i = 0; i < m.GetLength(0); i++)
+        {
+            for (var j = 0; j < m.GetLength(1); j++)
+            {
+                r[i, j] = m[i, j];
+            }
+        }
+
         return r;
     }
 
@@ -35,19 +42,34 @@ public sealed class QuantumGate
     {
         var dim = matrix.GetLength(0);
         if (dim != matrix.GetLength(1) || !Amplitude.IsPowerOfTwo(dim) || dim < 2)
+        {
             throw new ArgumentException("Gate matrix must be square with dimension 2^n (n >= 1).");
+        }
+
         Name = name;
         NumQubits = System.Numerics.BitOperations.Log2((uint)dim);
         _m = (CyclotomicNumber[,])matrix.Clone();
-        if (!verify) return;
+        if (!verify)
+        {
+            return;
+        }
+
         for (var i = 0; i < dim; i++)
+        {
             for (var j = 0; j < dim; j++)
             {
                 var s = CyclotomicNumber.Zero;
-                for (var k = 0; k < dim; k++) s += _m[k, i].Conjugate() * _m[k, j];
+                for (var k = 0; k < dim; k++)
+                {
+                    s += _m[k, i].Conjugate() * _m[k, j];
+                }
+
                 if (s != (i == j ? CyclotomicNumber.One : CyclotomicNumber.Zero))
+                {
                     throw new ArgumentException($"Matrix of gate '{name}' is not unitary.");
+                }
             }
+        }
     }
 
     /// <summary>Name of the gate.</summary>
@@ -66,7 +88,14 @@ public sealed class QuantumGate
     {
         var n = rows.Length;
         var a = new CyclotomicNumber[n, n];
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) a[i, j] = rows[i][j];
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                a[i, j] = rows[i][j];
+            }
+        }
+
         return a;
     }
 
@@ -74,7 +103,11 @@ public sealed class QuantumGate
     {
         var n = image.Length;
         var a = Amplitude.Filled(n, n);
-        for (var c = 0; c < n; c++) a[image[c], c] = CyclotomicNumber.One;
+        for (var c = 0; c < n; c++)
+        {
+            a[image[c], c] = CyclotomicNumber.One;
+        }
+
         return new QuantumGate(name, a);
     }
 
@@ -130,8 +163,19 @@ public sealed class QuantumGate
     {
         var d = Dimension;
         var a = Amplitude.Filled(2 * d, 2 * d);
-        for (var i = 0; i < d; i++) a[i, i] = CyclotomicNumber.One;
-        for (var i = 0; i < d; i++) for (var j = 0; j < d; j++) a[d + i, d + j] = _m[i, j];
+        for (var i = 0; i < d; i++)
+        {
+            a[i, i] = CyclotomicNumber.One;
+        }
+
+        for (var i = 0; i < d; i++)
+        {
+            for (var j = 0; j < d; j++)
+            {
+                a[d + i, d + j] = _m[i, j];
+            }
+        }
+
         return new QuantumGate("C" + Name, a);
     }
 
@@ -140,23 +184,41 @@ public sealed class QuantumGate
     {
         var d = Dimension;
         var a = new CyclotomicNumber[d, d];
-        for (var i = 0; i < d; i++) for (var j = 0; j < d; j++) a[i, j] = _m[j, i].Conjugate();
+        for (var i = 0; i < d; i++)
+        {
+            for (var j = 0; j < d; j++)
+            {
+                a[i, j] = _m[j, i].Conjugate();
+            }
+        }
+
         return new QuantumGate(Name.EndsWith('†') ? Name[..^1] : Name + "†", a);
     }
 
     /// <summary>Matrix product: the gate that applies <paramref name="first"/> and then <paramref name="second"/> ($= U_2 U_1$).</summary>
     public static QuantumGate Compose(QuantumGate first, QuantumGate second)
     {
-        if (first.NumQubits != second.NumQubits) throw new ArgumentException("Gates must act on the same number of qubits.");
+        if (first.NumQubits != second.NumQubits)
+        {
+            throw new ArgumentException("Gates must act on the same number of qubits.");
+        }
+
         var d = first.Dimension;
         var a = Amplitude.Filled(d, d);
         for (var i = 0; i < d; i++)
+        {
             for (var j = 0; j < d; j++)
             {
                 var s = CyclotomicNumber.Zero;
-                for (var k = 0; k < d; k++) s += second._m[i, k] * first._m[k, j];
+                for (var k = 0; k < d; k++)
+                {
+                    s += second._m[i, k] * first._m[k, j];
+                }
+
                 a[i, j] = s;
             }
+        }
+
         return new QuantumGate($"{second.Name}·{first.Name}", a);
     }
 
@@ -180,9 +242,20 @@ public sealed class QuantumGate
     {
         int da = a.Dimension, db = b.Dimension;
         var r = Amplitude.Filled(da * db, da * db);
-        for (var i = 0; i < da; i++) for (var j = 0; j < da; j++)
-            for (var k = 0; k < db; k++) for (var l = 0; l < db; l++)
-                r[i * db + k, j * db + l] = a._m[i, j] * b._m[k, l];
+        for (var i = 0; i < da; i++)
+        {
+            for (var j = 0; j < da; j++)
+            {
+                for (var k = 0; k < db; k++)
+                {
+                    for (var l = 0; l < db; l++)
+                    {
+                        r[i * db + k, j * db + l] = a._m[i, j] * b._m[k, l];
+                    }
+                }
+            }
+        }
+
         return new QuantumGate($"{a.Name}⊗{b.Name}", r);
     }
 
@@ -194,14 +267,27 @@ public sealed class QuantumGate
     public static QuantumGate Qft(int numQubits)
     {
         if (numQubits is < 1 or > 10)
+        {
             throw new ArgumentOutOfRangeException(nameof(numQubits), "The exact QFT is available for 1 to 10 qubits.");
+        }
+
         var n = 1 << numQubits;
         var norm = Amplitude.InverseSqrt(new Rational(n));
         var powers = new CyclotomicNumber[n];
-        for (var k = 0; k < n; k++) powers[k] = norm * CyclotomicNumber.RootOfUnity(k, n);
+        for (var k = 0; k < n; k++)
+        {
+            powers[k] = norm * CyclotomicNumber.RootOfUnity(k, n);
+        }
+
         var a = new CyclotomicNumber[n, n];
-        for (var j = 0; j < n; j++) for (var k = 0; k < n; k++)
-            a[j, k] = powers[j * k % n];
+        for (var j = 0; j < n; j++)
+        {
+            for (var k = 0; k < n; k++)
+            {
+                a[j, k] = powers[j * k % n];
+            }
+        }
+
         return new QuantumGate($"QFT{numQubits}", a, verify: false);
     }
 
@@ -271,7 +357,10 @@ public sealed class QuantumGate
         }
         var at1 = At(1);
         if (!At(0).IsZero || At(2) != 2 * at1)
+        {
             throw new ArgumentException("The angle must be a rational multiple of pi.", nameof(angle));
+        }
+
         return at1;
     }
 
@@ -280,7 +369,14 @@ public sealed class QuantumGate
     {
         var d = Dimension;
         var e = new Expression[d, d];
-        for (var i = 0; i < d; i++) for (var j = 0; j < d; j++) e[i, j] = _m[i, j].ToExpression();
+        for (var i = 0; i < d; i++)
+        {
+            for (var j = 0; j < d; j++)
+            {
+                e[i, j] = _m[i, j].ToExpression();
+            }
+        }
+
         return new Matrix(e);
     }
 

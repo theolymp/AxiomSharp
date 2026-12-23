@@ -31,16 +31,26 @@ public static partial class NumericalIntegration
         var mid = (a + b) / 2;
         var eps = new Rational(1, System.Numerics.BigInteger.Pow(10, digits));
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Substitute $x$ so that the integrand decays double-exponentially, then sum with step $h=2^{-k}$",
                 @"x = \frac{a+b}{2} + \frac{b-a}{2}\tanh\!\left(\tfrac{\pi}{2}\sinh t\right)", rule: "tanh-sinh quadrature");
+        }
 
         DeNode Map(Rational t)
         {
             var u = halfPi * RationalMath.Sinh(t, digits + 5);
-            if (Rational.Abs(u) > digits * 2) return new DeNode(mid, Rational.Zero, true);
+            if (Rational.Abs(u) > digits * 2)
+            {
+                return new DeNode(mid, Rational.Zero, true);
+            }
+
             var e2u = RationalMath.Exp(new Rational(2) * Rational.Abs(u), digits + 5);
             var dist = new Rational(2) / (Rational.One + e2u);      // 1 - tanh|u|
-            if (dist < eps) return new DeNode(mid, Rational.Zero, true);
+            if (dist < eps)
+            {
+                return new DeNode(mid, Rational.Zero, true);
+            }
+
             var cosh = RationalMath.Cosh(u, digits + 5);
             var w = r * halfPi * RationalMath.Cosh(t, digits + 5) / (cosh * cosh);
             var x = t.IsNegative ? a + r * dist : b - r * dist;
@@ -65,15 +75,25 @@ public static partial class NumericalIntegration
         var eps = new Rational(1, System.Numerics.BigInteger.Pow(10, digits));
         var huge = System.Numerics.BigInteger.Pow(10, digits * 2);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Substitute $x$ so that the integrand decays double-exponentially, then sum with step $h=2^{-k}$",
                 @"x = a + \exp\!\left(\tfrac{\pi}{2}\sinh t\right)", rule: "exp-sinh quadrature");
+        }
 
         DeNode Map(Rational t)
         {
             var u = halfPi * RationalMath.Sinh(t, digits + 5);
-            if (u > RationalMath.Ln(new Rational(huge), digits + 5)) return new DeNode(a, Rational.Zero, true);
+            if (u > RationalMath.Ln(new Rational(huge), digits + 5))
+            {
+                return new DeNode(a, Rational.Zero, true);
+            }
+
             var e = RationalMath.Exp(u, digits + 5);
-            if (e < eps) return new DeNode(a, Rational.Zero, true);
+            if (e < eps)
+            {
+                return new DeNode(a, Rational.Zero, true);
+            }
+
             return new DeNode(a + e, halfPi * RationalMath.Cosh(t, digits + 5) * e, false);
         }
 
@@ -99,13 +119,19 @@ public static partial class NumericalIntegration
         var halfPi = RationalMath.Pi(digits + 5) / 2;
         var limit = new Rational(System.Numerics.BigInteger.Pow(10, digits));
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Substitute $x$ so that the integrand decays double-exponentially, then sum with step $h=2^{-k}$",
                 @"x = \sinh\!\left(\tfrac{\pi}{2}\sinh t\right)", rule: "sinh-sinh quadrature");
+        }
 
         DeNode Map(Rational t)
         {
             var u = halfPi * RationalMath.Sinh(t, digits + 5);
-            if (Rational.Abs(u) > 60) return new DeNode(Rational.Zero, Rational.Zero, true);   // |x| > 1e25: beyond any decaying integrand
+            if (Rational.Abs(u) > 60)
+            {
+                return new DeNode(Rational.Zero, Rational.Zero, true);   // |x| > 1e25: beyond any decaying integrand
+            }
+
             var x = RationalMath.Sinh(u, digits + 5);
             return new DeNode(x, halfPi * RationalMath.Cosh(t, digits + 5) * RationalMath.Cosh(u, digits + 5), false);
         }
@@ -132,33 +158,56 @@ public static partial class NumericalIntegration
             for (int j = start; ; j += step)
             {
                 var t = h * j;
-                if (t > tMax) break;
+                if (t > tMax)
+                {
+                    break;
+                }
+
                 if (!plusDone)
                 {
                     var m = map(t);
-                    if (m.Negligible) plusDone = true;
+                    if (m.Negligible)
+                    {
+                        plusDone = true;
+                    }
                     else
                     {
                         var term = NumericHelpers.Limit(m.Weight * f(m.X), bits);
                         evaluations++;
                         sum += term;
-                        if (t > 1 && Rational.Abs(term) < termEps) plusDone = true;
+                        if (t > 1 && Rational.Abs(term) < termEps)
+                        {
+                            plusDone = true;
+                        }
                     }
                 }
                 if (j != 0 && !minusDone)
                 {
                     var m = map(-t);
-                    if (m.Negligible) minusDone = true;
+                    if (m.Negligible)
+                    {
+                        minusDone = true;
+                    }
                     else
                     {
                         var term = NumericHelpers.Limit(m.Weight * f(m.X), bits);
                         evaluations++;
                         sum += term;
-                        if (t > 1 && Rational.Abs(term) < termEps) minusDone = true;
+                        if (t > 1 && Rational.Abs(term) < termEps)
+                        {
+                            minusDone = true;
+                        }
                     }
                 }
-                if (j == 0) minusDone = false;
-                if (plusDone && minusDone) break;
+                if (j == 0)
+                {
+                    minusDone = false;
+                }
+
+                if (plusDone && minusDone)
+                {
+                    break;
+                }
             }
             return sum;
         }
@@ -173,13 +222,19 @@ public static partial class NumericalIntegration
             error = Rational.Abs(next - estimate);
             estimate = next;
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Step width h = 2^-{level}"))
                 {
                     NumericHelpers.Value("Trapezoid sum", "T_h", estimate);
                     Steps.AddFormula(error < tolerance ? "Stopping criterion met" : "Stopping criterion not met",
                         $"|T_h - T_{{2h}}| = {NumericHelpers.Fmt(error)} {(error < tolerance ? "<" : @"\ge")} {NumericHelpers.Fmt(tolerance)}");
                 }
-            if (error < tolerance) break;
+            }
+
+            if (error < tolerance)
+            {
+                break;
+            }
         }
         return new IntegrationResult(estimate, error, evaluations, name);
     }

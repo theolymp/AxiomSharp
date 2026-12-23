@@ -55,7 +55,11 @@ public static partial class ComplexAnalysis
         /// <exception cref="ArgumentException">If $ad - bc = 0$.</exception>
         public MobiusTransformation(ComplexOf<Rational> a, ComplexOf<Rational> b, ComplexOf<Rational> c, ComplexOf<Rational> d)
         {
-            if ((a * d - b * c).IsZero) throw new ArgumentException("ad - bc must not be zero.");
+            if ((a * d - b * c).IsZero)
+            {
+                throw new ArgumentException("ad - bc must not be zero.");
+            }
+
             A = a; B = b; C = c; D = d;
         }
 
@@ -68,7 +72,11 @@ public static partial class ComplexAnalysis
         /// <summary>$T(z)$ on the extended plane (<c>null</c> = $\infty$), exact.</summary>
         public ComplexOf<Rational>? Apply(ComplexOf<Rational>? z)
         {
-            if (z is not { } w) return C.IsZero ? null : A / C;
+            if (z is not { } w)
+            {
+                return C.IsZero ? null : A / C;
+            }
+
             var den = C * w + D;
             return den.IsZero ? null : (A * w + B) / den;
         }
@@ -100,10 +108,26 @@ public static partial class ComplexAnalysis
         /// <exception cref="ArgumentException">If two points coincide.</exception>
         public static MobiusTransformation ToZeroOneInfinity(ComplexOf<Rational>? z1, ComplexOf<Rational>? z2, ComplexOf<Rational>? z3)
         {
-            if (Equals(z1, z2) || Equals(z1, z3) || Equals(z2, z3)) throw new ArgumentException("The three points must be distinct.");
-            if (z1 is null) return new(ComplexOf<Rational>.Zero, z2!.Value - z3!.Value, ComplexOf<Rational>.One, -z3.Value);
-            if (z2 is null) return new(ComplexOf<Rational>.One, -z1.Value, ComplexOf<Rational>.One, -z3!.Value);
-            if (z3 is null) return new(ComplexOf<Rational>.One, -z1.Value, ComplexOf<Rational>.Zero, z2.Value - z1.Value);
+            if (Equals(z1, z2) || Equals(z1, z3) || Equals(z2, z3))
+            {
+                throw new ArgumentException("The three points must be distinct.");
+            }
+
+            if (z1 is null)
+            {
+                return new(ComplexOf<Rational>.Zero, z2!.Value - z3!.Value, ComplexOf<Rational>.One, -z3.Value);
+            }
+
+            if (z2 is null)
+            {
+                return new(ComplexOf<Rational>.One, -z1.Value, ComplexOf<Rational>.One, -z3!.Value);
+            }
+
+            if (z3 is null)
+            {
+                return new(ComplexOf<Rational>.One, -z1.Value, ComplexOf<Rational>.Zero, z2.Value - z1.Value);
+            }
+
             var p = z2.Value - z3.Value;
             var q = z2.Value - z1.Value;
             return new(p, -z1.Value * p, q, -z3.Value * q);
@@ -141,12 +165,28 @@ public static partial class ComplexAnalysis
         /// <summary>Classification by $\tau$ (see <see cref="MobiusType"/>), exact.</summary>
         public MobiusType Classify()
         {
-            if (B.IsZero && C.IsZero && A == D) return MobiusType.Identity;
+            if (B.IsZero && C.IsZero && A == D)
+            {
+                return MobiusType.Identity;
+            }
+
             var tau = NormalizedTraceSquared;
-            if (!tau.Im.IsZero) return MobiusType.Loxodromic;
+            if (!tau.Im.IsZero)
+            {
+                return MobiusType.Loxodromic;
+            }
+
             var t = tau.Re;
-            if (t == 4) return MobiusType.Parabolic;
-            if (!t.IsNegative && t < 4) return MobiusType.Elliptic;
+            if (t == 4)
+            {
+                return MobiusType.Parabolic;
+            }
+
+            if (!t.IsNegative && t < 4)
+            {
+                return MobiusType.Elliptic;
+            }
+
             return t > 4 ? MobiusType.Hyperbolic : MobiusType.Loxodromic;
         }
 
@@ -159,18 +199,30 @@ public static partial class ComplexAnalysis
         /// <exception cref="InvalidOperationException">For the identity (every point is fixed).</exception>
         public IReadOnlyList<MobiusFixedPoint> FixedPoints()
         {
-            if (Classify() == MobiusType.Identity) throw new InvalidOperationException("Every point is a fixed point of the identity.");
+            if (Classify() == MobiusType.Identity)
+            {
+                throw new InvalidOperationException("Every point is a fixed point of the identity.");
+            }
+
             Steps.AddFormula("Fixed point equation", "cz^2 + (d - a)z - b = 0", "fixed points");
             if (C.IsZero)
             {
-                if (A == D) return [new MobiusFixedPoint(null, 2)];
+                if (A == D)
+                {
+                    return [new MobiusFixedPoint(null, 2)];
+                }
+
                 var p = B / (D - A);
                 return [new MobiusFixedPoint(null, 1), new MobiusFixedPoint(Of(p), 1)];
             }
             var amd = A - D;
             var disc = amd * amd + 4 * B * C;
             Steps.AddFormula("Discriminant", $"\\Delta = (a - d)^2 + 4bc = {Latex(disc)}");
-            if (disc.IsZero) return [new MobiusFixedPoint(Of(amd / (2 * C)), 2)];
+            if (disc.IsZero)
+            {
+                return [new MobiusFixedPoint(Of(amd / (2 * C)), 2)];
+            }
+
             var root = SqrtExpression(disc);
             var inv = (2 * C).Reciprocal();
             var center = Of(amd * inv);
@@ -183,7 +235,11 @@ public static partial class ComplexAnalysis
         {
             Expression E(ComplexOf<Rational> c) => AlgebraicNumber.Of(c).ToExpression();
             var num = C.IsZero ? (E(A / D) * z + E(B / D)) : (E(A) * z + E(B));
-            if (C.IsZero) return num.Tidy();
+            if (C.IsZero)
+            {
+                return num.Tidy();
+            }
+
             return (num / (E(C) * z + E(D))).Tidy();
         }
 
@@ -203,13 +259,19 @@ public static partial class ComplexAnalysis
     /// <summary>Exact $\sqrt{p + iq}$ (principal value) as a complex expression.</summary>
     internal static ComplexExpression SqrtExpression(ComplexOf<Rational> w)
     {
-        if (Branches.SqrtExact(w) is { } exact) return new(Expression.Constant(exact.Re), Expression.Constant(exact.Im));
+        if (Branches.SqrtExact(w) is { } exact)
+        {
+            return new(Expression.Constant(exact.Re), Expression.Constant(exact.Im));
+        }
+
         var p = w.Re;
         var q = w.Im;
         if (q.IsZero)
+        {
             return p.IsPositive
                 ? new ComplexExpression(Expression.Sqrt(Expression.Constant(p)), Expression.Constant(Rational.Zero))
                 : new ComplexExpression(Expression.Constant(Rational.Zero), Expression.Sqrt(Expression.Constant(-p)));
+        }
         // |w| = sqrt(p^2 + q^2); Re = sqrt((|w| + p)/2), Im = sgn(q) sqrt((|w| - p)/2)
         Expression modulus = PolynomialRoots.IsSquare(p * p + q * q, out var m)
             ? Expression.Constant(m) : Expression.Sqrt(Expression.Constant(p * p + q * q));

@@ -95,14 +95,22 @@ public record Point : Expression
     /// <summary>Deconstructs a 2D point: <c>var (x, y) = p;</c></summary>
     public void Deconstruct(out Expression x, out Expression y)
     {
-        if (Is3D) throw new InvalidOperationException("Deconstruct(2) needs a 2D point");
+        if (Is3D)
+        {
+            throw new InvalidOperationException("Deconstruct(2) needs a 2D point");
+        }
+
         x = X; y = Y;
     }
 
     /// <summary>Deconstructs a 3D point: <c>var (x, y, z) = p;</c></summary>
     public void Deconstruct(out Expression x, out Expression y, out Expression z)
     {
-        if (!Is3D) throw new InvalidOperationException("Deconstruct(3) needs a 3D point");
+        if (!Is3D)
+        {
+            throw new InvalidOperationException("Deconstruct(3) needs a 3D point");
+        }
+
         x = X; y = Y; z = Z!;
     }
 
@@ -133,7 +141,9 @@ public record Point : Expression
     public Expression DistanceTo(Point other)
     {
         if (Is3D != other.Is3D)
+        {
             throw new ArgumentException("Cannot calculate distance between 2D and 3D points");
+        }
 
         return new FunctionExpression("sqrt", SquaredDistanceTo(other));
     }
@@ -144,7 +154,9 @@ public record Point : Expression
     public Expression SquaredDistanceTo(Point other)
     {
         if (Is3D != other.Is3D)
+        {
             throw new ArgumentException("Cannot calculate distance between 2D and 3D points");
+        }
 
         var dx = X - other.X;
         var dy = Y - other.Y;
@@ -164,7 +176,9 @@ public record Point : Expression
     public Expression ManhattanDistanceTo(Point other)
     {
         if (Is3D != other.Is3D)
+        {
             throw new ArgumentException("Cannot calculate distance between 2D and 3D points");
+        }
 
         var dx = new FunctionExpression("abs", X - other.X);
         var dy = new FunctionExpression("abs", Y - other.Y);
@@ -184,7 +198,9 @@ public record Point : Expression
     public Point MidpointTo(Point other)
     {
         if (Is3D != other.Is3D)
+        {
             throw new ArgumentException("Cannot calculate midpoint between 2D and 3D points");
+        }
 
         var midX = (X + other.X) / Num(2);
         var midY = (Y + other.Y) / Num(2);
@@ -222,7 +238,10 @@ public record Point : Expression
     {
         var vars = X.GetVariables().Union(Y.GetVariables());
         if (Z != null)
+        {
             vars = vars.Union(Z.GetVariables());
+        }
+
         return vars;
     }
 
@@ -271,7 +290,9 @@ public record BoundingBox : Expression
     public BoundingBox(Point minPoint, Point maxPoint)
     {
         if (minPoint.Is3D != maxPoint.Is3D)
+        {
             throw new ArgumentException("Min and max points must have same dimensionality");
+        }
 
         MinPoint = minPoint;
         MaxPoint = maxPoint;
@@ -303,7 +324,9 @@ public record BoundingBox : Expression
     public Expression Contains(Point point)
     {
         if (point.Is3D != MinPoint.Is3D)
+        {
             throw new ArgumentException("Point dimensionality must match bounding box");
+        }
 
         var containsX = Ge(point.X, MinPoint.X) & Le(point.X, MaxPoint.X);
         var containsY = Ge(point.Y, MinPoint.Y) & Le(point.Y, MaxPoint.Y);
@@ -471,7 +494,9 @@ public record Triangle(Point A, Point B, Point C) : GeometricShape
     public override Expression Contains(Point point)
     {
         if (point.Is3D != A.Is3D)
+        {
             throw new ArgumentException("Point dimensionality must match triangle");
+        }
 
         // Barycentric coordinates (u, v) of P w.r.t. A, with the common positive denominator kept
         // unnormalised so that everything stays exact:  u, v >= 0  and  u + v <= 1.

@@ -11,7 +11,10 @@ public class OdeTests
     // value of the solution with the given initial values against the known closed form
     private static void Same(DifferentialSolution s, Func<double, double> expected, params double[] at)
     {
-        foreach (double x in at) Assert.Equal(expected(x), s.ValueAt(x), 1e-9 * (1 + Math.Abs(expected(x))));
+        foreach (double x in at)
+        {
+            Assert.Equal(expected(x), s.ValueAt(x), 1e-9 * (1 + Math.Abs(expected(x))));
+        }
     }
 
     [Fact]

@@ -1,5 +1,5 @@
-using AxiomSharp.Calculus;
 using System.Numerics;
+using AxiomSharp.Calculus;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.LinearAlgebra;
@@ -41,9 +41,21 @@ public static class Lqr
     /// <exception cref="ArgumentException">$b = 0$, $r \le 0$ or $q &lt; 0$.</exception>
     public static ExactLqrResult Scalar(Rational a, Rational b, Rational q, Rational r)
     {
-        if (b.IsZero) throw new ArgumentException("The input gain b must not be zero.", nameof(b));
-        if (!(r > Rational.Zero)) throw new ArgumentException("R must be positive.", nameof(r));
-        if (q.IsNegative) throw new ArgumentException("Q must not be negative.", nameof(q));
+        if (b.IsZero)
+        {
+            throw new ArgumentException("The input gain b must not be zero.", nameof(b));
+        }
+
+        if (!(r > Rational.Zero))
+        {
+            throw new ArgumentException("R must be positive.", nameof(r));
+        }
+
+        if (q.IsNegative)
+        {
+            throw new ArgumentException("Q must not be negative.", nameof(q));
+        }
+
         var root = Expression.Sqrt(Expression.Constant(a * a * r * r + b * b * q * r));
         var p = ((Expression.Constant(a * r) + root) / Expression.Constant(b * b)).Tidy();
         var k = (Expression.Constant(b / r) * p).Tidy();
@@ -63,9 +75,21 @@ public static class Lqr
     /// <exception cref="ArgumentException">$b = 0$, $r \le 0$ or $q &lt; 0$.</exception>
     public static ExactLqrResult DiscreteScalar(Rational a, Rational b, Rational q, Rational r)
     {
-        if (b.IsZero) throw new ArgumentException("The input gain b must not be zero.", nameof(b));
-        if (!(r > Rational.Zero)) throw new ArgumentException("R must be positive.", nameof(r));
-        if (q.IsNegative) throw new ArgumentException("Q must not be negative.", nameof(q));
+        if (b.IsZero)
+        {
+            throw new ArgumentException("The input gain b must not be zero.", nameof(b));
+        }
+
+        if (!(r > Rational.Zero))
+        {
+            throw new ArgumentException("R must be positive.", nameof(r));
+        }
+
+        if (q.IsNegative)
+        {
+            throw new ArgumentException("Q must not be negative.", nameof(q));
+        }
+
         var bb = r * (Rational.One - a * a) - q * b * b;
         var root = Expression.Sqrt(Expression.Constant(bb * bb + 4 * b * b * q * r));
         var p = ((Expression.Constant(-bb) + root) / Expression.Constant(2 * b * b)).Tidy();
@@ -90,23 +114,50 @@ public static class Lqr
     public static ExactLqrResult TwoByTwo(StateSpace system, Matrix q, Rational r)
     {
         ArgumentNullException.ThrowIfNull(system); ArgumentNullException.ThrowIfNull(q);
-        if (system.States != 2 || system.Inputs != 1) throw new NotSupportedException("Only single-input systems with two states have the closed form.");
-        if (q.Rows != 2 || q.Columns != 2) throw new ArgumentException("Q must be 2 x 2.", nameof(q));
-        if (!(r > Rational.Zero)) throw new ArgumentException("R must be positive.", nameof(r));
+        if (system.States != 2 || system.Inputs != 1)
+        {
+            throw new NotSupportedException("Only single-input systems with two states have the closed form.");
+        }
+
+        if (q.Rows != 2 || q.Columns != 2)
+        {
+            throw new ArgumentException("Q must be 2 x 2.", nameof(q));
+        }
+
+        if (!(r > Rational.Zero))
+        {
+            throw new ArgumentException("R must be positive.", nameof(r));
+        }
+
         var a = RMat.From(system.A); var b = RMat.From(system.B); var qm = RMat.From(q);
-        if (qm[0, 1] != qm[1, 0]) throw new ArgumentException("Q must be symmetric.", nameof(q));
+        if (qm[0, 1] != qm[1, 0])
+        {
+            throw new ArgumentException("Q must be symmetric.", nameof(q));
+        }
+
         var g = RMat.Scale(RMat.Mul(b, RMat.Transpose(b)), Rational.One / r);
         var h = new Rational[4, 4];
         var at = RMat.Transpose(a);
         for (int i = 0; i < 2; i++)
+        {
             for (int j = 0; j < 2; j++)
             {
                 h[i, j] = a[i, j]; h[i, j + 2] = -g[i, j]; h[i + 2, j] = -qm[i, j]; h[i + 2, j + 2] = -at[i, j];
             }
+        }
+
         var ch = RMat.CharPoly(h);
         Rational c2 = ch[2], c0 = ch[0];
-        if (!ch[1].IsZero || !ch[3].IsZero) throw new InvalidOperationException("The Hamiltonian polynomial is not even.");
-        if (!(c0 > Rational.Zero)) throw new InvalidOperationException("The Hamiltonian has roots on the imaginary axis: there is no stabilising solution (the pair is not detectable).");
+        if (!ch[1].IsZero || !ch[3].IsZero)
+        {
+            throw new InvalidOperationException("The Hamiltonian polynomial is not even.");
+        }
+
+        if (!(c0 > Rational.Zero))
+        {
+            throw new InvalidOperationException("The Hamiltonian has roots on the imaginary axis: there is no stabilising solution (the pair is not detectable).");
+        }
+
         var beta = Expression.Sqrt(Expression.Constant(c0)).Tidy();
         var alpha2 = (2 * beta - Expression.Constant(c2)).Tidy();
         var alpha = Expression.Sqrt(alpha2).Tidy();
@@ -121,7 +172,10 @@ public static class Lqr
         var r2 = RMat.Mul(r1, a);
         var k = new Expression[2];
         for (int i = 0; i < 2; i++)
+        {
             k[i] = (Expression.Constant(r2[0, i]) + alpha * Expression.Constant(r1[0, i]) + beta * Expression.Constant(r0[0, i])).Tidy();
+        }
+
         return new ExactLqrResult(null, k, [Expression.Constant(Rational.One), alpha, beta])
         {
             RiccatiMatrix = SolveRiccatiEntries(a, b, qm, r, k),
@@ -150,8 +204,16 @@ public static class Lqr
         for (int column = 0; column < 3; column++)
         {
             int pivot = column;
-            while (pivot < 5 && coefficients[pivot][column].IsZero) pivot++;
-            if (pivot == 5) throw new InvalidOperationException("The Riccati solution is not determined by the gain.");
+            while (pivot < 5 && coefficients[pivot][column].IsZero)
+            {
+                pivot++;
+            }
+
+            if (pivot == 5)
+            {
+                throw new InvalidOperationException("The Riccati solution is not determined by the gain.");
+            }
+
             (coefficients[column], coefficients[pivot]) = (coefficients[pivot], coefficients[column]);
             (right[column], right[pivot]) = (right[pivot], right[column]);
             var scale = Rational.One / coefficients[column][column];
@@ -160,7 +222,11 @@ public static class Lqr
             for (int row = 0; row < 5; row++)
             {
                 var factor = coefficients[row][column];
-                if (row == column || factor.IsZero) continue;
+                if (row == column || factor.IsZero)
+                {
+                    continue;
+                }
+
                 coefficients[row] = [.. coefficients[row].Select((c, j) => c - factor * coefficients[column][j])];
                 right[row] = (right[row] - Expression.Constant(factor) * right[column]).Tidy();
             }
@@ -181,10 +247,13 @@ public static class Lqr
         var g = DMat.Mul(DMat.Mul(b, rinv), DMat.T(b));
         var z = new double[2 * n, 2 * n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 z[i, j] = a[i, j]; z[i, j + n] = -g[i, j]; z[i + n, j] = -qm[i, j]; z[i + n, j + n] = -a[j, i];
             }
+        }
+
         bool converged = false;
         for (int iter = 0; iter < 200 && !converged; iter++)
         {
@@ -193,16 +262,27 @@ public static class Lqr
             catch (InvalidOperationException e) { throw new InvalidOperationException("The Hamiltonian is singular: no stabilising Riccati solution.", e); }
             double c = Math.Sqrt(DMat.Norm(zi) / DMat.Norm(z));
             var next = DMat.Scale(DMat.Add(DMat.Scale(z, c), DMat.Scale(zi, 1 / c)), 0.5);
-            if (!DMat.IsFinite(next)) throw new InvalidOperationException("The sign iteration diverged: no stabilising Riccati solution.");
+            if (!DMat.IsFinite(next))
+            {
+                throw new InvalidOperationException("The sign iteration diverged: no stabilising Riccati solution.");
+            }
+
             converged = DMat.Norm(DMat.Add(next, z, -1)) <= 1e-13 * DMat.Norm(next);
             z = next;
         }
-        if (!converged) throw new InvalidOperationException("The sign iteration did not converge: the Hamiltonian has eigenvalues on the imaginary axis (no stabilising solution).");
+        if (!converged)
+        {
+            throw new InvalidOperationException("The sign iteration did not converge: the Hamiltonian has eigenvalues on the imaginary axis (no stabilising solution).");
+        }
+
         var m = DMat.Add(z, DMat.Identity(2 * n), -1);
         var m1 = new double[n, 2 * n];
         var m2 = new double[n, 2 * n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < 2 * n; j++) { m1[i, j] = m[i, j]; m2[i, j] = m[i + n, j]; }
+        }
+
         var m1t = DMat.T(m1);
         var p = DMat.Mul(DMat.Mul(m2, m1t), DMat.Inv(DMat.Mul(m1, m1t)));
         p = DMat.Scale(DMat.Add(p, DMat.T(p)), 0.5);
@@ -228,7 +308,11 @@ public static class Lqr
     public static LqrResult Discrete(StateSpace system, Matrix q, Matrix r, double tolerance = 1e-12, int maxIterations = 200)
     {
         var (a, b, qm, rm, n) = Prepare(system, q, r);
-        if (!(tolerance > 0) || maxIterations < 1 || maxIterations > MaxIterations) throw new ArgumentOutOfRangeException(nameof(maxIterations), $"Between 1 and {MaxIterations}; tolerance must be positive.");
+        if (!(tolerance > 0) || maxIterations < 1 || maxIterations > MaxIterations)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxIterations), $"Between 1 and {MaxIterations}; tolerance must be positive.");
+        }
+
         var p = SolveDare(a, b, qm, rm, tolerance, maxIterations);
         var bt = DMat.T(b);
         var k = DMat.Mul(DMat.Inv(DMat.Add(rm, DMat.Mul(DMat.Mul(bt, p), b))), DMat.Mul(DMat.Mul(bt, p), a));
@@ -251,10 +335,17 @@ public static class Lqr
             var hNext = DMat.Add(hk, DMat.Mul(DMat.Mul(DMat.T(ak), hk), DMat.Mul(w, ak)));
             var gNext = DMat.Add(gk, DMat.Mul(DMat.Mul(akw, gk), DMat.T(ak)));
             var aNext = DMat.Mul(akw, ak);
-            if (!DMat.IsFinite(hNext) || !DMat.IsFinite(aNext) || !DMat.IsFinite(gNext) || !double.IsFinite(DMat.Norm(hNext)) || !double.IsFinite(DMat.Norm(aNext))) throw new InvalidOperationException("The doubling iteration diverged: no stabilising Riccati solution.");
+            if (!DMat.IsFinite(hNext) || !DMat.IsFinite(aNext) || !DMat.IsFinite(gNext) || !double.IsFinite(DMat.Norm(hNext)) || !double.IsFinite(DMat.Norm(aNext)))
+            {
+                throw new InvalidOperationException("The doubling iteration diverged: no stabilising Riccati solution.");
+            }
+
             bool done = DMat.Norm(DMat.Add(hNext, hk, -1)) <= tolerance * Math.Max(1, DMat.Norm(hNext));
             (ak, gk, hk) = (aNext, gNext, hNext);
-            if (done) return DMat.Scale(DMat.Add(hk, DMat.T(hk)), 0.5);
+            if (done)
+            {
+                return DMat.Scale(DMat.Add(hk, DMat.T(hk)), 0.5);
+            }
         }
         throw new InvalidOperationException($"The Riccati iteration did not converge in {maxIterations} steps.");
     }
@@ -263,9 +354,21 @@ public static class Lqr
     {
         ArgumentNullException.ThrowIfNull(system); ArgumentNullException.ThrowIfNull(q); ArgumentNullException.ThrowIfNull(r);
         int n = system.States, m = system.Inputs;
-        if (n > DMat.Limit) throw new ArgumentException($"At most {DMat.Limit} states are supported.", nameof(system));
-        if (q.Rows != n || q.Columns != n) throw new ArgumentException("Q must be n x n.", nameof(q));
-        if (r.Rows != m || r.Columns != m) throw new ArgumentException("R must be m x m.", nameof(r));
+        if (n > DMat.Limit)
+        {
+            throw new ArgumentException($"At most {DMat.Limit} states are supported.", nameof(system));
+        }
+
+        if (q.Rows != n || q.Columns != n)
+        {
+            throw new ArgumentException("Q must be n x n.", nameof(q));
+        }
+
+        if (r.Rows != m || r.Columns != m)
+        {
+            throw new ArgumentException("R must be m x m.", nameof(r));
+        }
+
         return (DMat.From(system.A), DMat.From(system.B), DMat.From(q), DMat.From(r), n);
     }
 }

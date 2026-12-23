@@ -40,10 +40,14 @@ public class BCDNumber
         foreach (var digit in digitArray)
         {
             if (digit > 9)
+            {
                 throw new ArgumentException($"Invalid BCD digit: {digit}. Must be 0-9.");
+            }
         }
         if (fractionDigits < 0 || fractionDigits > digitArray.Length)
+        {
             throw new ArgumentOutOfRangeException(nameof(fractionDigits), "The fraction cannot have more digits than the number.");
+        }
 
         BCDDigits = digitArray.ToImmutableArray();
         FractionDigits = fractionDigits;
@@ -83,7 +87,10 @@ public class BCDNumber
         ArgumentOutOfRangeException.ThrowIfNegative(fractionDigits);
         var scaled = value * new Rational(BigInteger.Pow(10, fractionDigits));
         if (!scaled.Denominator.IsOne)
+        {
             throw new ArgumentException($"{value} has no exact representation with {fractionDigits} fractional digits.", nameof(value));
+        }
+
         var text = BigInteger.Abs(scaled.Numerator).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(fractionDigits + 1, '0');
         return new BCDNumber(text.Select(c => (byte)(c - '0')), scaled.Numerator.Sign < 0, fractionDigits);
     }
@@ -95,7 +102,11 @@ public class BCDNumber
     public long ToDecimal()
     {
         var value = ToRational();
-        if (!value.Denominator.IsOne) throw new InvalidOperationException("The BCD number has a fraction; use ToRational().");
+        if (!value.Denominator.IsOne)
+        {
+            throw new InvalidOperationException("The BCD number has a fraction; use ToRational().");
+        }
+
         return checked((long)value.Numerator);
     }
 
@@ -103,7 +114,11 @@ public class BCDNumber
     public Rational ToRational()
     {
         var magnitude = BigInteger.Zero;
-        foreach (var d in BCDDigits) magnitude = magnitude * 10 + d;
+        foreach (var d in BCDDigits)
+        {
+            magnitude = magnitude * 10 + d;
+        }
+
         var value = new Rational(magnitude, BigInteger.Pow(10, FractionDigits));
         return IsNegative ? -value : value;
     }
@@ -115,7 +130,11 @@ public class BCDNumber
     public string ToPackedString()
     {
         var nibbles = BCDDigits.Select(d => (int)d).Append(IsNegative ? 0xD : 0xC).ToList();
-        if (nibbles.Count % 2 == 1) nibbles.Insert(0, 0);
+        if (nibbles.Count % 2 == 1)
+        {
+            nibbles.Insert(0, 0);
+        }
+
         return string.Join(" ", nibbles.Select(n => Convert.ToString(n, 2).PadLeft(4, '0')));
     }
 
@@ -126,13 +145,28 @@ public class BCDNumber
     public static BCDNumber FromPacked(string packed, int fractionDigits = 0)
     {
         var groups = packed.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(g => Convert.ToInt32(g, 2)).ToList();
-        if (groups.Count < 1) throw new FormatException("No sign nibble.");
+        if (groups.Count < 1)
+        {
+            throw new FormatException("No sign nibble.");
+        }
+
         int sign = groups[^1];
-        if (sign is not (0xC or 0xD or 0xF)) throw new FormatException($"Invalid sign nibble {Convert.ToString(sign, 2)}.");
+        if (sign is not (0xC or 0xD or 0xF))
+        {
+            throw new FormatException($"Invalid sign nibble {Convert.ToString(sign, 2)}.");
+        }
+
         var digits = groups.Take(groups.Count - 1).ToList();
-        if (digits.Any(d => d > 9)) throw new FormatException("Invalid BCD digit.");
+        if (digits.Any(d => d > 9))
+        {
+            throw new FormatException("Invalid BCD digit.");
+        }
         // drop the padding nibble (and other leading zeros) down to one digit before the point
-        while (digits.Count > fractionDigits + 1 && digits[0] == 0) digits.RemoveAt(0);
+        while (digits.Count > fractionDigits + 1 && digits[0] == 0)
+        {
+            digits.RemoveAt(0);
+        }
+
         return new BCDNumber(digits.Select(d => (byte)d), sign == 0xD, fractionDigits);
     }
 
@@ -143,12 +177,19 @@ public class BCDNumber
     /// </summary>
     public PolyadicNumber ToBinary()
     {
-        if (IsNegative || FractionDigits > 0) throw new InvalidOperationException("ToBinary is defined for non-negative integers; use ToPackedString().");
+        if (IsNegative || FractionDigits > 0)
+        {
+            throw new InvalidOperationException("ToBinary is defined for non-negative integers; use ToPackedString().");
+        }
+
         var bits = new List<int>(); // least significant bit first
         for (int i = BCDDigits.Length - 1; i >= 0; i--)
         {
             var digit = BCDDigits[i];
-            for (int bit = 0; bit < 4; bit++) bits.Add((digit >> bit) & 1);
+            for (int bit = 0; bit < 4; bit++)
+            {
+                bits.Add((digit >> bit) & 1);
+            }
         }
         return new PolyadicNumber(2, bits);
     }
@@ -160,19 +201,30 @@ public class BCDNumber
     public static BCDNumber FromBinary(PolyadicNumber binary)
     {
         if (binary.Base != 2)
+        {
             throw new ArgumentException("Input must be binary (base 2)");
+        }
+
         if (binary.HasFractionalPart || binary.IsNegative)
+        {
             throw new ArgumentException("Input must be a non-negative binary integer");
+        }
 
         var bits = binary.Digits.ToList(); // least significant bit first
-        while (bits.Count % 4 != 0) bits.Add(0);
+        while (bits.Count % 4 != 0)
+        {
+            bits.Add(0);
+        }
 
         var bcdDigits = new List<byte>();
         for (int i = bits.Count - 4; i >= 0; i -= 4)
         {
             int digit = bits[i] | bits[i + 1] << 1 | bits[i + 2] << 2 | bits[i + 3] << 3;
             if (digit > 9)
+            {
                 throw new ArgumentException($"Invalid BCD encoding: {digit}");
+            }
+
             bcdDigits.Add((byte)digit);
         }
 
@@ -183,7 +235,11 @@ public class BCDNumber
     public override string ToString()
     {
         var digits = string.Join("", BCDDigits);
-        if (FractionDigits > 0) digits = digits[..^FractionDigits] + "." + digits[^FractionDigits..];
+        if (FractionDigits > 0)
+        {
+            digits = digits[..^FractionDigits] + "." + digits[^FractionDigits..];
+        }
+
         return IsNegative ? "-" + digits : digits;
     }
 
@@ -201,7 +257,11 @@ public class BCDNumber
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var digit in BCDDigits) hash.Add(digit);
+        foreach (var digit in BCDDigits)
+        {
+            hash.Add(digit);
+        }
+
         hash.Add(IsNegative);
         hash.Add(FractionDigits);
         return hash.ToHashCode();

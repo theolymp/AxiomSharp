@@ -40,7 +40,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Propositional logic: connectives, truth tables, tautology, equivalence | ✅ | [Logic](../modules/logic.md): `BooleanExpression`, `PropositionalLogic`; truth tables with a defined row order and per-row steps |
-| Boolean algebra laws, normal forms (DNF, CNF), minimization | ✅ | [Logic](../modules/logic.md): `BooleanNormalForms` (NNF/DNF/CNF by rewriting with steps), `QuineMcCluskey` (minimal DNF/CNF, don't cares), `KarnaughMap` (KV diagrams of 2–6 variables, groups, minimal DNF/CNF), `BooleanAlgebra` (canonical forms) |
+| Boolean algebra laws, normal forms (DNF, CNF), minimization | ✅ | [Logic](../modules/logic.md): `BooleanNormalForms` (NNF/DNF/CNF by rewriting with steps), `QuineMcCluskey` (minimal DNF/CNF, don't cares), `KarnaughMap` (KV diagrams of 1–8 variables, groups, minimal DNF/CNF), `BooleanAlgebra` (canonical forms) |
 | Predicate logic with quantifiers $\forall$, $\exists$ | ✅ | [Logic](../modules/logic.md): `Interpretation<T>` evaluation over finite structures, `PredicateLogic` (substitution, NNF, miniscoping, prenex normal form, Skolemisation with minimal arity), `Resolution` (clause form, unification, refutation proofs of validity, built-in equality by ordered paramodulation and demodulation with the Knuth–Bendix ordering) |
 
 ## Sets

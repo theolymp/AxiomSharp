@@ -122,7 +122,10 @@ public class DecimalMachineNumberTests
         Assert.Equal(0x05F, DecimalMachineNumber.EncodeDeclet(99));
         Assert.Equal(0x0FF, DecimalMachineNumber.EncodeDeclet(999));
         Assert.Equal(0x0A3, DecimalMachineNumber.EncodeDeclet(123));          // all digits < 8: 001 010 0 011
-        foreach (int d in new[] { 0x1FF, 0x2FF, 0x3FF }) Assert.Equal(999, DecimalMachineNumber.DecodeDeclet(d));
+        foreach (int d in new[] { 0x1FF, 0x2FF, 0x3FF })
+        {
+            Assert.Equal(999, DecimalMachineNumber.DecodeDeclet(d));
+        }
         // every value round-trips; the 1024 declets cover the 1000 values, 24 of them twice or more (non-canonical)
         var seen = new HashSet<int>();
         for (int v = 0; v < 1000; v++)
@@ -141,12 +144,14 @@ public class DecimalMachineNumberTests
     public void EncodingRoundTrips()
     {
         foreach (var f in new[] { D32, D64, D128 })
+        {
             foreach (var s in new[] { "0", "-0.00", "1", "-123.4560", "9.999999E+50", "1E-101", "7E+90", "8000000", "9000001E-3", "Infinity", "-NaN7", "sNaN" })
             {
                 var x = P(s, f);
                 Assert.Equal(x, DecimalMachineNumber.FromBid(x.ToBid(), f));
                 Assert.Equal(x, DecimalMachineNumber.FromDpd(x.ToDpd(), f));
             }
+        }
     }
 
     [Fact]
@@ -351,7 +356,10 @@ public class DecimalMachineNumberTests
         {
             double expected = double.Parse(s, CultureInfo.InvariantCulture);
             if (s.Count(char.IsDigit) - (s.Contains('E') ? s[(s.IndexOf('E') + 1)..].Count(char.IsDigit) : 0) <= 16)
+            {
                 Assert.Equal(expected, P(s, D64).ToDouble());
+            }
+
             Assert.Equal(expected, P(s, D128).ToDouble());
             Assert.Equal(expected, DecimalMachineNumber.FromDouble(expected, D128).ToDouble());   // 34 digits round-trip a double
         }

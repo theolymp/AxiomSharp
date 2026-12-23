@@ -21,23 +21,37 @@ public static partial class UnconstrainedOptimization
         var tol = T.IsZero(tolerance) ? T.CreateChecked(1e-10) : T.Abs(tolerance);
         int n = start.Length;
         var h = new T[n, n];
-        for (int i = 0; i < n; i++) h[i, i] = T.One;
+        for (int i = 0; i < n; i++)
+        {
+            h[i, i] = T.One;
+        }
+
         var x = (T[])start.Clone();
         T fx = f(x);
         var g = gradient(x);
         T half = T.One / T.CreateChecked(2), armijo = T.CreateChecked(1e-4);
-        static T Dot(T[] a, T[] b) { var s = T.Zero; for (int i = 0; i < a.Length; i++) s += a[i] * b[i]; return s; }
+        static T Dot(T[] a, T[] b) { var s = T.Zero; for (int i = 0; i < a.Length; i++) { s += a[i] * b[i]; } return s; }
         for (int k = 0; k < maxIterations; k++)
         {
-            if (g.All(v => T.Abs(v) < tol)) return new(x, fx, k, true, "BFGS");
+            if (g.All(v => T.Abs(v) < tol))
+            {
+                return new(x, fx, k, true, "BFGS");
+            }
+
             var p = new T[n];
             for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) p[i] -= h[i, j] * g[j];
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    p[i] -= h[i, j] * g[j];
+                }
+            }
+
             var slope = Dot(g, p);
             if (slope >= T.Zero)
             {
                 // not a descent direction: restart from steepest descent
-                for (int i = 0; i < n; i++) { for (int j = 0; j < n; j++) h[i, j] = i == j ? T.One : T.Zero; p[i] = -g[i]; }
+                for (int i = 0; i < n; i++) { for (int j = 0; j < n; j++) { h[i, j] = i == j ? T.One : T.Zero; } p[i] = -g[i]; }
                 slope = Dot(g, p);
             }
             T t = T.One, fNew;
@@ -46,9 +60,17 @@ public static partial class UnconstrainedOptimization
             while (true)
             {
                 xNew = new T[n];
-                for (int i = 0; i < n; i++) xNew[i] = x[i] + t * p[i];
+                for (int i = 0; i < n; i++)
+                {
+                    xNew[i] = x[i] + t * p[i];
+                }
+
                 fNew = f(xNew);
-                if (fNew <= fx + armijo * t * slope || ++tries > 60) break;
+                if (fNew <= fx + armijo * t * slope || ++tries > 60)
+                {
+                    break;
+                }
+
                 t *= half;
             }
             var gNew = gradient(xNew);
@@ -61,14 +83,28 @@ public static partial class UnconstrainedOptimization
                 var rho = T.One / ys;
                 var hy = new T[n];
                 for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++) hy[i] += h[i, j] * y[j];
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        hy[i] += h[i, j] * y[j];
+                    }
+                }
+
                 var yhy = Dot(y, hy);
                 // expanded form of the product update (H symmetric)
                 for (int i = 0; i < n; i++)
+                {
                     for (int j = 0; j < n; j++)
+                    {
                         h[i, j] += (T.One + rho * yhy) * rho * s[i] * s[j] - rho * (hy[i] * s[j] + s[i] * hy[j]);
+                    }
+                }
             }
-            if (s.All(v => T.IsZero(v))) return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "BFGS");
+            if (s.All(v => T.IsZero(v)))
+            {
+                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "BFGS");
+            }
+
             (x, fx, g) = (xNew, fNew, gNew);
         }
         return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), "BFGS");
@@ -91,28 +127,51 @@ public static partial class UnconstrainedOptimization
         var pairs = new List<(T[] S, T[] Y, T Rho)>();
         for (int k = 0; k < maxIterations; k++)
         {
-            if (g.All(v => T.Abs(v) < tol)) return new(x, fx, k, true, "L-BFGS");
+            if (g.All(v => T.Abs(v) < tol))
+            {
+                return new(x, fx, k, true, "L-BFGS");
+            }
+
             var q = (T[])g.Clone();
             var alpha = new T[pairs.Count];
             for (int i = pairs.Count - 1; i >= 0; i--)
             {
                 alpha[i] = pairs[i].Rho * DotOf(pairs[i].S, q);
-                for (int j = 0; j < n; j++) q[j] -= alpha[i] * pairs[i].Y[j];
+                for (int j = 0; j < n; j++)
+                {
+                    q[j] -= alpha[i] * pairs[i].Y[j];
+                }
             }
             if (pairs.Count > 0)
             {
                 var (sl, yl, _) = pairs[^1];
                 var gamma = DotOf(sl, yl) / DotOf(yl, yl);
-                for (int j = 0; j < n; j++) q[j] *= gamma;
+                for (int j = 0; j < n; j++)
+                {
+                    q[j] *= gamma;
+                }
             }
             for (int i = 0; i < pairs.Count; i++)
             {
                 var beta = pairs[i].Rho * DotOf(pairs[i].Y, q);
-                for (int j = 0; j < n; j++) q[j] += (alpha[i] - beta) * pairs[i].S[j];
+                for (int j = 0; j < n; j++)
+                {
+                    q[j] += (alpha[i] - beta) * pairs[i].S[j];
+                }
             }
             var p = new T[n];
-            for (int j = 0; j < n; j++) p[j] = -q[j];
-            if (DotOf(g, p) >= T.Zero) { pairs.Clear(); for (int j = 0; j < n; j++) p[j] = -g[j]; }
+            for (int j = 0; j < n; j++)
+            {
+                p[j] = -q[j];
+            }
+
+            if (DotOf(g, p) >= T.Zero)
+            {
+                pairs.Clear(); for (int j = 0; j < n; j++)
+                {
+                    p[j] = -g[j];
+                }
+            }
             var (xNew, fNew) = Backtrack(f, x, fx, g, p);
             var gNew = gradient(xNew);
             var s = new T[n];
@@ -122,9 +181,16 @@ public static partial class UnconstrainedOptimization
             if (ys > T.Zero)
             {
                 pairs.Add((s, y, T.One / ys));
-                if (pairs.Count > memory) pairs.RemoveAt(0);
+                if (pairs.Count > memory)
+                {
+                    pairs.RemoveAt(0);
+                }
             }
-            if (s.All(v => T.IsZero(v))) return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "L-BFGS");
+            if (s.All(v => T.IsZero(v)))
+            {
+                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "L-BFGS");
+            }
+
             (x, fx, g) = (xNew, fNew, gNew);
         }
         return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), "L-BFGS");
@@ -145,20 +211,51 @@ public static partial class UnconstrainedOptimization
         T fx = f(x);
         var g = gradient(x);
         var d = new T[n];
-        for (int j = 0; j < n; j++) d[j] = -g[j];
+        for (int j = 0; j < n; j++)
+        {
+            d[j] = -g[j];
+        }
+
         for (int k = 0; k < maxIterations; k++)
         {
-            if (g.All(v => T.Abs(v) < tol)) return new(x, fx, k, true, "Conjugate Gradient");
-            if (DotOf(g, d) >= T.Zero) for (int j = 0; j < n; j++) d[j] = -g[j];
+            if (g.All(v => T.Abs(v) < tol))
+            {
+                return new(x, fx, k, true, "Conjugate Gradient");
+            }
+
+            if (DotOf(g, d) >= T.Zero)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    d[j] = -g[j];
+                }
+            }
+
             var (xNew, fNew) = Backtrack(f, x, fx, g, d);
             var gNew = gradient(xNew);
             bool stalled = true;
-            for (int j = 0; j < n; j++) if (xNew[j] != x[j]) { stalled = false; break; }
-            if (stalled) return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "Conjugate Gradient");
+            for (int j = 0; j < n; j++)
+            {
+                if (xNew[j] != x[j]) { stalled = false; break; }
+            }
+
+            if (stalled)
+            {
+                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), "Conjugate Gradient");
+            }
+
             T num = T.Zero;
-            for (int j = 0; j < n; j++) num += gNew[j] * (gNew[j] - g[j]);
+            for (int j = 0; j < n; j++)
+            {
+                num += gNew[j] * (gNew[j] - g[j]);
+            }
+
             var beta = T.Max(T.Zero, num / DotOf(g, g));
-            for (int j = 0; j < n; j++) d[j] = -gNew[j] + beta * d[j];
+            for (int j = 0; j < n; j++)
+            {
+                d[j] = -gNew[j] + beta * d[j];
+            }
+
             (x, fx, g) = (xNew, fNew, gNew);
         }
         return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), "Conjugate Gradient");
@@ -167,7 +264,11 @@ public static partial class UnconstrainedOptimization
     private static T DotOf<T>(T[] a, T[] b) where T : INumber<T>
     {
         var s = T.Zero;
-        for (int i = 0; i < a.Length; i++) s += a[i] * b[i];
+        for (int i = 0; i < a.Length; i++)
+        {
+            s += a[i] * b[i];
+        }
+
         return s;
     }
 
@@ -178,9 +279,17 @@ public static partial class UnconstrainedOptimization
         for (int tries = 0; ; tries++)
         {
             var xNew = new T[x.Length];
-            for (int i = 0; i < x.Length; i++) xNew[i] = x[i] + t * p[i];
+            for (int i = 0; i < x.Length; i++)
+            {
+                xNew[i] = x[i] + t * p[i];
+            }
+
             var fNew = f(xNew);
-            if (fNew <= fx + t * c || tries >= 60) return (xNew, fNew);
+            if (fNew <= fx + t * c || tries >= 60)
+            {
+                return (xNew, fNew);
+            }
+
             t *= half;
         }
     }

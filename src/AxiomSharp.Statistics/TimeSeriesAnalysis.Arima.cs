@@ -57,15 +57,25 @@ public static partial class TimeSeriesAnalysis
         EvaluationContext? context = null, Rational? tolerance = null, int maxIterations = 200,
         ARIMAEstimationMethod method = ARIMAEstimationMethod.ConditionalLeastSquares)
     {
-        if (p < 0 || d < 0 || q < 0) throw new ArgumentException("The orders p, d, q must be non-negative");
+        if (p < 0 || d < 0 || q < 0)
+        {
+            throw new ArgumentException("The orders p, d, q must be non-negative");
+        }
+
         var data = timeSeries.ToList();
         using var section = Steps.Section($"ARIMA({p},{d},{q}) by conditional least squares");
         var w = DifferenceSeries(data, d);
         int n = w.Count;
         int minimum = q == 0 ? p + 2 : 3 * (p + q) + 10;
         if (n < minimum)
+        {
             throw new ArgumentException($"The differenced series needs at least {minimum} observations for ARIMA({p},{d},{q})");
-        if (d > 0) Steps.Add($"Difference the series {d} time(s): {n} values remain", rule: "differencing");
+        }
+
+        if (d > 0)
+        {
+            Steps.Add($"Difference the series {d} time(s): {n} values remain", rule: "differencing");
+        }
 
         int digits = ProbabilityDistribution.DigitsOf(context);
         var mu = DescriptiveStatistics.MeanCore(w.ToList());
@@ -79,8 +89,10 @@ public static partial class TimeSeriesAnalysis
             phi = p == 0 ? [] : LeastSquaresAutoregression(z, p, p);
             theta = [];
             if (p > 0)
+            {
                 Steps.AddFormula("Normal equations (exact)",
                     $@"\hat\varphi = ({string.Join(@",\,", phi.Select(c => StatSteps.Num(c)))})", "least squares");
+            }
         }
         else
         {
@@ -123,12 +135,23 @@ public static partial class TimeSeriesAnalysis
     public static IReadOnlyList<Rational> ForecastARIMA(ARIMAModel model, IEnumerable<Rational> timeSeries, int horizon)
     {
         ArgumentNullException.ThrowIfNull(model);
-        if (horizon < 1) throw new ArgumentException("The horizon must be positive");
+        if (horizon < 1)
+        {
+            throw new ArgumentException("The horizon must be positive");
+        }
+
         var data = timeSeries.ToList();
         var levels = new List<IReadOnlyList<Rational>> { data };
-        for (int k = 1; k <= model.DifferencingOrder; k++) levels.Add(DifferenceSeries(levels[k - 1], 1));
+        for (int k = 1; k <= model.DifferencingOrder; k++)
+        {
+            levels.Add(DifferenceSeries(levels[k - 1], 1));
+        }
+
         var w = levels[^1];
-        if (w.Count < model.AROrder + 1) throw new ArgumentException("The series is too short for this model");
+        if (w.Count < model.AROrder + 1)
+        {
+            throw new ArgumentException("The series is too short for this model");
+        }
 
         var phi = model.ARCoefficients.ToArray();
         var theta = model.MACoefficients.ToArray();
@@ -143,12 +166,27 @@ public static partial class TimeSeriesAnalysis
         {
             int t = zList.Count;
             var zHat = Rational.Zero;
-            for (int i = 1; i <= phi.Length; i++) zHat += phi[i - 1] * zList[t - i];
-            for (int j = 1; j <= theta.Length; j++) if (t - j >= 0) zHat += theta[j - 1] * e[t - j];
+            for (int i = 1; i <= phi.Length; i++)
+            {
+                zHat += phi[i - 1] * zList[t - i];
+            }
+
+            for (int j = 1; j <= theta.Length; j++)
+            {
+                if (t - j >= 0)
+                {
+                    zHat += theta[j - 1] * e[t - j];
+                }
+            }
+
             zList.Add(zHat);
             e.Add(Rational.Zero);                                   // future innovations have mean 0
             var value = zHat + model.Intercept;
-            for (int k = model.DifferencingOrder - 1; k >= 0; k--) value = last[k] += value;
+            for (int k = model.DifferencingOrder - 1; k >= 0; k--)
+            {
+                value = last[k] += value;
+            }
+
             result.Add(value);
             Steps.AddValue($"Forecast h = {h + 1}", $@"\hat x_{{N+{h + 1}}}", value);
         }
@@ -165,9 +203,24 @@ public static partial class TimeSeriesAnalysis
         for (int t = p; t < n; t++)
         {
             var r = z[t];
-            for (int i = 1; i <= p; i++) r -= phi[i - 1] * z[t - i];
-            for (int j = 1; j <= theta.Length; j++) if (t - j >= 0) r -= theta[j - 1] * e[t - j];
-            if (roundDigits is int rd) r = RationalMath.Round(r, rd);
+            for (int i = 1; i <= p; i++)
+            {
+                r -= phi[i - 1] * z[t - i];
+            }
+
+            for (int j = 1; j <= theta.Length; j++)
+            {
+                if (t - j >= 0)
+                {
+                    r -= theta[j - 1] * e[t - j];
+                }
+            }
+
+            if (roundDigits is int rd)
+            {
+                r = RationalMath.Round(r, rd);
+            }
+
             e[t] = r;
             s += r * r;
         }
@@ -182,14 +235,23 @@ public static partial class TimeSeriesAnalysis
         for (int i = 0; i < order; i++)
         {
             b[i] = Rational.Zero;
-            for (int k = 0; k < order; k++) a[i, k] = Rational.Zero;
+            for (int k = 0; k < order; k++)
+            {
+                a[i, k] = Rational.Zero;
+            }
         }
         for (int t = start; t < z.Length; t++)
+        {
             for (int i = 0; i < order; i++)
             {
                 b[i] += z[t] * z[t - 1 - i];
-                for (int k = 0; k < order; k++) a[i, k] += z[t - 1 - i] * z[t - 1 - k];
+                for (int k = 0; k < order; k++)
+                {
+                    a[i, k] += z[t - 1 - i] * z[t - 1 - k];
+                }
             }
+        }
+
         return SolveLinearSystem(a, b);
     }
 
@@ -204,23 +266,44 @@ public static partial class TimeSeriesAnalysis
         for (int t = m; t < n; t++)
         {
             var r = rounded[t];
-            for (int i = 1; i <= m; i++) r -= longAr[i - 1] * rounded[t - i];
+            for (int i = 1; i <= m; i++)
+            {
+                r -= longAr[i - 1] * rounded[t - i];
+            }
+
             eHat[t] = RationalMath.Round(r, digits);
         }
 
         int k = p + q, start = m + q;
         var a = new Rational[k, k];
         var b = new Rational[k];
-        for (int i = 0; i < k; i++) { b[i] = Rational.Zero; for (int j = 0; j < k; j++) a[i, j] = Rational.Zero; }
+        for (int i = 0; i < k; i++)
+        {
+            b[i] = Rational.Zero; for (int j = 0; j < k; j++)
+            {
+                a[i, j] = Rational.Zero;
+            }
+        }
         var row = new Rational[k];
         for (int t = Math.Max(start, p); t < n; t++)
         {
-            for (int i = 0; i < p; i++) row[i] = rounded[t - 1 - i];
-            for (int j = 0; j < q; j++) row[p + j] = eHat[t - 1 - j];
+            for (int i = 0; i < p; i++)
+            {
+                row[i] = rounded[t - 1 - i];
+            }
+
+            for (int j = 0; j < q; j++)
+            {
+                row[p + j] = eHat[t - 1 - j];
+            }
+
             for (int i = 0; i < k; i++)
             {
                 b[i] += row[i] * rounded[t];
-                for (int j = 0; j < k; j++) a[i, j] += row[i] * row[j];
+                for (int j = 0; j < k; j++)
+                {
+                    a[i, j] += row[i] * row[j];
+                }
             }
         }
         var beta = SolveLinearSystem(a, b).Select(c => RationalMath.Round(c, digits)).ToArray();
@@ -237,14 +320,31 @@ public static partial class TimeSeriesAnalysis
         {
             // derivatives of e_t with respect to (phi, theta)
             var jac = new Rational[n, k];
-            for (int t = 0; t < n; t++) for (int c = 0; c < k; c++) jac[t, c] = Rational.Zero;
+            for (int t = 0; t < n; t++)
+            {
+                for (int c = 0; c < k; c++)
+                {
+                    jac[t, c] = Rational.Zero;
+                }
+            }
+
             for (int t = p; t < n; t++)
+            {
                 for (int c = 0; c < k; c++)
                 {
                     var v = c < p ? -z[t - 1 - c] : (t - 1 - (c - p) >= 0 ? -e[t - 1 - (c - p)] : Rational.Zero);
-                    for (int j = 1; j <= q; j++) if (t - j >= 0) v -= theta[j - 1] * jac[t - j, c];
+                    for (int j = 1; j <= q; j++)
+                    {
+                        if (t - j >= 0)
+                        {
+                            v -= theta[j - 1] * jac[t - j, c];
+                        }
+                    }
+
                     jac[t, c] = RationalMath.Round(v, digits);
                 }
+            }
+
             var m = new Rational[k, k];
             var g = new Rational[k];
             for (int i = 0; i < k; i++)
@@ -253,16 +353,27 @@ public static partial class TimeSeriesAnalysis
                 for (int j = 0; j < k; j++)
                 {
                     var sum = Rational.Zero;
-                    for (int t = p; t < n; t++) sum += jac[t, i] * jac[t, j];
+                    for (int t = p; t < n; t++)
+                    {
+                        sum += jac[t, i] * jac[t, j];
+                    }
+
                     m[i, j] = sum;
                 }
-                for (int t = p; t < n; t++) g[i] -= jac[t, i] * e[t];
+                for (int t = p; t < n; t++)
+                {
+                    g[i] -= jac[t, i] * e[t];
+                }
             }
 
             while (true)
             {
                 var damped = (Rational[,])m.Clone();
-                for (int i = 0; i < k; i++) damped[i, i] = m[i, i] * (Rational.One + lambda);
+                for (int i = 0; i < k; i++)
+                {
+                    damped[i, i] = m[i, i] * (Rational.One + lambda);
+                }
+
                 var delta = SolveLinearSystem(damped, g).Select(v => RationalMath.Round(v, digits)).ToArray();
                 var newPhi = phi.Select((v, i) => v + delta[i]).ToArray();
                 var newTheta = theta.Select((v, j) => v + delta[p + j]).ToArray();
@@ -273,13 +384,27 @@ public static partial class TimeSeriesAnalysis
                     (phi, theta, s, e) = (newPhi, newTheta, newS, newE);
                     lambda = lambda / 10;
                     if (Steps.IsRecording)
+                    {
                         Steps.AddFormula($"Iteration {iteration}", $@"S = {StatSteps.Decimal(s, 10)},\quad \max|\delta| = {StatSteps.Decimal(delta.Max(Rational.Abs), 3)}", "Levenberg-Marquardt step", approximate: true);
-                    if (small) return (phi, theta, true);
+                    }
+
+                    if (small)
+                    {
+                        return (phi, theta, true);
+                    }
+
                     break;
                 }
-                if (small) return (phi, theta, true);              // no descent at the resolution of the tolerance
+                if (small)
+                {
+                    return (phi, theta, true);              // no descent at the resolution of the tolerance
+                }
+
                 lambda *= 10;
-                if (lambda > new Rational(1_000_000_000_000)) return (phi, theta, true);
+                if (lambda > new Rational(1_000_000_000_000))
+                {
+                    return (phi, theta, true);
+                }
             }
         }
         return (phi, theta, false);

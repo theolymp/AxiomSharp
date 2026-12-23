@@ -23,15 +23,25 @@ public static class DifferentialSolver
         {
             var letters = f.SelectMany(e => e.GetSymbols()).Distinct().Where(s => v.All(u => u.Symbol != s)).ToList();
             if (letters.GroupBy(s => s.ToString()).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            {
                 throw new ArgumentException($"The equation contains {twice.Count()} different letters with the name {twice.Key}; rename one of them.");
+            }
+
             var taken = letters.Select(s => s.ToString()).ToHashSet(StringComparer.Ordinal);
-            if (!v.Any(u => taken.Contains(u.Name))) return (f, v);
-            if (round > 0) throw new ArgumentException("The equation contains letters with the names of its variables.");
+            if (!v.Any(u => taken.Contains(u.Name)))
+            {
+                return (f, v);
+            }
+
+            if (round > 0)
+            {
+                throw new ArgumentException("The equation contains letters with the names of its variables.");
+            }
+
             v = [.. names.Select(n =>
             {
                 string name = n;
-                for (int k = 2; taken.Contains(name); k++) name = $"{n}_({k})";
-                return Expression.Variable(name);
+                for (int k = 2; taken.Contains(name); k++) { name = $"{n}_({k})"; } return Expression.Variable(name);
             })];
             f = build(v);
         }
@@ -135,9 +145,16 @@ public sealed record DifferentialSolution
     /// <exception cref="InvalidOperationException">No solution of the family has these values.</exception>
     public DifferentialSolution At(Expression x0, params Expression[] values)
     {
-        if (values.Length != Order) throw new ArgumentException($"An equation of order {Order} needs {Order} initial value(s).", nameof(values));
+        if (values.Length != Order)
+        {
+            throw new ArgumentException($"An equation of order {Order} needs {Order} initial value(s).", nameof(values));
+        }
+
         if (Status == SolutionStatus.Unknown)
+        {
             return this with { Start = (x0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = "Dormand-Prince method" };
+        }
+
         return Fix(values.Select((v, k) => (x0, k, v)).ToList());
     }
 
@@ -155,14 +172,21 @@ public sealed record DifferentialSolution
     public DifferentialSolution For(params Binding[] parameters)
     {
         if (parameters.FirstOrDefault(b => b.Name == X.Name || OdeSolver.IsConstantName(b.Name) || Y.Any(d => d.Name == b.Name)) is { Name: not null } wrong)
+        {
             throw new ArgumentException($"{wrong.Name} is not a parameter of the equation.", nameof(parameters));
+        }
+
         Expression Put(Expression e) => parameters.Aggregate(e, (f, b) => f.Substitute(b.Name, Expression.Constant(b.Value)));
         var matching = new List<DifferentialSolution>();
         foreach (var c in Cases.Length > 0 ? Cases : [this])
         {
             var open = c.Requirements.Select(r => r with { Condition = parameters.Aggregate(r.Condition, (q, b) => q.Substitute(b.Name, Expression.Constant(b.Value))).Simplify() })
                 .Where(r => r.Condition is not Condition.Constant { Value: true }).ToImmutableArray();
-            if (open.Any(r => r.Condition is Condition.Constant)) continue;
+            if (open.Any(r => r.Condition is Condition.Constant))
+            {
+                continue;
+            }
+
             matching.Add(c with
             {
                 Equation = Put(c.Equation),
@@ -186,29 +210,63 @@ public sealed record DifferentialSolution
         {
             var fixedCases = new List<DifferentialSolution>();
             foreach (var c in Cases)
+            {
                 try { fixedCases.Add(c.Fix(conditions)); }
                 catch (InvalidOperationException) { }
+            }
+
             return fixedCases.Count == 0 ? throw new InvalidOperationException("No solution of the family satisfies the conditions.")
                 : this with { Cases = [.. fixedCases] };
         }
         var captured = Core.Expressions.Steps.Capture(() =>
         {
-            foreach (var s in Steps) Core.Expressions.Steps.Add(s);
+            foreach (var s in Steps)
+            {
+                Core.Expressions.Steps.Add(s);
+            }
+
             var found = new List<Expression>();
             foreach (var f in Solutions)
-                if ((HasParameters(f, conditions) ? Cramer(f, conditions) ?? Particular(f, conditions) : Particular(f, conditions) ?? Cramer(f, conditions)) is { } p && !found.Contains(p)) found.Add(p);
+            {
+                if ((HasParameters(f, conditions) ? Cramer(f, conditions) ?? Particular(f, conditions) : Particular(f, conditions) ?? Cramer(f, conditions)) is { } p && !found.Contains(p))
+                {
+                    found.Add(p);
+                }
+            }
+
             foreach (var c in ConstantSolutions)
-                if (found.Count == 0 && conditions.All(q => SymbolicIdentity.IsZero((q.K == 0 ? c : Expression.Constant(Rational.Zero)) - q.Value))) found.Add(c);
+            {
+                if (found.Count == 0 && conditions.All(q => SymbolicIdentity.IsZero((q.K == 0 ? c : Expression.Constant(Rational.Zero)) - q.Value)))
+                {
+                    found.Add(c);
+                }
+            }
+
             Expression? g = null;
             if (found.Count == 0 && Implicit is { } form && conditions is [var only] && Constants is [var constant])
             {
                 // G(x, y) - C = 0 at the point gives C
                 var at = form.Substitute(X.Name, only.X).Substitute(Y[0].Name, only.Value);
-                if (new EquationSolver().Solve(at, constant).Solutions is [var value]) g = form.Substitute(constant.Name, value).Tidy();
+                if (new EquationSolver().Solve(at, constant).Solutions is [var value])
+                {
+                    g = form.Substitute(constant.Name, value).Tidy();
+                }
             }
-            if (found.Count == 0 && g is null) throw new InvalidOperationException("No solution of the family satisfies the conditions.");
-            for (int i = 0; i < found.Count; i++) found[i] = Hyperbolic(found[i], conditions);
-            foreach (var p in found) Core.Expressions.Steps.Add("Solution with the given values", p, "constants of integration");
+            if (found.Count == 0 && g is null)
+            {
+                throw new InvalidOperationException("No solution of the family satisfies the conditions.");
+            }
+
+            for (int i = 0; i < found.Count; i++)
+            {
+                found[i] = Hyperbolic(found[i], conditions);
+            }
+
+            foreach (var p in found)
+            {
+                Core.Expressions.Steps.Add("Solution with the given values", p, "constants of integration");
+            }
+
             return this with { Solutions = [.. found], Implicit = g, ConstantSolutions = [] };
         });
         return captured.Value with { Steps = captured.Steps };
@@ -223,7 +281,11 @@ public sealed record DifferentialSolution
         bool ok = true;
         void Walk(Expression e, Expression c)
         {
-            if (!ok) return;
+            if (!ok)
+            {
+                return;
+            }
+
             switch (e)
             {
                 case AddExpression a when a.GetType() == typeof(AddExpression): Walk(a.Left, c); Walk(a.Right, c); return;
@@ -239,29 +301,56 @@ public sealed record DifferentialSolution
             }
         }
         Walk(f, Expression.Constant(Rational.One));
-        if (!ok || terms.Count != 2 || terms[0].K != -terms[1].K) return f;
+        if (!ok || terms.Count != 2 || terms[0].K != -terms[1].K)
+        {
+            return f;
+        }
+
         var (a, k1) = terms[0].K.IsPositive ? terms[0] : terms[1];
         var b = terms[0].K.IsPositive ? terms[1].Coefficient : terms[0].Coefficient;
         Func<Expression, Expression> shape;
-        if (SymbolicIdentity.IsZero(a + b)) shape = Expression.Sinh;
-        else if (SymbolicIdentity.IsZero(a - b)) shape = Expression.Cosh;
-        else return f;
+        if (SymbolicIdentity.IsZero(a + b))
+        {
+            shape = Expression.Sinh;
+        }
+        else if (SymbolicIdentity.IsZero(a - b))
+        {
+            shape = Expression.Cosh;
+        }
+        else
+        {
+            return f;
+        }
+
         var kx = (Expression.Constant(k1) * X).Tidy();
         var coefficient = (2 * a).Tidy();
         Expression? result = coefficient is ConstantExpression ? (coefficient * shape(kx)).Tidy() : null;
         if (result is null)
+        {
             foreach (var point in conditions.Select(q => q.X).Distinct())
+            {
                 foreach (var h in result is null ? new Func<Expression, Expression>[] { Expression.Sinh, Expression.Cosh } : [])
                 {
                     var at = h((Expression.Constant(k1) * point).Tidy());
                     Rational value;
                     try { value = (coefficient * at).Evaluate(30); } catch (Exception e) when (e is ArithmeticException or InvalidOperationException or ArgumentException) { continue; }
-                    if (value.ToDouble() is var v && (double.IsNaN(v) || v == 0)) continue;
+                    if (value.ToDouble() is var v && (double.IsNaN(v) || v == 0))
+                    {
+                        continue;
+                    }
+
                     var r = Rational.FromDouble(Math.Round(v * 1e6) / 1e6);
-                    if (!SymbolicIdentity.IsZero(coefficient * at - Expression.Constant(r))) continue;
+                    if (!SymbolicIdentity.IsZero(coefficient * at - Expression.Constant(r)))
+                    {
+                        continue;
+                    }
+
                     result = (r.IsOne ? shape(kx) : Expression.Constant(r) * shape(kx)) / at;
                     break;
                 }
+            }
+        }
+
         return result is not null && SymbolicIdentity.IsZero(result - f) ? result : f;
     }
 
@@ -273,7 +362,11 @@ public sealed record DifferentialSolution
     private Expression? Cramer(Expression f, List<(Expression X, int K, Expression Value)> conditions)
     {
         var names = f.GetVariables().Where(OdeSolver.IsConstantName).Order(StringComparer.Ordinal).ToArray();
-        if (Status != SolutionStatus.Complete || names.Length is 0 or > 4 || conditions.Count != names.Length) return null;
+        if (Status != SolutionStatus.Complete || names.Length is 0 or > 4 || conditions.Count != names.Length)
+        {
+            return null;
+        }
+
         Expression zero = Expression.Constant(Rational.Zero);
         var f0 = names.Aggregate(f, (e, n) => e.Substitute(n, zero)).Tidy();
         try
@@ -298,7 +391,10 @@ public sealed record DifferentialSolution
                         offset = Expression.Variable($"ode_h{i}");
                     }
                     right[i] = (conditions[i].Value - offset).Tidy();
-                    for (int j = 0; j < n; j++) a[i, j] = At(basis[j], i);
+                    for (int j = 0; j < n; j++)
+                    {
+                        a[i, j] = At(basis[j], i);
+                    }
                 }
                 // column j replaced by the right-hand sides, or the matrix itself for j = -1
                 Expression Determinant(int j, int row, int[] columns) => row == n ? Expression.Constant(Rational.One)
@@ -306,7 +402,11 @@ public sealed record DifferentialSolution
                         .Aggregate(zero, (s, q) => q.Sign == 0 ? s + q.Entry * Determinant(j, row + 1, q.Others) : s - q.Entry * Determinant(j, row + 1, q.Others));
                 int[] columns = [.. Enumerable.Range(0, n)];
                 var det = Determinant(-1, 0, columns).Tidy();
-                if (SymbolicIdentity.IsZero(det)) return null;
+                if (SymbolicIdentity.IsZero(det))
+                {
+                    return null;
+                }
+
                 Expression[] c = [.. columns.Select(j => Determinant(j, 0, columns) / det)];
                 var homogeneous = basis.Select((b, j) => Short(c[j]) * b).Aggregate((p, q) => p + q).Tidy();
                 return f0.IsZero ? homogeneous : held.Aggregate(homogeneous, (e, t) => e.Substitute(t.Name, t.Value)) + f0;
@@ -322,17 +422,39 @@ public sealed record DifferentialSolution
         try
         {
             foreach (var (x, k, value) in conditions)
+            {
                 equations.Add((OdeSolver.Derivative(f, X, k).Substitute(X.Name, x) - value).Tidy());
-            if (constants.Count == 0) return equations.All(SymbolicIdentity.IsZero) ? f : null;
+            }
+
+            if (constants.Count == 0)
+            {
+                return equations.All(SymbolicIdentity.IsZero) ? f : null;
+            }
+
             var problem = new Problem().Find(VariableList.Of([.. constants.Where(c => equations.Any(e => e.DependsOn(c.Name)))]));
-            foreach (var e in equations) problem.Equation(e);
+            foreach (var e in equations)
+            {
+                problem.Equation(e);
+            }
+
             ProblemSolution solution;
-            using (Core.Expressions.Steps.Suppress()) solution = problem.Solve();
+            using (Core.Expressions.Steps.Suppress())
+            {
+                solution = problem.Solve();
+            }
+
             foreach (var point in solution.Points)
             {
-                if (!point.IsExact) continue;
+                if (!point.IsExact)
+                {
+                    continue;
+                }
+
                 var p = point.Substitute(f).Tidy();
-                if (conditions.All(c => SymbolicIdentity.IsZero(OdeSolver.Derivative(p, X, c.K).Substitute(X.Name, c.X) - c.Value))) return p;
+                if (conditions.All(c => SymbolicIdentity.IsZero(OdeSolver.Derivative(p, X, c.K).Substitute(X.Name, c.X) - c.Value)))
+                {
+                    return p;
+                }
             }
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { }
@@ -349,9 +471,20 @@ public sealed record DifferentialSolution
         var known = Y.Select(v => v.Name).Append(X.Name).ToHashSet();
         if ((Start is null ? Cases.Length > 0 ? Cases[0].Equation : Solutions.Length == 1 ? Solutions[0] : X : Equation).GetVariables()
             .FirstOrDefault(v => !known.Contains(v) && !OdeSolver.IsConstantName(v)) is { } free)
+        {
             throw new InvalidOperationException($"The parameter {free} is free: give it a value with For(...).");
-        if (Start is { } start) return OdeSolver.Integrate(Equation, X, Y, start.X0, start.Values, x);
-        if (Constants.Length > 0) throw new InvalidOperationException("Integration constants are free: give initial values with At(...).");
+        }
+
+        if (Start is { } start)
+        {
+            return OdeSolver.Integrate(Equation, X, Y, start.X0, start.Values, x);
+        }
+
+        if (Constants.Length > 0)
+        {
+            throw new InvalidOperationException("Integration constants are free: give initial values with At(...).");
+        }
+
         return Function.Evaluate(X.Is(x)).ToDouble();
     }
 
@@ -377,7 +510,13 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     internal static Expression Derivative(Expression f, VariableExpression x, int order)
     {
         using (Steps.Suppress())
-            for (int k = 0; k < order; k++) f = f.Differentiate(x.Name).Tidy();
+        {
+            for (int k = 0; k < order; k++)
+            {
+                f = f.Differentiate(x.Name).Tidy();
+            }
+        }
+
         return f;
     }
 
@@ -385,9 +524,14 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     {
         var empty = new DifferentialSolution { Equation = f, X = x, Y = [.. y] };
         if (y.All(d => !f.DependsOn(d.Name)) || !f.DependsOn(y[_order].Name))
+        {
             throw new ArgumentException($"The equation does not contain the derivative of order {_order}.");
+        }
+
         if (f.GetVariables().FirstOrDefault(IsConstantName) is { } clash)
+        {
             throw new ArgumentException($"The name {clash} is reserved for the constants of integration.");
+        }
 
         foreach (var method in _order switch
         {
@@ -395,7 +539,13 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             2 => [Linear, MissingFunction],
             _ => new Func<DifferentialSolution?>[] { Linear },
         })
-            if (Attempt(method) is { } found) return found with { Equation = f, X = x, Y = [.. y] };
+        {
+            if (Attempt(method) is { } found)
+            {
+                return found with { Equation = f, X = x, Y = [.. y] };
+            }
+        }
+
         Steps.Add("No closed form was found; with initial values the solution can be computed numerically", rule: "numerical");
         return empty;
     }
@@ -408,8 +558,16 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         try { result = method(); }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { return null; }
         recording.Dispose();
-        if (result is null) return null;
-        foreach (var s in recording.Steps) Steps.Add(s);
+        if (result is null)
+        {
+            return null;
+        }
+
+        foreach (var s in recording.Steps)
+        {
+            Steps.Add(s);
+        }
+
         return result;
     }
 
@@ -422,17 +580,33 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     {
         using (Steps.Suppress())
         {
-            if (SymbolicIdentity.IsZero(e)) return true;
-            foreach (var v in e.GetVariables()) e = e.Substitute(v, Expression.Variable(v) * Expression.Variable(v));
+            if (SymbolicIdentity.IsZero(e))
+            {
+                return true;
+            }
+
+            foreach (var v in e.GetVariables())
+            {
+                e = e.Substitute(v, Expression.Variable(v) * Expression.Variable(v));
+            }
+
             return SymbolicIdentity.IsZero(e);
         }
     }
 
     private bool Satisfies(Expression solution)
     {
-        if (HasIntegral(solution) || solution.DependsOn(_y)) return false;
+        if (HasIntegral(solution) || solution.DependsOn(_y))
+        {
+            return false;
+        }
+
         var e = f;
-        for (int k = _order; k >= 0; k--) e = e.Substitute(y[k].Name, Derivative(solution, x, k));
+        for (int k = _order; k >= 0; k--)
+        {
+            e = e.Substitute(y[k].Name, Derivative(solution, x, k));
+        }
+
         return Vanishes(e);
     }
 
@@ -449,15 +623,26 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             for (int k = 0; k <= _order; k++)
             {
                 a[k] = f.Differentiate(y[k].Name).Tidy();
-                if (y.Any(d => a[k].DependsOn(d.Name))) return null;
+                if (y.Any(d => a[k].DependsOn(d.Name)))
+                {
+                    return null;
+                }
+
                 rest = rest.Substitute(y[k].Name, Zero);
             }
             rest = (-rest).Tidy();
         }
         bool constant = !a.Any(c => c.DependsOn(_x));
-        if (constant && a.Any(c => c.GetVariables().Count > 0 || _order > 1 && c is not ConstantExpression)) return Parametric(a, rest, false);
+        if (constant && a.Any(c => c.GetVariables().Count > 0 || _order > 1 && c is not ConstantExpression))
+        {
+            return Parametric(a, rest, false);
+        }
+
         if (_order == 2 && !constant && EulerCoefficients(a) is { } e && e.Any(c => c is not ConstantExpression))
+        {
             return Parametric([e[0], (e[1] - One).Tidy(), One], OrdinaryDifferentialEquations.Normal(rest * Expression.Pow(x, 2) / a[2]), true, a[2], rest);
+        }
+
         return Attempt(() => Classic(a, rest)) ?? (constant ? Parametric(a, rest, false) : null);
     }
 
@@ -465,7 +650,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     {
         Expression? Variation(Expression homogeneous) => _order == 2 ? Forced(homogeneous, leading ?? a[2], rest ?? right, null) : null;
         var template = new DifferentialSolution { Equation = f, X = x, Y = [.. y], Method = euler ? "Cauchy-Euler equation" : "Linear equation with constant coefficients" };
-        if (ParametricLinearOde.Solve(a, right, x, template, euler, Variation) is not { } cases) return null;
+        if (ParametricLinearOde.Solve(a, right, x, template, euler, Variation) is not { } cases)
+        {
+            return null;
+        }
+
         return cases is [var only] ? only : template with { Cases = [.. cases], Status = cases[0].Status };
     }
 
@@ -489,18 +678,34 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         {
             var coefficients = a.Select(c => ((ConstantExpression)c).Value).ToArray();
             var homogeneous = LinearODESolver.BuildHomogeneousSolution(new(coefficients), _x);
-            if (Forced(homogeneous, a[_order], rest, coefficients) is not { } particular) return null;
+            if (Forced(homogeneous, a[_order], rest, coefficients) is not { } particular)
+            {
+                return null;
+            }
+
             general = (homogeneous + particular).Tidy();
             method = "Linear equation with constant coefficients";
         }
         else if (_order == 2 && CauchyEuler(a) is { } homogeneous)
         {
-            if (Forced(homogeneous, a[2], rest, null) is not { } particular) return null;
+            if (Forced(homogeneous, a[2], rest, null) is not { } particular)
+            {
+                return null;
+            }
+
             general = (homogeneous + particular).Tidy();
             method = "Cauchy-Euler equation";
         }
-        else return null;
-        if (general is null || !Satisfies(general)) return null;
+        else
+        {
+            return null;
+        }
+
+        if (general is null || !Satisfies(general))
+        {
+            return null;
+        }
+
         Steps.Add("General solution, checked by substitution", general, "linear equation");
         return new DifferentialSolution { Equation = f, Solutions = [general], Method = method, Status = SolutionStatus.Complete };
     }
@@ -508,7 +713,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     // a particular solution: undetermined coefficients term by term, otherwise variation of the constants
     private Expression? Forced(Expression homogeneous, Expression leading, Expression right, Rational[]? coefficients)
     {
-        if (right.IsZero) return Zero;
+        if (right.IsZero)
+        {
+            return Zero;
+        }
+
         if (coefficients is not null)
         {
             Expression sum = Zero;
@@ -519,8 +728,15 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
                 {
                     part = LinearODESolver.FindParticularSolution(new(coefficients, term), _x);
                     Expression check = -term;
-                    for (int k = 0; k < coefficients.Length; k++) check += Expression.Constant(coefficients[k]) * Derivative(part, x, k);
-                    if (!Vanishes(check)) part = null;
+                    for (int k = 0; k < coefficients.Length; k++)
+                    {
+                        check += Expression.Constant(coefficients[k]) * Derivative(part, x, k);
+                    }
+
+                    if (!Vanishes(check))
+                    {
+                        part = null;
+                    }
                 }
                 catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { part = null; }
                 if (part is null) { sum = null!; break; }
@@ -532,13 +748,25 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
                 return sum.Tidy();
             }
         }
-        if (_order != 2) return null;
+        if (_order != 2)
+        {
+            return null;
+        }
+
         Expression Fundamental(int one) => homogeneous.Substitute("C1", one == 1 ? One : Zero).Substitute("C2", one == 2 ? One : Zero).Tidy();
         var (y1, y2) = (Fundamental(1), Fundamental(2));
         var wronskian = (y1 * Derivative(y2, x, 1) - Derivative(y1, x, 1) * y2).Tidy();
-        if (wronskian.GetVariables().Any(v => v != _x)) wronskian = OrdinaryDifferentialEquations.Normal(wronskian);    // w cos^2 + w sin^2 = w
+        if (wronskian.GetVariables().Any(v => v != _x))
+        {
+            wronskian = OrdinaryDifferentialEquations.Normal(wronskian);    // w cos^2 + w sin^2 = w
+        }
+
         var g = (right / (leading * wronskian)).Tidy();
-        if (Antiderivatives.TryIntegrate((y2 * g).Tidy(), _x) is not { } i1 || Antiderivatives.TryIntegrate((y1 * g).Tidy(), _x) is not { } i2) return null;
+        if (Antiderivatives.TryIntegrate((y2 * g).Tidy(), _x) is not { } i1 || Antiderivatives.TryIntegrate((y1 * g).Tidy(), _x) is not { } i2)
+        {
+            return null;
+        }
+
         var result = (y2 * i2 - y1 * i1).Tidy();
         Steps.Add("Wronski determinant", wronskian, "variation of the constants");
         Steps.Add("Particular solution", result, "variation of the constants");
@@ -558,7 +786,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         bool ok = true;
         void Walk(Expression e, bool inverse)
         {
-            if (!ok) return;
+            if (!ok)
+            {
+                return;
+            }
+
             switch (e)
             {
                 case MultiplyExpression m: Walk(m.Left, inverse); Walk(m.Right, inverse); return;
@@ -566,9 +798,18 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             }
             var part = inverse ? Expression.Constant(Rational.One) / e : e;
             bool dx = e.DependsOn(x), dy = e.DependsOn(y);
-            if (dx && dy) ok = false;
-            else if (dy) hy.Add(part);
-            else gx.Add(part);
+            if (dx && dy)
+            {
+                ok = false;
+            }
+            else if (dy)
+            {
+                hy.Add(part);
+            }
+            else
+            {
+                gx.Add(part);
+            }
         }
         Walk(f, false);
         if (ok)
@@ -584,10 +825,18 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             Rational f00;
             try { f00 = f.Evaluate(EvaluationContext.Of((x, x0), (y, y0))); }
             catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException) { continue; }
-            if (f00.IsZero) continue;
+            if (f00.IsZero)
+            {
+                continue;
+            }
+
             var fx = f.Substitute(y, Expression.Constant(y0)).Tidy();
             var fy = f.Substitute(x, Expression.Constant(x0)).Tidy();
-            if (!SymbolicIdentity.IsZero(f * Expression.Constant(f00) - fx * fy)) return false;
+            if (!SymbolicIdentity.IsZero(f * Expression.Constant(f00) - fx * fy))
+            {
+                return false;
+            }
+
             g = fx;
             h = (fy / Expression.Constant(f00)).Tidy();
             return true;
@@ -609,7 +858,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         var ratio = (a[2] / Expression.Pow(x, 2)).Tidy();
         for (int i = 0; i < 3; i++)
         {
-            if ((a[i] / (ratio * (i == 0 ? One : Expression.Pow(x, i)))).Tidy() is not ConstantExpression c) return null;
+            if ((a[i] / (ratio * (i == 0 ? One : Expression.Pow(x, i)))).Tidy() is not ConstantExpression c)
+            {
+                return null;
+            }
+
             k[i] = c.Value;
         }
         var (p, q) = (k[1] - 1, k[0]);                                  // m^2 + p m + q = 0, k[2] = 1
@@ -620,7 +873,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         var root = Expression.Sqrt(Expression.Constant(Rational.Abs(d))).Tidy();
         Expression Power(Expression m) => m.Tidy() is var t && t.IsZero ? One : Expression.Pow(x, t);
         var h = Expression.Constant(half);
-        if (d.IsZero) return ((c1 + c2 * Expression.Ln(x)) * Power(h)).Tidy();
+        if (d.IsZero)
+        {
+            return ((c1 + c2 * Expression.Ln(x)) * Power(h)).Tidy();
+        }
+
         return d.IsNegative
             ? (Power(h) * (c1 * Expression.Cos(root * Expression.Ln(x)) + c2 * Expression.Sin(root * Expression.Ln(x)))).Tidy()
             : (c1 * Power(h + root) + c2 * Power(h - root)).Tidy();
@@ -641,7 +898,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     // y' + p y = q y^n
     private DifferentialSolution? Bernoulli()
     {
-        if (Slope() is not { } s) return null;
+        if (Slope() is not { } s)
+        {
+            return null;
+        }
+
         Expression p, q;
         Rational n;
         using (Steps.Suppress())
@@ -649,19 +910,38 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             // y (f/y)_y = (n-1) q y^(n-1) =: g, hence y g_y = (n-1) g
             var g = (y[0] * (s / y[0]).Differentiate(_y)).Tidy();
             var at = EvaluationContext.Of((_x, new Rational(3, 2)), (_y, new Rational(5, 4)));
-            foreach (var v in s.GetVariables().Where(v => v != _x && v != _y)) at = at.With(v, new Rational(7, 5));
+            foreach (var v in s.GetVariables().Where(v => v != _x && v != _y))
+            {
+                at = at.With(v, new Rational(7, 5));
+            }
+
             var exponent = (y[0] * g.Differentiate(_y)).Evaluate(at) / g.Evaluate(at);
             n = Rational.FromDouble(exponent.ToDouble(), 1e-9) + 1;
-            if (n.Denominator > 12 || n == Rational.One || n.IsZero || !Vanishes(y[0] * g.Differentiate(_y) - Expression.Constant(n - 1) * g)) return null;
+            if (n.Denominator > 12 || n == Rational.One || n.IsZero || !Vanishes(y[0] * g.Differentiate(_y) - Expression.Constant(n - 1) * g))
+            {
+                return null;
+            }
+
             q = With(g / Expression.Constant(n - 1), One).Tidy();
             p = (q - With(s, One)).Tidy();
         }
-        if (p.DependsOn(_y) || q.DependsOn(_y)) return null;
+        if (p.DependsOn(_y) || q.DependsOn(_y))
+        {
+            return null;
+        }
+
         var solution = OrdinaryDifferentialEquations.SolveBernoulli(p, q, n, _x).AnalyticalSolution;
-        if (solution is null) return null;
+        if (solution is null)
+        {
+            return null;
+        }
         // an even root has two signs
         var all = new[] { solution, (-solution).Tidy() }.Where(Satisfies).ToImmutableArray();
-        if (all.IsEmpty) return null;
+        if (all.IsEmpty)
+        {
+            return null;
+        }
+
         return new DifferentialSolution
         {
             Equation = f,
@@ -674,13 +954,26 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
 
     private DifferentialSolution? Separable()
     {
-        if (Slope() is not { } s || !IsSeparable(s, _x, y[0].Name, out var g, out var h) || g is null || h is null) return null;
+        if (Slope() is not { } s || !IsSeparable(s, _x, y[0].Name, out var g, out var h) || g is null || h is null)
+        {
+            return null;
+        }
+
         Steps.AddFormula("Separate the variables", $@"\int \frac{{dy}}{{{h.ToLatex()}}} = \int {g.ToLatex()}\,dx + C", "separation of variables");
-        if (Antiderivatives.TryIntegrate((One / h).Tidy(), _y) is not { } left || Antiderivatives.TryIntegrate(g, _x) is not { } right) return null;
+        if (Antiderivatives.TryIntegrate((One / h).Tidy(), _y) is not { } left || Antiderivatives.TryIntegrate(g, _x) is not { } right)
+        {
+            return null;
+        }
+
         var constant = new List<Expression>();
         if (h.DependsOn(_y))
+        {
             using (Steps.Suppress())
+            {
                 constant.AddRange(new EquationSolver().Solve(h, _y).Solutions.Where(c => !c.DependsOn(_x) && c.GetVariables().IsEmpty && Satisfies(c)));
+            }
+        }
+
         return FromImplicit(left - right, s, "Separation of variables") is { } r ? r with { ConstantSolutions = [.. constant] } : null;
     }
 
@@ -692,27 +985,50 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             n = f.Differentiate(y[1].Name).Tidy();
             m = f.Substitute(y[1].Name, Zero).Tidy();
         }
-        if (n.DependsOn(y[1].Name) || !OrdinaryDifferentialEquations.IsExact(m, n, _x, _y) || Slope() is not { } s) return null;
-        if (Antiderivatives.TryIntegrate(m, _x) is not { } potential) return null;
+        if (n.DependsOn(y[1].Name) || !OrdinaryDifferentialEquations.IsExact(m, n, _x, _y) || Slope() is not { } s)
+        {
+            return null;
+        }
+
+        if (Antiderivatives.TryIntegrate(m, _x) is not { } potential)
+        {
+            return null;
+        }
+
         var rest = OrdinaryDifferentialEquations.Normal(n - potential.Differentiate(_y));
-        if (rest.DependsOn(_x) || (rest.IsZero ? Zero : Antiderivatives.TryIntegrate(rest, _y)) is not { } g) return null;
+        if (rest.DependsOn(_x) || (rest.IsZero ? Zero : Antiderivatives.TryIntegrate(rest, _y)) is not { } g)
+        {
+            return null;
+        }
+
         return FromImplicit(potential + g, s, "Exact equation");
     }
 
     // y' = g(y/x): u = y/x gives x u' = g(u) - u
     private DifferentialSolution? Homogeneous()
     {
-        if (Slope() is not { } s) return null;
+        if (Slope() is not { } s)
+        {
+            return null;
+        }
+
         var u = Expression.Variable("u");
         Expression g;
         using (Steps.Suppress())
         {
             var scaled = With(s, u * x).Tidy();
             g = scaled.Substitute(_x, One).Tidy();
-            if (!Vanishes(scaled - g)) return null;
+            if (!Vanishes(scaled - g))
+            {
+                return null;
+            }
         }
         Steps.AddFormula("Substitution u = y/x", $"x u' = {(g - u).Tidy().ToLatex()}", "homogeneous equation");
-        if (Antiderivatives.TryIntegrate((One / (g - u)).Tidy(), "u") is not { } left) return null;
+        if (Antiderivatives.TryIntegrate((One / (g - u)).Tidy(), "u") is not { } left)
+        {
+            return null;
+        }
+
         return FromImplicit(left.Substitute("u", y[0] / x) - Expression.Ln(x), s, "Homogeneous equation, substitution u = y/x");
     }
 
@@ -720,16 +1036,27 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     private DifferentialSolution? FromImplicit(Expression g, Expression slope, string method)
     {
         g = g.Tidy();
-        if (HasIntegral(g) || !Vanishes(g.Differentiate(_x) + g.Differentiate(_y) * slope)) return null;
+        if (HasIntegral(g) || !Vanishes(g.Differentiate(_x) + g.Differentiate(_y) * slope))
+        {
+            return null;
+        }
+
         var form = (g - Expression.Symbol("C")).Tidy();
         Steps.Add("Implicit solution, checked by differentiation", form, "integration");
         ImmutableArray<Expression> branches = [];
         try
         {
-            using (Steps.Suppress()) branches = [.. new EquationSolver().Solve(form, _y).Solutions.Select(b => b.Tidy()).Where(Satisfies).Distinct()];
+            using (Steps.Suppress())
+            {
+                branches = [.. new EquationSolver().Solve(form, _y).Solutions.Select(b => b.Tidy()).Where(Satisfies).Distinct()];
+            }
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { }
-        foreach (var b in branches) Steps.Add("Solve for y", b, "checked by substitution");
+        foreach (var b in branches)
+        {
+            Steps.Add("Solve for y", b, "checked by substitution");
+        }
+
         return new DifferentialSolution { Equation = f, Solutions = branches, Implicit = form, Method = method, Status = SolutionStatus.Partial };
     }
 
@@ -738,16 +1065,30 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     // y does not occur: z = y' satisfies an equation of first order
     private DifferentialSolution? MissingFunction()
     {
-        if (f.DependsOn(_y)) return null;
+        if (f.DependsOn(_y))
+        {
+            return null;
+        }
+
         var (z, dz) = (Expression.Variable("y"), Expression.Variable("dy"));
         var reduced = f.Substitute(y[1].Name, z).Substitute(y[2].Name, dz);
         Steps.Add("y does not occur: z = y' satisfies an equation of first order", rule: "reduction of the order");
         var first = new OdeSolver(reduced, x, [z, dz]).Solve();
         var all = new List<Expression>();
         foreach (var s in first.Solutions)
+        {
             if (Antiderivatives.TryIntegrate(s.Substitute("C", Expression.Symbol("C1")), _x) is { } integral
-                && (integral + Expression.Symbol("C2")).Tidy() is var candidate && Satisfies(candidate)) all.Add(candidate);
-        if (all.Count == 0) return null;
+                && (integral + Expression.Symbol("C2")).Tidy() is var candidate && Satisfies(candidate))
+            {
+                all.Add(candidate);
+            }
+        }
+
+        if (all.Count == 0)
+        {
+            return null;
+        }
+
         return new DifferentialSolution { Equation = f, Solutions = [.. all], Method = "Reduction of the order", Status = SolutionStatus.Partial };
     }
 
@@ -761,7 +1102,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         using (Steps.Suppress())
         {
             var a = f.Differentiate(highest).Tidy();
-            if (a.DependsOn(highest)) throw new InvalidOperationException("The equation is not linear in the highest derivative.");
+            if (a.DependsOn(highest))
+            {
+                throw new InvalidOperationException("The equation is not linear in the highest derivative.");
+            }
+
             var right = (-f.Substitute(highest, Expression.Constant(Rational.Zero)) / a).Tidy();
             slope = right.Compile(EvaluationContext.Empty.WithDigits(18), [x.Name, .. y.Take(n).Select(v => v.Name)]);
         }
@@ -769,7 +1114,11 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         {
             var arguments = new Rational[n + 1];
             arguments[0] = Rational.FromDouble(t);
-            for (int i = 0; i < n; i++) arguments[i + 1] = Rational.FromDouble(v[i]);
+            for (int i = 0; i < n; i++)
+            {
+                arguments[i + 1] = Rational.FromDouble(v[i]);
+            }
+
             return [.. v.Skip(1), slope.Invoke(arguments).ToDouble()];
         }
         return DormandPrince(Slope, x0.ToDouble(), [.. start.Select(v => v.ToDouble())], end.ToDouble())[0];
@@ -791,8 +1140,16 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         double h = (to - at) / 20;
         for (int steps = 0; at != to; steps++)
         {
-            if (steps > 20000 || Math.Abs(h) < 1e-13 * (1 + Math.Abs(at))) throw new InvalidOperationException($"The numerical solution cannot be continued beyond {at:G6} (singularity or stiff equation).");
-            if ((to - at) * Math.Sign(h) < Math.Abs(h)) h = to - at;
+            if (steps > 20000 || Math.Abs(h) < 1e-13 * (1 + Math.Abs(at)))
+            {
+                throw new InvalidOperationException($"The numerical solution cannot be continued beyond {at:G6} (singularity or stiff equation).");
+            }
+
+            if ((to - at) * Math.Sign(h) < Math.Abs(h))
+            {
+                h = to - at;
+            }
+
             double error = double.PositiveInfinity;
             var next = value;
             try

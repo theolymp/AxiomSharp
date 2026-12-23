@@ -22,7 +22,11 @@ public sealed class ComplexHilbertSpace
     /// <exception cref="ArgumentOutOfRangeException">The dimension is not positive.</exception>
     public ComplexHilbertSpace(int dimension)
     {
-        if (dimension <= 0) throw new ArgumentOutOfRangeException(nameof(dimension), "The dimension must be positive.");
+        if (dimension <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(dimension), "The dimension must be positive.");
+        }
+
         Dimension = dimension;
     }
 
@@ -31,7 +35,10 @@ public sealed class ComplexHilbertSpace
 
     private void Check(ImmutableArray<ComplexOf<Rational>> x)
     {
-        if (x.Length != Dimension) throw new ArgumentException($"The vector must have {Dimension} components.");
+        if (x.Length != Dimension)
+        {
+            throw new ArgumentException($"The vector must have {Dimension} components.");
+        }
     }
 
     /// <summary>$\langle x, y\rangle = \sum_k x_k\overline{y_k}$.</summary>
@@ -39,7 +46,11 @@ public sealed class ComplexHilbertSpace
     {
         Check(x); Check(y);
         var s = ComplexOf<Rational>.Zero;
-        for (int k = 0; k < Dimension; k++) s += x[k] * y[k].Conjugate();
+        for (int k = 0; k < Dimension; k++)
+        {
+            s += x[k] * y[k].Conjugate();
+        }
+
         return s;
     }
 
@@ -79,7 +90,11 @@ public sealed class ComplexHilbertSpace
     public ImmutableArray<ComplexOf<Rational>> Project(ImmutableArray<ComplexOf<Rational>> u, ImmutableArray<ComplexOf<Rational>> v)
     {
         var vv = NormSquared(v);
-        if (vv.IsZero) return [.. Enumerable.Repeat(ComplexOf<Rational>.Zero, Dimension)];
+        if (vv.IsZero)
+        {
+            return [.. Enumerable.Repeat(ComplexOf<Rational>.Zero, Dimension)];
+        }
+
         return Scale(InnerProduct(u, v) / new ComplexOf<Rational>(vv), v);
     }
 
@@ -93,7 +108,11 @@ public sealed class ComplexHilbertSpace
         foreach (var v in vectors)
         {
             var w = v;
-            foreach (var u in result) w = Subtract(w, Project(v, u));
+            foreach (var u in result)
+            {
+                w = Subtract(w, Project(v, u));
+            }
+
             if (w.All(c => c.IsZero))
             {
                 Steps.Add("Gram–Schmidt: the vector depends linearly on the previous ones and is dropped", rule: "Gram–Schmidt");
@@ -180,7 +199,11 @@ public readonly record struct ComplexFieldElement(NumberFieldElement Real, Numbe
     private static AlgebraicNumber At(NumberFieldElement g, AlgebraicNumber z)
     {
         var acc = AlgebraicNumber.Zero;
-        for (int k = g.Coefficients.Count - 1; k >= 0; k--) acc = acc * z + AlgebraicNumber.Of(g.Coefficients[k]);
+        for (int k = g.Coefficients.Count - 1; k >= 0; k--)
+        {
+            acc = acc * z + AlgebraicNumber.Of(g.Coefficients[k]);
+        }
+
         return acc;
     }
 }
@@ -231,20 +254,33 @@ public sealed record HermitianSpectralDecomposition(ImmutableArray<Rational> Cha
     /// </summary>
     public ImmutableArray<ImmutableArray<ComplexOf<Rational>>> Reconstruct(int power = 1)
     {
-        if (power < 0) throw new ArgumentOutOfRangeException(nameof(power));
+        if (power < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(power));
+        }
+
         int n = Eigenvalues.Length == 0 ? 0 : Eigenvalues[0].FieldProjection.Length;
         var sum = new ComplexOf<Rational>[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) sum[i, j] = ComplexOf<Rational>.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                sum[i, j] = ComplexOf<Rational>.Zero;
+            }
+        }
+
         foreach (var group in Eigenvalues.GroupBy(e => e.Field))
         {
             var e = group.First();
             var t = e.Field.Generator.Pow(power);
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < n; j++)
                 {
                     var p = e.FieldProjection[i][j];
                     sum[i, j] += new ComplexOf<Rational>(Trace(t * p.Real), Trace(t * p.Imaginary));
                 }
+            }
         }
         return [.. Enumerable.Range(0, n).Select(i => Enumerable.Range(0, n).Select(j => sum[i, j]).ToImmutableArray())];
     }
@@ -290,16 +326,34 @@ public sealed partial class ComplexMatrixOperator
     /// <exception cref="ArgumentException">The matrix is empty or not rectangular.</exception>
     public ComplexMatrixOperator(ImmutableArray<ImmutableArray<ComplexOf<Rational>>> rows)
     {
-        if (rows.IsDefaultOrEmpty || rows[0].IsDefaultOrEmpty) throw new ArgumentException("The matrix must not be empty.", nameof(rows));
-        if (rows.Any(r => r.Length != rows[0].Length)) throw new ArgumentException("The matrix must be rectangular.", nameof(rows));
+        if (rows.IsDefaultOrEmpty || rows[0].IsDefaultOrEmpty)
+        {
+            throw new ArgumentException("The matrix must not be empty.", nameof(rows));
+        }
+
+        if (rows.Any(r => r.Length != rows[0].Length))
+        {
+            throw new ArgumentException("The matrix must be rectangular.", nameof(rows));
+        }
+
         _a = new ComplexOf<Rational>[rows.Length, rows[0].Length];
-        for (int i = 0; i < rows.Length; i++) for (int j = 0; j < rows[0].Length; j++) _a[i, j] = rows[i][j];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            for (int j = 0; j < rows[0].Length; j++)
+            {
+                _a[i, j] = rows[i][j];
+            }
+        }
     }
 
     /// <summary>Creates the operator from a two-dimensional array.</summary>
     public ComplexMatrixOperator(ComplexOf<Rational>[,] matrix)
     {
-        if (matrix.GetLength(0) == 0 || matrix.GetLength(1) == 0) throw new ArgumentException("The matrix must not be empty.", nameof(matrix));
+        if (matrix.GetLength(0) == 0 || matrix.GetLength(1) == 0)
+        {
+            throw new ArgumentException("The matrix must not be empty.", nameof(matrix));
+        }
+
         _a = (ComplexOf<Rational>[,])matrix.Clone();
     }
 
@@ -315,12 +369,20 @@ public sealed partial class ComplexMatrixOperator
     /// <summary>$Ax$.</summary>
     public ImmutableArray<ComplexOf<Rational>> Apply(ImmutableArray<ComplexOf<Rational>> x)
     {
-        if (x.Length != Columns) throw new ArgumentException($"The vector must have {Columns} components.", nameof(x));
+        if (x.Length != Columns)
+        {
+            throw new ArgumentException($"The vector must have {Columns} components.", nameof(x));
+        }
+
         var y = new ComplexOf<Rational>[Rows];
         for (int i = 0; i < Rows; i++)
         {
             var s = ComplexOf<Rational>.Zero;
-            for (int j = 0; j < Columns; j++) s += _a[i, j] * x[j];
+            for (int j = 0; j < Columns; j++)
+            {
+                s += _a[i, j] * x[j];
+            }
+
             y[i] = s;
         }
         return [.. y];
@@ -333,7 +395,14 @@ public sealed partial class ComplexMatrixOperator
     public ComplexMatrixOperator Adjoint()
     {
         var t = new ComplexOf<Rational>[Columns, Rows];
-        for (int i = 0; i < Rows; i++) for (int j = 0; j < Columns; j++) t[j, i] = _a[i, j].Conjugate();
+        for (int i = 0; i < Rows; i++)
+        {
+            for (int j = 0; j < Columns; j++)
+            {
+                t[j, i] = _a[i, j].Conjugate();
+            }
+        }
+
         return new(t);
     }
 
@@ -349,9 +418,23 @@ public sealed partial class ComplexMatrixOperator
     {
         get
         {
-            if (Rows != Columns) return false;
+            if (Rows != Columns)
+            {
+                return false;
+            }
+
             var adj = Adjoint()._a;
-            for (int i = 0; i < Rows; i++) for (int j = 0; j < Columns; j++) if (adj[i, j] != -_a[i, j]) return false;
+            for (int i = 0; i < Rows; i++)
+            {
+                for (int j = 0; j < Columns; j++)
+                {
+                    if (adj[i, j] != -_a[i, j])
+                    {
+                        return false;
+                    }
+                }
+            }
+
             return true;
         }
     }
@@ -364,7 +447,11 @@ public sealed partial class ComplexMatrixOperator
     {
         get
         {
-            if (Rows != Columns) return false;
+            if (Rows != Columns)
+            {
+                return false;
+            }
+
             var adj = Adjoint()._a;
             return Equal(Mul(_a, adj), Mul(adj, _a));
         }
@@ -376,20 +463,39 @@ public sealed partial class ComplexMatrixOperator
     /// </summary>
     public ImmutableArray<ComplexOf<Rational>> CharacteristicPolynomial()
     {
-        if (Rows != Columns) throw new InvalidOperationException("The characteristic polynomial needs a square matrix.");
+        if (Rows != Columns)
+        {
+            throw new InvalidOperationException("The characteristic polynomial needs a square matrix.");
+        }
+
         int n = Rows;
         var c = new ComplexOf<Rational>[n + 1];
         c[n] = ComplexOf<Rational>.One;
         var m = new ComplexOf<Rational>[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) m[i, j] = ComplexOf<Rational>.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = ComplexOf<Rational>.Zero;
+            }
+        }
+
         for (int k = 1; k <= n; k++)
         {
             var am = Mul(_a, m);
-            for (int i = 0; i < n; i++) am[i, i] += c[n - k + 1];
+            for (int i = 0; i < n; i++)
+            {
+                am[i, i] += c[n - k + 1];
+            }
+
             m = am;
             var tr = ComplexOf<Rational>.Zero;
             var a2 = Mul(_a, m);
-            for (int i = 0; i < n; i++) tr += a2[i, i];
+            for (int i = 0; i < n; i++)
+            {
+                tr += a2[i, i];
+            }
+
             c[n - k] = -tr / new ComplexOf<Rational>(new Rational(k));
         }
         return [.. c];
@@ -403,7 +509,11 @@ public sealed partial class ComplexMatrixOperator
     /// <exception cref="NotSupportedException">A factor of $\chi$ could not be proven irreducible (only for very large coefficients).</exception>
     public HermitianSpectralDecomposition SpectralDecomposition(EvaluationContext? context = null)
     {
-        if (!IsHermitian) throw new InvalidOperationException("The spectral theorem in this form needs a Hermitian matrix (A* = A).");
+        if (!IsHermitian)
+        {
+            throw new InvalidOperationException("The spectral theorem in this form needs a Hermitian matrix (A* = A).");
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         int n = Rows;
         var cp = CharacteristicPolynomial();
@@ -411,17 +521,26 @@ public sealed partial class ComplexMatrixOperator
         Steps.Add("Characteristic polynomial of the Hermitian matrix (real, hence rational coefficients)", rule: "characteristic polynomial");
         var factorization = PolynomialRoots.Factor(chi);
         if (factorization.Factors.Any(f => !f.IsIrreducible))
+        {
             throw new NotSupportedException("A factor of the characteristic polynomial could not be proven irreducible.");
+        }
 
         // minimal polynomial m = product of the distinct irreducible factors
         var minimal = new[] { Rational.One };
-        foreach (var f in factorization.Factors) minimal = PolyMul(minimal, [.. f.Factor.Coefficients]);
+        foreach (var f in factorization.Factors)
+        {
+            minimal = PolyMul(minimal, [.. f.Factor.Coefficients]);
+        }
+
         Steps.Add($"Minimal polynomial: product of the {factorization.Factors.Count} distinct irreducible factors (A is diagonalisable)", rule: "spectral theorem");
 
         // powers A^0 .. A^(deg m - 1)
         int dm = minimal.Length - 1;
         var powers = new List<ComplexOf<Rational>[,]> { Identity(n) };
-        for (int k = 1; k < dm; k++) powers.Add(Mul(powers[^1], _a));
+        for (int k = 1; k < dm; k++)
+        {
+            powers.Add(Mul(powers[^1], _a));
+        }
 
         var list = new List<HermitianEigenvalue>();
         foreach (var factor in factorization.Factors)
@@ -431,9 +550,17 @@ public sealed partial class ComplexMatrixOperator
             // q(x) = m(x) / (x - theta) by synthetic division over K; m'(theta)
             var q = new NumberFieldElement[dm];
             q[dm - 1] = k.FromRational(minimal[dm]);
-            for (int j = dm - 1; j >= 1; j--) q[j - 1] = k.FromRational(minimal[j]) + theta * q[j];
+            for (int j = dm - 1; j >= 1; j--)
+            {
+                q[j - 1] = k.FromRational(minimal[j]) + theta * q[j];
+            }
+
             var derivative = k.Zero;
-            for (int j = dm; j >= 1; j--) derivative = derivative * theta + k.FromRational(j * minimal[j]);
+            for (int j = dm; j >= 1; j--)
+            {
+                derivative = derivative * theta + k.FromRational(j * minimal[j]);
+            }
+
             var scale = derivative.Reciprocal();
             var p = new ComplexFieldElement[n][];
             for (int i = 0; i < n; i++)
@@ -446,8 +573,15 @@ public sealed partial class ComplexMatrixOperator
                     for (int t = 0; t < dm; t++)
                     {
                         var z = powers[t][i, j];
-                        if (!z.Re.IsZero) re += z.Re * q[t];
-                        if (!z.Im.IsZero) im += z.Im * q[t];
+                        if (!z.Re.IsZero)
+                        {
+                            re += z.Re * q[t];
+                        }
+
+                        if (!z.Im.IsZero)
+                        {
+                            im += z.Im * q[t];
+                        }
                     }
                     p[i][j] = new ComplexFieldElement(re * scale, im * scale);
                 }
@@ -462,9 +596,15 @@ public sealed partial class ComplexMatrixOperator
                 foreach (var u in basis)
                 {
                     var coefficient = Inner(w, u) / Inner(u, u);
-                    for (int i = 0; i < n; i++) w[i] -= coefficient * u[i];
+                    for (int i = 0; i < n; i++)
+                    {
+                        w[i] -= coefficient * u[i];
+                    }
                 }
-                if (w.Any(z => !z.IsZero)) basis.Add(w);
+                if (w.Any(z => !z.IsZero))
+                {
+                    basis.Add(w);
+                }
             }
 
             var fieldProjection = p.Select(r => r.ToImmutableArray()).ToImmutableArray();
@@ -503,7 +643,11 @@ public sealed partial class ComplexMatrixOperator
     private static ComplexFieldElement Inner(ComplexFieldElement[] x, ComplexFieldElement[] y)
     {
         var s = new ComplexFieldElement(x[0].Real.Field.Zero, x[0].Real.Field.Zero);
-        for (int i = 0; i < x.Length; i++) s += x[i] * y[i].Conjugate();
+        for (int i = 0; i < x.Length; i++)
+        {
+            s += x[i] * y[i].Conjugate();
+        }
+
         return s;
     }
 
@@ -511,36 +655,75 @@ public sealed partial class ComplexMatrixOperator
     {
         var c = new Rational[a.Length + b.Length - 1];
         Array.Fill(c, Rational.Zero);
-        for (int i = 0; i < a.Length; i++) for (int j = 0; j < b.Length; j++) c[i + j] += a[i] * b[j];
+        for (int i = 0; i < a.Length; i++)
+        {
+            for (int j = 0; j < b.Length; j++)
+            {
+                c[i + j] += a[i] * b[j];
+            }
+        }
+
         return c;
     }
 
     private static ComplexOf<Rational>[,] Identity(int n)
     {
         var e = new ComplexOf<Rational>[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) e[i, j] = i == j ? ComplexOf<Rational>.One : ComplexOf<Rational>.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                e[i, j] = i == j ? ComplexOf<Rational>.One : ComplexOf<Rational>.Zero;
+            }
+        }
+
         return e;
     }
 
     private static ComplexOf<Rational>[,] Mul(ComplexOf<Rational>[,] a, ComplexOf<Rational>[,] b)
     {
         int n = a.GetLength(0), m = b.GetLength(1), l = a.GetLength(1);
-        if (b.GetLength(0) != l) throw new ArgumentException("The matrix dimensions do not match.");
+        if (b.GetLength(0) != l)
+        {
+            throw new ArgumentException("The matrix dimensions do not match.");
+        }
+
         var c = new ComplexOf<Rational>[n, m];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < m; j++)
             {
                 var s = ComplexOf<Rational>.Zero;
-                for (int t = 0; t < l; t++) s += a[i, t] * b[t, j];
+                for (int t = 0; t < l; t++)
+                {
+                    s += a[i, t] * b[t, j];
+                }
+
                 c[i, j] = s;
             }
+        }
+
         return c;
     }
 
     private static bool Equal(ComplexOf<Rational>[,] a, ComplexOf<Rational>[,] b)
     {
-        if (a.GetLength(0) != b.GetLength(0) || a.GetLength(1) != b.GetLength(1)) return false;
-        for (int i = 0; i < a.GetLength(0); i++) for (int j = 0; j < a.GetLength(1); j++) if (a[i, j] != b[i, j]) return false;
+        if (a.GetLength(0) != b.GetLength(0) || a.GetLength(1) != b.GetLength(1))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < a.GetLength(0); i++)
+        {
+            for (int j = 0; j < a.GetLength(1); j++)
+            {
+                if (a[i, j] != b[i, j])
+                {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 }

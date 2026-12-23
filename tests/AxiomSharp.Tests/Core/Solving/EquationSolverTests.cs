@@ -63,7 +63,9 @@ public class EquationSolverTests
         Assert.Equal(2, r.Solutions.Length);
         Assert.Equal("(2 * (2^(1/2)))", r.Solutions[0].ToString("G"));
         foreach (var root in r.Solutions)
+        {
             Assert.True(Residual(X * X - 8, root) < Tolerance);
+        }
     }
 
     [Fact]
@@ -113,7 +115,10 @@ public class EquationSolverTests
         var r = Solver.Solve(f, "x");
         Assert.Equal(3, r.Solutions.Length);
         foreach (var root in r.Solutions)
+        {
             Assert.True(Residual(f, root) < Tolerance, root.ToString("G"));
+        }
+
         Assert.Contains(r.TransformationSteps, s => s.Contains("trigonometric method"));
     }
 
@@ -124,7 +129,9 @@ public class EquationSolverTests
         var r = Solver.Solve(f, "x");
         Assert.Equal(4, r.Solutions.Length);
         foreach (var root in r.Solutions)
+        {
             Assert.True(Residual(f, root) < Tolerance);
+        }
     }
 
     [Fact]
@@ -136,7 +143,10 @@ public class EquationSolverTests
         var real = r.Solutions.Where(s => !s.GetVariables().Contains("i")).ToList();
         Assert.Equal(2, real.Count);
         foreach (var root in real)
+        {
             Assert.True(Residual(f, root) < Tolerance);
+        }
+
         Assert.Contains(r.TransformationSteps, s => s.Contains("Ferrari"));
     }
 

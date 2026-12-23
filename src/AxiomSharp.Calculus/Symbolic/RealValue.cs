@@ -39,14 +39,22 @@ public sealed record RealValue(Expression Value, Rational Approximation, bool Is
     {
         ArgumentNullException.ThrowIfNull(value);
         var t = value.Tidy();
-        if (t is ConstantExpression c) return Of(c.Value);
+        if (t is ConstantExpression c)
+        {
+            return Of(c.Value);
+        }
+
         var a = LimitAlgebra.Approximate(t) ?? throw new ArgumentException($"'{value}' is not a real number.", nameof(value));
         return new RealValue(t, a, true);
     }
 
     internal static RealValue FromAlgebraic(AlgebraicNumber z)
     {
-        if (z.IsRational) return Of(z.A);
+        if (z.IsRational)
+        {
+            return Of(z.A);
+        }
+
         var approx = z.A + z.B * RationalMath.Sqrt(z.D, 45);
         return new RealValue(z.RealExpression().Tidy(), RationalMath.Round(approx, 42), true) { Algebraic = z };
     }
@@ -59,8 +67,16 @@ public sealed record RealValue(Expression Value, Rational Approximation, bool Is
     /// <summary>Orders by value (numbers closer than $10^{-30}$ compare equal).</summary>
     public int CompareTo(RealValue? other)
     {
-        if (other is null) return 1;
-        if (Algebraic is { } a && other.Algebraic is { } b && (a.IsRational || b.IsRational || a.D == b.D)) return (a - b).RealSign;
+        if (other is null)
+        {
+            return 1;
+        }
+
+        if (Algebraic is { } a && other.Algebraic is { } b && (a.IsRational || b.IsRational || a.D == b.D))
+        {
+            return (a - b).RealSign;
+        }
+
         var d = Approximation - other.Approximation;
         return Rational.Abs(d) < LimitAlgebra.ZeroTolerance ? 0 : d.Numerator.Sign;
     }
@@ -90,16 +106,32 @@ internal static class RealNumbers
     public static List<(RealValue Root, int Multiplicity)> RealRoots(Polynomial<Rational> p)
     {
         var result = new List<(RealValue, int)>();
-        if (p.Degree < 1) return result;
+        if (p.Degree < 1)
+        {
+            return result;
+        }
+
         foreach (var (factor, m) in AlgebraicRoots.SquareFree(p))
         {
             var (rational, rest) = factor.RationalRootsWithMultiplicity();
-            foreach (var (r, _) in rational) result.Add((RealValue.Of(r), m));
-            if (rest.Degree < 1) continue;
+            foreach (var (r, _) in rational)
+            {
+                result.Add((RealValue.Of(r), m));
+            }
+
+            if (rest.Degree < 1)
+            {
+                continue;
+            }
+
             var algebraic = rest.Degree <= 12 ? AlgebraicRoots.Of(rest) : null;
             if (algebraic is not null)
             {
-                foreach (var root in algebraic.Where(z => z.Value.IsReal)) result.Add((RealValue.FromAlgebraic(root.Value), m));
+                foreach (var root in algebraic.Where(z => z.Value.IsReal))
+                {
+                    result.Add((RealValue.FromAlgebraic(root.Value), m));
+                }
+
                 continue;
             }
             var isolated = Isolate(rest.MakeMonic());
@@ -123,8 +155,15 @@ internal static class RealNumbers
             var solutions = Antiderivatives.Quiet(() => new AxiomSharp.Core.Solving.EquationSolver().Solve(p.ToExpression(x), "x"));
             foreach (var s in solutions.Solutions)
             {
-                if (s.GetVariables().Count > 0) continue;
-                if (LimitAlgebra.Approximate(s) is { } a) list.Add(new RealValue(s, a, true));
+                if (s.GetVariables().Count > 0)
+                {
+                    continue;
+                }
+
+                if (LimitAlgebra.Approximate(s) is { } a)
+                {
+                    list.Add(new RealValue(s, a, true));
+                }
             }
         }
         catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException)
@@ -140,7 +179,11 @@ internal static class RealNumbers
         while (!sturm[^1].IsZero && sturm[^1].Degree > 0)
         {
             var r = sturm[^2].DivRem(sturm[^1]).Remainder;
-            if (r.IsZero) break;
+            if (r.IsZero)
+            {
+                break;
+            }
+
             sturm.Add(-r);
         }
         int Changes(Rational t)
@@ -149,8 +192,16 @@ internal static class RealNumbers
             foreach (var s in sturm)
             {
                 int sign = s.Evaluate(t).Numerator.Sign;
-                if (sign == 0) continue;
-                if (last != 0 && sign != last) changes++;
+                if (sign == 0)
+                {
+                    continue;
+                }
+
+                if (last != 0 && sign != last)
+                {
+                    changes++;
+                }
+
                 last = sign;
             }
             return changes;
@@ -163,7 +214,11 @@ internal static class RealNumbers
         {
             var (lo, hi) = stack.Pop();
             int n = Changes(lo) - Changes(hi);   // roots in (lo, hi]
-            if (n == 0) continue;
+            if (n == 0)
+            {
+                continue;
+            }
+
             if (n == 1)
             {
                 roots.Add(Refine(p, lo, hi));
@@ -179,15 +234,30 @@ internal static class RealNumbers
 
     private static Rational Refine(Polynomial<Rational> p, Rational lo, Rational hi)
     {
-        if (p.Evaluate(hi).IsZero) return hi;
+        if (p.Evaluate(hi).IsZero)
+        {
+            return hi;
+        }
+
         var eps = new Rational(1, BigInteger.Pow(10, 42));
         int slo = p.Evaluate(lo).Numerator.Sign;
         while (hi - lo > eps)
         {
             var mid = RationalMath.Round((lo + hi) / 2, 50);
             int s = p.Evaluate(mid).Numerator.Sign;
-            if (s == 0) return mid;
-            if (s == slo) lo = mid; else hi = mid;
+            if (s == 0)
+            {
+                return mid;
+            }
+
+            if (s == slo)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
         }
         return RationalMath.Round((lo + hi) / 2, 42);
     }
@@ -205,7 +275,11 @@ internal static class RealNumbers
         if (p.Algebraic is { } z && RationalFunctions.TryParse(g, x, out var num, out var den))
         {
             var dv = AlgebraicRoots.Evaluate(den, z);
-            if (dv.IsZero) return null;
+            if (dv.IsZero)
+            {
+                return null;
+            }
+
             return RealValue.FromAlgebraic(AlgebraicRoots.Evaluate(num, z) / dv);
         }
         Expression e;
@@ -214,13 +288,24 @@ internal static class RealNumbers
         if (e is not ConstantExpression && p.IsExact)
         {
             var n = TrigRationalNormalizer.Normalize(e);
-            if (ExpressionTidy.Size(n) < ExpressionTidy.Size(e)) e = n;
+            if (ExpressionTidy.Size(n) < ExpressionTidy.Size(e))
+            {
+                e = n;
+            }
         }
-        if (e is ConstantExpression c) return p.IsExact ? RealValue.Of(c.Value) : RealValue.Approximate(c.Value);
+        if (e is ConstantExpression c)
+        {
+            return p.IsExact ? RealValue.Of(c.Value) : RealValue.Approximate(c.Value);
+        }
+
         Rational a;
         try { a = g.Evaluate(Ctx.With(x, p.Approximation)); }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException or InvalidOperationException) { return null; }
-        if (p.IsExact && LimitAlgebra.Approximate(e) is { } exactApprox) a = exactApprox;
+        if (p.IsExact && LimitAlgebra.Approximate(e) is { } exactApprox)
+        {
+            a = exactApprox;
+        }
+
         return p.IsExact ? new RealValue(e, a, true) : RealValue.Approximate(a);
     }
 
@@ -239,23 +324,55 @@ internal static class RealNumbers
     /// <paramref name="hi"/>; an end point <c>null</c> means $\mp\infty$.</summary>
     public static Rational Between(Rational? lo, Rational? hi)
     {
-        if (lo is null && hi is null) return Rational.Zero;
-        if (lo is null) return hi!.Value > Rational.Zero ? Rational.Zero : Rational.Floor(hi.Value) - 1;
-        if (hi is null) return lo.Value < Rational.Zero ? Rational.Zero : Rational.Floor(lo.Value) + 1;
+        if (lo is null && hi is null)
+        {
+            return Rational.Zero;
+        }
+
+        if (lo is null)
+        {
+            return hi!.Value > Rational.Zero ? Rational.Zero : Rational.Floor(hi.Value) - 1;
+        }
+
+        if (hi is null)
+        {
+            return lo.Value < Rational.Zero ? Rational.Zero : Rational.Floor(lo.Value) + 1;
+        }
+
         return Simplest(lo.Value, hi.Value);
     }
 
     // Stern–Brocot search for the simplest rational in the open interval (a, b)
     private static Rational Simplest(Rational a, Rational b)
     {
-        if (a >= b) throw new ArgumentException("Empty interval.");
-        if (a < Rational.Zero && b > Rational.Zero) return Rational.Zero;
-        if (b <= Rational.Zero) return -Simplest(-b, -a);
+        if (a >= b)
+        {
+            throw new ArgumentException("Empty interval.");
+        }
+
+        if (a < Rational.Zero && b > Rational.Zero)
+        {
+            return Rational.Zero;
+        }
+
+        if (b <= Rational.Zero)
+        {
+            return -Simplest(-b, -a);
+        }
+
         var fl = Rational.Floor(a);
-        if (fl + 1 < b) return fl + 1;
+        if (fl + 1 < b)
+        {
+            return fl + 1;
+        }
+
         var fa = a - fl;
         var fb = b - fl;   // 0 <= fa < fb <= 1
-        if (fa.IsZero) return fl + 1 / (Rational.Floor(1 / fb) + 1);
+        if (fa.IsZero)
+        {
+            return fl + 1 / (Rational.Floor(1 / fb) + 1);
+        }
+
         return fl + 1 / Simplest(1 / fb, 1 / fa);
     }
 }

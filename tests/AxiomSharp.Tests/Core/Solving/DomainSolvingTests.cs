@@ -148,7 +148,10 @@ public class DomainSolvingTests
         var f = Expression.Function("sqrt", x * x);
         StaysSqrt(f.Simplify());
         using (Assumptions.That(x >= 0, "given"))
+        {
             Assert.Equal(x, f.Simplify());
+        }
+
         StaysSqrt(f.Simplify());        // the cache did not keep the assumption-dependent result
     }
 

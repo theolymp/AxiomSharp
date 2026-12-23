@@ -38,10 +38,15 @@ public class NumberTheoryBigIntegerTests
         Assert.Equal(psi13, new BigInteger(1287836182261) * 2575672364521);
 
         foreach (int a in new[] { 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37 })
+        {
             Assert.True(PrimeNumbers.IsStrongProbablePrime(psi12, a));
+        }
+
         Assert.False(PrimeNumbers.IsStrongProbablePrime(psi12, 41));
         foreach (int a in new[] { 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41 })
+        {
             Assert.True(PrimeNumbers.IsStrongProbablePrime(psi13, a));
+        }
 
         Assert.False(PrimeNumbers.IsPrime(psi12));
         Assert.False(PrimeNumbers.IsPrime(psi13));
@@ -55,7 +60,10 @@ public class NumberTheoryBigIntegerTests
         // 3825123056546413051 = 149491 · 747451 · 34233211 (strong pseudoprime to all bases up to 31).
         long[] values = [2, 97, 561, 3_215_031_751L, 3_825_123_056_546_413_051L, long.MaxValue - 24, long.MaxValue];
         foreach (long v in values)
+        {
             Assert.Equal(PrimeNumbers.IsPrime(v), PrimeNumbers.IsPrime((BigInteger)v));
+        }
+
         Assert.Equal(new BigInteger(3_825_123_056_546_413_051L), new BigInteger(149491) * 747451 * 34233211);
     }
 
@@ -80,12 +88,25 @@ public class NumberTheoryBigIntegerTests
         // Independent check: naive trial division.
         static bool Naive(int n)
         {
-            if (n < 2) return false;
-            for (int d = 2; d * d <= n; d++) if (n % d == 0) return false;
+            if (n < 2)
+            {
+                return false;
+            }
+
+            for (int d = 2; d * d <= n; d++)
+            {
+                if (n % d == 0)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
         for (int n = 0; n < 20000; n++)
+        {
             Assert.True(Naive(n) == PrimeNumbers.BailliePSW(n), $"n = {n}");
+        }
     }
 
     [Fact]
@@ -96,7 +117,10 @@ public class NumberTheoryBigIntegerTests
         var two64 = BigInteger.Pow(2, 64);
         Assert.Equal(two64 + 13, PrimeNumbers.NextPrime(two64));
         Assert.Equal(new BigInteger(274177) * 67280421310721, two64 + 1);
-        for (int k = 1; k < 13; k += 2) Assert.False(PrimeNumbers.IsPrime(two64 + k));
+        for (int k = 1; k < 13; k += 2)
+        {
+            Assert.False(PrimeNumbers.IsPrime(two64 + k));
+        }
     }
 
     // ------------------------------------------------------------------ factorization
@@ -214,9 +238,14 @@ public class NumberTheoryBigIntegerTests
         for (long a = -30; a <= 30; a++)
         {
             foreach (long p in new long[] { 2, 3, 5, 13, 97 })
+            {
                 Assert.Equal(ModularArithmetic.LegendreSymbol(a, p), ModularArithmetic.LegendreSymbol((BigInteger)a, p));
+            }
+
             foreach (long n in new long[] { -24, -7, -1, 0, 1, 2, 8, 12, 15, 45 })
+            {
                 Assert.Equal(ModularArithmetic.KroneckerSymbol(a, n), ModularArithmetic.KroneckerSymbol((BigInteger)a, n));
+            }
         }
         // Euler's criterion for the Mersenne prime 2^127 - 1 (= 7 mod 8): 2 is a residue, -1 is not (p = 3 mod 4)
         Assert.Equal(1, ModularArithmetic.LegendreSymbol(2, M127));
@@ -285,8 +314,12 @@ public class NumberTheoryBigIntegerTests
     public void JacobiSymbol_BigInteger_AgreesWithLong()
     {
         for (long n = 1; n < 60; n += 2)
+        {
             for (long a = -30; a < 30; a++)
+            {
                 Assert.Equal(ModularArithmetic.JacobiSymbol(a, n), ModularArithmetic.JacobiSymbol((BigInteger)a, (BigInteger)n));
+            }
+        }
     }
 
     [Fact]
@@ -355,7 +388,10 @@ public class NumberTheoryBigIntegerTests
         {
             BigInteger? expected = null, v = 1;
             for (int x = 0; x < 1000003; x++, v = v * g % p)
+            {
                 if (v == h) { expected = x; break; }
+            }
+
             Assert.Equal(expected, ModularArithmetic.DiscreteLog(g, h, p));
         }
     }
@@ -560,7 +596,11 @@ public class NumberTheoryBigIntegerTests
             while (true)
             {
                 long v = 1 + d * y * y, r = (long)Math.Round(Math.Sqrt(v));
-                if (r * r == v) break;
+                if (r * r == v)
+                {
+                    break;
+                }
+
                 y++;
             }
             Assert.Equal(new BigInteger(y), DiophantineEquations.SolvePell(d).Y);

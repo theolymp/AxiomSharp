@@ -41,7 +41,11 @@ internal static class RationalFunctions
         private bool _disposed;
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
             t_suppressed--;
         }
@@ -50,24 +54,57 @@ internal static class RationalFunctions
     /// <summary>Returns the cancelled quotient, or <c>null</c> if the gcd is constant or the quotient is not a rational function.</summary>
     public static Expression? TryCancel(Expression numerator, Expression denominator)
     {
-        if (IsSuppressed) return null;
-        if (!Symbol.HasUnshared) return CancelByName(numerator, denominator);
+        if (IsSuppressed)
+        {
+            return null;
+        }
+
+        if (!Symbol.HasUnshared)
+        {
+            return CancelByName(numerator, denominator);
+        }
         // polynomials know names only: different symbols with the same name must not cancel, and the result gets the original symbols back
         var symbols = numerator.GetSymbols().Union(denominator.GetSymbols()).ToList();
-        if (symbols.Select(s => new VariableExpression(s).Name).Distinct().Count() < symbols.Count) return null;
+        if (symbols.Select(s => new VariableExpression(s).Name).Distinct().Count() < symbols.Count)
+        {
+            return null;
+        }
+
         var result = CancelByName(numerator, denominator);
-        if (result is null) return null;
+        if (result is null)
+        {
+            return null;
+        }
+
         foreach (var s in symbols)
-            if (!s.IsShared && new VariableExpression(s) is var v) result = result.Substitute(v.Name, v);
+        {
+            if (!s.IsShared && new VariableExpression(s) is var v)
+            {
+                result = result.Substitute(v.Name, v);
+            }
+        }
+
         return result;
     }
 
     private static Expression? CancelByName(Expression numerator, Expression denominator)
     {
         var variables = numerator.GetVariables().Union(denominator.GetVariables());
-        if (variables.Count == 0 || denominator.IsConstant) return null;
-        if (!IsPolynomialShape(numerator) || !IsPolynomialShape(denominator)) return null;
-        if (variables.Count > 1) return TryCancelMultivariate(numerator, denominator, variables);
+        if (variables.Count == 0 || denominator.IsConstant)
+        {
+            return null;
+        }
+
+        if (!IsPolynomialShape(numerator) || !IsPolynomialShape(denominator))
+        {
+            return null;
+        }
+
+        if (variables.Count > 1)
+        {
+            return TryCancelMultivariate(numerator, denominator, variables);
+        }
+
         var name = variables.First();
 
         Polynomial<Rational> p, q;
@@ -77,19 +114,35 @@ internal static class RationalFunctions
             q = Polynomial.Of(PolynomialRoots.CoefficientsOf(denominator, name));
         }
         catch (ArgumentException) { return null; }
-        if (q.IsZero || q.Degree < 1 || p.Degree > MaxDegree || q.Degree > MaxDegree) return null;
-        if (p.IsZero) return Expression.Constant(Rational.Zero);
+        if (q.IsZero || q.Degree < 1 || p.Degree > MaxDegree || q.Degree > MaxDegree)
+        {
+            return null;
+        }
+
+        if (p.IsZero)
+        {
+            return Expression.Constant(Rational.Zero);
+        }
 
         Polynomial<Rational> g;
-        using (Steps.Suppress()) g = PolyMath.Gcd(p, q);       // the worked solution names the common factor, not its computation
-        if (g.Degree < 1) return null;
+        using (Steps.Suppress())
+        {
+            g = PolyMath.Gcd(p, q);       // the worked solution names the common factor, not its computation
+        }
+
+        if (g.Degree < 1)
+        {
+            return null;
+        }
 
         var x = Expression.Variable(name);
         var pn = p / g;
         var qn = q / g;
         Expression result;
         if (qn.Degree == 0)
+        {
             result = pn.Scale(Rational.One / qn[0]).ToExpression(x);
+        }
         else
         {
             var lc = qn.LeadingCoefficient;
@@ -105,10 +158,24 @@ internal static class RationalFunctions
         var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, names);
         if (MultivariateGcd.FromExpression(ring, numerator) is not { } p ||
             MultivariateGcd.FromExpression(ring, denominator) is not { } q || q.IsZero || q.IsConstant)
+        {
             return null;
-        if (p.IsZero) return Expression.Constant(Rational.Zero);
-        if (MultivariateGcd.Gcd(p, q) is not { } g || g.IsConstant) return null;
-        if (MultivariateGcd.DivideExact(p, g) is not { } pn || MultivariateGcd.DivideExact(q, g) is not { } qn) return null;
+        }
+
+        if (p.IsZero)
+        {
+            return Expression.Constant(Rational.Zero);
+        }
+
+        if (MultivariateGcd.Gcd(p, q) is not { } g || g.IsConstant)
+        {
+            return null;
+        }
+
+        if (MultivariateGcd.DivideExact(p, g) is not { } pn || MultivariateGcd.DivideExact(q, g) is not { } qn)
+        {
+            return null;
+        }
 
         // normalise: the denominator gets leading coefficient 1 (lexicographic order of the variables)
         var lc = qn.LeadingCoefficient;

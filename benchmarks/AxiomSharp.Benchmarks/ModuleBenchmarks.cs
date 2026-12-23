@@ -45,17 +45,19 @@ public class GraphBenchmarks
         _d = new Graph<int>(true);
         var r = new Random(3);
         for (int y = 0; y < w; y++)
+        {
             for (int x = 0; x < w; x++)
             {
                 int v = y * w + x;
                 if (x + 1 < w) { var c = new Rational(r.Next(1, 6)); _g.AddEdge(v, v + 1, c); _d.AddEdge(v, v + 1, c); }
                 if (y + 1 < w) { var c = new Rational(r.Next(1, 6)); _g.AddEdge(v, v + w, c); _d.AddEdge(v, v + w, c); }
             }
+        }
     }
 
-    [Benchmark] public Graph<int> Build() { var g = new Graph<int>(); for (int i = 0; i < 20000; i++) g.AddEdge(i % 2000, (i * 7 + 1) % 2000, 1); return g; }
-    [Benchmark] public int InDegrees() { int s = 0; for (int v = 0; v < 300; v++) s += _d.GetInDegree(v); return s; }
-    [Benchmark] public int HasEdges() { int s = 0; for (int v = 0; v < _n - 1; v++) if (_g.HasEdge(v, v + 1)) s++; return s; }
+    [Benchmark] public Graph<int> Build() { var g = new Graph<int>(); for (int i = 0; i < 20000; i++) { g.AddEdge(i % 2000, (i * 7 + 1) % 2000, 1); } return g; }
+    [Benchmark] public int InDegrees() { int s = 0; for (int v = 0; v < 300; v++) { s += _d.GetInDegree(v); } return s; }
+    [Benchmark] public int HasEdges() { int s = 0; for (int v = 0; v < _n - 1; v++) { if (_g.HasEdge(v, v + 1)) { s++; } } return s; }
     [Benchmark] public object Dijkstra() => GraphAlgorithms.Dijkstra(_g, 0);
     [Benchmark] public int Kruskal() => GraphAlgorithms.KruskalMST(_g).Count;
     [Benchmark] public object MaxFlow() => GraphAlgorithms.MaxFlow(_d, 0, _n - 1);
@@ -78,7 +80,7 @@ public class ControlBenchmarks
     private static (double[,] F, double[,] H, double[,] Q, double[,] R) Make(int n)
     {
         var f = new double[n, n]; var h = new double[1, n]; var q = new double[n, n];
-        for (int i = 0; i < n; i++) { f[i, i] = 0.8; if (i + 1 < n) f[i, i + 1] = 0.1; q[i, i] = 0.1; }
+        for (int i = 0; i < n; i++) { f[i, i] = 0.8; if (i + 1 < n) { f[i, i + 1] = 0.1; } q[i, i] = 0.1; }
         h[0, 0] = 1;
         return (f, h, q, new double[,] { { 1 } });
     }

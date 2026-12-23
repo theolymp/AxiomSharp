@@ -19,7 +19,11 @@ public static partial class Interpolation
             for (int j = 0; j < Nodes.Length; j++)
             {
                 var d = x - Nodes[j];
-                if (T.IsZero(d)) return Values[j];
+                if (T.IsZero(d))
+                {
+                    return Values[j];
+                }
+
                 var t = Weights[j] / d;
                 num += t * Values[j];
                 den += t;
@@ -38,7 +42,13 @@ public static partial class Interpolation
         {
             var p = T.One;
             for (int k = 0; k < w.Length; k++)
-                if (k != j) p *= xValues[j] - xValues[k];
+            {
+                if (k != j)
+                {
+                    p *= xValues[j] - xValues[k];
+                }
+            }
+
             w[j] = T.One / p;
         }
         return new((T[])xValues.Clone(), (T[])yValues.Clone(), w);
@@ -46,10 +56,21 @@ public static partial class Interpolation
 
     private static void CheckNodesOf<T>(T[] x, T[] y) where T : INumber<T>
     {
-        if (x.Length != y.Length) throw new ArgumentException("X and Y arrays must have same length");
+        if (x.Length != y.Length)
+        {
+            throw new ArgumentException("X and Y arrays must have same length");
+        }
+
         for (int i = 0; i < x.Length; i++)
+        {
             for (int j = i + 1; j < x.Length; j++)
-                if (x[i] == x[j]) throw new ArgumentException("The nodes must be distinct", nameof(x));
+            {
+                if (x[i] == x[j])
+                {
+                    throw new ArgumentException("The nodes must be distinct", nameof(x));
+                }
+            }
+        }
     }
 
     public static partial class CubicSpline
@@ -66,7 +87,14 @@ public static partial class Interpolation
                 while (lo < hi)
                 {
                     int mid = (lo + hi + 1) / 2;
-                    if (Knots[mid] <= x) lo = mid; else hi = mid - 1;
+                    if (Knots[mid] <= x)
+                    {
+                        lo = mid;
+                    }
+                    else
+                    {
+                        hi = mid - 1;
+                    }
                 }
                 var t = x - Knots[lo];
                 return A[lo] + t * (B[lo] + t * (C[lo] + t * D[lo]));
@@ -82,12 +110,19 @@ public static partial class Interpolation
         public static SplineResult<T> NaturalSpline<T>(T[] xValues, T[] yValues) where T : INumber<T>, IRootFunctions<T>
         {
             int n = xValues.Length - 1;
-            if (n < 1 || yValues.Length != xValues.Length) throw new ArgumentException("Need at least two points of equal-length arrays");
+            if (n < 1 || yValues.Length != xValues.Length)
+            {
+                throw new ArgumentException("Need at least two points of equal-length arrays");
+            }
+
             var h = new T[n];
             for (int i = 0; i < n; i++)
             {
                 h[i] = xValues[i + 1] - xValues[i];
-                if (h[i] <= T.Zero) throw new ArgumentException("The knots must be strictly increasing", nameof(xValues));
+                if (h[i] <= T.Zero)
+                {
+                    throw new ArgumentException("The knots must be strictly increasing", nameof(xValues));
+                }
             }
             T two = T.CreateChecked(2), six = T.CreateChecked(6);
             var m = new T[n + 1];
@@ -108,7 +143,9 @@ public static partial class Interpolation
                     }
                 }
                 for (int i = n - 1; i >= 1; i--)
+                {
                     m[i] = (rhs[i] - (i < n - 1 ? h[i] * m[i + 1] : T.Zero)) / diag[i];
+                }
             }
             T[] a = new T[n], b = new T[n], c = new T[n], d = new T[n];
             for (int i = 0; i < n; i++)

@@ -62,7 +62,9 @@ public static class ExpressionCache
         var result = computeFunc();
 
         if (cache.Count >= MaxCacheSize)
+        {
             CleanCache(cache);
+        }
 
         var added = new Entry(new WeakReference<Expression>(expression), new WeakReference<Expression>(result));
         cache.AddOrUpdate(hash, h => [added], (h, old) =>
@@ -77,7 +79,9 @@ public static class ExpressionCache
     public static Expression GetOrComputeSimplified(Expression expression, Func<Expression> computeFunc)
     {
         if (!CachingEnabled)
+        {
             return computeFunc();
+        }
 
         var result = Lookup(SimplificationCache, expression, computeFunc);
         return result;
@@ -89,7 +93,9 @@ public static class ExpressionCache
     public static Expression GetOrComputeExpanded(Expression expression, Func<Expression> computeFunc)
     {
         if (!CachingEnabled)
+        {
             return computeFunc();
+        }
 
         var result = Lookup(ExpandCache, expression, computeFunc);
         return result;
@@ -102,7 +108,9 @@ public static class ExpressionCache
         where T : class
     {
         if (!CachingEnabled)
+        {
             return computeFunc();
+        }
 
         // Create a cache key that includes both expression and variable values
         var variablesKey = string.Join(",", variables.Select(kvp => $"{kvp.Key}={kvp.Value}"));
@@ -148,7 +156,9 @@ public static class ExpressionCache
         foreach (var kvp in cache)
         {
             if (!kvp.Value.Any(e => e.Key.TryGetTarget(out _) && e.Value.TryGetTarget(out _)))
+            {
                 cache.TryRemove(kvp.Key, out _);
+            }
         }
     }
 

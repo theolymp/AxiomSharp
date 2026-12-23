@@ -37,13 +37,29 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
     {
         ArgumentNullException.ThrowIfNull(numerator);
         ArgumentNullException.ThrowIfNull(denominator);
-        if (denominator.IsZero) throw new DivideByZeroException("The denominator of a digital filter must not be zero.");
-        if (numerator.Degree > MaxOrder || denominator.Degree > MaxOrder) throw new ArgumentException($"The degrees are limited to {MaxOrder}.");
-        if (denominator[0].IsZero) throw new ArgumentException("The first denominator coefficient a0 must not be zero (the filter would not be causal).", nameof(denominator));
+        if (denominator.IsZero)
+        {
+            throw new DivideByZeroException("The denominator of a digital filter must not be zero.");
+        }
+
+        if (numerator.Degree > MaxOrder || denominator.Degree > MaxOrder)
+        {
+            throw new ArgumentException($"The degrees are limited to {MaxOrder}.");
+        }
+
+        if (denominator[0].IsZero)
+        {
+            throw new ArgumentException("The first denominator coefficient a0 must not be zero (the filter would not be causal).", nameof(denominator));
+        }
+
         if (reduce && !numerator.IsZero)
         {
             Polynomial<Rational> g;
-            using (Steps.Suppress()) g = PolyMath.Gcd(numerator, denominator);
+            using (Steps.Suppress())
+            {
+                g = PolyMath.Gcd(numerator, denominator);
+            }
+
             if (!g.IsConstant)
             {
                 Steps.AddFormula("Cancel the common factor", g.ToLatex("w"));
@@ -68,7 +84,11 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
     /// <summary>The moving-average filter $y[n] = \frac{1}{W}\sum_{k=0}^{W-1} x[n-k]$ (also with $W$ up to the order limit).</summary>
     public static DigitalFilter MovingAverage(int window)
     {
-        if (window < 1 || window > MaxOrder + 1) throw new ArgumentOutOfRangeException(nameof(window), window, $"The window must be between 1 and {MaxOrder + 1}.");
+        if (window < 1 || window > MaxOrder + 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(window), window, $"The window must be between 1 and {MaxOrder + 1}.");
+        }
+
         return Fir([.. Enumerable.Repeat(new Rational(1, window), window)]);
     }
 
@@ -77,13 +97,21 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
     /// </summary>
     public static DigitalFilter FromApproximation(ReadOnlySpan<double> b, ReadOnlySpan<double> a, double tolerance = 1e-14)
     {
-        if (!(tolerance > 0 && tolerance < 1)) throw new ArgumentOutOfRangeException(nameof(tolerance));
+        if (!(tolerance > 0 && tolerance < 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        }
+
         Rational[] Convert(ReadOnlySpan<double> c)
         {
             var r = new Rational[c.Length];
             for (int i = 0; i < r.Length; i++)
             {
-                if (!double.IsFinite(c[i])) throw new ArgumentException("The coefficients must be finite.");
+                if (!double.IsFinite(c[i]))
+                {
+                    throw new ArgumentException("The coefficients must be finite.");
+                }
+
                 r[i] = Rational.FromDouble(c[i], tolerance);
             }
             return r;
@@ -100,10 +128,20 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(z);
         if (!RationalFunctions.TryParse(expression, z, out var n, out var d))
+        {
             throw new ArgumentException($"{expression} is not a rational function of {z.Name} with rational coefficients.", nameof(expression));
-        if (d.IsZero || n.Degree > d.Degree) throw new ArgumentException("A causal filter needs deg numerator <= deg denominator.", nameof(expression));
+        }
+
+        if (d.IsZero || n.Degree > d.Degree)
+        {
+            throw new ArgumentException("A causal filter needs deg numerator <= deg denominator.", nameof(expression));
+        }
+
         int m = d.Degree;
-        if (m > MaxOrder) throw new ArgumentException($"The degrees are limited to {MaxOrder}.", nameof(expression));
+        if (m > MaxOrder)
+        {
+            throw new ArgumentException($"The degrees are limited to {MaxOrder}.", nameof(expression));
+        }
         // multiply numerator and denominator by z^-m: the coefficient of z^(m-k) becomes the coefficient of w^k
         var b = new Rational[m + 1];
         var a = new Rational[m + 1];
@@ -128,7 +166,11 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
     private static Rational[] InZ(Polynomial<Rational> p, int m)
     {
         var c = new Rational[m + 1];
-        for (int j = 0; j <= m; j++) c[j] = p[m - j];
+        for (int j = 0; j <= m; j++)
+        {
+            c[j] = p[m - j];
+        }
+
         return c;
     }
 
@@ -158,7 +200,13 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
         {
             Expression sum = Expression.Constant(Rational.Zero);
             for (int k = 0; k <= p.Degree; k++)
-                if (!p[k].IsZero) sum += k == 0 ? Expression.Constant(p[k]) : p[k] * Expression.Pow(z, Expression.Constant(new Rational(-k)));
+            {
+                if (!p[k].IsZero)
+                {
+                    sum += k == 0 ? Expression.Constant(p[k]) : p[k] * Expression.Pow(z, Expression.Constant(new Rational(-k)));
+                }
+            }
+
             return sum;
         }
         return Denominator.IsConstant ? Side(Numerator) : Side(Numerator) / Side(Denominator);
@@ -180,9 +228,27 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
     public string DifferenceEquation()
     {
         var parts = new List<(Rational C, string Term)>();
-        for (int k = 0; k <= Numerator.Degree; k++) if (!Numerator[k].IsZero) parts.Add((Numerator[k], k == 0 ? "x[n]" : $"x[n-{k}]"));
-        for (int k = 1; k <= Denominator.Degree; k++) if (!Denominator[k].IsZero) parts.Add((-Denominator[k], $"y[n-{k}]"));
-        if (parts.Count == 0) return "y[n] = 0";
+        for (int k = 0; k <= Numerator.Degree; k++)
+        {
+            if (!Numerator[k].IsZero)
+            {
+                parts.Add((Numerator[k], k == 0 ? "x[n]" : $"x[n-{k}]"));
+            }
+        }
+
+        for (int k = 1; k <= Denominator.Degree; k++)
+        {
+            if (!Denominator[k].IsZero)
+            {
+                parts.Add((-Denominator[k], $"y[n-{k}]"));
+            }
+        }
+
+        if (parts.Count == 0)
+        {
+            return "y[n] = 0";
+        }
+
         var sb = new System.Text.StringBuilder("y[n] =");
         for (int i = 0; i < parts.Count; i++)
         {

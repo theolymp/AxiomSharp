@@ -38,7 +38,10 @@ public static partial class ComplexAnalysis
             var groups = Transforms.SplitByExponential(f, z);
             if (groups.Count == 1 && groups[0].Kappa.Tidy() is ConstantExpression { Value: var lambda }
                 && RationalFunctions.TryParse(groups[0].Part, z, out var num, out var den))
+            {
                 return (num, den, lambda);
+            }
+
             throw new NotSupportedException("The function must be R(z) or R(z)·exp(λz) with a rational function R (rational coefficients) and rational λ.");
         }
 
@@ -51,7 +54,10 @@ public static partial class ComplexAnalysis
             Polynomial<Rational> num, Polynomial<Rational> den, AlgebraicNumber lambda)
         {
             if (den.Degree < 3 || !PolynomialRoots.Factor(den.Coefficients).Factors.Any(f => f.Degree == 3 && f.IsIrreducible))
+            {
                 return (num, den, []);
+            }
+
             (num, den) = RationalFunctions.Reduce(num, den);
             num = num.DivRem(den).Remainder;
             var split = Transforms.SplitCubicFactors(num, den)
@@ -82,7 +88,10 @@ public static partial class ComplexAnalysis
                         // e^{λρ} = e^{λσ}(cos λω + i sin λω) for a rational λ
                         var l = Expression.Constant(lambda.A);
                         var e = Expression.Exp((l * root.RealPart).Tidy());
-                        if (root.IsReal) (re, im) = (re * e, Zero);
+                        if (root.IsReal)
+                        {
+                            (re, im) = (re * e, Zero);
+                        }
                         else
                         {
                             var c = Expression.Cos((l * root.ImaginaryPart).Tidy());
@@ -93,8 +102,10 @@ public static partial class ComplexAnalysis
                     var residue = new ComplexExpression(re.Tidy(), im.Tidy());
                     poles.Add(new CubicPole(part.Factor.Coefficients, index, root, residue, part.Multiplicity));
                     if (Steps.IsRecording)
+                    {
                         Steps.AddFormula("Simple pole at a root of an irreducible cubic",
                             "\\operatorname{Res}_{\\rho} f = " + residue.ToLatex(), "residue");
+                    }
                 }
             }
             return (split.Num, split.Den, poles);
@@ -135,7 +146,11 @@ public static partial class ComplexAnalysis
         private static (Expression? Re, Expression? ExpCos, Expression? ExpSin) ExponentialParts(AlgebraicNumber w)
         {
             var eu = w.RealSign == 0 ? null : Expression.Exp(w.RealExpression());
-            if (w.ImaginarySign == 0) return (eu, eu ?? Expression.Constant(Rational.One), null);
+            if (w.ImaginarySign == 0)
+            {
+                return (eu, eu ?? Expression.Constant(Rational.One), null);
+            }
+
             var v = w.ImaginaryExpression();
             return (eu, Transforms.Basis(eu, Expression.Cos(v)), Transforms.Basis(eu, Expression.Sin(v)));
         }
@@ -231,7 +246,9 @@ public static partial class ComplexAnalysis
                     continue;
                 }
                 foreach (var root in RootOfExpression.AllRoots(g.Coefficients))
+                {
                     result.Add(new PoleResidue(Part(root, [Rational.Zero, Rational.One]), m, Part(root, residue)));
+                }
             }
             Steps.Add($"Residues at the roots of the irreducible factors as polynomials in RootOf: {result.Count} poles", rule: "residue");
             return result;
@@ -252,7 +269,11 @@ public static partial class ComplexAnalysis
         public static ComplexOf<Rational> Residue(Expression f, string z, ComplexOf<Rational> point)
         {
             var (num, den, lambda) = Parse(f, z);
-            if (!lambda.IsZero) throw new NotSupportedException("Use Residues for functions with an exponential factor (their residues are not in Q(i)).");
+            if (!lambda.IsZero)
+            {
+                throw new NotSupportedException("Use Residues for functions with an exponential factor (their residues are not in Q(i)).");
+            }
+
             var z0 = new AlgebraicNumber(point.Re, Rational.Zero, point.Im, Rational.Zero, Rational.One);
             int m = 0;
             var d = den;
@@ -265,8 +286,11 @@ public static partial class ComplexAnalysis
             var g = AlgebraicRoots.PrincipalPart(num, den, z0, m);
             var r = g[m - 1];
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Pole of order {m}: coefficient of (z - z_0)^{{{m - 1}}} in the Taylor expansion of (z - z_0)^{{{m}}} f(z)",
                     $"\\operatorname{{Res}}_{{{z}={z0.ToLatex()}}} f = {r.ToLatex()}", "residue");
+            }
+
             return new ComplexOf<Rational>(r.A, r.C);
         }
 
@@ -282,7 +306,11 @@ public static partial class ComplexAnalysis
         /// <exception cref="ArgumentException">If a pole lies on the circle.</exception>
         public static ComplexExpression ContourIntegral(Expression f, string z, ComplexOf<Rational> center, Rational radius)
         {
-            if (!radius.IsPositive) throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
+            if (!radius.IsPositive)
+            {
+                throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
+            }
+
             var (num, den, lambda) = Parse(f, z);
             Steps.AddFormula("Residue theorem", $"\\oint_{{|{z} - c| = r}} f\\,d{z} = 2\\pi i \\sum_{{|z_k - c| \\lt r}} \\operatorname{{Res}}_{{z_k}} f");
             var c = new AlgebraicNumber(center.Re, Rational.Zero, center.Im, Rational.Zero, Rational.One);
@@ -290,7 +318,11 @@ public static partial class ComplexAnalysis
             var l = AlgebraicNumber.Of(lambda);
             var (rootSum, rootSumIm, restNum, restDen) = WholeFactors(num, den, lambda, center, radius);
             // 2πi (S + iT) = -2πT + 2πi S
-            if (restNum.IsZero && !(rootSum.IsZero && rootSumIm.IsZero)) return new ComplexExpression((-2 * Expression.Pi * rootSumIm).Tidy(), (2 * Expression.Pi * rootSum).Tidy());
+            if (restNum.IsZero && !(rootSum.IsZero && rootSumIm.IsZero))
+            {
+                return new ComplexExpression((-2 * Expression.Pi * rootSumIm).Tidy(), (2 * Expression.Pi * rootSum).Tidy());
+            }
+
             (num, den) = (restNum, restDen);
             var (n0, d0, cubic) = SplitCubic(num, den, l);
             var cubicInside = cubic.Where(p => InsideCircle(p, center, radius)).ToList();
@@ -298,8 +330,15 @@ public static partial class ComplexAnalysis
             {
                 var dist = (p.Location - c).AbsSquared;   // real: x + y√d
                 int sign = AlgebraicNumber.SurdSign(dist.A - radius * radius, dist.B, dist.D);
-                if (sign == 0) throw new ArgumentException($"The pole {p.Location.ToLatex()} lies on the circle.");
-                if (sign < 0) inside.Add(p);
+                if (sign == 0)
+                {
+                    throw new ArgumentException($"The pole {p.Location.ToLatex()} lies on the circle.");
+                }
+
+                if (sign < 0)
+                {
+                    inside.Add(p);
+                }
             }
             Steps.Add(inside.Count + cubicInside.Count == 0 ? "No pole lies inside the circle: the integral is 0 (Cauchy's integral theorem)"
                 : $"{inside.Count + cubicInside.Count} pole(s) inside the circle: "
@@ -314,7 +353,11 @@ public static partial class ComplexAnalysis
                 var twoPi = Expression.Constant(new Rational(2)) * Expression.Pi;
                 result = new ComplexExpression((result.Real - twoPi * sumIm).Tidy(), (result.Imaginary + twoPi * sumRe).Tidy());
             }
-            if (!rootSum.IsZero || !rootSumIm.IsZero) result = new ComplexExpression((result.Real - 2 * Expression.Pi * rootSumIm).Tidy(), (result.Imaginary + 2 * Expression.Pi * rootSum).Tidy());
+            if (!rootSum.IsZero || !rootSumIm.IsZero)
+            {
+                result = new ComplexExpression((result.Real - 2 * Expression.Pi * rootSumIm).Tidy(), (result.Imaginary + 2 * Expression.Pi * rootSum).Tidy());
+            }
+
             Steps.AddFormula("Result", $"\\oint f\\,d{z} = {result.ToLatex()}");
             return result;
         }
@@ -330,7 +373,10 @@ public static partial class ComplexAnalysis
                 var z = digits == 30 ? pole.Root.Approximation : CubicFormula.Roots(pole.Cubic, digits)[pole.Index].Approximation;
                 var d = Dist(z, center) - radius * radius;
                 var margin = new Rational(System.Numerics.BigInteger.One, System.Numerics.BigInteger.Pow(10, digits - 6)) * (1 + Rational.Abs(radius) + Dist(center, ComplexOf<Rational>.Zero));
-                if (Rational.Abs(d) > margin) return d.IsNegative;
+                if (Rational.Abs(d) > margin)
+                {
+                    return d.IsNegative;
+                }
             }
             throw new ArgumentException($"Cannot decide whether the pole {pole.Root.Value.ToLatex()} lies inside the circle (it is too close to it).");
         }
@@ -357,9 +403,21 @@ public static partial class ComplexAnalysis
         public static Expression RealIntegral(Expression f, string x)
         {
             var (num, den, lambda) = Parse(f, x);
-            if (!lambda.IsZero) throw new NotSupportedException("Use FourierIntegral for R(x)·e^{iax}; a real exponential makes the integral diverge.");
-            if (num.IsZero) return Zero;
-            if (den.Degree < num.Degree + 2) throw new ArgumentException("The integral diverges: the degree of the denominator must exceed that of the numerator by at least 2.");
+            if (!lambda.IsZero)
+            {
+                throw new NotSupportedException("Use FourierIntegral for R(x)·e^{iax}; a real exponential makes the integral diverge.");
+            }
+
+            if (num.IsZero)
+            {
+                return Zero;
+            }
+
+            if (den.Degree < num.Degree + 2)
+            {
+                throw new ArgumentException("The integral diverges: the degree of the denominator must exceed that of the numerator by at least 2.");
+            }
+
             return HalfPlane(num, den, AlgebraicNumber.Zero, x, upper: true, "\\int_{-\\infty}^{\\infty} R(x)\\,dx = 2\\pi i \\sum_{\\operatorname{Im} z_k \\gt 0} \\operatorname{Res}_{z_k} R").Real;
         }
 
@@ -375,10 +433,26 @@ public static partial class ComplexAnalysis
         public static ComplexExpression FourierIntegral(Expression f, string x, Rational frequency)
         {
             var (num, den, lambda) = Parse(f, x);
-            if (!lambda.IsZero) throw new NotSupportedException("R(x) must be a rational function.");
-            if (frequency.IsZero) return ComplexExpression.FromReal(RealIntegral(f, x));
-            if (num.IsZero) return ComplexExpression.FromReal(Zero);
-            if (den.Degree < num.Degree + 1) throw new ArgumentException("The integral diverges: the degree of the denominator must exceed that of the numerator.");
+            if (!lambda.IsZero)
+            {
+                throw new NotSupportedException("R(x) must be a rational function.");
+            }
+
+            if (frequency.IsZero)
+            {
+                return ComplexExpression.FromReal(RealIntegral(f, x));
+            }
+
+            if (num.IsZero)
+            {
+                return ComplexExpression.FromReal(Zero);
+            }
+
+            if (den.Degree < num.Degree + 1)
+            {
+                throw new ArgumentException("The integral diverges: the degree of the denominator must exceed that of the numerator.");
+            }
+
             var ia = new AlgebraicNumber(Rational.Zero, Rational.Zero, frequency, Rational.Zero, Rational.One);
             return HalfPlane(num, den, ia, x, upper: frequency.IsPositive,
                 frequency.IsPositive
@@ -389,35 +463,55 @@ public static partial class ComplexAnalysis
         private static ComplexExpression HalfPlane(Polynomial<Rational> num, Polynomial<Rational> den, AlgebraicNumber lambda, string x, bool upper, string theorem)
         {
             (num, den) = RationalFunctions.Reduce(num, den);
-            if (theorem.Length > 0) Steps.AddFormula("Residue theorem", theorem);
+            if (theorem.Length > 0)
+            {
+                Steps.AddFormula("Residue theorem", theorem);
+            }
             // factors without simple roots: the sum over the half-plane becomes a sum over all roots
             var (sumRe, sumIm) = (Zero, Zero);
             if (Transforms.SplitCubicFactors(num.DivRem(den).Remainder, den, higher: true) is { } split && split.Cubics.Any(p => p.IsRootSum))
             {
                 if (split.Cubics.Any(p => HalfPlaneSums.HasRealRoot(p.Factor)))
+                {
                     throw new ArgumentException("The integrand has a pole on the real axis (a real root of an irreducible factor); the integral diverges.");
+                }
+
                 foreach (var part in split.Cubics)
                 {
                     var (r, i) = HalfPlaneSums.Integral(part, Expression.Constant(Rational.Abs(lambda.C)));
                     (sumRe, sumIm) = (sumRe + r, upper ? sumIm + i : sumIm - i);
                 }
                 Steps.AddFormula("Roots without a simple closed form: sum over all roots with $i\\operatorname{sgn}(\\operatorname{Im}\\alpha) = -\\sqrt{-\\alpha^2}/\\alpha$", sumRe.Tidy().ToLatex(), "residue theorem");
-                if (split.Num.IsZero) return new ComplexExpression(sumRe.Tidy(), sumIm.Tidy());
+                if (split.Num.IsZero)
+                {
+                    return new ComplexExpression(sumRe.Tidy(), sumIm.Tidy());
+                }
+
                 (num, den) = (split.Num, split.Den);
             }
             var (n0, d0, cubic) = SplitCubic(num, den, lambda);
             // an irreducible cubic factor always has a real root
             if (cubic.Count > 0)
+            {
                 throw new ArgumentException("The integrand has a pole on the real axis (a real root of an irreducible cubic factor); the integral diverges.");
+            }
+
             var poles = Compute(n0, d0, lambda, x);
             if (poles.Any(p => p.Location.ImaginarySign == 0))
+            {
                 throw new ArgumentException("The integrand has a pole on the real axis; the integral diverges.");
+            }
+
             var chosen = poles.Where(p => p.Location.ImaginarySign == (upper ? 1 : -1)).ToList();
             Steps.Add($"Poles in the {(upper ? "upper" : "lower")} half-plane: " + string.Join(", ", chosen.Select(p => p.Location.ToLatex())));
             var (re, im) = Parts(chosen, Expression.Pi);
             int k = upper ? 1 : -1;
             var result = new ComplexExpression(Transforms.Combination(Scale(im, -2 * k)), Transforms.Combination(Scale(re, 2 * k)));
-            if (!sumRe.IsZero || !sumIm.IsZero) result = new ComplexExpression((result.Real + sumRe).Tidy(), (result.Imaginary + sumIm).Tidy());
+            if (!sumRe.IsZero || !sumIm.IsZero)
+            {
+                result = new ComplexExpression((result.Real + sumRe).Tidy(), (result.Imaginary + sumIm).Tidy());
+            }
+
             Steps.AddFormula("Result", $"\\int_{{-\\infty}}^{{\\infty}} = {result.ToLatex()}");
             return result;
         }

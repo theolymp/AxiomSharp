@@ -19,10 +19,18 @@ public abstract partial class Real
     private static int? ZeroBound(Real a, Real? minus = null)
     {
         var bound = new SeparationBound();
-        if (bound.Visit(a) is not { } x) return null;
+        if (bound.Visit(a) is not { } x)
+        {
+            return null;
+        }
+
         if (minus is not null)
         {
-            if (bound.Visit(minus) is not { } y) return null;
+            if (bound.Visit(minus) is not { } y)
+            {
+                return null;
+            }
+
             x = bound.Sum(x, y);
         }
         double bits = x.L + (bound.Degree - 1) * x.U;
@@ -45,7 +53,11 @@ public abstract partial class Real
         // equal numbers for equal trees, so that a radical written twice counts once
         private int Id(char kind, int a, int b = 0, Rational q = default)
         {
-            if (_ids.TryGetValue((kind, a, b, q), out int id)) return id;
+            if (_ids.TryGetValue((kind, a, b, q), out int id))
+            {
+                return id;
+            }
+
             return _ids[(kind, a, b, q)] = _ids.Count;
         }
 
@@ -57,7 +69,11 @@ public abstract partial class Real
 
         public Entry? Visit(Real x)
         {
-            if (_done.TryGetValue(x, out var known)) return known;
+            if (_done.TryGetValue(x, out var known))
+            {
+                return known;
+            }
+
             return _done[x] = Compute(x);
         }
 
@@ -95,7 +111,11 @@ public abstract partial class Real
         private Entry Root(Real argument, Entry a, int k)
         {
             int count = _ids.Count, id = Id('r', a.Id, k);
-            if (_ids.Count > count) _roots *= k;
+            if (_ids.Count > count)
+            {
+                _roots *= k;
+            }
+
             var iv = argument.Enclose(64);
             return a.U < a.L && (iv.Lo.Numerator.Sign > 0 || iv.Hi.Numerator.Sign < 0)
                 ? new(id, a.U, ((k - 1) * a.U + a.L) / k)
@@ -105,14 +125,22 @@ public abstract partial class Real
         private Entry? Surds(SurdReal s)
         {
             var common = BigInteger.One;
-            foreach (var t in s.Terms) common = common / BigInteger.GreatestCommonDivisor(common, t.C.Denominator) * t.C.Denominator;
+            foreach (var t in s.Terms)
+            {
+                common = common / BigInteger.GreatestCommonDivisor(common, t.C.Denominator) * t.C.Denominator;
+            }
+
             double u = double.NegativeInfinity;
             int id = 0;
             foreach (var t in s.Terms)
             {
                 if (!_surds.Contains(t.D))
                 {
-                    if (_surds.Count >= 4096) return null;
+                    if (_surds.Count >= 4096)
+                    {
+                        return null;
+                    }
+
                     foreach (var g in _surds.ToArray())
                     {
                         var gcd = BigInteger.GreatestCommonDivisor(g, t.D);
@@ -131,10 +159,18 @@ public abstract partial class Real
         {
             var turns = halfTurns / 2;
             turns -= Rational.Floor(turns);
-            if (turns.Denominator > 100_000) return null;
+            if (turns.Denominator > 100_000)
+            {
+                return null;
+            }
+
             long n = (long)turns.Denominator;
             _turn = _turn / (long)BigInteger.GreatestCommonDivisor(_turn, n) * n;
-            if (_turn > 1_000_000) return null;
+            if (_turn > 1_000_000)
+            {
+                return null;
+            }
+
             return new(Id('c', 0, 0, turns), 1, 1);
         }
 
@@ -143,8 +179,16 @@ public abstract partial class Real
             long result = n;
             for (long p = 2; p * p <= n; p++)
             {
-                if (n % p != 0) continue;
-                while (n % p == 0) n /= p;
+                if (n % p != 0)
+                {
+                    continue;
+                }
+
+                while (n % p == 0)
+                {
+                    n /= p;
+                }
+
                 result -= result / p;
             }
             return n > 1 ? result - result / n : result;
@@ -155,19 +199,35 @@ public abstract partial class Real
     private static Rational Simplest(Rational lo, Rational hi)
     {
         var floor = Rational.Floor(lo);
-        if (floor == lo) return lo;
-        if (floor + 1 <= hi) return floor + 1;
+        if (floor == lo)
+        {
+            return lo;
+        }
+
+        if (floor + 1 <= hi)
+        {
+            return floor + 1;
+        }
+
         return floor + Simplest((hi - floor).Reciprocal(), (lo - floor).Reciprocal()).Reciprocal();
     }
 
     private bool TryProveRational(out Rational value)
     {
         value = Rational.Zero;
-        if (ZeroBound(this) is null) return false;
+        if (ZeroBound(this) is null)
+        {
+            return false;
+        }
+
         var iv = Enclose(256);
         var candidate = Simplest(iv.Lo, iv.Hi);
         // an irrational number has only candidates with about half the digits of the enclosure in the denominator
-        if (candidate.Denominator.GetBitLength() > 100 || TryCompareWithin(this, Of(candidate), CutoffBits) != 0) return false;
+        if (candidate.Denominator.GetBitLength() > 100 || TryCompareWithin(this, Of(candidate), CutoffBits) != 0)
+        {
+            return false;
+        }
+
         value = candidate;
         return true;
     }

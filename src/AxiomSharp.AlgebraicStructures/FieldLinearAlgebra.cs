@@ -31,7 +31,11 @@ public static class FieldLinearAlgebra
         var a = new F[m][];
         for (int i = 0; i < m; i++)
         {
-            if (rows[i].Count != n) throw new ArgumentException("All rows must have the same length.", nameof(rows));
+            if (rows[i].Count != n)
+            {
+                throw new ArgumentException("All rows must have the same length.", nameof(rows));
+            }
+
             a[i] = [.. rows[i]];
         }
         var pivots = new List<int>();
@@ -40,24 +44,48 @@ public static class FieldLinearAlgebra
         {
             int p = -1;
             for (int i = r; i < m; i++)
+            {
                 if (!a[i][c].Equals(field.Zero)) { p = i; break; }
-            if (p < 0) continue;
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
             (a[r], a[p]) = (a[p], a[r]);
             var inv = field.MultiplicativeInverse(a[r][c])!;
-            for (int j = 0; j < n; j++) a[r][j] = field.Multiply(inv, a[r][j]);
+            for (int j = 0; j < n; j++)
+            {
+                a[r][j] = field.Multiply(inv, a[r][j]);
+            }
+
             for (int i = 0; i < m; i++)
             {
-                if (i == r || a[i][c].Equals(field.Zero)) continue;
+                if (i == r || a[i][c].Equals(field.Zero))
+                {
+                    continue;
+                }
+
                 var factor = a[i][c];
                 for (int j = 0; j < n; j++)
+                {
                     a[i][j] = field.Add(a[i][j], field.AdditiveInverse(field.Multiply(factor, a[r][j])));
+                }
             }
             if (Steps.IsRecording)
+            {
                 Steps.Add($"Pivot in row {r + 1}, column {c + 1}: scale the row to a leading 1 and clear the column", rule: "Gaussian elimination");
+            }
+
             pivots.Add(c);
             r++;
         }
-        if (Steps.IsRecording) Steps.Add($"Reduced row echelon form has {pivots.Count} pivot(s): rank {pivots.Count}", rule: "rank");
+        if (Steps.IsRecording)
+        {
+            Steps.Add($"Reduced row echelon form has {pivots.Count} pivot(s): rank {pivots.Count}", rule: "rank");
+        }
+
         return new Reduction<F>(a, pivots);
     }
 
@@ -80,11 +108,18 @@ public static class FieldLinearAlgebra
         var basis = new List<F[]>();
         for (int j = 0; j < columns; j++)
         {
-            if (pivotSet.Contains(j)) continue;
+            if (pivotSet.Contains(j))
+            {
+                continue;
+            }
+
             var x = Enumerable.Repeat(field.Zero, columns).ToArray();
             x[j] = field.One!;
             for (int k = 0; k < red.PivotColumns.Count; k++)
+            {
                 x[red.PivotColumns[k]] = field.AdditiveInverse(red.Matrix[k][j]);
+            }
+
             basis.Add(x);
         }
         return basis;
@@ -100,14 +135,30 @@ public static class FieldLinearAlgebra
         var augmented = new List<IReadOnlyList<F>>();
         for (int i = 0; i < n; i++)
         {
-            if (rows[i].Count != n) throw new ArgumentException("The matrix must be square.", nameof(rows));
+            if (rows[i].Count != n)
+            {
+                throw new ArgumentException("The matrix must be square.", nameof(rows));
+            }
+
             var row = new F[2 * n];
-            for (int j = 0; j < n; j++) row[j] = rows[i][j];
-            for (int j = 0; j < n; j++) row[n + j] = i == j ? field.One! : field.Zero;
+            for (int j = 0; j < n; j++)
+            {
+                row[j] = rows[i][j];
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                row[n + j] = i == j ? field.One! : field.Zero;
+            }
+
             augmented.Add(row);
         }
         var red = RowReduce(field, augmented);
-        if (red.Rank < n || red.PivotColumns[n - 1] != n - 1) throw new ArgumentException("The matrix is singular.", nameof(rows));
+        if (red.Rank < n || red.PivotColumns[n - 1] != n - 1)
+        {
+            throw new ArgumentException("The matrix is singular.", nameof(rows));
+        }
+
         return [.. red.Matrix.Select(row => row[n..])];
     }
 }

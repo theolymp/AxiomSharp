@@ -53,7 +53,10 @@ public class ProductDomain : Domain, IMultidimensionalDomain<Rational>
     public ProductDomain(params Domain[] factors)
     {
         if (factors.Length == 0)
+        {
             throw new ArgumentException("At least one factor required");
+        }
+
         _factors = factors;
     }
 
@@ -75,12 +78,16 @@ public class ProductDomain : Domain, IMultidimensionalDomain<Rational>
     public bool Contains(Rational[] point)
     {
         if (point.Length != _factors.Length)
+        {
             return false;
+        }
 
         for (int i = 0; i < _factors.Length; i++)
         {
             if (!_factors[i].Contains(point[i]))
+            {
                 return false;
+            }
         }
         return true;
     }
@@ -139,7 +146,9 @@ public class SphericalDomain : IMultidimensionalDomain<Rational>
     public SphericalDomain(Rational[] center, Rational radius)
     {
         if (radius <= Rational.Zero)
+        {
             throw new ArgumentException("Radius must be positive");
+        }
 
         _center = center;
         _radius = radius;
@@ -156,7 +165,9 @@ public class SphericalDomain : IMultidimensionalDomain<Rational>
     public bool Contains(Rational[] point)
     {
         if (point.Length != Dimension)
+        {
             return false;
+        }
 
         var sumSquares = Rational.Zero;
         for (int i = 0; i < Dimension; i++)
@@ -184,18 +195,33 @@ public class SphericalDomain : IMultidimensionalDomain<Rational>
     {
         ArgumentNullException.ThrowIfNull(other);
         if (other.Dimension != Dimension)
+        {
             throw new ArgumentException($"Cannot intersect a {Dimension}-dimensional ball with a {other.Dimension}-dimensional domain.");
+        }
+
         if (other is SphericalDomain ball)
         {
             // exact decisions with squared distances: d^2 = |c1 - c2|^2
             var d2 = Rational.Zero;
             for (int i = 0; i < Dimension; i++) { var diff = _center[i] - ball._center[i]; d2 += diff * diff; }
             var sum = _radius + ball._radius;
-            if (d2 > sum * sum) return PointSetIntersection.Empty(Dimension);                       // d > r1 + r2: disjoint
+            if (d2 > sum * sum)
+            {
+                return PointSetIntersection.Empty(Dimension);                       // d > r1 + r2: disjoint
+            }
+
             var gap = ball._radius - _radius;
-            if (gap.Numerator.Sign >= 0 && d2 <= gap * gap) return this;                            // d + r1 <= r2: this inside
+            if (gap.Numerator.Sign >= 0 && d2 <= gap * gap)
+            {
+                return this;                            // d + r1 <= r2: this inside
+            }
+
             gap = -gap;
-            if (gap.Numerator.Sign >= 0 && d2 <= gap * gap) return ball;                            // d + r2 <= r1
+            if (gap.Numerator.Sign >= 0 && d2 <= gap * gap)
+            {
+                return ball;                            // d + r2 <= r1
+            }
+
             return new PointSetIntersection(this, ball);                                             // a lens
         }
         if (other is RectangularDomain box)
@@ -210,10 +236,21 @@ public class SphericalDomain : IMultidimensionalDomain<Rational>
                 var c = _center[i];
                 var diff = c < lo ? lo - c : c > hi ? c - hi : Rational.Zero;
                 d2 += diff * diff;
-                if (c - _radius < lo || c + _radius > hi) boxContainsBall = false;
+                if (c - _radius < lo || c + _radius > hi)
+                {
+                    boxContainsBall = false;
+                }
             }
-            if (d2 > _radius * _radius) return PointSetIntersection.Empty(Dimension);
-            if (boxContainsBall) return this;
+            if (d2 > _radius * _radius)
+            {
+                return PointSetIntersection.Empty(Dimension);
+            }
+
+            if (boxContainsBall)
+            {
+                return this;
+            }
+
             return new PointSetIntersection(this, box);
         }
         return new PointSetIntersection(this, other);
@@ -240,7 +277,9 @@ public class RectangularDomain : IMultidimensionalDomain<Rational>
     public RectangularDomain(params (Rational min, Rational max)[] bounds)
     {
         if (bounds.Any(b => b.min > b.max))
+        {
             throw new ArgumentException("Invalid bounds: min must be ≤ max");
+        }
 
         _bounds = bounds;
     }
@@ -261,12 +300,16 @@ public class RectangularDomain : IMultidimensionalDomain<Rational>
     public bool Contains(Rational[] point)
     {
         if (point.Length != Dimension)
+        {
             return false;
+        }
 
         for (int i = 0; i < Dimension; i++)
         {
             if (point[i] < _bounds[i].min || point[i] > _bounds[i].max)
+            {
                 return false;
+            }
         }
         return true;
     }
@@ -293,14 +336,21 @@ public class RectangularDomain : IMultidimensionalDomain<Rational>
                 var minMax = _bounds[i].min >= otherRect._bounds[i].min ? _bounds[i].min : otherRect._bounds[i].min;
                 var maxMin = _bounds[i].max <= otherRect._bounds[i].max ? _bounds[i].max : otherRect._bounds[i].max;
 
-                if (minMax > maxMin) return PointSetIntersection.Empty(Dimension);
+                if (minMax > maxMin)
+                {
+                    return PointSetIntersection.Empty(Dimension);
+                }
 
                 intersectedBounds[i] = (minMax, maxMin);
             }
             return new RectangularDomain(intersectedBounds);
         }
 
-        if (other.Dimension != Dimension) throw new ArgumentException($"Cannot intersect a {Dimension}-dimensional box with a {other.Dimension}-dimensional domain.");
+        if (other.Dimension != Dimension)
+        {
+            throw new ArgumentException($"Cannot intersect a {Dimension}-dimensional box with a {other.Dimension}-dimensional domain.");
+        }
+
         return other is SphericalDomain ball ? ball.Intersect(this) : new PointSetIntersection(this, other);
     }
 
@@ -325,8 +375,16 @@ public sealed class PointSetIntersection : IMultidimensionalDomain<Rational>
     /// <summary>Creates the intersection of the given parts (all of the same dimension).</summary>
     public PointSetIntersection(params IMultidimensionalDomain<Rational>[] parts)
     {
-        if (parts.Length == 0) throw new ArgumentException("At least one part is required.", nameof(parts));
-        if (parts.Any(p => p.Dimension != parts[0].Dimension)) throw new ArgumentException("All parts must have the same dimension.", nameof(parts));
+        if (parts.Length == 0)
+        {
+            throw new ArgumentException("At least one part is required.", nameof(parts));
+        }
+
+        if (parts.Any(p => p.Dimension != parts[0].Dimension))
+        {
+            throw new ArgumentException("All parts must have the same dimension.", nameof(parts));
+        }
+
         _parts = [.. parts.SelectMany(p => p is PointSetIntersection i ? i._parts : [p])];
         _dimension = parts[0].Dimension;
     }
@@ -375,8 +433,16 @@ public sealed class PointSetUnion : IMultidimensionalDomain<Rational>
     /// <summary>Creates the union of the given parts (all of the same dimension).</summary>
     public PointSetUnion(params IMultidimensionalDomain<Rational>[] parts)
     {
-        if (parts.Length == 0) throw new ArgumentException("At least one part is required.", nameof(parts));
-        if (parts.Any(p => p.Dimension != parts[0].Dimension)) throw new ArgumentException("All parts must have the same dimension.", nameof(parts));
+        if (parts.Length == 0)
+        {
+            throw new ArgumentException("At least one part is required.", nameof(parts));
+        }
+
+        if (parts.Any(p => p.Dimension != parts[0].Dimension))
+        {
+            throw new ArgumentException("All parts must have the same dimension.", nameof(parts));
+        }
+
         _parts = [.. parts.SelectMany(p => p is PointSetUnion u ? u._parts : [p])];
     }
 
@@ -521,7 +587,11 @@ public class ComplexDomain : IMultidimensionalDomain<Rational>
     {
         // the complex plane contains every point of R^2: C ∩ X = X
         ArgumentNullException.ThrowIfNull(other);
-        if (other.Dimension != 2) throw new ArgumentException("The complex plane is two-dimensional.");
+        if (other.Dimension != 2)
+        {
+            throw new ArgumentException("The complex plane is two-dimensional.");
+        }
+
         return other;
     }
 
@@ -559,7 +629,9 @@ public class RiemannSphereDomain : ComplexDomain
         var zd = (double)z.ToDecimal();
 
         if (Math.Abs(zd - 1.0) < 1e-10) // north pole
+        {
             return Infinity;
+        }
 
         var denominator = 1.0 - zd;
         return new ComplexOf<Rational>(xd / denominator, yd / denominator);
@@ -589,13 +661,23 @@ public class ModularDomain : IMultidimensionalDomain<Rational>
     /// </summary>
     public bool Contains(Rational[] point)
     {
-        if (point.Length != 2) return false;
+        if (point.Length != 2)
+        {
+            return false;
+        }
 
         var re = point[0];
         var im = point[1];
 
-        if (im <= Rational.Zero) return false; // Im(z) > 0
-        if (Rational.Abs(re) > new Rational(1, 2)) return false; // |Re(z)| ≤ 1/2
+        if (im <= Rational.Zero)
+        {
+            return false; // Im(z) > 0
+        }
+
+        if (Rational.Abs(re) > new Rational(1, 2))
+        {
+            return false; // |Re(z)| ≤ 1/2
+        }
 
         var modulus = re * re + im * im;
         return modulus >= Rational.One; // |z| ≥ 1
@@ -606,8 +688,16 @@ public class ModularDomain : IMultidimensionalDomain<Rational>
     /// </summary>
     public bool Contains(ComplexOf<Rational> z)
     {
-        if (z.Im <= Rational.Zero) return false;
-        if (Rational.Abs(z.Re) > new Rational(1, 2)) return false;
+        if (z.Im <= Rational.Zero)
+        {
+            return false;
+        }
+
+        if (Rational.Abs(z.Re) > new Rational(1, 2))
+        {
+            return false;
+        }
+
         return z.Magnitude >= Rational.One;
     }
 
@@ -640,8 +730,16 @@ public static class AdvancedDomainAnalysis
     public static RectangularDomain BoundingBox(IEnumerable<Rational[]> points)
     {
         var list = points.ToList();
-        if (list.Count == 0) throw new ArgumentException("Need at least one point", nameof(points));
-        if (list.Any(p => p.Length != list[0].Length)) throw new ArgumentException("All points must have the same dimension.", nameof(points));
+        if (list.Count == 0)
+        {
+            throw new ArgumentException("Need at least one point", nameof(points));
+        }
+
+        if (list.Any(p => p.Length != list[0].Length))
+        {
+            throw new ArgumentException("All points must have the same dimension.", nameof(points));
+        }
+
         return new RectangularDomain([.. Enumerable.Range(0, list[0].Length).Select(i => (list.Min(p => p[i]), list.Max(p => p[i])))]);
     }
 
@@ -651,7 +749,11 @@ public static class AdvancedDomainAnalysis
     /// </summary>
     public static Expression HausdorffDistance(RectangularDomain domain1, RectangularDomain domain2)
     {
-        if (domain1.Dimension != domain2.Dimension) throw new ArgumentException("Domains must have same dimension");
+        if (domain1.Dimension != domain2.Dimension)
+        {
+            throw new ArgumentException("Domains must have same dimension");
+        }
+
         var (a, b) = (domain1.GetBounds(), domain2.GetBounds());
         var (ab, ba) = (Squared(a, b), Squared(b, a));
         return Expression.Sqrt(Expression.Constant(ab > ba ? ab : ba)).Simplify();
@@ -663,7 +765,10 @@ public static class AdvancedDomainAnalysis
             {
                 var (below, above) = (to[i].min - from[i].min, from[i].max - to[i].max);
                 var d = below > above ? below : above;
-                if (d > Rational.Zero) sum += d * d;
+                if (d > Rational.Zero)
+                {
+                    sum += d * d;
+                }
             }
             return sum;
         }
@@ -704,7 +809,11 @@ public static class AdvancedDomainAnalysis
     private static Expression BallVolume(int n, Rational r)
     {
         var factor = n % 2 == 0 ? Rational.One : 2 * r;
-        for (int k = n % 2 == 0 ? 2 : 3; k <= n; k += 2) factor *= 2 * r * r / k;
+        for (int k = n % 2 == 0 ? 2 : 3; k <= n; k += 2)
+        {
+            factor *= 2 * r * r / k;
+        }
+
         int half = n / 2;       // rounded down
         return (Expression.Constant(factor) * Expression.Pow(Expression.Pi, half)).Simplify();
     }
@@ -750,8 +859,10 @@ public class DomainBuilder
     /// </summary>
     public IMultidimensionalDomain<Rational> BuildIntersection()
     {
-        if (!_components.Any())
+        if (_components.Count == 0)
+        {
             throw new InvalidOperationException("No components added");
+        }
 
         var result = _components.First();
         foreach (var component in _components.Skip(1))

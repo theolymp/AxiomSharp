@@ -72,12 +72,24 @@ public static partial class BoundaryValueProblems
         Rational? p = null, Rational? q = null, Rational? r = null, Rational? tolerance = null, EvaluationContext? context = null)
     {
         var xn = VariableNames.Of(x);
-        if (!length.IsPositive) throw new ArgumentOutOfRangeException(nameof(length), "L must be positive.");
+        if (!length.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), "L must be positive.");
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         var (pp, qq, rr) = (p ?? Rational.One, q ?? Rational.Zero, r ?? Rational.One);
-        if (!pp.IsPositive || !rr.IsPositive) throw new ArgumentException("p and r must be positive.");
+        if (!pp.IsPositive || !rr.IsPositive)
+        {
+            throw new ArgumentException("p and r must be positive.");
+        }
+
         var (a0, b0, a1, b1) = (left.ValueCoefficient, left.DerivativeCoefficient, right.ValueCoefficient, right.DerivativeCoefficient);
-        if ((a0.IsZero && b0.IsZero) || (a1.IsZero && b1.IsZero)) throw new ArgumentException("A boundary condition has α = β = 0.");
+        if ((a0.IsZero && b0.IsZero) || (a1.IsZero && b1.IsZero))
+        {
+            throw new ArgumentException("A boundary condition has α = β = 0.");
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         int digits = Math.Max(ctx.Digits, 20);
         var tol = tolerance ?? Rational.Pow(10, -Math.Min(15, digits - 5));
@@ -129,8 +141,16 @@ public static partial class BoundaryValueProblems
         // exact number of eigenvalues below λ (θ_b ∈ (0, π] the angle of (-α₁p, β₁)).
         int Count(int m, Rational c, Rational d)
         {
-            if (d.IsZero || b1.IsZero) return m;   // φ = 0, or θ_b = π
-            if (d.IsNegative) (c, d) = (-c, -d);
+            if (d.IsZero || b1.IsZero)
+            {
+                return m;   // φ = 0, or θ_b = π
+            }
+
+            if (d.IsNegative)
+            {
+                (c, d) = (-c, -d);
+            }
+
             return c / d < -a1 * pp / b1 ? m + 1 : m;   // cot φ < cot θ_b
         }
         var pi = RationalMath.Pi(digits);
@@ -160,7 +180,11 @@ public static partial class BoundaryValueProblems
                 ? (cc.IsZero ? Rational.One : Rational.Abs(pc) / Rational.Abs(cc) + 1)
                 : 4 * (Rational.Abs(cc) + Rational.Abs(pc)) / (3 * Rational.Abs(qc)) + 1, 1 / length);
             sMax = Certified(G, sMax, sMax / 7);
-            for (int guard = 0; CountBelow(sMax) > 0 && guard < 200; guard++) sMax = Certified(G, 2 * sMax, sMax / 7);
+            for (int guard = 0; CountBelow(sMax) > 0 && guard < 200; guard++)
+            {
+                sMax = Certified(G, 2 * sMax, sMax / 7);
+            }
+
             var below = new List<(Rational Lo, Rational Hi)>();
             Isolate(CountBelow, G, Rational.Zero, belowCount, sMax, CountBelow(sMax), below, 0);
             below.Reverse();   // larger s = smaller λ
@@ -207,7 +231,11 @@ public static partial class BoundaryValueProblems
     /// <summary>A point near <paramref name="x"/> (moved by fractions of <paramref name="shift"/>) where the sign of <paramref name="f"/> is certified.</summary>
     private static Rational Certified(Func<Rational, Rational?> f, Rational x, Rational shift)
     {
-        for (int i = 1; f(x) is null; i++) x += shift / (7 * i + 3);
+        for (int i = 1; f(x) is null; i++)
+        {
+            x += shift / (7 * i + 3);
+        }
+
         return x;
     }
 
@@ -219,15 +247,27 @@ public static partial class BoundaryValueProblems
         List<(Rational, Rational)> brackets, int depth)
     {
         int roots = Math.Abs(na - nb);
-        if (roots == 0) return;
+        if (roots == 0)
+        {
+            return;
+        }
+
         if (roots == 1 && !a.IsZero && f(a) is { } fa && f(b) is { } fb && fa.IsPositive != fb.IsPositive)
         {
             brackets.Add((a, b));
             return;
         }
-        if (depth > 400) throw new InvalidOperationException("The eigenvalues could not be separated at the working precision; increase context.Digits.");
+        if (depth > 400)
+        {
+            throw new InvalidOperationException("The eigenvalues could not be separated at the working precision; increase context.Digits.");
+        }
+
         var mid = (a + b) / 2;
-        for (int i = 1; f(mid) is null; i++) mid = (a + b) / 2 + (b - a) / (4 * i + 3);
+        for (int i = 1; f(mid) is null; i++)
+        {
+            mid = (a + b) / 2 + (b - a) / (4 * i + 3);
+        }
+
         int nm = count(mid);
         Isolate(count, f, a, na, mid, nm, brackets, depth + 1);
         Isolate(count, f, mid, nm, b, nb, brackets, depth + 1);
@@ -241,8 +281,19 @@ public static partial class BoundaryValueProblems
         {
             var mid = (lo + hi) / 2;
             var fm = f(mid);
-            if (fm is null) break;   // |f(mid)| below the evaluation error: the root is within the current bracket
-            if (fm.Value.IsPositive == flo) lo = mid; else hi = mid;
+            if (fm is null)
+            {
+                break;   // |f(mid)| below the evaluation error: the root is within the current bracket
+            }
+
+            if (fm.Value.IsPositive == flo)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
         }
         return ((lo + hi) / 2, (hi - lo) / 2);
     }
@@ -297,7 +348,10 @@ public static partial class BoundaryValueProblems
         var (w, modes) = RobinModes(f, x, length, left, right, terms, leftValue, rightValue, context, particular);
         Expression sum = w;
         foreach (var (pair, coefficient) in modes)
+        {
             sum += C(coefficient) * Expression.Exp((-(alpha * alpha) * C(pair.Eigenvalue) * t).Tidy()) * pair.Eigenfunction;
+        }
+
         Steps.AddFormula("Separation v = X(x) T(t)", "-X'' = \\lambda X \\ (\\text{Robin ends}), \\quad T' = -a^2\\lambda T", "separation of variables");
         var result = new SeparatedSolution(null, sum.Tidy(), terms, PolynomialSystems.IsZero(w) ? null : w);
         Steps.AddFormula("Solution", $"u = {result.PartialSum.ToLatex()} + \\dots", "superposition");
@@ -348,7 +402,10 @@ public static partial class BoundaryValueProblems
             var dn = velocity is null ? Rational.Zero : velocity[i].Coefficient;
             var k = pair.Frequency;
             Expression time;
-            if (k.IsZero) time = C(cn) + C(dn) * t;
+            if (k.IsZero)
+            {
+                time = C(cn) + C(dn) * t;
+            }
             else
             {
                 var arg = (c * C(k) * t).Tidy();
@@ -370,10 +427,21 @@ public static partial class BoundaryValueProblems
     {
         ArgumentNullException.ThrowIfNull(source);
         var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
-        if (PolynomialSystems.IsZero(source)) return null;
-        if (source.DependsOn(tn)) throw new NotSupportedException($"The source must not depend on {tn}.");
+        if (PolynomialSystems.IsZero(source))
+        {
+            return null;
+        }
+
+        if (source.DependsOn(tn))
+        {
+            throw new NotSupportedException($"The source must not depend on {tn}.");
+        }
+
         if (source.GetVariables().Concat(speed.GetVariables()).Any(v => v != xn))
+        {
             throw new NotSupportedException("With Robin ends the source and the speed must not contain letters.");
+        }
+
         Expression Antiderivative(Expression e) => PolynomialSystems.Normal(
             Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(e, xn))
             ?? throw new NotSupportedException($"No antiderivative found for {e} (source {source})."));
@@ -397,7 +465,11 @@ public static partial class BoundaryValueProblems
         Expression w = C(Rational.Zero);
         if (!v0.IsZero || !v1.IsZero || particular is not null)
         {
-            if (det.IsZero) throw new NotSupportedException("The stationary problem for w with these Robin conditions is singular (k = 0 is an eigenvalue).");
+            if (det.IsZero)
+            {
+                throw new NotSupportedException("The stationary problem for w with these Robin conditions is singular (k = 0 is an eigenvalue).");
+            }
+
             Expression r0 = C(v0), r1 = C(v1);
             if (particular is { } p)
             {
@@ -435,7 +507,11 @@ public static partial class BoundaryValueProblems
     {
         var k = pair.Frequency;
         var (A, B) = (left.DerivativeCoefficient * (k.IsZero ? Rational.One : k), -left.ValueCoefficient);
-        if (k.IsZero) return A * A * length + A * B * length * length + B * B * length * length * length / 3;
+        if (k.IsZero)
+        {
+            return A * A * length + A * B * length * length + B * B * length * length * length / 3;
+        }
+
         var u = 2 * k * length;
         return pair.IsBelowPotential
             ? (A * A - B * B) * length / 2 + (A * A + B * B) * RationalMath.Sinh(u, digits) / (4 * k) + A * B * (RationalMath.Cosh(u, digits) - 1) / (2 * k)

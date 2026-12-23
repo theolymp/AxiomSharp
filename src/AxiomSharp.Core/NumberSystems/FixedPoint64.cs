@@ -44,7 +44,9 @@ public readonly record struct FixedPoint64 :
     public FixedPoint64(long rawValue, byte decimalPlaces)
     {
         if (decimalPlaces > 18)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 18.", nameof(decimalPlaces));
+        }
 
         _rawValue = rawValue;
         _decimalPlaces = decimalPlaces;
@@ -57,7 +59,9 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 FromDecimal(decimal value, byte decimalPlaces)
     {
         if (decimalPlaces > 18)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 18.", nameof(decimalPlaces));
+        }
 
         var scale = PowerOfTen(decimalPlaces);
         var rawValue = checked((long)(value * scale));
@@ -71,7 +75,9 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 FromDouble(double value, byte decimalPlaces)
     {
         if (decimalPlaces > 18)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 18.", nameof(decimalPlaces));
+        }
 
         var scale = PowerOfTen(decimalPlaces);
         var rawValue = checked((long)(value * scale));
@@ -85,7 +91,9 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 FromInt64(long value, byte decimalPlaces)
     {
         if (decimalPlaces > 18)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 18.", nameof(decimalPlaces));
+        }
 
         var scale = PowerOfTen(decimalPlaces);
         var rawValue = checked(value * scale);
@@ -131,7 +139,9 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 operator +(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot add FixedPoint64 values with different decimal places.");
+        }
 
         return new FixedPoint64(checked(left._rawValue + right._rawValue), left._decimalPlaces);
     }
@@ -143,7 +153,9 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 operator -(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot subtract FixedPoint64 values with different decimal places.");
+        }
 
         return new FixedPoint64(checked(left._rawValue - right._rawValue), left._decimalPlaces);
     }
@@ -155,14 +167,18 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 operator *(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot multiply FixedPoint64 values with different decimal places.");
+        }
 
         // Use BigInteger for 128-bit intermediate to avoid overflow
         var result = new BigInteger(left._rawValue) * right._rawValue;
         result /= left.ScaleFactor;
 
         if (result > long.MaxValue || result < long.MinValue)
+        {
             throw new OverflowException("Multiplication result exceeds FixedPoint64 range.");
+        }
 
         return new FixedPoint64((long)result, left._decimalPlaces);
     }
@@ -174,17 +190,23 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 operator /(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot divide FixedPoint64 values with different decimal places.");
+        }
 
         if (right._rawValue == 0)
+        {
             throw new DivideByZeroException();
+        }
 
         // Use BigInteger for 128-bit intermediate
         var temp = new BigInteger(left._rawValue) * left.ScaleFactor;
         var result = temp / right._rawValue;
 
         if (result > long.MaxValue || result < long.MinValue)
+        {
             throw new OverflowException("Division result exceeds FixedPoint64 range.");
+        }
 
         return new FixedPoint64((long)result, left._decimalPlaces);
     }
@@ -209,10 +231,14 @@ public readonly record struct FixedPoint64 :
     public static FixedPoint64 Sqrt(FixedPoint64 value)
     {
         if (value._rawValue < 0)
+        {
             throw new ArgumentException("Cannot take square root of negative number.");
+        }
 
         if (value._rawValue == 0)
+        {
             return new FixedPoint64(0, value._decimalPlaces);
+        }
 
         // Newton's method for square root
         // Start with initial guess
@@ -222,14 +248,20 @@ public readonly record struct FixedPoint64 :
 
         // Initial guess: half the value
         long guess = x / 2;
-        if (guess == 0) guess = 1;
+        if (guess == 0)
+        {
+            guess = 1;
+        }
 
         // Iterate until convergence
         for (int i = 0; i < 20; i++)
         {
             long newGuess = (guess + scaledValue / guess) / 2;
             if (Math.Abs(newGuess - guess) <= 1)
+            {
                 break;
+            }
+
             guess = newGuess;
         }
 
@@ -247,7 +279,10 @@ public readonly record struct FixedPoint64 :
     public static bool operator <(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint64 values with different decimal places.");
+        }
+
         return left._rawValue < right._rawValue;
     }
 
@@ -258,7 +293,10 @@ public readonly record struct FixedPoint64 :
     public static bool operator <=(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint64 values with different decimal places.");
+        }
+
         return left._rawValue <= right._rawValue;
     }
 
@@ -269,7 +307,10 @@ public readonly record struct FixedPoint64 :
     public static bool operator >(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint64 values with different decimal places.");
+        }
+
         return left._rawValue > right._rawValue;
     }
 
@@ -280,7 +321,10 @@ public readonly record struct FixedPoint64 :
     public static bool operator >=(FixedPoint64 left, FixedPoint64 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint64 values with different decimal places.");
+        }
+
         return left._rawValue >= right._rawValue;
     }
 
@@ -290,7 +334,10 @@ public readonly record struct FixedPoint64 :
     public int CompareTo(FixedPoint64 other)
     {
         if (_decimalPlaces != other._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint64 values with different decimal places.");
+        }
+
         return _rawValue.CompareTo(other._rawValue);
     }
 
@@ -379,7 +426,9 @@ public readonly record struct FixedPoint64 :
     public FixedPoint64 Round(byte decimalPlaces)
     {
         if (decimalPlaces >= _decimalPlaces)
+        {
             return this;
+        }
 
         var oldScale = ScaleFactor;
         var newScale = PowerOfTen(decimalPlaces);
@@ -396,7 +445,9 @@ public readonly record struct FixedPoint64 :
     public FixedPoint64 Truncate(byte decimalPlaces)
     {
         if (decimalPlaces >= _decimalPlaces)
+        {
             return this;
+        }
 
         var oldScale = ScaleFactor;
         var newScale = PowerOfTen(decimalPlaces);
@@ -412,7 +463,9 @@ public readonly record struct FixedPoint64 :
     public FixedPoint64 ConvertPrecision(byte newDecimalPlaces)
     {
         if (newDecimalPlaces == _decimalPlaces)
+        {
             return this;
+        }
 
         if (newDecimalPlaces > _decimalPlaces)
         {

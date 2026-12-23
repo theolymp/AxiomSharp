@@ -78,7 +78,11 @@ public static class JavaScriptTranslator
     public static string Translate(Expression expression, string scope = "v")
     {
         ArgumentNullException.ThrowIfNull(expression);
-        if (!IsIdentifier(scope)) throw new ArgumentException("The scope must be a JavaScript identifier.", nameof(scope));
+        if (!IsIdentifier(scope))
+        {
+            throw new ArgumentException("The scope must be a JavaScript identifier.", nameof(scope));
+        }
+
         var sb = new StringBuilder();
         Write(expression, scope, sb);
         return sb.ToString();
@@ -228,10 +232,17 @@ public static class JavaScriptTranslator
         kind = '\0';
         order = -1;
         if (name.Length < 7 || !name.StartsWith("bessel", StringComparison.Ordinal) || name[6] is not ('j' or 'y' or 'i' or 'k'))
+        {
             return false;
+        }
+
         kind = name[6];
         var rest = name.AsSpan(7);
-        if (rest.Length >= 2 && rest[0] == '[' && rest[^1] == ']') rest = rest[1..^1];
+        if (rest.Length >= 2 && rest[0] == '[' && rest[^1] == ']')
+        {
+            rest = rest[1..^1];
+        }
+
         return rest.Length is >= 1 and <= 2 && int.TryParse(rest, NumberStyles.None, CultureInfo.InvariantCulture, out order)
             && order <= 20;
     }

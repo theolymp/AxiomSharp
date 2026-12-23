@@ -65,9 +65,17 @@ public static class VariableUnits
         /// <exception cref="DimensionalAnalysisException">The units do not fit together.</exception>
         public Quantity Evaluate(params Given[] given)
         {
-            if (given.Any(g => g.Condition is not null)) throw new ArgumentException("A value needs no conditions.", nameof(given));
+            if (given.Any(g => g.Condition is not null))
+            {
+                throw new ArgumentException("A value needs no conditions.", nameof(given));
+            }
+
             var values = UnitSolver.Values(given);
-            if (expression.GetSymbols().FirstOrDefault(s => !values.ContainsKey(s)) is { } open) throw new ArgumentException($"{open} has no value.", nameof(given));
+            if (expression.GetSymbols().FirstOrDefault(s => !values.ContainsKey(s)) is { } open)
+            {
+                throw new ArgumentException($"{open} has no value.", nameof(given));
+            }
+
             var dimensions = new UnitInference(values).DimensionsOf(expression)!.Value;
             return Quantity.FromSI(UnitSolver.Insert(expression, values).Evaluate(), dimensions);
         }
@@ -119,12 +127,21 @@ public static class UnitSolver
         var values = new Dictionary<Symbol, Quantity>();
         foreach (var g in given)
         {
-            if (g.Symbol is not { } symbol) continue;
+            if (g.Symbol is not { } symbol)
+            {
+                continue;
+            }
+
             if (DeclaredUnits.Of(symbol) is { } declared && declared.Dimensions != g.Value!.Dimensions)
+            {
                 throw new DimensionalAnalysisException($"{symbol} is declared in {declared}, so it cannot be {g.Value}.");
+            }
             // the domain holds for the number in the declared unit: whole minutes, not whole seconds
             _ = Binding.Checked(new VariableExpression(symbol), g.Value!.ConvertTo(DeclaredUnits.Of(symbol) ?? PhysicalUnit.SI(g.Value.Dimensions)).Value);
-            if (!values.TryAdd(symbol, g.Value!)) throw new ArgumentException($"{symbol} has two values.", nameof(given));
+            if (!values.TryAdd(symbol, g.Value!))
+            {
+                throw new ArgumentException($"{symbol} has two values.", nameof(given));
+            }
         }
         return values;
     }
@@ -132,7 +149,11 @@ public static class UnitSolver
     /// <summary>Puts the SI values in, exactly: 30° becomes $\pi/6$.</summary>
     internal static Expression Insert(Expression e, Dictionary<Symbol, Quantity> values)
     {
-        foreach (var (symbol, q) in values) e = e.Substitute(new VariableExpression(symbol), SIValue(Expression.Constant(q.Value), q.Unit));
+        foreach (var (symbol, q) in values)
+        {
+            e = e.Substitute(new VariableExpression(symbol), SIValue(Expression.Constant(q.Value), q.Unit));
+        }
+
         return e;
     }
 
@@ -140,31 +161,71 @@ public static class UnitSolver
     {
         var values = Values(given);
         foreach (var x in unknowns)
-            if (values.ContainsKey(x.Symbol)) throw new ArgumentException($"{x} is an unknown and has a value.", nameof(given));
+        {
+            if (values.ContainsKey(x.Symbol))
+            {
+                throw new ArgumentException($"{x} is an unknown and has a value.", nameof(given));
+            }
+        }
 
         var conditions = given.Where(g => g.Condition is not null).Select(g => g.Condition!).ToArray();
         var inference = new UnitInference(values);
-        foreach (var e in equations) inference.Equation(e);
-        foreach (var c in conditions) inference.Condition(c);
+        foreach (var e in equations)
+        {
+            inference.Equation(e);
+        }
+
+        foreach (var c in conditions)
+        {
+            inference.Condition(c);
+        }
+
         Dimensions? goal = objective is null ? null : inference.DimensionsOf(objective);
 
         var units = new Dictionary<Symbol, PhysicalUnit>();
         foreach (var x in unknowns)
+        {
             units[x.Symbol] = DeclaredUnits.Of(x.Symbol) ?? (inference.Of(x.Symbol) is { } d ? PhysicalUnit.SI(d)
                 : throw new DimensionalAnalysisException($"The unit of {x} does not follow from the equations: declare it with scope.Variable(out var {x}, unit)."));
+        }
 
         var captured = Steps.Capture(() =>
         {
             foreach (var (symbol, q) in values)
-                if (!q.Dimensions.IsDimensionless) Steps.Add($"{symbol} = {q}" + (q.Unit.Symbol == PhysicalUnit.SI(q.Dimensions).Symbol ? "" : $" = {q.ToSI()}"), rule: "SI units");
-            foreach (var x in unknowns) Steps.Add($"{x} has the unit {units[x.Symbol]}", rule: "units");
+            {
+                if (!q.Dimensions.IsDimensionless)
+                {
+                    Steps.Add($"{symbol} = {q}" + (q.Unit.Symbol == PhysicalUnit.SI(q.Dimensions).Symbol ? "" : $" = {q.ToSI()}"), rule: "SI units");
+                }
+            }
+
+            foreach (var x in unknowns)
+            {
+                Steps.Add($"{x} has the unit {units[x.Symbol]}", rule: "units");
+            }
+
             var problem = new Problem().Find(unknowns);
-            foreach (var e in equations) problem.Equation(ToNumbers(e));
-            foreach (var c in conditions) Solver.Add(problem, ToNumeric(c));
-            if (objective is not null) _ = maximum ? problem.Maximize(ToNumbers(objective)) : problem.Minimize(ToNumbers(objective));
+            foreach (var e in equations)
+            {
+                problem.Equation(ToNumbers(e));
+            }
+
+            foreach (var c in conditions)
+            {
+                Solver.Add(problem, ToNumeric(c));
+            }
+
+            if (objective is not null)
+            {
+                _ = maximum ? problem.Maximize(ToNumbers(objective)) : problem.Minimize(ToNumbers(objective));
+            }
             // only numbers are left: SI values, and the unknowns in their own unit. The units are already checked
             var solution = problem.SolveUnchecked();
-            foreach (var step in solution.Steps) Steps.Add(step);
+            foreach (var step in solution.Steps)
+            {
+                Steps.Add(step);
+            }
+
             return solution;
         });
         return new(captured.Value, units, goal) { Steps = captured.Steps };
@@ -173,7 +234,13 @@ public static class UnitSolver
         {
             e = Insert(e, values);
             foreach (var x in unknowns)
-                if (units[x.Symbol] is var unit && (unit.Factor != 1 || unit.PiPower != 0 || unit.IsAffine)) e = e.Substitute(x, SIValue(x, unit));
+            {
+                if (units[x.Symbol] is var unit && (unit.Factor != 1 || unit.PiPower != 0 || unit.IsAffine))
+                {
+                    e = e.Substitute(x, SIValue(x, unit));
+                }
+            }
+
             return e;
         }
 
@@ -236,7 +303,11 @@ public sealed class QuantitySolution
     /// <inheritdoc/>
     public override string ToString()
     {
-        if (Numbers.Points.IsEmpty) return Numbers.ToString();
+        if (Numbers.Points.IsEmpty)
+        {
+            return Numbers.ToString();
+        }
+
         var points = Numbers.Points.Select((_, i) => string.Join(", ", Numbers.Unknowns.Select(x => Text(x, i))));
         return string.Join("; ", points) + (Value is { } v ? $" with the value {Short(v)}" : "")
             + (Status == SolutionStatus.Partial ? " (others may exist)" : "");

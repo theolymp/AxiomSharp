@@ -100,15 +100,25 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     private void RequireCompatible(PhysicalUnit target)
     {
         if (!IsCompatibleWith(target))
+        {
             throw new DimensionalAnalysisException($"Cannot convert {Symbol} [{Dimensions}] to {target.Symbol} [{target.Dimensions}].");
+        }
     }
 
     /// <summary>Product of two units: factors multiply, dimension exponents add.</summary>
     public static PhysicalUnit operator *(PhysicalUnit a, PhysicalUnit b)
     {
         int pi = a.PiPower + b.PiPower;
-        if (a.IsOneSymbol && !a.IsAffine) return b with { Factor = a.Factor * b.Factor, PiPower = pi };
-        if (b.IsOneSymbol && !b.IsAffine) return a with { Factor = a.Factor * b.Factor, PiPower = pi };
+        if (a.IsOneSymbol && !a.IsAffine)
+        {
+            return b with { Factor = a.Factor * b.Factor, PiPower = pi };
+        }
+
+        if (b.IsOneSymbol && !b.IsAffine)
+        {
+            return a with { Factor = a.Factor * b.Factor, PiPower = pi };
+        }
+
         return new(CombineSymbols($"{WrapProduct(a.Symbol)}·{WrapProduct(b.Symbol)}"), a.Factor * b.Factor, a.Dimensions * b.Dimensions) { PiPower = pi };
     }
 
@@ -116,15 +126,27 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     public static PhysicalUnit operator /(PhysicalUnit a, PhysicalUnit b)
     {
         int pi = a.PiPower - b.PiPower;
-        if (b.IsOneSymbol && !b.IsAffine) return a with { Factor = a.Factor / b.Factor, PiPower = pi };
+        if (b.IsOneSymbol && !b.IsAffine)
+        {
+            return a with { Factor = a.Factor / b.Factor, PiPower = pi };
+        }
+
         return new(CombineSymbols($"{(a.IsOneSymbol ? "1" : WrapProduct(a.Symbol))}/{WrapQuotient(b.Symbol)}"), a.Factor / b.Factor, a.Dimensions / b.Dimensions) { PiPower = pi };
     }
 
     /// <summary>Integer power $u^k$: factor $f^k$, exponents times $k$.</summary>
     public PhysicalUnit Pow(int k)
     {
-        if (k == 1) return this;
-        if (k == 0) return One;
+        if (k == 1)
+        {
+            return this;
+        }
+
+        if (k == 0)
+        {
+            return One;
+        }
+
         return new(CombineSymbols($"{WrapPower(Symbol)}^{k}"), Rational.Pow(Factor, k), Dimensions.Power(k)) { PiPower = PiPower * k };
     }
 
@@ -136,14 +158,24 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     /// <exception cref="DimensionalAnalysisException">The factor of the power is irrational ($\mathrm{km}^{1/2}$ would need $\sqrt{1000}$).</exception>
     public PhysicalUnit Pow(Rational k)
     {
-        if (k.IsInteger && BigInteger.Abs(k.Numerator) <= int.MaxValue) return Pow((int)k.Numerator);
+        if (k.IsInteger && BigInteger.Abs(k.Numerator) <= int.MaxValue)
+        {
+            return Pow((int)k.Numerator);
+        }
+
         if (k.Denominator > int.MaxValue || BigInteger.Abs(k.Numerator) > int.MaxValue)
+        {
             throw new DimensionalAnalysisException($"The exponent {k} is too large.");
+        }
+
         int q = (int)k.Denominator, p = (int)k.Numerator;
         var root = RationalMath.Root(Factor, q);
         if (Rational.Pow(root, q) != Factor || PiPower * p % q != 0)
+        {
             throw new DimensionalAnalysisException(
                 $"({Symbol})^({k}) has an irrational factor; convert to the coherent SI unit first (Quantity.Pow does this).");
+        }
+
         return new(CombineSymbols($"{WrapPower(Symbol)}^{ExponentText(k)}"), Rational.Pow(root, p), Dimensions.Power(k))
         { PiPower = PiPower * p / q };
     }
@@ -163,42 +195,78 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     {
         var factors = new List<(string Atom, Rational Exponent)>();
         int pos = 0;
-        if (!ParseQuotient(symbol, ref pos, 1, factors) || pos != symbol.Length) return symbol;
+        if (!ParseQuotient(symbol, ref pos, 1, factors) || pos != symbol.Length)
+        {
+            return symbol;
+        }
+
         var merged = new List<(string Atom, Rational Exponent)>();
         foreach (var (atom, e) in factors)
         {
-            if (atom == "1") continue;
+            if (atom == "1")
+            {
+                continue;
+            }
+
             int i = merged.FindIndex(f => f.Atom == atom);
-            if (i < 0) merged.Add((atom, e)); else merged[i] = (atom, merged[i].Exponent + e);
+            if (i < 0)
+            {
+                merged.Add((atom, e));
+            }
+            else
+            {
+                merged[i] = (atom, merged[i].Exponent + e);
+            }
         }
         string Power(string atom, Rational e) => e == 1 ? atom : $"{atom}^{ExponentText(e)}";
         var num = merged.Where(f => f.Exponent > 0).Select(f => Power(f.Atom, f.Exponent)).ToList();
         var den = merged.Where(f => f.Exponent < 0).Select(f => Power(f.Atom, -f.Exponent)).ToList();
         var result = num.Count == 0 ? "1" : string.Join("·", num);
-        if (den.Count == 1) result += "/" + den[0];
-        else if (den.Count > 1) result += "/(" + string.Join("·", den) + ")";
+        if (den.Count == 1)
+        {
+            result += "/" + den[0];
+        }
+        else if (den.Count > 1)
+        {
+            result += "/(" + string.Join("·", den) + ")";
+        }
+
         return result;
     }
 
     // quotient := product ('/' product)* ; each '/' divides by the following product
     private static bool ParseQuotient(string s, ref int pos, int sign, List<(string, Rational)> factors)
     {
-        if (!ParseProduct(s, ref pos, sign, factors)) return false;
+        if (!ParseProduct(s, ref pos, sign, factors))
+        {
+            return false;
+        }
+
         while (pos < s.Length && s[pos] == '/')
         {
             pos++;
-            if (!ParseFactor(s, ref pos, -sign, factors)) return false;
+            if (!ParseFactor(s, ref pos, -sign, factors))
+            {
+                return false;
+            }
         }
         return true;
     }
 
     private static bool ParseProduct(string s, ref int pos, int sign, List<(string, Rational)> factors)
     {
-        if (!ParseFactor(s, ref pos, sign, factors)) return false;
+        if (!ParseFactor(s, ref pos, sign, factors))
+        {
+            return false;
+        }
+
         while (pos < s.Length && s[pos] is '·' or '*' or '⋅' or '×')
         {
             pos++;
-            if (!ParseFactor(s, ref pos, sign, factors)) return false;
+            if (!ParseFactor(s, ref pos, sign, factors))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -210,24 +278,44 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
         if (pos < s.Length && s[pos] == '(')
         {
             pos++;
-            if (!ParseQuotient(s, ref pos, 1, inner) || pos >= s.Length || s[pos] != ')') return false;
+            if (!ParseQuotient(s, ref pos, 1, inner) || pos >= s.Length || s[pos] != ')')
+            {
+                return false;
+            }
+
             pos++;
         }
         else
         {
             int start = pos;
-            while (pos < s.Length && s[pos] is not ('·' or '*' or '⋅' or '×' or '/' or '^' or '(' or ')' or ' ')) pos++;
-            if (pos == start) return false;
+            while (pos < s.Length && s[pos] is not ('·' or '*' or '⋅' or '×' or '/' or '^' or '(' or ')' or ' '))
+            {
+                pos++;
+            }
+
+            if (pos == start)
+            {
+                return false;
+            }
+
             inner.Add((s[start..pos], 1));
         }
         Rational exponent = Rational.One;
         if (pos < s.Length && s[pos] == '^')
         {
             pos++;
-            if (ReadExponent(s, ref pos) is not { } k) return false;
+            if (ReadExponent(s, ref pos) is not { } k)
+            {
+                return false;
+            }
+
             exponent = k;
         }
-        foreach (var (atom, e) in inner) factors.Add((atom, sign * exponent * e));
+        foreach (var (atom, e) in inner)
+        {
+            factors.Add((atom, sign * exponent * e));
+        }
+
         return true;
     }
 
@@ -239,30 +327,64 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     {
         bool paren = pos < s.Length && s[pos] == '(';
         int p = paren ? pos + 1 : pos;
-        while (paren && p < s.Length && s[p] == ' ') p++;
+        while (paren && p < s.Length && s[p] == ' ')
+        {
+            p++;
+        }
+
         int start = p;
-        if (p < s.Length && s[p] is '-' or '+') p++;
+        if (p < s.Length && s[p] is '-' or '+')
+        {
+            p++;
+        }
+
         int digits = p;
-        while (p < s.Length && char.IsAsciiDigit(s[p])) p++;
-        if (p == digits) return null;
+        while (p < s.Length && char.IsAsciiDigit(s[p]))
+        {
+            p++;
+        }
+
+        if (p == digits)
+        {
+            return null;
+        }
+
         if (p + 1 < s.Length && s[p] == '.' && char.IsAsciiDigit(s[p + 1]))
         {
             p++;
-            while (p < s.Length && char.IsAsciiDigit(s[p])) p++;
+            while (p < s.Length && char.IsAsciiDigit(s[p]))
+            {
+                p++;
+            }
         }
         else if (paren && p < s.Length && s[p] == '/')
         {
             p++;
             int d = p;
-            while (p < s.Length && char.IsAsciiDigit(s[p])) p++;
-            if (p == d) return null;
+            while (p < s.Length && char.IsAsciiDigit(s[p]))
+            {
+                p++;
+            }
+
+            if (p == d)
+            {
+                return null;
+            }
         }
         var text = s[start..p].TrimStart('+');
         int end = p;
         if (paren)
         {
-            while (end < s.Length && s[end] == ' ') end++;
-            if (end >= s.Length || s[end] != ')') return null;
+            while (end < s.Length && s[end] == ' ')
+            {
+                end++;
+            }
+
+            if (end >= s.Length || s[end] != ')')
+            {
+                return null;
+            }
+
             end++;
         }
         Rational value;
@@ -407,12 +529,15 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
             return true;
         }
         foreach (var (p, exp) in Prefixes)
+        {
             if (symbol.Length > p.Length && symbol.StartsWith(p, StringComparison.Ordinal)
                 && Units.TryGetValue(symbol[p.Length..], out var b) && b.Prefixable)
             {
                 unit = new(symbol, Pow10(exp) * b.Factor, b.Dims) { PiPower = b.PiPower };
                 return true;
             }
+        }
+
         unit = null;
         return false;
     }
@@ -443,7 +568,11 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     public static bool TryParse(string? text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out PhysicalUnit? unit)
     {
         unit = null;
-        if (text is null) return false;
+        if (text is null)
+        {
+            return false;
+        }
+
         try { unit = Parse(text); return true; }
         catch (FormatException) { return false; }
     }
@@ -455,10 +584,18 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
         public PhysicalUnit ParseAll()
         {
             SkipSpaces();
-            if (_pos >= text.Length) return One;
+            if (_pos >= text.Length)
+            {
+                return One;
+            }
+
             var u = ParseProduct();
             SkipSpaces();
-            if (_pos < text.Length) throw Error($"unexpected '{text[_pos]}'");
+            if (_pos < text.Length)
+            {
+                throw Error($"unexpected '{text[_pos]}'");
+            }
+
             return u;
         }
 
@@ -473,8 +610,14 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
                 char c = text[_pos];
                 if (c is '*' or '·' or '⋅' or '×') { _pos++; SkipSpaces(); u *= ParsePower(); }
                 else if (c == '/') { _pos++; SkipSpaces(); u /= ParsePower(); }
-                else if (hadSpace) u *= ParsePower();
-                else throw Error($"unexpected '{c}'");
+                else if (hadSpace)
+                {
+                    u *= ParsePower();
+                }
+                else
+                {
+                    throw Error($"unexpected '{c}'");
+                }
             }
         }
 
@@ -486,8 +629,15 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
             {
                 _pos++;
                 if (ReadExponent(text, ref _pos) is not { } k)
+                {
                     throw Error("exponent expected after '^' (integer, decimal or fraction in parentheses such as ^(1/2))");
-                if (u.IsAffine) u = u with { Offset = Rational.Zero };
+                }
+
+                if (u.IsAffine)
+                {
+                    u = u with { Offset = Rational.Zero };
+                }
+
                 try { return u.Pow(k); }
                 catch (DimensionalAnalysisException ex) { throw Error(ex.Message); }
             }
@@ -495,11 +645,23 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
             {
                 int sign = 1, k = 0;
                 if (text[_pos] == '⁻') { sign = -1; _pos++; }
-                else if (text[_pos] == '⁺') _pos++;
+                else if (text[_pos] == '⁺')
+                {
+                    _pos++;
+                }
+
                 int digits = 0;
                 while (_pos < text.Length && SuperscriptDigit(text[_pos]) is int d and >= 0) { k = 10 * k + d; _pos++; digits++; }
-                if (digits == 0) throw Error("superscript digits expected");
-                if (u.IsAffine) u = u with { Offset = Rational.Zero };
+                if (digits == 0)
+                {
+                    throw Error("superscript digits expected");
+                }
+
+                if (u.IsAffine)
+                {
+                    u = u with { Offset = Rational.Zero };
+                }
+
                 return u.Pow(sign * k);
             }
             return u;
@@ -507,23 +669,43 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
 
         private PhysicalUnit ParseAtom()
         {
-            if (_pos >= text.Length) throw Error("unit expected");
+            if (_pos >= text.Length)
+            {
+                throw Error("unit expected");
+            }
+
             char c = text[_pos];
             if (c == '(')
             {
                 _pos++; SkipSpaces();
                 var inner = ParseProduct();
                 SkipSpaces();
-                if (_pos >= text.Length || text[_pos] != ')') throw Error("')' expected");
+                if (_pos >= text.Length || text[_pos] != ')')
+                {
+                    throw Error("')' expected");
+                }
+
                 _pos++;
                 return inner;
             }
             if (c == '1' && (_pos + 1 >= text.Length || !char.IsAsciiDigit(text[_pos + 1]))) { _pos++; return One; }
             int start = _pos;
-            while (_pos < text.Length && IsSymbolChar(text[_pos])) _pos++;
-            if (_pos == start) throw Error($"unit symbol expected at '{c}'");
+            while (_pos < text.Length && IsSymbolChar(text[_pos]))
+            {
+                _pos++;
+            }
+
+            if (_pos == start)
+            {
+                throw Error($"unit symbol expected at '{c}'");
+            }
+
             var symbol = text[start.._pos];
-            if (!TryResolveSymbol(symbol, out var unit)) throw Error($"unknown unit '{symbol}'");
+            if (!TryResolveSymbol(symbol, out var unit))
+            {
+                throw Error($"unknown unit '{symbol}'");
+            }
+
             return unit;
         }
 
@@ -547,8 +729,16 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
         private bool SkipSpaces(bool peekOnly = false)
         {
             int start = _pos;
-            while (_pos < text.Length && char.IsWhiteSpace(text[_pos])) _pos++;
-            if (peekOnly && _pos < text.Length && text[_pos] != '^') _pos = start;
+            while (_pos < text.Length && char.IsWhiteSpace(text[_pos]))
+            {
+                _pos++;
+            }
+
+            if (peekOnly && _pos < text.Length && text[_pos] != '^')
+            {
+                _pos = start;
+            }
+
             return _pos > start;
         }
 
@@ -576,22 +766,43 @@ public sealed record PhysicalUnit(string Symbol, Rational Factor, Dimensions Dim
     public static PhysicalUnit SI(Dimensions dimensions)
     {
         foreach (var (d, s) in NamedSI)
-            if (d == dimensions) return new(s, Rational.One, dimensions);
-        if (dimensions.IsDimensionless) return One;
+        {
+            if (d == dimensions)
+            {
+                return new(s, Rational.One, dimensions);
+            }
+        }
+
+        if (dimensions.IsDimensionless)
+        {
+            return One;
+        }
+
         var e = dimensions.ToArray();
         // order: kg, m, s, A, K, mol, cd reads most naturally (kg·m^2/s^2)
         int[] order = [1, 0, 2, 3, 4, 5, 6];
         var num = new List<string>(); var den = new List<string>();
         foreach (var i in order)
         {
-            if (e[i].IsZero) continue;
+            if (e[i].IsZero)
+            {
+                continue;
+            }
+
             var a = Rational.Abs(e[i]);
             var s = a == 1 ? BaseUnitSymbols[i] : $"{BaseUnitSymbols[i]}^{ExponentText(a)}";
             (e[i] > 0 ? num : den).Add(s);
         }
         var sb = new StringBuilder(num.Count == 0 ? "1" : string.Join("·", num));
-        if (den.Count == 1) sb.Append('/').Append(den[0]);
-        else if (den.Count > 1) sb.Append("/(").Append(string.Join("·", den)).Append(')');
+        if (den.Count == 1)
+        {
+            sb.Append('/').Append(den[0]);
+        }
+        else if (den.Count > 1)
+        {
+            sb.Append("/(").Append(string.Join("·", den)).Append(')');
+        }
+
         return new(sb.ToString(), Rational.One, dimensions);
     }
 

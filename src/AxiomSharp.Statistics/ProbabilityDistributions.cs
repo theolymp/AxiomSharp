@@ -90,13 +90,25 @@ public abstract class DiscreteDistribution : ProbabilityDistribution
     {
         if (p <= Rational.Zero || p >= Rational.One)
         {
-            if (p == Rational.Zero) return new Rational(SupportMinimum);
-            if (p == Rational.One && SupportMaximum is { } max) return new Rational(max);
+            if (p == Rational.Zero)
+            {
+                return new Rational(SupportMinimum);
+            }
+
+            if (p == Rational.One && SupportMaximum is { } max)
+            {
+                return new Rational(max);
+            }
+
             throw new ArgumentOutOfRangeException(nameof(p), "p must lie strictly between 0 and 1.");
         }
         long lo = SupportMinimum;
         long? top = SupportMaximum;
-        if (CumulativeProbability(new Rational(lo), context) >= p) return new Rational(lo);
+        if (CumulativeProbability(new Rational(lo), context) >= p)
+        {
+            return new Rational(lo);
+        }
+
         long hi = lo + 1, step = 1;
         while ((top is null || hi < top) && CumulativeProbability(new Rational(hi), context) < p)
         {
@@ -104,12 +116,22 @@ public abstract class DiscreteDistribution : ProbabilityDistribution
             step *= 2;
             hi += step;
         }
-        if (top is { } t && hi > t) hi = t;
+        if (top is { } t && hi > t)
+        {
+            hi = t;
+        }
         // invariant: F(lo) < p <= F(hi)
         while (hi - lo > 1)
         {
             long mid = lo + (hi - lo) / 2;
-            if (CumulativeProbability(new Rational(mid), context) >= p) hi = mid; else lo = mid;
+            if (CumulativeProbability(new Rational(mid), context) >= p)
+            {
+                hi = mid;
+            }
+            else
+            {
+                lo = mid;
+            }
         }
         return new Rational(hi);
     }
@@ -134,7 +156,10 @@ public class BernoulliDistribution : DiscreteDistribution
     public BernoulliDistribution(Rational p)
     {
         if (p < Rational.Zero || p > Rational.One)
+        {
             throw new ArgumentException("Probability must be between 0 and 1");
+        }
+
         P = p;
     }
 
@@ -153,9 +178,15 @@ public class BernoulliDistribution : DiscreteDistribution
     public override Rational ProbabilityMass(Rational x)
     {
         if (x == Rational.Zero)
+        {
             return Rational.One - P;
+        }
+
         if (x == Rational.One)
+        {
             return P;
+        }
+
         return Rational.Zero;
     }
 
@@ -165,9 +196,15 @@ public class BernoulliDistribution : DiscreteDistribution
     public override Rational CumulativeProbability(Rational x)
     {
         if (x < Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         if (x < Rational.One)
+        {
             return Rational.One - P;
+        }
+
         return Rational.One;
     }
 }
@@ -195,9 +232,14 @@ public class BinomialDistribution : DiscreteDistribution
     public BinomialDistribution(int n, Rational p)
     {
         if (n <= 0)
+        {
             throw new ArgumentException("Number of trials must be positive");
+        }
+
         if (p < Rational.Zero || p > Rational.One)
+        {
             throw new ArgumentException("Probability must be between 0 and 1");
+        }
 
         N = n;
         P = p;
@@ -218,11 +260,15 @@ public class BinomialDistribution : DiscreteDistribution
     public override Rational ProbabilityMass(Rational x)
     {
         if (x < Rational.Zero || x > new Rational(N))
+        {
             return Rational.Zero;
+        }
 
         int k = (int)x.ToDouble();
         if (x != new Rational(k))
+        {
             return Rational.Zero;
+        }
 
         // P(X = k) = C(n,k) * p^k * (1-p)^(n-k)
         var coefficient = BinomialCoefficient(N, k);
@@ -238,9 +284,14 @@ public class BinomialDistribution : DiscreteDistribution
     public override Rational CumulativeProbability(Rational x)
     {
         if (x < Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         if (x >= new Rational(N))
+        {
             return Rational.One;
+        }
 
         int k = (int)Math.Floor(x.ToDouble());
         var sum = Rational.Zero;
@@ -254,10 +305,14 @@ public class BinomialDistribution : DiscreteDistribution
     private static Rational BinomialCoefficient(int n, int k)
     {
         if (k < 0 || k > n)
+        {
             return Rational.Zero;
+        }
 
         if (k == 0 || k == n)
+        {
             return Rational.One;
+        }
 
         // Use Pascal's triangle property for efficiency
         k = Math.Min(k, n - k);
@@ -273,7 +328,9 @@ public class BinomialDistribution : DiscreteDistribution
     private static Rational Power(Rational baseValue, int exponent)
     {
         if (exponent == 0)
+        {
             return Rational.One;
+        }
 
         Rational result = Rational.One;
         for (int i = 0; i < exponent; i++)
@@ -300,7 +357,10 @@ public class PoissonDistribution : DiscreteDistribution
     public PoissonDistribution(Rational lambda)
     {
         if (lambda <= Rational.Zero)
+        {
             throw new ArgumentException("Lambda must be positive");
+        }
+
         Lambda = lambda;
     }
 
@@ -322,7 +382,10 @@ public class PoissonDistribution : DiscreteDistribution
     public Rational ProbabilityMass(Rational x, EvaluationContext? context)
     {
         if (x < Rational.Zero || !x.IsInteger)
+        {
             return Rational.Zero;
+        }
+
         int k = checked((int)x.Numerator);
         int d = DigitsOf(context);
         return RationalMath.Round(Rational.Pow(Lambda, k) / Factorial(k) * RationalMath.Exp(-Lambda, d + 4), d);
@@ -337,13 +400,20 @@ public class PoissonDistribution : DiscreteDistribution
     public override Rational CumulativeProbability(Rational x, EvaluationContext? context)
     {
         if (x < Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         int k = checked((int)Rational.Floor(x).Numerator);
         var sum = Rational.Zero;
         var term = Rational.One;
         for (int i = 0; i <= k; i++)
         {
-            if (i > 0) term = term * Lambda / new Rational(i);
+            if (i > 0)
+            {
+                term = term * Lambda / new Rational(i);
+            }
+
             sum += term;
         }
         int d = DigitsOf(context);
@@ -354,7 +424,10 @@ public class PoissonDistribution : DiscreteDistribution
     {
         BigInteger result = 1;
         for (int i = 2; i <= n; i++)
+        {
             result *= i;
+        }
+
         return new Rational(result);
     }
 }
@@ -378,7 +451,10 @@ public class GeometricDistribution : DiscreteDistribution
     public GeometricDistribution(Rational p)
     {
         if (p <= Rational.Zero || p > Rational.One)
+        {
             throw new ArgumentException("Probability must be in (0, 1]");
+        }
+
         P = p;
     }
 
@@ -397,11 +473,15 @@ public class GeometricDistribution : DiscreteDistribution
     public override Rational ProbabilityMass(Rational x)
     {
         if (x < Rational.One)
+        {
             return Rational.Zero;
+        }
 
         int k = (int)x.ToDouble();
         if (x != new Rational(k))
+        {
             return Rational.Zero;
+        }
 
         // P(X = k) = (1-p)^(k-1) * p
         var qPower = Power(Rational.One - P, k - 1);
@@ -414,7 +494,9 @@ public class GeometricDistribution : DiscreteDistribution
     public override Rational CumulativeProbability(Rational x)
     {
         if (x < Rational.One)
+        {
             return Rational.Zero;
+        }
 
         int k = (int)Math.Floor(x.ToDouble());
         // F(k) = 1 - (1-p)^k
@@ -425,7 +507,9 @@ public class GeometricDistribution : DiscreteDistribution
     private static Rational Power(Rational baseValue, int exponent)
     {
         if (exponent == 0)
+        {
             return Rational.One;
+        }
 
         Rational result = Rational.One;
         for (int i = 0; i < exponent; i++)
@@ -452,9 +536,21 @@ public class HypergeometricDistribution : DiscreteDistribution
     /// <summary>Creates the distribution with $0 \le K \le N$ and $0 \le n \le N$.</summary>
     public HypergeometricDistribution(int populationSize, int marked, int sampleSize)
     {
-        if (populationSize <= 0) throw new ArgumentException("Population size must be positive");
-        if (marked < 0 || marked > populationSize) throw new ArgumentException("Marked items must be between 0 and the population size");
-        if (sampleSize < 0 || sampleSize > populationSize) throw new ArgumentException("Sample size must be between 0 and the population size");
+        if (populationSize <= 0)
+        {
+            throw new ArgumentException("Population size must be positive");
+        }
+
+        if (marked < 0 || marked > populationSize)
+        {
+            throw new ArgumentException("Marked items must be between 0 and the population size");
+        }
+
+        if (sampleSize < 0 || sampleSize > populationSize)
+        {
+            throw new ArgumentException("Sample size must be between 0 and the population size");
+        }
+
         PopulationSize = populationSize;
         Marked = marked;
         SampleSize = sampleSize;
@@ -468,7 +564,11 @@ public class HypergeometricDistribution : DiscreteDistribution
     {
         get
         {
-            if (PopulationSize == 1) return Rational.Zero;
+            if (PopulationSize == 1)
+            {
+                return Rational.Zero;
+            }
+
             var p = new Rational(Marked, PopulationSize);
             return new Rational(SampleSize) * p * (Rational.One - p) * new Rational(PopulationSize - SampleSize, PopulationSize - 1);
         }
@@ -481,19 +581,35 @@ public class HypergeometricDistribution : DiscreteDistribution
 
     private static BigInteger Binomial(int n, int k)
     {
-        if (k < 0 || k > n) return 0;
+        if (k < 0 || k > n)
+        {
+            return 0;
+        }
+
         k = Math.Min(k, n - k);
         BigInteger r = 1;
-        for (int i = 0; i < k; i++) r = r * (n - i) / (i + 1);
+        for (int i = 0; i < k; i++)
+        {
+            r = r * (n - i) / (i + 1);
+        }
+
         return r;
     }
 
     /// <summary>Exact probability mass $P(X=k)=\binom{K}{k}\binom{N-K}{n-k}\big/\binom{N}{n}$.</summary>
     public override Rational ProbabilityMass(Rational x)
     {
-        if (!x.IsInteger) return Rational.Zero;
+        if (!x.IsInteger)
+        {
+            return Rational.Zero;
+        }
+
         long k = (long)x.Numerator;
-        if (k < SupportMinimum || k > SupportMaximum) return Rational.Zero;
+        if (k < SupportMinimum || k > SupportMaximum)
+        {
+            return Rational.Zero;
+        }
+
         return new Rational(Binomial(Marked, (int)k) * Binomial(PopulationSize - Marked, SampleSize - (int)k),
                             Binomial(PopulationSize, SampleSize));
     }
@@ -501,12 +617,23 @@ public class HypergeometricDistribution : DiscreteDistribution
     /// <summary>Exact cumulative probability $\sum_{i\le k}P(X=i)$.</summary>
     public override Rational CumulativeProbability(Rational x)
     {
-        if (x < new Rational(SupportMinimum)) return Rational.Zero;
-        if (x >= new Rational(SupportMaximum!.Value)) return Rational.One;
+        if (x < new Rational(SupportMinimum))
+        {
+            return Rational.Zero;
+        }
+
+        if (x >= new Rational(SupportMaximum!.Value))
+        {
+            return Rational.One;
+        }
+
         long kmax = (long)Rational.Floor(x).Numerator;
         var sum = Rational.Zero;
         for (long i = SupportMinimum; i <= kmax; i++)
+        {
             sum += ProbabilityMass(new Rational(i));
+        }
+
         return sum;
     }
 }
@@ -546,7 +673,9 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
     public override Rational Quantile(Rational p, EvaluationContext? context = null)
     {
         if (p <= Rational.Zero || p >= Rational.One)
+        {
             throw new ArgumentOutOfRangeException(nameof(p), "p must lie strictly between 0 and 1.");
+        }
 
         int digits = DigitsOf(context);
         int work = digits + 4;
@@ -555,14 +684,20 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
 
         var x0 = InitialGuess;
         Rational lo, hi;
-        if (SupportLower is { } sl) lo = sl;
+        if (SupportLower is { } sl)
+        {
+            lo = sl;
+        }
         else
         {
             var step = Rational.One;
             lo = x0 - step;
             while (CumulativeProbability(lo, ctx) > p) { step *= 2; lo = x0 - step; }
         }
-        if (SupportUpper is { } su) hi = su;
+        if (SupportUpper is { } su)
+        {
+            hi = su;
+        }
         else
         {
             var step = Rational.One;
@@ -575,17 +710,35 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
         for (int iteration = 0; iteration < 500; iteration++)
         {
             var f = CumulativeProbability(x, ctx) - p;
-            if (f.IsZero) return RationalMath.Round(x, digits);
-            if (f.IsPositive) hi = x; else lo = x;
+            if (f.IsZero)
+            {
+                return RationalMath.Round(x, digits);
+            }
+
+            if (f.IsPositive)
+            {
+                hi = x;
+            }
+            else
+            {
+                lo = x;
+            }
 
             Rational next;
             var density = ProbabilityDensity(x, ctx);
             if (density.IsPositive)
             {
                 next = x - f / density;
-                if (next <= lo || next >= hi) next = (lo + hi) / 2;
+                if (next <= lo || next >= hi)
+                {
+                    next = (lo + hi) / 2;
+                }
             }
-            else next = (lo + hi) / 2;
+            else
+            {
+                next = (lo + hi) / 2;
+            }
+
             next = RationalMath.Round(next, work);
 
             if (Rational.Abs(next - x) < tol || hi - lo < tol)
@@ -619,7 +772,10 @@ public class UniformDistribution : ContinuousDistribution
     public UniformDistribution(Rational a, Rational b)
     {
         if (a >= b)
+        {
             throw new ArgumentException("Lower bound must be less than upper bound");
+        }
+
         A = a;
         B = b;
     }
@@ -639,7 +795,10 @@ public class UniformDistribution : ContinuousDistribution
     public override Rational ProbabilityDensity(Rational x)
     {
         if (x < A || x > B)
+        {
             return Rational.Zero;
+        }
+
         return Rational.One / (B - A);
     }
 
@@ -649,9 +808,15 @@ public class UniformDistribution : ContinuousDistribution
     public override Rational CumulativeProbability(Rational x)
     {
         if (x < A)
+        {
             return Rational.Zero;
+        }
+
         if (x > B)
+        {
             return Rational.One;
+        }
+
         return (x - A) / (B - A);
     }
 
@@ -659,7 +824,10 @@ public class UniformDistribution : ContinuousDistribution
     public override Rational Quantile(Rational p, EvaluationContext? context = null)
     {
         if (p < Rational.Zero || p > Rational.One)
+        {
             throw new ArgumentOutOfRangeException(nameof(p), "p must lie between 0 and 1.");
+        }
+
         return A + p * (B - A);
     }
 }
@@ -680,7 +848,10 @@ public class ExponentialDistribution : ContinuousDistribution
     public ExponentialDistribution(Rational lambda)
     {
         if (lambda <= Rational.Zero)
+        {
             throw new ArgumentException("Lambda must be positive");
+        }
+
         Lambda = lambda;
     }
 
@@ -707,7 +878,10 @@ public class ExponentialDistribution : ContinuousDistribution
     public override Rational ProbabilityDensity(Rational x, EvaluationContext? context)
     {
         if (x < Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         int d = DigitsOf(context);
         return RationalMath.Round(Lambda * RationalMath.Exp(-Lambda * x, d + 4), d);
     }
@@ -721,7 +895,10 @@ public class ExponentialDistribution : ContinuousDistribution
     public override Rational CumulativeProbability(Rational x, EvaluationContext? context)
     {
         if (x <= Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         return Rational.One - SurvivalProbability(x, context);
     }
 
@@ -733,7 +910,10 @@ public class ExponentialDistribution : ContinuousDistribution
     public override Rational Quantile(Rational p, EvaluationContext? context = null)
     {
         if (p <= Rational.Zero || p >= Rational.One)
+        {
             throw new ArgumentOutOfRangeException(nameof(p), "p must lie strictly between 0 and 1.");
+        }
+
         int d = DigitsOf(context);
         return RationalMath.Round(-RationalMath.Ln(Rational.One - p, d + 4) / Lambda, d);
     }
@@ -759,7 +939,10 @@ public class NormalDistribution : ContinuousDistribution
     public NormalDistribution(Rational mu, Rational sigma)
     {
         if (sigma <= Rational.Zero)
+        {
             throw new ArgumentException("Standard deviation must be positive");
+        }
+
         Mu = mu;
         Sigma = sigma;
     }
@@ -804,7 +987,11 @@ public class NormalDistribution : ContinuousDistribution
     public override Rational CumulativeProbability(Rational x, EvaluationContext? context)
     {
         var z = (x - Mu) / Sigma;
-        if (z.IsZero) return Rational.Half;
+        if (z.IsZero)
+        {
+            return Rational.Half;
+        }
+
         int d = DigitsOf(context);
         // Phi(z) = 1/2 + sgn(z)/2 * P(1/2, z^2/2)
         var p = SpecialFunctions.RegularizedGammaP(Rational.Half, z * z / 2, d + 2);
@@ -815,9 +1002,17 @@ public class NormalDistribution : ContinuousDistribution
     public override Rational SurvivalProbability(Rational x, EvaluationContext? context = null)
     {
         var z = (x - Mu) / Sigma;
-        if (z.IsZero) return Rational.Half;
+        if (z.IsZero)
+        {
+            return Rational.Half;
+        }
+
         int d = DigitsOf(context);
-        if (z.IsNegative) return Rational.One - SurvivalProbability(Mu + (Mu - x), context);
+        if (z.IsNegative)
+        {
+            return Rational.One - SurvivalProbability(Mu + (Mu - x), context);
+        }
+
         return RationalMath.Round(SpecialFunctions.RegularizedGammaQ(Rational.Half, z * z / 2, d + 2) / 2, d);
     }
 
@@ -844,7 +1039,10 @@ public class ChiSquaredDistribution : ContinuousDistribution
     public ChiSquaredDistribution(int degreesOfFreedom)
     {
         if (degreesOfFreedom <= 0)
+        {
             throw new ArgumentException("Degrees of freedom must be positive");
+        }
+
         DegreesOfFreedom = degreesOfFreedom;
     }
 
@@ -872,12 +1070,19 @@ public class ChiSquaredDistribution : ContinuousDistribution
     public override Rational ProbabilityDensity(Rational x, EvaluationContext? context)
     {
         if (x < Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         int d = DigitsOf(context);
         var half = new Rational(DegreesOfFreedom, 2);
         if (x.IsZero)
         {
-            if (DegreesOfFreedom == 1) throw new ArithmeticException("The chi-squared density with 1 degree of freedom is unbounded at 0.");
+            if (DegreesOfFreedom == 1)
+            {
+                throw new ArithmeticException("The chi-squared density with 1 degree of freedom is unbounded at 0.");
+            }
+
             return DegreesOfFreedom == 2 ? Rational.Half : Rational.Zero;
         }
         var numerator = RationalMath.Pow(x, half - Rational.One, d + 4) * RationalMath.Exp(-x / 2, d + 4);
@@ -894,14 +1099,21 @@ public class ChiSquaredDistribution : ContinuousDistribution
     public override Rational CumulativeProbability(Rational x, EvaluationContext? context)
     {
         if (x <= Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         return SpecialFunctions.RegularizedGammaP(new Rational(DegreesOfFreedom, 2), x / 2, DigitsOf(context));
     }
 
     /// <summary>Upper tail $Q(k/2,x/2)$ without cancellation (the p-value of a chi-squared statistic).</summary>
     public override Rational SurvivalProbability(Rational x, EvaluationContext? context = null)
     {
-        if (x <= Rational.Zero) return Rational.One;
+        if (x <= Rational.Zero)
+        {
+            return Rational.One;
+        }
+
         return SpecialFunctions.RegularizedGammaQ(new Rational(DegreesOfFreedom, 2), x / 2, DigitsOf(context));
     }
 }
@@ -936,7 +1148,10 @@ public class StudentTDistribution : ContinuousDistribution
     public StudentTDistribution(Rational nu)
     {
         if (nu <= Rational.Zero)
+        {
             throw new ArgumentException("Degrees of freedom must be positive");
+        }
+
         Nu = nu;
     }
 
@@ -980,7 +1195,11 @@ public class StudentTDistribution : ContinuousDistribution
     /// <inheritdoc cref="CumulativeProbability(Rational)"/>
     public override Rational CumulativeProbability(Rational x, EvaluationContext? context)
     {
-        if (x.IsZero) return Rational.Half;
+        if (x.IsZero)
+        {
+            return Rational.Half;
+        }
+
         int d = DigitsOf(context);
         var tail = SpecialFunctions.RegularizedBeta(Nu / (Nu + x * x), Nu / 2, Rational.Half, d + 2) / 2;   // P(T > |x|)
         return RationalMath.Round(x.IsPositive ? Rational.One - tail : tail, d);
@@ -989,7 +1208,11 @@ public class StudentTDistribution : ContinuousDistribution
     /// <summary>Upper tail $P(T \gt t)$ without cancellation.</summary>
     public override Rational SurvivalProbability(Rational x, EvaluationContext? context = null)
     {
-        if (x.IsZero) return Rational.Half;
+        if (x.IsZero)
+        {
+            return Rational.Half;
+        }
+
         int d = DigitsOf(context);
         var tail = SpecialFunctions.RegularizedBeta(Nu / (Nu + x * x), Nu / 2, Rational.Half, d + 2) / 2;
         return RationalMath.Round(x.IsPositive ? tail : Rational.One - tail, d);
@@ -1016,7 +1239,10 @@ public class FDistribution : ContinuousDistribution
     public FDistribution(int d1, int d2)
     {
         if (d1 <= 0 || d2 <= 0)
+        {
             throw new ArgumentException("Degrees of freedom must be positive");
+        }
+
         D1 = d1;
         D2 = d2;
     }
@@ -1038,7 +1264,9 @@ public class FDistribution : ContinuousDistribution
         get
         {
             if (D2 <= 4)
+            {
                 throw new InvalidOperationException($"The variance of the F distribution does not exist for d2 = {D2} ≤ 4.");
+            }
 
             var num = new Rational(2 * D2 * D2 * (D1 + D2 - 2));
             var den = new Rational(D1 * (D2 - 2) * (D2 - 2) * (D2 - 4));
@@ -1061,13 +1289,23 @@ public class FDistribution : ContinuousDistribution
     public override Rational ProbabilityDensity(Rational x, EvaluationContext? context)
     {
         if (x < Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         int d = DigitsOf(context);
         int w = d + 6;
         if (x.IsZero)
         {
-            if (D1 == 1) throw new ArithmeticException("The F density with d1 = 1 is unbounded at 0.");
-            if (D1 > 2) return Rational.Zero;
+            if (D1 == 1)
+            {
+                throw new ArithmeticException("The F density with d1 = 1 is unbounded at 0.");
+            }
+
+            if (D1 > 2)
+            {
+                return Rational.Zero;
+            }
         }
         var a = new Rational(D1, 2);
         var b = new Rational(D2, 2);
@@ -1087,7 +1325,10 @@ public class FDistribution : ContinuousDistribution
     public override Rational CumulativeProbability(Rational x, EvaluationContext? context)
     {
         if (x <= Rational.Zero)
+        {
             return Rational.Zero;
+        }
+
         var dx = new Rational(D1) * x;
         return SpecialFunctions.RegularizedBeta(dx / (dx + new Rational(D2)), new Rational(D1, 2), new Rational(D2, 2), DigitsOf(context));
     }
@@ -1095,7 +1336,11 @@ public class FDistribution : ContinuousDistribution
     /// <summary>Upper tail $P(F \gt x)$ without cancellation (the p-value of an F statistic).</summary>
     public override Rational SurvivalProbability(Rational x, EvaluationContext? context = null)
     {
-        if (x <= Rational.Zero) return Rational.One;
+        if (x <= Rational.Zero)
+        {
+            return Rational.One;
+        }
+
         var d2 = new Rational(D2);
         var dx = new Rational(D1) * x;
         return SpecialFunctions.RegularizedBeta(d2 / (dx + d2), new Rational(D2, 2), new Rational(D1, 2), DigitsOf(context));
@@ -1116,7 +1361,10 @@ public class GammaDistribution : ContinuousDistribution
     public GammaDistribution(Rational shape, Rational rate)
     {
         if (shape <= Rational.Zero || rate <= Rational.Zero)
+        {
             throw new ArgumentException("Shape and rate must be positive");
+        }
+
         Shape = shape;
         Rate = rate;
     }
@@ -1137,13 +1385,25 @@ public class GammaDistribution : ContinuousDistribution
     /// <inheritdoc cref="ProbabilityDensity(Rational)"/>
     public override Rational ProbabilityDensity(Rational x, EvaluationContext? context)
     {
-        if (x < Rational.Zero) return Rational.Zero;
+        if (x < Rational.Zero)
+        {
+            return Rational.Zero;
+        }
+
         int d = DigitsOf(context);
         int w = d + 6;
         if (x.IsZero)
         {
-            if (Shape < Rational.One) throw new ArithmeticException("The gamma density with shape < 1 is unbounded at 0.");
-            if (Shape > Rational.One) return Rational.Zero;
+            if (Shape < Rational.One)
+            {
+                throw new ArithmeticException("The gamma density with shape < 1 is unbounded at 0.");
+            }
+
+            if (Shape > Rational.One)
+            {
+                return Rational.Zero;
+            }
+
             return Rate;
         }
         var value = RationalMath.Pow(Rate, Shape, w) * RationalMath.Pow(x, Shape - Rational.One, w)
@@ -1177,7 +1437,10 @@ public class BetaDistribution : ContinuousDistribution
     public BetaDistribution(Rational a, Rational b)
     {
         if (a <= Rational.Zero || b <= Rational.Zero)
+        {
             throw new ArgumentException("Shape parameters must be positive");
+        }
+
         A = a;
         B = b;
     }
@@ -1200,14 +1463,25 @@ public class BetaDistribution : ContinuousDistribution
     /// <inheritdoc cref="ProbabilityDensity(Rational)"/>
     public override Rational ProbabilityDensity(Rational x, EvaluationContext? context)
     {
-        if (x < Rational.Zero || x > Rational.One) return Rational.Zero;
+        if (x < Rational.Zero || x > Rational.One)
+        {
+            return Rational.Zero;
+        }
+
         int d = DigitsOf(context);
         int w = d + 6;
         if (x.IsZero || x == Rational.One)
         {
             var shape = x.IsZero ? A : B;
-            if (shape < Rational.One) throw new ArithmeticException("The beta density is unbounded at this end point.");
-            if (shape > Rational.One) return Rational.Zero;
+            if (shape < Rational.One)
+            {
+                throw new ArithmeticException("The beta density is unbounded at this end point.");
+            }
+
+            if (shape > Rational.One)
+            {
+                return Rational.Zero;
+            }
         }
         var value = RationalMath.Pow(x, A - Rational.One, w) * RationalMath.Pow(Rational.One - x, B - Rational.One, w)
                     / SpecialFunctions.Beta(A, B, w);

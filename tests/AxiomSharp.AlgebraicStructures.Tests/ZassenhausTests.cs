@@ -107,13 +107,23 @@ public class ZassenhausTests
             var a = Q.Zero;
             var b = Q.Zero;
             for (int k = 0; k <= p.Degree; k++)
+            {
                 for (int i = 0; i <= k; i++)
                 {
                     // a_k x^k -> a_k C(k, i) x^(k-i) s^i, s^2 = q
                     var c = p[k] * (Rational)Binomial(k, i) * (Rational)BigInteger.Pow(q, i / 2);
                     var term = Q.Multiply(Q.Constant(c), Q.Power(Q.X, k - i));
-                    if (i % 2 == 0) a = Q.Add(a, term); else b = Q.Add(b, term);
+                    if (i % 2 == 0)
+                    {
+                        a = Q.Add(a, term);
+                    }
+                    else
+                    {
+                        b = Q.Add(b, term);
+                    }
                 }
+            }
+
             p = Q.Subtract(Q.Multiply(a, a), Q.Scale(q, Q.Multiply(b, b)));
         }
         return p;
@@ -122,7 +132,11 @@ public class ZassenhausTests
     private static BigInteger Binomial(int n, int k)
     {
         BigInteger r = 1;
-        for (int i = 1; i <= k; i++) r = r * (n - k + i) / i;
+        for (int i = 1; i <= k; i++)
+        {
+            r = r * (n - k + i) / i;
+        }
+
         return r;
     }
 

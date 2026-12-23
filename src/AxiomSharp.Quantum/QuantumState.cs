@@ -19,9 +19,15 @@ public sealed class QuantumState
     {
         _a = amplitudes.ToArray();
         if (!Amplitude.IsPowerOfTwo(_a.Length) || _a.Length < 2)
+        {
             throw new ArgumentException("Number of amplitudes must be a power of two (at least 2).");
+        }
+
         if (NormSquared(_a) != CyclotomicNumber.One)
+        {
             throw new ArgumentException("Amplitudes are not normalised: the squared norm must be exactly 1.");
+        }
+
         NumQubits = System.Numerics.BitOperations.Log2((uint)_a.Length);
     }
 
@@ -30,7 +36,10 @@ public sealed class QuantumState
     {
         var n = NormSquared(amplitudes);
         if (!n.IsRational || n.ToRational().Numerator.Sign <= 0)
+        {
             throw new NotSupportedException("Exact normalisation needs a positive rational squared norm.");
+        }
+
         var f = Amplitude.InverseSqrt(n.ToRational());
         return new QuantumState(amplitudes.Select(x => x * f));
     }
@@ -102,7 +111,11 @@ public sealed class QuantumState
     {
         var a = Amplitude.Filled(1 << numQubits);
         var f = Amplitude.InverseSqrt(new Rational(numQubits));
-        for (var q = 0; q < numQubits; q++) a[1 << (numQubits - 1 - q)] = f;
+        for (var q = 0; q < numQubits; q++)
+        {
+            a[1 << (numQubits - 1 - q)] = f;
+        }
+
         return new QuantumState(a);
     }
 
@@ -112,7 +125,10 @@ public sealed class QuantumState
     public static QuantumState Ket(string bits)
     {
         if (bits.Length == 0 || bits.Any(c => c is not ('0' or '1')))
+        {
             throw new ArgumentException("A ket needs a non-empty string of 0 and 1.", nameof(bits));
+        }
+
         return Basis(bits.Length, Convert.ToInt32(bits, 2));
     }
 
@@ -124,17 +140,30 @@ public sealed class QuantumState
     {
         var r = new CyclotomicNumber[Dimension * other.Dimension];
         for (var i = 0; i < Dimension; i++)
+        {
             for (var j = 0; j < other.Dimension; j++)
+            {
                 r[i * other.Dimension + j] = _a[i] * other._a[j];
+            }
+        }
+
         return new QuantumState(r);
     }
 
     /// <summary>Inner product $\langle\psi|\varphi\rangle$ ($\psi$ = this).</summary>
     public CyclotomicNumber InnerProduct(QuantumState other)
     {
-        if (Dimension != other.Dimension) throw new ArgumentException("States must have the same dimension.");
+        if (Dimension != other.Dimension)
+        {
+            throw new ArgumentException("States must have the same dimension.");
+        }
+
         var s = CyclotomicNumber.Zero;
-        for (var i = 0; i < Dimension; i++) s += _a[i].Conjugate() * other._a[i];
+        for (var i = 0; i < Dimension; i++)
+        {
+            s += _a[i].Conjugate() * other._a[i];
+        }
+
         return s;
     }
 
@@ -158,7 +187,13 @@ public sealed class QuantumState
         var shift = NumQubits - 1 - qubit;
         var s = CyclotomicNumber.Zero;
         for (var i = 0; i < Dimension; i++)
-            if (((i >> shift) & 1) == outcome) s += _a[i].AbsSquared;
+        {
+            if (((i >> shift) & 1) == outcome)
+            {
+                s += _a[i].AbsSquared;
+            }
+        }
+
         return Amplitude.ToRational(s);
     }
 
@@ -169,7 +204,13 @@ public sealed class QuantumState
         var shift = NumQubits - 1 - qubit;
         var s = CyclotomicNumber.Zero;
         for (var i = 0; i < Dimension; i++)
-            if (((i >> shift) & 1) == outcome) s += _a[i].AbsSquared;
+        {
+            if (((i >> shift) & 1) == outcome)
+            {
+                s += _a[i].AbsSquared;
+            }
+        }
+
         return s;
     }
 
@@ -180,7 +221,10 @@ public sealed class QuantumState
         var shift = NumQubits - 1 - qubit;
         var r = new CyclotomicNumber[Dimension];
         for (var i = 0; i < Dimension; i++)
+        {
             r[i] = ((i >> shift) & 1) == outcome ? _a[i] : CyclotomicNumber.Zero;
+        }
+
         return FromUnnormalized(r);
     }
 
@@ -195,7 +239,10 @@ public sealed class QuantumState
         for (var i = 0; i < Dimension; i++)
         {
             cum += ApproximateProbability(i, 17).ToDouble();
-            if (u < cum) return i;
+            if (u < cum)
+            {
+                return i;
+            }
         }
         return Dimension - 1;
     }
@@ -203,16 +250,33 @@ public sealed class QuantumState
     /// <summary>Applies <paramref name="gate"/> to the listed <paramref name="qubits"/> (gate qubit $k$ acts on <c>qubits[k]</c>).</summary>
     public QuantumState Apply(QuantumGate gate, params int[] qubits)
     {
-        if (qubits.Length == 0 && gate.NumQubits == NumQubits) qubits = Enumerable.Range(0, NumQubits).ToArray();
+        if (qubits.Length == 0 && gate.NumQubits == NumQubits)
+        {
+            qubits = Enumerable.Range(0, NumQubits).ToArray();
+        }
+
         return new QuantumState(ApplyGate(_a, NumQubits, gate, qubits, false));
     }
 
     internal static CyclotomicNumber[] ApplyGate(CyclotomicNumber[] vec, int numQubits, QuantumGate gate, int[] qubits, bool conjugate)
     {
-        if (qubits.Length != gate.NumQubits) throw new ArgumentException($"Gate '{gate.Name}' needs {gate.NumQubits} qubit indices.");
+        if (qubits.Length != gate.NumQubits)
+        {
+            throw new ArgumentException($"Gate '{gate.Name}' needs {gate.NumQubits} qubit indices.");
+        }
+
         foreach (var q in qubits)
-            if (q < 0 || q >= numQubits) throw new ArgumentOutOfRangeException(nameof(qubits), $"Qubit index {q} out of range 0..{numQubits - 1}.");
-        if (qubits.Distinct().Count() != qubits.Length) throw new ArgumentException("Qubit indices must be distinct.");
+        {
+            if (q < 0 || q >= numQubits)
+            {
+                throw new ArgumentOutOfRangeException(nameof(qubits), $"Qubit index {q} out of range 0..{numQubits - 1}.");
+            }
+        }
+
+        if (qubits.Distinct().Count() != qubits.Length)
+        {
+            throw new ArgumentException("Qubit indices must be distinct.");
+        }
 
         var k = qubits.Length;
         var shifts = qubits.Select(q => numQubits - 1 - q).ToArray();
@@ -221,18 +285,32 @@ public sealed class QuantumState
         var sub = new int[1 << k];
         for (var bas = 0; bas < vec.Length; bas++)
         {
-            if ((bas & mask) != 0) continue;
+            if ((bas & mask) != 0)
+            {
+                continue;
+            }
+
             for (var c = 0; c < sub.Length; c++)
             {
                 var idx = bas;
                 for (var b = 0; b < k; b++)
-                    if (((c >> (k - 1 - b)) & 1) == 1) idx |= 1 << shifts[b];
+                {
+                    if (((c >> (k - 1 - b)) & 1) == 1)
+                    {
+                        idx |= 1 << shifts[b];
+                    }
+                }
+
                 sub[c] = idx;
             }
             for (var r = 0; r < sub.Length; r++)
             {
                 var s = CyclotomicNumber.Zero;
-                for (var c = 0; c < sub.Length; c++) s += (conjugate ? gate[r, c].Conjugate() : gate[r, c]) * vec[sub[c]];
+                for (var c = 0; c < sub.Length; c++)
+                {
+                    s += (conjugate ? gate[r, c].Conjugate() : gate[r, c]) * vec[sub[c]];
+                }
+
                 result[sub[r]] = s;
             }
         }
@@ -251,16 +329,32 @@ public sealed class QuantumState
     /// </summary>
     public int SchmidtRank(params int[] subsystemA)
     {
-        foreach (var q in subsystemA) CheckQubit(q);
+        foreach (var q in subsystemA)
+        {
+            CheckQubit(q);
+        }
+
         var a = subsystemA.Distinct().OrderBy(q => q).ToArray();
         var b = Enumerable.Range(0, NumQubits).Where(q => !a.Contains(q)).ToArray();
-        if (a.Length == 0 || b.Length == 0) return 1;
+        if (a.Length == 0 || b.Length == 0)
+        {
+            return 1;
+        }
+
         var c = Amplitude.Filled(1 << a.Length, 1 << b.Length);
         for (var i = 0; i < Dimension; i++)
         {
             int ia = 0, ib = 0;
-            foreach (var q in a) ia = (ia << 1) | ((i >> (NumQubits - 1 - q)) & 1);
-            foreach (var q in b) ib = (ib << 1) | ((i >> (NumQubits - 1 - q)) & 1);
+            foreach (var q in a)
+            {
+                ia = (ia << 1) | ((i >> (NumQubits - 1 - q)) & 1);
+            }
+
+            foreach (var q in b)
+            {
+                ib = (ib << 1) | ((i >> (NumQubits - 1 - q)) & 1);
+            }
+
             c[ia, ib] = _a[i];
         }
         return ExactRank(c);
@@ -270,7 +364,13 @@ public sealed class QuantumState
     public bool IsEntangled()
     {
         for (var q = 0; q < NumQubits; q++)
-            if (SchmidtRank(q) > 1) return true;
+        {
+            if (SchmidtRank(q) > 1)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -280,14 +380,33 @@ public sealed class QuantumState
         for (var col = 0; col < cols && rank < rows; col++)
         {
             var p = -1;
-            for (var r = rank; r < rows; r++) if (!m[r, col].IsZero) { p = r; break; }
-            if (p < 0) continue;
-            for (var j = 0; j < cols; j++) (m[rank, j], m[p, j]) = (m[p, j], m[rank, j]);
+            for (var r = rank; r < rows; r++)
+            {
+                if (!m[r, col].IsZero) { p = r; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
+            for (var j = 0; j < cols; j++)
+            {
+                (m[rank, j], m[p, j]) = (m[p, j], m[rank, j]);
+            }
+
             for (var r = rank + 1; r < rows; r++)
             {
-                if (m[r, col].IsZero) continue;
+                if (m[r, col].IsZero)
+                {
+                    continue;
+                }
+
                 var f = m[r, col] / m[rank, col];
-                for (var j = col; j < cols; j++) m[r, j] -= f * m[rank, j];
+                for (var j = col; j < cols; j++)
+                {
+                    m[r, j] -= f * m[rank, j];
+                }
             }
             rank++;
         }
@@ -296,7 +415,10 @@ public sealed class QuantumState
 
     private void CheckQubit(int q)
     {
-        if (q < 0 || q >= NumQubits) throw new ArgumentOutOfRangeException(nameof(q), $"Qubit index {q} out of range 0..{NumQubits - 1}.");
+        if (q < 0 || q >= NumQubits)
+        {
+            throw new ArgumentOutOfRangeException(nameof(q), $"Qubit index {q} out of range 0..{NumQubits - 1}.");
+        }
     }
 
     /// <summary>Exact equality of amplitudes.</summary>
@@ -314,8 +436,16 @@ public sealed class QuantumState
         var sb = new StringBuilder();
         for (var i = 0; i < Dimension; i++)
         {
-            if (_a[i].IsZero) continue;
-            if (sb.Length > 0) sb.Append(" + ");
+            if (_a[i].IsZero)
+            {
+                continue;
+            }
+
+            if (sb.Length > 0)
+            {
+                sb.Append(" + ");
+            }
+
             sb.Append('(').Append(_a[i]).Append(")|").Append(Convert.ToString(i, 2).PadLeft(NumQubits, '0')).Append('⟩');
         }
         return sb.ToString();

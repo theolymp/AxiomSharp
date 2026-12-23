@@ -27,7 +27,10 @@ public static class SymbolicDifferentiation
         ArgumentNullException.ThrowIfNull(expr);
         ArgumentNullException.ThrowIfNull(variable);
         if (SymbolScope.IndexedFamily.TryGetMember(variable, out var family, out var k) && IndexedOf(expr, family) is { Count: > 0 } nodes)
+        {
             return DifferentiateByMember(expr, variable, nodes, k);
+        }
+
         return SymbolIsolation.Run(expr, variable, DifferentiateByName);
     }
 
@@ -42,7 +45,10 @@ public static class SymbolicDifferentiation
         {
             Expression delta = Expression.Constant(Rational.One);
             for (int j = 0; j < node.Indices.Length; j++)
+            {
                 delta *= new FunctionExpression("kronecker", node.Indices[j] - k[j]);
+            }
+
             result += SymbolIsolation.Run(replaced, t, DifferentiateByName) * delta;
         }
         var back = placeholders.ToDictionary(p => p.Value.Symbol, p => (Expression)p.Key);
@@ -54,8 +60,11 @@ public static class SymbolicDifferentiation
         var found = new List<IndexedExpression>();
         void Walk(Expression x)
         {
-            if (x is IndexedExpression ix && ReferenceEquals(ix.Family, family)) { if (!found.Contains(ix)) found.Add(ix); return; }
-            foreach (var c in x.GetChildren()) Walk(c);
+            if (x is IndexedExpression ix && ReferenceEquals(ix.Family, family)) { if (!found.Contains(ix)) { found.Add(ix); } return; }
+            foreach (var c in x.GetChildren())
+            {
+                Walk(c);
+            }
         }
         Walk(e);
         return found;
@@ -63,9 +72,17 @@ public static class SymbolicDifferentiation
 
     private static Expression ReplaceNodes(Expression e, Dictionary<IndexedExpression, VariableExpression> map)
     {
-        if (e is IndexedExpression ix && map.TryGetValue(ix, out var t)) return t;
+        if (e is IndexedExpression ix && map.TryGetValue(ix, out var t))
+        {
+            return t;
+        }
+
         var children = e.GetChildren();
-        if (children.Count == 0) return e;
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
         var replaced = new Expression[children.Count];
         bool changed = false;
         for (int i = 0; i < children.Count; i++)
@@ -91,7 +108,10 @@ public static class SymbolicDifferentiation
 
     private static Expression DifferentiateByName(Expression expr, string variable)
     {
-        if (!Steps.IsRecording) return D(expr, variable).Tidy();
+        if (!Steps.IsRecording)
+        {
+            return D(expr, variable).Tidy();
+        }
 
         Steps.AddFormula($"Differentiate with respect to {variable}", $"\\frac{{d}}{{d{variable}}}\\left[{expr.ToLatex()}\\right]");
         var result = D(expr, variable).Tidy();
@@ -104,14 +124,22 @@ public static class SymbolicDifferentiation
 
     private static void Record(string description, Expression node, Expression derivative, string variable, string rule)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         Steps.AddFormula(description,
             $"\\frac{{d}}{{d{variable}}}\\left[{node.ToLatex()}\\right] = {derivative.Tidy().ToLatex()}", rule);
     }
 
     private static Expression D(Expression expr, string x)
     {
-        if (!expr.DependsOn(x) && expr is not DefiniteIntegral and not IndefiniteIntegral) return Zero;
+        if (!expr.DependsOn(x) && expr is not DefiniteIntegral and not IndefiniteIntegral)
+        {
+            return Zero;
+        }
+
         switch (expr)
         {
             case ConstantExpression:
@@ -144,7 +172,11 @@ public static class SymbolicDifferentiation
                     Expression? r = null;
                     for (int i = 0; i < partials.Length; i++)
                     {
-                        if (!ell.Args[i].DependsOn(x)) continue;
+                        if (!ell.Args[i].DependsOn(x))
+                        {
+                            continue;
+                        }
+
                         var term = partials[i] * D(ell.Args[i], x);
                         r = r is null ? term : r + term;
                     }
@@ -156,7 +188,11 @@ public static class SymbolicDifferentiation
                 return new FunctionExpression("d/d" + x, mf);
             case Core.Solving.RootSumExpression sum:
                 {
-                    if (sum.IsParametric && sum.Coefficients.Any(c => c.DependsOn(x))) throw new NotSupportedException("The roots of the sum depend on the variable.");
+                    if (sum.IsParametric && sum.Coefficients.Any(c => c.DependsOn(x)))
+                    {
+                        throw new NotSupportedException("The roots of the sum depend on the variable.");
+                    }
+
                     var r = sum.WithTerm(D(sum.Term, x).Tidy());
                     Record("Differentiate the sum over the roots term by term", expr, r, x, "sum rule");
                     return r;
@@ -295,9 +331,14 @@ public static class SymbolicDifferentiation
         var du = D(u, x);
         var result = du.Tidy() is ConstantExpression { Value.IsOne: true } ? outer : outer * du;
         if (u is VariableExpression)
+        {
             Record($"Derivative of {func.Name}", func, result, x, "table of derivatives");
+        }
         else
+        {
             Record($"Chain rule: {func.Name}'(u) u'", func, result, x, "chain rule");
+        }
+
         return result;
     }
 
@@ -379,10 +420,14 @@ public static class HigherDerivatives
     public static Expression NthDerivative(Expression expr, string variable, int n)
     {
         if (n < 0)
+        {
             throw new ArgumentException("Order must be non-negative", nameof(n));
+        }
 
         if (n == 0)
+        {
             return expr;
+        }
 
         var result = expr;
         for (int i = 0; i < n; i++)
@@ -450,7 +495,9 @@ public static class HigherDerivatives
         {
             // (x^m)^(n) = m!/(m-n)! * x^(m-n) for m ≥ n integer
             if (n > m && m.IsInteger)
+            {
                 return Expression.Constant(Rational.Zero);
+            }
 
             var coefficient = Rational.One;
             for (int i = 0; i < n; i++)
@@ -465,7 +512,9 @@ public static class HigherDerivatives
     private static Rational BinomialCoefficient(int n, int k)
     {
         if (k > n || k < 0)
+        {
             return Rational.Zero;
+        }
 
         var result = Rational.One;
         for (int i = 0; i < k; i++)
@@ -507,7 +556,11 @@ public static class ExtremaFinder
         var derivative = f.Differentiate(variable);
         Steps.Add("Solve f'(x) = 0", derivative, "necessary condition");
         var roots = RealRoots.Find(derivative, variable, a, b);
-        foreach (var r in roots) Steps.AddValue("Critical point", "x_0", r, approximate: !IsShort(r));
+        foreach (var r in roots)
+        {
+            Steps.AddValue("Critical point", "x_0", r, approximate: !IsShort(r));
+        }
+
         return roots.Select(r => (Expression)Expression.Constant(r)).ToList();
     }
 
@@ -517,7 +570,11 @@ public static class ExtremaFinder
     public static List<ExtremumInfo> ClassifyExtrema(Expression f, List<Expression> criticalPoints)
     {
         var vars = f.GetVariables();
-        if (vars.Count != 1) throw new ArgumentException("Use the overload with the variable name for functions of several variables.", nameof(f));
+        if (vars.Count != 1)
+        {
+            throw new ArgumentException("Use the overload with the variable name for functions of several variables.", nameof(f));
+        }
+
         return ClassifyExtrema(f, vars.First(), criticalPoints);
     }
 
@@ -548,8 +605,16 @@ public static class ExtremaFinder
         {
             d = d.Differentiate(x);
             var v = d.Evaluate(EvaluationContext.Of((x, x0)));
-            if (Rational.Abs(v) <= tolerance) continue;
-            if (order % 2 == 1) return ExtremumType.SaddlePoint;
+            if (Rational.Abs(v) <= tolerance)
+            {
+                continue;
+            }
+
+            if (order % 2 == 1)
+            {
+                return ExtremumType.SaddlePoint;
+            }
+
             return v.IsPositive ? ExtremumType.LocalMinimum : ExtremumType.LocalMaximum;
         }
         return ExtremumType.Unknown;
@@ -593,18 +658,32 @@ internal static class RealRoots
     public static List<Rational> Find(Expression g, string x, Rational a, Rational b)
     {
         var roots = new List<Rational>();
-        if (a > b) return roots;
+        if (a > b)
+        {
+            return roots;
+        }
+
         if (g.GetVariables().Count <= 1)
+        {
             try
             {
                 var proved = Antiderivatives.Quiet(() => CertifiedRoots.Find(g, Expression.Variable(x), a, b));
                 roots.AddRange(proved.Roots.Select(r => r.Value));
-                if (proved.IsComplete) return roots;
+                if (proved.IsComplete)
+                {
+                    return roots;
+                }
             }
             catch (Exception e) when (e is NotSupportedException or ArgumentException) { }
+        }
+
         if (Polynomial.TryFrom(g, x, out var p))
         {
-            if (p.IsZero) return roots;
+            if (p.IsZero)
+            {
+                return roots;
+            }
+
             var (rational, rest) = p.RationalRootsWithMultiplicity();
             roots.AddRange(rational.Select(r => r.Root).Where(r => r >= a && r <= b));
             if (rest.Degree >= 1)
@@ -633,7 +712,11 @@ internal static class RealRoots
 
     private static IEnumerable<Rational> Scan(Func<Rational, Rational?> f, Rational a, Rational b, int n)
     {
-        if (a >= b) yield break;
+        if (a >= b)
+        {
+            yield break;
+        }
+
         var h = (b - a) / n;
         var t0 = a;
         var v0 = f(t0);
@@ -643,13 +726,22 @@ internal static class RealRoots
             var v1 = f(t1);
             if (v0 is { } y0 && v1 is { } y1)
             {
-                if (y0.IsZero) yield return t0;
+                if (y0.IsZero)
+                {
+                    yield return t0;
+                }
                 else if (y0.Numerator.Sign != y1.Numerator.Sign && !y1.IsZero)
                 {
                     var r = Bisect(f, t0, t1, y0);
-                    if (r is { } root) yield return root;
+                    if (r is { } root)
+                    {
+                        yield return root;
+                    }
                 }
-                if (i == n && y1.IsZero) yield return t1;
+                if (i == n && y1.IsZero)
+                {
+                    yield return t1;
+                }
             }
             t0 = t1;
             v0 = v1;
@@ -662,9 +754,21 @@ internal static class RealRoots
         for (int i = 0; i < 200 && hi - lo > eps; i++)
         {
             var mid = RationalMath.Round((lo + hi) / 2, Digits + 5);
-            if (f(mid) is not { } fm) return null;
-            if (fm.IsZero) return mid;
-            if (fm.Numerator.Sign == flo.Numerator.Sign) { lo = mid; flo = fm; } else hi = mid;
+            if (f(mid) is not { } fm)
+            {
+                return null;
+            }
+
+            if (fm.IsZero)
+            {
+                return mid;
+            }
+
+            if (fm.Numerator.Sign == flo.Numerator.Sign) { lo = mid; flo = fm; }
+            else
+            {
+                hi = mid;
+            }
         }
         // a pole also changes sign: reject if |f| is large at the midpoint
         var m = RationalMath.Round((lo + hi) / 2, Digits);
@@ -737,8 +841,15 @@ public static class TaylorSeries
             var value = derivative.Substitute(variable, center).Tidy();
             var coefficient = (value / Expression.Constant(factorial)).Tidy();
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Coefficient of order {n}", $"\\frac{{f^{{({n})}}({center.ToLatex()})}}{{{n}!}} = {coefficient.ToLatex()}", "Taylor coefficient");
-            if (coefficient.IsZero) continue;
+            }
+
+            if (coefficient.IsZero)
+            {
+                continue;
+            }
+
             series = series + coefficient * Expression.Pow(h, Expression.Constant(n));
         }
         var result = series.Tidy();
@@ -787,7 +898,9 @@ public static class TaylorSeries
             for (int n = 0; n < terms; n++)
             {
                 if (n > 0)
+                {
                     factorial *= new Rational(n);
+                }
 
                 var term = Expression.Power(x, Expression.Constant(new Rational(n))) / Expression.Constant(factorial);
                 series = series + term;
@@ -807,7 +920,9 @@ public static class TaylorSeries
                 var k = 2 * n + 1;
                 var factorial = Rational.One;
                 for (int i = 1; i <= k; i++)
+                {
                     factorial *= new Rational(i);
+                }
 
                 var sign = (n % 2 == 0) ? Rational.One : new Rational(-1);
                 var term = Expression.Constant(sign) * Expression.Power(x, Expression.Constant(new Rational(k))) / Expression.Constant(factorial);
@@ -830,7 +945,9 @@ public static class TaylorSeries
                 if (k > 0)
                 {
                     for (int i = 1; i <= k; i++)
+                    {
                         factorial *= new Rational(i);
+                    }
                 }
 
                 var sign = (n % 2 == 0) ? Rational.One : new Rational(-1);
@@ -868,7 +985,9 @@ public static class TaylorSeries
             {
                 var factorial = Rational.One;
                 for (int i = 1; i <= n; i++)
+                {
                     factorial *= new Rational(i);
+                }
 
                 var term = Expression.Constant(coefficient / factorial) * Expression.Power(x, Expression.Constant(new Rational(n)));
                 series = series + term;

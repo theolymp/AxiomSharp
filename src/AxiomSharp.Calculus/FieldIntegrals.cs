@@ -113,11 +113,18 @@ public static class FieldIntegrals
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(curve);
         RequireVariables(curve.Point.Count, variables);
-        if (field.Dimension != curve.Point.Count) throw new ArgumentException("Field and curve need the same number of components.", nameof(field));
+        if (field.Dimension != curve.Point.Count)
+        {
+            throw new ArgumentException("Field and curve need the same number of components.", nameof(field));
+        }
+
         var t = curve.Parameter;
         Expression integrand = Expression.Constant(Rational.Zero);
         for (int i = 0; i < field.Dimension; i++)
+        {
             integrand += Insert(field[i], variables, curve.Point) * CoordinateSystem.D(curve.Point[i], t);
+        }
+
         Steps.AddFormula("Line integral of a vector field", @"\int_C \mathbf F\cdot d\mathbf r = \int \mathbf F(\mathbf r(t))\cdot\mathbf r'(t)\,dt");
         return Iterated(integrand, [(t, curve.Start, curve.End)], context ?? EvaluationContext.Empty);
     }
@@ -164,13 +171,24 @@ public static class FieldIntegrals
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(surface);
-        if (surface.Point.Count != 3 || field.Dimension != 3) throw new ArgumentException("The flux needs a surface and a field in space (three components).");
+        if (surface.Point.Count != 3 || field.Dimension != 3)
+        {
+            throw new ArgumentException("The flux needs a surface and a field in space (three components).");
+        }
+
         RequireVariables(3, variables);
         var n = Normal(surface);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Flux integral", $"\\iint_S \\mathbf F\\cdot d\\mathbf S = \\iint \\mathbf F(\\mathbf r)\\cdot(\\mathbf r_u\\times\\mathbf r_v)\\,du\\,dv,\\quad \\mathbf r_u\\times\\mathbf r_v = \\left({string.Join(",\\; ", n.Select(c => c.ToLatex()))}\\right)");
+        }
+
         Expression integrand = Expression.Constant(Rational.Zero);
-        for (int i = 0; i < 3; i++) integrand += Insert(field[i], variables, surface.Point) * n[i];
+        for (int i = 0; i < 3; i++)
+        {
+            integrand += Insert(field[i], variables, surface.Point) * n[i];
+        }
+
         return Iterated(integrand, Dims(surface), context ?? EvaluationContext.Empty);
     }
 
@@ -222,7 +240,11 @@ public static class FieldIntegrals
     /// <summary>Signed $\det\partial(x,y)/\partial(u,v)$ of a plane region.</summary>
     internal static Expression PlaneDeterminant(ParametricSurface s)
     {
-        if (s.Point.Count != 2) throw new ArgumentException("A plane region needs two components.");
+        if (s.Point.Count != 2)
+        {
+            throw new ArgumentException("A plane region needs two components.");
+        }
+
         var p = s.Point;
         return CoordinateSystem.Simplify(CoordinateSystem.D(p[0], s.U) * CoordinateSystem.D(p[1], s.V) - CoordinateSystem.D(p[0], s.V) * CoordinateSystem.D(p[1], s.U));
     }
@@ -230,12 +252,21 @@ public static class FieldIntegrals
     /// <summary>Signed Jacobian determinant of a parametrised solid.</summary>
     internal static Expression SolidDeterminant(ParametricSolid s)
     {
-        if (s.Point.Count != 3) throw new ArgumentException("A solid needs three components.");
+        if (s.Point.Count != 3)
+        {
+            throw new ArgumentException("A solid needs three components.");
+        }
+
         var vars = new[] { s.U, s.V, s.W };
         var j = new Expression[3, 3];
         for (int i = 0; i < 3; i++)
+        {
             for (int k = 0; k < 3; k++)
+            {
                 j[i, k] = CoordinateSystem.D(s.Point[i], vars[k]);
+            }
+        }
+
         return CoordinateSystem.Simplify(
             j[0, 0] * (j[1, 1] * j[2, 2] - j[1, 2] * j[2, 1])
             - j[0, 1] * (j[1, 0] * j[2, 2] - j[1, 2] * j[2, 0])
@@ -246,15 +277,26 @@ public static class FieldIntegrals
     internal static Expression Insert(Expression field, IReadOnlyList<VariableExpression> variables, IReadOnlyList<Expression> point)
     {
         var e = field;
-        for (int i = 0; i < variables.Count; i++) e = e.Substitute(variables[i].Name, Expression.Variable($"__field{i}"));
-        for (int i = 0; i < variables.Count; i++) e = e.Substitute($"__field{i}", point[i]);
+        for (int i = 0; i < variables.Count; i++)
+        {
+            e = e.Substitute(variables[i].Name, Expression.Variable($"__field{i}"));
+        }
+
+        for (int i = 0; i < variables.Count; i++)
+        {
+            e = e.Substitute($"__field{i}", point[i]);
+        }
+
         return e;
     }
 
     private static void RequireVariables(int count, IReadOnlyList<VariableExpression> variables)
     {
         ArgumentNullException.ThrowIfNull(variables);
-        if (variables.Count != count) throw new ArgumentException($"{count} field variables are required (one per component of the parametrisation).", nameof(variables));
+        if (variables.Count != count)
+        {
+            throw new ArgumentException($"{count} field variables are required (one per component of the parametrisation).", nameof(variables));
+        }
     }
 
     /// <summary>
@@ -264,9 +306,17 @@ public static class FieldIntegrals
     internal static Expression Length(Expression squared, (VariableExpression V, Expression Lo, Expression Hi)[] dims, EvaluationContext ctx)
     {
         var q = CoordinateSystem.Simplify(squared);
-        if (q is ConstantExpression c && TrigRationalNormalizer.ExactRoot(c.Value, 2) is { } exact) return Expression.Constant(exact);
+        if (q is ConstantExpression c && TrigRationalNormalizer.ExactRoot(c.Value, 2) is { } exact)
+        {
+            return Expression.Constant(exact);
+        }
+
         var candidate = TrigRationalNormalizer.MonomialSquareRoot(q);
-        if (candidate is null) return CoordinateSystem.Simplify(Expression.Sqrt(q));
+        if (candidate is null)
+        {
+            return CoordinateSystem.Simplify(Expression.Sqrt(q));
+        }
+
         int sign = SampleSign(candidate, dims, ctx);
         return sign switch
         {
@@ -297,13 +347,24 @@ public static class FieldIntegrals
             if (level == dims.Length)
             {
                 var v = e.Evaluate(at);
-                if (v.IsNegative) neg = true; else if (!v.IsZero) pos = true;
+                if (v.IsNegative)
+                {
+                    neg = true;
+                }
+                else if (!v.IsZero)
+                {
+                    pos = true;
+                }
+
                 return;
             }
             var (variable, lo, hi) = dims[level];
             var a = lo.Evaluate(at);
             var b = hi.Evaluate(at);
-            foreach (var f in fractions) Sample(level + 1, at.With(variable.Name, a + (b - a) * f));
+            foreach (var f in fractions)
+            {
+                Sample(level + 1, at.With(variable.Name, a + (b - a) * f));
+            }
         }
     }
 
@@ -318,9 +379,17 @@ public static class FieldIntegrals
         if (Steps.IsRecording)
         {
             var sb = new StringBuilder();
-            foreach (var (v, lo, hi) in dims) sb.Append($"\\int_{{{lo.ToLatex()}}}^{{{hi.ToLatex()}}}");
+            foreach (var (v, lo, hi) in dims)
+            {
+                sb.Append($"\\int_{{{lo.ToLatex()}}}^{{{hi.ToLatex()}}}");
+            }
+
             sb.Append(f.ToLatex());
-            for (int i = dims.Length - 1; i >= 0; i--) sb.Append($"\\,d{dims[i].V.ToLatex()}");
+            for (int i = dims.Length - 1; i >= 0; i--)
+            {
+                sb.Append($"\\,d{dims[i].V.ToLatex()}");
+            }
+
             Steps.AddFormula("Iterated integral over the parameters", sb.ToString());
         }
         var current = f;
@@ -338,9 +407,12 @@ public static class FieldIntegrals
             }
             var value = CoordinateSystem.Simplify(F.Substitute(v.Name, hi) - F.Substitute(v.Name, lo));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Integrate with respect to {v.Name}",
                     $"\\int_{{{lo.ToLatex()}}}^{{{hi.ToLatex()}}} {cur.ToLatex()}\\,d{v.ToLatex()} = \\left[{F.ToLatex()}\\right]_{{{lo.ToLatex()}}}^{{{hi.ToLatex()}}} = {value.ToLatex()}",
                     "fundamental theorem of calculus");
+            }
+
             current = value;
             done++;
         }
@@ -380,7 +452,11 @@ public static class FieldIntegrals
     /// <summary>Adaptive Simpson rule with Richardson correction in rational arithmetic (values rounded to <paramref name="digits"/> digits).</summary>
     internal static Rational AdaptiveSimpson(Func<Rational, Rational> f, Rational a, Rational b, Rational tol, int digits)
     {
-        if (a == b) return Rational.Zero;
+        if (a == b)
+        {
+            return Rational.Zero;
+        }
+
         Rational F(Rational x) => RationalMath.Round(f(x), digits);
         var fa = F(a); var fb = F(b); var m = (a + b) / 2; var fm = F(m);
         var whole = (b - a) / 6 * (fa + 4 * fm + fb);
@@ -395,7 +471,10 @@ public static class FieldIntegrals
             var right = (r - mid) / 6 * (fmid + 4 * frm + fr);
             var diff = left + right - s;
             if (depth >= 4 && (Rational.Abs(diff) <= 15 * eps || depth >= 40))
+            {
                 return left + right + diff / 15;
+            }
+
             return Recurse(l, mid, fl, flm, fmid, left, eps / 2, depth + 1)
                  + Recurse(mid, r, fmid, frm, fr, right, eps / 2, depth + 1);
         }
@@ -413,9 +492,23 @@ public static class FieldIntegrals
             var p = parts[i];
             int s = signs?[i] ?? 1;
             integrand = s > 0 ? integrand + p.Integrand : integrand - p.Integrand;
-            if (p.IsExact) exact = s > 0 ? exact + p.Exact! : exact - p.Exact!;
-            else allExact = false;
-            if (p.Value is { } v) value += s * v; else allValues = false;
+            if (p.IsExact)
+            {
+                exact = s > 0 ? exact + p.Exact! : exact - p.Exact!;
+            }
+            else
+            {
+                allExact = false;
+            }
+
+            if (p.Value is { } v)
+            {
+                value += s * v;
+            }
+            else
+            {
+                allValues = false;
+            }
         }
         var e = allExact ? CoordinateSystem.Simplify(exact) : null;
         return new FieldIntegralResult(CoordinateSystem.Simplify(integrand), e, allValues ? value : null, allExact);

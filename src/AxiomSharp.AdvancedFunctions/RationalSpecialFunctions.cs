@@ -36,7 +36,11 @@ public static partial class RationalSpecialFunctions
     {
         ArgumentOutOfRangeException.ThrowIfNegative(n);
         var f = BigInteger.One;
-        for (int i = 2; i <= n; i++) f *= i;
+        for (int i = 2; i <= n; i++)
+        {
+            f *= i;
+        }
+
         return f;
     }
 
@@ -52,7 +56,11 @@ public static partial class RationalSpecialFunctions
     public static Rational Bernoulli(int n)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(n);
-        if (n > 1 && n % 2 == 1) return Rational.Zero;
+        if (n > 1 && n % 2 == 1)
+        {
+            return Rational.Zero;
+        }
+
         lock (BernoulliGate)
         {
             while (BernoulliCache.Count <= n)
@@ -77,7 +85,11 @@ public static partial class RationalSpecialFunctions
     {
         ArgumentOutOfRangeException.ThrowIfNegative(n);
         Rational h = Rational.Zero;
-        for (int k = 1; k <= n; k++) h += new Rational(1, k);
+        for (int k = 1; k <= n; k++)
+        {
+            h += new Rational(1, k);
+        }
+
         return h;
     }
 
@@ -108,19 +120,33 @@ public static partial class RationalSpecialFunctions
     {
         if (x.IsInteger)
         {
-            if (x <= 0) throw new ArgumentException($"Gamma has a pole at {x}.", nameof(x));
-            if (x.Numerator <= 10_000) return Factorial((int)x.Numerator - 1);
+            if (x <= 0)
+            {
+                throw new ArgumentException($"Gamma has a pole at {x}.", nameof(x));
+            }
+
+            if (x.Numerator <= 10_000)
+            {
+                return Factorial((int)x.Numerator - 1);
+            }
         }
 
         // Γ(x) = Γ(z) / P with z = x + N ≥ z0, P = x (x+1) ... (x+N-1)
         int n = ShiftFor(x, digits);
         Rational p = Rational.One;
-        for (int k = 0; k < n; k++) p *= x + k;
+        for (int k = 0; k < n; k++)
+        {
+            p *= x + k;
+        }
+
         var z = x + n;
 
         double lnGammaZ = LnGammaDouble(z.ToDouble());
         double log10P = Math.Log10(Math.Abs(p.ToDouble()) + double.Epsilon);
-        if (double.IsInfinity(log10P)) log10P = (double)BigInteger.Log10(BigInteger.Abs(p.Numerator)) - (double)BigInteger.Log10(p.Denominator);
+        if (double.IsInfinity(log10P))
+        {
+            log10P = (double)BigInteger.Log10(BigInteger.Abs(p.Numerator)) - (double)BigInteger.Log10(p.Denominator);
+        }
         // absolute error of exp(lnΓ) ≈ Γ(z)·δ, then divided by |P|
         int guard = Math.Max(0, (int)Math.Ceiling(lnGammaZ * Log10E - log10P)) + 10;
         int work = digits + guard;
@@ -132,12 +158,24 @@ public static partial class RationalSpecialFunctions
     /// <summary>Natural logarithm of the gamma function $\ln\Gamma(x)$ for $x \gt 0$ (Stirling's series).</summary>
     public static Rational LnGamma(Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (!x.IsPositive) throw new ArgumentOutOfRangeException(nameof(x), "LnGamma requires x > 0.");
-        if (x.IsOne || x == 2) return Rational.Zero;
+        if (!x.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "LnGamma requires x > 0.");
+        }
+
+        if (x.IsOne || x == 2)
+        {
+            return Rational.Zero;
+        }
+
         int n = ShiftFor(x, digits);
         int work = digits + 10;
         Rational p = Rational.One;
-        for (int k = 0; k < n; k++) p *= x + k;
+        for (int k = 0; k < n; k++)
+        {
+            p *= x + k;
+        }
+
         var lg = LnGammaStirling(x + n, work);
         return RationalMath.Round(lg - RationalMath.Ln(p, work), digits + 5);
     }
@@ -146,7 +184,10 @@ public static partial class RationalSpecialFunctions
     public static Rational Beta(Rational a, Rational b, int digits = RationalMath.DefaultDigits)
     {
         if (a.IsInteger && b.IsInteger && a.IsPositive && b.IsPositive)
+        {
             return Gamma(a) * Gamma(b) / Gamma(a + b);
+        }
+
         int work = digits + 10;
         var ga = Gamma(a, work);
         var gb = Gamma(b, work);
@@ -161,9 +202,16 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational Digamma(Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (x.IsInteger && x <= 0) throw new ArgumentException($"Digamma has a pole at {x}.", nameof(x));
+        if (x.IsInteger && x <= 0)
+        {
+            throw new ArgumentException($"Digamma has a pole at {x}.", nameof(x));
+        }
+
         if (x.IsInteger && x.Numerator <= 10_000)
+        {
             return Harmonic((int)x.Numerator - 1) - EulerGamma(digits + 5);   // ψ(n) = H_{n-1} - γ
+        }
+
         return RationalMath.Round(DigammaCore(x, digits + 5), digits + 5);
     }
 
@@ -171,7 +219,11 @@ public static partial class RationalSpecialFunctions
     {
         int n = ShiftFor(x, digits);
         Rational s = Rational.Zero;
-        for (int k = 0; k < n; k++) s += (x + k).Reciprocal();
+        for (int k = 0; k < n; k++)
+        {
+            s += (x + k).Reciprocal();
+        }
+
         var z = x + n;
         int work = digits + 5;
         var eps = Epsilon(work + 2);
@@ -182,7 +234,11 @@ public static partial class RationalSpecialFunctions
         {
             var term = Bernoulli(2 * k) / (2 * k * zp);
             sum -= term;
-            if (Rational.Abs(term) < eps) break;
+            if (Rational.Abs(term) < eps)
+            {
+                break;
+            }
+
             zp = RationalMath.Round(zp * z2, work + 10);
         }
         return RationalMath.Round(sum - s, work);
@@ -200,7 +256,11 @@ public static partial class RationalSpecialFunctions
         {
             var term = Bernoulli(2 * k) / ((2 * k) * (2 * k - 1) * zp);
             sum += term;
-            if (Rational.Abs(term) < eps) break;
+            if (Rational.Abs(term) < eps)
+            {
+                break;
+            }
+
             zp = RationalMath.Round(zp * z2, work + 10);
         }
         return RationalMath.Round(sum, work + 2);
@@ -231,10 +291,20 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational Erf(Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (x.IsZero) return Rational.Zero;
-        if (x.IsNegative) return -Erf(-x, digits);
+        if (x.IsZero)
+        {
+            return Rational.Zero;
+        }
+
+        if (x.IsNegative)
+        {
+            return -Erf(-x, digits);
+        }
         // erfc(x) < e^{-x²}: beyond that the value is 1 within 10^{-digits}
-        if (x.ToDouble() * x.ToDouble() > (digits + 3) * 2.302585092994046 + 2) return Rational.One;
+        if (x.ToDouble() * x.ToDouble() > (digits + 3) * 2.302585092994046 + 2)
+        {
+            return Rational.One;
+        }
 
         int work = digits + 8;
         var x2 = x * x;
@@ -247,7 +317,10 @@ public static partial class RationalSpecialFunctions
         {
             term = RationalMath.Round(term * twoX2 / (2 * n + 1), work + magnitude + 5);
             sum += term;
-            if (term < sumEps && n > x2.ToDouble()) break;
+            if (term < sumEps && n > x2.ToDouble())
+            {
+                break;
+            }
         }
         var factor = 2 * RationalMath.Exp(-x2, work + magnitude) / RationalMath.Sqrt(RationalMath.Pi(work + 5), work + 5);
         var result = RationalMath.Round(factor * sum, digits + 5);
@@ -268,10 +341,26 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational BesselJ(int n, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (n < 0) return (n % 2 == 0 ? 1 : -1) * BesselJ(-n, x, digits);
-        if (x.IsZero) return n == 0 ? Rational.One : Rational.Zero;
-        if (x.IsNegative) return (n % 2 == 0 ? 1 : -1) * BesselJ(n, -x, digits);     // J_n(-x) = (-1)^n J_n(x)
-        if (Hankel(n, x, digits) is { } large) return large.J;
+        if (n < 0)
+        {
+            return (n % 2 == 0 ? 1 : -1) * BesselJ(-n, x, digits);
+        }
+
+        if (x.IsZero)
+        {
+            return n == 0 ? Rational.One : Rational.Zero;
+        }
+
+        if (x.IsNegative)
+        {
+            return (n % 2 == 0 ? 1 : -1) * BesselJ(n, -x, digits);     // J_n(-x) = (-1)^n J_n(x)
+        }
+
+        if (Hankel(n, x, digits) is { } large)
+        {
+            return large.J;
+        }
+
         return BesselSeries(n, x, digits, alternating: true, weight: null);
     }
 
@@ -281,10 +370,26 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational BesselI(int n, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (n < 0) n = -n;
-        if (x.IsZero) return n == 0 ? Rational.One : Rational.Zero;
-        if (x.IsNegative) return (n % 2 == 0 ? 1 : -1) * BesselI(n, -x, digits);     // I_n(-x) = (-1)^n I_n(x)
-        if (ModifiedAsymptotic(n, x, digits, first: true) is { } large) return large;
+        if (n < 0)
+        {
+            n = -n;
+        }
+
+        if (x.IsZero)
+        {
+            return n == 0 ? Rational.One : Rational.Zero;
+        }
+
+        if (x.IsNegative)
+        {
+            return (n % 2 == 0 ? 1 : -1) * BesselI(n, -x, digits);     // I_n(-x) = (-1)^n I_n(x)
+        }
+
+        if (ModifiedAsymptotic(n, x, digits, first: true) is { } large)
+        {
+            return large;
+        }
+
         return BesselSeries(n, x, digits, alternating: false, weight: null);
     }
 
@@ -297,16 +402,31 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational BesselY(int n, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (!x.IsPositive) throw new ArgumentOutOfRangeException(nameof(x), "BesselY requires x > 0.");
-        if (n < 0) return (n % 2 == 0 ? 1 : -1) * BesselY(-n, x, digits);
-        if (Hankel(n, x, digits) is { } large) return large.Y;
+        if (!x.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "BesselY requires x > 0.");
+        }
+
+        if (n < 0)
+        {
+            return (n % 2 == 0 ? 1 : -1) * BesselY(-n, x, digits);
+        }
+
+        if (Hankel(n, x, digits) is { } large)
+        {
+            return large.Y;
+        }
+
         int work = digits + GuardFor(x) + 5;
         var half = x / 2;
         var j = BesselSeries(n, x, work, alternating: true, weight: null);
         var h = BesselSeries(n, x, work, alternating: true, weight: k => Harmonic(k) + Harmonic(n + k));
         Rational finite = Rational.Zero;
         for (int k = 0; k < n; k++)
+        {
             finite += new Rational(Factorial(n - k - 1), Factorial(k)) * Rational.Pow(half, 2 * k - n);
+        }
+
         var pi = RationalMath.Pi(work + 5);
         var log = RationalMath.Ln(half, work + 5) + EulerGamma(work + 5);
         var y = (2 * log * j - finite - h) / pi;
@@ -321,16 +441,31 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational BesselK(int n, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (!x.IsPositive) throw new ArgumentOutOfRangeException(nameof(x), "BesselK requires x > 0.");
-        if (n < 0) n = -n;
-        if (ModifiedAsymptotic(n, x, digits, first: false) is { } large) return large;
+        if (!x.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "BesselK requires x > 0.");
+        }
+
+        if (n < 0)
+        {
+            n = -n;
+        }
+
+        if (ModifiedAsymptotic(n, x, digits, first: false) is { } large)
+        {
+            return large;
+        }
+
         int work = digits + 2 * GuardFor(x) + 5;
         var half = x / 2;
         var i = BesselSeries(n, x, work, alternating: false, weight: null);
         var h = BesselSeries(n, x, work, alternating: false, weight: k => Harmonic(k) + Harmonic(n + k));
         Rational finite = Rational.Zero;
         for (int k = 0; k < n; k++)
+        {
             finite += (k % 2 == 0 ? 1 : -1) * new Rational(Factorial(n - k - 1), Factorial(k)) * Rational.Pow(half, 2 * k - n);
+        }
+
         var log = RationalMath.Ln(half, work + 5) + EulerGamma(work + 5);
         int sign = n % 2 == 0 ? 1 : -1;
         var result = -sign * log * i + finite / 2 + sign * h / 2;
@@ -347,9 +482,21 @@ public static partial class RationalSpecialFunctions
     /// $\Gamma(k+\nu+1)$ has no poles then, also for negative $\nu$. Example: $J_{1/2}(x) = \sqrt{\frac{2}{\pi x}}\sin x$.</remarks>
     public static Rational BesselJ(Rational nu, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (nu.IsInteger) return BesselJ((int)nu.Numerator, x, digits);
-        if (x.IsZero && nu.IsPositive) return Rational.Zero;
-        if (x.IsPositive && Hankel(nu, x, digits) is { } large) return large.J;
+        if (nu.IsInteger)
+        {
+            return BesselJ((int)nu.Numerator, x, digits);
+        }
+
+        if (x.IsZero && nu.IsPositive)
+        {
+            return Rational.Zero;
+        }
+
+        if (x.IsPositive && Hankel(nu, x, digits) is { } large)
+        {
+            return large.J;
+        }
+
         return FractionalBesselSeries(nu, x, digits, alternating: true);
     }
 
@@ -359,9 +506,21 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational BesselI(Rational nu, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (nu.IsInteger) return BesselI((int)nu.Numerator, x, digits);
-        if (x.IsZero && nu.IsPositive) return Rational.Zero;
-        if (x.IsPositive && ModifiedAsymptotic(nu, x, digits, first: true) is { } large) return large;
+        if (nu.IsInteger)
+        {
+            return BesselI((int)nu.Numerator, x, digits);
+        }
+
+        if (x.IsZero && nu.IsPositive)
+        {
+            return Rational.Zero;
+        }
+
+        if (x.IsPositive && ModifiedAsymptotic(nu, x, digits, first: true) is { } large)
+        {
+            return large;
+        }
+
         return FractionalBesselSeries(nu, x, digits, alternating: false);
     }
 
@@ -371,9 +530,21 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational BesselY(Rational nu, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (nu.IsInteger) return BesselY((int)nu.Numerator, x, digits);
-        if (!x.IsPositive) throw new ArgumentOutOfRangeException(nameof(x), "BesselY requires x > 0.");
-        if (Hankel(nu, x, digits) is { } large) return large.Y;
+        if (nu.IsInteger)
+        {
+            return BesselY((int)nu.Numerator, x, digits);
+        }
+
+        if (!x.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "BesselY requires x > 0.");
+        }
+
+        if (Hankel(nu, x, digits) is { } large)
+        {
+            return large.Y;
+        }
+
         int work = digits + 10;
         var angle = nu * RationalMath.Pi(work + 5);
         var y = (BesselJ(nu, x, work) * RationalMath.Cos(angle, work) - BesselJ(-nu, x, work)) / RationalMath.Sin(angle, work);
@@ -387,9 +558,21 @@ public static partial class RationalSpecialFunctions
     /// <remarks>The difference $I_{-\nu} - I_\nu$ cancels about $\frac{2x}{\ln 10}$ digits for large $x$; they are added as guard digits.</remarks>
     public static Rational BesselK(Rational nu, Rational x, int digits = RationalMath.DefaultDigits)
     {
-        if (nu.IsInteger) return BesselK((int)nu.Numerator, x, digits);
-        if (!x.IsPositive) throw new ArgumentOutOfRangeException(nameof(x), "BesselK requires x > 0.");
-        if (ModifiedAsymptotic(nu, x, digits, first: false) is { } large) return large;
+        if (nu.IsInteger)
+        {
+            return BesselK((int)nu.Numerator, x, digits);
+        }
+
+        if (!x.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "BesselK requires x > 0.");
+        }
+
+        if (ModifiedAsymptotic(nu, x, digits, first: false) is { } large)
+        {
+            return large;
+        }
+
         int work = digits + 2 * GuardFor(x) + 10;
         var pi = RationalMath.Pi(work + 5);
         var k = pi / 2 * (BesselI(-nu, x, work) - BesselI(nu, x, work)) / RationalMath.Sin(nu * pi, work);
@@ -400,9 +583,12 @@ public static partial class RationalSpecialFunctions
     private static Rational FractionalBesselSeries(Rational nu, Rational x, int digits, bool alternating)
     {
         if (!x.IsPositive)
+        {
             throw new ArgumentOutOfRangeException(nameof(x), x.IsZero
                 ? "A Bessel function of negative non-integer order is singular at x = 0."
                 : "For x < 0 and non-integer order the value is complex; use SpecialFunctions.BesselJ/BesselI(Complex, Complex).");
+        }
+
         int work = digits + (alternating ? GuardFor(x) : 0) + 8;
         var eps = Epsilon(work);
         var half = x / 2;
@@ -415,7 +601,10 @@ public static partial class RationalSpecialFunctions
         {
             term = RationalMath.Round(term * q / (k * (k + nu)), work + 5);
             sum += term;
-            if (k > peak && Rational.Abs(term) < eps) break;
+            if (k > peak && Rational.Abs(term) < eps)
+            {
+                break;
+            }
         }
         return RationalMath.Round(sum, digits + 5);
     }
@@ -436,14 +625,29 @@ public static partial class RationalSpecialFunctions
     /// </remarks>
     private static (Rational J, Rational Y)? Hankel(Rational nu, Rational x, int digits)
     {
-        if (!x.IsPositive || x.ToDouble() < 1.2 * (digits + 10) + Math.Abs(nu.ToDouble())) return null;
+        if (!x.IsPositive || x.ToDouble() < 1.2 * (digits + 10) + Math.Abs(nu.ToDouble()))
+        {
+            return null;
+        }
+
         int work = digits + 10;
-        if (!AsymptoticTerms(nu, x, work, out var terms)) return null;
+        if (!AsymptoticTerms(nu, x, work, out var terms))
+        {
+            return null;
+        }
+
         Rational p = Rational.Zero, q = Rational.Zero;
         for (int k = 0; k < terms.Count; k++)
         {
             int sign = (k / 2) % 2 == 0 ? 1 : -1;
-            if (k % 2 == 0) p += sign * terms[k]; else q += sign * terms[k];
+            if (k % 2 == 0)
+            {
+                p += sign * terms[k];
+            }
+            else
+            {
+                q += sign * terms[k];
+            }
         }
         var pi = RationalMath.Pi(work + 5);
         var chi = x - (nu / 2 + new Rational(1, 4)) * pi;
@@ -465,11 +669,23 @@ public static partial class RationalSpecialFunctions
     {
         // I grows like e^x: an absolute error of 10^-digits needs the relative accuracy 10^-(digits + x log10 e), and the
         // smallest term (relative size about e^{-2x}) must be below it
-        if (!x.IsPositive || x.ToDouble() < (first ? 2.4 : 1.2) * (digits + 10) + Math.Abs(nu.ToDouble())) return null;
+        if (!x.IsPositive || x.ToDouble() < (first ? 2.4 : 1.2) * (digits + 10) + Math.Abs(nu.ToDouble()))
+        {
+            return null;
+        }
+
         int work = digits + 10 + (first ? GuardFor(x) : 0);
-        if (!AsymptoticTerms(nu, x, work, out var terms)) return null;
+        if (!AsymptoticTerms(nu, x, work, out var terms))
+        {
+            return null;
+        }
+
         Rational sum = Rational.Zero;
-        for (int k = 0; k < terms.Count; k++) sum += first && k % 2 == 1 ? -terms[k] : terms[k];
+        for (int k = 0; k < terms.Count; k++)
+        {
+            sum += first && k % 2 == 1 ? -terms[k] : terms[k];
+        }
+
         var pi = RationalMath.Pi(work + 5);
         // relative accuracy: scale by e^{±x} afterwards
         var value = first
@@ -490,11 +706,22 @@ public static partial class RationalSpecialFunctions
         for (int k = 1; k < 10_000; k++)
         {
             var next = RationalMath.Round(term * (mu - (2 * k - 1) * (2 * k - 1)) / (8 * k * x), work + 5);
-            if (next.IsZero) return true;                                   // half-integer order: the series terminates
-            if (k > nuAbs && Rational.Abs(next) > Rational.Abs(term)) return false;
+            if (next.IsZero)
+            {
+                return true;                                   // half-integer order: the series terminates
+            }
+
+            if (k > nuAbs && Rational.Abs(next) > Rational.Abs(term))
+            {
+                return false;
+            }
+
             terms.Add(next);
             term = next;
-            if (k > nuAbs && Rational.Abs(next) < eps) return true;
+            if (k > nuAbs && Rational.Abs(next) < eps)
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -506,7 +733,11 @@ public static partial class RationalSpecialFunctions
         var eps = Epsilon(work);
         var half = x / 2;
         var q = half * half;
-        if (alternating) q = -q;
+        if (alternating)
+        {
+            q = -q;
+        }
+
         Rational term = RationalMath.Round(Rational.Pow(half, n) / Factorial(n), work + 5);
         Rational sum = weight is null ? term : term * weight(0);
         double peak = Math.Abs(half.ToDouble());
@@ -515,7 +746,10 @@ public static partial class RationalSpecialFunctions
             term = RationalMath.Round(term * q / (k * (n + k)), work + 5);
             var t = weight is null ? term : term * weight(k);
             sum += t;
-            if (k > peak && Rational.Abs(t) < eps) break;
+            if (k > peak && Rational.Abs(t) < eps)
+            {
+                break;
+            }
         }
         return RationalMath.Round(sum, work);
     }
@@ -530,7 +764,11 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational EllipticK(Rational k, int digits = RationalMath.DefaultDigits)
     {
-        if (Rational.Abs(k) >= 1) throw new ArgumentOutOfRangeException(nameof(k), "EllipticK requires |k| < 1.");
+        if (Rational.Abs(k) >= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k), "EllipticK requires |k| < 1.");
+        }
+
         var (a, _) = Agm(k, digits + 10);
         return RationalMath.Round(RationalMath.Pi(digits + 10) / (2 * a), digits + 5);
     }
@@ -542,8 +780,16 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational EllipticE(Rational k, int digits = RationalMath.DefaultDigits)
     {
-        if (Rational.Abs(k) > 1) throw new ArgumentOutOfRangeException(nameof(k), "EllipticE requires |k| ≤ 1.");
-        if (Rational.Abs(k) == 1) return Rational.One;
+        if (Rational.Abs(k) > 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k), "EllipticE requires |k| ≤ 1.");
+        }
+
+        if (Rational.Abs(k) == 1)
+        {
+            return Rational.One;
+        }
+
         var (a, sumC) = Agm(k, digits + 10);
         var kk = RationalMath.Pi(digits + 10) / (2 * a);
         return RationalMath.Round(kk * (1 - sumC), digits + 5);
@@ -560,7 +806,11 @@ public static partial class RationalSpecialFunctions
         var (n, psi) = ReduceAmplitude(phi, digits + 10);
         var (s, c) = RationalMath.SinCos(psi, digits + 10);
         var d = 1 - k * k * s * s;
-        if (d <= Rational.Zero && !(n == 0 && psi.IsZero) || k * k >= 1 && n != 0) throw new ArgumentOutOfRangeException(nameof(k), "EllipticF requires k²sin²φ < 1.");
+        if (d <= Rational.Zero && !(n == 0 && psi.IsZero) || k * k >= 1 && n != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k), "EllipticF requires k²sin²φ < 1.");
+        }
+
         var f = s * CarlsonRf(c * c, d, Rational.One, digits + 10);
         return RationalMath.Round(n == 0 ? f : 2 * n * EllipticK(k, digits + 10) + f, digits + 5);
     }
@@ -574,7 +824,11 @@ public static partial class RationalSpecialFunctions
         var (n, psi) = ReduceAmplitude(phi, digits + 10);
         var (s, c) = RationalMath.SinCos(psi, digits + 10);
         var d = 1 - k * k * s * s;
-        if (d <= Rational.Zero && !(n == 0 && psi.IsZero) || k * k >= 1 && n != 0) throw new ArgumentOutOfRangeException(nameof(k), "EllipticE requires k²sin²φ < 1.");
+        if (d <= Rational.Zero && !(n == 0 && psi.IsZero) || k * k >= 1 && n != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k), "EllipticE requires k²sin²φ < 1.");
+        }
+
         var e = s * CarlsonRf(c * c, d, Rational.One, digits + 10) - k * k * s * s * s * CarlsonRd(c * c, d, Rational.One, digits + 10) / 3;
         return RationalMath.Round(n == 0 ? e : 2 * n * EllipticE(k, digits + 10) + e, digits + 5);
     }
@@ -594,13 +848,29 @@ public static partial class RationalSpecialFunctions
         var (s, c) = RationalMath.SinCos(psi, digits + 10);
         var d = 1 - k * k * s * s;
         var p = 1 - n * s * s;
-        if (d <= Rational.Zero) throw new ArgumentOutOfRangeException(nameof(k), "EllipticPi requires k²sin²φ < 1.");
-        if (p <= Rational.Zero) throw new ArgumentOutOfRangeException(nameof(n), "EllipticPi requires n sin²φ < 1 (principal values are not computed).");
+        if (d <= Rational.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k), "EllipticPi requires k²sin²φ < 1.");
+        }
+
+        if (p <= Rational.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "EllipticPi requires n sin²φ < 1 (principal values are not computed).");
+        }
+
         int w = digits + 10;
         var s3 = s * s * s;
         var inc = s * CarlsonRf(c * c, d, Rational.One, w) + n * s3 * CarlsonRj(c * c, d, Rational.One, p, w) / 3;
-        if (m.IsZero) return RationalMath.Round(inc, digits + 5);
-        if (k * k >= 1 || n >= 1) throw new ArgumentOutOfRangeException(nameof(n), "EllipticPi beyond a half period requires n < 1 and |k| < 1.");
+        if (m.IsZero)
+        {
+            return RationalMath.Round(inc, digits + 5);
+        }
+
+        if (k * k >= 1 || n >= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "EllipticPi beyond a half period requires n < 1 and |k| < 1.");
+        }
+
         var q = 1 - k * k;
         var complete = CarlsonRf(Rational.Zero, q, Rational.One, w) + n * CarlsonRj(Rational.Zero, q, Rational.One, 1 - n, w) / 3;
         return RationalMath.Round(2 * new Rational(m) * complete + inc, digits + 5);
@@ -728,7 +998,10 @@ public static partial class RationalSpecialFunctions
             pow *= 2;
             a = RationalMath.Round(an, work + 5);
             b = bn;
-            if (Rational.Abs(c) < eps && Rational.Abs(a - b) < eps) break;
+            if (Rational.Abs(c) < eps && Rational.Abs(a - b) < eps)
+            {
+                break;
+            }
         }
         return (a, RationalMath.Round(sum, work + 5));
     }
@@ -745,11 +1018,19 @@ public static partial class RationalSpecialFunctions
     /// </summary>
     public static Rational Zeta(Rational s, int digits = RationalMath.DefaultDigits)
     {
-        if (s.IsOne) throw new ArgumentException("The zeta function has a pole at s = 1.", nameof(s));
+        if (s.IsOne)
+        {
+            throw new ArgumentException("The zeta function has a pole at s = 1.", nameof(s));
+        }
+
         if (s.IsInteger && s <= 0)
         {
             int m = (int)(-s.Numerator);
-            if (m == 0) return new Rational(-1, 2);
+            if (m == 0)
+            {
+                return new Rational(-1, 2);
+            }
+
             return (m % 2 == 0 ? 1 : -1) * Bernoulli(m + 1) / (m + 1);
         }
         if (s.IsNegative)

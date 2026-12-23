@@ -49,11 +49,16 @@ public class PlottingEngine : IDisposable
         var (yMin, yMax) = curve.YRange;
 
         using (var paint = CreatePaint(style.LineColor, style.LineWidth))
+        {
             foreach (var branch in curve.Branches)
             {
                 var points = branch.Points.Select(p => new SKPoint(TransformX(p.X, xMin, xMax), TransformY(p.Y, yMin, yMax))).ToList();
-                if (points.Count > 1) DrawSmoothCurve(points, paint);
+                if (points.Count > 1)
+                {
+                    DrawSmoothCurve(points, paint);
+                }
             }
+        }
 
         DrawAxes(xMin, xMax, yMin, yMax);
         DrawLabels($"y = {function}", xMin, xMax, yMin, yMax);
@@ -81,11 +86,17 @@ public class PlottingEngine : IDisposable
         var (xMin, xMax) = curve.XRange;
         var (yMin, yMax) = curve.YRange;
         using (var paint = CreatePaint(style.LineColor, style.LineWidth))
+        {
             foreach (var branch in curve.Branches)
             {
                 var points = branch.Points.Select(p => new SKPoint(TransformX(p.X, xMin, xMax), TransformY(p.Y, yMin, yMax))).ToList();
-                if (points.Count > 1) DrawSmoothCurve(points, paint);
+                if (points.Count > 1)
+                {
+                    DrawSmoothCurve(points, paint);
+                }
             }
+        }
+
         DrawAxes(xMin, xMax, yMin, yMax);
         DrawLabels($"r = {radius}", xMin, xMax, yMin, yMax);
         return new PlotResult
@@ -109,7 +120,11 @@ public class PlottingEngine : IDisposable
         double xMin, double xMax, int numPoints = 1000, EvaluationContext? context = null)
     {
         var list = functions.ToList();
-        if (list.Count == 0) return new PlotResult { XRange = (xMin, xMax) };
+        if (list.Count == 0)
+        {
+            return new PlotResult { XRange = (xMin, xMax) };
+        }
+
         var allResults = new List<PlotResult>();
         var colors = GetDistinctColors(list.Count);
         var used = new List<SKColor>();
@@ -171,7 +186,10 @@ public class PlottingEngine : IDisposable
             }
         }
 
-        if (xValues.Count == 0) return new PlotResult();
+        if (xValues.Count == 0)
+        {
+            return new PlotResult();
+        }
 
         var xMin = xValues.Min();
         var xMax = xValues.Max();
@@ -347,7 +365,10 @@ public class PlottingEngine : IDisposable
         style ??= PlotStyle.Default;
         var dataArray = data.ToArray();
 
-        if (dataArray.Length == 0) return new PlotResult();
+        if (dataArray.Length == 0)
+        {
+            return new PlotResult();
+        }
 
         var min = dataArray.Min();
         var max = dataArray.Max();
@@ -359,8 +380,15 @@ public class PlottingEngine : IDisposable
         foreach (var value in dataArray)
         {
             var binIndex = (int)Math.Floor((value - min) / binWidth);
-            if (binIndex >= bins) binIndex = bins - 1;
-            if (binIndex >= 0) histogram[binIndex]++;
+            if (binIndex >= bins)
+            {
+                binIndex = bins - 1;
+            }
+
+            if (binIndex >= 0)
+            {
+                histogram[binIndex]++;
+            }
         }
 
         var maxCount = histogram.Max();
@@ -413,7 +441,10 @@ public class PlottingEngine : IDisposable
     /// </summary>
     public void SaveToFile(string filename, SKEncodedImageFormat format = SKEncodedImageFormat.Png, int quality = 90)
     {
-        if (_surface == null) throw new InvalidOperationException("Surface not initialized");
+        if (_surface == null)
+        {
+            throw new InvalidOperationException("Surface not initialized");
+        }
 
         using var image = _surface.Snapshot();
         using var data = image.Encode(format, quality);
@@ -511,7 +542,10 @@ public class PlottingEngine : IDisposable
 
     private void DrawSmoothCurve(List<SKPoint> points, SKPaint paint)
     {
-        if (points.Count < 2) return;
+        if (points.Count < 2)
+        {
+            return;
+        }
 
         using var path = new SKPath();
         path.MoveTo(points[0]);
@@ -527,7 +561,9 @@ public class PlottingEngine : IDisposable
         }
 
         if (points.Count > 1)
+        {
             path.LineTo(points[points.Count - 1]);
+        }
 
         _canvas!.DrawPath(path, paint);
 
@@ -714,9 +750,13 @@ public class PlottingEngine : IDisposable
         var xs = Enumerable.Range(0, xRes).Select(i => xMin + i * (xMax - xMin) / (xRes - 1)).ToArray();
         var ys = Enumerable.Range(0, yRes).Select(j => yMin + j * (yMax - yMin) / (yRes - 1)).ToArray();
         foreach (var line in MarchingSquares.Lines(values, xs, ys, level))
+        {
             for (int k = 1; k < line.Count; k++)
+            {
                 Line(TransformX(line.Points[k - 1].X, xMin, xMax), TransformY(line.Points[k - 1].Y, yMin, yMax),
                      TransformX(line.Points[k].X, xMin, xMax), TransformY(line.Points[k].Y, yMin, yMax), paint);
+            }
+        }
     }
 
     private void DrawColorScale(double minZ, double maxZ, List<SKColor> colors)
@@ -760,7 +800,10 @@ public class PlottingEngine : IDisposable
         var dy = endY - startY;
         var length = Math.Sqrt(dx * dx + dy * dy);
 
-        if (length < 0.1) return;
+        if (length < 0.1)
+        {
+            return;
+        }
 
         var arrowLength = 8;
         var arrowAngle = Math.PI / 6; // 30 degrees

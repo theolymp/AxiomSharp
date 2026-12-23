@@ -39,7 +39,11 @@ public static class EllipticFilter
     /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
     public static DigitalFilter LowPassAt(double rippleDb, double stopbandDb, double passEdge, double stopEdge)
     {
-        if (!(passEdge < stopEdge)) throw new ArgumentOutOfRangeException(nameof(stopEdge), stopEdge, "The low-pass needs passEdge < stopEdge.");
+        if (!(passEdge < stopEdge))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopEdge), stopEdge, "The low-pass needs passEdge < stopEdge.");
+        }
+
         return Realize(Plan(rippleDb, stopbandDb, passEdge, stopEdge), passEdge, highPass: false);
     }
 
@@ -52,7 +56,11 @@ public static class EllipticFilter
     /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
     public static DigitalFilter HighPassAt(double rippleDb, double stopbandDb, double passEdge, double stopEdge)
     {
-        if (!(stopEdge < passEdge)) throw new ArgumentOutOfRangeException(nameof(stopEdge), stopEdge, "The high-pass needs stopEdge < passEdge.");
+        if (!(stopEdge < passEdge))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopEdge), stopEdge, "The high-pass needs stopEdge < passEdge.");
+        }
+
         return Realize(Plan(rippleDb, stopbandDb, passEdge, stopEdge), passEdge, highPass: true);
     }
 
@@ -102,8 +110,11 @@ public static class EllipticFilter
             ? passLower < stopLower && stopLower < stopUpper && stopUpper < passUpper
             : stopLower > 0 && stopLower < passLower && passUpper < stopUpper && stopUpper < 0.5;
         if (!ordered)
+        {
             throw new ArgumentOutOfRangeException(nameof(stopLower), stopLower,
                 stop ? "The band-stop needs passLower < stopLower < stopUpper < passUpper." : "The band-pass needs 0 < stopLower < passLower and passUpper < stopUpper < 0.5.");
+        }
+
         double w1 = Math.Tan(Math.PI * passLower), w2 = Math.Tan(Math.PI * passUpper);
         // prototype frequency of a stopband edge (above 1 by the ordering); the smaller one is the stricter
         double Mapped(double f)
@@ -124,7 +135,9 @@ public static class EllipticFilter
     {
         CheckSpecification(rippleDb, stopbandDb);
         if (!(passEdge > 0 && passEdge < 0.5 && stopEdge > 0 && stopEdge < 0.5 && passEdge != stopEdge))
+        {
             throw new ArgumentOutOfRangeException(nameof(passEdge), passEdge, "The edges must lie in (0, 0.5) cycles per sample and differ.");
+        }
         // selectivity of the pre-warped edges, always below 1
         double tp = Math.Tan(Math.PI * passEdge), ts = Math.Tan(Math.PI * stopEdge);
         double kSpec = passEdge < stopEdge ? tp / ts : ts / tp;
@@ -133,8 +146,15 @@ public static class EllipticFilter
 
     private static void CheckSpecification(double rippleDb, double stopbandDb)
     {
-        if (!(rippleDb > 0 && rippleDb <= 10)) throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
-        if (!(stopbandDb > 0 && stopbandDb <= 100)) throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
+        if (!(rippleDb > 0 && rippleDb <= 10))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
+        }
+
+        if (!(stopbandDb > 0 && stopbandDb <= 100))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
+        }
     }
 
     // the unit-edge prototype (passband edge 1, stopband edge 1/k) with the order and the selectivity fitted to the specification
@@ -143,17 +163,31 @@ public static class EllipticFilter
         double eps = Math.Sqrt(Math.Pow(10, rippleDb / 10) - 1);
         double a = Math.Pow(10, stopbandDb / 20);
         double k1 = eps / Math.Sqrt(a * a - 1);
-        if (!(k1 < 1)) throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation is too small for the passband ripple.");
+        if (!(k1 < 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation is too small for the passband ripple.");
+        }
+
         double k1p = Math.Sqrt(1 - k1 * k1);
         double k1Ratio = CompleteK(k1p) / CompleteK(k1);
         int n = Math.Max(1, (int)Math.Ceiling(k1Ratio / Ratio(kSpec)));
-        if (n > MaxOrder) throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, $"The required order {n} exceeds {MaxOrder}.");
+        if (n > MaxOrder)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, $"The required order {n} exceeds {MaxOrder}.");
+        }
         // Ratio(k) decreases in k: bisect for K'(k)/K(k) = K'(k1)/(n K(k1))
         double target = k1Ratio / n, lo = kSpec, hi = 1 - 1e-12;
         for (int it = 0; it < 200; it++)
         {
             double mid = (lo + hi) / 2;
-            if (Ratio(mid) > target) lo = mid; else hi = mid;
+            if (Ratio(mid) > target)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
         }
         double k = (lo + hi) / 2;
         double kk = CompleteK(k), q = Math.Exp(-Math.PI * CompleteK(Math.Sqrt(1 - k * k)) / kk);
@@ -164,9 +198,16 @@ public static class EllipticFilter
         for (int i = 1; i <= n; i++)
         {
             var p = im * Cd((((2 * i - 1.0) / n) - im * v0) * kk, k, kk, q);
-            if (p.Real < -1e-12) poles.Add(p);
+            if (p.Real < -1e-12)
+            {
+                poles.Add(p);
+            }
         }
-        if (poles.Count != n) throw new InvalidOperationException("The elliptic pole selection did not yield the order.");
+        if (poles.Count != n)
+        {
+            throw new InvalidOperationException("The elliptic pole selection did not yield the order.");
+        }
+
         var zeros = new List<Complex>();
         for (int i = 1; i <= n / 2; i++)
         {

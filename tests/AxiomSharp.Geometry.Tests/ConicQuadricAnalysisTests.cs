@@ -132,14 +132,33 @@ public class ConicQuadricAnalysisTests
         // GeneralConic.Classify uses ranks, Descartes' rule and the constant at the centre: both must agree on a grid.
         int[] v = [-2, 0, 1, 3];
         int count = 0;
-        foreach (var a in v) foreach (var b in v) foreach (var c in v)
-            foreach (var d in v) foreach (var e in v) foreach (var f in v)
+        foreach (var a in v)
+        {
+            foreach (var b in v)
             {
-                if (a == 0 && b == 0 && c == 0) continue;
-                var expected = ConicSection.Classify(R(a), R(b, 2), R(c), R(d, 2), R(e, 2), R(f));
-                Assert.Equal(expected, new GeneralConic(R(a), R(b), R(c), R(d), R(e), R(f)).Classify());
-                count++;
+                foreach (var c in v)
+                {
+                    foreach (var d in v)
+                    {
+                        foreach (var e in v)
+                        {
+                            foreach (var f in v)
+                            {
+                                if (a == 0 && b == 0 && c == 0)
+                                {
+                                    continue;
+                                }
+
+                                var expected = ConicSection.Classify(R(a), R(b, 2), R(c), R(d, 2), R(e, 2), R(f));
+                                Assert.Equal(expected, new GeneralConic(R(a), R(b), R(c), R(d), R(e), R(f)).Classify());
+                                count++;
+                            }
+                        }
+                    }
+                }
             }
+        }
+
         Assert.True(count > 3000);
     }
 
@@ -212,8 +231,12 @@ public class ConicQuadricAnalysisTests
         Assert.Equal(R(0), d[0][0] + d[0][1]);
         Assert.Equal(R(0), d[0][2]);
         for (int i = 0; i < 3; i++)
+        {
             for (int j = i + 1; j < 3; j++)
+            {
                 Assert.Equal(R(0), d[i][0] * d[j][0] + d[i][1] * d[j][1] + d[i][2] * d[j][2]);
+            }
+        }
         // the rotation is proper (determinant +1)
         var rot = an.Rotation();
         var det = Val(rot[0, 0] * (rot[1, 1] * rot[2, 2] - rot[1, 2] * rot[2, 1]) - rot[0, 1] * (rot[1, 0] * rot[2, 2] - rot[1, 2] * rot[2, 0])
@@ -286,12 +309,22 @@ public class ConicQuadricAnalysisTests
     {
         var ap = new Rational[3, 3];
         for (int i = 0; i < 3; i++)
+        {
             for (int j = 0; j < 3; j++)
             {
                 var s = Rational.Zero;
-                for (int k = 0; k < 3; k++) for (int l = 0; l < 3; l++) s += Rot[i, k] * a[k, l] * Rot[j, l];
+                for (int k = 0; k < 3; k++)
+                {
+                    for (int l = 0; l < 3; l++)
+                    {
+                        s += Rot[i, k] * a[k, l] * Rot[j, l];
+                    }
+                }
+
                 ap[i, j] = s;
             }
+        }
+
         var rb = new Rational[3];
         var apt = new Rational[3];
         for (int i = 0; i < 3; i++)
@@ -301,7 +334,11 @@ public class ConicQuadricAnalysisTests
         }
         var bp = rb.Select((v, i) => v - apt[i]).ToArray();
         var cp = c;
-        for (int i = 0; i < 3; i++) cp += t[i] * apt[i] - 2 * rb[i] * t[i];
+        for (int i = 0; i < 3; i++)
+        {
+            cp += t[i] * apt[i] - 2 * rb[i] * t[i];
+        }
+
         return new GeneralQuadric(ap[0, 0], ap[1, 1], ap[2, 2], 2 * ap[0, 1], 2 * ap[0, 2], 2 * ap[1, 2], 2 * bp[0], 2 * bp[1], 2 * bp[2], cp);
     }
 
@@ -311,20 +348,37 @@ public class ConicQuadricAnalysisTests
         // principal forms diag(l1, l2, l3) with linear part (0, 0, beta) and constant c, all sign patterns
         int[] lambdas = [-2, 0, 1, 3];
         Rational[] t = [R(1, 2), R(-3), R(5)];
-        foreach (var l1 in lambdas) foreach (var l2 in lambdas) foreach (var l3 in lambdas)
-            foreach (var beta in new[] { 0, 1 }) foreach (var c in new[] { -1, 0, 2 })
+        foreach (var l1 in lambdas)
+        {
+            foreach (var l2 in lambdas)
             {
-                if (l1 == 0 && l2 == 0 && l3 == 0) continue;
-                var a = new Rational[,] { { R(l1), R(0), R(0) }, { R(0), R(l2), R(0) }, { R(0), R(0), R(l3) } };
-                Rational[] b = [R(0), R(0), R(beta)];
-                var original = new GeneralQuadric(R(l1), R(l2), R(l3), R(0), R(0), R(0), R(0), R(0), R(2 * beta), R(c));
-                var moved = Move(a, b, R(c), t);
-                Assert.Equal(original.Classify(), moved.Classify());
-                Assert.Equal(original.Invariants(), moved.Invariants());
-                if (beta == 0)
-                    // central forms agree with the sign rules of QuadricSurface
-                    Assert.Equal(QuadricSurface.Central(R(l1), R(l2), R(l3), R(c)).Type, original.Classify());
+                foreach (var l3 in lambdas)
+                {
+                    foreach (var beta in new[] { 0, 1 })
+                    {
+                        foreach (var c in new[] { -1, 0, 2 })
+                        {
+                            if (l1 == 0 && l2 == 0 && l3 == 0)
+                            {
+                                continue;
+                            }
+
+                            var a = new Rational[,] { { R(l1), R(0), R(0) }, { R(0), R(l2), R(0) }, { R(0), R(0), R(l3) } };
+                            Rational[] b = [R(0), R(0), R(beta)];
+                            var original = new GeneralQuadric(R(l1), R(l2), R(l3), R(0), R(0), R(0), R(0), R(0), R(2 * beta), R(c));
+                            var moved = Move(a, b, R(c), t);
+                            Assert.Equal(original.Classify(), moved.Classify());
+                            Assert.Equal(original.Invariants(), moved.Invariants());
+                            if (beta == 0)
+                            {
+                                // central forms agree with the sign rules of QuadricSurface
+                                Assert.Equal(QuadricSurface.Central(R(l1), R(l2), R(l3), R(c)).Type, original.Classify());
+                            }
+                        }
+                    }
+                }
             }
+        }
     }
 
     [Fact]
@@ -534,7 +588,11 @@ public class ConicQuadricAnalysisTests
                 Assert.True(Rational.Abs(au - lambda[i] * u[i][r]) < HiTol);
             }
         }
-        if (an.Center is null) return;
+        if (an.Center is null)
+        {
+            return;
+        }
+
         for (int i = 0; i < an.SemiAxes.Length; i++)
         {
             var s = Hv(an.SemiAxes[i]);

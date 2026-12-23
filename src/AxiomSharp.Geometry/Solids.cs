@@ -56,7 +56,11 @@ public static class Solids
     /// </summary>
     public static SolidMeasures RegularPyramid(int sides, Expression a, Expression height)
     {
-        if (sides < 3) throw new ArgumentOutOfRangeException(nameof(sides));
+        if (sides < 3)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sides));
+        }
+
         var cot = Expression.Cos(Pi / N(sides)) / Expression.Sin(Pi / N(sides));
         var apothem = a * cot / N(2);
         var baseArea = N(sides) * a * apothem / N(2);

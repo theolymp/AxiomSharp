@@ -16,11 +16,19 @@ public static partial class NumericalIntegration
     /// <exception cref="ArgumentException"><paramref name="n"/> is not positive.</exception>
     public static IntegrationResult<T> TrapezoidalRule<T>(Func<T, T> function, T a, T b, int n) where T : INumber<T>, IRootFunctions<T>
     {
-        if (n <= 0) throw new ArgumentException("Number of intervals must be positive");
+        if (n <= 0)
+        {
+            throw new ArgumentException("Number of intervals must be positive");
+        }
+
         var h = (b - a) / T.CreateChecked(n);
         var two = T.CreateChecked(2);
         var sum = (function(a) + function(b)) / two;
-        for (int i = 1; i < n; i++) sum += function(a + T.CreateChecked(i) * h);
+        for (int i = 1; i < n; i++)
+        {
+            sum += function(a + T.CreateChecked(i) * h);
+        }
+
         return new(h * sum, h * h * (b - a) / T.CreateChecked(12), n + 1, "Trapezoidal");
     }
 
@@ -31,11 +39,19 @@ public static partial class NumericalIntegration
     /// <exception cref="ArgumentException"><paramref name="n"/> is not positive and even.</exception>
     public static IntegrationResult<T> SimpsonsRule<T>(Func<T, T> function, T a, T b, int n) where T : INumber<T>, IRootFunctions<T>
     {
-        if (n <= 0 || n % 2 != 0) throw new ArgumentException("Number of intervals must be positive and even");
+        if (n <= 0 || n % 2 != 0)
+        {
+            throw new ArgumentException("Number of intervals must be positive and even");
+        }
+
         var h = (b - a) / T.CreateChecked(n);
         T four = T.CreateChecked(4), two = T.CreateChecked(2);
         var sum = function(a) + function(b);
-        for (int i = 1; i < n; i++) sum += (i % 2 == 1 ? four : two) * function(a + T.CreateChecked(i) * h);
+        for (int i = 1; i < n; i++)
+        {
+            sum += (i % 2 == 1 ? four : two) * function(a + T.CreateChecked(i) * h);
+        }
+
         return new(h * sum / T.CreateChecked(3), h * h * h * h * (b - a) / T.CreateChecked(180), n + 1, "Simpson");
     }
 
@@ -56,7 +72,11 @@ public static partial class NumericalIntegration
         {
             h /= two;
             var sum = T.Zero;
-            for (int k = 1; k < 1 << i; k += 2) sum += function(a + T.CreateChecked(k) * h);
+            for (int k = 1; k < 1 << i; k += 2)
+            {
+                sum += function(a + T.CreateChecked(k) * h);
+            }
+
             evaluations += 1 << (i - 1);
             var row = new T[i + 1];
             row[0] = previous[0] / two + h * sum;
@@ -67,7 +87,11 @@ public static partial class NumericalIntegration
                 row[j] = (power * row[j - 1] - previous[j - 1]) / (power - T.One);
             }
             var error = T.Abs(row[i] - previous[i - 1]);
-            if (error < tol) return new(row[i], error, evaluations, "Romberg");
+            if (error < tol)
+            {
+                return new(row[i], error, evaluations, "Romberg");
+            }
+
             previous = row;
         }
         return new(previous[^1], T.Abs(previous[^1] - previous[^2]), evaluations, "Romberg");
@@ -84,7 +108,11 @@ public static partial class NumericalIntegration
         /// <exception cref="ArgumentException"><paramref name="n"/> is less than 1.</exception>
         public static IntegrationResult<T> GaussLegendre<T>(Func<T, T> function, T a, T b, int n = 3) where T : INumber<T>, IRootFunctions<T>
         {
-            if (n < 1) throw new ArgumentException("At least one node is needed", nameof(n));
+            if (n < 1)
+            {
+                throw new ArgumentException("At least one node is needed", nameof(n));
+            }
+
             var value = Sum(function, a, b, n);
             var next = Sum(function, a, b, n + 1);
             return new(value, T.Abs(next - value), 2 * n + 1, $"Gauss-Legendre ({n})");
@@ -102,11 +130,17 @@ public static partial class NumericalIntegration
                     // P_n and P_n' by the three-term recurrence (j+1) P_{j+1} = (2j+1) t P_j - j P_{j-1}
                     T p0 = T.One, p1 = t;
                     for (int j = 1; j < n; j++)
+                    {
                         (p0, p1) = (p1, (T.CreateChecked(2 * j + 1) * t * p1 - T.CreateChecked(j) * p0) / T.CreateChecked(j + 1));
+                    }
+
                     dp = T.CreateChecked(n) * (t * p1 - p0) / (t * t - T.One);
                     var step = p1 / dp;
                     t -= step;
-                    if (T.Abs(step) <= eps * (T.One + T.Abs(t))) break;
+                    if (T.Abs(step) <= eps * (T.One + T.Abs(t)))
+                    {
+                        break;
+                    }
                 }
                 sum += two / ((T.One - t * t) * dp * dp) * function(half * t + mid);
             }

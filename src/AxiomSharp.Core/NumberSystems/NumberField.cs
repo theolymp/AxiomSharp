@@ -28,17 +28,33 @@ public sealed class NumberField : IEquatable<NumberField>
     public NumberField(IReadOnlyList<Rational> modulus)
     {
         int len = modulus.Count;
-        while (len > 0 && modulus[len - 1].IsZero) len--;
-        if (len < 2) throw new ArgumentException("The defining polynomial must have degree at least 1.", nameof(modulus));
+        while (len > 0 && modulus[len - 1].IsZero)
+        {
+            len--;
+        }
+
+        if (len < 2)
+        {
+            throw new ArgumentException("The defining polynomial must have degree at least 1.", nameof(modulus));
+        }
+
         var lead = modulus[len - 1];
         _f = new Rational[len];
-        for (int k = 0; k < len; k++) _f[k] = modulus[k] / lead;
+        for (int k = 0; k < len; k++)
+        {
+            _f[k] = modulus[k] / lead;
+        }
+
         Degree = len - 1;
         int n = Degree;
         _powers = new Rational[Math.Max(0, n - 1)][];
         // theta^n = -(f_0 + ... + f_{n-1} theta^{n-1})
         var current = new Rational[n];
-        for (int k = 0; k < n; k++) current[k] = -_f[k];
+        for (int k = 0; k < n; k++)
+        {
+            current[k] = -_f[k];
+        }
+
         for (int k = 0; k < n - 1; k++)
         {
             _powers[k] = current;
@@ -46,7 +62,11 @@ public sealed class NumberField : IEquatable<NumberField>
             var next = new Rational[n];
             var top = current[n - 1];
             next[0] = -top * _f[0];
-            for (int j = 1; j < n; j++) next[j] = current[j - 1] - top * _f[j];
+            for (int j = 1; j < n; j++)
+            {
+                next[j] = current[j - 1] - top * _f[j];
+            }
+
             current = next;
         }
     }
@@ -63,8 +83,15 @@ public sealed class NumberField : IEquatable<NumberField>
         get
         {
             var c = Zeros();
-            if (Degree == 1) c[0] = -_f[0];
-            else c[1] = Rational.One;
+            if (Degree == 1)
+            {
+                c[0] = -_f[0];
+            }
+            else
+            {
+                c[1] = Rational.One;
+            }
+
             return new NumberFieldElement(this, c);
         }
     }
@@ -87,7 +114,11 @@ public sealed class NumberField : IEquatable<NumberField>
     public NumberFieldElement FromPolynomial(IReadOnlyList<Rational> coefficients)
     {
         var c = Zeros();
-        for (int k = 0; k < coefficients.Count; k++) AddPower(c, k, coefficients[k]);
+        for (int k = 0; k < coefficients.Count; k++)
+        {
+            AddPower(c, k, coefficients[k]);
+        }
+
         return new NumberFieldElement(this, c);
     }
 
@@ -101,18 +132,32 @@ public sealed class NumberField : IEquatable<NumberField>
     /// <summary>Adds $s\,\theta^k$ (reduced) to <paramref name="acc"/>.</summary>
     internal void AddPower(Rational[] acc, int k, Rational s)
     {
-        if (s.IsZero) return;
+        if (s.IsZero)
+        {
+            return;
+        }
+
         int n = Degree;
         if (k < n) { acc[k] += s; return; }
         if (k <= 2 * n - 2)
         {
             var row = _powers[k - n];
-            for (int j = 0; j < n; j++) if (!row[j].IsZero) acc[j] += s * row[j];
+            for (int j = 0; j < n; j++)
+            {
+                if (!row[j].IsZero)
+                {
+                    acc[j] += s * row[j];
+                }
+            }
+
             return;
         }
         // general k: reduce theta^k by square-and-multiply on elements
         var p = new NumberFieldElement(this, Generator.Coefficients.ToArray()).Pow(k);
-        for (int j = 0; j < n; j++) acc[j] += s * p.CoefficientAt(j);
+        for (int j = 0; j < n; j++)
+        {
+            acc[j] += s * p.CoefficientAt(j);
+        }
     }
 
     internal Rational[] Multiply(Rational[] a, Rational[] b)
@@ -122,13 +167,26 @@ public sealed class NumberField : IEquatable<NumberField>
         Array.Fill(full, Rational.Zero);
         for (int i = 0; i < n; i++)
         {
-            if (a[i].IsZero) continue;
+            if (a[i].IsZero)
+            {
+                continue;
+            }
+
             for (int j = 0; j < n; j++)
-                if (!b[j].IsZero) full[i + j] += a[i] * b[j];
+            {
+                if (!b[j].IsZero)
+                {
+                    full[i + j] += a[i] * b[j];
+                }
+            }
         }
         var r = new Rational[n];
         Array.Copy(full, r, n);
-        for (int k = n; k < full.Length; k++) AddPower(r, k, full[k]);
+        for (int k = n; k < full.Length; k++)
+        {
+            AddPower(r, k, full[k]);
+        }
+
         return r;
     }
 
@@ -137,7 +195,10 @@ public sealed class NumberField : IEquatable<NumberField>
     {
         var f = Polynomial.Of(_f);
         var a = Polynomial.Of(g);
-        if (a.IsZero) throw new DivideByZeroException("Division by zero in a number field.");
+        if (a.IsZero)
+        {
+            throw new DivideByZeroException("Division by zero in a number field.");
+        }
         // invariant: r0 = s0 * a (mod f), r1 = s1 * a (mod f)
         Polynomial<Rational> r0 = f, r1 = a, s0 = Polynomial.Of(), s1 = Polynomial.Of(1);
         while (!r1.IsZero)
@@ -147,10 +208,17 @@ public sealed class NumberField : IEquatable<NumberField>
             (s0, s1) = (s1, s0 - q * s1);
         }
         if (!r0.IsConstant)
+        {
             throw new ArithmeticException("The element is a zero divisor: the defining polynomial is not irreducible.");
+        }
+
         var inv = s0.Scale(Rational.One / r0.LeadingCoefficient) % f;
         var c = Zeros();
-        for (int k = 0; k < inv.Coefficients.Length; k++) c[k] = inv.Coefficients[k];
+        for (int k = 0; k < inv.Coefficients.Length; k++)
+        {
+            c[k] = inv.Coefficients[k];
+        }
+
         return c;
     }
 
@@ -204,7 +272,11 @@ public readonly struct NumberFieldElement : IEquatable<NumberFieldElement>
     {
         var f = Common(x, y);
         var r = new Rational[f.Degree];
-        for (int k = 0; k < r.Length; k++) r[k] = x._c[k] + y._c[k];
+        for (int k = 0; k < r.Length; k++)
+        {
+            r[k] = x._c[k] + y._c[k];
+        }
+
         return new(f, r);
     }
 
@@ -213,7 +285,11 @@ public readonly struct NumberFieldElement : IEquatable<NumberFieldElement>
     {
         var f = Common(x, y);
         var r = new Rational[f.Degree];
-        for (int k = 0; k < r.Length; k++) r[k] = x._c[k] - y._c[k];
+        for (int k = 0; k < r.Length; k++)
+        {
+            r[k] = x._c[k] - y._c[k];
+        }
+
         return new(f, r);
     }
 
@@ -238,14 +314,25 @@ public readonly struct NumberFieldElement : IEquatable<NumberFieldElement>
     /// <summary>Integer power by repeated squaring.</summary>
     public NumberFieldElement Pow(int k)
     {
-        if (k < 0) return Reciprocal().Pow(-k);
+        if (k < 0)
+        {
+            return Reciprocal().Pow(-k);
+        }
+
         var result = Field.One;
         var b = this;
         while (k > 0)
         {
-            if ((k & 1) == 1) result *= b;
+            if ((k & 1) == 1)
+            {
+                result *= b;
+            }
+
             k >>= 1;
-            if (k > 0) b *= b;
+            if (k > 0)
+            {
+                b *= b;
+            }
         }
         return result;
     }
@@ -254,7 +341,11 @@ public readonly struct NumberFieldElement : IEquatable<NumberFieldElement>
     public ComplexOf<Rational> Evaluate(ComplexOf<Rational> root)
     {
         var acc = ComplexOf<Rational>.Zero;
-        for (int k = _c.Length - 1; k >= 0; k--) acc = acc * root + new ComplexOf<Rational>(_c[k]);
+        for (int k = _c.Length - 1; k >= 0; k--)
+        {
+            acc = acc * root + new ComplexOf<Rational>(_c[k]);
+        }
+
         return acc;
     }
 
@@ -279,7 +370,11 @@ public readonly struct NumberFieldElement : IEquatable<NumberFieldElement>
         var terms = new List<string>();
         for (int k = 0; k < _c.Length; k++)
         {
-            if (_c[k].IsZero) continue;
+            if (_c[k].IsZero)
+            {
+                continue;
+            }
+
             terms.Add(k == 0 ? _c[k].ToString() : k == 1 ? $"{_c[k]}·θ" : $"{_c[k]}·θ^{k}");
         }
         return terms.Count == 0 ? "0" : string.Join(" + ", terms);

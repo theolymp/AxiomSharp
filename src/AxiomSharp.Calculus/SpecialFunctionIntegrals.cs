@@ -36,10 +36,14 @@ public static partial class SpecialFunctionIntegrals
         if (n is ConstantExpression special)
         {
             if (special.Value == new Rational(1, 2))
+            {
                 return new FunctionExpression("sqrt", Expression.Pi); // √π
+            }
 
             if (special.Value == new Rational(3, 2))
+            {
                 return Expression.Constant(new Rational(1, 2)) * new FunctionExpression("sqrt", Expression.Pi);
+            }
         }
 
         // General case - symbolic
@@ -66,7 +70,9 @@ public static partial class SpecialFunctionIntegrals
     {
         // For x = 0
         if (x is ConstantExpression constX && constX.Value.IsZero)
+        {
             return Expression.Constant(Rational.Zero);
+        }
 
         // For negative x: erf(-x) = -erf(x)
         if (x is MultiplyExpression mult && mult.Operands.Count == 2 &&
@@ -94,7 +100,9 @@ public static partial class SpecialFunctionIntegrals
     public static Expression FresnelCosineIntegral(Expression x)
     {
         if (x is ConstantExpression constX && constX.Value.IsZero)
+        {
             return Expression.Constant(Rational.Zero);
+        }
 
         return Expression.Function("FresnelC", x);
     }
@@ -105,7 +113,9 @@ public static partial class SpecialFunctionIntegrals
     public static Expression FresnelSineIntegral(Expression x)
     {
         if (x is ConstantExpression constX && constX.Value.IsZero)
+        {
             return Expression.Constant(Rational.Zero);
+        }
 
         return Expression.Function("FresnelS", x);
     }
@@ -304,7 +314,10 @@ public static partial class SpecialFunctionIntegrals
     /// </summary>
     private static BigInteger Factorial(int n)
     {
-        if (n <= 0) return BigInteger.One;
+        if (n <= 0)
+        {
+            return BigInteger.One;
+        }
 
         var result = BigInteger.One;
         for (int i = 1; i <= n; i++)
@@ -320,7 +333,9 @@ public static partial class SpecialFunctionIntegrals
     public static Expression PochhammerSymbol(Expression a, int n)
     {
         if (n == 0)
+        {
             return Expression.Constant(Rational.One);
+        }
 
         var result = a;
         for (int i = 1; i < n; i++)

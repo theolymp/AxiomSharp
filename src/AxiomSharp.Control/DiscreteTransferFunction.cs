@@ -36,8 +36,16 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     {
         ArgumentNullException.ThrowIfNull(numerator);
         ArgumentNullException.ThrowIfNull(denominator);
-        if (!(sampleTime > Rational.Zero)) throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
-        if (numerator.Degree > 64 || denominator.Degree > 64) throw new ArgumentException("The degree is limited to 64.", nameof(numerator));
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
+        if (numerator.Degree > 64 || denominator.Degree > 64)
+        {
+            throw new ArgumentException("The degree is limited to 64.", nameof(numerator));
+        }
+
         _g = new TransferFunction(numerator, denominator);
         SampleTime = sampleTime;
     }
@@ -83,18 +91,30 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     /// <exception cref="NotSupportedException">A pole lies on the unit circle at this frequency.</exception>
     public System.Numerics.Complex FrequencyResponseAt(double omega)
     {
-        if (!double.IsFinite(omega) || omega < 0) throw new ArgumentOutOfRangeException(nameof(omega), "The angular frequency must be finite and non-negative.");
+        if (!double.IsFinite(omega) || omega < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(omega), "The angular frequency must be finite and non-negative.");
+        }
+
         double theta = omega * SampleTime.ToDouble();
         var z = new System.Numerics.Complex(Math.Cos(theta), Math.Sin(theta));
         var den = ComplexHorner(Denominator, z);
-        if (den.Magnitude < 1e-12) throw new NotSupportedException("A pole lies on the unit circle at this frequency.");
+        if (den.Magnitude < 1e-12)
+        {
+            throw new NotSupportedException("A pole lies on the unit circle at this frequency.");
+        }
+
         return ComplexHorner(Numerator, z) / den;
     }
 
     private static System.Numerics.Complex ComplexHorner(Polynomial<Rational> p, System.Numerics.Complex x)
     {
         var y = System.Numerics.Complex.Zero;
-        for (int k = p.Degree; k >= 0; k--) y = y * x + p[k].ToDouble();
+        for (int k = p.Degree; k >= 0; k--)
+        {
+            y = y * x + p[k].ToDouble();
+        }
+
         return y;
     }
 
@@ -112,8 +132,16 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     public Rational[] Response(IReadOnlyList<Rational> input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Count > MaxSamples) throw new ArgumentException($"At most {MaxSamples} samples are supported.", nameof(input));
-        if (!IsProper) throw new NotSupportedException("An improper transfer function is not causal.");
+        if (input.Count > MaxSamples)
+        {
+            throw new ArgumentException($"At most {MaxSamples} samples are supported.", nameof(input));
+        }
+
+        if (!IsProper)
+        {
+            throw new NotSupportedException("An improper transfer function is not causal.");
+        }
+
         int n = Order;
         var y = new Rational[input.Count];
         using var section = Steps.Section("Difference equation");
@@ -121,8 +149,16 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
         for (int k = 0; k < y.Length; k++)
         {
             Rational v = Rational.Zero;
-            for (int j = 0; j <= n && j <= k; j++) v += Numerator[n - j] * input[k - j];
-            for (int j = 1; j <= n && j <= k; j++) v -= Denominator[n - j] * y[k - j];
+            for (int j = 0; j <= n && j <= k; j++)
+            {
+                v += Numerator[n - j] * input[k - j];
+            }
+
+            for (int j = 1; j <= n && j <= k; j++)
+            {
+                v -= Denominator[n - j] * y[k - j];
+            }
+
             y[k] = v;
         }
         return y;
@@ -131,16 +167,28 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     /// <summary>The unit step response $y_0, \dots, y_{N-1}$ by recursion.</summary>
     public Rational[] StepResponse(int samples)
     {
-        if (samples < 0 || samples > MaxSamples) throw new ArgumentOutOfRangeException(nameof(samples), $"Between 0 and {MaxSamples} samples.");
+        if (samples < 0 || samples > MaxSamples)
+        {
+            throw new ArgumentOutOfRangeException(nameof(samples), $"Between 0 and {MaxSamples} samples.");
+        }
+
         return Response([.. Enumerable.Repeat(Rational.One, samples)]);
     }
 
     /// <summary>The unit impulse response (the sequence $h_k$) by recursion.</summary>
     public Rational[] ImpulseResponse(int samples)
     {
-        if (samples < 0 || samples > MaxSamples) throw new ArgumentOutOfRangeException(nameof(samples), $"Between 0 and {MaxSamples} samples.");
+        if (samples < 0 || samples > MaxSamples)
+        {
+            throw new ArgumentOutOfRangeException(nameof(samples), $"Between 0 and {MaxSamples} samples.");
+        }
+
         var u = new Rational[samples];
-        if (samples > 0) u[0] = Rational.One;
+        if (samples > 0)
+        {
+            u[0] = Rational.One;
+        }
+
         return Response(u);
     }
 
@@ -153,8 +201,16 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     /// <exception cref="ArgumentException">The resulting degree exceeds 64.</exception>
     public DiscreteTransferFunction Delay(int samples)
     {
-        if (samples < 0) throw new ArgumentOutOfRangeException(nameof(samples), "The delay must not be negative.");
-        if (samples == 0) return this;
+        if (samples < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(samples), "The delay must not be negative.");
+        }
+
+        if (samples == 0)
+        {
+            return this;
+        }
+
         var shift = new Rational[samples + 1];
         shift[samples] = Rational.One;
         return new(Numerator, Denominator * Polynomial.Of(shift), SampleTime);
@@ -186,7 +242,10 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     private static void Same(DiscreteTransferFunction g, DiscreteTransferFunction h)
     {
         ArgumentNullException.ThrowIfNull(g); ArgumentNullException.ThrowIfNull(h);
-        if (g.SampleTime != h.SampleTime) throw new ArgumentException("The sample times differ.");
+        if (g.SampleTime != h.SampleTime)
+        {
+            throw new ArgumentException("The sample times differ.");
+        }
     }
 
     /// <inheritdoc />

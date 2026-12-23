@@ -12,8 +12,16 @@ public class VisualizationRasterTests
     {
         int n = 0;
         for (int y = 0; y < img.Height; y++)
+        {
             for (int x = 0; x < img.Width; x++)
-                if (img[x, y] != White) n++;
+            {
+                if (img[x, y] != White)
+                {
+                    n++;
+                }
+            }
+        }
+
         return n;
     }
 
@@ -21,7 +29,11 @@ public class VisualizationRasterTests
     public void BitmapFont_GlyphBits()
     {
         // '1' = columns 0x00, 0x42, 0x7F, 0x40, 0x00: the stem is column 2, rows 0..6
-        for (int row = 0; row < 7; row++) Assert.True(BitmapFont.IsSet('1', 2, row));
+        for (int row = 0; row < 7; row++)
+        {
+            Assert.True(BitmapFont.IsSet('1', 2, row));
+        }
+
         Assert.True(BitmapFont.IsSet('1', 1, 1));                 // 0x42 has bits 1 and 6
         Assert.False(BitmapFont.IsSet('1', 0, 3));
         // '-' is the middle row 3 in all five columns
@@ -35,7 +47,11 @@ public class VisualizationRasterTests
     {
         // pi: row 2 is the full bar, the legs are columns 1 and 3 in rows 3..6
         Assert.True(BitmapFont.HasGlyph('π'));
-        for (int col = 0; col < 5; col++) Assert.True(BitmapFont.IsSet('π', col, 2));
+        for (int col = 0; col < 5; col++)
+        {
+            Assert.True(BitmapFont.IsSet('π', col, 2));
+        }
+
         for (int row = 3; row < 7; row++) { Assert.True(BitmapFont.IsSet('π', 1, row)); Assert.True(BitmapFont.IsSet('π', 3, row)); }
         Assert.False(BitmapFont.IsSet('π', 0, 0));
         // Sigma: top and bottom rows full, the diagonal point (2, 3) in the middle
@@ -47,14 +63,23 @@ public class VisualizationRasterTests
             Assert.True(BitmapFont.HasGlyph(c), c.ToString());
             bool differs = false;
             for (int col = 0; col < 5; col++)
+            {
                 for (int row = 0; row < 7; row++)
+                {
                     differs |= BitmapFont.IsSet('?', col, row) != BitmapFont.IsSet(c, col, row);
+                }
+            }
+
             Assert.True(differs, c.ToString());
         }
         // Greek capitals that look like Latin ones use the Latin glyph
         for (int col = 0; col < 5; col++)
+        {
             for (int row = 0; row < 7; row++)
+            {
                 Assert.Equal(BitmapFont.IsSet('A', col, row), BitmapFont.IsSet('Α', col, row));
+            }
+        }
     }
 
     [Fact]
@@ -69,8 +94,13 @@ public class VisualizationRasterTests
         // the right arrow has its full middle row set
         Assert.All(Enumerable.Range(0, 5), col => Assert.True(BitmapFont.IsSet('→', col, 3)));
         for (int col = 0; col < 5; col++)
+        {
             for (int row = 0; row < 7; row++)
+            {
                 Assert.Equal(BitmapFont.IsSet('?', col, row), BitmapFont.IsSet('漢', col, row));
+            }
+        }
+
         Assert.False(BitmapFont.HasGlyph('漢'));
         // the minus sign U+2212 is drawn like '-'
         Assert.True(BitmapFont.HasGlyph('−'));
@@ -92,7 +122,11 @@ public class VisualizationRasterTests
         // vertical: font row r goes to x + r, font column c (along the text) to y - c
         var v = new RasterImage(20, 20);
         v.DrawText("-", 5, 15, Black, vertical: true);
-        for (int c = 0; c < 5; c++) Assert.Equal(Black, v[5 + 3, 15 - c]);
+        for (int c = 0; c < 5; c++)
+        {
+            Assert.Equal(Black, v[5 + 3, 15 - c]);
+        }
+
         Assert.Equal(5, CountNonWhite(v));
     }
 
@@ -120,7 +154,14 @@ public class VisualizationRasterTests
         var img = new RasterImage(60, 60);
         img.DrawLineSmooth(5, 7, 45, 37, Black);              // length sqrt(40^2 + 30^2) = 50
         double ink = 0;
-        for (int y = 0; y < 60; y++) for (int x = 0; x < 60; x++) ink += (255 - img[x, y].R) / 255.0;
+        for (int y = 0; y < 60; y++)
+        {
+            for (int x = 0; x < 60; x++)
+            {
+                ink += (255 - img[x, y].R) / 255.0;
+            }
+        }
+
         Assert.InRange(ink, 45, 58);
     }
 
@@ -148,7 +189,17 @@ public class VisualizationRasterTests
         int Ink(RasterImage img)
         {
             int n = 0;
-            for (int yy = 10; yy < 24; yy++) for (int xx = 0; xx < img.Width; xx++) if (img[xx, yy] != White) n++;
+            for (int yy = 10; yy < 24; yy++)
+            {
+                for (int xx = 0; xx < img.Width; xx++)
+                {
+                    if (img[xx, yy] != White)
+                    {
+                        n++;
+                    }
+                }
+            }
+
             return n;
         }
         Assert.Equal(0, Ink(withoutText));

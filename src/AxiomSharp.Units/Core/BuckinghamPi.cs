@@ -25,7 +25,13 @@ public sealed record PiGroup(IReadOnlyList<int> Exponents, IReadOnlyList<string>
     public int ExponentOf(string name)
     {
         for (int i = 0; i < Names.Count; i++)
-            if (Names[i] == name) return Exponents[i];
+        {
+            if (Names[i] == name)
+            {
+                return Exponents[i];
+            }
+        }
+
         throw new ArgumentException($"No variable '{name}'.", nameof(name));
     }
 
@@ -38,10 +44,21 @@ public sealed record PiGroup(IReadOnlyList<int> Exponents, IReadOnlyList<string>
             for (int i = 0; i < Names.Count; i++)
             {
                 int e = Exponents[i];
-                if (e == 0 || (e > 0) != positive) continue;
-                if (sb.Length > 0) sb.Append(@"\,");
+                if (e == 0 || (e > 0) != positive)
+                {
+                    continue;
+                }
+
+                if (sb.Length > 0)
+                {
+                    sb.Append(@"\,");
+                }
+
                 sb.Append(Names[i]);
-                if (Math.Abs(e) != 1) sb.Append($"^{{{Math.Abs(e)}}}");
+                if (Math.Abs(e) != 1)
+                {
+                    sb.Append($"^{{{Math.Abs(e)}}}");
+                }
             }
             return sb.Length == 0 ? "1" : sb.ToString();
         }
@@ -71,7 +88,10 @@ public static partial class DimensionalAnalysis
         for (int j = 0; j < variables.Count; j++)
         {
             var e = variables[j].Dimensions.ToArray();
-            for (int i = 0; i < 7; i++) d[i, j] = e[i];
+            for (int i = 0; i < 7; i++)
+            {
+                d[i, j] = e[i];
+            }
         }
         return d;
     }
@@ -96,7 +116,11 @@ public static partial class DimensionalAnalysis
     {
         ArgumentNullException.ThrowIfNull(variables);
         int n = variables.Count;
-        if (n == 0) throw new ArgumentException("At least one variable is required.", nameof(variables));
+        if (n == 0)
+        {
+            throw new ArgumentException("At least one variable is required.", nameof(variables));
+        }
+
         var names = variables.Select(v => v.Name).ToArray();
         var a = DimensionMatrix(variables);
 
@@ -116,16 +140,42 @@ public static partial class DimensionalAnalysis
         for (int col = 0; col < n && row < 7; col++)
         {
             int p = -1;
-            for (int i = row; i < 7; i++) if (!a[i, col].IsZero) { p = i; break; }
-            if (p < 0) continue;
-            if (p != row) for (int j = 0; j < n; j++) (a[row, j], a[p, j]) = (a[p, j], a[row, j]);
+            for (int i = row; i < 7; i++)
+            {
+                if (!a[i, col].IsZero) { p = i; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
+            if (p != row)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    (a[row, j], a[p, j]) = (a[p, j], a[row, j]);
+                }
+            }
+
             var inv = Rational.One / a[row, col];
-            for (int j = 0; j < n; j++) a[row, j] *= inv;
+            for (int j = 0; j < n; j++)
+            {
+                a[row, j] *= inv;
+            }
+
             for (int i = 0; i < 7; i++)
             {
-                if (i == row || a[i, col].IsZero) continue;
+                if (i == row || a[i, col].IsZero)
+                {
+                    continue;
+                }
+
                 var f = a[i, col];
-                for (int j = 0; j < n; j++) a[i, j] -= f * a[row, j];
+                for (int j = 0; j < n; j++)
+                {
+                    a[i, j] -= f * a[row, j];
+                }
             }
             pivots.Add(col);
             row++;
@@ -137,17 +187,32 @@ public static partial class DimensionalAnalysis
         var groups = new List<PiGroup>();
         for (int free = 0; free < n; free++)
         {
-            if (pivots.Contains(free)) continue;
+            if (pivots.Contains(free))
+            {
+                continue;
+            }
+
             var x = new Rational[n];
             Array.Fill(x, Rational.Zero);
             x[free] = Rational.One;
-            for (int k = 0; k < rank; k++) x[pivots[k]] = -a[k, free];
+            for (int k = 0; k < rank; k++)
+            {
+                x[pivots[k]] = -a[k, free];
+            }
             // scale to coprime integers
             BigInteger lcm = BigInteger.One;
-            foreach (var v in x) lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, v.Denominator) * v.Denominator;
+            foreach (var v in x)
+            {
+                lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, v.Denominator) * v.Denominator;
+            }
+
             var ints = x.Select(v => (v * new Rational(lcm, BigInteger.One)).Numerator).ToArray();
             BigInteger g = BigInteger.Zero;
-            foreach (var v in ints) g = BigInteger.GreatestCommonDivisor(g, v);
+            foreach (var v in ints)
+            {
+                g = BigInteger.GreatestCommonDivisor(g, v);
+            }
+
             var exps = ints.Select(v => (int)(v / g)).ToArray();
             var group = new PiGroup(exps, names);
             groups.Add(group);
@@ -162,7 +227,11 @@ public static partial class DimensionalAnalysis
     public static Dimensions DimensionOf(PiGroup group, IReadOnlyList<DimensionalVariable> variables)
     {
         var d = Dimensions.Dimensionless;
-        for (int j = 0; j < variables.Count; j++) d *= variables[j].Dimensions.Power(group.Exponents[j]);
+        for (int j = 0; j < variables.Count; j++)
+        {
+            d *= variables[j].Dimensions.Power(group.Exponents[j]);
+        }
+
         return d;
     }
 

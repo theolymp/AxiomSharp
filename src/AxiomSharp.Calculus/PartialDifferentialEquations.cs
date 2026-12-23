@@ -72,7 +72,11 @@ public static class PartialDifferentialEquations
         /// </summary>
         public PDEType ClassifyPDE()
         {
-            if (!A.IsConstant || !B.IsConstant || !C.IsConstant) return PDEType.Unknown;
+            if (!A.IsConstant || !B.IsConstant || !C.IsConstant)
+            {
+                return PDEType.Unknown;
+            }
+
             try
             {
                 return Classify(A.Evaluate(EvaluationContext.Empty), B.Evaluate(EvaluationContext.Empty), C.Evaluate(EvaluationContext.Empty));
@@ -95,7 +99,11 @@ public static class PartialDifferentialEquations
         {
             var discriminant = b * b - 4 * a * c;
             Steps.AddValue("Discriminant B^2 - 4AC", "\\Delta", discriminant);
-            if (a.IsZero && b.IsZero && c.IsZero) return PDEType.Unknown;   // first order
+            if (a.IsZero && b.IsZero && c.IsZero)
+            {
+                return PDEType.Unknown;   // first order
+            }
+
             return discriminant < 0 ? PDEType.Elliptic : discriminant == 0 ? PDEType.Parabolic : PDEType.Hyperbolic;
         }
     }

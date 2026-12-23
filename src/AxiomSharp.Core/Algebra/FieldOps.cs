@@ -15,7 +15,10 @@ public static class FieldMath
     {
         T result = TField.Zero;
         for (int i = coefficients.Length - 1; i >= 0; i--)
+        {
             result = TField.Add(TField.Multiply(result, x), coefficients[i]);
+        }
+
         return result;
     }
 
@@ -30,18 +33,33 @@ public static class FieldMath
     /// </summary>
     public static T Determinant<T, TField>(ReadOnlySpan<T> matrix, int n) where TField : IFieldOps<T>
     {
-        if (matrix.Length != n * n) throw new ArgumentException("Matrix must have n*n elements.", nameof(matrix));
+        if (matrix.Length != n * n)
+        {
+            throw new ArgumentException("Matrix must have n*n elements.", nameof(matrix));
+        }
+
         T[] a = matrix.ToArray();
         T det = TField.One;
         for (int col = 0; col < n; col++)
         {
             int pivot = -1;
             for (int r = col; r < n; r++)
+            {
                 if (!TField.IsZero(a[r * n + col])) { pivot = r; break; }
-            if (pivot < 0) return TField.Zero;
+            }
+
+            if (pivot < 0)
+            {
+                return TField.Zero;
+            }
+
             if (pivot != col)
             {
-                for (int k = 0; k < n; k++) (a[col * n + k], a[pivot * n + k]) = (a[pivot * n + k], a[col * n + k]);
+                for (int k = 0; k < n; k++)
+                {
+                    (a[col * n + k], a[pivot * n + k]) = (a[pivot * n + k], a[col * n + k]);
+                }
+
                 det = TField.Subtract(TField.Zero, det);
             }
             T p = a[col * n + col];
@@ -49,9 +67,15 @@ public static class FieldMath
             for (int r = col + 1; r < n; r++)
             {
                 T f = TField.Divide(a[r * n + col], p);
-                if (TField.IsZero(f)) continue;
+                if (TField.IsZero(f))
+                {
+                    continue;
+                }
+
                 for (int k = col; k < n; k++)
+                {
                     a[r * n + k] = TField.Subtract(a[r * n + k], TField.Multiply(f, a[col * n + k]));
+                }
             }
         }
         return det;
@@ -70,12 +94,24 @@ public static class FieldMath
     public static T[]? Solve<T, TField>(T[,] a, ReadOnlySpan<T> b) where TField : IFieldOps<T>
     {
         int n = b.Length;
-        if (a.GetLength(0) != n || a.GetLength(1) != n) throw new ArgumentException("A must be n×n with n = b.Length.", nameof(a));
+        if (a.GetLength(0) != n || a.GetLength(1) != n)
+        {
+            throw new ArgumentException("A must be n×n with n = b.Length.", nameof(a));
+        }
+
         var m = new T[n, n + 1];
-        for (int i = 0; i < n; i++) { for (int j = 0; j < n; j++) m[i, j] = a[i, j]; m[i, n] = b[i]; }
-        if (!GaussJordan<T, TField>(m, n)) return null;
+        for (int i = 0; i < n; i++) { for (int j = 0; j < n; j++) { m[i, j] = a[i, j]; } m[i, n] = b[i]; }
+        if (!GaussJordan<T, TField>(m, n))
+        {
+            return null;
+        }
+
         var x = new T[n];
-        for (int i = 0; i < n; i++) x[i] = m[i, n];
+        for (int i = 0; i < n; i++)
+        {
+            x[i] = m[i, n];
+        }
+
         return x;
     }
 
@@ -83,13 +119,34 @@ public static class FieldMath
     public static T[,]? Inverse<T, TField>(T[,] a) where TField : IFieldOps<T>
     {
         int n = a.GetLength(0);
-        if (a.GetLength(1) != n) throw new ArgumentException("A must be square.", nameof(a));
+        if (a.GetLength(1) != n)
+        {
+            throw new ArgumentException("A must be square.", nameof(a));
+        }
+
         var m = new T[n, 2 * n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < 2 * n; j++) m[i, j] = j < n ? a[i, j] : j - n == i ? TField.One : TField.Zero;
-        if (!GaussJordan<T, TField>(m, n)) return null;
+        {
+            for (int j = 0; j < 2 * n; j++)
+            {
+                m[i, j] = j < n ? a[i, j] : j - n == i ? TField.One : TField.Zero;
+            }
+        }
+
+        if (!GaussJordan<T, TField>(m, n))
+        {
+            return null;
+        }
+
         var inv = new T[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) inv[i, j] = m[i, n + j];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                inv[i, j] = m[i, n + j];
+            }
+        }
+
         return inv;
     }
 
@@ -109,17 +166,44 @@ public static class FieldMath
         for (int c = 0; c < cols && r < rows; c++)
         {
             int p = -1;
-            for (int i = r; i < rows; i++) if (!TField.IsZero(m[i, c])) { p = i; break; }
-            if (p < 0) continue;
-            if (p != r) for (int j = c; j < cols; j++) (m[r, j], m[p, j]) = (m[p, j], m[r, j]);
+            for (int i = r; i < rows; i++)
+            {
+                if (!TField.IsZero(m[i, c])) { p = i; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
+            if (p != r)
+            {
+                for (int j = c; j < cols; j++)
+                {
+                    (m[r, j], m[p, j]) = (m[p, j], m[r, j]);
+                }
+            }
+
             T pivot = m[r, c];
-            for (int j = c + 1; j < cols; j++) m[r, j] = TField.Divide(m[r, j], pivot);
+            for (int j = c + 1; j < cols; j++)
+            {
+                m[r, j] = TField.Divide(m[r, j], pivot);
+            }
+
             m[r, c] = TField.One;
             for (int i = 0; i < rows; i++)
             {
-                if (i == r || TField.IsZero(m[i, c])) continue;
+                if (i == r || TField.IsZero(m[i, c]))
+                {
+                    continue;
+                }
+
                 T f = m[i, c];
-                for (int j = c + 1; j < cols; j++) m[i, j] = TField.Subtract(m[i, j], TField.Multiply(f, m[r, j]));
+                for (int j = c + 1; j < cols; j++)
+                {
+                    m[i, j] = TField.Subtract(m[i, j], TField.Multiply(f, m[r, j]));
+                }
+
                 m[i, c] = TField.Zero;
             }
             pivots.Add(c);
@@ -143,20 +227,47 @@ public static class FieldMath
             double best = -1;
             for (int r = c; r < n; r++)
             {
-                if (TField.IsZero(m[r, c])) continue;
+                if (TField.IsZero(m[r, c]))
+                {
+                    continue;
+                }
+
                 double g = TField.Magnitude(m[r, c]);
                 if (g > best) { best = g; p = r; }
             }
-            if (p < 0) return false;
-            if (p != c) for (int k = c; k < w; k++) (m[c, k], m[p, k]) = (m[p, k], m[c, k]);
+            if (p < 0)
+            {
+                return false;
+            }
+
+            if (p != c)
+            {
+                for (int k = c; k < w; k++)
+                {
+                    (m[c, k], m[p, k]) = (m[p, k], m[c, k]);
+                }
+            }
+
             T pivot = m[c, c];
-            for (int k = c + 1; k < w; k++) m[c, k] = TField.Divide(m[c, k], pivot);
+            for (int k = c + 1; k < w; k++)
+            {
+                m[c, k] = TField.Divide(m[c, k], pivot);
+            }
+
             m[c, c] = TField.One;
             for (int r = 0; r < n; r++)
             {
-                if (r == c || TField.IsZero(m[r, c])) continue;
+                if (r == c || TField.IsZero(m[r, c]))
+                {
+                    continue;
+                }
+
                 T f = m[r, c];
-                for (int k = c + 1; k < w; k++) m[r, k] = TField.Subtract(m[r, k], TField.Multiply(f, m[c, k]));
+                for (int k = c + 1; k < w; k++)
+                {
+                    m[r, k] = TField.Subtract(m[r, k], TField.Multiply(f, m[c, k]));
+                }
+
                 m[r, c] = TField.Zero;
             }
         }

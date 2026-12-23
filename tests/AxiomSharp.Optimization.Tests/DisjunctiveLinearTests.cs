@@ -77,7 +77,10 @@ public class DisjunctiveLinearTests
         for (int i = 0; i < 3; i++)
         {
             condition &= start[i] >= ready[i] & start[i] + duration[i] <= end;
-            for (int j = 0; j < i; j++) condition &= start[i] + duration[i] <= start[j] | start[j] + duration[j] <= start[i];
+            for (int j = 0; j < i; j++)
+            {
+                condition &= start[i] + duration[i] <= start[j] | start[j] + duration[j] <= start[i];
+            }
         }
         int[][] orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
         int expected = orders.Min(o => o.Aggregate(0, (t, i) => Math.Max(t, ready[i]) + duration[i]));
@@ -111,9 +114,19 @@ public class DisjunctiveLinearTests
                           select 2 * u - 3 * v).ToList();
             var condition = (Atom(0) | Atom(1)) & (Atom(2) | Atom(3)) & !(Atom(4) & Atom(5)) & x >= -4 & x <= 4 & y >= -4 & y <= 4;
             var s = Solver.Minimize(2 * x - 3 * y, [x, y], condition);
-            if (points.Count == 0) Assert.Equal(OptimumKind.Infeasible, s.Optimum);
-            else Assert.Equal(new Rational(points.Min()), s.Value!.Evaluate());
-            if (points.Count > 0) feasible++;
+            if (points.Count == 0)
+            {
+                Assert.Equal(OptimumKind.Infeasible, s.Optimum);
+            }
+            else
+            {
+                Assert.Equal(new Rational(points.Min()), s.Value!.Evaluate());
+            }
+
+            if (points.Count > 0)
+            {
+                feasible++;
+            }
         }
         Assert.InRange(feasible, 10, 59);
     }

@@ -15,7 +15,11 @@ public class LaplaceTransformTests
     private static Rational At(Expression e, string name, Rational value, params (string, Rational)[] more)
     {
         var ctx = EvaluationContext.Empty.WithDigits(40).With(name, value);
-        foreach (var (n, v) in more) ctx = ctx.With(n, v);
+        foreach (var (n, v) in more)
+        {
+            ctx = ctx.With(n, v);
+        }
+
         return e.Evaluate(ctx);
     }
 
@@ -178,7 +182,11 @@ public class LaplaceTransformTests
         static double Simpson(Func<double, double> g, double a, double b, int n)
         {
             double h = (b - a) / n, sum = g(a) + g(b);
-            for (int i = 1; i < n; i++) sum += (i % 2 == 1 ? 4 : 2) * g(a + i * h);
+            for (int i = 1; i < n; i++)
+            {
+                sum += (i % 2 == 1 ? 4 : 2) * g(a + i * h);
+            }
+
             return sum * h / 3;
         }
         static double Quad(Func<double, double> g)
@@ -274,12 +282,24 @@ public class LaplaceTransformTests
     private static void SolvesOde(Expression f, Rational[] a, Rational[] initial)
     {
         var derivatives = new List<Expression> { f };
-        for (int k = 1; k < a.Length; k++) derivatives.Add(derivatives[^1].Differentiate("t"));
-        for (int k = 0; k < initial.Length; k++) Close(initial[k], At(derivatives[k], "t", 0));
+        for (int k = 1; k < a.Length; k++)
+        {
+            derivatives.Add(derivatives[^1].Differentiate("t"));
+        }
+
+        for (int k = 0; k < initial.Length; k++)
+        {
+            Close(initial[k], At(derivatives[k], "t", 0));
+        }
+
         foreach (var t0 in new[] { new Rational(1, 2), new Rational(3, 2) })
         {
             var sum = Rational.Zero;
-            for (int k = 0; k < a.Length; k++) sum += a[k] * At(derivatives[k], "t", t0);
+            for (int k = 0; k < a.Length; k++)
+            {
+                sum += a[k] * At(derivatives[k], "t", t0);
+            }
+
             Close(Rational.Zero, sum);
         }
     }

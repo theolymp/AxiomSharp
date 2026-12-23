@@ -89,10 +89,17 @@ public readonly struct Volume<TNumber> :
     /// <summary>Returns this volume re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Volume<TNumber> ToUnit(VolumeUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Volume<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Volume<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Volume<TNumber>(As(unit), unit);
     }
 

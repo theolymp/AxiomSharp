@@ -24,8 +24,16 @@ internal static class BinomialDifferentials
 {
     public static RischResult? Decide(Expression f, string x)
     {
-        if (x == "t__b") return null; // the inner rational integral must not recurse
-        if (!Parse(f, x, out var m, out var n, out var p, out var a, out var b, out var coef)) return null;
+        if (x == "t__b")
+        {
+            return null; // the inner rational integral must not recurse
+        }
+
+        if (!Parse(f, x, out var m, out var n, out var p, out var a, out var b, out var coef))
+        {
+            return null;
+        }
+
         bool IsInt(Rational r) => r.Denominator.IsOne;
         var q = (m + 1) / n;
         if (!IsInt(p) && !IsInt(q) && !IsInt(q + p))
@@ -60,9 +68,17 @@ internal static class BinomialDifferentials
         }
         var r = RischIntegration.Integrate((g * coef).Tidy(), "t__b");
 
-        if (!r.IsElementary) return null;
+        if (!r.IsElementary)
+        {
+            return null;
+        }
+
         var F = r.Antiderivative!.Substitute("t__b", back).Tidy();
-        if (!Antiderivatives.Verify(F, f, x)) return null;
+        if (!Antiderivatives.Verify(F, f, x))
+        {
+            return null;
+        }
+
         Steps.Add("Binomial differential: the substitution of Chebyshev's theorem gives a rational integrand");
         return new RischResult(RischOutcome.Elementary, F, "Elementary (binomial differential).");
     }
@@ -83,7 +99,11 @@ internal static class BinomialDifferentials
         bool Free(Expression e) => !e.GetVariables().Contains(x);
         void Walk(Expression e, Rational s)
         {
-            if (!ok) return;
+            if (!ok)
+            {
+                return;
+            }
+
             if (Free(e))
             {
                 // a constant factor (rational or symbolic, free of x), assumed nonzero
@@ -111,7 +131,10 @@ internal static class BinomialDifferentials
             if (binomial is not null && !binomial.Equals(e)) { ok = false; return; }
             binomial = e;
             pp += power;
-            if (terms is null && !Terms(e, out terms)) ok = false;
+            if (terms is null && !Terms(e, out terms))
+            {
+                ok = false;
+            }
         }
         bool Terms(Expression e, out (Expression C, Rational K)[] result)
         {
@@ -129,7 +152,11 @@ internal static class BinomialDifferentials
                         return false;
                 }
             }
-            if (!Collect(e, Expression.Constant(Rational.One))) return false;
+            if (!Collect(e, Expression.Constant(Rational.One)))
+            {
+                return false;
+            }
+
             result = [.. list];
             return list.Count == 2 && list[0].Item2 != list[1].Item2;
         }
@@ -148,7 +175,11 @@ internal static class BinomialDifferentials
             }
         }
         Walk(f, Rational.One);
-        if (!ok || terms is null || pp.IsZero) return false;
+        if (!ok || terms is null || pp.IsZero)
+        {
+            return false;
+        }
+
         var (t0, t1) = terms[0].K < terms[1].K ? (terms[0], terms[1]) : (terms[1], terms[0]);
         // (c0 x^k0 + c1 x^k1)^p = x^(k0 p) (c0 + c1 x^(k1 - k0))^p
         a = t0.C; b = t1.C; n = t1.K - t0.K; p = pp; m = mm + t0.K * pp; coef = c;

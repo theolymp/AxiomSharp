@@ -101,9 +101,16 @@ public sealed class SymbolScope : IDisposable
     /// <summary>Ends an ambient scope: its parent becomes current again. Does nothing for a scope created with <c>new</c>.</summary>
     public void Dispose()
     {
-        if (!_active) return;
+        if (!_active)
+        {
+            return;
+        }
+
         _active = false;
-        if (ReferenceEquals(Ambient.Value, this)) Ambient.Value = Parent;
+        if (ReferenceEquals(Ambient.Value, this))
+        {
+            Ambient.Value = Parent;
+        }
     }
 
     // Runs a name-based algorithm outside any ambient scope, so its internal Expression.Variable(name) calls
@@ -111,7 +118,11 @@ public sealed class SymbolScope : IDisposable
     internal static T WithoutAmbient<T>(Func<T> action)
     {
         var saved = Ambient.Value;
-        if (saved is null) return action();
+        if (saved is null)
+        {
+            return action();
+        }
+
         Ambient.Value = null;
         try { return action(); }
         finally { Ambient.Value = saved; }
@@ -126,10 +137,17 @@ public sealed class SymbolScope : IDisposable
     internal Domain? Resolve(Domain? domain, SymbolKind? kind, string? name)
     {
         bool scalar = kind is null || kind.Equals(SymbolKind.Unknown) || kind.Equals(SymbolKind.Scalar);
-        if (!scalar) return domain;
+        if (!scalar)
+        {
+            return domain;
+        }
+
         domain ??= DefaultDomain;
         if (domain is null && Policy == DomainPolicy.Explicit)
+        {
             throw new InvalidOperationException($"Variable '{name ?? "#"}' has no domain, but the scope requires explicit domains (DomainPolicy.Explicit).");
+        }
+
         return domain;
     }
 
@@ -143,12 +161,20 @@ public sealed class SymbolScope : IDisposable
     public VariableExpression? Find(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        if (IsGlobal) return Symbol.TryGetNamed(name) is { } shared ? new VariableExpression(shared) : null;
+        if (IsGlobal)
+        {
+            return Symbol.TryGetNamed(name) is { } shared ? new VariableExpression(shared) : null;
+        }
+
         for (var scope = this; scope is not null; scope = scope.Parent)
         {
             lock (scope._byName)
             {
-                if (!scope._byName.TryGetValue(name, out var hit)) continue;
+                if (!scope._byName.TryGetValue(name, out var hit))
+                {
+                    continue;
+                }
+
                 return hit ?? throw new InvalidOperationException(
                     $"The scope holds several different variables named '{name}'; use the variable object.");
             }
@@ -168,11 +194,23 @@ public sealed class SymbolScope : IDisposable
     /// <param name="domain">Domain of a newly declared variable (the scope default if <c>null</c>).</param>
     public VariableExpression GetOrAdd(string name, Domain? domain = null)
     {
-        if (IsGlobal) return new VariableExpression(Symbol.Named(name));
-        if (Find(name) is { } found) return found;
+        if (IsGlobal)
+        {
+            return new VariableExpression(Symbol.Named(name));
+        }
+
+        if (Find(name) is { } found)
+        {
+            return found;
+        }
+
         lock (_byName)
         {
-            if (_byName.TryGetValue(name, out var raced) && raced is not null) return raced;
+            if (_byName.TryGetValue(name, out var raced) && raced is not null)
+            {
+                return raced;
+            }
+
             return Add(Symbol.Create(name, domain: Resolve(domain, null, name)), declare: true);
         }
     }
@@ -190,7 +228,11 @@ public sealed class SymbolScope : IDisposable
     internal VariableExpression Add(Symbol s, bool declare = false)
     {
         var v = new VariableExpression(s);
-        if (IsGlobal) return v;   // the root records only the shared by-name symbols
+        if (IsGlobal)
+        {
+            return v;   // the root records only the shared by-name symbols
+        }
+
         if (s.Name is { } name)
         {
             lock (_byName)
@@ -198,10 +240,16 @@ public sealed class SymbolScope : IDisposable
                 if (_byName.ContainsKey(name))
                 {
                     if (declare)
+                    {
                         throw new ArgumentException($"The scope already has a variable named '{name}'; use GetOrAdd(\"{name}\") to reuse it, or a nested scope (SymbolScope.Begin()) to shadow it.", nameof(s));
+                    }
+
                     _byName[name] = null;
                 }
-                else _byName[name] = v;
+                else
+                {
+                    _byName[name] = v;
+                }
             }
         }
         _created.Enqueue(v);
@@ -293,7 +341,11 @@ public sealed class SymbolScope : IDisposable
     public VariableExpression Length(out VariableExpression variable, bool allowNegative = false, [CallerArgumentExpression(nameof(variable))] string? declaration = null)
     {
         variable = Create(declaration, null, Domain.Reals);
-        if (!allowNegative) variable.Symbol.AddGuard(new Guard(variable >= 0, "lengths are non-negative", GuardStrength.Require, isDefault: true));
+        if (!allowNegative)
+        {
+            variable.Symbol.AddGuard(new Guard(variable >= 0, "lengths are non-negative", GuardStrength.Require, isDefault: true));
+        }
+
         return variable;
     }
 
@@ -385,13 +437,24 @@ public sealed class SymbolScope : IDisposable
     // "out var x" / "out VariableExpression x" / "out x" -> x; anything else (discard, member access) -> null
     internal static string? IdentifierOf(string? declaration)
     {
-        if (declaration is null) return null;
+        if (declaration is null)
+        {
+            return null;
+        }
+
         var s = declaration.Trim();
         int space = s.LastIndexOf(' ');
-        if (space >= 0) s = s[(space + 1)..];
+        if (space >= 0)
+        {
+            s = s[(space + 1)..];
+        }
+
         s = s.TrimStart('@');
         if (s.Length == 0 || s == "_" || !(char.IsLetter(s[0]) || s[0] == '_') || !s.All(c => char.IsLetterOrDigit(c) || c == '_'))
+        {
             return null;
+        }
+
         return s;
     }
 
@@ -424,7 +487,11 @@ public sealed class SymbolScope : IDisposable
             get
             {
                 var parts = new string[indices.Length];
-                for (int i = 0; i < parts.Length; i++) parts[i] = indices[i].ToString();
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    parts[i] = indices[i].ToString();
+                }
+
                 return Member(parts);
             }
         }
@@ -439,11 +506,19 @@ public sealed class SymbolScope : IDisposable
         internal Expression Of(IReadOnlyList<Expression> indices)
         {
             ArgumentNullException.ThrowIfNull(indices);
-            if (indices.Count == 0) throw new ArgumentException("At least one index is required.");
+            if (indices.Count == 0)
+            {
+                throw new ArgumentException("At least one index is required.");
+            }
+
             var parts = new string[indices.Count];
             for (int i = 0; i < parts.Length; i++)
             {
-                if (indices[i] is not ConstantExpression { Value: { IsInteger: true } k }) return new IndexedExpression(this, [.. indices]);
+                if (indices[i] is not ConstantExpression { Value: { IsInteger: true } k })
+                {
+                    return new IndexedExpression(this, [.. indices]);
+                }
+
                 parts[i] = k.Numerator.ToString();
             }
             return Member(parts);
@@ -451,7 +526,11 @@ public sealed class SymbolScope : IDisposable
 
         private VariableExpression Member(string[] parts)
         {
-            if (parts.Length == 0) throw new ArgumentException("At least one index is required.");
+            if (parts.Length == 0)
+            {
+                throw new ArgumentException("At least one index is required.");
+            }
+
             return _members.GetOrAdd(string.Join(',', parts), _ =>
             {
                 var member = _scope.Add(Symbol.FromParts(Name, parts, kind: _kind, domain: _scope.Resolve(_domain, _kind, Name)));

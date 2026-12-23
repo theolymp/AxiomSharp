@@ -91,8 +91,15 @@ public class EllipticTests
         {
             double x = 0.5 * i / 1000, m = Mag(f, x);
             Assert.True(m <= 1 + 1e-7);
-            if (stop ? x <= fp1 || x >= fp2 : x >= fp1 && x <= fp2) Assert.True(m >= level - 1e-7, $"passband {m} at {x}");
-            if (stop ? x >= fs1 && x <= fs2 : x <= fs1 || x >= fs2) Assert.True(m <= 0.01 + 1e-7, $"stopband {m} at {x}");
+            if (stop ? x <= fp1 || x >= fp2 : x >= fp1 && x <= fp2)
+            {
+                Assert.True(m >= level - 1e-7, $"passband {m} at {x}");
+            }
+
+            if (stop ? x >= fs1 && x <= fs2 : x <= fs1 || x >= fs2)
+            {
+                Assert.True(m <= 0.01 + 1e-7, $"stopband {m} at {x}");
+            }
         }
     }
 

@@ -1,6 +1,6 @@
 using AxiomSharp.Calculus;
-using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.Control;
 

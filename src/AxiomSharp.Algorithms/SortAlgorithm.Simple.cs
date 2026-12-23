@@ -11,7 +11,11 @@ public abstract partial class SortAlgorithm
     // exchanges x[i] and x[j], i < j, if they are in the wrong order
     private static bool Order<T, C>(Span<T> x, int i, int j, C c) where C : struct, IOrder<T>
     {
-        if (!c.Less(x[j], x[i])) return false;
+        if (!c.Less(x[j], x[i]))
+        {
+            return false;
+        }
+
         Swap(x, i, j);
         return true;
     }
@@ -22,7 +26,11 @@ public abstract partial class SortAlgorithm
         {
             T v = x[i];
             int j = i;
-            for (; j > 0 && c.Less(v, x[j - 1]); j--) x[j] = x[j - 1];
+            for (; j > 0 && c.Less(v, x[j - 1]); j--)
+            {
+                x[j] = x[j - 1];
+            }
+
             x[j] = v;
         }
     }
@@ -45,7 +53,14 @@ public abstract partial class SortAlgorithm
         while (lo < hi)
         {
             int m = (lo + hi) >>> 1;
-            if (c.Less(v, x[m])) hi = m; else lo = m + 1;
+            if (c.Less(v, x[m]))
+            {
+                hi = m;
+            }
+            else
+            {
+                lo = m + 1;
+            }
         }
         return lo;
     }
@@ -57,7 +72,14 @@ public abstract partial class SortAlgorithm
         while (lo < hi)
         {
             int m = (lo + hi) >>> 1;
-            if (c.Less(x[m], v)) lo = m + 1; else hi = m;
+            if (c.Less(x[m], v))
+            {
+                lo = m + 1;
+            }
+            else
+            {
+                hi = m;
+            }
         }
         return lo;
     }
@@ -69,7 +91,14 @@ public abstract partial class SortAlgorithm
             for (int end = x.Length - 1; end > 0;)
             {
                 int last = 0;       // everything behind the last exchange is in place
-                for (int i = 0; i < end; i++) if (Order(x, i, i + 1, c)) last = i;
+                for (int i = 0; i < end; i++)
+                {
+                    if (Order(x, i, i + 1, c))
+                    {
+                        last = i;
+                    }
+                }
+
                 end = last;
             }
         }
@@ -83,10 +112,24 @@ public abstract partial class SortAlgorithm
             while (lo < hi)
             {
                 int last = lo;
-                for (int i = lo; i < hi; i++) if (Order(x, i, i + 1, c)) last = i;
+                for (int i = lo; i < hi; i++)
+                {
+                    if (Order(x, i, i + 1, c))
+                    {
+                        last = i;
+                    }
+                }
+
                 hi = last;
                 last = hi;
-                for (int i = hi; i > lo; i--) if (Order(x, i - 1, i, c)) last = i;
+                for (int i = hi; i > lo; i--)
+                {
+                    if (Order(x, i - 1, i, c))
+                    {
+                        last = i;
+                    }
+                }
+
                 lo = last;
             }
         }
@@ -100,7 +143,12 @@ public abstract partial class SortAlgorithm
             {
                 changed = false;
                 for (int start = 0; start < 2; start++)
-                    for (int i = start; i + 1 < x.Length; i += 2) changed |= Order(x, i, i + 1, c);
+                {
+                    for (int i = start; i + 1 < x.Length; i += 2)
+                    {
+                        changed |= Order(x, i, i + 1, c);
+                    }
+                }
             }
         }
     }
@@ -114,7 +162,10 @@ public abstract partial class SortAlgorithm
             {
                 gap = Math.Max(1, (int)(gap * 10L / 13));
                 changed = false;
-                for (int i = 0; i + gap < x.Length; i++) changed |= Order(x, i, i + gap, c);
+                for (int i = 0; i + gap < x.Length; i++)
+                {
+                    changed |= Order(x, i, i + gap, c);
+                }
             }
         }
     }
@@ -125,8 +176,14 @@ public abstract partial class SortAlgorithm
         {
             for (int i = 1, next = 2; i < x.Length;)
             {
-                if (i > 0 && Order(x, i - 1, i, c)) i--;
-                else i = next++;
+                if (i > 0 && Order(x, i - 1, i, c))
+                {
+                    i--;
+                }
+                else
+                {
+                    i = next++;
+                }
             }
         }
     }
@@ -149,7 +206,11 @@ public abstract partial class SortAlgorithm
         private protected override void Run<T, C>(Span<T> x, C c)
         {
             List<int> gaps = [1, 4, 10, 23, 57, 132, 301, 701];
-            while (gaps[^1] < x.Length / 3) gaps.Add((int)(gaps[^1] * 2.25));
+            while (gaps[^1] < x.Length / 3)
+            {
+                gaps.Add((int)(gaps[^1] * 2.25));
+            }
+
             for (int k = gaps.Count - 1; k >= 0; k--)
             {
                 int gap = gaps[k];
@@ -157,7 +218,11 @@ public abstract partial class SortAlgorithm
                 {
                     T v = x[i];
                     int j = i;
-                    for (; j >= gap && c.Less(v, x[j - gap]); j -= gap) x[j] = x[j - gap];
+                    for (; j >= gap && c.Less(v, x[j - gap]); j -= gap)
+                    {
+                        x[j] = x[j - gap];
+                    }
+
                     x[j] = v;
                 }
             }
@@ -174,14 +239,28 @@ public abstract partial class SortAlgorithm
             int size = 0, count = 0;            // used part of the shelf, books on it
             foreach (T v in x)
             {
-                if (count == size / 3) Spread();
+                if (count == size / 3)
+                {
+                    Spread();
+                }
                 // the first place after all elements that are not greater
                 int lo = 0, hi = size;
                 while (lo < hi)
                 {
                     int m = (lo + hi) >>> 1, k = m;
-                    while (k < hi && !used[k]) k++;
-                    if (k == hi || c.Less(v, shelf[k])) hi = m; else lo = k + 1;
+                    while (k < hi && !used[k])
+                    {
+                        k++;
+                    }
+
+                    if (k == hi || c.Less(v, shelf[k]))
+                    {
+                        hi = m;
+                    }
+                    else
+                    {
+                        lo = k + 1;
+                    }
                 }
                 // the nearest gap
                 int right = lo, left = lo - 1;
@@ -206,7 +285,13 @@ public abstract partial class SortAlgorithm
                 }
                 count++;
             }
-            for (int i = 0, k = 0; i < size; i++) if (used[i]) x[k++] = shelf[i];
+            for (int i = 0, k = 0; i < size; i++)
+            {
+                if (used[i])
+                {
+                    x[k++] = shelf[i];
+                }
+            }
 
             // one book and two gaps each, room for twice as many books
             void Spread()
@@ -214,7 +299,11 @@ public abstract partial class SortAlgorithm
                 int target = Math.Min(shelf.Length, Math.Max(3, 6 * count));
                 for (int i = size - 1, k = 0; i >= 0; i--)
                 {
-                    if (!used[i]) continue;
+                    if (!used[i])
+                    {
+                        continue;
+                    }
+
                     T book = shelf[i];
                     used[i] = false;
                     k++;
@@ -241,8 +330,18 @@ public abstract partial class SortAlgorithm
             for (int i = 0; i < x.Length - 1; i++)
             {
                 int min = i;
-                for (int j = i + 1; j < x.Length; j++) if (c.Less(x[j], x[min])) min = j;
-                if (min != i) Swap(x, i, min);
+                for (int j = i + 1; j < x.Length; j++)
+                {
+                    if (c.Less(x[j], x[min]))
+                    {
+                        min = j;
+                    }
+                }
+
+                if (min != i)
+                {
+                    Swap(x, i, min);
+                }
             }
         }
     }
@@ -255,7 +354,11 @@ public abstract partial class SortAlgorithm
             {
                 T v = x[start];
                 int p = Place(x, start, v);
-                if (p == start) continue;
+                if (p == start)
+                {
+                    continue;
+                }
+
                 (x[p], v) = (v, x[p]);
                 while (p != start)
                 {
@@ -267,9 +370,19 @@ public abstract partial class SortAlgorithm
             int Place(Span<T> y, int start, T v)
             {
                 int p = start;
-                for (int i = start + 1; i < y.Length; i++) if (c.Less(y[i], v)) p++;
+                for (int i = start + 1; i < y.Length; i++)
+                {
+                    if (c.Less(y[i], v))
+                    {
+                        p++;
+                    }
+                }
                 // behind equal elements; at the start the cycle is closed
-                while (p != start && !c.Less(y[p], v) && !c.Less(v, y[p])) p++;
+                while (p != start && !c.Less(y[p], v) && !c.Less(v, y[p]))
+                {
+                    p++;
+                }
+
                 return p;
             }
         }
@@ -282,8 +395,19 @@ public abstract partial class SortAlgorithm
             for (int size = x.Length; size > 1; size--)
             {
                 int max = 0;
-                for (int i = 1; i < size; i++) if (!c.Less(x[i], x[max])) max = i;
-                if (max == size - 1) continue;
+                for (int i = 1; i < size; i++)
+                {
+                    if (!c.Less(x[i], x[max]))
+                    {
+                        max = i;
+                    }
+                }
+
+                if (max == size - 1)
+                {
+                    continue;
+                }
+
                 x[..(max + 1)].Reverse();
                 x[..size].Reverse();
             }
@@ -295,7 +419,11 @@ public abstract partial class SortAlgorithm
         private protected override void Run<T, C>(Span<T> x, C c)
         {
             Order(x, 0, x.Length - 1, c);
-            if (x.Length < 3) return;
+            if (x.Length < 3)
+            {
+                return;
+            }
+
             int third = x.Length / 3;
             Run(x[..^third], c);
             Run(x[third..], c);
@@ -307,14 +435,28 @@ public abstract partial class SortAlgorithm
     {
         private protected override void Run<T, C>(Span<T> x, C c)
         {
-            if (x.Length > 10) throw new ArgumentException("Bogosort takes n! attempts on average: at most 10 elements.", nameof(x));
-            while (!Sorted(x, c)) Random.Shared.Shuffle(x);
+            if (x.Length > 10)
+            {
+                throw new ArgumentException("Bogosort takes n! attempts on average: at most 10 elements.", nameof(x));
+            }
+
+            while (!Sorted(x, c))
+            {
+                Random.Shared.Shuffle(x);
+            }
         }
     }
 
     private static bool Sorted<T, C>(Span<T> x, C c) where C : struct, IOrder<T>
     {
-        for (int i = 1; i < x.Length; i++) if (c.Less(x[i], x[i - 1])) return false;
+        for (int i = 1; i < x.Length; i++)
+        {
+            if (c.Less(x[i], x[i - 1]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -324,7 +466,11 @@ public abstract partial class SortAlgorithm
 
         private static void Sort<T, C>(Span<T> x, bool up, C c) where C : struct, IOrder<T>
         {
-            if (x.Length < 2) return;
+            if (x.Length < 2)
+            {
+                return;
+            }
+
             int half = x.Length / 2;
             Sort(x[..half], !up, c);
             Sort(x[half..], up, c);
@@ -334,10 +480,20 @@ public abstract partial class SortAlgorithm
         // the larger half is a power of two, so every length works
         private static void BitonicMerge<T, C>(Span<T> x, bool up, C c) where C : struct, IOrder<T>
         {
-            if (x.Length < 2) return;
+            if (x.Length < 2)
+            {
+                return;
+            }
+
             int step = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)x.Length) / 2;
             for (int i = 0; i + step < x.Length; i++)
-                if (up ? c.Less(x[i + step], x[i]) : c.Less(x[i], x[i + step])) Swap(x, i, i + step);
+            {
+                if (up ? c.Less(x[i + step], x[i]) : c.Less(x[i], x[i + step]))
+                {
+                    Swap(x, i, i + step);
+                }
+            }
+
             BitonicMerge(x[..step], up, c);
             BitonicMerge(x[step..], up, c);
         }
@@ -353,8 +509,18 @@ public abstract partial class SortAlgorithm
                 int q = top, r = 0;
                 for (int d = p; ; d = q - p, q /= 2, r = p)
                 {
-                    for (int i = 0; i + d < n; i++) if ((i & p) == r) Order(x, i, i + d, c);
-                    if (q == p) break;
+                    for (int i = 0; i + d < n; i++)
+                    {
+                        if ((i & p) == r)
+                        {
+                            Order(x, i, i + d, c);
+                        }
+                    }
+
+                    if (q == p)
+                    {
+                        break;
+                    }
                 }
             }
         }

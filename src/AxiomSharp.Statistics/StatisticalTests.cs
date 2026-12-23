@@ -142,7 +142,9 @@ public static class StatisticalTests
         var n = data.Count;
 
         if (n < 2)
+        {
             throw new ArgumentException("Need at least 2 observations for t-test");
+        }
 
         using var _ = Steps.Section("One-sample t-test");
         Steps.AddFormula("Hypotheses", $@"H_0:\ \mu = {StatSteps.Num(hypothesizedMean)} \qquad H_1:\ \mu {AlternativeSymbol(alternative)} {StatSteps.Num(hypothesizedMean)}");
@@ -185,7 +187,9 @@ public static class StatisticalTests
         var data2 = sample2.ToList();
 
         if (data1.Count < 2 || data2.Count < 2)
+        {
             throw new ArgumentException("Each sample needs at least 2 observations");
+        }
 
         var testName = equalVariances ? "Two-Sample t-Test" : "Welch's t-Test";
         using var _ = Steps.Section(testName);
@@ -253,7 +257,9 @@ public static class StatisticalTests
         var data2 = sample2.ToList();
 
         if (data1.Count != data2.Count)
+        {
             throw new ArgumentException("Paired samples must have same size");
+        }
 
         // Compute differences
         var differences = data1.Zip(data2, (x, y) => x - y).ToList();
@@ -280,9 +286,14 @@ public static class StatisticalTests
         alpha = DefaultAlpha(alpha);
         var data = sample.ToList();
         if (data.Count < 1)
+        {
             throw new ArgumentException("Need at least 1 observation for z-test");
+        }
+
         if (knownStandardDeviation <= Rational.Zero)
+        {
             throw new ArgumentException("The standard deviation must be positive");
+        }
 
         using var _ = Steps.Section("One-sample z-test");
         Steps.AddFormula("Hypotheses", $@"H_0:\ \mu = {StatSteps.Num(hypothesizedMean)} \qquad H_1:\ \mu {AlternativeSymbol(alternative)} {StatSteps.Num(hypothesizedMean)}");
@@ -313,9 +324,14 @@ public static class StatisticalTests
     {
         alpha = DefaultAlpha(alpha);
         if (trials <= 0 || successes < 0 || successes > trials)
+        {
             throw new ArgumentException("Need 0 <= successes <= trials and trials > 0");
+        }
+
         if (hypothesizedProportion <= Rational.Zero || hypothesizedProportion >= Rational.One)
+        {
             throw new ArgumentException("The hypothesised proportion must lie strictly between 0 and 1");
+        }
 
         using var _ = Steps.Section("One-sample proportion test");
         Steps.AddFormula("Hypotheses", $@"H_0:\ p = {StatSteps.Num(hypothesizedProportion)} \qquad H_1:\ p {AlternativeSymbol(alternative)} {StatSteps.Num(hypothesizedProportion)}");
@@ -345,7 +361,9 @@ public static class StatisticalTests
     {
         alpha = DefaultAlpha(alpha);
         if (trials1 <= 0 || trials2 <= 0 || successes1 < 0 || successes2 < 0 || successes1 > trials1 || successes2 > trials2)
+        {
             throw new ArgumentException("Need 0 <= successes <= trials and trials > 0 in both samples");
+        }
 
         using var _ = Steps.Section("Two-sample proportion test");
         Steps.AddFormula("Hypotheses", $@"H_0:\ p_1 = p_2 \qquad H_1:\ p_1 {AlternativeSymbol(alternative)} p_2");
@@ -355,7 +373,10 @@ public static class StatisticalTests
         var pooled = new Rational(successes1 + successes2, trials1 + trials2);
         var squaredError = pooled * (Rational.One - pooled) * (Rational.One / new Rational(trials1) + Rational.One / new Rational(trials2));
         if (squaredError.IsZero)
+        {
             throw new ArgumentException("The pooled proportion is 0 or 1: the test statistic is undefined");
+        }
+
         var se = RationalMath.Sqrt(squaredError, ProbabilityDistribution.DigitsOf(context));
         var z = (p1 - p2) / se;
         Steps.AddFormula("Pooled proportion", $@"\hat p = \frac{{x_1+x_2}}{{n_1+n_2}} = {StatSteps.Num(pooled)}");
@@ -383,7 +404,9 @@ public static class StatisticalTests
         var data1 = sample1.ToList();
         var data2 = sample2.ToList();
         if (data1.Count < 2 || data2.Count < 2)
+        {
             throw new ArgumentException("Each sample needs at least 2 observations");
+        }
 
         using var _ = Steps.Section("F-test for two variances");
         Steps.AddFormula("Hypotheses", @"H_0:\ \sigma_1^2 = \sigma_2^2 \qquad H_1:\ \sigma_1^2 \ne \sigma_2^2");
@@ -391,7 +414,10 @@ public static class StatisticalTests
         var var1 = DescriptiveStatistics.VarianceCore(data1, true).Variance;
         var var2 = DescriptiveStatistics.VarianceCore(data2, true).Variance;
         if (var2.IsZero)
+        {
             throw new ArgumentException("The second sample has variance zero");
+        }
+
         var f = var1 / var2;
         Steps.AddFormula("Test statistic", $@"F = \frac{{s_1^2}}{{s_2^2}} = \frac{{{StatSteps.Num(var1)}}}{{{StatSteps.Num(var2)}}} = {StatSteps.Num(f)}", "variance ratio");
 
@@ -429,13 +455,17 @@ public static class StatisticalTests
         alpha = DefaultAlpha(alpha);
 
         if (groups.Count < 2)
+        {
             throw new ArgumentException("Need at least 2 groups for ANOVA");
+        }
 
         var groupLists = groups.Select(g => g.ToList()).ToList();
 
         // Check minimum group sizes
         if (groupLists.Any(g => g.Count < 2))
+        {
             throw new ArgumentException("Each group needs at least 2 observations");
+        }
 
         using var _ = Steps.Section("One-way ANOVA");
         Steps.AddFormula("Hypotheses", @"H_0:\ \mu_1 = \dots = \mu_k \qquad H_1:\ \text{at least one mean differs}");
@@ -469,7 +499,9 @@ public static class StatisticalTests
         var msb = ssb / new Rational(dfBetween);
         var msw = ssw / new Rational(dfWithin);
         if (msw.IsZero)
+        {
             throw new ArgumentException("All groups are constant: the F statistic is undefined");
+        }
 
         // F-statistic
         var fStatistic = msb / msw;
@@ -501,7 +533,9 @@ public static class StatisticalTests
         var cols = contingencyTable.GetLength(1);
 
         if (rows < 2 || cols < 2)
+        {
             throw new ArgumentException("Need at least 2x2 contingency table");
+        }
 
         using var _ = Steps.Section("Chi-squared test of independence");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{the two variables are independent} \qquad H_1:\ \text{they are dependent}");
@@ -523,7 +557,9 @@ public static class StatisticalTests
             }
         }
         if (grandTotal.IsZero)
+        {
             throw new ArgumentException("Contingency table cannot be empty");
+        }
 
         // Calculate expected frequencies and chi-squared statistic
         var chiSquared = Rational.Zero;
@@ -571,7 +607,9 @@ public static class StatisticalTests
         var n = data.Count;
 
         if (n < 5)
+        {
             throw new ArgumentException("Need at least 5 observations for KS test");
+        }
 
         using var _ = Steps.Section("Kolmogorov-Smirnov test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{the sample comes from the given distribution} \qquad H_1:\ \text{it does not}");
@@ -586,8 +624,15 @@ public static class StatisticalTests
             var theoreticalCdf = distribution.CumulativeProbability(data[i], context);
             var diff1 = Rational.Abs(new Rational(i + 1) / nn - theoreticalCdf);
             var diff2 = Rational.Abs(new Rational(i) / nn - theoreticalCdf);
-            if (diff1 > dMax) dMax = diff1;
-            if (diff2 > dMax) dMax = diff2;
+            if (diff1 > dMax)
+            {
+                dMax = diff1;
+            }
+
+            if (diff2 > dMax)
+            {
+                dMax = diff2;
+            }
         }
         Steps.AddFormula("Test statistic", $@"D_n = \sup_x |F_n(x) - F(x)| = {StatSteps.Num(dMax)}", "Kolmogorov-Smirnov statistic", approximate: !dMax.IsInteger && dMax.Denominator > 10_000);
 
@@ -614,14 +659,21 @@ public static class StatisticalTests
     internal static Rational KolmogorovPValue(Rational d, int n, int digits)
     {
         var lambdaSquared = new Rational(n) * d * d;
-        if (lambdaSquared < new Rational(1, 100)) return Rational.One;   // lambda < 0.1: p = 1 up to 1e-40
+        if (lambdaSquared < new Rational(1, 100))
+        {
+            return Rational.One;   // lambda < 0.1: p = 1 up to 1e-40
+        }
+
         var eps = new Rational(System.Numerics.BigInteger.One, System.Numerics.BigInteger.Pow(10, digits + 2));
         var sum = Rational.Zero;
         for (int k = 1; k < 10_000; k++)
         {
             var term = RationalMath.Exp(-new Rational(2 * k * k) * lambdaSquared, digits + 4);
             sum += (k % 2 == 1) ? term : -term;
-            if (term < eps) break;
+            if (term < eps)
+            {
+                break;
+            }
         }
         var p = new Rational(2) * sum;
         return RationalMath.Round(StatSteps.Min(Rational.One, p), digits);
@@ -651,7 +703,9 @@ public static class StatisticalTests
         var n2 = data2.Count;
 
         if (n1 < 3 || n2 < 3)
+        {
             throw new ArgumentException("Each sample needs at least 3 observations");
+        }
 
         using var _ = Steps.Section("Mann-Whitney U test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{both samples come from the same distribution} \qquad H_1:\ \text{they differ in location}");
@@ -667,7 +721,14 @@ public static class StatisticalTests
         var r2 = Rational.Zero;
         for (int i = 0; i < combined.Count; i++)
         {
-            if (combined[i].Group == 1) r1 += ranks[i]; else r2 += ranks[i];
+            if (combined[i].Group == 1)
+            {
+                r1 += ranks[i];
+            }
+            else
+            {
+                r2 += ranks[i];
+            }
         }
 
         // U statistics
@@ -779,10 +840,20 @@ public static class StatisticalTests
         var a = DescriptiveStatistics.ComputeRanks(x);
         var b = DescriptiveStatistics.ComputeRanks(y);
         int n = a.Count;
-        if (n != b.Count) throw new ArgumentException("X and Y must have the same number of observations");
-        if (n < 3) throw new ArgumentException("A correlation test needs at least 3 pairs");
+        if (n != b.Count)
+        {
+            throw new ArgumentException("X and Y must have the same number of observations");
+        }
+
+        if (n < 3)
+        {
+            throw new ArgumentException("A correlation test needs at least 3 pairs");
+        }
+
         if (n > SpearmanExactMaxN)
+        {
             throw new ArgumentException($"The exact distribution is enumerated for n <= {SpearmanExactMaxN}; use SpearmanCorrelationTest");
+        }
 
         using var _ = Steps.Section("Exact Spearman rank correlation test");
         Steps.AddFormula("Hypotheses", $@"H_0:\ \text{{X, Y independent}} \qquad H_1:\ \rho_S {AlternativeSymbol(alternative)} 0");
@@ -792,17 +863,27 @@ public static class StatisticalTests
         var ai = a.Select(r => (long)(r * 2).Numerator).ToArray();
         var bi = b.Select(r => (long)(r * 2).Numerator).ToArray();
         long tObs = 0;
-        for (int i = 0; i < n; i++) tObs += ai[i] * bi[i];
+        for (int i = 0; i < n; i++)
+        {
+            tObs += ai[i] * bi[i];
+        }
 
         var distribution = SpearmanPermutationDistribution(ai, bi);   // 4T -> number of permutations
         long total = 1;
-        for (int k = 2; k <= n; k++) total *= k;
+        for (int k = 2; k <= n; k++)
+        {
+            total *= k;
+        }
 
         var mean = DescriptiveStatistics.MeanCore(a);
         var meanB = DescriptiveStatistics.MeanCore(b);
         Rational saa = Rational.Zero, sbb = Rational.Zero;
         for (int i = 0; i < n; i++) { saa += (a[i] - mean) * (a[i] - mean); sbb += (b[i] - meanB) * (b[i] - meanB); }
-        if (saa.IsZero || sbb.IsZero) throw new ArgumentException("One variable is constant: the correlation is undefined");
+        if (saa.IsZero || sbb.IsZero)
+        {
+            throw new ArgumentException("One variable is constant: the correlation is undefined");
+        }
+
         var expected4 = new Rational(n) * mean * meanB * 4;               // E[4T]
 
         Rational Rho(long t4)
@@ -825,7 +906,10 @@ public static class StatisticalTests
                     Alternative.Less => value <= t4,
                     _ => Rational.Abs(new Rational(value) - expected4) >= dev,
                 };
-                if (extreme) count += ways;
+                if (extreme)
+                {
+                    count += ways;
+                }
             }
             return new Rational(count, total);
         }
@@ -847,7 +931,11 @@ public static class StatisticalTests
         };
         foreach (var v in order)
         {
-            if (PValue(v) >= alpha) break;
+            if (PValue(v) >= alpha)
+            {
+                break;
+            }
+
             critical = alternative == Alternative.TwoSided ? Rational.Abs(Rho(v)) : Rho(v);
         }
 
@@ -893,8 +981,15 @@ public static class StatisticalTests
         var a = DescriptiveStatistics.ComputeRanks(x);
         var b = DescriptiveStatistics.ComputeRanks(y);
         int n = a.Count;
-        if (n != b.Count) throw new ArgumentException("X and Y must have the same number of observations");
-        if (n < 4) throw new ArgumentException("The Edgeworth expansion needs at least 4 pairs");
+        if (n != b.Count)
+        {
+            throw new ArgumentException("X and Y must have the same number of observations");
+        }
+
+        if (n < 4)
+        {
+            throw new ArgumentException("The Edgeworth expansion needs at least 4 pairs");
+        }
 
         using var _ = Steps.Section("Spearman rank correlation test (Edgeworth expansion)");
         Steps.AddFormula("Hypotheses", $@"H_0:\ \text{{X, Y independent}} \qquad H_1:\ \rho_S {AlternativeSymbol(alternative)} 0");
@@ -917,7 +1012,10 @@ public static class StatisticalTests
             d2 += dd; d3 += dd * d; d4 += dd * dd;
             sObs += c * d;
         }
-        if (c2.IsZero || d2.IsZero) throw new ArgumentException("One variable is constant: the correlation is undefined");
+        if (c2.IsZero || d2.IsZero)
+        {
+            throw new ArgumentException("One variable is constant: the correlation is undefined");
+        }
 
         var nr = new Rational(n);
         var m2 = c2 * d2 / (nr - 1);
@@ -943,7 +1041,11 @@ public static class StatisticalTests
             var he5 = z * (z2 * z2 - 10 * z2 + 15);
             var correction = gamma1 / 6 * he2 + gamma2 / 24 * he3 + gamma1 * gamma1 / 72 * he5;
             var f = normal.CumulativeProbability(z, ctx) - normal.ProbabilityDensity(z, ctx) * correction;
-            if (f.IsNegative) return Rational.Zero;
+            if (f.IsNegative)
+            {
+                return Rational.Zero;
+            }
+
             return f > Rational.One ? Rational.One : f;
         }
         Rational Upper(Rational sv) => 1 - Cdf((sv - step / 2) / sigma);
@@ -978,7 +1080,14 @@ public static class StatisticalTests
             for (int iteration = 0; iteration < 200 && high - low > resolution; iteration++)
             {
                 var mid = RationalMath.Round((low + high) / 2, work);
-                if (PValue(sign * mid) < alpha) high = mid; else low = mid;
+                if (PValue(sign * mid) < alpha)
+                {
+                    high = mid;
+                }
+                else
+                {
+                    low = mid;
+                }
             }
             critical = RationalMath.Round(sign * high / scale, digits);
         }
@@ -995,7 +1104,11 @@ public static class StatisticalTests
     {
         var twice = ranks.Select(r => (r * 2).Numerator).ToArray();
         System.Numerics.BigInteger g = 0;
-        foreach (var v in twice) g = System.Numerics.BigInteger.GreatestCommonDivisor(g, v - twice[0]);
+        foreach (var v in twice)
+        {
+            g = System.Numerics.BigInteger.GreatestCommonDivisor(g, v - twice[0]);
+        }
+
         return g.IsZero ? Rational.One : new Rational(g, 2);
     }
 
@@ -1036,34 +1149,57 @@ public static class StatisticalTests
         counts[0] = [1];
         // layer by layer (masks with k bits in Gosper order), so only two layers are alive at a time
         for (int k = 0; k < n; k++)
+        {
             for (int mask = (1 << k) - 1; mask < full; mask = NextSameBitCount(mask))
             {
                 var source = counts[mask];
-                if (source is null) continue;
+                if (source is null)
+                {
+                    continue;
+                }
+
                 long ak = alpha[k];
                 for (int j = 0; j < n; j++)
                 {
-                    if ((mask & (1 << j)) != 0) continue;
+                    if ((mask & (1 << j)) != 0)
+                    {
+                        continue;
+                    }
+
                     int target = mask | (1 << j);
                     var destination = counts[target] ??= new long[hi[target] - lo[target] + 1];
                     int shift = (int)(lo[mask] + ak * beta[j] - lo[target]);
                     var span = destination.AsSpan(shift, source.Length);
-                    for (int i = 0; i < source.Length; i++) span[i] += source[i];
+                    for (int i = 0; i < source.Length; i++)
+                    {
+                        span[i] += source[i];
+                    }
                 }
                 counts[mask] = null!;   // every successor is done: free the layer as it is consumed
             }
+        }
 
         var result = new Dictionary<long, long>();
         var last = counts[full];
         for (int i = 0; i < last.Length; i++)
-            if (last[i] != 0) result[constant + scale * (lo[full] + i)] = last[i];
+        {
+            if (last[i] != 0)
+            {
+                result[constant + scale * (lo[full] + i)] = last[i];
+            }
+        }
+
         return result;
     }
 
     // next larger integer with the same number of one bits (Gosper's hack); int.MaxValue after the last one
     private static int NextSameBitCount(int v)
     {
-        if (v == 0) return int.MaxValue;
+        if (v == 0)
+        {
+            return int.MaxValue;
+        }
+
         int c = v & -v, r = v + c;
         return (((r ^ v) >> 2) / c) | r;
     }
@@ -1071,8 +1207,16 @@ public static class StatisticalTests
     private static (long[] Reduced, long Min, long Gcd) ReduceScores(long[] v)
     {
         long min = v.Min(), g = 0;
-        foreach (var x in v) g = (long)System.Numerics.BigInteger.GreatestCommonDivisor(g, x - min);
-        if (g == 0) g = 1;
+        foreach (var x in v)
+        {
+            g = (long)System.Numerics.BigInteger.GreatestCommonDivisor(g, x - min);
+        }
+
+        if (g == 0)
+        {
+            g = 1;
+        }
+
         return (v.Select(x => (x - min) / g).ToArray(), min, g);
     }
 
@@ -1080,10 +1224,15 @@ public static class StatisticalTests
         Rational alpha, EvaluationContext? context, Alternative alternative)
     {
         if (x.Count != y.Count)
+        {
             throw new ArgumentException("X and Y must have the same number of observations");
+        }
+
         int n = x.Count;
         if (n < 3)
+        {
             throw new ArgumentException("A correlation test needs at least 3 pairs");
+        }
 
         Steps.AddFormula("Hypotheses", $@"H_0:\ \rho = 0 \qquad H_1:\ \rho {AlternativeSymbol(alternative)} 0");
         var xm = DescriptiveStatistics.MeanCore(x);
@@ -1098,10 +1247,15 @@ public static class StatisticalTests
             syy += dy * dy;
         }
         if (sxx.IsZero || syy.IsZero)
+        {
             throw new ArgumentException("One variable is constant: the correlation is undefined");
+        }
+
         var rest = sxx * syy - sxy * sxy;
         if (rest.IsZero)
+        {
             throw new ArgumentException("Perfect correlation (|r| = 1): the t statistic is infinite");
+        }
 
         int digits = ProbabilityDistribution.DigitsOf(context);
         var r2 = sxy * sxy / (sxx * syy);

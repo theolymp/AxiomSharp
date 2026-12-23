@@ -32,7 +32,10 @@ public class InterpolationExtraTests
 
         Assert.Equal(new Rational(1, 4), b.Evaluate(new Rational(1, 2)));
         foreach (var x in new[] { new Rational(-3, 7), new Rational(5, 3), new Rational(10) })
+        {
             Assert.Equal(EvalAt(lagrange, x), b.Evaluate(x));
+        }
+
         Assert.Equal(new Rational(4), b.Evaluate(2));
     }
 
@@ -165,7 +168,9 @@ public class InterpolationExtraTests
 
         Assert.Equal("Clamped", spline.BoundaryCondition);
         foreach (var t in new[] { new Rational(1, 2), new Rational(2), new Rational(7, 2) })
+        {
             Assert.Equal(t * t * t - t, Interpolation.CubicSpline.Evaluate(spline, t));
+        }
     }
 
     [Fact]

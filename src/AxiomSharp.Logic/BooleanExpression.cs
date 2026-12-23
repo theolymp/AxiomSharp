@@ -136,7 +136,7 @@ public abstract record BooleanExpression
     /// </summary>
     public static implicit operator BooleanExpression(string text) => BooleanParser.Parse(text);
 
-    /// <summary>Karnaugh map of this formula (1 to 6 variables), see <see cref="KarnaughMap"/>.</summary>
+    /// <summary>Karnaugh map of this formula (1 to 8 variables), see <see cref="KarnaughMap"/>.</summary>
     public KarnaughMap ToKarnaughMap() => KarnaughMap.From(this);
 
     // Extended operations (Informatik)

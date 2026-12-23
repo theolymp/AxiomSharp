@@ -26,16 +26,29 @@ public sealed partial class StateSpace
     /// <exception cref="NotSupportedException">The model has no states, or $A$ is not diagonalisable over $\mathbb{Q}$.</exception>
     public SymbolicZeroOrderHold ZeroOrderHoldSymbolic(Rational sampleTime)
     {
-        if (!(sampleTime > Rational.Zero)) throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
         int n = States, m = Inputs;
-        if (n == 0) throw new NotSupportedException("The model has no states.");
+        if (n == 0)
+        {
+            throw new NotSupportedException("The model has no states.");
+        }
+
         RMat.CheckSize(n, nameof(sampleTime));
         var a = RMat.From(A); var b = RMat.From(B);
         using var section = Steps.Section("Exact zero-order hold through the eigen-decomposition");
 
         var candidates = new List<Rational>();
         foreach (var root in PolynomialRoots.Roots(CharacteristicPolynomial.Coefficients))
-            if (root.IsExact && root.Imaginary.IsZero && CharacteristicPolynomial.Evaluate(root.Real).IsZero) candidates.Add(root.Real);
+        {
+            if (root.IsExact && root.Imaginary.IsZero && CharacteristicPolynomial.Evaluate(root.Real).IsZero)
+            {
+                candidates.Add(root.Real);
+            }
+        }
 
         var values = new List<Rational>();
         var vectors = new List<Rational[]>();
@@ -48,12 +61,21 @@ public sealed partial class StateSpace
             }
         }
         if (vectors.Count != n)
+        {
             throw new NotSupportedException("A is not diagonalisable over the rationals (an eigenvalue is irrational or complex, or an eigenspace is too small).");
+        }
+
         Steps.Add($"{n} independent rational eigenvectors: A = V diag(lambda) V^-1");
 
         var vm = new Rational[n, n];
         for (int j = 0; j < n; j++)
-            for (int i = 0; i < n; i++) vm[i, j] = vectors[j][i];
+        {
+            for (int i = 0; i < n; i++)
+            {
+                vm[i, j] = vectors[j][i];
+            }
+        }
+
         var vinv = RMat.Inverse(vm) ?? throw new InvalidOperationException("The eigenvectors are dependent.");
         var vinvB = RMat.Mul(vinv, b);
 
@@ -69,20 +91,34 @@ public sealed partial class StateSpace
 
         var ad = new Expression[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 Expression sum = Expression.Constant(Rational.Zero);
-                for (int k = 0; k < n; k++) sum += Expression.Constant(vm[i, k]) * expo[k] * Expression.Constant(vinv[k, j]);
+                for (int k = 0; k < n; k++)
+                {
+                    sum += Expression.Constant(vm[i, k]) * expo[k] * Expression.Constant(vinv[k, j]);
+                }
+
                 ad[i, j] = sum;
             }
+        }
+
         var bd = new Expression[n, m];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < m; j++)
             {
                 Expression sum = Expression.Constant(Rational.Zero);
-                for (int k = 0; k < n; k++) sum += Expression.Constant(vm[i, k]) * phi[k] * Expression.Constant(vinvB[k, j]);
+                for (int k = 0; k < n; k++)
+                {
+                    sum += Expression.Constant(vm[i, k]) * phi[k] * Expression.Constant(vinvB[k, j]);
+                }
+
                 bd[i, j] = sum;
             }
+        }
+
         Steps.Add("Ad = V diag(e^(lambda Ts)) V^-1, Bd = V diag(phi) V^-1 B with phi = (e^(lambda Ts) - 1)/lambda");
         return new SymbolicZeroOrderHold(new Matrix(ad), new Matrix(bd), sampleTime);
     }
@@ -98,16 +134,38 @@ public sealed partial class StateSpace
         {
             int piv = -1;
             for (int i = r; i < rows; i++)
+            {
                 if (!a[i, c].IsZero) { piv = i; break; }
-            if (piv < 0) continue;
-            for (int j = 0; j < cols; j++) (a[r, j], a[piv, j]) = (a[piv, j], a[r, j]);
+            }
+
+            if (piv < 0)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < cols; j++)
+            {
+                (a[r, j], a[piv, j]) = (a[piv, j], a[r, j]);
+            }
+
             var pivot = a[r, c];
-            for (int j = 0; j < cols; j++) a[r, j] /= pivot;
+            for (int j = 0; j < cols; j++)
+            {
+                a[r, j] /= pivot;
+            }
+
             for (int i = 0; i < rows; i++)
             {
-                if (i == r || a[i, c].IsZero) continue;
+                if (i == r || a[i, c].IsZero)
+                {
+                    continue;
+                }
+
                 var f = a[i, c];
-                for (int j = 0; j < cols; j++) a[i, j] -= f * a[r, j];
+                for (int j = 0; j < cols; j++)
+                {
+                    a[i, j] -= f * a[r, j];
+                }
             }
             pivotCols.Add(c);
             r++;
@@ -115,10 +173,18 @@ public sealed partial class StateSpace
         var basis = new List<Rational[]>();
         for (int free = 0; free < cols; free++)
         {
-            if (pivotCols.Contains(free)) continue;
+            if (pivotCols.Contains(free))
+            {
+                continue;
+            }
+
             var v = new Rational[cols];
             v[free] = Rational.One;
-            for (int k = 0; k < pivotCols.Count; k++) v[pivotCols[k]] = -a[k, free];
+            for (int k = 0; k < pivotCols.Count; k++)
+            {
+                v[pivotCols[k]] = -a[k, free];
+            }
+
             basis.Add(v);
         }
         return basis;

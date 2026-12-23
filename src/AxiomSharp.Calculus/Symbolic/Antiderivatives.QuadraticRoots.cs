@@ -20,7 +20,11 @@ public static partial class Antiderivatives
         static IEnumerable<Expression> All(Expression e) => e.GetChildren().SelectMany(All).Prepend(e);
         static bool Half(Expression e) => e is ConstantExpression { Value.Denominator: var d } && d == 2;
         var radicand = All(f).OfType<PowerExpression>().FirstOrDefault(e => Half(e.Exponent) && e.Base.DependsOn(x))?.Base;
-        if (radicand is null || !RationalFunctions.TryParse(radicand, x, out var pn, out var pd) || pd.Degree != 0 || pn.Degree != 2) return null;
+        if (radicand is null || !RationalFunctions.TryParse(radicand, x, out var pn, out var pd) || pd.Degree != 0 || pn.Degree != 2)
+        {
+            return null;
+        }
+
         var P = pn.Scale(1 / pd[0]);
         int k = 0;
         Expression rest = Expression.Constant(Rational.One);
@@ -34,19 +38,37 @@ public static partial class Antiderivatives
                 case PowerExpression p when p.Base.Equals(radicand) && p.Exponent is ConstantExpression { Value: var c } && (c.Denominator == 2 || c.Denominator.IsOne):
                     k += sign * (int)(c * 2).Numerator; return true;
                 default:
-                    if (Contains(e)) return false;
+                    if (Contains(e))
+                    {
+                        return false;
+                    }
+
                     rest = sign > 0 ? rest * e : rest / e;
                     return true;
             }
         }
         bool Contains(Expression e) => All(e).Any(d => d.Equals(radicand));
-        if (!Walk(f, 1) || k % 2 == 0) return null;
-        if (!RationalFunctions.TryParse((rest * Expression.Pow(P.ToExpression(Expression.Variable(x)), (k + 1) >> 1)).Tidy(), x, out var gn, out var gd)) return null;
+        if (!Walk(f, 1) || k % 2 == 0)
+        {
+            return null;
+        }
+
+        if (!RationalFunctions.TryParse((rest * Expression.Pow(P.ToExpression(Expression.Variable(x)), (k + 1) >> 1)).Tidy(), x, out var gn, out var gd))
+        {
+            return null;
+        }
 
         Rational a = P[2], h = P[1] / (2 * a), q = (P[0] - P[1] * P[1] / (4 * a)) / a;      // P = a((x + h)² + q)
         int sign = a.IsPositive ? 1 : -1;
-        if (q.IsZero || (sign < 0 && !q.IsNegative)) return null;
-        if (sign < 0) q = -q;                                                                  // P = |a|(q - (x + h)²), q > 0
+        if (q.IsZero || (sign < 0 && !q.IsNegative))
+        {
+            return null;
+        }
+
+        if (sign < 0)
+        {
+            q = -q;                                                                  // P = |a|(q - (x + h)²), q > 0
+        }
         // G(v) = g(v - h) as a fraction of polynomials in v
         var shift = Polynomial.Of([-h, Rational.One]);
         var (num, den) = (gn.Compose(shift), gd.Compose(shift));
@@ -73,7 +95,13 @@ public static partial class Antiderivatives
                 int n = r.Degree;
                 var sum = Polynomial.Of([Rational.Zero]);
                 for (int i = 0; i <= n; i++)
-                    if (!r[i].IsZero) sum += Polynomial.Of([.. Enumerable.Repeat(Rational.Zero, 2 * i), r[i] * Rational.Pow(q, i)]) * Power(D, n - i);
+                {
+                    if (!r[i].IsZero)
+                    {
+                        sum += Polynomial.Of([.. Enumerable.Repeat(Rational.Zero, 2 * i), r[i] * Rational.Pow(q, i)]) * Power(D, n - i);
+                    }
+                }
+
                 return (sum, n);
             }
             var (eh, en) = Homogenise(Halve(even, 0));
@@ -82,7 +110,11 @@ public static partial class Antiderivatives
             var (A, B) = d >= 0 ? (eh * Power(D, d), ch.Scale(2)) : (eh, ch.Scale(2) * Power(D, -d));
             (A, B) = RationalFunctions.Reduce(A, B);
             var F = Quiet(() => TryIntegrate(RationalFunctions.ToExpression(A, B, Expression.Variable("__u")), "__u"));
-            if (F is null) return null;
+            if (F is null)
+            {
+                return null;
+            }
+
             var back = v / Expression.Sqrt(sign > 0 ? v * v + Q : Q - v * v);
             total += F.Substitute("__u", back);
         }
@@ -92,7 +124,11 @@ public static partial class Antiderivatives
             var square = sign > 0 ? Polynomial.Of([-q, Rational.Zero, Rational.One]) : Polynomial.Of([q, Rational.Zero, -Rational.One]);
             var (A, B) = RationalFunctions.Reduce(Halve(odd, 1).Compose(square).Scale(sign), Halve(common, 0).Compose(square).Scale(2));
             var F = Quiet(() => TryIntegrate(RationalFunctions.ToExpression(A, B, Expression.Variable("__w")), "__w"));
-            if (F is null) return null;
+            if (F is null)
+            {
+                return null;
+            }
+
             total += F.Substitute("__w", Expression.Sqrt(sign > 0 ? v * v + Q : Q - v * v));
         }
         Steps.Add("Completed square, even part by u = v/√(v² ± q), odd part by w = √(v² ± q)", rule: "substitution for the root of a quadratic");

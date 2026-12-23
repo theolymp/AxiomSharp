@@ -62,7 +62,14 @@ public class VisualizationPlotTests
         var xs = Enumerable.Range(0, 9).Select(i => -2 + 0.5 * i).ToArray();
         var ys = xs;
         var v = new double[9, 9];
-        for (int i = 0; i < 9; i++) for (int j = 0; j < 9; j++) v[i, j] = xs[i] + 2 * ys[j];
+        for (int i = 0; i < 9; i++)
+        {
+            for (int j = 0; j < 9; j++)
+            {
+                v[i, j] = xs[i] + 2 * ys[j];
+            }
+        }
+
         var lines = MarchingSquares.Lines(v, xs, ys, 1);
         var line = Assert.Single(lines);
         Assert.False(line.IsClosed);
@@ -79,7 +86,14 @@ public class VisualizationPlotTests
         // f = x - y on the integer grid 0..4: the level line f = 0 is the diagonal through the grid points (k, k)
         double[] xs = [0, 1, 2, 3, 4];
         var v = new double[5, 5];
-        for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) v[i, j] = xs[i] - xs[j];
+        for (int i = 0; i < 5; i++)
+        {
+            for (int j = 0; j < 5; j++)
+            {
+                v[i, j] = xs[i] - xs[j];
+            }
+        }
+
         var segments = MarchingSquares.Segments(v, xs, xs, 0);
         Assert.All(segments, s => Assert.NotEqual(s.Start, s.End));
         // one line from (0, 0) to (4, 4) through the five grid points
@@ -219,7 +233,11 @@ public class VisualizationPlotTests
                 Assert.Equal(7, BinaryPrimitives.ReadInt32BigEndian(data));
                 Assert.Equal(3, BinaryPrimitives.ReadInt32BigEndian(data[4..]));
             }
-            if (type == "IDAT") idat.Write(data);
+            if (type == "IDAT")
+            {
+                idat.Write(data);
+            }
+
             types.Add(type);
             pos += 12 + len;
         }

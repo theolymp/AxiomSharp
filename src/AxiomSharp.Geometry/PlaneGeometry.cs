@@ -102,7 +102,9 @@ public class Triangle
     {
         // Validate triangle inequality
         if (a + b <= c || a + c <= b || b + c <= a)
+        {
             throw new ArgumentException("Invalid triangle: sides must satisfy triangle inequality");
+        }
 
         A = a;
         B = b;
@@ -182,9 +184,14 @@ public class Triangle
     public static (int a, int b, int c) GeneratePythagoreanTriple(int k, int r, int s)
     {
         if (r <= s)
+        {
             throw new ArgumentException("r must be greater than s");
+        }
+
         if (Gcd(r, s) != 1)
+        {
             throw new ArgumentException("r and s must be coprime");
+        }
 
         int a = 2 * k * r * s;
         int b = k * (r * r - s * s);
@@ -221,7 +228,9 @@ public class Circle
     public Circle(Rational radius)
     {
         if (radius <= Rational.Zero)
+        {
             throw new ArgumentException("Radius must be positive");
+        }
 
         Radius = radius;
     }
@@ -296,9 +305,14 @@ public class RegularPolygon
     public RegularPolygon(int n, Rational sideLength)
     {
         if (n < 3)
+        {
             throw new ArgumentException("Polygon must have at least 3 sides");
+        }
+
         if (sideLength <= Rational.Zero)
+        {
             throw new ArgumentException("Side length must be positive");
+        }
 
         N = n;
         SideLength = sideLength;
@@ -390,7 +404,9 @@ public class Rectangle : Quadrilateral
     public Rectangle(Rational width, Rational height)
     {
         if (width <= Rational.Zero || height <= Rational.Zero)
+        {
             throw new ArgumentException("Dimensions must be positive");
+        }
 
         Width = width;
         Height = height;

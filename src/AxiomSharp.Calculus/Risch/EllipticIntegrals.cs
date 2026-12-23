@@ -23,9 +23,17 @@ internal static class EllipticIntegrals
         static IEnumerable<Expression> All(Expression e) => e.GetChildren().SelectMany(All).Prepend(e);
         static bool Half(Expression e) => e is ConstantExpression { Value.Denominator: var d } && d == 2;
         var radicand = All(f).OfType<PowerExpression>().FirstOrDefault(e => Half(e.Exponent) && e.Base.DependsOn(x))?.Base;
-        if (radicand is null || !RationalFunctions.TryParse(radicand, x, out var pn, out var pd) || pd.Degree != 0 || pn.Degree is not (3 or 4)) return null;
+        if (radicand is null || !RationalFunctions.TryParse(radicand, x, out var pn, out var pd) || pd.Degree != 0 || pn.Degree is not (3 or 4))
+        {
+            return null;
+        }
+
         var P = pn.Scale(1 / pd[0]);
-        if (PolyMath.Gcd(P, P.Derivative()).Degree > 0) return null;
+        if (PolyMath.Gcd(P, P.Derivative()).Degree > 0)
+        {
+            return null;
+        }
+
         int k = 0;
         Expression rest = Expression.Constant(Rational.One);
         bool Contains(Expression e) => All(e).Any(d => d.Equals(radicand));
@@ -39,19 +47,51 @@ internal static class EllipticIntegrals
                 case PowerExpression p when p.Base.Equals(radicand) && p.Exponent is ConstantExpression { Value: var c } && (c.Denominator == 2 || c.Denominator.IsOne):
                     k += sign * (int)(c * 2).Numerator; return true;
                 default:
-                    if (Contains(e)) return false;
+                    if (Contains(e))
+                    {
+                        return false;
+                    }
+
                     rest = sign > 0 ? rest * e : rest / e;
                     return true;
             }
         }
-        if (!Walk(f, 1) || k != -1) return null;
-        if (!RationalFunctions.TryParse(rest.Tidy(), x, out var an, out var ad)) return null;
+        if (!Walk(f, 1) || k != -1)
+        {
+            return null;
+        }
+
+        if (!RationalFunctions.TryParse(rest.Tidy(), x, out var an, out var ad))
+        {
+            return null;
+        }
+
         var quartic = P.Degree == 4 ? P.RationalRoots() : [];
-        if (ad.Degree > 0 && PolyMath.Gcd(ad, P).Degree > 0) return BranchPoles(an, ad, P, f, x);
-        if (quartic is [var r, ..] && ad.Degree > 0) return Quartic(rest.Tidy(), P, r, f, x);
-        if (P.Degree == 4 && quartic is [] && ad.Degree > 0) return PointQuartic(rest.Tidy(), P, f, x);
-        if (ad.Degree > 0 && P.Degree == 3 && PolyMath.Gcd(ad, P).Degree == 0 && PolyMath.Gcd(ad, ad.Derivative()).Degree > 0) return Hermite(an, ad, P, f, x);
-        if (ad.Degree > 0) return P.Degree == 3 ? ThirdKind(an, ad, P, f, x) : null;
+        if (ad.Degree > 0 && PolyMath.Gcd(ad, P).Degree > 0)
+        {
+            return BranchPoles(an, ad, P, f, x);
+        }
+
+        if (quartic is [var r, ..] && ad.Degree > 0)
+        {
+            return Quartic(rest.Tidy(), P, r, f, x);
+        }
+
+        if (P.Degree == 4 && quartic is [] && ad.Degree > 0)
+        {
+            return PointQuartic(rest.Tidy(), P, f, x);
+        }
+
+        if (ad.Degree > 0 && P.Degree == 3 && PolyMath.Gcd(ad, P).Degree == 0 && PolyMath.Gcd(ad, ad.Derivative()).Degree > 0)
+        {
+            return Hermite(an, ad, P, f, x);
+        }
+
+        if (ad.Degree > 0)
+        {
+            return P.Degree == 3 ? ThirdKind(an, ad, P, f, x) : null;
+        }
+
         var A = an.Scale(1 / ad[0]);
 
         int n = P.Degree;
@@ -83,30 +123,58 @@ internal static class EllipticIntegrals
         for (int guard = 0; guard < 64; guard++)
         {
             var G = PolyMath.Gcd(B, P);
-            if (G.Degree <= 0) break;
+            if (G.Degree <= 0)
+            {
+                break;
+            }
+
             int k = 0;
             var U = B;
             for (var (q, r) = U.DivRem(G); r.IsZero; (q, r) = U.DivRem(G)) { U = q; k++; }
             var common = PolyMath.Gcd(U, G);
-            if (common.Degree > 0) G /= common;
+            if (common.Degree > 0)
+            {
+                G /= common;
+            }
+
             G = G.Scale(1 / G[G.Degree]);
             U = B;
-            for (int j = 0; j < k; j++) U /= G;
+            for (int j = 0; j < k; j++)
+            {
+                U /= G;
+            }
+
             var H = P / G;
             var (g, s, _) = PolyMath.ExtendedGcd((U * G.Derivative() * H).Scale(new Rational(1, 2) - k).DivRem(G).Remainder, G);
-            if (g.Degree != 0) return null;
+            if (g.Degree != 0)
+            {
+                return null;
+            }
+
             var S = (A * s.Scale(1 / g[0])).DivRem(G).Remainder;
             var N = S.Derivative() * G * H + (S * P.Derivative()).Scale(new Rational(1, 2)) - (S * G.Derivative() * H).Scale(k);
             var (reduced, rest) = (A - N * U).DivRem(G);
-            if (!rest.IsZero) return null;
+            if (!rest.IsZero)
+            {
+                return null;
+            }
+
             (A, B) = (reduced, B / G);
             T += S.ToExpression(v) * root / Power(G, k).ToExpression(v);
         }
         var g2 = (A.ToExpression(v) / (B.ToExpression(v) * root)).Tidy();
         Steps.Add("Poles at branch points have no residue: they are removed by derivatives of $S\\sqrt P/G^k$.");
         var found = A.IsZero ? new RischResult(RischOutcome.Elementary, Expression.Constant(Rational.Zero), "Only the reduced part is left.") : Decide(g2, x);
-        if (found is null) return null;
-        if (found.Outcome != RischOutcome.Elementary) return found;
+        if (found is null)
+        {
+            return null;
+        }
+
+        if (found.Outcome != RischOutcome.Elementary)
+        {
+            return found;
+        }
+
         var F = (found.Antiderivative! + T).Tidy();
         return Antiderivatives.Verify(F, f, x) ? found with { Antiderivative = F } : null;
     }
@@ -132,13 +200,25 @@ internal static class EllipticIntegrals
             var d = ((S.Derivative() * P + (S * P.Derivative()).Scale(new Rational(1, 2))) * V - (S * V.Derivative() * P).Scale(m - 1)) * U;
             algebraic += S.ToExpression(v) * root / Power(V, m - 1).ToExpression(v);
             (A, var remainder) = (A - d).DivRem(V);
-            if (!remainder.IsZero) return null;
+            if (!remainder.IsZero)
+            {
+                return null;
+            }
+
             B /= V;
         }
         algebraic = algebraic.Tidy();
         Steps.AddFormula("Hermite reduction of the poles of higher order", $"\\int {f.ToLatex()}\\,dx = {algebraic.ToLatex()} + \\int\\frac{{{A.ToExpression(v).ToLatex()}}}{{{(B.ToExpression(v) * root).ToLatex()}}}\\,dx");
-        if (Decide((A.ToExpression(v) / (B.ToExpression(v) * root)).Tidy(), x) is not { } found) return null;
-        if (found.Outcome != RischOutcome.Elementary) return found;
+        if (Decide((A.ToExpression(v) / (B.ToExpression(v) * root)).Tidy(), x) is not { } found)
+        {
+            return null;
+        }
+
+        if (found.Outcome != RischOutcome.Elementary)
+        {
+            return found;
+        }
+
         var F = (algebraic + found.Antiderivative!).Tidy();
         return Antiderivatives.Verify(F, f, x) ? found with { Antiderivative = F } : null;
     }
@@ -157,7 +237,11 @@ internal static class EllipticIntegrals
     /// </remarks>
     static RischResult? ThirdKind(Polynomial<Rational> A, Polynomial<Rational> B, Polynomial<Rational> P, Expression f, string x)
     {
-        if (PolyMath.Gcd(B, B.Derivative()).Degree > 0 || PolyMath.Gcd(B, P).Degree > 0) return null;
+        if (PolyMath.Gcd(B, B.Derivative()).Degree > 0 || PolyMath.Gcd(B, P).Degree > 0)
+        {
+            return null;
+        }
+
         var roots = B.RationalRoots();
         var classes = new List<(Rational D, List<(Rational A, Rational T, Rational C)> Points)>();
         var chords = new List<(Rational D, Polynomial<Rational> Line, Rational C)>();
@@ -165,17 +249,32 @@ internal static class EllipticIntegrals
         {
             foreach (var factor in PolynomialRoots.Factor(B.Coefficients).Factors)
             {
-                if (factor.Factor.Degree == 1) continue;
-                if ((factor.Factor.Degree == 2 ? Trace(A, B, P, factor.Factor, classes, chords) : TraceField(A, B, P, factor.Factor, classes, chords)) is false) return null;
+                if (factor.Factor.Degree == 1)
+                {
+                    continue;
+                }
+
+                if ((factor.Factor.Degree == 2 ? Trace(A, B, P, factor.Factor, classes, chords) : TraceField(A, B, P, factor.Factor, classes, chords)) is false)
+                {
+                    return null;
+                }
             }
         }
         foreach (var a in roots)
         {
             var c = A.Evaluate(a) / B.Derivative().Evaluate(a);
-            if (c.IsZero) continue;
+            if (c.IsZero)
+            {
+                continue;
+            }
+
             var value = P.Evaluate(a);
             var group = classes.FirstOrDefault(g => Root(value / g.D) is not null);
-            if (group.Points is null) classes.Add(group = (value, []));
+            if (group.Points is null)
+            {
+                classes.Add(group = (value, []));
+            }
+
             var t = Root(value / group.D)!.Value;
             group.Points.Add((a, t, c / t));
         }
@@ -186,11 +285,23 @@ internal static class EllipticIntegrals
             var lcm = points.Aggregate(BigInteger.One, (l, p) => l * p.C.Denominator / BigInteger.GreatestCommonDivisor(l, p.C.Denominator));
             (Rational X, Rational Y)? sum = null;
             // heights grow with the square of the multiplier: large weights are left open
-            if (points.Any(p => BigInteger.Abs((p.C * lcm).Numerator) > 100)) return null;
-            foreach (var (a, t, c) in points) sum = Add(f3, sum, Times(f3, (c * lcm).Numerator, (a, t)));
+            if (points.Any(p => BigInteger.Abs((p.C * lcm).Numerator) > 100))
+            {
+                return null;
+            }
+
+            foreach (var (a, t, c) in points)
+            {
+                sum = Add(f3, sum, Times(f3, (c * lcm).Numerator, (a, t)));
+            }
+
             infinite |= !Finite(f3, sum);
         }
-        if (!infinite) return Pseudo(A, B, P, classes, chords, f, x);
+        if (!infinite)
+        {
+            return Pseudo(A, B, P, classes, chords, f, x);
+        }
+
         Steps.Add("Third kind: a multiple of the residue divisor is no divisor of a function: the point $\\sum_i m_i Q_i$ has infinite order.");
         return new RischResult(RischOutcome.NotElementary, null, "An elliptic integral of the third kind: the poles are no points of finite order on the curve.");
     }
@@ -220,16 +331,31 @@ internal static class EllipticIntegrals
         var (b0, b1) = At(B.Derivative());
         var norm = b0 * b0 - D * b1 * b1;
         (Rational, Rational) c = ((a0 * b0 - D * a1 * b1) / norm, (a1 * b0 - a0 * b1) / norm);
-        if (c is (var z0, var z1) && z0.IsZero && z1.IsZero) return true;
-        if (Root(u * u - D * v * v) is not { } n) return false;
+        if (c is (var z0, var z1) && z0.IsZero && z1.IsZero)
+        {
+            return true;
+        }
+
+        if (Root(u * u - D * v * v) is not { } n)
+        {
+            return false;
+        }
+
         foreach (var h in new[] { (u + n) / 2, (u - n) / 2 })
         {
-            if (h.IsZero) continue;
+            if (h.IsZero)
+            {
+                continue;
+            }
+
             var group = classes.FirstOrDefault(gr => Root(h / gr.D) is not null);
             var d = group.Points is null ? h : group.D;
             var t0 = Root(h / d)!.Value;
             var t1 = v / (2 * t0 * d);
-            if (d * (t0 * t0 + D * t1 * t1) != u) continue;
+            if (d * (t0 * t0 + D * t1 * t1) != u)
+            {
+                continue;
+            }
             // c/t rational: c·t̄ / N(t)
             var nt = t0 * t0 - D * t1 * t1;
             var (r0, r1) = Mul(c, (t0, -t1));
@@ -244,17 +370,28 @@ internal static class EllipticIntegrals
                 var tw = classes.FirstOrDefault(gr => Root(d * D / gr.D) is not null);
                 var dt = tw.Points is null ? d * D : tw.D;
                 var sc = Root(d * D / dt)!.Value;
-                if (tw.Points is null) classes.Add(tw = (dt, []));
+                if (tw.Points is null)
+                {
+                    classes.Add(tw = (dt, []));
+                }
+
                 var weight = r1 * D / nt / sc;
                 tw.Points.Add((X2, -sc * (m * X2 + k), weight));
                 chords.Add((dt, Polynomial.Of([k, m]).Scale(sc), weight));
-                if (r0.IsZero) return true;
+                if (r0.IsZero)
+                {
+                    return true;
+                }
             }
             var f3 = P.Scale(1 / d);
             var lambda = 2 * t1;
             var nu = t0 - lambda * alpha.Item1;
             var X = (lambda * lambda - f3[2]) / f3[3] - 2 * alpha.Item1;
-            if (group.Points is null) classes.Add(group = (d, []));
+            if (group.Points is null)
+            {
+                classes.Add(group = (d, []));
+            }
+
             group.Points.Add((X, -(lambda * X + nu), r0 / nt));
             chords.Add((d, Polynomial.Of([nu, lambda]), r0 / nt));
             return true;
@@ -291,7 +428,13 @@ internal static class EllipticIntegrals
             Rational sum = Rational.Zero;
             var basis = Polynomial.Of([Rational.One]);
             for (int j = 0; j < n; j++, basis = Mod(basis * Polynomial.Of([Rational.Zero, Rational.One])))
-                if (Mod(a * basis) is var m && m.Degree >= j) sum += m[j];
+            {
+                if (Mod(a * basis) is var m && m.Degree >= j)
+                {
+                    sum += m[j];
+                }
+            }
+
             return sum;
         }
         // the elementary symmetric functions e₀..eₙ of the conjugates of a (Newton's identities)
@@ -305,20 +448,39 @@ internal static class EllipticIntegrals
             for (int k = 1; k <= n; k++)
             {
                 Rational acc = Rational.Zero;
-                for (int i = 1; i <= k; i++) acc += (i % 2 == 1 ? e[k - i] : -e[k - i]) * p[i];
+                for (int i = 1; i <= k; i++)
+                {
+                    acc += (i % 2 == 1 ? e[k - i] : -e[k - i]) * p[i];
+                }
+
                 e[k] = acc / k;
             }
             return e;
         }
-        if (Inv(Mod(B.Derivative())) is not { } inverse) return false;
+        if (Inv(Mod(B.Derivative())) is not { } inverse)
+        {
+            return false;
+        }
+
         var c = Mod(A * inverse);
-        if (c.IsZero) return true;
+        if (c.IsZero)
+        {
+            return true;
+        }
+
         var pt = Mod(P);
         var ep = Symmetric(pt);
         var norm = ep[n];
-        if (norm.IsZero) return false;
+        if (norm.IsZero)
+        {
+            return false;
+        }
+
         var candidates = new List<Rational>();
-        if (n % 2 == 1) candidates.Add(classes.FirstOrDefault(gr => Root(norm / gr.D) is not null) is { Points: not null } known ? known.D : SquareFree(norm));
+        if (n % 2 == 1)
+        {
+            candidates.Add(classes.FirstOrDefault(gr => Root(norm / gr.D) is not null) is { Points: not null } known ? known.D : SquareFree(norm));
+        }
         else
         {
             candidates.AddRange(classes.Select(gr => gr.D));
@@ -328,7 +490,14 @@ internal static class EllipticIntegrals
             for (int mask = 0; mask < 1 << primes.Count; mask++)
             {
                 Rational m = Rational.One;
-                for (int i = 0; i < primes.Count; i++) if ((mask >> i & 1) == 1) m *= primes[i];
+                for (int i = 0; i < primes.Count; i++)
+                {
+                    if ((mask >> i & 1) == 1)
+                    {
+                        m *= primes[i];
+                    }
+                }
+
                 candidates.Add(m);
                 candidates.Add(-m);
             }
@@ -338,31 +507,69 @@ internal static class EllipticIntegrals
             var s = pt.Scale(1 / d);
             // χ(z²) with the coefficient of z^{2(n-k)} equal to (-1)^k e_k(s), e_k(s) = e_k(P(θ))/d^k
             var chi = new Rational[2 * n + 1];
-            for (int k = 0; k <= n; k++) chi[2 * (n - k)] = (k % 2 == 0 ? ep[k] : -ep[k]) / Rational.Pow(d, k);
-            if (PolynomialRoots.Factor(chi).Factors.FirstOrDefault(fc => fc.Factor.Degree == n && fc.Multiplicity == 1) is not { Factor: { } h }) continue;
+            for (int k = 0; k <= n; k++)
+            {
+                chi[2 * (n - k)] = (k % 2 == 0 ? ep[k] : -ep[k]) / Rational.Pow(d, k);
+            }
+
+            if (PolynomialRoots.Factor(chi).Factors.FirstOrDefault(fc => fc.Factor.Degree == n && fc.Multiplicity == 1) is not { Factor: { } h })
+            {
+                continue;
+            }
+
             h = h.Scale(1 / h[n]);
             Polynomial<Rational> E = Polynomial.Of([Rational.Zero]), O = Polynomial.Of([Rational.Zero]), sk = Polynomial.Of([Rational.One]);
             for (int j = 0; j <= n; j += 2, sk = Mod(sk * s))
             {
                 E += sk.Scale(h[j]);
-                if (j + 1 <= n) O += sk.Scale(h[j + 1]);
+                if (j + 1 <= n)
+                {
+                    O += sk.Scale(h[j + 1]);
+                }
             }
-            if (Inv(O) is not { } oInv) continue;
+            if (Inv(O) is not { } oInv)
+            {
+                continue;
+            }
+
             var t = Mod(E.Scale(-Rational.One) * oInv);
-            if (!(Mod(t * t) - s).IsZero) continue;
-            if (Inv(t) is not { } tInv) return false;
+            if (!(Mod(t * t) - s).IsZero)
+            {
+                continue;
+            }
+
+            if (Inv(t) is not { } tInv)
+            {
+                return false;
+            }
+
             var ratio = Mod(c * tInv);
-            if (ratio.Degree <= 0) return Place(d, t, ratio.IsZero ? Rational.Zero : ratio[0]);
+            if (ratio.Degree <= 0)
+            {
+                return Place(d, t, ratio.IsZero ? Rational.Zero : ratio[0]);
+            }
             // ρ = c/t of degree 2 over Q: ρ² = aρ + b, s = ρ - a/2 with s² = D. On the twist dD·Z² = P the points are (θ, T₁(θ)) with T₁ = s·t/D,
             // and c/T₁ = Dρ/s = D + (a/2)·s: weight D there, a/2 on dY² = P
             int top = ratio.Degree;
             var square = Mod(ratio * ratio);
-            if (square.Degree > top) return false;
+            if (square.Degree > top)
+            {
+                return false;
+            }
+
             var a = square[top] / ratio[top];
             var rest = square - ratio.Scale(a);
-            if (rest.Degree > 0) return false;
+            if (rest.Degree > 0)
+            {
+                return false;
+            }
+
             var D = (rest.IsZero ? Rational.Zero : rest[0]) + a * a / 4;
-            if (D.IsZero || Root(D) is not null) return false;
+            if (D.IsZero || Root(D) is not null)
+            {
+                return false;
+            }
+
             var T1 = Mod((ratio - Polynomial.Of([a / 2])) * t).Scale(1 / D);
             // on the curve of a known class d'Y² = P with dD = s²d' the point scales by s and the weight by 1/s
             var tw = classes.FirstOrDefault(gr => Root(d * D / gr.D) is not null);
@@ -377,15 +584,23 @@ internal static class EllipticIntegrals
         {
             var f3 = P.Scale(1 / d);
             var (q, r) = (f3 - t * t).DivRem(g);
-            if (!r.IsZero) return false;
+            if (!r.IsZero)
+            {
+                return false;
+            }
+
             var extra = new List<(Rational X, Rational Y, Rational C)>();
             var lines = new List<(Polynomial<Rational> Line, Rational C)>();
             if (q.Degree > 0)
+            {
                 foreach (var factor in PolynomialRoots.Factor(q.Coefficients).Factors)
                 {
                     var qf = factor.Factor.Scale(1 / factor.Factor[factor.Factor.Degree]);
                     var weight = w * factor.Multiplicity;
-                    if (qf.Degree == 1) extra.Add((-qf[0], -t.Evaluate(-qf[0]), weight));
+                    if (qf.Degree == 1)
+                    {
+                        extra.Add((-qf[0], -t.Evaluate(-qf[0]), weight));
+                    }
                     else if (qf.Degree == 2)
                     {
                         // the chord Y = λx + ν through the two conjugate points meets the curve a third time at R = (X, λX + ν)
@@ -395,10 +610,19 @@ internal static class EllipticIntegrals
                         extra.Add((X, lambda * X + nu, weight));
                         lines.Add((Polynomial.Of([nu, lambda]), -weight));
                     }
-                    else return false;
+                    else
+                    {
+                        return false;
+                    }
                 }
+            }
+
             var group = classes.FirstOrDefault(gr => gr.D == d);
-            if (group.Points is null) classes.Add(group = (d, []));
+            if (group.Points is null)
+            {
+                classes.Add(group = (d, []));
+            }
+
             group.Points.AddRange(extra);
             chords.Add((d, t, w));
             chords.AddRange(lines.Select(l => (d, l.Line, l.C)));
@@ -418,11 +642,23 @@ internal static class EllipticIntegrals
         var line = Polynomial.Of([Rational.One, r]);
         var Q = Polynomial.Of([Rational.Zero]);
         var power = Polynomial.Of([Rational.One]);
-        for (int k = 0; k <= 4; k++, power *= line) Q += (power * Polynomial.Monomial(Rational.One, 4 - k)).Scale(P[k]);
+        for (int k = 0; k <= 4; k++, power *= line)
+        {
+            Q += (power * Polynomial.Monomial(Rational.One, 4 - k)).Scale(P[k]);
+        }
+
         var g = (-R.Substitute(x, Expression.Constant(r) + 1 / u) / Expression.Sqrt(Q.ToExpression(u))).Tidy();
         Steps.AddFormula("Substitution $x = r + 1/u$ at the root $r$ of the quartic", $"x = {Expression.Constant(r).ToLatex()} + \\frac{{1}}{{u}}: \\int {f.ToLatex()}\\,dx = \\int {g.Substitute(name, Expression.Variable("u")).ToLatex()}\\,du");
-        if (Decide(g, name) is not { } found) return null;
-        if (found.Outcome != RischOutcome.Elementary) return found;
+        if (Decide(g, name) is not { } found)
+        {
+            return null;
+        }
+
+        if (found.Outcome != RischOutcome.Elementary)
+        {
+            return found;
+        }
+
         var F = found.Antiderivative!.Substitute(name, 1 / (Expression.Variable(x) - Expression.Constant(r))).Tidy();
         return Antiderivatives.Verify(F, f, x) ? found with { Antiderivative = F } : null;
     }
@@ -439,10 +675,21 @@ internal static class EllipticIntegrals
     {
         Rational? x0 = null, s = Root(P[4]);
         if (s is null)
+        {
             for (int h = 0; h <= 40 && x0 is null; h++)
+            {
                 foreach (var t in Candidates(h))
+                {
                     if (Root(P.Evaluate(t)) is { } sq && !sq.IsZero) { (x0, s) = (t, sq); break; }
-        if (s is not { } lead) return Twist(R, P, f, x);
+                }
+            }
+        }
+
+        if (s is not { } lead)
+        {
+            return Twist(R, P, f, x);
+        }
+
         const string name = "υ", wName = "ω";
         Expression uVar = Expression.Variable(name), xVar = Expression.Variable(x);
         Polynomial<Rational> Q;
@@ -452,19 +699,34 @@ internal static class EllipticIntegrals
             var line = Polynomial.Of([Rational.One, a0]);
             Q = Polynomial.Of([Rational.Zero]);
             var power = Polynomial.Of([Rational.One]);
-            for (int k = 0; k <= 4; k++, power *= line) Q += (power * Polynomial.Monomial(Rational.One, 4 - k)).Scale(P[k]);
+            for (int k = 0; k <= 4; k++, power *= line)
+            {
+                Q += (power * Polynomial.Monomial(Rational.One, 4 - k)).Scale(P[k]);
+            }
+
             Ru = (-R.Substitute(x, Expression.Constant(a0) + 1 / uVar)).Tidy();
             back = 1 / (xVar - Expression.Constant(a0));
         }
-        else (Q, Ru, back) = (P, R.Substitute(x, uVar), xVar);
-        if (!RationalFunctions.TryParse(Ru, name, out var rn, out var rd)) return null;
+        else
+        {
+            (Q, Ru, back) = (P, R.Substitute(x, uVar), xVar);
+        }
+
+        if (!RationalFunctions.TryParse(Ru, name, out var rn, out var rd))
+        {
+            return null;
+        }
+
         var (beta, c, d, e) = (Q[3] / (2 * lead), Q[2], Q[1], Q[0]);
         var gamma = c - beta * beta;
         // in w: d - 2βw, γ - 2sw, e - w²
         var dw = Polynomial.Of([d, -2 * beta]);
         var gw = Polynomial.Of([gamma, -2 * lead]);
         var C = dw * dw - (gw * Polynomial.Of([e, Rational.Zero, -Rational.One])).Scale(4);
-        if (C.Degree != 3 || PolyMath.Gcd(C, C.Derivative()).Degree > 0) return null;
+        if (C.Degree != 3 || PolyMath.Gcd(C, C.Derivative()).Degree > 0)
+        {
+            return null;
+        }
         // u = (v - (d - 2βw)) / (2(γ - 2sw)) as a + b v
         var twoG = gw.Scale(2);
         var U = new Pair(new Fraction(-dw, twoG), new Fraction(Polynomial.Of([Rational.One]), twoG));
@@ -474,13 +736,25 @@ internal static class EllipticIntegrals
         var g = (value.A.Scale(2).ToExpression(w) / root).Tidy();
         Steps.AddFormula("A rational point turns the quartic into a cubic", $"w = Y - {Expression.Constant(lead).ToLatex()}u^2 - {Expression.Constant(beta).ToLatex()}u,\\ v^2 = {C.ToExpression(Expression.Variable("w")).ToLatex()}");
         var found = value.A.IsZero ? new RischResult(RischOutcome.Elementary, Expression.Constant(Rational.Zero), "Only a rational part is left.") : Decide(g, wName);
-        if (found is null) return null;
-        if (found.Outcome != RischOutcome.Elementary) return found;
+        if (found is null)
+        {
+            return null;
+        }
+
+        if (found.Outcome != RischOutcome.Elementary)
+        {
+            return found;
+        }
+
         var F = found.Antiderivative!;
         if (!value.B.IsZero)
         {
             var rational = RischIntegration.Integrate(value.B.Scale(2).ToExpression(w), wName);
-            if (rational.Outcome != RischOutcome.Elementary) return null;
+            if (rational.Outcome != RischOutcome.Elementary)
+            {
+                return null;
+            }
+
             F += rational.Antiderivative!;
         }
         foreach (var sign in new[] { 1, -1 })
@@ -489,22 +763,36 @@ internal static class EllipticIntegrals
             var wOf = Y - Expression.Constant(lead) * uVar * uVar - Expression.Constant(beta) * uVar;
             var vOf = (gw.ToExpression(wOf) * 2 * uVar + dw.ToExpression(wOf));
             var G = Replace(F, root, vOf).Substitute(wName, wOf).Substitute(name, back).Tidy();
-            if (Antiderivatives.Verify(G, f, x)) return found with { Antiderivative = G };
+            if (Antiderivatives.Verify(G, f, x))
+            {
+                return found with { Antiderivative = G };
+            }
         }
         return null;
 
         static IEnumerable<Rational> Candidates(int h)
         {
             for (int q = 1; q <= h + 1; q++)
+            {
                 foreach (var p in new[] { h, -h })
-                    if (BigInteger.GreatestCommonDivisor(p, q).IsOne || p == 0 && q == 1) yield return new Rational(p, q);
+                {
+                    if (BigInteger.GreatestCommonDivisor(p, q).IsOne || p == 0 && q == 1)
+                    {
+                        yield return new Rational(p, q);
+                    }
+                }
+            }
         }
         static Expression Replace(Expression e, Expression target, Expression with) =>
             e.Equals(target) ? with : e.GetChildren().Count == 0 ? e : e.WithChildren([.. e.GetChildren().Select(ch => Replace(ch, target, with))]);
         static Pair Horner(Polynomial<Rational> p, Pair u, Polynomial<Rational> C)
         {
             var r = new Pair(Fraction.Zero, Fraction.Zero);
-            for (int k = p.Degree; k >= 0; k--) r = r.Times(u, C).Plus(new Pair(Fraction.Of(p[k]), Fraction.Zero));
+            for (int k = p.Degree; k >= 0; k--)
+            {
+                r = r.Times(u, C).Plus(new Pair(Fraction.Of(p[k]), Fraction.Zero));
+            }
+
             return r;
         }
     }
@@ -526,13 +814,23 @@ internal static class EllipticIntegrals
             var g = (R / Expression.Sqrt(P.Scale(1 / a).ToExpression(v))).Tidy();
             Steps.AddFormula("No rational point is needed: the leading coefficient is taken out of the root",
                 $@"\int {f.ToLatex()}\,dx = \frac{{1}}{{\sqrt{{{Expression.Constant(a).ToLatex()}}}}}\int {g.ToLatex()}\,dx");
-            if (Decide(g, x) is not { } found) return null;
-            if (found.Outcome != RischOutcome.Elementary) return found;
+            if (Decide(g, x) is not { } found)
+            {
+                return null;
+            }
+
+            if (found.Outcome != RischOutcome.Elementary)
+            {
+                return found;
+            }
+
             var F = (found.Antiderivative! / Expression.Sqrt(Expression.Constant(a))).Tidy();
             return Antiderivatives.Verify(F, f, x) ? found with { Antiderivative = F } : null;
         }
         for (int h = 0; h <= 40; h++)
+        {
             foreach (var t in new[] { new Rational(h), new Rational(-h), new Rational(1, h + 1), new Rational(-1, h + 1) })
+            {
                 if (P.Evaluate(t) > 0)
                 {
                     const string name = "τ";
@@ -540,14 +838,29 @@ internal static class EllipticIntegrals
                     var line = Polynomial.Of([Rational.One, t]);
                     var Q = Polynomial.Of([Rational.Zero]);
                     var power = Polynomial.Of([Rational.One]);
-                    for (int k = 0; k <= 4; k++, power *= line) Q += (power * Polynomial.Monomial(Rational.One, 4 - k)).Scale(P[k]);
+                    for (int k = 0; k <= 4; k++, power *= line)
+                    {
+                        Q += (power * Polynomial.Monomial(Rational.One, 4 - k)).Scale(P[k]);
+                    }
+
                     var g = (-R.Substitute(x, Expression.Constant(t) + 1 / u) / Expression.Sqrt(Q.ToExpression(u))).Tidy();
                     Steps.AddFormula("A point where the quartic is positive moves to infinity", $@"x = {Expression.Constant(t).ToLatex()} + \frac{{1}}{{u}}");
-                    if (Decide(g, name) is not { } found) return null;
-                    if (found.Outcome != RischOutcome.Elementary) return found;
+                    if (Decide(g, name) is not { } found)
+                    {
+                        return null;
+                    }
+
+                    if (found.Outcome != RischOutcome.Elementary)
+                    {
+                        return found;
+                    }
+
                     var F = found.Antiderivative!.Substitute(name, 1 / (v - Expression.Constant(t))).Tidy();
                     return Antiderivatives.Verify(F, f, x) ? found with { Antiderivative = F } : null;
                 }
+            }
+        }
+
         return null;
     }
 
@@ -559,9 +872,17 @@ internal static class EllipticIntegrals
         public bool IsZero => N.IsZero;
         static Fraction Make(Polynomial<Rational> n, Polynomial<Rational> d)
         {
-            if (n.IsZero) return Zero;
+            if (n.IsZero)
+            {
+                return Zero;
+            }
+
             var g = PolyMath.Gcd(n, d);
-            if (g.Degree > 0) (n, d) = (n / g, d / g);
+            if (g.Degree > 0)
+            {
+                (n, d) = (n / g, d / g);
+            }
+
             var lc = d[d.Degree];
             return new(n.Scale(1 / lc), d.Scale(1 / lc));
         }
@@ -638,25 +959,50 @@ internal static class EllipticIntegrals
             var lcm = points.Aggregate(BigInteger.One, (l, p) => l * p.C.Denominator / BigInteger.GreatestCommonDivisor(l, p.C.Denominator));
             var pts = points.Select(p => (p.C * lcm).Numerator is var m && m.Sign < 0 ? (A: p.A, T: -p.T, M: (int)(-m)) : (A: p.A, T: p.T, M: (int)m)).ToList();
             (Rational X, Rational Y)? sum = null;
-            foreach (var (a, t, m) in pts) sum = Add(f3, sum, Times(f3, m, (a, t)));
+            foreach (var (a, t, m) in pts)
+            {
+                sum = Add(f3, sum, Times(f3, m, (a, t)));
+            }
+
             int N = 1;
-            for (var current = sum; current is not null && N <= 12; current = Add(f3, current, sum)) N++;
+            for (var current = sum; current is not null && N <= 12; current = Add(f3, current, sum))
+            {
+                N++;
+            }
+
             int total = N * pts.Sum(p => p.M);
             // a chord point on Y = 0 (a point of order 2) has no series in x - a: left open
-            if (N > 12 || total > 48 || pts.Any(p => p.T.IsZero) || Function(f3, pts, N, total) is not var (A1, B1)) return null;
+            if (N > 12 || total > 48 || pts.Any(p => p.T.IsZero) || Function(f3, pts, N, total) is not var (A1, B1))
+            {
+                return null;
+            }
             // B₁ = 0 (no points in the class): v/v̄ = 1 adds nothing
-            if (!B1.IsZero) Log(A1, B1, d, new Rational(N * lcm));
+            if (!B1.IsZero)
+            {
+                Log(A1, B1, d, new Rational(N * lcm));
+            }
+
             foreach (var chord in chords.Where(c => c.D == d))
+            {
                 Log(chord.Line.Scale(-Rational.One), Polynomial.Of([Rational.One]), d, 1 / chord.C);
+            }
+
             var (a1, b1) = (A1.ToExpression(v), B1.ToExpression(v));
             Steps.Add($"Third kind: the residue point has order {N}; v = {(a1 + b1 * Expression.Variable("Y")).Tidy()} has the divisor {N}·Σ mᵢQᵢ - {total}·∞ on {d}Y² = {P.ToExpression(v)}");
         }
         var (q, r) = num.DivRem(den);
-        if (!r.IsZero) return null;
+        if (!r.IsZero)
+        {
+            return null;
+        }
+
         var (S, rest) = Reduce(q, P);
         if (!rest.IsZero)
+        {
             return new RischResult(RischOutcome.NotElementary, null,
                 $"An elliptic integral: the third-kind part is elementary (pseudo-elliptic), the rest {rest.ToExpression(v)}/√P is of the first or second kind.");
+        }
+
         var F = (S.ToExpression(v) * root + logs).Tidy();
         return Antiderivatives.Verify(F, f, x) ? new RischResult(RischOutcome.Elementary, F, "Elementary: a pseudo-elliptic integral (the poles are points of finite order).") : null;
     }
@@ -673,25 +1019,41 @@ internal static class EllipticIntegrals
             var g = new Rational[K];
             var dp = f3;
             Rational fact = Rational.One;
-            for (int j = 0; j < K; j++, dp = dp.Derivative(), fact *= j) g[j] = dp.Evaluate(a) / fact / (t * t);
+            for (int j = 0; j < K; j++, dp = dp.Derivative(), fact *= j)
+            {
+                g[j] = dp.Evaluate(a) / fact / (t * t);
+            }
+
             var s = new Rational[K];
             s[0] = Rational.One;
             for (int j = 1; j < K; j++)
             {
                 var acc = g[j];
-                for (int k = 1; k < j; k++) acc -= s[k] * s[j - k];
+                for (int k = 1; k < j; k++)
+                {
+                    acc -= s[k] * s[j - k];
+                }
+
                 s[j] = acc / 2;
             }
-            Rational Binomial(int k, int j) { Rational b = Rational.One; for (int i = 0; i < j; i++) b = b * (k - i) / (i + 1); return b; }
+            Rational Binomial(int k, int j) { Rational b = Rational.One; for (int i = 0; i < j; i++) { b = b * (k - i) / (i + 1); } return b; }
             Rational Shift(int k, int j) => j > k ? Rational.Zero : Binomial(k, j) * Rational.Pow(a, k - j);
             for (int j = 0; j < K; j++)
             {
                 var row = new Rational[cols];
-                for (int k = 0; k <= da; k++) row[k] = Shift(k, j);
+                for (int k = 0; k <= da; k++)
+                {
+                    row[k] = Shift(k, j);
+                }
+
                 for (int k = 0; k <= db; k++)
                 {
                     Rational c = Rational.Zero;
-                    for (int l = 0; l <= j; l++) c += Shift(k, l) * t * s[j - l];
+                    for (int l = 0; l <= j; l++)
+                    {
+                        c += Shift(k, l) * t * s[j - l];
+                    }
+
                     row[da + 1 + k] = c;
                 }
                 rows.Add(row);
@@ -703,21 +1065,46 @@ internal static class EllipticIntegrals
         for (int c = 0; c < cols && rank < rows.Count; c++)
         {
             int p = Enumerable.Range(rank, rows.Count - rank).FirstOrDefault(i => !rows[i][c].IsZero, -1);
-            if (p < 0) continue;
+            if (p < 0)
+            {
+                continue;
+            }
+
             (rows[rank], rows[p]) = (rows[p], rows[rank]);
             var pr = rows[rank];
-            for (int k = 0; k < cols; k++) pr[k] = k == c ? pr[k] : pr[k] / pr[c];
+            for (int k = 0; k < cols; k++)
+            {
+                pr[k] = k == c ? pr[k] : pr[k] / pr[c];
+            }
+
             pr[c] = Rational.One;
             for (int i = 0; i < rows.Count; i++)
-                if (i != rank && !rows[i][c].IsZero) { var factor = rows[i][c]; for (int k = 0; k < cols; k++) rows[i][k] -= factor * pr[k]; }
+            {
+                if (i != rank && !rows[i][c].IsZero)
+                {
+                    var factor = rows[i][c]; for (int k = 0; k < cols; k++)
+                    {
+                        rows[i][k] -= factor * pr[k];
+                    }
+                }
+            }
+
             pivots.Add(c);
             rank++;
         }
         int free = Enumerable.Range(0, cols).FirstOrDefault(c => !pivots.Contains(c), -1);
-        if (free < 0) return null;
+        if (free < 0)
+        {
+            return null;
+        }
+
         var vec = new Rational[cols];
         vec[free] = Rational.One;
-        for (int i = 0; i < pivots.Count; i++) vec[pivots[i]] = -rows[i][free];
+        for (int i = 0; i < pivots.Count; i++)
+        {
+            vec[pivots[i]] = -rows[i][free];
+        }
+
         return (Polynomial.Of(vec[..(da + 1)]), Polynomial.Of(vec[(da + 1)..]));
     }
 
@@ -726,15 +1113,29 @@ internal static class EllipticIntegrals
     {
         var n = BigInteger.Abs(q.Numerator * q.Denominator);
         for (int p = 2; p < 1000 && p * p <= n; p++)
-            while (n % (p * p) == 0) n /= p * p;
+        {
+            while (n % (p * p) == 0)
+            {
+                n /= p * p;
+            }
+        }
+
         var root = RationalMath.IntegerSqrt(n);
-        if (root * root == n) n = BigInteger.One;
+        if (root * root == n)
+        {
+            n = BigInteger.One;
+        }
+
         return new Rational(q.Numerator.Sign * n);
     }
 
     static Rational? Root(Rational q)
     {
-        if (q.Numerator.Sign < 0) return null;
+        if (q.Numerator.Sign < 0)
+        {
+            return null;
+        }
+
         var (n, m) = (RationalMath.IntegerSqrt(q.Numerator), RationalMath.IntegerSqrt(q.Denominator));
         return n * n == q.Numerator && m * m == q.Denominator ? new Rational(n, m) : null;
     }
@@ -742,15 +1143,31 @@ internal static class EllipticIntegrals
     // chord and tangent on y² = f(x) with a cubic f; null is the point at infinity
     static (Rational X, Rational Y)? Add(Polynomial<Rational> f, (Rational X, Rational Y)? p, (Rational X, Rational Y)? q)
     {
-        if (p is not { } u) return q;
-        if (q is not { } v) return p;
+        if (p is not { } u)
+        {
+            return q;
+        }
+
+        if (q is not { } v)
+        {
+            return p;
+        }
+
         Rational slope;
         if (u.X == v.X)
         {
-            if (u.Y == -v.Y) return null;
+            if (u.Y == -v.Y)
+            {
+                return null;
+            }
+
             slope = f.Derivative().Evaluate(u.X) / (2 * u.Y);
         }
-        else slope = (v.Y - u.Y) / (v.X - u.X);
+        else
+        {
+            slope = (v.Y - u.Y) / (v.X - u.X);
+        }
+
         var x = (slope * slope - f[2]) / f[3] - u.X - v.X;
         return (x, -(u.Y + slope * (x - u.X)));
     }
@@ -759,7 +1176,13 @@ internal static class EllipticIntegrals
     {
         (Rational X, Rational Y)? result = null, power = k < 0 ? (p.X, -p.Y) : p;
         for (k = BigInteger.Abs(k); k > 0; k >>= 1, power = Add(f, power, power))
-            if (!k.IsEven) result = Add(f, result, power);
+        {
+            if (!k.IsEven)
+            {
+                result = Add(f, result, power);
+            }
+        }
+
         return result;
     }
 
@@ -767,7 +1190,13 @@ internal static class EllipticIntegrals
     {
         var current = s;
         for (int k = 1; k <= 12; k++, current = Add(f, current, s))
-            if (current is null) return true;
+        {
+            if (current is null)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 }

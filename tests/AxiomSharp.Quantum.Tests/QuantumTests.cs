@@ -14,8 +14,12 @@ public class QuantumTests
         // H^2 = (1/2) [[1+1, 1-1],[1-1, 1+1]] = I  (the sqrt2 factors multiply to 1/2 exactly)
         var hh = QuantumGate.Compose(QuantumGate.H, QuantumGate.H);
         for (var i = 0; i < 2; i++)
+        {
             for (var j = 0; j < 2; j++)
+            {
                 Assert.Equal(i == j ? CyclotomicNumber.One : CyclotomicNumber.Zero, hh[i, j]);
+            }
+        }
     }
 
     [Fact]
@@ -104,8 +108,12 @@ public class QuantumTests
     public void AllBellStates_AreOrthonormal()
     {
         for (var a = 0; a < 4; a++)
+        {
             for (var b = 0; b < 4; b++)
+            {
                 Assert.Equal(a == b ? CyclotomicNumber.One : CyclotomicNumber.Zero, QuantumState.Bell(a).InnerProduct(QuantumState.Bell(b)));
+            }
+        }
     }
 
     [Fact]
@@ -124,9 +132,22 @@ public class QuantumTests
     public void Controlled_X_EqualsCnot_AndToffoliIsControlledCnot()
     {
         var cx = QuantumGate.X.Controlled();
-        for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) Assert.Equal(QuantumGate.CNOT[i, j], cx[i, j]);
+        for (var i = 0; i < 4; i++)
+        {
+            for (var j = 0; j < 4; j++)
+            {
+                Assert.Equal(QuantumGate.CNOT[i, j], cx[i, j]);
+            }
+        }
+
         var ccx = QuantumGate.CNOT.Controlled();
-        for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) Assert.Equal(QuantumGate.Toffoli[i, j], ccx[i, j]);
+        for (var i = 0; i < 8; i++)
+        {
+            for (var j = 0; j < 8; j++)
+            {
+                Assert.Equal(QuantumGate.Toffoli[i, j], ccx[i, j]);
+            }
+        }
     }
 
     [Fact]
@@ -134,7 +155,13 @@ public class QuantumTests
     {
         // SWAP = CNOT(0,1) CNOT(1,0) CNOT(0,1)
         var g = new QuantumCircuit(2).Cnot(0, 1).Cnot(1, 0).Cnot(0, 1).ToGate();
-        for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) Assert.Equal(QuantumGate.SWAP[i, j], g[i, j]);
+        for (var i = 0; i < 4; i++)
+        {
+            for (var j = 0; j < 4; j++)
+            {
+                Assert.Equal(QuantumGate.SWAP[i, j], g[i, j]);
+            }
+        }
     }
 
     [Fact]
@@ -142,7 +169,13 @@ public class QuantumTests
     {
         // H Z H = X (Hadamard exchanges the X and Z bases)
         var c = new QuantumCircuit(1).H(0).Z(0).H(0).ToGate();
-        for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) Assert.Equal(QuantumGate.X[i, j], c[i, j]);
+        for (var i = 0; i < 2; i++)
+        {
+            for (var j = 0; j < 2; j++)
+            {
+                Assert.Equal(QuantumGate.X[i, j], c[i, j]);
+            }
+        }
     }
 
     [Fact]
@@ -179,7 +212,13 @@ public class QuantumTests
         // 1/2|0><0| + 1/2|1><1| = I/2 is the same as the mixture of |+> and |-> (different ensembles, same state)
         var m1 = DensityMatrix.Mixture((new Rational(1, 2), QuantumState.Basis(1, 0)), (new Rational(1, 2), QuantumState.Basis(1, 1)));
         var m2 = DensityMatrix.Mixture((new Rational(1, 2), QuantumState.Plus()), (new Rational(1, 2), QuantumState.Minus()));
-        for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) Assert.Equal(m1[i, j], m2[i, j]);
+        for (var i = 0; i < 2; i++)
+        {
+            for (var j = 0; j < 2; j++)
+            {
+                Assert.Equal(m1[i, j], m2[i, j]);
+            }
+        }
     }
 
     [Fact]
@@ -191,7 +230,14 @@ public class QuantumTests
         Assert.Equal(CyclotomicNumber.Zero, rho.Expectation(QuantumGate.Z));
         // H maps |0><0| to |+><+|
         var evolved = QuantumState.Zero(1).ToDensityMatrix().ApplyUnitary(QuantumGate.H, 0);
-        for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) Assert.Equal(rho[i, j], evolved[i, j]);
+        for (var i = 0; i < 2; i++)
+        {
+            for (var j = 0; j < 2; j++)
+            {
+                Assert.Equal(rho[i, j], evolved[i, j]);
+            }
+        }
+
         Assert.Equal(CyclotomicNumber.One, evolved.Fidelity(QuantumState.Plus()));
     }
 
@@ -213,7 +259,13 @@ public class QuantumTests
     {
         // QFT_1 = H
         var f1 = QuantumGate.Qft(1);
-        for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) Assert.Equal(QuantumGate.H[i, j], f1[i, j]);
+        for (var i = 0; i < 2; i++)
+        {
+            for (var j = 0; j < 2; j++)
+            {
+                Assert.Equal(QuantumGate.H[i, j], f1[i, j]);
+            }
+        }
         // QFT_2 on |1>: (1/2)(1, i, -1, -i)
         var s = QuantumState.Basis(2, 1).Apply(QuantumGate.Qft(2));
         Assert.Equal(R(1, 2) * CyclotomicNumber.I, s[1]);
@@ -247,7 +299,9 @@ public class QuantumTests
     public void BernsteinVazirani_RecoversSecret()
     {
         for (var secret = 0; secret < 16; secret++)
+        {
             Assert.Equal(secret, QuantumAlgorithms.BernsteinVazirani(secret, 4));
+        }
     }
 
     [Fact]

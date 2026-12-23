@@ -19,25 +19,51 @@ public sealed class FiniteTopology<T> where T : notnull
     public FiniteTopology(IEnumerable<T> points, IEnumerable<IEnumerable<T>> openSets)
     {
         _points = points.Distinct().ToArray();
-        if (_points.Length is 0 or > 62) throw new ArgumentException("A finite topology needs 1 to 62 points.");
+        if (_points.Length is 0 or > 62)
+        {
+            throw new ArgumentException("A finite topology needs 1 to 62 points.");
+        }
+
         _index = new Dictionary<T, int>();
-        for (var i = 0; i < _points.Length; i++) _index[_points[i]] = i;
+        for (var i = 0; i < _points.Length; i++)
+        {
+            _index[_points[i]] = i;
+        }
+
         _all = (1UL << _points.Length) - 1;
         _open = openSets.Select(ToMask).ToHashSet();
-        if (!_open.Contains(0UL)) throw new ArgumentException("The empty set must be open.");
-        if (!_open.Contains(_all)) throw new ArgumentException("The whole space must be open.");
+        if (!_open.Contains(0UL))
+        {
+            throw new ArgumentException("The empty set must be open.");
+        }
+
+        if (!_open.Contains(_all))
+        {
+            throw new ArgumentException("The whole space must be open.");
+        }
+
         var list = _open.ToArray();
         foreach (var a in list)
+        {
             foreach (var b in list)
+            {
                 if (!_open.Contains(a | b) || !_open.Contains(a & b))
+                {
                     throw new ArgumentException("The family is not closed under unions and intersections.");
+                }
+            }
+        }
     }
 
     private FiniteTopology(T[] points, HashSet<ulong> open)
     {
         _points = points;
         _index = new Dictionary<T, int>();
-        for (var i = 0; i < _points.Length; i++) _index[_points[i]] = i;
+        for (var i = 0; i < _points.Length; i++)
+        {
+            _index[_points[i]] = i;
+        }
+
         _all = (1UL << _points.Length) - 1;
         _open = open;
     }
@@ -46,9 +72,17 @@ public sealed class FiniteTopology<T> where T : notnull
     public static FiniteTopology<T> Discrete(IEnumerable<T> points)
     {
         var p = points.Distinct().ToArray();
-        if (p.Length is 0 or > 20) throw new ArgumentException("The discrete topology is enumerated explicitly: 1 to 20 points.");
+        if (p.Length is 0 or > 20)
+        {
+            throw new ArgumentException("The discrete topology is enumerated explicitly: 1 to 20 points.");
+        }
+
         var all = new HashSet<ulong>();
-        for (ulong m = 0; m < 1UL << p.Length; m++) all.Add(m);
+        for (ulong m = 0; m < 1UL << p.Length; m++)
+        {
+            all.Add(m);
+        }
+
         return new FiniteTopology<T>(p, all);
     }
 
@@ -56,7 +90,11 @@ public sealed class FiniteTopology<T> where T : notnull
     public static FiniteTopology<T> Indiscrete(IEnumerable<T> points)
     {
         var p = points.Distinct().ToArray();
-        if (p.Length is 0 or > 62) throw new ArgumentException("1 to 62 points.");
+        if (p.Length is 0 or > 62)
+        {
+            throw new ArgumentException("1 to 62 points.");
+        }
+
         return new FiniteTopology<T>(p, [0UL, (1UL << p.Length) - 1]);
     }
 
@@ -69,7 +107,11 @@ public sealed class FiniteTopology<T> where T : notnull
         var proto = new FiniteTopology<T>(points.Distinct().ToArray(), [0UL]);
         var all = proto._all;
         var sets = new HashSet<ulong> { all };
-        foreach (var s in subbasis) sets.Add(proto.ToMask(s));
+        foreach (var s in subbasis)
+        {
+            sets.Add(proto.ToMask(s));
+        }
+
         Close(sets, (a, b) => a & b);
         sets.Add(0UL);
         Close(sets, (a, b) => a | b);
@@ -84,8 +126,12 @@ public sealed class FiniteTopology<T> where T : notnull
             changed = false;
             var arr = sets.ToArray();
             foreach (var a in arr)
+            {
                 foreach (var b in arr)
+                {
                     changed |= sets.Add(op(a, b));
+                }
+            }
         } while (changed);
     }
 
@@ -94,7 +140,11 @@ public sealed class FiniteTopology<T> where T : notnull
         ulong m = 0;
         foreach (var x in set)
         {
-            if (!_index.TryGetValue(x, out var i)) throw new ArgumentException($"Point '{x}' is not in the space.");
+            if (!_index.TryGetValue(x, out var i))
+            {
+                throw new ArgumentException($"Point '{x}' is not in the space.");
+            }
+
             m |= 1UL << i;
         }
         return m;
@@ -103,7 +153,14 @@ public sealed class FiniteTopology<T> where T : notnull
     private HashSet<T> ToSet(ulong m)
     {
         var s = new HashSet<T>();
-        for (var i = 0; i < _points.Length; i++) if ((m >> i & 1) == 1) s.Add(_points[i]);
+        for (var i = 0; i < _points.Length; i++)
+        {
+            if ((m >> i & 1) == 1)
+            {
+                s.Add(_points[i]);
+            }
+        }
+
         return s;
     }
 
@@ -151,7 +208,10 @@ public sealed class FiniteTopology<T> where T : notnull
         var clopen = Clopen().ToArray();
         var result = new HashSet<ulong>();
         for (var i = 0; i < _points.Length; i++)
+        {
             result.Add(clopen.Where(c => (c >> i & 1) == 1).Aggregate(_all, (s, c) => s & c));
+        }
+
         return result.OrderBy(m => m).Select(m => (IReadOnlySet<T>)ToSet(m)).ToList();
     }
 
@@ -169,8 +229,12 @@ public sealed class FiniteTopology<T> where T : notnull
     private IEnumerable<(int i, int j)> Pairs()
     {
         for (var i = 0; i < _points.Length; i++)
+        {
             for (var j = i + 1; j < _points.Length; j++)
+            {
                 yield return (i, j);
+            }
+        }
     }
 
     /// <summary>The subspace topology on <paramref name="subset"/>: open sets are $U \cap S$.</summary>
@@ -187,7 +251,10 @@ public sealed class FiniteTopology<T> where T : notnull
         foreach (var v in codomain.OpenSets)
         {
             var pre = _points.Where(p => v.Contains(f(p)));
-            if (!IsOpen(pre)) return false;
+            if (!IsOpen(pre))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -196,10 +263,22 @@ public sealed class FiniteTopology<T> where T : notnull
     public bool IsHomeomorphism<TU>(FiniteTopology<TU> codomain, Func<T, TU> f) where TU : notnull
     {
         var images = _points.Select(f).ToList();
-        if (images.Distinct().Count() != _points.Length || images.Count != codomain._points.Length) return false;
-        if (!images.All(codomain._index.ContainsKey)) return false;
+        if (images.Distinct().Count() != _points.Length || images.Count != codomain._points.Length)
+        {
+            return false;
+        }
+
+        if (!images.All(codomain._index.ContainsKey))
+        {
+            return false;
+        }
+
         var inverse = new Dictionary<TU, T>();
-        for (var i = 0; i < images.Count; i++) inverse[images[i]] = _points[i];
+        for (var i = 0; i < images.Count; i++)
+        {
+            inverse[images[i]] = _points[i];
+        }
+
         return IsContinuous(codomain, f) && codomain.IsContinuous(this, y => inverse[y]);
     }
 

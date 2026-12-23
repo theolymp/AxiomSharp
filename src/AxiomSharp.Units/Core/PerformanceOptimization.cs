@@ -52,7 +52,11 @@ public static class PerformanceOptimization
     /// </summary>
     private static double CalculateConversionFactor<TUnit>(TUnit fromUnit, TUnit toUnit) where TUnit : Enum
     {
-        if (fromUnit.Equals(toUnit)) return 1.0;
+        if (fromUnit.Equals(toUnit))
+        {
+            return 1.0;
+        }
+
         object f = fromUnit, t = toUnit;
         return f switch
         {
@@ -86,7 +90,9 @@ public static class PerformanceOptimization
         where TUnit : Enum
     {
         if (source.Length != destination.Length)
+        {
             throw new ArgumentException("Source and destination spans must have the same length");
+        }
 
         var conversionFactor = GetConversionFactor(fromUnit, toUnit);
 

@@ -17,7 +17,9 @@ public class FormerPlaceholderTests
         Expression residual = -f, derivative = y;
         foreach (var c in a) { residual += Expression.Constant(c) * derivative; derivative = derivative.Differentiate("x"); }
         foreach (var at in new Rational[] { new(1, 3), new(-2, 5), new(7, 4) })
+        {
             Assert.True(Rational.Abs(residual.Evaluate(new Dictionary<string, Rational> { ["x"] = at })) < new Rational(1, 1_000_000_000), $"{f}: {y}");
+        }
     }
 
     [Fact]
@@ -63,7 +65,11 @@ public class FormerPlaceholderTests
         foreach (var f in new[] { 1 / (x * x + c), 1 / (c - x * x), 1 / (x * x - c), 1 / Expression.Sqrt(x * x + c), 1 / Expression.Sqrt(c - x * x), Expression.Sqrt(x * x + c) })
         {
             var result = IntegralTables.LookupIntegral(f, "x");
-            if (result.Integral is not { } integral) continue;
+            if (result.Integral is not { } integral)
+            {
+                continue;
+            }
+
             var difference = integral.Differentiate("x") - f;
             Assert.True(Rational.Abs(difference.Evaluate(new Dictionary<string, Rational> { ["x"] = new Rational(1, 3) })) < new Rational(1, 1_000_000_000), $"{f}: {integral}");
         }

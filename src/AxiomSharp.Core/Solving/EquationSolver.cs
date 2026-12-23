@@ -122,7 +122,11 @@ public partial class EquationSolver
                 Conditions = result.Conditions?.ToImmutableDictionary(c => c.Key, c => names.Back(c.Value)),
             };
         }
-        else result = await Solved(equation).ConfigureAwait(false);
+        else
+        {
+            result = await Solved(equation).ConfigureAwait(false);
+        }
+
         return DomainFilter.Apply(equation, variable, symbol, result);
 
         async Task<SolutionResult> Solved(Expression e)
@@ -137,11 +141,22 @@ public partial class EquationSolver
     {
         var denominators = new List<Expression>();
         CollectDenominators(equation, variable, denominators);
-        if (denominators.Count == 0 || result.Solutions.IsEmpty) return result;
+        if (denominators.Count == 0 || result.Solutions.IsEmpty)
+        {
+            return result;
+        }
+
         var kept = result.Solutions.Where(s => !denominators.Any(d => IsZeroAt(d, variable, s))).ToImmutableArray();
-        if (kept.Length == result.Solutions.Length) return result;
+        if (kept.Length == result.Solutions.Length)
+        {
+            return result;
+        }
+
         foreach (var removed in result.Solutions.Except(kept))
+        {
             Steps.Add($"Discard {variable} = {removed}: a denominator of the equation vanishes there", removed, rule: "domain check");
+        }
+
         return result with { Solutions = kept, TransformationSteps = result.TransformationSteps.Add("Discarded solutions at poles of the equation") };
     }
 
@@ -157,14 +172,26 @@ public partial class EquationSolver
         var all = new List<Expression>();
         CollectDenominators(equation, variable, all);
         var distinct = all.Distinct().ToList();
-        if (distinct.Count == 0) return null;
+        if (distinct.Count == 0)
+        {
+            return null;
+        }
+
         bool nested = distinct.Any(d => ContainsDenominator(d, variable));
         var lcm = nested ? null : SmallerCommonMultiple(distinct, variable);
         var cofactors = lcm ?? new Cofactors(distinct, d => ProductExcept(distinct, d));
         var cleared = nested ? null : ClearDenominators(equation, cofactors, variable);
-        if (cleared is null) return TryCombineFractions(equation, variable);
+        if (cleared is null)
+        {
+            return TryCombineFractions(equation, variable);
+        }
+
         var outcome = PolynomialSolver.Solve(cleared, variable);
-        if (outcome is null) return null;
+        if (outcome is null)
+        {
+            return null;
+        }
+
         var what = distinct.Count == 1 ? $"the denominator {distinct[0]}"
             : lcm is not null ? $"the least common denominator {lcm.Of(null)}"
             : $"the product of the denominators {string.Join(" · ", distinct.Select(d => $"({d})"))}";
@@ -177,7 +204,11 @@ public partial class EquationSolver
     // and solves N = 0; the poles of every denominator are excluded afterwards like those of the cleared form.
     private static SolutionResult? TryCombineFractions(Expression equation, string variable)
     {
-        if (AsFraction(equation, variable) is not { } f || PolynomialSolver.Solve(f.Numerator, variable) is not { } outcome) return null;
+        if (AsFraction(equation, variable) is not { } f || PolynomialSolver.Solve(f.Numerator, variable) is not { } outcome)
+        {
+            return null;
+        }
+
         Steps.Add("Combine the fractions; the numerator must vanish", f.Numerator, rule: "clear denominators");
         return new SolutionResult(outcome.Roots, outcome.Method, outcome.IsExact,
             outcome.Steps.Insert(0, $"Combine the fractions; the numerator must vanish: {f.Numerator} = 0"));
@@ -186,7 +217,11 @@ public partial class EquationSolver
     // e = N/D without divisions by the variable in N and D (D null = 1); null for a function of a fraction or a large power
     internal static (Expression Numerator, Expression? Denominator)? AsFraction(Expression e, string variable)
     {
-        if (!ContainsDenominator(e, variable)) return (e, null);
+        if (!ContainsDenominator(e, variable))
+        {
+            return (e, null);
+        }
+
         switch (e)
         {
             case AddExpression a: return Sum(a.Left, a.Right, (l, r) => l + r);
@@ -208,7 +243,11 @@ public partial class EquationSolver
 
         (Expression, Expression?)? Sum(Expression left, Expression right, Func<Expression, Expression, Expression> op)
         {
-            if (AsFraction(left, variable) is not { } l || AsFraction(right, variable) is not { } r) return null;
+            if (AsFraction(left, variable) is not { } l || AsFraction(right, variable) is not { } r)
+            {
+                return null;
+            }
+
             return Equals(l.Denominator, r.Denominator)
                 ? (op(l.Numerator, r.Numerator), l.Denominator)
                 : (op(Times(l.Numerator, r.Denominator), Times(r.Numerator, l.Denominator)), Product(l.Denominator, r.Denominator));
@@ -222,16 +261,32 @@ public partial class EquationSolver
     // or if a denominator is no such polynomial
     private static Cofactors? SmallerCommonMultiple(IReadOnlyList<Expression> ds, string variable)
     {
-        if (ds.Count < 2) return null;
+        if (ds.Count < 2)
+        {
+            return null;
+        }
+
         var polynomials = new Dictionary<Expression, Polynomial<Rational>>();
         foreach (var d in ds)
         {
-            if (!Polynomial.TryFrom(d, variable, out var p)) return SymbolicCommonMultiple(ds, variable);
-            if (p.IsZero) return null;
+            if (!Polynomial.TryFrom(d, variable, out var p))
+            {
+                return SymbolicCommonMultiple(ds, variable);
+            }
+
+            if (p.IsZero)
+            {
+                return null;
+            }
+
             polynomials[d] = p;
         }
         var lcm = polynomials.Values.Aggregate(PolyMath.Lcm);
-        if (lcm.Degree >= polynomials.Values.Sum(p => p.Degree)) return null;
+        if (lcm.Degree >= polynomials.Values.Sum(p => p.Degree))
+        {
+            return null;
+        }
+
         var x = FindVariable(ds[0])!;                               // the node of the equation, so that its symbol is kept
         return new Cofactors(ds, d => (d is null ? lcm : lcm.DivRem(polynomials[d]).Quotient).ToExpression(x));
 
@@ -242,24 +297,44 @@ public partial class EquationSolver
     private static Cofactors? SymbolicCommonMultiple(IReadOnlyList<Expression> ds, string variable)
     {
         var letters = new Dictionary<string, Expression>();         // the nodes of the equation, so that their symbols are kept
-        if (!ds.All(Collect)) return null;
+        if (!ds.All(Collect))
+        {
+            return null;
+        }
+
         var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, [variable, .. letters.Keys.Where(n => n != variable).Order(StringComparer.Ordinal)]);
         var polynomials = new Dictionary<Expression, MultivariatePolynomial<Rational>>();
         MultivariatePolynomial<Rational>? lcm = null;
         foreach (var d in ds)
         {
-            if (MultivariateGcd.FromExpression(ring, d) is not { IsZero: false } p) return null;
+            if (MultivariateGcd.FromExpression(ring, d) is not { IsZero: false } p)
+            {
+                return null;
+            }
+
             polynomials[d] = p;
             if (lcm is null) { lcm = p; continue; }
-            if (MultivariateGcd.Gcd(lcm, p) is not { } g || MultivariateGcd.DivideExact(p, g) is not { } rest) return null;
+            if (MultivariateGcd.Gcd(lcm, p) is not { } g || MultivariateGcd.DivideExact(p, g) is not { } rest)
+            {
+                return null;
+            }
+
             lcm *= rest;
         }
-        if (lcm!.DegreeIn(0) >= polynomials.Values.Sum(p => p.DegreeIn(0))) return null;
+        if (lcm!.DegreeIn(0) >= polynomials.Values.Sum(p => p.DegreeIn(0)))
+        {
+            return null;
+        }
+
         var multiple = Back(lcm);
         var of = new Dictionary<Expression, Expression>();
         foreach (var (d, p) in polynomials)
         {
-            if (MultivariateGcd.DivideExact(lcm, p) is not { } q) return null;
+            if (MultivariateGcd.DivideExact(lcm, p) is not { } q)
+            {
+                return null;
+            }
+
             of[d] = Back(q);
         }
         return new Cofactors(ds, d => d is null ? multiple : of[d]);
@@ -288,8 +363,16 @@ public partial class EquationSolver
             case PowerExpression { Exponent: ConstantExpression { Value: var k } } p when ds.Denominators.Contains(p.Base) && k == new Rational(-1):
                 return ds.Of(p.Base) ?? Expression.Constant(Rational.One);
             case MultiplyExpression m when ContainsDenominator(m, variable):
-                if (!ContainsDenominator(m.Left, variable)) return ClearDenominators(m.Right, ds, variable) is { } r ? m.Left * r : null;
-                if (!ContainsDenominator(m.Right, variable)) return ClearDenominators(m.Left, ds, variable) is { } l ? l * m.Right : null;
+                if (!ContainsDenominator(m.Left, variable))
+                {
+                    return ClearDenominators(m.Right, ds, variable) is { } r ? m.Left * r : null;
+                }
+
+                if (!ContainsDenominator(m.Right, variable))
+                {
+                    return ClearDenominators(m.Left, ds, variable) is { } l ? l * m.Right : null;
+                }
+
                 return null;
             default:
                 return ContainsDenominator(e, variable) ? null : Times(e, ds.Of(null));
@@ -321,10 +404,20 @@ public partial class EquationSolver
 
     internal static void CollectDenominators(Expression e, string variable, List<Expression> into)
     {
-        if (e is DivideExpression d && d.Right.GetVariables().Contains(variable)) into.Add(d.Right);
+        if (e is DivideExpression d && d.Right.GetVariables().Contains(variable))
+        {
+            into.Add(d.Right);
+        }
+
         if (e is PowerExpression { Exponent: ConstantExpression { Value: var k } } p && k.Numerator.Sign < 0 && p.Base.GetVariables().Contains(variable))
+        {
             into.Add(p.Base);
-        foreach (var c in e.GetChildren()) CollectDenominators(c, variable, into);
+        }
+
+        foreach (var c in e.GetChildren())
+        {
+            CollectDenominators(c, variable, into);
+        }
     }
 
     // A solution is a pole when the denominator simplifies to 0 there, or (irrational roots such as sqrt(2)) when it
@@ -335,13 +428,28 @@ public partial class EquationSolver
         try
         {
             var at = denominator.Substitute(variable, value).Simplify();
-            if (at.IsZero) return true;
-            if (value is ConstantExpression || at.GetVariables().Count > 0) return false;   // symbolic: only the exact test
+            if (at.IsZero)
+            {
+                return true;
+            }
+
+            if (value is ConstantExpression || at.GetVariables().Count > 0)
+            {
+                return false;   // symbolic: only the exact test
+            }
+
             try
             {
                 var real = at.ToReal();                              // exact for surds (sqrt2^2 - 2 = 0)
-                if (real.IsExact) return real.IsZero;
-                if (NumberSystems.Real.TryCompare(real, NumberSystems.Real.Zero, 100, out int sign)) return sign == 0;
+                if (real.IsExact)
+                {
+                    return real.IsZero;
+                }
+
+                if (NumberSystems.Real.TryCompare(real, NumberSystems.Real.Zero, 100, out int sign))
+                {
+                    return sign == 0;
+                }
             }
             catch (NotSupportedException) { }                       // no Real form: numeric test below
             return Rational.Abs(at.Evaluate(60)) < new Rational(1, System.Numerics.BigInteger.Pow(10, 30));
@@ -364,23 +472,35 @@ public partial class EquationSolver
         cancellationToken.ThrowIfCancellationRequested();
 
         // Rational equations such as y = 1/x: multiply by the denominator and solve the polynomial that remains.
-        if (TryClearDenominator(NormalizeEquation(equation), variable) is { } cleared) return cleared;
+        if (TryClearDenominator(NormalizeEquation(equation), variable) is { } cleared)
+        {
+            return cleared;
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 
         // Absolute values: |u| = u where u >= 0 and -u where u < 0, solve both equations and keep the roots in their own half.
-        if (await SolveAbsoluteValueAsync(NormalizeEquation(equation), variable, goal, cancellationToken) is { } split) return split;
+        if (await SolveAbsoluteValueAsync(NormalizeEquation(equation), variable, goal, cancellationToken) is { } split)
+        {
+            return split;
+        }
 
         // Equations with a single invertible function of the variable (exp, ln, sin, cos, tan, a^g, g^(p/q)):
         // substitution and the inverse function.
         if (FunctionInversion.KernelKind(NormalizeEquation(equation), variable) is not null)
         {
             var inverted = SolutionMethods.Inversion(NormalizeEquation(equation), variable);
-            if (inverted.Method.StartsWith("Inverse function", StringComparison.Ordinal)) return inverted;
+            if (inverted.Method.StartsWith("Inverse function", StringComparison.Ordinal))
+            {
+                return inverted;
+            }
         }
 
         // Mixed equations such as sin x = x: all real roots by interval arithmetic, if each has a closed form.
-        if (SolveMixedTranscendental(NormalizeEquation(equation), variable, allowNumerical: false) is { } unique) return unique;
+        if (SolveMixedTranscendental(NormalizeEquation(equation), variable, allowNumerical: false) is { } unique)
+        {
+            return unique;
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -407,28 +527,51 @@ public partial class EquationSolver
     /// </summary>
     private async Task<SolutionResult?> SolveAbsoluteValueAsync(Expression equation, string variable, SolutionGoal goal, CancellationToken cancellationToken)
     {
-        if (!equation.GetVariables().SetEquals([variable])) return null;
+        if (!equation.GetVariables().SetEquals([variable]))
+        {
+            return null;
+        }
+
         FunctionExpression? abs = null;
         void Find(Expression e)
         {
-            if (abs is not null) return;
+            if (abs is not null)
+            {
+                return;
+            }
+
             if (e is FunctionExpression { FunctionName: "abs" } f && f.Argument.GetVariables().Contains(variable)) { abs = f; return; }
-            foreach (var c in e.GetChildren()) Find(c);
+            foreach (var c in e.GetChildren())
+            {
+                Find(c);
+            }
         }
         Find(equation);
         if (abs is null)
         {
             // sqrt(x^2 - 4x + 4) simplifies to |x - 2|
             var simplified = equation.Simplify();
-            if (simplified.Equals(equation)) return null;
+            if (simplified.Equals(equation))
+            {
+                return null;
+            }
+
             Find(simplified);
-            if (abs is null) return null;
+            if (abs is null)
+            {
+                return null;
+            }
+
             equation = simplified;
         }
         var u = abs.Argument;
         static Expression Replace(Expression e, Expression target, Expression replacement)
         {
-            if (e.Equals(target)) return replacement;
+            if (e.Equals(target))
+            {
+                return replacement;
+            }
+
             var children = e.GetChildren();
             return children.Count == 0 ? e : e.WithChildren([.. children.Select(c => Replace(c, target, replacement))]);
         }
@@ -442,18 +585,33 @@ public partial class EquationSolver
             exact &= inner.IsExact;
             foreach (var root in inner.Solutions)
             {
-                if (!root.IsConstant) return null;
-                if (SignAt(u, variable, root) is not { } sign) return null;
+                if (!root.IsConstant)
+                {
+                    return null;
+                }
+
+                if (SignAt(u, variable, root) is not { } sign)
+                {
+                    return null;
+                }
+
                 if (positive ? sign < 0 : sign > 0)
                 {
                     Steps.Add($"Discard {variable} = {root}: {u} has the wrong sign there", root, rule: "absolute value branch");
                     continue;
                 }
-                if (!found.Any(f => f.Equals(root) || Rational.Abs(f.Evaluate(60) - root.Evaluate(60)) < new Rational(1, System.Numerics.BigInteger.Pow(10, 30)))) found.Add(root);
+                if (!found.Any(f => f.Equals(root) || Rational.Abs(f.Evaluate(60) - root.Evaluate(60)) < new Rational(1, System.Numerics.BigInteger.Pow(10, 30))))
+                {
+                    found.Add(root);
+                }
             }
             steps.Add(positive ? $"Case {u} >= 0: |{u}| = {u}" : $"Case {u} < 0: |{u}| = -({u})");
         }
-        if (found.Count == 0 && !exact) return null;
+        if (found.Count == 0 && !exact)
+        {
+            return null;
+        }
+
         return new SolutionResult([.. found], "Absolute value cases", exact, [.. steps]);
     }
 
@@ -464,7 +622,10 @@ public partial class EquationSolver
         try
         {
             var real = at.ToReal();
-            if (NumberSystems.Real.TryCompare(real, NumberSystems.Real.Zero, 100, out int sign)) return sign;
+            if (NumberSystems.Real.TryCompare(real, NumberSystems.Real.Zero, 100, out int sign))
+            {
+                return sign;
+            }
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { }
         try
@@ -535,7 +696,10 @@ public partial class EquationSolver
 
         // f(x) = 0 with f a polynomial: exact solution formulas (linear, quadratic, cubic, quartic, rational roots).
         var outcome = PolynomialSolver.Solve(NormalizeEquation(equation), variable);
-        if (outcome is null) return false;
+        if (outcome is null)
+        {
+            return false;
+        }
 
         result = new SolutionResult(outcome.Roots, outcome.Method, outcome.IsExact, outcome.Steps);
         return true;
@@ -574,11 +738,15 @@ public partial class EquationSolver
             {
                 var degree = GetDegreeIn(normalized, var);
                 if (degree > 1)
+                {
                     return false;
+                }
                 // a term like x*y is nonlinear although each variable alone has degree 1
                 var linearCoefficient = PolynomialSolver.Coefficients(normalized, var)?.GetValueOrDefault(1);
                 if (linearCoefficient is not null && variables.Any(other => other != var && linearCoefficient.GetVariables().Contains(other)))
+                {
                     return false;
+                }
             }
         }
         return true;
@@ -672,13 +840,17 @@ public partial class EquationSolver
             var easiestIndex = FindEasiestEquationFor(currentEquations, varToEliminate);
 
             if (easiestIndex < 0)
+            {
                 break;
+            }
 
             var equation = currentEquations[easiestIndex];
             var solution = Solve(equation, varToEliminate, SolutionGoal.IsolateVariable);
 
             if (solution.Solutions.IsEmpty)
+            {
                 break;
+            }
 
             solutions[varToEliminate] = solution.Solutions[0];
 
@@ -726,7 +898,9 @@ public partial class EquationSolver
         {
             var root = Secant(expr, variable, new Rational(x0), new Rational(x0) + new Rational(1, 1000), context);
             if (root is { } r && !solutions.Any(s => Rational.Abs(s - r) < new Rational(1, 1_000_000_000_000L)))
+            {
                 solutions.Add(r);
+            }
         }
         solutions.Sort();
         return new SolutionResult(
@@ -753,13 +927,24 @@ public partial class EquationSolver
             var fb = f.Evaluate(context.With(variable, b));
             for (int i = 0; i < maxIterations; i++)
             {
-                if (fb.IsZero) return b;
-                if (fb == fa) return null;
+                if (fb.IsZero)
+                {
+                    return b;
+                }
+
+                if (fb == fa)
+                {
+                    return null;
+                }
+
                 var c = RationalMath.Round(b - fb * (b - a) / (fb - fa), 40);
                 (a, fa) = (b, fb);
                 b = c;
                 fb = f.Evaluate(context.With(variable, b));
-                if (Rational.Abs(b - a) < step && Rational.Abs(fb) < small) return b;
+                if (Rational.Abs(b - a) < step && Rational.Abs(fb) < small)
+                {
+                    return b;
+                }
             }
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException)
@@ -777,7 +962,10 @@ public partial class EquationSolver
     {
         var coefficients = PolynomialSolver.Coefficients(expr, variable);
         if (coefficients is null || coefficients.Keys.Any(k => k > maxDegree))
+        {
             return new Dictionary<int, Expression>();
+        }
+
         return coefficients;
     }
 
@@ -795,7 +983,10 @@ public partial class EquationSolver
 
         var constant = expr;
         foreach (var variable in variables)
+        {
             constant = SubstituteVariable(constant, variable, Expression.Constant(Rational.Zero));
+        }
+
         coefficients["constant"] = constant.Simplify();
         return coefficients;
     }
@@ -834,7 +1025,11 @@ public partial class EquationSolver
         var m = new Expression[n, n + 1];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) m[i, j] = A[i, j].Simplify();
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = A[i, j].Simplify();
+            }
+
             m[i, n] = b[i].Simplify();
         }
 
@@ -844,26 +1039,51 @@ public partial class EquationSolver
         {
             int pivotRow = -1;
             for (int r = col; r < n; r++)
+            {
                 if (!m[r, col].IsZero) { pivotRow = r; break; }
-            if (pivotRow < 0) return ImmutableArray<Expression>.Empty;
+            }
+
+            if (pivotRow < 0)
+            {
+                return ImmutableArray<Expression>.Empty;
+            }
 
             if (pivotRow != col)
-                for (int j = 0; j <= n; j++) (m[col, j], m[pivotRow, j]) = (m[pivotRow, j], m[col, j]);
+            {
+                for (int j = 0; j <= n; j++)
+                {
+                    (m[col, j], m[pivotRow, j]) = (m[pivotRow, j], m[col, j]);
+                }
+            }
 
             var pivot = m[col, col];
             Steps.Add($"Pivot in column {col + 1}: row {col + 1} divided by the pivot", pivot, "Gauss-Jordan elimination");
-            for (int j = col; j <= n; j++) m[col, j] = (m[col, j] / pivot).Simplify();
+            for (int j = col; j <= n; j++)
+            {
+                m[col, j] = (m[col, j] / pivot).Simplify();
+            }
 
             for (int r = 0; r < n; r++)
             {
-                if (r == col || m[r, col].IsZero) continue;
+                if (r == col || m[r, col].IsZero)
+                {
+                    continue;
+                }
+
                 var factor = m[r, col];
-                for (int j = col; j <= n; j++) m[r, j] = (m[r, j] - factor * m[col, j]).Simplify();
+                for (int j = col; j <= n; j++)
+                {
+                    m[r, j] = (m[r, j] - factor * m[col, j]).Simplify();
+                }
             }
         }
 
         var solutions = new Expression[n];
-        for (int i = 0; i < n; i++) solutions[i] = m[i, n];
+        for (int i = 0; i < n; i++)
+        {
+            solutions[i] = m[i, n];
+        }
+
         return solutions.ToImmutableArray();
     }
 
@@ -933,7 +1153,11 @@ internal static class SolutionMethods
     public static int? Degree(Expression equation, string variable)
     {
         var coefficients = PolynomialSolver.Coefficients(equation.Simplify(), variable) ?? PolynomialSolver.Coefficients(equation, variable);
-        if (coefficients is null) return null;
+        if (coefficients is null)
+        {
+            return null;
+        }
+
         var nonZero = coefficients.Where(kv => !kv.Value.IsZero).Select(kv => kv.Key).ToList();
         return nonZero.Count == 0 ? 0 : nonZero.Max();
     }
@@ -949,7 +1173,11 @@ internal static class SolutionMethods
     public static EquationSolver.SolutionResult Inversion(Expression equation, string variable)
     {
         var outcome = FunctionInversion.Solve(equation, variable);
-        if (outcome is null) return new EquationSolver.SolutionResult([], "No invertible function", false, []);
+        if (outcome is null)
+        {
+            return new EquationSolver.SolutionResult([], "No invertible function", false, []);
+        }
+
         var k = FunctionInversion.PeriodParameter;
         var conditions = outcome.Periodic
             ? ImmutableDictionary<string, Expression>.Empty.Add(k, new FunctionExpression("integer", Expression.Variable(k)))

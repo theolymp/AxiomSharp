@@ -56,42 +56,85 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
     public OptimizationOutcome? TryMinimize(Expression objective, IReadOnlyList<Expression> equations, IReadOnlyList<Condition> conditions,
         IReadOnlyList<VariableExpression> unknowns)
     {
-        if (unknowns.Any(x => Assumptions.DomainOf(x).IsInteger)) return null;
+        if (unknowns.Any(x => Assumptions.DomainOf(x).IsInteger))
+        {
+            return null;
+        }
+
         var rest = unknowns.ToList();
         var open = equations.ToList();
         var where = conditions.Concat(unknowns.Where(x => !x.Domain.Range.IsAll).Select(x => x.Domain.ToCondition(x))).ToList();
         var values = new Dictionary<string, Expression>();
         while (open.Count > 0)
         {
-            if (Linear(open, rest) is not var (f, x, value)) return null;
+            if (Linear(open, rest) is not var (f, x, value))
+            {
+                return null;
+            }
+
             Steps.Add($"Solve {f} = 0 for {x} and substitute {x} = {value}", value, "substitution");
             open.Remove(f);
             rest.Remove(x);
             open = [.. open.Select(g => Quiet(g.Substitute(x.Name, value))).Where(g => !g.IsZero)];
-            if (open.Any(g => g is ConstantExpression)) return new(OptimumKind.Infeasible, [], null);
+            if (open.Any(g => g is ConstantExpression))
+            {
+                return new(OptimumKind.Infeasible, [], null);
+            }
+
             objective = objective.Substitute(x.Name, value);
             where = [.. where.Select(c => c.Substitute(x.Name, value))];
-            foreach (var key in values.Keys.ToList()) values[key] = Quiet(values[key].Substitute(x.Name, value));
+            foreach (var key in values.Keys.ToList())
+            {
+                values[key] = Quiet(values[key].Substitute(x.Name, value));
+            }
+
             values[x.Name] = value;
         }
-        if (rest is not [var t]) return null;
+        if (rest is not [var t])
+        {
+            return null;
+        }
 
         var allowed = Assumptions.DomainOf(t).Range;       // conditions that follow from it simplify to true below
         foreach (var c in where)
         {
             var s = Quiet(c);
-            if (s is Condition.Constant { Value: true }) continue;
-            if (s is Condition.Constant) return new(OptimumKind.Infeasible, [], null);
-            if (s.Symbols.Count != 1) return null;
+            if (s is Condition.Constant { Value: true })
+            {
+                continue;
+            }
+
+            if (s is Condition.Constant)
+            {
+                return new(OptimumKind.Infeasible, [], null);
+            }
+
+            if (s.Symbols.Count != 1)
+            {
+                return null;
+            }
+
             allowed = allowed.Intersect(s.Solve(t).Solution);
         }
 
         // before any simplification: x^2/x has a hole at 0
-        if (EquationSolver.AsFraction(objective, t.Name) is not { } q || !Polynomial.TryFrom(q.Numerator, t.Name, out var n)) return null;
+        if (EquationSolver.AsFraction(objective, t.Name) is not { } q || !Polynomial.TryFrom(q.Numerator, t.Name, out var n))
+        {
+            return null;
+        }
+
         var d = Polynomial.TryFrom(q.Denominator ?? Expression.Constant(Rational.One), t.Name, out var parsed) && !parsed.IsZero ? parsed : null;
-        if (d is null) return null;
+        if (d is null)
+        {
+            return null;
+        }
+
         allowed = allowed.Except(IntervalSet.Points(Roots(d, t)));        // a pole ends an interval
-        if (allowed.IsEmpty) return new(OptimumKind.Infeasible, [], null);
+        if (allowed.IsEmpty)
+        {
+            return new(OptimumKind.Infeasible, [], null);
+        }
+
         Steps.Add($"Minimise {objective} for {t} ∈ {allowed}", objective, "one variable left");
         if (!n.IsZero)
         {
@@ -101,7 +144,10 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
 
         var slope = n.Derivative() * d - n * d.Derivative();
         var stationary = slope.IsZero ? [] : Roots(slope, t);
-        if (!slope.IsZero) Steps.Add($"Stationary points: {(stationary.Count == 0 ? "none" : string.Join(", ", stationary))}", slope.ToExpression(t), "f' = 0");
+        if (!slope.IsZero)
+        {
+            Steps.Add($"Stationary points: {(stationary.Count == 0 ? "none" : string.Join(", ", stationary))}", slope.ToExpression(t), "f' = 0");
+        }
 
         var attained = new List<(Expression At, Expression Value)>();
         Expression? bound = null;
@@ -109,7 +155,13 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
         foreach (var i in allowed.Intervals)
         {
             foreach (var s in stationary)
-                if ((i.Lower is null || RealOrder.Compare(i.Lower, s) < 0) && (i.Upper is null || RealOrder.Compare(s, i.Upper) < 0)) attained.Add((s, Value(s)));
+            {
+                if ((i.Lower is null || RealOrder.Compare(i.Lower, s) < 0) && (i.Upper is null || RealOrder.Compare(s, i.Upper) < 0))
+                {
+                    attained.Add((s, Value(s)));
+                }
+            }
+
             foreach (var (end, closed, side) in new[] { (i.Lower, i.LowerClosed, 1), (i.Upper, i.UpperClosed, -1) })
             {
                 if (end is not null && closed) { attained.Add((end, Value(end))); continue; }
@@ -119,13 +171,26 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
                     Steps.Add($"f tends to -∞ for {t} → {end?.ToString() ?? (side > 0 ? "-∞" : "∞")}", rule: "limit");
                     return new(OptimumKind.Unbounded, [], null);
                 }
-                if (infinite > 0) continue;
+                if (infinite > 0)
+                {
+                    continue;
+                }
+
                 var limit = end is not null ? Value(end) : Expression.Constant(n.Degree < d.Degree || n.IsZero ? Rational.Zero : n.Coefficients[n.Degree] / d.Coefficients[d.Degree]);
-                if (bound is null || RealOrder.Compare(limit, bound) < 0) bound = limit;
+                if (bound is null || RealOrder.Compare(limit, bound) < 0)
+                {
+                    bound = limit;
+                }
             }
-            if (slope.IsZero && attained.Count == 0) attained.Add((Inside(i), bound ?? Value(Inside(i))));
+            if (slope.IsZero && attained.Count == 0)
+            {
+                attained.Add((Inside(i), bound ?? Value(Inside(i))));
+            }
         }
-        foreach (var (at, value) in attained.Distinct()) Steps.Add($"f({at}) = {value}", value, "candidate");
+        foreach (var (at, value) in attained.Distinct())
+        {
+            Steps.Add($"f({at}) = {value}", value, "candidate");
+        }
 
         var best = attained.Count == 0 ? null : attained.Select(a => a.Value).Aggregate((a, b) => RealOrder.Compare(b, a) < 0 ? b : a);
         if (bound is not null && (best is null || RealOrder.Compare(bound, best) < 0))
@@ -133,7 +198,11 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
             Steps.Add($"The values come arbitrarily close to {bound} without reaching it", bound, "limit");
             return new(OptimumKind.NotAttained, [], bound);
         }
-        if (best is null) return null;
+        if (best is null)
+        {
+            return null;
+        }
+
         var points = attained.Where(a => RealOrder.Compare(a.Value, best) == 0).DistinctBy(a => a.At)
             .Select(a => new SolutionPoint(unknowns, unknowns.Select(x => x.Symbol == t.Symbol ? a.At : Quiet(values[x.Name].Substitute(t.Name, a.At)))));
         return new(OptimumKind.Attained, [.. points], best);
@@ -142,16 +211,29 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
     private static (Expression Equation, VariableExpression Unknown, Expression Value)? Linear(List<Expression> equations, List<VariableExpression> unknowns)
     {
         using (Steps.Suppress())
+        {
             foreach (var f in equations)
+            {
                 foreach (var x in unknowns)
+                {
                     if (PolynomialSolver.Coefficients(f, x.Name) is { Count: > 0 } c && c.Keys.Max() == 1 && c[1] is ConstantExpression { Value.IsZero: false } a)
+                    {
                         return (f, x, SystemDispatch.Expand(-(c.GetValueOrDefault(0) ?? Expression.Constant(Rational.Zero)) / a));
+                    }
+                }
+            }
+        }
+
         return null;
     }
 
     private static List<Expression> Roots(Polynomial<Rational> p, VariableExpression t)
     {
-        if (p.Degree < 1) return [];
+        if (p.Degree < 1)
+        {
+            return [];
+        }
+
         using (Steps.Suppress())
         {
             var f = p.ToExpression(Expression.Variable(t.Name));
@@ -165,8 +247,15 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
         for (int k = 0; !p.IsZero; k++, p = p.Derivative())
         {
             var v = Quiet(p.ToExpression(t).Substitute(t.Name, at)).Evaluate(60);
-            if (Rational.Abs(v) > new Rational(1, BigInteger.Pow(10, 30))) return v.CompareTo(Rational.Zero) * (side < 0 && k % 2 == 1 ? -1 : 1);
-            if (strict) return 0;
+            if (Rational.Abs(v) > new Rational(1, BigInteger.Pow(10, 30)))
+            {
+                return v.CompareTo(Rational.Zero) * (side < 0 && k % 2 == 1 ? -1 : 1);
+            }
+
+            if (strict)
+            {
+                return 0;
+            }
         }
         return 0;
     }
@@ -174,7 +263,11 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
     // the sign of the infinite limit of n/d, 0 if the limit is finite; side = 1 is the lower end, -infinity
     private static int AtInfinity(Polynomial<Rational> n, Polynomial<Rational> d, int side)
     {
-        if (n.IsZero || n.Degree <= d.Degree) return 0;
+        if (n.IsZero || n.Degree <= d.Degree)
+        {
+            return 0;
+        }
+
         int sign = (n.Coefficients[n.Degree] * d.Coefficients[d.Degree]).CompareTo(Rational.Zero);
         return side > 0 && (n.Degree - d.Degree) % 2 == 1 ? -sign : sign;
     }
@@ -189,11 +282,17 @@ internal sealed class OneVariableOptimizer : IProblemOptimizer
 
     private static Expression Quiet(Expression e)
     {
-        using (Steps.Suppress()) return e.Simplify();
+        using (Steps.Suppress())
+        {
+            return e.Simplify();
+        }
     }
 
     private static Condition Quiet(Condition c)
     {
-        using (Steps.Suppress()) return c.Simplify();
+        using (Steps.Suppress())
+        {
+            return c.Simplify();
+        }
     }
 }

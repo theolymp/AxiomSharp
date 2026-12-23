@@ -47,7 +47,11 @@ public sealed partial class DigitalFilter
         for (int n = 0; n < y.Length; n++)
         {
             double yn = b[0] * x[n] + (m > 0 ? s[0] : 0);
-            for (int i = 0; i < m; i++) s[i] = (i + 1 < m ? s[i + 1] : 0) + b[i + 1] * x[n] - a[i + 1] * yn;
+            for (int i = 0; i < m; i++)
+            {
+                s[i] = (i + 1 < m ? s[i + 1] : 0) + b[i + 1] * x[n] - a[i + 1] * yn;
+            }
+
             y[n] = yn;
         }
         return y;
@@ -56,14 +60,22 @@ public sealed partial class DigitalFilter
     /// <summary>The first <paramref name="count"/> samples of the impulse response $h[n]$ (the output for $\delta[n]$), exact.</summary>
     public Sequence ImpulseResponse(int count)
     {
-        if (count < 0 || count > MaxResponseSamples) throw new ArgumentOutOfRangeException(nameof(count), count, $"The count must be between 0 and {MaxResponseSamples}.");
+        if (count < 0 || count > MaxResponseSamples)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, $"The count must be between 0 and {MaxResponseSamples}.");
+        }
+
         return Apply(Sequence.Impulse(count));
     }
 
     /// <summary>The first <paramref name="count"/> samples of the step response (the output for $u[n]$), exact.</summary>
     public Sequence StepResponse(int count)
     {
-        if (count < 0 || count > MaxResponseSamples) throw new ArgumentOutOfRangeException(nameof(count), count, $"The count must be between 0 and {MaxResponseSamples}.");
+        if (count < 0 || count > MaxResponseSamples)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, $"The count must be between 0 and {MaxResponseSamples}.");
+        }
+
         return Apply(Sequence.Step(count));
     }
 
@@ -77,7 +89,9 @@ public sealed partial class DigitalFilter
         ArgumentNullException.ThrowIfNull(n);
         var z = Expression.Variable("z");
         using (Steps.Section("Impulse response by the inverse z-transform"))
+        {
             return Transforms.ZTransform.InverseTransform(PositiveForm(z), z, n);
+        }
     }
 
     /// <summary>The closed form of the step response, the inverse transform of $H(z)\,z/(z-1)$.</summary>
@@ -86,7 +100,9 @@ public sealed partial class DigitalFilter
         ArgumentNullException.ThrowIfNull(n);
         var z = Expression.Variable("z");
         using (Steps.Section("Step response by the inverse z-transform"))
+        {
             return Transforms.ZTransform.InverseTransform(PositiveForm(z) * z / (z - 1), z, n);
+        }
     }
 
     /// <summary>
@@ -101,14 +117,22 @@ public sealed partial class DigitalFilter
 
     private static Polynomial<Rational> CosForm(Polynomial<Rational> p)
     {
-        if (p.IsZero) return p;
+        if (p.IsZero)
+        {
+            return p;
+        }
+
         int m = p.Degree;
         Polynomial<Rational> sum = Polynomial.Of(0);
         Polynomial<Rational> prev = Polynomial.Of(1), cur = Polynomial.X;   // T_0, T_1
         for (int k = 0; k <= m; k++)
         {
             var r = Rational.Zero;
-            for (int i = 0; i + k <= m; i++) r += p[i] * p[i + k];
+            for (int i = 0; i + k <= m; i++)
+            {
+                r += p[i] * p[i + k];
+            }
+
             var t = k == 0 ? prev : k == 1 ? cur : null;
             if (t is null)
             {
@@ -125,12 +149,20 @@ public sealed partial class DigitalFilter
     /// <summary>The complex frequency response $H(e^{j\omega})$ at one angular frequency (radians per sample), in floating point.</summary>
     public Complex ResponseAt(double omega)
     {
-        if (!double.IsFinite(omega)) throw new ArgumentOutOfRangeException(nameof(omega));
+        if (!double.IsFinite(omega))
+        {
+            throw new ArgumentOutOfRangeException(nameof(omega));
+        }
+
         var w = Complex.FromPolarCoordinates(1, -omega);
         Complex Horner(Polynomial<Rational> p)
         {
             Complex acc = Complex.Zero;
-            for (int k = p.Degree; k >= 0; k--) acc = acc * w + p[k].ToDouble();
+            for (int k = p.Degree; k >= 0; k--)
+            {
+                acc = acc * w + p[k].ToDouble();
+            }
+
             return acc;
         }
         return Horner(Numerator) / Horner(Denominator);
@@ -141,7 +173,11 @@ public sealed partial class DigitalFilter
     /// </summary>
     public FrequencyResponseData FrequencyResponse(int points)
     {
-        if (points < 2 || points > MaxResponseSamples) throw new ArgumentOutOfRangeException(nameof(points), points, $"The number of points must be between 2 and {MaxResponseSamples}.");
+        if (points < 2 || points > MaxResponseSamples)
+        {
+            throw new ArgumentOutOfRangeException(nameof(points), points, $"The number of points must be between 2 and {MaxResponseSamples}.");
+        }
+
         var omega = new double[points];
         var mag = new double[points];
         var phase = new double[points];
@@ -164,9 +200,17 @@ public sealed record CosineRational(Polynomial<Rational> Numerator, Polynomial<R
 {
     internal static CosineRational Reduced(Polynomial<Rational> num, Polynomial<Rational> den)
     {
-        if (num.IsZero) return new CosineRational(num, Polynomial.Of(1));
+        if (num.IsZero)
+        {
+            return new CosineRational(num, Polynomial.Of(1));
+        }
+
         Polynomial<Rational> g;
-        using (Steps.Suppress()) g = PolyMath.Gcd(num, den);
+        using (Steps.Suppress())
+        {
+            g = PolyMath.Gcd(num, den);
+        }
+
         if (!g.IsConstant) { num /= g; den /= g; }
         var lc = den.LeadingCoefficient;
         return new CosineRational(num.Scale(Rational.One / lc), den.Scale(Rational.One / lc));

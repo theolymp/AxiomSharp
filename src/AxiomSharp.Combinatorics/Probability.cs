@@ -23,9 +23,16 @@ public static class Probability
     /// </summary>
     public static Rational Laplace(BigInteger favourable, BigInteger possible)
     {
-        if (possible <= 0) throw new ArgumentOutOfRangeException(nameof(possible), "The sample space must not be empty");
+        if (possible <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(possible), "The sample space must not be empty");
+        }
+
         if (favourable < 0 || favourable > possible)
+        {
             throw new ArgumentOutOfRangeException(nameof(favourable), "0 <= |A| <= |Omega| is required");
+        }
+
         var p = new Rational(favourable, possible);
         Steps.AddFormula("Laplace probability",
             $@"P(A) = \frac{{|A|}}{{|\Omega|}} = \frac{{{favourable}}}{{{possible}}} = {LatexFormatter.Format(p)}", rule: "Laplace");
@@ -39,7 +46,10 @@ public static class Probability
         foreach (var o in outcomes)
         {
             total++;
-            if (@event(o)) favourable++;
+            if (@event(o))
+            {
+                favourable++;
+            }
         }
         return Laplace(favourable, total);
     }
@@ -60,7 +70,10 @@ public static class Probability
     {
         Check(pA, nameof(pA)); Check(pB, nameof(pB)); Check(pAandB, nameof(pAandB));
         if (pAandB > pA || pAandB > pB)
+        {
             throw new ArgumentException("P(A and B) cannot exceed P(A) or P(B)", nameof(pAandB));
+        }
+
         var p = pA + pB - pAandB;
         Check(p, "P(A or B)");
         Steps.AddFormula("Addition rule", $@"P(A \cup B) = P(A) + P(B) - P(A \cap B) = {LatexFormatter.Format(p)}", rule: "addition rule");
@@ -73,8 +86,16 @@ public static class Probability
     public static Rational Conditional(Rational pAandB, Rational pB)
     {
         Check(pAandB, nameof(pAandB)); Check(pB, nameof(pB));
-        if (pB.IsZero) throw new ArgumentException("P(A | B) is undefined for P(B) = 0", nameof(pB));
-        if (pAandB > pB) throw new ArgumentException("P(A and B) cannot exceed P(B)", nameof(pAandB));
+        if (pB.IsZero)
+        {
+            throw new ArgumentException("P(A | B) is undefined for P(B) = 0", nameof(pB));
+        }
+
+        if (pAandB > pB)
+        {
+            throw new ArgumentException("P(A and B) cannot exceed P(B)", nameof(pAandB));
+        }
+
         var p = pAandB / pB;
         Steps.AddFormula("Conditional probability", $@"P(A \mid B) = \frac{{P(A \cap B)}}{{P(B)}} = {LatexFormatter.Format(p)}", rule: "conditional probability");
         return p;
@@ -110,7 +131,11 @@ public static class Probability
     public static Rational AtLeastOnce(Rational p, int trials)
     {
         Check(p, nameof(p));
-        if (trials < 0) throw new ArgumentOutOfRangeException(nameof(trials));
+        if (trials < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(trials));
+        }
+
         var result = Rational.One - Rational.Pow(Rational.One - p, trials);
         Steps.AddFormula("At least one success (complement of no success)",
             $@"1 - (1 - p)^{{{trials}}} = {LatexFormatter.Format(result)}", rule: "complement");
@@ -125,7 +150,11 @@ public static class Probability
     {
         CheckPartition(priors, likelihoods);
         var total = Rational.Zero;
-        for (int i = 0; i < priors.Count; i++) total += priors[i] * likelihoods[i];
+        for (int i = 0; i < priors.Count; i++)
+        {
+            total += priors[i] * likelihoods[i];
+        }
+
         Steps.AddFormula("Law of total probability", $@"P(A) = \sum_i P(A \mid B_i)\,P(B_i) = {LatexFormatter.Format(total)}", rule: "total probability");
         return total;
     }
@@ -138,7 +167,11 @@ public static class Probability
     public static Rational[] Bayes(IReadOnlyList<Rational> priors, IReadOnlyList<Rational> likelihoods)
     {
         var evidence = TotalProbability(priors, likelihoods);
-        if (evidence.IsZero) throw new ArgumentException("P(A) = 0: the posterior probabilities are undefined", nameof(likelihoods));
+        if (evidence.IsZero)
+        {
+            throw new ArgumentException("P(A) = 0: the posterior probabilities are undefined", nameof(likelihoods));
+        }
+
         var posteriors = new Rational[priors.Count];
         for (int j = 0; j < posteriors.Length; j++)
         {
@@ -166,7 +199,11 @@ public static class Probability
     /// </summary>
     public static Rational UrnWithReplacement(int total, int marked, int draws, int k)
     {
-        if (total <= 0 || marked < 0 || marked > total) throw new ArgumentOutOfRangeException(nameof(marked), "0 <= M <= N, N > 0");
+        if (total <= 0 || marked < 0 || marked > total)
+        {
+            throw new ArgumentOutOfRangeException(nameof(marked), "0 <= M <= N, N > 0");
+        }
+
         return Binomial(draws, new Rational(marked, total), k);
     }
 
@@ -178,8 +215,16 @@ public static class Probability
     /// </summary>
     public static Rational UrnWithoutReplacement(int total, int marked, int draws, int k)
     {
-        if (total <= 0 || marked < 0 || marked > total) throw new ArgumentOutOfRangeException(nameof(marked), "0 <= M <= N, N > 0");
-        if (draws < 0 || draws > total) throw new ArgumentOutOfRangeException(nameof(draws), "0 <= n <= N is required");
+        if (total <= 0 || marked < 0 || marked > total)
+        {
+            throw new ArgumentOutOfRangeException(nameof(marked), "0 <= M <= N, N > 0");
+        }
+
+        if (draws < 0 || draws > total)
+        {
+            throw new ArgumentOutOfRangeException(nameof(draws), "0 <= n <= N is required");
+        }
+
         var p = k < 0 || k > draws || k > marked || draws - k > total - marked
             ? Rational.Zero
             : new Rational(Combinatorics.BinomialCoefficient(marked, k) * Combinatorics.BinomialCoefficient(total - marked, draws - k),
@@ -197,7 +242,11 @@ public static class Probability
     public static Rational Binomial(int trials, Rational p, int k)
     {
         Check(p, nameof(p));
-        if (trials < 0) throw new ArgumentOutOfRangeException(nameof(trials));
+        if (trials < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(trials));
+        }
+
         var result = k < 0 || k > trials
             ? Rational.Zero
             : new Rational(Combinatorics.BinomialCoefficient(trials, k)) * Rational.Pow(p, k) * Rational.Pow(Rational.One - p, trials - k);
@@ -213,13 +262,28 @@ public static class Probability
     /// </summary>
     public static Rational MultivariateHypergeometric(IReadOnlyList<int> counts, IReadOnlyList<int> drawn)
     {
-        if (counts.Count != drawn.Count) throw new ArgumentException("One drawn count per colour is required", nameof(drawn));
-        if (counts.Any(c => c < 0) || drawn.Any(k => k < 0)) throw new ArgumentOutOfRangeException(nameof(counts), "Counts must not be negative");
+        if (counts.Count != drawn.Count)
+        {
+            throw new ArgumentException("One drawn count per colour is required", nameof(drawn));
+        }
+
+        if (counts.Any(c => c < 0) || drawn.Any(k => k < 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(counts), "Counts must not be negative");
+        }
+
         int total = counts.Sum(), n = drawn.Sum();
-        if (n > total) throw new ArgumentOutOfRangeException(nameof(drawn), "Cannot draw more balls than the urn holds");
+        if (n > total)
+        {
+            throw new ArgumentOutOfRangeException(nameof(drawn), "Cannot draw more balls than the urn holds");
+        }
+
         var favourable = BigInteger.One;
         for (int i = 0; i < counts.Count; i++)
+        {
             favourable *= drawn[i] > counts[i] ? BigInteger.Zero : Combinatorics.BinomialCoefficient(counts[i], drawn[i]);
+        }
+
         var p = new Rational(favourable, Combinatorics.BinomialCoefficient(total, n));
         Steps.AddFormula("Multivariate hypergeometric probability",
             $@"\frac{{\prod_i \binom{{N_i}}{{k_i}}}}{{\binom{{{total}}}{{{n}}}}} = {LatexFormatter.Format(p)}", rule: "hypergeometric");
@@ -233,13 +297,32 @@ public static class Probability
     /// </summary>
     public static Rational Multinomial(IReadOnlyList<Rational> probabilities, IReadOnlyList<int> counts)
     {
-        if (probabilities.Count != counts.Count) throw new ArgumentException("One count per probability is required", nameof(counts));
-        foreach (var p in probabilities) Check(p, nameof(probabilities));
+        if (probabilities.Count != counts.Count)
+        {
+            throw new ArgumentException("One count per probability is required", nameof(counts));
+        }
+
+        foreach (var p in probabilities)
+        {
+            Check(p, nameof(probabilities));
+        }
+
         if (probabilities.Aggregate(Rational.Zero, (s, p) => s + p) != Rational.One)
+        {
             throw new ArgumentException("The probabilities must sum to 1", nameof(probabilities));
-        if (counts.Any(k => k < 0)) throw new ArgumentOutOfRangeException(nameof(counts));
+        }
+
+        if (counts.Any(k => k < 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(counts));
+        }
+
         var result = new Rational(Combinatorics.MultinomialCoefficient(counts.Sum(), counts.ToArray()));
-        for (int i = 0; i < counts.Count; i++) result *= Rational.Pow(probabilities[i], counts[i]);
+        for (int i = 0; i < counts.Count; i++)
+        {
+            result *= Rational.Pow(probabilities[i], counts[i]);
+        }
+
         Steps.AddFormula("Multinomial probability",
             $@"\frac{{n!}}{{k_1! \cdots k_r!}}\, p_1^{{k_1}} \cdots p_r^{{k_r}} = {LatexFormatter.Format(result)}", rule: "multinomial");
         return result;
@@ -252,7 +335,11 @@ public static class Probability
     /// </summary>
     public static Rational SharedBirthday(int people, int days = 365)
     {
-        if (people < 0 || days <= 0) throw new ArgumentOutOfRangeException(nameof(people));
+        if (people < 0 || days <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(people));
+        }
+
         var allDifferent = people > days
             ? Rational.Zero
             : new Rational(Variations.WithoutRepetition(days, people), Variations.WithRepetition(days, people));
@@ -265,17 +352,32 @@ public static class Probability
     private static void Check(Rational p, string name)
     {
         if (p < Rational.Zero || p > Rational.One)
+        {
             throw new ArgumentOutOfRangeException(name, "A probability must lie in [0, 1]");
+        }
     }
 
     private static void CheckPartition(IReadOnlyList<Rational> priors, IReadOnlyList<Rational> likelihoods)
     {
         if (priors.Count == 0 || priors.Count != likelihoods.Count)
+        {
             throw new ArgumentException("One likelihood per hypothesis is required", nameof(likelihoods));
-        foreach (var p in priors) Check(p, nameof(priors));
-        foreach (var p in likelihoods) Check(p, nameof(likelihoods));
+        }
+
+        foreach (var p in priors)
+        {
+            Check(p, nameof(priors));
+        }
+
+        foreach (var p in likelihoods)
+        {
+            Check(p, nameof(likelihoods));
+        }
+
         if (priors.Aggregate(Rational.Zero, (s, p) => s + p) != Rational.One)
+        {
             throw new ArgumentException("The prior probabilities of a partition must sum to 1", nameof(priors));
+        }
     }
 }
 
@@ -294,18 +396,28 @@ public sealed class FiniteProbabilitySpace<T> where T : notnull
         _weights = new Dictionary<T, Rational>();
         foreach (var (o, p) in outcomes)
         {
-            if (p < Rational.Zero) throw new ArgumentException("Probabilities must not be negative", nameof(outcomes));
+            if (p < Rational.Zero)
+            {
+                throw new ArgumentException("Probabilities must not be negative", nameof(outcomes));
+            }
+
             _weights[o] = _weights.TryGetValue(o, out var q) ? q + p : p;
         }
         if (_weights.Count == 0 || _weights.Values.Aggregate(Rational.Zero, (s, p) => s + p) != Rational.One)
+        {
             throw new ArgumentException("The outcome probabilities must sum to 1", nameof(outcomes));
+        }
     }
 
     /// <summary>The Laplace space: every listed outcome has probability $1/\lvert\Omega\rvert$ (duplicates count with multiplicity).</summary>
     public static FiniteProbabilitySpace<T> Uniform(IEnumerable<T> outcomes)
     {
         var list = outcomes.ToList();
-        if (list.Count == 0) throw new ArgumentException("The sample space must not be empty", nameof(outcomes));
+        if (list.Count == 0)
+        {
+            throw new ArgumentException("The sample space must not be empty", nameof(outcomes));
+        }
+
         var w = new Rational(1, list.Count);
         return new FiniteProbabilitySpace<T>(list.Select(o => new KeyValuePair<T, Rational>(o, w)));
     }
@@ -325,7 +437,11 @@ public sealed class FiniteProbabilitySpace<T> where T : notnull
     public Rational P(Func<T, bool> @event, Func<T, bool> given)
     {
         var pB = Sum(given);
-        if (pB.IsZero) throw new ArgumentException("P(A | B) is undefined for P(B) = 0", nameof(given));
+        if (pB.IsZero)
+        {
+            throw new ArgumentException("P(A | B) is undefined for P(B) = 0", nameof(given));
+        }
+
         var p = Sum(o => @event(o) && given(o)) / pB;
         Steps.AddFormula("Conditional probability", $@"P(A \mid B) = \frac{{P(A \cap B)}}{{P(B)}} = {LatexFormatter.Format(p)}", rule: "conditional probability");
         return p;
@@ -342,13 +458,28 @@ public sealed class FiniteProbabilitySpace<T> where T : notnull
     public bool AreMutuallyIndependent(params Func<T, bool>[] events)
     {
         int k = events.Length;
-        if (k > 20) throw new ArgumentException("At most 20 events are supported", nameof(events));
+        if (k > 20)
+        {
+            throw new ArgumentException("At most 20 events are supported", nameof(events));
+        }
+
         var single = events.Select(Sum).ToArray();
         for (int mask = 1; mask < 1 << k; mask++)
         {
-            if (BitOperations.PopCount((uint)mask) < 2) continue;
+            if (BitOperations.PopCount((uint)mask) < 2)
+            {
+                continue;
+            }
+
             var product = Rational.One;
-            for (int i = 0; i < k; i++) if ((mask & (1 << i)) != 0) product *= single[i];
+            for (int i = 0; i < k; i++)
+            {
+                if ((mask & (1 << i)) != 0)
+                {
+                    product *= single[i];
+                }
+            }
+
             var joint = Sum(o => Enumerable.Range(0, k).All(i => (mask & (1 << i)) == 0 || events[i](o)));
             if (joint != product)
             {
@@ -388,7 +519,11 @@ public sealed class FiniteProbabilitySpace<T> where T : notnull
         var d = new Dictionary<TValue, Rational>();
         foreach (var (o, p) in _weights)
         {
-            if (p.IsZero) continue;
+            if (p.IsZero)
+            {
+                continue;
+            }
+
             var x = randomVariable(o);
             d[x] = d.TryGetValue(x, out var q) ? q + p : p;
         }

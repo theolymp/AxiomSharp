@@ -120,7 +120,9 @@ public class PhysicsFormulaTests
 
             var ctx = EvaluationContext.Of(known).With(unknown, value);
             foreach (var v in formula.Variables.Where(v => v.DefaultValue is not null && v.Name != unknown))
+            {
                 ctx = ctx.With(v.Name, v.DefaultValue!.Value);
+            }
 
             var difference = formula.Left.Evaluate(ctx) - formula.Right.Evaluate(ctx);
             Assert.True(Rational.Abs(difference) < new Rational(1, BigInteger.Pow(10, 20)), $"{name}: {unknown}");

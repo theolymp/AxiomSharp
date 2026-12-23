@@ -46,7 +46,11 @@ public class DegenerateAndTensorTests
         Assert.Throws<InvalidOperationException>(() => t.Components);
         // the trace of the identity (1,1)-tensor in 3D, tensored twice: T^{ab}_{cd} = delta^a_c delta^b_d, rank 4 -> contract both
         var delta = new Tensor(1, 1, 3);
-        for (int i = 0; i < 3; i++) delta[i, i] = 1;
+        for (int i = 0; i < 3; i++)
+        {
+            delta[i, i] = 1;
+        }
+
         var dd = Tensor.TensorProduct(delta, delta);
         Assert.Equal(new Rational(9), dd.Contract(0, 0).Contract(0, 0).Scalar);   // tr(I) tr(I) = 3 * 3
         // rank 6: (delta (x) delta (x) delta), full contraction 27

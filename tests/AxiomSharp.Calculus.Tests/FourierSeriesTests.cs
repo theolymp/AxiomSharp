@@ -16,7 +16,11 @@ public class FourierSeriesTests
     private static Rational Value(Expression e, params (string, Rational)[] bindings)
     {
         var c = EvaluationContext.Empty.WithDigits(40);
-        foreach (var (n, v) in bindings) c = c.With(n, v);
+        foreach (var (n, v) in bindings)
+        {
+            c = c.With(n, v);
+        }
+
         return e.Evaluate(c);
     }
 

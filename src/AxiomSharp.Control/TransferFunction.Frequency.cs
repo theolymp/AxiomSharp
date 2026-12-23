@@ -1,5 +1,5 @@
-using AxiomSharp.Calculus;
 using System.Collections.Immutable;
+using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -26,8 +26,16 @@ public sealed partial class TransferFunction
 
     private Parts Split()
     {
-        if (Numerator.IsZero) throw new NotSupportedException("The zero transfer function has no frequency response worth analysing.");
-        if (Order > MaxOrder || Numerator.Degree > MaxOrder) throw new NotSupportedException($"Frequency analysis is limited to degree {MaxOrder}.");
+        if (Numerator.IsZero)
+        {
+            throw new NotSupportedException("The zero transfer function has no frequency response worth analysing.");
+        }
+
+        if (Order > MaxOrder || Numerator.Degree > MaxOrder)
+        {
+            throw new NotSupportedException($"Frequency analysis is limited to degree {MaxOrder}.");
+        }
+
         var (nr, ni) = AtJw(Numerator);
         var (dr, di) = AtJw(Denominator);
         return new Parts(nr, ni, dr, di);
@@ -50,30 +58,52 @@ public sealed partial class TransferFunction
     private static Polynomial<Rational> InU(Polynomial<Rational> p, int offset)
     {
         var c = new List<Rational>();
-        for (int k = offset; k <= p.Degree; k += 2) c.Add(p[k]);
+        for (int k = offset; k <= p.Degree; k += 2)
+        {
+            c.Add(p[k]);
+        }
+
         return Polynomial.Of(c.ToArray());
     }
 
     private static double Horner(Polynomial<Rational> p, double x)
     {
         double y = 0;
-        for (int k = p.Degree; k >= 0; k--) y = y * x + p[k].ToDouble();
+        for (int k = p.Degree; k >= 0; k--)
+        {
+            y = y * x + p[k].ToDouble();
+        }
+
         return y;
     }
 
     private static void CheckFrequency(double w, string name)
     {
-        if (!double.IsFinite(w) || w < 0) throw new ArgumentOutOfRangeException(name, "The angular frequency must be finite and non-negative.");
+        if (!double.IsFinite(w) || w < 0)
+        {
+            throw new ArgumentOutOfRangeException(name, "The angular frequency must be finite and non-negative.");
+        }
     }
 
     private static double[] LogSpace(double from, double to, int points)
     {
         if (!double.IsFinite(from) || !double.IsFinite(to) || from <= 0 || to <= from)
+        {
             throw new ArgumentOutOfRangeException(nameof(from), "Need 0 < from < to (finite).");
-        if (points < 2 || points > MaxPoints) throw new ArgumentOutOfRangeException(nameof(points), $"The number of points must lie in [2, {MaxPoints}].");
+        }
+
+        if (points < 2 || points > MaxPoints)
+        {
+            throw new ArgumentOutOfRangeException(nameof(points), $"The number of points must lie in [2, {MaxPoints}].");
+        }
+
         double a = Math.Log10(from), b = Math.Log10(to);
         var w = new double[points];
-        for (int i = 0; i < points; i++) w[i] = Math.Pow(10, a + (b - a) * i / (points - 1));
+        for (int i = 0; i < points; i++)
+        {
+            w[i] = Math.Pow(10, a + (b - a) * i / (points - 1));
+        }
+
         w[0] = from;
         w[^1] = to;
         return w;
@@ -130,9 +160,21 @@ public sealed partial class TransferFunction
         ArgumentNullException.ThrowIfNull(w);
         Split();
         Expression sum = Expression.Constant(Rational.Zero);
-        if (Numerator.LeadingCoefficient.IsNegative) sum -= Expression.Pi;
-        foreach (var r in Zeros) sum += r.Multiplicity * FactorPhase(r, w);
-        foreach (var r in Poles) sum -= r.Multiplicity * FactorPhase(r, w);
+        if (Numerator.LeadingCoefficient.IsNegative)
+        {
+            sum -= Expression.Pi;
+        }
+
+        foreach (var r in Zeros)
+        {
+            sum += r.Multiplicity * FactorPhase(r, w);
+        }
+
+        foreach (var r in Poles)
+        {
+            sum -= r.Multiplicity * FactorPhase(r, w);
+        }
+
         return sum.Tidy();
     }
 
@@ -140,7 +182,10 @@ public sealed partial class TransferFunction
     {
         Rational a = r.Real, b = r.Imaginary;
         if (a.IsZero)
+        {
             return b.IsZero ? Expression.Pi / 2 : throw new NotSupportedException("A pole or zero on the imaginary axis (away from the origin) makes the phase jump.");
+        }
+
         var arc = Expression.Atan((w - Expression.Constant(b)) / Expression.Constant(-a));
         return a.IsNegative ? arc : Expression.Pi + arc;
     }
@@ -169,7 +214,11 @@ public sealed partial class TransferFunction
     private static System.Numerics.Complex ComplexHorner(Polynomial<Rational> p, System.Numerics.Complex x)
     {
         var y = System.Numerics.Complex.Zero;
-        for (int k = p.Degree; k >= 0; k--) y = y * x + p[k].ToDouble();
+        for (int k = p.Degree; k >= 0; k--)
+        {
+            y = y * x + p[k].ToDouble();
+        }
+
         return y;
     }
 
@@ -179,7 +228,11 @@ public sealed partial class TransferFunction
     private static double FactorPhaseAt(PolynomialRoot r, double w)
     {
         double a = r.Real.ToDouble(), b = r.Imaginary.ToDouble(), x = -a, y = w - b;
-        if (r.Real.IsZero) return y > 0 ? Math.PI / 2 : y < 0 ? -Math.PI / 2 : 0;
+        if (r.Real.IsZero)
+        {
+            return y > 0 ? Math.PI / 2 : y < 0 ? -Math.PI / 2 : 0;
+        }
+
         double arc = Math.Atan(y / x);
         return x > 0 ? arc : Math.PI + arc;
     }
@@ -195,8 +248,16 @@ public sealed partial class TransferFunction
     private double PhaseAt(ImmutableArray<PolynomialRoot> zeros, ImmutableArray<PolynomialRoot> poles, double w)
     {
         double sum = Numerator.LeadingCoefficient.IsNegative ? -Math.PI : 0;
-        foreach (var r in zeros) sum += r.Multiplicity * FactorPhaseAt(r, w);
-        foreach (var r in poles) sum -= r.Multiplicity * FactorPhaseAt(r, w);
+        foreach (var r in zeros)
+        {
+            sum += r.Multiplicity * FactorPhaseAt(r, w);
+        }
+
+        foreach (var r in poles)
+        {
+            sum -= r.Multiplicity * FactorPhaseAt(r, w);
+        }
+
         return sum;
     }
 
@@ -251,14 +312,21 @@ public sealed partial class TransferFunction
         var result = new List<CornerFrequency>();
         void Collect(Polynomial<Rational> poly, bool isPole)
         {
-            if (poly.IsConstant) return;
+            if (poly.IsConstant)
+            {
+                return;
+            }
+
             foreach (var f in PolynomialRoots.Factor(poly.Coefficients).Factors)
             {
                 var q = f.Factor;
                 if (q.Degree == 1)
                 {
                     var r = -q[0] / q[1];
-                    if (!r.IsZero) result.Add(Corner(Expression.Constant(r.IsNegative ? -r : r), isPole, f.Multiplicity));
+                    if (!r.IsZero)
+                    {
+                        result.Add(Corner(Expression.Constant(r.IsNegative ? -r : r), isPole, f.Multiplicity));
+                    }
                 }
                 else if (q.Degree == 2 && q[1] * q[1] - 4 * q[0] * q[2] < Rational.Zero)
                 {

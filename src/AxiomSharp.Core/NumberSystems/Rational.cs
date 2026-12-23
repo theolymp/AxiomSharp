@@ -65,7 +65,9 @@ public readonly record struct Rational :
     public Rational(BigInteger numerator, BigInteger denominator)
     {
         if (denominator == 0)
+        {
             throw new DivideByZeroException("Denominator cannot be zero.");
+        }
 
         // Ensure denominator is positive
         if (denominator < 0)
@@ -140,7 +142,11 @@ public readonly record struct Rational :
     /// </summary>
     internal static Rational FromDyadic(BigInteger mantissa, int exponent)
     {
-        if (mantissa.IsZero) return Zero;
+        if (mantissa.IsZero)
+        {
+            return Zero;
+        }
+
         int shift = (int)Math.Min((long)BigInteger.TrailingZeroCount(mantissa), exponent);
         return new Rational(mantissa >> shift, BigInteger.One << (exponent - shift), true);
     }
@@ -167,7 +173,10 @@ public readonly record struct Rational :
     private bool TryGetSmall(out long numerator, out long denominator)
     {
         if (TryGetSmall(_numerator, out numerator) && TryGetSmall(Den, out denominator))
+        {
             return true;
+        }
+
         denominator = 0;
         return false;
     }
@@ -175,8 +184,15 @@ public readonly record struct Rational :
     /// <summary>Binary (Stein) GCD on 64-bit unsigned integers.</summary>
     private static ulong Gcd(ulong a, ulong b)
     {
-        if (a == 0) return b;
-        if (b == 0) return a;
+        if (a == 0)
+        {
+            return b;
+        }
+
+        if (b == 0)
+        {
+            return a;
+        }
 
         int shift = BitOperations.TrailingZeroCount(a | b);
         a >>= BitOperations.TrailingZeroCount(a);
@@ -184,7 +200,10 @@ public readonly record struct Rational :
         {
             b >>= BitOperations.TrailingZeroCount(b);
             if (a > b)
+            {
                 (a, b) = (b, a);
+            }
+
             b -= a;
         }
         while (b != 0);
@@ -243,7 +262,11 @@ public readonly record struct Rational :
     /// <exception cref="ArgumentException"><paramref name="value"/> is NaN or infinite.</exception>
     public static Rational FromShortestDecimal(double value)
     {
-        if (!double.IsFinite(value)) throw new ArgumentException("Cannot convert NaN or infinity to Rational.", nameof(value));
+        if (!double.IsFinite(value))
+        {
+            throw new ArgumentException("Cannot convert NaN or infinity to Rational.", nameof(value));
+        }
+
         var text = value.ToString("R", CultureInfo.InvariantCulture);
         int e = text.IndexOfAny(['E', 'e']);
         int exponent = e < 0 ? 0 : int.Parse(text.AsSpan(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
@@ -266,13 +289,20 @@ public readonly record struct Rational :
     public static Rational FromDouble(double value, double tolerance = 1e-15)
     {
         if (double.IsNaN(value))
+        {
             throw new ArgumentException("Cannot convert NaN to Rational.");
+        }
+
         if (double.IsInfinity(value))
+        {
             throw new ArgumentException("Cannot convert infinity to Rational.");
+        }
 
         // Handle special cases
         if (value == 0.0)
+        {
             return Zero;
+        }
 
         // Use continued fraction algorithm
         var sign = Math.Sign(value);
@@ -282,7 +312,9 @@ public readonly record struct Rational :
         var fractionalPart = value - wholePart;
 
         if (fractionalPart < tolerance)
+        {
             return new Rational(sign * wholePart);
+        }
 
         // Continued fraction expansion
         var previousNumerator = BigInteger.One;
@@ -310,7 +342,9 @@ public readonly record struct Rational :
             // Check if we've reached sufficient precision
             var approximation = (double)currentNumerator / (double)currentDenominator;
             if (Math.Abs(approximation - value) < tolerance)
+            {
                 break;
+            }
         }
 
         return new Rational(sign * currentNumerator, currentDenominator);
@@ -356,7 +390,9 @@ public readonly record struct Rational :
         BigInteger b = left.Den, d = right.Den;
         // Integer + integer: no reduction needed at all.
         if (b.IsOne && d.IsOne)
+        {
             return new Rational(left._numerator + rightNumerator, BigInteger.One, true);
+        }
 
         if (TryGetSmall(left._numerator, out long a) && TryGetSmall(b, out long bs) &&
             TryGetSmall(rightNumerator, out long c) && TryGetSmall(d, out long ds))
@@ -366,11 +402,15 @@ public readonly record struct Rational :
 
         // Equal denominators: (a + c) / b, reduce by gcd(a + c, b).
         if (b == d)
+        {
             return new Rational(left._numerator + rightNumerator, b);
+        }
 
         BigInteger g = BigInteger.GreatestCommonDivisor(b, d);
         if (g.IsOne)
+        {
             return new Rational(left._numerator * d + rightNumerator * b, b * d, true);
+        }
 
         BigInteger dg = d / g;
         BigInteger t = left._numerator * dg + rightNumerator * (b / g);
@@ -392,7 +432,9 @@ public readonly record struct Rational :
 
         ulong g = Gcd((ulong)b, (ulong)d);
         if (g == 1)
+        {
             return FromReduced((Int128)a * d + (Int128)c * b, (Int128)b * d);
+        }
 
         long bg = b / (long)g, dg = d / (long)g;
         Int128 t = (Int128)a * dg + (Int128)c * bg;
@@ -414,7 +456,9 @@ public readonly record struct Rational :
     public static Rational operator /(Rational left, Rational right)
     {
         if (right._numerator.IsZero)
+        {
             throw new DivideByZeroException();
+        }
 
         // a/b / c/d = a/b * d/c, keep the denominator positive.
         return right._numerator.Sign < 0
@@ -429,10 +473,14 @@ public readonly record struct Rational :
     private static Rational MultiplyCore(BigInteger a, BigInteger b, BigInteger c, BigInteger d)
     {
         if (a.IsZero || c.IsZero)
+        {
             return Zero;
+        }
 
         if (b.IsOne && d.IsOne)
+        {
             return new Rational(a * c, BigInteger.One, true);
+        }
 
         if (TryGetSmall(a, out long al) && TryGetSmall(b, out long bl) &&
             TryGetSmall(c, out long cl) && TryGetSmall(d, out long dl))
@@ -537,12 +585,16 @@ public readonly record struct Rational :
     public static Rational Pow(Rational value, int exponent)
     {
         if (exponent == 0)
+        {
             return One;
+        }
 
         if (exponent < 0)
         {
             if (value._numerator == 0)
+            {
                 throw new DivideByZeroException("Cannot raise zero to negative power.");
+            }
 
             value = new Rational(value.Den, value._numerator);
             exponent = -exponent;
@@ -561,7 +613,10 @@ public readonly record struct Rational :
     public Rational Reciprocal()
     {
         if (_numerator == 0)
+        {
             throw new DivideByZeroException("Cannot take reciprocal of zero.");
+        }
+
         return new Rational(Den, _numerator);
     }
 
@@ -597,15 +652,24 @@ public readonly record struct Rational :
     {
         int sa = _numerator.Sign, sb = other._numerator.Sign;
         if (sa != sb)
+        {
             return sa.CompareTo(sb);
+        }
+
         if (sa == 0)
+        {
             return 0;
+        }
 
         if (Den == other.Den)
+        {
             return _numerator.CompareTo(other._numerator);
+        }
 
         if (TryGetSmall(out long a, out long b) && other.TryGetSmall(out long c, out long d))
+        {
             return ((Int128)a * d).CompareTo((Int128)c * b);
+        }
 
         return (_numerator * other.Den).CompareTo(other._numerator * Den);
     }
@@ -615,8 +679,16 @@ public readonly record struct Rational :
     /// </summary>
     public int CompareTo(object? obj)
     {
-        if (obj == null) return 1;
-        if (obj is Rational rational) return CompareTo(rational);
+        if (obj == null)
+        {
+            return 1;
+        }
+
+        if (obj is Rational rational)
+        {
+            return CompareTo(rational);
+        }
+
         throw new ArgumentException($"Object must be of type {nameof(Rational)}");
     }
 
@@ -649,7 +721,9 @@ public readonly record struct Rational :
 
         // Both parts are exactly representable as doubles (≤ 53 bits) or at least finite: direct division.
         if (bn <= 1000 && bd <= 1000)
+        {
             return (double)_numerator / (double)Den;
+        }
 
         // Huge numerator/denominator: (double)BigInteger would overflow to ±∞ (∞/∞ = NaN).
         // Keep the top 64 bits of each and re-apply the binary exponent difference.
@@ -751,7 +825,9 @@ public readonly record struct Rational :
     public static Rational Log(Rational value)
     {
         if (value.IsZero || value.IsNegative)
+        {
             throw new ArgumentException("Logarithm undefined for zero or negative values.");
+        }
 
         // For now, return a placeholder approximation using double
         var result = Math.Log(value.ToDouble());
@@ -907,13 +983,18 @@ public readonly record struct Rational :
         result = Zero;
         s = s.Trim();
         if (s.IsEmpty)
+        {
             return false;
+        }
 
         int slash = s.IndexOf('/');
         if (slash < 0)
         {
             if (!BigInteger.TryParse(s, style, provider ?? CultureInfo.InvariantCulture, out var whole))
+            {
                 return false;
+            }
+
             result = new Rational(whole, BigInteger.One, true);
             return true;
         }
@@ -921,7 +1002,9 @@ public readonly record struct Rational :
         if (!BigInteger.TryParse(s[..slash].Trim(), style, provider ?? CultureInfo.InvariantCulture, out var num) ||
             !BigInteger.TryParse(s[(slash + 1)..].Trim(), style, provider ?? CultureInfo.InvariantCulture, out var den) ||
             den.IsZero)
+        {
             return false;
+        }
 
         result = new Rational(num, den);
         return true;
@@ -963,7 +1046,9 @@ public readonly record struct Rational :
     public static Rational Round(Rational value, MidpointRounding mode = MidpointRounding.ToEven)
     {
         if (value.IsInteger)
+        {
             return value;
+        }
 
         var (q, r) = FloorDivRem(value._numerator, value.Den); // 0 < r < d
         int cmp = (r << 1).CompareTo(value.Den); // compare fraction with 1/2
@@ -1024,7 +1109,10 @@ public readonly record struct Rational :
     public static Rational operator %(Rational left, Rational right)
     {
         if (right._numerator.IsZero)
+        {
             throw new DivideByZeroException();
+        }
+
         var quotient = left / right;
         return left - right * new Rational(quotient.WholePart, BigInteger.One, true);
     }
@@ -1095,9 +1183,15 @@ public readonly record struct Rational :
     static bool INumberBase<Rational>.TryConvertToChecked<TOther>(Rational value, out TOther result)
     {
         if (TryConvertToFloating(value, out result))
+        {
             return true;
+        }
+
         if (!value.IsInteger)
+        {
             throw new OverflowException("Rational value is not an integer.");
+        }
+
         return TryCreate(value._numerator, out result);
     }
 
@@ -1150,9 +1244,14 @@ public readonly record struct Rational :
         }
 
         if (!_numerator.TryFormat(destination, out charsWritten, default, CultureInfo.InvariantCulture))
+        {
             return false;
+        }
+
         if (Den.IsOne)
+        {
             return true;
+        }
 
         if ((uint)charsWritten >= (uint)destination.Length) { charsWritten = 0; return false; }
         destination[charsWritten++] = '/';
@@ -1210,9 +1309,11 @@ public readonly record struct Rational :
         format ??= "F";
         // standard formats with a precision ("F2", "N0", "E3") and custom patterns ("0.00") format the decimal value
         if (format.Length > 1)
+        {
             return BigInteger.Abs(_numerator) < (BigInteger)decimal.MaxValue && Den < (BigInteger)decimal.MaxValue
                 ? ToDecimal().ToString(format, formatProvider)
                 : ToDouble().ToString(format, formatProvider);
+        }
 
         return format.ToUpperInvariant() switch
         {

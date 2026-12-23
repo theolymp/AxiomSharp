@@ -24,7 +24,10 @@ public class PolynomialRootsTests
     {
         Assert.Equal(expected.Length, f.Factors.Count);
         foreach (var (c, m) in expected)
+        {
             Assert.Contains(f.Factors, x => x.Multiplicity == m && x.Factor.Coefficients.SequenceEqual(c.Select(v => new Rational(v))));
+        }
+
         Assert.True(f.IsComplete, Show(f));
     }
 
@@ -32,7 +35,11 @@ public class PolynomialRootsTests
     private static ComplexOf<Rational> Eval(Rational[] p, ComplexOf<Rational> z)
     {
         ComplexOf<Rational> r = ComplexOf<Rational>.Zero;
-        for (int k = p.Length - 1; k >= 0; k--) r = r * z + new ComplexOf<Rational>(p[k]);
+        for (int k = p.Length - 1; k >= 0; k--)
+        {
+            r = r * z + new ComplexOf<Rational>(p[k]);
+        }
+
         return r;
     }
 
@@ -154,7 +161,9 @@ public class PolynomialRootsTests
         Assert.True(PolynomialRoots.TryExactRoots(P(9, 0, -2, 0, 1), out var roots));
         Assert.Equal(4, roots.Length);
         foreach (var (sr, si) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
+        {
             Assert.Contains(roots, r => r.Root == new AlgebraicNumber(0, sr, si, 0, 2) && r.Multiplicity == 1);
+        }
 
         // (x^2 + 1)^2 (x - 3): i and -i twice, 3 once
         Assert.True(PolynomialRoots.TryExactRoots(P(-3, 1, -6, 2, -3, 1), out var r2));

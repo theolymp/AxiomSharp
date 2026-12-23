@@ -40,13 +40,19 @@ public static class FixedBayesianInference
         Rational confidenceLevel = default)
     {
         if (confidenceLevel == default)
+        {
             confidenceLevel = new Rational(95, 100);
+        }
 
         if (successes < 0 || successes > trials)
+        {
             throw new ArgumentException("Successes must be between 0 and trials");
+        }
 
         if (priorAlpha <= Rational.Zero || priorBeta <= Rational.Zero)
+        {
             throw new ArgumentException("Prior parameters must be positive");
+        }
 
         // Posterior parameters
         var posteriorAlpha = priorAlpha + new Rational(successes);
@@ -97,14 +103,20 @@ public static class FixedBayesianInference
         Rational confidenceLevel = default)
     {
         if (confidenceLevel == default)
+        {
             confidenceLevel = new Rational(95, 100);
+        }
 
         var obsList = observations.ToList();
         if (obsList.Count == 0)
+        {
             throw new ArgumentException("Must have at least one observation");
+        }
 
         if (priorShape <= Rational.Zero || priorRate <= Rational.Zero)
+        {
             throw new ArgumentException("Prior parameters must be positive");
+        }
 
         var n = new Rational(obsList.Count);
         var sumX = new Rational(obsList.Sum());
@@ -149,7 +161,9 @@ public static class FixedBayesianInference
         Rational marginalLikelihood2)
     {
         if (marginalLikelihood2.IsZero)
+        {
             throw new ArgumentException("Marginal likelihood for model 2 cannot be zero");
+        }
 
         return marginalLikelihood1 / marginalLikelihood2;
     }
@@ -202,13 +216,19 @@ public static class FixedBayesianInference
     private static Rational ApproximateSquareRoot(Rational value)
     {
         if (value < Rational.Zero)
+        {
             throw new ArgumentException("Cannot compute square root of negative number");
+        }
 
         if (value.IsZero)
+        {
             return Rational.Zero;
+        }
 
         if (value == Rational.One)
+        {
             return Rational.One;
+        }
 
         // Newton's method: x_{n+1} = (x_n + value/x_n) / 2
         var x = value / new Rational(2); // Initial guess
@@ -218,7 +238,10 @@ public static class FixedBayesianInference
         {
             var newX = (x + value / x) / new Rational(2);
             if (Rational.Abs(newX - x) < tolerance)
+            {
                 break;
+            }
+
             x = newX;
         }
 

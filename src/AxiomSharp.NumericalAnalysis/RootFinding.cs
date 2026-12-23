@@ -44,7 +44,11 @@ public static partial class RootFinding
 
     private static void StepIteration(int k, Rational x, Rational fx, string criterion, bool done, string xSymbol = "x")
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         using (Steps.Section($"Iteration {k}"))
         {
             NumericHelpers.Value("Iterate", $"{xSymbol}_{{{k}}}", x);
@@ -81,7 +85,9 @@ public static partial class RootFinding
         var fb = function(b);
 
         if (fa * fb > Rational.Zero)
+        {
             throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
 
         if (Steps.IsRecording)
         {
@@ -89,8 +95,15 @@ public static partial class RootFinding
             NumericHelpers.Value("Left end", "a", a);
             NumericHelpers.Value("Right end", "b", b);
         }
-        if (fa.IsZero) return new RootResult(a, fa, 0, true, name);
-        if (fb.IsZero) return new RootResult(b, fb, 0, true, name);
+        if (fa.IsZero)
+        {
+            return new RootResult(a, fa, 0, true, name);
+        }
+
+        if (fb.IsZero)
+        {
+            return new RootResult(b, fb, 0, true, name);
+        }
 
         int iterations = 0;
         Rational mid = (a + b) / new Rational(2);
@@ -170,13 +183,18 @@ public static partial class RootFinding
     {
         tolerance = NumericHelpers.Tol(tolerance);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Replace $f$ by its tangent at the current iterate and take its zero", @"x_{k+1} = x_k - \frac{f(x_k)}{f'(x_k)}", rule: "Newton's method");
+        }
 
         var x = initialGuess;
         var fx = function(x);
         int iterations = 0;
         bool stepSmall = false;
-        if (Steps.IsRecording) StepIteration(0, x, fx, Less("|f(x_0)|", Rational.Abs(fx), tolerance), Rational.Abs(fx) <= tolerance);
+        if (Steps.IsRecording)
+        {
+            StepIteration(0, x, fx, Less("|f(x_0)|", Rational.Abs(fx), tolerance), Rational.Abs(fx) <= tolerance);
+        }
 
         while (Rational.Abs(fx) > tolerance && iterations < maxIterations)
         {
@@ -190,14 +208,21 @@ public static partial class RootFinding
             }
 
             var xNew = x - fx / fpx;
-            if (bits > 0) xNew = NumericHelpers.Limit(xNew, bits);
+            if (bits > 0)
+            {
+                xNew = NumericHelpers.Limit(xNew, bits);
+            }
+
             var fxNew = function(xNew);
             iterations++;
             var step = Rational.Abs(xNew - x);
             x = xNew;
             fx = fxNew;
             if (Steps.IsRecording)
+            {
                 StepIteration(iterations, x, fx, Less("|x_{k+1}-x_k|", step, tolerance) + @",\quad " + Less("|f(x)|", Rational.Abs(fx), tolerance), step < tolerance || Rational.Abs(fx) <= tolerance);
+            }
+
             if (step < tolerance) { stepSmall = true; break; }
         }
 
@@ -245,8 +270,10 @@ public static partial class RootFinding
     {
         tolerance = NumericHelpers.Tol(tolerance);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Replace $f$ by the secant through the last two iterates and take its zero",
                 @"x_{k+1} = x_k - f(x_k)\,\frac{x_k-x_{k-1}}{f(x_k)-f(x_{k-1})}", rule: "secant method");
+        }
 
         var f0 = function(x0);
         var f1 = function(x1);
@@ -262,13 +289,20 @@ public static partial class RootFinding
             }
 
             var x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
-            if (bits > 0) x2 = NumericHelpers.Limit(x2, bits);
+            if (bits > 0)
+            {
+                x2 = NumericHelpers.Limit(x2, bits);
+            }
+
             var f2 = function(x2);
             iterations++;
             var step = Rational.Abs(x2 - x1);
             x0 = x1; f0 = f1; x1 = x2; f1 = f2;
             if (Steps.IsRecording)
+            {
                 StepIteration(iterations, x1, f1, Less("|x_{k+1}-x_k|", step, tolerance) + @",\quad " + Less("|f(x)|", Rational.Abs(f1), tolerance), step < tolerance || Rational.Abs(f1) <= tolerance);
+            }
+
             if (step < tolerance) { stepSmall = true; break; }
         }
 
@@ -300,11 +334,24 @@ public static partial class RootFinding
         var fb = function(b);
 
         if (fa * fb > Rational.Zero)
+        {
             throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Zero of the chord through $(a,f(a))$ and $(b,f(b))$ inside the bracket", @"c = \frac{a f(b) - b f(a)}{f(b)-f(a)}", rule: "regula falsi");
-        if (fa.IsZero) return new RootResult(a, fa, 0, true, "Regula Falsi");
-        if (fb.IsZero) return new RootResult(b, fb, 0, true, "Regula Falsi");
+        }
+
+        if (fa.IsZero)
+        {
+            return new RootResult(a, fa, 0, true, "Regula Falsi");
+        }
+
+        if (fb.IsZero)
+        {
+            return new RootResult(b, fb, 0, true, "Regula Falsi");
+        }
 
         int iterations = 0;
         Rational c = a;
@@ -313,12 +360,18 @@ public static partial class RootFinding
         while (iterations < maxIterations)
         {
             c = (a * fb - b * fa) / (fb - fa);
-            if (bits > 0) c = NumericHelpers.Limit(c, bits);
+            if (bits > 0)
+            {
+                c = NumericHelpers.Limit(c, bits);
+            }
+
             fc = function(c);
             StepIteration(iterations + 1, c, fc, Less("|f(c)|", Rational.Abs(fc), tolerance), Rational.Abs(fc) < tolerance, "c");
 
             if (Rational.Abs(fc) < tolerance)
+            {
                 break;
+            }
 
             if (fa * fc < Rational.Zero) { b = c; fb = fc; }
             else { a = c; fa = fc; }
@@ -349,7 +402,9 @@ public static partial class RootFinding
     {
         tolerance = NumericHelpers.Tol(tolerance);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Iterate the map until two successive values agree", @"x_{k+1} = g(x_k)", rule: "fixed-point iteration");
+        }
 
         var x = initialGuess;
         int iterations = 0;
@@ -357,17 +412,27 @@ public static partial class RootFinding
         while (iterations < maxIterations)
         {
             var xNew = g(x);
-            if (bits > 0) xNew = NumericHelpers.Limit(xNew, bits);
+            if (bits > 0)
+            {
+                xNew = NumericHelpers.Limit(xNew, bits);
+            }
+
             var diff = Rational.Abs(xNew - x);
             iterations++;
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Iteration {iterations}"))
                 {
                     NumericHelpers.Value("Iterate", $"x_{{{iterations}}}", xNew);
                     Steps.AddFormula(diff < tolerance ? "Stopping criterion met" : "Stopping criterion not met", Less("|x_{k+1}-x_k|", diff, tolerance));
                 }
+            }
+
             x = xNew;
-            if (diff < tolerance) break;
+            if (diff < tolerance)
+            {
+                break;
+            }
         }
 
         var error = Rational.Abs(x - g(x));
@@ -399,8 +464,10 @@ public static partial class RootFinding
         int digits = (context ?? EvaluationContext.Empty).Digits;
         int bits = NumericHelpers.Bits(context);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Parabola through the last three iterates, zero nearest to $x_k$",
                 @"x_{k+1} = x_k - \frac{2 f(x_k)}{b \pm \sqrt{b^2 - 4 f(x_k)\, d}}", rule: "Müller's method");
+        }
 
         int iterations = 0;
         var f0 = function(x0);
@@ -410,12 +477,17 @@ public static partial class RootFinding
         while (iterations < maxIterations)
         {
             if (f2.IsZero)
+            {
                 return new RootResult(x2, f2, iterations, true, "Müller");
+            }
 
             var h1 = x1 - x0;
             var h2 = x2 - x1;
             if (h1.IsZero || h2.IsZero)
+            {
                 return new RootResult(x2, f2, iterations, false, "Müller");
+            }
+
             var d1 = (f1 - f0) / h1;
             var d2 = (f2 - f1) / h2;
             var d = (d2 - d1) / (h2 + h1);
@@ -432,17 +504,23 @@ public static partial class RootFinding
             var sqrtDisc = RationalMath.Sqrt(discriminant, digits);
             var denominator = b >= Rational.Zero ? b + sqrtDisc : b - sqrtDisc;
             if (denominator.IsZero)
+            {
                 return new RootResult(x2, f2, iterations, false, "Müller");
+            }
 
             var x3 = NumericHelpers.Limit(x2 - new Rational(2) * f2 / denominator, bits);
             var f3 = function(x3);
             iterations++;
             var step = Rational.Abs(x3 - x2);
             if (Steps.IsRecording)
+            {
                 StepIteration(iterations, x3, f3, Less("|x_{k+1}-x_k|", step, tolerance), step < tolerance);
+            }
 
             if (step < tolerance)
+            {
                 return new RootResult(x3, f3, iterations, true, "Müller");
+            }
 
             x0 = x1; f0 = f1;
             x1 = x2; f1 = f2;
@@ -477,9 +555,14 @@ public static partial class RootFinding
         var fa = function(a);
         var fb = function(b);
         if (fa * fb > Rational.Zero)
+        {
             throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.Add("Keep a bracket; use inverse quadratic interpolation or the secant step if it is safe, bisection otherwise", rule: "Brent's method");
+        }
 
         var c = a;
         var fc = fa;
@@ -529,7 +612,11 @@ public static partial class RootFinding
                     q = (q - Rational.One) * (r - Rational.One) * (s - Rational.One);
                     kind = "inverse quadratic interpolation";
                 }
-                if (p > Rational.Zero) q = -q;
+                if (p > Rational.Zero)
+                {
+                    q = -q;
+                }
+
                 p = Rational.Abs(p);
                 var min1 = new Rational(3) * xm * q - Rational.Abs(tol1 * q);
                 var min2 = Rational.Abs(e * q);
@@ -548,6 +635,7 @@ public static partial class RootFinding
             fb = function(b);
             iterations++;
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Iteration {iterations}"))
                 {
                     Steps.Add($"Step type: {kind}");
@@ -555,6 +643,7 @@ public static partial class RootFinding
                     NumericHelpers.Value("Function value", "f(b)", fb);
                     Steps.AddFormula("Stopping criterion", Less("|f(b)|", Rational.Abs(fb), tolerance));
                 }
+            }
         }
 
         return new RootResult(b, fb, iterations, false, name);
@@ -603,12 +692,25 @@ public static partial class RootFinding
         var xl = a; var xh = b;
         var fl = function(xl); var fh = function(xh);
         if (fl * fh > Rational.Zero)
+        {
             throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Exponential-corrected secant step from the midpoint",
                 @"x = m + (m-x_l)\,\frac{\operatorname{sgn}(f_l-f_h)\, f_m}{\sqrt{f_m^2 - f_l f_h}}", rule: "Ridders' method");
-        if (fl.IsZero) return new RootResult(xl, fl, 0, true, "Ridders");
-        if (fh.IsZero) return new RootResult(xh, fh, 0, true, "Ridders");
+        }
+
+        if (fl.IsZero)
+        {
+            return new RootResult(xl, fl, 0, true, "Ridders");
+        }
+
+        if (fh.IsZero)
+        {
+            return new RootResult(xh, fh, 0, true, "Ridders");
+        }
 
         Rational? ans = null;
         Rational fans = Rational.Zero;
@@ -618,20 +720,28 @@ public static partial class RootFinding
             var fm = function(xm);
             var s = RationalMath.Sqrt(fm * fm - fl * fh, digits);
             if (s.IsZero)
+            {
                 return new RootResult(ans ?? xm, ans is null ? fm : fans, k - 1, ans is not null, "Ridders");
+            }
+
             var xnew = NumericHelpers.Limit(xm + (xm - xl) * ((fl >= fh ? Rational.One : Rational.NegativeOne) * fm / s), bits);
             var fnew = function(xnew);
             bool done = (ans is { } prev && Rational.Abs(xnew - prev) <= tolerance) || fnew.IsZero || Rational.Abs(fnew) < tolerance;
             ans = xnew; fans = fnew;
             StepIteration(k, xnew, fnew, Less("|f(x)|", Rational.Abs(fnew), tolerance), done);
-            if (done) return new RootResult(xnew, fnew, k, true, "Ridders");
+            if (done)
+            {
+                return new RootResult(xnew, fnew, k, true, "Ridders");
+            }
 
             if ((fm > Rational.Zero) != (fnew > Rational.Zero)) { xl = xm; fl = fm; xh = xnew; fh = fnew; }
             else if ((fl > Rational.Zero) != (fnew > Rational.Zero)) { xh = xnew; fh = fnew; }
             else { xl = xnew; fl = fnew; }
 
             if (Rational.Abs(xh - xl) <= tolerance)
+            {
                 return new RootResult(xnew, fnew, k, true, "Ridders");
+            }
         }
         return new RootResult(ans ?? xl, fans, maxIterations, false, "Ridders");
     }
@@ -653,8 +763,16 @@ public static partial class RootFinding
         Rational tolerance = default,
         EvaluationContext? context = null)
     {
-        if (subintervals < 1) throw new ArgumentOutOfRangeException(nameof(subintervals));
-        if (b < a) (a, b) = (b, a);
+        if (subintervals < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(subintervals));
+        }
+
+        if (b < a)
+        {
+            (a, b) = (b, a);
+        }
+
         tolerance = NumericHelpers.Tol(tolerance);
         var roots = new List<RootResult>();
         var h = (b - a) / new Rational(subintervals);
@@ -677,7 +795,9 @@ public static partial class RootFinding
             else if (!fPrev.IsZero && (fPrev > Rational.Zero) != (fx > Rational.Zero))
             {
                 using (Steps.Section($"Sign change in [{NumericHelpers.Decimal(xPrev, 4)}, {NumericHelpers.Decimal(x, 4)}]"))
+                {
                     roots.Add(BrentMethod(function, xPrev, x, tolerance, 200, context));
+                }
             }
             xPrev = x;
             fPrev = fx;

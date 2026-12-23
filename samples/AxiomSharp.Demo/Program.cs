@@ -90,7 +90,10 @@ class Program
         // Continued fractions
         var sqrt2 = new Rational(2); // [1; 2, 2, 2, 2, 2] evaluated from the innermost term outwards
         foreach (var term in new[] { 2, 2, 2, 2 })
+        {
             sqrt2 = new Rational(term) + Rational.One / sqrt2;
+        }
+
         sqrt2 = Rational.One + Rational.One / sqrt2;
         Console.WriteLine($"  √2 ≈ {sqrt2} = {sqrt2.ToDouble():F10}");
 
@@ -304,7 +307,10 @@ class Program
         var shortest = GraphAlgorithms.Dijkstra(graph, "A");
         var pathToD = new List<string>();
         for (string? v = "D"; v != null; v = shortest.Predecessors.TryGetValue(v, out var pred) ? pred : null)
+        {
             pathToD.Insert(0, v);
+        }
+
         Console.WriteLine($"  Shortest path A→D: {string.Join(" → ", pathToD)}");
         Console.WriteLine($"  Distance: {shortest.Distances["D"]}");
 

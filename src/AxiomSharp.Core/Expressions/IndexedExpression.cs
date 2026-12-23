@@ -32,7 +32,11 @@ public sealed record IndexedExpression : Expression
         for (int i = 0; i < values.Length; i++)
         {
             var v = Indices[i].Evaluate(variables);
-            if (!v.IsInteger) throw new ArgumentException($"The index {Indices[i]} of {this} is {v}, not an integer.");
+            if (!v.IsInteger)
+            {
+                throw new ArgumentException($"The index {Indices[i]} of {this} is {v}, not an integer.");
+            }
+
             values[i] = v;
         }
         return Family.Of(values).Evaluate(variables);
@@ -74,7 +78,11 @@ public sealed record IndexedExpression : Expression
     {
         var h = new HashCode();
         h.Add(Family);
-        foreach (var e in Indices) h.Add(e);
+        foreach (var e in Indices)
+        {
+            h.Add(e);
+        }
+
         return h.ToHashCode();
     }
 }

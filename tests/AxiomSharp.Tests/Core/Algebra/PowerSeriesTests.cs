@@ -41,7 +41,10 @@ public class PowerSeriesTests
         var s = new LazySequence<Rational>((n, a) => n == 0 ? 1 : a[n - 1] / n);   // 1/n!
         var values = new Rational[64];
         Parallel.For(0, 64, i => values[i] = s[200 - i]);
-        for (int i = 0; i < 64; i++) Assert.Equal(s[200 - i], values[i]);
+        for (int i = 0; i < 64; i++)
+        {
+            Assert.Equal(s[200 - i], values[i]);
+        }
     }
 
     [Fact]

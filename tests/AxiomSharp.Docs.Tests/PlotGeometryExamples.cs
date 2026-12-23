@@ -43,11 +43,16 @@ public class PlotGeometryExamples
         // quadratic with g'' = 2 on an edge of length h is at most h^2/8 * 2 = h^2/4. So |r^2 - 1| = |g(P)| <= h^2/4 and
         // |r - 1| = |g(P)| / (r + 1) < h^2/4 = 0.0025.
         foreach (var p in circle.Points)
+        {
             Assert.True(Math.Abs(Math.Sqrt(p.X * p.X + p.Y * p.Y) - 1) < 0.0025, $"{p}");
+        }
         // the polygon goes once around: the shoelace area is close to pi (inscribed polygon, slightly less)
         double area = 0;
         for (int i = 1; i < circle.Count; i++)
+        {
             area += circle.Points[i - 1].X * circle.Points[i].Y - circle.Points[i].X * circle.Points[i - 1].Y;
+        }
+
         Assert.InRange(Math.Abs(area) / 2, Math.PI - 0.02, Math.PI + 0.02);
     }
 
@@ -126,7 +131,10 @@ public class PlotGeometryExamples
             Assert.True(Math.Abs(r2 - Math.Sqrt(r2) - p.X) < 1e-9, $"{p}");
         }
         foreach (var p in circle.Unclipped.SelectMany(b => b.Points))
+        {
             Assert.True(Math.Abs(p.X * p.X + p.Y * p.Y - 1) < 1e-12);
+        }
+
         Assert.Single(circle.Branches);
         // equal aspect: data units per pixel agree on both axes
         var L = plot.Layout();
@@ -178,7 +186,11 @@ public class PlotGeometryExamples
     private static int CountOf(string s, string part)
     {
         int count = 0;
-        for (int i = s.IndexOf(part, StringComparison.Ordinal); i >= 0; i = s.IndexOf(part, i + 1, StringComparison.Ordinal)) count++;
+        for (int i = s.IndexOf(part, StringComparison.Ordinal); i >= 0; i = s.IndexOf(part, i + 1, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
         return count;
     }
 }

@@ -99,10 +99,17 @@ public static class RischIntegration
                 }
                 var part = new RischAlgorithm(tower).Integrate(fe, tower.Top);
                 Expression F = part.G.ToExpression();
-                foreach (var l in part.Logs) F = F + l;
+                foreach (var l in part.Logs)
+                {
+                    F = F + l;
+                }
+
                 F = F.Tidy();
                 if (!Antiderivatives.Verify(F, f, variable))
+                {
                     return new RischResult(RischOutcome.Undecided, null, "The candidate failed the check F' = f.");
+                }
+
                 Steps.AddFormula("Elementary antiderivative (Risch)", $"\\int {f.ToLatex()}\\,d{variable} = {F.ToLatex()} + C");
                 return new RischResult(RischOutcome.Elementary, F, "Elementary.");
             }
@@ -117,22 +124,50 @@ public static class RischIntegration
             }
             catch (RischUndecidedException e)
             {
-                if (BinomialDifferentials.Decide(f, variable) is { } binomial) return binomial;
-                if (ExponentialOverRoot.Decide(f, variable) is { } expRoot) return expRoot;
-                if (AlgebraicGenusZero.Decide(f, variable) is { } genusZero) return genusZero;
-                if (IntegrateBySignedParameter(f, variable) is { } signed) return signed;
+                if (BinomialDifferentials.Decide(f, variable) is { } binomial)
+                {
+                    return binomial;
+                }
+
+                if (ExponentialOverRoot.Decide(f, variable) is { } expRoot)
+                {
+                    return expRoot;
+                }
+
+                if (AlgebraicGenusZero.Decide(f, variable) is { } genusZero)
+                {
+                    return genusZero;
+                }
+
+                if (IntegrateBySignedParameter(f, variable) is { } signed)
+                {
+                    return signed;
+                }
+
                 if (EllipticIntegrals.Decide(f, variable) is { } elliptic)
                 {
-                    if (elliptic.Outcome == RischOutcome.NotElementary) Steps.Add($"The integral is not elementary: {elliptic.Explanation}");
+                    if (elliptic.Outcome == RischOutcome.NotElementary)
+                    {
+                        Steps.Add($"The integral is not elementary: {elliptic.Explanation}");
+                    }
+
                     return elliptic;
                 }
                 if (HyperellipticReduction.Decide(f, variable) is { } hyper && hyper.Outcome != RischOutcome.Undecided)
                 {
-                    if (hyper.Outcome == RischOutcome.NotElementary) Steps.Add($"The integral is not elementary: {hyper.Explanation}");
+                    if (hyper.Outcome == RischOutcome.NotElementary)
+                    {
+                        Steps.Add($"The integral is not elementary: {hyper.Explanation}");
+                    }
+
                     return hyper;
                 }
                 var parallel = ParallelRisch.Integrate(f, variable);
-                if (parallel.Outcome == RischOutcome.NotElementary) Steps.Add($"The integral is not elementary: {parallel.Explanation}");
+                if (parallel.Outcome == RischOutcome.NotElementary)
+                {
+                    Steps.Add($"The integral is not elementary: {parallel.Explanation}");
+                }
+
                 return parallel.Outcome == RischOutcome.Undecided ? new RischResult(RischOutcome.Undecided, null, e.Message) : parallel;
             }
             catch (Exception e) when (e is DivideByZeroException or InvalidOperationException or ArithmeticException)
@@ -151,15 +186,31 @@ public static class RischIntegration
         {
             var p = Expression.Variable(name);
             bool positive = Assumptions.IsPositive(p);
-            if (!positive && !Assumptions.IsNegative(p)) continue;
+            if (!positive && !Assumptions.IsNegative(p))
+            {
+                continue;
+            }
+
             var qName = name + "_root";
-            while (f.GetVariables().Contains(qName)) qName += "_";
+            while (f.GetVariables().Contains(qName))
+            {
+                qName += "_";
+            }
+
             var q = Expression.Variable(qName);
             var root = positive ? Expression.Sqrt(p) : Expression.Sqrt(-p);
             var r = Integrate(f.Substitute(name, positive ? q * q : -(q * q)), variable);
-            if (r.Outcome != RischOutcome.Elementary || r.Antiderivative is null) continue;
+            if (r.Outcome != RischOutcome.Elementary || r.Antiderivative is null)
+            {
+                continue;
+            }
+
             var F = r.Antiderivative.Substitute(qName, root).Tidy();
-            if (!Antiderivatives.Verify(F, f, variable)) continue;
+            if (!Antiderivatives.Verify(F, f, variable))
+            {
+                continue;
+            }
+
             Steps.Add($"The sign of ${p.ToLatex()}$ is known from the assumptions: substitute ${p.ToLatex()} = {(positive ? "" : "-")}q^2$ with $q = {root.ToLatex()}$");
             return new RischResult(RischOutcome.Elementary, F, "Elementary (sign of a parameter from the assumptions).");
         }
@@ -201,10 +252,18 @@ internal sealed class RischBuilder
     /// <summary>Registers the exponentials and logarithms first, so that a tangent becomes the last extension of the tower.</summary>
     public void PrimeMonomials(Expression f)
     {
-        if (!f.ToString().Contains("tan(", StringComparison.Ordinal)) return;
+        if (!f.ToString().Contains("tan(", StringComparison.Ordinal))
+        {
+            return;
+        }
+
         foreach (var node in Walk(f))
+        {
             if (node is FunctionExpression { FunctionName: "exp" or "ln" } && !node.ToString().Contains("tan(", StringComparison.Ordinal))
+            {
                 Convert(node);
+            }
+        }
     }
 
     private static IEnumerable<Expression> Walk(Expression e)
@@ -222,7 +281,12 @@ internal sealed class RischBuilder
             _ => [],
         };
         foreach (var c in kids)
-            foreach (var d in Walk(c)) yield return d;
+        {
+            foreach (var d in Walk(c))
+            {
+                yield return d;
+            }
+        }
     }
 
     public TowerElement Convert(Expression e)
@@ -231,9 +295,16 @@ internal sealed class RischBuilder
         {
             case ConstantExpression c: return TowerElement.Constant(Tower, c.Value);
             case VariableExpression v:
-                if (v.Name == Tower.Variable) return Tower.T(1);
+                if (v.Name == Tower.Variable)
+                {
+                    return Tower.T(1);
+                }
+
                 if (Tower.Ring is { } ring && Tower.Parameters.Contains(v.Name))
+                {
                     return TowerElement.Constant(Tower, Param.Variable(ring, v.Name));
+                }
+
                 throw No($"The integrand contains the unknown symbol {v.Name}.");
             case AddExpression a: return Convert(a.Left).Add(Convert(a.Right));
             case SubtractExpression s: return Convert(s.Left).Sub(Convert(s.Right));
@@ -241,7 +312,11 @@ internal sealed class RischBuilder
             case DivideExpression d:
                 {
                     var den = Convert(d.Right);
-                    if (den.IsZero) throw No("Division by zero.");
+                    if (den.IsZero)
+                    {
+                        throw No("Division by zero.");
+                    }
+
                     return Convert(d.Left).Div(den);
                 }
             case NegateExpression n: return Convert(n.Operand).Neg();
@@ -249,17 +324,37 @@ internal sealed class RischBuilder
                 {
                     if (p.Exponent is ConstantExpression ce)
                     {
-                        if (!ce.Value.IsInteger) throw No("Algebraic functions (non-integer powers) are not covered.");
-                        if (BigInteger.Abs(ce.Value.Numerator) > 200) throw No("Exponent too large.");
+                        if (!ce.Value.IsInteger)
+                        {
+                            throw No("Algebraic functions (non-integer powers) are not covered.");
+                        }
+
+                        if (BigInteger.Abs(ce.Value.Numerator) > 200)
+                        {
+                            throw No("Exponent too large.");
+                        }
+
                         var b = Convert(p.Base);
-                        if (b.IsZero && ce.Value.IsNegative) throw No("Division by zero.");
+                        if (b.IsZero && ce.Value.IsNegative)
+                        {
+                            throw No("Division by zero.");
+                        }
+
                         return b.Pow((int)ce.Value.Numerator);
                     }
-                    if (p.Base is FunctionExpression { FunctionName: "e" }) return Exp(p.Exponent);
+                    if (p.Base is FunctionExpression { FunctionName: "e" })
+                    {
+                        return Exp(p.Exponent);
+                    }
+
                     if (p.Base.DependsOn(Tower.Variable))
                     {
                         // x^a with a letter exponent: the case a = -1 gives a logarithm instead of a power, so it is not decided generically
-                        if (!p.Exponent.DependsOn(Tower.Variable)) throw No("A power with a symbolic exponent is not decided (the exponent -1 is special).");
+                        if (!p.Exponent.DependsOn(Tower.Variable))
+                        {
+                            throw No("A power with a symbolic exponent is not decided (the exponent -1 is special).");
+                        }
+
                         return Exp(p.Exponent * Expression.Ln(p.Base));
                     }
                     throw No("Powers with a constant base other than e need the constant ln a.");
@@ -288,7 +383,11 @@ internal sealed class RischBuilder
                                 };
                             }
                         default:
-                            if (!fn.DependsOn(Tower.Variable)) throw No($"The constant {fn.FunctionName} is not rational.");
+                            if (!fn.DependsOn(Tower.Variable))
+                            {
+                                throw No($"The constant {fn.FunctionName} is not rational.");
+                            }
+
                             throw No($"The function {fn.FunctionName} is not covered (only exp and ln).");
                     }
                 }
@@ -303,11 +402,22 @@ internal sealed class RischBuilder
     private TowerElement Tan(Expression argument)
     {
         var key = Expression.Function("tan", argument);
-        if (_map.TryGetValue(key, out var known)) return known;
+        if (_map.TryGetValue(key, out var known))
+        {
+            return known;
+        }
         // the tangent is the last extension, above at most one exponential or logarithm (see PrimeMonomials)
-        if (Tower.Top > 2 || Tower.Extensions.Any(e => e.Kind == RischExtensionKind.Tangent)) throw No("The tangent can only follow a single exponential or logarithm.");
+        if (Tower.Top > 2 || Tower.Extensions.Any(e => e.Kind == RischExtensionKind.Tangent))
+        {
+            throw No("The tangent can only follow a single exponential or logarithm.");
+        }
+
         var u = Convert(argument);
-        if (Tower.Top > 2 || !u.IsPolynomial || u.Level > 1 || u.IsConstant(out _)) throw No("The argument of the tangent must be a nonconstant polynomial in x.");
+        if (Tower.Top > 2 || !u.IsPolynomial || u.Level > 1 || u.IsConstant(out _))
+        {
+            throw No("The argument of the tangent must be a nonconstant polynomial in x.");
+        }
+
         Tower.Add(new RischExtension(RischExtensionKind.Tangent, u, u.Derivative(), key));
         var value = Tower.T(Tower.Top);
         _map[key] = value;
@@ -317,10 +427,22 @@ internal sealed class RischBuilder
     private TowerElement Log(Expression argument)
     {
         var key = Expression.Ln(argument);
-        if (_map.TryGetValue(key, out var known)) return known;
+        if (_map.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
         var u = Convert(argument);
-        if (Tower.Extensions.Any(e => e.Kind == RischExtensionKind.Tangent)) throw No("Logarithms next to the tangent are not covered.");
-        if (u.IsConstant(out _)) throw No("Logarithms of constants are not rational.");
+        if (Tower.Extensions.Any(e => e.Kind == RischExtensionKind.Tangent))
+        {
+            throw No("Logarithms next to the tangent are not covered.");
+        }
+
+        if (u.IsConstant(out _))
+        {
+            throw No("Logarithms of constants are not rational.");
+        }
+
         var eta = u.Derivative().Div(u);
         var basis = Basis();
         var q = SolveSpan(basis.Select(b => b.Element).ToList(), eta);
@@ -330,15 +452,27 @@ internal sealed class RischBuilder
             // ln u = Σ q_k t_k (logs) + Σ q_j θ_j (exps) + constant; the constant must vanish
             value = TowerElement.Constant(Tower, 0);
             var lcm = BigInteger.One;
-            foreach (var r in q) lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, r.Denominator) * r.Denominator;
+            foreach (var r in q)
+            {
+                lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, r.Denominator) * r.Denominator;
+            }
+
             var ratio = u.Pow((int)lcm);
             for (int i = 0; i < basis.Count; i++)
             {
-                if (q[i].IsZero) continue;
+                if (q[i].IsZero)
+                {
+                    continue;
+                }
+
                 int L = basis[i].Level;
                 var ext = Tower[L];
                 var k = q[i] * new Rational(lcm);
-                if (BigInteger.Abs(k.Numerator) > 200) throw No("Exponent too large.");
+                if (BigInteger.Abs(k.Numerator) > 200)
+                {
+                    throw No("Exponent too large.");
+                }
+
                 if (ext.Kind == RischExtensionKind.Logarithm)
                 {
                     value = value.Add(Tower.T(L).Scale(q[i]));
@@ -351,7 +485,10 @@ internal sealed class RischBuilder
                 }
             }
             if (!ratio.IsRational(out var c) || Rational.Abs(c) != Rational.One)
+            {
                 throw No("The logarithm differs from the tower by a constant ln c.");
+            }
+
             _map[key] = value;
             return value;
         }
@@ -364,12 +501,24 @@ internal sealed class RischBuilder
     private TowerElement Exp(Expression argument)
     {
         var key = Expression.Exp(argument);
-        if (_map.TryGetValue(key, out var known)) return known;
+        if (_map.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
         var theta = Convert(argument);
-        if (Tower.Extensions.Any(e => e.Kind == RischExtensionKind.Tangent)) throw No("Exponentials next to the tangent are not covered.");
+        if (Tower.Extensions.Any(e => e.Kind == RischExtensionKind.Tangent))
+        {
+            throw No("Exponentials next to the tangent are not covered.");
+        }
+
         if (theta.IsConstant(out var c0))
         {
-            if (c0.IsZero) return TowerElement.Constant(Tower, 1);
+            if (c0.IsZero)
+            {
+                return TowerElement.Constant(Tower, 1);
+            }
+
             throw No("e to a rational power is not rational.");
         }
         var dtheta = theta.Derivative();
@@ -382,21 +531,36 @@ internal sealed class RischBuilder
             value = TowerElement.Constant(Tower, 1);
             for (int i = 0; i < basis.Count; i++)
             {
-                if (q[i].IsZero) continue;
+                if (q[i].IsZero)
+                {
+                    continue;
+                }
+
                 int L = basis[i].Level;
                 var ext = Tower[L];
                 rest = rest.Sub(ext.Kind == RischExtensionKind.Logarithm ? Tower.T(L).Scale(q[i]) : ext.Argument!.Scale(q[i]));
                 if (!q[i].IsInteger)
                 {
                     if (ext.Kind == RischExtensionKind.Exponential)
+                    {
                         throw new RischRescaleException(_expArgument[L], (int)q[i].Denominator);
+                    }
+
                     throw No("Algebraic dependency between exponential and logarithm.");
                 }
-                if (BigInteger.Abs(q[i].Numerator) > 200) throw No("Exponent too large.");
+                if (BigInteger.Abs(q[i].Numerator) > 200)
+                {
+                    throw No("Exponent too large.");
+                }
+
                 var b = ext.Kind == RischExtensionKind.Logarithm ? ext.Argument! : Tower.T(L);
                 value = value.Mul(b.Pow((int)q[i].Numerator));
             }
-            if (!rest.IsRational(out var c) || !c.IsZero) throw No("The exponential differs from the tower by a constant factor e^c.");
+            if (!rest.IsRational(out var c) || !c.IsZero)
+            {
+                throw No("The exponential differs from the tower by a constant factor e^c.");
+            }
+
             _map[key] = value;
             return value;
         }
@@ -413,15 +577,27 @@ internal sealed class RischBuilder
     /// <summary>Rational $q$ with $\sum q_i b_i = w$, or <c>null</c>.</summary>
     private Rational[]? SolveSpan(List<TowerElement> basis, TowerElement w)
     {
-        if (basis.Count == 0) return null;
+        if (basis.Count == 0)
+        {
+            return null;
+        }
+
         var rows = new List<Rational[]>();
         var rhs = new List<Rational>();
         int needed = basis.Count + 3;
         for (int trial = 0; trial < 40 && rows.Count < needed; trial++)
         {
-            for (int k = 0; k < Tower.ParamValues.Length; k++) Tower.ParamValues[k] = new Rational(11 + 4 * trial + 7 * k, 3 + trial + 2 * k);
+            for (int k = 0; k < Tower.ParamValues.Length; k++)
+            {
+                Tower.ParamValues[k] = new Rational(11 + 4 * trial + 7 * k, 3 + trial + 2 * k);
+            }
+
             var point = new Rational[Tower.Top];
-            for (int l = 0; l < point.Length; l++) point[l] = new Rational(7 + 3 * trial + 5 * l, 5 + trial + 2 * l * l);
+            for (int l = 0; l < point.Length; l++)
+            {
+                point[l] = new Rational(7 + 3 * trial + 5 * l, 5 + trial + 2 * l * l);
+            }
+
             try
             {
                 var row = basis.Select(b => b.Evaluate(point)).ToArray();
@@ -431,11 +607,23 @@ internal sealed class RischBuilder
             }
             catch (DivideByZeroException) { }
         }
-        if (rows.Count < needed) throw No("Could not sample the tower.");
+        if (rows.Count < needed)
+        {
+            throw No("Could not sample the tower.");
+        }
+
         var sol = RischLinear.Solve(rows, rhs, basis.Count);
-        if (sol is null) return null;
+        if (sol is null)
+        {
+            return null;
+        }
+
         var check = w.Neg();
-        for (int i = 0; i < basis.Count; i++) check = check.Add(basis[i].Scale(sol[i]));
+        for (int i = 0; i < basis.Count; i++)
+        {
+            check = check.Add(basis[i].Scale(sol[i]));
+        }
+
         return check.IsZero ? sol : null;
     }
 }

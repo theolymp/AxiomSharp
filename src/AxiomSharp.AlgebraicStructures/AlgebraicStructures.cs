@@ -125,9 +125,20 @@ public abstract class Group<T> : IGroup<T> where T : IEquatable<T>
     /// <inheritdoc/>
     public virtual T Power(T element, int exponent)
     {
-        if (exponent == 0) return Identity;
-        if (exponent == 1) return element;
-        if (exponent < 0) return Power(Inverse(element), -exponent);
+        if (exponent == 0)
+        {
+            return Identity;
+        }
+
+        if (exponent == 1)
+        {
+            return element;
+        }
+
+        if (exponent < 0)
+        {
+            return Power(Inverse(element), -exponent);
+        }
 
         var result = Identity;
         var current = element;
@@ -136,7 +147,10 @@ public abstract class Group<T> : IGroup<T> where T : IEquatable<T>
         while (exp > 0)
         {
             if (exp % 2 == 1)
+            {
                 result = Operation(result, current);
+            }
+
             current = Operation(current, current);
             exp /= 2;
         }
@@ -167,15 +181,27 @@ public abstract class Group<T> : IGroup<T> where T : IEquatable<T>
     /// </summary>
     protected virtual bool VerifyAssociativity()
     {
-        if (Order is not { } n || n > ExactVerificationLimit) return true;
+        if (Order is not { } n || n > ExactVerificationLimit)
+        {
+            return true;
+        }
+
         var elements = Elements.ToList();
         foreach (var g in GroupTheory.GreedyGenerators(elements, Identity, Operation))
+        {
             foreach (var x in elements)
             {
                 var xg = Operation(x, g);
                 foreach (var y in elements)
-                    if (!Operation(xg, y).Equals(Operation(x, Operation(g, y)))) return false;
+                {
+                    if (!Operation(xg, y).Equals(Operation(x, Operation(g, y))))
+                    {
+                        return false;
+                    }
+                }
             }
+        }
+
         return true;
     }
 
@@ -189,7 +215,11 @@ public abstract class Group<T> : IGroup<T> where T : IEquatable<T>
     /// </summary>
     protected virtual bool VerifyCommutativity()
     {
-        if (Order is not { } n || n > 1_000_000) return true;
+        if (Order is not { } n || n > 1_000_000)
+        {
+            return true;
+        }
+
         var generators = GroupTheory.GreedyGenerators(Elements, Identity, Operation);
         return generators.All(a => generators.All(b => Operation(a, b).Equals(Operation(b, a))));
     }
@@ -225,7 +255,11 @@ public class CyclicGroup : Group<int>
     /// </summary>
     public CyclicGroup(int modulus)
     {
-        if (modulus <= 0) throw new ArgumentException("Modulus must be positive");
+        if (modulus <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive");
+        }
+
         _modulus = modulus;
     }
 
@@ -267,17 +301,25 @@ public class DihedralGroup : Group<DihedralElement>
     /// </summary>
     public DihedralGroup(int n)
     {
-        if (n < 3) throw new ArgumentException("n must be at least 3");
+        if (n < 3)
+        {
+            throw new ArgumentException("n must be at least 3");
+        }
+
         _n = n;
 
         _elements = new List<DihedralElement>();
         // rotations r^0, r^1, ..., r^(n-1)
         for (int i = 0; i < n; i++)
+        {
             _elements.Add(new DihedralElement(DihedralElementType.Rotation, i));
+        }
 
         // reflections s, sr, sr^2, ..., sr^(n-1)
         for (int i = 0; i < n; i++)
+        {
             _elements.Add(new DihedralElement(DihedralElementType.Reflection, i));
+        }
     }
 
     /// <inheritdoc/>
@@ -486,12 +528,17 @@ public abstract class Ring<T> : IRing<T>, AxiomSharp.Core.Algebra.ICoefficientRi
     public virtual T? MultiplicativeInverse(T element)
     {
         // default implementation: only for units of finite rings
-        if (!HasUnity || One == null) return default;
+        if (!HasUnity || One == null)
+        {
+            return default;
+        }
 
         foreach (var candidate in Elements)
         {
             if (Multiply(element, candidate).Equals(One) && Multiply(candidate, element).Equals(One))
+            {
                 return candidate;
+            }
         }
         return default;
     }
@@ -506,7 +553,10 @@ public abstract class Ring<T> : IRing<T>, AxiomSharp.Core.Algebra.ICoefficientRi
     {
         get
         {
-            if (!IsCommutative || !HasUnity) return false;
+            if (!IsCommutative || !HasUnity)
+            {
+                return false;
+            }
 
             // look for zero divisors
             foreach (var a in Elements.Where(x => !x.Equals(Zero)))
@@ -514,7 +564,9 @@ public abstract class Ring<T> : IRing<T>, AxiomSharp.Core.Algebra.ICoefficientRi
                 foreach (var b in Elements.Where(x => !x.Equals(Zero)))
                 {
                     if (Multiply(a, b).Equals(Zero))
+                    {
                         return false;
+                    }
                 }
             }
             return true;
@@ -546,19 +598,35 @@ public abstract class Ring<T> : IRing<T>, AxiomSharp.Core.Algebra.ICoefficientRi
     /// </summary>
     protected virtual bool VerifyMultiplicativeAssociativity()
     {
-        if (Order is not { } n || n > ExactVerificationLimit) return true;
-        if (!VerifyDistributivity()) return n > 100 || AllTriples(Elements.ToList());
+        if (Order is not { } n || n > ExactVerificationLimit)
+        {
+            return true;
+        }
+
+        if (!VerifyDistributivity())
+        {
+            return n > 100 || AllTriples(Elements.ToList());
+        }
+
         return AllTriples(GroupTheory.GreedyGenerators(Elements, Zero, Add));
 
         bool AllTriples(List<T> s)
         {
             foreach (var a in s)
+            {
                 foreach (var b in s)
                 {
                     var ab = Multiply(a, b);
                     foreach (var c in s)
-                        if (!Multiply(ab, c).Equals(Multiply(a, Multiply(b, c)))) return false;
+                    {
+                        if (!Multiply(ab, c).Equals(Multiply(a, Multiply(b, c))))
+                        {
+                            return false;
+                        }
+                    }
                 }
+            }
+
             return true;
         }
     }
@@ -574,20 +642,34 @@ public abstract class Ring<T> : IRing<T>, AxiomSharp.Core.Algebra.ICoefficientRi
     /// </summary>
     protected virtual bool VerifyDistributivity()
     {
-        if (Order is not { } n || n > ExactVerificationLimit) return true;
+        if (Order is not { } n || n > ExactVerificationLimit)
+        {
+            return true;
+        }
+
         var elements = Elements.ToList();
         var generators = GroupTheory.GreedyGenerators(elements, Zero, Add);
         foreach (var a in elements)
+        {
             foreach (var b in elements)
             {
                 var ab = Multiply(a, b);
                 var ba = Multiply(b, a);
                 foreach (var g in generators)
                 {
-                    if (!Multiply(a, Add(b, g)).Equals(Add(ab, Multiply(a, g)))) return false;
-                    if (!Multiply(Add(b, g), a).Equals(Add(ba, Multiply(g, a)))) return false;
+                    if (!Multiply(a, Add(b, g)).Equals(Add(ab, Multiply(a, g))))
+                    {
+                        return false;
+                    }
+
+                    if (!Multiply(Add(b, g), a).Equals(Add(ba, Multiply(g, a))))
+                    {
+                        return false;
+                    }
                 }
             }
+        }
+
         return true;
     }
 }
@@ -626,7 +708,11 @@ public class IntegerModuloRing : Ring<int>
     /// </summary>
     public IntegerModuloRing(int modulus)
     {
-        if (modulus <= 1) throw new ArgumentException("Modulus must be > 1");
+        if (modulus <= 1)
+        {
+            throw new ArgumentException("Modulus must be > 1");
+        }
+
         _modulus = modulus;
     }
 
@@ -682,7 +768,11 @@ public class IntegerModuloRing : Ring<int>
     public IReadOnlyList<int> Nilpotents => Elements.Where(a =>
     {
         int power = a;
-        for (int k = 0; k < 32 && power != 0; k++) power = Multiply(power, a);
+        for (int k = 0; k < 32 && power != 0; k++)
+        {
+            power = Multiply(power, a);
+        }
+
         return power == 0;
     }).ToList();
 
@@ -699,7 +789,11 @@ public class IntegerModuloRing : Ring<int>
             (r0, r1) = (r1, r0 - q * r1);
             (t0, t1) = (t1, t0 - q * t1);
         }
-        if (r0 != 1) return null;
+        if (r0 != 1)
+        {
+            return null;
+        }
+
         return (int)(((t0 % _modulus) + _modulus) % _modulus);
     }
 
@@ -747,11 +841,15 @@ public abstract class Field<T> : Ring<T>, IField<T> where T : IEquatable<T>
     public virtual T Divide(T dividend, T divisor)
     {
         if (divisor.Equals(Zero))
+        {
             throw new DivideByZeroException("Division by zero in field");
+        }
 
         var inverse = MultiplicativeInverse(divisor);
         if (inverse == null)
+        {
             throw new InvalidOperationException($"Element {divisor} has no multiplicative inverse");
+        }
 
         return Multiply(dividend, inverse);
     }
@@ -759,18 +857,26 @@ public abstract class Field<T> : Ring<T>, IField<T> where T : IEquatable<T>
     /// <inheritdoc/>
     public override T? MultiplicativeInverse(T element)
     {
-        if (element.Equals(Zero)) return default;
+        if (element.Equals(Zero))
+        {
+            return default;
+        }
 
         // finite fields: search for the inverse
         if (Order.HasValue)
         {
             var one = One;
-            if (one == null) return default;
+            if (one == null)
+            {
+                return default;
+            }
 
             foreach (var candidate in Elements)
             {
                 if (Multiply(element, candidate).Equals(one))
+                {
                     return candidate;
+                }
             }
         }
         return default;
@@ -789,7 +895,11 @@ public class FiniteField : Field<int>
     /// </summary>
     public FiniteField(int prime)
     {
-        if (!IsPrime(prime)) throw new ArgumentException("Modulus must be prime for a field");
+        if (!IsPrime(prime))
+        {
+            throw new ArgumentException("Modulus must be prime for a field");
+        }
+
         _prime = prime;
     }
 
@@ -826,18 +936,27 @@ public class FiniteField : Field<int>
     /// </summary>
     public override int MultiplicativeInverse(int element)
     {
-        if (element == 0) return 0;
+        if (element == 0)
+        {
+            return 0;
+        }
 
         // extended Euclidean algorithm
         var (gcd, x, _) = ExtendedGCD(element, _prime);
-        if (gcd != 1) return 0;
+        if (gcd != 1)
+        {
+            return 0;
+        }
 
         return ((x % _prime) + _prime) % _prime;
     }
 
     private static (int gcd, int x, int y) ExtendedGCD(int a, int b)
     {
-        if (b == 0) return (a, 1, 0);
+        if (b == 0)
+        {
+            return (a, 1, 0);
+        }
 
         var (gcd, x1, y1) = ExtendedGCD(b, a % b);
         var x = y1;
@@ -848,13 +967,27 @@ public class FiniteField : Field<int>
 
     private static bool IsPrime(int n)
     {
-        if (n < 2) return false;
-        if (n == 2) return true;
-        if (n % 2 == 0) return false;
+        if (n < 2)
+        {
+            return false;
+        }
+
+        if (n == 2)
+        {
+            return true;
+        }
+
+        if (n % 2 == 0)
+        {
+            return false;
+        }
 
         for (int i = 3; i * i <= n; i += 2)
         {
-            if (n % i == 0) return false;
+            if (n % i == 0)
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -985,17 +1118,37 @@ public abstract class VectorSpace<V, F> : IVectorSpace<V, F>, ICoordinateSpace<V
         F[] Unit(int k)
         {
             var c = Enumerable.Repeat(ScalarField.Zero, n).ToArray();
-            if (k >= 0) c[k] = ScalarField.One!;
+            if (k >= 0)
+            {
+                c[k] = ScalarField.One!;
+            }
+
             return c;
         }
         for (int k = 0; k < n; k++)
-            if (VectorEquals(basis[k], vector)) return Unit(k);
-        if (VectorEquals(Zero, vector)) return Unit(-1);
+        {
+            if (VectorEquals(basis[k], vector))
+            {
+                return Unit(k);
+            }
+        }
+
+        if (VectorEquals(Zero, vector))
+        {
+            return Unit(-1);
+        }
+
         if (ScalarField.Order is { } q && Math.Pow(q, n) <= 20000)
         {
             _coordinateTable ??= TabulateCoordinates(basis, ScalarField.Elements.ToList());
             foreach (var (v, c) in _coordinateTable)
-                if (VectorEquals(v, vector)) return c;
+            {
+                if (VectorEquals(v, vector))
+                {
+                    return c;
+                }
+            }
+
             throw new ArgumentException("The vector is not in the span of the basis.", nameof(vector));
         }
         throw new NotSupportedException("Coordinates of a general vector need an override of Coordinates(V).");
@@ -1012,11 +1165,18 @@ public abstract class VectorSpace<V, F> : IVectorSpace<V, F>, ICoordinateSpace<V
         {
             var coefficients = digits.Select(d => scalars[d]).ToArray();
             var v = Zero;
-            for (int i = 0; i < n; i++) v = Add(v, ScalarMultiply(coefficients[i], basis[i]));
+            for (int i = 0; i < n; i++)
+            {
+                v = Add(v, ScalarMultiply(coefficients[i], basis[i]));
+            }
+
             table.Add((v, coefficients));
             int k = 0;
             while (k < n && ++digits[k] == scalars.Count) { digits[k] = 0; k++; }
-            if (k == n) return table;
+            if (k == n)
+            {
+                return table;
+            }
         }
     }
 
@@ -1029,7 +1189,11 @@ public abstract class VectorSpace<V, F> : IVectorSpace<V, F>, ICoordinateSpace<V
     public virtual bool AreLinearlyIndependent(IEnumerable<V> vectors)
     {
         var vectorList = vectors.ToList();
-        if (vectorList.Count == 0) return true;
+        if (vectorList.Count == 0)
+        {
+            return true;
+        }
+
         if (Dimension is { } d && vectorList.Count > d)
         {
             Steps.Add($"{vectorList.Count} vectors in a space of dimension {d} are dependent", rule: "dimension bound");
@@ -1076,7 +1240,10 @@ public abstract class VectorSpace<V, F> : IVectorSpace<V, F>, ICoordinateSpace<V
                     {
                         var left = Add(Add(a, b), c);
                         var right = Add(a, Add(b, c));
-                        if (!VectorEquals(left, right)) return false;
+                        if (!VectorEquals(left, right))
+                        {
+                            return false;
+                        }
                     }
                 }
             }
@@ -1086,21 +1253,30 @@ public abstract class VectorSpace<V, F> : IVectorSpace<V, F>, ICoordinateSpace<V
             {
                 foreach (var b in elementList.Take(10))
                 {
-                    if (!VectorEquals(Add(a, b), Add(b, a))) return false;
+                    if (!VectorEquals(Add(a, b), Add(b, a)))
+                    {
+                        return false;
+                    }
                 }
             }
 
             // neutral element
             foreach (var v in elementList.Take(10))
             {
-                if (!VectorEquals(Add(v, Zero), v) || !VectorEquals(Add(Zero, v), v)) return false;
+                if (!VectorEquals(Add(v, Zero), v) || !VectorEquals(Add(Zero, v), v))
+                {
+                    return false;
+                }
             }
 
             // inverses
             foreach (var v in elementList.Take(10))
             {
                 var inv = AdditiveInverse(v);
-                if (!VectorEquals(Add(v, inv), Zero) || !VectorEquals(Add(inv, v), Zero)) return false;
+                if (!VectorEquals(Add(v, inv), Zero) || !VectorEquals(Add(inv, v), Zero))
+                {
+                    return false;
+                }
             }
         }
 
@@ -1119,12 +1295,18 @@ public abstract class VectorSpace<V, F> : IVectorSpace<V, F>, ICoordinateSpace<V
             var scalars = ScalarField.Elements.Take(5).ToList();
 
             var one = ScalarField.One;
-            if (one == null) return false;
+            if (one == null)
+            {
+                return false;
+            }
 
             // 1 * v = v
             foreach (var v in vectors)
             {
-                if (!VectorEquals(ScalarMultiply(one, v), v)) return false;
+                if (!VectorEquals(ScalarMultiply(one, v), v))
+                {
+                    return false;
+                }
             }
 
             // distributivity and associativity on a sample
@@ -1137,12 +1319,18 @@ public abstract class VectorSpace<V, F> : IVectorSpace<V, F>, ICoordinateSpace<V
                         // (a + b) * v = a * v + b * v
                         var left = ScalarMultiply(ScalarField.Add(a, b), v);
                         var right = Add(ScalarMultiply(a, v), ScalarMultiply(b, v));
-                        if (!VectorEquals(left, right)) return false;
+                        if (!VectorEquals(left, right))
+                        {
+                            return false;
+                        }
 
                         // a * (b * v) = (a * b) * v
                         var left2 = ScalarMultiply(a, ScalarMultiply(b, v));
                         var right2 = ScalarMultiply(ScalarField.Multiply(a, b), v);
-                        if (!VectorEquals(left2, right2)) return false;
+                        if (!VectorEquals(left2, right2))
+                        {
+                            return false;
+                        }
                     }
                 }
             }
@@ -1191,7 +1379,11 @@ public sealed class FiniteVector : IEquatable<FiniteVector>, IReadOnlyList<int>
     public override int GetHashCode()
     {
         var h = new HashCode();
-        foreach (var e in _entries) h.Add(e);
+        foreach (var e in _entries)
+        {
+            h.Add(e);
+        }
+
         return h.ToHashCode();
     }
     /// <summary>Value equality.</summary>
@@ -1253,7 +1445,11 @@ public class FiniteVectorSpace : VectorSpace<FiniteVector, int>, IAlgebraicStruc
     /// <summary>The coordinates in the standard basis are the entries themselves.</summary>
     public override IReadOnlyList<int> Coordinates(FiniteVector vector)
     {
-        if (!Contains(vector)) throw new ArgumentException($"{vector} is not in {this}.", nameof(vector));
+        if (!Contains(vector))
+        {
+            throw new ArgumentException($"{vector} is not in {this}.", nameof(vector));
+        }
+
         return vector.ToArray();
     }
 
@@ -1268,11 +1464,16 @@ public class FiniteVectorSpace : VectorSpace<FiniteVector, int>, IAlgebraicStruc
     public override FiniteVector Add(FiniteVector left, FiniteVector right)
     {
         if (left.Length != _dimension || right.Length != _dimension)
+        {
             throw new ArgumentException("Vector dimensions must match");
+        }
 
         var result = new int[_dimension];
         for (int i = 0; i < _dimension; i++)
+        {
             result[i] = _field.Add(left[i], right[i]);
+        }
+
         return result;
     }
 
@@ -1280,11 +1481,16 @@ public class FiniteVectorSpace : VectorSpace<FiniteVector, int>, IAlgebraicStruc
     public override FiniteVector ScalarMultiply(int scalar, FiniteVector vector)
     {
         if (vector.Length != _dimension)
+        {
             throw new ArgumentException("Vector dimension must match");
+        }
 
         var result = new int[_dimension];
         for (int i = 0; i < _dimension; i++)
+        {
             result[i] = _field.Multiply(scalar, vector[i]);
+        }
+
         return result;
     }
 
@@ -1292,11 +1498,16 @@ public class FiniteVectorSpace : VectorSpace<FiniteVector, int>, IAlgebraicStruc
     public override FiniteVector AdditiveInverse(FiniteVector vector)
     {
         if (vector.Length != _dimension)
+        {
             throw new ArgumentException("Vector dimension must match");
+        }
 
         var result = new int[_dimension];
         for (int i = 0; i < _dimension; i++)
+        {
             result[i] = _field.AdditiveInverse(vector[i]);
+        }
+
         return result;
     }
 
@@ -1321,7 +1532,10 @@ public class FiniteVectorSpace : VectorSpace<FiniteVector, int>, IAlgebraicStruc
             yield return digits;   // copied into a new FiniteVector
             int k = 0;
             while (k < _dimension && ++digits[k] == p) { digits[k] = 0; k++; }
-            if (k == _dimension) yield break;
+            if (k == _dimension)
+            {
+                yield break;
+            }
         }
     }
 
@@ -1420,7 +1634,11 @@ public abstract class Module<M, R> : IModule<M, R>
     protected virtual List<M> SampleElements()
     {
         var sample = Elements.Take(AxiomSampleSize).ToList();
-        if (!sample.Contains(Zero)) sample.Add(Zero);
+        if (!sample.Contains(Zero))
+        {
+            sample.Add(Zero);
+        }
+
         return sample;
     }
 
@@ -1437,14 +1655,30 @@ public abstract class Module<M, R> : IModule<M, R>
         foreach (var a in sample)
         {
             if (!Add(a, Zero).Equals(a) || !Add(a, AdditiveInverse(a)).Equals(Zero))
+            {
                 return Fail($"0 or -a fails for a = {a}");
+            }
+
             foreach (var b in sample)
             {
                 var ab = Add(a, b);
-                if (!Contains(ab)) return Fail($"{a} + {b} is not in the module");
-                if (!ab.Equals(Add(b, a))) return Fail($"{a} + {b} != {b} + {a}");
+                if (!Contains(ab))
+                {
+                    return Fail($"{a} + {b} is not in the module");
+                }
+
+                if (!ab.Equals(Add(b, a)))
+                {
+                    return Fail($"{a} + {b} != {b} + {a}");
+                }
+
                 foreach (var c in sample)
-                    if (!Add(ab, c).Equals(Add(a, Add(b, c)))) return Fail($"associativity fails for {a}, {b}, {c}");
+                {
+                    if (!Add(ab, c).Equals(Add(a, Add(b, c))))
+                    {
+                        return Fail($"associativity fails for {a}, {b}, {c}");
+                    }
+                }
             }
         }
         Steps.Add($"(M, +) is an abelian group on {sample.Count} sample elements", rule: "module axioms");
@@ -1461,20 +1695,38 @@ public abstract class Module<M, R> : IModule<M, R>
         var one = ScalarRing.HasUnity ? ScalarRing.One : default;
         foreach (var a in elements)
         {
-            if (one is not null && !ScalarMultiply(one, a).Equals(a)) return Fail($"1·{a} != {a}");
+            if (one is not null && !ScalarMultiply(one, a).Equals(a))
+            {
+                return Fail($"1·{a} != {a}");
+            }
+
             foreach (var r in scalars)
             {
                 var ra = ScalarMultiply(r, a);
-                if (!Contains(ra)) return Fail($"{r}·{a} is not in the module");
+                if (!Contains(ra))
+                {
+                    return Fail($"{r}·{a} is not in the module");
+                }
+
                 foreach (var b in elements)
+                {
                     if (!ScalarMultiply(r, Add(a, b)).Equals(Add(ra, ScalarMultiply(r, b))))
+                    {
                         return Fail($"r(a + b) != ra + rb for r = {r}, a = {a}, b = {b}");
+                    }
+                }
+
                 foreach (var s in scalars)
                 {
                     if (!ScalarMultiply(ScalarRing.Add(r, s), a).Equals(Add(ra, ScalarMultiply(s, a))))
+                    {
                         return Fail($"(r + s)a != ra + sa for r = {r}, s = {s}, a = {a}");
+                    }
+
                     if (!ScalarMultiply(ScalarRing.Multiply(r, s), a).Equals(ScalarMultiply(r, ScalarMultiply(s, a))))
+                    {
                         return Fail($"(rs)a != r(sa) for r = {r}, s = {s}, a = {a}");
+                    }
                 }
             }
         }
@@ -1523,7 +1775,10 @@ public sealed class FreeResidueModule : Module<FiniteVector, int>
                 yield return digits;
                 int k = 0;
                 while (k < Rank && ++digits[k] == _modulus) { digits[k] = 0; k++; }
-                if (k == Rank) yield break;
+                if (k == Rank)
+                {
+                    yield break;
+                }
             }
         }
     }
@@ -1601,7 +1856,11 @@ internal static class RingFacts
     /// <summary>The least $k \ge 1$ with $k \cdot 1 = 0$ for finite rings, $0$ for infinite rings (assumed characteristic $0$, as $\mathbb{Q}$).</summary>
     public static int Characteristic<T>(IRing<T> ring) where T : IEquatable<T>
     {
-        if (ring.Order is null || ring.One is not { } one) return 0;
+        if (ring.Order is null || ring.One is not { } one)
+        {
+            return 0;
+        }
+
         var sum = one;
         int k = 1;
         while (!sum.Equals(ring.Zero)) { sum = ring.Add(sum, one); k++; }
@@ -1612,10 +1871,22 @@ internal static class RingFacts
     public static bool TryInverse<T>(IRing<T> ring, T c, out T inverse) where T : IEquatable<T>
     {
         inverse = ring.One!;
-        if (c.Equals(ring.Zero)) return false;
-        if (c.Equals(ring.One!)) return true;
+        if (c.Equals(ring.Zero))
+        {
+            return false;
+        }
+
+        if (c.Equals(ring.One!))
+        {
+            return true;
+        }
+
         var inv = ring.MultiplicativeInverse(c);
-        if (inv is null || !ring.Multiply(c, inv).Equals(ring.One!)) return false;
+        if (inv is null || !ring.Multiply(c, inv).Equals(ring.One!))
+        {
+            return false;
+        }
+
         inverse = inv;
         return true;
     }

@@ -107,7 +107,10 @@ public class NormalityAndCorrelationTests
         for (int i = 25; i < 50; i++)
         {
             AssertClose(approx[i].ToDouble(), exact[i], 2e-3);
-            if (i > 25) Assert.True(exact[i] > exact[i - 1]);
+            if (i > 25)
+            {
+                Assert.True(exact[i] > exact[i - 1]);
+            }
         }
         Assert.Throws<ArgumentOutOfRangeException>(() => AdvancedHypothesisTesting.ShapiroWilkExactCoefficients(51));
     }

@@ -52,12 +52,24 @@ public sealed class ParameterCases<T> : IReadOnlyList<ParameterCase<T>>
     // a condition without letters that Simplify leaves (roots, cos of acos, ...): decided by its value to 40 digits when that is clearly away from 0
     private static bool? Decide(Condition c)
     {
-        if (c is Condition.Constant k) return k.Value;
-        if (c is not Condition.Relation r || !r.Left.GetVariables().IsEmpty || !r.Right.GetVariables().IsEmpty) return null;
+        if (c is Condition.Constant k)
+        {
+            return k.Value;
+        }
+
+        if (c is not Condition.Relation r || !r.Left.GetVariables().IsEmpty || !r.Right.GetVariables().IsEmpty)
+        {
+            return null;
+        }
+
         Rational d;
         try { d = (r.Left - r.Right).Evaluate(EvaluationContext.Empty.WithDigits(40)); }
         catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException) { return null; }
-        if (Rational.Abs(d) < new Rational(1, System.Numerics.BigInteger.Pow(10, 25))) return null;
+        if (Rational.Abs(d) < new Rational(1, System.Numerics.BigInteger.Pow(10, 25)))
+        {
+            return null;
+        }
+
         return r.Kind switch
         {
             RelationKind.Less or RelationKind.LessOrEqual => d.IsNegative,

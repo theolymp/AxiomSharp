@@ -16,8 +16,13 @@ public class LinearAlgebraTests
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
+        {
             for (int j = 0; j < e.GetLength(1); j++)
+            {
                 e[i, j] = C(a[i, j]);
+            }
+        }
+
         return new Matrix(e);
     }
 
@@ -30,8 +35,12 @@ public class LinearAlgebraTests
         Assert.Equal(expected.Rows, actual.Rows);
         Assert.Equal(expected.Columns, actual.Columns);
         for (int i = 0; i < expected.Rows; i++)
+        {
             for (int j = 0; j < expected.Columns; j++)
+            {
                 Assert.True(Rational.Abs(Val(expected[i, j]) - Val(actual[i, j])) < Tol, $"entry ({i},{j}): {Val(expected[i, j])} vs {Val(actual[i, j])}");
+            }
+        }
     }
 
     // ---- rank, elimination ----------------------------------------------------------------------------------
@@ -246,7 +255,9 @@ public class LinearAlgebraTests
             var v = e.Eigenvectors.GetColumn(k);
             var av = a * v;
             for (int i = 0; i < 2; i++)
+            {
                 Assert.Equal(Val(e.Eigenvalues[k]) * Val(v[i]), Val(av[i]));
+            }
         }
     }
 
@@ -275,7 +286,9 @@ public class LinearAlgebraTests
             var v = e.Eigenvectors.GetColumn(k);
             var av = a * v;
             for (int i = 0; i < 3; i++)
+            {
                 Assert.True(Rational.Abs(Val(av[i]) - values[k] * Val(v[i])) < Tol, $"residual column {k}");
+            }
         }
     }
 

@@ -64,7 +64,10 @@ public class ArimaTests
             var eps = Next();
             var value = phi * previous + eps + theta * previousEps;
             previous = value; previousEps = eps;
-            if (t >= 50) result[t - 50] = new Rational((long)Math.Round(value * 1e6), 1_000_000);
+            if (t >= 50)
+            {
+                result[t - 50] = new Rational((long)Math.Round(value * 1e6), 1_000_000);
+            }
         }
         return result;
     }
@@ -99,7 +102,9 @@ public class ArimaTests
         double s0 = Css(x, mu, phi, theta);
         Assert.True(Math.Abs(s0 - model.SumOfSquares!.Value.ToDouble()) < 1e-6 * s0);
         foreach (var (dp, dt) in new[] { (1e-3, 0.0), (-1e-3, 0.0), (0.0, 1e-3), (0.0, -1e-3), (1e-3, 1e-3), (1e-3, -1e-3) })
+        {
             Assert.True(Css(x, mu, phi + dp, theta + dt) > s0, $"S not minimal in direction ({dp}, {dt})");
+        }
     }
 
     [Fact]
@@ -110,7 +115,11 @@ public class ArimaTests
         Assert.InRange(model.MACoefficients[0].ToDouble(), 0.45, 0.75);
         // MA(1): x_hat_{N+1} = mu + theta e_{N-1}, x_hat_{N+2} = mu (the innovation e_N is unknown)
         double mu = model.Intercept.ToDouble(), theta = model.MACoefficients[0].ToDouble(), e = 0;
-        for (int t = 0; t < x.Length; t++) e = x[t].ToDouble() - mu - theta * e;
+        for (int t = 0; t < x.Length; t++)
+        {
+            e = x[t].ToDouble() - mu - theta * e;
+        }
+
         var forecast = TimeSeriesAnalysis.ForecastARIMA(model, x, 2);
         Assert.True(Math.Abs(forecast[0].ToDouble() - (mu + theta * e)) < 1e-9);
         Assert.Equal(model.Intercept, forecast[1]);
@@ -125,6 +134,7 @@ public class ArimaTests
     {
         // AR(2) is stationary iff phi1 + phi2 < 1, phi2 - phi1 < 1 and |phi2| < 1 (the stationarity triangle)
         for (int a = -24; a <= 24; a++)
+        {
             for (int b = -12; b <= 12; b++)
             {
                 var phi1 = new Rational(a, 6);
@@ -132,6 +142,7 @@ public class ArimaTests
                 bool triangle = phi1 + phi2 < 1 && phi2 - phi1 < 1 && Rational.Abs(phi2) < 1;
                 Assert.Equal(triangle, TimeSeriesAnalysis.IsStationaryAR([phi1, phi2]));
             }
+        }
     }
 
     private static Rational[] ArFromRoots(params Rational[] roots)
@@ -142,7 +153,10 @@ public class ArimaTests
         {
             var next = new List<Rational>();
             for (int i = 0; i <= c.Count; i++)
+            {
                 next.Add((i < c.Count ? c[i] : Rational.Zero) - (i > 0 ? c[i - 1] / r : Rational.Zero));
+            }
+
             c = next;
         }
         return c.Skip(1).Select(v => -v).ToArray();

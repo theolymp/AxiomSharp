@@ -74,7 +74,11 @@ public static partial class ParabolicEquations
                 var (now, before, middle) = (u, older ?? u, g.Dt * k + g.Dt / 2);
                 fh = g.Grid((i, j) =>
                 {
-                    if (g.Edge(i, j)) return 0;
+                    if (g.Edge(i, j))
+                    {
+                        return 0;
+                    }
+
                     double half = 1.5 * now[i, j] - 0.5 * before[i, j];
                     return cfu.Invoke(g.X(2 * i), g.Y(2 * j), middle, Rational.FromDouble(half, 1e-14 * (1 + Math.Abs(half)))).ToDouble();
                 });
@@ -136,7 +140,11 @@ public static partial class WaveEquations
         var cfu = nonlinear ? f!.Compile(x, y, t, unknown!) : null;
         double[,] Source(int k, double[,] level)
         {
-            if (cfu is null) return g.Source(g.Dt * k);
+            if (cfu is null)
+            {
+                return g.Source(g.Dt * k);
+            }
+
             var time = g.Dt * k;
             return g.Grid((i, j) => g.Edge(i, j) ? 0
                 : cfu.Invoke(g.X(2 * i), g.Y(2 * j), time, Rational.FromDouble(level[i, j], 1e-14 * (1 + Math.Abs(level[i, j])))).ToDouble());
@@ -183,9 +191,21 @@ internal sealed class PlaneGrid
         ArgumentNullException.ThrowIfNull(boundary);
         ArgumentOutOfRangeException.ThrowIfLessThan(cells, 2);
         ArgumentOutOfRangeException.ThrowIfLessThan(steps, 1);
-        if (xRange.To <= xRange.From || yRange.To <= yRange.From) throw new ArgumentException("The rectangle must not be empty.");
-        if (until <= Rational.Zero) throw new ArgumentException("The last time must be positive.", nameof(until));
-        if (a is not null && a.GetVariables().Contains(t.Name)) throw new ArgumentException($"The {coefficientName} must not depend on t here.", nameof(a));
+        if (xRange.To <= xRange.From || yRange.To <= yRange.From)
+        {
+            throw new ArgumentException("The rectangle must not be empty.");
+        }
+
+        if (until <= Rational.Zero)
+        {
+            throw new ArgumentException("The last time must be positive.", nameof(until));
+        }
+
+        if (a is not null && a.GetVariables().Contains(t.Name))
+        {
+            throw new ArgumentException($"The {coefficientName} must not depend on t here.", nameof(a));
+        }
+
         (N, Steps, _xr, _yr) = (cells, steps, xRange, yRange);
         (_hx, _hy) = ((xRange.To - xRange.From) / cells, (yRange.To - yRange.From) / cells);
         Dt = until / steps;
@@ -203,8 +223,22 @@ internal sealed class PlaneGrid
         (_ix2, _iy2) = (ix2, iy2);
         // flux weights: ex[i, j] between (i, j) and (i + 1, j), ey[i, j] between (i, j) and (i, j + 1)
         (_ex, _ey) = (new double[N, N + 1], new double[N + 1, N]);
-        for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) _ex[i, j] = A(2 * i + 1, 2 * j) * ix2;
-        for (int i = 0; i <= N; i++) for (int j = 0; j < N; j++) _ey[i, j] = A(2 * i, 2 * j + 1) * iy2;
+        for (int i = 0; i < N; i++)
+        {
+            for (int j = 0; j <= N; j++)
+            {
+                _ex[i, j] = A(2 * i + 1, 2 * j) * ix2;
+            }
+        }
+
+        for (int i = 0; i <= N; i++)
+        {
+            for (int j = 0; j < N; j++)
+            {
+                _ey[i, j] = A(2 * i, 2 * j + 1) * iy2;
+            }
+        }
+
         _xs = [.. Enumerable.Range(0, N + 1).Select(i => X(2 * i).ToDouble())];
         _ys = [.. Enumerable.Range(0, N + 1).Select(j => Y(2 * j).ToDouble())];
         (_sub, _diag, _sup, _rhs, _sol) = (new double[N + 1], new double[N + 1], new double[N + 1], new double[N + 1], new double[N + 1]);
@@ -234,8 +268,21 @@ internal sealed class PlaneGrid
             var v = a.Invoke(X(i2), Y(j2), time, Rational.FromDouble(value, 1e-14 * (1 + Math.Abs(value)))).ToDouble();
             return v > 0 ? v : throw new ArgumentException($"The diffusion coefficient a must be positive; it is {v} for u = {value}.", nameof(a));
         }
-        for (int i = 0; i < N; i++) for (int j = 0; j <= N; j++) _ex[i, j] = At(2 * i + 1, 2 * j, (u[i, j] + u[i + 1, j]) / 2) * _ix2;
-        for (int i = 0; i <= N; i++) for (int j = 0; j < N; j++) _ey[i, j] = At(2 * i, 2 * j + 1, (u[i, j] + u[i, j + 1]) / 2) * _iy2;
+        for (int i = 0; i < N; i++)
+        {
+            for (int j = 0; j <= N; j++)
+            {
+                _ex[i, j] = At(2 * i + 1, 2 * j, (u[i, j] + u[i + 1, j]) / 2) * _ix2;
+            }
+        }
+
+        for (int i = 0; i <= N; i++)
+        {
+            for (int j = 0; j < N; j++)
+            {
+                _ey[i, j] = At(2 * i, 2 * j + 1, (u[i, j] + u[i, j + 1]) / 2) * _iy2;
+            }
+        }
     }
 
     public double Ax(double[,] u, int i, int j) => _ex[i, j] * (u[i + 1, j] - u[i, j]) - _ex[i - 1, j] * (u[i, j] - u[i - 1, j]);
@@ -245,7 +292,14 @@ internal sealed class PlaneGrid
     public double[,] Grid(Func<int, int, double> value)
     {
         var g = new double[N + 1, N + 1];
-        for (int i = 0; i <= N; i++) for (int j = 0; j <= N; j++) g[i, j] = value(i, j);
+        for (int i = 0; i <= N; i++)
+        {
+            for (int j = 0; j <= N; j++)
+            {
+                g[i, j] = value(i, j);
+            }
+        }
+
         return g;
     }
 
@@ -262,7 +316,10 @@ internal sealed class PlaneGrid
         for (int j = 1; j < N; j++)
         {
             Line(c, (i, w) => _ex[i + w, j], edge[0, j], edge[N, j], i => rhs(i, j));
-            for (int i = 1; i < N; i++) v[i, j] = _sol[i];
+            for (int i = 1; i < N; i++)
+            {
+                v[i, j] = _sol[i];
+            }
         }
         return v;
     }
@@ -274,7 +331,10 @@ internal sealed class PlaneGrid
         for (int i = 1; i < N; i++)
         {
             Line(c, (j, w) => _ey[i, j + w], edge[i, 0], edge[i, N], j => rhs(i, j));
-            for (int j = 1; j < N; j++) v[i, j] = _sol[j];
+            for (int j = 1; j < N; j++)
+            {
+                v[i, j] = _sol[j];
+            }
         }
         return v;
     }
@@ -296,7 +356,10 @@ internal sealed class PlaneGrid
             _rhs[m] -= factor * _rhs[m - 1];
         }
         _sol[N] = _rhs[N] / _diag[N];
-        for (int m = N - 1; m >= 0; m--) _sol[m] = (_rhs[m] - _sup[m] * _sol[m + 1]) / _diag[m];
+        for (int m = N - 1; m >= 0; m--)
+        {
+            _sol[m] = (_rhs[m] - _sup[m] * _sol[m + 1]) / _diag[m];
+        }
     }
 
     public PlaneGridSolution Frame(double[,] v) =>

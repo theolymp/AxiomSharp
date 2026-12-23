@@ -263,6 +263,7 @@ public class PredicateSemanticsTests
         };
         var pairs = new[] { (0, 0), (0, 1), (1, 0), (1, 1) };
         for (int r = 0; r < 16; r++)
+        {
             for (int p = 0; p < 4; p++)
             {
                 var rel = pairs.Where((_, i) => (r >> i & 1) == 1).ToList();
@@ -279,6 +280,7 @@ public class PredicateSemanticsTests
                     Assert.Equal(expected, m.IsModelOf(PredicateLogic.ToPrenexNormalForm(f, miniscope: true)));
                 }
             }
+        }
     }
 
     [Fact]
@@ -316,6 +318,8 @@ public class PredicateSemanticsTests
         var m = new Interpretation<int>([0, 1, 2]).WithPredicate("P", a => a % 2 == 0).WithPredicate("Q", a => a == 1)
             .WithPredicate("R", (a, b) => a < b);
         foreach (var y in new[] { 0, 1, 2 })
+        {
             Assert.Equal(m.Evaluate(X.ForAll(p & (Q(X) | R(X, Y))), ("y", y)), m.Evaluate(dnf, ("y", y)));
+        }
     }
 }

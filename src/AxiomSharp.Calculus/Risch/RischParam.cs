@@ -25,8 +25,16 @@ internal sealed class Param
 
     public static Param Of(MultivariatePolynomial<Rational> n, MultivariatePolynomial<Rational> d)
     {
-        if (d.IsZero) throw new DivideByZeroException();
-        if (n.IsZero) return Zero;
+        if (d.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
+        if (n.IsZero)
+        {
+            return Zero;
+        }
+
         if (!n.IsConstant || !d.IsConstant)
         {
             var g = MultivariateGcd.Gcd(n, d) ?? throw new RischUndecidedException("A parameter expression is too large.");
@@ -39,7 +47,11 @@ internal sealed class Param
         var inv = Rational.One / d.LeadingCoefficient;
         n *= inv;
         d *= inv;
-        if (n.IsConstant && d.IsConstant) return Of(n.LeadingCoefficient / d.LeadingCoefficient);
+        if (n.IsConstant && d.IsConstant)
+        {
+            return Of(n.LeadingCoefficient / d.LeadingCoefficient);
+        }
+
         return new Param(n, d);
     }
 
@@ -58,9 +70,21 @@ internal sealed class Param
 
     public Param Add(Param o)
     {
-        if (_n is null && o._n is null) return Of(_q + o._q);
-        if (IsZero) return o;
-        if (o.IsZero) return this;
+        if (_n is null && o._n is null)
+        {
+            return Of(_q + o._q);
+        }
+
+        if (IsZero)
+        {
+            return o;
+        }
+
+        if (o.IsZero)
+        {
+            return this;
+        }
+
         var ring = _n is not null ? Ring : o.Ring;
         var (an, ad) = Lift(ring);
         var (bn, bd) = o.Lift(ring);
@@ -73,8 +97,16 @@ internal sealed class Param
 
     public Param Mul(Param o)
     {
-        if (_n is null && o._n is null) return Of(_q * o._q);
-        if (IsZero || o.IsZero) return Zero;
+        if (_n is null && o._n is null)
+        {
+            return Of(_q * o._q);
+        }
+
+        if (IsZero || o.IsZero)
+        {
+            return Zero;
+        }
+
         var ring = _n is not null ? Ring : o.Ring;
         var (an, ad) = Lift(ring);
         var (bn, bd) = o.Lift(ring);
@@ -83,7 +115,11 @@ internal sealed class Param
 
     public Param Inverse()
     {
-        if (_n is null) return Of(1 / _q);
+        if (_n is null)
+        {
+            return Of(1 / _q);
+        }
+
         return Of(_d!, _n);
     }
 
@@ -92,18 +128,34 @@ internal sealed class Param
     /// <summary>The value at the parameters (in ring order) set to <paramref name="values"/>.</summary>
     public Rational Evaluate(IReadOnlyList<Rational> values)
     {
-        if (_n is null) return _q;
+        if (_n is null)
+        {
+            return _q;
+        }
+
         var names = Ring.Variables;
         var point = new (string, Rational)[names.Count];
-        for (int i = 0; i < point.Length; i++) point[i] = (names[i], values[i]);
+        for (int i = 0; i < point.Length; i++)
+        {
+            point[i] = (names[i], values[i]);
+        }
+
         var d = _d!.ValueAt(point);
-        if (d.IsZero) throw new DivideByZeroException();
+        if (d.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
         return _n.ValueAt(point) / d;
     }
 
     public Expression ToExpression()
     {
-        if (_n is null) return Expression.Constant(_q);
+        if (_n is null)
+        {
+            return Expression.Constant(_q);
+        }
+
         var n = _n.ToExpression();
         return _d!.IsConstant && _d.LeadingCoefficient.IsOne ? n : n / _d.ToExpression();
     }
@@ -111,7 +163,11 @@ internal sealed class Param
     /// <summary>$s$ with $s^2$ equal to this element, if one exists in the field (perfect squares of fractions of polynomials).</summary>
     public Param? Sqrt()
     {
-        if (_n is null) return RationalSqrt(_q) is { } r ? Of(r) : null;
+        if (_n is null)
+        {
+            return RationalSqrt(_q) is { } r ? Of(r) : null;
+        }
+
         var n = PolySqrt(_n);
         var d = PolySqrt(_d!);
         return n is null || d is null ? null : Of(n, d);
@@ -119,7 +175,11 @@ internal sealed class Param
 
     private static Rational? RationalSqrt(Rational q)
     {
-        if (q.IsNegative) return null;
+        if (q.IsNegative)
+        {
+            return null;
+        }
+
         var n = ISqrt(q.Numerator);
         var d = ISqrt(q.Denominator);
         return n * n == q.Numerator && d * d == q.Denominator ? new Rational(n, d) : null;
@@ -127,10 +187,22 @@ internal sealed class Param
 
     private static BigInteger ISqrt(BigInteger v)
     {
-        if (v < 2) return v;
+        if (v < 2)
+        {
+            return v;
+        }
+
         var x = (BigInteger)Math.Sqrt((double)v);
-        while (x * x > v) x--;
-        while ((x + 1) * (x + 1) <= v) x++;
+        while (x * x > v)
+        {
+            x--;
+        }
+
+        while ((x + 1) * (x + 1) <= v)
+        {
+            x++;
+        }
+
         return x;
     }
 
@@ -138,19 +210,42 @@ internal sealed class Param
     private static MultivariatePolynomial<Rational>? PolySqrt(MultivariatePolynomial<Rational> p)
     {
         var ring = p.Ring;
-        if (p.IsConstant) return RationalSqrt(p.LeadingCoefficient) is { } c ? ring.Constant(c) : null;
+        if (p.IsConstant)
+        {
+            return RationalSqrt(p.LeadingCoefficient) is { } c ? ring.Constant(c) : null;
+        }
+
         var (lead, k) = p.Terms[0];
         var r = RationalSqrt(k);
-        if (r is null) return null;
+        if (r is null)
+        {
+            return null;
+        }
+
         int nv = ring.Variables.Count;
-        if (Enumerable.Range(0, nv).Any(i => lead[i] % 2 != 0)) return null;
+        if (Enumerable.Range(0, nv).Any(i => lead[i] % 2 != 0))
+        {
+            return null;
+        }
+
         for (int v = 0; v < nv; v++)
         {
-            if (p.DegreeIn(v) == 0) continue;
+            if (p.DegreeIn(v) == 0)
+            {
+                continue;
+            }
+
             var dp = ring.Create(p.Terms.Where(t => t.Monomial[v] > 0).Select(t =>
                 (new Monomial([.. Enumerable.Range(0, nv).Select(i => t.Monomial[i] - (i == v ? 1 : 0))]), t.Coefficient * t.Monomial[v])));
-            if (MultivariateGcd.Gcd(p, dp) is not { } s || s.IsConstant) continue;
-            if ((s * s * k).Equals(p)) return s * r.Value;
+            if (MultivariateGcd.Gcd(p, dp) is not { } s || s.IsConstant)
+            {
+                continue;
+            }
+
+            if ((s * s * k).Equals(p))
+            {
+                return s * r.Value;
+            }
         }
         return null;
     }

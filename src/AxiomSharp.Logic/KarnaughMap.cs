@@ -36,14 +36,14 @@ public sealed record KarnaughGroup(
 }
 
 /// <summary>
-/// Karnaugh-Veitch map of a Boolean function of 1 to 6 variables: the truth table in Gray-code order, so that
+/// Karnaugh-Veitch map of a Boolean function of 1 to 8 variables: the truth table in Gray-code order, so that
 /// neighbouring cells (also across the map edges) differ in exactly one variable, with the minimal groups.
 /// </summary>
 /// <remarks>
 /// Cell $m$ is the truth table row $m$ (variables sorted by name, the first is the most significant bit). Up to 4 variables
 /// the map is one grid with $\lfloor k/2 \rfloor$ row and $k - \lfloor k/2 \rfloor$ column variables ($k = \min(n, 4)$);
-/// 5 and 6 variables are 2 or 4 grids ("layers") of 4 variables, selected by the first $n-4$ variables in Gray order, so that
-/// cells at the same place in adjacent layers are neighbours too. Rows, columns and layers are labelled in Gray code
+/// 5 to 8 variables are 2, 4, 8 or 16 grids ("layers") of 4 variables, selected by the first $n-4$ variables in Gray order, so that
+/// cells at the same place in adjacent layers (also the last and the first) are neighbours too. Rows, columns and layers are labelled in Gray code
 /// $g(i) = i \oplus (i \gg 1)$.
 /// A group of $2^k$ cells eliminates $k$ variables, $x\bar x$ pairs collapsing by $xp \vee \bar x p \equiv p$. The groups are
 /// the prime implicants of <see cref="QuineMcCluskey"/>; the cover (fewest groups, then fewest literals) comes from
@@ -54,7 +54,7 @@ public sealed record KarnaughGroup(
 public sealed class KarnaughMap : IMathFormattable
 {
     /// <summary>Largest supported number of variables.</summary>
-    public const int MaxVariables = 6;
+    public const int MaxVariables = 8;
 
     private readonly KarnaughCell[] _cells;
     private readonly Lazy<(IReadOnlyList<KarnaughGroup> Ones, BooleanExpression Dnf)> _ones;
@@ -73,7 +73,7 @@ public sealed class KarnaughMap : IMathFormattable
 
     // ---------- construction ----------
 
-    /// <summary>Map of the function given by <paramref name="expression"/> (1 to 6 variables, sorted by name).</summary>
+    /// <summary>Map of the function given by <paramref name="expression"/> (1 to 8 variables, sorted by name).</summary>
     public static KarnaughMap From(BooleanExpression expression)
     {
         var variables = expression.GetVariables().OrderBy(v => v, StringComparer.Ordinal).ToList();
@@ -160,7 +160,7 @@ public sealed class KarnaughMap : IMathFormattable
     /// <summary>Variables labelling the columns.</summary>
     public IReadOnlyList<string> ColumnVariables => Variables.Skip(LayerBits + RowBits).ToList();
 
-    /// <summary>Number of grids: 1 up to 4 variables, 2 for 5, 4 for 6.</summary>
+    /// <summary>Number of grids: 1 up to 4 variables, then $2^{n-4}$ (16 for 8 variables).</summary>
     public int Layers => 1 << LayerBits;
     /// <summary>Number of rows of a grid.</summary>
     public int Rows => 1 << RowBits;

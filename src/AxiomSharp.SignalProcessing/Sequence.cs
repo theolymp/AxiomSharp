@@ -57,7 +57,11 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
     {
         CheckLength(length, nameof(length));
         var v = new Rational[length];
-        if (length > 0) v[0] = Rational.One;
+        if (length > 0)
+        {
+            v[0] = Rational.One;
+        }
+
         return new Sequence(v);
     }
 
@@ -70,7 +74,10 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
 
     internal static void CheckLength(int length, string name)
     {
-        if (length < 0 || length > MaxLength) throw new ArgumentOutOfRangeException(name, length, $"The length must be between 0 and {MaxLength}.");
+        if (length < 0 || length > MaxLength)
+        {
+            throw new ArgumentOutOfRangeException(name, length, $"The length must be between 0 and {MaxLength}.");
+        }
     }
 
     /// <summary>The number of stored samples.</summary>
@@ -94,7 +101,11 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
         get
         {
             var sum = Rational.Zero;
-            foreach (var v in _values) sum += v * v;
+            foreach (var v in _values)
+            {
+                sum += v * v;
+            }
+
             return sum;
         }
     }
@@ -108,11 +119,19 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
     public Expression ZTransform(VariableExpression z)
     {
         ArgumentNullException.ThrowIfNull(z);
-        if (_values.Length > 4096) throw new ArgumentException("The z-transform expression is limited to 4096 terms.");
+        if (_values.Length > 4096)
+        {
+            throw new ArgumentException("The z-transform expression is limited to 4096 terms.");
+        }
+
         Expression sum = Expression.Constant(Rational.Zero);
         for (int k = 0; k < _values.Length; k++)
         {
-            if (_values[k].IsZero) continue;
+            if (_values[k].IsZero)
+            {
+                continue;
+            }
+
             sum += k == 0 ? Expression.Constant(_values[k]) : _values[k] * Expression.Pow(z, Expression.Constant(new Rational(-k)));
         }
         Steps.AddFormula("z-transform of a finite sequence", $@"X(z) = \sum_k x[k]\,z^{{-k}} = {sum.ToLatex()}");
@@ -126,15 +145,34 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
     public Sequence Convolve(Sequence other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        if (_values.Length == 0 || other._values.Length == 0) return new Sequence([]);
-        if ((long)_values.Length * other._values.Length > MaxProduct) throw new ArgumentException("The exact convolution is limited to 2^24 products.");
+        if (_values.Length == 0 || other._values.Length == 0)
+        {
+            return new Sequence([]);
+        }
+
+        if ((long)_values.Length * other._values.Length > MaxProduct)
+        {
+            throw new ArgumentException("The exact convolution is limited to 2^24 products.");
+        }
+
         Steps.AddFormula("Convolution", @"(x * y)[n] = \sum_k x[k]\,y[n-k]");
         var r = new Rational[_values.Length + other._values.Length - 1];
-        if (TryConvolveIntegers(_values, other._values, r)) return new Sequence(r);
+        if (TryConvolveIntegers(_values, other._values, r))
+        {
+            return new Sequence(r);
+        }
+
         for (int i = 0; i < _values.Length; i++)
         {
-            if (_values[i].IsZero) continue;
-            for (int j = 0; j < other._values.Length; j++) r[i + j] += _values[i] * other._values[j];
+            if (_values[i].IsZero)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < other._values.Length; j++)
+            {
+                r[i + j] += _values[i] * other._values[j];
+            }
         }
         return new Sequence(r);
     }
@@ -145,19 +183,37 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
     /// </summary>
     private static bool TryConvolveIntegers(Rational[] x, Rational[] y, Rational[] result)
     {
-        if (!TryScale(x, out var xi, out var dx, out var mx) || !TryScale(y, out var yi, out var dy, out var my)) return false;
+        if (!TryScale(x, out var xi, out var dx, out var mx) || !TryScale(y, out var yi, out var dy, out var my))
+        {
+            return false;
+        }
         // |sum| <= min(N, M) * max|x| * max|y| must stay below 2^62
-        if ((double)mx * my * Math.Min(x.Length, y.Length) >= 4.0e18) return false;
+        if ((double)mx * my * Math.Min(x.Length, y.Length) >= 4.0e18)
+        {
+            return false;
+        }
+
         var sums = new long[result.Length];
         for (int i = 0; i < xi.Length; i++)
         {
             long a = xi[i];
-            if (a == 0) continue;
+            if (a == 0)
+            {
+                continue;
+            }
+
             var row = sums.AsSpan(i, yi.Length);
-            for (int j = 0; j < yi.Length; j++) row[j] += a * yi[j];
+            for (int j = 0; j < yi.Length; j++)
+            {
+                row[j] += a * yi[j];
+            }
         }
         var d = (System.Numerics.BigInteger)dx * dy;
-        for (int k = 0; k < sums.Length; k++) result[k] = sums[k] == 0 ? Rational.Zero : new Rational(sums[k], d);
+        for (int k = 0; k < sums.Length; k++)
+        {
+            result[k] = sums[k] == 0 ? Rational.Zero : new Rational(sums[k], d);
+        }
+
         return true;
     }
 
@@ -168,19 +224,33 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
         foreach (var q in v)
         {
             var den = q.Denominator;
-            if (den.IsOne) continue;
+            if (den.IsOne)
+            {
+                continue;
+            }
+
             lcm = lcm / System.Numerics.BigInteger.GreatestCommonDivisor(lcm, den) * den;
-            if (lcm > (1 << 20)) return false;
+            if (lcm > (1 << 20))
+            {
+                return false;
+            }
         }
         denominator = (long)lcm;
         scaled = new long[v.Length];
         for (int i = 0; i < v.Length; i++)
         {
             var n = v[i].Numerator * (lcm / v[i].Denominator);
-            if (System.Numerics.BigInteger.Abs(n) > int.MaxValue) return false;
+            if (System.Numerics.BigInteger.Abs(n) > int.MaxValue)
+            {
+                return false;
+            }
+
             long m = (long)n;
             scaled[i] = m;
-            if (Math.Abs(m) > maxAbs) maxAbs = Math.Abs(m);
+            if (Math.Abs(m) > maxAbs)
+            {
+                maxAbs = Math.Abs(m);
+            }
         }
         return true;
     }
@@ -208,14 +278,22 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
     /// <param name="window">The window length $W \ge 1$.</param>
     public Sequence MovingAverage(int window)
     {
-        if (window < 1 || window > MaxLength) throw new ArgumentOutOfRangeException(nameof(window), window, "The window must be between 1 and 2^20.");
+        if (window < 1 || window > MaxLength)
+        {
+            throw new ArgumentOutOfRangeException(nameof(window), window, "The window must be between 1 and 2^20.");
+        }
+
         Steps.AddFormula("Moving average", $@"y[n] = \frac{{1}}{{{window}}}\sum_{{k=0}}^{{{window - 1}}} x[n-k]");
         var r = new Rational[_values.Length];
         var running = Rational.Zero;
         for (int n = 0; n < r.Length; n++)
         {
             running += _values[n];
-            if (n >= window) running -= _values[n - window];
+            if (n >= window)
+            {
+                running -= _values[n - window];
+            }
+
             r[n] = running / window;
         }
         return new Sequence(r);
@@ -224,13 +302,21 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
     /// <summary>The backward difference of the given order, $y[n] = x[n] - x[n-1]$ for order 1, the same length as $x$ (zero before $n = 0$).</summary>
     public Sequence Difference(int order = 1)
     {
-        if (order < 0 || order > 64) throw new ArgumentOutOfRangeException(nameof(order), order, "The order must be between 0 and 64.");
+        if (order < 0 || order > 64)
+        {
+            throw new ArgumentOutOfRangeException(nameof(order), order, "The order must be between 0 and 64.");
+        }
+
         Steps.AddFormula("Backward difference", $@"y = (1 - z^{{-1}})^{{{order}}}\,x");
         var cur = _values;
         for (int k = 0; k < order; k++)
         {
             var next = new Rational[cur.Length];
-            for (int n = 0; n < cur.Length; n++) next[n] = n == 0 ? cur[0] : cur[n] - cur[n - 1];
+            for (int n = 0; n < cur.Length; n++)
+            {
+                next[n] = n == 0 ? cur[0] : cur[n] - cur[n - 1];
+            }
+
             cur = next;
         }
         return new Sequence(cur == _values ? (Rational[])cur.Clone() : cur);
@@ -242,7 +328,11 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
         Steps.AddFormula("Running sum", @"y[n] = \sum_{k=0}^{n} x[k]");
         var r = new Rational[_values.Length];
         var sum = Rational.Zero;
-        for (int n = 0; n < r.Length; n++) r[n] = sum += _values[n];
+        for (int n = 0; n < r.Length; n++)
+        {
+            r[n] = sum += _values[n];
+        }
+
         return new Sequence(r);
     }
 
@@ -252,7 +342,11 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
         var r = new Rational[Math.Max(a.Length, b.Length)];
-        for (int n = 0; n < r.Length; n++) r[n] = a[n] + b[n];
+        for (int n = 0; n < r.Length; n++)
+        {
+            r[n] = a[n] + b[n];
+        }
+
         return new Sequence(r);
     }
 
@@ -262,7 +356,11 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
         var r = new Rational[Math.Max(a.Length, b.Length)];
-        for (int n = 0; n < r.Length; n++) r[n] = a[n] - b[n];
+        for (int n = 0; n < r.Length; n++)
+        {
+            r[n] = a[n] - b[n];
+        }
+
         return new Sequence(r);
     }
 
@@ -293,7 +391,11 @@ public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
     public override int GetHashCode()
     {
         var h = new HashCode();
-        foreach (var v in _values) h.Add(v);
+        foreach (var v in _values)
+        {
+            h.Add(v);
+        }
+
         return h.ToHashCode();
     }
 

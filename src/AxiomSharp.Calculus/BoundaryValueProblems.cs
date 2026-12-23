@@ -79,7 +79,11 @@ public static partial class BoundaryValueProblems
         for (int i = 0; i < a.Rows; i++)
         {
             Expression integrand = C(Rational.Zero);
-            for (int j = 0; j < a.Columns; j++) integrand += e[i, j] * b[j].Substitute(tv, sv);
+            for (int j = 0; j < a.Columns; j++)
+            {
+                integrand += e[i, j] * b[j].Substitute(tv, sv);
+            }
+
             integrand = PolynomialSystems.Normal(integrand);
             var F = Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(integrand, s))
                     ?? throw new NotSupportedException($"No antiderivative found for the particular solution: {integrand}.");
@@ -105,7 +109,9 @@ public static partial class BoundaryValueProblems
     {
         var xv = VariableNames.Of(x);
         if (!Polynomial.TryFrom(p.Tidy(), xv, out var pp) || !Polynomial.TryFrom(q.Tidy(), xv, out var qp))
+        {
             throw new NotSupportedException("p and q must be polynomials with rational coefficients.");
+        }
         // F(r) = r² + (p0 - 1) r + q0
         var indicial = Polynomial.Of([qp[0], pp[0] - 1, Rational.One]);
         Steps.AddFormula("Indicial equation", $"r(r-1) + {LatexFormatter.Format(pp[0])} r + {LatexFormatter.Format(qp[0])} = 0", "Frobenius method");
@@ -124,9 +130,14 @@ public static partial class BoundaryValueProblems
             {
                 var second = SecondSolution(pp, qp, indicial, rs[0], r, (int)(rs[0] - r).Numerator, Math.Max(terms, (int)(rs[0] - r).Numerator + 1), x);
                 if (second.LogCoefficient.IsZero)
+                {
                     result.Add(new SeriesSolution(r, second.Coefficients, second.Partial));
+                }
                 else
+                {
                     Steps.Add($"The roots differ by an integer and r = {r} needs a logarithmic term (c = {second.LogCoefficient}); see FrobeniusSecondSolution", null, "Frobenius method");
+                }
+
                 break;
             }
             var a = new List<Rational> { Rational.One };
@@ -134,15 +145,29 @@ public static partial class BoundaryValueProblems
             for (int k = 1; k < terms; k++)
             {
                 var sum = Rational.Zero;
-                for (int j = 1; j <= k; j++) sum += a[k - j] * ((r + k - j) * pp[j] + qp[j]);
+                for (int j = 1; j <= k; j++)
+                {
+                    sum += a[k - j] * ((r + k - j) * pp[j] + qp[j]);
+                }
+
                 var f = indicial.Evaluate(r + k);
                 if (f.IsZero) { ok = false; break; }
                 a.Add(-sum / f);
             }
-            if (!ok) continue;
+            if (!ok)
+            {
+                continue;
+            }
+
             Expression series = C(Rational.Zero);
             for (int k = 0; k < a.Count; k++)
-                if (!a[k].IsZero) series += C(a[k]) * Expression.Pow(x, C(r + k));
+            {
+                if (!a[k].IsZero)
+                {
+                    series += C(a[k]) * Expression.Pow(x, C(r + k));
+                }
+            }
+
             series = series.Tidy();
             Steps.AddFormula($"Series solution for r = {LatexFormatter.Format(r)}", $"y = {series.ToLatex()} + \\dots", "recurrence");
             result.Add(new SeriesSolution(r, a, series));
@@ -162,9 +187,20 @@ public static partial class BoundaryValueProblems
             var c = new Rational[terms];
             Array.Fill(c, Rational.Zero);
             c[start] = Rational.One;
-            for (int k = start; k + 2 < terms; k += 2) c[k + 2] = (k * (k + 1) - l * (l + 1)) / ((k + 1) * (k + 2)) * c[k];
+            for (int k = start; k + 2 < terms; k += 2)
+            {
+                c[k + 2] = (k * (k + 1) - l * (l + 1)) / ((k + 1) * (k + 2)) * c[k];
+            }
+
             Expression s = C(Rational.Zero);
-            for (int k = 0; k < terms; k++) if (!c[k].IsZero) s += C(c[k]) * Expression.Pow(x, C(k));
+            for (int k = 0; k < terms; k++)
+            {
+                if (!c[k].IsZero)
+                {
+                    s += C(c[k]) * Expression.Pow(x, C(k));
+                }
+            }
+
             return new SeriesSolution(0, c, s.Tidy());
         }
         Steps.AddFormula("Legendre recurrence", "a_{k+2} = \\frac{k(k+1) - \\ell(\\ell+1)}{(k+1)(k+2)}\\,a_k", "power series");
@@ -177,13 +213,24 @@ public static partial class BoundaryValueProblems
     /// </summary>
     public static SeriesSolution BesselSeries(int nu, Expression x, int terms = 12)
     {
-        if (nu < 0) throw new ArgumentOutOfRangeException(nameof(nu));
+        if (nu < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(nu));
+        }
+
         var s = Frobenius(Expression.Constant(Rational.One), x * x - nu * nu, x, terms)[0];
         // a_0 = 1 ↦ 1/(2^ν ν!)
         var scale = new Rational(1, BigInteger.Pow(2, nu) * Enumerable.Range(1, nu).Aggregate(BigInteger.One, (acc, k) => acc * k));
         var coeffs = s.Coefficients.Select(c => c * scale).ToList();
         Expression series = C(Rational.Zero);
-        for (int k = 0; k < coeffs.Count; k++) if (!coeffs[k].IsZero) series += C(coeffs[k]) * Expression.Pow(x, C(nu + k));
+        for (int k = 0; k < coeffs.Count; k++)
+        {
+            if (!coeffs[k].IsZero)
+            {
+                series += C(coeffs[k]) * Expression.Pow(x, C(nu + k));
+            }
+        }
+
         return new SeriesSolution(nu, coeffs, series.Tidy());
     }
 
@@ -200,7 +247,10 @@ public static partial class BoundaryValueProblems
         q ??= C(Rational.Zero);
         r ??= C(Rational.One);
         if (new[] { p, q, r }.Any(e => e.GetVariables().Contains(VariableNames.Of(x))))
+        {
             throw new NotSupportedException("Only constant coefficients p, q, r are supported.");
+        }
+
         var list = new List<Eigenpair>();
         bool half = left != right;
         bool sine = left == BoundaryCondition.Dirichlet;
@@ -233,7 +283,10 @@ public static partial class BoundaryValueProblems
         q ??= C(Rational.Zero);
         r ??= C(Rational.One);
         if (new[] { p, q, r }.Any(e => e.GetVariables().Contains(VariableNames.Of(x))))
+        {
             throw new NotSupportedException("Only constant coefficients p, q, r are supported.");
+        }
+
         Steps.AddFormula("Periodic eigenvalue problem",
             $"-({p.ToLatex()}\\,y')' - {q.ToLatex()}\\,y = \\lambda\\,{r.ToLatex()}\\,y,\\quad y(0) = y({length.ToLatex()}),\\ y'(0) = y'({length.ToLatex()})", "Sturm–Liouville");
         Steps.AddFormula("Periodicity of A cos kx + B sin kx", "\\cos kL = 1 \\Rightarrow k = \\frac{2\\pi n}{L}", "boundary conditions");
@@ -245,7 +298,10 @@ public static partial class BoundaryValueProblems
             if (n == 0) { list.Add(new Eigenpair(0, lambda, C(Rational.One))); continue; }
             var kx = PolynomialSystems.Normal(k * x);
             list.Add(new Eigenpair(n, lambda, Expression.Cos(kx)));
-            if (list.Count < count) list.Add(new Eigenpair(n, lambda, Expression.Sin(kx)));
+            if (list.Count < count)
+            {
+                list.Add(new Eigenpair(n, lambda, Expression.Sin(kx)));
+            }
         }
         Steps.AddFormula("Eigenvalues", string.Join(", ", list.Select(e => $"\\lambda_{{{e.Index}}} = {e.Eigenvalue.ToLatex()}").Distinct()), "boundary conditions");
         return list;
@@ -269,7 +325,10 @@ public static partial class BoundaryValueProblems
             Expression total = C(Rational.Zero);
             for (int j = 0; j < coefficients.Count; j++)
             {
-                if (PolynomialSystems.IsZero(coefficients[j])) continue;
+                if (PolynomialSystems.IsZero(coefficients[j]))
+                {
+                    continue;
+                }
                 // odd extension of s^j on [-1, 1]
                 Expression piece = Expression.Pow(sv, C(j));
                 var series = Antiderivatives.Quiet(() => FourierSeries.Compute(
@@ -287,7 +346,11 @@ public static partial class BoundaryValueProblems
         var xv = Expression.Variable(x);
         var odd = Antiderivatives.Quiet(() => FourierSeries.Compute(
             [new FourierPiece(-length, C(Rational.Zero), (-f.Substitute(x, -xv)).Tidy()), new FourierPiece(C(Rational.Zero), length, f)], x, length));
-        if (odd.Bn is { } bn) return (bn, n => odd.B(n));
+        if (odd.Bn is { } bn)
+        {
+            return (bn, n => odd.B(n));
+        }
+
         return (null, n => Antiderivatives.Quiet(() => odd.B(n)));
     }
 
@@ -302,7 +365,10 @@ public static partial class BoundaryValueProblems
         {
             var term = general is null ? mode(k) : general.Substitute(FourierSeriesResult.N, C(k));
             term = PolynomialSystems.Normal(term);
-            if (!PolynomialSystems.IsZero(term)) sum += term;
+            if (!PolynomialSystems.IsZero(term))
+            {
+                sum += term;
+            }
         }
         return new SeparatedSolution(general, sum.Tidy(), terms);
     }
@@ -321,7 +387,11 @@ public static partial class BoundaryValueProblems
         Expression Mode(Expression b, Expression k) => b * Expression.Exp(-(alpha * alpha * k * k * t)) * Expression.Sin(PolynomialSystems.Normal(k * x));
         var general = bn is null ? null : Mode(bn, Frequency(length)).Tidy();
         Steps.AddFormula("Separation u = X(x) T(t)", "X'' = -k^2 X,\\ X(0) = X(L) = 0 \\Rightarrow k_n = \\frac{n\\pi}{L}, \\quad T' = -\\alpha^2 k_n^2 T", "separation of variables");
-        if (bn is not null) Steps.AddFormula("Sine coefficients of the initial value", $"b_n = {bn.ToLatex()}", "Fourier sine series");
+        if (bn is not null)
+        {
+            Steps.AddFormula("Sine coefficients of the initial value", $"b_n = {bn.ToLatex()}", "Fourier sine series");
+        }
+
         var result = Solution(general, n => Mode(at(n), FrequencyAt(n, length)), terms);
         Steps.AddFormula("Solution", $"u = {(general is null ? result.PartialSum.ToLatex() + " + \\dots" : $"\\sum_{{n\\ge1}} {general.ToLatex()}")}", "superposition");
         return result;

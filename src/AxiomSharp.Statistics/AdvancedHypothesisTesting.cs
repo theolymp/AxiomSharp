@@ -70,7 +70,9 @@ public static partial class AdvancedHypothesisTesting
 
         var dataList = data.ToList();
         if (dataList.Count < 5)
+        {
             throw new ArgumentException("Wilcoxon test requires at least 5 observations");
+        }
 
         using var _ = Steps.Section("Wilcoxon signed-rank test");
         Steps.AddFormula("Hypotheses", $@"H_0:\ \text{{median}} = {StatSteps.Num(median)} \qquad H_1:\ \text{{median}} \ne {StatSteps.Num(median)}");
@@ -81,12 +83,14 @@ public static partial class AdvancedHypothesisTesting
             .ToList();
 
         if (differences.Count == 0)
+        {
             return new NonparametricTestResult(
                 Rational.Zero,
                 Rational.One,
                 "Wilcoxon Signed-Rank Test",
                 "All differences are zero - cannot perform test"
             );
+        }
 
         // Rank absolute differences
         var absolute = differences.Select(Rational.Abs).ToList();
@@ -95,7 +99,12 @@ public static partial class AdvancedHypothesisTesting
         // Calculate W+ (sum of ranks for positive differences)
         var wPlus = Rational.Zero;
         for (int i = 0; i < differences.Count; i++)
-            if (differences[i] > Rational.Zero) wPlus += absRanks[i];
+        {
+            if (differences[i] > Rational.Zero)
+            {
+                wPlus += absRanks[i];
+            }
+        }
 
         int count = differences.Count;
         var n = new Rational(count);
@@ -108,15 +117,27 @@ public static partial class AdvancedHypothesisTesting
             var ways = new BigInteger[count * (count + 1) / 2 + 1];
             ways[0] = 1;
             for (int r = 1; r <= count; r++)
+            {
                 for (int s = ways.Length - 1; s >= r; s--)
+                {
                     ways[s] += ways[s - r];
+                }
+            }
+
             var total = BigInteger.Pow(2, count);
             int w = (int)wPlus.Numerator;
             BigInteger lower = 0, upper = 0;
             for (int s = 0; s < ways.Length; s++)
             {
-                if (s <= w) lower += ways[s];
-                if (s >= w) upper += ways[s];
+                if (s <= w)
+                {
+                    lower += ways[s];
+                }
+
+                if (s >= w)
+                {
+                    upper += ways[s];
+                }
             }
             var p = StatSteps.Min(Rational.One, new Rational(2 * BigInteger.Min(lower, upper), total));
             Decide(p, alpha, "exact");
@@ -142,11 +163,14 @@ public static partial class AdvancedHypothesisTesting
         var pValue = StatSteps.Min(Rational.One, new Rational(2) * normal.SurvivalProbability(Rational.Abs(z), context));
         Decide(pValue, alpha, "normal approximation");
         if (count <= 20)
+        {
             return new NonparametricTestResult(
                 wPlus,
                 pValue,
                 "Wilcoxon Signed-Rank Test",
                 $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)} from the normal approximation with tie correction, α = {alpha})");
+        }
+
         return new NonparametricTestResult(
             z,
             pValue,
@@ -177,7 +201,9 @@ public static partial class AdvancedHypothesisTesting
         var s2 = sample2.ToList();
 
         if (s1.Count == 0 || s2.Count == 0)
+        {
             throw new ArgumentException("Both samples must have at least one observation");
+        }
 
         using var _ = Steps.Section("Mann-Whitney U test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{same distribution} \qquad H_1:\ \text{the distributions differ in location}");
@@ -189,7 +215,10 @@ public static partial class AdvancedHypothesisTesting
         var all = s1.Concat(s2).ToList();
         var ranks = DescriptiveStatistics.ComputeRanks(all);
         var r1 = Rational.Zero;
-        for (int i = 0; i < n1i; i++) r1 += ranks[i];
+        for (int i = 0; i < n1i; i++)
+        {
+            r1 += ranks[i];
+        }
 
         // Calculate U statistics
         var u1 = r1 - n1 * (n1 + Rational.One) / new Rational(2);
@@ -204,12 +233,22 @@ public static partial class AdvancedHypothesisTesting
             int total = n1i + n2i;
             int maxSum = n1i * (2 * total - n1i + 1) / 2;
             var ways = new BigInteger[n1i + 1][];
-            for (int j = 0; j <= n1i; j++) ways[j] = new BigInteger[maxSum + 1];
+            for (int j = 0; j <= n1i; j++)
+            {
+                ways[j] = new BigInteger[maxSum + 1];
+            }
+
             ways[0][0] = 1;
             for (int r = 1; r <= total; r++)
+            {
                 for (int j = Math.Min(r, n1i); j >= 1; j--)
+                {
                     for (int s = maxSum; s >= r; s--)
+                    {
                         ways[j][s] += ways[j - 1][s - r];
+                    }
+                }
+            }
 
             int offset = n1i * (n1i + 1) / 2;               // U1 = rank sum - offset
             int uInt = (int)u.Numerator;
@@ -217,7 +256,10 @@ public static partial class AdvancedHypothesisTesting
             for (int s = offset; s <= maxSum; s++)
             {
                 all2 += ways[n1i][s];
-                if (s - offset <= uInt) lower += ways[n1i][s];
+                if (s - offset <= uInt)
+                {
+                    lower += ways[n1i][s];
+                }
             }
             var p = StatSteps.Min(Rational.One, new Rational(2 * lower, all2));
             Decide(p, alpha, "exact");
@@ -243,11 +285,14 @@ public static partial class AdvancedHypothesisTesting
         var pValue = StatSteps.Min(Rational.One, new Rational(2) * NormalDistribution.Standard().SurvivalProbability(Rational.Abs(z), context));
         Decide(pValue, alpha, "normal approximation");
         if (n1i <= 20 && n2i <= 20)
+        {
             return new NonparametricTestResult(
                 u,
                 pValue,
                 "Mann-Whitney U Test",
                 $"{(pValue < alpha ? "Reject H₀" : "Fail to reject H₀")} (p = {StatSteps.Decimal(pValue, 6)} from the normal approximation with tie correction, α = {alpha})");
+        }
+
         return new NonparametricTestResult(
             z,
             pValue,
@@ -274,10 +319,14 @@ public static partial class AdvancedHypothesisTesting
 
         var groupList = groups.Select(g => g.ToList()).ToList();
         if (groupList.Count < 2)
+        {
             throw new ArgumentException("Need at least 2 groups");
+        }
 
         if (groupList.Any(g => g.Count == 0))
+        {
             throw new ArgumentException("All groups must have at least one observation");
+        }
 
         using var _ = Steps.Section("Kruskal-Wallis test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{all groups have the same distribution} \qquad H_1:\ \text{at least one differs}");
@@ -293,7 +342,9 @@ public static partial class AdvancedHypothesisTesting
         var rankSums = new Rational[groupList.Count];
         Array.Fill(rankSums, Rational.Zero);
         for (int i = 0; i < ranks.Count; i++)
+        {
             rankSums[labels[i]] += ranks[i];
+        }
 
         // Calculate H statistic
         var h = Rational.Zero;
@@ -314,7 +365,10 @@ public static partial class AdvancedHypothesisTesting
         {
             var correction = Rational.One - new Rational(tieSum) / (n * n * n - n);
             if (correction.IsZero)
+            {
                 throw new ArgumentException("All observations are equal: the Kruskal-Wallis statistic is undefined");
+            }
+
             h /= correction;
             Steps.AddFormula("Tie correction",
                 $@"C = 1 - \frac{{\sum (t^3 - t)}}{{N^3 - N}} = {StatSteps.Num(correction)},\quad H^* = H / C = {StatSteps.Num(h)}", "tie correction");
@@ -356,16 +410,22 @@ public static partial class AdvancedHypothesisTesting
         var expectedProbs = expectedProbabilities.ToList();
 
         if (observed.Count != expectedProbs.Count)
+        {
             throw new ArgumentException("Observed frequencies and expected probabilities must have same length");
+        }
 
         if (observed.Count == 0)
+        {
             throw new ArgumentException("Must have at least one category");
+        }
 
         var totalObserved = new Rational(observed.Sum());
         var probSum = expectedProbs.Aggregate(Rational.Zero, (acc, p) => acc + p);
 
         if (Rational.Abs(probSum - Rational.One) > new Rational(1, 1000))
+        {
             throw new ArgumentException("Expected probabilities must sum to 1");
+        }
 
         using var _ = Steps.Section("Chi-squared goodness-of-fit test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{the data follow the given distribution} \qquad H_1:\ \text{they do not}");
@@ -375,7 +435,9 @@ public static partial class AdvancedHypothesisTesting
 
         // Check minimum expected frequency requirement
         if (expected.Any(e => e < new Rational(5)))
+        {
             throw new ArgumentException("All expected frequencies should be at least 5");
+        }
 
         // Calculate chi-square statistic: Σ((Oᵢ - Eᵢ)² / Eᵢ)
         var chiSquare = Rational.Zero;
@@ -428,7 +490,9 @@ public static partial class AdvancedHypothesisTesting
         int cols = contingencyTable.GetLength(1);
 
         if (rows < 2 || cols < 2)
+        {
             throw new ArgumentException("Contingency table must be at least 2×2");
+        }
 
         using var _ = Steps.Section("Chi-squared test of independence");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{the variables are independent} \qquad H_1:\ \text{they are associated}");
@@ -449,7 +513,9 @@ public static partial class AdvancedHypothesisTesting
         }
 
         if (grandTotal == 0)
+        {
             throw new ArgumentException("Contingency table cannot be empty");
+        }
 
         // Calculate expected frequencies and chi-square statistic
         var chiSquare = Rational.Zero;
@@ -462,7 +528,9 @@ public static partial class AdvancedHypothesisTesting
                 var expected = (new Rational(rowTotals[i]) * new Rational(colTotals[j])) / grandTotalRational;
 
                 if (expected < new Rational(5))
+                {
                     throw new ArgumentException("All expected frequencies should be at least 5");
+                }
 
                 var observed = new Rational(contingencyTable[i, j]);
                 var diff = observed - expected;
@@ -494,7 +562,9 @@ public static partial class AdvancedHypothesisTesting
 
         var dataList = data.OrderBy(x => x).ToList();
         if (dataList.Count < 5)
+        {
             throw new ArgumentException("Anderson-Darling test requires at least 5 observations");
+        }
 
         using var _ = Steps.Section("Anderson-Darling normality test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{the data are normally distributed} \qquad H_1:\ \text{they are not}");
@@ -505,7 +575,10 @@ public static partial class AdvancedHypothesisTesting
         var n = new Rational(count);
         var (variance, mean, _) = DescriptiveStatistics.VarianceCore(dataList, true);
         var stdDev = RationalMath.Sqrt(variance, digits);
-        if (stdDev.IsZero) throw new ArgumentException("All observations are equal");
+        if (stdDev.IsZero)
+        {
+            throw new ArgumentException("All observations are equal");
+        }
 
         // Standardize data
         var standardized = dataList.Select(x => (x - mean) / stdDev).ToList();
@@ -518,7 +591,9 @@ public static partial class AdvancedHypothesisTesting
             var lowerTail = normal.CumulativeProbability(standardized[i], ctx);
             var upperTail = normal.SurvivalProbability(standardized[count - 1 - i], ctx);
             if (lowerTail.IsPositive && upperTail.IsPositive)
+            {
                 sum += new Rational(2 * i + 1) * (RationalMath.Ln(lowerTail, digits) + RationalMath.Ln(upperTail, digits));
+            }
         }
         var aSquared = -n - sum / n;
         Steps.AddFormula("Statistic A²", $@"A^2 = -n - \frac{{1}}{{n}}\sum (2i-1)[\ln\Phi(z_{{(i)}}) + \ln(1-\Phi(z_{{(n+1-i)}}))] = {StatSteps.Decimal(aSquared, 6)}", "Anderson-Darling", approximate: true);
@@ -553,10 +628,23 @@ public static partial class AdvancedHypothesisTesting
     {
         double x = a.ToDouble();
         double p;
-        if (x >= 0.6) p = Math.Exp(1.2937 - 5.709 * x + 0.0186 * x * x);
-        else if (x >= 0.34) p = Math.Exp(0.9177 - 4.279 * x - 1.38 * x * x);
-        else if (x > 0.2) p = 1 - Math.Exp(-8.318 + 42.796 * x - 59.938 * x * x);
-        else p = 1 - Math.Exp(-13.436 + 101.14 * x - 223.73 * x * x);
+        if (x >= 0.6)
+        {
+            p = Math.Exp(1.2937 - 5.709 * x + 0.0186 * x * x);
+        }
+        else if (x >= 0.34)
+        {
+            p = Math.Exp(0.9177 - 4.279 * x - 1.38 * x * x);
+        }
+        else if (x > 0.2)
+        {
+            p = 1 - Math.Exp(-8.318 + 42.796 * x - 59.938 * x * x);
+        }
+        else
+        {
+            p = 1 - Math.Exp(-13.436 + 101.14 * x - 223.73 * x * x);
+        }
+
         p = Math.Clamp(p, 0.0, 1.0);
         return Rational.FromDouble(p, 1e-9);
     }
@@ -565,7 +653,11 @@ public static partial class AdvancedHypothesisTesting
     private static Rational Dec(string text)
     {
         bool negative = text.StartsWith('-');
-        if (negative) text = text[1..];
+        if (negative)
+        {
+            text = text[1..];
+        }
+
         int dot = text.IndexOf('.');
         var digits = dot < 0 ? text : text.Remove(dot, 1);
         int scale = dot < 0 ? 0 : text.Length - dot - 1;
@@ -578,7 +670,10 @@ public static partial class AdvancedHypothesisTesting
     {
         var sum = Rational.Zero;
         for (int i = coefficients.Length - 1; i >= 0; i--)
+        {
             sum = RationalMath.Round(sum * x + Dec(coefficients[i]), digits);
+        }
+
         return sum;
     }
 
@@ -610,7 +705,10 @@ public static partial class AdvancedHypothesisTesting
     public static Rational[] ShapiroWilkCoefficients(int n, EvaluationContext? context = null)
     {
         if (n < 3 || n > 5000)
+        {
             throw new ArgumentOutOfRangeException(nameof(n), "The Shapiro-Wilk test is defined for 3 <= n <= 5000.");
+        }
+
         int digits = Math.Min(ProbabilityDistribution.DigitsOf(context), 20);
         int work = digits + 5;
         var a = new Rational[n];
@@ -657,7 +755,9 @@ public static partial class AdvancedHypothesisTesting
         }
         var rootEpsilon = RationalMath.Sqrt(RationalMath.Round(epsilon, work), work);
         for (int j = first; j < half; j++)
+        {
             upper[j] = m[j] / rootEpsilon;
+        }
 
         for (int j = 0; j < half; j++)
         {
@@ -687,28 +787,46 @@ public static partial class AdvancedHypothesisTesting
     public static Rational[] ShapiroWilkExactCoefficients(int n)
     {
         if (n < 3 || n > ShapiroWilkExactMaxN)
+        {
             throw new ArgumentOutOfRangeException(nameof(n), $"Exact Shapiro-Wilk weights are computed for 3 <= n <= {ShapiroWilkExactMaxN}.");
+        }
+
         var (m, v) = NormalOrderStatistics.Moments(n);
         // Cholesky V = L L^T, then z = V^{-1} m
         var l = new double[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j <= i; j++)
             {
                 double sum = v[i, j];
-                for (int k = 0; k < j; k++) sum -= l[i, k] * l[j, k];
+                for (int k = 0; k < j; k++)
+                {
+                    sum -= l[i, k] * l[j, k];
+                }
+
                 l[i, j] = i == j ? Math.Sqrt(sum) : sum / l[j, j];
             }
+        }
+
         var z = new double[n];
         for (int i = 0; i < n; i++)
         {
             double sum = m[i];
-            for (int k = 0; k < i; k++) sum -= l[i, k] * z[k];
+            for (int k = 0; k < i; k++)
+            {
+                sum -= l[i, k] * z[k];
+            }
+
             z[i] = sum / l[i, i];
         }
         for (int i = n - 1; i >= 0; i--)
         {
             double sum = z[i];
-            for (int k = i + 1; k < n; k++) sum -= l[k, i] * z[k];
+            for (int k = i + 1; k < n; k++)
+            {
+                sum -= l[k, i] * z[k];
+            }
+
             z[i] = sum / l[i, i];
         }
         // enforce the exact antisymmetry and normalise
@@ -774,7 +892,9 @@ public static partial class AdvancedHypothesisTesting
         var x = data.OrderBy(v => v).ToList();
         int count = x.Count;
         if (count < 3 || count > 5000)
+        {
             throw new ArgumentException("The Shapiro-Wilk test requires 3 to 5000 observations");
+        }
 
         using var _ = Steps.Section("Shapiro-Wilk normality test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \text{the data are normally distributed} \qquad H_1:\ \text{they are not}");
@@ -784,7 +904,11 @@ public static partial class AdvancedHypothesisTesting
         var ctx = (context ?? EvaluationContext.Empty).WithDigits(work);
         var (variance, _, _) = DescriptiveStatistics.VarianceCore(x, true);
         var ss = variance * (count - 1);
-        if (ss.IsZero) throw new ArgumentException("All observations are equal");
+        if (ss.IsZero)
+        {
+            throw new ArgumentException("All observations are equal");
+        }
+
         Steps.AddFormula("Sum of squares", $@"\sum (x_i - \bar x)^2 = {StatSteps.Num(ss)}");
 
         Rational w;
@@ -798,16 +922,29 @@ public static partial class AdvancedHypothesisTesting
         else
         {
             if (exactCoefficients && count > ShapiroWilkExactMaxN)
+            {
                 throw new ArgumentException($"Exact coefficients are available for n <= {ShapiroWilkExactMaxN}");
+            }
+
             var a = exactCoefficients ? ShapiroWilkExactCoefficients(count) : ShapiroWilkCoefficients(count, context);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula(exactCoefficients ? "Coefficients (from the moments of normal order statistics)" : "Coefficients (normal-score approximation)",
                     $@"a_{{{count}}} = {StatSteps.Decimal(a[count - 1])},\ a_{{{count - 1}}} = {StatSteps.Decimal(a[count - 2])},\ \dots", "Shapiro-Wilk coefficients", approximate: true);
+            }
+
             var b = Rational.Zero;
             for (int j = 0; j < count / 2; j++)
+            {
                 b += a[count - 1 - j] * (x[count - 1 - j] - x[j]);
+            }
+
             w = RationalMath.Round(b * b / ss, digits);
-            if (w > Rational.One) w = Rational.One;
+            if (w > Rational.One)
+            {
+                w = Rational.One;
+            }
+
             Steps.AddFormula("Statistic W", $@"W = \frac{{\left(\sum_i a_i x_{{(i)}}\right)^2}}{{\sum (x_i - \bar x)^2}} = {StatSteps.Decimal(w, 8)}", "Shapiro-Wilk W", approximate: true);
         }
 
@@ -817,7 +954,11 @@ public static partial class AdvancedHypothesisTesting
             var mc = ShapiroWilkMonteCarloPValue(w, count, monteCarloSamples, alpha, exactCoefficients && count > 3);
             (pValue, critical) = (mc.PValue, RationalMath.Round(mc.Critical, 6));
         }
-        else (pValue, critical) = ShapiroWilkPValue(w, count, alpha, digits, work, ctx);
+        else
+        {
+            (pValue, critical) = ShapiroWilkPValue(w, count, alpha, digits, work, ctx);
+        }
+
         Steps.AddFormula("Critical value", $@"W_{{\alpha}} = {StatSteps.Decimal(critical, 6)}", "W with p-value alpha", approximate: true);
         Decide(pValue, alpha, "Shapiro-Wilk");
         var reject = pValue < alpha;
@@ -837,8 +978,16 @@ public static partial class AdvancedHypothesisTesting
         {
             // P(W <= w) = (6/pi)(asin sqrt(w) - pi/3) on [3/4, 1]
             var p3 = 6 / pi * (RationalMath.Asin(RationalMath.Sqrt(w, work), work) - pi / 3);
-            if (p3.IsNegative) p3 = Rational.Zero;
-            if (p3 > Rational.One) p3 = Rational.One;
+            if (p3.IsNegative)
+            {
+                p3 = Rational.Zero;
+            }
+
+            if (p3 > Rational.One)
+            {
+                p3 = Rational.One;
+            }
+
             Steps.AddFormula("Exact null distribution (n = 3)", @"p = \frac{6}{\pi}\left(\arcsin\sqrt{W} - \frac{\pi}{3}\right)", "Shapiro-Wilk n = 3");
             var sine = RationalMath.Sin(pi / 3 + alpha * pi / 6, work);
             return (RationalMath.Round(p3, digits), RationalMath.Round(sine * sine, digits));
@@ -871,11 +1020,19 @@ public static partial class AdvancedHypothesisTesting
         var lnCritical = gamma is { } g0 ? g0 - RationalMath.Exp(-yCritical, work) : yCritical;
         var critical = RationalMath.Round(1 - RationalMath.Exp(lnCritical, work), digits);
 
-        if (w >= Rational.One) return (Rational.One, critical);
+        if (w >= Rational.One)
+        {
+            return (Rational.One, critical);
+        }
+
         var y = RationalMath.Ln(1 - w, work);
         if (gamma is { } g)
         {
-            if (y >= g) return (Rational.Zero, critical);
+            if (y >= g)
+            {
+                return (Rational.Zero, critical);
+            }
+
             y = -RationalMath.Ln(g - y, work);
         }
         var p = normal.SurvivalProbability(RationalMath.Round(y, work), ctx);
@@ -901,7 +1058,9 @@ public static partial class AdvancedHypothesisTesting
         var median = hypothesizedMedian ?? Rational.Zero;
         var differences = data.Select(v => v - median).Where(d => !d.IsZero).ToList();
         if (differences.Count == 0)
+        {
             throw new ArgumentException("All differences are zero - cannot perform the sign test");
+        }
 
         using var _ = Steps.Section("Sign test");
         Steps.AddFormula("Hypotheses", $@"H_0:\ \text{{median}} = {StatSteps.Num(median)} \qquad H_1:\ \text{{median}} \ne {StatSteps.Num(median)}");
@@ -914,10 +1073,22 @@ public static partial class AdvancedHypothesisTesting
         int criticalK = -1; // largest c with 2 P(K <= c) <= alpha
         for (int j = 0; j <= n; j++)
         {
-            if (j <= k) lower += binomial;
-            if (j >= k) upper += binomial;
+            if (j <= k)
+            {
+                lower += binomial;
+            }
+
+            if (j >= k)
+            {
+                upper += binomial;
+            }
+
             cumulative += binomial;
-            if (new Rational(2 * cumulative, total) <= alpha) criticalK = j;
+            if (new Rational(2 * cumulative, total) <= alpha)
+            {
+                criticalK = j;
+            }
+
             binomial = binomial * (n - j) / (j + 1);
         }
         var p = StatSteps.Min(Rational.One, new Rational(2 * BigInteger.Min(lower, upper), total));

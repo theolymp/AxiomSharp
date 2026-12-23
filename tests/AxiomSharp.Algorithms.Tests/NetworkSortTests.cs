@@ -14,17 +14,28 @@ public class NetworkSortTests
         foreach (int width in Widths)
         {
             for (int n = 0; n <= 16; n++)
+            {
                 for (int bits = 0; bits < 1 << n; bits++)
                 {
                     var x = new int[n];
-                    for (int i = 0; i < n; i++) x[i] = bits >> i & 1;
+                    for (int i = 0; i < n; i++)
+                    {
+                        x[i] = bits >> i & 1;
+                    }
+
                     Sorted(x, width);
                 }
+            }
+
             for (int k = 0; k < 3000; k++)
             {
                 var x = new long[random.Next(1, 700)];
                 int ones = random.Next(x.Length + 1);
-                for (int i = 0; i < ones; i++) x[random.Next(x.Length)] = 1;
+                for (int i = 0; i < ones; i++)
+                {
+                    x[random.Next(x.Length)] = 1;
+                }
+
                 Sorted(x, width);
                 Sorted(Array.ConvertAll(x, v => (int)v), width);
             }
@@ -51,8 +62,18 @@ public class NetworkSortTests
         foreach (int n in new[] { 0, 1, 2, 3, 7, 17, 63, 64, 65, 100, 255, 256, 257, 1000, 4096, 5000, 70001 })
         {
             var x = Values<T>(n, n + 1);
-            for (int i = 0; i < n; i++) if (T.IsNaN(x[i])) x[i] = T.One;
-            foreach (int width in Widths) Sorted((T[])x.Clone(), width);
+            for (int i = 0; i < n; i++)
+            {
+                if (T.IsNaN(x[i]))
+                {
+                    x[i] = T.One;
+                }
+            }
+
+            foreach (int width in Widths)
+            {
+                Sorted((T[])x.Clone(), width);
+            }
 
             // the stable permutation, as LINQ computes it
             var order = NetworkSort.ArgSort<T>(x);
@@ -112,7 +133,11 @@ public class NetworkSortTests
         foreach (int n in new[] { 0, 1, 5, 17, 100, 1000, 4099 })
         {
             var data = new Half[n];
-            for (int i = 0; i < n; i++) data[i] = (Half)((random.NextDouble() - 0.5) * 2000);
+            for (int i = 0; i < n; i++)
+            {
+                data[i] = (Half)((random.NextDouble() - 0.5) * 2000);
+            }
+
             var reference = (Half[])data.Clone();
             Array.Sort(reference);
             var sorted = (Half[])data.Clone();
@@ -141,7 +166,11 @@ public class NetworkSortTests
         {
             var data = new decimal[n];
             // few distinct values so that ties occur and the stability of ArgSort is checked
-            for (int i = 0; i < n; i++) data[i] = random.Next(-50, 50) / 4m;
+            for (int i = 0; i < n; i++)
+            {
+                data[i] = random.Next(-50, 50) / 4m;
+            }
+
             var reference = (decimal[])data.Clone();
             Array.Sort(reference);
             var sorted = (decimal[])data.Clone();

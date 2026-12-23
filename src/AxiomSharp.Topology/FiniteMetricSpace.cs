@@ -33,17 +33,41 @@ public sealed class FiniteMetricSpace<T> where T : notnull
     {
         var v = new List<string>();
         foreach (var x in _points)
+        {
             foreach (var y in _points)
             {
                 var dxy = _d(x, y);
-                if (dxy.Numerator.Sign < 0) v.Add($"negative distance d({x},{y}) = {dxy}");
+                if (dxy.Numerator.Sign < 0)
+                {
+                    v.Add($"negative distance d({x},{y}) = {dxy}");
+                }
+
                 var same = EqualityComparer<T>.Default.Equals(x, y);
-                if (same && !dxy.IsZero) v.Add($"d({x},{x}) = {dxy} is not 0");
-                if (!same && dxy.IsZero) v.Add($"d({x},{y}) = 0 for distinct points");
-                if (_d(y, x) != dxy) v.Add($"d({x},{y}) != d({y},{x})");
+                if (same && !dxy.IsZero)
+                {
+                    v.Add($"d({x},{x}) = {dxy} is not 0");
+                }
+
+                if (!same && dxy.IsZero)
+                {
+                    v.Add($"d({x},{y}) = 0 for distinct points");
+                }
+
+                if (_d(y, x) != dxy)
+                {
+                    v.Add($"d({x},{y}) != d({y},{x})");
+                }
+
                 foreach (var z in _points)
-                    if (dxy > _d(x, z) + _d(z, y)) v.Add($"triangle inequality fails for ({x},{y}) via {z}");
+                {
+                    if (dxy > _d(x, z) + _d(z, y))
+                    {
+                        v.Add($"triangle inequality fails for ({x},{y}) via {z}");
+                    }
+                }
             }
+        }
+
         return v;
     }
 
@@ -86,7 +110,11 @@ public static class Metrics
     public static FiniteMetricSpace<string> Hamming(IEnumerable<string> words)
         => new(words, (a, b) =>
         {
-            if (a.Length != b.Length) throw new ArgumentException("Hamming distance needs equal lengths.");
+            if (a.Length != b.Length)
+            {
+                throw new ArgumentException("Hamming distance needs equal lengths.");
+            }
+
             return new Rational(a.Zip(b).Count(p => p.First != p.Second));
         });
 }

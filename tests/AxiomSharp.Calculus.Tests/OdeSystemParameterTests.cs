@@ -13,7 +13,10 @@ public class OdeSystemParameterTests
     private static void Same(double[] expected, double[] actual)
     {
         Assert.Equal(expected.Length, actual.Length);
-        for (int i = 0; i < expected.Length; i++) Assert.Equal(expected[i], actual[i], 1e-9 * (1 + Math.Abs(expected[i])));
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i], actual[i], 1e-9 * (1 + Math.Abs(expected[i])));
+        }
     }
 
     [Fact]

@@ -20,11 +20,14 @@ public class IntegerRationalKernelTests
     private static IEnumerable<(BigInteger n, BigInteger d)> Operands()
     {
         foreach (long m in Magnitudes)
+        {
             foreach (long q in new long[] { 1, 2, 3, 12, 1000, int.MaxValue, 1L << 31, 1L << 40, (1L << 62) - 1, 1L << 62 })
             {
                 yield return (m, q);
                 yield return (-m, q);
             }
+        }
+
         yield return (0, 1);
         yield return (long.MinValue, 1);
         yield return (long.MinValue, 3);
@@ -36,6 +39,7 @@ public class IntegerRationalKernelTests
         var ops = Operands().Select(o => (Fast: new Rational<Integer>((Integer)o.n, (Integer)o.d), Ref: new Rational(o.n, o.d))).ToArray();
         // All pairs would be ~ 700^2 combinations; stride keeps the run short but still covers every boundary pairing.
         for (int i = 0; i < ops.Length; i++)
+        {
             for (int j = 0; j < ops.Length; j += 3)
             {
                 var (x, rx) = ops[i];
@@ -43,10 +47,15 @@ public class IntegerRationalKernelTests
                 Assert.Equal(rx + ry, (Rational)(x + y));
                 Assert.Equal(rx - ry, (Rational)(x - y));
                 Assert.Equal(rx * ry, (Rational)(x * y));
-                if (!ry.IsZero) Assert.Equal(rx / ry, (Rational)(x / y));
+                if (!ry.IsZero)
+                {
+                    Assert.Equal(rx / ry, (Rational)(x / y));
+                }
+
                 Assert.Equal(rx.CompareTo(ry), x.CompareTo(y));
                 Assert.Equal(rx == ry, x == y);
             }
+        }
     }
 
     [Fact]

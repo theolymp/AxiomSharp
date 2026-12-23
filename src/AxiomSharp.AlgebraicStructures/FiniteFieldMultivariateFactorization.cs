@@ -25,19 +25,35 @@ public static partial class MultivariatePolynomials
         where T : IEquatable<T>
     {
         ArgumentNullException.ThrowIfNull(f);
-        if (f.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        if (f.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        }
+
         var ring = f.Ring;
         var unit = f.LeadingCoefficient;
-        if (f.IsConstant) return new(unit, [], true);
+        if (f.IsConstant)
+        {
+            return new(unit, [], true);
+        }
+
         bool complete = true;
         int n = ring.Variables.Count;
         int degreeBound = Enumerable.Range(0, n).Max(f.DegreeIn) + 1;
         long size = 1;
-        for (int i = 0; i < n; i++) if ((size *= degreeBound) > 2_000_000) throw new NotSupportedException("The Kronecker image of the polynomial is too large.");
+        for (int i = 0; i < n; i++)
+        {
+            if ((size *= degreeBound) > 2_000_000)
+            {
+                throw new NotSupportedException("The Kronecker image of the polynomial is too large.");
+            }
+        }
 
         var hensel = FiniteFieldHensel.Factor(f, maxCandidates, ref complete);
         if (hensel is not null)
+        {
             return new(unit, [.. hensel.OrderBy(p => p.Factor.TotalDegree).Select(p => new FactorPower<MultivariatePolynomial<T>>(p.Factor, p.Multiplicity, complete))], complete);
+        }
 
         var remaining = f.MakeMonic();
         var univariate = new PolynomialRing<T>(ring.Domain).Factor(Kronecker(remaining, degreeBound));
@@ -48,7 +64,11 @@ public static partial class MultivariatePolynomials
         {
             var hit = KroneckerSubsets(pool.Count, s).FirstOrDefault(subset =>
             {
-                if (++tried > maxCandidates) return true;
+                if (++tried > maxCandidates)
+                {
+                    return true;
+                }
+
                 var product = subset.Select(i => pool[i]).Aggregate((a, b) => a * b);
                 return InverseKronecker(product, ring, degreeBound) is { IsConstant: false } g
                     && Groebner.Divide(remaining, [g.MakeMonic()]).Remainder.IsZero;
@@ -58,9 +78,16 @@ public static partial class MultivariatePolynomials
             var factor = InverseKronecker(hit.Select(i => pool[i]).Aggregate((a, b) => a * b), ring, degreeBound)!.MakeMonic();
             found.Add(factor);
             remaining = Groebner.Divide(remaining, [factor]).Quotients[0];
-            foreach (var i in hit.OrderByDescending(i => i)) pool.RemoveAt(i);
+            foreach (var i in hit.OrderByDescending(i => i))
+            {
+                pool.RemoveAt(i);
+            }
         }
-        if (!remaining.IsConstant) found.Add(remaining.MakeMonic());
+        if (!remaining.IsConstant)
+        {
+            found.Add(remaining.MakeMonic());
+        }
+
         var merged = found.GroupBy(g => g).Select(grp => new FactorPower<MultivariatePolynomial<T>>(grp.Key, grp.Count(), complete)).ToList();
         return new(unit, merged, complete);
     }
@@ -71,14 +98,22 @@ public static partial class MultivariatePolynomials
         var terms = f.Terms.Select(t => (Exponent: KroneckerExponent(t.Monomial, bound), t.Coefficient)).ToList();
         var c = new T[terms.Max(t => t.Exponent) + 1];
         Array.Fill(c, d.Zero);
-        foreach (var (e, a) in terms) c[e] = a;
+        foreach (var (e, a) in terms)
+        {
+            c[e] = a;
+        }
+
         return Polynomial<T>.Create(d, c);
     }
 
     private static int KroneckerExponent(Monomial m, int bound)
     {
         int e = 0;
-        for (int i = m.Count - 1; i >= 0; i--) e = e * bound + m[i];
+        for (int i = m.Count - 1; i >= 0; i--)
+        {
+            e = e * bound + m[i];
+        }
+
         return e;
     }
 
@@ -89,11 +124,19 @@ public static partial class MultivariatePolynomials
         var terms = new List<(Monomial, T)>();
         for (int k = 0; k < h.Coefficients.Length; k++)
         {
-            if (ring.Domain.IsZero(h.Coefficients[k])) continue;
+            if (ring.Domain.IsZero(h.Coefficients[k]))
+            {
+                continue;
+            }
+
             var e = new int[n];
             int rest = k;
             for (int i = 0; i < n; i++) { e[i] = rest % bound; rest /= bound; }
-            if (rest != 0) return null;
+            if (rest != 0)
+            {
+                return null;
+            }
+
             terms.Add((new Monomial(e), h.Coefficients[k]));
         }
         return ring.Create(terms);
@@ -106,10 +149,21 @@ public static partial class MultivariatePolynomials
         {
             yield return (int[])index.Clone();
             int i = size - 1;
-            while (i >= 0 && index[i] == count - size + i) i--;
-            if (i < 0) yield break;
+            while (i >= 0 && index[i] == count - size + i)
+            {
+                i--;
+            }
+
+            if (i < 0)
+            {
+                yield break;
+            }
+
             index[i]++;
-            for (int j = i + 1; j < size; j++) index[j] = index[j - 1] + 1;
+            for (int j = i + 1; j < size; j++)
+            {
+                index[j] = index[j - 1] + 1;
+            }
         }
     }
 }

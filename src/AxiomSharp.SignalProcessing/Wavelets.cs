@@ -78,7 +78,11 @@ public static class Wavelets
     /// <exception cref="ArgumentException">The coefficient lengths differ, are zero, or the result exceeds $2^{20}$.</exception>
     public static double[] Inverse(ReadOnlySpan<double> approximation, ReadOnlySpan<double> detail, WaveletFamily family)
     {
-        if (approximation.Length != detail.Length) throw new ArgumentException("The approximation and detail must have the same length.", nameof(detail));
+        if (approximation.Length != detail.Length)
+        {
+            throw new ArgumentException("The approximation and detail must have the same length.", nameof(detail));
+        }
+
         CheckLength(2 * approximation.Length, 2);
         var h = LowPass(family);
         var g = HighPass(family);
@@ -86,7 +90,10 @@ public static class Wavelets
         var x = new double[n];
         for (int k = 0; k < approximation.Length; k++)
         {
-            for (int i = 0; i < h.Length; i++) x[(2 * k + i) % n] += h[i] * approximation[k] + g[i] * detail[k];
+            for (int i = 0; i < h.Length; i++)
+            {
+                x[(2 * k + i) % n] += h[i] * approximation[k] + g[i] * detail[k];
+            }
         }
         return x;
     }
@@ -98,7 +105,11 @@ public static class Wavelets
     /// <exception cref="ArgumentException">The length is not divisible by $2^{\text{levels}}$, or it exceeds $2^{20}$.</exception>
     public static WaveletDecomposition Decompose(ReadOnlySpan<double> x, WaveletFamily family, int levels)
     {
-        if (levels < 1 || levels > MaxLevels) throw new ArgumentOutOfRangeException(nameof(levels), levels, $"The number of levels must be between 1 and {MaxLevels}.");
+        if (levels < 1 || levels > MaxLevels)
+        {
+            throw new ArgumentOutOfRangeException(nameof(levels), levels, $"The number of levels must be between 1 and {MaxLevels}.");
+        }
+
         CheckLength(x.Length, 1 << levels);
         var details = new List<double[]>(levels);
         var approximation = x.ToArray();

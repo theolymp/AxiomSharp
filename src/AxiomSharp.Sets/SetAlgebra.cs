@@ -93,10 +93,16 @@ public static class SetAlgebra
     public static ISet<ISet<T>> PowerSet<T>(ISet<T> set) where T : IEquatable<T>
     {
         if (set.Count > 26)
+        {
             throw new ArgumentException("The power set of more than 26 elements cannot be materialized; use EnumeratePowerSet", nameof(set));
+        }
+
         var powerSet = new HashSet<ISet<T>>(new SetEqualityComparer<T>());
         foreach (var subset in EnumeratePowerSet(set))
+        {
             powerSet.Add(subset);
+        }
+
         return powerSet;
     }
 
@@ -105,12 +111,22 @@ public static class SetAlgebra
     {
         var elements = set.ToList();
         var n = elements.Count;
-        if (n > 62) throw new ArgumentException("At most 62 elements are supported", nameof(set));
+        if (n > 62)
+        {
+            throw new ArgumentException("At most 62 elements are supported", nameof(set));
+        }
+
         for (long mask = 0; mask < (1L << n); mask++)
         {
             var subset = new HashSet<T>();
             for (int j = 0; j < n; j++)
-                if ((mask >> j & 1) == 1) subset.Add(elements[j]);
+            {
+                if ((mask >> j & 1) == 1)
+                {
+                    subset.Add(elements[j]);
+                }
+            }
+
             yield return subset;
         }
     }
@@ -278,10 +294,20 @@ public static class IntervalAlgebra
         /// </summary>
         public Interval? Union(Interval other)
         {
-            if (IsEmpty) return other.IsEmpty ? null : other;
-            if (other.IsEmpty) return this;
+            if (IsEmpty)
+            {
+                return other.IsEmpty ? null : other;
+            }
+
+            if (other.IsEmpty)
+            {
+                return this;
+            }
+
             if (Intersection(other) is null && !Touches(other))
+            {
                 return null;
+            }
 
             var (lower, leftClosed) = Lower < other.Lower ? (Lower, LeftClosed)
                 : Lower > other.Lower ? (other.Lower, other.LeftClosed)
@@ -322,21 +348,34 @@ public static class IntervalAlgebra
         /// </summary>
         public IReadOnlyList<Interval> Difference(Interval other)
         {
-            if (IsEmpty) return [];
-            if (Intersection(other) is null) return [this];
+            if (IsEmpty)
+            {
+                return [];
+            }
+
+            if (Intersection(other) is null)
+            {
+                return [this];
+            }
 
             var parts = new List<Interval>();
             // the part of A left of B
             if (Lower < other.Lower || (Lower == other.Lower && LeftClosed && !other.LeftClosed))
             {
                 var part = new Interval(Lower, other.Lower, LeftClosed, !other.LeftClosed);
-                if (!part.IsEmpty) parts.Add(part);
+                if (!part.IsEmpty)
+                {
+                    parts.Add(part);
+                }
             }
             // the part of A right of B
             if (Upper > other.Upper || (Upper == other.Upper && RightClosed && !other.RightClosed))
             {
                 var part = new Interval(other.Upper, Upper, !other.RightClosed, RightClosed);
-                if (!part.IsEmpty) parts.Add(part);
+                if (!part.IsEmpty)
+                {
+                    parts.Add(part);
+                }
             }
             return parts;
         }
@@ -371,8 +410,13 @@ public class FuzzySet<T> where T : IEquatable<T>
     public FuzzySet(Dictionary<T, decimal> membershipFunction)
     {
         foreach (var (key, degree) in membershipFunction)
+        {
             if (degree < 0 || degree > 1)
+            {
                 throw new ArgumentOutOfRangeException(nameof(membershipFunction), $"Membership degree {degree} of {key} is outside [0,1].");
+            }
+        }
+
         _membershipFunction = new Dictionary<T, decimal>(membershipFunction);
     }
 
@@ -504,8 +548,16 @@ public class SetEqualityComparer<T> : IEqualityComparer<ISet<T>> where T : IEqua
     /// <summary>Two sets are equal iff they contain the same elements ($A \subseteq B \wedge B \subseteq A$).</summary>
     public bool Equals(ISet<T>? x, ISet<T>? y)
     {
-        if (x is null && y is null) return true;
-        if (x is null || y is null) return false;
+        if (x is null && y is null)
+        {
+            return true;
+        }
+
+        if (x is null || y is null)
+        {
+            return false;
+        }
+
         return x.SetEquals(y);
     }
 
@@ -514,7 +566,10 @@ public class SetEqualityComparer<T> : IEqualityComparer<ISet<T>> where T : IEqua
     {
         int hash = obj.Count;
         foreach (var element in obj)
+        {
             hash += element?.GetHashCode() ?? 0;
+        }
+
         return hash;
     }
 }

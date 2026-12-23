@@ -24,33 +24,59 @@ public static partial class Antiderivatives
         Expression? Term(ParametricFractions.Term p)
         {
             // A/f^l is the sum of the residues of A(s)/f(s)^l·ln(x - s) at the roots α of f: a pole c/(s - α)^j gives c·ln(x - α) for j = 1 and -c/((j - 1)(x - α)^(j - 1)) above
-            if (p.Monic is { } m) return Transforms.Laplace.RootTerm(p, m, root => Expression.Ln(v - root));
+            if (p.Monic is { } m)
+            {
+                return Transforms.Laplace.RootTerm(p, m, root => Expression.Ln(v - root));
+            }
+
             if (p.Factor is { } q)
             {
                 Expression sum = zero;
                 for (int k = 0; k < p.A.Length; k++)
                 {
-                    if (p.A[k].IsZero) continue;
-                    if (PartialFractions(Polynomial.X.Pow(k), q.Pow(p.Power), x, v) is not { } part) return null;
+                    if (p.A[k].IsZero)
+                    {
+                        continue;
+                    }
+
+                    if (PartialFractions(Polynomial.X.Pow(k), q.Pow(p.Power), x, v) is not { } part)
+                    {
+                        return null;
+                    }
+
                     sum += p.A[k] * part;
                 }
                 return sum.Tidy();
             }
             var u = (v - p.Half).Tidy();
             int l = p.Power;
-            if (p.Degree == 1) return (l == 1 ? p.A[0] * Expression.Ln(Expression.Abs(u)) : -p.A[0] / (C(l - 1) * Expression.Pow(u, l - 1))).Tidy();
+            if (p.Degree == 1)
+            {
+                return (l == 1 ? p.A[0] * Expression.Ln(Expression.Abs(u)) : -p.A[0] / (C(l - 1) * Expression.Pow(u, l - 1))).Tidy();
+            }
+
             var c = (-p.Delta).Tidy();
             var square = (u * u + c).Tidy();
             Expression result = zero;
-            if (!p.A[1].IsZero) result += l == 1 ? p.A[1] / C(2) * Expression.Ln(p.Sign < 0 ? square : Expression.Abs(square)) : -p.A[1] / (C(2 * (l - 1)) * Expression.Pow(square, l - 1));
+            if (!p.A[1].IsZero)
+            {
+                result += l == 1 ? p.A[1] / C(2) * Expression.Ln(p.Sign < 0 ? square : Expression.Abs(square)) : -p.A[1] / (C(2 * (l - 1)) * Expression.Pow(square, l - 1));
+            }
+
             if (!p.Centered.IsZero)
             {
                 Expression one;
-                if (p.Sign == 0) one = C(new Rational(-1, 2 * l - 1)) / Expression.Pow(u, 2 * l - 1);
+                if (p.Sign == 0)
+                {
+                    one = C(new Rational(-1, 2 * l - 1)) / Expression.Pow(u, 2 * l - 1);
+                }
                 else
                 {
                     one = p.Sign < 0 ? Expression.Function("arctan", (u / p.Width).Tidy()) / p.Width : Expression.Ln(Expression.Abs((u - p.Width) / (u + p.Width))) / (C(2) * p.Width);
-                    for (int j = 2; j <= l; j++) one = u / (C(2 * (j - 1)) * c * Expression.Pow(square, j - 1)) + C(new Rational(2 * j - 3, 2 * (j - 1))) / c * one;
+                    for (int j = 2; j <= l; j++)
+                    {
+                        one = u / (C(2 * (j - 1)) * c * Expression.Pow(square, j - 1)) + C(new Rational(2 * j - 3, 2 * (j - 1))) / c * one;
+                    }
                 }
                 result += p.Centered * one;
             }
@@ -81,9 +107,17 @@ public static partial class Antiderivatives
                 default: return false;
             }
         }
-        if (!Collect(f) || exp is null || wave is null) return null;
+        if (!Collect(f) || exp is null || wave is null)
+        {
+            return null;
+        }
+
         var (a, b) = (exp.Argument.Differentiate(x).Simplify(), wave.Argument.Differentiate(x).Simplify());
-        if (a.DependsOn(x) || b.DependsOn(x)) return null;
+        if (a.DependsOn(x) || b.DependsOn(x))
+        {
+            return null;
+        }
+
         var v = Expression.Variable(x);
         var size = (a * a + b * b).Simplify();
         var (p, q) = wave.FunctionName == "cos" ? (C(1), C(0)) : (C(0), C(1));
@@ -101,14 +135,26 @@ public static partial class Antiderivatives
     // the only case that the assumptions leave; conditions of the form a ≠ b stay, as in e^(ax)/a
     private static Expression? WithLetters(Expression f, string x)
     {
-        if (f.GetVariables().All(n => n == x)) return null;
+        if (f.GetVariables().All(n => n == x))
+        {
+            return null;
+        }
+
         if (DampedOscillation(f, x) is { } wave)
         {
             Record("Integration by parts twice", f, wave, x);
             return wave;
         }
-        if (Quiet(() => Parametric(f, x)) is not [var only] || only.Requirements.Any(r => r.Condition is not Condition.Relation { Kind: RelationKind.NotEqual })) return null;
-        foreach (var r in only.Requirements) Steps.Add($"This needs {r.Condition}", rule: "partial fractions");
+        if (Quiet(() => Parametric(f, x)) is not [var only] || only.Requirements.Any(r => r.Condition is not Condition.Relation { Kind: RelationKind.NotEqual }))
+        {
+            return null;
+        }
+
+        foreach (var r in only.Requirements)
+        {
+            Steps.Add($"This needs {r.Condition}", rule: "partial fractions");
+        }
+
         Record("Partial fractions with letters", f, only.Value, x);
         return only.Value;
     }

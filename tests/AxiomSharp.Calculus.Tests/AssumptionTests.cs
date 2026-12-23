@@ -24,7 +24,11 @@ public class AssumptionTests
         Assert.Equal(Ln(x), (1 / x).Integrate(x));
         Assert.Equal(Ln(-n), (1 / n).Integrate(n));                                  // ln|n| = ln(-n) for n < 0
         Assert.Equal(Ln(Expression.Abs(free)), (1 / free).Integrate(free));
-        using (Assumptions.That(free > 0)) Assert.Equal(Ln(free), (1 / free).Integrate(free));
+        using (Assumptions.That(free > 0))
+        {
+            Assert.Equal(Ln(free), (1 / free).Integrate(free));
+        }
+
         Assert.Equal(4.5, At(Expression.Sqrt(x * x).Integrate(x), x.Is(3)), 1e-12);  // ∫x dx = x²/2
     }
 
@@ -120,11 +124,21 @@ public class AssumptionTests
         var f = Expression.Exp(b * x);
         var e = Assert.Throws<NotSupportedException>(() => f.LimitAtInfinity(x));
         Assert.Contains("sign of b", e.Message);
-        using (Assumptions.That(b < 0)) Assert.Equal(0, f.LimitAtInfinity(x).Value);
-        using (Assumptions.That(b > 0)) Assert.Equal(1, f.LimitAtInfinity(x).Infinity);
+        using (Assumptions.That(b < 0))
+        {
+            Assert.Equal(0, f.LimitAtInfinity(x).Value);
+        }
+
+        using (Assumptions.That(b > 0))
+        {
+            Assert.Equal(1, f.LimitAtInfinity(x).Infinity);
+        }
         // b x² - x² grows, falls or vanishes: the sign of b - 1 decides
         Assert.Throws<NotSupportedException>(() => (b * x * x - x * x).LimitAtInfinity(x));
-        using (Assumptions.That(b > 2)) Assert.Equal(1, (b * x * x - x * x).LimitAtInfinity(x).Infinity);
+        using (Assumptions.That(b > 2))
+        {
+            Assert.Equal(1, (b * x * x - x * x).LimitAtInfinity(x).Infinity);
+        }
     }
 
     [Fact]

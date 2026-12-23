@@ -19,7 +19,11 @@ public static partial class RationalPolynomials
         for (int i = 1; i <= n; i++)
         {
             var a = BigInteger.Abs(f[n - i]);
-            if (a.IsZero) continue;
+            if (a.IsZero)
+            {
+                continue;
+            }
+
             max = Math.Max(max, BigInteger.Log(a, 2) / i);
         }
         return 1 + (double.IsNegativeInfinity(max) ? 0 : max) + 1e-9;
@@ -78,25 +82,45 @@ public static partial class RationalPolynomials
             basis.Add(row);
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Knapsack lattice of the {r} lifted factors (power sums cut to {keep} p-adic digits)",
                 $@"L = \left\{{ (v, e) : e_j \equiv \sum_i v_i \left\lfloor \frac{{\operatorname{{Tr}}_j(f_i) \bmod p^{{{a}}}}}{{p^{{b_j}}}} \right\rfloor \pmod{{{p}^{{{keep}}}}} \right\}}",
                 "van Hoeij recombination");
+        }
 
         for (int t = 1; t <= n; t++)
         {
             int b = a - keep;
-            if (b * logP < Math.Log2(n) + t * rootBits + 1) return null;   // precision exhausted
+            if (b * logP < Math.Log2(n) + t * rootBits + 1)
+            {
+                return null;   // precision exhausted
+            }
+
             var pb = BigInteger.Pow(p, b);
             var c = new BigInteger[r];
-            for (int i = 0; i < r; i++) c[i] = traces[i][t - 1] / pb;     // residues in [0, p^a): floor division
+            for (int i = 0; i < r; i++)
+            {
+                c[i] = traces[i][t - 1] / pb;     // residues in [0, p^a): floor division
+            }
 
             var extended = new List<BigInteger[]>(basis.Count + 1);
             foreach (var row in basis)
             {
                 var e = BigInteger.Zero;
-                for (int i = 0; i < r; i++) if (!row[i].IsZero) e += row[i] * c[i];
+                for (int i = 0; i < r; i++)
+                {
+                    if (!row[i].IsZero)
+                    {
+                        e += row[i] * c[i];
+                    }
+                }
+
                 e = ModP(e, pc);
-                if (e > pc / 2) e -= pc;
+                if (e > pc / 2)
+                {
+                    e -= pc;
+                }
+
                 var next = new BigInteger[row.Length + 1];
                 Array.Copy(row, next, row.Length);
                 next[^1] = e;
@@ -110,31 +134,52 @@ public static partial class RationalPolynomials
             // every true factor vector has norm^2 <= r + t r^2; drop trailing vectors with larger Gram-Schmidt norm
             var bound = new BigInteger(r) + new BigInteger(t) * r * r;
             int m = extended.Count;
-            while (m > 1 && gs[m] > bound * gs[m - 1]) m--;
+            while (m > 1 && gs[m] > bound * gs[m - 1])
+            {
+                m--;
+            }
+
             basis = extended.Take(m).ToList();
             if (Steps.IsRecording)
+            {
                 Steps.Add($"Power sum {t}: LLL reduction keeps {m} of {extended.Count} vectors (Gram–Schmidt norm² ≤ {bound})",
                     rule: "LLL reduction");
+            }
 
             var parts = PartitionFromEchelonForm(basis, r);
-            if (parts is null) continue;
+            if (parts is null)
+            {
+                continue;
+            }
+
             var current = f;
             var found = new List<BigInteger[]>();
             bool verified = true;
             foreach (var part in parts)
             {
                 var g = new BigInteger[] { BigInteger.One };
-                foreach (var i in part) g = MulMod(g, lifted[i], modulus);
+                foreach (var i in part)
+                {
+                    g = MulMod(g, lifted[i], modulus);
+                }
+
                 g = Symmetric(g, modulus);
                 var quotient = DivideExactMonic(current, g);
                 if (quotient is null) { verified = false; break; }
                 found.Add(g);
                 current = quotient;
             }
-            if (!verified || current.Length != 1) continue;
+            if (!verified || current.Length != 1)
+            {
+                continue;
+            }
+
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"The kept vectors form a partition into {parts.Count} part(s); every part's product divides F",
                     string.Join("", found.Select(u => $@"\left({Format(u)}\right)")), "van Hoeij recombination");
+            }
+
             return found;
         }
         return null;
@@ -149,7 +194,11 @@ public static partial class RationalPolynomials
         for (int k = 1; k <= count; k++)
         {
             var s = k <= d ? k * u[d - k] : BigInteger.Zero;
-            for (int i = 1; i < k && i <= d; i++) s += u[d - i] * power[k - i - 1];
+            for (int i = 1; i < k && i <= d; i++)
+            {
+                s += u[d - i] * power[k - i - 1];
+            }
+
             power[k - 1] = ModP(-s, m);
         }
         return power;
@@ -164,37 +213,86 @@ public static partial class RationalPolynomials
         int m = rows.Count;
         var a = new Rational[m, r];
         for (int i = 0; i < m; i++)
-            for (int j = 0; j < r; j++) a[i, j] = new Rational(rows[i][j]);
+        {
+            for (int j = 0; j < r; j++)
+            {
+                a[i, j] = new Rational(rows[i][j]);
+            }
+        }
+
         int rank = 0;
         for (int col = 0; col < r && rank < m; col++)
         {
             int pivot = -1;
-            for (int i = rank; i < m; i++) if (!a[i, col].IsZero) { pivot = i; break; }
-            if (pivot < 0) continue;
-            for (int j = 0; j < r; j++) (a[rank, j], a[pivot, j]) = (a[pivot, j], a[rank, j]);
+            for (int i = rank; i < m; i++)
+            {
+                if (!a[i, col].IsZero) { pivot = i; break; }
+            }
+
+            if (pivot < 0)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < r; j++)
+            {
+                (a[rank, j], a[pivot, j]) = (a[pivot, j], a[rank, j]);
+            }
+
             var inv = 1 / a[rank, col];
-            for (int j = 0; j < r; j++) a[rank, j] *= inv;
+            for (int j = 0; j < r; j++)
+            {
+                a[rank, j] *= inv;
+            }
+
             for (int i = 0; i < m; i++)
             {
-                if (i == rank || a[i, col].IsZero) continue;
+                if (i == rank || a[i, col].IsZero)
+                {
+                    continue;
+                }
+
                 var factor = a[i, col];
-                for (int j = 0; j < r; j++) a[i, j] -= factor * a[rank, j];
+                for (int j = 0; j < r; j++)
+                {
+                    a[i, j] -= factor * a[rank, j];
+                }
             }
             rank++;
         }
-        if (rank != m) return null;
+        if (rank != m)
+        {
+            return null;
+        }
+
         var parts = new List<List<int>>();
-        for (int i = 0; i < m; i++) parts.Add([]);
+        for (int i = 0; i < m; i++)
+        {
+            parts.Add([]);
+        }
+
         for (int j = 0; j < r; j++)
         {
             int owner = -1;
             for (int i = 0; i < m; i++)
             {
-                if (a[i, j].IsZero) continue;
-                if (a[i, j] != Rational.One || owner >= 0) return null;
+                if (a[i, j].IsZero)
+                {
+                    continue;
+                }
+
+                if (a[i, j] != Rational.One || owner >= 0)
+                {
+                    return null;
+                }
+
                 owner = i;
             }
-            if (owner < 0) return null;
+            if (owner < 0)
+            {
+                return null;
+            }
+
             parts[owner].Add(j);
         }
         return parts;
@@ -221,13 +319,19 @@ public static class IntegerLattice
     {
         ArgumentNullException.ThrowIfNull(basis);
         if (basis.Count > 0 && basis.Any(v => v.Length != basis[0].Length))
+        {
             throw new ArgumentException("All vectors must have the same length.", nameof(basis));
+        }
+
         var rows = basis.Select(v => (BigInteger[])v.Clone()).ToList();
         var d = ReduceInPlace(rows);
         if (Steps.IsRecording)
+        {
             Steps.Add($"LLL reduction of {rows.Count} vectors; squared Gram–Schmidt norms " +
                 string.Join(", ", Enumerable.Range(1, rows.Count).Select(i => LatexFormatter.Format(new Rational(d[i], d[i - 1])))),
                 rule: "LLL reduction");
+        }
+
         return [.. rows];
     }
 
@@ -242,7 +346,11 @@ public static class IntegerLattice
         var d = new BigInteger[m + 1];
         var lambda = new BigInteger[m, m];
         d[0] = BigInteger.One;
-        if (m == 0) return d;
+        if (m == 0)
+        {
+            return d;
+        }
+
         d[1] = Dot(b[0], b[0]);
         int k = 1, kmax = 0;    // 0-based: vector k, Gram-Schmidt known for 0..kmax
         while (k < m)
@@ -253,11 +361,22 @@ public static class IntegerLattice
                 for (int j = 0; j <= k; j++)
                 {
                     var u = Dot(b[k], b[j]);
-                    for (int i = 0; i < j; i++) u = (d[i + 1] * u - lambda[k, i] * lambda[j, i]) / d[i];
-                    if (j < k) lambda[k, j] = u;
+                    for (int i = 0; i < j; i++)
+                    {
+                        u = (d[i + 1] * u - lambda[k, i] * lambda[j, i]) / d[i];
+                    }
+
+                    if (j < k)
+                    {
+                        lambda[k, j] = u;
+                    }
                     else
                     {
-                        if (u.IsZero) throw new ArgumentException("The vectors are linearly dependent.");
+                        if (u.IsZero)
+                        {
+                            throw new ArgumentException("The vectors are linearly dependent.");
+                        }
+
                         d[k + 1] = u;
                     }
                 }
@@ -270,7 +389,11 @@ public static class IntegerLattice
             }
             else
             {
-                for (int l = k - 2; l >= 0; l--) Reduce(k, l);
+                for (int l = k - 2; l >= 0; l--)
+                {
+                    Reduce(k, l);
+                }
+
                 k++;
             }
         }
@@ -278,19 +401,34 @@ public static class IntegerLattice
 
         void Reduce(int kk, int l)
         {
-            if (BigInteger.Abs(2 * lambda[kk, l]) <= d[l + 1]) return;
+            if (BigInteger.Abs(2 * lambda[kk, l]) <= d[l + 1])
+            {
+                return;
+            }
+
             var q = FloorDiv(2 * lambda[kk, l] + d[l + 1], 2 * d[l + 1]);
             var bk = b[kk];
             var bl = b[l];
-            for (int i = 0; i < bk.Length; i++) bk[i] -= q * bl[i];
+            for (int i = 0; i < bk.Length; i++)
+            {
+                bk[i] -= q * bl[i];
+            }
+
             lambda[kk, l] -= q * d[l + 1];
-            for (int i = 0; i < l; i++) lambda[kk, i] -= q * lambda[l, i];
+            for (int i = 0; i < l; i++)
+            {
+                lambda[kk, i] -= q * lambda[l, i];
+            }
         }
 
         void Swap(int kk)
         {
             (b[kk], b[kk - 1]) = (b[kk - 1], b[kk]);
-            for (int j = 0; j < kk - 1; j++) (lambda[kk, j], lambda[kk - 1, j]) = (lambda[kk - 1, j], lambda[kk, j]);
+            for (int j = 0; j < kk - 1; j++)
+            {
+                (lambda[kk, j], lambda[kk - 1, j]) = (lambda[kk - 1, j], lambda[kk, j]);
+            }
+
             var lam = lambda[kk, kk - 1];
             var bNew = (d[kk - 1] * d[kk + 1] + lam * lam) / d[kk];
             for (int i = kk + 1; i <= kmax; i++)
@@ -306,7 +444,14 @@ public static class IntegerLattice
     private static BigInteger Dot(BigInteger[] x, BigInteger[] y)
     {
         var s = BigInteger.Zero;
-        for (int i = 0; i < x.Length; i++) if (!x[i].IsZero && !y[i].IsZero) s += x[i] * y[i];
+        for (int i = 0; i < x.Length; i++)
+        {
+            if (!x[i].IsZero && !y[i].IsZero)
+            {
+                s += x[i] * y[i];
+            }
+        }
+
         return s;
     }
 

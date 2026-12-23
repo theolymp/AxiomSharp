@@ -124,14 +124,25 @@ public static class SetRewriter
             case PowerSetExpression p:
                 {
                     var inner = TryEnumerate(p.Set);
-                    if (inner is null || inner.Count > 16) return null;
+                    if (inner is null || inner.Count > 16)
+                    {
+                        return null;
+                    }
+
                     return Subsets(inner.ToList()).ToImmutableHashSet();
                 }
             case CartesianProductExpression x:
                 return Both(x.Left, x.Right, (a, b) =>
                 {
                     var pairs = ImmutableHashSet.CreateBuilder<Expression>();
-                    foreach (var l in a) foreach (var r in b) pairs.Add(new PairExpression(l, r));
+                    foreach (var l in a)
+                    {
+                        foreach (var r in b)
+                        {
+                            pairs.Add(new PairExpression(l, r));
+                        }
+                    }
+
                     return pairs.ToImmutable();
                 });
             default:
@@ -141,12 +152,23 @@ public static class SetRewriter
         // the listed elements whose membership in the other set is decided (kept if it equals keep); null if one is undecided
         static ImmutableHashSet<Expression>? Filter(ImmutableHashSet<Expression>? listed, SetExpression other, bool keep)
         {
-            if (listed is null) return null;
+            if (listed is null)
+            {
+                return null;
+            }
+
             var result = ImmutableHashSet.CreateBuilder<Expression>();
             foreach (var e in listed)
             {
-                if (TryContains(other, e) is not { } member) return null;
-                if (member == keep) result.Add(e);
+                if (TryContains(other, e) is not { } member)
+                {
+                    return null;
+                }
+
+                if (member == keep)
+                {
+                    result.Add(e);
+                }
             }
             return result.ToImmutable();
         }
@@ -154,10 +176,22 @@ public static class SetRewriter
         ImmutableHashSet<Expression>? Both(SetExpression l, SetExpression r, Func<ImmutableHashSet<Expression>, ImmutableHashSet<Expression>, ImmutableHashSet<Expression>> op)
         {
             var a = TryEnumerate(l);
-            if (a is null) return null;
+            if (a is null)
+            {
+                return null;
+            }
+
             var b = TryEnumerate(r);
-            if (b is null) return null;
-            if ((long)a.Count * Math.Max(1, b.Count) > MaxEnumerated && set is CartesianProductExpression) return null;
+            if (b is null)
+            {
+                return null;
+            }
+
+            if ((long)a.Count * Math.Max(1, b.Count) > MaxEnumerated && set is CartesianProductExpression)
+            {
+                return null;
+            }
+
             return op(a, b);
         }
     }
@@ -174,13 +208,20 @@ public static class SetRewriter
         {
             case EmptySetExpression: return false;
             case FiniteSetExpression f:
-                if (f.Elements.Contains(element) || f.Elements.Contains(element.Simplify())) return true;
+                if (f.Elements.Contains(element) || f.Elements.Contains(element.Simplify()))
+                {
+                    return true;
+                }
                 // not found: certain only if neither side contains variables (x might equal 1 in x ∈ {1, 2})
                 return element.GetVariables().IsEmpty && f.Elements.All(e => e.GetVariables().IsEmpty) ? false : null;
             case UniversalSetExpression: return true;
             case SymbolicSetExpression w:
                 {
-                    if (w.VariableExpr is not VariableExpression v || !element.GetVariables().IsEmpty || !w.Predicate.GetVariables().Remove(v.Name).IsEmpty) return null;
+                    if (w.VariableExpr is not VariableExpression v || !element.GetVariables().IsEmpty || !w.Predicate.GetVariables().Remove(v.Name).IsEmpty)
+                    {
+                        return null;
+                    }
+
                     try
                     {
                         var value = element.Evaluate(new Dictionary<string, Rational>());
@@ -209,17 +250,36 @@ public static class SetRewriter
     /// </summary>
     public static bool? TrySubset(SetExpression a, SetExpression b)
     {
-        if (a is EmptySetExpression || b is UniversalSetExpression || SameSet(a, b)) return true;
-        if (a is SetUnionExpression u) return And(TrySubset(u.Left, b), TrySubset(u.Right, b));
-        if (b is SetIntersectionExpression i) return And(TrySubset(a, i.Left), TrySubset(a, i.Right));
-        if (a is PowerSetExpression pa && b is PowerSetExpression pb) return TrySubset(pa.Set, pb.Set);
+        if (a is EmptySetExpression || b is UniversalSetExpression || SameSet(a, b))
+        {
+            return true;
+        }
+
+        if (a is SetUnionExpression u)
+        {
+            return And(TrySubset(u.Left, b), TrySubset(u.Right, b));
+        }
+
+        if (b is SetIntersectionExpression i)
+        {
+            return And(TrySubset(a, i.Left), TrySubset(a, i.Right));
+        }
+
+        if (a is PowerSetExpression pa && b is PowerSetExpression pb)
+        {
+            return TrySubset(pa.Set, pb.Set);
+        }
+
         if (TryEnumerate(a) is { } elements)
         {
             bool? all = true;
             foreach (var e in elements)
             {
                 all = And(all, TryContains(b, e));
-                if (all == false) return false;
+                if (all == false)
+                {
+                    return false;
+                }
             }
             return all;
         }
@@ -230,7 +290,11 @@ public static class SetRewriter
     public static bool? TryProperSubset(SetExpression a, SetExpression b)
     {
         var forward = TrySubset(a, b);
-        if (forward != true) return forward;
+        if (forward != true)
+        {
+            return forward;
+        }
+
         return Not(TrySubset(b, a));
     }
 
@@ -284,7 +348,10 @@ public static class SetRewriter
     private static T Rule<T>(string description, string rule, T result) where T : Expression
     {
         if (Steps.IsRecording)
+        {
             Steps.AddFormula(description, ToLatex(result), rule);
+        }
+
         return result;
     }
 
@@ -310,9 +377,15 @@ public static class SetRewriter
                     var l = Simp(s.Left);
                     var r = Simp(s.Right);
                     if (l is EmptySetExpression || SameSet(l, r) || r is UniversalSetExpression)
+                    {
                         return Rule("The empty set is a subset of every set; every set is a subset of itself", "subset laws", Truth(true));
+                    }
+
                     if (TrySubset(l, r) is { } subset)
+                    {
                         return Rule("Compare the elements", "subset", Truth(subset));
+                    }
+
                     return SameSet(l, s.Left) && SameSet(r, s.Right) ? s : new SetSubsetExpression(l, r);
                 }
             case SetProperSubsetExpression s:
@@ -320,9 +393,15 @@ public static class SetRewriter
                     var l = Simp(s.Left);
                     var r = Simp(s.Right);
                     if (SameSet(l, r))
+                    {
                         return Rule("A set is not a proper subset of itself", "proper subset", Truth(false));
+                    }
+
                     if (TryProperSubset(l, r) is { } proper)
+                    {
                         return Rule("Compare the elements", "proper subset", Truth(proper));
+                    }
+
                     return SameSet(l, s.Left) && SameSet(r, s.Right) ? s : new SetProperSubsetExpression(l, r);
                 }
             case SetMembershipExpression m:
@@ -330,16 +409,25 @@ public static class SetRewriter
                     var set = Simp(m.Set);
                     var element = m.Element.Simplify();
                     if (set is EmptySetExpression)
+                    {
                         return Rule("Nothing is an element of the empty set", "membership", Truth(false));
+                    }
+
                     if ((TryContains(set, element) ?? TryContains(set, m.Element)) is { } member)
+                    {
                         return Rule("Look the element up", "membership", Truth(member));
+                    }
+
                     return SameSet(set, m.Set) && element.Equals(m.Element) ? m : new SetMembershipExpression(element, set);
                 }
             case SetCardinalityExpression c:
                 {
                     var set = Simp(c.Set);
                     if (TryEnumerate(set) is { } elements)
+                    {
                         return Rule("Count the elements", "cardinality", new ConstantExpression(new Rational(elements.Count)));
+                    }
+
                     return SameSet(set, c.Set) ? c : new SetCardinalityExpression(set);
                 }
             default:
@@ -359,7 +447,11 @@ public static class SetRewriter
             case FiniteSetExpression f:
                 {
                     var simplified = f.Elements.Select(x => x.Simplify()).ToImmutableHashSet();
-                    if (simplified.Count == 0) return Rule("An explicit set without elements is the empty set", "empty set", EmptySetExpression.Instance);
+                    if (simplified.Count == 0)
+                    {
+                        return Rule("An explicit set without elements is the empty set", "empty set", EmptySetExpression.Instance);
+                    }
+
                     return simplified.SetEquals(f.Elements) ? f : new FiniteSetExpression(simplified);
                 }
             case SymbolicSetExpression s:
@@ -367,7 +459,11 @@ public static class SetRewriter
                     var predicate = s.Predicate.Simplify();
                     if (predicate is ConstantExpression { Value: var v })
                     {
-                        if (v.IsZero) return Rule("The predicate is never satisfied", "empty set", EmptySetExpression.Instance);
+                        if (v.IsZero)
+                        {
+                            return Rule("The predicate is never satisfied", "empty set", EmptySetExpression.Instance);
+                        }
+
                         return Rule("The predicate is always satisfied", "universal set", new UniversalSetExpression(s.VariableExpr));
                     }
                     return predicate.Equals(s.Predicate) ? s : new SymbolicSetExpression(s.VariableExpr, predicate);
@@ -384,9 +480,15 @@ public static class SetRewriter
                 {
                     var inner = Simp(p.Set);
                     if (inner is EmptySetExpression)
+                    {
                         return Rule("The power set of the empty set contains only the empty set", "power set", new FiniteSetExpression(ImmutableHashSet.Create<Expression>(EmptySetExpression.Instance)));
+                    }
+
                     if (inner is FiniteSetExpression f && f.Elements.Count <= MaxExpandedPowerSetElements)
+                    {
                         return Rule($"List all {1 << f.Elements.Count} subsets", "power set", (SetExpression)new FiniteSetExpression(Subsets(f.Elements.ToList()).ToImmutableHashSet()));
+                    }
+
                     return SameSet(inner, p.Set) ? p : new PowerSetExpression(inner);
                 }
             case CartesianProductExpression x:
@@ -394,11 +496,21 @@ public static class SetRewriter
                     var l = Simp(x.Left);
                     var r = Simp(x.Right);
                     if (l is EmptySetExpression || r is EmptySetExpression)
+                    {
                         return Rule("A product with the empty set is empty", "Cartesian product", EmptySetExpression.Instance);
+                    }
+
                     if (l is FiniteSetExpression a && r is FiniteSetExpression b && (long)a.Elements.Count * b.Elements.Count <= 4096)
                     {
                         var pairs = ImmutableHashSet.CreateBuilder<Expression>();
-                        foreach (var p1 in a.Elements) foreach (var p2 in b.Elements) pairs.Add(new PairExpression(p1, p2));
+                        foreach (var p1 in a.Elements)
+                        {
+                            foreach (var p2 in b.Elements)
+                            {
+                                pairs.Add(new PairExpression(p1, p2));
+                            }
+                        }
+
                         return Rule("Form all ordered pairs", "Cartesian product", (SetExpression)new FiniteSetExpression(pairs.ToImmutable()));
                     }
                     return SameSet(l, x.Left) && SameSet(r, x.Right) ? x : new CartesianProductExpression(l, r);
@@ -415,7 +527,10 @@ public static class SetRewriter
         {
             if (union && x is SetUnionExpression u) { Visit(u.Left); Visit(u.Right); }
             else if (!union && x is SetIntersectionExpression i) { Visit(i.Left); Visit(i.Right); }
-            else result.Add(x);
+            else
+            {
+                result.Add(x);
+            }
         }
         Visit(e);
         return result;
@@ -425,7 +540,10 @@ public static class SetRewriter
     {
         var result = operands[0];
         for (int k = 1; k < operands.Count; k++)
+        {
             result = union ? new SetUnionExpression(result, operands[k]) : new SetIntersectionExpression(result, operands[k]);
+        }
+
         return result;
     }
 
@@ -446,20 +564,35 @@ public static class SetRewriter
             if (union)
             {
                 if (x is EmptySetExpression) { continue; }
-                if (x is UniversalSetExpression) hasUniversal = true;
+                if (x is UniversalSetExpression)
+                {
+                    hasUniversal = true;
+                }
             }
             else
             {
                 if (x is EmptySetExpression)
+                {
                     return Rule("Intersection with the empty set", "domination law", EmptySetExpression.Instance);
-                if (x is UniversalSetExpression) continue;
+                }
+
+                if (x is UniversalSetExpression)
+                {
+                    continue;
+                }
             }
-            if (list.Any(y => SameSet(y, x))) continue;       // idempotence
+            if (list.Any(y => SameSet(y, x)))
+            {
+                continue;       // idempotence
+            }
+
             list.Add(x);
         }
 
         if (union && hasUniversal)
+        {
             return Rule("Union with the universal set", "domination law", list.First(x => x is UniversalSetExpression));
+        }
 
         // explicit sets are merged into one
         var finite = list.OfType<FiniteSetExpression>().ToList();
@@ -472,12 +605,16 @@ public static class SetRewriter
             list = list.Where(x => x is not FiniteSetExpression).ToList();
             list.Insert(Math.Min(mergedPosition, list.Count), merged);
             if (!union && elements.Count == 0)
+            {
                 return Rule("The explicit sets have no common element", "intersection of explicit sets", EmptySetExpression.Instance);
+            }
         }
 
         // complement laws
         for (int i = 0; i < list.Count; i++)
+        {
             for (int j = i + 1; j < list.Count; j++)
+            {
                 if (IsComplementOf(list[i], list[j]))
                 {
                     if (union)
@@ -487,6 +624,8 @@ public static class SetRewriter
                     }
                     return Rule("A set and its complement", "complement law", EmptySetExpression.Instance);
                 }
+            }
+        }
 
         // absorption: A u (A n B) = A, A n (A u B) = A, and A u (A \ B) = A, (A \ B) n B = empty
         bool changed = true;
@@ -512,40 +651,84 @@ public static class SetRewriter
                     continue;
                 }
                 if (!union && list[i] is SetDifferenceExpression d2 && list.Where((_, k) => k != i).Any(o => SameSet(o, d2.Right)))
+                {
                     return Rule("(A \\ B) n B", "difference law", EmptySetExpression.Instance);
+                }
             }
         }
 
         if (list.Count == 0)
+        {
             return union ? EmptySetExpression.Instance : (SetExpression)original.OfType<UniversalSetExpression>().FirstOrDefault()!
                 ?? throw new InvalidOperationException("Intersection of nothing");
+        }
+
         if (list.Count == original.Count && list.Zip(original).All(p => SameSet(p.First, p.Second)))
+        {
             return node;
+        }
 
         var result = JoinChain(list, union);
         if (merged is not null && list.Count == 1)
+        {
             return Rule($"Merge the explicit sets of the {symbol}", $"{symbol} of explicit sets", result);
+        }
+
         return Rule($"Simplify the {symbol}", "set algebra laws", result);
     }
 
     private static SetExpression Difference(SetExpression l, SetExpression r, SetDifferenceExpression original)
     {
-        if (r is EmptySetExpression) return Rule("A \\ ∅", "difference law", l);
-        if (l is EmptySetExpression) return Rule("∅ \\ A", "difference law", EmptySetExpression.Instance);
-        if (SameSet(l, r)) return Rule("A \\ A", "difference law", EmptySetExpression.Instance);
-        if (r is UniversalSetExpression) return Rule("A \\ U", "difference law", EmptySetExpression.Instance);
+        if (r is EmptySetExpression)
+        {
+            return Rule("A \\ ∅", "difference law", l);
+        }
+
+        if (l is EmptySetExpression)
+        {
+            return Rule("∅ \\ A", "difference law", EmptySetExpression.Instance);
+        }
+
+        if (SameSet(l, r))
+        {
+            return Rule("A \\ A", "difference law", EmptySetExpression.Instance);
+        }
+
+        if (r is UniversalSetExpression)
+        {
+            return Rule("A \\ U", "difference law", EmptySetExpression.Instance);
+        }
+
         if (l is FiniteSetExpression a && r is FiniteSetExpression b)
+        {
             return Rule("Remove the elements of the second set", "difference of explicit sets", Make(a.Elements.Except(b.Elements)));
+        }
+
         return SameSet(l, original.Left) && SameSet(r, original.Right) ? original : new SetDifferenceExpression(l, r);
     }
 
     private static SetExpression Complement(SetExpression s, SetExpression u, SetComplementExpression original)
     {
-        if (s is EmptySetExpression) return Rule("The complement of the empty set", "complement law", u);
-        if (SameSet(s, u)) return Rule("The complement of the universe", "complement law", EmptySetExpression.Instance);
-        if (s is SetComplementExpression c && SameSet(c.UniversalSet, u)) return Rule("Double complement", "complement law", c.Set);
+        if (s is EmptySetExpression)
+        {
+            return Rule("The complement of the empty set", "complement law", u);
+        }
+
+        if (SameSet(s, u))
+        {
+            return Rule("The complement of the universe", "complement law", EmptySetExpression.Instance);
+        }
+
+        if (s is SetComplementExpression c && SameSet(c.UniversalSet, u))
+        {
+            return Rule("Double complement", "complement law", c.Set);
+        }
+
         if (s is FiniteSetExpression a && u is FiniteSetExpression b)
+        {
             return Rule("Remove the elements from the universe", "complement of explicit sets", Make(b.Elements.Except(a.Elements)));
+        }
+
         return SameSet(s, original.Set) && SameSet(u, original.UniversalSet) ? original : new SetComplementExpression(s, u);
     }
 }

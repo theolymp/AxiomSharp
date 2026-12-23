@@ -239,7 +239,9 @@ public class Program
             var input = AnsiConsole.Ask<string>("[cyan]calc>[/]");
 
             if (input.Equals("exit", StringComparison.OrdinalIgnoreCase))
+            {
                 break;
+            }
 
             if (input.Equals("help", StringComparison.OrdinalIgnoreCase))
             {
@@ -420,7 +422,9 @@ public class Program
             var input = AnsiConsole.Ask<string>("[green]axiom>[/]");
 
             if (input.Equals("exit", StringComparison.OrdinalIgnoreCase))
+            {
                 break;
+            }
 
             await context.ProcessCommand(input);
         }

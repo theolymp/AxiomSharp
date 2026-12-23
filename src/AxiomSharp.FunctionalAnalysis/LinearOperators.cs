@@ -105,7 +105,9 @@ public abstract class SelfAdjointOperator<T> : LinearOperator<T, T>
         var innerProductX = _space.InnerProduct.Compute(x, x);
 
         if (innerProductX.IsZero)
+        {
             throw new ArgumentException("Vector x cannot be zero");
+        }
 
         return innerProductTx / innerProductX;
     }
@@ -128,7 +130,9 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     public MatrixOperator(ImmutableArray<ImmutableArray<Rational>> matrix)
     {
         if (matrix.IsEmpty)
+        {
             throw new ArgumentException("Matrix cannot be empty");
+        }
 
         _matrix = matrix;
         _rows = matrix.Length;
@@ -136,7 +140,9 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
 
         // Verify rectangular matrix
         if (matrix.Any(row => row.Length != _cols))
+        {
             throw new ArgumentException("Matrix must be rectangular");
+        }
     }
 
     /// <summary>
@@ -146,7 +152,9 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     public override ImmutableArray<Rational> Apply(ImmutableArray<Rational> x)
     {
         if (x.Length != _cols)
+        {
             throw new ArgumentException($"Vector dimension {x.Length} must match matrix columns {_cols}");
+        }
 
         var result = new Rational[_rows];
         for (int i = 0; i < _rows; i++)
@@ -209,9 +217,21 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     /// <exception cref="NotSupportedException">Other $p$ (no closed formula).</exception>
     public Rational OperatorNormFor(Rational? p)
     {
-        if (p is null) return InfinityNorm;
-        if (p.Value == Rational.One) return OneNorm;
-        if (p.Value == new Rational(2)) return OperatorNorm;
+        if (p is null)
+        {
+            return InfinityNorm;
+        }
+
+        if (p.Value == Rational.One)
+        {
+            return OneNorm;
+        }
+
+        if (p.Value == new Rational(2))
+        {
+            return OperatorNorm;
+        }
+
         throw new NotSupportedException("Matrix operator norms are available for p = 1, 2 and infinity.");
     }
 
@@ -222,8 +242,13 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
         {
             var sumSquares = Rational.Zero;
             foreach (var row in _matrix)
+            {
                 foreach (var element in row)
+                {
                     sumSquares += element * element;
+                }
+            }
+
             return RationalMath.Sqrt(sumSquares);
         }
     }
@@ -236,7 +261,10 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     {
         var rows = new ImmutableArray<Rational>[_cols];
         for (int j = 0; j < _cols; j++)
+        {
             rows[j] = [.. Enumerable.Range(0, _rows).Select(i => _matrix[i][j])];
+        }
+
         return new MatrixOperator([.. rows]);
     }
 
@@ -249,7 +277,11 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     {
         get
         {
-            if (_rows != _cols) return false;
+            if (_rows != _cols)
+            {
+                return false;
+            }
+
             var adj = Adjoint();
             return (this * adj)._matrix.Zip((adj * this)._matrix).All(p => p.First.SequenceEqual(p.Second));
         }
@@ -259,7 +291,11 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     /// <exception cref="ArgumentException">The sizes do not fit.</exception>
     public static MatrixOperator operator *(MatrixOperator s, MatrixOperator t)
     {
-        if (s._cols != t._rows) throw new ArgumentException("Matrix sizes do not fit for the product.");
+        if (s._cols != t._rows)
+        {
+            throw new ArgumentException("Matrix sizes do not fit for the product.");
+        }
+
         var rows = new ImmutableArray<Rational>[s._rows];
         for (int i = 0; i < s._rows; i++)
         {
@@ -267,7 +303,11 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
             for (int j = 0; j < t._cols; j++)
             {
                 var sum = Rational.Zero;
-                for (int k = 0; k < s._cols; k++) sum += s._matrix[i][k] * t._matrix[k][j];
+                for (int k = 0; k < s._cols; k++)
+                {
+                    sum += s._matrix[i][k] * t._matrix[k][j];
+                }
+
                 row[j] = sum;
             }
             rows[i] = [.. row];
@@ -283,7 +323,9 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     public Rational Determinant()
     {
         if (_rows != _cols)
+        {
             throw new InvalidOperationException("Determinant is only defined for square matrices");
+        }
 
         var n = _rows;
         var matrix = _matrix.Select(row => row.ToArray()).ToArray();
@@ -293,9 +335,14 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
         {
             int pivot = -1;
             for (int k = i; k < n; k++)
+            {
                 if (!matrix[k][i].IsZero) { pivot = k; break; }
+            }
+
             if (pivot < 0)
+            {
                 return Rational.Zero; // singular
+            }
 
             if (pivot != i)
             {
@@ -308,7 +355,9 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
             {
                 var factor = matrix[k][i] / matrix[i][i];
                 for (int j = i; j < n; j++)
+                {
                     matrix[k][j] -= factor * matrix[i][j];
+                }
             }
         }
         return det;
@@ -318,7 +367,11 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     /// <exception cref="InvalidOperationException">The matrix is not square.</exception>
     public Polynomial<Rational> CharacteristicPolynomial()
     {
-        if (_rows != _cols) throw new InvalidOperationException("The characteristic polynomial is only defined for square matrices");
+        if (_rows != _cols)
+        {
+            throw new InvalidOperationException("The characteristic polynomial is only defined for square matrices");
+        }
+
         return FiniteSpectrum.CharacteristicPolynomial(_matrix);
     }
 
@@ -331,7 +384,11 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     /// <exception cref="InvalidOperationException">The matrix is not square.</exception>
     public ImmutableArray<SpectralValue> Spectrum(EvaluationContext? context = null)
     {
-        if (_rows != _cols) throw new InvalidOperationException("Eigenvalues are only defined for square matrices");
+        if (_rows != _cols)
+        {
+            throw new InvalidOperationException("Eigenvalues are only defined for square matrices");
+        }
+
         return FiniteSpectrum.Eigenvalues(_matrix, context);
     }
 
@@ -344,7 +401,11 @@ public class MatrixOperator : LinearOperator<ImmutableArray<Rational>, Immutable
     /// <exception cref="InvalidOperationException">The matrix is not square.</exception>
     public AxiomSharp.LinearAlgebra.EigenSystem EigenSystem(EvaluationContext? context = null)
     {
-        if (_rows != _cols) throw new InvalidOperationException("Eigenvectors are only defined for square matrices");
+        if (_rows != _cols)
+        {
+            throw new InvalidOperationException("Eigenvectors are only defined for square matrices");
+        }
+
         return AxiomSharp.LinearAlgebra.Spectral.Eigen(ToMatrix(), context);
     }
 
@@ -446,11 +507,26 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
     private Rational[,]? KernelCoefficients()
     {
         var terms = PolynomialExtractor.TryExtract(_kernel, ["x", "y"], EvaluationContext.Empty);
-        if (terms is null) return null;
+        if (terms is null)
+        {
+            return null;
+        }
+
         int d = terms.Count == 0 ? 0 : terms.Keys.Max(k => Math.Max(k[0], k[1]));
         var a = new Rational[d + 1, d + 1];
-        for (int i = 0; i <= d; i++) for (int j = 0; j <= d; j++) a[i, j] = Rational.Zero;
-        foreach (var (k, v) in terms) a[k[0], k[1]] = v;
+        for (int i = 0; i <= d; i++)
+        {
+            for (int j = 0; j <= d; j++)
+            {
+                a[i, j] = Rational.Zero;
+            }
+        }
+
+        foreach (var (k, v) in terms)
+        {
+            a[k[0], k[1]] = v;
+        }
+
         return a;
     }
 
@@ -512,16 +588,35 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
     /// enclosure, or a division by an expression that may vanish on the square).</exception>
     public SpectralEnclosure CertifiedSpectrum(int degree = 12, int boxes = 4, EvaluationContext? context = null)
     {
-        if (degree < 0) throw new ArgumentOutOfRangeException(nameof(degree));
-        if (boxes < 1) throw new ArgumentOutOfRangeException(nameof(boxes));
-        if (_upperBound <= _lowerBound) throw new ArgumentException("The interval [a, b] must have a < b.");
+        if (degree < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(degree));
+        }
+
+        if (boxes < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(boxes));
+        }
+
+        if (_upperBound <= _lowerBound)
+        {
+            throw new ArgumentException("The interval [a, b] must have a < b.");
+        }
+
         int digits = Math.Max(20, (context ?? EvaluationContext.Empty).Digits);
         var a = KernelCoefficients();
         if (a is not null)
         {
             Steps.Add("Polynomial kernel: the spectrum of the finite-rank operator is enclosed directly", rule: "degenerate kernel");
             bool sym = true;
-            for (int i = 0; i < a.GetLength(0); i++) for (int j = 0; j < i; j++) sym &= a[i, j] == a[j, i];
+            for (int i = 0; i < a.GetLength(0); i++)
+            {
+                for (int j = 0; j < i; j++)
+                {
+                    sym &= a[i, j] == a[j, i];
+                }
+            }
+
             return KernelSpectrumCertifier.Certify("exact", a, _lowerBound, _upperBound, Rational.Zero, sym, digits);
         }
         if (KernelSpectrumCertifier.DiagonalPieces(_kernel) is { } pieces)
@@ -529,7 +624,14 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
             var (below, above) = pieces;
             Steps.Add($"Kernel polynomial on both sides of the diagonal: L2 projection onto degree {degree}", rule: "L2 projection");
             bool sym = true;
-            for (int i = 0; i < below.GetLength(0); i++) for (int j = 0; j < below.GetLength(0); j++) sym &= below[i, j] == above[j, i];
+            for (int i = 0; i < below.GetLength(0); i++)
+            {
+                for (int j = 0; j < below.GetLength(0); j++)
+                {
+                    sym &= below[i, j] == above[j, i];
+                }
+            }
+
             var (c, err2) = KernelSpectrumCertifier.Project(below, above, _lowerBound, _upperBound, degree, digits);
             return KernelSpectrumCertifier.Certify("L2 projection", c, _lowerBound, _upperBound, KernelSpectrumCertifier.SqrtUpper(err2, digits), sym, digits);
         }
@@ -551,7 +653,11 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
     /// </summary>
     public NystromApproximation Nystrom(int nodes = 16, EvaluationContext? context = null)
     {
-        if (nodes < 1) throw new ArgumentOutOfRangeException(nameof(nodes));
+        if (nodes < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(nodes));
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         var digits = ctx.Digits;
         var (t, w) = AxiomSharp.NumericalAnalysis.NumericalIntegration.GaussLegendreRule(nodes, ctx);
@@ -562,21 +668,39 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
         var k = _kernel.Compile(ctx, "x", "y");
         var b = new Rational[nodes, nodes];
         for (int i = 0; i < nodes; i++)
-            for (int j = 0; j < nodes; j++) b[i, j] = RationalMath.Round(sw[i] * k.Invoke(x[i], x[j]) * sw[j], digits + 5);
+        {
+            for (int j = 0; j < nodes; j++)
+            {
+                b[i, j] = RationalMath.Round(sw[i] * k.Invoke(x[i], x[j]) * sw[j], digits + 5);
+            }
+        }
+
         var tolerance = new Rational(1, System.Numerics.BigInteger.Pow(10, Math.Max(2, digits - 5)));
         var symmetric = true;
         for (int i = 0; i < nodes && symmetric; i++)
+        {
             for (int j = i + 1; j < nodes; j++)
+            {
                 if (Rational.Abs(b[i, j] - b[j, i]) > tolerance) { symmetric = false; break; }
+            }
+        }
+
         Steps.Add($"Nyström matrix with {nodes} Gauss-Legendre nodes ({(symmetric ? "symmetric" : "non-symmetric")} kernel)", rule: "Nyström method");
         var btb = new Rational[nodes, nodes];
         for (int i = 0; i < nodes; i++)
+        {
             for (int j = 0; j < nodes; j++)
             {
                 var s = Rational.Zero;
-                for (int l = 0; l < nodes; l++) s += b[l, i] * b[l, j];
+                for (int l = 0; l < nodes; l++)
+                {
+                    s += b[l, i] * b[l, j];
+                }
+
                 btb[i, j] = RationalMath.Round(s, digits + 5);
             }
+        }
+
         var singular = JacobiEigenvalues(btb, digits).Select(v => RationalMath.Sqrt(v.IsNegative ? Rational.Zero : v, digits)).OrderByDescending(v => v).ToImmutableArray();
         var eigen = symmetric
             ? JacobiEigenvalues(b, digits).Select(v => RationalMath.Round(v, digits)).OrderByDescending(Rational.Abs).ToImmutableArray()
@@ -594,12 +718,27 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
         for (int sweep = 0; sweep < 100; sweep++)
         {
             var off = Rational.Zero;
-            for (int p = 0; p < n; p++) for (int q = p + 1; q < n; q++) off += a[p, q] * a[p, q];
-            if (off < eps * eps) break;
             for (int p = 0; p < n; p++)
+            {
                 for (int q = p + 1; q < n; q++)
                 {
-                    if (Rational.Abs(a[p, q]) < eps) continue;
+                    off += a[p, q] * a[p, q];
+                }
+            }
+
+            if (off < eps * eps)
+            {
+                break;
+            }
+
+            for (int p = 0; p < n; p++)
+            {
+                for (int q = p + 1; q < n; q++)
+                {
+                    if (Rational.Abs(a[p, q]) < eps)
+                    {
+                        continue;
+                    }
                     // rotation angle: tan of the angle t solves t^2 + 2 tau t - 1 = 0, the smaller root
                     var tau = (a[q, q] - a[p, p]) / (2 * a[p, q]);
                     var root = RationalMath.Sqrt(1 + tau * tau, work);
@@ -621,6 +760,7 @@ public class IntegralOperator : LinearOperator<Expression, Expression>
                         a[q, r] = RationalMath.Round(s * apr + c * aqr, work);
                     }
                 }
+            }
         }
         return [.. Enumerable.Range(0, n).Select(i => a[i, i])];
     }
@@ -651,7 +791,10 @@ public class DifferentialOperator : LinearOperator<Expression, Expression>
     public DifferentialOperator(int order, string variable = "x")
     {
         if (order < 0)
+        {
             throw new ArgumentException("Order must be non-negative");
+        }
+
         _order = order;
         _variable = variable;
     }
@@ -686,7 +829,11 @@ public class DifferentialOperator : LinearOperator<Expression, Expression>
     /// </summary>
     public MatrixOperator OnPolynomials(int maxDegree)
     {
-        if (maxDegree < 0) throw new ArgumentOutOfRangeException(nameof(maxDegree));
+        if (maxDegree < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxDegree));
+        }
+
         int m = maxDegree + 1;
         var rows = new Rational[m][];
         for (int i = 0; i < m; i++) { rows[i] = new Rational[m]; Array.Fill(rows[i], Rational.Zero); }
@@ -694,7 +841,11 @@ public class DifferentialOperator : LinearOperator<Expression, Expression>
         {
             // D^n x^k = k (k-1) ... (k-n+1) x^(k-n)
             Rational f = Rational.One;
-            for (int j = 0; j < _order; j++) f *= k - j;
+            for (int j = 0; j < _order; j++)
+            {
+                f *= k - j;
+            }
+
             rows[k - _order][k] = f;
         }
         return new MatrixOperator([.. rows.Select(r => r.ToImmutableArray())]);

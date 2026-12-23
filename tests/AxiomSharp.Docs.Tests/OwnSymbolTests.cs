@@ -44,12 +44,17 @@ public class OwnSymbolTests
             var parameters = method.GetParameters();
             int second = parameters.Count(p => p.ParameterType == typeof(Expression)) > 1 ? 3 : 1;
             for (int i = 0; i < 6; i++)
+            {
                 for (int j = 0; j < second; j++)
                 {
                     string a = Call(method, parameters, shared, i, j), b = Call(method, parameters, own, i, j);
                     compared++;
-                    if (a != b) different.Add($"{method.DeclaringType!.Name}.{method.Name} [{i}, {j}]: {a} <> {b}");
+                    if (a != b)
+                    {
+                        different.Add($"{method.DeclaringType!.Name}.{method.Name} [{i}, {j}]: {a} <> {b}");
+                    }
                 }
+            }
         }
         Assert.True(compared > 1000, $"only {compared} calls");
         Assert.True(different.Count == 0, string.Join("\n", different.Take(20)));
@@ -73,10 +78,26 @@ public class OwnSymbolTests
         int formulas = 0, variables = 0;
         object? Argument(ParameterInfo p)
         {
-            if (p.ParameterType == typeof(Expression)) return formulas++ == 0 ? First(v[0], v[1])[i] : Further(v[0], v[1])[j];
-            if (p.ParameterType == typeof(Expression[])) return new[] { Further(v[0], v[1])[j], First(v[0], v[1])[i] };
-            if (p.ParameterType == typeof(VariableExpression)) return v[Math.Min(variables++, 1)];
-            if (p.HasDefaultValue) return p.DefaultValue;
+            if (p.ParameterType == typeof(Expression))
+            {
+                return formulas++ == 0 ? First(v[0], v[1])[i] : Further(v[0], v[1])[j];
+            }
+
+            if (p.ParameterType == typeof(Expression[]))
+            {
+                return new[] { Further(v[0], v[1])[j], First(v[0], v[1])[i] };
+            }
+
+            if (p.ParameterType == typeof(VariableExpression))
+            {
+                return v[Math.Min(variables++, 1)];
+            }
+
+            if (p.HasDefaultValue)
+            {
+                return p.DefaultValue;
+            }
+
             return p.ParameterType == typeof(int) ? 2 : (object)Rational.One;
         }
         try { return Show(method.Invoke(null, [.. parameters.Select(Argument)]), 0); }
@@ -95,7 +116,11 @@ public class OwnSymbolTests
             case string or bool or int or double or Rational or Enum: return o.ToString()!;
             case IEnumerable s: return depth > 2 ? "" : $"[{string.Join(", ", s.Cast<object?>().Take(12).Select(x => Show(x, depth + 1)))}]";
         }
-        if (depth > 1 || o.GetType().Namespace?.StartsWith("AxiomSharp", StringComparison.Ordinal) != true) return "";
+        if (depth > 1 || o.GetType().Namespace?.StartsWith("AxiomSharp", StringComparison.Ordinal) != true)
+        {
+            return "";
+        }
+
         return $"{{{string.Join("; ", o.GetType().GetProperties().Where(p => p.GetIndexParameters().Length == 0).Select(p =>
         {
             try { return $"{p.Name} = {Show(p.GetValue(o), depth + 1)}"; }

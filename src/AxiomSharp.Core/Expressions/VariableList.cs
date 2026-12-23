@@ -28,9 +28,16 @@ public sealed class VariableList : IReadOnlyList<VariableExpression>
     private VariableList(ImmutableArray<VariableExpression> items)
     {
         for (int i = 0; i < items.Length; i++)
+        {
             for (int j = 0; j < i; j++)
+            {
                 if (items[i].Symbol == items[j].Symbol)
+                {
                     throw new ArgumentException($"The variable '{items[i].Name}' occurs twice in the list.");
+                }
+            }
+        }
+
         _items = items;
     }
 
@@ -63,7 +70,13 @@ public sealed class VariableList : IReadOnlyList<VariableExpression>
     public int IndexOf(VariableExpression variable)
     {
         for (int i = 0; i < _items.Length; i++)
-            if (_items[i].Symbol == variable.Symbol) return i;
+        {
+            if (_items[i].Symbol == variable.Symbol)
+            {
+                return i;
+            }
+        }
+
         return -1;
     }
 
@@ -101,7 +114,10 @@ public sealed class VariableList : IReadOnlyList<VariableExpression>
 
     private void Check(int n)
     {
-        if (_items.Length != n) throw new InvalidOperationException($"Cannot deconstruct {_items.Length} variables into {n}.");
+        if (_items.Length != n)
+        {
+            throw new InvalidOperationException($"Cannot deconstruct {_items.Length} variables into {n}.");
+        }
     }
 
     /// <summary>The variables of <c>var (x, y) = Expression.Variables(...)</c>.</summary>

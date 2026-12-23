@@ -136,20 +136,28 @@ public sealed class AddPattern : IPattern
     public bool TryMatch(Expression expression, MatchContext context)
     {
         if (expression is not AddExpression add)
+        {
             return false;
+        }
 
         var leftContext = context.Clone();
         if (!Left.TryMatch(add.Left, leftContext))
+        {
             return false;
+        }
 
         if (!Right.TryMatch(add.Right, leftContext))
+        {
             return false;
+        }
 
         // Copy successful bindings back to main context
         foreach (var (key, value) in leftContext.Bindings)
         {
             if (!context.TryBind(key, value))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -188,20 +196,28 @@ public sealed class SubtractPattern : IPattern
     public bool TryMatch(Expression expression, MatchContext context)
     {
         if (expression is not SubtractExpression subtract)
+        {
             return false;
+        }
 
         var leftContext = context.Clone();
         if (!Left.TryMatch(subtract.Left, leftContext))
+        {
             return false;
+        }
 
         if (!Right.TryMatch(subtract.Right, leftContext))
+        {
             return false;
+        }
 
         // Copy successful bindings back to main context
         foreach (var (key, value) in leftContext.Bindings)
         {
             if (!context.TryBind(key, value))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -240,20 +256,28 @@ public sealed class MultiplyPattern : IPattern
     public bool TryMatch(Expression expression, MatchContext context)
     {
         if (expression is not MultiplyExpression multiply)
+        {
             return false;
+        }
 
         var leftContext = context.Clone();
         if (!Left.TryMatch(multiply.Left, leftContext))
+        {
             return false;
+        }
 
         if (!Right.TryMatch(multiply.Right, leftContext))
+        {
             return false;
+        }
 
         // Copy successful bindings back to main context
         foreach (var (key, value) in leftContext.Bindings)
         {
             if (!context.TryBind(key, value))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -292,20 +316,28 @@ public sealed class DividePattern : IPattern
     public bool TryMatch(Expression expression, MatchContext context)
     {
         if (expression is not DivideExpression divide)
+        {
             return false;
+        }
 
         var leftContext = context.Clone();
         if (!Left.TryMatch(divide.Left, leftContext))
+        {
             return false;
+        }
 
         if (!Right.TryMatch(divide.Right, leftContext))
+        {
             return false;
+        }
 
         // Copy successful bindings back to main context
         foreach (var (key, value) in leftContext.Bindings)
         {
             if (!context.TryBind(key, value))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -344,20 +376,28 @@ public sealed class PowerPattern : IPattern
     public bool TryMatch(Expression expression, MatchContext context)
     {
         if (expression is not PowerExpression power)
+        {
             return false;
+        }
 
         var leftContext = context.Clone();
         if (!Base.TryMatch(power.Base, leftContext))
+        {
             return false;
+        }
 
         if (!Exponent.TryMatch(power.Exponent, leftContext))
+        {
             return false;
+        }
 
         // Copy successful bindings back to main context
         foreach (var (key, value) in leftContext.Bindings)
         {
             if (!context.TryBind(key, value))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -391,7 +431,9 @@ public sealed class NegatePattern : IPattern
     public bool TryMatch(Expression expression, MatchContext context)
     {
         if (expression is not NegateExpression negate)
+        {
             return false;
+        }
 
         return Operand.TryMatch(negate.Operand, context);
     }
@@ -430,10 +472,14 @@ public sealed class FunctionPattern : IPattern
     public bool TryMatch(Expression expression, MatchContext context)
     {
         if (expression is not FunctionExpression function)
+        {
             return false;
+        }
 
         if (!function.FunctionName.Equals(FunctionName, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         return Argument.TryMatch(function.Argument, context);
     }

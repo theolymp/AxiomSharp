@@ -77,10 +77,17 @@ public readonly struct Length<TNumber> :
     [PerformanceCritical(ExpectedCallsPerSecond = 1000000, RequiresZeroAllocation = true)]
     public Length<TNumber> ToUnit([ExpectedUnit(typeof(LengthUnit))] LengthUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Length<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Length<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Length<TNumber>(As(unit), unit);
     }
 

@@ -87,10 +87,17 @@ public readonly struct Energy<TNumber> :
     /// <summary>Returns this energy re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Energy<TNumber> ToUnit(EnergyUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Energy<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Energy<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Energy<TNumber>(As(unit), unit);
     }
 

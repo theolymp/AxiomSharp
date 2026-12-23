@@ -36,7 +36,11 @@ public record DefiniteIntegral : Expression
     /// <see cref="NumericalIntegration"/> or <see cref="ImproperIntegrals"/> for integrands with singularities.</remarks>
     public Expression Compute()
     {
-        if (LowerBound is ConstantExpression lo && UpperBound is ConstantExpression hi) RequireContinuous(Integrand, Variable, lo.Value, hi.Value);
+        if (LowerBound is ConstantExpression lo && UpperBound is ConstantExpression hi)
+        {
+            RequireContinuous(Integrand, Variable, lo.Value, hi.Value);
+        }
+
         var antiderivative = ComputeAntiderivative(Integrand, Variable);
 
         // F(b) - F(a)
@@ -44,16 +48,23 @@ public record DefiniteIntegral : Expression
         var atLower = antiderivative.SubstituteVariable(Variable, LowerBound);
         var result = atUpper - atLower;
         if (Steps.IsRecording && antiderivative is not IndefiniteIntegral)
+        {
             Steps.AddFormula("Fundamental theorem: F(b) - F(a)",
                 $"\\int_{{{LowerBound.ToLatex()}}}^{{{UpperBound.ToLatex()}}} {Integrand.ToLatex()}\\,d{Variable.Name} = \\left[{antiderivative.ToLatex()}\\right]_{{{LowerBound.ToLatex()}}}^{{{UpperBound.ToLatex()}}} = {result.Tidy().ToLatex()}",
                 "fundamental theorem of calculus");
+        }
+
         return result;
     }
 
     // the fundamental theorem needs f continuous on [a, b]: a point of [a, b] where f is not defined makes the integral improper
     internal static void RequireContinuous(Expression f, VariableExpression x, Rational a, Rational b)
     {
-        if (f.GetVariables().Remove(x.Name).Count > 0) return;
+        if (f.GetVariables().Remove(x.Name).Count > 0)
+        {
+            return;
+        }
+
         if (CertifiedRoots.IsContinuousOn(f, x, a, b, out var gap) == false)
         {
             Steps.Add($"{f} is not defined at {x.Name} = {gap} inside [{a}, {b}]: the fundamental theorem does not apply", rule: "continuity");
@@ -99,7 +110,9 @@ public record DefiniteIntegral : Expression
         if (ReferenceEquals(simplifiedIntegrand, Integrand) &&
             ReferenceEquals(simplifiedLower, LowerBound) &&
             ReferenceEquals(simplifiedUpper, UpperBound))
+        {
             return this;
+        }
 
         return new DefiniteIntegral(simplifiedIntegrand, Variable, simplifiedLower, simplifiedUpper);
     }
@@ -117,7 +130,9 @@ public record DefiniteIntegral : Expression
         if (ReferenceEquals(simplifiedIntegrand, Integrand) &&
             ReferenceEquals(simplifiedLower, LowerBound) &&
             ReferenceEquals(simplifiedUpper, UpperBound))
+        {
             return this;
+        }
 
         return new DefiniteIntegral(simplifiedIntegrand, Variable, simplifiedLower, simplifiedUpper);
     }
@@ -164,7 +179,9 @@ public record IndefiniteIntegral : Expression
         var simplifiedIntegrand = Integrand.Simplify();
 
         if (ReferenceEquals(simplifiedIntegrand, Integrand))
+        {
             return this;
+        }
 
         return new IndefiniteIntegral(simplifiedIntegrand, Variable);
     }
@@ -230,7 +247,10 @@ public static class Integration
         else
         {
             var replaced = ReplaceSubtree(quotient, substitution.Tidy(), newVariable).Tidy();
-            if (!replaced.DependsOn(x)) inU = replaced;
+            if (!replaced.DependsOn(x))
+            {
+                inU = replaced;
+            }
         }
         var result = inU ?? quotient;
         Steps.AddFormula("Substitution", $"u = {substitution.ToLatex()},\\; du = {duDx.ToLatex()}\\,d{x},\\; \\int {integrand.ToLatex()}\\,d{x} = \\int {result.ToLatex()}\\,d{newVariable.Name}", "substitution");
@@ -239,9 +259,17 @@ public static class Integration
 
     private static Expression ReplaceSubtree(Expression e, Expression pattern, Expression replacement)
     {
-        if (e.Equals(pattern)) return replacement;
+        if (e.Equals(pattern))
+        {
+            return replacement;
+        }
+
         var children = e.GetChildren();
-        if (children.Count == 0) return e;
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
         return e.WithChildren(children.Select(c => ReplaceSubtree(c, pattern, replacement)).ToList());
     }
 
@@ -271,7 +299,9 @@ public static class Integration
         Expression t1)
     {
         if (vectorField.Length != curve.Length)
+        {
             throw new ArgumentException("Vector field and curve must have same dimension");
+        }
 
         Expression integrand = Expression.Constant(Rational.Zero);
 
@@ -351,7 +381,9 @@ public static class Integration
         int n)
     {
         if (n % 2 != 0)
+        {
             throw new ArgumentException("n must be even for Simpson's rule");
+        }
 
         var h = (b - a) / new Rational(n);
         var sum = function(a) + function(b);
@@ -399,12 +431,20 @@ public static class Integration
         int order)
     {
         ArgumentNullException.ThrowIfNull(function);
-        if (order < 1) throw new ArgumentOutOfRangeException(nameof(order), "At least one node is needed.");
+        if (order < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(order), "At least one node is needed.");
+        }
+
         var (nodes, weights) = NumericalIntegration.GetGaussLegendreNodesAndWeights(order);
         var mid = (a + b) / 2;
         var half = (b - a) / 2;
         var sum = Rational.Zero;
-        for (int i = 0; i < order; i++) sum += weights[i] * function(mid + half * nodes[i]);
+        for (int i = 0; i < order; i++)
+        {
+            sum += weights[i] * function(mid + half * nodes[i]);
+        }
+
         return half * sum;
     }
 }
@@ -438,7 +478,9 @@ public record ImproperIntegralExpression(
         if (ReferenceEquals(simplifiedIntegrand, Integrand) &&
             ReferenceEquals(simplifiedLower, LowerBound) &&
             ReferenceEquals(simplifiedUpper, UpperBound))
+        {
             return this;
+        }
 
         return new ImproperIntegralExpression(simplifiedIntegrand, IntegrationVariable, simplifiedLower, simplifiedUpper);
     }

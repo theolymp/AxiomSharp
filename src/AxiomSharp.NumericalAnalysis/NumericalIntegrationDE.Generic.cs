@@ -55,12 +55,20 @@ public static partial class NumericalIntegration
             for (T t = h; t <= tMax; t += step)
             {
                 var (plus, minus, w, stop) = node(t);
-                if (stop) break;
+                if (stop)
+                {
+                    break;
+                }
+
                 sum += w * (Eval(plus) + Eval(minus));
             }
             estimate = h * sum;
             error = T.Abs(estimate - previous);
-            if (level > 2 && error < tol) return new(estimate, error, evaluations, method);
+            if (level > 2 && error < tol)
+            {
+                return new(estimate, error, evaluations, method);
+            }
+
             previous = estimate;
             h /= T.CreateChecked(2);
         }

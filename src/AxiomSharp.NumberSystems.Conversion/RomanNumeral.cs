@@ -33,7 +33,10 @@ public readonly record struct RomanNumeral
     public RomanNumeral(int value)
     {
         if (value is < 0 or > MaxValue)
+        {
             throw new ArgumentOutOfRangeException(nameof(value), "Roman numerals represent the integers 0 to 3 999 999.");
+        }
+
         Value = value;
     }
 
@@ -43,12 +46,20 @@ public readonly record struct RomanNumeral
     /// </summary>
     public override string ToString()
     {
-        if (Value == 0) return "N";
+        if (Value == 0)
+        {
+            return "N";
+        }
+
         var sb = new StringBuilder();
         int thousands = Value / 1000, rest = Value;
         if (Value > MaxClassicValue)
         {
-            foreach (char c in Classic(thousands)) sb.Append(c).Append(Bar);
+            foreach (char c in Classic(thousands))
+            {
+                sb.Append(c).Append(Bar);
+            }
+
             rest = Value % 1000;
         }
         sb.Append(Classic(rest));
@@ -59,14 +70,21 @@ public readonly record struct RomanNumeral
     {
         var sb = new StringBuilder();
         foreach (var (v, symbol) in Table)
+        {
             while (value >= v) { sb.Append(symbol); value -= v; }
+        }
+
         return sb.ToString();
     }
 
     /// <summary>Parses a Roman numeral (case-insensitive); rejects non-canonical spellings such as <c>IIII</c> or <c>VX</c>.</summary>
     public static RomanNumeral Parse(string text)
     {
-        if (!TryParse(text, out var result)) throw new FormatException($"'{text}' is not a canonical Roman numeral (N, I .. MMMCMXCIX, barred thousands).");
+        if (!TryParse(text, out var result))
+        {
+            throw new FormatException($"'{text}' is not a canonical Roman numeral (N, I .. MMMCMXCIX, barred thousands).");
+        }
+
         return result;
     }
 
@@ -74,7 +92,11 @@ public readonly record struct RomanNumeral
     public static bool TryParse(string? text, out RomanNumeral result)
     {
         result = default;
-        if (string.IsNullOrWhiteSpace(text)) return false;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
         var s = text.Trim().ToUpperInvariant();
         if (s == "N") { result = new RomanNumeral(0); return true; }
 
@@ -83,21 +105,40 @@ public readonly record struct RomanNumeral
         int i = 0;
         while (i + 1 < s.Length && s[i + 1] == Bar) { barred.Append(s[i]); i += 2; }
         var plain = s[i..];
-        if (plain.Contains(Bar)) return false;
+        if (plain.Contains(Bar))
+        {
+            return false;
+        }
 
         int total = 0;
         if (barred.Length > 0)
         {
-            if (!TryParseClassic(barred.ToString(), out int thousands)) return false;
+            if (!TryParseClassic(barred.ToString(), out int thousands))
+            {
+                return false;
+            }
+
             total = thousands * 1000;
             if (plain.Length > 0)
             {
-                if (!TryParseClassic(plain, out int r) || r > 999) return false;
+                if (!TryParseClassic(plain, out int r) || r > 999)
+                {
+                    return false;
+                }
+
                 total += r;
             }
         }
-        else if (!TryParseClassic(plain, out total)) return false;
-        if (total is < 1 or > MaxValue) return false;
+        else if (!TryParseClassic(plain, out total))
+        {
+            return false;
+        }
+
+        if (total is < 1 or > MaxValue)
+        {
+            return false;
+        }
+
         result = new RomanNumeral(total);
         return result.ToString() == s;      // canonical check (e.g. barred thousands below 4000 are not canonical)
     }

@@ -22,7 +22,11 @@ public class GeneralMatchingTests
                     || (maximumCardinality
                         ? size > b.Size || (size == b.Size && (minimise ? weight < b.Weight : weight > b.Weight))
                         : weight > b.Weight);
-                if (better) best = (size, weight);
+                if (better)
+                {
+                    best = (size, weight);
+                }
+
                 return;
             }
             Visit(k + 1, size, weight);
@@ -41,8 +45,16 @@ public class GeneralMatchingTests
     private static Graph<int> Build(int n, List<(int I, int J, Rational W)> edges)
     {
         var g = new Graph<int>();
-        for (int v = 0; v < n; v++) g.AddVertex(v);
-        foreach (var (i, j, w) in edges) g.AddEdge(i, j, w);
+        for (int v = 0; v < n; v++)
+        {
+            g.AddVertex(v);
+        }
+
+        foreach (var (i, j, w) in edges)
+        {
+            g.AddEdge(i, j, w);
+        }
+
         return g;
     }
 
@@ -105,12 +117,17 @@ public class GeneralMatchingTests
             int n = 2 + random.Next(8);                       // 2 .. 9 vertices
             var edges = new List<(int I, int J, Rational W)>();
             for (int i = 0; i < n; i++)
+            {
                 for (int j = i + 1; j < n; j++)
+                {
                     if (random.NextDouble() < 0.5)
                     {
                         long w = random.Next(-3, 20);
                         edges.Add((i, j, R(w == 0 ? 1 : w, 1 + random.Next(3))));      // rational, also negative
                     }
+                }
+            }
+
             var g = Build(n, edges);
 
             var m = GraphAlgorithms.MaximumWeightMatching(g);
@@ -131,7 +148,10 @@ public class GeneralMatchingTests
                 AssertIsMatching(perfect!, edges);
                 Assert.Equal(bestMin.Weight, perfect!.TotalWeight);
             }
-            else Assert.Null(perfect);
+            else
+            {
+                Assert.Null(perfect);
+            }
         }
     }
 
@@ -144,9 +164,21 @@ public class GeneralMatchingTests
             var g = new Graph<int>();
             var left = Enumerable.Range(0, 4).ToList();
             for (int i = 0; i < 4; i++)
+            {
                 for (int j = 4; j < 9; j++)
-                    if (random.NextDouble() < 0.6) g.AddEdge(i, j, R(1 + random.Next(30)));
-            foreach (var v in Enumerable.Range(0, 9)) g.AddVertex(v);
+                {
+                    if (random.NextDouble() < 0.6)
+                    {
+                        g.AddEdge(i, j, R(1 + random.Next(30)));
+                    }
+                }
+            }
+
+            foreach (var v in Enumerable.Range(0, 9))
+            {
+                g.AddVertex(v);
+            }
+
             Assert.Equal(GraphAlgorithms.MaximumWeightBipartiteMatching(g, left).TotalWeight, GraphAlgorithms.MaximumWeightMatching(g).TotalWeight);
         }
     }

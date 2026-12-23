@@ -29,10 +29,20 @@ public static partial class Transforms
         public Expression RootSum(Func<Expression, int, Expression> image)
             => new RootSumExpression(Factor.Coefficients, root =>
             {
-                if (Multiplicity == 1) return (Numerator.ToExpression(root) * image(root, 1) / Factor.Derivative().ToExpression(root)).Tidy();
+                if (Multiplicity == 1)
+                {
+                    return (Numerator.ToExpression(root) * image(root, 1) / Factor.Derivative().ToExpression(root)).Tidy();
+                }
+
                 Expression sum = C(0);
                 for (int l = 1; l <= Multiplicity; l++)
-                    if (!PrincipalPart[l - 1].IsZero) sum += PrincipalPart[l - 1].ToExpression(root) * image(root, l);
+                {
+                    if (!PrincipalPart[l - 1].IsZero)
+                    {
+                        sum += PrincipalPart[l - 1].ToExpression(root) * image(root, l);
+                    }
+                }
+
                 return sum.Tidy();
             });
 
@@ -56,21 +66,37 @@ public static partial class Transforms
         Polynomial<Rational> p, Polynomial<Rational> q, bool higher = false)
     {
         var cubics = new List<CubicPart>();
-        if (q.Degree < 3) return (p, q, cubics);
+        if (q.Degree < 3)
+        {
+            return (p, q, cubics);
+        }
+
         var factorization = PolynomialRoots.Factor(q.Coefficients);
         foreach (var f in factorization.Factors)
         {
-            if (!f.IsIrreducible || f.Degree < 3 || (f.Degree > 3 && (!higher || PolynomialRoots.TryExactRoots(f.Factor.Coefficients, out _)))) continue;
+            if (!f.IsIrreducible || f.Degree < 3 || (f.Degree > 3 && (!higher || PolynomialRoots.TryExactRoots(f.Factor.Coefficients, out _))))
+            {
+                continue;
+            }
+
             int mult = f.Multiplicity;
             var c = Polynomial.Of(f.Factor.Coefficients).MakeMonic();
             var cm = c.Pow(mult);
             var h = q.DivRem(cm);
-            if (!h.Remainder.IsZero) return null;
+            if (!h.Remainder.IsZero)
+            {
+                return null;
+            }
+
             var rest = h.Quotient;
             // P/(c^m·H) = N/c^m + P₀/H with N = P·H⁻¹ mod c^m and P₀ = (P - N·H)/c^m
             var n = (p * InverseModulo(rest, cm)).DivRem(cm).Remainder;
             var (p0, zero) = (p - n * rest).DivRem(cm);
-            if (!zero.IsZero) return null;
+            if (!zero.IsZero)
+            {
+                return null;
+            }
+
             var principal = CubicPrincipalPart(n, c, mult);
             cubics.Add(new CubicPart(c, n, mult, principal));
             if (Steps.IsRecording)
@@ -105,7 +131,13 @@ public static partial class Transforms
             {
                 var acc = Polynomial.Of();
                 for (int i = k; i <= poly.Degree; i++)
-                    if (!poly[i].IsZero) acc = acc + Polynomial.Monomial(poly[i] * Binomial(i, k), i - k);
+                {
+                    if (!poly[i].IsZero)
+                    {
+                        acc = acc + Polynomial.Monomial(poly[i] * Binomial(i, k), i - k);
+                    }
+                }
+
                 r[k] = Red(acc);
             }
             return r;
@@ -116,21 +148,33 @@ public static partial class Transforms
             for (int k = 0; k < m; k++)
             {
                 var acc = Polynomial.Of();
-                for (int j = 0; j <= k; j++) acc = acc + a[j] * b[k - j];
+                for (int j = 0; j <= k; j++)
+                {
+                    acc = acc + a[j] * b[k - j];
+                }
+
                 r[k] = Red(acc);
             }
             return r;
         }
         var qrho = Shift(c, m + 1).Skip(1).ToArray();          // Q_ρ(ρ + u) = q(ρ + u)/u
         var den = Enumerable.Range(0, m).Select(k => k == 0 ? Polynomial.Of(1) : Polynomial.Of()).ToArray();
-        for (int i = 0; i < m; i++) den = MulSeries(den, qrho);
+        for (int i = 0; i < m; i++)
+        {
+            den = MulSeries(den, qrho);
+        }
+
         var num = Shift(n, m);
         var inv0 = InverseModulo(den[0], c);
         var g = new Polynomial<Rational>[m];
         for (int k = 0; k < m; k++)
         {
             var acc = num[k];
-            for (int j = 1; j <= k; j++) acc = acc - den[j] * g[k - j];
+            for (int j = 1; j <= k; j++)
+            {
+                acc = acc - den[j] * g[k - j];
+            }
+
             g[k] = Red(Red(acc) * inv0);
         }
         return [.. Enumerable.Range(1, m).Select(l => g[m - l])];
@@ -139,7 +183,11 @@ public static partial class Transforms
     private static Rational Binomial(int n, int k)
     {
         Rational r = Rational.One;
-        for (int i = 1; i <= k; i++) r = r * (n - k + i) / i;
+        for (int i = 1; i <= k; i++)
+        {
+            r = r * (n - k + i) / i;
+        }
+
         return r;
     }
 
@@ -154,7 +202,11 @@ public static partial class Transforms
             (r0, r1) = (r1, rem);
             (s0, s1) = (s1, s0 - quo * s1);
         }
-        if (r1.IsZero) throw new ArgumentException("The polynomials are not coprime.");
+        if (r1.IsZero)
+        {
+            throw new ArgumentException("The polynomials are not coprime.");
+        }
+
         return ((1 / r1[0]) * s1).DivRem(m).Remainder;
     }
 
@@ -195,7 +247,11 @@ public static partial class Transforms
     private static Expression SurdExpression(Rational r)
     {
         var (k, d) = PolynomialRoots.SqrtParts(r);
-        if (d.IsOne) return C(k);
+        if (d.IsOne)
+        {
+            return C(k);
+        }
+
         return k.IsOne ? Expression.Sqrt(C(d)) : C(k) * Expression.Sqrt(C(d));
     }
 
@@ -205,7 +261,11 @@ public static partial class Transforms
         Expression? acc = null;
         for (int k = 0; k <= r.Degree; k++)
         {
-            if (r[k].IsZero) continue;
+            if (r[k].IsZero)
+            {
+                continue;
+            }
+
             var term = k == 0 ? C(r[k]) : C(r[k]) * (k == 1 ? rho : Expression.Pow(rho, C(k)));
             acc = acc is null ? term : acc + term;
         }
@@ -235,7 +295,11 @@ public static partial class Transforms
         foreach (var rho in roots.Real)
         {
             var coefficient = AtRoot(part.Residue, rho);
-            if (coefficient.IsZero) continue;
+            if (coefficient.IsZero)
+            {
+                continue;
+            }
+
             var term = coefficient * realTerm(rho);
             acc = acc is null ? term : acc + term;
         }

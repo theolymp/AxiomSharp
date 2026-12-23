@@ -28,8 +28,16 @@ public sealed record GridSolution(ImmutableArray<double> X, ImmutableArray<doubl
 
     internal static (int Index, double Fraction) Cell(ImmutableArray<double> nodes, double v, string name)
     {
-        if (!(v >= nodes[0] - 1e-12 && v <= nodes[^1] + 1e-12)) throw new ArgumentOutOfRangeException(name, v, "The point lies outside the grid.");
-        if (nodes.Length == 1) return (0, 0);
+        if (!(v >= nodes[0] - 1e-12 && v <= nodes[^1] + 1e-12))
+        {
+            throw new ArgumentOutOfRangeException(name, v, "The point lies outside the grid.");
+        }
+
+        if (nodes.Length == 1)
+        {
+            return (0, 0);
+        }
+
         int i = Math.Clamp((int)((v - nodes[0]) / (nodes[1] - nodes[0])), 0, nodes.Length - 2);
         return (i, (v - nodes[i]) / (nodes[i + 1] - nodes[i]));
     }
@@ -83,8 +91,15 @@ public static partial class ParabolicEquations
         ArgumentNullException.ThrowIfNull(right);
         ArgumentOutOfRangeException.ThrowIfLessThan(cells, 2);
         ArgumentOutOfRangeException.ThrowIfLessThan(steps, 1);
-        if (to <= from) throw new ArgumentException("The interval must not be empty.", nameof(to));
-        if (until <= Rational.Zero) throw new ArgumentException("The last time must be positive.", nameof(until));
+        if (to <= from)
+        {
+            throw new ArgumentException("The interval must not be empty.", nameof(to));
+        }
+
+        if (until <= Rational.Zero)
+        {
+            throw new ArgumentException("The last time must be positive.", nameof(until));
+        }
 
         var (grid, nl) = FiniteDifferenceGrid.Create(x, t, from, to, cells, left, right, a, b, c, f, unknown);
         var u = grid.Values(initial);
@@ -99,7 +114,11 @@ public static partial class ParabolicEquations
             var op1 = grid.Operator(s + tau, u);
             var lu = op0.Apply(u);
             var rhs = new double[u.Length];
-            for (int i = 0; i < u.Length; i++) rhs[i] = u[i] + (1 - theta) * td * (lu[i] + op0.Source[i]) + theta * td * op1.Source[i];
+            for (int i = 0; i < u.Length; i++)
+            {
+                rhs[i] = u[i] + (1 - theta) * td * (lu[i] + op0.Source[i]) + theta * td * op1.Source[i];
+            }
+
             if (nl is null && !grid.StateDependent)
             {
                 grid.SolveInto(u, op1, -theta * td, 1, rhs, s + tau);
@@ -108,7 +127,10 @@ public static partial class ParabolicEquations
             if (nl is not null)
             {
                 var f0 = nl.Value(s, u);
-                for (int i = 0; i < u.Length; i++) rhs[i] += (1 - theta) * td * f0[i];
+                for (int i = 0; i < u.Length; i++)
+                {
+                    rhs[i] += (1 - theta) * td * f0[i];
+                }
             }
             grid.SolveNewton(u, v => grid.StateDependent ? grid.Operator(s + tau, v) : op1, -theta * td, rhs, s + tau, nl);
         }
@@ -120,9 +142,17 @@ public static partial class ParabolicEquations
         {
             var s = dt * k;
             if (k == 0)
-                for (int j = 0; j < 4; j++) Step(dt / 4 * j, dt / 4, 1);
+            {
+                for (int j = 0; j < 4; j++)
+                {
+                    Step(dt / 4 * j, dt / 4, 1);
+                }
+            }
             else
+            {
                 Step(s, dt, 0.5);
+            }
+
             rows.Add([.. u]);
             times.Add((s + dt).ToDouble());
         }
@@ -173,11 +203,22 @@ public static partial class WaveEquations
         ArgumentNullException.ThrowIfNull(right);
         ArgumentOutOfRangeException.ThrowIfLessThan(cells, 2);
         ArgumentOutOfRangeException.ThrowIfLessThan(steps, 1);
-        if (to <= from) throw new ArgumentException("The interval must not be empty.", nameof(to));
-        if (until <= Rational.Zero) throw new ArgumentException("The last time must be positive.", nameof(until));
+        if (to <= from)
+        {
+            throw new ArgumentException("The interval must not be empty.", nameof(to));
+        }
+
+        if (until <= Rational.Zero)
+        {
+            throw new ArgumentException("The last time must be positive.", nameof(until));
+        }
 
         var (grid, nl) = FiniteDifferenceGrid.Create(x, t, from, to, cells, left, right, a, b, c, f, unknown);
-        if (grid.StateDependent) throw new ArgumentException("The coefficient a may depend on u only in the heat equation.", nameof(a));
+        if (grid.StateDependent)
+        {
+            throw new ArgumentException("The coefficient a may depend on u only in the heat equation.", nameof(a));
+        }
+
         var dt = until / steps;
         double td = dt.ToDouble(), t2 = td * td;
         var previous = grid.Values(initial);
@@ -186,7 +227,11 @@ public static partial class WaveEquations
         var l0 = op0.Apply(previous);
         var n0 = nl?.Value(Rational.Zero, previous) ?? new double[previous.Length];
         var current = new double[previous.Length];
-        for (int i = 0; i < current.Length; i++) current[i] = previous[i] + td * v[i] + t2 / 2 * (l0[i] + op0.Source[i] + n0[i]);
+        for (int i = 0; i < current.Length; i++)
+        {
+            current[i] = previous[i] + td * v[i] + t2 / 2 * (l0[i] + op0.Source[i] + n0[i]);
+        }
+
         grid.ImposeDirichlet(current, dt);
         var rows = ImmutableArray.CreateBuilder<ImmutableArray<double>>(steps + 1);
         rows.Add([.. previous]);
@@ -202,10 +247,20 @@ public static partial class WaveEquations
             var (np, nc) = nl is null ? (new double[current.Length], new double[current.Length]) : (nl.Value(dt * (k - 1), previous), nl.Value(dt * k, current));
             var rhs = new double[current.Length];
             for (int i = 0; i < rhs.Length; i++)
+            {
                 rhs[i] = 2 * current[i] - previous[i] + t2 * (0.5 * (lc[i] + opCur.Source[i] + nc[i]) + 0.25 * (lp[i] + opPrev.Source[i] + np[i]) + 0.25 * opNext.Source[i]);
+            }
+
             var next = (double[])current.Clone();
-            if (nl is null) grid.SolveInto(next, opNext, -t2 / 4, 1, rhs, dt * (k + 1));
-            else grid.SolveNewton(next, _ => opNext, -t2 / 4, rhs, dt * (k + 1), nl);
+            if (nl is null)
+            {
+                grid.SolveInto(next, opNext, -t2 / 4, 1, rhs, dt * (k + 1));
+            }
+            else
+            {
+                grid.SolveNewton(next, _ => opNext, -t2 / 4, rhs, dt * (k + 1), nl);
+            }
+
             (previous, current, opPrev, opCur) = (current, next, opCur, opNext);
             rows.Add([.. current]);
             times.Add((dt * (k + 1)).ToDouble());
@@ -283,19 +338,38 @@ internal sealed class FiniteDifferenceGrid
     {
         for (int iteration = 0; ; iteration++)
         {
-            if (iteration == 60) throw new ArithmeticException($"The iteration does not converge in the step to t = {s.ToDouble()}; take more steps.");
+            if (iteration == 60)
+            {
+                throw new ArithmeticException($"The iteration does not converge in the step to t = {s.ToDouble()}; take more steps.");
+            }
+
             var op = operatorAt(v);
             var (fv, fu) = source is null ? (new double[v.Length], new double[v.Length]) : (source.Value(s, v), source.Slope(s, v));
             var di = (double[])op.Di.Clone();
             var r = new double[v.Length];
-            for (int i = 0; i < v.Length; i++) (di[i], r[i]) = (di[i] + fu[i], rhs[i] - scale * (fv[i] - fu[i] * v[i]));
+            for (int i = 0; i < v.Length; i++)
+            {
+                (di[i], r[i]) = (di[i] + fu[i], rhs[i] - scale * (fv[i] - fu[i] * v[i]));
+            }
+
             var next = new double[v.Length];
             SolveInto(next, op with { Di = di }, scale, 1, r, s);
             double change = 0, size = 0;
-            for (int i = 0; i < v.Length; i++) (change, size) = (Math.Max(change, Math.Abs(next[i] - v[i])), Math.Max(size, Math.Abs(next[i])));
-            if (!double.IsFinite(change)) throw new ArithmeticException($"The iteration diverges in the step to t = {s.ToDouble()}; take more steps.");
+            for (int i = 0; i < v.Length; i++)
+            {
+                (change, size) = (Math.Max(change, Math.Abs(next[i] - v[i])), Math.Max(size, Math.Abs(next[i])));
+            }
+
+            if (!double.IsFinite(change))
+            {
+                throw new ArithmeticException($"The iteration diverges in the step to t = {s.ToDouble()}; take more steps.");
+            }
+
             Array.Copy(next, v, v.Length);
-            if (change <= 1e-12 * (1 + size)) return;
+            if (change <= 1e-12 * (1 + size))
+            {
+                return;
+            }
         }
     }
 
@@ -311,7 +385,11 @@ internal sealed class FiniteDifferenceGrid
         {
             int n = u.Length - 1;
             var r = new double[n + 1];
-            for (int i = 0; i <= n; i++) r[i] = Di[i] * u[i] + (i > 0 ? Lo[i] * u[i - 1] : 0) + (i < n ? Up[i] * u[i + 1] : 0);
+            for (int i = 0; i <= n; i++)
+            {
+                r[i] = Di[i] * u[i] + (i > 0 ? Lo[i] * u[i - 1] : 0) + (i < n ? Up[i] * u[i + 1] : 0);
+            }
+
             return r;
         }
     }
@@ -330,7 +408,13 @@ internal sealed class FiniteDifferenceGrid
             // (a u_x)_x ≈ (a_{i+1/2}(u_{i+1} - u_i) - a_{i-1/2}(u_i - u_{i-1}))/h², a at the mean of the two neighbours; the mirror nodes repeat the end flux
             var am = _aU(s, state ?? throw new InvalidOperationException("The operator needs the state."));
             for (int m = 0; m < n; m++)
-                if (!(am[m] > 0)) throw new ArgumentException($"The diffusion coefficient must be positive; it is {am[m]} at x = {_midpoints![m].ToDouble()}.", "a");
+            {
+                if (!(am[m] > 0))
+                {
+                    throw new ArgumentException($"The diffusion coefficient must be positive; it is {am[m]} at x = {_midpoints![m].ToDouble()}.", "a");
+                }
+            }
+
             for (int i = 0; i <= n; i++)
             {
                 double left = am[Math.Max(i - 1, 0)] / h2, right = am[Math.Min(i, n - 1)] / h2;
@@ -342,7 +426,11 @@ internal sealed class FiniteDifferenceGrid
             var av = _a(s);
             for (int i = 0; i <= n; i++)
             {
-                if (!(av[i] > 0)) throw new ArgumentException($"The coefficient of u_xx must be positive; it is {av[i]} at x = {_nodes[i].ToDouble()}.", "a");
+                if (!(av[i] > 0))
+                {
+                    throw new ArgumentException($"The coefficient of u_xx must be positive; it is {av[i]} at x = {_nodes[i].ToDouble()}.", "a");
+                }
+
                 lo[i] = av[i] / h2 - bv[i] / (2 * _h);
                 di[i] = -2 * av[i] / h2 + cv[i];
                 up[i] = av[i] / h2 + bv[i] / (2 * _h);
@@ -360,9 +448,21 @@ internal sealed class FiniteDifferenceGrid
     {
         int n = u.Length - 1;
         var (sub, diag, sup) = (new double[n + 1], new double[n + 1], new double[n + 1]);
-        for (int i = 0; i <= n; i++) (sub[i], diag[i], sup[i]) = (scale * op.Lo[i], identity + scale * op.Di[i], scale * op.Up[i]);
-        if (_left.Kind == BoundaryCondition.Dirichlet) (sub[0], diag[0], sup[0], rhs[0]) = (0, 1, 0, _gl(s));
-        if (_right.Kind == BoundaryCondition.Dirichlet) (sub[n], diag[n], sup[n], rhs[n]) = (0, 1, 0, _gr(s));
+        for (int i = 0; i <= n; i++)
+        {
+            (sub[i], diag[i], sup[i]) = (scale * op.Lo[i], identity + scale * op.Di[i], scale * op.Up[i]);
+        }
+
+        if (_left.Kind == BoundaryCondition.Dirichlet)
+        {
+            (sub[0], diag[0], sup[0], rhs[0]) = (0, 1, 0, _gl(s));
+        }
+
+        if (_right.Kind == BoundaryCondition.Dirichlet)
+        {
+            (sub[n], diag[n], sup[n], rhs[n]) = (0, 1, 0, _gr(s));
+        }
+
         for (int i = 1; i <= n; i++)
         {
             double m = sub[i] / diag[i - 1];
@@ -370,13 +470,23 @@ internal sealed class FiniteDifferenceGrid
             rhs[i] -= m * rhs[i - 1];
         }
         u[n] = rhs[n] / diag[n];
-        for (int i = n - 1; i >= 0; i--) u[i] = (rhs[i] - sup[i] * u[i + 1]) / diag[i];
+        for (int i = n - 1; i >= 0; i--)
+        {
+            u[i] = (rhs[i] - sup[i] * u[i + 1]) / diag[i];
+        }
     }
 
     public void ImposeDirichlet(double[] u, Rational s)
     {
-        if (_left.Kind == BoundaryCondition.Dirichlet) u[0] = _gl(s);
-        if (_right.Kind == BoundaryCondition.Dirichlet) u[^1] = _gr(s);
+        if (_left.Kind == BoundaryCondition.Dirichlet)
+        {
+            u[0] = _gl(s);
+        }
+
+        if (_right.Kind == BoundaryCondition.Dirichlet)
+        {
+            u[^1] = _gr(s);
+        }
     }
 
     public GridSolution Result(ImmutableArray<double> times, ImmutableArray<ImmutableArray<double>> rows) =>

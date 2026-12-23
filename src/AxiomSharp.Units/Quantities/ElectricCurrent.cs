@@ -78,10 +78,17 @@ public readonly struct ElectricCurrent<TNumber> :
     /// <summary>Returns this electric current re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public ElectricCurrent<TNumber> ToUnit(ElectricCurrentUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new ElectricCurrent<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new ElectricCurrent<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new ElectricCurrent<TNumber>(As(unit), unit);
     }
 

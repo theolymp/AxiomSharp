@@ -40,7 +40,11 @@ public sealed record ScalarExpression<R>(R Value, ICoefficientRing<R> Domain) : 
 
     Expression? IScalarLeaf.TryFold(char op, Expression left, Expression right)
     {
-        if (!TryValue(left, out var a) || !TryValue(right, out var b)) return null;
+        if (!TryValue(left, out var a) || !TryValue(right, out var b))
+        {
+            return null;
+        }
+
         var v = op switch
         {
             '+' => Domain.Add(a, b),

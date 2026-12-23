@@ -110,7 +110,11 @@ public class ComplexSpaceTests
         Assert.Equal(2, two.Eigenvectors.Length);
         var h = Hermitian(two.Eigenvectors[0], two.Eigenvectors[1]);
         Assert.True(h.IsZero);
-        foreach (var v in two.Eigenvectors) AssertEigen(a, AlgebraicNumber.Of(2), v);
+        foreach (var v in two.Eigenvectors)
+        {
+            AssertEigen(a, AlgebraicNumber.Of(2), v);
+        }
+
         AssertMatrix(Rows(a), s.Reconstruct(1));
     }
 
@@ -124,7 +128,10 @@ public class ComplexSpaceTests
         var half = new Rational(1, 2);
         Assert.Equal(AlgebraicNumber.Make(half, -half, 0, 0, 5), s.Eigenvalues[0].Exact);
         Assert.Equal(AlgebraicNumber.Make(half, half, 0, 0, 5), s.Eigenvalues[1].Exact);
-        foreach (var e in s.Eigenvalues) AssertEigen(a, e.Exact!.Value, e.Eigenvectors.Single());
+        foreach (var e in s.Eigenvalues)
+        {
+            AssertEigen(a, e.Exact!.Value, e.Eigenvectors.Single());
+        }
         // eigenvectors of different eigenvalues are orthogonal
         Assert.True(Hermitian(s.Eigenvalues[0].Eigenvectors[0], s.Eigenvalues[1].Eigenvectors[0]).IsZero);
         AssertMatrix(Rows(a), s.Reconstruct(1));
@@ -151,18 +158,28 @@ public class ComplexSpaceTests
         for (int i = 0; i < 3; i++)
         {
             var av = new ComplexFieldElement(k.Zero, k.Zero);
-            for (int j = 0; j < 3; j++) av += Lift(k, a[i, j]) * v[j];
+            for (int j = 0; j < 3; j++)
+            {
+                av += Lift(k, a[i, j]) * v[j];
+            }
+
             Assert.Equal(theta * v[i], av);
         }
         var p = e0.FieldProjection;
         for (int i = 0; i < 3; i++)
+        {
             for (int j = 0; j < 3; j++)
             {
                 var pp = new ComplexFieldElement(k.Zero, k.Zero);
-                for (int t = 0; t < 3; t++) pp += p[i][t] * p[t][j];
+                for (int t = 0; t < 3; t++)
+                {
+                    pp += p[i][t] * p[t][j];
+                }
+
                 Assert.Equal(p[i][j], pp);
                 Assert.Equal(p[j][i].Conjugate(), p[i][j]);
             }
+        }
         // closed form: three real roots, trigonometric form; it agrees with the approximation. The arccos argument here is
         // -1/2, so arccos(-1/2) = 2π/3 and the roots read 1 + 2cos(2π/9 - 2kπ/3) with an exact multiple of π
         foreach (var e in s.Eigenvalues)
@@ -200,7 +217,11 @@ public class ComplexSpaceTests
     private static AlgebraicNumber Hermitian(ImmutableArray<AlgebraicNumber> x, ImmutableArray<AlgebraicNumber> y)
     {
         var s = AlgebraicNumber.Zero;
-        for (int i = 0; i < x.Length; i++) s += x[i] * y[i].Conjugate();
+        for (int i = 0; i < x.Length; i++)
+        {
+            s += x[i] * y[i].Conjugate();
+        }
+
         return s;
     }
 
@@ -209,7 +230,11 @@ public class ComplexSpaceTests
         for (int i = 0; i < a.Rows; i++)
         {
             var s = AlgebraicNumber.Zero;
-            for (int j = 0; j < a.Columns; j++) s += AlgebraicNumber.Of(a[i, j]) * v[j];
+            for (int j = 0; j < a.Columns; j++)
+            {
+                s += AlgebraicNumber.Of(a[i, j]) * v[j];
+            }
+
             Assert.Equal(lambda * v[i], s);
         }
     }

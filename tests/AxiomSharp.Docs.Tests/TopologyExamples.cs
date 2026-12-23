@@ -13,7 +13,17 @@ public class TopologyExamples
         #region CubicalHomology
         // a 3 x 3 x 3 block of voxels without its centre
         var voxels = new bool[3, 3, 3];
-        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) voxels[i, j, k] = (i, j, k) != (1, 1, 1);
+        for (int i = 0; i < 3; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    voxels[i, j, k] = (i, j, k) != (1, 1, 1);
+                }
+            }
+        }
+
         var shell = CubicalComplex.FromImage(voxels);
         var betti = shell.BettiNumbers();   // [1, 0, 1, 0]: connected, no tunnel, one cavity
         #endregion

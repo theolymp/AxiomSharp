@@ -37,25 +37,39 @@ public sealed class GroebnerSystemSolver : ISystemSolver
 
         var points = ImmutableArray.CreateBuilder<SolutionPoint>();
         foreach (var p in solution.Solutions)
+        {
             points.Add(new SolutionPoint(unknowns, unknowns.Select(x => (Expression)Expression.Constant(p[x.Name]))));
+        }
+
         foreach (var family in solution.AlgebraicSolutions)
         {
             var conjugates = family.Points();
             if (conjugates.All(p => p.Values.All(r => r.IsExact)))
             {
                 foreach (var p in conjugates)
-                    if (p.Values.All(r => r.IsReal)) points.Add(new SolutionPoint(unknowns, unknowns.Select(x => p[x.Name].Exact!.Value.ToExpression())));
+                {
+                    if (p.Values.All(r => r.IsReal))
+                    {
+                        points.Add(new SolutionPoint(unknowns, unknowns.Select(x => p[x.Name].Exact!.Value.ToExpression())));
+                    }
+                }
+
                 continue;
             }
             // no radicals: the coordinates are polynomials in a root t of the minimal polynomial. The coordinates generate the field of t,
             // so the point is real exactly if t is real.
             foreach (var t in RootOfExpression.AllRoots([.. family.Field.Modulus]).Where(t => t.IsReal))
+            {
                 points.Add(new SolutionPoint(unknowns, unknowns.Select(x => family.Coordinates[x.Name].Coefficients
                     .Select((c, k) => k == 0 ? Expression.Constant(c) : Expression.Constant(c) * Expression.Pow(t, Expression.Constant(k)))
                     .Aggregate((a, b) => a + b).Simplify())));
+            }
         }
         if (solution.Count > points.Count)
+        {
             Steps.Add($"{solution.Count - points.Count} of the {solution.Count} complex solutions are not real", rule: "real solutions");
+        }
+
         return new SystemOutcome(points.ToImmutable(), solution.IsComplete);
     }
 }

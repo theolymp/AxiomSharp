@@ -23,7 +23,9 @@ public sealed class OrPattern : IPattern
     public OrPattern(params IPattern[] alternatives)
     {
         if (alternatives.Length == 0)
+        {
             throw new ArgumentException("At least one alternative pattern is required", nameof(alternatives));
+        }
 
         Alternatives = alternatives.ToList();
     }
@@ -35,7 +37,9 @@ public sealed class OrPattern : IPattern
     {
         var alternativesList = alternatives.ToList();
         if (alternativesList.Count == 0)
+        {
             throw new ArgumentException("At least one alternative pattern is required", nameof(alternatives));
+        }
 
         Alternatives = alternativesList;
     }
@@ -54,7 +58,9 @@ public sealed class OrPattern : IPattern
                 foreach (var (key, value) in alternativeContext.Bindings)
                 {
                     if (!context.TryBind(key, value))
+                    {
                         return false;
+                    }
                 }
                 return true;
             }
@@ -136,16 +142,22 @@ public sealed class ConditionalPattern : IPattern
     {
         var tempContext = context.Clone();
         if (!InnerPattern.TryMatch(expression, tempContext))
+        {
             return false;
+        }
 
         if (!Condition(tempContext))
+        {
             return false;
+        }
 
         // Copy successful bindings back to main context
         foreach (var (key, value) in tempContext.Bindings)
         {
             if (!context.TryBind(key, value))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -203,7 +215,9 @@ public sealed class CommutativePattern : IPattern
             foreach (var (key, value) in normalContext.Bindings)
             {
                 if (!context.TryBind(key, value))
+                {
                     return false;
+                }
             }
             return true;
         }
@@ -217,7 +231,9 @@ public sealed class CommutativePattern : IPattern
             foreach (var (key, value) in commutedContext.Bindings)
             {
                 if (!context.TryBind(key, value))
+                {
                     return false;
+                }
             }
             return true;
         }
@@ -257,9 +273,14 @@ public sealed class RepeatedPattern : IPattern
     public RepeatedPattern(IPattern elementPattern, int minCount = 0, int? maxCount = null, string variableName = "items")
     {
         if (minCount < 0)
+        {
             throw new ArgumentException("Minimum count cannot be negative", nameof(minCount));
+        }
+
         if (maxCount.HasValue && maxCount < minCount)
+        {
             throw new ArgumentException("Maximum count cannot be less than minimum count", nameof(maxCount));
+        }
 
         ElementPattern = elementPattern ?? throw new ArgumentNullException(nameof(elementPattern));
         MinCount = minCount;
@@ -286,13 +307,17 @@ public sealed class RepeatedPattern : IPattern
 
                 // Bind the collection
                 if (!context.TryBind(VariableName, new CollectionExpression(items)))
+                {
                     return false;
+                }
 
                 // Copy element bindings
                 foreach (var (key, value) in elementContext.Bindings)
                 {
                     if (!context.TryBind(key, value))
+                    {
                         return false;
+                    }
                 }
 
                 return true;

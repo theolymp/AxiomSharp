@@ -12,7 +12,10 @@ public class NormalFormTests
     private static BooleanExpression RandomExpression(Random rng, int depth, string[] names)
     {
         if (depth == 0 || rng.Next(5) == 0)
+        {
             return rng.Next(12) == 0 ? BooleanExpression.Constant(rng.Next(2) == 0) : BooleanExpression.Variable(names[rng.Next(names.Length)]);
+        }
+
         var a = RandomExpression(rng, depth - 1, names);
         var b = RandomExpression(rng, depth - 1, names);
         return rng.Next(6) switch
@@ -33,7 +36,11 @@ public class NormalFormTests
         var result = new List<BooleanExpression>();
         void Visit(BooleanExpression x)
         {
-            if (x is T && split(x) is { } pair) { Visit(pair.Item1); Visit(pair.Item2); } else result.Add(x);
+            if (x is T && split(x) is { } pair) { Visit(pair.Item1); Visit(pair.Item2); }
+            else
+            {
+                result.Add(x);
+            }
         }
         Visit(e);
         return result;
@@ -98,7 +105,11 @@ public class NormalFormTests
             var e = RandomExpression(rng, 4, names);
             var dnf = BooleanNormalForms.ToDNF(e);
             Assert.True(PropositionalLogic.AreEquivalent(e, dnf), $"{e} vs {dnf}");
-            if (dnf is BooleanConstant) continue;
+            if (dnf is BooleanConstant)
+            {
+                continue;
+            }
+
             foreach (var term in Disjuncts(dnf))
             {
                 var lits = Conjuncts(term);
@@ -119,7 +130,11 @@ public class NormalFormTests
             var e = RandomExpression(rng, 4, names);
             var cnf = BooleanNormalForms.ToCNF(e);
             Assert.True(PropositionalLogic.AreEquivalent(e, cnf), $"{e} vs {cnf}");
-            if (cnf is BooleanConstant) continue;
+            if (cnf is BooleanConstant)
+            {
+                continue;
+            }
+
             foreach (var clause in Conjuncts(cnf))
             {
                 var lits = Disjuncts(clause);
@@ -211,7 +226,11 @@ public class NormalFormTests
             var essentialCovered = r.Essential.SelectMany(e => e.Minterms).ToHashSet();
             var rest = ones.Where(m => !essentialCovered.Contains(m)).ToList();
             var cands = r.PrimeImplicants.Except(r.Essential).Where(p => p.Minterms.Any(rest.Contains)).ToList();
-            if (rest.Count > 62 || cands.Count < 40) continue;   // the mask check below holds at most 62 rows
+            if (rest.Count > 62 || cands.Count < 40)
+            {
+                continue;   // the mask check below holds at most 62 rows
+            }
+
             checkedCases++;
 
             Assert.True(ones.All(m => r.Cover.Any(c => c.Minterms.Contains(m))));
@@ -230,7 +249,10 @@ public class NormalFormTests
                 foreach (var covered in level)
                 {
                     int row = Enumerable.Range(0, rest.Count).Where(i => (covered >> i & 1) == 0).MinBy(i => rarity[i]);
-                    foreach (var mk in masks.Where(mk => (mk >> row & 1) == 1)) next.Add(covered | mk);
+                    foreach (var mk in masks.Where(mk => (mk >> row & 1) == 1))
+                    {
+                        next.Add(covered | mk);
+                    }
                 }
                 level = next;
                 minimal++;
@@ -255,10 +277,17 @@ public class NormalFormTests
             var candidates = Enumerable.Range(0, k).Select(i =>
             {
                 var minterms = remaining.Where(_ => rng.Next(100) < 40).ToList();
-                if (minterms.Count == 0) minterms.Add(remaining[rng.Next(rows)]);
+                if (minterms.Count == 0)
+                {
+                    minterms.Add(remaining[rng.Next(rows)]);
+                }
+
                 return new Implicant(i, rng.Next(1 << n), minterms);
             }).ToList();
-            if (!candidates.SelectMany(c => c.Minterms).ToHashSet().SetEquals(remaining)) continue;
+            if (!candidates.SelectMany(c => c.Minterms).ToHashSet().SetEquals(remaining))
+            {
+                continue;
+            }
 
             // brute force: minimal (count, literals) over all subsets covering every row, and every subset of that cost
             int bestCount = int.MaxValue, bestLits = int.MaxValue;
@@ -266,10 +295,17 @@ public class NormalFormTests
             for (int subset = 0; subset < 1 << k; subset++)
             {
                 var chosen = Enumerable.Range(0, k).Where(i => (subset >> i & 1) == 1).ToList();
-                if (!remaining.All(m => chosen.Any(i => candidates[i].Minterms.Contains(m)))) continue;
+                if (!remaining.All(m => chosen.Any(i => candidates[i].Minterms.Contains(m))))
+                {
+                    continue;
+                }
+
                 int count = chosen.Count, lits = chosen.Sum(i => candidates[i].LiteralCount(n));
                 if (count < bestCount || (count == bestCount && lits < bestLits)) { bestCount = count; bestLits = lits; expected.Clear(); }
-                if (count == bestCount && lits == bestLits) expected.Add(subset);
+                if (count == bestCount && lits == bestLits)
+                {
+                    expected.Add(subset);
+                }
             }
 
             var seed = candidates.ToList();   // a loose bound (every candidate), so the search starts from scratch
@@ -307,9 +343,15 @@ public class NormalFormTests
         // cubes as (value, mask) with their covered rows
         var cubes = new List<int[]>();
         for (int mask = 0; mask < 8; mask++)
+        {
             for (int value = 0; value < 8; value++)
+            {
                 if ((value & mask) == 0)
+                {
                     cubes.Add(Enumerable.Range(0, 8).Where(row => (row & ~mask) == value).ToArray());
+                }
+            }
+        }
 
         for (int f = 1; f < 255; f++)
         {
@@ -317,14 +359,23 @@ public class NormalFormTests
             var usable = cubes.Where(c => c.All(ones.Contains)).ToList();
             int best = int.MaxValue;
             for (int k = 1; k <= 4 && best == int.MaxValue; k++)
-                if (Covers(usable, ones, k)) best = k;
+            {
+                if (Covers(usable, ones, k))
+                {
+                    best = k;
+                }
+            }
 
             var r = QuineMcCluskey.Minimize(vars, ones, []);
             Assert.Equal(best, r.Cover.Count);
             var table = new Dictionary<string, bool>();
             for (int row = 0; row < 8; row++)
             {
-                for (int j = 0; j < 3; j++) table[vars[j]] = (row >> (2 - j) & 1) == 1;
+                for (int j = 0; j < 3; j++)
+                {
+                    table[vars[j]] = (row >> (2 - j) & 1) == 1;
+                }
+
                 Assert.Equal(ones.Contains(row), r.Expression.Evaluate(table));
             }
         }
@@ -333,13 +384,24 @@ public class NormalFormTests
         {
             bool Search(int start, int left, HashSet<int> covered)
             {
-                if (ones.All(covered.Contains)) return true;
-                if (left == 0) return false;
+                if (ones.All(covered.Contains))
+                {
+                    return true;
+                }
+
+                if (left == 0)
+                {
+                    return false;
+                }
+
                 for (int i = start; i < usable.Count; i++)
                 {
                     var next = new HashSet<int>(covered);
                     next.UnionWith(usable[i]);
-                    if (Search(i + 1, left - 1, next)) return true;
+                    if (Search(i + 1, left - 1, next))
+                    {
+                        return true;
+                    }
                 }
                 return false;
             }

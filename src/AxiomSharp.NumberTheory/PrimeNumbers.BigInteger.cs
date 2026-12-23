@@ -26,8 +26,15 @@ public static partial class PrimeNumbers
     /// </remarks>
     public static bool IsPrime(BigInteger n)
     {
-        if (n < 2) return false;
-        if (n <= long.MaxValue) return IsPrime((long)n);
+        if (n < 2)
+        {
+            return false;
+        }
+
+        if (n <= long.MaxValue)
+        {
+            return IsPrime((long)n);
+        }
 
         foreach (int p in SmallPrimes)
         {
@@ -62,11 +69,27 @@ public static partial class PrimeNumbers
     /// </summary>
     public static bool IsStrongProbablePrime(BigInteger n, BigInteger a)
     {
-        if (n < 2) return false;
-        if (n == 2) return true;
-        if (n.IsEven) return false;
+        if (n < 2)
+        {
+            return false;
+        }
+
+        if (n == 2)
+        {
+            return true;
+        }
+
+        if (n.IsEven)
+        {
+            return false;
+        }
+
         a = ModularArithmetic.Mod(a, n);
-        if (a.IsZero) return true; // a ≡ 0 gives no information
+        if (a.IsZero)
+        {
+            return true; // a ≡ 0 gives no information
+        }
+
         return IsStrongProbablePrimeCore(n, a);
     }
 
@@ -78,12 +101,23 @@ public static partial class PrimeNumbers
         while (d.IsEven) { d >>= 1; r++; }
 
         BigInteger x = BigInteger.ModPow(a % n, d, n);
-        if (x.IsOne || x == nm1) return true;
+        if (x.IsOne || x == nm1)
+        {
+            return true;
+        }
+
         for (int i = 1; i < r; i++)
         {
             x = x * x % n;
-            if (x == nm1) return true;
-            if (x.IsOne) return false;
+            if (x == nm1)
+            {
+                return true;
+            }
+
+            if (x.IsOne)
+            {
+                return false;
+            }
         }
         return false;
     }
@@ -96,19 +130,42 @@ public static partial class PrimeNumbers
     /// <remarks>Perfect squares are rejected first (they have no $D$ with symbol $-1$).</remarks>
     public static bool IsStrongLucasProbablePrime(BigInteger n)
     {
-        if (n < 2) return false;
-        if (n == 2) return true;
-        if (n.IsEven) return false;
+        if (n < 2)
+        {
+            return false;
+        }
+
+        if (n == 2)
+        {
+            return true;
+        }
+
+        if (n.IsEven)
+        {
+            return false;
+        }
+
         BigInteger root = RationalMath.IntegerSqrt(n);
-        if (root * root == n) return false;
+        if (root * root == n)
+        {
+            return false;
+        }
 
         // Selfridge's method A
         BigInteger D = 5;
         while (true)
         {
             int j = ModularArithmetic.JacobiSymbol(D, n);
-            if (j == -1) break;
-            if (j == 0 && BigInteger.Abs(D) != n) return false; // gcd(D, n) is a proper factor
+            if (j == -1)
+            {
+                break;
+            }
+
+            if (j == 0 && BigInteger.Abs(D) != n)
+            {
+                return false; // gcd(D, n) is a proper factor
+            }
+
             D = D.Sign > 0 ? -(D + 2) : -D + 2;
         }
         BigInteger P = 1, Q = (1 - D) / 4;
@@ -134,11 +191,19 @@ public static partial class PrimeNumbers
             }
         }
 
-        if (U.IsZero || V.IsZero) return true;
+        if (U.IsZero || V.IsZero)
+        {
+            return true;
+        }
+
         for (int r = 1; r < s; r++)
         {
             V = ModularArithmetic.Mod(V * V - 2 * Qk, n);        // V_2k = V_k^2 - 2 Q^k
-            if (V.IsZero) return true;
+            if (V.IsZero)
+            {
+                return true;
+            }
+
             Qk = Qk * Qk % n;
         }
         return false;
@@ -154,16 +219,31 @@ public static partial class PrimeNumbers
     /// </summary>
     public static bool BailliePSW(BigInteger n)
     {
-        if (n < 2) return false;
+        if (n < 2)
+        {
+            return false;
+        }
+
         foreach (int p in SmallPrimes)
         {
-            if (n == p) return true;
-            if (n % p == 0) return false;
+            if (n == p)
+            {
+                return true;
+            }
+
+            if (n % p == 0)
+            {
+                return false;
+            }
         }
 
         bool base2 = IsStrongProbablePrimeCore(n, 2);
         Steps.AddFormula("Strong probable-prime test to base 2", base2 ? @"\text{passed}" : @"\text{failed: composite}", rule: "Baillie–PSW test");
-        if (!base2) return false;
+        if (!base2)
+        {
+            return false;
+        }
+
         bool lucas = IsStrongLucasProbablePrime(n);
         Steps.AddFormula("Strong Lucas test with Selfridge's parameters", lucas ? @"\text{passed: probable prime}" : @"\text{failed: composite}", rule: "Baillie–PSW test");
         return lucas;
@@ -172,9 +252,17 @@ public static partial class PrimeNumbers
     /// <summary>The smallest prime greater than <paramref name="n"/>.</summary>
     public static BigInteger NextPrime(BigInteger n)
     {
-        if (n < 2) return 2;
+        if (n < 2)
+        {
+            return 2;
+        }
+
         BigInteger c = n.IsEven ? n + 1 : n + 2;
-        while (!IsPrimeQuiet(c)) c += 2;
+        while (!IsPrimeQuiet(c))
+        {
+            c += 2;
+        }
+
         Steps.AddFormula("Next prime", $@"p = {c}", rule: "primality test");
         return c;
     }
@@ -188,7 +276,11 @@ public static partial class PrimeNumbers
     /// <exception cref="ArgumentException"><paramref name="n"/> is 0.</exception>
     public static Factored<BigInteger, int> Factor(BigInteger n)
     {
-        if (n.IsZero) throw new ArgumentException("0 has no factorisation.", nameof(n));
+        if (n.IsZero)
+        {
+            throw new ArgumentException("0 has no factorisation.", nameof(n));
+        }
+
         return new(n.Sign, [.. PrimeFactorization(BigInteger.Abs(n)).OrderBy(kv => kv.Key).Select(kv => new FactorPower<BigInteger>(kv.Key, kv.Value, true))]);
     }
 
@@ -210,10 +302,18 @@ public static partial class PrimeNumbers
     public static Dictionary<BigInteger, int> PrimeFactorization(BigInteger n)
     {
         var result = new Dictionary<BigInteger, int>();
-        if (n <= 1) return result;
+        if (n <= 1)
+        {
+            return result;
+        }
+
         if (n <= long.MaxValue)
         {
-            foreach (var (p, e) in PrimeFactorization((long)n)) result[p] = e;
+            foreach (var (p, e) in PrimeFactorization((long)n))
+            {
+                result[p] = e;
+            }
+
             return result;
         }
 
@@ -227,21 +327,37 @@ public static partial class PrimeNumbers
             }
         }
         if (found.Count > 0 && Steps.IsRecording)
+        {
             Steps.AddFormula("Trial division by the primes up to 317", $@"\text{{cofactor }} {n}", rule: "trial division");
+        }
 
         FactorLarge(n, found);
         found.Sort();
-        foreach (var f in found) result[f] = result.GetValueOrDefault(f) + 1;
+        foreach (var f in found)
+        {
+            result[f] = result.GetValueOrDefault(f) + 1;
+        }
+
         return result;
     }
 
     private static void FactorLarge(BigInteger n, List<BigInteger> primes)
     {
-        if (n.IsOne) return;
+        if (n.IsOne)
+        {
+            return;
+        }
+
         if (n <= long.MaxValue)
         {
             foreach (var (p, e) in PrimeFactorization((long)n))
-                for (int i = 0; i < e; i++) primes.Add(p);
+            {
+                for (int i = 0; i < e; i++)
+                {
+                    primes.Add(p);
+                }
+            }
+
             return;
         }
         if (IsPrimeQuiet(n))
@@ -291,12 +407,19 @@ public static partial class PrimeNumbers
                 {
                     var (b1, curves) = EcmLevels[level];
                     var e = EllipticCurveFactor(n, b1, curves, 0, sigma);
-                    if (e != n) return e;
+                    if (e != n)
+                    {
+                        return e;
+                    }
+
                     sigma += curves;
                 }
             }
             var d = QuadraticSieveFactor(n);
-            if (d != n) return d;
+            if (d != n)
+            {
+                return d;
+            }
         }
         return EcmSplit(n);
     }
@@ -311,18 +434,42 @@ public static partial class PrimeNumbers
     /// </remarks>
     public static BigInteger PollardRho(BigInteger n)
     {
-        if (n <= long.MaxValue) return n < 0 ? n : PollardRho((long)n);
-        if (n.IsEven) return 2;
+        if (n <= long.MaxValue)
+        {
+            return n < 0 ? n : PollardRho((long)n);
+        }
+
+        if (n.IsEven)
+        {
+            return 2;
+        }
+
         foreach (int p in SmallPrimes)
-            if ((n % p).IsZero) return p;
-        if (IsPrimeQuiet(n)) return n;
+        {
+            if ((n % p).IsZero)
+            {
+                return p;
+            }
+        }
+
+        if (IsPrimeQuiet(n))
+        {
+            return n;
+        }
+
         BigInteger root = RationalMath.IntegerSqrt(n);
-        if (root * root == n) return root;
+        if (root * root == n)
+        {
+            return root;
+        }
 
         for (int c = 1; ; c++)
         {
             BigInteger d = BrentRho(n, c);
-            if (!d.IsOne && d != n) return d;
+            if (!d.IsOne && d != n)
+            {
+                return d;
+            }
         }
     }
 
@@ -337,7 +484,11 @@ public static partial class PrimeNumbers
         do
         {
             x = y;
-            for (long i = 0; i < r; i++) y = (y * y + c) % n;
+            for (long i = 0; i < r; i++)
+            {
+                y = (y * y + c) % n;
+            }
+
             long k = 0;
             do
             {
@@ -352,7 +503,10 @@ public static partial class PrimeNumbers
                 k += batch;
             } while (k < r && g.IsOne);
             r <<= 1;
-            if (g.IsOne && r > maxSteps) return BigInteger.One;
+            if (g.IsOne && r > maxSteps)
+            {
+                return BigInteger.One;
+            }
         } while (g.IsOne);
 
         if (g == n)

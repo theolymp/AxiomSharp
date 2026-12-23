@@ -25,7 +25,9 @@ public class ExponentialOverRootTests
         Assert.True(r.Outcome == RischOutcome.Elementary, $"Expected elementary {f}: {r.Outcome} {r.Explanation}");
         var dF = r.Antiderivative!.Differentiate("x");
         foreach (var p in new[] { new Rational(5, 3), new Rational(17, 7), new Rational(13, 4) })
+        {
             Assert.True(Rational.Abs(At(dF, p) - At(f, p)) < Tol, $"F' != f at {p} for F = {r.Antiderivative}");
+        }
     }
 
     private static void NotElementary(Expression f)
@@ -101,7 +103,9 @@ public class ExponentialOverRootTests
             Assert.DoesNotContain("integral", F.ToString());
             var dF = F.Differentiate("x");
             foreach (var p in new[] { new Rational(5, 3), new Rational(17, 7) })
+            {
                 Assert.True(Rational.Abs(At(dF, p) - At(f, p)) < Tol, $"F' != f for {F}");
+            }
         }
     }
 }

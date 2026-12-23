@@ -97,10 +97,14 @@ public static partial class TimeSeriesAnalysis
     {
         var data = timeSeries.ToList();
         if (data.Count < 2 * seasonalPeriod)
+        {
             throw new ArgumentException("Time series must be at least 2 seasonal periods long");
+        }
 
         if (seasonalPeriod <= 1)
+        {
             throw new ArgumentException("Seasonal period must be greater than 1");
+        }
 
         // Extract trend using centered moving average
         var trend = ExtractTrend(data, seasonalPeriod);
@@ -141,7 +145,9 @@ public static partial class TimeSeriesAnalysis
     {
         var data = timeSeries.ToList();
         if (data.Any(x => x <= Rational.Zero))
+        {
             throw new ArgumentException("Multiplicative decomposition requires all positive values");
+        }
 
         // Take logarithms to convert to additive model
         var logData = data.Select(x => RationalMath.Ln(x)).ToList();
@@ -170,10 +176,14 @@ public static partial class TimeSeriesAnalysis
     {
         var data = timeSeries.ToList();
         if (data.Count <= maxLag)
+        {
             throw new ArgumentException("Time series must be longer than maximum lag");
+        }
 
         if (maxLag <= 0)
+        {
             throw new ArgumentException("Maximum lag must be positive");
+        }
 
         var n = data.Count;
         var mean = DescriptiveStatistics.Mean(data);
@@ -233,10 +243,14 @@ public static partial class TimeSeriesAnalysis
     {
         var data = timeSeries.ToList();
         if (data.Count <= order)
+        {
             throw new ArgumentException("Time series must be longer than AR order");
+        }
 
         if (order <= 0)
+        {
             throw new ArgumentException("AR order must be positive");
+        }
 
         var n = data.Count;
         var mean = DescriptiveStatistics.Mean(data);
@@ -284,10 +298,14 @@ public static partial class TimeSeriesAnalysis
     {
         var data = timeSeries.ToList();
         if (data.Count <= order * 3)
+        {
             throw new ArgumentException("Time series should be at least 3 times the MA order");
+        }
 
         if (order <= 0)
+        {
             throw new ArgumentException("MA order must be positive");
+        }
 
         var mean = DescriptiveStatistics.Mean(data);
         var centeredData = data.Select(x => x - mean).ToList();
@@ -344,13 +362,19 @@ public static partial class TimeSeriesAnalysis
             }
             var vn = gamma[0];
             for (int j = 0; j < n; j++)
+            {
                 vn -= thetaTable[n][n - j] * thetaTable[n][n - j] * v[j];
+            }
+
             v[n] = RationalMath.Round(vn, 40);
         }
 
         var coefficients = new Rational[order];
         for (int i = 0; i < order; i++)
+        {
             coefficients[i] = thetaTable[m][i + 1];
+        }
+
         Steps.AddFormula("Innovations algorithm", $@"\hat\theta = ({string.Join(",\\,", coefficients.Select(c => StatSteps.Decimal(c, 4)))}),\quad \hat\sigma^2 = {StatSteps.Decimal(v[m], 4)}\quad(m = {m})", "innovations algorithm", approximate: true);
         return new MAModel(coefficients.ToList(), v[m], order);
     }
@@ -368,10 +392,14 @@ public static partial class TimeSeriesAnalysis
     {
         var data = timeSeries.ToList();
         if (order <= 0)
+        {
             return data;
+        }
 
         if (data.Count <= order)
+        {
             throw new ArgumentException("Cannot difference series: not enough observations");
+        }
 
         var result = new List<Rational>(data);
 
@@ -417,15 +445,22 @@ public static partial class TimeSeriesAnalysis
         EvaluationContext? context = null)
     {
         if (alpha == default)
+        {
             alpha = new Rational(5, 100);
+        }
+
         if (lags < 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(lags));
+        }
 
         var data = timeSeries.ToList();
         int parameters = 2 + lags;                                  // constant, y_{t-1}, lagged differences
         int observations = data.Count - 1 - lags;
         if (observations <= parameters)
+        {
             throw new ArgumentException("Insufficient data for ADF test");
+        }
 
         using var _ = Steps.Section("Augmented Dickey-Fuller test");
         Steps.AddFormula("Hypotheses", @"H_0:\ \gamma = 0\ (\text{unit root}) \qquad H_1:\ \gamma \lt 0\ (\text{stationary})");
@@ -439,12 +474,17 @@ public static partial class TimeSeriesAnalysis
             int t = r + lags;                                       // index into differences: Δy_{t+1}
             response.Add(differences[t]);
             design[r, 0] = data[t];                                 // y_t
-            for (int i = 1; i <= lags; i++) design[r, i] = differences[t - i];
+            for (int i = 1; i <= lags; i++)
+            {
+                design[r, i] = differences[t - i];
+            }
         }
 
         RegressionResult fit;
         using (Steps.Section("Least-squares fit"))
+        {
             fit = Regression.Multiple(design, response, true, context);
+        }
 
         var testStatistic = fit.TStatistics[1];                     // coefficient of y_{t-1}
         Steps.AddFormula("Test statistic", $@"\tau = \frac{{\hat\gamma}}{{\mathrm{{SE}}(\hat\gamma)}} = {StatSteps.Num(fit.Coefficients[1])}\big/{StatSteps.Num(fit.StandardErrors[1])} = {StatSteps.Decimal(testStatistic, 4)}", "Dickey-Fuller tau", approximate: true);
@@ -476,8 +516,16 @@ public static partial class TimeSeriesAnalysis
     // MacKinnon (1994) approximate p-value for the constant-only case: p = Phi(polynomial(tau))
     private static Rational DickeyFullerPValue(double tau)
     {
-        if (tau > 2.74) return Rational.One;
-        if (tau < -18.83) return Rational.Zero;
+        if (tau > 2.74)
+        {
+            return Rational.One;
+        }
+
+        if (tau < -18.83)
+        {
+            return Rational.Zero;
+        }
+
         double x = tau <= -1.61
             ? 2.1659 + 1.4412 * tau + 0.038269 * tau * tau
             : 1.7339 + 0.93202 * tau - 0.12745 * tau * tau - 0.010368 * tau * tau * tau;
@@ -536,7 +584,9 @@ public static partial class TimeSeriesAnalysis
         for (int i = 0; i < period; i++)
         {
             if (seasonalCounts[i] > 0)
+            {
                 seasonalAverages[i] /= new Rational(seasonalCounts[i]);
+            }
         }
 
         // Center seasonal components (sum to zero)
@@ -563,7 +613,9 @@ public static partial class TimeSeriesAnalysis
         var pacf = new List<Rational> { Rational.One }; // PACF at lag 0 is always 1
 
         if (autocorrelations.Count <= 1)
+        {
             return pacf;
+        }
 
         pacf.Add(autocorrelations[1]); // PACF at lag 1 equals ACF at lag 1
 

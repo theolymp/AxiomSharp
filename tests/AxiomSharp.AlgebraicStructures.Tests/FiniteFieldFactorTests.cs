@@ -16,7 +16,11 @@ public class FiniteFieldFactorTests
         var product = found.Factors.Aggregate(f.Ring.Constant(found.Unit), (a, b) => a * b.Factor.Power(b.Multiplicity));
         Assert.Equal(f, product);
         Assert.Equal(factors, found.Factors.Sum(p => p.Multiplicity));
-        foreach (var p in found.Factors) Assert.True(Groebner.Divide(f, [p.Factor]).Remainder.IsZero, $"{p.Factor} does not divide {f}");
+        foreach (var p in found.Factors)
+        {
+            Assert.True(Groebner.Divide(f, [p.Factor]).Remainder.IsZero, $"{p.Factor} does not divide {f}");
+        }
+
         return found;
     }
 

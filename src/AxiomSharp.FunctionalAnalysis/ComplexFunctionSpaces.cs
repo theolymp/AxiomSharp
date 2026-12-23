@@ -96,9 +96,16 @@ public sealed class ComplexFunctionHilbertSpace
         foreach (var v in vectors)
         {
             var w = v;
-            foreach (var (u, nu) in basis) w -= (InnerProduct(v, u) / new ComplexOf<Rational>(nu)) * u;
+            foreach (var (u, nu) in basis)
+            {
+                w -= (InnerProduct(v, u) / new ComplexOf<Rational>(nu)) * u;
+            }
+
             var n = NormSquared(w);
-            if (!n.IsZero) basis.Add((w, n));
+            if (!n.IsZero)
+            {
+                basis.Add((w, n));
+            }
         }
         return [.. basis.Select(b => b.W)];
     }

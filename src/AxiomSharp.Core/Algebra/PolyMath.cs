@@ -16,7 +16,11 @@ public static class PolyMath
     public static int Degree<T, TField>(ReadOnlySpan<T> p) where TField : IFieldOps<T>
     {
         int d = p.Length - 1;
-        while (d >= 0 && TField.IsZero(p[d])) d--;
+        while (d >= 0 && TField.IsZero(p[d]))
+        {
+            d--;
+        }
+
         return d;
     }
 
@@ -28,7 +32,11 @@ public static class PolyMath
     public static (T[] Quotient, T[] Remainder) DivRem<T, TField>(ReadOnlySpan<T> a, ReadOnlySpan<T> b) where TField : IFieldOps<T>
     {
         int db = Degree<T, TField>(b);
-        if (db < 0) throw new DivideByZeroException("Division by the zero polynomial.");
+        if (db < 0)
+        {
+            throw new DivideByZeroException("Division by the zero polynomial.");
+        }
+
         return DivRemByUnit(a, b[..(db + 1)], TField.Divide(TField.One, b[db]), default(RingValuesOf<T, TField>));
     }
 
@@ -41,14 +49,26 @@ public static class PolyMath
         where TOps : IRingValues<T>
     {
         int db = b.Length - 1;
-        if (db < 0) throw new DivideByZeroException("Division by the zero polynomial.");
+        if (db < 0)
+        {
+            throw new DivideByZeroException("Division by the zero polynomial.");
+        }
+
         int da = a.Length - 1;
-        while (da >= 0 && ops.IsZero(a[da])) da--;
+        while (da >= 0 && ops.IsZero(a[da]))
+        {
+            da--;
+        }
+
         var rem = a[..(da + 1)].ToArray();
         if (da < db)
         {
             var r = new T[db];
-            for (int i = 0; i < db; i++) r[i] = i < rem.Length ? rem[i] : ops.Zero;
+            for (int i = 0; i < db; i++)
+            {
+                r[i] = i < rem.Length ? rem[i] : ops.Zero;
+            }
+
             return ([], r);
         }
         var q = new T[da - db + 1];
@@ -57,8 +77,15 @@ public static class PolyMath
             T f = ops.Multiply(rem[k + db], leadInverse);
             q[k] = f;
             rem[k + db] = ops.Zero;
-            if (ops.IsZero(f)) continue;
-            for (int j = 0; j < db; j++) rem[k + j] = ops.Subtract(rem[k + j], ops.Multiply(f, b[j]));
+            if (ops.IsZero(f))
+            {
+                continue;
+            }
+
+            for (int j = 0; j < db; j++)
+            {
+                rem[k + j] = ops.Subtract(rem[k + j], ops.Multiply(f, b[j]));
+            }
         }
         return (q, rem[..db]);
     }
@@ -74,7 +101,11 @@ public static class PolyMath
     /// </summary>
     public static T[] Multiply<T, TOps>(ReadOnlySpan<T> a, ReadOnlySpan<T> b, TOps ops) where TOps : IRingValues<T>
     {
-        if (a.IsEmpty || b.IsEmpty) return [];
+        if (a.IsEmpty || b.IsEmpty)
+        {
+            return [];
+        }
+
         var c = new T[a.Length + b.Length - 1];
         Array.Fill(c, ops.Zero);
         MultiplyInto(a, b, c, ops);
@@ -88,8 +119,15 @@ public static class PolyMath
             for (int i = 0; i < a.Length; i++)
             {
                 var ai = a[i];
-                if (ops.IsZero(ai)) continue;
-                for (int j = 0; j < b.Length; j++) c[i + j] = ops.Add(c[i + j], ops.Multiply(ai, b[j]));
+                if (ops.IsZero(ai))
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < b.Length; j++)
+                {
+                    c[i + j] = ops.Add(c[i + j], ops.Multiply(ai, b[j]));
+                }
             }
             return;
         }
@@ -99,7 +137,10 @@ public static class PolyMath
         {
             // Unbalanced: cut the long factor into blocks of the length of the short one.
             for (int s = 0; s < a.Length; s += b.Length)
+            {
                 MultiplyInto(a.Slice(s, Math.Min(b.Length, a.Length - s)), b, c[s..], ops);
+            }
+
             return;
         }
         var a0 = a[..h]; var a1 = a[h..];
@@ -107,17 +148,40 @@ public static class PolyMath
         var z0 = Multiply(a0, b0, ops);
         var z2 = Multiply(a1, b1, ops);
         var z1 = Multiply<T, TOps>(SumOf(a0, a1, ops), SumOf(b0, b1, ops), ops);
-        for (int i = 0; i < z0.Length; i++) z1[i] = ops.Subtract(z1[i], z0[i]);
-        for (int i = 0; i < z2.Length; i++) z1[i] = ops.Subtract(z1[i], z2[i]);
-        for (int i = 0; i < z0.Length; i++) c[i] = ops.Add(c[i], z0[i]);
-        for (int i = 0; i < z1.Length && h + i < c.Length; i++) c[h + i] = ops.Add(c[h + i], z1[i]);
-        for (int i = 0; i < z2.Length; i++) c[2 * h + i] = ops.Add(c[2 * h + i], z2[i]);
+        for (int i = 0; i < z0.Length; i++)
+        {
+            z1[i] = ops.Subtract(z1[i], z0[i]);
+        }
+
+        for (int i = 0; i < z2.Length; i++)
+        {
+            z1[i] = ops.Subtract(z1[i], z2[i]);
+        }
+
+        for (int i = 0; i < z0.Length; i++)
+        {
+            c[i] = ops.Add(c[i], z0[i]);
+        }
+
+        for (int i = 0; i < z1.Length && h + i < c.Length; i++)
+        {
+            c[h + i] = ops.Add(c[h + i], z1[i]);
+        }
+
+        for (int i = 0; i < z2.Length; i++)
+        {
+            c[2 * h + i] = ops.Add(c[2 * h + i], z2[i]);
+        }
     }
 
     private static T[] SumOf<T, TOps>(ReadOnlySpan<T> low, ReadOnlySpan<T> high, TOps ops) where TOps : IRingValues<T>
     {
         var r = low.ToArray();
-        for (int i = 0; i < high.Length; i++) r[i] = ops.Add(r[i], high[i]);
+        for (int i = 0; i < high.Length; i++)
+        {
+            r[i] = ops.Add(r[i], high[i]);
+        }
+
         return r;
     }
 
@@ -128,9 +192,16 @@ public static class PolyMath
         var b = a;
         while (k > 0)
         {
-            if ((k & 1) == 1) result = domain.Add(result, b);
+            if ((k & 1) == 1)
+            {
+                result = domain.Add(result, b);
+            }
+
             k >>= 1;
-            if (k > 0) b = domain.Add(b, b);
+            if (k > 0)
+            {
+                b = domain.Add(b, b);
+            }
         }
         return result;
     }
@@ -138,12 +209,20 @@ public static class PolyMath
     /// <summary>The monic $\gcd(a, b)$ over a field; $\gcd(0, 0) = 0$. Records the Euclidean algorithm when <see cref="Steps.IsRecording"/>.</summary>
     public static Polynomial<T> Gcd<T>(Polynomial<T> a, Polynomial<T> b)
     {
-        if (Steps.IsRecording) return ExtendedGcd(a, b).Gcd;
+        if (Steps.IsRecording)
+        {
+            return ExtendedGcd(a, b).Gcd;
+        }
+
         Polynomial<T>.RequireSameDomain(a, b);
         RequireField(a.Domain, "gcd");
         // Monic remainders keep the divisions free of coefficient inverses and the coefficients small over Q.
         b = b.MakeMonic();
-        while (!b.IsZero) (a, b) = (b, (a % b).MakeMonic());
+        while (!b.IsZero)
+        {
+            (a, b) = (b, (a % b).MakeMonic());
+        }
+
         return a.MakeMonic();
     }
 
@@ -161,22 +240,37 @@ public static class PolyMath
         {
             var (q, r) = r0.DivRem(r1);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Divide with remainder", $@"{r0.ToLatex()} = \left({q.ToLatex()}\right)\left({r1.ToLatex()}\right) + {r.ToLatex()}", "Euclidean division");
+            }
+
             (r0, r1) = (r1, r);
             (s0, s1) = (s1, s0 - q * s1);
             (t0, t1) = (t1, t0 - q * t1);
         }
-        if (r0.IsZero) return (a.Zero, a.Zero, a.Zero);
+        if (r0.IsZero)
+        {
+            return (a.Zero, a.Zero, a.Zero);
+        }
+
         a.Domain.TryInverse(r0.LeadingCoefficient, out var inv);
         var g = r0.Scale(inv);
-        if (Steps.IsRecording) Steps.AddFormula("Normalise the last non-zero remainder", $@"\gcd = {g.ToLatex()}", "monic gcd");
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Normalise the last non-zero remainder", $@"\gcd = {g.ToLatex()}", "monic gcd");
+        }
+
         return (g, s0.Scale(inv), t0.Scale(inv));
     }
 
     /// <summary>The monic $\operatorname{lcm}(a, b) = ab / \gcd(a, b)$ over a field; $0$ if a factor is $0$.</summary>
     public static Polynomial<T> Lcm<T>(Polynomial<T> a, Polynomial<T> b)
     {
-        if (a.IsZero || b.IsZero) return a.Zero;
+        if (a.IsZero || b.IsZero)
+        {
+            return a.Zero;
+        }
+
         return (a * b / Gcd(a, b)).MakeMonic();
     }
 
@@ -187,12 +281,27 @@ public static class PolyMath
     public static (Polynomial<T> S, Polynomial<T> T)? Diophantine<T>(Polynomial<T> a, Polynomial<T> b, Polynomial<T> c)
     {
         var (g, s0, _) = ExtendedGcd(a, b);
-        if (g.IsZero) return c.IsZero ? (a.Zero, a.Zero) : null;
+        if (g.IsZero)
+        {
+            return c.IsZero ? (a.Zero, a.Zero) : null;
+        }
+
         var (k, rest) = c.DivRem(g);
-        if (!rest.IsZero) return null;
+        if (!rest.IsZero)
+        {
+            return null;
+        }
+
         var s = s0 * k;
-        if (!b.IsConstant) s %= b;
-        else if (!b.IsZero) s = a.Zero;
+        if (!b.IsConstant)
+        {
+            s %= b;
+        }
+        else if (!b.IsZero)
+        {
+            s = a.Zero;
+        }
+
         var t = (c - s * a) / (b.IsZero ? b.One : b);
         return (s, t);
     }
@@ -207,20 +316,44 @@ public static class PolyMath
         Polynomial<T>.RequireSameDomain(a, b);
         var f = a.Domain;
         RequireField(f, "resultant");
-        if (a.IsZero || b.IsZero) return f.Zero;
+        if (a.IsZero || b.IsZero)
+        {
+            return f.Zero;
+        }
+
         T result = f.One;
         while (true)
         {
-            if (b.Degree == 0) return f.Multiply(result, Power(f, b.LeadingCoefficient, a.Degree));
-            if (a.Degree == 0) return f.Multiply(result, Power(f, a.LeadingCoefficient, b.Degree));
+            if (b.Degree == 0)
+            {
+                return f.Multiply(result, Power(f, b.LeadingCoefficient, a.Degree));
+            }
+
+            if (a.Degree == 0)
+            {
+                return f.Multiply(result, Power(f, a.LeadingCoefficient, b.Degree));
+            }
+
             if (a.Degree < b.Degree)
             {
-                if ((a.Degree * b.Degree) % 2 == 1) result = f.Negate(result);
+                if ((a.Degree * b.Degree) % 2 == 1)
+                {
+                    result = f.Negate(result);
+                }
+
                 (a, b) = (b, a);
             }
             var r = a % b;
-            if (r.IsZero) return f.Zero;
-            if ((a.Degree * b.Degree) % 2 == 1) result = f.Negate(result);
+            if (r.IsZero)
+            {
+                return f.Zero;
+            }
+
+            if ((a.Degree * b.Degree) % 2 == 1)
+            {
+                result = f.Negate(result);
+            }
+
             result = f.Multiply(result, Power(f, b.LeadingCoefficient, a.Degree - r.Degree));
             (a, b) = (b, r);
         }
@@ -234,9 +367,16 @@ public static class PolyMath
         var b = a % modulus;
         while (!exponent.IsZero)
         {
-            if (!exponent.IsEven) result = result * b % modulus;
+            if (!exponent.IsEven)
+            {
+                result = result * b % modulus;
+            }
+
             exponent >>= 1;
-            if (!exponent.IsZero) b = b * b % modulus;
+            if (!exponent.IsZero)
+            {
+                b = b * b % modulus;
+            }
         }
         return result;
     }
@@ -249,11 +389,22 @@ public static class PolyMath
     {
         RequireField(p.Domain, "square-free decomposition");
         if (p.Domain.Characteristic != 0)
+        {
             throw new NotSupportedException("Yun's algorithm needs characteristic 0; use PolynomialRing<T>.SquareFreeFactorization over finite fields.");
-        if (p.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(p));
+        }
+
+        if (p.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(p));
+        }
+
         var result = new List<FactorPower<Polynomial<T>>>();
         var f = p.MakeMonic();
-        if (f.Degree < 1) return result;
+        if (f.Degree < 1)
+        {
+            return result;
+        }
+
         var d = f.Derivative();
         var g = Gcd(f, d);
         var b = f / g;
@@ -263,10 +414,16 @@ public static class PolyMath
             var ai = Gcd(b, e);
             b /= ai;
             e = e / ai - b.Derivative();
-            if (ai.Degree > 0) result.Add(new(ai, i));
+            if (ai.Degree > 0)
+            {
+                result.Add(new(ai, i));
+            }
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Square-free decomposition", string.Join(" ", result.Select(x => $@"\left({x.Factor.ToLatex()}\right)^{{{x.Multiplicity}}}")), "square-free factorisation");
+        }
+
         return result;
     }
 
@@ -276,16 +433,26 @@ public static class PolyMath
         var b = x;
         while (k > 0)
         {
-            if ((k & 1) == 1) p = f.Multiply(p, b);
+            if ((k & 1) == 1)
+            {
+                p = f.Multiply(p, b);
+            }
+
             k >>= 1;
-            if (k > 0) b = f.Multiply(b, b);
+            if (k > 0)
+            {
+                b = f.Multiply(b, b);
+            }
         }
         return p;
     }
 
     private static void RequireField<T>(ICoefficientRing<T> domain, string operation)
     {
-        if (!domain.IsField) throw new InvalidOperationException($"The {operation} of polynomials needs a coefficient field; {domain} is not one.");
+        if (!domain.IsField)
+        {
+            throw new InvalidOperationException($"The {operation} of polynomials needs a coefficient field; {domain} is not one.");
+        }
     }
 
     /// <summary>Long division in a type that is its own field (<see cref="FieldOf{T}"/>).</summary>

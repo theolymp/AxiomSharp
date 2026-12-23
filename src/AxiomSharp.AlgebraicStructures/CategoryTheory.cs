@@ -137,7 +137,9 @@ public class Category<TObject, TArrow> : ICategory<TObject, TArrow>
     public TArrow Identity(TObject obj)
     {
         if (!_identities.TryGetValue(obj.Id, out var id))
+        {
             throw new ArgumentException($"No identity morphism for object {obj.Name}");
+        }
 
         return id;
     }
@@ -146,7 +148,9 @@ public class Category<TObject, TArrow> : ICategory<TObject, TArrow>
     public TArrow Compose(TArrow g, TArrow f)
     {
         if (!CanCompose(g, f))
+        {
             throw new ArgumentException($"Cannot compose {g.Id} with {f.Id}: incompatible types");
+        }
 
         return _composition(g, f);
     }
@@ -171,23 +175,36 @@ public class Category<TObject, TArrow> : ICategory<TObject, TArrow>
     public bool VerifyAxioms(Func<TArrow, TArrow, bool>? arrowEquality = null)
     {
         var equal = arrowEquality ?? ((a, b) => a.Id == b.Id);
-        if (_objects.Keys.Any(id => !_identities.ContainsKey(id))) return false;
+        if (_objects.Keys.Any(id => !_identities.ContainsKey(id)))
+        {
+            return false;
+        }
+
         var arrows = _morphisms.Values.ToList();
         foreach (var f in arrows)
         {
-            if (!equal(Compose(_identities[f.Target.Id], f), f) || !equal(Compose(f, _identities[f.Source.Id]), f)) return false;
+            if (!equal(Compose(_identities[f.Target.Id], f), f) || !equal(Compose(f, _identities[f.Source.Id]), f))
+            {
+                return false;
+            }
         }
         int triples = 0;
         foreach (var f in arrows)
+        {
             foreach (var g in arrows.Where(g => CanCompose(g, f)))
             {
                 var gf = Compose(g, f);
                 foreach (var h in arrows.Where(h => CanCompose(h, g)))
                 {
                     triples++;
-                    if (!equal(Compose(h, gf), Compose(Compose(h, g), f))) return false;
+                    if (!equal(Compose(h, gf), Compose(Compose(h, g), f)))
+                    {
+                        return false;
+                    }
                 }
             }
+        }
+
         Steps.Add($"Identity laws for {arrows.Count} morphisms and associativity for {triples} composable triples hold",
             rule: "category axioms");
         return true;
@@ -235,7 +252,10 @@ public class SetCategory : ICategory<SetObject, SetMorphism>
     public void AddFunction(SetMorphism morphism)
     {
         if (!_category.Objects.Any(o => o.Id == morphism.Source.Id) || !_category.Objects.Any(o => o.Id == morphism.Target.Id))
+        {
             throw new ArgumentException($"Add the sets of {morphism.Id} with AddSet first.", nameof(morphism));
+        }
+
         _category.AddMorphism(morphism);
     }
 
@@ -336,9 +356,17 @@ public class SetMorphism : IArrow<SetObject, SetObject>
     /// <exception cref="InvalidOperationException">The value is not in the target (the function does not map $A$ into $B$).</exception>
     public object Apply(object element)
     {
-        if (!Source.Contains(element)) throw new ArgumentException($"{element} is not in {Source.Name}.", nameof(element));
+        if (!Source.Contains(element))
+        {
+            throw new ArgumentException($"{element} is not in {Source.Name}.", nameof(element));
+        }
+
         var value = Function(element);
-        if (!Target.Contains(value)) throw new InvalidOperationException($"{Id} maps {element} to {value}, which is not in {Target.Name}.");
+        if (!Target.Contains(value))
+        {
+            throw new InvalidOperationException($"{Id} maps {element} to {value}, which is not in {Target.Name}.");
+        }
+
         return value;
     }
 
@@ -348,8 +376,16 @@ public class SetMorphism : IArrow<SetObject, SetObject>
     /// </summary>
     public static bool ExtensionallyEqual(SetMorphism f, SetMorphism g)
     {
-        if (f.Source.Id != g.Source.Id || f.Target.Id != g.Target.Id) return false;
-        if (f.Source.Elements is not { } elements) return f.Id == g.Id;
+        if (f.Source.Id != g.Source.Id || f.Target.Id != g.Target.Id)
+        {
+            return false;
+        }
+
+        if (f.Source.Elements is not { } elements)
+        {
+            return f.Id == g.Id;
+        }
+
         return elements.All(x => Equals(f.Apply(x), g.Apply(x)));
     }
 }
@@ -374,9 +410,14 @@ public sealed class Arrow<TSource, TTarget> : IArrow<SetObject, SetObject>
         Source = source ?? new SetObject(typeof(TSource).Name, typeof(TSource).Name, typeof(TSource));
         Target = target ?? new SetObject(typeof(TTarget).Name, typeof(TTarget).Name, typeof(TTarget));
         if (!typeof(TSource).IsAssignableTo(Source.ElementType) && !Source.ElementType.IsAssignableTo(typeof(TSource)))
+        {
             throw new ArgumentException($"The source set {Source.Name} does not hold values of type {typeof(TSource).Name}.", nameof(source));
+        }
+
         if (!typeof(TTarget).IsAssignableTo(Target.ElementType) && !Target.ElementType.IsAssignableTo(typeof(TTarget)))
+        {
             throw new ArgumentException($"The target set {Target.Name} does not hold values of type {typeof(TTarget).Name}.", nameof(target));
+        }
     }
 
     /// <inheritdoc/>
@@ -389,9 +430,17 @@ public sealed class Arrow<TSource, TTarget> : IArrow<SetObject, SetObject>
     /// <summary>$f(x)$, checking that $x \in A$ and $f(x) \in B$.</summary>
     public TTarget Apply(TSource element)
     {
-        if (!Source.Contains(element)) throw new ArgumentException($"{element} is not in {Source.Name}.", nameof(element));
+        if (!Source.Contains(element))
+        {
+            throw new ArgumentException($"{element} is not in {Source.Name}.", nameof(element));
+        }
+
         var value = _function(element);
-        if (!Target.Contains(value)) throw new InvalidOperationException($"{Id} maps {element} to {value}, which is not in {Target.Name}.");
+        if (!Target.Contains(value))
+        {
+            throw new InvalidOperationException($"{Id} maps {element} to {value}, which is not in {Target.Name}.");
+        }
+
         return value;
     }
 
@@ -400,7 +449,10 @@ public sealed class Arrow<TSource, TTarget> : IArrow<SetObject, SetObject>
     public Arrow<TSource, TNext> Then<TNext>(Arrow<TTarget, TNext> next) where TNext : notnull
     {
         if (next.Source.Id != Target.Id)
+        {
             throw new ArgumentException($"Cannot compose {next.Id} after {Id}: {next.Source.Name} is not {Target.Name}.", nameof(next));
+        }
+
         return new Arrow<TSource, TNext>($"{next.Id}∘{Id}", x => next.Apply(Apply(x)), Source, next.Target);
     }
 
@@ -504,17 +556,32 @@ public class Functor<TSourceObj, TSourceArr, TTargetObj, TTargetArr>
     {
         var equal = arrowEquality ?? ((a, b) => a.Id == b.Id);
         foreach (var obj in SourceCategory.Objects)
+        {
             if (!equal(MapMorphism(SourceCategory.Identity(obj)), TargetCategory.Identity(MapObject(obj))))
+            {
                 return false;
+            }
+        }
+
         var morphisms = SourceCategory.Morphisms.ToList();
         foreach (var f in morphisms)
+        {
             foreach (var g in morphisms)
             {
-                if (!SourceCategory.CanCompose(g, f)) continue;
+                if (!SourceCategory.CanCompose(g, f))
+                {
+                    continue;
+                }
+
                 var left = MapMorphism(SourceCategory.Compose(g, f));
                 var right = TargetCategory.Compose(MapMorphism(g), MapMorphism(f));
-                if (!equal(left, right)) return false;
+                if (!equal(left, right))
+                {
+                    return false;
+                }
             }
+        }
+
         return true;
     }
 }
@@ -564,7 +631,10 @@ public class NaturalTransformation<TSourceObj, TSourceArr, TTargetObj, TTargetAr
         {
             var left = target.Compose(TargetFunctor.MapMorphism(f), Component(f.Source));
             var right = target.Compose(Component(f.Target), SourceFunctor.MapMorphism(f));
-            if (!equal(left, right)) return false;
+            if (!equal(left, right))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -684,13 +754,22 @@ public class Product<TObj, TArr> : ILimit<TObj, TArr>
     {
         var morphismList = coneMorphisms.ToList();
         if (morphismList.Count != 2)
+        {
             throw new ArgumentException("Product requires exactly two cone morphisms");
+        }
+
         var (f1, f2) = (morphismList[0], morphismList[1]);
         if (f1.Source.Id != coneVertex.Id || f2.Source.Id != coneVertex.Id
             || f1.Target.Id != LeftObject.Id || f2.Target.Id != RightObject.Id)
+        {
             throw new ArgumentException("The cone morphisms must be f1: X -> A and f2: X -> B.");
+        }
+
         if (_pairing is null)
+        {
             throw new NotSupportedException("This product has no pairing; construct it with a pairing function (e.g. SetConstructions.Product).");
+        }
+
         return _pairing(coneVertex, f1, f2);
     }
 }
@@ -750,13 +829,22 @@ public class Pullback<TObj, TArr> : ILimit<TObj, TArr>
         ArgumentNullException.ThrowIfNull(coneMorphisms);
         var morphismList = coneMorphisms.ToList();
         if (morphismList.Count != 2)
+        {
             throw new ArgumentException("Pullback requires exactly two cone morphisms");
+        }
+
         var (h1, h2) = (morphismList[0], morphismList[1]);
         if (h1.Source.Id != coneVertex.Id || h2.Source.Id != coneVertex.Id
             || h1.Target.Id != LeftObject.Id || h2.Target.Id != RightObject.Id)
+        {
             throw new ArgumentException("The cone morphisms must be h1: X -> A and h2: X -> B.");
+        }
+
         if (_pairing is null)
+        {
             throw new NotSupportedException("This pullback has no pairing; construct it with a pairing function.");
+        }
+
         return _pairing(coneVertex, h1, h2);
     }
 }
@@ -810,12 +898,21 @@ public class Equalizer<TObj, TArr> : ILimit<TObj, TArr>
         ArgumentNullException.ThrowIfNull(coneMorphisms);
         var morphismList = coneMorphisms.ToList();
         if (morphismList.Count != 1)
+        {
             throw new ArgumentException("Equalizer requires exactly one cone morphism");
+        }
+
         var u = morphismList[0];
         if (u.Source.Id != coneVertex.Id || u.Target.Id != SourceObject.Id)
+        {
             throw new ArgumentException("The cone morphism must be u: X -> A.");
+        }
+
         if (_factor is null)
+        {
             throw new NotSupportedException("This equalizer has no factorization; construct it with a factor function.");
+        }
+
         return _factor(coneVertex, u);
     }
 }
@@ -1049,16 +1146,28 @@ public static class CategoryExamples
         {
             category.AddObject(source);
             foreach (var (n, target) in groups)
+            {
                 for (int k = 0; k < n; k++)
                 {
-                    if (k * m % n != 0) continue;
+                    if (k * m % n != 0)
+                    {
+                        continue;
+                    }
+
                     int multiplier = k;
                     var id = m == n && k == 1 % n ? $"id_Z{m}" : $"Z{m}→Z{n}:x↦{k}x";
                     var arrow = GroupMorphism.Create<int, int>(id, source, target, x => x * multiplier % n);
                     arrows[(m, n, k)] = arrow;
-                    if (m == n && k == 1 % n) category.SetIdentity(source, arrow);
-                    else category.AddMorphism(arrow);
+                    if (m == n && k == 1 % n)
+                    {
+                        category.SetIdentity(source, arrow);
+                    }
+                    else
+                    {
+                        category.AddMorphism(arrow);
+                    }
                 }
+            }
         }
         Steps.Add($"Grp on {string.Join(", ", groups.Keys.Select(n => $"Z_{n}"))}: {arrows.Count} homomorphisms x ↦ kx with n | km",
             rule: "homomorphisms of cyclic groups");
@@ -1106,7 +1215,10 @@ public static class CategoryExamples
             foreach (var (n, target) in spaces)
             {
                 if (m > 0 && n > 0)
+                {
                     category.AddMorphism(LinearMapMorphism.FromMatrix($"0:Q{m}→Q{n}", source, target, Build(n, m, (_, _) => false)));
+                }
+
                 if (m < n)
                 {
                     category.AddMorphism(LinearMapMorphism.FromMatrix($"ι:Q{m}→Q{n}", source, target, Build(n, m, (i, j) => i == j)));
@@ -1115,7 +1227,10 @@ public static class CategoryExamples
             }
         }
         if (spaces.TryGetValue(2, out var plane))
+        {
             category.AddMorphism(LinearMapMorphism.FromMatrix("swap:Q2", plane, plane, Build(2, 2, (i, j) => i != j)));
+        }
+
         return category;
     }
 
@@ -1235,19 +1350,39 @@ public class GroupMorphism : IArrow<GroupObject, GroupObject>
         where TSource : notnull where TTarget : notnull
     {
         if (!typeof(TSource).IsAssignableTo(source.ElementType) || !typeof(TTarget).IsAssignableTo(target.ElementType))
+        {
             throw new ArgumentException($"{id}: the function types do not match the element types of {source.Name} and {target.Name}.");
+        }
+
         var morphism = new GroupMorphism(id, source, target, x => map((TSource)x));
         if (source.IdentityElement is { } e && target.IdentityElement is { } f && !Equals(morphism.Homomorphism(e), f))
+        {
             throw new ArgumentException($"{id} does not map the identity to the identity.");
+        }
+
         if (source.Elements is { } elements)
         {
             foreach (var a in elements)
-                if (!target.Contains(morphism.Homomorphism(a))) throw new ArgumentException($"{id} maps {a} outside {target.Name}.");
+            {
+                if (!target.Contains(morphism.Homomorphism(a)))
+                {
+                    throw new ArgumentException($"{id} maps {a} outside {target.Name}.");
+                }
+            }
+
             if (elements.Count <= 300 && source.Operation is { } op && target.Operation is { } opH)
+            {
                 foreach (var a in elements)
+                {
                     foreach (var b in elements)
+                    {
                         if (!Equals(morphism.Homomorphism(op(a, b)), opH(morphism.Homomorphism(a), morphism.Homomorphism(b))))
+                        {
                             throw new ArgumentException($"{id} is not a homomorphism: φ({a}·{b}) ≠ φ({a})·φ({b}).");
+                        }
+                    }
+                }
+            }
         }
         return morphism;
     }
@@ -1255,9 +1390,17 @@ public class GroupMorphism : IArrow<GroupObject, GroupObject>
     /// <summary>$\varphi(x)$, checking that $x \in G$ and $\varphi(x) \in H$.</summary>
     public object Apply(object element)
     {
-        if (!Source.Contains(element)) throw new ArgumentException($"{element} is not in {Source.Name}.", nameof(element));
+        if (!Source.Contains(element))
+        {
+            throw new ArgumentException($"{element} is not in {Source.Name}.", nameof(element));
+        }
+
         var value = Homomorphism(element);
-        if (!Target.Contains(value)) throw new InvalidOperationException($"{Id} maps {element} outside {Target.Name}.");
+        if (!Target.Contains(value))
+        {
+            throw new InvalidOperationException($"{Id} maps {element} outside {Target.Name}.");
+        }
+
         return value;
     }
 }
@@ -1323,14 +1466,21 @@ public class LinearMapMorphism : IArrow<VectorSpaceObject, VectorSpaceObject>
     public static LinearMapMorphism FromMatrix(string id, VectorSpaceObject source, VectorSpaceObject target, Matrix<Rational> matrix)
     {
         if (matrix.Rows != target.Dimension || matrix.Columns != source.Dimension)
+        {
             throw new ArgumentException($"{id}: a map {source.Name} → {target.Name} needs a {target.Dimension}×{source.Dimension} matrix.", nameof(matrix));
+        }
+
         return new LinearMapMorphism(id, source, target, x => Multiply(matrix, (Rational[])x)) { Matrix = matrix };
     }
 
     /// <summary>$Ax$ for a coordinate vector $x$ of the source.</summary>
     public Rational[] Apply(params Rational[] vector)
     {
-        if (vector.Length != Source.Dimension) throw new ArgumentException($"Expected {Source.Dimension} coordinates.", nameof(vector));
+        if (vector.Length != Source.Dimension)
+        {
+            throw new ArgumentException($"Expected {Source.Dimension} coordinates.", nameof(vector));
+        }
+
         return (Rational[])LinearMap(vector);
     }
 
@@ -1340,7 +1490,11 @@ public class LinearMapMorphism : IArrow<VectorSpaceObject, VectorSpaceObject>
         for (int i = 0; i < a.Rows; i++)
         {
             var sum = Rational.Zero;
-            for (int j = 0; j < a.Columns; j++) sum += a[i, j] * x[j];
+            for (int j = 0; j < a.Columns; j++)
+            {
+                sum += a[i, j] * x[j];
+            }
+
             y[i] = sum;
         }
         return y;

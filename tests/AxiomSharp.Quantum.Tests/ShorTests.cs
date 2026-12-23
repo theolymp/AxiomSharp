@@ -16,7 +16,9 @@ public class ShorTests
         var of = QuantumAlgorithms.OrderFinding(7, 15);
         Assert.Equal(8, of.CountingQubits);
         for (int c = 0; c < 256; c++)
+        {
             Assert.Equal(c % 64 == 0 ? R(1, 4) : CyclotomicNumber.Zero, of.OutcomeProbabilities[c]);
+        }
         // c/Q = 1/4 and 3/4 reveal r = 4; c = 0 and c/Q = 1/2 (denominator 2, 7^2 ≢ 1) do not.
         Assert.Equal(4, of.Order);
         Assert.Equal(4, of.RecoveredOrders[64]);

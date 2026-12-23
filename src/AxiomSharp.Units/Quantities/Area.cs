@@ -68,10 +68,17 @@ public readonly struct Area<TNumber> :
     /// <summary>Returns this area re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Area<TNumber> ToUnit(AreaUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Area<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Area<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Area<TNumber>(As(unit), unit);
     }
 

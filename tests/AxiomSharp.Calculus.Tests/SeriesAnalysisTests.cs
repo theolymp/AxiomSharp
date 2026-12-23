@@ -99,7 +99,11 @@ public class SeriesAnalysisTests
         Assert.NotNull(s);
         double partial = 0;
         const int N = 100_000;
-        for (int k = 0; k <= N; k++) partial += 1.0 / ((double)k * k + k + 1);
+        for (int k = 0; k <= N; k++)
+        {
+            partial += 1.0 / ((double)k * k + k + 1);
+        }
+
         partial += 1.0 / (N + 1.5);
         Assert.True(Math.Abs(Value(s!).ToDouble() - partial) < 1e-9, $"{Value(s!).ToDouble()} vs {partial}");
         // mixed with a rational pole: 1/(n(n² + 1)) = 1/n - n/(n² + 1) leaves Re ψ(1 + i): a sum over the poles, with the value Re ψ(1 + i) + γ
@@ -122,7 +126,11 @@ public class SeriesAnalysisTests
         })
         {
             double partial = 0;
-            for (int k = 20_000; k >= 1; k--) partial += g(k);
+            for (int k = 20_000; k >= 1; k--)
+            {
+                partial += g(k);
+            }
+
             Assert.Equal(partial + tail(20_000.5), Value(SeriesAnalysis.Sum(f, n, 1)!).ToDouble(), 1e-12);
         }
         // Σ_{n≥1} 1/(n² + n - 1), a quadratic factor with real roots: π tan(π√5/2)/√5 + 1

@@ -51,8 +51,13 @@ public static partial class BoundaryValueProblems
             }
             var parts = new List<(Expression Coefficient, (Expression? General, Func<int, Expression> At, Expression Mean) Series)>();
             for (int j = 0; j < coefficients.Count; j++)
+            {
                 if (!PolynomialSystems.IsZero(coefficients[j]))
+                {
                     parts.Add((coefficients[j], Extension(Expression.Pow(sv, C(j)), s, C(Rational.One), left, right)));
+                }
+            }
+
             if (parts.All(p => p.Series.General is not null))
             {
                 Expression general = C(Rational.Zero), mean = C(Rational.Zero);
@@ -69,7 +74,11 @@ public static partial class BoundaryValueProblems
         var terms = SumTerms(PolynomialSystems.Normal(f)).ToList();
         if (terms.Count <= 1)
         {
-            if (!dd) return Extension(f, x, length, left, right);
+            if (!dd)
+            {
+                return Extension(f, x, length, left, right);
+            }
+
             var (g, a) = SineCoefficients(f, x, length);
             return (g, a, C(Rational.Zero));
         }
@@ -122,7 +131,10 @@ public static partial class BoundaryValueProblems
     {
         ArgumentNullException.ThrowIfNull(end);
         if (end.Value.DependsOn(x) || end.Value.DependsOn(t))
+        {
             throw new NotSupportedException($"The {name} boundary value must not depend on {x} or {t}.");
+        }
+
         return end.Value;
     }
 
@@ -153,7 +165,11 @@ public static partial class BoundaryValueProblems
     {
         ArgumentNullException.ThrowIfNull(source);
         var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
-        if (source.DependsOn(tn)) throw new NotSupportedException($"The source must not depend on {tn}.");
+        if (source.DependsOn(tn))
+        {
+            throw new NotSupportedException($"The source must not depend on {tn}.");
+        }
+
         Expression q = C(Rational.Zero), first = C(Rational.Zero);
         if (!PolynomialSystems.IsZero(source))
         {
@@ -220,7 +236,11 @@ public static partial class BoundaryValueProblems
         Steps.AddFormula("Separation v = X(x) T(t)",
             $"X'' = -k^2 X,\\ k_n = {EigenFrequency(left.Kind, right.Kind, FourierSeriesResult.N, length).ToLatex()}, \\quad T' = -\\alpha^2 k_n^2 T",
             "separation of variables");
-        if (cn is not null) Steps.AddFormula("Coefficients of the initial value", $"c_n = {cn.ToLatex()}", "half-range expansion");
+        if (cn is not null)
+        {
+            Steps.AddFormula("Coefficients of the initial value", $"c_n = {cn.ToLatex()}", "half-range expansion");
+        }
+
         var modes = Solution(general, n => Mode(at(n), EigenFrequency(left.Kind, right.Kind, C(n), length)), terms);
         var particular = PolynomialSystems.Normal(w + c0);
         var result = Combine(modes, particular);
@@ -281,7 +301,11 @@ public static partial class BoundaryValueProblems
 
     private static SeparatedSolution Combine(SeparatedSolution modes, Expression particular)
     {
-        if (PolynomialSystems.IsZero(particular)) return modes;
+        if (PolynomialSystems.IsZero(particular))
+        {
+            return modes;
+        }
+
         var sum = PolynomialSystems.IsZero(modes.PartialSum) ? particular : (particular + modes.PartialSum).Tidy();
         return modes with { PartialSum = sum, Particular = particular };
     }
@@ -333,7 +357,11 @@ public static partial class BoundaryValueProblems
         Expression Ky(Expression n) => PolynomialSystems.Normal(n * Expression.Pi / b);
         void Side(Expression data, string variable, Expression length, Func<Expression, Expression, Expression> mode, Func<Expression, Expression> k)
         {
-            if (Zero(data)) return;
+            if (Zero(data))
+            {
+                return;
+            }
+
             var (general, at, _) = HalfRangeCoefficients(data, variable, length, BoundaryCondition.Dirichlet, BoundaryCondition.Dirichlet);
             sides.Add((general, at, mode, k));
         }
@@ -345,7 +373,10 @@ public static partial class BoundaryValueProblems
             "u = u_{\\text{bottom}} + u_{\\text{top}} + u_{\\text{left}} + u_{\\text{right}}, \\quad Y'' = k^2 Y \\Rightarrow \\sinh", "separation of variables");
         Expression? general = null;
         if (sides.Count > 0 && sides.All(s => s.General is not null))
+        {
             general = sides.Select(s => s.Mode(s.General!, s.K(FourierSeriesResult.N))).Aggregate((p, q) => p + q).Tidy();
+        }
+
         var result = Solution(general,
             n => sides.Count == 0 ? C(Rational.Zero) : sides.Select(s => s.Mode(s.At(n), s.K(C(n)))).Aggregate((p, q) => p + q), terms);
         Steps.AddFormula("Solution", $"u = {result.PartialSum.ToLatex()} + \\dots", "superposition");
@@ -389,7 +420,11 @@ public static partial class BoundaryValueProblems
         Expression Mode(Expression a, Expression b, Expression n) =>
             Expression.Pow(ratio, n) * (a * Expression.Cos(PolynomialSystems.Normal(n * theta)) + b * Expression.Sin(PolynomialSystems.Normal(n * theta)));
         var general = an is null || bn is null ? null : Mode(an, bn, FourierSeriesResult.N).Tidy();
-        if (general is not null) Steps.AddFormula("Fourier coefficients of the boundary data", $"a_n = {an!.ToLatex()},\\quad b_n = {bn!.ToLatex()}", "Fourier series");
+        if (general is not null)
+        {
+            Steps.AddFormula("Fourier coefficients of the boundary data", $"a_n = {an!.ToLatex()},\\quad b_n = {bn!.ToLatex()}", "Fourier series");
+        }
+
         var modes = Solution(general, n => Mode(Antiderivatives.Quiet(() => Sum(s => s.A(n))), Antiderivatives.Quiet(() => Sum(s => s.B(n))), C(n)), terms);
         var mean = PolynomialSystems.Normal(Sum(s => s.A0) / 2);
         var result = Combine(modes, mean);

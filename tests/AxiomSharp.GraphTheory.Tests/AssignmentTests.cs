@@ -13,8 +13,13 @@ public class AssignmentTests
     {
         var r = new Rational[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < a.GetLength(0); i++)
+        {
             for (int j = 0; j < a.GetLength(1); j++)
+            {
                 r[i, j] = a[i, j];
+            }
+        }
+
         return r;
     }
 
@@ -27,12 +32,20 @@ public class AssignmentTests
         {
             if (i == n)
             {
-                if (best is not { } b || (maximize ? sum > b : sum < b)) best = sum;
+                if (best is not { } b || (maximize ? sum > b : sum < b))
+                {
+                    best = sum;
+                }
+
                 return;
             }
             for (int j = 0; j < m; j++)
             {
-                if (used[j]) continue;
+                if (used[j])
+                {
+                    continue;
+                }
+
                 used[j] = true;
                 Rec(i + 1, used, sum + c[i, j]);
                 used[j] = false;
@@ -80,15 +93,24 @@ public class AssignmentTests
             int n = rng.Next(1, 6), m = rng.Next(n, 7);
             var c = new Rational[n, m];
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < m; j++)
+                {
                     c[i, j] = new Rational(rng.Next(-20, 21), rng.Next(1, 7));
+                }
+            }
+
             foreach (bool maximize in new[] { false, true })
             {
                 var result = GraphAlgorithms.Assignment(c, maximize);
                 Assert.Equal(BruteForce(c, maximize), result.Total);
                 Assert.Equal(n, result.RowToColumn.Distinct().Count());   // a valid assignment
                 Rational recomputed = Rational.Zero;
-                for (int i = 0; i < n; i++) recomputed += c[i, result.RowToColumn[i]];
+                for (int i = 0; i < n; i++)
+                {
+                    recomputed += c[i, result.RowToColumn[i]];
+                }
+
                 Assert.Equal(result.Total, recomputed);
             }
         }

@@ -71,14 +71,25 @@ public readonly partial record struct ComplexOf<T>(T Re, T Im) :
     /// <summary>$z^n$ for any integer $n$ by repeated squaring (negative $n$ through the reciprocal; $0^0 = 1$).</summary>
     public ComplexOf<T> Pow(int n)
     {
-        if (n < 0) return Reciprocal().Pow(checked(-n));
+        if (n < 0)
+        {
+            return Reciprocal().Pow(checked(-n));
+        }
+
         ComplexOf<T> result = One, b = this;
         uint e = (uint)n;
         while (e != 0)
         {
-            if ((e & 1) != 0) result *= b;
+            if ((e & 1) != 0)
+            {
+                result *= b;
+            }
+
             e >>= 1;
-            if (e != 0) b *= b;
+            if (e != 0)
+            {
+                b *= b;
+            }
         }
         return result;
     }
@@ -127,13 +138,21 @@ public readonly partial record struct ComplexOf<T>(T Re, T Im) :
 
     private string Format(Func<T, string> f)
     {
-        if (T.IsZero(Im)) return f(Re);
+        if (T.IsZero(Im))
+        {
+            return f(Re);
+        }
+
         bool neg = T.IsNegative(Im);
         T abs = neg ? T.Zero - Im : Im;
         string absText = f(abs);
         string imText = abs == T.One ? "i" : (absText.Contains('+') || absText.Contains(' ') || absText.Contains('-')
             ? "(" + absText + ")i" : absText + "i");
-        if (T.IsZero(Re)) return (neg ? "-" : "") + imText;
+        if (T.IsZero(Re))
+        {
+            return (neg ? "-" : "") + imText;
+        }
+
         return f(Re) + (neg ? " - " : " + ") + imText;
     }
 
@@ -145,24 +164,55 @@ public readonly partial record struct ComplexOf<T>(T Re, T Im) :
     public static bool TryParse(string? s, IFormatProvider? provider, out ComplexOf<T> result)
     {
         result = Zero;
-        if (s is null) return false;
+        if (s is null)
+        {
+            return false;
+        }
+
         s = s.Replace(" ", "");
-        if (s.Length == 0) return false;
+        if (s.Length == 0)
+        {
+            return false;
+        }
+
         if (s[^1] != 'i')
         {
-            if (!T.TryParse(s, provider, out var re)) return false;
+            if (!T.TryParse(s, provider, out var re))
+            {
+                return false;
+            }
+
             result = new(re, T.Zero);
             return true;
         }
         string body = s[..^1];
         int split = -1;
         for (int k = body.Length - 1; k > 0; k--)
+        {
             if ((body[k] == '+' || body[k] == '-') && body[k - 1] != 'e' && body[k - 1] != 'E') { split = k; break; }
+        }
+
         string imText = split < 0 ? body : body[split..];
-        if (imText is "" or "+") imText = "1"; else if (imText == "-") imText = "-1";
-        if (!T.TryParse(imText, provider, out var im)) return false;
+        if (imText is "" or "+")
+        {
+            imText = "1";
+        }
+        else if (imText == "-")
+        {
+            imText = "-1";
+        }
+
+        if (!T.TryParse(imText, provider, out var im))
+        {
+            return false;
+        }
+
         T real = T.Zero;
-        if (split > 0 && !T.TryParse(body[..split], provider, out real!)) return false;
+        if (split > 0 && !T.TryParse(body[..split], provider, out real!))
+        {
+            return false;
+        }
+
         result = new(real, im);
         return true;
     }

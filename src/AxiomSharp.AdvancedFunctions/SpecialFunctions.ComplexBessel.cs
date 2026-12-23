@@ -83,8 +83,16 @@ internal static class ComplexBessel
 
     public static PC J(PC nu, PC z, int d)
     {
-        if (z.IsZero) return AtZero(nu, "J");
-        if (!z.Re.IsNegative) return JRight(nu, z, d);
+        if (z.IsZero)
+        {
+            return AtZero(nu, "J");
+        }
+
+        if (!z.Re.IsNegative)
+        {
+            return JRight(nu, z, d);
+        }
+
         int s = z.Im.IsNegative ? -1 : 1;
         Report("Reflection", s > 0 ? @"J_\nu(-z) = e^{i\pi\nu}J_\nu(z)" : @"J_\nu(-z) = e^{-i\pi\nu}J_\nu(z)");
         return (PM.ExpIPi(s * nu, d + 3) * JRight(nu, -z, d + 2)).RoundRelative(d + 2);
@@ -92,16 +100,32 @@ internal static class ComplexBessel
 
     public static PC I(PC nu, PC z, int d)
     {
-        if (z.IsZero) return AtZero(nu, "I");
-        if (!z.Re.IsNegative) return IRight(nu, z, d);
+        if (z.IsZero)
+        {
+            return AtZero(nu, "I");
+        }
+
+        if (!z.Re.IsNegative)
+        {
+            return IRight(nu, z, d);
+        }
+
         int s = z.Im.IsNegative ? -1 : 1;
         return (PM.ExpIPi(s * nu, d + 3) * IRight(nu, -z, d + 2)).RoundRelative(d + 2);
     }
 
     public static PC Y(PC nu, PC z, int d)
     {
-        if (z.IsZero) throw new ArgumentException("Y_nu has a singularity at z = 0.");
-        if (!z.Re.IsNegative) return YRight(nu, z, d);
+        if (z.IsZero)
+        {
+            throw new ArgumentException("Y_nu has a singularity at z = 0.");
+        }
+
+        if (!z.Re.IsNegative)
+        {
+            return YRight(nu, z, d);
+        }
+
         int s = z.Im.IsNegative ? -1 : 1;
         var zr = -z;
         int w = d + 4;
@@ -112,8 +136,16 @@ internal static class ComplexBessel
 
     public static PC K(PC nu, PC z, int d)
     {
-        if (z.IsZero) throw new ArgumentException("K_nu has a singularity at z = 0.");
-        if (!z.Re.IsNegative) return KRight(nu, z, d);
+        if (z.IsZero)
+        {
+            throw new ArgumentException("K_nu has a singularity at z = 0.");
+        }
+
+        if (!z.Re.IsNegative)
+        {
+            return KRight(nu, z, d);
+        }
+
         int s = z.Im.IsNegative ? -1 : 1;
         var zr = -z;
         int w = d + 4;
@@ -124,15 +156,31 @@ internal static class ComplexBessel
 
     public static PC H(PC nu, PC z, int d, bool first)
     {
-        if (z.IsZero) throw new ArgumentException("The Hankel functions have a singularity at z = 0.");
-        if (!z.Re.IsNegative) return HRight(nu, z, d, first);
+        if (z.IsZero)
+        {
+            throw new ArgumentException("The Hankel functions have a singularity at z = 0.");
+        }
+
+        if (!z.Re.IsNegative)
+        {
+            return HRight(nu, z, d, first);
+        }
+
         int s = z.Im.IsNegative ? -1 : 1;
         var zr = -z;
         int w = d + 4;
         // H1(z' e^{iπ}) = -e^{-iνπ} H2(z'),  H1(z' e^{-iπ}) = 2cos(νπ) H1(z') + e^{-iνπ} H2(z')
         // H2(z' e^{-iπ}) = -e^{iνπ} H1(z'),  H2(z' e^{iπ}) = 2cos(νπ) H2(z') + e^{iνπ} H1(z')
-        if (first && s > 0) return (-PM.ExpIPi(-nu, w) * HRight(nu, zr, w, first: false)).RoundRelative(d + 2);
-        if (!first && s < 0) return (-PM.ExpIPi(nu, w) * HRight(nu, zr, w, first: true)).RoundRelative(d + 2);
+        if (first && s > 0)
+        {
+            return (-PM.ExpIPi(-nu, w) * HRight(nu, zr, w, first: false)).RoundRelative(d + 2);
+        }
+
+        if (!first && s < 0)
+        {
+            return (-PM.ExpIPi(nu, w) * HRight(nu, zr, w, first: true)).RoundRelative(d + 2);
+        }
+
         var (_, cos) = PM.SinCosPi(nu, w);
         var same = HRight(nu, zr, w, first);
         var other = HRight(nu, zr, w, !first);
@@ -142,8 +190,16 @@ internal static class ComplexBessel
 
     private static PC AtZero(PC nu, string name)
     {
-        if (nu.IsZero) return PC.One;
-        if (nu.Re.IsPositive || (nu.IsInteger)) return PC.Zero;     // J_{-n}(0) = (-1)^n J_n(0) = 0
+        if (nu.IsZero)
+        {
+            return PC.One;
+        }
+
+        if (nu.Re.IsPositive || (nu.IsInteger))
+        {
+            return PC.Zero;     // J_{-n}(0) = (-1)^n J_n(0) = 0
+        }
+
         throw new ArgumentException($"{name}_nu(0) is not finite for Re nu <= 0, nu not an integer.");
     }
 
@@ -151,7 +207,11 @@ internal static class ComplexBessel
 
     private static PC JRight(PC nu, PC z, int d)
     {
-        if (Asymptotic(nu, z, d) is { } a) return ((a.H1 + a.H2) / 2).RoundRelative(d + 2);
+        if (Asymptotic(nu, z, d) is { } a)
+        {
+            return ((a.H1 + a.H2) / 2).RoundRelative(d + 2);
+        }
+
         return Series(nu, z, d, modified: false);
     }
 
@@ -160,14 +220,25 @@ internal static class ComplexBessel
         // large |z|: I_ν(z) = e^{-iνπ/2} J_ν(iz) for -π < arg z <= π/2 (J then uses Hankel's expansion)
         if (z.Magnitude >= Threshold(nu, d) && Asymptotic(nu, PC.ImaginaryOne * z, d) is not null ||
             z.Magnitude >= Threshold(nu, d) && Asymptotic(nu, -(PC.ImaginaryOne * z), d) is not null)
+        {
             return (PM.ExpIPi(-nu / 2, d + 3) * J(nu, PC.ImaginaryOne * z, d + 2)).RoundRelative(d + 2);
+        }
+
         return Series(nu, z, d, modified: true);
     }
 
     private static PC YRight(PC nu, PC z, int d)
     {
-        if (Asymptotic(nu, z, d) is { } a) return ((a.H1 - a.H2) / (2 * PC.ImaginaryOne)).RoundRelative(d + 2);
-        if (nu.IsInteger) return Adaptive(d, w => IntegerSecondKind(nu, z, w, modified: false));
+        if (Asymptotic(nu, z, d) is { } a)
+        {
+            return ((a.H1 - a.H2) / (2 * PC.ImaginaryOne)).RoundRelative(d + 2);
+        }
+
+        if (nu.IsInteger)
+        {
+            return Adaptive(d, w => IntegerSecondKind(nu, z, w, modified: false));
+        }
+
         Report("Second kind from the first kind", @"Y_\nu = \frac{J_\nu\cos\nu\pi - J_{-\nu}}{\sin\nu\pi}");
         return Adaptive(d, w =>
         {
@@ -186,12 +257,20 @@ internal static class ComplexBessel
             int w = d + 5;
             var pi = RationalMath.Pi(w + 3);
             var sum = PC.Zero;
-            foreach (var term in t) sum += term;
+            foreach (var term in t)
+            {
+                sum += term;
+            }
+
             var amp = PM.Pow(pi / (2 * z), new Rational(1, 2), w);
             Report("Asymptotic expansion for large |z|", $@"K_\nu(z) = \sqrt{{\frac{{\pi}}{{2z}}}}\,e^{{-z}}\sum_k t_k\ \text{{with {t.Count} terms}}");
             return (amp * PM.Exp(-z, w) * sum).RoundRelative(d + 2);
         }
-        if (nu.IsInteger) return Adaptive(d, w => IntegerSecondKind(nu, z, w, modified: true));
+        if (nu.IsInteger)
+        {
+            return Adaptive(d, w => IntegerSecondKind(nu, z, w, modified: true));
+        }
+
         Report("Second kind from the first kind", @"K_\nu = \frac{\pi}{2}\,\frac{I_{-\nu} - I_\nu}{\sin\nu\pi}");
         return Adaptive(d, w =>
         {
@@ -205,7 +284,11 @@ internal static class ComplexBessel
 
     private static PC HRight(PC nu, PC z, int d, bool first)
     {
-        if (Asymptotic(nu, z, d) is { } a) return (first ? a.H1 : a.H2).RoundRelative(d + 2);
+        if (Asymptotic(nu, z, d) is { } a)
+        {
+            return (first ? a.H1 : a.H2).RoundRelative(d + 2);
+        }
+
         var sign = first ? 1 : -1;
         return Adaptive(d, w =>
         {
@@ -230,7 +313,11 @@ internal static class ComplexBessel
         }
         var half = z / 2;
         var q = half * half;
-        if (!modified) q = -q;
+        if (!modified)
+        {
+            q = -q;
+        }
+
         var sum = BesselSum(nu, q, d, weight: null);
         var prefactor = PM.Pow(half, nu, d + 5) * PM.ReciprocalGamma(nu + 1, d + 5);
         return (prefactor * sum).RoundRelative(d + 2);
@@ -251,9 +338,16 @@ internal static class ComplexBessel
         {
             double ratio = lq - Math.Log10(k) - Math.Log10((k + nud).Magnitude);
             logT += ratio;
-            if (logT > maxLog) maxLog = logT;
+            if (logT > maxLog)
+            {
+                maxLog = logT;
+            }
+
             terms = k;
-            if (ratio < -0.3 && logT < maxLog - (d + 10)) break;
+            if (ratio < -0.3 && logT < maxLog - (d + 10))
+            {
+                break;
+            }
         }
         int work = d + 8 + (int)Math.Ceiling(maxLog + 2 * Math.Log10(terms + 1)) + (weight is null ? 0 : 2);
         var term = PC.One;
@@ -266,7 +360,10 @@ internal static class ComplexBessel
             var t = weight is null ? term : term * weight(k);
             sum += t;
             double ratio = lq - Math.Log10(k) - Math.Log10((k + nud).Magnitude);
-            if (ratio < -0.3 && t.Log10Magnitude < stop) break;
+            if (ratio < -0.3 && t.Log10Magnitude < stop)
+            {
+                break;
+            }
         }
         return sum.Round(work);
     }
@@ -294,7 +391,11 @@ internal static class ComplexBessel
             finite += (modified && k % 2 == 1 ? -c : c) * power;
             power = (power * h2).RoundRelative(w + 10);
         }
-        if (n > 0) finite = (finite * PM.Pow(half, -n, w + 5)).RoundRelative(w + 5);
+        if (n > 0)
+        {
+            finite = (finite * PM.Pow(half, -n, w + 5)).RoundRelative(w + 5);
+        }
+
         var q = modified ? h2 : -h2;
         var harmonic = BesselSum(n, q, w + 3, k => RationalSpecialFunctions.Harmonic(k) + RationalSpecialFunctions.Harmonic(n + k));
         var tail = (PM.Pow(half, n, w + 5) / new Rational(RationalSpecialFunctions.Factorial(n)) * harmonic).RoundRelative(w + 5);
@@ -306,8 +407,15 @@ internal static class ComplexBessel
             b = finite;
             c2 = tail;
             value = (a - b - c2) / pi;
-            if (Steps.IsRecording) Report("Logarithmic series of integer order", $@"Y_{{{n}}}(z)");
-            if (parity < 0 && nu.Re.IsNegative) value = -value;               // Y_{-n} = (-1)^n Y_n
+            if (Steps.IsRecording)
+            {
+                Report("Logarithmic series of integer order", $@"Y_{{{n}}}(z)");
+            }
+
+            if (parity < 0 && nu.Re.IsNegative)
+            {
+                value = -value;               // Y_{-n} = (-1)^n Y_n
+            }
         }
         else
         {
@@ -315,7 +423,10 @@ internal static class ComplexBessel
             b = finite / 2;
             c2 = parity * tail / 2;
             value = a + b + c2;
-            if (Steps.IsRecording) Report("Logarithmic series of integer order", $@"K_{{{n}}}(z)");
+            if (Steps.IsRecording)
+            {
+                Report("Logarithmic series of integer order", $@"K_{{{n}}}(z)");
+            }
         }
         double scale = Math.Max(a.Log10Magnitude, Math.Max(b.Log10Magnitude, c2.Log10Magnitude));
         return (value, scale);
@@ -331,7 +442,11 @@ internal static class ComplexBessel
     /// </summary>
     private static List<PC>? AsymptoticTerms(PC nu, PC z, int d)
     {
-        if (z.Re.IsNegative || z.Magnitude < Threshold(nu, d)) return null;
+        if (z.Re.IsNegative || z.Magnitude < Threshold(nu, d))
+        {
+            return null;
+        }
+
         double nuAbs = nu.Magnitude;
         var mu = 4 * nu * nu;
         var inv = (PC.One / (8 * z)).RoundRelative(d + 15);
@@ -341,13 +456,24 @@ internal static class ComplexBessel
         for (int k = 1; k < 10_000; k++)
         {
             var next = (term * (mu - (2 * k - 1) * (2 * k - 1)) * inv / k).RoundRelative(d + 12);
-            if (next.IsZero) return terms;                      // half-integer order: the expansion terminates
+            if (next.IsZero)
+            {
+                return terms;                      // half-integer order: the expansion terminates
+            }
+
             double l = next.Log10Magnitude;
-            if (k > nuAbs && l > previous) return null;
+            if (k > nuAbs && l > previous)
+            {
+                return null;
+            }
+
             terms.Add(next);
             term = next;
             previous = l;
-            if (k > nuAbs && l < -(d + 8)) return terms;
+            if (k > nuAbs && l < -(d + 8))
+            {
+                return terms;
+            }
         }
         return null;
     }
@@ -358,13 +484,24 @@ internal static class ComplexBessel
     /// </summary>
     private static (PC H1, PC H2)? Asymptotic(PC nu, PC z, int d)
     {
-        if (AsymptoticTerms(nu, z, d) is not { } t) return null;
+        if (AsymptoticTerms(nu, z, d) is not { } t)
+        {
+            return null;
+        }
+
         int w = d + 5;
         PC p = PC.Zero, q = PC.Zero;
         for (int k = 0; k < t.Count; k++)
         {
             var term = (k / 2) % 2 == 0 ? t[k] : -t[k];
-            if (k % 2 == 0) p += term; else q += term;
+            if (k % 2 == 0)
+            {
+                p += term;
+            }
+            else
+            {
+                q += term;
+            }
         }
         int scale = (int)Math.Ceiling(Math.Log10(nu.Magnitude + z.Magnitude + 1));
         var pi = RationalMath.Pi(w + scale + 3);
@@ -390,13 +527,20 @@ internal static class ComplexBessel
         {
             var (value, scale) = f(w);
             double loss = value.IsZero ? w : scale - value.Log10Magnitude;
-            if (loss <= w - d - 3 || attempt >= 6 || w > d + 800) return value.RoundRelative(d + 2);
+            if (loss <= w - d - 3 || attempt >= 6 || w > d + 800)
+            {
+                return value.RoundRelative(d + 2);
+            }
+
             w = Math.Max(w + 10, d + 8 + (int)Math.Ceiling(loss));
         }
     }
 
     private static void Report(string description, string latex)
     {
-        if (Steps.IsRecording) Steps.AddFormula(description, latex, approximate: true);
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula(description, latex, approximate: true);
+        }
     }
 }

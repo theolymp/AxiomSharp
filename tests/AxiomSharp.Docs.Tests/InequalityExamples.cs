@@ -61,7 +61,11 @@ public class InequalityExamples
 
         // 1. Move all terms to one side, 2. factor numerator and denominator, 3. roots of the numerator,
         // 4. poles (excluded), 5. sign chart (LaTeX array), 6. collect the intervals, 7. solution set
-        foreach (var step in solution.Steps) Console.WriteLine(step);
+        foreach (var step in solution.Steps)
+        {
+            Console.WriteLine(step);
+        }
+
         string chart = solution.Steps.Single(s => s.Rule == "sign chart").Formula!;
         #endregion
 

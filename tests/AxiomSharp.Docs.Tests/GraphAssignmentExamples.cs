@@ -56,12 +56,22 @@ public class GraphAssignmentExamples
         // {1-2, 3-4} = 10, {1-3, 2-4} = 10, {1-4, 2-3} = 10 -- every one weighs 10
         var k4 = new Graph<int>();
         for (int u = 1; u <= 4; u++)
-            for (int v = u + 1; v <= 4; v++) k4.AddEdge(u, v, u + v);
+        {
+            for (int v = u + 1; v <= 4; v++)
+            {
+                k4.AddEdge(u, v, u + v);
+            }
+        }
+
         var perfect = GraphAlgorithms.MinimumWeightPerfectMatching(k4);             // two edges, weight 10
 
         // the 5-cycle has no perfect matching; a maximum matching has 2 edges
         var c5 = new Graph<int>();
-        for (int i = 0; i < 5; i++) c5.AddEdge(i, (i + 1) % 5, 1);
+        for (int i = 0; i < 5; i++)
+        {
+            c5.AddEdge(i, (i + 1) % 5, 1);
+        }
+
         var none = GraphAlgorithms.MinimumWeightPerfectMatching(c5);                // null
         int nu = GraphAlgorithms.MaximumCardinalityMatching(c5).Size;               // 2
         #endregion

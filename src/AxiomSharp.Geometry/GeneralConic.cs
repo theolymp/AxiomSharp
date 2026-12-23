@@ -34,7 +34,10 @@ public sealed record GeneralConic(Rational XX, Rational XY, Rational YY, Rationa
         var z = Expression.Variable("__conic_unused_z");
         var q = GeneralQuadric.FromExpression(polynomial, x, y, z, context);
         if (!(q.ZZ.IsZero && q.XZ.IsZero && q.YZ.IsZero && q.Z.IsZero))
+        {
             throw new ArgumentException("The expression depends on more than the two given variables.", nameof(polynomial));
+        }
+
         return new GeneralConic(q.XX, q.XY, q.YY, q.X, q.Y, q.Constant);
     }
 
@@ -73,10 +76,18 @@ public sealed record GeneralConic(Rational XX, Rational XY, Rational YY, Rationa
     /// </summary>
     public ImplicitLine2D TangentAt(Rational x0, Rational y0)
     {
-        if (!Contains(x0, y0)) throw new ArgumentException("The point does not lie on the conic.");
+        if (!Contains(x0, y0))
+        {
+            throw new ArgumentException("The point does not lie on the conic.");
+        }
+
         var a = 2 * XX * x0 + XY * y0 + X;
         var b = XY * x0 + 2 * YY * y0 + Y;
-        if (a.IsZero && b.IsZero) throw new ArgumentException("The point is a singular point of the conic; there is no tangent.");
+        if (a.IsZero && b.IsZero)
+        {
+            throw new ArgumentException("The point is a singular point of the conic; there is no tangent.");
+        }
+
         var c = X * x0 + Y * y0 + 2 * Constant;
         Steps.AddFormula("Tangent (polar of the point)",
             $@"{LatexFormatter.Format(a)}x + {LatexFormatter.Format(b)}y + {LatexFormatter.Format(c)} = 0", "polar line");
@@ -197,10 +208,18 @@ public sealed class ConicAnalysis
         int neg = core.Negative;
         var k = core.CenterConstant;
         int alphaPos = k.IsNegative ? core.Positive : core.Negative;
-        if (!core.HasCenter) return ConicType.Parabola;
+        if (!core.HasCenter)
+        {
+            return ConicType.Parabola;
+        }
+
         if (core.Rank == 2)
         {
-            if (k.IsZero) return neg == 0 ? ConicType.Point : ConicType.LinePair;
+            if (k.IsZero)
+            {
+                return neg == 0 ? ConicType.Point : ConicType.LinePair;
+            }
+
             return alphaPos switch
             {
                 2 => core.IsScalarMatrix() ? ConicType.Circle : ConicType.Ellipse,
@@ -208,7 +227,11 @@ public sealed class ConicAnalysis
                 _ => ConicType.Empty,
             };
         }
-        if (k.IsZero) return ConicType.DoubleLine;
+        if (k.IsZero)
+        {
+            return ConicType.DoubleLine;
+        }
+
         return alphaPos == 1 ? ConicType.ParallelLines : ConicType.Empty;
     }
 
@@ -225,7 +248,11 @@ public sealed class ConicAnalysis
         var (ox, oy) = (core.Origin[0], core.Origin[1]);
 
         Expression normal = eig[0] * Xv * Xv;
-        if (core.Rank == 2) normal = normal + eig[1] * Yv * Yv;
+        if (core.Rank == 2)
+        {
+            normal = normal + eig[1] * Yv * Yv;
+        }
+
         Expression? a = null, b = null, p = null, c = null, e = null;
         var foci = ImmutableArray.CreateBuilder<(Expression, Expression)>();
         var directrices = ImmutableArray.CreateBuilder<ImplicitLine2D>();
@@ -278,7 +305,10 @@ public sealed class ConicAnalysis
                         $@"\mathbf v_1 = \left({vx.ToLatex()}, {vy.ToLatex()}\right),\ F_{{1,2}} = \mathbf x_0 \pm \frac{{c}}{{\lVert\mathbf v_1\rVert}}\mathbf v_1,\ \frac{{c}}{{\lVert\mathbf v_1\rVert}} = {scale.ToLatex()},\ \mathbf v_1\cdot(\mathbf x - \mathbf x_0) = \pm\frac{{a^2\lVert\mathbf v_1\rVert}}{{c}} = \pm {dist.ToLatex()}",
                         "foci and directrices");
                 }
-                if (type == ConicType.Hyperbola) AddAsymptotes(conic, ox, oy, asymptotes);
+                if (type == ConicType.Hyperbola)
+                {
+                    AddAsymptotes(conic, ox, oy, asymptotes);
+                }
             }
         }
         else

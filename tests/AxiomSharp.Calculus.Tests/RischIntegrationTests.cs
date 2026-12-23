@@ -27,7 +27,10 @@ public class RischIntegrationTests(ITestOutputHelper output)
         var F = r.Antiderivative!;
         var dF = F.Differentiate("x");
         foreach (var p in new[] { new Rational(5, 3), new Rational(17, 7), new Rational(13, 4) })
+        {
             Assert.True(Rational.Abs(At(dF, p) - At(f, p)) < Tol, $"F' != f at {p} for F = {F}");
+        }
+
         return F;
     }
 
@@ -128,7 +131,11 @@ public class RischIntegrationTests(ITestOutputHelper output)
         double Fd(double t) => (t * t * t * t - 3 * t * t + 6) / (Math.Pow(t, 6) - 5 * Math.Pow(t, 4) + 5 * t * t + 4);
         int n = 1000;
         double h = 2.0 / n, sum = Fd(0) + Fd(2);
-        for (int i = 1; i < n; i++) sum += (i % 2 == 1 ? 4 : 2) * Fd(i * h);
+        for (int i = 1; i < n; i++)
+        {
+            sum += (i % 2 == 1 ? 4 : 2) * Fd(i * h);
+        }
+
         Assert.True(Math.Abs((At(G, 2) - At(G, 0)).ToDouble() - sum * h / 3) < 1e-8, $"Expected continuity {(At(G, 2) - At(G, 0)).ToDouble()} vs {sum * h / 3}");
         // 1/(x⁴ + 1): residues ±(1 ± i)√2/8, roots of the irreducible quartic 256z⁴ + 1, which splits over Q(√2, i).
         // Reference: ∫_0^1 dx/(x⁴ + 1) = (π + 2 ln(1 + √2))/(4√2) (partial fractions over x² ± √2 x + 1)
@@ -273,11 +280,16 @@ public class RischIntegrationTests(ITestOutputHelper output)
         var r = RischIntegration.Integrate(f, "x");
         output.WriteLine($"{f}: {r.Outcome} {r.Antiderivative} {r.Explanation}");
         Assert.Equal(expected, r.Outcome);
-        if (expected != RischOutcome.Elementary) return;
+        if (expected != RischOutcome.Elementary)
+        {
+            return;
+        }
         // F' = f at sample points (x > 0 covers the rational powers of x)
         var dF = r.Antiderivative!.Differentiate("x");
         foreach (var v in new[] { new Rational(7, 10), new Rational(19, 10), new Rational(3) })
+        {
             Assert.True(Rational.Abs(At(dF, v) - At(f, v)) < new Rational(1, 1_000_000_000), $"{f} at {v}");
+        }
     }
 
     // Chebyshev: x^m (a + b x^n)^p is elementary iff p, (m+1)/n or (m+1)/n + p is an integer.
@@ -337,6 +349,7 @@ public class RischIntegrationTests(ITestOutputHelper output)
         Assert.Equal(RischOutcome.Undecided, RischIntegration.Integrate(f1, "x").Outcome);
         Assert.Equal(RischOutcome.Undecided, RischIntegration.Integrate(f2, "x").Outcome);
         foreach (var (f, sets, assume, xs) in cases)
+        {
             using (assume())
             {
                 var r = RischIntegration.Integrate(f, "x");
@@ -344,12 +357,15 @@ public class RischIntegrationTests(ITestOutputHelper output)
                 Assert.Equal(RischOutcome.Elementary, r.Outcome);
                 var dF = r.Antiderivative!.Differentiate("x");
                 foreach (var (av, bv) in sets)
+                {
                     foreach (var v in xs)
                     {
                         var ctx = EvaluationContext.Of(("x", v), ("a", av), ("b", bv)).WithDigits(30);
                         Assert.True(Rational.Abs(dF.Evaluate(ctx) - f.Evaluate(ctx)) < new Rational(1, 10_000_000_000), $"{f} at {v}, a={av}, b={bv}");
                     }
+                }
             }
+        }
     }
 
     // F' = f at a = 2, b = 3 and a = 5/2, b = 7/3, at three points x > 0 (tolerance 1e-10)
@@ -360,11 +376,13 @@ public class RischIntegrationTests(ITestOutputHelper output)
         Assert.Equal(expected, r.Outcome);
         var dF = r.Antiderivative!.Differentiate("x");
         foreach (var (av, bv) in new[] { (new Rational(2), new Rational(3)), (new Rational(5, 2), new Rational(7, 3)) })
+        {
             foreach (var v in new[] { new Rational(7, 10), new Rational(19, 10), new Rational(3) })
             {
                 var ctx = EvaluationContext.Of(("x", v), ("a", av), ("b", bv)).WithDigits(30);
                 Assert.True(Rational.Abs(dF.Evaluate(ctx) - f.Evaluate(ctx)) < new Rational(1, 10_000_000_000), $"{f} at {v}, a={av}, b={bv}");
             }
+        }
     }
 
     private void ExactlyElementary(Expression f)
@@ -503,7 +521,9 @@ public class RischIntegrationTests(ITestOutputHelper output)
         Assert.Equal(RischOutcome.Elementary, found.Outcome);
         var expected = Expression.Ln(Expression.Abs((root - 1) / (root + 1))) / 3;
         foreach (var at in new[] { new Rational(1, 2), new Rational(3) })
+        {
             Assert.Equal(expected.Substitute(x, at).Evaluate().ToDouble(), found.Antiderivative!.Substitute(x, at).Evaluate().ToDouble(), 1e-9);
+        }
         // Integrate rationalises with u = √(x³+1) and gets (1/3)ln|u - 1| - (1/3)ln(u + 1) from partial fractions; the final tidy step
         // merges the two logarithms with the same coefficient into the single one above
         var integrated = (1 / (x * root)).Integrate("x");
@@ -723,8 +743,10 @@ public class RischIntegrationTests(ITestOutputHelper output)
         Assert.Equal(RischOutcome.Elementary, found.Outcome);
         var expected = root / x;
         foreach (var at in new Rational[] { 1, 2 })
+        {
             Assert.Equal((expected.Substitute(x, 3) - expected.Substitute(x, at)).Evaluate().ToDouble(),
                 (found.Antiderivative!.Substitute(x, 3) - found.Antiderivative!.Substitute(x, at)).Evaluate().ToDouble(), 1e-9);
+        }
         // 1/(x²√(x³ + 1)): after the reduction a differential of the first kind is left
         Assert.Equal(RischOutcome.NotElementary, RischIntegration.Integrate(1 / (x * x * root), "x").Outcome);
     }

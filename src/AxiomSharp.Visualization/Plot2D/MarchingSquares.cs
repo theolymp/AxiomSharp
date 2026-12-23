@@ -50,7 +50,11 @@ public static class MarchingSquares
         }
         void Add(long key, int s)
         {
-            if (!byKey.TryGetValue(key, out var list)) byKey[key] = list = [];
+            if (!byKey.TryGetValue(key, out var list))
+            {
+                byKey[key] = list = [];
+            }
+
             list.Add(s);
         }
 
@@ -59,9 +63,21 @@ public static class MarchingSquares
 
         // open lines start at an end point that belongs to one segment only (grid boundary or skipped cell)
         foreach (var start in byKey.Where(kv => kv.Value.Count == 1).Select(kv => kv.Key).ToList())
-            if (!used[byKey[start][0]]) result.Add(Walk(start));
+        {
+            if (!used[byKey[start][0]])
+            {
+                result.Add(Walk(start));
+            }
+        }
+
         for (int s = 0; s < segments.Count; s++)
-            if (!used[s]) result.Add(Walk(segments[s].KeyA));
+        {
+            if (!used[s])
+            {
+                result.Add(Walk(segments[s].KeyA));
+            }
+        }
+
         return result.ToImmutable();
 
         Polyline Walk(long key)
@@ -71,8 +87,16 @@ public static class MarchingSquares
             while (true)
             {
                 int next = -1;
-                foreach (var s in byKey[key]) if (!used[s]) { next = s; break; }
-                if (next < 0) break;
+                foreach (var s in byKey[key])
+                {
+                    if (!used[s]) { next = s; break; }
+                }
+
+                if (next < 0)
+                {
+                    break;
+                }
+
                 used[next] = true;
                 var seg = segments[next];
                 var forward = seg.KeyA == key;
@@ -93,7 +117,11 @@ public static class MarchingSquares
         double xMin, double xMax, double yMin, double yMax, int nx = 60, int ny = 60,
         IEnumerable<double>? levels = null, int levelCount = 8, EvaluationContext? context = null)
     {
-        if (nx < 2 || ny < 2) throw new ArgumentOutOfRangeException(nameof(nx), "The grid needs at least 2 x 2 points.");
+        if (nx < 2 || ny < 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(nx), "The grid needs at least 2 x 2 points.");
+        }
+
         var f = function.Compile(context ?? EvaluationContext.Empty, x.Name, y.Name);
         var xs = Enumerable.Range(0, nx).Select(i => xMin + i * (xMax - xMin) / (nx - 1)).ToImmutableArray();
         var ys = Enumerable.Range(0, ny).Select(j => yMin + j * (yMax - yMin) / (ny - 1)).ToImmutableArray();
@@ -111,7 +139,10 @@ public static class MarchingSquares
                 if (double.IsFinite(z)) { zMin = Math.Min(zMin, z); zMax = Math.Max(zMax, z); }
             }
         }
-        if (!double.IsFinite(zMin)) (zMin, zMax) = (0, 0);
+        if (!double.IsFinite(zMin))
+        {
+            (zMin, zMax) = (0, 0);
+        }
 
         var levelList = levels?.ToList()
             ?? [.. Enumerable.Range(1, levelCount).Select(k => zMin + k * (zMax - zMin) / (levelCount + 1))];
@@ -133,14 +164,22 @@ public static class MarchingSquares
     private static List<KeyedSegment> KeyedSegments(double[,] v, IReadOnlyList<double> xs, IReadOnlyList<double> ys, double c)
     {
         int nx = v.GetLength(0), ny = v.GetLength(1);
-        if (xs.Count != nx || ys.Count != ny) throw new ArgumentException("The coordinate lists must match the grid size.");
+        if (xs.Count != nx || ys.Count != ny)
+        {
+            throw new ArgumentException("The coordinate lists must match the grid size.");
+        }
+
         var list = new List<KeyedSegment>();
         for (int i = 0; i < nx - 1; i++)
         {
             for (int j = 0; j < ny - 1; j++)
             {
                 double bl = v[i, j], br = v[i + 1, j], tr = v[i + 1, j + 1], tl = v[i, j + 1];
-                if (!double.IsFinite(bl) || !double.IsFinite(br) || !double.IsFinite(tr) || !double.IsFinite(tl)) continue;
+                if (!double.IsFinite(bl) || !double.IsFinite(br) || !double.IsFinite(tr) || !double.IsFinite(tl))
+                {
+                    continue;
+                }
+
                 int index = (bl >= c ? 1 : 0) | (br >= c ? 2 : 0) | (tr >= c ? 4 : 0) | (tl >= c ? 8 : 0);
                 switch (index)
                 {
@@ -163,7 +202,10 @@ public static class MarchingSquares
                 {
                     var (pa, ka) = Cross(a);
                     var (pb, kb) = Cross(b);
-                    if (ka != kb) list.Add(new KeyedSegment(pa, ka, pb, kb));   // both ends on one grid point: zero length
+                    if (ka != kb)
+                    {
+                        list.Add(new KeyedSegment(pa, ka, pb, kb));   // both ends on one grid point: zero length
+                    }
                 }
 
                 // the crossing on an edge; a corner whose value equals c is the crossing itself (shared vertex key)
@@ -177,8 +219,16 @@ public static class MarchingSquares
                         _ => (i + 1, j, i + 1, j + 1),
                     };
                     double f0 = v[i0, j0], f1 = v[i1, j1];
-                    if (f0 == c) return (new PlotPoint(xs[i0], ys[j0]), VertexKey(i0, j0));
-                    if (f1 == c) return (new PlotPoint(xs[i1], ys[j1]), VertexKey(i1, j1));
+                    if (f0 == c)
+                    {
+                        return (new PlotPoint(xs[i0], ys[j0]), VertexKey(i0, j0));
+                    }
+
+                    if (f1 == c)
+                    {
+                        return (new PlotPoint(xs[i1], ys[j1]), VertexKey(i1, j1));
+                    }
+
                     var point = j0 == j1
                         ? new PlotPoint(Lerp(xs[i0], xs[i1], f0, f1), ys[j0])
                         : new PlotPoint(xs[i0], Lerp(ys[j0], ys[j1], f0, f1));

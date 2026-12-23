@@ -35,9 +35,15 @@ public class LogicExamples
             var sat = new SatSolver();
             int Has(int node, int color) => (node - 1) * colors + color;        // the variable "node has this color"
             for (int node = 1; node <= 3; node++)
+            {
                 sat.AddExactlyOne([.. Enumerable.Range(1, colors).Select(c => Has(node, c))]);
+            }
+
             for (int c = 1; c <= colors; c++)
+            {
                 sat.AddAtMostOne(Has(1, c), Has(2, c), Has(3, c));
+            }
+
             return sat;
         }
 

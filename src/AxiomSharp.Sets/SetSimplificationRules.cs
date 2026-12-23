@@ -87,8 +87,15 @@ internal class SetIdentityWithEmptyRule : ISimplificationRule
     {
         if (expression is SetUnionExpression union)
         {
-            if (union.Left is EmptySetExpression) return union.Right;
-            if (union.Right is EmptySetExpression) return union.Left;
+            if (union.Left is EmptySetExpression)
+            {
+                return union.Right;
+            }
+
+            if (union.Right is EmptySetExpression)
+            {
+                return union.Left;
+            }
         }
         return null;
     }
@@ -106,8 +113,15 @@ internal class SetIdentityWithUniversalRule : ISimplificationRule
     {
         if (expression is SetIntersectionExpression intersection)
         {
-            if (intersection.Left is UniversalSetExpression) return intersection.Right;
-            if (intersection.Right is UniversalSetExpression) return intersection.Left;
+            if (intersection.Left is UniversalSetExpression)
+            {
+                return intersection.Right;
+            }
+
+            if (intersection.Right is UniversalSetExpression)
+            {
+                return intersection.Left;
+            }
         }
         return null;
     }
@@ -129,8 +143,15 @@ internal class SetDominationWithUniversalRule : ISimplificationRule
     {
         if (expression is SetUnionExpression union)
         {
-            if (union.Left is UniversalSetExpression universal) return universal;
-            if (union.Right is UniversalSetExpression universal2) return universal2;
+            if (union.Left is UniversalSetExpression universal)
+            {
+                return universal;
+            }
+
+            if (union.Right is UniversalSetExpression universal2)
+            {
+                return universal2;
+            }
         }
         return null;
     }
@@ -148,8 +169,15 @@ internal class SetDominationWithEmptyRule : ISimplificationRule
     {
         if (expression is SetIntersectionExpression intersection)
         {
-            if (intersection.Left is EmptySetExpression empty) return empty;
-            if (intersection.Right is EmptySetExpression empty2) return empty2;
+            if (intersection.Left is EmptySetExpression empty)
+            {
+                return empty;
+            }
+
+            if (intersection.Right is EmptySetExpression empty2)
+            {
+                return empty2;
+            }
         }
         return null;
     }
@@ -170,7 +198,10 @@ internal class SetIdempotentUnionRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetUnionExpression union && union.Left.Equals(union.Right))
+        {
             return union.Left;
+        }
+
         return null;
     }
 }
@@ -186,7 +217,10 @@ internal class SetIdempotentIntersectionRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetIntersectionExpression intersection && intersection.Left.Equals(intersection.Right))
+        {
             return intersection.Left;
+        }
+
         return null;
     }
 }
@@ -206,7 +240,10 @@ internal class SetCommutativeUnionRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetUnionExpression union && ShouldCommute(union.Left, union.Right))
+        {
             return new SetUnionExpression(union.Right, union.Left);
+        }
+
         return null;
     }
 
@@ -227,7 +264,10 @@ internal class SetCommutativeIntersectionRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetIntersectionExpression intersection && ShouldCommute(intersection.Left, intersection.Right))
+        {
             return new SetIntersectionExpression(intersection.Right, intersection.Left);
+        }
+
         return null;
     }
 
@@ -382,7 +422,10 @@ internal class SetAbsorptionUnionRule : ISimplificationRule
         if (expression is SetUnionExpression union &&
             union.Right is SetIntersectionExpression intersection &&
             union.Left.Equals(intersection.Left))
+        {
             return union.Left;
+        }
+
         return null;
     }
 }
@@ -400,7 +443,10 @@ internal class SetAbsorptionIntersectionRule : ISimplificationRule
         if (expression is SetIntersectionExpression intersection &&
             intersection.Right is SetUnionExpression union &&
             intersection.Left.Equals(union.Left))
+        {
             return intersection.Left;
+        }
+
         return null;
     }
 }
@@ -422,9 +468,14 @@ internal class SetComplementUnionRule : ISimplificationRule
         if (expression is SetUnionExpression union)
         {
             if (union.Right is SetComplementExpression complement && union.Left.Equals(complement.Set))
+            {
                 return complement.UniversalSet;
+            }
+
             if (union.Left is SetComplementExpression complement2 && union.Right.Equals(complement2.Set))
+            {
                 return complement2.UniversalSet;
+            }
         }
         return null;
     }
@@ -444,7 +495,9 @@ internal class SetComplementIntersectionRule : ISimplificationRule
         {
             if ((intersection.Right is SetComplementExpression complement && intersection.Left.Equals(complement.Set)) ||
                 (intersection.Left is SetComplementExpression complement2 && intersection.Right.Equals(complement2.Set)))
+            {
                 return EmptySetExpression.Instance;
+            }
         }
         return null;
     }
@@ -461,7 +514,10 @@ internal class SetDoubleComplementRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetComplementExpression complement && complement.Set is SetComplementExpression inner)
+        {
             return inner.Set;
+        }
+
         return null;
     }
 }
@@ -481,7 +537,10 @@ internal class SetDifferenceIdentityRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetDifferenceExpression diff && diff.Left.Equals(diff.Right))
+        {
             return EmptySetExpression.Instance;
+        }
+
         return null;
     }
 }
@@ -497,7 +556,10 @@ internal class SetDifferenceEmptyRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetDifferenceExpression diff && diff.Right is EmptySetExpression)
+        {
             return diff.Left;
+        }
+
         return null;
     }
 }
@@ -517,7 +579,10 @@ internal class SetReflexiveSubsetRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetSubsetExpression subset && subset.Left.Equals(subset.Right))
+        {
             return Expression.Constant(1); // True
+        }
+
         return null;
     }
 }
@@ -533,7 +598,10 @@ internal class SetEmptySubsetRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is SetSubsetExpression subset && subset.Left is EmptySetExpression)
+        {
             return Expression.Constant(1); // True
+        }
+
         return null;
     }
 }
@@ -553,7 +621,10 @@ internal class SetPowerSetEmptyRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (expression is PowerSetExpression powerSet && powerSet.Set is EmptySetExpression)
+        {
             return SetExpression.FiniteSet(EmptySetExpression.Instance);
+        }
+
         return null;
     }
 }
@@ -597,7 +668,10 @@ internal class SetCartesianProductEmptyRule : ISimplificationRule
     {
         if (expression is CartesianProductExpression product &&
             (product.Left is EmptySetExpression || product.Right is EmptySetExpression))
+        {
             return EmptySetExpression.Instance;
+        }
+
         return null;
     }
 }

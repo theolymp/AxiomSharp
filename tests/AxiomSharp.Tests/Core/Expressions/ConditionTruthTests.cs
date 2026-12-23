@@ -16,10 +16,25 @@ public class ConditionTruthTests
     {
         // pi = 3.14159..., e = 2.71828..., sqrt 2 = 1.41421...: published decimal expansions
         Assert.True(Pi < 4 ? true : false);
-        if (Pi < 3) Assert.Fail("pi < 3");
-        if (!(Pi > 3)) Assert.Fail("pi > 3");
-        if (!(Sqrt(2) < Expression.Constant(new Rational(3, 2)))) Assert.Fail("sqrt 2 < 3/2");
-        if (Sqrt(2) > Expression.Constant(new Rational(3, 2))) Assert.Fail("sqrt 2 > 3/2");
+        if (Pi < 3)
+        {
+            Assert.Fail("pi < 3");
+        }
+
+        if (!(Pi > 3))
+        {
+            Assert.Fail("pi > 3");
+        }
+
+        if (!(Sqrt(2) < Expression.Constant(new Rational(3, 2))))
+        {
+            Assert.Fail("sqrt 2 < 3/2");
+        }
+
+        if (Sqrt(2) > Expression.Constant(new Rational(3, 2)))
+        {
+            Assert.Fail("sqrt 2 > 3/2");
+        }
     }
 
     [Fact]
@@ -37,7 +52,11 @@ public class ConditionTruthTests
     {
         // sqrt 9 = 3 is evaluated exactly
         Assert.True(Sqrt(9).EqualTo(3).Decide());
-        if (!Sqrt(9).EqualTo(3)) Assert.Fail("sqrt 9 = 3");
+        if (!Sqrt(9).EqualTo(3))
+        {
+            Assert.Fail("sqrt 9 = 3");
+        }
+
         Assert.False(Sqrt(2).EqualTo(Expression.Constant(new Rational(3, 2))).Decide());
     }
 
@@ -49,7 +68,10 @@ public class ConditionTruthTests
         Assert.True(Sqrt(8).EqualTo(2 * Sqrt(2)).Decide());
         Assert.True((1 / (1 + Sqrt(2))).EqualTo(Sqrt(2) - 1).Decide());
         Assert.False((Sqrt(2) + Sqrt(3)).EqualTo(Sqrt(10)).Decide());   // squares: 5 + 2 sqrt6 = 9.899 vs 10
-        if (!(Sqrt(2) * Sqrt(2)).EqualTo(2)) Assert.Fail("sqrt2 * sqrt2 = 2");
+        if (!(Sqrt(2) * Sqrt(2)).EqualTo(2))
+        {
+            Assert.Fail("sqrt2 * sqrt2 = 2");
+        }
     }
 
     [Fact]

@@ -47,7 +47,11 @@ public static class IntegralTheorems
         ArgumentNullException.ThrowIfNull(P);
         ArgumentNullException.ThrowIfNull(Q);
         ArgumentNullException.ThrowIfNull(region);
-        if (region.Point.Count != 2) throw new ArgumentException("Green's theorem needs a plane region (two components).", nameof(region));
+        if (region.Point.Count != 2)
+        {
+            throw new ArgumentException("Green's theorem needs a plane region (two components).", nameof(region));
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         VariableExpression[] vars = [x, y];
         using var _ = Steps.Section("Green's theorem");
@@ -92,7 +96,10 @@ public static class IntegralTheorems
         ArgumentNullException.ThrowIfNull(variables);
         ArgumentNullException.ThrowIfNull(surface);
         if (surface.Point.Count != 3 || field.Dimension != 3 || variables.Count != 3)
+        {
             throw new ArgumentException("Stokes' theorem needs a surface, a field and variables in space (three components).");
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         using var _ = Steps.Section("Stokes' theorem");
         Steps.AddFormula("Statement", @"\oint_{\partial S}\mathbf F\cdot d\mathbf r = \iint_S (\nabla\times\mathbf F)\cdot d\mathbf S", "Stokes' theorem");
@@ -108,7 +115,10 @@ public static class IntegralTheorems
             var curl = CoordinateSystem.Quiet(() => VectorCalculus.Curl(field, variables[0], variables[1], variables[2]));
             curl = new Vector([.. curl.Elements.Select(CoordinateSystem.Simplify)]);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Curl", $"\\nabla\\times\\mathbf F = \\left({string.Join(",\\; ", curl.Elements.Select(c => c.ToLatex()))}\\right)");
+            }
+
             rhs = FieldIntegrals.Flux(curl, surface, variables, ctx);
         }
         return Conclude("Stokes' theorem", lhs, rhs, pieces);
@@ -130,7 +140,11 @@ public static class IntegralTheorems
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(variables);
         ArgumentNullException.ThrowIfNull(solid);
-        if (field.Dimension != 3 || variables.Count != 3) throw new ArgumentException("Gauss' theorem needs a field and variables in space.");
+        if (field.Dimension != 3 || variables.Count != 3)
+        {
+            throw new ArgumentException("Gauss' theorem needs a field and variables in space.");
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         using var _ = Steps.Section("Gauss' divergence theorem");
         Steps.AddFormula("Statement", @"\oint_{\partial V}\mathbf F\cdot d\mathbf S = \iiint_V \nabla\cdot\mathbf F\,dV", "divergence theorem");
@@ -142,7 +156,10 @@ public static class IntegralTheorems
         {
             var (face, sign) = faces[i];
             using (Steps.Section($"Boundary face {i + 1}{(sign < 0 ? " (orientation reversed)" : "")}"))
+            {
                 pieces.Add(FieldIntegrals.Flux(field, face, variables, ctx));
+            }
+
             signs.Add(sign);
         }
         var lhs = FieldIntegrals.Sum(pieces, signs);
@@ -209,8 +226,13 @@ public static class IntegralTheorems
     {
         var pieces = new List<FieldIntegralResult>();
         for (int i = 0; i < curves.Count; i++)
+        {
             using (Steps.Section($"Boundary piece {i + 1}"))
+            {
                 pieces.Add(integrate(curves[i]));
+            }
+        }
+
         return pieces;
     }
 
@@ -222,9 +244,19 @@ public static class IntegralTheorems
     private static TheoremCheck Conclude(string theorem, FieldIntegralResult lhs, FieldIntegralResult rhs, IReadOnlyList<FieldIntegralResult> pieces)
     {
         bool holds;
-        if (lhs.IsExact && rhs.IsExact) holds = TrigRationalNormalizer.IsZero(lhs.Exact! - rhs.Exact!);
-        else if (lhs.Value is { } a && rhs.Value is { } b) holds = Rational.Abs(a - b) <= 100 * FieldIntegrals.DefaultTolerance;
-        else holds = false;
+        if (lhs.IsExact && rhs.IsExact)
+        {
+            holds = TrigRationalNormalizer.IsZero(lhs.Exact! - rhs.Exact!);
+        }
+        else if (lhs.Value is { } a && rhs.Value is { } b)
+        {
+            holds = Rational.Abs(a - b) <= 100 * FieldIntegrals.DefaultTolerance;
+        }
+        else
+        {
+            holds = false;
+        }
+
         if (Steps.IsRecording)
         {
             string Show(FieldIntegralResult r) => r.IsExact ? r.Exact!.ToLatex() : r.Value is { } v ? $"\\approx {LatexFormatter.Format(RationalMath.Round(v, 12))}" : "?";

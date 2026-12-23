@@ -18,7 +18,13 @@ public class MatrixFunctionTests
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
-            for (int j = 0; j < e.GetLength(1); j++) e[i, j] = Expression.Constant(new Rational(a[i, j]));
+        {
+            for (int j = 0; j < e.GetLength(1); j++)
+            {
+                e[i, j] = Expression.Constant(new Rational(a[i, j]));
+            }
+        }
+
         return new Matrix(e);
     }
 
@@ -31,12 +37,19 @@ public class MatrixFunctionTests
         int n = a.GetLength(0);
         var c = new Rational[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 var s = Rational.Zero;
-                for (int k = 0; k < n; k++) s += a[i, k] * b[k, j];
+                for (int k = 0; k < n; k++)
+                {
+                    s += a[i, k] * b[k, j];
+                }
+
                 c[i, j] = Round(s);
             }
+        }
+
         return c;
     }
 
@@ -48,19 +61,39 @@ public class MatrixFunctionTests
         var sum = new Rational[n, n];
         var term = new Rational[n, n];   // (At)^k / k!
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 at[i, j] = a[i, j] * t;
                 term[i, j] = i == j ? Rational.One : Rational.Zero;
                 sum[i, j] = sine ? Rational.Zero : term[i, j];
             }
+        }
+
         for (int k = 1; k <= 60; k++)
         {
             term = Mul(term, at);
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) term[i, j] = Round(term[i, j] / k);
-            if ((k % 2 == 1) != sine) continue;
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    term[i, j] = Round(term[i, j] / k);
+                }
+            }
+
+            if ((k % 2 == 1) != sine)
+            {
+                continue;
+            }
+
             int sign = (sine ? (k - 1) / 2 : k / 2) % 2 == 0 ? 1 : -1;
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) sum[i, j] += sign * term[i, j];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    sum[i, j] += sign * term[i, j];
+                }
+            }
         }
         return sum;
     }
@@ -68,24 +101,40 @@ public class MatrixFunctionTests
     private static void AssertClose(Rational[,] expected, Matrix actual, EvaluationContext? ctx = null)
     {
         for (int i = 0; i < actual.Rows; i++)
+        {
             for (int j = 0; j < actual.Columns; j++)
             {
                 var v = Val(actual[i, j], ctx);
                 Assert.True(Rational.Abs(v - expected[i, j]) < Tol, $"({i},{j}): {v.ToDouble()} vs {expected[i, j].ToDouble()}");
             }
+        }
     }
 
     private static Rational[,] Values(Matrix m, EvaluationContext? ctx = null)
     {
         var r = new Rational[m.Rows, m.Columns];
-        for (int i = 0; i < m.Rows; i++) for (int j = 0; j < m.Columns; j++) r[i, j] = Val(m[i, j], ctx);
+        for (int i = 0; i < m.Rows; i++)
+        {
+            for (int j = 0; j < m.Columns; j++)
+            {
+                r[i, j] = Val(m[i, j], ctx);
+            }
+        }
+
         return r;
     }
 
     private static Rational[,] R(int[,] a)
     {
         var r = new Rational[a.GetLength(0), a.GetLength(1)];
-        for (int i = 0; i < a.GetLength(0); i++) for (int j = 0; j < a.GetLength(1); j++) r[i, j] = a[i, j];
+        for (int i = 0; i < a.GetLength(0); i++)
+        {
+            for (int j = 0; j < a.GetLength(1); j++)
+            {
+                r[i, j] = a[i, j];
+            }
+        }
+
         return r;
     }
 
@@ -119,8 +168,12 @@ public class MatrixFunctionTests
         var s2 = Mul(s, s);
         var c2 = Mul(c, c);
         for (int i = 0; i < 3; i++)
+        {
             for (int j = 0; j < 3; j++)
+            {
                 Assert.True(Rational.Abs(s2[i, j] + c2[i, j] - (i == j ? 1 : 0)) < Tol);
+            }
+        }
     }
 
     [Fact]
@@ -175,8 +228,12 @@ public class MatrixFunctionTests
             var s = Values(MatrixFunctions.Sqrt(M(a)));
             var s2 = Mul(s, s);
             for (int i = 0; i < a.GetLength(0); i++)
+            {
                 for (int j = 0; j < a.GetLength(0); j++)
+                {
                     Assert.True(Rational.Abs(s2[i, j] - a[i, j]) < Tol, $"({i},{j}): {s2[i, j].ToDouble()} vs {a[i, j]}");
+                }
+            }
         }
         // principal root of the rotation by 90 degrees is the rotation by 45 degrees: entries +-1/sqrt 2
         var r = Values(MatrixFunctions.Sqrt(M(new[,] { { 0, -1 }, { 1, 0 } })));
@@ -236,11 +293,18 @@ public class MatrixFunctionTests
         for (int k = 1; k <= 60; k++)
         {
             term = Mul(term, l);
-            for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) { term[i, j] = Round(term[i, j] / k); sum[i, j] += term[i, j]; }
+            for (int i = 0; i < 2; i++)
+            {
+                for (int j = 0; j < 2; j++) { term[i, j] = Round(term[i, j] / k); sum[i, j] += term[i, j]; }
+            }
         }
         for (int i = 0; i < 2; i++)
+        {
             for (int j = 0; j < 2; j++)
+            {
                 Assert.True(Rational.Abs(sum[i, j] - a[i, j]) < Tol);
+            }
+        }
     }
 
     [Fact]
@@ -263,8 +327,16 @@ public class MatrixFunctionTests
     {
         int n = c.Length;
         var a = new int[n, n];
-        for (int i = 1; i < n; i++) a[i, i - 1] = 1;
-        for (int i = 0; i < n; i++) a[i, n - 1] = -c[i];
+        for (int i = 1; i < n; i++)
+        {
+            a[i, i - 1] = 1;
+        }
+
+        for (int i = 0; i < n; i++)
+        {
+            a[i, n - 1] = -c[i];
+        }
+
         return a;
     }
 

@@ -17,8 +17,14 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-        if (args.Length > 0 && args[0] == "quick") QuickRunner.Run(args[1..]);
-        else BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+        if (args.Length > 0 && args[0] == "quick")
+        {
+            QuickRunner.Run(args[1..]);
+        }
+        else
+        {
+            BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+        }
     }
 }
 
@@ -58,7 +64,10 @@ public class RationalBenchmarks
     {
         var sum = Rational.Zero;
         foreach (var x in _values.AsSpan(0, Range == "huge" ? 128 : 1024))
+        {
             sum += x * x;
+        }
+
         return sum;
     }
 
@@ -89,7 +98,10 @@ public class RationalBenchmarks
     {
         double s = 0;
         foreach (var x in _values)
+        {
             s += x.ToDouble();
+        }
+
         return s;
     }
 
@@ -101,7 +113,10 @@ public class RationalBenchmarks
     {
         var s = T.Zero;
         foreach (var x in values)
+        {
             s += x;
+        }
+
         return s;
     }
 }
@@ -120,7 +135,10 @@ public class ExpressionBenchmarks
         // Horner-unfriendly polynomial of degree 8 with rational coefficients
         Expression p = Expression.Constant(new Rational(1, 9));
         for (int k = 1; k <= 8; k++)
+        {
             p = p + Expression.Constant(new Rational(k, k + 1)) * Expression.Pow(x, Expression.Constant(new Rational(k)));
+        }
+
         _polynomial = p;
     }
 
@@ -143,7 +161,9 @@ public class NumberTheoryBenchmarks
         var random = new Random(7);
         _candidates = new long[1000];
         for (int i = 0; i < _candidates.Length; i++)
+        {
             _candidates[i] = random.NextInt64(1L << 40, 1L << 62) | 1;
+        }
     }
 
     [Benchmark]
@@ -157,8 +177,13 @@ public class NumberTheoryBenchmarks
     {
         int count = 0;
         foreach (var n in _candidates)
+        {
             if (PrimeNumbers.IsPrime(n))
+            {
                 count++;
+            }
+        }
+
         return count;
     }
 
@@ -167,7 +192,10 @@ public class NumberTheoryBenchmarks
     {
         long acc = 0;
         foreach (var n in _candidates)
+        {
             acc ^= ModularArithmetic.ModPow(3, n - 1, n);
+        }
+
         return acc;
     }
 }
@@ -314,7 +342,11 @@ public class IntegerBenchmarks
     public BigInteger BigIntegerMulAddGcd()
     {
         BigInteger s = 0;
-        for (int k = 1; k < _b.Length; k++) s += _b[k - 1] * _b[k] + BigInteger.GreatestCommonDivisor(_b[k - 1], _b[k]);
+        for (int k = 1; k < _b.Length; k++)
+        {
+            s += _b[k - 1] * _b[k] + BigInteger.GreatestCommonDivisor(_b[k - 1], _b[k]);
+        }
+
         return s;
     }
 
@@ -322,7 +354,11 @@ public class IntegerBenchmarks
     public Integer IntegerMulAddGcd()
     {
         Integer s = Integer.Zero;
-        for (int k = 1; k < _i.Length; k++) s += _i[k - 1] * _i[k] + Integer.Gcd(_i[k - 1], _i[k]);
+        for (int k = 1; k < _i.Length; k++)
+        {
+            s += _i[k - 1] * _i[k] + Integer.Gcd(_i[k - 1], _i[k]);
+        }
+
         return s;
     }
 
@@ -330,21 +366,25 @@ public class IntegerBenchmarks
     public long LongMulAddGcd()
     {
         long s = 0;
-        for (int k = 1; k < _l.Length; k++) s += _l[k - 1] * _l[k] + IntegerMath.Gcd(_l[k - 1], _l[k]);
+        for (int k = 1; k < _l.Length; k++)
+        {
+            s += _l[k - 1] * _l[k] + IntegerMath.Gcd(_l[k - 1], _l[k]);
+        }
+
         return s;
     }
 
     [Benchmark, BenchmarkCategory("Add")]
-    public BigInteger BigIntegerAdd() { BigInteger s = 0; for (int k = 1; k < _b.Length; k++) s += _b[k - 1] + _b[k]; return s; }
+    public BigInteger BigIntegerAdd() { BigInteger s = 0; for (int k = 1; k < _b.Length; k++) { s += _b[k - 1] + _b[k]; } return s; }
 
     [Benchmark, BenchmarkCategory("Add")]
-    public Integer IntegerAdd() { Integer s = Integer.Zero; for (int k = 1; k < _i.Length; k++) s += _i[k - 1] + _i[k]; return s; }
+    public Integer IntegerAdd() { Integer s = Integer.Zero; for (int k = 1; k < _i.Length; k++) { s += _i[k - 1] + _i[k]; } return s; }
 
     [Benchmark, BenchmarkCategory("Mul")]
-    public BigInteger BigIntegerMul() { BigInteger s = 0; for (int k = 1; k < _b.Length; k++) s += _b[k - 1] * _b[k]; return s; }
+    public BigInteger BigIntegerMul() { BigInteger s = 0; for (int k = 1; k < _b.Length; k++) { s += _b[k - 1] * _b[k]; } return s; }
 
     [Benchmark, BenchmarkCategory("Mul")]
-    public Integer IntegerMul() { Integer s = Integer.Zero; for (int k = 1; k < _i.Length; k++) s += _i[k - 1] * _i[k]; return s; }
+    public Integer IntegerMul() { Integer s = Integer.Zero; for (int k = 1; k < _i.Length; k++) { s += _i[k - 1] * _i[k]; } return s; }
 
     [Benchmark]
     public Integer SumIntegerSpan() => IntegerMath.Sum<Integer>(_i);

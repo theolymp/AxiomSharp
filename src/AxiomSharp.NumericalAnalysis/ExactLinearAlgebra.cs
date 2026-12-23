@@ -17,8 +17,13 @@ internal static class ExactLinearAlgebra
     {
         var a = new Rational[rows, cols];
         for (int i = 0; i < rows; i++)
+        {
             for (int j = 0; j < cols; j++)
+            {
                 a[i, j] = Rational.Zero;
+            }
+        }
+
         return a;
     }
 
@@ -29,29 +34,60 @@ internal static class ExactLinearAlgebra
         var m = new Rational[n, n + 1];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) m[i, j] = a[i, j];
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = a[i, j];
+            }
+
             m[i, n] = b[i];
         }
         for (int k = 0; k < n; k++)
         {
             int piv = -1;
             for (int i = k; i < n; i++)
-                if (!m[i, k].IsZero && (piv < 0 || Rational.Abs(m[i, k]) > Rational.Abs(m[piv, k]))) piv = i;
-            if (piv < 0) return null;
+            {
+                if (!m[i, k].IsZero && (piv < 0 || Rational.Abs(m[i, k]) > Rational.Abs(m[piv, k])))
+                {
+                    piv = i;
+                }
+            }
+
+            if (piv < 0)
+            {
+                return null;
+            }
+
             if (piv != k)
-                for (int j = k; j <= n; j++) (m[k, j], m[piv, j]) = (m[piv, j], m[k, j]);
+            {
+                for (int j = k; j <= n; j++)
+                {
+                    (m[k, j], m[piv, j]) = (m[piv, j], m[k, j]);
+                }
+            }
+
             for (int i = k + 1; i < n; i++)
             {
-                if (m[i, k].IsZero) continue;
+                if (m[i, k].IsZero)
+                {
+                    continue;
+                }
+
                 var f = m[i, k] / m[k, k];
-                for (int j = k; j <= n; j++) m[i, j] -= f * m[k, j];
+                for (int j = k; j <= n; j++)
+                {
+                    m[i, j] -= f * m[k, j];
+                }
             }
         }
         var x = new Rational[n];
         for (int i = n - 1; i >= 0; i--)
         {
             var s = m[i, n];
-            for (int j = i + 1; j < n; j++) s -= m[i, j] * x[j];
+            for (int j = i + 1; j < n; j++)
+            {
+                s -= m[i, j] * x[j];
+            }
+
             x[i] = s / m[i, i];
         }
         return x;
@@ -68,28 +104,63 @@ internal static class ExactLinearAlgebra
         {
             int piv = -1;
             for (int i = r; i < rows; i++)
+            {
                 if (!m[i, c].IsZero) { piv = i; break; }
-            if (piv < 0) continue;
+            }
+
+            if (piv < 0)
+            {
+                continue;
+            }
+
             if (piv != r)
-                for (int j = 0; j < cols; j++) (m[r, j], m[piv, j]) = (m[piv, j], m[r, j]);
+            {
+                for (int j = 0; j < cols; j++)
+                {
+                    (m[r, j], m[piv, j]) = (m[piv, j], m[r, j]);
+                }
+            }
+
             var p = m[r, c];
-            for (int j = 0; j < cols; j++) m[r, j] /= p;
+            for (int j = 0; j < cols; j++)
+            {
+                m[r, j] /= p;
+            }
+
             for (int i = 0; i < rows; i++)
             {
-                if (i == r || m[i, c].IsZero) continue;
+                if (i == r || m[i, c].IsZero)
+                {
+                    continue;
+                }
+
                 var f = m[i, c];
-                for (int j = 0; j < cols; j++) m[i, j] -= f * m[r, j];
+                for (int j = 0; j < cols; j++)
+                {
+                    m[i, j] -= f * m[r, j];
+                }
             }
             pivotCol.Add(c);
             r++;
         }
         int free = -1;
         for (int c = 0; c < cols; c++)
+        {
             if (!pivotCol.Contains(c)) { free = c; break; }
-        if (free < 0) return null;
+        }
+
+        if (free < 0)
+        {
+            return null;
+        }
+
         var v = Zeros(cols);
         v[free] = Rational.One;
-        for (int i = 0; i < pivotCol.Count; i++) v[pivotCol[i]] = -m[i, free];
+        for (int i = 0; i < pivotCol.Count; i++)
+        {
+            v[pivotCol[i]] = -m[i, free];
+        }
+
         return v;
     }
 

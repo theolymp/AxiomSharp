@@ -111,7 +111,11 @@ public class ImproperIntegralTests
         double s1 = 0, factorial = 1;
         for (int k = 0; k < 12; k++)
         {
-            if (k > 0) factorial *= (2 * k) * (2 * k + 1);
+            if (k > 0)
+            {
+                factorial *= (2 * k) * (2 * k + 1);
+            }
+
             s1 += (k % 2 == 0 ? 1 : -1) / ((4 * k + 3) * factorial);
         }
         double expected = Math.Sqrt(Math.PI / 8) - s1;

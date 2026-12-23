@@ -23,7 +23,9 @@ public sealed class AlgebraicNumberField : Field<NumberFieldElement>, ICoefficie
         ArgumentNullException.ThrowIfNull(field);
         NumberField = field;
         if (checkIrreducible && field.Degree > 1 && !RationalPolynomials.IsIrreducible(DefiningPolynomial))
+        {
             throw new ArgumentException($"The modulus {DefiningPolynomial} is reducible over Q.", nameof(field));
+        }
     }
 
     /// <summary>$\mathbb{Q}[t]/(m)$ for the ascending coefficients of an irreducible $m$ (made monic).</summary>
@@ -82,7 +84,11 @@ public sealed class AlgebraicNumberField : Field<NumberFieldElement>, ICoefficie
         var theta = Generator;
         for (int j = 0; j < n; j++)
         {
-            for (int i = 0; i < n; i++) m[i, j] = column.Coefficients[i];
+            for (int i = 0; i < n; i++)
+            {
+                m[i, j] = column.Coefficients[i];
+            }
+
             column *= theta;
         }
         return m;
@@ -99,7 +105,11 @@ public sealed class AlgebraicNumberField : Field<NumberFieldElement>, ICoefficie
     {
         var m = MultiplicationMatrix(a);
         var t = Rational.Zero;
-        for (int i = 0; i < Degree; i++) t += m[i, i];
+        for (int i = 0; i < Degree; i++)
+        {
+            t += m[i, i];
+        }
+
         return t;
     }
 
@@ -141,15 +151,28 @@ public sealed class AlgebraicNumberField : Field<NumberFieldElement>, ICoefficie
         for (int k = c.Count - 1; k >= 0; k--)
         {
             var v = c[k];
-            if (v.IsZero) continue;
+            if (v.IsZero)
+            {
+                continue;
+            }
+
             bool negative = v < 0;
             var mag = negative ? -v : v;
             sb.Append(sb.Length == 0 ? (negative ? "-" : "") : negative ? " - " : " + ");
             string power = k == 0 ? "" : k == 1 ? theta : latex ? $"{theta}^{{{k}}}" : $"{theta}^{k}";
             string coefficient = latex ? LatexFormatter.Format(mag) : mag.ToString();
-            if (k == 0) sb.Append(coefficient);
-            else if (mag == Rational.One) sb.Append(power);
-            else sb.Append(coefficient).Append(latex ? " " : "").Append(power);
+            if (k == 0)
+            {
+                sb.Append(coefficient);
+            }
+            else if (mag == Rational.One)
+            {
+                sb.Append(power);
+            }
+            else
+            {
+                sb.Append(coefficient).Append(latex ? " " : "").Append(power);
+            }
         }
         return sb.Length == 0 ? "0" : sb.ToString();
     }
@@ -169,19 +192,38 @@ public sealed class AlgebraicNumberField : Field<NumberFieldElement>, ICoefficie
         for (int col = 0; col < n; col++)
         {
             int pivot = col;
-            while (pivot < n && a[pivot, col].IsZero) pivot++;
-            if (pivot == n) return Rational.Zero;
+            while (pivot < n && a[pivot, col].IsZero)
+            {
+                pivot++;
+            }
+
+            if (pivot == n)
+            {
+                return Rational.Zero;
+            }
+
             if (pivot != col)
             {
-                for (int j = col; j < n; j++) (a[col, j], a[pivot, j]) = (a[pivot, j], a[col, j]);
+                for (int j = col; j < n; j++)
+                {
+                    (a[col, j], a[pivot, j]) = (a[pivot, j], a[col, j]);
+                }
+
                 det = -det;
             }
             det *= a[col, col];
             for (int i = col + 1; i < n; i++)
             {
-                if (a[i, col].IsZero) continue;
+                if (a[i, col].IsZero)
+                {
+                    continue;
+                }
+
                 var f = a[i, col] / a[col, col];
-                for (int j = col; j < n; j++) a[i, j] -= f * a[col, j];
+                for (int j = col; j < n; j++)
+                {
+                    a[i, j] -= f * a[col, j];
+                }
             }
         }
         return det;
@@ -216,7 +258,11 @@ public static class NumberFieldPolynomials
     {
         var k = FieldOf(g);
         var q = RationalPolynomials.Ring;
-        if (g.IsZero) return q.Zero;
+        if (g.IsZero)
+        {
+            return q.Zero;
+        }
+
         int degree = k.Degree * g.Degree;
         var modulus = k.DefiningPolynomial;
         // Newton interpolation through (c, N(g(c))), c = 0..degree
@@ -230,17 +276,29 @@ public static class NumberFieldPolynomials
             var power = Rational.One;
             foreach (var coefficient in g.Coefficients)
             {
-                for (int j = 0; j < coefficient.Coefficients.Count; j++) atC[j] += power * coefficient.Coefficients[j];
+                for (int j = 0; j < coefficient.Coefficients.Count; j++)
+                {
+                    atC[j] += power * coefficient.Coefficients[j];
+                }
+
                 power *= xs[i];
             }
             dd[i] = q.Resultant(modulus, q.Create(atC));
         }
         for (int level = 1; level <= degree; level++)
+        {
             for (int i = degree; i >= level; i--)
+            {
                 dd[i] = (dd[i] - dd[i - 1]) / (xs[i] - xs[i - level]);
+            }
+        }
+
         var result = q.Constant(dd[degree]);
         for (int i = degree - 1; i >= 0; i--)
+        {
             result = result * q.Create(-xs[i], Rational.One) + q.Constant(dd[i]);
+        }
+
         return result;
     }
 
@@ -262,7 +320,11 @@ public static class NumberFieldPolynomials
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
         var ring = a.Ring;
-        if (a.IsZero || b.IsZero || a.IsConstant || b.IsConstant) return ring.ExtendedGcd(a, b).Gcd;
+        if (a.IsZero || b.IsZero || a.IsConstant || b.IsConstant)
+        {
+            return ring.ExtendedGcd(a, b).Gcd;
+        }
+
         return NumberFieldModularGcd.TryGcd(a, b) ?? ring.ExtendedGcd(a, b).Gcd;
     }
 
@@ -283,16 +345,28 @@ public static class NumberFieldPolynomials
     /// result has <see cref="Factored{R, U}.IsComplete"/> <c>false</c>.</param>
     public static Factored<Polynomial<NumberFieldElement>, NumberFieldElement> Factor(Polynomial<NumberFieldElement> f, int maxCandidates = 200_000)
     {
-        if (f.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        if (f.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        }
+
         var k = FieldOf(f);
         var ring = f.Ring;
         bool complete = true;
         var factors = new List<FactorPower<Polynomial<NumberFieldElement>>>();
         foreach (var part in ring.SquareFreeFactorization(f))
+        {
             foreach (var irreducible in FactorSquareFree(k, ring, part.Factor, maxCandidates, ref complete))
+            {
                 factors.Add(new(irreducible, part.Multiplicity, true));
+            }
+        }
         // A search limit leaves the factors of degree >= 4 unproven.
-        if (!complete) factors = [.. factors.Select(f => f.Degree >= 4 ? f with { IsIrreducible = false } : f)];
+        if (!complete)
+        {
+            factors = [.. factors.Select(f => f.Degree >= 4 ? f with { IsIrreducible = false } : f)];
+        }
+
         return new Factored<Polynomial<NumberFieldElement>, NumberFieldElement>(f.LeadingCoefficient, PolynomialRing<NumberFieldElement>.Sort(factors), complete);
     }
 
@@ -300,12 +374,27 @@ public static class NumberFieldPolynomials
     /// <exception cref="NotSupportedException">The factorisation of the norm reached its search limit.</exception>
     public static bool IsIrreducible(Polynomial<NumberFieldElement> f)
     {
-        if (f.Degree < 1) return false;
-        if (f.Degree == 1) return true;
+        if (f.Degree < 1)
+        {
+            return false;
+        }
+
+        if (f.Degree == 1)
+        {
+            return true;
+        }
+
         var result = Factor(f);
-        if (result.Factors is [{ Multiplicity: 1 }]) return true;
+        if (result.Factors is [{ Multiplicity: 1 }])
+        {
+            return true;
+        }
+
         if (!result.IsComplete && result.Factors.Count == 1)
+        {
             throw new NotSupportedException("The recombination reached its search limit; irreducibility is not proven.");
+        }
+
         return false;
     }
 
@@ -313,7 +402,11 @@ public static class NumberFieldPolynomials
         Polynomial<NumberFieldElement> g, int maxCandidates, ref bool complete)
     {
         g = ring.MakeMonic(g);
-        if (g.Degree <= 1) return [g];
+        if (g.Degree <= 1)
+        {
+            return [g];
+        }
+
         var q = RationalPolynomials.Ring;
         var theta = k.Generator;
         // s = 0, 1, -1, 2, -2, ...: at most (n deg g)^2 / 2 values make the norm non-square-free
@@ -327,12 +420,23 @@ public static class NumberFieldPolynomials
             var shift = ring.Create(-(new Rational(s) * theta), k.One);
             h = ring.Compose(g, shift);
             norm = Norm(h);
-            if (q.IsSquareFree(norm)) break;
+            if (q.IsSquareFree(norm))
+            {
+                break;
+            }
+
             norm = null;
         }
-        if (norm is null || h is null) throw new InvalidOperationException("No shift with a square-free norm was found (the input is not square-free).");
+        if (norm is null || h is null)
+        {
+            throw new InvalidOperationException("No shift with a square-free norm was found (the input is not square-free).");
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Norm of g(x - {s}θ) is square-free", $@"N\bigl(g(x - {s}\theta)\bigr) = {norm.ToLatex()}", "Trager's norm method");
+        }
+
         var normFactors = RationalPolynomials.Factor(norm, maxCandidates);
         complete &= normFactors.IsComplete;
         if (normFactors.Factors.Count == 1)
@@ -347,7 +451,10 @@ public static class NumberFieldPolynomials
             var hj = ring.Gcd(Embed(k, nf.Factor, ring.Variable), h);
             var gj = ring.MakeMonic(ring.Compose(hj, back));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Factor from the norm factor " + nf.Factor, $@"\gcd\bigl({nf.Factor.ToLatex()}, h\bigr) \;\Rightarrow\; {gj.ToLatex()}", "Trager's norm method");
+            }
+
             result.Add(gj);
         }
         return result;

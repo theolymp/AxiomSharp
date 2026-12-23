@@ -33,10 +33,16 @@ public sealed record RegressionResult(
     public Rational Predict(params ReadOnlySpan<Rational> x)
     {
         if (x.Length != Coefficients.Count - (HasIntercept ? 1 : 0))
+        {
             throw new ArgumentException($"Expected {Coefficients.Count - (HasIntercept ? 1 : 0)} predictor values");
+        }
+
         var y = HasIntercept ? Coefficients[0] : Rational.Zero;
         for (int j = 0; j < x.Length; j++)
+        {
             y += Coefficients[j + (HasIntercept ? 1 : 0)] * x[j];
+        }
+
         return y;
     }
 
@@ -60,20 +66,40 @@ public static class Regression
     {
         var xs = x.ToList();
         var ys = y.ToList();
-        if (xs.Count != ys.Count) throw new ArgumentException("X and Y must have same count");
-        if (xs.Count < 2) throw new ArgumentException("Need at least 2 points");
+        if (xs.Count != ys.Count)
+        {
+            throw new ArgumentException("X and Y must have same count");
+        }
+
+        if (xs.Count < 2)
+        {
+            throw new ArgumentException("Need at least 2 points");
+        }
+
         var design = new Rational[xs.Count, 1];
-        for (int i = 0; i < xs.Count; i++) design[i, 0] = xs[i];
+        for (int i = 0; i < xs.Count; i++)
+        {
+            design[i, 0] = xs[i];
+        }
+
         return Multiple(design, ys, true, context);
     }
 
     /// <summary>Polynomial fit $y=\beta_0+\beta_1x+\dots+\beta_dx^d$ (degree $d \ge 1$); <c>Coefficients</c> = $[\beta_0,\dots,\beta_d]$.</summary>
     public static RegressionResult Polynomial(IEnumerable<Rational> x, IEnumerable<Rational> y, int degree, EvaluationContext? context = null)
     {
-        if (degree < 1) throw new ArgumentOutOfRangeException(nameof(degree), "Degree must be at least 1");
+        if (degree < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(degree), "Degree must be at least 1");
+        }
+
         var xs = x.ToList();
         var ys = y.ToList();
-        if (xs.Count != ys.Count) throw new ArgumentException("X and Y must have same count");
+        if (xs.Count != ys.Count)
+        {
+            throw new ArgumentException("X and Y must have same count");
+        }
+
         var design = new Rational[xs.Count, degree];
         for (int i = 0; i < xs.Count; i++)
         {
@@ -97,10 +123,21 @@ public static class Regression
         var ys = y.ToList();
         int n = predictors.GetLength(0);
         int p = predictors.GetLength(1);
-        if (ys.Count != n) throw new ArgumentException("Number of observations differs from the length of y");
+        if (ys.Count != n)
+        {
+            throw new ArgumentException("Number of observations differs from the length of y");
+        }
+
         int m = p + (intercept ? 1 : 0);
-        if (m == 0) throw new ArgumentException("The model needs at least one coefficient");
-        if (n < m) throw new ArgumentException($"Need at least {m} observations for {m} coefficients");
+        if (m == 0)
+        {
+            throw new ArgumentException("The model needs at least one coefficient");
+        }
+
+        if (n < m)
+        {
+            throw new ArgumentException($"Need at least {m} observations for {m} coefficients");
+        }
 
         using var _ = Steps.Section("Least-squares regression");
 
@@ -108,8 +145,15 @@ public static class Regression
         var x = new Rational[n, m];
         for (int i = 0; i < n; i++)
         {
-            if (intercept) x[i, 0] = Rational.One;
-            for (int j = 0; j < p; j++) x[i, j + (intercept ? 1 : 0)] = predictors[i, j];
+            if (intercept)
+            {
+                x[i, 0] = Rational.One;
+            }
+
+            for (int j = 0; j < p; j++)
+            {
+                x[i, j + (intercept ? 1 : 0)] = predictors[i, j];
+            }
         }
 
         // Normal equations X'X beta = X'y
@@ -120,26 +164,42 @@ public static class Regression
             for (int k = 0; k < m; k++)
             {
                 var sum = Rational.Zero;
-                for (int i = 0; i < n; i++) sum += x[i, j] * x[i, k];
+                for (int i = 0; i < n; i++)
+                {
+                    sum += x[i, j] * x[i, k];
+                }
+
                 a[j, k] = sum;
             }
             var sy = Rational.Zero;
-            for (int i = 0; i < n; i++) sy += x[i, j] * ys[i];
+            for (int i = 0; i < n; i++)
+            {
+                sy += x[i, j] * ys[i];
+            }
+
             b[j] = sy;
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Normal equations", $@"X^\top X\,\beta = X^\top y:\quad {MatrixLatex(a)}\beta = {VectorLatex(b)}", "normal equations");
+        }
 
         var inverse = Invert(a);
         var beta = new Rational[m];
         for (int j = 0; j < m; j++)
         {
             var sum = Rational.Zero;
-            for (int k = 0; k < m; k++) sum += inverse[j, k] * b[k];
+            for (int k = 0; k < m; k++)
+            {
+                sum += inverse[j, k] * b[k];
+            }
+
             beta[j] = sum;
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Solve the normal equations exactly (Gauss-Jordan elimination)", $@"\beta = (X^\top X)^{{-1}}X^\top y = {VectorLatex(beta)}", "Gauss-Jordan elimination");
+        }
 
         // Residuals and sums of squares
         var residuals = new Rational[n];
@@ -147,13 +207,20 @@ public static class Regression
         for (int i = 0; i < n; i++)
         {
             var fit = Rational.Zero;
-            for (int j = 0; j < m; j++) fit += x[i, j] * beta[j];
+            for (int j = 0; j < m; j++)
+            {
+                fit += x[i, j] * beta[j];
+            }
+
             residuals[i] = ys[i] - fit;
             sse += residuals[i] * residuals[i];
         }
         var mean = DescriptiveStatistics.MeanCore(ys);
         var sst = Rational.Zero;
-        foreach (var yi in ys) sst += (yi - mean) * (yi - mean);
+        foreach (var yi in ys)
+        {
+            sst += (yi - mean) * (yi - mean);
+        }
 
         // With an intercept R^2 = 1 - SSE/SST; without one the uncentred total sum of squares is the usual reference.
         var reference = intercept ? sst : ys.Aggregate(Rational.Zero, (acc, v) => acc + v * v);
@@ -197,30 +264,66 @@ public static class Regression
         var work = new Rational[n, 2 * n];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) work[i, j] = a[i, j];
-            for (int j = 0; j < n; j++) work[i, n + j] = i == j ? Rational.One : Rational.Zero;
+            for (int j = 0; j < n; j++)
+            {
+                work[i, j] = a[i, j];
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                work[i, n + j] = i == j ? Rational.One : Rational.Zero;
+            }
         }
         for (int col = 0; col < n; col++)
         {
             int pivot = -1;
             for (int r = col; r < n; r++)
+            {
                 if (!work[r, col].IsZero) { pivot = r; break; }
+            }
+
             if (pivot < 0)
+            {
                 throw new ArgumentException("The predictors are linearly dependent (singular normal equations)");
+            }
+
             if (pivot != col)
-                for (int j = 0; j < 2 * n; j++) (work[col, j], work[pivot, j]) = (work[pivot, j], work[col, j]);
+            {
+                for (int j = 0; j < 2 * n; j++)
+                {
+                    (work[col, j], work[pivot, j]) = (work[pivot, j], work[col, j]);
+                }
+            }
+
             var p = work[col, col];
-            for (int j = 0; j < 2 * n; j++) work[col, j] /= p;
+            for (int j = 0; j < 2 * n; j++)
+            {
+                work[col, j] /= p;
+            }
+
             for (int r = 0; r < n; r++)
             {
-                if (r == col || work[r, col].IsZero) continue;
+                if (r == col || work[r, col].IsZero)
+                {
+                    continue;
+                }
+
                 var f = work[r, col];
-                for (int j = 0; j < 2 * n; j++) work[r, j] -= f * work[col, j];
+                for (int j = 0; j < 2 * n; j++)
+                {
+                    work[r, j] -= f * work[col, j];
+                }
             }
         }
         var inv = new Rational[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) inv[i, j] = work[i, n + j];
+        {
+            for (int j = 0; j < n; j++)
+            {
+                inv[i, j] = work[i, n + j];
+            }
+        }
+
         return inv;
     }
 
@@ -229,10 +332,18 @@ public static class Regression
         var sb = new StringBuilder(@"\begin{pmatrix}");
         for (int i = 0; i < a.GetLength(0); i++)
         {
-            if (i > 0) sb.Append(@" \\ ");
+            if (i > 0)
+            {
+                sb.Append(@" \\ ");
+            }
+
             for (int j = 0; j < a.GetLength(1); j++)
             {
-                if (j > 0) sb.Append(" & ");
+                if (j > 0)
+                {
+                    sb.Append(" & ");
+                }
+
                 sb.Append(StatSteps.Num(a[i, j]));
             }
         }
@@ -244,7 +355,11 @@ public static class Regression
         var sb = new StringBuilder(@"\begin{pmatrix}");
         for (int i = 0; i < v.Length; i++)
         {
-            if (i > 0) sb.Append(@" \\ ");
+            if (i > 0)
+            {
+                sb.Append(@" \\ ");
+            }
+
             sb.Append(StatSteps.Num(v[i]));
         }
         return sb.Append(@"\end{pmatrix}").ToString();

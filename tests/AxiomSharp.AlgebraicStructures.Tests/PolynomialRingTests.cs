@@ -174,7 +174,10 @@ public class KaratsubaTests
         var ones = Q.Create(Enumerable.Repeat(Rational.One, n));
         var sq = Q.Multiply(ones, ones);
         Assert.Equal(2 * n - 2, sq.Degree);
-        for (int k = 0; k <= 2 * n - 2; k++) Assert.Equal((Rational)(k < n ? k + 1 : 2 * n - 1 - k), sq[k]);
+        for (int k = 0; k <= 2 * n - 2; k++)
+        {
+            Assert.Equal((Rational)(k < n ? k + 1 : 2 * n - 1 - k), sq[k]);
+        }
 
         // (1 + x)^64 via repeated squaring: binomial coefficients C(64, k).
         var p = Q.Power(Q.Create(1, 1), 64);

@@ -1,5 +1,5 @@
-using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.Algebra;
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.LinearAlgebra;
 
@@ -32,10 +32,18 @@ public sealed partial class StateSpace
         foreach (var p in poles)
         {
             count += p.Count;
-            if (count > n) break;
+            if (count > n)
+            {
+                break;
+            }
+
             phi *= p.Im.IsZero ? Polynomial.Of(-p.Re, 1) : Polynomial.Of(p.Re * p.Re + p.Im * p.Im, -2 * p.Re, 1);
         }
-        if (count != n) throw new ArgumentException($"{n} poles are needed, {count} requested (a conjugate pair counts twice).", nameof(poles));
+        if (count != n)
+        {
+            throw new ArgumentException($"{n} poles are needed, {count} requested (a conjugate pair counts twice).", nameof(poles));
+        }
+
         return phi;
     }
 
@@ -47,17 +55,29 @@ public sealed partial class StateSpace
         var v = b;
         for (int k = 0; k < n; k++)
         {
-            for (int i = 0; i < n; i++) cols[i, k] = v[i, 0];
+            for (int i = 0; i < n; i++)
+            {
+                cols[i, k] = v[i, 0];
+            }
+
             v = RMat.Mul(a, v);
         }
         var inv = RMat.Inverse(cols) ?? throw new InvalidOperationException("The system is not controllable: [B AB ... A^(n-1)B] is singular, so the poles cannot be placed.");
         var rows = new Rational[n + 1][];
         var row = new Rational[1, n];
-        for (int j = 0; j < n; j++) row[0, j] = inv[n - 1, j];
+        for (int j = 0; j < n; j++)
+        {
+            row[0, j] = inv[n - 1, j];
+        }
+
         for (int k = 0; k <= n; k++)
         {
             rows[k] = new Rational[n];
-            for (int j = 0; j < n; j++) rows[k][j] = row[0, j];
+            for (int j = 0; j < n; j++)
+            {
+                rows[k][j] = row[0, j];
+            }
+
             row = RMat.Mul(row, a);
         }
         return rows;
@@ -74,7 +94,11 @@ public sealed partial class StateSpace
     /// <exception cref="InvalidOperationException">The model is not controllable.</exception>
     public Matrix Ackermann(ReadOnlySpan<DesiredPole> poles)
     {
-        if (Inputs != 1) throw new NotSupportedException("Ackermann's formula needs a single input.");
+        if (Inputs != 1)
+        {
+            throw new NotSupportedException("Ackermann's formula needs a single input.");
+        }
+
         RMat.CheckSize(States, nameof(poles));
         int n = States;
         var phi = FromPoles(poles, n);
@@ -86,12 +110,20 @@ public sealed partial class StateSpace
         for (int i = 0; i < n; i++)
         {
             Rational v = Rational.Zero;
-            for (int j = 0; j <= n; j++) v += phi[j] * rows[j][i];
+            for (int j = 0; j <= n; j++)
+            {
+                v += phi[j] * rows[j][i];
+            }
+
             k[0, i] = v;
         }
         Steps.Add("K = e_n^T Wc^-1 phi(A)");
         var cl = RMat.CharPoly(RMat.Add(a, RMat.Mul(b, k), subtract: true));
-        if (cl != phi) throw new InvalidOperationException("The closed-loop poles differ from the requested ones.");
+        if (cl != phi)
+        {
+            throw new InvalidOperationException("The closed-loop poles differ from the requested ones.");
+        }
+
         Steps.Add("Closed-loop characteristic polynomial of A - BK equals phi: verified");
         return RMat.ToMatrix(k);
     }
@@ -109,26 +141,50 @@ public sealed partial class StateSpace
     public Matrix PlacePoles(ReadOnlySpan<DesiredPole> poles)
     {
         RMat.CheckSize(States, nameof(poles));
-        if (Inputs == 1) return Ackermann(poles);
+        if (Inputs == 1)
+        {
+            return Ackermann(poles);
+        }
+
         int n = States, m = Inputs;
-        if (m > 8) throw new NotSupportedException("At most 8 inputs are supported.");
+        if (m > 8)
+        {
+            throw new NotSupportedException("At most 8 inputs are supported.");
+        }
+
         var phi = FromPoles(poles, n);
         using var section = Steps.Section("Pole placement for several inputs: reduction to a single input");
-        if (!IsControllable) throw new InvalidOperationException("The system is not controllable, so the poles cannot be placed.");
+        if (!IsControllable)
+        {
+            throw new InvalidOperationException("The system is not controllable, so the poles cannot be placed.");
+        }
+
         var a = RMat.From(A); var b = RMat.From(B);
         int tries = Math.Min(4095, (1 << (2 * m)) - 1);
         for (int t = 1; t <= tries; t++)
         {
             var kv = new Rational[m, 1];
-            for (int i = 0; i < m; i++) kv[i, 0] = new Rational((t >> (2 * i)) & 3);
+            for (int i = 0; i < m; i++)
+            {
+                kv[i, 0] = new Rational((t >> (2 * i)) & 3);
+            }
+
             var bk = RMat.Mul(b, kv);
             var single = new StateSpace(A, RMat.ToMatrix(bk), C);
-            if (!single.IsControllable) continue;
+            if (!single.IsControllable)
+            {
+                continue;
+            }
+
             Steps.Add($"Direction k = [{string.Join(", ", Enumerable.Range(0, m).Select(i => kv[i, 0]))}]: (A, Bk) is controllable");
             var k = single.Ackermann(poles);
             var f = RMat.Mul(kv, RMat.From(k));
             var cl = RMat.CharPoly(RMat.Add(a, RMat.Mul(b, f), subtract: true));
-            if (cl != phi) throw new InvalidOperationException("The closed-loop poles differ from the requested ones.");
+            if (cl != phi)
+            {
+                throw new InvalidOperationException("The closed-loop poles differ from the requested ones.");
+            }
+
             Steps.Add("Closed-loop characteristic polynomial of A - BF equals phi: verified");
             return RMat.ToMatrix(f);
         }
@@ -139,7 +195,11 @@ public sealed partial class StateSpace
     public StateSpace ClosedLoop(Matrix k)
     {
         ArgumentNullException.ThrowIfNull(k);
-        if (k.Rows != Inputs || k.Columns != States) throw new ArgumentException("K must be (inputs x states).", nameof(k));
+        if (k.Rows != Inputs || k.Columns != States)
+        {
+            throw new ArgumentException("K must be (inputs x states).", nameof(k));
+        }
+
         return new StateSpace(A - B * k, B, C, D);
     }
 
@@ -169,9 +229,17 @@ public sealed partial class StateSpace
     /// <exception cref="ArgumentException">The sample time is not positive or there are more than 16 states.</exception>
     public DiscreteStateSpace ZeroOrderHold(Rational sampleTime)
     {
-        if (!(sampleTime > Rational.Zero)) throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
         int n = States, m = Inputs;
-        if (n > DMat.Limit) throw new ArgumentException($"At most {DMat.Limit} states are supported.");
+        if (n > DMat.Limit)
+        {
+            throw new ArgumentException($"At most {DMat.Limit} states are supported.");
+        }
+
         using var section = Steps.Section("Zero-order-hold discretisation");
         Steps.Add("exp([[A B],[0 0]] Ts) = [[Ad Bd],[0 I]]");
         bool nilpotent = n <= RMat.Limit && IsNilpotent(RMat.From(A));
@@ -183,8 +251,15 @@ public sealed partial class StateSpace
             var a = RMat.From(A); var b = RMat.From(B);
             for (int i = 0; i < n; i++)
             {
-                for (int j = 0; j < n; j++) big[i, j] = a[i, j] * sampleTime;
-                for (int j = 0; j < m; j++) big[i, n + j] = b[i, j] * sampleTime;
+                for (int j = 0; j < n; j++)
+                {
+                    big[i, j] = a[i, j] * sampleTime;
+                }
+
+                for (int j = 0; j < m; j++)
+                {
+                    big[i, n + j] = b[i, j] * sampleTime;
+                }
             }
             var term = RMat.Identity(n + m);
             var sum = RMat.Identity(n + m);
@@ -195,8 +270,15 @@ public sealed partial class StateSpace
             }
             for (int i = 0; i < n; i++)
             {
-                for (int j = 0; j < n; j++) ad[i, j] = sum[i, j];
-                for (int j = 0; j < m; j++) bd[i, j] = sum[i, n + j];
+                for (int j = 0; j < n; j++)
+                {
+                    ad[i, j] = sum[i, j];
+                }
+
+                for (int j = 0; j < m; j++)
+                {
+                    bd[i, j] = sum[i, n + j];
+                }
             }
             Steps.Add("A is nilpotent: the series ends, the result is exact");
         }
@@ -207,14 +289,28 @@ public sealed partial class StateSpace
             double t = sampleTime.ToDouble();
             for (int i = 0; i < n; i++)
             {
-                for (int j = 0; j < n; j++) big[i, j] = a[i, j] * t;
-                for (int j = 0; j < m; j++) big[i, n + j] = b[i, j] * t;
+                for (int j = 0; j < n; j++)
+                {
+                    big[i, j] = a[i, j] * t;
+                }
+
+                for (int j = 0; j < m; j++)
+                {
+                    big[i, n + j] = b[i, j] * t;
+                }
             }
             var e = DMat.Expm(big);
             for (int i = 0; i < n; i++)
             {
-                for (int j = 0; j < n; j++) ad[i, j] = Rational.FromDouble(e[i, j]);
-                for (int j = 0; j < m; j++) bd[i, j] = Rational.FromDouble(e[i, n + j]);
+                for (int j = 0; j < n; j++)
+                {
+                    ad[i, j] = Rational.FromDouble(e[i, j]);
+                }
+
+                for (int j = 0; j < m; j++)
+                {
+                    bd[i, j] = Rational.FromDouble(e[i, n + j]);
+                }
             }
             Steps.Add("A is not nilpotent: e^(A Ts) is irrational, rational approximation of the matrix exponential");
         }
@@ -224,8 +320,19 @@ public sealed partial class StateSpace
     private static bool IsNilpotent(Rational[,] a)
     {
         var p = a;
-        for (int k = 1; k < a.GetLength(0); k++) p = RMat.Mul(p, a);
-        foreach (var v in p) if (!v.IsZero) return false;
+        for (int k = 1; k < a.GetLength(0); k++)
+        {
+            p = RMat.Mul(p, a);
+        }
+
+        foreach (var v in p)
+        {
+            if (!v.IsZero)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -236,7 +343,11 @@ public sealed partial class StateSpace
     /// <exception cref="InvalidOperationException">$2/T_s$ is an eigenvalue of $A$ ($I - hA$ is singular).</exception>
     public DiscreteStateSpace Tustin(Rational sampleTime)
     {
-        if (!(sampleTime > Rational.Zero)) throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
         RMat.CheckSize(States, nameof(sampleTime));
         int n = States;
         var a = RMat.From(A); var b = RMat.From(B); var c = RMat.From(C); var d = RMat.From(D);
@@ -263,6 +374,7 @@ public sealed partial class StateSpace
         int n = States;
         var entries = new TransferFunction[Outputs, Inputs];
         for (int i = 0; i < Outputs; i++)
+        {
             for (int j = 0; j < Inputs; j++)
             {
                 var numerator = Polynomial.Of();
@@ -270,11 +382,17 @@ public sealed partial class StateSpace
                 {
                     Rational v = Rational.Zero;
                     var nb = Multiply(adj[k], b);
-                    for (int l = 0; l < n; l++) v += c[i, l] * nb[l, j];
+                    for (int l = 0; l < n; l++)
+                    {
+                        v += c[i, l] * nb[l, j];
+                    }
+
                     numerator += Polynomial.Monomial(v, n - 1 - k);
                 }
                 entries[i, j] = new TransferFunction(numerator + p.Scale(d[i, j]), p);
             }
+        }
+
         return new TransferMatrix(entries);
     }
 }

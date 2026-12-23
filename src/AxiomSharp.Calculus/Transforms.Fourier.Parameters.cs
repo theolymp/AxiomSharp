@@ -29,7 +29,11 @@ public static partial class Transforms
             Spectrum Pole(Expression residue, Expression at, int order = 1)        // PV of r/(t - t₀): -iπ r sgn(ω) e^{-iωt₀}; order m: finite part, times (-iω)^(m-1)/(m-1)!
             {
                 Expression scale = One;
-                for (int k = 2; k <= order; k++) scale = scale * w / C(k - 1);
+                for (int k = 2; k <= order; k++)
+                {
+                    scale = scale * w / C(k - 1);
+                }
+
                 var unit = ((order - 1) % 4) switch { 0 => new ComplexExpression(One, Zero), 1 => new ComplexExpression(Zero, -One), 2 => new ComplexExpression(-One, Zero), _ => new ComplexExpression(Zero, One) };
                 var basic = new ComplexExpression(Zero, -(Expression.Pi * Expression.Function("sign", w) * residue * scale));
                 return new((unit * basic * Phase(w, at)).Tidy());
@@ -42,15 +46,35 @@ public static partial class Transforms
                     var sum = Real(Zero);
                     for (int k = 0; k < p.A.Length; k++)
                     {
-                        if (p.A[k].IsZero) continue;
-                        if (RationalTransform(Polynomial.X.Pow(k), q.Pow(p.Power), t, w) is not { } part) return HalfPlaneSums.HasRealRoot(q) && p.Power > 1 ? new(null) : null;
+                        if (p.A[k].IsZero)
+                        {
+                            continue;
+                        }
+
+                        if (RationalTransform(Polynomial.X.Pow(k), q.Pow(p.Power), t, w) is not { } part)
+                        {
+                            return HalfPlaneSums.HasRealRoot(q) && p.Power > 1 ? new(null) : null;
+                        }
+
                         sum = new(sum.Real + p.A[k] * part.Real, sum.Imaginary + p.A[k] * part.Imaginary);
                     }
                     return new(sum.Tidy());
                 }
-                if (p.Degree == 1) return Pole(p.A[0], p.Half, p.Power);
-                if (p.Sign < 0) return new((HalfPlaneSums.Quadratic(p.A[1], p.Centered, p.Power, p.Width, w) * Phase(w, p.Half)).Tidy());
-                if (p.Sign == 0 || p.Power > 1) return new(null);
+                if (p.Degree == 1)
+                {
+                    return Pole(p.A[0], p.Half, p.Power);
+                }
+
+                if (p.Sign < 0)
+                {
+                    return new((HalfPlaneSums.Quadratic(p.A[1], p.Centered, p.Power, p.Width, w) * Phase(w, p.Half)).Tidy());
+                }
+
+                if (p.Sign == 0 || p.Power > 1)
+                {
+                    return new(null);
+                }
+
                 var (half, side) = (p.A[1] / C(2), p.Centered / (C(2) * p.Width));
                 return Add(Pole((half + side).Tidy(), (p.Half + p.Width).Tidy()), Pole((half - side).Tidy(), (p.Half - p.Width).Tidy()));
             }

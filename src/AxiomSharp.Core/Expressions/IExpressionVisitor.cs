@@ -177,7 +177,9 @@ public class ExpressionRewriter : ExpressionVisitor<Expression>
         var right = expression.Right.Accept(this);
 
         if (ReferenceEquals(left, expression.Left) && ReferenceEquals(right, expression.Right))
+        {
             return expression;
+        }
 
         return new AddExpression(left, right);
     }
@@ -189,7 +191,9 @@ public class ExpressionRewriter : ExpressionVisitor<Expression>
         var right = expression.Right.Accept(this);
 
         if (ReferenceEquals(left, expression.Left) && ReferenceEquals(right, expression.Right))
+        {
             return expression;
+        }
 
         return new SubtractExpression(left, right);
     }
@@ -201,7 +205,9 @@ public class ExpressionRewriter : ExpressionVisitor<Expression>
         var right = expression.Right.Accept(this);
 
         if (ReferenceEquals(left, expression.Left) && ReferenceEquals(right, expression.Right))
+        {
             return expression;
+        }
 
         return new MultiplyExpression(left, right);
     }
@@ -213,7 +219,9 @@ public class ExpressionRewriter : ExpressionVisitor<Expression>
         var right = expression.Right.Accept(this);
 
         if (ReferenceEquals(left, expression.Left) && ReferenceEquals(right, expression.Right))
+        {
             return expression;
+        }
 
         return new DivideExpression(left, right);
     }
@@ -225,7 +233,9 @@ public class ExpressionRewriter : ExpressionVisitor<Expression>
         var exponent = expression.Exponent.Accept(this);
 
         if (ReferenceEquals(@base, expression.Base) && ReferenceEquals(exponent, expression.Exponent))
+        {
             return expression;
+        }
 
         return new PowerExpression(@base, exponent);
     }
@@ -236,7 +246,9 @@ public class ExpressionRewriter : ExpressionVisitor<Expression>
         var operand = expression.Operand.Accept(this);
 
         if (ReferenceEquals(operand, expression.Operand))
+        {
             return expression;
+        }
 
         return new NegateExpression(operand);
     }
@@ -255,7 +267,9 @@ public class ExpressionRewriter : ExpressionVisitor<Expression>
         var argument = expression.Argument.Accept(this);
 
         if (ReferenceEquals(argument, expression.Argument))
+        {
             return expression;
+        }
 
         return new FunctionExpression(expression.FunctionName, argument);
     }

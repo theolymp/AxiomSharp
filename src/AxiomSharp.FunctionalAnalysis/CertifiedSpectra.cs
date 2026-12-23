@@ -68,9 +68,17 @@ internal sealed class IntervalEvaluator
     private RationalInterval Out(Rational lo, Rational hi)
     {
         var l = RationalMath.Round(lo, _digits);
-        if (l != lo) l -= _pad;
+        if (l != lo)
+        {
+            l -= _pad;
+        }
+
         var u = RationalMath.Round(hi, _digits);
-        if (u != hi) u += _pad;
+        if (u != hi)
+        {
+            u += _pad;
+        }
+
         return new(l, u);
     }
 
@@ -106,18 +114,38 @@ internal sealed class IntervalEvaluator
 
     private RationalInterval Reciprocal(RationalInterval a)
     {
-        if (a.Lower <= 0 && a.Upper >= 0) throw new NotSupportedException("Division by an interval that contains 0.");
+        if (a.Lower <= 0 && a.Upper >= 0)
+        {
+            throw new NotSupportedException("Division by an interval that contains 0.");
+        }
+
         return Out(1 / a.Upper, 1 / a.Lower);
     }
 
     private RationalInterval IntPower(RationalInterval a, int n)
     {
-        if (n < 0) return Reciprocal(IntPower(a, -n));
-        if (n == 0) return Point(1);
+        if (n < 0)
+        {
+            return Reciprocal(IntPower(a, -n));
+        }
+
+        if (n == 0)
+        {
+            return Point(1);
+        }
+
         var l = Rational.Pow(a.Lower, n);
         var u = Rational.Pow(a.Upper, n);
-        if (n % 2 == 1 || a.Lower >= 0) return Out(Lo(l, u), Hi(l, u));
-        if (a.Upper <= 0) return Out(u, l);
+        if (n % 2 == 1 || a.Lower >= 0)
+        {
+            return Out(Lo(l, u), Hi(l, u));
+        }
+
+        if (a.Upper <= 0)
+        {
+            return Out(u, l);
+        }
+
         return Out(Rational.Zero, Hi(l, u));
     }
 
@@ -126,8 +154,16 @@ internal sealed class IntervalEvaluator
         var b = Evaluate(p.Base, variables);
         if (p.Exponent is ConstantExpression { Value: var q })
         {
-            if (q.Denominator.IsOne && BigInteger.Abs(q.Numerator) < 10000) return IntPower(b, (int)q.Numerator);
-            if (b.Lower < 0 || (b.Lower.IsZero && q.IsNegative)) throw new NotSupportedException("Non-integer power of an interval that is not positive.");
+            if (q.Denominator.IsOne && BigInteger.Abs(q.Numerator) < 10000)
+            {
+                return IntPower(b, (int)q.Numerator);
+            }
+
+            if (b.Lower < 0 || (b.Lower.IsZero && q.IsNegative))
+            {
+                throw new NotSupportedException("Non-integer power of an interval that is not positive.");
+            }
+
             var l = RationalMath.Pow(b.Lower, q, _digits);
             var u = RationalMath.Pow(b.Upper, q, _digits);
             return q.IsPositive ? Approx(l, u) : Approx(u, l);
@@ -140,7 +176,11 @@ internal sealed class IntervalEvaluator
 
     private RationalInterval Ln(RationalInterval a)
     {
-        if (a.Lower <= 0) throw new NotSupportedException("Logarithm of an interval that is not positive.");
+        if (a.Lower <= 0)
+        {
+            throw new NotSupportedException("Logarithm of an interval that is not positive.");
+        }
+
         return Approx(RationalMath.Ln(a.Lower, _digits), RationalMath.Ln(a.Upper, _digits));
     }
 
@@ -157,11 +197,23 @@ internal sealed class IntervalEvaluator
             case "exp": return Exp(a);
             case "ln" or "log": return Ln(a);
             case "sqrt":
-                if (a.Lower < 0) throw new NotSupportedException("Square root of an interval with negative part.");
+                if (a.Lower < 0)
+                {
+                    throw new NotSupportedException("Square root of an interval with negative part.");
+                }
+
                 return Approx(RationalMath.Sqrt(a.Lower, _digits), RationalMath.Sqrt(a.Upper, _digits));
             case "abs":
-                if (a.Lower >= 0) return a;
-                if (a.Upper <= 0) return Neg(a);
+                if (a.Lower >= 0)
+                {
+                    return a;
+                }
+
+                if (a.Upper <= 0)
+                {
+                    return Neg(a);
+                }
+
                 return new(Rational.Zero, Hi(-a.Lower, a.Upper));
             case "sin": return Trig(a, cosine: false);
             case "cos": return Trig(a, cosine: true);
@@ -172,7 +224,11 @@ internal sealed class IntervalEvaluator
                 {
                     var l = RationalMath.Cosh(a.Lower, _digits);
                     var u = RationalMath.Cosh(a.Upper, _digits);
-                    if (a.Lower <= 0 && a.Upper >= 0) return Approx(Rational.One + _pad, Hi(l, u));
+                    if (a.Lower <= 0 && a.Upper >= 0)
+                    {
+                        return Approx(Rational.One + _pad, Hi(l, u));
+                    }
+
                     return Approx(Lo(l, u), Hi(l, u));
                 }
             default: throw new NotSupportedException($"No interval enclosure for the function '{name}'.");
@@ -182,7 +238,11 @@ internal sealed class IntervalEvaluator
     /// <summary>Sine or cosine of an interval: values at the end points plus $\pm 1$ where an extremum $(k + \frac12)\pi$ (sine) or $k\pi$ (cosine) may lie inside.</summary>
     private RationalInterval Trig(RationalInterval a, bool cosine)
     {
-        if (a.Width >= 2 * _pi.Lower) return new(-1, 1);
+        if (a.Width >= 2 * _pi.Lower)
+        {
+            return new(-1, 1);
+        }
+
         Func<Rational, int, Rational> f = cosine ? RationalMath.Cos : RationalMath.Sin;
         var fl = f(a.Lower, _digits);
         var fu = f(a.Upper, _digits);
@@ -196,8 +256,19 @@ internal sealed class IntervalEvaluator
             var m = k + offset;
             var tLo = m * (m >= 0 ? _pi.Lower : _pi.Upper);
             var tHi = m * (m >= 0 ? _pi.Upper : _pi.Lower);
-            if (tHi < a.Lower || tLo > a.Upper) continue;
-            if (k % 2 == 0) hi = 1; else lo = -1;
+            if (tHi < a.Lower || tLo > a.Upper)
+            {
+                continue;
+            }
+
+            if (k % 2 == 0)
+            {
+                hi = 1;
+            }
+            else
+            {
+                lo = -1;
+            }
         }
         return new(Hi(lo, -1), Lo(hi, 1));
     }
@@ -211,7 +282,11 @@ internal static class KernelSpectrumCertifier
     private static Rational Factorial(int n)
     {
         Rational f = Rational.One;
-        for (int i = 2; i <= n; i++) f *= i;
+        for (int i = 2; i <= n; i++)
+        {
+            f *= i;
+        }
+
         return f;
     }
 
@@ -221,11 +296,14 @@ internal static class KernelSpectrumCertifier
     {
         var m = new Rational[size, size];
         for (int i = 0; i < size; i++)
+        {
             for (int j = 0; j < size; j++)
             {
                 int k = i + j + 1;
                 m[i, j] = (Rational.Pow(b, k) - Rational.Pow(a, k)) / k;
             }
+        }
+
         return m;
     }
 
@@ -234,12 +312,22 @@ internal static class KernelSpectrumCertifier
         int n = a.GetLength(0), m = b.GetLength(1), l = a.GetLength(1);
         var c = new Rational[n, m];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < m; j++)
             {
                 var s = Rational.Zero;
-                for (int k = 0; k < l; k++) if (!a[i, k].IsZero && !b[k, j].IsZero) s += a[i, k] * b[k, j];
+                for (int k = 0; k < l; k++)
+                {
+                    if (!a[i, k].IsZero && !b[k, j].IsZero)
+                    {
+                        s += a[i, k] * b[k, j];
+                    }
+                }
+
                 c[i, j] = s;
             }
+        }
+
         return c;
     }
 
@@ -247,14 +335,25 @@ internal static class KernelSpectrumCertifier
     {
         int n = a.GetLength(0), m = a.GetLength(1);
         var t = new Rational[m, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) t[j, i] = a[i, j];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < m; j++)
+            {
+                t[j, i] = a[i, j];
+            }
+        }
+
         return t;
     }
 
     private static Rational Trace(Rational[,] a)
     {
         var s = Rational.Zero;
-        for (int i = 0; i < a.GetLength(0); i++) s += a[i, i];
+        for (int i = 0; i < a.GetLength(0); i++)
+        {
+            s += a[i, i];
+        }
+
         return s;
     }
 
@@ -273,14 +372,30 @@ internal static class KernelSpectrumCertifier
         var a = (Rational[])p.Clone();
         int n = a.Length - 1;
         if (!t.IsZero)
+        {
             for (int i = 0; i < n; i++)
-                for (int j = n - 1; j >= i; j--) a[j] += t * a[j + 1];
+            {
+                for (int j = n - 1; j >= i; j--)
+                {
+                    a[j] += t * a[j + 1];
+                }
+            }
+        }
+
         int changes = 0, last = 0;
         foreach (var c in a)
         {
             int s = c.Numerator.Sign;
-            if (s == 0) continue;
-            if (last != 0 && s != last) changes++;
+            if (s == 0)
+            {
+                continue;
+            }
+
+            if (last != 0 && s != last)
+            {
+                changes++;
+            }
+
             last = s;
         }
         return changes;
@@ -292,29 +407,60 @@ internal static class KernelSpectrumCertifier
         var lo = Rational.Zero;
         while (hi - lo > width)
         {
-            if (hi <= giveUp) break;
+            if (hi <= giveUp)
+            {
+                break;
+            }
+
             var mid = RationalMath.Round((lo + hi) / 2, 40);
-            if (mid <= lo || mid >= hi) mid = (lo + hi) / 2;
-            if (RootsAbove(p, mid) >= k) lo = mid; else hi = mid;
+            if (mid <= lo || mid >= hi)
+            {
+                mid = (lo + hi) / 2;
+            }
+
+            if (RootsAbove(p, mid) >= k)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
         }
         return new(lo, hi);
     }
 
     private static Rational SqrtLower(Rational q, int digits)
     {
-        if (q <= 0) return Rational.Zero;
+        if (q <= 0)
+        {
+            return Rational.Zero;
+        }
+
         var s = RationalMath.Sqrt(q, digits);
         var step = new Rational(1, BigInteger.Pow(10, digits));
-        while (s * s > q) s -= step;
+        while (s * s > q)
+        {
+            s -= step;
+        }
+
         return s < 0 ? Rational.Zero : s;
     }
 
     internal static Rational SqrtUpper(Rational q, int digits)
     {
-        if (q <= 0) return Rational.Zero;
+        if (q <= 0)
+        {
+            return Rational.Zero;
+        }
+
         var s = RationalMath.Sqrt(q, digits);
         var step = new Rational(1, BigInteger.Pow(10, digits));
-        while (s * s < q) s += step;
+        while (s * s < q)
+        {
+            s += step;
+        }
+
         return s;
     }
 
@@ -327,7 +473,11 @@ internal static class KernelSpectrumCertifier
         for (int k = 1; k <= count; k++)
         {
             var r = KthRoot(p, k, hi, width, eps);
-            if (r.Lower - eps <= 0) return (result, r.Upper + eps);
+            if (r.Lower - eps <= 0)
+            {
+                return (result, r.Upper + eps);
+            }
+
             var enclosure = new RationalInterval(r.Lower - eps, r.Upper + eps);
             Steps.AddFormula($"Certified {label} {k}", $@"{LatexFormatter.Format(RationalMath.Round(enclosure.Lower, 12))} \le \lambda \le {LatexFormatter.Format(RationalMath.Round(enclosure.Upper, 12))}", approximate: true);
             result.Add(enclosure);
@@ -350,8 +500,16 @@ internal static class KernelSpectrumCertifier
         var x = Expression.Variable("x");
         var y = Expression.Variable("y");
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
-                if (!c[i, j].IsZero) kernel += Expression.Constant(c[i, j]) * Expression.Pow(x, i) * Expression.Pow(y, j);
+            {
+                if (!c[i, j].IsZero)
+                {
+                    kernel += Expression.Constant(c[i, j]) * Expression.Pow(x, i) * Expression.Pow(y, j);
+                }
+            }
+        }
+
         kernel = kernel.Simplify();
         Steps.AddValue("Error bound of the polynomial kernel", @"\varepsilon \ge \|K - K_n\|_{HS} \ge \|T - T_n\|", eps, approximate: true);
 
@@ -374,17 +532,27 @@ internal static class KernelSpectrumCertifier
                 var up = SqrtUpper(r.Upper, digits) + eps;
                 if (lo <= 0)
                 {
-                    if (k == 1) singular.Add(new(Rational.Zero, up));
+                    if (k == 1)
+                    {
+                        singular.Add(new(Rational.Zero, up));
+                    }
+
                     break;
                 }
                 singular.Add(new(lo, up));
                 hi = r.Upper;
             }
-            if (singular.Count == 0) singular.Add(new(Rational.Zero, eps));
+            if (singular.Count == 0)
+            {
+                singular.Add(new(Rational.Zero, eps));
+            }
         }
         var norm = singular[0];
         Steps.AddFormula("Certified operator norm", $@"{LatexFormatter.Format(RationalMath.Round(norm.Lower, 12))} \le \|T\| \le {LatexFormatter.Format(RationalMath.Round(norm.Upper, 12))}", approximate: true);
-        if (singular[0].Lower.IsZero) singular.Clear();
+        if (singular[0].Lower.IsZero)
+        {
+            singular.Clear();
+        }
 
         if (symmetric)
         {
@@ -429,7 +597,11 @@ internal static class KernelSpectrumCertifier
             }
         }
         var children = e.GetChildren();
-        if (children.Count == 0) return e;
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
         var mapped = children.Select(ch => ResolveDiagonal(ch, below)).ToArray();
         return mapped.Where((ch, i) => !ReferenceEquals(ch, children[i])).Any() ? e.WithChildren(mapped) : e;
     }
@@ -438,13 +610,28 @@ internal static class KernelSpectrumCertifier
     {
         var below = PolynomialExtractor.TryExtract(ResolveDiagonal(kernel, true), ["x", "y"], EvaluationContext.Empty);
         var above = PolynomialExtractor.TryExtract(ResolveDiagonal(kernel, false), ["x", "y"], EvaluationContext.Empty);
-        if (below is null || above is null) return null;
+        if (below is null || above is null)
+        {
+            return null;
+        }
+
         int d = below.Keys.Concat(above.Keys).Select(k => Math.Max(k[0], k[1])).DefaultIfEmpty(0).Max();
         Rational[,] ToArray(Dictionary<int[], Rational> t)
         {
             var r = new Rational[d + 1, d + 1];
-            for (int i = 0; i <= d; i++) for (int j = 0; j <= d; j++) r[i, j] = Rational.Zero;
-            foreach (var (k, v) in t) r[k[0], k[1]] = v;
+            for (int i = 0; i <= d; i++)
+            {
+                for (int j = 0; j <= d; j++)
+                {
+                    r[i, j] = Rational.Zero;
+                }
+            }
+
+            foreach (var (k, v) in t)
+            {
+                r[k[0], k[1]] = v;
+            }
+
             return r;
         }
         return (ToArray(below), ToArray(above));
@@ -473,32 +660,75 @@ internal static class KernelSpectrumCertifier
         Rational U(int i, int j) => Square(a, b, i, j) - LowerTriangle(a, b, i, j);
         var g = new Rational[n, n];
         for (int k = 0; k < n; k++)
+        {
             for (int l = 0; l < n; l++)
             {
                 var s = Rational.Zero;
                 for (int i = 0; i < d; i++)
+                {
                     for (int j = 0; j < d; j++)
                     {
-                        if (!below[i, j].IsZero) s += below[i, j] * L(i + k, j + l);
-                        if (!above[i, j].IsZero) s += above[i, j] * U(i + k, j + l);
+                        if (!below[i, j].IsZero)
+                        {
+                            s += below[i, j] * L(i + k, j + l);
+                        }
+
+                        if (!above[i, j].IsZero)
+                        {
+                            s += above[i, j] * U(i + k, j + l);
+                        }
                     }
+                }
+
                 g[k, l] = s;
             }
+        }
+
         var norm2 = Rational.Zero;
-        for (int i = 0; i < d; i++) for (int j = 0; j < d; j++)
-            for (int k = 0; k < d; k++) for (int l = 0; l < d; l++)
+        for (int i = 0; i < d; i++)
+        {
+            for (int j = 0; j < d; j++)
             {
-                if (!below[i, j].IsZero && !below[k, l].IsZero) norm2 += below[i, j] * below[k, l] * L(i + k, j + l);
-                if (!above[i, j].IsZero && !above[k, l].IsZero) norm2 += above[i, j] * above[k, l] * U(i + k, j + l);
+                for (int k = 0; k < d; k++)
+                {
+                    for (int l = 0; l < d; l++)
+                    {
+                        if (!below[i, j].IsZero && !below[k, l].IsZero)
+                        {
+                            norm2 += below[i, j] * below[k, l] * L(i + k, j + l);
+                        }
+
+                        if (!above[i, j].IsZero && !above[k, l].IsZero)
+                        {
+                            norm2 += above[i, j] * above[k, l] * U(i + k, j + l);
+                        }
+                    }
+                }
             }
+        }
+
         var m = Moments(a, b, n);
         var mi = Inverse(m);
         var exact = Mul(Mul(mi, g), mi);
         // round to short dyadic numbers (keeps the later characteristic polynomials small); the error formula below stays exact
         var c = new Rational[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) c[i, j] = RationalMath.Round(exact[i, j], digits);
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                c[i, j] = RationalMath.Round(exact[i, j], digits);
+            }
+        }
+
         var cross = Rational.Zero;
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) cross += c[i, j] * g[i, j];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                cross += c[i, j] * g[i, j];
+            }
+        }
+
         var err2 = norm2 - 2 * cross + Trace(Mul(Mul(Mul(Transpose(c), m), c), m));
         Steps.AddValue("Squared Hilbert-Schmidt norm of the kernel", @"\|K\|_{HS}^2", norm2);
         Steps.AddValue("Exact squared projection error", @"\|K - K_n\|_{HS}^2", err2, approximate: false);
@@ -523,23 +753,46 @@ internal static class KernelSpectrumCertifier
         var boxList = new List<Dictionary<string, RationalInterval>>();
         var h = (b - a) / boxes;
         for (int i = 0; i < boxes; i++)
+        {
             for (int j = 0; j < boxes; j++)
+            {
                 boxList.Add(new() { ["x"] = new(a + i * h, a + (i + 1) * h), ["y"] = new(a + j * h, a + (j + 1) * h) });
+            }
+        }
 
         var coeff = new Rational[nDeg + 1, nDeg + 1];
-        for (int i = 0; i <= nDeg; i++) for (int j = 0; j <= nDeg; j++) coeff[i, j] = Rational.Zero;
+        for (int i = 0; i <= nDeg; i++)
+        {
+            for (int j = 0; j <= nDeg; j++)
+            {
+                coeff[i, j] = Rational.Zero;
+            }
+        }
+
         var radius = Rational.Zero;
         var remainder = Rational.Zero;
         // derivatives D[p][q] = d^p/dx^p d^q/dy^q K, for symmetric kernels only q <= p (D[q][p](c, c) = D[p][q](c, c))
         var column = kernel.Simplify();
         for (int p = 0; p <= nDeg + 1; p++)
         {
-            if (p > 0) column = column.DifferentiateStrict("x").Simplify();
+            if (p > 0)
+            {
+                column = column.DifferentiateStrict("x").Simplify();
+            }
+
             var d = column;
             for (int q = 0; p + q <= nDeg + 1; q++)
             {
-                if (q > 0) d = d.DifferentiateStrict("y").Simplify();
-                if (symmetric && q > p) break;
+                if (q > 0)
+                {
+                    d = d.DifferentiateStrict("y").Simplify();
+                }
+
+                if (symmetric && q > p)
+                {
+                    break;
+                }
+
                 var scale = Factorial(p) * Factorial(q);
                 int mult = symmetric && q != p ? 2 : 1;
                 if (p + q <= nDeg)
@@ -548,7 +801,11 @@ internal static class KernelSpectrumCertifier
                     var mid = RationalMath.Round(iv.Midpoint / scale, digits);
                     var rad = Hi(iv.Upper / scale - mid, mid - iv.Lower / scale);
                     coeff[p, q] = mid;
-                    if (symmetric) coeff[q, p] = mid;
+                    if (symmetric)
+                    {
+                        coeff[q, p] = mid;
+                    }
+
                     radius += mult * rad * Rational.Pow(r, p + q);
                 }
                 else
@@ -561,15 +818,33 @@ internal static class KernelSpectrumCertifier
         Steps.AddValue("Taylor remainder bound", @"\sup|K - T_N K|", RationalMath.Round(remainder, 20), approximate: true);
         // expand sum_{p,q} t_pq (x - c)^p (y - c)^q into monomials
         var c = new Rational[nDeg + 1, nDeg + 1];
-        for (int i = 0; i <= nDeg; i++) for (int j = 0; j <= nDeg; j++) c[i, j] = Rational.Zero;
+        for (int i = 0; i <= nDeg; i++)
+        {
+            for (int j = 0; j <= nDeg; j++)
+            {
+                c[i, j] = Rational.Zero;
+            }
+        }
+
         for (int p = 0; p <= nDeg; p++)
+        {
             for (int q = 0; p + q <= nDeg; q++)
             {
-                if (coeff[p, q].IsZero) continue;
+                if (coeff[p, q].IsZero)
+                {
+                    continue;
+                }
+
                 for (int i = 0; i <= p; i++)
+                {
                     for (int j = 0; j <= q; j++)
+                    {
                         c[i, j] += coeff[p, q] * Binomial(p, i) * Rational.Pow(-center, p - i) * Binomial(q, j) * Rational.Pow(-center, q - j);
+                    }
+                }
             }
+        }
+
         return (c, radius + remainder);
     }
 
@@ -580,7 +855,11 @@ internal static class KernelSpectrumCertifier
     internal static bool IsSymmetric(Expression kernel)
     {
         var swapped = kernel.Substitute("x", Expression.Variable("__swap")).Substitute("y", Expression.Variable("x")).Substitute("__swap", Expression.Variable("y"));
-        if (Canonical(swapped).ToString() == Canonical(kernel).ToString()) return true;
+        if (Canonical(swapped).ToString() == Canonical(kernel).ToString())
+        {
+            return true;
+        }
+
         try { return (kernel - swapped).Simplify() is ConstantExpression { Value.IsZero: true }; }
         catch (Exception) { return false; }
     }
@@ -590,14 +869,25 @@ internal static class KernelSpectrumCertifier
         if (sum && e is AddExpression a) { Flatten(a.Left, sum, into, ref negative); Flatten(a.Right, sum, into, ref negative); }
         else if (!sum && e is MultiplyExpression m) { Flatten(m.Left, sum, into, ref negative); Flatten(m.Right, sum, into, ref negative); }
         else if (!sum && e is NegateExpression n) { negative = !negative; Flatten(n.Operand, sum, into, ref negative); }
-        else into.Add(Canonical(e));
+        else
+        {
+            into.Add(Canonical(e));
+        }
     }
 
     /// <summary>Orders $u - v$ (and $-w$) inside an even function: $f(u - v) = f(v - u)$.</summary>
     private static Expression EvenArgument(Expression arg)
     {
-        if (arg is NegateExpression n) return n.Operand;
-        if (arg is SubtractExpression s && string.CompareOrdinal(s.Left.ToString(), s.Right.ToString()) > 0) return new SubtractExpression(s.Right, s.Left);
+        if (arg is NegateExpression n)
+        {
+            return n.Operand;
+        }
+
+        if (arg is SubtractExpression s && string.CompareOrdinal(s.Left.ToString(), s.Right.ToString()) > 0)
+        {
+            return new SubtractExpression(s.Right, s.Left);
+        }
+
         return arg;
     }
 
@@ -616,7 +906,13 @@ internal static class KernelSpectrumCertifier
                         // (u - v) -> (v - u) flips the sign; track it in the overall sign of the product
                         var flipped = parts.Select(EvenArgument).ToList();
                         for (int i = 0; i < parts.Count; i++)
-                            if (parts[i] is SubtractExpression && !ReferenceEquals(parts[i], flipped[i])) negative = !negative;
+                        {
+                            if (parts[i] is SubtractExpression && !ReferenceEquals(parts[i], flipped[i]))
+                            {
+                                negative = !negative;
+                            }
+                        }
+
                         parts = flipped;
                     }
                     parts.Sort((u, v) => string.CompareOrdinal(u.ToString(), v.ToString()));

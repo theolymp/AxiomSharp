@@ -92,7 +92,11 @@ public abstract partial class Real
     /// <summary>Restricts <paramref name="value"/> to $[\mathrm{min}, \mathrm{max}]$.</summary>
     public static Real Clamp(Real value, Real min, Real max)
     {
-        if (min > max) throw new ArgumentException("min must not exceed max.");
+        if (min > max)
+        {
+            throw new ArgumentException("min must not exceed max.");
+        }
+
         return value < min ? min : value > max ? max : value;
     }
 
@@ -105,32 +109,70 @@ public abstract partial class Real
     {
         result = Zero;
         s = s.Trim();
-        if (s.IsEmpty) return false;
+        if (s.IsEmpty)
+        {
+            return false;
+        }
+
         if (s.IndexOf('/') >= 0)
         {
-            if (!Rational.TryParse(s, NumberStyles.Integer, provider, out var q)) return false;
+            if (!Rational.TryParse(s, NumberStyles.Integer, provider, out var q))
+            {
+                return false;
+            }
+
             result = Of(q);
             return true;
         }
         var nf = NumberFormatInfo.GetInstance(provider);
         bool neg = false;
         if (s.StartsWith(nf.NegativeSign)) { neg = true; s = s[nf.NegativeSign.Length..]; }
-        else if (s.StartsWith(nf.PositiveSign)) s = s[nf.PositiveSign.Length..];
+        else if (s.StartsWith(nf.PositiveSign))
+        {
+            s = s[nf.PositiveSign.Length..];
+        }
+
         int exp = 0;
         int e = s.IndexOfAny('e', 'E');
         if (e >= 0)
         {
-            if (!int.TryParse(s[(e + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exp)) return false;
+            if (!int.TryParse(s[(e + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exp))
+            {
+                return false;
+            }
+
             s = s[..e];
         }
         int dot = s.IndexOf(nf.NumberDecimalSeparator);
         var digits = dot < 0 ? s : s[..dot];
         var frac = dot < 0 ? default : s[(dot + nf.NumberDecimalSeparator.Length)..];
-        if (digits.IsEmpty && frac.IsEmpty) return false;
-        foreach (var ch in digits) if (!char.IsAsciiDigit(ch)) return false;
-        foreach (var ch in frac) if (!char.IsAsciiDigit(ch)) return false;
+        if (digits.IsEmpty && frac.IsEmpty)
+        {
+            return false;
+        }
+
+        foreach (var ch in digits)
+        {
+            if (!char.IsAsciiDigit(ch))
+            {
+                return false;
+            }
+        }
+
+        foreach (var ch in frac)
+        {
+            if (!char.IsAsciiDigit(ch))
+            {
+                return false;
+            }
+        }
+
         var all = string.Concat(digits, frac);
-        if (!BigInteger.TryParse(all, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return false;
+        if (!BigInteger.TryParse(all, NumberStyles.None, CultureInfo.InvariantCulture, out var n))
+        {
+            return false;
+        }
+
         int scale = exp - frac.Length;
         var r = scale >= 0 ? new Rational(n * BigInteger.Pow(10, scale)) : new Rational(n, BigInteger.Pow(10, -scale));
         result = Of(neg ? -r : r);
@@ -243,7 +285,11 @@ public abstract partial class Real
         if (t == typeof(decimal)) { result = (TOther)(object)(decimal)value.ToDouble(); return true; }
         if (t == typeof(Rational))
         {
-            if (value is not RationalReal r) return false;
+            if (value is not RationalReal r)
+            {
+                return false;
+            }
+
             result = (TOther)(object)r.Q;
             return true;
         }

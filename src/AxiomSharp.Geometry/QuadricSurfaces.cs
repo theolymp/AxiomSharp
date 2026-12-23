@@ -70,8 +70,16 @@ public sealed record QuadricSurface(Rational A, Rational B, Rational C, Rational
             if (IsParaboloid)
             {
                 int s = A.IsZero ? 0 : A.IsPositive ? 1 : -1, t = B.IsZero ? 0 : B.IsPositive ? 1 : -1;
-                if (s == 0 && t == 0) return QuadricType.Degenerate;
-                if (s == 0 || t == 0) return QuadricType.ParabolicCylinder;
+                if (s == 0 && t == 0)
+                {
+                    return QuadricType.Degenerate;
+                }
+
+                if (s == 0 || t == 0)
+                {
+                    return QuadricType.ParabolicCylinder;
+                }
+
                 return s == t ? QuadricType.EllipticParaboloid : QuadricType.HyperbolicParaboloid;
             }
 
@@ -79,13 +87,24 @@ public sealed record QuadricSurface(Rational A, Rational B, Rational C, Rational
             int nonzero = coef.Count(c => !c.IsZero);
             int pos = coef.Count(c => c.IsPositive);
             int neg = coef.Count(c => c.IsNegative);
-            if (nonzero == 0) return D.IsZero ? QuadricType.Degenerate : QuadricType.Empty;
+            if (nonzero == 0)
+            {
+                return D.IsZero ? QuadricType.Degenerate : QuadricType.Empty;
+            }
 
             if (D.IsZero)
             {
                 // homogeneous: cone, point, line or planes
-                if (nonzero == 3) return pos is 1 or 2 ? QuadricType.EllipticCone : QuadricType.Point;
-                if (nonzero == 2) return pos == 1 ? QuadricType.IntersectingPlanes : QuadricType.Line;
+                if (nonzero == 3)
+                {
+                    return pos is 1 or 2 ? QuadricType.EllipticCone : QuadricType.Point;
+                }
+
+                if (nonzero == 2)
+                {
+                    return pos == 1 ? QuadricType.IntersectingPlanes : QuadricType.Line;
+                }
+
                 return QuadricType.CoincidentPlanes;
             }
 
@@ -95,14 +114,30 @@ public sealed record QuadricSurface(Rational A, Rational B, Rational C, Rational
             int q = sign > 0 ? neg : pos;       // negative terms
             if (nonzero == 3)
             {
-                if (q == 0) return A == B && B == C ? QuadricType.Sphere : QuadricType.Ellipsoid;
-                if (p == 0) return QuadricType.Empty;
+                if (q == 0)
+                {
+                    return A == B && B == C ? QuadricType.Sphere : QuadricType.Ellipsoid;
+                }
+
+                if (p == 0)
+                {
+                    return QuadricType.Empty;
+                }
+
                 return p == 2 ? QuadricType.HyperboloidOneSheet : QuadricType.HyperboloidTwoSheets;
             }
             if (nonzero == 2)
             {
-                if (q == 0) return QuadricType.EllipticCylinder;
-                if (p == 0) return QuadricType.Empty;
+                if (q == 0)
+                {
+                    return QuadricType.EllipticCylinder;
+                }
+
+                if (p == 0)
+                {
+                    return QuadricType.Empty;
+                }
+
                 return QuadricType.HyperbolicCylinder;
             }
             // one square: two parallel planes or empty
@@ -114,7 +149,9 @@ public sealed record QuadricSurface(Rational A, Rational B, Rational C, Rational
     public Expression EllipsoidVolume()
     {
         if (Type is not (QuadricType.Ellipsoid or QuadricType.Sphere))
+        {
             throw new InvalidOperationException("The surface is not an ellipsoid.");
+        }
         // semi-axes a_i = sqrt(-D / coefficient_i)
         Expression Semi(Rational c) => Expression.Sqrt(Expression.Constant(-D / c));
         return Expression.Constant(new Rational(4, 3)) * Expression.Pi * Semi(A) * Semi(B) * Semi(C);

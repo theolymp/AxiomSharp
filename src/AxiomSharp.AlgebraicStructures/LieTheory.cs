@@ -82,7 +82,11 @@ public class MatrixLieAlgebra : ILieAlgebra<Matrix<Rational>, Rational>
     {
         get
         {
-            if (_basis is not null) return _basis;
+            if (_basis is not null)
+            {
+                return _basis;
+            }
+
             int n = _dimension, size = n * n;
             Matrix<Rational> Unit(int p) => Matrix<Rational>.FromFunction(n, n, (i, j) => i * n + j == p ? Rational.One : Rational.Zero);
             var columns = Enumerable.Range(0, size).Select(p => Constraint(Unit(p))).ToList();
@@ -94,23 +98,51 @@ public class MatrixLieAlgebra : ILieAlgebra<Matrix<Rational>, Rational>
             int m = columns[0]!.Rows * columns[0]!.Columns;
             var a = new Rational[m, size];
             for (int p = 0; p < size; p++)
-                for (int r = 0; r < m; r++) a[r, p] = columns[p]![r / columns[p]!.Columns, r % columns[p]!.Columns];
+            {
+                for (int r = 0; r < m; r++)
+                {
+                    a[r, p] = columns[p]![r / columns[p]!.Columns, r % columns[p]!.Columns];
+                }
+            }
             // reduced row echelon form
             var pivots = new List<int>();
             int row = 0;
             for (int c = 0; c < size && row < m; c++)
             {
                 int pr = -1;
-                for (int r = row; r < m; r++) if (!a[r, c].IsZero) { pr = r; break; }
-                if (pr < 0) continue;
-                for (int k = 0; k < size; k++) (a[row, k], a[pr, k]) = (a[pr, k], a[row, k]);
+                for (int r = row; r < m; r++)
+                {
+                    if (!a[r, c].IsZero) { pr = r; break; }
+                }
+
+                if (pr < 0)
+                {
+                    continue;
+                }
+
+                for (int k = 0; k < size; k++)
+                {
+                    (a[row, k], a[pr, k]) = (a[pr, k], a[row, k]);
+                }
+
                 var inv = Rational.One / a[row, c];
-                for (int k = 0; k < size; k++) a[row, k] *= inv;
+                for (int k = 0; k < size; k++)
+                {
+                    a[row, k] *= inv;
+                }
+
                 for (int r = 0; r < m; r++)
                 {
-                    if (r == row || a[r, c].IsZero) continue;
+                    if (r == row || a[r, c].IsZero)
+                    {
+                        continue;
+                    }
+
                     var f = a[r, c];
-                    for (int k = 0; k < size; k++) a[r, k] -= f * a[row, k];
+                    for (int k = 0; k < size; k++)
+                    {
+                        a[r, k] -= f * a[row, k];
+                    }
                 }
                 pivots.Add(c);
                 row++;
@@ -140,8 +172,16 @@ public class MatrixLieAlgebra : ILieAlgebra<Matrix<Rational>, Rational>
         int n = _dimension;
         var c = _free!.Select(f => x[f / n, f % n]).ToArray();
         var check = new Matrix<Rational>(n, n);
-        for (int k = 0; k < c.Length; k++) check = check.Add(basis[k].ScalarMultiply(c[k]));
-        if (!check.Equals(x)) throw new ArgumentException("The matrix is not an element of this Lie algebra.", nameof(x));
+        for (int k = 0; k < c.Length; k++)
+        {
+            check = check.Add(basis[k].ScalarMultiply(c[k]));
+        }
+
+        if (!check.Equals(x))
+        {
+            throw new ArgumentException("The matrix is not an element of this Lie algebra.", nameof(x));
+        }
+
         return c;
     }
 
@@ -191,7 +231,10 @@ public class MatrixLieAlgebra : ILieAlgebra<Matrix<Rational>, Rational>
         var basis = Basis;
         var trace = Rational.Zero;
         for (int k = 0; k < basis.Count; k++)
+        {
             trace += Coordinates(LieBracket(x, LieBracket(y, basis[k])))[k];
+        }
+
         return trace;
     }
 }
@@ -394,7 +437,9 @@ public class GeneralLinearGroup : ILieGroup<Matrix<Rational>>
     public Matrix<Rational> Inverse(Matrix<Rational> element)
     {
         if (element.Determinant().Equals(Rational.Zero))
+        {
             throw new ArgumentException("Matrix is not invertible");
+        }
 
         return element.Inverse();
     }
@@ -423,8 +468,13 @@ public class GeneralLinearGroup : ILieGroup<Matrix<Rational>>
         RequireSize(algebraElement);
         var entries = new Expression[_dimension, _dimension];
         for (int i = 0; i < _dimension; i++)
+        {
             for (int j = 0; j < _dimension; j++)
+            {
                 entries[i, j] = Expression.Constant(algebraElement[i, j]);
+            }
+        }
+
         return AxiomSharp.LinearAlgebra.MatrixFunctions.Exp(new AxiomSharp.LinearAlgebra.Matrix(entries),
             t ?? Expression.Constant(Rational.One), context);
     }
@@ -447,7 +497,9 @@ public class GeneralLinearGroup : ILieGroup<Matrix<Rational>>
     private void RequireSize(Matrix<Rational> m)
     {
         if (m.Rows != _dimension || m.Columns != _dimension)
+        {
             throw new ArgumentException($"Expected a {_dimension}×{_dimension} matrix.", nameof(m));
+        }
     }
 }
 
@@ -484,7 +536,9 @@ public class SpecialLinearGroup : ILieGroup<Matrix<Rational>>
         var result = _glGroup.Multiply(a, b);
 
         if (!result.Determinant().Equals(Rational.One))
+        {
             throw new InvalidOperationException("Result not in SL(n)");
+        }
 
         return result;
     }
@@ -495,7 +549,9 @@ public class SpecialLinearGroup : ILieGroup<Matrix<Rational>>
     public Matrix<Rational> Inverse(Matrix<Rational> element)
     {
         if (!element.Determinant().Equals(Rational.One))
+        {
             throw new ArgumentException("Matrix not in SL(n)");
+        }
 
         return _glGroup.Inverse(element);
     }
@@ -504,7 +560,9 @@ public class SpecialLinearGroup : ILieGroup<Matrix<Rational>>
     public Matrix<Rational> Exponential(Matrix<Rational> algebraElement)
     {
         if (!_lieAlgebra.IsInAlgebra(algebraElement))
+        {
             throw new ArgumentException("Matrix not in sl(n)");
+        }
 
         return _glGroup.Exponential(algebraElement);
     }
@@ -513,7 +571,10 @@ public class SpecialLinearGroup : ILieGroup<Matrix<Rational>>
     public MatrixSeriesResult ExponentialWithBound(Matrix<Rational> algebraElement, EvaluationContext? context = null)
     {
         if (!_lieAlgebra.IsInAlgebra(algebraElement))
+        {
             throw new ArgumentException("Matrix not in sl(n)");
+        }
+
         return _glGroup.ExponentialWithBound(algebraElement, context);
     }
 
@@ -521,7 +582,9 @@ public class SpecialLinearGroup : ILieGroup<Matrix<Rational>>
     public Matrix<Rational> Logarithm(Matrix<Rational> groupElement)
     {
         if (!groupElement.Determinant().Equals(Rational.One))
+        {
             throw new ArgumentException("Matrix not in SL(n)");
+        }
 
         // tr log A = log det A = 0: exact for unipotent A, otherwise within the series bound
         return _glGroup.Logarithm(groupElement);
@@ -585,7 +648,11 @@ public class OrthogonalGroup : ILieGroup<Matrix<Rational>>
     /// <exception cref="ArgumentException"><paramref name="skew"/> is not skew-symmetric.</exception>
     public Matrix<Rational> Cayley(Matrix<Rational> skew)
     {
-        if (!_lieAlgebra.IsInAlgebra(skew)) throw new ArgumentException("Matrix not in so(n)", nameof(skew));
+        if (!_lieAlgebra.IsInAlgebra(skew))
+        {
+            throw new ArgumentException("Matrix not in so(n)", nameof(skew));
+        }
+
         var q = Identity.Subtract(skew).Inverse().Multiply(Identity.Add(skew));
         Steps.Add("Cayley transform Q = (I - A)^{-1}(I + A) of a skew-symmetric matrix", rule: "Cayley transform");
         return q;
@@ -597,9 +664,17 @@ public class OrthogonalGroup : ILieGroup<Matrix<Rational>>
     /// <exception cref="ArgumentException">$Q$ is not orthogonal or has the eigenvalue $-1$ ($Q + I$ singular).</exception>
     public Matrix<Rational> InverseCayley(Matrix<Rational> orthogonal)
     {
-        if (!IsOrthogonal(orthogonal)) throw new ArgumentException("Matrix not in O(n)", nameof(orthogonal));
+        if (!IsOrthogonal(orthogonal))
+        {
+            throw new ArgumentException("Matrix not in O(n)", nameof(orthogonal));
+        }
+
         var plus = orthogonal.Add(Identity);
-        if (plus.Determinant().IsZero) throw new ArgumentException("Q has the eigenvalue -1: no Cayley parameter.", nameof(orthogonal));
+        if (plus.Determinant().IsZero)
+        {
+            throw new ArgumentException("Q has the eigenvalue -1: no Cayley parameter.", nameof(orthogonal));
+        }
+
         return orthogonal.Subtract(Identity).Multiply(plus.Inverse());
     }
 
@@ -611,7 +686,9 @@ public class OrthogonalGroup : ILieGroup<Matrix<Rational>>
         var result = _glGroup.Multiply(a, b);
 
         if (!Contains(result))
+        {
             throw new InvalidOperationException(IsSpecial ? "Result not in SO(n)" : "Result not in O(n)");
+        }
 
         return result;
     }
@@ -622,7 +699,9 @@ public class OrthogonalGroup : ILieGroup<Matrix<Rational>>
     public Matrix<Rational> Inverse(Matrix<Rational> element)
     {
         if (!Contains(element))
+        {
             throw new ArgumentException(IsSpecial ? "Matrix not in SO(n)" : "Matrix not in O(n)");
+        }
 
         // For orthogonal matrices, inverse = transpose
         return element.Transpose();
@@ -632,7 +711,9 @@ public class OrthogonalGroup : ILieGroup<Matrix<Rational>>
     public Matrix<Rational> Exponential(Matrix<Rational> algebraElement)
     {
         if (!_lieAlgebra.IsInAlgebra(algebraElement))
+        {
             throw new ArgumentException("Matrix not in so(n)");
+        }
 
         // e^A of a non-zero skew-symmetric A has irrational entries (cos, sin): the result is the series value within its
         // bound, orthogonal only up to that bound; Cayley gives an exactly orthogonal rational matrix.
@@ -643,7 +724,9 @@ public class OrthogonalGroup : ILieGroup<Matrix<Rational>>
     public Matrix<Rational> Logarithm(Matrix<Rational> groupElement)
     {
         if (!IsSpecialOrthogonal(groupElement))
+        {
             throw new ArgumentException("Matrix not in SO(n): the logarithm exists only on the identity component (det = 1).");
+        }
 
         return _glGroup.Logarithm(groupElement);
     }
@@ -704,7 +787,10 @@ internal class MatrixVectorSpace : IVectorSpace<Matrix<Rational>, Rational>, ICo
     {
         var result = Zero;
         foreach (var (coefficient, vector) in terms)
+        {
             result = result.Add(vector.ScalarMultiply(coefficient));
+        }
+
         return result;
     }
 
@@ -717,29 +803,54 @@ internal class MatrixVectorSpace : IVectorSpace<Matrix<Rational>, Rational>, ICo
         {
             var row = new Rational[m.Rows * m.Columns];
             for (int i = 0; i < m.Rows; i++)
+            {
                 for (int j = 0; j < m.Columns; j++)
+                {
                     row[i * m.Columns + j] = m[i, j];
+                }
+            }
+
             return row;
         }).ToList();
 
-        if (rows.Count == 0) return true;
+        if (rows.Count == 0)
+        {
+            return true;
+        }
+
         int cols = rows[0].Length;
-        if (rows.Count > cols) return false;
+        if (rows.Count > cols)
+        {
+            return false;
+        }
 
         int rank = 0;
         for (int c = 0; c < cols && rank < rows.Count; c++)
         {
             int pivot = -1;
             for (int r = rank; r < rows.Count; r++)
+            {
                 if (!rows[r][c].IsZero) { pivot = r; break; }
-            if (pivot < 0) continue;
+            }
+
+            if (pivot < 0)
+            {
+                continue;
+            }
+
             (rows[rank], rows[pivot]) = (rows[pivot], rows[rank]);
             for (int r = rank + 1; r < rows.Count; r++)
             {
-                if (rows[r][c].IsZero) continue;
+                if (rows[r][c].IsZero)
+                {
+                    continue;
+                }
+
                 var factor = rows[r][c] / rows[rank][c];
                 for (int k = c; k < cols; k++)
+                {
                     rows[r][k] -= factor * rows[rank][k];
+                }
             }
             rank++;
         }
@@ -751,11 +862,20 @@ internal class MatrixVectorSpace : IVectorSpace<Matrix<Rational>, Rational>, ICo
     /// <summary>Coordinates in the basis $E_{11}, E_{12}, \dots, E_{nn}$: the entries in row-major order.</summary>
     public IReadOnlyList<Rational> Coordinates(Matrix<Rational> vector)
     {
-        if (!Contains(vector)) throw new ArgumentException("Matrix has the wrong size.", nameof(vector));
+        if (!Contains(vector))
+        {
+            throw new ArgumentException("Matrix has the wrong size.", nameof(vector));
+        }
+
         var c = new Rational[_dimension * _dimension];
         for (int i = 0; i < _dimension; i++)
+        {
             for (int j = 0; j < _dimension; j++)
+            {
                 c[i * _dimension + j] = vector[i, j];
+            }
+        }
+
         return c;
     }
 }

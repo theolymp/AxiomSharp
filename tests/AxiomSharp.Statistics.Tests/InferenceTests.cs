@@ -214,7 +214,11 @@ public class InferenceTests
         var far = StatisticalTests.KolmogorovSmirnovTest(n100, uniform);
         AssertClose(0.2, far.TestStatistic);
         double p = 0;
-        for (int k = 1; k < 50; k++) p += 2 * (k % 2 == 1 ? 1 : -1) * Math.Exp(-2 * k * k * 4.0);
+        for (int k = 1; k < 50; k++)
+        {
+            p += 2 * (k % 2 == 1 ? 1 : -1) * Math.Exp(-2 * k * k * 4.0);
+        }
+
         AssertClose(p, far.PValue, 1e-12);
         Assert.True(far.RejectNull);
     }
@@ -260,8 +264,15 @@ public class InferenceTests
         for (int mask = 0; mask < 32; mask++)
         {
             int sum = Enumerable.Range(0, 5).Where(b => (mask & (1 << b)) != 0).Sum(b => b + 1);
-            if (sum <= w) countLow++;
-            if (sum >= w) countHigh++;
+            if (sum <= w)
+            {
+                countLow++;
+            }
+
+            if (sum >= w)
+            {
+                countHigh++;
+            }
         }
         var mixed = AdvancedHypothesisTesting.WilcoxonSignedRankTest(data);
         Assert.Equal(new Rational(w), mixed.TestStatistic);

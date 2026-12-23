@@ -61,7 +61,11 @@ public sealed class SvgPlot
     /// <summary>Creates an empty plot of the given size in pixels.</summary>
     public SvgPlot(int width = 640, int height = 480)
     {
-        if (width < 100 || height < 80) throw new ArgumentOutOfRangeException(nameof(width), "The plot needs at least 100 x 80 pixels.");
+        if (width < 100 || height < 80)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), "The plot needs at least 100 x 80 pixels.");
+        }
+
         PixelWidth = width;
         PixelHeight = height;
     }
@@ -169,7 +173,11 @@ public sealed class SvgPlot
     public void AddLines(IEnumerable<Polyline> lines, PlotRect bounds, SeriesStyle? style = null, IEnumerable<double>? asymptotes = null)
     {
         style ??= new SeriesStyle();
-        if (style.Color is null) style = style with { Color = Palette[_series.Count % Palette.Length] };
+        if (style.Color is null)
+        {
+            style = style with { Color = Palette[_series.Count % Palette.Length] };
+        }
+
         _series.Add(new PlotSeries([.. lines], bounds, style, [.. asymptotes ?? []]));
     }
 
@@ -184,12 +192,27 @@ public sealed class SvgPlot
 
         var xr = XRange ?? (_series.Count == 0 ? (-1, 1) : (_series.Min(s => s.Bounds.XMin), _series.Max(s => s.Bounds.XMax)));
         var yr = YRange ?? (_series.Count == 0 ? (-1, 1) : (_series.Min(s => s.Bounds.YMin), _series.Max(s => s.Bounds.YMax)));
-        if (xr.Item1 == xr.Item2) xr = (xr.Item1 - 1, xr.Item2 + 1);
-        if (yr.Item1 == yr.Item2) yr = (yr.Item1 - 1, yr.Item2 + 1);
+        if (xr.Item1 == xr.Item2)
+        {
+            xr = (xr.Item1 - 1, xr.Item2 + 1);
+        }
+
+        if (yr.Item1 == yr.Item2)
+        {
+            yr = (yr.Item1 - 1, yr.Item2 + 1);
+        }
+
         if (NiceBounds)
         {
-            if (XRange is null) xr = Ticks.NiceRange(xr.Item1, xr.Item2, MaxTicks);
-            if (YRange is null) yr = Ticks.NiceRange(yr.Item1, yr.Item2, MaxTicks);
+            if (XRange is null)
+            {
+                xr = Ticks.NiceRange(xr.Item1, xr.Item2, MaxTicks);
+            }
+
+            if (YRange is null)
+            {
+                yr = Ticks.NiceRange(yr.Item1, yr.Item2, MaxTicks);
+            }
         }
         if (EqualAspect)
         {
@@ -233,24 +256,33 @@ public sealed class SvgPlot
         {
             var dash = s.Style.Dash > 0 ? $" stroke-dasharray=\"{s.Style.Dash}\"" : "";
             foreach (var line in s.Lines)
+            {
                 foreach (var piece in PlotGeometry.Clip(line, L.View))
                 {
                     sb.Append("<polyline points=\"");
                     for (int i = 0; i < piece.Count; i++)
                     {
                         var (X, Y) = L.ToPixel(piece.Points[i]);
-                        if (i > 0) sb.Append(' ');
+                        if (i > 0)
+                        {
+                            sb.Append(' ');
+                        }
+
                         sb.Append(F(X)).Append(',').Append(F(Y));
                     }
                     sb.Append(CultureInfo.InvariantCulture, $"\" stroke=\"{Esc(s.Style.Color!)}\" stroke-width=\"{F(s.Style.Width)}\"{dash}/>\n");
                 }
+            }
+
             if (ShowAsymptotes)
+            {
                 foreach (var a in s.Asymptotes.Where(a => a >= L.View.XMin && a <= L.View.XMax))
                 {
                     var X = L.ToPixel(new(a, 0)).X;
                     sb.Append(CultureInfo.InvariantCulture,
                         $"<line class=\"asymptote\" x1=\"{F(X)}\" y1=\"{F(L.Top)}\" x2=\"{F(X)}\" y2=\"{F(bottomY)}\" stroke=\"#888888\" stroke-width=\"1\" stroke-dasharray=\"5 4\"/>\n");
                 }
+            }
         }
         sb.Append("</g>\n");
 
@@ -273,9 +305,15 @@ public sealed class SvgPlot
         sb.Append("</g>\n");
 
         if (Title is not null)
+        {
             sb.Append(CultureInfo.InvariantCulture, $"<text class=\"title\" x=\"{F(PixelWidth / 2.0)}\" y=\"24\" text-anchor=\"middle\" font-size=\"16\" font-weight=\"bold\">{Esc(Title)}</text>\n");
+        }
+
         if (XLabel is not null)
+        {
             sb.Append(CultureInfo.InvariantCulture, $"<text class=\"xlabel\" x=\"{F(L.Left + L.Width / 2)}\" y=\"{F(PixelHeight - 10.0)}\" text-anchor=\"middle\" font-size=\"13\" font-style=\"italic\">{Esc(XLabel)}</text>\n");
+        }
+
         if (YLabel is not null)
         {
             double yx = 16, yy = L.Top + L.Height / 2;
@@ -327,20 +365,33 @@ public sealed class SvgPlot
             var c = Rgba.FromHex(s.Style.Color!);
             var thick = Math.Max(1, (int)Math.Round(s.Style.Width));
             foreach (var line in s.Lines)
+            {
                 foreach (var piece in PlotGeometry.Clip(line, L.View))
+                {
                     for (int i = 1; i < piece.Count; i++)
                     {
                         var (x0, y0) = L.ToPixel(piece.Points[i - 1]);
                         var (x1, y1) = L.ToPixel(piece.Points[i]);
-                        if (AntiAlias) img.DrawLineSmooth(x0, y0, x1, y1, c, Math.Max(1, s.Style.Width), s.Style.Dash);
-                        else img.DrawLine(x0, y0, x1, y1, c, thick, s.Style.Dash);
+                        if (AntiAlias)
+                        {
+                            img.DrawLineSmooth(x0, y0, x1, y1, c, Math.Max(1, s.Style.Width), s.Style.Dash);
+                        }
+                        else
+                        {
+                            img.DrawLine(x0, y0, x1, y1, c, thick, s.Style.Dash);
+                        }
                     }
+                }
+            }
+
             if (ShowAsymptotes)
+            {
                 foreach (var a in s.Asymptotes.Where(a => a >= L.View.XMin && a <= L.View.XMax))
                 {
                     var X = L.ToPixel(new(a, 0)).X;
                     img.DrawLine(X, L.Top, X, bottomY, new Rgba(136, 136, 136), 1, 5);
                 }
+            }
         }
         img.DrawLine(L.Left, L.Top, rightX, L.Top, frame);
         img.DrawLine(L.Left, bottomY, rightX, bottomY, frame);
@@ -348,7 +399,11 @@ public sealed class SvgPlot
         img.DrawLine(rightX, L.Top, rightX, bottomY, frame);
         foreach (var t in L.XTicks.Values) { var X = L.ToPixel(new(t.ToDouble(), 0)).X; img.DrawLine(X, bottomY, X, bottomY + 5, frame); }
         foreach (var t in L.YTicks.Values) { var Y = L.ToPixel(new(0, t.ToDouble())).Y; img.DrawLine(L.Left - 5, Y, L.Left, Y, frame); }
-        if (RasterText) DrawRasterText(img, L, black);
+        if (RasterText)
+        {
+            DrawRasterText(img, L, black);
+        }
+
         return img;
     }
 
@@ -370,19 +425,37 @@ public sealed class SvgPlot
             img.DrawText(label, (int)L.Left - 8 - BitmapFont.MeasureWidth(label), (int)Math.Round(Y - h / 2.0), black);
         }
         if (Title is not null)
+        {
             img.DrawText(Title, (PixelWidth - BitmapFont.MeasureWidth(Title, 2)) / 2, 10, black, 2);
+        }
+
         if (XLabel is not null)
+        {
             img.DrawText(XLabel, (int)Math.Round(L.Left + L.Width / 2 - BitmapFont.MeasureWidth(XLabel) / 2.0), PixelHeight - 10 - h, black);
+        }
+
         if (YLabel is not null)
+        {
             img.DrawText(YLabel, 12, (int)Math.Round(L.Top + L.Height / 2 + BitmapFont.MeasureWidth(YLabel) / 2.0), black, vertical: true);
+        }
 
         var legend = _series.Where(s => s.Style.Label is not null).ToList();
-        if (legend.Count == 0) return;
+        if (legend.Count == 0)
+        {
+            return;
+        }
+
         int w = 34 + legend.Max(s => BitmapFont.MeasureWidth(s.Style.Label!));
         int lx = (int)rightX - 10 - w, ly = (int)L.Top + 10;
         int boxH = 8 + 14 * legend.Count;
         for (int y = ly; y < ly + boxH; y++)
-            for (int x = lx; x < lx + w; x++) img.Blend(x, y, new Rgba(255, 255, 255), 0.85);   // like fill-opacity 0.85
+        {
+            for (int x = lx; x < lx + w; x++)
+            {
+                img.Blend(x, y, new Rgba(255, 255, 255), 0.85);   // like fill-opacity 0.85
+            }
+        }
+
         var border = new Rgba(187, 187, 187);
         img.DrawLine(lx, ly, lx + w, ly, border); img.DrawLine(lx, ly + boxH, lx + w, ly + boxH, border);
         img.DrawLine(lx, ly, lx, ly + boxH, border); img.DrawLine(lx + w, ly, lx + w, ly + boxH, border);

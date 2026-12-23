@@ -77,7 +77,9 @@ public partial class Tensor<TScalar> : ITensor<TScalar>
     public TScalar GetComponent(params int[] indices)
     {
         if (indices.Length != TotalDegree)
+        {
             throw new ArgumentException($"Expected {TotalDegree} indices, got {indices.Length}");
+        }
 
         var key = string.Join(",", indices);
         return _components.TryGetValue(key, out var value) ? value : _field.AdditiveIdentity;
@@ -87,17 +89,25 @@ public partial class Tensor<TScalar> : ITensor<TScalar>
     public void SetComponent(TScalar value, params int[] indices)
     {
         if (indices.Length != TotalDegree)
+        {
             throw new ArgumentException($"Expected {TotalDegree} indices, got {indices.Length}");
+        }
 
         if (indices.Any(i => i < 0 || i >= _dimension))
+        {
             throw new ArgumentException($"Indices must be in range [0, {_dimension})");
+        }
 
         var key = string.Join(",", indices);
 
         if (value.Equals(_field.AdditiveIdentity))
+        {
             _components.Remove(key);
+        }
         else
+        {
             _components[key] = value;
+        }
     }
 
     /// <summary>
@@ -116,7 +126,9 @@ public partial class Tensor<TScalar> : ITensor<TScalar>
         if (left.ContravariantDegree != right.ContravariantDegree ||
             left.CovariantDegree != right.CovariantDegree ||
             left.Dimension != right.Dimension)
+        {
             throw new ArgumentException("Tensors must have same type and dimension");
+        }
 
         var result = new Tensor<TScalar>(left.ContravariantDegree, left.CovariantDegree, left.Dimension, left._field);
 
@@ -131,11 +143,19 @@ public partial class Tensor<TScalar> : ITensor<TScalar>
             if (result._components.ContainsKey(kvp.Key))
             {
                 var sum = left._field.Add(result._components[kvp.Key], kvp.Value);
-                if (sum.Equals(left._field.AdditiveIdentity)) result._components.Remove(kvp.Key);
-                else result._components[kvp.Key] = sum;
+                if (sum.Equals(left._field.AdditiveIdentity))
+                {
+                    result._components.Remove(kvp.Key);
+                }
+                else
+                {
+                    result._components[kvp.Key] = sum;
+                }
             }
             else
+            {
                 result._components[kvp.Key] = kvp.Value;
+            }
         }
 
         return result;
@@ -151,16 +171,23 @@ public partial class Tensor<TScalar> : ITensor<TScalar>
     /// </summary>
     public static Tensor<TScalar> TensorProduct(Tensor<TScalar> left, Tensor<TScalar> right)
     {
-        if (left.Dimension != right.Dimension) throw new ArgumentException("Tensors must have the same dimension");
+        if (left.Dimension != right.Dimension)
+        {
+            throw new ArgumentException("Tensors must have the same dimension");
+        }
+
         var result = new Tensor<TScalar>(left.ContravariantDegree + right.ContravariantDegree,
             left.CovariantDegree + right.CovariantDegree, left.Dimension, left._field);
         foreach (var (a, x) in left.Components)
+        {
             foreach (var (b, y) in right.Components)
             {
                 var indices = a.Take(left.ContravariantDegree).Concat(b.Take(right.ContravariantDegree))
                     .Concat(a.Skip(left.ContravariantDegree)).Concat(b.Skip(right.ContravariantDegree)).ToArray();
                 result.SetComponent(left._field.Multiply(x, y), indices);
             }
+        }
+
         return result;
     }
 
@@ -171,17 +198,28 @@ public partial class Tensor<TScalar> : ITensor<TScalar>
     public Tensor<TScalar> Contract(int upper, int lower)
     {
         if (upper < 0 || upper >= _contravariantDegree || lower < 0 || lower >= _covariantDegree)
+        {
             throw new ArgumentOutOfRangeException(nameof(upper), "Contraction needs one upper and one lower index.");
+        }
+
         var result = new Tensor<TScalar>(_contravariantDegree - 1, _covariantDegree - 1, _dimension, _field);
         var sums = new Dictionary<string, (int[] Indices, TScalar Value)>();
         foreach (var (indices, value) in Components)
         {
-            if (indices[upper] != indices[_contravariantDegree + lower]) continue;
+            if (indices[upper] != indices[_contravariantDegree + lower])
+            {
+                continue;
+            }
+
             var rest = indices.Where((_, i) => i != upper && i != _contravariantDegree + lower).ToArray();
             var key = string.Join(",", rest);
             sums[key] = sums.TryGetValue(key, out var s) ? (rest, _field.Add(s.Value, value)) : (rest, value);
         }
-        foreach (var (indices, value) in sums.Values) result.SetComponent(value, indices);
+        foreach (var (indices, value) in sums.Values)
+        {
+            result.SetComponent(value, indices);
+        }
+
         return result;
     }
 
@@ -193,7 +231,10 @@ public partial class Tensor<TScalar> : ITensor<TScalar>
         foreach (var kvp in tensor._components)
         {
             var product = tensor._field.Multiply(scalar, kvp.Value);
-            if (!product.Equals(tensor._field.Zero)) result._components[kvp.Key] = product;
+            if (!product.Equals(tensor._field.Zero))
+            {
+                result._components[kvp.Key] = product;
+            }
         }
 
         return result;
@@ -235,9 +276,14 @@ public class TensorProduct<TVector, TScalar>
     public SimpleTensor<TVector, TScalar> CreateSimpleTensor(TVector left, TVector right)
     {
         if (!_leftSpace.Contains(left))
+        {
             throw new ArgumentException("Left vector not in left space");
+        }
+
         if (!_rightSpace.Contains(right))
+        {
             throw new ArgumentException("Right vector not in right space");
+        }
 
         return new SimpleTensor<TVector, TScalar>(left, right, _field);
     }
@@ -369,7 +415,10 @@ public class SumTensor<TVector, TScalar> : ITensorElement<TVector, TScalar>
         where TTarget : IEquatable<TTarget>
     {
         if (_terms.Count == 1 && _terms[0].coefficient.Equals(_field.One!))
+        {
             return _terms[0].tensor.Evaluate(bilinearMap);
+        }
+
         throw new NotSupportedException("Evaluating a sum of tensors needs the target vector space (scaling and addition); use Evaluate(bilinearMap, targetSpace).");
     }
 
@@ -381,7 +430,10 @@ public class SumTensor<TVector, TScalar> : ITensorElement<TVector, TScalar>
     {
         var result = target.Zero;
         foreach (var (c, t) in _terms)
+        {
             result = target.Add(result, target.ScalarMultiply(c, bilinearMap(t.Left, t.Right)));
+        }
+
         return result;
     }
 }
@@ -436,7 +488,9 @@ public class TensorAlgebra<TVector, TScalar>
     public TensorAlgebraElement<TVector, TScalar> FromVector(TVector vector)
     {
         if (!_vectorSpace.Contains(vector))
+        {
             throw new ArgumentException("Vector not in vector space");
+        }
 
         return new TensorAlgebraElement<TVector, TScalar>(1, vector, _field) { Algebra = this };
     }
@@ -467,7 +521,11 @@ public class TensorAlgebra<TVector, TScalar>
     /// <summary>The basis word $e_{i_1} \otimes \dots \otimes e_{i_k}$ (0-based indices) as a normal form.</summary>
     public TensorWordExpansion<TScalar> BasisWord(params int[] word)
     {
-        if (word.Any(i => i < 0 || i >= Coordinates.Dimension)) throw new ArgumentOutOfRangeException(nameof(word));
+        if (word.Any(i => i < 0 || i >= Coordinates.Dimension))
+        {
+            throw new ArgumentOutOfRangeException(nameof(word));
+        }
+
         return new TensorWordExpansion<TScalar>(_field, [(ImmutableArray.Create(word), _field.One!)]);
     }
 
@@ -649,14 +707,30 @@ internal sealed class BasisCoordinates<TVector, TScalar>
         if (_coordinates is not null)
         {
             var c = _coordinates(v).ToArray();
-            if (c.Length != Dimension) throw new ArgumentException($"Expected {Dimension} coordinates.");
+            if (c.Length != Dimension)
+            {
+                throw new ArgumentException($"Expected {Dimension} coordinates.");
+            }
+
             return c;
         }
         if (_space is ICoordinateSpace<TVector, TScalar> coordinateSpace)
+        {
             return [.. coordinateSpace.Coordinates(v)];
+        }
+
         for (int i = 0; i < Dimension; i++)
-            if (Basis[i].Equals(v)) return Unit(i);
-        if (v.Equals(_space.Zero)) return Enumerable.Repeat(_field.Zero, Dimension).ToArray();
+        {
+            if (Basis[i].Equals(v))
+            {
+                return Unit(i);
+            }
+        }
+
+        if (v.Equals(_space.Zero))
+        {
+            return Enumerable.Repeat(_field.Zero, Dimension).ToArray();
+        }
         // finite fields: tabulate all linear combinations once (q^n <= 10^6)
         if (_field.Order is { } q && Math.Pow(q, Dimension) <= 1e6)
         {
@@ -681,11 +755,18 @@ internal sealed class BasisCoordinates<TVector, TScalar>
         {
             var coeffs = digits.Select(d => scalars[d]).ToArray();
             var v = _space.Zero;
-            for (int i = 0; i < Dimension; i++) v = _space.Add(v, _space.ScalarMultiply(coeffs[i], Basis[i]));
+            for (int i = 0; i < Dimension; i++)
+            {
+                v = _space.Add(v, _space.ScalarMultiply(coeffs[i], Basis[i]));
+            }
+
             table.TryAdd(v, coeffs);
             int k = 0;
             while (k < Dimension && ++digits[k] == scalars.Count) { digits[k] = 0; k++; }
-            if (k == Dimension) return table;
+            if (k == Dimension)
+            {
+                return table;
+            }
         }
     }
 }
@@ -709,8 +790,14 @@ public class BasisExpansion<TScalar> where TScalar : IEquatable<TScalar>
         {
             var key = string.Join(",", word);
             var sum = builder.TryGetValue(key, out var existing) ? field.Add(existing.Item2, c) : c;
-            if (sum.Equals(field.Zero)) builder.Remove(key);
-            else builder[key] = (word, sum);
+            if (sum.Equals(field.Zero))
+            {
+                builder.Remove(key);
+            }
+            else
+            {
+                builder[key] = (word, sum);
+            }
         }
         _terms = builder.ToImmutable();
     }
@@ -740,7 +827,11 @@ public class BasisExpansion<TScalar> where TScalar : IEquatable<TScalar>
     /// <summary>Text such as <c>2 e0∧e1 + e2</c> (1-based would differ: indices are 0-based).</summary>
     public override string ToString()
     {
-        if (IsZero) return "0";
+        if (IsZero)
+        {
+            return "0";
+        }
+
         return string.Join(" + ", Terms.Select(t =>
         {
             var basis = t.Basis.Length == 0 ? "1" : string.Join(_separator, t.Basis.Select(i => "e" + i));
@@ -797,9 +888,17 @@ public class SymmetricAlgebra<TVector, TScalar>
 
     internal static long Binomial(int n, int k)
     {
-        if (k < 0 || k > n) return 0;
+        if (k < 0 || k > n)
+        {
+            return 0;
+        }
+
         long r = 1;
-        for (int i = 1; i <= k; i++) r = r * (n - k + i) / i;
+        for (int i = 1; i <= k; i++)
+        {
+            r = r * (n - k + i) / i;
+        }
+
         return r;
     }
 }
@@ -884,7 +983,11 @@ public class ExteriorAlgebraElement<TVector, TScalar> : BasisExpansion<TScalar>
     public TScalar Coefficient(params int[] indices)
     {
         var (sign, sorted) = SortSign(indices);
-        if (sign == 0) return Field.Zero;
+        if (sign == 0)
+        {
+            return Field.Zero;
+        }
+
         var c = CoefficientOf([.. sorted]);
         return sign > 0 ? c : Field.AdditiveInverse(c);
     }
@@ -909,7 +1012,11 @@ public class ExteriorAlgebraElement<TVector, TScalar> : BasisExpansion<TScalar>
         foreach (var (word, c) in terms)
         {
             var (sign, sorted) = SortSign([.. word]);
-            if (sign == 0) continue;
+            if (sign == 0)
+            {
+                continue;
+            }
+
             yield return ([.. sorted], sign > 0 ? c : field.AdditiveInverse(c));
         }
     }
@@ -920,12 +1027,19 @@ public class ExteriorAlgebraElement<TVector, TScalar> : BasisExpansion<TScalar>
         var a = (int[])indices.Clone();
         int sign = 1;
         for (int i = 1; i < a.Length; i++)
+        {
             for (int j = i; j > 0 && a[j - 1] >= a[j]; j--)
             {
-                if (a[j - 1] == a[j]) return (0, a);
+                if (a[j - 1] == a[j])
+                {
+                    return (0, a);
+                }
+
                 (a[j - 1], a[j]) = (a[j], a[j - 1]);
                 sign = -sign;
             }
+        }
+
         return (sign, a);
     }
 }
@@ -959,10 +1073,14 @@ public class CliffordAlgebra<TVector, TScalar>
         int n = basis.Count;
         _polar = new TScalar[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
+            {
                 _polar[i, j] = i == j
                     ? field.Add(_squares[i], _squares[i])
                     : field.Add(quadraticForm(vectorSpace.Add(basis[i], basis[j])), field.AdditiveInverse(field.Add(_squares[i], _squares[j])));
+            }
+        }
     }
 
     private readonly TScalar[,] _polar;
@@ -976,8 +1094,16 @@ public class CliffordAlgebra<TVector, TScalar>
         get
         {
             for (int i = 0; i < _squares.Length; i++)
+            {
                 for (int j = i + 1; j < _squares.Length; j++)
-                    if (!_polar[i, j].Equals(_field.Zero)) return false;
+                {
+                    if (!_polar[i, j].Equals(_field.Zero))
+                    {
+                        return false;
+                    }
+                }
+            }
+
             return true;
         }
     }
@@ -1018,9 +1144,17 @@ public class CliffordAlgebra<TVector, TScalar>
         while (pending.Count > 0)
         {
             var (word, c) = pending.Pop();
-            if (c.Equals(_field.Zero)) continue;
+            if (c.Equals(_field.Zero))
+            {
+                continue;
+            }
+
             int k = 0;
-            while (k + 1 < word.Count && word[k] < word[k + 1]) k++;
+            while (k + 1 < word.Count && word[k] < word[k + 1])
+            {
+                k++;
+            }
+
             if (k + 1 >= word.Count) { yield return ([.. word], c); continue; }
             int x = word[k], y = word[k + 1];
             if (x == y)

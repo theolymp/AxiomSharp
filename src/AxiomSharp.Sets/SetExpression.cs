@@ -171,7 +171,11 @@ public record FiniteSetExpression(ImmutableHashSet<Expression> Elements) : SetEx
     public override int GetHashCode()
     {
         int hash = Elements.Count;
-        foreach (var e in Elements) hash += e.GetHashCode();   // addition: independent of the enumeration order
+        foreach (var e in Elements)
+        {
+            hash += e.GetHashCode();   // addition: independent of the enumeration order
+        }
+
         return hash;
     }
 
@@ -201,8 +205,10 @@ public record FiniteSetExpression(ImmutableHashSet<Expression> Elements) : SetEx
         var uniqueSimplifiedElements = simplifiedElements.ToImmutableHashSet();
 
         // Return empty set if no elements remain
-        if (!uniqueSimplifiedElements.Any())
+        if (uniqueSimplifiedElements.IsEmpty)
+        {
             return EmptySetExpression.Instance;
+        }
 
         // Return single element without set notation if only one element
         // No - sets should remain sets for type consistency
@@ -332,15 +338,21 @@ public record SymbolicSetExpression(Expression VariableExpr, Expression Predicat
 
         // Check for always-true predicate (creates universal set)
         if (simplifiedPredicate is ConstantExpression { Value: var val } && val == Rational.One)
+        {
             return new UniversalSetExpression(simplifiedVariable);
+        }
 
         // Check for always-false predicate (creates empty set)
         if (simplifiedPredicate is ConstantExpression { Value: var val2 } && val2 == Rational.Zero)
+        {
             return EmptySetExpression.Instance;
+        }
 
         // Return simplified version if changes occurred
         if (!simplifiedVariable.Equals(VariableExpr) || !simplifiedPredicate.Equals(Predicate))
+        {
             return new SymbolicSetExpression(simplifiedVariable, simplifiedPredicate);
+        }
 
         return this;
     } // TODO: Move Simplify logic here
@@ -364,7 +376,9 @@ public record SetUnionExpression(SetExpression Left, SetExpression Right) : SetE
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (SetRewriter.TryEnumerate(this) is { } elements)
+        {
             return new Rational(elements.Count);
+        }
 
         // Otherwise use inclusion-exclusion: |A ∪ B| = |A| + |B| - |A ∩ B|
         var leftCard = Left.Evaluate(variables);
@@ -396,21 +410,32 @@ public record SetUnionExpression(SetExpression Left, SetExpression Right) : SetE
         var simplifiedRight = Right.Simplify() as SetExpression;
 
         if (simplifiedLeft == null || simplifiedRight == null)
+        {
             return this;
+        }
 
         // Union with empty set: A ∪ ∅ = A
         if (simplifiedLeft is EmptySetExpression)
+        {
             return simplifiedRight;
+        }
+
         if (simplifiedRight is EmptySetExpression)
+        {
             return simplifiedLeft;
+        }
 
         // Union with universal set: A ∪ U = U
         if (simplifiedLeft is UniversalSetExpression || simplifiedRight is UniversalSetExpression)
+        {
             return simplifiedLeft is UniversalSetExpression ? simplifiedLeft : simplifiedRight;
+        }
 
         // Idempotent: A ∪ A = A
         if (simplifiedLeft.Equals(simplifiedRight))
+        {
             return simplifiedLeft;
+        }
 
         // Union of finite sets: merge elements
         if (simplifiedLeft is FiniteSetExpression leftFinite && simplifiedRight is FiniteSetExpression rightFinite)
@@ -421,7 +446,9 @@ public record SetUnionExpression(SetExpression Left, SetExpression Right) : SetE
 
         // Return simplified version if changes occurred
         if (!simplifiedLeft.Equals(Left) || !simplifiedRight.Equals(Right))
+        {
             return new SetUnionExpression(simplifiedLeft, simplifiedRight);
+        }
 
         return this;
     } // TODO: Move Simplify logic here
@@ -445,7 +472,9 @@ public record SetIntersectionExpression(SetExpression Left, SetExpression Right)
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (SetRewriter.TryEnumerate(this) is { } elements)
+        {
             return new Rational(elements.Count);
+        }
 
         throw new InvalidOperationException("Cannot evaluate intersection of sets without explicit elements");
     }
@@ -473,34 +502,47 @@ public record SetIntersectionExpression(SetExpression Left, SetExpression Right)
         var simplifiedRight = Right.Simplify() as SetExpression;
 
         if (simplifiedLeft == null || simplifiedRight == null)
+        {
             return this;
+        }
 
         // Intersection with empty set: A ∩ ∅ = ∅
         if (simplifiedLeft is EmptySetExpression || simplifiedRight is EmptySetExpression)
+        {
             return EmptySetExpression.Instance;
+        }
 
         // Intersection with universal set: A ∩ U = A
         if (simplifiedLeft is UniversalSetExpression)
+        {
             return simplifiedRight;
+        }
+
         if (simplifiedRight is UniversalSetExpression)
+        {
             return simplifiedLeft;
+        }
 
         // Idempotent: A ∩ A = A
         if (simplifiedLeft.Equals(simplifiedRight))
+        {
             return simplifiedLeft;
+        }
 
         // Intersection of finite sets: find common elements
         if (simplifiedLeft is FiniteSetExpression leftFinite && simplifiedRight is FiniteSetExpression rightFinite)
         {
             var commonElements = leftFinite.Elements.Intersect(rightFinite.Elements);
-            return commonElements.Any()
+            return !commonElements.IsEmpty
                 ? new FiniteSetExpression(commonElements.ToImmutableHashSet())
                 : EmptySetExpression.Instance;
         }
 
         // Return simplified version if changes occurred
         if (!simplifiedLeft.Equals(Left) || !simplifiedRight.Equals(Right))
+        {
             return new SetIntersectionExpression(simplifiedLeft, simplifiedRight);
+        }
 
         return this;
     } // TODO: Move Simplify logic here
@@ -524,7 +566,9 @@ public record SetDifferenceExpression(SetExpression Left, SetExpression Right) :
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (SetRewriter.TryEnumerate(this) is { } elements)
+        {
             return new Rational(elements.Count);
+        }
 
         throw new InvalidOperationException("Cannot evaluate difference of sets without explicit elements");
     }
@@ -552,36 +596,48 @@ public record SetDifferenceExpression(SetExpression Left, SetExpression Right) :
         var simplifiedRight = Right.Simplify() as SetExpression;
 
         if (simplifiedLeft == null || simplifiedRight == null)
+        {
             return this;
+        }
 
         // Difference with empty set: A \ ∅ = A
         if (simplifiedRight is EmptySetExpression)
+        {
             return simplifiedLeft;
+        }
 
         // Empty set difference: ∅ \ A = ∅
         if (simplifiedLeft is EmptySetExpression)
+        {
             return EmptySetExpression.Instance;
+        }
 
         // Self difference: A \ A = ∅
         if (simplifiedLeft.Equals(simplifiedRight))
+        {
             return EmptySetExpression.Instance;
+        }
 
         // Difference with universal set: A \ U = ∅ (assuming A ⊆ U)
         if (simplifiedRight is UniversalSetExpression)
+        {
             return EmptySetExpression.Instance;
+        }
 
         // Difference of finite sets: remove elements
         if (simplifiedLeft is FiniteSetExpression leftFinite && simplifiedRight is FiniteSetExpression rightFinite)
         {
             var remainingElements = leftFinite.Elements.Except(rightFinite.Elements);
-            return remainingElements.Any()
+            return !remainingElements.IsEmpty
                 ? new FiniteSetExpression(remainingElements.ToImmutableHashSet())
                 : EmptySetExpression.Instance;
         }
 
         // Return simplified version if changes occurred
         if (!simplifiedLeft.Equals(Left) || !simplifiedRight.Equals(Right))
+        {
             return new SetDifferenceExpression(simplifiedLeft, simplifiedRight);
+        }
 
         return this;
     } // TODO: Move Simplify logic here
@@ -628,24 +684,34 @@ public record SetComplementExpression(SetExpression Set, SetExpression Universal
         var simplifiedUniversalSet = UniversalSet.Simplify() as SetExpression;
 
         if (simplifiedSet == null || simplifiedUniversalSet == null)
+        {
             return this;
+        }
 
         // Complement of empty set: ∅ᶜ = U
         if (simplifiedSet is EmptySetExpression)
+        {
             return simplifiedUniversalSet;
+        }
 
         // Complement of universal set: Uᶜ = ∅
         if (simplifiedSet.Equals(simplifiedUniversalSet))
+        {
             return EmptySetExpression.Instance;
+        }
 
         // Double complement: (Aᶜ)ᶜ = A
         if (simplifiedSet is SetComplementExpression complement &&
             complement.UniversalSet.Equals(simplifiedUniversalSet))
+        {
             return complement.Set;
+        }
 
         // Return simplified version if changes occurred
         if (!simplifiedSet.Equals(Set) || !simplifiedUniversalSet.Equals(UniversalSet))
+        {
             return new SetComplementExpression(simplifiedSet, simplifiedUniversalSet);
+        }
 
         return this;
     } // TODO: Move Simplify logic here
@@ -669,7 +735,9 @@ public record SetSubsetExpression(SetExpression Left, SetExpression Right) : Exp
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (SetRewriter.TrySubset(Left, Right) is { } subset)
+        {
             return subset ? Rational.One : Rational.Zero;
+        }
 
         throw new InvalidOperationException("Cannot decide the subset relation for these sets (no explicit elements)");
     }
@@ -711,7 +779,9 @@ public record SetMembershipExpression(Expression Element, SetExpression Set) : E
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (SetRewriter.TryContains(Set, Element) is { } member)
+        {
             return member ? Rational.One : Rational.Zero;
+        }
 
         throw new InvalidOperationException("Cannot decide membership for this set (no explicit elements)");
     }
@@ -815,11 +885,15 @@ public record PowerSetExpression(SetExpression Set) : SetExpression
         var simplifiedSet = Set.Simplify() as SetExpression;
 
         if (simplifiedSet == null)
+        {
             return this;
+        }
 
         // Power set of empty set: P(∅) = {∅}
         if (simplifiedSet is EmptySetExpression)
+        {
             return new FiniteSetExpression(ImmutableHashSet.Create<Expression>(EmptySetExpression.Instance));
+        }
 
         // Power set of finite set with small cardinality - compute explicitly
         if (simplifiedSet is FiniteSetExpression finite && finite.Elements.Count <= 4)
@@ -835,10 +909,12 @@ public record PowerSetExpression(SetExpression Set) : SetExpression
                 for (int j = 0; j < n; j++)
                 {
                     if ((i & (1 << j)) != 0)
+                    {
                         subsetElements.Add(elementsList[j]);
+                    }
                 }
 
-                powerSetElements.Add(subsetElements.Any()
+                powerSetElements.Add(subsetElements.Count > 0
                     ? new FiniteSetExpression(subsetElements.ToImmutableHashSet())
                     : EmptySetExpression.Instance);
             }
@@ -848,7 +924,9 @@ public record PowerSetExpression(SetExpression Set) : SetExpression
 
         // Return simplified version if changes occurred
         if (!simplifiedSet.Equals(Set))
+        {
             return new PowerSetExpression(simplifiedSet);
+        }
 
         return this;
     }
@@ -898,7 +976,9 @@ public record CartesianProductExpression(SetExpression Left, SetExpression Right
         var simplifiedRight = Right.Simplify() as SetExpression ?? Right;
 
         if (ReferenceEquals(simplifiedLeft, Left) && ReferenceEquals(simplifiedRight, Right))
+        {
             return this;
+        }
 
         return new CartesianProductExpression(simplifiedLeft, simplifiedRight);
     }

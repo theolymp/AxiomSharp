@@ -22,7 +22,10 @@ public static class ComplexOfRational
             get
             {
                 if (z.Re == Rational.Zero && z.Im == Rational.Zero)
+                {
                     throw new InvalidOperationException("Argument is undefined for zero");
+                }
+
                 return RationalMath.Atan2(z.Im, z.Re);
             }
         }
@@ -61,7 +64,10 @@ public static class ComplexOfRational
         public static CQ Log(CQ z)
         {
             if (z.IsZero)
+            {
                 throw new ArgumentException("Logarithm undefined for zero");
+            }
+
             return new(RationalMath.Ln(z.Magnitude), z.Argument);
         }
 
@@ -71,9 +77,15 @@ public static class ComplexOfRational
             if (z.IsZero)
             {
                 if (w.IsZero)
+                {
                     throw new ArgumentException("0^0 is indeterminate");
+                }
+
                 if (w.Re <= Rational.Zero)
+                {
                     throw new ArgumentException("0^w undefined for Re(w) <= 0");
+                }
+
                 return CQ.Zero;
             }
             return CQ.Exp(w * CQ.Log(z));
@@ -82,10 +94,17 @@ public static class ComplexOfRational
         /// <summary>Principal complex square root, exact if it is a Gaussian rational ($\sqrt{3 + 4i} = 2 + i$).</summary>
         public static CQ Sqrt(CQ z)
         {
-            if (z.IsZero) return CQ.Zero;
+            if (z.IsZero)
+            {
+                return CQ.Zero;
+            }
             // u^2 - v^2 = a and 2uv = b; exact whenever the root is a Gaussian rational
             var s = RationalMath.Sqrt((z.Magnitude + Rational.Abs(z.Re)) / 2);
-            if (z.Re >= 0) return new(s, z.Im / (2 * s));
+            if (z.Re >= 0)
+            {
+                return new(s, z.Im / (2 * s));
+            }
+
             return new(Rational.Abs(z.Im) / (2 * s), z.Im < 0 ? -s : s);
         }
 
@@ -108,7 +127,10 @@ public static class ComplexOfRational
         {
             var c = CQ.Cos(z);
             if (c.IsZero)
+            {
                 throw new DivideByZeroException("Tangent undefined where cosine is zero");
+            }
+
             return CQ.Sin(z) / c;
         }
 
@@ -123,7 +145,10 @@ public static class ComplexOfRational
         {
             var c = CQ.Cosh(z);
             if (c.IsZero)
+            {
                 throw new DivideByZeroException("Hyperbolic tangent undefined where hyperbolic cosine is zero");
+            }
+
             return CQ.Sinh(z) / c;
         }
     }

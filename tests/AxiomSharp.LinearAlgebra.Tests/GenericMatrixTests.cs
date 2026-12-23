@@ -216,7 +216,13 @@ public class GenericMatrixTests
         // Hilbert matrix H_4: det = 1/6048000 (known closed form)
         var data = new Rational[16];
         for (int i = 0; i < 4; i++)
-            for (int j = 0; j < 4; j++) data[i * 4 + j] = R(1, i + j + 1);
+        {
+            for (int j = 0; j < 4; j++)
+            {
+                data[i * 4 + j] = R(1, i + j + 1);
+            }
+        }
+
         var h = Matrix<Rational>.Create(4, 4, data);
         Assert.Equal(R(1, 6048000), h.Det);
         Assert.Equal(Matrix<Rational>.Identity(4), h * h.Inverse());

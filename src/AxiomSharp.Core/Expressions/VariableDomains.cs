@@ -149,9 +149,16 @@ public abstract partial record Expression
         foreach (var r in found)
         {
             var c = r.Condition.Simplify();
-            if (c is Condition.Constant { Value: true }) continue;
+            if (c is Condition.Constant { Value: true })
+            {
+                continue;
+            }
+
             var q = new Requirement(c, r.Reason);
-            if (!result.Any(x => x.Condition.Equals(c))) result.Add(q);
+            if (!result.Any(x => x.Condition.Equals(c)))
+            {
+                result.Add(q);
+            }
         }
         return result.ToImmutable();
     }
@@ -166,7 +173,10 @@ public abstract partial record Expression
         foreach (var r in DefinitionConditions(variable.EffectiveDomain.IsReal || variable.Domain.IsDynamic))
         {
             var syms = r.Condition.Symbols;
-            if (syms.Count == 1 && syms[0] == variable.Symbol && r.Condition.ToIntervals(variable) is { } s) set = set.Intersect(s);
+            if (syms.Count == 1 && syms[0] == variable.Symbol && r.Condition.ToIntervals(variable) is { } s)
+            {
+                set = set.Intersect(s);
+            }
         }
         return set;
     }
@@ -188,8 +198,15 @@ internal static class DefinitionAnalysis
                 into.Add(new(d.Right.NotEqualTo(0), "denominator"));
                 break;
             case PowerExpression { Exponent: ConstantExpression { Value: var k } } p:
-                if (k.IsNegative) into.Add(new(p.Base.NotEqualTo(0), "negative power"));
-                else if (!k.IsInteger && real) into.Add(new(p.Base >= 0, "root"));
+                if (k.IsNegative)
+                {
+                    into.Add(new(p.Base.NotEqualTo(0), "negative power"));
+                }
+                else if (!k.IsInteger && real)
+                {
+                    into.Add(new(p.Base >= 0, "root"));
+                }
+
                 break;
             case PowerExpression p when real:
                 into.Add(new(p.Base > 0, "power with variable exponent"));
@@ -205,6 +222,9 @@ internal static class DefinitionAnalysis
                 }
                 break;
         }
-        foreach (var c in e.GetChildren()) Collect(c, real, into);
+        foreach (var c in e.GetChildren())
+        {
+            Collect(c, real, into);
+        }
     }
 }

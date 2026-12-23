@@ -56,17 +56,28 @@ public static class SphericalTrigonometry
         var vb = b.Evaluate(ctx);
         var sine = Sin(angleA) * Sin(b) / Sin(a);
         var vs = sine.Evaluate(ctx);
-        if (vs > 1 + eps) return [];
+        if (vs > 1 + eps)
+        {
+            return [];
+        }
+
         var pi = RationalMath.Pi(digits + 5);
         var b1 = vs >= 1 ? pi / 2 : RationalMath.Asin(vs, digits + 5);
         var candidates = new List<(Expression Angle, Rational Value)> { (Asin(sine), b1) };
-        if (Sign(pi / 2 - b1) != 0) candidates.Add((Expression.Pi - Asin(sine), pi - b1));
+        if (Sign(pi / 2 - b1) != 0)
+        {
+            candidates.Add((Expression.Pi - Asin(sine), pi - b1));
+        }
+
         var result = new List<Expression>();
         foreach (var (angle, value) in candidates)
         {
             bool ok = Sign(value - vA) == Sign(vb - va) && Sign(vA + value - pi) == Sign(va + vb - pi);
             Steps.Add($"Candidate B = {value.ToDouble():G10}: {(ok ? "forms a triangle" : "rejected (sign conditions)")}", rule: "law of sines");
-            if (ok) result.Add(angle);
+            if (ok)
+            {
+                result.Add(angle);
+            }
         }
         return result;
     }

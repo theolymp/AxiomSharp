@@ -14,8 +14,16 @@ public static class Solver
     public static ProblemSolution Solve((Expression Left, Expression Right)[] equations, VariableList unknowns, params Condition[] conditions)
     {
         var problem = new Problem().Find(unknowns);
-        foreach (var (left, right) in equations) problem.Equation(left, right);
-        foreach (var c in conditions) Add(problem, c);
+        foreach (var (left, right) in equations)
+        {
+            problem.Equation(left, right);
+        }
+
+        foreach (var c in conditions)
+        {
+            Add(problem, c);
+        }
+
         return problem.Solve();
     }
 
@@ -45,7 +53,11 @@ public static class Solver
     private static ProblemSolution Optimize(Problem problem, VariableList unknowns, Condition[] conditions)
     {
         problem.Find(unknowns);
-        foreach (var c in conditions) Add(problem, c);
+        foreach (var c in conditions)
+        {
+            Add(problem, c);
+        }
+
         return problem.Solve();
     }
 

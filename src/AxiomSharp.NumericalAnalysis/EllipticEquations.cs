@@ -48,7 +48,11 @@ public static class EllipticEquations
     {
         ArgumentNullException.ThrowIfNull(boundary);
         ArgumentOutOfRangeException.ThrowIfLessThan(cells, 2);
-        if (xRange.To <= xRange.From || yRange.To <= yRange.From) throw new ArgumentException("The rectangle must not be empty.");
+        if (xRange.To <= xRange.From || yRange.To <= yRange.From)
+        {
+            throw new ArgumentException("The rectangle must not be empty.");
+        }
+
         int n = cells;
         var (hx, hy) = ((xRange.To - xRange.From) / n, (yRange.To - yRange.From) / n);
         var two = new Rational(2);
@@ -64,37 +68,71 @@ public static class EllipticEquations
         var (east, west, north, south, diag, rhs) = (new double[n + 1, n + 1], new double[n + 1, n + 1], new double[n + 1, n + 1], new double[n + 1, n + 1], new double[n + 1, n + 1], new double[n + 1, n + 1]);
         var u = new double[n + 1, n + 1];
         for (int i = 0; i <= n; i++)
+        {
             for (int j = 0; j <= n; j++)
             {
                 if (i == 0 || j == 0 || i == n || j == n) { u[i, j] = At(cg, 2 * i, 2 * j); continue; }
                 (east[i, j], west[i, j]) = (A(2 * i + 1, 2 * j) * ix2, A(2 * i - 1, 2 * j) * ix2);
                 (north[i, j], south[i, j]) = (A(2 * i, 2 * j + 1) * iy2, A(2 * i, 2 * j - 1) * iy2);
                 var cv = At(cc, 2 * i, 2 * j);
-                if (cv < 0) throw new ArgumentException($"The coefficient c must not be negative; it is {cv} at a grid point.", nameof(c));
+                if (cv < 0)
+                {
+                    throw new ArgumentException($"The coefficient c must not be negative; it is {cv} at a grid point.", nameof(c));
+                }
+
                 diag[i, j] = east[i, j] + west[i, j] + north[i, j] + south[i, j] + cv;
                 rhs[i, j] = At(cf, 2 * i, 2 * j);
             }
+        }
         // move the known boundary values to the right side
         for (int i = 1; i < n; i++)
+        {
             for (int j = 1; j < n; j++)
             {
-                if (i == 1) rhs[i, j] += west[i, j] * u[0, j];
-                if (i == n - 1) rhs[i, j] += east[i, j] * u[n, j];
-                if (j == 1) rhs[i, j] += south[i, j] * u[i, 0];
-                if (j == n - 1) rhs[i, j] += north[i, j] * u[i, n];
+                if (i == 1)
+                {
+                    rhs[i, j] += west[i, j] * u[0, j];
+                }
+
+                if (i == n - 1)
+                {
+                    rhs[i, j] += east[i, j] * u[n, j];
+                }
+
+                if (j == 1)
+                {
+                    rhs[i, j] += south[i, j] * u[i, 0];
+                }
+
+                if (j == n - 1)
+                {
+                    rhs[i, j] += north[i, j] * u[i, n];
+                }
             }
+        }
         // A v on the interior nodes (v = 0 on the boundary)
         void Apply(double[,] v, double[,] r)
         {
             for (int i = 1; i < n; i++)
+            {
                 for (int j = 1; j < n; j++)
+                {
                     r[i, j] = diag[i, j] * v[i, j] - (i < n - 1 ? east[i, j] * v[i + 1, j] : 0) - (i > 1 ? west[i, j] * v[i - 1, j] : 0)
                         - (j < n - 1 ? north[i, j] * v[i, j + 1] : 0) - (j > 1 ? south[i, j] * v[i, j - 1] : 0);
+                }
+            }
         }
         double Dot(double[,] p, double[,] q)
         {
             double s = 0;
-            for (int i = 1; i < n; i++) for (int j = 1; j < n; j++) s += p[i, j] * q[i, j];
+            for (int i = 1; i < n; i++)
+            {
+                for (int j = 1; j < n; j++)
+                {
+                    s += p[i, j] * q[i, j];
+                }
+            }
+
             return s;
         }
         // conjugate gradients from v = 0
@@ -104,12 +142,30 @@ public static class EllipticEquations
         {
             Apply(dir, ad);
             double alpha = rr / Dot(dir, ad);
-            for (int i = 1; i < n; i++) for (int j = 1; j < n; j++) { v[i, j] += alpha * dir[i, j]; res[i, j] -= alpha * ad[i, j]; }
+            for (int i = 1; i < n; i++)
+            {
+                for (int j = 1; j < n; j++) { v[i, j] += alpha * dir[i, j]; res[i, j] -= alpha * ad[i, j]; }
+            }
+
             double next = Dot(res, res);
-            for (int i = 1; i < n; i++) for (int j = 1; j < n; j++) dir[i, j] = res[i, j] + next / rr * dir[i, j];
+            for (int i = 1; i < n; i++)
+            {
+                for (int j = 1; j < n; j++)
+                {
+                    dir[i, j] = res[i, j] + next / rr * dir[i, j];
+                }
+            }
+
             rr = next;
         }
-        for (int i = 1; i < n; i++) for (int j = 1; j < n; j++) u[i, j] = v[i, j];
+        for (int i = 1; i < n; i++)
+        {
+            for (int j = 1; j < n; j++)
+            {
+                u[i, j] = v[i, j];
+            }
+        }
+
         return new PlaneGridSolution(
             [.. Enumerable.Range(0, n + 1).Select(i => (xRange.From + hx * i).ToDouble())],
             [.. Enumerable.Range(0, n + 1).Select(j => (yRange.From + hy * j).ToDouble())],

@@ -47,14 +47,21 @@ public static partial class GraphAlgorithms
         /// </summary>
         public List<TVertex>? PathTo(TVertex target)
         {
-            if (HasNegativeCycle || Source is null || !IsReachable(target)) return null;
+            if (HasNegativeCycle || Source is null || !IsReachable(target))
+            {
+                return null;
+            }
+
             var path = new List<TVertex> { target };
             var v = target;
             while (!v.Equals(Source))
             {
                 v = Predecessors[v]!;
                 path.Add(v);
-                if (path.Count > Distances.Count) return null; // defensive: no cycles in the predecessor graph
+                if (path.Count > Distances.Count)
+                {
+                    return null; // defensive: no cycles in the predecessor graph
+                }
             }
             path.Reverse();
             return path;
@@ -95,7 +102,9 @@ public static partial class GraphAlgorithms
             var currentVertex = current.Vertex;
 
             if (visited.Contains(currentVertex))
+            {
                 continue;
+            }
 
             visited.Add(currentVertex);
 
@@ -103,7 +112,9 @@ public static partial class GraphAlgorithms
             foreach (var edge in graph.GetEdges(currentVertex))
             {
                 if (edge.Weight < Rational.Zero)
+                {
                     throw new InvalidOperationException("Dijkstra's algorithm doesn't work with negative weights");
+                }
 
                 var altDistance = distances[currentVertex] + edge.Weight;
 
@@ -113,8 +124,10 @@ public static partial class GraphAlgorithms
                     predecessors[edge.Target] = currentVertex;
                     queue.Enqueue((altDistance, edge.Target, tieBreaker), (altDistance, edge.Target, tieBreaker)); tieBreaker++;
                     if (Steps.IsRecording)
+                    {
                         Steps.AddFormula($"Relax {currentVertex} to {edge.Target}",
                             $@"d({edge.Target}) = d({currentVertex}) + w = {LatexFormatter.Format(altDistance)}", rule: "relaxation");
+                    }
                 }
             }
         }
@@ -166,12 +179,17 @@ public static partial class GraphAlgorithms
                         predecessors[edge.Target] = edge.Source;
                         changed = true;
                         if (Steps.IsRecording)
+                        {
                             Steps.AddFormula($"Relax {edge.Source} to {edge.Target}",
                                 $@"d({edge.Target}) = d({edge.Source}) + w = {LatexFormatter.Format(altDistance)}", rule: "relaxation");
+                        }
                     }
                 }
             }
-            if (!changed) break;
+            if (!changed)
+            {
+                break;
+            }
         }
 
         // Check for negative cycles
@@ -185,7 +203,9 @@ public static partial class GraphAlgorithms
             }
         }
         if (hasNegativeCycle)
+        {
             Steps.Add("A further pass still shortens a path: a negative cycle is reachable", rule: "negative cycle test");
+        }
 
         var reached = new HashSet<TVertex>(BreadthFirstSearch(graph, source));
         return new PathResult<TVertex>(distances, predecessors, hasNegativeCycle, source, reached);
@@ -207,8 +227,13 @@ public static partial class GraphAlgorithms
         int n = nullable.GetLength(0);
         var distances = new Rational[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
+            {
                 distances[i, j] = nullable[i, j] ?? Infinity;
+            }
+        }
+
         return distances;
     }
 
@@ -228,16 +253,25 @@ public static partial class GraphAlgorithms
         var vertices = graph.Vertices.ToList();
         var n = vertices.Count;
         var distances = new Rational?[n, n];
-        for (int i = 0; i < n; i++) distances[i, i] = Rational.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            distances[i, i] = Rational.Zero;
+        }
 
         var index = new Dictionary<TVertex, int>();
-        for (int v = 0; v < n; v++) index[vertices[v]] = v;
+        for (int v = 0; v < n; v++)
+        {
+            index[vertices[v]] = v;
+        }
+
         foreach (var edge in vertices.SelectMany(graph.GetEdges))
         {
             var i = index[edge.Source];
             var j = index[edge.Target];
             if (distances[i, j] is not { } current || edge.Weight < current)
+            {
                 distances[i, j] = edge.Weight;
+            }
         }
 
         for (int k = 0; k < n; k++)
@@ -245,17 +279,27 @@ public static partial class GraphAlgorithms
             using var section = Steps.Section($"Allow {vertices[k]} as intermediate vertex");
             for (int i = 0; i < n; i++)
             {
-                if (distances[i, k] is not { } dik) continue;
+                if (distances[i, k] is not { } dik)
+                {
+                    continue;
+                }
+
                 for (int j = 0; j < n; j++)
                 {
-                    if (distances[k, j] is not { } dkj) continue;
+                    if (distances[k, j] is not { } dkj)
+                    {
+                        continue;
+                    }
+
                     var altDistance = dik + dkj;
                     if (distances[i, j] is not { } dij || altDistance < dij)
                     {
                         distances[i, j] = altDistance;
                         if (Steps.IsRecording)
+                        {
                             Steps.AddFormula($"Shorten {vertices[i]} to {vertices[j]} via {vertices[k]}",
                                 $@"d = {LatexFormatter.Format(altDistance)}", rule: "Floyd-Warshall update");
+                        }
                     }
                 }
             }
@@ -334,11 +378,20 @@ public static partial class GraphAlgorithms
     {
         var vertices = graph.Vertices.ToList();
         var index = new Dictionary<TVertex, int>();
-        for (int i = 0; i < vertices.Count; i++) index[vertices[i]] = i;
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            index[vertices[i]] = i;
+        }
+
         var reach = new bool[vertices.Count, vertices.Count];
         for (int i = 0; i < vertices.Count; i++)
+        {
             foreach (var w in BreadthFirstSearch(graph, vertices[i]))
+            {
                 reach[i, index[w]] = true;
+            }
+        }
+
         return reach;
     }
 
@@ -354,7 +407,11 @@ public static partial class GraphAlgorithms
         var mst = new List<Graph<TVertex>.Edge<TVertex>>();
         var edges = graph.Edges.ToArray();
         var index = new Dictionary<TVertex, int>();
-        foreach (var vertex in graph.Vertices) index[vertex] = index.Count;
+        foreach (var vertex in graph.Vertices)
+        {
+            index[vertex] = index.Count;
+        }
+
         var from = new int[edges.Length];
         var to = new int[edges.Length];
         var order = new int[edges.Length];
@@ -374,7 +431,10 @@ public static partial class GraphAlgorithms
         // disjoint sets over vertex numbers: union by rank, path halving
         var parent = new int[index.Count];
         var rank = new byte[index.Count];
-        for (int i = 0; i < parent.Length; i++) parent[i] = i;
+        for (int i = 0; i < parent.Length; i++)
+        {
+            parent[i] = i;
+        }
 
         int Find(int x)
         {
@@ -390,15 +450,26 @@ public static partial class GraphAlgorithms
         {
             int rootSource = Find(from[e]);
             int rootTarget = Find(to[e]);
-            if (rootSource == rootTarget) continue;
+            if (rootSource == rootTarget)
+            {
+                continue;
+            }
 
             mst.Add(edges[e]);
-            if (rank[rootSource] < rank[rootTarget]) parent[rootSource] = rootTarget;
-            else if (rank[rootSource] > rank[rootTarget]) parent[rootTarget] = rootSource;
+            if (rank[rootSource] < rank[rootTarget])
+            {
+                parent[rootSource] = rootTarget;
+            }
+            else if (rank[rootSource] > rank[rootTarget])
+            {
+                parent[rootTarget] = rootSource;
+            }
             else { parent[rootTarget] = rootSource; rank[rootSource]++; }
 
             if (mst.Count == graph.VertexCount - 1)
+            {
                 break;
+            }
         }
 
         return mst;
@@ -511,7 +582,11 @@ public static partial class GraphAlgorithms
         // First DFS: push every vertex when it is finished
         foreach (var root in graph.Vertices)
         {
-            if (!visited.Add(root)) continue;
+            if (!visited.Add(root))
+            {
+                continue;
+            }
+
             var stack = new Stack<(TVertex Vertex, IEnumerator<Graph<TVertex>.Edge<TVertex>> Next)>();
             stack.Push((root, graph.GetEdges(root).GetEnumerator()));
             while (stack.Count > 0)
@@ -519,23 +594,35 @@ public static partial class GraphAlgorithms
                 var (u, next) = stack.Peek();
                 if (!next.MoveNext()) { stack.Pop(); finished.Push(u); continue; }
                 var w = next.Current.Target;
-                if (visited.Add(w)) stack.Push((w, graph.GetEdges(w).GetEnumerator()));
+                if (visited.Add(w))
+                {
+                    stack.Push((w, graph.GetEdges(w).GetEnumerator()));
+                }
             }
         }
 
         // Transpose graph
         var transpose = new Graph<TVertex>(true);
         foreach (var vertex in graph.Vertices)
+        {
             transpose.AddVertex(vertex);
+        }
+
         foreach (var edge in graph.Edges)
+        {
             transpose.AddEdge(edge.Target, edge.Source, edge.Weight);
+        }
 
         // Second search on the transpose in decreasing finishing time
         visited.Clear();
         while (finished.Count > 0)
         {
             var vertex = finished.Pop();
-            if (!visited.Add(vertex)) continue;
+            if (!visited.Add(vertex))
+            {
+                continue;
+            }
+
             var component = new List<TVertex>();
             var stack = new Stack<TVertex>();
             stack.Push(vertex);
@@ -544,7 +631,12 @@ public static partial class GraphAlgorithms
                 var u = stack.Pop();
                 component.Add(u);
                 foreach (var edge in transpose.GetEdges(u))
-                    if (visited.Add(edge.Target)) stack.Push(edge.Target);
+                {
+                    if (visited.Add(edge.Target))
+                    {
+                        stack.Push(edge.Target);
+                    }
+                }
             }
             components.Add(component);
         }
@@ -566,7 +658,9 @@ public static partial class GraphAlgorithms
         Lowpoint(graph, (u, v, isRoot, rootChildren, low, disc) =>
         {
             if ((isRoot && rootChildren > 1) || (!isRoot && low[v] >= disc[u]))
+            {
                 articulationPoints.Add(u);
+            }
         }, null);
         return articulationPoints;
     }
@@ -583,7 +677,10 @@ public static partial class GraphAlgorithms
         var bridges = new List<Graph<TVertex>.Edge<TVertex>>();
         Lowpoint(graph, null, (edge, low, disc) =>
         {
-            if (low[edge.Target] > disc[edge.Source]) bridges.Add(edge);
+            if (low[edge.Target] > disc[edge.Source])
+            {
+                bridges.Add(edge);
+            }
         });
         return bridges;
     }
@@ -605,7 +702,11 @@ public static partial class GraphAlgorithms
 
         foreach (var root in graph.Vertices)
         {
-            if (discovery.ContainsKey(root)) continue;
+            if (discovery.ContainsKey(root))
+            {
+                continue;
+            }
+
             int rootChildren = 0;
             discovery[root] = low[root] = ++time;
             // Frame: vertex, its tree edge from the parent (null for the root), neighbour enumerator
@@ -631,11 +732,19 @@ public static partial class GraphAlgorithms
                 }
 
                 stack.Pop();
-                if (treeEdge is null) continue;
+                if (treeEdge is null)
+                {
+                    continue;
+                }
+
                 var parent = treeEdge.Source;
                 low[parent] = Math.Min(low[parent], low[u]);
                 bool parentIsRoot = stack.Count == 1; // the root frame is the bottom of the stack
-                if (parentIsRoot) rootChildren++;
+                if (parentIsRoot)
+                {
+                    rootChildren++;
+                }
+
                 onChildFinished?.Invoke(parent, u, parentIsRoot, rootChildren, low, discovery);
                 onTreeEdgeFinished?.Invoke(treeEdge, low, discovery);
             }
@@ -654,7 +763,9 @@ public static partial class GraphAlgorithms
         Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         if (!EdgesInOneComponent(graph))
+        {
             return false;
+        }
 
         if (!graph.IsDirected)
         {
@@ -666,9 +777,18 @@ public static partial class GraphAlgorithms
         foreach (var v in graph.Vertices)
         {
             var diff = graph.GetOutDegree(v) - graph.GetInDegree(v);
-            if (diff == 1) starts++;
-            else if (diff == -1) ends++;
-            else if (diff != 0) return false;
+            if (diff == 1)
+            {
+                starts++;
+            }
+            else if (diff == -1)
+            {
+                ends++;
+            }
+            else if (diff != 0)
+            {
+                return false;
+            }
         }
         return (starts == 0 && ends == 0) || (starts == 1 && ends == 1);
     }
@@ -684,7 +804,9 @@ public static partial class GraphAlgorithms
         Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         if (!EdgesInOneComponent(graph))
+        {
             return false;
+        }
 
         return graph.IsDirected
             ? graph.Vertices.All(v => graph.GetOutDegree(v) == graph.GetInDegree(v))
@@ -710,25 +832,38 @@ public static partial class GraphAlgorithms
         Graph<TVertex> graph, TVertex source, TVertex sink) where TVertex : IEquatable<TVertex>
     {
         if (source.Equals(sink))
+        {
             throw new ArgumentException("Source and sink must differ");
+        }
 
         // Arcs are numbered in order of creation (an edge's arc, then its reverse arc with capacity 0 unless it exists);
         // the residual graph is searched on int indices with reused buffers. Exact Rational residuals.
         var verts = graph.Vertices.ToArray();
         int n = verts.Length;
         var vindex = new Dictionary<TVertex, int>(n);
-        for (int i = 0; i < n; i++) vindex[verts[i]] = i;
+        for (int i = 0; i < n; i++)
+        {
+            vindex[verts[i]] = i;
+        }
+
         var arcOf = new Dictionary<(int, int), int>();
         var arcFrom = new List<int>();
         var arcTo = new List<int>();
         var residual = new List<Rational>();
         var capacity = new List<Rational>();
         var adjacency = new List<int>[n];
-        for (int i = 0; i < n; i++) adjacency[i] = [];
+        for (int i = 0; i < n; i++)
+        {
+            adjacency[i] = [];
+        }
 
         int Arc(int u, int v)
         {
-            if (arcOf.TryGetValue((u, v), out var id)) return id;
+            if (arcOf.TryGetValue((u, v), out var id))
+            {
+                return id;
+            }
+
             id = arcFrom.Count;
             arcOf[(u, v)] = id;
             arcFrom.Add(u); arcTo.Add(v);
@@ -739,7 +874,11 @@ public static partial class GraphAlgorithms
 
         foreach (var e in verts.SelectMany(graph.GetEdges))
         {
-            if (e.Weight < Rational.Zero) throw new ArgumentException("Capacities must not be negative");
+            if (e.Weight < Rational.Zero)
+            {
+                throw new ArgumentException("Capacities must not be negative");
+            }
+
             int u = vindex[e.Source], v = vindex[e.Target];
             int forward = Arc(u, v);
             residual[forward] += e.Weight;
@@ -781,7 +920,10 @@ public static partial class GraphAlgorithms
                 for (int a = 0; a < arcFrom.Count; a++)
                 {
                     var f = capacity[a] - residual[a];
-                    if (f.IsPositive) flow[(verts[arcFrom[a]], verts[arcTo[a]])] = f;
+                    if (f.IsPositive)
+                    {
+                        flow[(verts[arcFrom[a]], verts[arcTo[a]])] = f;
+                    }
                 }
                 // The cancelling arcs of opposite flow cancel out
                 foreach (var arc in flow.Keys.ToList())
@@ -791,13 +933,23 @@ public static partial class GraphAlgorithms
                     {
                         var net = fw - bw;
                         flow.Remove(arc); flow.Remove(back);
-                        if (net.IsPositive) flow[arc] = net;
-                        else if (net.IsNegative) flow[back] = -net;
+                        if (net.IsPositive)
+                        {
+                            flow[arc] = net;
+                        }
+                        else if (net.IsNegative)
+                        {
+                            flow[back] = -net;
+                        }
                     }
                 }
                 Steps.AddFormula("No augmenting path remains", $@"|f| = {LatexFormatter.Format(total)}", rule: "max-flow min-cut theorem");
                 var cut = new HashSet<TVertex>();
-                for (int i = 0; i < tail; i++) cut.Add(verts[queue[i]]);
+                for (int i = 0; i < tail; i++)
+                {
+                    cut.Add(verts[queue[i]]);
+                }
+
                 return new FlowResult<TVertex>(total, flow, cut);
             }
 
@@ -806,7 +958,10 @@ public static partial class GraphAlgorithms
             for (int v = snk; v != src; v = arcFrom[parentArc[v]])
             {
                 var r = residual[parentArc[v]];
-                if (bottleneck is null || r < bottleneck.Value) bottleneck = r;
+                if (bottleneck is null || r < bottleneck.Value)
+                {
+                    bottleneck = r;
+                }
             }
             for (int v = snk; v != src; v = arcFrom[parentArc[v]])
             {
@@ -821,7 +976,13 @@ public static partial class GraphAlgorithms
                 using (Steps.Section($"Augmentation {round}"))
                 {
                     var path = new List<TVertex>();
-                    for (int v = snk; ; v = arcFrom[parentArc[v]]) { path.Add(verts[v]); if (v == src) break; }
+                    for (int v = snk; ; v = arcFrom[parentArc[v]])
+                    {
+                        path.Add(verts[v]); if (v == src)
+                        {
+                            break;
+                        }
+                    }
                     path.Reverse();
                     Steps.AddFormula($"Path {string.Join(" - ", path)}", $@"\delta = {LatexFormatter.Format(bottleneck.Value)}, \; |f| = {LatexFormatter.Format(total)}", rule: "augmenting path");
                 }
@@ -833,7 +994,10 @@ public static partial class GraphAlgorithms
     private static bool EdgesInOneComponent<TVertex>(Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         var active = graph.Vertices.Where(v => graph.GetDegree(v) > 0).ToList();
-        if (active.Count == 0) return true;
+        if (active.Count == 0)
+        {
+            return true;
+        }
 
         var seen = new HashSet<TVertex> { active[0] };
         var stack = new Stack<TVertex>();
@@ -841,7 +1005,12 @@ public static partial class GraphAlgorithms
         while (stack.Count > 0)
         {
             foreach (var w in graph.GetNeighbors(stack.Pop()))
-                if (seen.Add(w)) stack.Push(w);
+            {
+                if (seen.Add(w))
+                {
+                    stack.Push(w);
+                }
+            }
         }
         return active.All(seen.Contains);
     }

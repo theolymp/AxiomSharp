@@ -30,9 +30,15 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     {
         ArgumentNullException.ThrowIfNull(coefficientRing);
         if (!coefficientRing.IsCommutative)
+        {
             throw new ArgumentException("The coefficient ring must be commutative.", nameof(coefficientRing));
+        }
+
         if (!coefficientRing.HasUnity)
+        {
             throw new ArgumentException("The coefficient ring must have a unity 1.", nameof(coefficientRing));
+        }
+
         CoefficientRing = coefficientRing;
         // Q[x] shares the Core default domain of Rational, so it mixes with Polynomial.Of(...).
         Domain = coefficientRing is RationalField
@@ -115,7 +121,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     public Polynomial<T> FromRoots(params T[] roots)
     {
         var p = One;
-        foreach (var r in roots) p = Multiply(p, Create(Domain.Negate(r), Domain.One));
+        foreach (var r in roots)
+        {
+            p = Multiply(p, Create(Domain.Negate(r), Domain.One));
+        }
+
         return p;
     }
 
@@ -151,7 +161,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     /// <summary>Schoolbook product, always $O(nm)$ (reference for <see cref="Multiply"/>).</summary>
     public Polynomial<T> MultiplySchoolbook(Polynomial<T> left, Polynomial<T> right)
     {
-        if (left.IsZero || right.IsZero) return Zero;
+        if (left.IsZero || right.IsZero)
+        {
+            return Zero;
+        }
+
         var c = new T[left.Coefficients.Length + right.Coefficients.Length - 1];
         Array.Fill(c, Domain.Zero);
         Schoolbook(left.Coefficients.AsSpan(), right.Coefficients.AsSpan(), c);
@@ -163,9 +177,15 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         var zero = Domain.Zero;
         for (int i = 0; i < a.Length; i++)
         {
-            if (Domain.IsZero(a[i])) continue;
+            if (Domain.IsZero(a[i]))
+            {
+                continue;
+            }
+
             for (int j = 0; j < b.Length; j++)
+            {
                 c[i + j] = Domain.Add(c[i + j], Domain.Multiply(a[i], b[j]));
+            }
         }
     }
 
@@ -180,7 +200,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     /// </summary>
     public override Polynomial<T>? MultiplicativeInverse(Polynomial<T> element)
     {
-        if (element.Degree != 0) return null;
+        if (element.Degree != 0)
+        {
+            return null;
+        }
+
         return TryInverse(element.Coefficients[0], out var inv) ? Constant(inv) : null;
     }
 
@@ -212,7 +236,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     public Polynomial<T> DivideExact(Polynomial<T> dividend, Polynomial<T> divisor)
     {
         var (q, r) = DivideWithRemainder(dividend, divisor);
-        if (!r.IsZero) throw new ArgumentException($"{divisor} does not divide {dividend}.");
+        if (!r.IsZero)
+        {
+            throw new ArgumentException($"{divisor} does not divide {dividend}.");
+        }
+
         return q;
     }
 
@@ -241,7 +269,10 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         if (CoefficientRing is AlgebraicNumberField { Degree: > 1 } && a.Degree >= 2 && b.Degree >= 2 && !Steps.IsRecording
             && Contains(a) && Contains(b)
             && NumberFieldModularGcd.TryGcd((Polynomial<NumberFieldElement>)(object)a, (Polynomial<NumberFieldElement>)(object)b) is { } g)
+        {
             return (Polynomial<T>)(object)g;
+        }
+
         return ExtendedGcd(a, b).Gcd;
     }
 
@@ -258,7 +289,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     /// <summary>The monic least common multiple $\operatorname{lcm}(a,b) = ab / \gcd(a,b)$. Requires a field.</summary>
     public Polynomial<T> Lcm(Polynomial<T> a, Polynomial<T> b)
     {
-        if (a.IsZero || b.IsZero) return Zero;
+        if (a.IsZero || b.IsZero)
+        {
+            return Zero;
+        }
+
         return MakeMonic(DivideExact(Multiply(a, b), Gcd(a, b)));
     }
 
@@ -272,7 +307,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     /// <summary>True if $p$ has no repeated factor: $\gcd(p, p') = 1$ (and $p' \ne 0$ for non-constant $p$). Requires a field.</summary>
     public bool IsSquareFree(Polynomial<T> p)
     {
-        if (p.Degree < 1) return true;
+        if (p.Degree < 1)
+        {
+            return true;
+        }
+
         var d = Derivative(p);
         return !d.IsZero && Gcd(p, d).Degree == 0;
     }
@@ -286,21 +325,32 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     public IReadOnlyList<FactorPower<Polynomial<T>>> SquareFreeFactorization(Polynomial<T> p)
     {
         RequireField("square-free factorisation");
-        if (p.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(p));
+        if (p.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(p));
+        }
+
         var f = MakeMonic(p);
         var parts = Characteristic == 0 ? Yun(f) : SquareFreeCharP(f);
         var result = parts.GroupBy(x => x.Multiplicity)
             .Select(g => new FactorPower<Polynomial<T>>(g.Select(x => x.Factor).Aggregate(One, Multiply), g.Key))
             .Where(x => x.Factor.Degree > 0).OrderBy(x => x.Multiplicity).ToList();
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Square-free decomposition", string.Join(" ", result.Select(x => $@"\left({x.Factor.ToLatex()}\right)^{{{x.Multiplicity}}}")), "square-free factorisation");
+        }
+
         return result;
     }
 
     private List<FactorPower<Polynomial<T>>> Yun(Polynomial<T> f)
     {
         var result = new List<FactorPower<Polynomial<T>>>();
-        if (f.Degree < 1) return result;
+        if (f.Degree < 1)
+        {
+            return result;
+        }
+
         var d = Derivative(f);
         var a = Gcd(f, d);
         var b = DivideExact(f, a);
@@ -313,7 +363,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
             b = DivideExact(b, ai);
             c = DivideExact(e, ai);
             e = Subtract(c, Derivative(b));
-            if (ai.Degree > 0) result.Add(new(ai, i));
+            if (ai.Degree > 0)
+            {
+                result.Add(new(ai, i));
+            }
+
             i++;
         }
         return result;
@@ -322,7 +376,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     private List<FactorPower<Polynomial<T>>> SquareFreeCharP(Polynomial<T> f)
     {
         var result = new List<FactorPower<Polynomial<T>>>();
-        if (f.Degree < 1) return result;
+        if (f.Degree < 1)
+        {
+            return result;
+        }
+
         int p = Characteristic;
         var c = Gcd(f, Derivative(f));
         var w = DivideExact(f, c);
@@ -331,7 +389,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         {
             var y = Gcd(w, c);
             var factor = DivideExact(w, y);
-            if (factor.Degree > 0) result.Add(new(factor, i));
+            if (factor.Degree > 0)
+            {
+                result.Add(new(factor, i));
+            }
+
             w = y;
             c = DivideExact(c, y);
             i++;
@@ -340,7 +402,9 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         {
             var root = PthRoot(c);
             foreach (var part in SquareFreeCharP(MakeMonic(root)))
+            {
                 result.Add(new(part.Factor, part.Multiplicity * p));
+            }
         }
         return result;
     }
@@ -352,7 +416,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         var q = FiniteOrder("p-th roots");
         var e = q / p;
         var coeffs = new List<T>();
-        for (int k = 0; k * p <= c.Degree; k++) coeffs.Add(PowerCoefficient(c[k * p], e));
+        for (int k = 0; k * p <= c.Degree; k++)
+        {
+            coeffs.Add(PowerCoefficient(c[k * p], e));
+        }
+
         return Create(coeffs);
     }
 
@@ -369,15 +437,26 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     /// <exception cref="NotSupportedException">Other coefficient rings, or an incomplete factorisation over $\mathbb{Q}$.</exception>
     public bool IsIrreducible(Polynomial<T> f)
     {
-        if (f.Degree < 1) return false;
-        if (f.Degree == 1) return true;
+        if (f.Degree < 1)
+        {
+            return false;
+        }
+
+        if (f.Degree == 1)
+        {
+            return true;
+        }
+
         if (typeof(T) == typeof(Rational))
         {
             var fq = (Polynomial<Rational>)(object)f;
             return RationalPolynomials.IsIrreducible(fq);
         }
         if (CoefficientRing is AlgebraicNumberField)
+        {
             return NumberFieldPolynomials.IsIrreducible((Polynomial<NumberFieldElement>)(object)f);
+        }
+
         RequireField("irreducibility test");
         var q = FiniteOrder("irreducibility test");
         var monic = MakeMonic(f);
@@ -405,11 +484,21 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     /// </summary>
     public Factored<Polynomial<T>, T> Factor(Polynomial<T> f, int seed = 1)
     {
-        if (f.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        if (f.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        }
+
         if (typeof(T) == typeof(Rational))
+        {
             return (Factored<Polynomial<T>, T>)(object)RationalPolynomials.Factor((Polynomial<Rational>)(object)f);
+        }
+
         if (CoefficientRing is AlgebraicNumberField)
+        {
             return (Factored<Polynomial<T>, T>)(object)NumberFieldPolynomials.Factor((Polynomial<NumberFieldElement>)(object)f);
+        }
+
         RequireField("factorisation");
         var q = FiniteOrder("factorisation");
         var unit = f.LeadingCoefficient;
@@ -418,8 +507,12 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         foreach (var part in SquareFreeFactorization(f))
         {
             foreach (var (g, d) in DistinctDegreeFactorization(part.Factor))
+            {
                 foreach (var irreducible in EqualDegreeFactorization(g, d, q, random))
+                {
                     factors.Add(new(irreducible, part.Multiplicity, true));
+                }
+            }
         }
         var merged = factors.GroupBy(x => x.Factor).Select(g => new FactorPower<Polynomial<T>>(g.Key, g.Sum(x => x.Multiplicity), true));
         return new Factored<Polynomial<T>, T>(unit, Sort(merged), true);
@@ -445,7 +538,10 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
             {
                 result.Add((g, d));
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"Product of the irreducible factors of degree {d}", $@"\gcd\left(x^{{q^{{{d}}}}} - x, f\right) = {g.ToLatex()}", "distinct-degree factorisation");
+                }
+
                 rest = DivideExact(rest, g);
                 h = DivideWithRemainder(h, rest).Remainder;
             }
@@ -455,20 +551,30 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         {
             result.Add((rest, rest.Degree));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"The remaining factor is irreducible of degree {rest.Degree}", rest.ToLatex(), "distinct-degree factorisation");
+            }
         }
         return result;
     }
 
     private List<Polynomial<T>> EqualDegreeFactorization(Polynomial<T> f, int d, BigInteger q, Random random)
     {
-        if (f.Degree == d) return [f];
+        if (f.Degree == d)
+        {
+            return [f];
+        }
+
         int p = Characteristic;
         var elements = CoefficientElements();
         for (int attempt = 0; attempt < 10_000; attempt++)
         {
             var a = Create(Enumerable.Range(0, f.Degree).Select(_ => elements[random.Next(elements.Count)]));
-            if (a.Degree < 1) continue;
+            if (a.Degree < 1)
+            {
+                continue;
+            }
+
             var g = Gcd(a, f);
             if (g.Degree == 0)
             {
@@ -494,7 +600,10 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
             if (g.Degree > 0 && g.Degree < f.Degree)
             {
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"Split a product of factors of degree {d}", $"{f.ToLatex()} = \\left({g.ToLatex()}\\right) \\cdot \\left({DivideExact(f, g).ToLatex()}\\right)", "Cantor–Zassenhaus");
+                }
+
                 var left = EqualDegreeFactorization(g, d, q, random);
                 left.AddRange(EqualDegreeFactorization(DivideExact(f, g), d, q, random));
                 return left;
@@ -507,7 +616,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     private Polynomial<T> FrobeniusPowerOfX(int k, BigInteger q, Polynomial<T> f)
     {
         var h = DivideWithRemainder(X, f).Remainder;
-        for (int i = 0; i < k; i++) h = PowerMod(h, q, f);
+        for (int i = 0; i < k; i++)
+        {
+            h = PowerMod(h, q, f);
+        }
+
         return h;
     }
 
@@ -523,9 +636,16 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         var b = a;
         while (!e.IsZero)
         {
-            if (!e.IsEven) result = Domain.Multiply(result, b);
+            if (!e.IsEven)
+            {
+                result = Domain.Multiply(result, b);
+            }
+
             e >>= 1;
-            if (!e.IsZero) b = Domain.Multiply(b, b);
+            if (!e.IsZero)
+            {
+                b = Domain.Multiply(b, b);
+            }
         }
         return result;
     }
@@ -533,7 +653,9 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     private void RequireField(string operation)
     {
         if (!IsFieldDomain)
+        {
             throw new NotSupportedException($"The {operation} needs a coefficient field; {CoefficientRing} is not a field.");
+        }
     }
 
     private BigInteger FiniteOrder(string operation)
@@ -546,11 +668,21 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
     {
         for (int r = 2; r * r <= n; r++)
         {
-            if (n % r != 0) continue;
+            if (n % r != 0)
+            {
+                continue;
+            }
+
             yield return r;
-            while (n % r == 0) n /= r;
+            while (n % r == 0)
+            {
+                n /= r;
+            }
         }
-        if (n > 1) yield return n;
+        if (n > 1)
+        {
+            yield return n;
+        }
     }
 
     // by degree, then by the coefficients from the highest power down (numerically if T is comparable)
@@ -561,8 +693,11 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
         {
             int c = a.Factor.Degree.CompareTo(b.Factor.Degree);
             for (int k = a.Factor.Degree - 1; c == 0 && k >= 0; k--)
+            {
                 c = a.Factor[k] is IComparable<T> x ? x.CompareTo(b.Factor[k])
                     : string.CompareOrdinal(a.Factor[k].ToString(), b.Factor[k].ToString());
+            }
+
             return c != 0 ? c : a.Multiplicity.CompareTo(b.Multiplicity);
         });
         return list;

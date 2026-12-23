@@ -30,11 +30,18 @@ public static class StringSort
                 int v = At(x[i], depth);
                 if (v < pivot) { (x[less], x[i]) = (x[i], x[less]); less++; i++; }
                 else if (v > pivot) { greater--; (x[greater], x[i]) = (x[i], x[greater]); }
-                else i++;
+                else
+                {
+                    i++;
+                }
             }
             Multikey(x[..less], depth);
             Multikey(x[greater..], depth);
-            if (pivot < 0) return;          // these strings end here: they are equal
+            if (pivot < 0)
+            {
+                return;          // these strings end here: they are equal
+            }
+
             x = x[less..greater];
             depth++;
         }
@@ -42,7 +49,11 @@ public static class StringSort
         {
             string? v = x[i];
             int j = i;
-            for (; j > 0 && Less(v, x[j - 1], depth); j--) x[j] = x[j - 1];
+            for (; j > 0 && Less(v, x[j - 1], depth); j--)
+            {
+                x[j] = x[j - 1];
+            }
+
             x[j] = v;
         }
     }
@@ -54,7 +65,11 @@ public static class StringSort
     public static void BurstTrie(Span<string?> values)
     {
         var root = new Node();
-        foreach (string? s in values) root.Add(s, 0);
+        foreach (string? s in values)
+        {
+            root.Add(s, 0);
+        }
+
         int k = 0;
         root.Write(values, ref k, 0);
     }
@@ -72,16 +87,28 @@ public static class StringSort
             while (true)
             {
                 int c = At(s, depth);
-                if (!node._children.TryGetValue(c, out object? child)) node._children[c] = child = new List<string?>();
+                if (!node._children.TryGetValue(c, out object? child))
+                {
+                    node._children[c] = child = new List<string?>();
+                }
+
                 if (child is Node inner) { node = inner; depth++; continue; }
                 var leaf = (List<string?>)child;
                 leaf.Add(s);
-                if (leaf.Count <= Burst || c < 0) return;
+                if (leaf.Count <= Burst || c < 0)
+                {
+                    return;
+                }
+
                 var burst = new Node();
                 foreach (string? t in leaf)
                 {
                     int next = At(t, depth + 1);
-                    if (!burst._children.TryGetValue(next, out object? part)) burst._children[next] = part = new List<string?>();
+                    if (!burst._children.TryGetValue(next, out object? part))
+                    {
+                        burst._children[next] = part = new List<string?>();
+                    }
+
                     ((List<string?>)part).Add(t);
                 }
                 node._children[c] = burst;
@@ -96,7 +123,11 @@ public static class StringSort
                 if (child is Node inner) { inner.Write(x, ref k, depth + 1); continue; }
                 var part = x.Slice(k, ((List<string?>)child).Count);
                 CollectionsMarshal.AsSpan((List<string?>)child).CopyTo(part);
-                if (c >= 0) Multikey(part, depth + 1);
+                if (c >= 0)
+                {
+                    Multikey(part, depth + 1);
+                }
+
                 k += part.Length;
             }
         }

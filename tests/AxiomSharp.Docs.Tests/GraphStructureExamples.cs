@@ -27,8 +27,16 @@ public class GraphStructureExamples
 
         var cube = new Graph<int>();                  // Q3: vertices 0..7, edges between numbers differing in one bit
         for (int v = 0; v < 8; v++)
+        {
             for (int bit = 1; bit < 8; bit <<= 1)
-                if ((v ^ bit) > v) cube.AddEdge(v, v ^ bit);
+            {
+                if ((v ^ bit) > v)
+                {
+                    cube.AddEdge(v, v ^ bit);
+                }
+            }
+        }
+
         bool cubePlanar = cube.IsPlanar();            // true (bipartite and m = 12 = 2n - 4: extremal)
         #endregion
 
@@ -70,8 +78,15 @@ public class GraphStructureExamples
         // Crown graph: u_i ~ v_j for i != j (i, j = 0..3); bipartite, so chi = 2
         var crown = new Graph<int>();
         for (int i = 0; i < 4; i++)
+        {
             for (int j = 0; j < 4; j++)
-                if (i != j) crown.AddEdge(i, 10 + j);
+            {
+                if (i != j)
+                {
+                    crown.AddEdge(i, 10 + j);
+                }
+            }
+        }
 
         var badOrder = GraphAlgorithms.GreedyColoring(crown, [0, 10, 1, 11, 2, 12, 3, 13]);
         int greedyColours = badOrder.Values.Max() + 1;               // 4: the pair (u_i, v_i) gets colour i
@@ -82,7 +97,11 @@ public class GraphStructureExamples
 
         Assert.Equal(4, greedyColours);
         Assert.Equal(2, optimal.Values.Distinct().Count());
-        foreach (var e in crown.Edges) Assert.NotEqual(optimal[e.Source], optimal[e.Target]);
+        foreach (var e in crown.Edges)
+        {
+            Assert.NotEqual(optimal[e.Source], optimal[e.Target]);
+        }
+
         Assert.Equal(2, chi);
         Assert.Equal(3, chiPetersen);
     }

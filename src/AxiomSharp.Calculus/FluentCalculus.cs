@@ -59,10 +59,18 @@ public static class FluentCalculus
         /// </summary>
         public LimitValue Limit(Expression variable, Expression at, LimitDirection direction = LimitDirection.Both)
         {
-            if (at is ConstantExpression c) return Limits.Limit(f, V(variable), c.Value, direction);
+            if (at is ConstantExpression c)
+            {
+                return Limits.Limit(f, V(variable), c.Value, direction);
+            }
+
             var taken = f.GetVariables().Concat(at.GetVariables()).ToHashSet();
             var name = "t";
-            for (var i = 1; taken.Contains(name); i++) name = "t" + i;
+            for (var i = 1; taken.Contains(name); i++)
+            {
+                name = "t" + i;
+            }
+
             var t = Expression.Variable(name);
             return Limits.Limit(f.Substitute(V(variable), at + t), t, Rational.Zero, direction);
         }

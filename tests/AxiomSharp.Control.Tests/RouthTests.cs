@@ -92,7 +92,10 @@ public class RouthTests
             var p = Polynomial.Of(c);
             var expected = PolynomialRoots.Roots(c).Count(x => x.Real.IsPositive);
             var r = Routh.Analyze(p);
-            if (r.ImaginaryAxisRoots == 0) Assert.Equal(expected, r.RightHalfPlaneRoots);
+            if (r.ImaginaryAxisRoots == 0)
+            {
+                Assert.Equal(expected, r.RightHalfPlaneRoots);
+            }
         }
     }
 
@@ -119,11 +122,20 @@ public class RouthTests
                 var r = Routh.Analyze(p);
                 Assert.True((right, axis, left) == (r.RightHalfPlaneRoots, r.ImaginaryAxisRoots, r.LeftHalfPlaneRoots),
                     $"{p.ToString("s")}: expected {(right, axis, left)}, got {(r.RightHalfPlaneRoots, r.ImaginaryAxisRoots, r.LeftHalfPlaneRoots)}");
-                if (r.UsedCauchyIndex) fallbacks++;
+                if (r.UsedCauchyIndex)
+                {
+                    fallbacks++;
+                }
             }
-            if (depth == 4) return;
+            if (depth == 4)
+            {
+                return;
+            }
+
             for (int i = start; i < factors.Length; i++)
+            {
                 Extend(i, depth + 1, p * factors[i].P, right + factors[i].Right, axis + factors[i].Axis, left + factors[i].Left);
+            }
         }
         Extend(0, 0, Polynomial.Of(1), 0, 0, 0);
         Assert.True(fallbacks > 0);   // the sweep reaches polynomials on which the array breaks down

@@ -14,7 +14,10 @@ public class SymbolPreservationTests
         scope.Variable(out var p, Domain.PositiveReals);
         scope.Variable(out var q, Domain.PositiveReals);
         foreach (var e in new[] { (p * p).Tidy(), (p * p + p - 3 * p).Tidy(), ((p * p - 1) / (p - 1)).Simplify(), ((p * p - q * q) / (p - q)).Simplify() })
+        {
             Assert.All(e.GetSymbols(), s => Assert.True(s == p.Symbol || s == q.Symbol));
+        }
+
         Assert.True(Assumptions.IsPositive((p * p).Tidy()));
     }
 
@@ -44,11 +47,13 @@ public class SymbolPreservationTests
         ];
         double[] expected = [Math.Exp(2), Math.Exp(2), Math.Exp(2), 14 * Math.Exp(2)];
         foreach (var x in new[] { shared, own })
+        {
             foreach (var (value, e) in expected.Zip(Results(x)))
             {
                 Assert.Equal(x.Symbol, Assert.Single(e.GetSymbols()));
                 Assert.Equal(value, e.Evaluate(x.Is(2)).ToDouble(), 1e-9);
             }
+        }
     }
 
     [Fact]

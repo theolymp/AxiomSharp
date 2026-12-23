@@ -70,7 +70,9 @@ public class InterpolationTests
         Assert.Equal("Natural", spline.BoundaryCondition);
         // Spline passes through the given points
         for (int i = 0; i < xs.Length; i++)
+        {
             Assert.Equal(ys[i], Interpolation.CubicSpline.Evaluate(spline, xs[i]));
+        }
     }
 
     [Fact]

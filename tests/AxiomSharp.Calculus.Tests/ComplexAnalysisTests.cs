@@ -196,7 +196,11 @@ public class ComplexAnalysisTests
         var disk = Laurent(f, "z", ComplexOf<Rational>.Zero, -3, 3);
         Assert.Equal(Rational.Zero, Value(disk.InnerRadius));
         Assert.Equal(Rational.One, Value(disk.OuterRadius!));
-        for (int n = -1; n <= 3; n++) Assert.Equal(Rational.NegativeOne, Value(disk.Coefficient(n).Real));
+        for (int n = -1; n <= 3; n++)
+        {
+            Assert.Equal(Rational.NegativeOne, Value(disk.Coefficient(n).Real));
+        }
+
         Assert.Equal(Rational.Zero, Value(disk.Coefficient(-2).Real));
         Assert.True(disk.PrincipalPartIsFinite);
         // |z| > 1: 1/z² · 1/(1 - 1/z) = Σ z^{-n-2}: c_{-2} = c_{-3} = … = 1, no c_{-1}, c_0
@@ -204,7 +208,11 @@ public class ComplexAnalysisTests
         Assert.Equal(Rational.One, Value(outer.InnerRadius));
         Assert.Null(outer.OuterRadius);
         Assert.False(outer.PrincipalPartIsFinite);
-        foreach (var n in new[] { -5, -4, -3, -2 }) Assert.Equal(Rational.One, Value(outer.Coefficient(n).Real));
+        foreach (var n in new[] { -5, -4, -3, -2 })
+        {
+            Assert.Equal(Rational.One, Value(outer.Coefficient(n).Real));
+        }
+
         Assert.Equal(Rational.Zero, Value(outer.Coefficient(-1).Real));
         Assert.Equal(Rational.Zero, Value(outer.Coefficient(0).Real));
         // around 1: 1/(w(1 + w)) = Σ (-1)^n w^{n-1}: 1, -1, 1

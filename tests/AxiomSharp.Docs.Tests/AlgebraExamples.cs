@@ -189,7 +189,14 @@ public class AlgebraExamples
 
         // the Klein four-group from its Cayley table i * j = i XOR j
         var table = new int[4, 4];
-        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) table[i, j] = i ^ j;
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = 0; j < 4; j++)
+            {
+                table[i, j] = i ^ j;
+            }
+        }
+
         var klein = CayleyTableGroup<int>.FromTable(table);
         int[] orders = [.. klein.Elements.Select(klein.ElementOrder)];  // 1, 2, 2, 2
         #endregion

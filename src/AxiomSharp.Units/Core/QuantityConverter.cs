@@ -68,17 +68,34 @@ public static class QuantityConverter
                 var doubleValue = convertible.ToDouble(null);
 
                 if (typeof(TTarget) == typeof(float))
+                {
                     return (TTarget)(object)(float)doubleValue;
+                }
+
                 if (typeof(TTarget) == typeof(double))
+                {
                     return (TTarget)(object)doubleValue;
+                }
+
                 if (typeof(TTarget) == typeof(decimal))
+                {
                     return (TTarget)(object)(decimal)doubleValue;
+                }
+
                 if (typeof(TTarget) == typeof(int))
+                {
                     return (TTarget)(object)(int)Math.Round(doubleValue);
+                }
+
                 if (typeof(TTarget) == typeof(long))
+                {
                     return (TTarget)(object)(long)Math.Round(doubleValue);
+                }
+
                 if (typeof(TTarget) == typeof(Rational))
+                {
                     return (TTarget)(object)Rational.FromShortestDecimal(doubleValue);
+                }
             }
             catch (Exception ex)
             {
@@ -173,7 +190,10 @@ public static class QuantityConverter
         where TNumber : INumber<TNumber>
     {
         var quantityList = quantities.ToList();
-        if (quantityList.Count <= 1) return true;
+        if (quantityList.Count <= 1)
+        {
+            return true;
+        }
 
         var firstUnit = quantityList[0].Unit;
         return quantityList.All(q => q.Unit.Equals(firstUnit));
@@ -189,7 +209,10 @@ public static class QuantityConverter
         where TNumber : INumber<TNumber>
     {
         var quantityList = quantities.ToList();
-        if (quantityList.Count == 0) return quantityList;
+        if (quantityList.Count == 0)
+        {
+            return quantityList;
+        }
 
         // Find the most common unit
         var unitCounts = quantityList

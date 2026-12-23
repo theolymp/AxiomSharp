@@ -16,8 +16,16 @@ public static class Signal
     {
         Sequence.CheckLength(x.Length, nameof(x));
         Sequence.CheckLength(y.Length, nameof(y));
-        if (x.Length == 0 || y.Length == 0) return [];
-        if ((long)x.Length * y.Length > MaxProduct) throw new ArgumentException("The convolution is limited to 2^30 products; use the FFT for longer inputs.");
+        if (x.Length == 0 || y.Length == 0)
+        {
+            return [];
+        }
+
+        if ((long)x.Length * y.Length > MaxProduct)
+        {
+            throw new ArgumentException("The convolution is limited to 2^30 products; use the FFT for longer inputs.");
+        }
+
         var r = new double[x.Length + y.Length - 1];
         for (int i = 0; i < x.Length; i++)
         {
@@ -39,13 +47,21 @@ public static class Signal
     public static double[] MovingAverage(ReadOnlySpan<double> x, int window)
     {
         Sequence.CheckLength(x.Length, nameof(x));
-        if (window < 1 || window > Sequence.MaxLength) throw new ArgumentOutOfRangeException(nameof(window), window, "The window must be between 1 and 2^20.");
+        if (window < 1 || window > Sequence.MaxLength)
+        {
+            throw new ArgumentOutOfRangeException(nameof(window), window, "The window must be between 1 and 2^20.");
+        }
+
         var r = new double[x.Length];
         double running = 0;
         for (int n = 0; n < r.Length; n++)
         {
             running += x[n];
-            if (n >= window) running -= x[n - window];
+            if (n >= window)
+            {
+                running -= x[n - window];
+            }
+
             r[n] = running / window;
         }
         return r;
@@ -56,7 +72,11 @@ public static class Signal
     {
         Sequence.CheckLength(x.Length, nameof(x));
         var r = new double[x.Length];
-        for (int n = 0; n < r.Length; n++) r[n] = n == 0 ? x[0] : x[n] - x[n - 1];
+        for (int n = 0; n < r.Length; n++)
+        {
+            r[n] = n == 0 ? x[0] : x[n] - x[n - 1];
+        }
+
         return r;
     }
 
@@ -66,7 +86,11 @@ public static class Signal
         Sequence.CheckLength(x.Length, nameof(x));
         var r = new double[x.Length];
         double sum = 0;
-        for (int n = 0; n < r.Length; n++) r[n] = sum += x[n];
+        for (int n = 0; n < r.Length; n++)
+        {
+            r[n] = sum += x[n];
+        }
+
         return r;
     }
 }

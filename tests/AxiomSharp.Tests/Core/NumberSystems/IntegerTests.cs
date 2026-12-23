@@ -17,6 +17,7 @@ public class IntegerTests
     public void ArithmeticMatchesBigIntegerAtEveryRepresentationBoundary()
     {
         foreach (long a in Edge)
+        {
             foreach (long b in Edge)
             {
                 Integer x = a, y = b;
@@ -39,6 +40,7 @@ public class IntegerTests
                     Assert.Equal(rem, (BigInteger)r);
                 }
             }
+        }
     }
 
     [Fact]
@@ -106,7 +108,11 @@ public class IntegerTests
 
         // 25! = 15511210043330985984000000 exceeds long: the type simply grows.
         Integer f = 1;
-        for (int i = 2; i <= 25; i++) f *= i;
+        for (int i = 2; i <= 25; i++)
+        {
+            f *= i;
+        }
+
         Assert.Equal("15511210043330985984000000", f.ToString());
 
         // IBinaryInteger: bit tricks of the BCL

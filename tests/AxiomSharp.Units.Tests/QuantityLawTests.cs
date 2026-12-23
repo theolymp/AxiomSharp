@@ -38,12 +38,14 @@ public class QuantityLawTests
     {
         // (a b) / b = a, value and dimension (the unit symbol may be the coherent product, the SI value is the same)
         foreach (var a in Samples())
+        {
             foreach (var b in Samples())
             {
                 var r = a * b / b;
                 Assert.Equal(a.Dimensions, r.Dimensions);
                 Assert.Equal(SI(a), SI(r));
             }
+        }
     }
 
     [Fact]
@@ -51,12 +53,18 @@ public class QuantityLawTests
     {
         // dim(a b) = dim a + dim b in exponent space, dim(a / b) = dim a - dim b, dim(a / a) = 1
         foreach (var a in Samples())
+        {
             foreach (var b in Samples())
             {
                 Assert.Equal(a.Dimensions * b.Dimensions, (a * b).Dimensions);
                 Assert.Equal(a.Dimensions / b.Dimensions, (a / b).Dimensions);
             }
-        foreach (var a in Samples()) Assert.Equal(Dimensions.Dimensionless, (a / a).Dimensions);
+        }
+
+        foreach (var a in Samples())
+        {
+            Assert.Equal(Dimensions.Dimensionless, (a / a).Dimensions);
+        }
     }
 
     [Fact]

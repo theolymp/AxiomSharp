@@ -56,15 +56,26 @@ public sealed class LazySequence<T> : IEnumerable<T>
         while (true)
         {
             int n = Volatile.Read(ref count);
-            if (n >= length) return;
+            if (n >= length)
+            {
+                return;
+            }
+
             if (!InProgress.Enter(this, n))
+            {
                 throw new InvalidOperationException($"Term {n} of the sequence depends on itself.");
+            }
+
             T value;
             try { value = generator(n, Volatile.Read(ref buffer).AsSpan(0, n)); }
             finally { InProgress.Exit(); }
             lock (gate)
             {
-                if (count != n) continue;   // another thread published term n meanwhile
+                if (count != n)
+                {
+                    continue;   // another thread published term n meanwhile
+                }
+
                 if (n == buffer.Length)
                 {
                     var grown = new T[2 * n];
@@ -80,7 +91,10 @@ public sealed class LazySequence<T> : IEnumerable<T>
     /// <summary>All terms, without end (combine with <c>Take</c>).</summary>
     public IEnumerator<T> GetEnumerator()
     {
-        for (int n = 0; ; n++) yield return this[n];
+        for (int n = 0; ; n++)
+        {
+            yield return this[n];
+        }
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -95,7 +109,13 @@ internal static class InProgress
     {
         stack ??= [];
         foreach (var (s, i) in stack)
-            if (ReferenceEquals(s, sequence) && i <= index) return false;
+        {
+            if (ReferenceEquals(s, sequence) && i <= index)
+            {
+                return false;
+            }
+        }
+
         stack.Add((sequence, index));
         return true;
     }

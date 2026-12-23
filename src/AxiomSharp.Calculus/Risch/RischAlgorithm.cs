@@ -42,18 +42,29 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     {
         f = f.ToLevel(L);
         var result = new RischPart(T.Zero(L), T.Zero(L));
-        if (f.IsZero) return result;
+        if (f.IsZero)
+        {
+            return result;
+        }
+
         var ext = T[L];
         bool isExp = ext.Kind == RischExtensionKind.Exponential;
         bool isTan = ext.Kind == RischExtensionKind.Tangent;
-        if (isTan && L != T.Top) throw new RischUndecidedException("The tangent must be the last extension.");
+        if (isTan && L != T.Top)
+        {
+            throw new RischUndecidedException("The tangent must be the last extension.");
+        }
 
         // canonical split: f = (polynomial or Laurent part) + An/Dn with Dn normal
         var den = f.Den!;
         int s = isExp ? den.Order : 0;
         var dn = den.Unshift(s);
         Polynomial<TowerElement>? special = null;
-        if (isTan) (special, dn) = SplitSpecial(den, L);
+        if (isTan)
+        {
+            (special, dn) = SplitSpecial(den, L);
+        }
+
         var an = dn.Zero;
         if (dn.Degree > 0)
         {
@@ -66,26 +77,40 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         var (g, a, d) = Hermite(an, dn, L);
         result.G = g;
         if (!g.IsZero && Steps.IsRecording)
+        {
             Steps.AddFormula($"Hermite reduction in $t_{{{L}}}$ (rational part)", Tex(g), "Hermite reduction");
+        }
 
         // residue reduction (Rothstein–Trager) of the simple part a/d
         if (d.Degree > 0 && !a.IsZero)
         {
             var r = (a % d);
-            if (!r.IsZero) ResidueReduce(r, d, L, result);
+            if (!r.IsZero)
+            {
+                ResidueReduce(r, d, L, result);
+            }
         }
 
         var rest = f.Sub(g.Derivative()).Sub(result.Psi);
-        if (rest.IsZero) return result;
+        if (rest.IsZero)
+        {
+            return result;
+        }
+
         if (isTan)
         {
             IntegrateTangentRest(rest, L, result);
             return result;
         }
         if (rest.Den!.Degree != rest.Den.Order)
+        {
             throw new RischUndecidedException("The reduction left a normal denominator.");
+        }
+
         if (!isExp && rest.Den.Degree > 0)
+        {
             throw new RischUndecidedException("The reduction left a denominator.");
+        }
 
         switch (ext.Kind)
         {
@@ -110,13 +135,21 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     private (TowerElement G, Polynomial<TowerElement> A, Polynomial<TowerElement> D) Hermite(Polynomial<TowerElement> a, Polynomial<TowerElement> d, int L)
     {
         var g = T.Zero(L);
-        if (d.Degree <= 0) return (g, a, d);
+        if (d.Degree <= 0)
+        {
+            return (g, a, d);
+        }
+
         d = d.MakeMonic();
         while (true)
         {
             var sqf = d.SquareFree();
             var top = sqf.Where(f => f.Factor.Degree > 0).OrderByDescending(f => f.Multiplicity).FirstOrDefault();
-            if (top is null || top.Multiplicity <= 1) break;
+            if (top is null || top.Multiplicity <= 1)
+            {
+                break;
+            }
+
             int m = top.Multiplicity, j = m - 1;
             var v = top.Factor.MakeMonic();
             var u = (d / v.Pow(m));
@@ -136,16 +169,26 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         var dd = T.D(d, L);
         var values = new List<TowerElement>();
         for (int i = 0; i <= n; i++)
+        {
             values.Add(RischPoly.Resultant(d, (a - dd.Scale(Rat(i, L - 1)))));
+        }
         // Newton interpolation in z at the nodes 0, 1, ..., n
         var dif = values.ToArray();
         for (int k = 1; k <= n; k++)
+        {
             for (int i = n; i >= k; i--)
+            {
                 dif[i] = dif[i].Sub(dif[i - 1]).Scale(new Rational(1, k));
+            }
+        }
+
         var zero = T.Zero(L - 1);
         var R = RischPoly.Const(dif[n]);
         for (int k = n - 1; k >= 0; k--)
+        {
             R = ((R * RischPoly.Of(zero, [Rat(-k, L - 1), T.One(L - 1)])) + RischPoly.Const(dif[k]));
+        }
+
         R = R.MakeMonic();
         var rz = new Rational[R.Degree + 1];
         var pz = new Param[R.Degree + 1];
@@ -158,8 +201,14 @@ internal sealed partial class RischAlgorithm(RischTower tower)
                 Steps.Add(msg);
                 throw new RischNonElementaryException(msg);
             }
-            if (pz[k].IsRational(out var v)) rz[k] = v;
-            else parametric = true;
+            if (pz[k].IsRational(out var v))
+            {
+                rz[k] = v;
+            }
+            else
+            {
+                parametric = true;
+            }
         }
         if (parametric)
         {
@@ -167,8 +216,10 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             return;
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Rothstein–Trager resultant (residues are its roots)",
                 $"R(z) = {Polynomial.Of(rz).ToExpression(Expression.Variable("z")).ToLatex()}", "Rothstein–Trager");
+        }
 
         var factorization = Antiderivatives.Quiet(() => PolynomialRoots.Factor(rz));
         foreach (var factor in factorization.Factors)
@@ -178,22 +229,36 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             {
                 var c = -fc[0] / fc[1];
                 var S = RischPoly.Gcd(d, (a - dd.Scale(Rat(c, L - 1))));
-                if (S.Degree < 1) continue;
+                if (S.Degree < 1)
+                {
+                    continue;
+                }
+
                 result.Logs.Add(C(c) * Expression.Ln(Expression.Abs(E(S, L))));
                 result.Psi = result.Psi.Add(TowerElement.Make(T, L, T.D(S, L), S).Scale(c));
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"Residue {LatexFormatter.Format(c)}: logarithmic term with $\\gcd(d, a - c\\,Dd)$",
                         (C(c) * Expression.Ln(Expression.Abs(E(S, L)))).Tidy().ToLatex());
+                }
             }
             else if (factor.Degree == 2)
+            {
                 QuadraticResidues(a, d, dd, fc[1] / fc[2], fc[0] / fc[2], L, result);
+            }
             else if (factor.Degree == 4 && T[L].Kind != RischExtensionKind.Tangent && (L > 1 || Antiderivatives.Quiet(() => PolynomialRoots.TryExactRoots(fc, out _))))
+            {
                 QuarticResidues(a, d, dd, factor, L, result);
+            }
             else if (L == 1 && T[L].Kind == RischExtensionKind.Variable)
+            {
                 RootSumResidues(a, d, factor.Factor, result);
+            }
             else if (L > 1 && TowerRootSumResidues(a, d, factor.Factor, L, result)) { }
             else
+            {
                 throw new RischUndecidedException($"The residues are roots of an irreducible polynomial of degree {factor.Degree}.");
+            }
         }
     }
 
@@ -205,36 +270,77 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     /// </summary>
     private bool TowerRootSumResidues(Polynomial<TowerElement> a, Polynomial<TowerElement> d, Polynomial<Rational> R, int L, RischPart result)
     {
-        if (T.Parameters.Count > 0) return false;
+        if (T.Parameters.Count > 0)
+        {
+            return false;
+        }
+
         var kind = T[L].Kind;
-        if (kind == RischExtensionKind.Tangent) return false;
+        if (kind == RischExtensionKind.Tangent)
+        {
+            return false;
+        }
+
         var eta = T[L].Eta;
-        if (eta.IsZero) return false;
+        if (eta.IsZero)
+        {
+            return false;
+        }
+
         var den = new Rational[d.Degree + 1];
         for (int i = 0; i <= d.Degree; i++)
-            if (!d[i].IsRational(out den[i])) return false;
+        {
+            if (!d[i].IsRational(out den[i]))
+            {
+                return false;
+            }
+        }
         // a = k(t) * Dt, Dt = eta (logarithm) or eta * t (exponential)
         int shift = kind == RischExtensionKind.Exponential ? 1 : 0;
-        if (shift == 1 && !a[0].IsZero) return false;
+        if (shift == 1 && !a[0].IsZero)
+        {
+            return false;
+        }
+
         var kc = new List<Rational>();
         for (int i = shift; i <= a.Degree; i++)
         {
-            if (!a[i].Div(eta).IsRational(out var v)) return false;
+            if (!a[i].Div(eta).IsRational(out var v))
+            {
+                return false;
+            }
+
             kc.Add(v);
         }
-        if (kc.Count == 0) return false;
+        if (kc.Count == 0)
+        {
+            return false;
+        }
+
         var num = Polynomial.Of([.. kc]);
         var dpoly = Polynomial.Of(den);
         bool done = false;
         foreach (var f in Antiderivatives.Quiet(() => PolynomialRoots.Factor(dpoly.Coefficients)).Factors)
         {
             var p = f.Factor.MakeMonic();
-            if (p.Degree < 3) continue;
+            if (p.Degree < 3)
+            {
+                continue;
+            }
+
             var field = new NumberField(p.Coefficients);
             var residue = field.FromPolynomial(num.Coefficients) / field.FromPolynomial(dpoly.Derivative().Coefficients);
             var value = field.Zero;
-            for (int k = R.Degree; k >= 0; k--) value = value * residue + field.FromRational(R[k]);
-            if (!value.IsZero) continue;
+            for (int k = R.Degree; k >= 0; k--)
+            {
+                value = value * residue + field.FromRational(R[k]);
+            }
+
+            if (!value.IsZero)
+            {
+                continue;
+            }
+
             var rest = dpoly.DivRem(p).Quotient;
             var n = Polynomial.Of([.. (field.FromPolynomial(num.Coefficients) / field.FromPolynomial(rest.Coefficients)).Coefficients]);
             var t = T[L].Generator;
@@ -246,7 +352,10 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             var psiDen = RischPoly.Of(z, p.Coefficients.Select(v => Rat(v, L - 1)));
             result.Psi = result.Psi.Add(TowerElement.Make(T, L, psiNum, psiDen));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Residues without a simple closed form: sum over the roots of ${p.ToExpression(t).ToLatex()}$", sum.ToLatex(), "Rothstein–Trager");
+            }
+
             done = true;
         }
         return done;
@@ -260,8 +369,15 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     {
         var roots = new List<Param>();
         int deg = pz.Length - 1;
-        while (deg > 0 && pz[deg].IsZero) deg--;
-        if (deg == 1) roots.Add(pz[0].Neg().Div(pz[1]));
+        while (deg > 0 && pz[deg].IsZero)
+        {
+            deg--;
+        }
+
+        if (deg == 1)
+        {
+            roots.Add(pz[0].Neg().Div(pz[1]));
+        }
         else if (deg == 2)
         {
             var disc = pz[1].Mul(pz[1]).Sub(Param.Of(4).Mul(pz[0]).Mul(pz[2]));
@@ -278,22 +394,35 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             }
             var den = Param.Of(2).Mul(pz[2]);
             roots.Add(pz[1].Neg().Add(sq).Div(den));
-            if (!sq.IsZero) roots.Add(pz[1].Neg().Sub(sq).Div(den));
+            if (!sq.IsZero)
+            {
+                roots.Add(pz[1].Neg().Sub(sq).Div(den));
+            }
         }
         else if (deg > 2)
         {
-            if (ParametricRootSum(a, d, dd, L, result)) return;
+            if (ParametricRootSum(a, d, dd, L, result))
+            {
+                return;
+            }
+
             throw new RischUndecidedException($"The residues are roots of a polynomial of degree {deg} with parameters.");
         }
         foreach (var c in roots)
         {
             var S = RischPoly.Gcd(d, (a - dd.Scale(RatP(c, L - 1))));
-            if (S.Degree < 1) continue;
+            if (S.Degree < 1)
+            {
+                continue;
+            }
+
             var term = c.ToExpression() * Expression.Ln(Expression.Abs(E(S, L)));
             result.Logs.Add(term);
             result.Psi = result.Psi.Add(TowerElement.Make(T, L, T.D(S, L), S).Scale(c));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Residue {c.ToExpression().ToLatex()}: logarithmic term with $\\gcd(d, a - c\\,Dd)$", term.Tidy().ToLatex());
+            }
         }
     }
 
@@ -304,13 +433,24 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     /// </summary>
     private bool ParametricRootSum(Polynomial<TowerElement> a, Polynomial<TowerElement> d, Polynomial<TowerElement> dd, int L, RischPart result)
     {
-        if (L != 1 || T[L].Kind != RischExtensionKind.Variable || d.Degree < 3) return false;
-        if (RischPoly.Gcd(d, dd).Degree > 0) return false;
+        if (L != 1 || T[L].Kind != RischExtensionKind.Variable || d.Degree < 3)
+        {
+            return false;
+        }
+
+        if (RischPoly.Gcd(d, dd).Degree > 0)
+        {
+            return false;
+        }
+
         Expression[] Coefficients(Polynomial<TowerElement> p)
         {
             var c = new Expression[p.Degree + 1];
             for (int i = 0; i <= p.Degree; i++)
+            {
                 c[i] = p[i].IsConstant(out var q) ? q.ToExpression() : throw new RischUndecidedException("A coefficient is not a constant.");
+            }
+
             return c;
         }
         var (num, den) = (Coefficients(a), Coefficients(d));
@@ -321,7 +461,10 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         result.Logs.Add(sum);
         result.Psi = result.Psi.Add(TowerElement.Make(T, L, a, d));
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Residues without a closed form over the parameters: sum over the roots of the denominator", sum.ToLatex(), "Rothstein–Trager");
+        }
+
         return true;
     }
 
@@ -339,7 +482,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         var vT = RatP(v, L - 1);
         var bq = RischPoly.Of(qz, Enumerable.Range(0, n + 1).Select(i => new QuadraticElement(a[i].Sub(dd[i].Mul(uT)), dd[i].Mul(vT).Neg(), 0, 1)));
         var sq = RischPoly.Gcd(dq, bq);
-        if (sq.Degree < 1) return;
+        if (sq.Degree < 1)
+        {
+            return;
+        }
+
         var s0 = sq.Map(z0, c => c.C0);
         var s1 = sq.Map(z0, c => c.C1);
         var ds0 = T.D(s0, L);
@@ -350,10 +497,15 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         result.Psi = result.Psi.Add(TowerElement.Make(T, L, re.Scale(Rat(2, L - 1)), norm));
         Expression term = u.IsZero ? C(0) : u.ToExpression() * Expression.Ln(E(norm, L));
         foreach (var (num, den) in LogToAtan(s0, s1, 0))
+        {
             term = term + v.ToExpression() * C(2) * Expression.Atan(E(num, L) / E(den, L));
+        }
+
         result.Logs.Add(term);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Residues {u.ToExpression().ToLatex()} \\pm i\\,({v.ToExpression().ToLatex()}) (real form)", term.Tidy().ToLatex());
+        }
     }
 
     // Residues that are roots of R, a factor of the resultant without simple roots: for a/d over Q(x) with a square-free d the logarithmic part
@@ -367,12 +519,23 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         foreach (var f in Antiderivatives.Quiet(() => PolynomialRoots.Factor(den.Coefficients)).Factors)
         {
             var p = f.Factor.MakeMonic();
-            if (p.Degree < 3) continue;
+            if (p.Degree < 3)
+            {
+                continue;
+            }
+
             var field = new NumberField(p.Coefficients);
             var residue = field.FromPolynomial(num.Coefficients) / field.FromPolynomial(den.Derivative().Coefficients);
             var value = field.Zero;
-            for (int k = R.Degree; k >= 0; k--) value = value * residue + field.FromRational(R[k]);
-            if (!value.IsZero) continue;
+            for (int k = R.Degree; k >= 0; k--)
+            {
+                value = value * residue + field.FromRational(R[k]);
+            }
+
+            if (!value.IsZero)
+            {
+                continue;
+            }
             // the part n/p of a/d: residues n(β)/p'(β)
             var rest = den.DivRem(p).Quotient;
             var n = Polynomial.Of([.. (field.FromPolynomial(num.Coefficients) / field.FromPolynomial(rest.Coefficients)).Coefficients]);
@@ -381,7 +544,9 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             result.Logs.Add(sum);
             result.Psi = result.Psi.Add(TowerElement.Make(T, 1, Lift(n), Lift(p)));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Residues without a simple closed form: sum over the roots of ${p.ToExpression(x).ToLatex()}$", sum.ToLatex(), "Rothstein–Trager");
+            }
         }
     }
 
@@ -393,7 +558,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         int n = Math.Max(a.Degree, dd.Degree);
         var bq = RischPoly.Of(qz, Enumerable.Range(0, n + 1).Select(i => new QuadraticElement(a[i], dd[i].Neg(), p, q)));
         var sq = RischPoly.Gcd(dq, bq);
-        if (sq.Degree < 1) return;
+        if (sq.Degree < 1)
+        {
+            return;
+        }
+
         var s0 = sq.Map(z0, c => c.C0);
         var s1 = sq.Map(z0, c => c.C1);
         var ds0 = T.D(s0, L);
@@ -433,12 +602,16 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             }
             var v = beta / C(2);
             foreach (var (num, den) in LogToAtan(aq, bqq, 0))
+            {
                 term = term + v * C(2) * Expression.Atan(Eq(num) / Eq(den));
+            }
         }
         result.Logs.Add(term);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Residues: roots of $z^2 {(p.IsNegative ? "-" : "+")} {LatexFormatter.Format(Rational.Abs(p))} z {(q.IsNegative ? "-" : "+")} {LatexFormatter.Format(Rational.Abs(q))}$ (real form)",
                 term.Tidy().ToLatex());
+        }
     }
 
     /// <summary>
@@ -447,11 +620,27 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     /// </summary>
     private static List<(Polynomial<TF>, Polynomial<TF>)> LogToAtan<TF>(Polynomial<TF> A, Polynomial<TF> B, int depth) where TF : class, IRischField<TF>
     {
-        if (depth > 40) throw new RischUndecidedException("Arctangent conversion did not terminate.");
-        if (B.IsZero) return [];
+        if (depth > 40)
+        {
+            throw new RischUndecidedException("Arctangent conversion did not terminate.");
+        }
+
+        if (B.IsZero)
+        {
+            return [];
+        }
+
         var (_, rem) = A.DivRem(B);
-        if (rem.IsZero) return [(A, B)];
-        if (A.Degree < B.Degree) return LogToAtan((-B), A, depth + 1);
+        if (rem.IsZero)
+        {
+            return [(A, B)];
+        }
+
+        if (A.Degree < B.Degree)
+        {
+            return LogToAtan((-B), A, depth + 1);
+        }
+
         var (dd, cc, g) = RischPoly.ExtGcd(B, (-A));   // B D - A C = G
         var list = new List<(Polynomial<TF>, Polynomial<TF>)> { (((A * dd) + (B * cc)), g) };
         list.AddRange(LogToAtan(dd, cc, depth + 1));
@@ -467,10 +656,17 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     {
         var roots = Antiderivatives.Quiet(() => PolynomialRoots.RootsOfFactor(factor));
         if (roots.Any(r => r.Exact is null))
+        {
             throw new RischUndecidedException("The residues are roots of an irreducible quartic that does not split over a field Q(sqrt d, i).");
+        }
+
         var exact = roots.Select(r => r.Exact!.Value).ToList();
         var dField = exact.First(e => !e.IsGaussian).D;
-        if (exact.Any(e => !e.IsGaussian && e.D != dField)) throw new RischUndecidedException("Residues in different quadratic fields.");
+        if (exact.Any(e => !e.IsGaussian && e.D != dField))
+        {
+            throw new RischUndecidedException("Residues in different quadratic fields.");
+        }
+
         var z0 = T.Zero(L - 1);
         var bZero = new Ext2<TowerElement>(z0, z0, z0, Rat(-dField, L - 1));          // β² = d
         Ext2<TowerElement> Bc(Rational x, Rational y) => bZero.With(Rat(x, L - 1), Rat(y, L - 1));
@@ -498,20 +694,32 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         var done = new bool[exact.Count];
         for (int i = 0; i < exact.Count; i++)
         {
-            if (done[i]) continue;
+            if (done[i])
+            {
+                continue;
+            }
+
             done[i] = true;
             var e = exact[i];
             if (e.IsReal)
             {
                 var c = Bc(e.A, e.B);
                 var S = RischPoly.Gcd(dB, (aB - ddB.Scale(c)));
-                if (S.Degree < 1) continue;
+                if (S.Degree < 1)
+                {
+                    continue;
+                }
+
                 result.Logs.Add(EB(c) * Expression.Ln(Expression.Abs(EP(S))));
                 AddPsi(DB(S).Scale(c), S);
                 continue;
             }
             int j = exact.FindIndex(i + 1, x => x.A == e.A && x.B == e.B && x.C == -e.C && x.E == -e.E);
-            if (j < 0) throw new RischUndecidedException("Complex residues without their conjugates.");
+            if (j < 0)
+            {
+                throw new RischUndecidedException("Complex residues without their conjugates.");
+            }
+
             done[j] = true;
             var u = Bc(e.A, e.B);
             var v = Bc(e.C, e.E);
@@ -522,7 +730,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             int n = Math.Max(aB.Degree, ddB.Degree);
             var bA = RischPoly.Of(aZero, Enumerable.Range(0, n + 1).Select(k => aZero.With(aB[k], ddB[k].Neg())));
             var Sa = RischPoly.Gcd(dA, bA);
-            if (Sa.Degree < 1) continue;
+            if (Sa.Degree < 1)
+            {
+                continue;
+            }
+
             var s0 = Sa.Map(bZero, c => c.C0);
             var s1 = Sa.Map(bZero, c => c.C1);
             var ds0 = DB(s0);
@@ -536,7 +748,10 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             var B = s1.Scale(v);
             Expression term = u.IsZero ? C(0) : EB(u) * Expression.Ln(EP(((A * A) + (B * B))));
             foreach (var (num, den) in LogToAtan(A, B, 0))
+            {
                 term = term + EB(v) * C(2) * Expression.Atan(EP(num) / EP(den));
+            }
+
             result.Logs.Add(term);
         }
         var g = RischPoly.Gcd(psiN, psiD);
@@ -546,11 +761,16 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         psiN = psiN.Scale(inv);
         psiD = psiD.Scale(inv);
         if (psiN.Coefficients.Concat(psiD.Coefficients).Any(c => !c.C1.IsZero))
+        {
             throw new RischUndecidedException("The logarithmic part did not reduce to the base field.");
+        }
+
         result.Psi = result.Psi.Add(TowerElement.Make(T, L, psiN.Map(z0, c => c.C0), psiD.Map(z0, c => c.C0)));
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Residues: roots of an irreducible quartic in Q(√{LatexFormatter.Format(dField)}, i) (real form)",
                 string.Join(" + ", result.Logs.TakeLast(exact.Count).Select(l => l.Tidy().ToLatex())));
+        }
     }
 
     private void IntegratePrimitivePolynomial(Polynomial<TowerElement> p, int L, RischPart result)
@@ -561,12 +781,18 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         int guard = 0;
         while (!cur.IsZero && cur.Num!.Degree > 0)
         {
-            if (++guard > 50) throw new RischUndecidedException("Polynomial reduction did not terminate.");
+            if (++guard > 50)
+            {
+                throw new RischUndecidedException("Polynomial reduction did not terminate.");
+            }
+
             int m = cur.Num.Degree;
             var lc = cur.Num.LeadingCoefficient;
             RischPart sub;
             using (Steps.Section($"Leading coefficient of $t_{{{L}}}^{{{m}}}$: integrate ${Tex(lc)}$"))
+            {
                 sub = Integrate(lc, L - 1);
+            }
             // limited integration: lc = D b + c η with a constant c
             var c = Param.Zero;
             if (!sub.Psi.IsZero)
@@ -576,7 +802,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
                 {
                     var msg = $"No $b$ and constant $c$ with ${Tex(lc)} = Db + c\\,D t_{{{L}}}$: the logarithmic part of its integral is not a multiple of $t_{{{L}}}$";
                     Steps.Add(msg);
-                    if (L - 1 == 1) throw new RischNonElementaryException(msg);
+                    if (L - 1 == 1)
+                    {
+                        throw new RischNonElementaryException(msg);
+                    }
+
                     throw new RischUndecidedException("Limited integration over a transcendental coefficient field is not implemented.");
                 }
             }
@@ -585,10 +815,17 @@ internal sealed partial class RischAlgorithm(RischTower tower)
             result.G = result.G.Add(q0);
             var next = cur.Sub(q0.Derivative());
             if (!next.IsPolynomial || (!next.IsZero && next.Num!.Degree >= m))
+            {
                 throw new RischUndecidedException("Polynomial reduction failed.");
+            }
+
             cur = next;
         }
-        if (cur.IsZero) return;
+        if (cur.IsZero)
+        {
+            return;
+        }
+
         var r = cur.ToLevel(L - 1);
         using (Steps.Section($"Remaining coefficient free of $t_{{{L}}}$: integrate ${Tex(r)}$"))
         {
@@ -607,7 +844,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         for (int k = 0; k <= num.Degree; k++)
         {
             var a = num[k];
-            if (a.IsZero) continue;
+            if (a.IsZero)
+            {
+                continue;
+            }
+
             int i = k - s;
             if (i == 0)
             {
@@ -631,7 +872,10 @@ internal sealed partial class RischAlgorithm(RischTower tower)
                     Steps.Add(msg);
                     throw new RischNonElementaryException(msg);
                 }
-                if (Steps.IsRecording) Steps.AddFormula("Solution", $"y = {Tex(y)}");
+                if (Steps.IsRecording)
+                {
+                    Steps.AddFormula("Solution", $"y = {Tex(y)}");
+                }
             }
             var ti = i > 0 ? T.T(L).Pow(i) : T.T(L).Pow(-i).Inverse();
             result.G = result.G.Add(y.ToLevel(L).Mul(ti));
@@ -650,7 +894,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     {
         f = f.ToLevel(L);
         g = g.ToLevel(L);
-        if (g.IsZero) return T.Zero(L);
+        if (g.IsZero)
+        {
+            return T.Zero(L);
+        }
+
         T.Tick(10);
         return L == 1 ? RdeBase(f, g) : RdeTower(f, g, L);
     }
@@ -670,18 +918,35 @@ internal sealed partial class RischAlgorithm(RischTower tower)
                 var ws = (w * simple.Derivative());
                 int n = simple.Degree;
                 var vals = new List<Param>();
-                for (int i = 0; i <= n; i++) vals.Add(RischPoly.Resultant(simple, (f.Num! - ws.Scale(Rat(i, 0)))).Q);
+                for (int i = 0; i <= n; i++)
+                {
+                    vals.Add(RischPoly.Resultant(simple, (f.Num! - ws.Scale(Rat(i, 0)))).Q);
+                }
+
                 var r = Interpolate(vals);
                 IEnumerable<Rational> candidates;
                 if (r.All(c => c.IsRational(out _)))
+                {
                     candidates = Polynomial.Of([.. r.Select(c => { c.IsRational(out var q); return q; })]).RationalRootsWithMultiplicity().Item1.Select(t => t.Item1);
+                }
                 else
+                {
                     // parametric residues: generic parameters, only a positive integer root valid for all of them counts
                     candidates = Enumerable.Range(1, 60).Select(i => new Rational(i)).Where(i => EvaluateAt(r, Param.Of(i)).IsZero);
+                }
+
                 foreach (var root in candidates)
                 {
-                    if (!root.IsInteger || !root.IsPositive) continue;
-                    if (root > 60) throw new RischUndecidedException("Residue too large.");
+                    if (!root.IsInteger || !root.IsPositive)
+                    {
+                        continue;
+                    }
+
+                    if (root > 60)
+                    {
+                        throw new RischUndecidedException("Residue too large.");
+                    }
+
                     var gf = RischPoly.Gcd(simple, (f.Num! - ws.Scale(Rat(root, 0))));
                     hExtra = (hExtra * gf.Pow((int)root.Numerator));
                 }
@@ -698,15 +963,32 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         var P3 = (Ce.Num! * (lcmD / Ce.Den!));
         int dB = P1.Degree, dA = P2.Degree, dC = P3.Degree;
         int n2;
-        if (P2.IsZero || dA < dB - 1) n2 = dC - dB + 1;
-        else if (dA > dB - 1) n2 = dC - dA;
+        if (P2.IsZero || dA < dB - 1)
+        {
+            n2 = dC - dB + 1;
+        }
+        else if (dA > dB - 1)
+        {
+            n2 = dC - dA;
+        }
         else
         {
             n2 = dC - dA;
-            if (P2.LeadingCoefficient.Q.Neg().Div(P1.LeadingCoefficient.Q).IsRational(out var m) && m.IsInteger && m > n2) n2 = (int)m.Numerator;
+            if (P2.LeadingCoefficient.Q.Neg().Div(P1.LeadingCoefficient.Q).IsRational(out var m) && m.IsInteger && m > n2)
+            {
+                n2 = (int)m.Numerator;
+            }
         }
-        if (n2 > 80) throw new RischUndecidedException("Degree bound too large.");
-        if (n2 < 0) return P3.IsZero ? T.Zero(1) : null;
+        if (n2 > 80)
+        {
+            throw new RischUndecidedException("Degree bound too large.");
+        }
+
+        if (n2 < 0)
+        {
+            return P3.IsZero ? T.Zero(1) : null;
+        }
+
         int K = Math.Max(Math.Max(dB - 1 + n2, dA + n2), dC);
         var rows = new List<Param[]>();
         var rhs = new List<Param>();
@@ -714,12 +996,19 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         {
             var row = new Param[n2 + 1];
             for (int j = 0; j <= n2; j++)
+            {
                 row[j] = Param.Of(j).Mul(P1[k - j + 1].Q).Add(P2[k - j].Q);
+            }
+
             rows.Add(row);
             rhs.Add(P3[k].Q);
         }
         var sol = RischLinear.Solve(rows, rhs, n2 + 1);
-        if (sol is null) return null;
+        if (sol is null)
+        {
+            return null;
+        }
+
         var zp = RischPoly.Of(z0, sol.Select(v => TowerElement.Constant(T, v)));
         return TowerElement.Make(T, 1, zp, h);
     }
@@ -730,8 +1019,13 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         int n = values.Count - 1;
         var dif = values.ToArray();
         for (int k = 1; k <= n; k++)
+        {
             for (int i = n; i >= k; i--)
+            {
                 dif[i] = dif[i].Sub(dif[i - 1]).Mul(Param.Of(new Rational(1, k)));
+            }
+        }
+
         var r = new List<Param> { dif[n] };
         for (int k = n - 1; k >= 0; k--)
         {
@@ -752,7 +1046,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     private static Param EvaluateAt(List<Param> coefficients, Param z)
     {
         var v = Param.Zero;
-        for (int i = coefficients.Count - 1; i >= 0; i--) v = v.Mul(z).Add(coefficients[i]);
+        for (int i = coefficients.Count - 1; i >= 0; i--)
+        {
+            v = v.Mul(z).Add(coefficients[i]);
+        }
+
         return v;
     }
 
@@ -763,7 +1061,11 @@ internal sealed partial class RischAlgorithm(RischTower tower)
     {
         var ext = T[L];
         bool isExp = ext.Kind == RischExtensionKind.Exponential;
-        if (f.Den!.Degree > 0) throw new RischUndecidedException("Risch differential equation with a non-polynomial coefficient.");
+        if (f.Den!.Degree > 0)
+        {
+            throw new RischUndecidedException("Risch differential equation with a non-polynomial coefficient.");
+        }
+
         var fp = f.Num!;
         var gd = g.Den!;
         int s = isExp ? gd.Order : 0;
@@ -771,43 +1073,77 @@ internal sealed partial class RischAlgorithm(RischTower tower)
         var h = RischPoly.Gcd(en, T.D(en, L));
         var hT = TowerElement.FromPoly(h, L, T);
         var A = f.Mul(hT).Sub(hT.Derivative());
-        if (!A.IsPolynomial) throw new RischUndecidedException("Unexpected denominator.");
+        if (!A.IsPolynomial)
+        {
+            throw new RischUndecidedException("Unexpected denominator.");
+        }
+
         var Ap = A.Num!;
         var residual = g.Mul(hT).Mul(hT);
-        if (!IsLaurent(residual, isExp)) return null;
+        if (!IsLaurent(residual, isExp))
+        {
+            return null;
+        }
+
         int degA = Ap.IsZero ? -1 : Ap.Degree, degB = h.Degree;
         bool algebraic = degA > degB;
         bool recursive = degA == degB && fp.Degree <= 0;
-        if (!algebraic && !recursive) throw new RischUndecidedException("Cancellation case of the Risch differential equation.");
+        if (!algebraic && !recursive)
+        {
+            throw new RischUndecidedException("Cancellation case of the Risch differential equation.");
+        }
+
         bool soundNo = !(isExp && algebraic && Ap.Order == 0);
         var (lowC, highC) = Range(residual);
         int lead = Math.Max(degA, degB);
         int top = highC - lead;
         int bottom = !isExp ? 0 : recursive ? lowC : Math.Min(lowC, 0);
-        if (top - bottom > 60) throw new RischUndecidedException("Degree bound too large.");
+        if (top - bottom > 60)
+        {
+            throw new RischUndecidedException("Degree bound too large.");
+        }
+
         var lcA = Ap.LeadingCoefficient;
         var z = T.Zero(L);
         for (int m = top; m >= bottom; m--)
         {
             var coef = Coefficient(residual, m + lead);
-            if (coef.IsZero) continue;
+            if (coef.IsZero)
+            {
+                continue;
+            }
+
             TowerElement zm;
-            if (algebraic) zm = coef.Div(lcA);
+            if (algebraic)
+            {
+                zm = coef.Div(lcA);
+            }
             else
             {
                 var fm = isExp ? lcA.Add(ext.Eta.ToLevel(L - 1).Scale(m)) : lcA;
                 var sol = Rde(fm, coef, L - 1);
-                if (sol is null) return null;
+                if (sol is null)
+                {
+                    return null;
+                }
+
                 zm = sol;
             }
             var M = Monomial(zm, m, L);
             residual = residual.Sub(hT.Mul(M.Derivative()).Add(A.Mul(M)));
             z = z.Add(M);
-            if (!IsLaurent(residual, isExp)) throw new RischUndecidedException("Unexpected denominator.");
+            if (!IsLaurent(residual, isExp))
+            {
+                throw new RischUndecidedException("Unexpected denominator.");
+            }
         }
         if (!residual.IsZero)
         {
-            if (soundNo) return null;
+            if (soundNo)
+            {
+                return null;
+            }
+
             throw new RischUndecidedException("The Risch differential equation could not be decided.");
         }
         return z.Div(hT);
@@ -824,14 +1160,22 @@ internal sealed partial class RischAlgorithm(RischTower tower)
 
     private static (int Low, int High) Range(TowerElement r)
     {
-        if (r.IsZero) return (0, -1);
+        if (r.IsZero)
+        {
+            return (0, -1);
+        }
+
         int s = r.Den!.Degree;
         return (r.Num!.Order - s, r.Num!.Degree - s);
     }
 
     private TowerElement Coefficient(TowerElement r, int exponent)
     {
-        if (r.IsZero) return T.Zero(r.Level - 1);
+        if (r.IsZero)
+        {
+            return T.Zero(r.Level - 1);
+        }
+
         return r.Num![exponent + r.Den!.Degree];
     }
 

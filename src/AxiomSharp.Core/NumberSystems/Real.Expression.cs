@@ -67,8 +67,16 @@ public abstract partial class Real
 
     private static Real FromFunction(string name, Expression argument)
     {
-        if (name == "pi") return Pi;
-        if (name == "e") return E;
+        if (name == "pi")
+        {
+            return Pi;
+        }
+
+        if (name == "e")
+        {
+            return E;
+        }
+
         var x = FromExpression(argument);
         var two = Of(new Rational(2));
         return name switch
@@ -129,8 +137,14 @@ public abstract partial class Real
                         string body = t.D.IsOne ? "" : $"sqrt({t.D})";
                         var abs = Rational.Abs(t.C);
                         string mag = t.D.IsOne ? abs.ToString() : abs.IsOne ? body : abs + "*" + body;
-                        if (sb.Length == 0) sb.Append(t.C.IsNegative ? "-" + mag : mag);
-                        else sb.Append(t.C.IsNegative ? " - " : " + ").Append(mag);
+                        if (sb.Length == 0)
+                        {
+                            sb.Append(t.C.IsNegative ? "-" + mag : mag);
+                        }
+                        else
+                        {
+                            sb.Append(t.C.IsNegative ? " - " : " + ").Append(mag);
+                        }
                     }
                     prec = s.Terms.Length == 1 && !s.Terms[0].C.IsNegative ? (s.Terms[0].C.IsOne ? 2 : 1) : 0;
                     return sb.ToString();
@@ -142,7 +156,10 @@ public abstract partial class Real
             case MulNode m:
                 prec = 1;
                 if (m.A is RationalReal { Q.IsInteger: false } q)
+                {
                     return (q.Q.Numerator.IsOne ? "" : q.Q.Numerator + "*") + Paren(m.B, 2) + "/" + q.Q.Denominator;
+                }
+
                 return Paren(m.A, 1) + "*" + Paren(m.B, 1);
             case InvNode i: prec = 1; return "1/" + Paren(i.A, 2);
             case SqrtNode sq: prec = 2; return "sqrt(" + Symbolic(sq.A, out _) + ")";

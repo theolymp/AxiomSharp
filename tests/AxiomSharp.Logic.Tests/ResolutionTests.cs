@@ -225,7 +225,7 @@ public class ResolutionTests
     public void EquationalChains()
     {
         // f^3(a) = a and f^5(a) = a give f(a) = a: f^5(a) = f^2(f^3(a)) = f^2(a), so f^2(a) = a and f(a) = f(f^2(a)) = f^3(a) = a
-        Expression Iterate(int n, Expression t) { for (int i = 0; i < n; i++) t = F(t); return t; }
+        Expression Iterate(int n, Expression t) { for (int i = 0; i < n; i++) { t = F(t); } return t; }
         var cyclic = Resolution.Prove(Eq(F(A), A), Eq(Iterate(3, A), A), Eq(Iterate(5, A), A));
         Assert.True(cyclic.IsProved);
         // f^2(a) = a alone does not give f(a) = a: f = swap on {0, 1}, a = 0

@@ -22,7 +22,13 @@ public class SpectralTests
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
-            for (int j = 0; j < e.GetLength(1); j++) e[i, j] = C(a[i, j]);
+        {
+            for (int j = 0; j < e.GetLength(1); j++)
+            {
+                e[i, j] = C(a[i, j]);
+            }
+        }
+
         return new Matrix(e);
     }
 
@@ -36,7 +42,11 @@ public class SpectralTests
         for (int i = 0; i < r.Length; i++)
         {
             var s = AlgebraicNumber.Zero;
-            for (int j = 0; j < v.Length; j++) s += new Rational(a[i, j]) * v[j];
+            for (int j = 0; j < v.Length; j++)
+            {
+                s += new Rational(a[i, j]) * v[j];
+            }
+
             r[i] = s;
         }
         return r;
@@ -52,7 +62,10 @@ public class SpectralTests
             {
                 Assert.Contains(v, x => !x.IsZero);
                 var av = Mul(a, v);
-                for (int i = 0; i < av.Length; i++) Assert.Equal(e.Exact!.Value * v[i], av[i]);
+                for (int i = 0; i < av.Length; i++)
+                {
+                    Assert.Equal(e.Exact!.Value * v[i], av[i]);
+                }
             }
         }
     }
@@ -62,8 +75,12 @@ public class SpectralTests
         Assert.Equal(expected.Rows, actual.Rows);
         Assert.Equal(expected.Columns, actual.Columns);
         for (int i = 0; i < expected.Rows; i++)
+        {
             for (int j = 0; j < expected.Columns; j++)
+            {
                 Assert.True(Rational.Abs(Val(expected[i, j]) - Val(actual[i, j])) < (tol ?? Tol), $"entry ({i},{j}): {Val(expected[i, j])} vs {Val(actual[i, j])}");
+            }
+        }
     }
 
     // ---- eigenvalues ------------------------------------------------------------------------------------
@@ -111,7 +128,10 @@ public class SpectralTests
         Assert.Equal(4, q.Eigenvalues.Length);
         Assert.True(q.IsExact);
         foreach (var (sr, si) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
+        {
             Assert.Contains(q.Eigenvalues, e => e.Exact == new AlgebraicNumber(0, sr, si, 0, 2));
+        }
+
         AssertEigenpairs(comp, q);
     }
 
@@ -149,7 +169,11 @@ public class SpectralTests
             for (int i = 0; i < 3; i++)
             {
                 ComplexOf<Rational> av = ComplexOf<Rational>.Zero;
-                for (int j = 0; j < 3; j++) av += new ComplexOf<Rational>(new Rational(a[i, j])) * v[j];
+                for (int j = 0; j < 3; j++)
+                {
+                    av += new ComplexOf<Rational>(new Rational(a[i, j])) * v[j];
+                }
+
                 var diff = av - e.Approximation * v[i];
                 Assert.True(Rational.Abs(diff.Re) + Rational.Abs(diff.Im) < new Rational(1, BigInteger.Pow(10, 20)));
             }
@@ -157,7 +181,11 @@ public class SpectralTests
 
         // two copies of the companion block: every root has algebraic and geometric multiplicity 2 = (6 - rank f(A)) / 3
         var big = new int[6, 6];
-        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { big[i, j] = a[i, j]; big[i + 3, j + 3] = a[i, j]; }
+        for (int i = 0; i < 3; i++)
+        {
+            for (int j = 0; j < 3; j++) { big[i, j] = a[i, j]; big[i + 3, j + 3] = a[i, j]; }
+        }
+
         var twice = Spectral.Eigen(M(big));
         Assert.All(twice.Eigenvalues, e => Assert.Equal((2, 2), (e.AlgebraicMultiplicity, e.GeometricMultiplicity)));
     }
@@ -166,7 +194,10 @@ public class SpectralTests
     private static ComplexOf<Rational> ToComplex(Expression e)
     {
         var vars = e.GetVariables();
-        if (vars.Count == 0) return new ComplexOf<Rational>(e.Evaluate(Ctx));
+        if (vars.Count == 0)
+        {
+            return new ComplexOf<Rational>(e.Evaluate(Ctx));
+        }
         // e = re + im * i is linear in i
         var re = e.Evaluate(Ctx.With("i", Rational.Zero));
         var im = e.Evaluate(Ctx.With("i", Rational.One)) - re;
@@ -317,19 +348,36 @@ public class SpectralTests
         int n = a.GetLength(0);
         var sum = new Rational[n, n];
         var term = new Rational[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { sum[i, j] = term[i, j] = i == j ? Rational.One : Rational.Zero; }
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++) { sum[i, j] = term[i, j] = i == j ? Rational.One : Rational.Zero; }
+        }
+
         for (int k = 1; k <= 60; k++)
         {
             var next = new Rational[n, n];
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < n; j++)
                 {
                     var s = Rational.Zero;
-                    for (int l = 0; l < n; l++) s += term[i, l] * a[l, j];
+                    for (int l = 0; l < n; l++)
+                    {
+                        s += term[i, l] * a[l, j];
+                    }
+
                     next[i, j] = RationalMath.Round(s * t / k, 50);
                 }
+            }
+
             term = next;
-            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) sum[i, j] += term[i, j];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    sum[i, j] += term[i, j];
+                }
+            }
         }
         return sum;
     }
@@ -341,8 +389,12 @@ public class SpectralTests
         var taylor = TaylorExp(a, t);
         var ctx = Ctx.With("t", t);
         for (int i = 0; i < a.GetLength(0); i++)
+        {
             for (int j = 0; j < a.GetLength(1); j++)
+            {
                 Assert.True(Rational.Abs(Val(e[i, j], ctx) - taylor[i, j]) < Tol, $"({i},{j}): {Val(e[i, j], ctx)} vs {taylor[i, j]}");
+            }
+        }
     }
 
     [Fact]

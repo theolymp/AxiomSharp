@@ -18,7 +18,9 @@ public static class DiscreteStructures
     public static BigInteger Factorial(int n)
     {
         if (n < 0)
+        {
             throw new ArgumentException("Factorial undefined for negative numbers");
+        }
 
         BigInteger result = 1;
         for (int i = 2; i <= n; i++)
@@ -35,10 +37,14 @@ public static class DiscreteStructures
     public static BigInteger BinomialCoefficient(int n, int k)
     {
         if (k < 0 || k > n)
+        {
             return 0;
+        }
 
         if (k == 0 || k == n)
+        {
             return 1;
+        }
 
         // Optimize by using smaller k
         k = Math.Min(k, n - k);
@@ -58,7 +64,9 @@ public static class DiscreteStructures
     public static BigInteger MultinomialCoefficient(int n, params int[] k)
     {
         if (k.Sum() != n)
+        {
             throw new ArgumentException("Sum of k values must equal n");
+        }
 
         var numerator = Factorial(n);
         var denominator = BigInteger.One;
@@ -77,9 +85,20 @@ public static class DiscreteStructures
     /// </summary>
     public static BigInteger StirlingSecondKind(int n, int k)
     {
-        if (n == 0 && k == 0) return 1;
-        if (n == 0 || k == 0 || k > n) return 0;
-        if (k == 1 || k == n) return 1;
+        if (n == 0 && k == 0)
+        {
+            return 1;
+        }
+
+        if (n == 0 || k == 0 || k > n)
+        {
+            return 0;
+        }
+
+        if (k == 1 || k == n)
+        {
+            return 1;
+        }
 
         // Use recurrence: S(n,k) = k*S(n-1,k) + S(n-1,k-1)
         var dp = new BigInteger[n + 1, k + 1];
@@ -102,7 +121,10 @@ public static class DiscreteStructures
     /// </summary>
     public static BigInteger BellNumber(int n)
     {
-        if (n == 0) return 1;
+        if (n == 0)
+        {
+            return 1;
+        }
 
         var bell = new BigInteger[n + 1];
         bell[0] = 1;
@@ -124,8 +146,15 @@ public static class DiscreteStructures
     /// </summary>
     public static BigInteger CatalanNumber(int n)
     {
-        if (n < 0) return 0;
-        if (n <= 1) return 1;
+        if (n < 0)
+        {
+            return 0;
+        }
+
+        if (n <= 1)
+        {
+            return 1;
+        }
 
         return BinomialCoefficient(2 * n, n) / (n + 1);
     }
@@ -136,9 +165,14 @@ public static class DiscreteStructures
     public static BigInteger Fibonacci(int n)
     {
         if (n < 0)
+        {
             throw new ArgumentException("Fibonacci undefined for negative numbers");
+        }
 
-        if (n <= 1) return n;
+        if (n <= 1)
+        {
+            return n;
+        }
 
         BigInteger a = 0, b = 1;
         for (int i = 2; i <= n; i++)
@@ -157,10 +191,19 @@ public static class DiscreteStructures
     public static BigInteger LucasNumber(int n)
     {
         if (n < 0)
+        {
             throw new ArgumentException("Lucas numbers undefined for negative numbers");
+        }
 
-        if (n == 0) return 2;
-        if (n == 1) return 1;
+        if (n == 0)
+        {
+            return 2;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
 
         BigInteger a = 2, b = 1;
         for (int i = 2; i <= n; i++)
@@ -182,8 +225,15 @@ public static class DiscreteStructures
     /// </summary>
     public static BigInteger PartitionCount(int n)
     {
-        if (n < 0) return 0;
-        if (n == 0) return 1;
+        if (n < 0)
+        {
+            return 0;
+        }
+
+        if (n == 0)
+        {
+            return 1;
+        }
 
         var dp = new BigInteger[n + 1];
         dp[0] = 1;
@@ -230,9 +280,20 @@ public static class DiscreteStructures
     /// </summary>
     public static BigInteger CompositionCount(int n, int k)
     {
-        if (n < 0 || k < 0) return 0;
-        if (n == 0 && k == 0) return 1;
-        if (n == 0 || k == 0) return 0;
+        if (n < 0 || k < 0)
+        {
+            return 0;
+        }
+
+        if (n == 0 && k == 0)
+        {
+            return 1;
+        }
+
+        if (n == 0 || k == 0)
+        {
+            return 0;
+        }
 
         return BinomialCoefficient(n - 1, k - 1);
     }
@@ -243,7 +304,10 @@ public static class DiscreteStructures
     public static List<List<int>> GenerateCompositions(int n, int k)
     {
         var compositions = new List<List<int>>();
-        if (n <= 0 || k <= 0) return compositions;
+        if (n <= 0 || k <= 0)
+        {
+            return compositions;
+        }
 
         GenerateCompositionsRecursive(n, k, new List<int>(), compositions);
         return compositions;
@@ -279,8 +343,15 @@ public static class DiscreteStructures
     /// </summary>
     public static BigInteger PermutationCount(int n, int k)
     {
-        if (k < 0 || k > n) return 0;
-        if (k == 0) return 1;
+        if (k < 0 || k > n)
+        {
+            return 0;
+        }
+
+        if (k == 0)
+        {
+            return 1;
+        }
 
         BigInteger result = 1;
         for (int i = 0; i < k; i++)
@@ -369,9 +440,20 @@ public static class DiscreteStructures
     /// </summary>
     public static BigInteger DerangementCount(int n)
     {
-        if (n < 0) return 0;
-        if (n == 0) return 1;
-        if (n == 1) return 0;
+        if (n < 0)
+        {
+            return 0;
+        }
+
+        if (n == 0)
+        {
+            return 1;
+        }
+
+        if (n == 1)
+        {
+            return 0;
+        }
 
         // Use recurrence: D(n) = (n-1) * (D(n-1) + D(n-2))
         BigInteger prev2 = 1; // D(0)
@@ -393,7 +475,11 @@ public static class DiscreteStructures
     public static List<List<int>> GenerateDerangements(int n)
     {
         var result = new List<List<int>>();
-        if (n < 0) return result;
+        if (n < 0)
+        {
+            return result;
+        }
+
         var current = new List<int>(n);
         var used = new bool[n + 1];
 
@@ -407,7 +493,11 @@ public static class DiscreteStructures
             }
             for (int v = 1; v <= n; v++)
             {
-                if (used[v] || v == position) continue;
+                if (used[v] || v == position)
+                {
+                    continue;
+                }
+
                 used[v] = true;
                 current.Add(v);
                 Place(position + 1);
@@ -484,7 +574,9 @@ public static class DiscreteStructures
     public static List<List<T>> CartesianProduct<T>(params IEnumerable<T>[] sets)
     {
         if (sets.Length == 0)
+        {
             return new List<List<T>> { new List<T>() };
+        }
 
         var result = new List<List<T>> { new List<T>() };
 
@@ -519,9 +611,15 @@ public static class DiscreteStructures
     /// </remarks>
     public static int InclusionExclusionUnion<T>(params ISet<T>[] sets)
     {
-        if (sets.Length == 0) return 0;
+        if (sets.Length == 0)
+        {
+            return 0;
+        }
+
         if (sets.Length > 30)
+        {
             throw new ArgumentException("At most 30 sets are supported", nameof(sets));
+        }
 
         int n = sets.Length;
         var bySize = new int[n + 1]; // sum of the intersection sizes per subset size
@@ -533,12 +631,20 @@ public static class DiscreteStructures
 
             for (int i = 0; i < n; i++)
             {
-                if ((mask & (1 << i)) == 0) continue;
+                if ((mask & (1 << i)) == 0)
+                {
+                    continue;
+                }
+
                 bitCount++;
                 if (intersection is null)
+                {
                     intersection = new HashSet<T>(sets[i]);
+                }
                 else
+                {
                     intersection.IntersectWith(sets[i]);
+                }
             }
 
             bySize[bitCount] += intersection!.Count;
@@ -550,12 +656,17 @@ public static class DiscreteStructures
             int sign = size % 2 == 1 ? 1 : -1;
             result += sign * bySize[size];
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Intersections of {size} set(s): sizes add up to {bySize[size]}",
                     $@"{(sign > 0 ? "+" : "-")}\,{bySize[size]}", rule: "inclusion-exclusion");
+            }
         }
 
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Size of the union", $@"\left|\bigcup A_i\right| = {result}", rule: "inclusion-exclusion");
+        }
+
         return result;
     }
 
@@ -570,7 +681,9 @@ public static class DiscreteStructures
     public static BigInteger SolveLinearRecurrence(int n, BigInteger[] initialValues, BigInteger[] coefficients)
     {
         if (n < initialValues.Length)
+        {
             return initialValues[n];
+        }
 
         var dp = new BigInteger[n + 1];
         for (int i = 0; i < initialValues.Length; i++)
@@ -612,20 +725,30 @@ public static class DiscreteStructures
     public static List<Rational> SeriesCoefficients(Rational[] numerator, Rational[] denominator, int terms)
     {
         if (denominator.Length == 0 || denominator[0].IsZero)
+        {
             throw new ArgumentException("The constant term of the denominator must not be zero", nameof(denominator));
+        }
+
         if (terms < 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(terms));
+        }
 
         var c = new List<Rational>(terms);
         for (int m = 0; m < terms; m++)
         {
             var value = m < numerator.Length ? numerator[m] : Rational.Zero;
             for (int j = 1; j <= m && j < denominator.Length; j++)
+            {
                 value -= denominator[j] * c[m - j];
+            }
+
             value /= denominator[0];
             c.Add(value);
             if (Steps.IsRecording)
+            {
                 Steps.AddValue($"Coefficient of x^{m}", $"c_{{{m}}}", value);
+            }
         }
         return c;
     }
@@ -639,7 +762,10 @@ public static class DiscreteStructures
         return SeriesCoefficients(numerator, denominator, terms).Select(r =>
         {
             if (r.Denominator != BigInteger.One)
+            {
                 throw new InvalidOperationException($"Coefficient {r} is not an integer; use SeriesCoefficients");
+            }
+
             return r.Numerator;
         }).ToList();
     }
@@ -684,10 +810,14 @@ public static class DiscreteStructures
         }
 
         if (m > 0)
+        {
             GenerateLatticePathsRecursive(m - 1, n, current + "R", result);
+        }
 
         if (n > 0)
+        {
             GenerateLatticePathsRecursive(m, n - 1, current + "U", result);
+        }
     }
 
     #endregion

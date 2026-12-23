@@ -17,7 +17,10 @@ public class DomainAnalysisTests
         // radius 2: interval 4, disk 4 pi, ball 32 pi / 3, four dimensions 8 pi^2
         double[] expected = [4, 4 * Math.PI, 32 * Math.PI / 3, 8 * Math.PI * Math.PI];
         for (int n = 1; n <= 4; n++)
+        {
             Assert.Equal(expected[n - 1], AdvancedDomainAnalysis.ComputeMeasure(new SphericalDomain(P(new int[n]), 2))!.EvaluateDouble(), 1e-10);
+        }
+
         Assert.Null(AdvancedDomainAnalysis.ComputeMeasure(ComplexDomain.Instance));
     }
 

@@ -33,21 +33,34 @@ internal static class FixedPointLimbs
     public static void Load(BigInteger v, Span<ulong> dst)
     {
         dst.Clear();
-        if (v.IsZero) return;
+        if (v.IsZero)
+        {
+            return;
+        }
+
         var abs = BigInteger.Abs(v);
         int byteCount = abs.GetByteCount(isUnsigned: true);
         if (byteCount > dst.Length * 8)
+        {
             throw new InvalidOperationException("Fixed-point buffer too small.");
+        }
+
         Span<byte> bytes = byteCount <= 512 ? stackalloc byte[byteCount] : new byte[byteCount];
         abs.TryWriteBytes(bytes, out int written, isUnsigned: true, isBigEndian: false);
         int i = 0;
         for (; (i + 1) * 8 <= written; i++)
+        {
             dst[i] = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(i * 8));
+        }
+
         if (i * 8 < written)
         {
             ulong limb = 0;
             for (int b = written - 1; b >= i * 8; b--)
+            {
                 limb = (limb << 8) | bytes[b];
+            }
+
             dst[i] = limb;
         }
     }
@@ -56,7 +69,11 @@ internal static class FixedPointLimbs
     public static BigInteger ToBigInteger(ReadOnlySpan<ulong> mag, bool negative = false)
     {
         int n = Used(mag);
-        if (n == 0) return BigInteger.Zero;
+        if (n == 0)
+        {
+            return BigInteger.Zero;
+        }
+
         if (n == 1)
         {
             var single = new BigInteger(mag[0]);
@@ -64,7 +81,10 @@ internal static class FixedPointLimbs
         }
         Span<byte> bytes = n <= 64 ? stackalloc byte[n * 8] : new byte[n * 8];
         for (int i = 0; i < n; i++)
+        {
             BinaryPrimitives.WriteUInt64LittleEndian(bytes.Slice(i * 8), mag[i]);
+        }
+
         var value = new BigInteger(bytes, isUnsigned: true, isBigEndian: false);
         return negative ? -value : value;
     }
@@ -72,7 +92,11 @@ internal static class FixedPointLimbs
     /// <summary>A two's-complement accumulator (sign = top bit of the last limb) as a <see cref="BigInteger"/>.</summary>
     public static BigInteger TwosComplementToBigInteger(Span<ulong> acc)
     {
-        if ((long)acc[^1] >= 0) return ToBigInteger(acc);
+        if ((long)acc[^1] >= 0)
+        {
+            return ToBigInteger(acc);
+        }
+
         Negate(acc);
         var value = -ToBigInteger(acc);
         Negate(acc);
@@ -148,7 +172,13 @@ internal static class FixedPointLimbs
     public static int Compare(ReadOnlySpan<ulong> a, ReadOnlySpan<ulong> b)
     {
         for (int i = a.Length - 1; i >= 0; i--)
-            if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+        {
+            if (a[i] != b[i])
+            {
+                return a[i] < b[i] ? -1 : 1;
+            }
+        }
+
         return 0;
     }
 
@@ -210,7 +240,11 @@ internal static class FixedPointLimbs
         for (int i = 0; i < na; i++)
         {
             ulong ai = a[i];
-            if (ai == 0) continue;
+            if (ai == 0)
+            {
+                continue;
+            }
+
             ulong carry = 0;
             for (int j = 0; j < nb; j++)
             {
@@ -230,7 +264,10 @@ internal static class FixedPointLimbs
         int used = Used(p);
         long resultBits = (used - 1) * 64L + (64 - BitOperations.LeadingZeroCount(p[used - 1])) - shift;
         if (resultBits > dst.Length * 64L)
+        {
             throw new InvalidOperationException("Fixed-point buffer too small.");
+        }
+
         for (int k = 0; k < dst.Length; k++)
         {
             int src = k + limbShift;

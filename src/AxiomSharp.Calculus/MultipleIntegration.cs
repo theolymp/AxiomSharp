@@ -40,7 +40,9 @@ public static class MultipleIntegration
         int nx = 50, int ny = 50)
     {
         if (f.Dimension != 2)
+        {
             throw new ArgumentException("Function must be two-dimensional for double integral");
+        }
 
         var hx = (b - a) / new Rational(nx);
         var hy = (d - c) / new Rational(ny);
@@ -133,7 +135,9 @@ public static class MultipleIntegration
         int nr = 50, int ntheta = 50)
     {
         if (f.Dimension != 2)
+        {
             throw new ArgumentException("Function must be two-dimensional");
+        }
 
         var hr = (rMax - rMin) / new Rational(nr);
         var htheta = (thetaMax - thetaMin) / new Rational(ntheta);
@@ -181,7 +185,9 @@ public static class MultipleIntegration
         int nx = 20, int ny = 20, int nz = 20)
     {
         if (f.Dimension != 3)
+        {
             throw new ArgumentException("Function must be three-dimensional for triple integral");
+        }
 
         var hx = (b - a) / new Rational(nx);
         var hy = (d - c) / new Rational(ny);
@@ -227,7 +233,9 @@ public static class MultipleIntegration
         int nr = 20, int ntheta = 20, int nz = 20)
     {
         if (f.Dimension != 3)
+        {
             throw new ArgumentException("Function must be three-dimensional");
+        }
 
         var hr = (rMax - rMin) / new Rational(nr);
         var htheta = (thetaMax - thetaMin) / new Rational(ntheta);
@@ -279,7 +287,9 @@ public static class MultipleIntegration
         int nrho = 20, int ntheta = 20, int nphi = 20)
     {
         if (f.Dimension != 3)
+        {
             throw new ArgumentException("Function must be three-dimensional");
+        }
 
         var hrho = (rhoMax - rhoMin) / new Rational(nrho);
         var htheta = (thetaMax - thetaMin) / new Rational(ntheta);
@@ -334,7 +344,10 @@ public static class MultipleIntegration
         Rational tolerance = default,
         int maxDepth = 10)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
 
         var result = AdaptiveDoubleIntegralRecursive(f, a, b, c, d, tolerance, 0, maxDepth);
 
@@ -419,7 +432,9 @@ public static class MultipleIntegration
         var mass = ComputeMass(density, regionTest, xMin, xMax, yMin, yMax);
 
         if (mass == Rational.Zero)
+        {
             throw new ArgumentException("Mass is zero - cannot compute center of mass");
+        }
 
         // Create moment functions
         var x = Expression.Variable("x");
@@ -460,7 +475,10 @@ public static class MultipleIntegration
     /// </summary>
     private static Rational? EstimateMonteCarloError(Rational sum, int sampleCount, Rational area)
     {
-        if (sampleCount <= 1) return null;
+        if (sampleCount <= 1)
+        {
+            return null;
+        }
 
         // Standard error estimate: σ/√n
         var mean = sum / new Rational(sampleCount);
@@ -483,9 +501,14 @@ internal static class RationalTrigonometry
         // Reduce to [-π, π] range (approximately)
         var twoPi = new Rational(44, 7); // 2π ≈ 44/7
         while (x > twoPi / new Rational(2))
+        {
             x -= twoPi;
+        }
+
         while (x < -twoPi / new Rational(2))
+        {
             x += twoPi;
+        }
 
         // Taylor series: cos(x) = 1 - x²/2! + x⁴/4! - x⁶/6! + ...
         var result = Rational.One;
@@ -509,9 +532,14 @@ internal static class RationalTrigonometry
         // Reduce to [-π, π] range
         var twoPi = new Rational(44, 7);
         while (x > twoPi / new Rational(2))
+        {
             x -= twoPi;
+        }
+
         while (x < -twoPi / new Rational(2))
+        {
             x += twoPi;
+        }
 
         // Taylor series: sin(x) = x - x³/3! + x⁵/5! - x⁷/7! + ...
         var result = x;

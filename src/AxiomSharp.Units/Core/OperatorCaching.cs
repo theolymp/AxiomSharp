@@ -207,7 +207,9 @@ public static class OperatorCaching
             where TNumber : INumber<TNumber>
         {
             if (lengths1.Length != lengths2.Length || lengths1.Length != results.Length)
+            {
                 throw new ArgumentException("All spans must have the same length");
+            }
 
             for (int i = 0; i < lengths1.Length; i++)
             {
@@ -227,7 +229,9 @@ public static class OperatorCaching
             where TNumber : INumber<TNumber>
         {
             if (left.Length != right.Length || left.Length != results.Length)
+            {
                 throw new ArgumentException("All spans must have the same length");
+            }
 
             for (int i = 0; i < left.Length; i++)
             {
@@ -246,7 +250,9 @@ public static class OperatorCaching
             where TNumber : INumber<TNumber>
         {
             if (left.Length != right.Length || left.Length != results.Length)
+            {
                 throw new ArgumentException("All spans must have the same length");
+            }
 
             for (int i = 0; i < left.Length; i++)
             {
@@ -266,7 +272,9 @@ public static class OperatorCaching
             where TNumber : INumber<TNumber>
         {
             if (masses.Length != accelerations.Length || masses.Length != forces.Length)
+            {
                 throw new ArgumentException("All spans must have the same length");
+            }
 
             for (int i = 0; i < masses.Length; i++)
             {
@@ -286,7 +294,9 @@ public static class OperatorCaching
             where TNumber : INumber<TNumber>
         {
             if (voltages.Length != currents.Length || voltages.Length != powers.Length)
+            {
                 throw new ArgumentException("All spans must have the same length");
+            }
 
             for (int i = 0; i < voltages.Length; i++)
             {

@@ -55,7 +55,11 @@ public static partial class Transforms
         {
             ArgumentNullException.ThrowIfNull(function);
             var re = Transform(function.Real, t, omega);
-            if (function.Imaginary.Tidy().IsZero) return re;
+            if (function.Imaginary.Tidy().IsZero)
+            {
+                return re;
+            }
+
             return (re + Transform(function.Imaginary, t, omega).TimesI()).Tidy();
         }
 
@@ -89,7 +93,10 @@ public static partial class Transforms
 
         private static void Rule(string rule, Expression f, ComplexExpression F)
         {
-            if (Steps.IsRecording) Steps.AddFormula(rule, $"\\mathcal{{F}}\\{{{f.ToLatex()}\\}} = {F.Tidy().ToLatex()}", rule);
+            if (Steps.IsRecording)
+            {
+                Steps.AddFormula(rule, $"\\mathcal{{F}}\\{{{f.ToLatex()}\\}} = {F.Tidy().ToLatex()}", rule);
+            }
         }
 
         private static ComplexExpression Real(Expression e) => ComplexExpression.FromReal(e);
@@ -97,7 +104,11 @@ public static partial class Transforms
         /// <summary>$e^{-i\omega\tau} = \cos\omega\tau - i\sin\omega\tau$.</summary>
         private static ComplexExpression Phase(Expression omega, Expression tau)
         {
-            if (tau.IsZero) return Real(One);
+            if (tau.IsZero)
+            {
+                return Real(One);
+            }
+
             var arg = (omega * tau).Tidy();
             return new ComplexExpression(Expression.Cos(arg), -Expression.Sin(arg));
         }
@@ -115,7 +126,11 @@ public static partial class Transforms
 
         private static ComplexExpression? Forward(Expression f, string t, VariableExpression omega, int depth)
         {
-            if (depth > 16) return null;
+            if (depth > 16)
+            {
+                return null;
+            }
+
             Expression w = omega;
             if (!f.DependsOn(t))
             {
@@ -170,7 +185,11 @@ public static partial class Transforms
             if (constants.Count > 0)
             {
                 var inner = Forward(Product(others), t, omega, depth + 1);
-                if (inner is null) return null;
+                if (inner is null)
+                {
+                    return null;
+                }
+
                 var r = Product(constants).Tidy() * inner;
                 Rule("Linearity (constant factor)", f, r);
                 return r;
@@ -179,7 +198,11 @@ public static partial class Transforms
             // impulses
             for (int i = 0; i < others.Count; i++)
             {
-                if (!IsFunction(others[i], out var name, out var arg) || name != "delta" || !TryLinear(arg, t, out var a, out var b)) continue;
+                if (!IsFunction(others[i], out var name, out var arg) || name != "delta" || !TryLinear(arg, t, out var a, out var b))
+                {
+                    continue;
+                }
+
                 var tau = (-b / a).Tidy();
                 var rest = Product(others.Where((_, j) => j != i)).Substitute(t, tau).Tidy();
                 var res = (rest / AbsValue(a)).Tidy() * Phase(w, tau);
@@ -190,7 +213,11 @@ public static partial class Transforms
             // modulation by cos / sin
             for (int i = 0; i < others.Count; i++)
             {
-                if (!IsFunction(others[i], out var name, out var arg) || name is not ("sin" or "cos") || !TryLinear(arg, t, out var a, out var b)) continue;
+                if (!IsFunction(others[i], out var name, out var arg) || name is not ("sin" or "cos") || !TryLinear(arg, t, out var a, out var b))
+                {
+                    continue;
+                }
+
                 var rest = Product(others.Where((_, j) => j != i));
                 var T = Expression.Variable(t);
                 if (!b.IsZero)
@@ -201,12 +228,19 @@ public static partial class Transforms
                     return Forward((expanded * rest).Tidy(), t, omega, depth + 1);
                 }
                 var G = Forward(rest, t, omega, depth + 1);
-                if (G is null) return null;
+                if (G is null)
+                {
+                    return null;
+                }
+
                 var minus = G.Substitute(omega.Name, (w - a).Tidy());
                 var plus = G.Substitute(omega.Name, (w + a).Tidy());
                 var half = C(new Rational(1, 2));
                 ComplexExpression res;
-                if (name == "cos") res = half * (minus + plus);
+                if (name == "cos")
+                {
+                    res = half * (minus + plus);
+                }
                 else
                 {
                     var diff = minus - plus;          // divided by 2i: (Re + i Im)/(2i) = Im/2 - i Re/2
@@ -220,12 +254,26 @@ public static partial class Transforms
             for (int i = 0; i < others.Count; i++)
             {
                 int k;
-                if (others[i] is VariableExpression v && v.Name == t) k = 1;
-                else if (others[i] is PowerExpression { Left: VariableExpression b2, Right: ConstantExpression { Value: var e } } && b2.Name == t && e.IsInteger && e.IsPositive && e <= 12) k = (int)e.Numerator;
-                else continue;
+                if (others[i] is VariableExpression v && v.Name == t)
+                {
+                    k = 1;
+                }
+                else if (others[i] is PowerExpression { Left: VariableExpression b2, Right: ConstantExpression { Value: var e } } && b2.Name == t && e.IsInteger && e.IsPositive && e <= 12)
+                {
+                    k = (int)e.Numerator;
+                }
+                else
+                {
+                    continue;
+                }
+
                 var rest = Product(others.Where((_, j) => j != i));
                 var G = Forward(rest, t, omega, depth + 1);
-                if (G is null) return null;
+                if (G is null)
+                {
+                    return null;
+                }
+
                 for (int j = 0; j < k; j++)
                 {
                     var cur = G;
@@ -240,15 +288,27 @@ public static partial class Transforms
             // one-sided functions u(t - τ) g(t)
             for (int i = 0; i < others.Count; i++)
             {
-                if (!IsFunction(others[i], out var name, out var arg) || name is not ("heaviside" or "step") || !TryLinear(arg, t, out var a, out var b)) continue;
-                if (!IsRational(a, out var av) || !av.IsPositive) return null;
+                if (!IsFunction(others[i], out var name, out var arg) || name is not ("heaviside" or "step") || !TryLinear(arg, t, out var a, out var b))
+                {
+                    continue;
+                }
+
+                if (!IsRational(a, out var av) || !av.IsPositive)
+                {
+                    return null;
+                }
+
                 var tau = (-b / a).Tidy();
                 var rest = Product(others.Where((_, j) => j != i));
                 if (!tau.IsZero)
                 {
                     var shifted = Heaviside(Expression.Variable(t)) * rest.Substitute(t, Expression.Variable(t) + tau).Tidy();
                     var G = Forward(shifted, t, omega, depth + 1);
-                    if (G is null) return null;
+                    if (G is null)
+                    {
+                        return null;
+                    }
+
                     var res = Phase(w, tau) * G;
                     Rule("Time shift: F{f(t - t₀)} = e^{-iωt₀} F(ω)", f, res);
                     return res;
@@ -272,9 +332,17 @@ public static partial class Transforms
                 return null;
             }
 
-            if (others.Count != 1) return null;
+            if (others.Count != 1)
+            {
+                return null;
+            }
+
             var g = others[0];
-            if (!IsFunction(g, out var fn, out var u)) return null;
+            if (!IsFunction(g, out var fn, out var u))
+            {
+                return null;
+            }
+
             if (fn == "exp")
             {
                 // Gaussian e^{c₂t² + c₁t + c₀}, c₂ < 0
@@ -299,7 +367,11 @@ public static partial class Transforms
                 }
                 return null;
             }
-            if (!TryLinear(u, t, out var la, out var lb)) return null;
+            if (!TryLinear(u, t, out var la, out var lb))
+            {
+                return null;
+            }
+
             ComplexExpression? canonical = fn switch
             {
                 "rect" => Real(2 * Expression.Sin(w / 2) / w),
@@ -307,7 +379,11 @@ public static partial class Transforms
                 "heaviside" or "step" => null,
                 _ => null
             };
-            if (canonical is null) return null;
+            if (canonical is null)
+            {
+                return null;
+            }
+
             var result = Linear(canonical, w, omega.Name, la, lb);
             Rule(fn == "rect" ? "Table: F{rect t} = 2 sin(ω/2)/ω" : "Table: F{sgn t} = 2/(iω)", f, result);
             return result;
@@ -336,7 +412,11 @@ public static partial class Transforms
             ArgumentOutOfRangeException.ThrowIfNegative(order);
             Expression wn = order == 0 ? One : order == 1 ? omega : Expression.Pow(omega, C(order));
             var r = wn * transform;
-            for (int k = 0; k < order % 4; k++) r = r.TimesI();
+            for (int k = 0; k < order % 4; k++)
+            {
+                r = r.TimesI();
+            }
+
             return r.Tidy();
         }
 

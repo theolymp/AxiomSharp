@@ -22,7 +22,11 @@ public class RationalizationTests
         Assert.True(F is not null, $"no antiderivative of {f}");
         const int steps = 2000;
         double h = (b - a) / steps, sum = 0;
-        for (int k = 0; k <= steps; k++) sum += (k == 0 || k == steps ? 1 : k % 2 == 1 ? 4 : 2) * At(f, a + k * h);
+        for (int k = 0; k <= steps; k++)
+        {
+            sum += (k == 0 || k == steps ? 1 : k % 2 == 1 ? 4 : 2) * At(f, a + k * h);
+        }
+
         double expected = sum * h / 3, actual = At(F, b) - At(F, a);
         Assert.True(Math.Abs(expected - actual) < tolerance * (1 + Math.Abs(expected)), $"{f}: expected {expected}, got {actual} from {F}");
         return F;
@@ -36,7 +40,9 @@ public class RationalizationTests
             P(Tan(x), 2), P(Tan(x), 5), 1 / (1 + Cos(x)), 1 / (Sin(x) + Cos(x)), Sin(x) / (1 + P(Sin(x), 2)), P(Cos(x), 3) / (2 + Sin(x)), 1 / (P(Cos(x), 4)),
             Sin(2 * x) / (3 + Cos(x)), 1 / (3 * Sin(2 * x) + 4 * Cos(2 * x) + 6),
         })
+        {
             Check(f, 0.1, 1.3);
+        }
     }
 
     [Fact]
@@ -64,7 +70,9 @@ public class RationalizationTests
             1 / ((x - 2) * Sqrt(1 - x * x)), P(x, 3) / P(Sqrt(1 + x - x * x), 3), x / Sqrt(P(x, 4) + 1), P(x, 5) / Sqrt(P(x, 3) + 1), Sqrt(Exp(x) + 1), Exp(Sqrt(x)), Sin(Sqrt(x)), Ln(Sqrt(x) + 1),
             Ln(x) / Sqrt(x), P(Ln(x), 2) * Sqrt(x), Arctan(Sqrt(x)), Sqrt(Tan(x)), 1 / Sqrt(1 + Sqrt(x)),
         })
+        {
             Check(f, 0.2, 0.9, 1e-6);
+        }
     }
 
     [Fact]
@@ -76,20 +84,28 @@ public class RationalizationTests
             (Cos(x) - x * Sin(x)) / (x * Cos(x)), Exp(x) * (1 + Sin(x)) / (1 + Cos(x)), Exp(x) * (Tan(x) + P(Tan(x), 2)), P(x, 3) * Cos(x * x), Ln(x + Sqrt(x * x + 1)), x * Arcsin(x), P(Arcsin(x), 2),
             Exp(x) * Ln(x) + Exp(x) / x, Exp(-x) * x * x * Sin(x), Cos(x) / x - Sin(x) / (x * x) + 1 / (x * x + 1),
         })
+        {
             Check(f, 0.3, 0.9);
+        }
     }
 
     [Fact]
     public void Integrals_of_oscillations_are_proven_not_elementary()
     {
         foreach (var f in new[] { Sin(x) / x, Cos(x) / (x + 1), Sin(x * x), Cos(x * x) / x, P(Sin(x), 2) / x, x * x * Cos(P(x, 3)) + Sin(P(x, 3)), Sin(x) / (x * x + 1) })
+        {
             Assert.Equal(RischOutcome.NotElementary, RischIntegration.Integrate(f, x).Outcome);
+        }
         // close relatives that are elementary or a sum with an elementary mean
         foreach (var f in new[] { x * Sin(x * x), (x * Cos(x) - Sin(x)) / (x * x), P(Sin(x), 2), (P(Sin(x), 2) + P(Cos(x), 2)) / x })
+        {
             Assert.NotEqual(RischOutcome.NotElementary, RischIntegration.Integrate(f, x).Outcome);
+        }
         // outside the proven class nothing is claimed (an elliptic integral of the third kind under a quartic root, too)
         foreach (var f in new[] { Sqrt(x) * Tan(x), Exp(x) / Cos(x), 1 / ((x - 1) * Sqrt(P(x, 4) + 1)), Sqrt(Sin(x)) })
+        {
             Assert.Equal(RischOutcome.Undecided, RischIntegration.Integrate(f, x).Outcome);
+        }
     }
 
     [Fact]

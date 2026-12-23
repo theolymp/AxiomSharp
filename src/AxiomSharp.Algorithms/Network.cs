@@ -35,7 +35,11 @@ internal static class Network<T, V, L> where T : unmanaged where L : struct, ILa
     public static void Sort(ref T x, int vectors)
     {
         int run = L.Count;
-        while (run < vectors) run *= 2;
+        while (run < vectors)
+        {
+            run *= 2;
+        }
+
         Sort(ref x, 0, run, vectors);
     }
 
@@ -45,7 +49,11 @@ internal static class Network<T, V, L> where T : unmanaged where L : struct, ILa
     // depth first, so that small runs stay in the cache
     private static void Sort(ref T x, int start, int length, int end)
     {
-        if (start >= end) return;
+        if (start >= end)
+        {
+            return;
+        }
+
         if (length == L.Count)
         {
             ref T block = ref Unsafe.Add(ref x, start * L.Count);
@@ -57,12 +65,21 @@ internal static class Network<T, V, L> where T : unmanaged where L : struct, ILa
                 default: SortColumns2(ref block); break;
             }
             for (int run = 2; run <= length; run *= 2)
-                for (int s = 0; s < length; s += run) Merge(ref block, s, run, length);
+            {
+                for (int s = 0; s < length; s += run)
+                {
+                    Merge(ref block, s, run, length);
+                }
+            }
+
             return;
         }
         Sort(ref x, start, length / 2, end);
         Sort(ref x, start + length / 2, length / 2, end);
-        if (start + length / 2 < end) Merge(ref x, start, length, end);
+        if (start + length / 2 < end)
+        {
+            Merge(ref x, start, length, end);
+        }
     }
 
     // both halves are ascending: the first step compares i with length - 1 - i, then both halves are bitonic
@@ -90,7 +107,11 @@ internal static class Network<T, V, L> where T : unmanaged where L : struct, ILa
 
     private static void Clean(ref T x, int start, int length, int end)
     {
-        if (start >= end) return;
+        if (start >= end)
+        {
+            return;
+        }
+
         int w = L.Count;
         if (start + length > end)
         {
@@ -130,9 +151,18 @@ internal static class Network<T, V, L> where T : unmanaged where L : struct, ILa
             start += 3 * q;
             length = q;
         }
-        if (length == 8) Clean8(ref x, start);
-        else if (length == 4) Clean4(ref x, start);
-        else Clean2(ref x, start);
+        if (length == 8)
+        {
+            Clean8(ref x, start);
+        }
+        else if (length == 4)
+        {
+            Clean4(ref x, start);
+        }
+        else
+        {
+            Clean2(ref x, start);
+        }
     }
 
     private static void Clean8(ref T x, int start)

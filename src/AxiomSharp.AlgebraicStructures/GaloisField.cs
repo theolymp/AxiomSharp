@@ -39,12 +39,23 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
     /// </summary>
     public static Polynomial<int> ConwayPolynomial(int p, int n)
     {
-        if (n < 1) throw new ArgumentOutOfRangeException(nameof(n), "The degree must be at least 1.");
+        if (n < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "The degree must be at least 1.");
+        }
+
         var field = new FiniteField(p);
-        if (BigInteger.Pow(p, n) > (1 << 30)) throw new ArgumentException("GF(p^n) is limited to p^n <= 2^30 elements.");
+        if (BigInteger.Pow(p, n) > (1 << 30))
+        {
+            throw new ArgumentException("GF(p^n) is limited to p^n <= 2^30 elements.");
+        }
+
         lock (ConwayCache)
         {
-            if (ConwayCache.TryGetValue((p, n), out var cached)) return cached;
+            if (ConwayCache.TryGetValue((p, n), out var cached))
+            {
+                return cached;
+            }
         }
         var ring = new PolynomialRing<int>(field);
         var q = BigInteger.Pow(p, n);
@@ -66,14 +77,24 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
                 && smaller.All(s => IsCompatible(ring, f, s.Item2, (q - 1) / (BigInteger.Pow(p, s.d) - 1))))
             {
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"Conway polynomial C({p},{n}): the first primitive polynomial compatible with the subfields",
                         f.ToLatex(), "Conway polynomial");
-                lock (ConwayCache) ConwayCache[(p, n)] = f;
+                }
+
+                lock (ConwayCache)
+                {
+                    ConwayCache[(p, n)] = f;
+                }
+
                 return f;
             }
             int k = n - 1;
             while (k >= 0 && ++a[k] == p) { a[k] = 0; k--; }
-            if (k < 0) throw new InvalidOperationException($"No Conway polynomial of degree {n} found (impossible).");
+            if (k < 0)
+            {
+                throw new InvalidOperationException($"No Conway polynomial of degree {n} found (impossible).");
+            }
         }
     }
 
@@ -84,9 +105,19 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
     {
         var x = ring.X;
         var one = ring.One;
-        if (!ring.PowerMod(x, order, f).Equals(one)) return false;
+        if (!ring.PowerMod(x, order, f).Equals(one))
+        {
+            return false;
+        }
+
         foreach (var r in primes)
-            if (ring.PowerMod(x, order / r, f).Equals(one)) return false;
+        {
+            if (ring.PowerMod(x, order / r, f).Equals(one))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -96,7 +127,10 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
         var y = ring.PowerMod(ring.X, e, f);
         var acc = ring.Zero;
         for (int k = conway.Degree; k >= 0; k--)
+        {
             acc = ring.DivideWithRemainder(ring.Add(ring.Multiply(acc, y), ring.Constant(conway[k])), f).Remainder;
+        }
+
         return acc.IsZero;
     }
 
@@ -109,11 +143,18 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
         PolynomialRing = new PolynomialRing<int>(primeField, "α");
         var m = PolynomialRing.Create(modulus.Coefficients);
         if (m.Degree < 1 || !PolynomialRing.IsIrreducible(m))
+        {
             throw new ArgumentException($"The modulus {modulus} is not irreducible over F_{Characteristic}.", nameof(modulus));
+        }
+
         Modulus = PolynomialRing.MakeMonic(m);
         Degree = Modulus.Degree;
         _size = BigInteger.Pow(Characteristic, Degree);
-        if (_size > (1 << 30)) throw new ArgumentException("GF(p^n) is limited to p^n <= 2^30 elements.", nameof(modulus));
+        if (_size > (1 << 30))
+        {
+            throw new ArgumentException("GF(p^n) is limited to p^n <= 2^30 elements.", nameof(modulus));
+        }
+
         Zero = PolynomialRing.Zero;
         One = PolynomialRing.One;
         Generator = Reduce(PolynomialRing.X);
@@ -148,7 +189,10 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
         for (int count = 0; count < (int)_size; count++)
         {
             yield return PolynomialRing.Create(digits);
-            for (int i = 0; i < Degree && ++digits[i] == Characteristic; i++) digits[i] = 0;
+            for (int i = 0; i < Degree && ++digits[i] == Characteristic; i++)
+            {
+                digits[i] = 0;
+            }
         }
     }
 
@@ -173,9 +217,17 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
     /// </summary>
     public override Polynomial<int>? MultiplicativeInverse(Polynomial<int> element)
     {
-        if (element.IsZero) return null;
+        if (element.IsZero)
+        {
+            return null;
+        }
+
         var (g, s, _) = PolynomialRing.ExtendedGcd(element, Modulus);
-        if (g.Degree != 0) return null;
+        if (g.Degree != 0)
+        {
+            return null;
+        }
+
         return Reduce(s);
     }
 
@@ -183,7 +235,10 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
     public Polynomial<int> Power(Polynomial<int> a, BigInteger k)
     {
         if (k.Sign < 0)
+        {
             return Power(MultiplicativeInverse(a) ?? throw new DivideByZeroException("0 has no inverse."), -k);
+        }
+
         return PolynomialRing.PowerMod(a, k, Modulus);
     }
 
@@ -193,10 +248,20 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
     /// </summary>
     public BigInteger ElementOrder(Polynomial<int> a)
     {
-        if (a.IsZero) throw new ArgumentException("0 has no multiplicative order.", nameof(a));
+        if (a.IsZero)
+        {
+            throw new ArgumentException("0 has no multiplicative order.", nameof(a));
+        }
+
         var order = _size - 1;
         foreach (var r in PrimeFactors(order))
-            while ((order % r).IsZero && Power(a, order / r).Equals(One)) order /= r;
+        {
+            while ((order % r).IsZero && Power(a, order / r).Equals(One))
+            {
+                order /= r;
+            }
+        }
+
         return order;
     }
 
@@ -208,9 +273,16 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
     {
         foreach (var a in Elements)
         {
-            if (a.IsZero || !IsPrimitive(a)) continue;
+            if (a.IsZero || !IsPrimitive(a))
+            {
+                continue;
+            }
+
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Primitive element: its order is q - 1", $@"\operatorname{{ord}}\left({FormatLatex(a)}\right) = {_size - 1}", "primitive element");
+            }
+
             return a;
         }
         throw new InvalidOperationException("Every finite field has a primitive element.");
@@ -269,19 +341,34 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
 
     private static Polynomial<int> FindModulus(FiniteField field, int n)
     {
-        if (n < 1) throw new ArgumentOutOfRangeException(nameof(n), "The degree must be at least 1.");
+        if (n < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "The degree must be at least 1.");
+        }
+
         int p = field.Order!.Value;
-        if (BigInteger.Pow(p, n) > (1 << 30)) throw new ArgumentException("GF(p^n) is limited to p^n <= 2^30 elements.");
+        if (BigInteger.Pow(p, n) > (1 << 30))
+        {
+            throw new ArgumentException("GF(p^n) is limited to p^n <= 2^30 elements.");
+        }
+
         var ring = new PolynomialRing<int>(field);
         var digits = new int[n + 1];
         digits[n] = 1;
         while (true)
         {
             var candidate = ring.Create(digits);
-            if ((n == 1 || digits[0] != 0) && ring.IsIrreducible(candidate)) return candidate;
+            if ((n == 1 || digits[0] != 0) && ring.IsIrreducible(candidate))
+            {
+                return candidate;
+            }
+
             int i = 0;
             while (i < n && ++digits[i] == p) { digits[i] = 0; i++; }
-            if (i == n) throw new InvalidOperationException($"No irreducible polynomial of degree {n} found (impossible).");
+            if (i == n)
+            {
+                throw new InvalidOperationException($"No irreducible polynomial of degree {n} found (impossible).");
+            }
         }
     }
 
@@ -289,10 +376,20 @@ public sealed class GaloisField : Field<Polynomial<int>>, ICoefficientFormatter<
     {
         for (BigInteger r = 2; r * r <= n; r++)
         {
-            if (!(n % r).IsZero) continue;
+            if (!(n % r).IsZero)
+            {
+                continue;
+            }
+
             yield return r;
-            while ((n % r).IsZero) n /= r;
+            while ((n % r).IsZero)
+            {
+                n /= r;
+            }
         }
-        if (n > 1) yield return n;
+        if (n > 1)
+        {
+            yield return n;
+        }
     }
 }

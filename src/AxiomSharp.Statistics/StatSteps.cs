@@ -14,7 +14,10 @@ internal static class StatSteps
     public static string Num(Rational value)
     {
         if (value.IsInteger || value.Denominator < 10_000 && System.Numerics.BigInteger.Abs(value.Numerator) < 10_000_000)
+        {
             return LatexFormatter.Format(value);
+        }
+
         return Decimal(value);
     }
 
@@ -25,7 +28,10 @@ internal static class StatSteps
         var scaled = value.Numerator * scale;
         var q = System.Numerics.BigInteger.DivRem(scaled, value.Denominator, out var r);
         if (System.Numerics.BigInteger.Abs(r) * 2 >= value.Denominator)
+        {
             q += scaled.Sign;
+        }
+
         var negative = q.Sign < 0;
         var text = System.Numerics.BigInteger.Abs(q).ToString(CultureInfo.InvariantCulture).PadLeft(decimals + 1, '0');
         var result = text[..^decimals] + "." + text[^decimals..];

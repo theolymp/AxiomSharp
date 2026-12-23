@@ -37,7 +37,11 @@ public class PrimalityCertificateTests
         // n = k (2^127 - 1) + 1 with the least even k making n a probable prime: the factor 2^127 - 1 of n - 1 is above
         // the Miller–Rabin range and gets its own Pocklington certificate.
         BigInteger k = 2;
-        while (!PrimeNumbers.BailliePSW(k * M127 + 1)) k += 2;
+        while (!PrimeNumbers.BailliePSW(k * M127 + 1))
+        {
+            k += 2;
+        }
+
         var n = k * M127 + 1;
         var cert = PrimeNumbers.ProvePrime(n);
         Assert.NotNull(cert);
@@ -53,7 +57,11 @@ public class PrimalityCertificateTests
         // (n is about 3e111) but below sqrt(n), so only the Brillhart–Lehmer–Selfridge criterion can finish the proof.
         var r = PrimeNumbers.NextPrime(BigInteger.Pow(10, 35) * 3) * PrimeNumbers.NextPrime(BigInteger.Pow(10, 35) * 7);
         BigInteger mult = 1;
-        while (!PrimeNumbers.BailliePSW((BigInteger.One << 130) * mult * r + 1)) mult += 2;
+        while (!PrimeNumbers.BailliePSW((BigInteger.One << 130) * mult * r + 1))
+        {
+            mult += 2;
+        }
+
         var n = (BigInteger.One << 130) * mult * r + 1;
         var cert = PrimeNumbers.ProvePrime(n);
         Assert.NotNull(cert);
@@ -95,8 +103,13 @@ public class PrimalityCertificateTests
         BigInteger f = BigInteger.One << 40;
         int a = 0, b = 0;
         for (int i = 1; i < 60 && b == 0; i++)
+        {
             for (int j = i + 1; j < 60 && b == 0; j += 2)
+            {
                 if ((i + j) % 2 == 1 && PrimeNumbers.IsPrime(i * f + 1) && PrimeNumbers.IsPrime(j * f + 1)) { a = i; b = j; }
+            }
+        }
+
         Assert.True(b > 0);
         BigInteger p1 = a * f + 1, p2 = b * f + 1, n = p1 * p2;
 
@@ -105,7 +118,10 @@ public class PrimalityCertificateTests
             for (BigInteger g = 2; ; g++)
             {
                 var x = BigInteger.ModPow(g, (p - 1) >> 40, p);
-                if (!BigInteger.ModPow(x, BigInteger.One << 39, p).IsOne) return x;
+                if (!BigInteger.ModPow(x, BigInteger.One << 39, p).IsOne)
+                {
+                    return x;
+                }
             }
         }
         var x1 = OrderTwoPow40(p1);
@@ -151,7 +167,11 @@ public class PrimalityCertificateTests
             if (IsPrimeSimple(n))
             {
                 var cert = PrimeNumbers.ProveByLucasFactoredPart(n);
-                if (cert is not null) Assert.True(cert.Verify());
+                if (cert is not null)
+                {
+                    Assert.True(cert.Verify());
+                }
+
                 continue;
             }
             Assert.Null(PrimeNumbers.ProveByLucasFactoredPart(n));
@@ -166,9 +186,17 @@ public class PrimalityCertificateTests
         int proven = 0;
         for (int n = 3; n <= 6000; n += 2)
         {
-            if (!IsPrimeSimple(n)) continue;
+            if (!IsPrimeSimple(n))
+            {
+                continue;
+            }
+
             var cert = PrimeNumbers.ProveByLucasFactoredPart(n);
-            if (cert is null) continue;
+            if (cert is null)
+            {
+                continue;
+            }
+
             proven++;
             Assert.Equal(PrimalityProofMethod.Morrison, cert.Method);
             Assert.True(cert.Verify());
@@ -196,9 +224,19 @@ public class PrimalityCertificateTests
 
     private static bool IsPrimeSimple(BigInteger n)
     {
-        if (n < 2) return false;
+        if (n < 2)
+        {
+            return false;
+        }
+
         for (BigInteger d = 2; d * d <= n; d++)
-            if ((n % d).IsZero) return false;
+        {
+            if ((n % d).IsZero)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

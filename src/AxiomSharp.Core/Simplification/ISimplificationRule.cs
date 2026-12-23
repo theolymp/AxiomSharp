@@ -124,7 +124,9 @@ public abstract class PatternRule : ISimplificationRule
     {
         var result = Pattern.Match(expression);
         if (!result.IsSuccess)
+        {
             return null;
+        }
 
         context.Trace($"Rule '{Name}' matched: {expression}");
 
@@ -221,7 +223,9 @@ public sealed class ConditionalRule : ISimplificationRule
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
         if (!_condition(expression, context))
+        {
             return null;
+        }
 
         return _innerRule.TryApply(expression, context);
     }

@@ -60,8 +60,16 @@ public readonly record struct MachineNumber
     public MachineNumber(FloatFormat format, bool isNegative, int biasedExponent, BigInteger fraction)
     {
         ArgumentNullException.ThrowIfNull(format);
-        if (biasedExponent < 0 || biasedExponent >= (1 << format.ExponentBits)) throw new ArgumentOutOfRangeException(nameof(biasedExponent));
-        if (fraction.Sign < 0 || fraction >= BigInteger.One << format.MantissaBits) throw new ArgumentOutOfRangeException(nameof(fraction));
+        if (biasedExponent < 0 || biasedExponent >= (1 << format.ExponentBits))
+        {
+            throw new ArgumentOutOfRangeException(nameof(biasedExponent));
+        }
+
+        if (fraction.Sign < 0 || fraction >= BigInteger.One << format.MantissaBits)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fraction));
+        }
+
         Format = format;
         IsNegative = isNegative;
         BiasedExponent = biasedExponent;
@@ -84,7 +92,11 @@ public readonly record struct MachineNumber
     /// <summary>The exact value; throws for infinity and NaN.</summary>
     public Rational ToRational()
     {
-        if (!IsFinite) throw new InvalidOperationException("Infinity and NaN have no rational value.");
+        if (!IsFinite)
+        {
+            throw new InvalidOperationException("Infinity and NaN have no rational value.");
+        }
+
         BigInteger significand;
         int exponent;
         if (BiasedExponent == 0) { significand = Fraction; exponent = Format.MinExponent; }
@@ -104,7 +116,11 @@ public readonly record struct MachineNumber
     {
         string e = Convert.ToString(BiasedExponent, 2).PadLeft(Format.ExponentBits, '0');
         var f = new System.Text.StringBuilder();
-        for (int i = Format.MantissaBits - 1; i >= 0; i--) f.Append(((Fraction >> i) & 1).IsZero ? '0' : '1');
+        for (int i = Format.MantissaBits - 1; i >= 0; i--)
+        {
+            f.Append(((Fraction >> i) & 1).IsZero ? '0' : '1');
+        }
+
         return $"{(IsNegative ? 1 : 0)} {e} {f}";
     }
 
@@ -141,14 +157,25 @@ public readonly record struct MachineNumber
     {
         ArgumentNullException.ThrowIfNull(format);
         int m = format.MantissaBits;
-        if (value.IsZero) return Zero(format);
+        if (value.IsZero)
+        {
+            return Zero(format);
+        }
+
         bool negative = value.IsNegative;
         var a = negative ? -value : value;
 
         // e = floor(log2 a)
         int e = (int)(a.Numerator.GetBitLength() - a.Denominator.GetBitLength());
-        if (a < Pow2(e)) e--;
-        if (e < format.MinExponent) e = format.MinExponent;      // subnormal range uses the smallest exponent
+        if (a < Pow2(e))
+        {
+            e--;
+        }
+
+        if (e < format.MinExponent)
+        {
+            e = format.MinExponent;      // subnormal range uses the smallest exponent
+        }
 
         // significand in units of 2^(e-m), rounded according to the mode
         var scaled = a / Pow2(e - m);
@@ -165,7 +192,10 @@ public readonly record struct MachineNumber
                 RoundingMode.TowardNegative => negative,
                 _ => throw new ArgumentOutOfRangeException(nameof(mode)),
             };
-            if (up) floor += 1;
+            if (up)
+            {
+                floor += 1;
+            }
         }
 
         if (floor >> (m + 1) != 0) { floor >>= 1; e++; }          // rounding carried into the next binade
@@ -179,7 +209,11 @@ public readonly record struct MachineNumber
             return toMax ? (negative ? -max : max) : Infinity(format, negative);
         }
 
-        if (floor >> m == 0) return new MachineNumber(format, negative, 0, floor);       // subnormal or zero
+        if (floor >> m == 0)
+        {
+            return new MachineNumber(format, negative, 0, floor);       // subnormal or zero
+        }
+
         return new MachineNumber(format, negative, e + format.Bias, floor - (BigInteger.One << m));
     }
 
@@ -192,8 +226,16 @@ public readonly record struct MachineNumber
     /// <summary>Rounds a <see cref="double"/> to the format (exact for <see cref="FloatFormat.Double"/>).</summary>
     public static MachineNumber FromDouble(double value, FloatFormat format)
     {
-        if (double.IsNaN(value)) return new MachineNumber(format, false, (1 << format.ExponentBits) - 1, BigInteger.One << (format.MantissaBits - 1));
-        if (double.IsInfinity(value)) return Infinity(format, value < 0);
+        if (double.IsNaN(value))
+        {
+            return new MachineNumber(format, false, (1 << format.ExponentBits) - 1, BigInteger.One << (format.MantissaBits - 1));
+        }
+
+        if (double.IsInfinity(value))
+        {
+            return Infinity(format, value < 0);
+        }
+
         var result = Round(ExactRational(value), format);
         return value == 0 && double.IsNegative(value) ? new MachineNumber(format, true, 0, BigInteger.Zero) : result;
     }
@@ -206,17 +248,37 @@ public readonly record struct MachineNumber
         bool negative = bits < 0;
         int exponent = (int)((bits >> 52) & 0x7FF);
         long mantissa = bits & 0xFFFFFFFFFFFFFL;
-        if (exponent == 0) exponent++; else mantissa |= 1L << 52;
+        if (exponent == 0)
+        {
+            exponent++;
+        }
+        else
+        {
+            mantissa |= 1L << 52;
+        }
+
         exponent -= 1075;
         BigInteger num = mantissa;
         BigInteger den = BigInteger.One;
-        if (exponent > 0) num <<= exponent; else den <<= -exponent;
+        if (exponent > 0)
+        {
+            num <<= exponent;
+        }
+        else
+        {
+            den <<= -exponent;
+        }
+
         return new Rational(negative ? -num : num, den);
     }
 
     private static FloatFormat SameFormat(MachineNumber a, MachineNumber b)
     {
-        if (!a.Format.Equals(b.Format)) throw new InvalidOperationException("Operands must have the same format.");
+        if (!a.Format.Equals(b.Format))
+        {
+            throw new InvalidOperationException("Operands must have the same format.");
+        }
+
         return a.Format;
     }
 
@@ -240,10 +302,18 @@ public readonly record struct MachineNumber
     public static MachineNumber Add(MachineNumber a, MachineNumber b, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = SameFormat(a, b);
-        if (a.IsNaN || b.IsNaN) return NaN(format);
+        if (a.IsNaN || b.IsNaN)
+        {
+            return NaN(format);
+        }
+
         if (a.IsInfinity || b.IsInfinity)
         {
-            if (a.IsInfinity && b.IsInfinity && a.IsNegative != b.IsNegative) return NaN(format);
+            if (a.IsInfinity && b.IsInfinity && a.IsNegative != b.IsNegative)
+            {
+                return NaN(format);
+            }
+
             return a.IsInfinity ? a : b;
         }
         var exact = a.ToRational() + b.ToRational();
@@ -261,9 +331,17 @@ public readonly record struct MachineNumber
     public static MachineNumber Multiply(MachineNumber a, MachineNumber b, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = SameFormat(a, b);
-        if (a.IsNaN || b.IsNaN) return NaN(format);
+        if (a.IsNaN || b.IsNaN)
+        {
+            return NaN(format);
+        }
+
         bool sign = a.IsNegative != b.IsNegative;
-        if (a.IsInfinity || b.IsInfinity) return a.IsZero || b.IsZero ? NaN(format) : Infinity(format, sign);
+        if (a.IsInfinity || b.IsInfinity)
+        {
+            return a.IsZero || b.IsZero ? NaN(format) : Infinity(format, sign);
+        }
+
         return RoundResult(a.ToRational() * b.ToRational(), format, mode, Zero(format, sign));
     }
 
@@ -274,11 +352,27 @@ public readonly record struct MachineNumber
     public static MachineNumber Divide(MachineNumber a, MachineNumber b, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = SameFormat(a, b);
-        if (a.IsNaN || b.IsNaN) return NaN(format);
+        if (a.IsNaN || b.IsNaN)
+        {
+            return NaN(format);
+        }
+
         bool sign = a.IsNegative != b.IsNegative;
-        if (a.IsInfinity) return b.IsInfinity ? NaN(format) : Infinity(format, sign);
-        if (b.IsInfinity) return Zero(format, sign);
-        if (b.IsZero) return a.IsZero ? NaN(format) : Infinity(format, sign);
+        if (a.IsInfinity)
+        {
+            return b.IsInfinity ? NaN(format) : Infinity(format, sign);
+        }
+
+        if (b.IsInfinity)
+        {
+            return Zero(format, sign);
+        }
+
+        if (b.IsZero)
+        {
+            return a.IsZero ? NaN(format) : Infinity(format, sign);
+        }
+
         return RoundResult(a.ToRational() / b.ToRational(), format, mode, Zero(format, sign));
     }
 
@@ -290,15 +384,31 @@ public readonly record struct MachineNumber
     {
         var format = SameFormat(a, b);
         SameFormat(a, c);
-        if (a.IsNaN || b.IsNaN || c.IsNaN) return NaN(format);
+        if (a.IsNaN || b.IsNaN || c.IsNaN)
+        {
+            return NaN(format);
+        }
+
         bool productSign = a.IsNegative != b.IsNegative;
         if (a.IsInfinity || b.IsInfinity)
         {
-            if (a.IsZero || b.IsZero) return NaN(format);
-            if (c.IsInfinity && c.IsNegative != productSign) return NaN(format);
+            if (a.IsZero || b.IsZero)
+            {
+                return NaN(format);
+            }
+
+            if (c.IsInfinity && c.IsNegative != productSign)
+            {
+                return NaN(format);
+            }
+
             return Infinity(format, productSign);
         }
-        if (c.IsInfinity) return c;
+        if (c.IsInfinity)
+        {
+            return c;
+        }
+
         var product = a.ToRational() * b.ToRational();
         var exact = product + c.ToRational();
         bool sameSignZeros = product.IsZero && c.IsZero && productSign == c.IsNegative;
@@ -317,10 +427,26 @@ public readonly record struct MachineNumber
     public static MachineNumber Sqrt(MachineNumber a, RoundingMode mode = RoundingMode.NearestEven)
     {
         var format = a.Format;
-        if (a.IsNaN) return NaN(format);
-        if (a.IsZero) return a;
-        if (a.IsNegative) return NaN(format);
-        if (a.IsInfinity) return a;
+        if (a.IsNaN)
+        {
+            return NaN(format);
+        }
+
+        if (a.IsZero)
+        {
+            return a;
+        }
+
+        if (a.IsNegative)
+        {
+            return NaN(format);
+        }
+
+        if (a.IsInfinity)
+        {
+            return a;
+        }
+
         var x = a.ToRational();
         // e: a lower bound of the exponent of the result; the boundaries lie on the grid 2^(max(e, MinExponent) - m - 1)
         int log2 = (int)(x.Numerator.GetBitLength() - x.Denominator.GetBitLength()) - 1;
@@ -348,8 +474,16 @@ public readonly record struct MachineNumber
     public static MachineNumber Remainder(MachineNumber a, MachineNumber b)
     {
         var format = SameFormat(a, b);
-        if (a.IsNaN || b.IsNaN || a.IsInfinity || b.IsZero) return NaN(format);
-        if (b.IsInfinity) return a;
+        if (a.IsNaN || b.IsNaN || a.IsInfinity || b.IsZero)
+        {
+            return NaN(format);
+        }
+
+        if (b.IsInfinity)
+        {
+            return a;
+        }
+
         var x = a.ToRational();
         var y = b.ToRational();
         var n = RoundToInteger(x / y, RoundingMode.NearestEven);
@@ -364,8 +498,16 @@ public readonly record struct MachineNumber
     /// </summary>
     public static MachineNumber RoundToIntegral(MachineNumber a, RoundingMode mode = RoundingMode.NearestEven)
     {
-        if (a.IsNaN) return NaN(a.Format);
-        if (a.IsInfinity || a.IsZero) return a;
+        if (a.IsNaN)
+        {
+            return NaN(a.Format);
+        }
+
+        if (a.IsInfinity || a.IsZero)
+        {
+            return a;
+        }
+
         var n = RoundToInteger(a.ToRational(), mode);
         // |n| <= |a| + 1 and an integer below 2^(m+1) or a multiple of the spacing is representable: the rounding is exact
         return n.IsZero ? Zero(a.Format, a.IsNegative) : Round(new Rational(n), a.Format);
@@ -384,7 +526,11 @@ public readonly record struct MachineNumber
     {
         var floor = Rational.Floor(x).Numerator;
         var frac = x - new Rational(floor);
-        if (frac.IsZero) return floor;
+        if (frac.IsZero)
+        {
+            return floor;
+        }
+
         var half = new Rational(1, 2);
         return mode switch
         {

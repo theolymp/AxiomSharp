@@ -58,7 +58,11 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
     /// <summary>Adds a vertex (no effect if it exists).</summary>
     public void AddVertex(TVertex vertex)
     {
-        if (_out.ContainsKey(vertex)) return;
+        if (_out.ContainsKey(vertex))
+        {
+            return;
+        }
+
         _out[vertex] = [];
         _in[vertex] = [];
     }
@@ -74,8 +78,15 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
         var id = _edges.Count;
         _edges.Add(new MultiEdge(id, source, target, weight ?? Rational.One));
         _out[source].Add(id);
-        if (IsDirected) _in[target].Add(id);
-        else if (!source.Equals(target)) _out[target].Add(id);
+        if (IsDirected)
+        {
+            _in[target].Add(id);
+        }
+        else if (!source.Equals(target))
+        {
+            _out[target].Add(id);
+        }
+
         _edgeCount++;
         return id;
     }
@@ -85,18 +96,33 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         var ids = new int[count];
-        for (int i = 0; i < count; i++) ids[i] = AddEdge(source, target, weight);
+        for (int i = 0; i < count; i++)
+        {
+            ids[i] = AddEdge(source, target, weight);
+        }
+
         return ids;
     }
 
     /// <summary>Removes the edge with the given id; <c>false</c> if there is none.</summary>
     public bool RemoveEdge(int id)
     {
-        if (id < 0 || id >= _edges.Count || _edges[id] is not { } e) return false;
+        if (id < 0 || id >= _edges.Count || _edges[id] is not { } e)
+        {
+            return false;
+        }
+
         _edges[id] = null;
         _out[e.Source].Remove(id);
-        if (IsDirected) _in[e.Target].Remove(id);
-        else if (!e.IsLoop) _out[e.Target].Remove(id);
+        if (IsDirected)
+        {
+            _in[e.Target].Remove(id);
+        }
+        else if (!e.IsLoop)
+        {
+            _out[e.Target].Remove(id);
+        }
+
         _edgeCount--;
         return true;
     }
@@ -148,9 +174,17 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
     /// </summary>
     public int GetDegree(TVertex vertex)
     {
-        if (IsDirected) return _out[vertex].Count + _in[vertex].Count;
+        if (IsDirected)
+        {
+            return _out[vertex].Count + _in[vertex].Count;
+        }
+
         int degree = 0;
-        foreach (var id in _out[vertex]) degree += _edges[id]!.IsLoop ? 2 : 1;
+        foreach (var id in _out[vertex])
+        {
+            degree += _edges[id]!.IsLoop ? 2 : 1;
+        }
+
         return degree;
     }
 
@@ -192,10 +226,21 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
         var n = index.Count;
         var a = new Rational[n, n];
         for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++) a[i, j] = Rational.Zero;
+        {
+            for (int j = 0; j < n; j++)
+            {
+                a[i, j] = Rational.Zero;
+            }
+        }
+
         foreach (var v in Vertices)
+        {
             foreach (var e in GetEdges(v))
+            {
                 a[index[v], index[e.Target]] += Rational.One;
+            }
+        }
+
         return a;
     }
 
@@ -217,8 +262,15 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
             foreach (var v in Vertices)
             {
                 var w = row[index[v]];
-                if (w.IsZero) continue;
-                foreach (var e in GetEdges(v)) next[index[e.Target]] += w;
+                if (w.IsZero)
+                {
+                    continue;
+                }
+
+                foreach (var e in GetEdges(v))
+                {
+                    next[index[e.Target]] += w;
+                }
             }
             row = next;
         }
@@ -247,13 +299,28 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
         foreach (var e in Edges)
         {
             var key = (e.Source, e.Target);
-            if (!IsDirected && !weights.ContainsKey(key) && weights.ContainsKey((e.Target, e.Source))) key = (e.Target, e.Source);
-            if (weights.TryGetValue(key, out var w)) weights[key] = combine(w, e.Weight);
+            if (!IsDirected && !weights.ContainsKey(key) && weights.ContainsKey((e.Target, e.Source)))
+            {
+                key = (e.Target, e.Source);
+            }
+
+            if (weights.TryGetValue(key, out var w))
+            {
+                weights[key] = combine(w, e.Weight);
+            }
             else { weights[key] = e.Weight; order.Add(key); }
         }
         var graph = new Graph<TVertex>(IsDirected);
-        foreach (var v in Vertices) graph.AddVertex(v);
-        foreach (var key in order) graph.AddEdge(key.Item1, key.Item2, weights[key]);
+        foreach (var v in Vertices)
+        {
+            graph.AddVertex(v);
+        }
+
+        foreach (var key in order)
+        {
+            graph.AddEdge(key.Item1, key.Item2, weights[key]);
+        }
+
         Steps.Add($"Collapse {EdgeCount} edges into {order.Count} edges of a simple graph", rule: "parallel edges combined");
         return graph;
     }
@@ -262,8 +329,16 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
     public static Multigraph<TVertex> FromGraph(Graph<TVertex> graph)
     {
         var m = new Multigraph<TVertex>(graph.IsDirected);
-        foreach (var v in graph.Vertices) m.AddVertex(v);
-        foreach (var e in graph.Edges) m.AddEdge(e.Source, e.Target, e.Weight);
+        foreach (var v in graph.Vertices)
+        {
+            m.AddVertex(v);
+        }
+
+        foreach (var e in graph.Edges)
+        {
+            m.AddEdge(e.Source, e.Target, e.Weight);
+        }
+
         return m;
     }
 
@@ -279,7 +354,11 @@ public class Multigraph<TVertex> where TVertex : IEquatable<TVertex>
     private Dictionary<TVertex, int> VertexIndex()
     {
         var index = new Dictionary<TVertex, int>();
-        foreach (var v in Vertices) index[v] = index.Count;
+        foreach (var v in Vertices)
+        {
+            index[v] = index.Count;
+        }
+
         return index;
     }
 }

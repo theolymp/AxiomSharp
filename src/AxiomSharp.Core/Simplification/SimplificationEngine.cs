@@ -117,7 +117,9 @@ public sealed class SimplificationEngine
             foreach (var rule in orderedRules)
             {
                 if (context.CurrentStep >= context.MaxSteps)
+                {
                     break;
+                }
 
                 var simplified = rule.TryApply(current, context);
                 if (simplified != null && !ReferenceEquals(simplified, current))
@@ -183,7 +185,9 @@ public sealed class SimplificationEngine
         var operandSimplified = SimplifyRecursive(operand, context);
 
         if (ReferenceEquals(operandSimplified, operand))
+        {
             return unaryExpr;
+        }
 
         return constructor(operandSimplified);
     }
@@ -193,7 +197,9 @@ public sealed class SimplificationEngine
         var argumentSimplified = SimplifyRecursive(funcExpr.Argument, context);
 
         if (ReferenceEquals(argumentSimplified, funcExpr.Argument))
+        {
             return funcExpr;
+        }
 
         return new FunctionExpression(funcExpr.FunctionName, argumentSimplified);
     }
@@ -242,7 +248,9 @@ public sealed record SimplificationResult(
     public string GetSummary()
     {
         if (!WasSimplified)
+        {
             return "No simplification applied";
+        }
 
         return $"Simplified in {StepsApplied} steps: {OriginalExpression} -> {SimplifiedExpression}";
     }

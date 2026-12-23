@@ -33,13 +33,24 @@ public static partial class BoundaryValueProblems
     {
         var xv = VariableNames.Of(x);
         if (!Polynomial.TryFrom(p.Tidy(), xv, out var pp) || !Polynomial.TryFrom(q.Tidy(), xv, out var qp))
+        {
             throw new NotSupportedException("p and q must be polynomials with rational coefficients.");
+        }
+
         var indicial = Polynomial.Of([qp[0], pp[0] - 1, Rational.One]);
         var (roots, rest) = indicial.RationalRootsWithMultiplicity();
-        if (rest.Degree > 0) throw new NotSupportedException("The roots of the indicial equation are not rational.");
+        if (rest.Degree > 0)
+        {
+            throw new NotSupportedException("The roots of the indicial equation are not rational.");
+        }
+
         var rs = roots.Select(r => r.Root).OrderByDescending(r => r).ToList();
         var (r1, r2) = (rs[0], rs.Count > 1 ? rs[^1] : rs[0]);
-        if (!(r1 - r2).IsInteger) throw new NotSupportedException("The indicial roots do not differ by an integer; use Frobenius.");
+        if (!(r1 - r2).IsInteger)
+        {
+            throw new NotSupportedException("The indicial roots do not differ by an integer; use Frobenius.");
+        }
+
         int n = (int)(r1 - r2).Numerator;
         int count = Math.Max(terms, n + 1);
         return SecondSolution(pp, qp, indicial, r1, r2, n, count, x);
@@ -56,17 +67,36 @@ public static partial class BoundaryValueProblems
         for (int k = 1; k < count; k++)
         {
             var sum = Rational.Zero;
-            for (int j = 1; j <= k; j++) sum += a[k - j] * ((r1 + k - j) * P(j) + Q(j));
+            for (int j = 1; j <= k; j++)
+            {
+                sum += a[k - j] * ((r1 + k - j) * P(j) + Q(j));
+            }
+
             a.Add(-sum / indicial.Evaluate(r1 + k));
         }
         Expression first = C(Rational.Zero);
-        for (int k = 0; k < a.Count; k++) if (!a[k].IsZero) first += C(a[k]) * Expression.Pow(x, C(r1 + k));
+        for (int k = 0; k < a.Count; k++)
+        {
+            if (!a[k].IsZero)
+            {
+                first += C(a[k]) * Expression.Pow(x, C(r1 + k));
+            }
+        }
+
         var y1 = new SeriesSolution(r1, a, first.Tidy());
         Rational D(int m)
         {
-            if (m < 0) return Rational.Zero;
+            if (m < 0)
+            {
+                return Rational.Zero;
+            }
+
             var d = a[m] * Fp(r1 + m);
-            for (int j = 1; j <= m; j++) d += P(j) * a[m - j];
+            for (int j = 1; j <= m; j++)
+            {
+                d += P(j) * a[m - j];
+            }
+
             return d;
         }
         var b = new List<Rational>();
@@ -86,7 +116,11 @@ public static partial class BoundaryValueProblems
         for (int k = 1; k < count; k++)
         {
             var sum = Rational.Zero;
-            for (int j = 1; j <= k; j++) sum += b[k - j] * ((r2 + k - j) * P(j) + Q(j));
+            for (int j = 1; j <= k; j++)
+            {
+                sum += b[k - j] * ((r2 + k - j) * P(j) + Q(j));
+            }
+
             if (k == n)
             {
                 c = -sum / n;   // d_0 = F'(r_1) = N
@@ -97,7 +131,14 @@ public static partial class BoundaryValueProblems
             b.Add(-(sum + c * D(k - n)) / indicial.Evaluate(r2 + k));
         }
         Expression series = C(Rational.Zero);
-        for (int k = 0; k < b.Count; k++) if (!b[k].IsZero) series += C(b[k]) * Expression.Pow(x, C(r2 + k));
+        for (int k = 0; k < b.Count; k++)
+        {
+            if (!b[k].IsZero)
+            {
+                series += C(b[k]) * Expression.Pow(x, C(r2 + k));
+            }
+        }
+
         Expression y2 = c.IsZero ? series : C(c) * y1.Partial * Expression.Ln(x) + series;
         y2 = y2.Tidy();
         Steps.AddFormula("Second solution", $"y_2 = {y2.ToLatex()} + \\dots", "Frobenius method");
@@ -139,13 +180,19 @@ public static partial class BoundaryValueProblems
     {
         var xv = VariableNames.Of(x);
         if (!Polynomial.TryFrom(p.Tidy(), xv, out var pp) || !Polynomial.TryFrom(q.Tidy(), xv, out var qp))
+        {
             throw new NotSupportedException("p and q must be polynomials with rational coefficients.");
+        }
+
         Rational P(int j) => j <= pp.Degree ? pp[j] : Rational.Zero;
         Rational Q(int j) => j <= qp.Degree ? qp[j] : Rational.Zero;
         var a = (1 - P(0)) / 2;
         var m = a * a - Q(0);
         if (m.IsZero || (m.IsPositive && PolynomialRoots.IsSquare(m, out _)))
+        {
             throw new NotSupportedException("The indicial roots are rational; use Frobenius.");
+        }
+
         Steps.AddFormula("Indicial roots in Q(ω)", $"r = {LatexFormatter.Format(a)} \\pm \\omega, \\quad \\omega^2 = {LatexFormatter.Format(m)}", "Frobenius method");
         var u = new List<Rational> { Rational.One };
         var v = new List<Rational> { Rational.Zero };
@@ -172,7 +219,11 @@ public static partial class BoundaryValueProblems
             var omega = Expression.Sqrt(C(m));
             for (int k = 0; k < terms; k++)
             {
-                if (u[k].IsZero && v[k].IsZero) continue;
+                if (u[k].IsZero && v[k].IsZero)
+                {
+                    continue;
+                }
+
                 first += (C(u[k]) + C(v[k]) * omega) * Expression.Pow(x, C(a + k) + omega);
                 second += (C(u[k]) - C(v[k]) * omega) * Expression.Pow(x, C(a + k) - omega);
             }
@@ -184,7 +235,11 @@ public static partial class BoundaryValueProblems
             var (cos, sin) = (Expression.Cos(angle), Expression.Sin(angle));
             for (int k = 0; k < terms; k++)
             {
-                if (u[k].IsZero && v[k].IsZero) continue;
+                if (u[k].IsZero && v[k].IsZero)
+                {
+                    continue;
+                }
+
                 var power = Expression.Pow(x, C(a + k));
                 first += power * (C(u[k]) * cos - (C(v[k]) * beta).Tidy() * sin);
                 second += power * ((C(v[k]) * beta).Tidy() * cos + C(u[k]) * sin);

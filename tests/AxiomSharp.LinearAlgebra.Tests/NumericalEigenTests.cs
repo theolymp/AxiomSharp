@@ -9,7 +9,10 @@ public class NumericalEigenTests
     private static void Same(Complex[] expected, IReadOnlyList<Complex> actual, double tolerance = 1e-12)
     {
         Assert.Equal(expected.Length, actual.Count);
-        for (int i = 0; i < expected.Length; i++) Assert.True(Complex.Abs(expected[i] - actual[i]) < tolerance, $"{expected[i]} and {actual[i]}");
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.True(Complex.Abs(expected[i] - actual[i]) < tolerance, $"{expected[i]} and {actual[i]}");
+        }
     }
 
     private static double Size(Matrix<Complex> m) => m.AsSpan().ToArray().Max(Complex.Abs);
@@ -46,7 +49,13 @@ public class NumericalEigenTests
             var entries = new double[n, n];
             var complex = new Complex[n, n];
             for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) (entries[i, j], complex[i, j]) = (random.NextDouble() - 0.5, new(random.NextDouble() - 0.5, random.NextDouble() - 0.5));
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    (entries[i, j], complex[i, j]) = (random.NextDouble() - 0.5, new(random.NextDouble() - 0.5, random.NextDouble() - 0.5));
+                }
+            }
+
             Matrix<double> real = new(entries);
             Check(real.Map(x => new Complex(x, 0)), real.Eigen(), real.Schur());
             Matrix<Complex> general = new(complex);
@@ -61,14 +70,26 @@ public class NumericalEigenTests
             Assert.True(Size(schur.Q * schur.T * adjoint - a) < 1e-13 * n);
             Assert.True(Size(schur.Q * adjoint - Matrix<Complex>.Identity(n)) < 1e-13 * n);
             for (int i = 0; i < n; i++)
-                for (int j = 0; j < i; j++) Assert.Equal(Complex.Zero, schur.T[i, j]);
+            {
+                for (int j = 0; j < i; j++)
+                {
+                    Assert.Equal(Complex.Zero, schur.T[i, j]);
+                }
+            }
+
             for (int k = 0; k < n; k++)
+            {
                 for (int i = 0; i < n; i++)
                 {
                     var s = -eigen.Values[k] * eigen.Vectors[i, k];
-                    for (int j = 0; j < n; j++) s += a[i, j] * eigen.Vectors[j, k];
+                    for (int j = 0; j < n; j++)
+                    {
+                        s += a[i, j] * eigen.Vectors[j, k];
+                    }
+
                     Assert.True(Complex.Abs(s) < 1e-12 * n);
                 }
+            }
         }
     }
 

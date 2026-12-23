@@ -81,7 +81,11 @@ public sealed class Symbol
         SymbolStyle style, string? latex, string? mathMl, SymbolKind kind, bool shared, Domain? domain = null)
     {
         Domain = domain ?? Domain.Dynamic;
-        if (!Domain.IsDynamic) Assumptions.Activate();
+        if (!Domain.IsDynamic)
+        {
+            Assumptions.Activate();
+        }
+
         Id = Interlocked.Increment(ref _nextId);
         Name = name;
         Base = baseName;
@@ -93,8 +97,15 @@ public sealed class Symbol
         MathMlOverride = mathMl;
         Kind = kind;
         IsShared = shared;
-        if (!shared) HasUnshared = true;
-        if (name is not null && NameCounts.AddOrUpdate(name, 1, (_, n) => n + 1) > 1) HasHomonyms = true;
+        if (!shared)
+        {
+            HasUnshared = true;
+        }
+
+        if (name is not null && NameCounts.AddOrUpdate(name, 1, (_, n) => n + 1) > 1)
+        {
+            HasHomonyms = true;
+        }
     }
 
     /// <summary>Process-unique number of this symbol (stable only within one run).</summary>
@@ -134,8 +145,16 @@ public sealed class Symbol
 
     internal void AddGuard(Guard guard)
     {
-        if (IsShared) throw new InvalidOperationException($"'{this}' is the shared by-name symbol and stays dynamic; create the variable with a SymbolScope to give it a domain or guards.");
-        lock (this) _guards = _guards.Add(guard);
+        if (IsShared)
+        {
+            throw new InvalidOperationException($"'{this}' is the shared by-name symbol and stays dynamic; create the variable with a SymbolScope to give it a domain or guards.");
+        }
+
+        lock (this)
+        {
+            _guards = _guards.Add(guard);
+        }
+
         Assumptions.Activate();
         Optimization.ExpressionCache.ClearCache();
     }
@@ -149,7 +168,11 @@ public sealed class Symbol
             removed = _guards.Length - kept.Length;
             _guards = kept;
         }
-        if (removed > 0) Optimization.ExpressionCache.ClearCache();
+        if (removed > 0)
+        {
+            Optimization.ExpressionCache.ClearCache();
+        }
+
         return removed;
     }
 
@@ -166,7 +189,11 @@ public sealed class Symbol
     public static Symbol Named(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        if (Shared.TryGetValue(name, out var s)) return s;
+        if (Shared.TryGetValue(name, out var s))
+        {
+            return s;
+        }
+
         return Shared.GetOrAdd(name, n => Parse(n, Accent.None, SymbolStyle.Italic, null, null, SymbolKind.Unknown, shared: true));
     }
 
@@ -208,7 +235,11 @@ public sealed class Symbol
     public Symbol WithKind(SymbolKind kind)
     {
         var s = new Symbol(Name, Base, Subscripts, Superscripts, Accent, Style, LatexOverride, MathMlOverride, kind, false, Domain);
-        foreach (var g in Guards) s.AddGuard(g);
+        foreach (var g in Guards)
+        {
+            s.AddGuard(g);
+        }
+
         return s;
     }
 
@@ -220,7 +251,11 @@ public sealed class Symbol
     private static Symbol Parse(string name, Accent accent, SymbolStyle style, string? latex, string? mathMl, SymbolKind kind, bool shared, Domain? domain = null)
     {
         int i = 0;
-        while (i < name.Length && name[i] is not ('_' or '^' or '\'')) i++;
+        while (i < name.Length && name[i] is not ('_' or '^' or '\''))
+        {
+            i++;
+        }
+
         string baseName = name[..i];
         var sub = ImmutableArray.CreateBuilder<string>();
         var sup = ImmutableArray.CreateBuilder<string>();
@@ -229,7 +264,11 @@ public sealed class Symbol
         {
             // legacy form: trailing digits are a subscript (x1, alpha12)
             int d = name.Length;
-            while (d > 0 && char.IsDigit(name[d - 1])) d--;
+            while (d > 0 && char.IsDigit(name[d - 1]))
+            {
+                d--;
+            }
+
             if (d > 0 && d < name.Length) { baseName = name[..d]; sub.Add(name[d..]); }
         }
         else if (baseName.Length == 0 || !ParseScripts(name, i, sub, sup))
@@ -245,19 +284,31 @@ public sealed class Symbol
         {
             char c = s[i++];
             if (c == '\'') { sup.Add("′"); continue; }
-            if (c is not ('_' or '^') || i >= s.Length) return false;
+            if (c is not ('_' or '^') || i >= s.Length)
+            {
+                return false;
+            }
+
             var target = c == '_' ? sub : sup;
             if (s[i] == '{')
             {
                 int close = s.IndexOf('}', i);
-                if (close < 0) return false;
-                foreach (var part in s[(i + 1)..close].Split(',', StringSplitOptions.TrimEntries)) { if (part.Length == 0) return false; target.Add(part); }
+                if (close < 0)
+                {
+                    return false;
+                }
+
+                foreach (var part in s[(i + 1)..close].Split(',', StringSplitOptions.TrimEntries)) { if (part.Length == 0) { return false; } target.Add(part); }
                 i = close + 1;
             }
             else if (s[i] == '(')
             {
                 int close = s.IndexOf(')', i);
-                if (close < 0) return false;
+                if (close < 0)
+                {
+                    return false;
+                }
+
                 target.Add(s[i..(close + 1)]);
                 i = close + 1;
             }
@@ -266,8 +317,16 @@ public sealed class Symbol
             {
                 int j = i;
                 bool digits = char.IsDigit(s[i]);
-                while (j < s.Length && (digits ? char.IsDigit(s[j]) : char.IsLetter(s[j]))) j++;
-                if (j == i) return false;
+                while (j < s.Length && (digits ? char.IsDigit(s[j]) : char.IsLetter(s[j])))
+                {
+                    j++;
+                }
+
+                if (j == i)
+                {
+                    return false;
+                }
+
                 target.Add(s[i..j]);
                 i = j;
             }
@@ -278,12 +337,30 @@ public sealed class Symbol
     private static string Compose(string b, ImmutableArray<string> sub, ImmutableArray<string> sup)
     {
         var sb = new StringBuilder(b);
-        if (sub.Length == 1 && sub[0].All(char.IsLetterOrDigit)) sb.Append('_').Append(sub[0]);
-        else if (sub.Length > 0) sb.Append("_{").Append(string.Join(',', sub)).Append('}');
-        foreach (var p in sup.Where(p => p == "′")) sb.Append('\'');
+        if (sub.Length == 1 && sub[0].All(char.IsLetterOrDigit))
+        {
+            sb.Append('_').Append(sub[0]);
+        }
+        else if (sub.Length > 0)
+        {
+            sb.Append("_{").Append(string.Join(',', sub)).Append('}');
+        }
+
+        foreach (var p in sup.Where(p => p == "′"))
+        {
+            sb.Append('\'');
+        }
+
         var rest = sup.Where(p => p != "′").ToArray();
-        if (rest.Length == 1 && (rest[0] == "*" || rest[0].All(char.IsLetterOrDigit))) sb.Append('^').Append(rest[0]);
-        else if (rest.Length > 0) sb.Append("^{").Append(string.Join(',', rest)).Append('}');
+        if (rest.Length == 1 && (rest[0] == "*" || rest[0].All(char.IsLetterOrDigit)))
+        {
+            sb.Append('^').Append(rest[0]);
+        }
+        else if (rest.Length > 0)
+        {
+            sb.Append("^{").Append(string.Join(',', rest)).Append('}');
+        }
+
         return sb.ToString();
     }
 
@@ -363,37 +440,86 @@ public sealed class Symbol
     /// <summary>LaTeX form where <paramref name="disambiguation"/> (a number) is added as a subscript <c>(n)</c>.</summary>
     internal string ToLatex(int? disambiguation)
     {
-        if (LatexOverride is { } o && disambiguation is null) return o;
+        if (LatexOverride is { } o && disambiguation is null)
+        {
+            return o;
+        }
+
         string head;
-        if (Name is null) head = "\\#";
-        else if (LatexOverride is { } o2) head = o2;
+        if (Name is null)
+        {
+            head = "\\#";
+        }
+        else if (LatexOverride is { } o2)
+        {
+            head = o2;
+        }
         else
         {
             head = LatexAtom(Base);
-            if (Style != SymbolStyle.Italic) head = Wrap(Style, head, Base);
+            if (Style != SymbolStyle.Italic)
+            {
+                head = Wrap(Style, head, Base);
+            }
+
             head = AccentLatex(Accent, head);
         }
         var sub = new List<string>();
-        if (Name is null) sub.Add(Id.ToString());
-        else if (LatexOverride is null) sub.AddRange(Subscripts.Select(LatexPart));
-        if (disambiguation is not null) sub.Add("(" + disambiguation + ")");
+        if (Name is null)
+        {
+            sub.Add(Id.ToString());
+        }
+        else if (LatexOverride is null)
+        {
+            sub.AddRange(Subscripts.Select(LatexPart));
+        }
+
+        if (disambiguation is not null)
+        {
+            sub.Add("(" + disambiguation + ")");
+        }
+
         var sb = new StringBuilder(head);
-        if (sub.Count > 0) sb.Append("_{").Append(string.Join(",", sub)).Append('}');
-        if (Superscripts.Length > 0 && LatexOverride is null) sb.Append("^{").Append(string.Join("", Superscripts.Select(LatexSup))).Append('}');
+        if (sub.Count > 0)
+        {
+            sb.Append("_{").Append(string.Join(",", sub)).Append('}');
+        }
+
+        if (Superscripts.Length > 0 && LatexOverride is null)
+        {
+            sb.Append("^{").Append(string.Join("", Superscripts.Select(LatexSup))).Append('}');
+        }
+
         return sb.ToString();
     }
 
     private static string LatexAtom(string b)
     {
-        if (Greek.TryGetValue(b, out var g)) return g.Latex;
-        if (b.Length == 1) return b;
+        if (Greek.TryGetValue(b, out var g))
+        {
+            return g.Latex;
+        }
+
+        if (b.Length == 1)
+        {
+            return b;
+        }
+
         return $"\\mathrm{{{Escape(b)}}}";
     }
 
     private static string LatexPart(string p)
     {
-        if (Greek.TryGetValue(p, out var g)) return g.Latex;
-        if (p.Length == 1 || p.All(char.IsDigit) || p.StartsWith('(')) return p;
+        if (Greek.TryGetValue(p, out var g))
+        {
+            return g.Latex;
+        }
+
+        if (p.Length == 1 || p.All(char.IsDigit) || p.StartsWith('('))
+        {
+            return p;
+        }
+
         return $"\\mathrm{{{Escape(p)}}}";
     }
 
@@ -437,8 +563,16 @@ public sealed class Symbol
     /// <summary>Presentation MathML of the symbol, e.g. <c>&lt;msub&gt;&lt;mi&gt;α&lt;/mi&gt;&lt;mn&gt;1&lt;/mn&gt;&lt;/msub&gt;</c>.</summary>
     public string ToMathMl()
     {
-        if (MathMlOverride is { } o) return o;
-        if (Name is null) return $"<msub><mi>#</mi><mn>{Id}</mn></msub>";
+        if (MathMlOverride is { } o)
+        {
+            return o;
+        }
+
+        if (Name is null)
+        {
+            return $"<msub><mi>#</mi><mn>{Id}</mn></msub>";
+        }
+
         string baseText = Greek.TryGetValue(Base, out var g) ? g.Char : Base;
         string attr = Style switch
         {
@@ -470,11 +604,31 @@ public sealed class Symbol
 
     private static string MlPart(string p)
     {
-        if (p == "′") return "<mo>′</mo>";
-        if (p == "*") return "<mo>*</mo>";
-        if (p.StartsWith('(')) return $"<mrow><mo>(</mo><mi>{Xml(p[1..^1])}</mi><mo>)</mo></mrow>";
-        if (Greek.TryGetValue(p, out var g)) return $"<mi>{g.Char}</mi>";
-        if (p.All(char.IsDigit)) return $"<mn>{p}</mn>";
+        if (p == "′")
+        {
+            return "<mo>′</mo>";
+        }
+
+        if (p == "*")
+        {
+            return "<mo>*</mo>";
+        }
+
+        if (p.StartsWith('('))
+        {
+            return $"<mrow><mo>(</mo><mi>{Xml(p[1..^1])}</mi><mo>)</mo></mrow>";
+        }
+
+        if (Greek.TryGetValue(p, out var g))
+        {
+            return $"<mi>{g.Char}</mi>";
+        }
+
+        if (p.All(char.IsDigit))
+        {
+            return $"<mn>{p}</mn>";
+        }
+
         return p.Length == 1 ? $"<mi>{Xml(p)}</mi>" : $"<mi mathvariant=\"normal\">{Xml(p)}</mi>";
     }
 
@@ -496,7 +650,11 @@ internal sealed class SymbolNaming
     /// <summary>Runs <paramref name="render"/> with a fresh naming scope unless one is already active.</summary>
     public static T Run<T>(Func<T> render)
     {
-        if (!Symbol.HasHomonyms || _current is not null) return render();
+        if (!Symbol.HasHomonyms || _current is not null)
+        {
+            return render();
+        }
+
         _current = new SymbolNaming();
         try { return render(); }
         finally { _current = null; }
@@ -505,8 +663,16 @@ internal sealed class SymbolNaming
     /// <summary>The disambiguation number (2, 3, …) of the symbol in the active scope, or null if it keeps its plain name.</summary>
     public static int? IndexOf(Symbol s)
     {
-        if (_current is null || s.Name is null) return null;
-        if (!_current._byName.TryGetValue(s.Name, out var list)) _current._byName[s.Name] = list = [];
+        if (_current is null || s.Name is null)
+        {
+            return null;
+        }
+
+        if (!_current._byName.TryGetValue(s.Name, out var list))
+        {
+            _current._byName[s.Name] = list = [];
+        }
+
         int i = list.IndexOf(s);
         if (i < 0) { list.Add(s); i = list.Count - 1; }
         return i == 0 ? null : i + 1;

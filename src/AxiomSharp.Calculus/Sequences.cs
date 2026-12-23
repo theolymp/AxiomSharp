@@ -37,7 +37,11 @@ public static class Sequences
         /// </summary>
         public Rational GetTerm(int n)
         {
-            if (n <= 0) throw new ArgumentException("Index must be positive");
+            if (n <= 0)
+            {
+                throw new ArgumentException("Index must be positive");
+            }
+
             return _termFunction(n);
         }
 
@@ -46,7 +50,10 @@ public static class Sequences
         /// </summary>
         public Rational[] GetTerms(int count)
         {
-            if (count <= 0) throw new ArgumentException("Count must be positive");
+            if (count <= 0)
+            {
+                throw new ArgumentException("Count must be positive");
+            }
 
             var terms = new Rational[count];
             for (int i = 0; i < count; i++)
@@ -64,7 +71,9 @@ public static class Sequences
             for (int n = 1; n <= checkTerms; n++)
             {
                 if (GetTerm(n) > M)
+                {
                     return false;
+                }
             }
             return true;
         }
@@ -77,7 +86,9 @@ public static class Sequences
             for (int n = 1; n <= checkTerms; n++)
             {
                 if (GetTerm(n) < m)
+                {
                     return false;
+                }
             }
             return true;
         }
@@ -90,7 +101,9 @@ public static class Sequences
             for (int n = 1; n < checkTerms; n++)
             {
                 if (GetTerm(n + 1) <= GetTerm(n))
+                {
                     return false;
+                }
             }
             return true;
         }
@@ -103,7 +116,9 @@ public static class Sequences
             for (int n = 1; n < checkTerms; n++)
             {
                 if (GetTerm(n + 1) >= GetTerm(n))
+                {
                     return false;
+                }
             }
             return true;
         }
@@ -129,9 +144,13 @@ public static class Sequences
         public override string ToString()
         {
             if (Converges && Limit.HasValue)
+            {
                 return $"Converges to {Limit} (method: {Method}, terms: {ComputedTerms})";
+            }
             else
+            {
                 return $"Diverges or limit not found (method: {Method}, terms: {ComputedTerms})";
+            }
         }
     }
 
@@ -213,7 +232,9 @@ public static class Sequences
                 n =>
                 {
                     if (fibCache.ContainsKey(n))
+                    {
                         return fibCache[n];
+                    }
 
                     for (int i = fibCache.Keys.Max() + 1; i <= n; i++)
                     {
@@ -253,8 +274,15 @@ public static class Sequences
 
         private static Rational ComputeFactorial(int n)
         {
-            if (n < 0) throw new ArgumentException("Factorial undefined for negative numbers");
-            if (n == 0 || n == 1) return Rational.One;
+            if (n < 0)
+            {
+                throw new ArgumentException("Factorial undefined for negative numbers");
+            }
+
+            if (n == 0 || n == 1)
+            {
+                return Rational.One;
+            }
 
             var result = Rational.One;
             for (int i = 2; i <= n; i++)
@@ -280,13 +308,17 @@ public static class Sequences
         /// computed term). The numerical result is an estimate, not a proof.</remarks>
         public static LimitResult ComputeLimit(NumericSequence sequence, Rational tolerance = default, int maxTerms = 10000)
         {
-            if (tolerance == default) tolerance = new Rational(1, 1000000);
+            if (tolerance == default)
+            {
+                tolerance = new Rational(1, 1000000);
+            }
 
             if (sequence.Formula is { } formula && formula.GetVariables().Count <= 1)
             {
                 var name = formula.GetVariables().FirstOrDefault() ?? "n";
                 var symbolic = Limits.LimitAtInfinity(formula, name);
                 if (symbolic.Exists && symbolic.IsExact)
+                {
                     return new LimitResult
                     {
                         Converges = symbolic.IsFinite,
@@ -295,6 +327,7 @@ public static class Sequences
                         ComputedTerms = 0,
                         ErrorEstimate = Rational.Zero
                     };
+                }
             }
 
             var table = new List<Rational[]>();
@@ -312,7 +345,10 @@ public static class Sequences
                 table.Add(row);
                 var estimate = row[k];
                 using (Steps.Section($"Richardson extrapolation with a({n})"))
+                {
                     Steps.AddValue("Estimate", "L", estimate, approximate: true);
+                }
+
                 if (previous is { } p && k >= 2 && Rational.Abs(estimate - p) < tolerance)
                 {
                     return new LimitResult
@@ -340,7 +376,10 @@ public static class Sequences
         /// </summary>
         public static LimitResult ComputeLimitAitken(NumericSequence sequence, Rational tolerance = default, int maxTerms = 1000)
         {
-            if (tolerance == default) tolerance = new Rational(1, 1000000);
+            if (tolerance == default)
+            {
+                tolerance = new Rational(1, 1000000);
+            }
 
             var s = new List<Rational>();
             var accelerated = new List<Rational>();
@@ -532,7 +571,9 @@ public static class Sequences
                 {
                     var result = method();
                     if (result.Converges && result.Limit.HasValue)
+                    {
                         return result;
+                    }
                 }
                 catch
                 {
@@ -601,7 +642,9 @@ public static class Sequences
                 n =>
                 {
                     if (sums.ContainsKey(n))
+                    {
                         return sums[n];
+                    }
 
                     if (n == 1)
                     {
@@ -655,7 +698,9 @@ public static class RationalAverageExtensions
     {
         var items = source.ToArray();
         if (items.Length == 0)
+        {
             throw new InvalidOperationException("Cannot compute average of empty sequence");
+        }
 
         var sum = items.Aggregate(Rational.Zero, (acc, val) => acc + val);
         return sum / new Rational(items.Length);

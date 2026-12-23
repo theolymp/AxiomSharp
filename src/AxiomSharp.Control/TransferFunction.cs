@@ -28,10 +28,18 @@ public sealed partial class TransferFunction : IEquatable<TransferFunction>, IMa
     {
         ArgumentNullException.ThrowIfNull(numerator);
         ArgumentNullException.ThrowIfNull(denominator);
-        if (denominator.IsZero) throw new DivideByZeroException("The denominator of a transfer function must not be zero.");
+        if (denominator.IsZero)
+        {
+            throw new DivideByZeroException("The denominator of a transfer function must not be zero.");
+        }
+
         if (numerator.IsZero) { Numerator = numerator; Denominator = Polynomial.Of(1); return; }
         Polynomial<Rational> g;
-        using (Steps.Suppress()) g = PolyMath.Gcd(numerator, denominator);
+        using (Steps.Suppress())
+        {
+            g = PolyMath.Gcd(numerator, denominator);
+        }
+
         if (!g.IsConstant)
         {
             Steps.AddFormula("Cancel the common factor", g.ToLatex("s"));
@@ -53,7 +61,11 @@ public sealed partial class TransferFunction : IEquatable<TransferFunction>, IMa
     private static Polynomial<Rational> Descending(ReadOnlySpan<Rational> c)
     {
         var asc = new Rational[c.Length];
-        for (int i = 0; i < c.Length; i++) asc[c.Length - 1 - i] = c[i];
+        for (int i = 0; i < c.Length; i++)
+        {
+            asc[c.Length - 1 - i] = c[i];
+        }
+
         return Polynomial.Of(asc);
     }
 
@@ -66,7 +78,10 @@ public sealed partial class TransferFunction : IEquatable<TransferFunction>, IMa
     {
         ArgumentNullException.ThrowIfNull(expression);
         if (!RationalFunctions.TryParse(expression, s, out var n, out var d))
+        {
             throw new ArgumentException($"{expression} is not a rational function of {s.Name} with rational coefficients.", nameof(expression));
+        }
+
         Steps.AddFormula("Transfer function", $"G({s.Name}) = {expression.ToLatex()}");
         return new TransferFunction(n, d);
     }

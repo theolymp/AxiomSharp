@@ -52,9 +52,21 @@ public sealed class CoordinateSystem
     {
         ArgumentNullException.ThrowIfNull(coordinates);
         ArgumentNullException.ThrowIfNull(toCartesian);
-        if (coordinates.Count is < 2 or > 3) throw new ArgumentException("Two or three coordinates are required.", nameof(coordinates));
-        if (toCartesian.Count != coordinates.Count) throw new ArgumentException("The map needs one Cartesian component per coordinate.", nameof(toCartesian));
-        if (scaleFactors is not null && scaleFactors.Count != coordinates.Count) throw new ArgumentException("One scale factor per coordinate is required.", nameof(scaleFactors));
+        if (coordinates.Count is < 2 or > 3)
+        {
+            throw new ArgumentException("Two or three coordinates are required.", nameof(coordinates));
+        }
+
+        if (toCartesian.Count != coordinates.Count)
+        {
+            throw new ArgumentException("The map needs one Cartesian component per coordinate.", nameof(toCartesian));
+        }
+
+        if (scaleFactors is not null && scaleFactors.Count != coordinates.Count)
+        {
+            throw new ArgumentException("One scale factor per coordinate is required.", nameof(scaleFactors));
+        }
+
         Name = name;
         Coordinates = [.. coordinates];
         ToCartesianMap = [.. toCartesian];
@@ -67,8 +79,13 @@ public sealed class CoordinateSystem
         {
             var j = new Expression[n, n];
             for (int i = 0; i < n; i++)
+            {
                 for (int k = 0; k < n; k++)
+                {
                     j[i, k] = Simplify(D(ToCartesianMap[i], Coordinates[k]));
+                }
+            }
+
             return j;
         });
         _metric = new(() =>
@@ -76,12 +93,19 @@ public sealed class CoordinateSystem
             var j = _jacobian.Value;
             var g = new Expression[n, n];
             for (int a = 0; a < n; a++)
+            {
                 for (int b = 0; b < n; b++)
                 {
                     Expression s = Expression.Constant(Rational.Zero);
-                    for (int i = 0; i < n; i++) s += j[i, a] * j[i, b];
+                    for (int i = 0; i < n; i++)
+                    {
+                        s += j[i, a] * j[i, b];
+                    }
+
                     g[a, b] = Simplify(s);
                 }
+            }
+
             return g;
         });
         _scale = new(() => scaleFactors is not null
@@ -105,17 +129,34 @@ public sealed class CoordinateSystem
             var gi = _inverseMetric.Value;
             var dg = new Expression[n, n, n];   // dg[l, i, j] = ∂_l g_ij
             for (int l = 0; l < n; l++)
+            {
                 for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++) dg[l, i, j] = D(g[i, j], Coordinates[l]);
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        dg[l, i, j] = D(g[i, j], Coordinates[l]);
+                    }
+                }
+            }
+
             var gamma = new Expression[n, n, n];
             for (int k = 0; k < n; k++)
+            {
                 for (int i = 0; i < n; i++)
+                {
                     for (int j = i; j < n; j++)
                     {
                         Expression s = Expression.Constant(Rational.Zero);
-                        for (int l = 0; l < n; l++) s += gi[k, l] * (dg[i, j, l] + dg[j, i, l] - dg[l, i, j]);
+                        for (int l = 0; l < n; l++)
+                        {
+                            s += gi[k, l] * (dg[i, j, l] + dg[j, i, l] - dg[l, i, j]);
+                        }
+
                         gamma[k, i, j] = gamma[k, j, i] = Simplify(s / 2);
                     }
+                }
+            }
+
             return gamma;
         });
         _unit = new(() =>
@@ -158,8 +199,16 @@ public sealed class CoordinateSystem
         {
             var g = _metric.Value;
             for (int i = 0; i < Dimension; i++)
+            {
                 for (int k = i + 1; k < Dimension; k++)
-                    if (!TrigRationalNormalizer.IsZero(g[i, k])) return false;
+                {
+                    if (!TrigRationalNormalizer.IsZero(g[i, k]))
+                    {
+                        return false;
+                    }
+                }
+            }
+
             return true;
         }
     }
@@ -168,9 +217,21 @@ public sealed class CoordinateSystem
     // declared domain are taken from the standard one (r > 0, 0 < θ < π).
     private static Expression ScaleFactor(Expression g)
     {
-        if (TrigRationalNormalizer.MonomialSquareRoot(g) is not { } root) return Simplify(Assumptions.Refine(Expression.Sqrt(g)));
-        if (root.GetSymbols().All(s => Assumptions.DomainOf(s).IsDynamic) || Assumptions.IsNonNegative(root)) return root;
-        if (Assumptions.IsNonPositive(root)) return Simplify(-root);
+        if (TrigRationalNormalizer.MonomialSquareRoot(g) is not { } root)
+        {
+            return Simplify(Assumptions.Refine(Expression.Sqrt(g)));
+        }
+
+        if (root.GetSymbols().All(s => Assumptions.DomainOf(s).IsDynamic) || Assumptions.IsNonNegative(root))
+        {
+            return root;
+        }
+
+        if (Assumptions.IsNonPositive(root))
+        {
+            return Simplify(-root);
+        }
+
         return Assumptions.IsReal(root) ? Assumptions.Refine(Expression.Abs(root)) : root;
     }
 
@@ -186,7 +247,11 @@ public sealed class CoordinateSystem
     {
         get
         {
-            if (!IsOrthogonal) return _determinant.Value;
+            if (!IsOrthogonal)
+            {
+                return _determinant.Value;
+            }
+
             return Simplify(_scale.Value.Aggregate((Expression)Expression.Constant(Rational.One), (a, h) => a * h));
         }
     }
@@ -197,7 +262,11 @@ public sealed class CoordinateSystem
     /// </summary>
     public Expression SurfaceElement(int i)
     {
-        if (Dimension != 3) throw new InvalidOperationException("Surface elements exist in three dimensions only.");
+        if (Dimension != 3)
+        {
+            throw new InvalidOperationException("Surface elements exist in three dimensions only.");
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(i);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(i, 2);
         if (!IsOrthogonal)
@@ -222,8 +291,13 @@ public sealed class CoordinateSystem
             var g = _metric.Value;
             Expression s = Expression.Constant(Rational.Zero);
             for (int i = 0; i < Dimension; i++)
+            {
                 for (int k = 0; k < Dimension; k++)
+                {
                     s += g[i, k] * Expression.Variable("d" + Coordinates[i].Name) * Expression.Variable("d" + Coordinates[k].Name);
+                }
+            }
+
             return Simplify(s);
         }
     }
@@ -251,7 +325,10 @@ public sealed class CoordinateSystem
         var H = Product(h);
         Expression sum = Expression.Constant(Rational.Zero);
         for (int i = 0; i < Dimension; i++)
+        {
             sum += D(Simplify(H / h[i] * field[i]), Coordinates[i]);
+        }
+
         var result = Simplify(sum / H);
         Report("Divergence", @"\nabla\cdot\mathbf a = \frac{1}{H}\sum_i \frac{\partial}{\partial u_i}\Bigl(\frac{H}{h_i}\,a_i\Bigr),\quad H = \prod_i h_i",
             @"\nabla\cdot\mathbf a", result);
@@ -263,7 +340,11 @@ public sealed class CoordinateSystem
     {
         ArgumentNullException.ThrowIfNull(field);
         RequireOrthogonal();
-        if (Dimension != 3) throw new InvalidOperationException("The curl is defined in three dimensions only.");
+        if (Dimension != 3)
+        {
+            throw new InvalidOperationException("The curl is defined in three dimensions only.");
+        }
+
         RequireDimension(field);
         var h = _scale.Value;
         var c = new Expression[3];
@@ -294,7 +375,11 @@ public sealed class CoordinateSystem
             for (int i = 0; i < Dimension; i++)
             {
                 Expression flux = Expression.Constant(Rational.Zero);
-                for (int j = 0; j < Dimension; j++) flux += gi[i, j] * grad[j];
+                for (int j = 0; j < Dimension; j++)
+                {
+                    flux += gi[i, j] * grad[j];
+                }
+
                 total += D(Simplify(jd * flux), Coordinates[i]);
             }
             var general = Simplify(total / jd);
@@ -306,7 +391,10 @@ public sealed class CoordinateSystem
         var H = Product(h);
         Expression sum = Expression.Constant(Rational.Zero);
         for (int i = 0; i < Dimension; i++)
+        {
             sum += D(Simplify(H / (h[i] * h[i]) * D(f, Coordinates[i])), Coordinates[i]);
+        }
+
         var result = Simplify(sum / H);
         Report("Laplacian", @"\Delta f = \frac{1}{H}\sum_i \frac{\partial}{\partial u_i}\Bigl(\frac{H}{h_i^{2}}\frac{\partial f}{\partial u_i}\Bigr)",
             $"\\Delta\\left({f.ToLatex()}\\right)", result);
@@ -353,9 +441,7 @@ public sealed class CoordinateSystem
         return new Vector([.. Enumerable.Range(0, Dimension).Select(i =>
         {
             Expression s = Expression.Constant(Rational.Zero);
-            for (int l = 0; l < Dimension; l++)
-                for (int m = 0; m < Dimension; m++) s += gi[i, l] * j[m, l] * A[m];
-            return Simplify(s);
+            for (int l = 0; l < Dimension; l++) { for (int m = 0; m < Dimension; m++) { s += gi[i, l] * j[m, l] * A[m]; } } return Simplify(s);
         })]);
     }
 
@@ -368,8 +454,7 @@ public sealed class CoordinateSystem
         return new Vector([.. Enumerable.Range(0, Dimension).Select(m =>
         {
             Expression s = Expression.Constant(Rational.Zero);
-            for (int i = 0; i < Dimension; i++) s += j[m, i] * contravariant[i];
-            return Simplify(s);
+            for (int i = 0; i < Dimension; i++) { s += j[m, i] * contravariant[i]; } return Simplify(s);
         })]);
     }
 
@@ -412,7 +497,11 @@ public sealed class CoordinateSystem
         RequireDimension(contravariant);
         var jd = _determinant.Value;
         Expression sum = Expression.Constant(Rational.Zero);
-        for (int i = 0; i < Dimension; i++) sum += D(Simplify(jd * contravariant[i]), Coordinates[i]);
+        for (int i = 0; i < Dimension; i++)
+        {
+            sum += D(Simplify(jd * contravariant[i]), Coordinates[i]);
+        }
+
         var result = Simplify(sum / jd);
         ReportGeneral("Divergence", @"\nabla\cdot\mathbf a = \frac{1}{\sqrt g}\frac{\partial}{\partial u_i}\bigl(\sqrt g\,a^i\bigr)", @"\nabla\cdot\mathbf a", result);
         return result;
@@ -426,7 +515,11 @@ public sealed class CoordinateSystem
     public Vector ContravariantCurl(Vector contravariant)
     {
         ArgumentNullException.ThrowIfNull(contravariant);
-        if (Dimension != 3) throw new InvalidOperationException("The curl is defined in three dimensions only.");
+        if (Dimension != 3)
+        {
+            throw new InvalidOperationException("The curl is defined in three dimensions only.");
+        }
+
         RequireDimension(contravariant);
         var low = LowerIndex(contravariant);
         var jd = _determinant.Value;
@@ -445,8 +538,7 @@ public sealed class CoordinateSystem
     private Vector Contract(Expression[,] m, Vector v) => new([.. Enumerable.Range(0, Dimension).Select(i =>
     {
         Expression s = Expression.Constant(Rational.Zero);
-        for (int k = 0; k < Dimension; k++) s += m[i, k] * v[k];
-        return Simplify(s);
+        for (int k = 0; k < Dimension; k++) { s += m[i, k] * v[k]; } return Simplify(s);
     })]);
 
     private static Expression[,] Inverse(Expression[,] m, Expression det)
@@ -462,18 +554,25 @@ public sealed class CoordinateSystem
             return inv;
         }
         for (int i = 0; i < 3; i++)
+        {
             for (int j = 0; j < 3; j++)
             {
                 // adj(m)_{ij} = cofactor C_{ji}
                 int r0 = (j + 1) % 3, r1 = (j + 2) % 3, c0 = (i + 1) % 3, c1 = (i + 2) % 3;
                 inv[i, j] = Simplify((m[r0, c0] * m[r1, c1] - m[r0, c1] * m[r1, c0]) / det);
             }
+        }
+
         return inv;
     }
 
     private void ReportGeneral(string what, string generalFormula, string lhs, object result)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         Steps.AddFormula($"{what} in {Name} coordinates (general metric)", generalFormula, what.ToLowerInvariant() + " with the metric tensor");
         var r = result is Vector v ? $"\\left({string.Join(",\\; ", v.Elements.Select(x => x.ToLatex()))}\\right)" : ((Expression)result).ToLatex();
         Steps.AddFormula("Result", $"{lhs} = {r}");
@@ -502,8 +601,7 @@ public sealed class CoordinateSystem
         return new Vector([.. Enumerable.Range(0, Dimension).Select(i =>
         {
             Expression s = Expression.Constant(Rational.Zero);
-            for (int k = 0; k < Dimension; k++) s += e[i][k] * A[k];
-            return Simplify(s);
+            for (int k = 0; k < Dimension; k++) { s += e[i][k] * A[k]; } return Simplify(s);
         })]);
     }
 
@@ -517,8 +615,7 @@ public sealed class CoordinateSystem
         return new Vector([.. Enumerable.Range(0, Dimension).Select(k =>
         {
             Expression s = Expression.Constant(Rational.Zero);
-            for (int i = 0; i < Dimension; i++) s += local[i] * e[i][k];
-            return Simplify(s);
+            for (int i = 0; i < Dimension; i++) { s += local[i] * e[i][k]; } return Simplify(s);
         })]);
     }
 
@@ -526,9 +623,17 @@ public sealed class CoordinateSystem
     /// otherwise to <see cref="EvaluationContext.Digits"/> digits).</summary>
     public Rational[] ToCartesianPoint(EvaluationContext? context, params ReadOnlySpan<Rational> point)
     {
-        if (point.Length != Dimension) throw new ArgumentException($"{Dimension} coordinates are required.", nameof(point));
+        if (point.Length != Dimension)
+        {
+            throw new ArgumentException($"{Dimension} coordinates are required.", nameof(point));
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
-        for (int i = 0; i < Dimension; i++) ctx = ctx.With(Coordinates[i].Name, point[i]);
+        for (int i = 0; i < Dimension; i++)
+        {
+            ctx = ctx.With(Coordinates[i].Name, point[i]);
+        }
+
         return [.. ToCartesianMap.Select(m => TrigRationalNormalizer.Normalize(m).Evaluate(ctx))];
     }
 
@@ -539,8 +644,16 @@ public sealed class CoordinateSystem
     /// (available for the predefined systems).</summary>
     public Rational[] FromCartesianPoint(EvaluationContext? context, params ReadOnlySpan<Rational> point)
     {
-        if (_fromCartesian is null) throw new NotSupportedException($"The system '{Name}' has no inverse map.");
-        if (point.Length != Dimension) throw new ArgumentException($"{Dimension} coordinates are required.", nameof(point));
+        if (_fromCartesian is null)
+        {
+            throw new NotSupportedException($"The system '{Name}' has no inverse map.");
+        }
+
+        if (point.Length != Dimension)
+        {
+            throw new ArgumentException($"{Dimension} coordinates are required.", nameof(point));
+        }
+
         return _fromCartesian(point.ToArray(), context ?? EvaluationContext.Empty);
     }
 
@@ -558,7 +671,11 @@ public sealed class CoordinateSystem
     /// the bounds of $u_2$ may depend on $u_1$, those of $u_3$ on $u_1, u_2$.</summary>
     public ParametricSolid Solid((Expression Lower, Expression Upper) u1, (Expression Lower, Expression Upper) u2, (Expression Lower, Expression Upper) u3)
     {
-        if (Dimension != 3) throw new InvalidOperationException("Solids need a three-dimensional system.");
+        if (Dimension != 3)
+        {
+            throw new InvalidOperationException("Solids need a three-dimensional system.");
+        }
+
         return new ParametricSolid([.. ToCartesianMap], Coordinates[0], u1.Lower, u1.Upper, Coordinates[1], u2.Lower, u2.Upper, Coordinates[2], u3.Lower, u3.Upper);
     }
 
@@ -566,7 +683,11 @@ public sealed class CoordinateSystem
     /// with two components; the bounds of $u_2$ may depend on $u_1$.</summary>
     public ParametricSurface Region((Expression Lower, Expression Upper) u1, (Expression Lower, Expression Upper) u2)
     {
-        if (Dimension != 2) throw new InvalidOperationException("Plane regions need a two-dimensional system.");
+        if (Dimension != 2)
+        {
+            throw new InvalidOperationException("Plane regions need a two-dimensional system.");
+        }
+
         return new ParametricSurface([.. ToCartesianMap], Coordinates[0], u1.Lower, u1.Upper, Coordinates[1], u2.Lower, u2.Upper);
     }
 
@@ -611,17 +732,37 @@ public sealed class CoordinateSystem
     private static Rational Azimuth(Rational x, Rational y, int digits)
     {
         var pi = RationalMath.Pi(digits);
-        if (y.IsZero) return x.IsNegative ? pi : Rational.Zero;
-        if (x.IsZero) return y.IsNegative ? 3 * pi / 2 : pi / 2;
+        if (y.IsZero)
+        {
+            return x.IsNegative ? pi : Rational.Zero;
+        }
+
+        if (x.IsZero)
+        {
+            return y.IsNegative ? 3 * pi / 2 : pi / 2;
+        }
+
         var a = RationalMath.Atan2(y, x, digits);
         return a.IsNegative ? a + 2 * pi : a;
     }
 
     private static Rational PolarAngle(Rational cos, int digits)
     {
-        if (cos.IsOne) return Rational.Zero;
-        if (cos == new Rational(-1)) return RationalMath.Pi(digits);
-        if (cos.IsZero) return RationalMath.Pi(digits) / 2;
+        if (cos.IsOne)
+        {
+            return Rational.Zero;
+        }
+
+        if (cos == new Rational(-1))
+        {
+            return RationalMath.Pi(digits);
+        }
+
+        if (cos.IsZero)
+        {
+            return RationalMath.Pi(digits) / 2;
+        }
+
         return RationalMath.Acos(cos, digits);
     }
 
@@ -643,8 +784,16 @@ public sealed class CoordinateSystem
     private Expression SubstituteAll(Expression e)
     {
         // Simultaneous substitution via temporary names (the Cartesian names may coincide with coordinate names).
-        for (int i = 0; i < Dimension; i++) e = e.Substitute(CartesianVariables[i].Name, Expression.Variable($"__cart{i}"));
-        for (int i = 0; i < Dimension; i++) e = e.Substitute($"__cart{i}", ToCartesianMap[i]);
+        for (int i = 0; i < Dimension; i++)
+        {
+            e = e.Substitute(CartesianVariables[i].Name, Expression.Variable($"__cart{i}"));
+        }
+
+        for (int i = 0; i < Dimension; i++)
+        {
+            e = e.Substitute($"__cart{i}", ToCartesianMap[i]);
+        }
+
         return e;
     }
 
@@ -653,17 +802,27 @@ public sealed class CoordinateSystem
 
     private void RequireOrthogonal()
     {
-        if (!IsOrthogonal) throw new InvalidOperationException($"The system '{Name}' is not orthogonal; the components in the orthonormal basis e_i need g_ij = 0 for i != j; use the contravariant operators (ContravariantGradient, ContravariantDivergence, ContravariantCurl).");
+        if (!IsOrthogonal)
+        {
+            throw new InvalidOperationException($"The system '{Name}' is not orthogonal; the components in the orthonormal basis e_i need g_ij = 0 for i != j; use the contravariant operators (ContravariantGradient, ContravariantDivergence, ContravariantCurl).");
+        }
     }
 
     private void RequireDimension(Vector v)
     {
-        if (v.Dimension != Dimension) throw new ArgumentException($"The field needs {Dimension} components.");
+        if (v.Dimension != Dimension)
+        {
+            throw new ArgumentException($"The field needs {Dimension} components.");
+        }
     }
 
     private void Report(string what, string generalFormula, string lhs, object result)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         Steps.AddFormula($"{what} in {Name} coordinates", generalFormula, what.ToLowerInvariant() + " in orthogonal coordinates");
         Steps.AddFormula("Scale factors", string.Join(",\\; ", Enumerable.Range(0, Dimension).Select(i => $"h_{{{Coordinates[i].ToLatex()}}} = {_scale.Value[i].ToLatex()}")));
         var r = result is Vector v ? $"\\left({string.Join(",\\; ", v.Elements.Select(x => x.ToLatex()))}\\right)" : ((Expression)result).ToLatex();

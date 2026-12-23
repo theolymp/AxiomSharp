@@ -31,8 +31,15 @@ public class FiniteFieldTests
         digits[n] = 1;
         for (int k = 0; k < (int)Math.Pow(p, n); k++)
         {
-            if (ring.IsIrreducible(ring.Create(digits))) count++;
-            for (int i = 0; i < n && ++digits[i] == p; i++) digits[i] = 0;
+            if (ring.IsIrreducible(ring.Create(digits)))
+            {
+                count++;
+            }
+
+            for (int i = 0; i < n && ++digits[i] == p; i++)
+            {
+                digits[i] = 0;
+            }
         }
         Assert.Equal(expected, count);
     }

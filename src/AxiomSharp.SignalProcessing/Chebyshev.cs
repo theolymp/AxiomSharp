@@ -50,7 +50,11 @@ public static class ChebyshevI
     private static DigitalFilter Band(int order, double rippleDb, double lower, double upper, bool stop)
     {
         Chebyshev.Check(order, MaxOrder, Rational.One);
-        if (!(rippleDb > 0 && rippleDb <= 10)) throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
+        if (!(rippleDb > 0 && rippleDb <= 10))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
+        }
+
         BandDesign.CheckEdges(lower, upper);
         double eps = Math.Sqrt(Math.Pow(10, rippleDb / 10) - 1);
         double target = order % 2 == 1 ? 1 : 1 / Math.Sqrt(1 + eps * eps);
@@ -60,7 +64,11 @@ public static class ChebyshevI
     private static DigitalFilter Design(int order, double rippleDb, Rational t, bool highPass)
     {
         Chebyshev.Check(order, MaxOrder, t);
-        if (!(rippleDb > 0 && rippleDb <= 10)) throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
+        if (!(rippleDb > 0 && rippleDb <= 10))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rippleDb), rippleDb, "The passband ripple must be in (0, 10] dB.");
+        }
+
         double eps = Math.Sqrt(Math.Pow(10, rippleDb / 10) - 1);
         double target = order % 2 == 1 ? 1 : 1 / Math.Sqrt(1 + eps * eps);
         return Chebyshev.Realize(Chebyshev.Type1Poles(order, eps), [], order, t.ToDouble(), highPass, target);
@@ -132,7 +140,11 @@ public static class ChebyshevII
     private static DigitalFilter Design(int order, double stopbandDb, Rational t, bool highPass)
     {
         Chebyshev.Check(order, MaxOrder, t);
-        if (!(stopbandDb > 0 && stopbandDb <= 100)) throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
+        if (!(stopbandDb > 0 && stopbandDb <= 100))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation must be in (0, 100] dB.");
+        }
+
         var (poles, zeros) = Prototype(order, stopbandDb);
         return Chebyshev.Realize(poles, zeros, order, t.ToDouble(), highPass, 1);
     }
@@ -147,7 +159,10 @@ public static class ChebyshevII
         for (int k = 1; k <= order; k++)
         {
             double c = Math.Cos(Math.PI * (2 * k - 1) / (2.0 * order));
-            if (Math.Abs(c) > 1e-12) zeros.Add(new Complex(0, 1 / c));
+            if (Math.Abs(c) > 1e-12)
+            {
+                zeros.Add(new Complex(0, 1 / c));
+            }
         }
         return (poles, zeros.ToArray());
     }
@@ -158,7 +173,11 @@ internal static class Chebyshev
 {
     public static void Check(int order, int maxOrder, Rational t)
     {
-        if (order < 1 || order > maxOrder) throw new ArgumentOutOfRangeException(nameof(order), order, $"The order must be between 1 and {maxOrder}.");
+        if (order < 1 || order > maxOrder)
+        {
+            throw new ArgumentOutOfRangeException(nameof(order), order, $"The order must be between 1 and {maxOrder}.");
+        }
+
         if (!t.IsPositive || t.ToDouble() is > 1e6 or < 1e-6)
         {
             throw new ArgumentOutOfRangeException(nameof(t), t, "The pre-warped cutoff tan(w/2) must lie in [1e-6, 1e6].");
@@ -167,7 +186,11 @@ internal static class Chebyshev
 
     public static Rational PrewarpAt(double frequency)
     {
-        if (!(frequency > 0 && frequency < 0.5)) throw new ArgumentOutOfRangeException(nameof(frequency), frequency, "The frequency must be in (0, 0.5) cycles per sample.");
+        if (!(frequency > 0 && frequency < 0.5))
+        {
+            throw new ArgumentOutOfRangeException(nameof(frequency), frequency, "The frequency must be in (0, 0.5) cycles per sample.");
+        }
+
         return Rational.FromDouble(Math.Tan(Math.PI * frequency), 1e-12);
     }
 
@@ -192,11 +215,23 @@ internal static class Chebyshev
         var p = highPass ? poles.Select(s => t / s).ToArray() : poles.Select(s => s * t).ToArray();
         var z = highPass ? zeros.Select(s => t / s).ToArray() : zeros.Select(s => s * t).ToArray();
         var num = new Complex[] { 1 };
-        foreach (var zi in z) num = Multiply(num, 1 - zi, -(1 + zi));
+        foreach (var zi in z)
+        {
+            num = Multiply(num, 1 - zi, -(1 + zi));
+        }
+
         int deficit = order - z.Length;
-        for (int i = 0; i < deficit; i++) num = highPass ? Multiply(num, 1, -1) : Multiply(num, 1, 1);
+        for (int i = 0; i < deficit; i++)
+        {
+            num = highPass ? Multiply(num, 1, -1) : Multiply(num, 1, 1);
+        }
+
         var den = new Complex[] { 1 };
-        foreach (var pk in p) den = Multiply(den, 1 - pk, -(1 + pk));
+        foreach (var pk in p)
+        {
+            den = Multiply(den, 1 - pk, -(1 + pk));
+        }
+
         double at = highPass ? -1 : 1;
         double raw = (Evaluate(num, at) / Evaluate(den, at)).Real;
         double gain = target / raw;
@@ -220,7 +255,11 @@ internal static class Chebyshev
     private static Complex Evaluate(Complex[] poly, double w)
     {
         var acc = Complex.Zero;
-        for (int i = poly.Length - 1; i >= 0; i--) acc = acc * w + poly[i];
+        for (int i = poly.Length - 1; i >= 0; i--)
+        {
+            acc = acc * w + poly[i];
+        }
+
         return acc;
     }
 }

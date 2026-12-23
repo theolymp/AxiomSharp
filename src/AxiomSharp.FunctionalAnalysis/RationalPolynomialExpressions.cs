@@ -21,7 +21,10 @@ public static class RationalPolynomialExpressions
         public static Polynomial<Rational> FromExpression(Expression expression, string variable = "x", EvaluationContext? context = null)
         {
             if (!TryFromExpression(expression, variable, out var p, context))
+            {
                 throw new ArgumentException($"'{expression}' is not a polynomial in {variable} with rational coefficients.", nameof(expression));
+            }
+
             return p;
         }
 
@@ -33,7 +36,11 @@ public static class RationalPolynomialExpressions
             int deg = terms.Count == 0 ? -1 : terms.Keys.Max(k => k[0]);
             var c = new Rational[deg + 1];
             Array.Fill(c, Rational.Zero);
-            foreach (var (k, v) in terms) c[k[0]] = v;
+            foreach (var (k, v) in terms)
+            {
+                c[k[0]] = v;
+            }
+
             polynomial = Polynomial.Of(c);
             return true;
         }
@@ -49,7 +56,11 @@ internal static class PolynomialExtractor
         public int GetHashCode(int[] k)
         {
             var h = new HashCode();
-            foreach (var e in k) h.Add(e);
+            foreach (var e in k)
+            {
+                h.Add(e);
+            }
+
             return h.ToHashCode();
         }
     }
@@ -65,7 +76,11 @@ internal static class PolynomialExtractor
     private static Dictionary<int[], Rational> Const(Rational c, int n)
     {
         var d = new Dictionary<int[], Rational>(KeyComparer.Instance);
-        if (!c.IsZero) d[new int[n]] = c;
+        if (!c.IsZero)
+        {
+            d[new int[n]] = c;
+        }
+
         return d;
     }
 
@@ -81,7 +96,11 @@ internal static class PolynomialExtractor
                     int i = Array.IndexOf(vars, v.Name);
                     if (i < 0)
                     {
-                        if (ctx.TryGetValue(v.Name, out var value)) return Const(value, n);
+                        if (ctx.TryGetValue(v.Name, out var value))
+                        {
+                            return Const(value, n);
+                        }
+
                         throw new NotPolynomialException();
                     }
                     var key = new int[n];
@@ -99,7 +118,11 @@ internal static class PolynomialExtractor
             case DivideExpression d:
                 {
                     var den = Extract(d.Right, vars, ctx);
-                    if (den.Count != 1 || den.Keys.First().Any(k => k != 0)) throw new NotPolynomialException();
+                    if (den.Count != 1 || den.Keys.First().Any(k => k != 0))
+                    {
+                        throw new NotPolynomialException();
+                    }
+
                     return Scale(Extract(d.Left, vars, ctx), Rational.One / den.Values.First());
                 }
             case PowerExpression p:
@@ -113,12 +136,19 @@ internal static class PolynomialExtractor
                         // a constant base with a fractional or negative exponent is still a constant
                         var b = Extract(p.Base, vars, ctx);
                         if (b.Count <= 1 && b.Keys.All(key => key.All(x => x == 0)) && k.IsInteger)
+                        {
                             return Const(Rational.Pow(b.Count == 0 ? Rational.Zero : b.Values.First(), (int)k.Numerator), n);
+                        }
+
                         throw new NotPolynomialException();
                     }
                     var basePoly = Extract(p.Base, vars, ctx);
                     var result = Const(Rational.One, n);
-                    for (int i = 0; i < (int)k.Numerator; i++) result = Multiply(result, basePoly, n);
+                    for (int i = 0; i < (int)k.Numerator; i++)
+                    {
+                        result = Multiply(result, basePoly, n);
+                    }
+
                     return result;
                 }
             default:
@@ -133,7 +163,14 @@ internal static class PolynomialExtractor
         foreach (var (k, v) in b)
         {
             var s = (r.TryGetValue(k, out var old) ? old : Rational.Zero) + sign * v;
-            if (s.IsZero) r.Remove(k); else r[k] = s;
+            if (s.IsZero)
+            {
+                r.Remove(k);
+            }
+            else
+            {
+                r[k] = s;
+            }
         }
         return r;
     }
@@ -141,8 +178,16 @@ internal static class PolynomialExtractor
     private static Dictionary<int[], Rational> Scale(Dictionary<int[], Rational> a, Rational f)
     {
         var r = new Dictionary<int[], Rational>(KeyComparer.Instance);
-        if (f.IsZero) return r;
-        foreach (var (k, v) in a) r[k] = v * f;
+        if (f.IsZero)
+        {
+            return r;
+        }
+
+        foreach (var (k, v) in a)
+        {
+            r[k] = v * f;
+        }
+
         return r;
     }
 
@@ -150,13 +195,27 @@ internal static class PolynomialExtractor
     {
         var r = new Dictionary<int[], Rational>(KeyComparer.Instance);
         foreach (var (ka, va) in a)
+        {
             foreach (var (kb, vb) in b)
             {
                 var k = new int[n];
-                for (int i = 0; i < n; i++) k[i] = ka[i] + kb[i];
+                for (int i = 0; i < n; i++)
+                {
+                    k[i] = ka[i] + kb[i];
+                }
+
                 var s = (r.TryGetValue(k, out var old) ? old : Rational.Zero) + va * vb;
-                if (s.IsZero) r.Remove(k); else r[k] = s;
+                if (s.IsZero)
+                {
+                    r.Remove(k);
+                }
+                else
+                {
+                    r[k] = s;
+                }
             }
+        }
+
         return r;
     }
 }

@@ -103,7 +103,11 @@ internal static class RischPoly
             {
                 var c = p.Coefficients;
                 int k = 0;
-                while (k < c.Length && c[k].IsZero) k++;
+                while (k < c.Length && c[k].IsZero)
+                {
+                    k++;
+                }
+
                 return k == c.Length ? 0 : k;
             }
         }
@@ -118,7 +122,11 @@ internal static class RischPoly
         /// <summary>Square-free decomposition (Yun) of the monic associate; empty for constants and zero.</summary>
         public IReadOnlyList<FactorPower<Polynomial<T>>> SquareFree()
         {
-            if (p.Degree < 1) return [];
+            if (p.Degree < 1)
+            {
+                return [];
+            }
+
             using var _ = Steps.Suppress();
             return PolyMath.SquarefreeDecomposition(p);
         }
@@ -153,7 +161,11 @@ internal sealed class RischTower
     {
         Variable = variable;
         Parameters = parameters ?? [];
-        if (Parameters.Count > 0) Ring = new MultivariatePolynomialRing([.. Parameters]);
+        if (Parameters.Count > 0)
+        {
+            Ring = new MultivariatePolynomialRing([.. Parameters]);
+        }
+
         ParamValues = [.. Parameters.Select(_ => Rational.One)];
         _zeros.Add(TowerElement.Constant(this, Rational.Zero));
         _ones.Add(TowerElement.Constant(this, Rational.One));
@@ -186,7 +198,10 @@ internal sealed class RischTower
     public void Tick(int cost = 1)
     {
         _budget -= cost;
-        if (_budget < 0) throw new RischUndecidedException("The computation exceeded the work limit.");
+        if (_budget < 0)
+        {
+            throw new RischUndecidedException("The computation exceeded the work limit.");
+        }
     }
 
     /// <summary>The generator $t_L$ as an element of level $L$.</summary>
@@ -201,7 +216,11 @@ internal sealed class RischTower
     {
         var e = this[level];
         var eta = e.Eta.ToLevel(level - 1);
-        if (e.Kind == RischExtensionKind.Tangent) return RischPoly.Of(eta.Zero, [eta, eta.Zero, eta]); // eta (1 + t^2)
+        if (e.Kind == RischExtensionKind.Tangent)
+        {
+            return RischPoly.Of(eta.Zero, [eta, eta.Zero, eta]); // eta (1 + t^2)
+        }
+
         return e.Kind == RischExtensionKind.Exponential
             ? RischPoly.Monomial(eta, 1)
             : RischPoly.Const(eta);
@@ -210,7 +229,11 @@ internal sealed class RischTower
     /// <summary>Derivation of a polynomial in $t_L$: $\sum D(a_i)t^i + p'(t)\,Dt$.</summary>
     public Polynomial<TowerElement> D(Polynomial<TowerElement> p, int level)
     {
-        if (p.IsZero) return p;
+        if (p.IsZero)
+        {
+            return p;
+        }
+
         var coeff = RischPoly.Of(p.Domain.Zero, p.Coefficients.Select(c => c.Derivative()));
         return (coeff + (p.Derivative() * DT(level)));
     }
@@ -243,8 +266,16 @@ internal sealed class TowerElement : IRischField<TowerElement>
     /// <summary>The reduced fraction $n/d$ at level <paramref name="level"/>.</summary>
     public static TowerElement Make(RischTower tower, int level, Polynomial<TowerElement> n, Polynomial<TowerElement> d)
     {
-        if (d.IsZero) throw new DivideByZeroException();
-        if (n.IsZero) return tower.Zero(level);
+        if (d.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
+        if (n.IsZero)
+        {
+            return tower.Zero(level);
+        }
+
         tower.Tick(n.Degree + d.Degree + 1);
         if (d.Degree > 0)
         {
@@ -291,7 +322,10 @@ internal sealed class TowerElement : IRischField<TowerElement>
         while (e.Level > level)
         {
             if (e.Num!.Degree > 0 || e.Den!.Degree > 0)
+            {
                 throw new InvalidOperationException("The element depends on a generator above the requested level.");
+            }
+
             e = e.IsZero ? Tower.Zero(e.Level - 1) : e.Num[0].Div(e.Den[0]);
         }
         return e;
@@ -303,7 +337,11 @@ internal sealed class TowerElement : IRischField<TowerElement>
         get
         {
             var e = this;
-            while (e.Level > 0 && e.Num!.Degree <= 0 && e.Den!.Degree == 0) e = e.ToLevel(e.Level - 1);
+            while (e.Level > 0 && e.Num!.Degree <= 0 && e.Den!.Degree == 0)
+            {
+                e = e.ToLevel(e.Level - 1);
+            }
+
             return e.Level;
         }
     }
@@ -312,7 +350,11 @@ internal sealed class TowerElement : IRischField<TowerElement>
     public bool IsRational(out Rational value)
     {
         value = Rational.Zero;
-        if (MinimalLevel != 0) return false;
+        if (MinimalLevel != 0)
+        {
+            return false;
+        }
+
         return ToLevel(0).Q.IsRational(out value);
     }
 
@@ -320,7 +362,11 @@ internal sealed class TowerElement : IRischField<TowerElement>
     public bool IsConstant(out Param value)
     {
         value = Param.Zero;
-        if (MinimalLevel != 0) return false;
+        if (MinimalLevel != 0)
+        {
+            return false;
+        }
+
         value = ToLevel(0).Q;
         return true;
     }
@@ -334,11 +380,26 @@ internal sealed class TowerElement : IRischField<TowerElement>
     public TowerElement Add(TowerElement other)
     {
         var (a, b) = Same(this, other);
-        if (a.Level == 0) return Constant(Tower, a.Q.Add(b.Q));
-        if (a.IsZero) return b;
-        if (b.IsZero) return a;
+        if (a.Level == 0)
+        {
+            return Constant(Tower, a.Q.Add(b.Q));
+        }
+
+        if (a.IsZero)
+        {
+            return b;
+        }
+
+        if (b.IsZero)
+        {
+            return a;
+        }
+
         if (a.Den!.Degree == 0 && b.Den!.Degree == 0)
+        {
             return Make(Tower, a.Level, (a.Num! + (b.Num!)), a.Den);
+        }
+
         var g = RischPoly.Gcd(a.Den, b.Den!);
         var ad = (a.Den / g);
         var bd = (b.Den! / g);
@@ -352,16 +413,31 @@ internal sealed class TowerElement : IRischField<TowerElement>
     public TowerElement Mul(TowerElement other)
     {
         var (a, b) = Same(this, other);
-        if (a.Level == 0) return Constant(Tower, a.Q.Mul(b.Q));
-        if (a.IsZero || b.IsZero) return Tower.Zero(a.Level);
+        if (a.Level == 0)
+        {
+            return Constant(Tower, a.Q.Mul(b.Q));
+        }
+
+        if (a.IsZero || b.IsZero)
+        {
+            return Tower.Zero(a.Level);
+        }
+
         if (a.Den!.Degree == 0 && b.Den!.Degree == 0)
+        {
             return Make(Tower, a.Level, (a.Num! * (b.Num!)), a.Den);
+        }
+
         return Make(Tower, a.Level, (a.Num! * (b.Num!)), (a.Den * (b.Den!)));
     }
 
     public TowerElement Inverse()
     {
-        if (IsZero) throw new DivideByZeroException();
+        if (IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
         return Level == 0 ? Constant(Tower, Q.Inverse()) : Make(Tower, Level, Den!, Num!);
     }
 
@@ -369,9 +445,17 @@ internal sealed class TowerElement : IRischField<TowerElement>
 
     public TowerElement Pow(int k)
     {
-        if (k < 0) return Inverse().Pow(-k);
+        if (k < 0)
+        {
+            return Inverse().Pow(-k);
+        }
+
         var r = One;
-        for (int i = 0; i < k; i++) r = r.Mul(this);
+        for (int i = 0; i < k; i++)
+        {
+            r = r.Mul(this);
+        }
+
         return r;
     }
 
@@ -382,9 +466,17 @@ internal sealed class TowerElement : IRischField<TowerElement>
     /// <summary>The derivation $D = d/dx$ extended to the tower.</summary>
     public TowerElement Derivative()
     {
-        if (Level == 0) return Tower.Zero(0);
+        if (Level == 0)
+        {
+            return Tower.Zero(0);
+        }
+
         var dn = Tower.D(Num!, Level);
-        if (Den!.Degree == 0) return Make(Tower, Level, dn, Den);
+        if (Den!.Degree == 0)
+        {
+            return Make(Tower, Level, dn, Den);
+        }
+
         var dd = Tower.D(Den, Level);
         return Make(Tower, Level, ((dn * Den) - (Num! * dd)), (Den * Den));
     }
@@ -392,26 +484,46 @@ internal sealed class TowerElement : IRischField<TowerElement>
     /// <summary>Value at a point $(x, t_2, \dots)$ treating the generators as independent symbols.</summary>
     public Rational Evaluate(Rational[] point)
     {
-        if (Level == 0) return Q.Evaluate(Tower.ParamValues);
+        if (Level == 0)
+        {
+            return Q.Evaluate(Tower.ParamValues);
+        }
+
         var t = point[Level - 1];
         Rational Ev(Polynomial<TowerElement> p)
         {
             var r = Rational.Zero;
-            for (int i = p.Degree; i >= 0; i--) r = r * t + p[i].Evaluate(point);
+            for (int i = p.Degree; i >= 0; i--)
+            {
+                r = r * t + p[i].Evaluate(point);
+            }
+
             return r;
         }
         var d = Ev(Den!);
-        if (d.IsZero) throw new DivideByZeroException();
+        if (d.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
         return Ev(Num!) / d;
     }
 
     /// <summary>The element as an expression in the generators.</summary>
     public Expression ToExpression()
     {
-        if (Level == 0) return Q.ToExpression();
+        if (Level == 0)
+        {
+            return Q.ToExpression();
+        }
+
         var gen = Tower[Level].Generator;
         var n = PolyToExpression(Num!, gen);
-        if (Den!.Degree == 0) return n;
+        if (Den!.Degree == 0)
+        {
+            return n;
+        }
+
         return n / PolyToExpression(Den, gen);
     }
 
@@ -420,10 +532,18 @@ internal sealed class TowerElement : IRischField<TowerElement>
         Expression? r = null;
         for (int i = p.Degree; i >= 0; i--)
         {
-            if (p[i].IsZero) continue;
+            if (p[i].IsZero)
+            {
+                continue;
+            }
+
             var c = p[i].ToExpression();
             Expression term = i == 0 ? c : (i == 1 ? gen : Expression.Pow(gen, Expression.Constant(i)));
-            if (i > 0 && !(c is ConstantExpression { Value.IsOne: true })) term = c * term;
+            if (i > 0 && !(c is ConstantExpression { Value.IsOne: true }))
+            {
+                term = c * term;
+            }
+
             r = r is null ? term : r + term;
         }
         return r ?? Expression.Constant(Rational.Zero);
@@ -512,7 +632,11 @@ internal static class RischLinear
         for (int i = 0; i < m; i++)
         {
             a[i] = new Param[unknowns + 1];
-            for (int j = 0; j < unknowns; j++) a[i][j] = rows[i][j];
+            for (int j = 0; j < unknowns; j++)
+            {
+                a[i][j] = rows[i][j];
+            }
+
             a[i][unknowns] = rhs[i];
         }
         var pivotCol = new List<int>();
@@ -520,24 +644,54 @@ internal static class RischLinear
         for (int c = 0; c < unknowns && r < m; c++)
         {
             int p = -1;
-            for (int i = r; i < m; i++) if (!a[i][c].IsZero) { p = i; break; }
-            if (p < 0) continue;
+            for (int i = r; i < m; i++)
+            {
+                if (!a[i][c].IsZero) { p = i; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
             (a[r], a[p]) = (a[p], a[r]);
             var inv = a[r][c].Inverse();
-            for (int j = c; j <= unknowns; j++) a[r][j] = a[r][j].Mul(inv);
+            for (int j = c; j <= unknowns; j++)
+            {
+                a[r][j] = a[r][j].Mul(inv);
+            }
+
             for (int i = 0; i < m; i++)
             {
-                if (i == r || a[i][c].IsZero) continue;
+                if (i == r || a[i][c].IsZero)
+                {
+                    continue;
+                }
+
                 var f = a[i][c];
-                for (int j = c; j <= unknowns; j++) a[i][j] = a[i][j].Sub(f.Mul(a[r][j]));
+                for (int j = c; j <= unknowns; j++)
+                {
+                    a[i][j] = a[i][j].Sub(f.Mul(a[r][j]));
+                }
             }
             pivotCol.Add(c);
             r++;
         }
-        for (int i = r; i < m; i++) if (!a[i][unknowns].IsZero) return null;
+        for (int i = r; i < m; i++)
+        {
+            if (!a[i][unknowns].IsZero)
+            {
+                return null;
+            }
+        }
+
         var x = new Param[unknowns];
         Array.Fill(x, Param.Zero);
-        for (int i = 0; i < pivotCol.Count; i++) x[pivotCol[i]] = a[i][unknowns];
+        for (int i = 0; i < pivotCol.Count; i++)
+        {
+            x[pivotCol[i]] = a[i][unknowns];
+        }
+
         return x;
     }
 
@@ -549,7 +703,11 @@ internal static class RischLinear
         for (int i = 0; i < m; i++)
         {
             a[i] = new Rational[unknowns + 1];
-            for (int j = 0; j < unknowns; j++) a[i][j] = rows[i][j];
+            for (int j = 0; j < unknowns; j++)
+            {
+                a[i][j] = rows[i][j];
+            }
+
             a[i][unknowns] = rhs[i];
         }
         var pivotCol = new List<int>();
@@ -557,24 +715,54 @@ internal static class RischLinear
         for (int c = 0; c < unknowns && r < m; c++)
         {
             int p = -1;
-            for (int i = r; i < m; i++) if (!a[i][c].IsZero) { p = i; break; }
-            if (p < 0) continue;
+            for (int i = r; i < m; i++)
+            {
+                if (!a[i][c].IsZero) { p = i; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
             (a[r], a[p]) = (a[p], a[r]);
             var inv = 1 / a[r][c];
-            for (int j = c; j <= unknowns; j++) a[r][j] *= inv;
+            for (int j = c; j <= unknowns; j++)
+            {
+                a[r][j] *= inv;
+            }
+
             for (int i = 0; i < m; i++)
             {
-                if (i == r || a[i][c].IsZero) continue;
+                if (i == r || a[i][c].IsZero)
+                {
+                    continue;
+                }
+
                 var f = a[i][c];
-                for (int j = c; j <= unknowns; j++) a[i][j] -= f * a[r][j];
+                for (int j = c; j <= unknowns; j++)
+                {
+                    a[i][j] -= f * a[r][j];
+                }
             }
             pivotCol.Add(c);
             r++;
         }
-        for (int i = r; i < m; i++) if (!a[i][unknowns].IsZero) return null;
+        for (int i = r; i < m; i++)
+        {
+            if (!a[i][unknowns].IsZero)
+            {
+                return null;
+            }
+        }
+
         var x = new Rational[unknowns];
         Array.Fill(x, Rational.Zero);
-        for (int i = 0; i < pivotCol.Count; i++) x[pivotCol[i]] = a[i][unknowns];
+        for (int i = 0; i < pivotCol.Count; i++)
+        {
+            x[pivotCol[i]] = a[i][unknowns];
+        }
+
         return x;
     }
 }

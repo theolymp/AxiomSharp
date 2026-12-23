@@ -36,8 +36,16 @@ public class BooleanOperatorTests
         // ⊤ ∨ (¬⊤ ∧ ⊥) = ⊤; conditions go through operator true
         BooleanExpression closed = BooleanExpression.True | (!BooleanExpression.True & false);
         Assert.True(closed ? true : false);
-        if (BooleanExpression.False) Assert.Fail("⊥ must be false");
-        if (!(BooleanExpression)false) { } else Assert.Fail("¬⊥ must be true");
+        if (BooleanExpression.False)
+        {
+            Assert.Fail("⊥ must be false");
+        }
+
+        if (!(BooleanExpression)false) { }
+        else
+        {
+            Assert.Fail("¬⊥ must be true");
+        }
     }
 
     [Fact]

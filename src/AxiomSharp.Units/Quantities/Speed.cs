@@ -65,10 +65,17 @@ public readonly struct Speed<TNumber> :
     /// <summary>Returns this speed re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Speed<TNumber> ToUnit(SpeedUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Speed<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Speed<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Speed<TNumber>(As(unit), unit);
     }
 

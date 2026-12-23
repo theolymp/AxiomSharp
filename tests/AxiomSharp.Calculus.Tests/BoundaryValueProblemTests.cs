@@ -14,7 +14,11 @@ public class BoundaryValueProblemTests
     private static Rational At(Expression e, params (string, Rational)[] values)
     {
         var ctx = EvaluationContext.Empty.WithDigits(40);
-        foreach (var (k, v) in values) ctx = ctx.With(k, v);
+        foreach (var (k, v) in values)
+        {
+            ctx = ctx.With(k, v);
+        }
+
         return e.Evaluate(ctx);
     }
 

@@ -54,13 +54,20 @@ public static class LagrangeOptimization
         Rational tolerance = default,
         int maxIterations = 100)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
 
         if (objective.Variables.Count != constraint.Variables.Count)
+        {
             throw new ArgumentException("Objective and constraint must have same number of variables");
+        }
 
         if (initialGuess.Length != objective.Variables.Count)
+        {
             throw new ArgumentException("Initial guess must have same dimension as objective function");
+        }
 
         // Build Lagrangian: L(x, λ) = f(x) - λg(x)
         var lagrangian = BuildLagrangian(objective, new[] { constraint });
@@ -79,18 +86,27 @@ public static class LagrangeOptimization
         Rational tolerance = default,
         int maxIterations = 100)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
 
         // Verify dimensions
         var n = objective.Variables.Count;
         if (constraints.Any(g => g.Variables.Count != n))
+        {
             throw new ArgumentException("All functions must have same number of variables");
+        }
 
         if (initialGuess.Length != n)
+        {
             throw new ArgumentException("Initial guess dimension mismatch");
+        }
 
         if (constraints.Length >= n)
+        {
             throw new ArgumentException("Too many constraints - system would be over-determined");
+        }
 
         return SolveLagrangeSystem(objective, constraints, initialGuess, tolerance, maxIterations);
     }
@@ -397,20 +413,43 @@ public static class LagrangeOptimization
         int n = objective.Variables.Count, m = constraints.Length;
         var vars = objective.Variables;
         Expression lagrangian = objective.Expression;
-        for (int j = 0; j < m; j++) lagrangian -= Expression.Constant(multipliers[j]) * constraints[j].Expression;
+        for (int j = 0; j < m; j++)
+        {
+            lagrangian -= Expression.Constant(multipliers[j]) * constraints[j].Expression;
+        }
+
         var ctx = EvaluationContext.Empty.WithDigits(40);
-        for (int i = 0; i < n; i++) ctx = ctx.With(vars[i], point[i]);
+        for (int i = 0; i < n; i++)
+        {
+            ctx = ctx.With(vars[i], point[i]);
+        }
+
         Expression At(Expression e) => Expression.Constant(RationalMath.Round(e.Evaluate(ctx), 30));
         var size = m + n;
         var b = new Expression[size, size];
         for (int r = 0; r < size; r++)
+        {
             for (int c = 0; c < size; c++)
             {
-                if (r < m && c < m) b[r, c] = Expression.Constant(Rational.Zero);
-                else if (r < m) b[r, c] = At(constraints[r].Expression.Differentiate(vars[c - m]));
-                else if (c < m) b[r, c] = At(constraints[c].Expression.Differentiate(vars[r - m]));
-                else b[r, c] = At(lagrangian.Differentiate(vars[r - m]).Differentiate(vars[c - m]));
+                if (r < m && c < m)
+                {
+                    b[r, c] = Expression.Constant(Rational.Zero);
+                }
+                else if (r < m)
+                {
+                    b[r, c] = At(constraints[r].Expression.Differentiate(vars[c - m]));
+                }
+                else if (c < m)
+                {
+                    b[r, c] = At(constraints[c].Expression.Differentiate(vars[r - m]));
+                }
+                else
+                {
+                    b[r, c] = At(lagrangian.Differentiate(vars[r - m]).Differentiate(vars[c - m]));
+                }
             }
+        }
+
         return MultivariableExtrema.ClassifyBordered(b, m, n) switch
         {
             CriticalPointType.LocalMinimum => OptimizationType.LocalMinimum,

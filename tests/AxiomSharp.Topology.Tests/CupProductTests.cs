@@ -19,14 +19,25 @@ public class CupProductTests
     {
         var n = t.BasisK.Count;
         var m = new Rational[n, n];
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) m[i, j] = t.Coefficients[i, j, 0];
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                m[i, j] = t.Coefficients[i, j, 0];
+            }
+        }
+
         return m;
     }
 
     private static Rational Det2(Rational[,] m, int? p)
     {
         var d = m[0, 0] * m[1, 1] - m[0, 1] * m[1, 0];
-        if (p is { } q) d = new Rational(((d.Numerator % q) + q) % q);
+        if (p is { } q)
+        {
+            d = new Rational(((d.Numerator % q) + q) % q);
+        }
+
         return d;
     }
 
@@ -83,8 +94,13 @@ public class CupProductTests
         Assert.Single(t.BasisK);
         Assert.All(t.BasisK[0], v => Assert.Equal(Rational.One, v));
         for (var j = 0; j < 2; j++)
+        {
             for (var m = 0; m < 2; m++)
+            {
                 Assert.Equal(j == m ? Rational.One : Rational.Zero, t.Coefficients[0, j, m]);
+            }
+        }
+
         Assert.Equal([Rational.Zero, Rational.One], t.Multiply([1], [0, 1]));
     }
 

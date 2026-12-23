@@ -31,13 +31,27 @@ public static partial class ComplexAnalysis
                 var tail = p.Power == 1 ? p.A[^1] : Zero;
                 if (p.Factor is { } q)
                 {
-                    if (HalfPlaneSums.HasRealRoot(q)) return new(null, tail);
+                    if (HalfPlaneSums.HasRealRoot(q))
+                    {
+                        return new(null, tail);
+                    }
+
                     Expression sum = Zero;
                     for (int k = 0; k < p.A.Length; k++)
-                        if (!p.A[k].IsZero) sum += p.A[k] * HalfPlane(Polynomial.X.Pow(k), q.Pow(p.Power), AlgebraicNumber.Zero, x, upper: true, "").Real;
+                    {
+                        if (!p.A[k].IsZero)
+                        {
+                            sum += p.A[k] * HalfPlane(Polynomial.X.Pow(k), q.Pow(p.Power), AlgebraicNumber.Zero, x, upper: true, "").Real;
+                        }
+                    }
+
                     return new(sum.Tidy(), tail);
                 }
-                if (p.Degree == 1 || p.Sign >= 0) return new(null, tail);
+                if (p.Degree == 1 || p.Sign >= 0)
+                {
+                    return new(null, tail);
+                }
+
                 var size = Enumerable.Range(1, p.Power - 1).Aggregate(Rational.One, (c, k) => c * (2 * k - 1) / (2 * k));      // binomial / 4^{l-1}
                 return new((Expression.Constant(size) * p.Centered * Expression.Pi / Expression.Pow(p.Width, 2 * p.Power - 1)).Tidy(), tail);
             }
@@ -45,7 +59,11 @@ public static partial class ComplexAnalysis
                 static (v, g) => new LineValue(v.Value is null ? null : g(v.Value), g(v.Tail)))
                 ?? throw new NotSupportedException("f is not a rational function with supported poles.");
             var convergent = cases.Where(c => c.Value.Value is not null && PolynomialSystems.Normal(c.Value.Tail).IsZero).ToList();
-            if (convergent.Count == 0) throw new ArgumentException("The integral diverges: a pole on the real axis, or the degree of the denominator does not exceed that of the numerator by 2.");
+            if (convergent.Count == 0)
+            {
+                throw new ArgumentException("The integral diverges: a pole on the real axis, or the degree of the denominator does not exceed that of the numerator by 2.");
+            }
+
             return new(convergent.Select(c => new ParameterCase<Expression>(c.Value.Value!, c.Requirements)), static (e, g) => g(e));
         }
 
@@ -54,9 +72,17 @@ public static partial class ComplexAnalysis
         private static (Expression Sum, Expression Imaginary, Polynomial<Rational> Num, Polynomial<Rational> Den) WholeFactors(Polynomial<Rational> num, Polynomial<Rational> den, Rational lambda,
             ComplexOf<Rational> center, Rational radius)
         {
-            if (den.Degree < 4) return (Zero, Zero, num, den);
+            if (den.Degree < 4)
+            {
+                return (Zero, Zero, num, den);
+            }
+
             (num, den) = RationalFunctions.Reduce(num, den);
-            if (Transforms.SplitCubicFactors(num.DivRem(den).Remainder, den, higher: true) is not { } split || !split.Cubics.Any(p => p.IsRootSum)) return (Zero, Zero, num, den);
+            if (Transforms.SplitCubicFactors(num.DivRem(den).Remainder, den, higher: true) is not { } split || !split.Cubics.Any(p => p.IsRootSum))
+            {
+                return (Zero, Zero, num, den);
+            }
+
             var (sum, restNum, restDen) = (Zero, split.Num, split.Den);
             Expression separated = Zero, separatedIm = Zero;
             foreach (var part in split.Cubics)
@@ -73,10 +99,20 @@ public static partial class ComplexAnalysis
                 {
                     var square = Dist(new(z.Real, z.Imaginary), center);
                     var e = z.ErrorBound;
-                    if (radius > e && square < (radius - e) * (radius - e)) inside++;
-                    else if (square > (radius + e) * (radius + e)) outside++;
+                    if (radius > e && square < (radius - e) * (radius - e))
+                    {
+                        inside++;
+                    }
+                    else if (square > (radius + e) * (radius + e))
+                    {
+                        outside++;
+                    }
                 }
-                if (outside == roots.Length) continue;
+                if (outside == roots.Length)
+                {
+                    continue;
+                }
+
                 if (inside < roots.Length)
                 {
                     var (re, im) = Separated(part, lambda, center, radius);
@@ -84,13 +120,24 @@ public static partial class ComplexAnalysis
                     continue;
                 }
                 // a constant summand adds up to a rational number
-                if (lambda.IsZero && RootSumExpression.Sum(part.Factor.Coefficients, part.Residue, Polynomial.Of(1)) is { } total) sum += Expression.Constant(total);
-                else sum += part.RootSum((root, l) =>
+                if (lambda.IsZero && RootSumExpression.Sum(part.Factor.Coefficients, part.Residue, Polynomial.Of(1)) is { } total)
+                {
+                    sum += Expression.Constant(total);
+                }
+                else
+                {
+                    sum += part.RootSum((root, l) =>
                 {
                     Rational k = Rational.One;
-                    for (int j = 1; j < l; j++) k *= lambda / j;
+                    for (int j = 1; j < l; j++)
+                    {
+                        k *= lambda / j;
+                    }
+
                     return Expression.Constant(k) * Expression.Exp(Expression.Constant(lambda) * root);
                 });
+                }
+
                 Steps.Add($"All roots of an irreducible factor of degree {part.Factor.Degree} lie inside the circle: sum of all its residues", sum, "residue theorem");
             }
             return ((sum + separated).Tidy(), separatedIm.Tidy(), restNum, restDen);
@@ -112,7 +159,11 @@ public static partial class ComplexAnalysis
             var l = Expression.Constant(lambda);
             foreach (var theta in RootOfExpression.AllRoots(part.Factor.Coefficients))
             {
-                if (!Inside(theta)) continue;
+                if (!Inside(theta))
+                {
+                    continue;
+                }
+
                 if (theta.IsReal)
                 {
                     re += C.ToExpression(theta) * (lambda.IsZero ? Expression.Constant(Rational.One) : Expression.Exp(l * theta));
@@ -133,8 +184,15 @@ public static partial class ComplexAnalysis
                 {
                     var (z, error) = theta.Approximate(digits);
                     var square = Dist(z, center);
-                    if (radius > error && square < (radius - error) * (radius - error)) return true;
-                    if (square > (radius + error) * (radius + error)) return false;
+                    if (radius > error && square < (radius - error) * (radius - error))
+                    {
+                        return true;
+                    }
+
+                    if (square > (radius + error) * (radius + error))
+                    {
+                        return false;
+                    }
                 }
                 throw new ArgumentException($"Cannot decide whether a root of {part.Factor} lies inside the circle (it is too close to it).");
             }

@@ -30,9 +30,17 @@ internal static class HyperellipticReduction
         static IEnumerable<Expression> All(Expression e) => e.GetChildren().SelectMany(All).Prepend(e);
         static bool Half(Expression e) => e is ConstantExpression { Value.Denominator: var d } && d == 2;
         var radicand = All(f).OfType<PowerExpression>().FirstOrDefault(e => Half(e.Exponent) && e.Base.DependsOn(x))?.Base;
-        if (radicand is null || !RationalFunctions.TryParse(radicand, x, out var pn, out var pd) || pd.Degree != 0 || pn.Degree is < 3 or > 6) return null;
+        if (radicand is null || !RationalFunctions.TryParse(radicand, x, out var pn, out var pd) || pd.Degree != 0 || pn.Degree is < 3 or > 6)
+        {
+            return null;
+        }
+
         var P = pn.Scale(1 / pd[0]);
-        if (PolyMath.Gcd(P, P.Derivative()).Degree > 0) return null;
+        if (PolyMath.Gcd(P, P.Derivative()).Degree > 0)
+        {
+            return null;
+        }
+
         var v = Expression.Variable(x);
         var root = Expression.Sqrt(P.ToExpression(v));
         bool Contains(Expression e) => All(e).Any(d => d.Equals(radicand));
@@ -52,16 +60,36 @@ internal static class HyperellipticReduction
                     case PowerExpression p when p.Base.Equals(radicand) && p.Exponent is ConstantExpression { Value: var c } && (c.Denominator == 2 || c.Denominator.IsOne):
                         k += s * (int)(c * 2).Numerator; return true;
                     default:
-                        if (Contains(t)) return false;
+                        if (Contains(t))
+                        {
+                            return false;
+                        }
+
                         rest = s > 0 ? rest * t : rest / t;
                         return true;
                 }
             }
-            if (!Walk(e, 1)) return false;
-            if (sign < 0) rest = -rest;
+            if (!Walk(e, 1))
+            {
+                return false;
+            }
+
+            if (sign < 0)
+            {
+                rest = -rest;
+            }
+
             int whole = (k - (k & 1)) / 2;
             var scaled = whole == 0 ? rest : rest * Expression.Pow(radicand, Expression.Constant(new Rational(whole)));
-            if ((k & 1) == 0) rational += scaled; else odd += scaled;
+            if ((k & 1) == 0)
+            {
+                rational += scaled;
+            }
+            else
+            {
+                odd += scaled;
+            }
+
             return true;
         }
         bool Sum(Expression e, int sign) => e switch
@@ -71,43 +99,78 @@ internal static class HyperellipticReduction
             NegateExpression n => Sum(n.Operand, -sign),
             _ => Term(e, sign),
         };
-        if (!Sum(f, 1)) return null;
+        if (!Sum(f, 1))
+        {
+            return null;
+        }
+
         odd = odd.Tidy();
-        if (odd is ConstantExpression { Value.IsZero: true } || !RationalFunctions.TryParse(odd, x, out var fn, out var fd)) return null;
+        if (odd is ConstantExpression { Value.IsZero: true } || !RationalFunctions.TryParse(odd, x, out var fn, out var fd))
+        {
+            return null;
+        }
 
         Expression F = Expression.Constant(Rational.Zero);
         if (rational.Tidy() is not ConstantExpression { Value.IsZero: true })
         {
-            if (RischIntegration.Integrate(rational.Tidy(), x) is not { Outcome: RischOutcome.Elementary, Antiderivative: { } rat }) return null;
+            if (RischIntegration.Integrate(rational.Tidy(), x) is not { Outcome: RischOutcome.Elementary, Antiderivative: { } rat })
+            {
+                return null;
+            }
+
             F = rat;
         }
 
         // F(x)*y = F*P / y
         var (A, B) = (fn * P, fd);
         var common = PolyMath.Gcd(A, B);
-        if (common.Degree > 0) (A, B) = (A / common, B / common);
+        if (common.Degree > 0)
+        {
+            (A, B) = (A / common, B / common);
+        }
+
         Expression T = Expression.Constant(Rational.Zero);
 
         // poles at branch points (no residue)
         for (int guard = 0; guard < 64; guard++)
         {
             var G = PolyMath.Gcd(B, P);
-            if (G.Degree <= 0) break;
+            if (G.Degree <= 0)
+            {
+                break;
+            }
+
             int k = 0;
             var U = B;
             for (var (q, r) = U.DivRem(G); r.IsZero; (q, r) = U.DivRem(G)) { U = q; k++; }
             var cm = PolyMath.Gcd(U, G);
-            if (cm.Degree > 0) G /= cm;
+            if (cm.Degree > 0)
+            {
+                G /= cm;
+            }
+
             G = G.Scale(1 / G[G.Degree]);
             U = B;
-            for (int j = 0; j < k; j++) U /= G;
+            for (int j = 0; j < k; j++)
+            {
+                U /= G;
+            }
+
             var H = P / G;
             var (g, s, _) = PolyMath.ExtendedGcd((U * G.Derivative() * H).Scale(new Rational(1, 2) - k).DivRem(G).Remainder, G);
-            if (g.Degree != 0) return null;
+            if (g.Degree != 0)
+            {
+                return null;
+            }
+
             var S = (A * s.Scale(1 / g[0])).DivRem(G).Remainder;
             var N = S.Derivative() * G * H + (S * P.Derivative()).Scale(new Rational(1, 2)) - (S * G.Derivative() * H).Scale(k);
             var (reduced, rest) = (A - N * U).DivRem(G);
-            if (!rest.IsZero) return null;
+            if (!rest.IsZero)
+            {
+                return null;
+            }
+
             (A, B) = (reduced, B / G);
             T += S.ToExpression(v) * root / Pow(G, k).ToExpression(v);
         }
@@ -122,14 +185,22 @@ internal static class HyperellipticReduction
             var d = ((S.Derivative() * P + (S * P.Derivative()).Scale(new Rational(1, 2))) * V - (S * V.Derivative() * P).Scale(m - 1)) * U;
             T += S.ToExpression(v) * root / Pow(V, m - 1).ToExpression(v);
             (A, var remainder) = (A - d).DivRem(V);
-            if (!remainder.IsZero) return null;
+            if (!remainder.IsZero)
+            {
+                return null;
+            }
+
             B /= V;
         }
 
         // quotient: reduction at infinity; remainder: simple poles
         var (Q, R) = A.DivRem(B);
         var cr = PolyMath.Gcd(R, B);
-        if (!R.IsZero && cr.Degree > 0) (R, B) = (R / cr, B / cr);
+        if (!R.IsZero && cr.Degree > 0)
+        {
+            (R, B) = (R / cr, B / cr);
+        }
+
         var (exact, N0) = Reduce(Q, P);
         T = (T + exact.ToExpression(v) * root).Tidy();
         Steps.AddFormula("Reduction on the curve $y^2 = P$", $"\\int {f.ToLatex()}\\,dx = {(F + T).Tidy().ToLatex()} + \\int\\left(\\frac{{{N0.ToExpression(v).ToLatex()}}}{{{root.ToLatex()}}} + \\frac{{{R.ToExpression(v).ToLatex()}}}{{{(B.ToExpression(v) * root).ToLatex()}}}\\right)dx");
@@ -141,15 +212,20 @@ internal static class HyperellipticReduction
             return Antiderivatives.Verify(total, f, x) ? new RischResult(RischOutcome.Elementary, total, "Elementary: an algebraic function plus a rational integral.") : null;
         }
         if (R.IsZero && inf.IsZero)
+        {
             return new RischResult(RischOutcome.NotElementary, null,
                 "After removing exact differentials the remainder is a non-zero differential without residues, which is not the differential of an algebraic function.");
+        }
 
         // residues: third kind at the finite poles, +-s at the two points at infinity of an even degree
         Rational? infinityResidue = null;
         if (!inf.IsZero)
         {
             if (HyperellipticTorsion.SqrtOrNull(P[P.Degree]) is not { } lead)
+            {
                 return new RischResult(RischOutcome.Undecided, null, "The remainder has residues at the two points at infinity, which are not rational (the leading coefficient is not a square).");
+            }
+
             infinityResidue = -inf / lead;
         }
         var t = HyperellipticTorsion.Decide(P, N0, R, B, infinityResidue, v, root);
@@ -166,10 +242,18 @@ internal static class HyperellipticReduction
     // the sum N_k s_{k+1-h}, i.e. sqrt(lc) times the coefficient of 1/x in N/y at infinity, y = sqrt(lc) x^h W(1/x)^{1/2}, W(t) = P(1/t) t^n / lc: the sum of N_k s_{k+1-h}, s = series of W^{-1/2}
     static Rational InfinityCoefficient(Polynomial<Rational> N, Polynomial<Rational> P)
     {
-        if (N.IsZero) return Rational.Zero;
+        if (N.IsZero)
+        {
+            return Rational.Zero;
+        }
+
         int n = P.Degree, h = n / 2;
         var w = new Rational[n + 2];
-        for (int i = 0; i <= n; i++) w[i] = P[n - i] / P[n];
+        for (int i = 0; i <= n; i++)
+        {
+            w[i] = P[n - i] / P[n];
+        }
+
         int top = N.Degree + 1 - h;
         var s = new Rational[Math.Max(top, 0) + 2];
         s[0] = Rational.One;
@@ -177,12 +261,24 @@ internal static class HyperellipticReduction
         for (int m = 0; m + 1 < s.Length; m++)
         {
             var acc = Rational.Zero;
-            for (int i = 0; i <= m; i++) acc -= new Rational(1, 2) * (i + 1) * w[i + 1] * s[m - i];
-            for (int i = 1; i <= m; i++) acc -= w[i] * (m - i + 1) * s[m - i + 1];
+            for (int i = 0; i <= m; i++)
+            {
+                acc -= new Rational(1, 2) * (i + 1) * w[i + 1] * s[m - i];
+            }
+
+            for (int i = 1; i <= m; i++)
+            {
+                acc -= w[i] * (m - i + 1) * s[m - i + 1];
+            }
+
             s[m + 1] = acc / (m + 1);
         }
         var sum = Rational.Zero;
-        for (int k = Math.Max(h - 1, 0); k <= N.Degree; k++) sum += N[k] * s[k + 1 - h];
+        for (int k = Math.Max(h - 1, 0); k <= N.Degree; k++)
+        {
+            sum += N[k] * s[k + 1 - h];
+        }
+
         return sum;
     }
 

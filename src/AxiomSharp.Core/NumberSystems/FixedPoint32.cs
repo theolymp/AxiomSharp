@@ -44,7 +44,9 @@ public readonly record struct FixedPoint32 :
     public FixedPoint32(int rawValue, byte decimalPlaces)
     {
         if (decimalPlaces > 9)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 9.", nameof(decimalPlaces));
+        }
 
         _rawValue = rawValue;
         _decimalPlaces = decimalPlaces;
@@ -57,7 +59,9 @@ public readonly record struct FixedPoint32 :
     public static FixedPoint32 FromDecimal(decimal value, byte decimalPlaces)
     {
         if (decimalPlaces > 9)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 9.", nameof(decimalPlaces));
+        }
 
         var scale = PowerOfTen(decimalPlaces);
         var rawValue = checked((int)(value * scale));
@@ -71,7 +75,9 @@ public readonly record struct FixedPoint32 :
     public static FixedPoint32 FromDouble(double value, byte decimalPlaces)
     {
         if (decimalPlaces > 9)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 9.", nameof(decimalPlaces));
+        }
 
         var scale = PowerOfTen(decimalPlaces);
         var rawValue = checked((int)(value * scale));
@@ -85,7 +91,9 @@ public readonly record struct FixedPoint32 :
     public static FixedPoint32 FromInt32(int value, byte decimalPlaces)
     {
         if (decimalPlaces > 9)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 9.", nameof(decimalPlaces));
+        }
 
         var scale = PowerOfTen(decimalPlaces);
         var rawValue = checked(value * scale);
@@ -131,7 +139,9 @@ public readonly record struct FixedPoint32 :
     public static FixedPoint32 operator +(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot add FixedPoint32 values with different decimal places.");
+        }
 
         return new FixedPoint32(checked(left._rawValue + right._rawValue), left._decimalPlaces);
     }
@@ -143,7 +153,9 @@ public readonly record struct FixedPoint32 :
     public static FixedPoint32 operator -(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot subtract FixedPoint32 values with different decimal places.");
+        }
 
         return new FixedPoint32(checked(left._rawValue - right._rawValue), left._decimalPlaces);
     }
@@ -155,7 +167,9 @@ public readonly record struct FixedPoint32 :
     public static FixedPoint32 operator *(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot multiply FixedPoint32 values with different decimal places.");
+        }
 
         long result = (long)left._rawValue * right._rawValue;
         result /= left.ScaleFactor;
@@ -169,10 +183,14 @@ public readonly record struct FixedPoint32 :
     public static FixedPoint32 operator /(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot divide FixedPoint32 values with different decimal places.");
+        }
 
         if (right._rawValue == 0)
+        {
             throw new DivideByZeroException();
+        }
 
         long temp = (long)left._rawValue * left.ScaleFactor;
         return new FixedPoint32(checked((int)(temp / right._rawValue)), left._decimalPlaces);
@@ -203,7 +221,10 @@ public readonly record struct FixedPoint32 :
     public static bool operator <(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint32 values with different decimal places.");
+        }
+
         return left._rawValue < right._rawValue;
     }
 
@@ -214,7 +235,10 @@ public readonly record struct FixedPoint32 :
     public static bool operator <=(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint32 values with different decimal places.");
+        }
+
         return left._rawValue <= right._rawValue;
     }
 
@@ -225,7 +249,10 @@ public readonly record struct FixedPoint32 :
     public static bool operator >(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint32 values with different decimal places.");
+        }
+
         return left._rawValue > right._rawValue;
     }
 
@@ -236,7 +263,10 @@ public readonly record struct FixedPoint32 :
     public static bool operator >=(FixedPoint32 left, FixedPoint32 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint32 values with different decimal places.");
+        }
+
         return left._rawValue >= right._rawValue;
     }
 
@@ -246,7 +276,10 @@ public readonly record struct FixedPoint32 :
     public int CompareTo(FixedPoint32 other)
     {
         if (_decimalPlaces != other._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint32 values with different decimal places.");
+        }
+
         return _rawValue.CompareTo(other._rawValue);
     }
 
@@ -310,7 +343,9 @@ public readonly record struct FixedPoint32 :
     public FixedPoint32 Round(byte decimalPlaces)
     {
         if (decimalPlaces >= _decimalPlaces)
+        {
             return this;
+        }
 
         var oldScale = ScaleFactor;
         var newScale = PowerOfTen(decimalPlaces);
@@ -327,7 +362,9 @@ public readonly record struct FixedPoint32 :
     public FixedPoint32 Truncate(byte decimalPlaces)
     {
         if (decimalPlaces >= _decimalPlaces)
+        {
             return this;
+        }
 
         var oldScale = ScaleFactor;
         var newScale = PowerOfTen(decimalPlaces);
@@ -374,16 +411,24 @@ public readonly record struct FixedPoint32 :
     public static void AddArrays(ReadOnlySpan<FixedPoint32> left, ReadOnlySpan<FixedPoint32> right, Span<FixedPoint32> result)
     {
         if (left.Length != right.Length || left.Length != result.Length)
+        {
             throw new ArgumentException("Arrays must have the same length.");
+        }
 
-        if (left.IsEmpty) return;
+        if (left.IsEmpty)
+        {
+            return;
+        }
 
         byte decimalPlaces = left[0]._decimalPlaces;
         for (int i = 0; i < left.Length; i++)
         {
             FixedPoint32 l = left[i], r = right[i];
             if (l._decimalPlaces != decimalPlaces || r._decimalPlaces != decimalPlaces)
+            {
                 throw new InvalidOperationException("All FixedPoint32 values must have the same decimal places.");
+            }
+
             result[i] = new FixedPoint32(checked(l._rawValue + r._rawValue), decimalPlaces);
         }
     }

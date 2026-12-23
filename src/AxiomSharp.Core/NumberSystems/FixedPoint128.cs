@@ -55,7 +55,9 @@ public readonly record struct FixedPoint128 :
     public FixedPoint128(BigInteger rawValue, byte decimalPlaces)
     {
         if (decimalPlaces > 38)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 38.", nameof(decimalPlaces));
+        }
 
         _rawValue = rawValue;
         _decimalPlaces = decimalPlaces;
@@ -68,7 +70,9 @@ public readonly record struct FixedPoint128 :
     public FixedPoint128(long highBits, ulong lowBits, byte decimalPlaces)
     {
         if (decimalPlaces > 38)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 38.", nameof(decimalPlaces));
+        }
 
         _rawValue = ((BigInteger)highBits << 64) | lowBits;
         _decimalPlaces = decimalPlaces;
@@ -80,7 +84,9 @@ public readonly record struct FixedPoint128 :
     public static FixedPoint128 FromDecimal(decimal value, byte decimalPlaces)
     {
         if (decimalPlaces > 38)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 38.", nameof(decimalPlaces));
+        }
 
         var scale = PowerOfTen(decimalPlaces);
 
@@ -96,7 +102,9 @@ public readonly record struct FixedPoint128 :
 
         // Apply the sign after building the mantissa
         if (isNegative)
+        {
             mantissa = -mantissa;
+        }
 
         // Apply both the decimal's internal scale and our target scale
         BigInteger rawValue;
@@ -127,10 +135,14 @@ public readonly record struct FixedPoint128 :
     public static FixedPoint128 FromDouble(double value, byte decimalPlaces)
     {
         if (decimalPlaces > 38)
+        {
             throw new ArgumentException("Decimal places must be between 0 and 38.", nameof(decimalPlaces));
+        }
 
         if (double.IsNaN(value) || double.IsInfinity(value))
+        {
             throw new ArgumentException("Cannot convert NaN or Infinity to FixedPoint128.");
+        }
 
         var scale = PowerOfTen(decimalPlaces);
         var scaledValue = value * (double)scale;
@@ -161,7 +173,9 @@ public readonly record struct FixedPoint128 :
         var quotient = BigInteger.DivRem(_rawValue, scale, out var remainder);
 
         if (quotient > new BigInteger(decimal.MaxValue) || quotient < new BigInteger(decimal.MinValue))
+        {
             throw new OverflowException("Value exceeds decimal range.");
+        }
 
         var integerPart = (decimal)quotient;
         var fractionalPart = (decimal)remainder / (decimal)scale;
@@ -186,7 +200,9 @@ public readonly record struct FixedPoint128 :
     public static FixedPoint128 operator +(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot add FixedPoint128 values with different decimal places.");
+        }
 
         var result = left._rawValue + right._rawValue;
         return new FixedPoint128(result, left._decimalPlaces);
@@ -198,7 +214,9 @@ public readonly record struct FixedPoint128 :
     public static FixedPoint128 operator -(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot subtract FixedPoint128 values with different decimal places.");
+        }
 
         var result = left._rawValue - right._rawValue;
         return new FixedPoint128(result, left._decimalPlaces);
@@ -210,7 +228,9 @@ public readonly record struct FixedPoint128 :
     public static FixedPoint128 operator *(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot multiply FixedPoint128 values with different decimal places.");
+        }
 
         var scale = PowerOfTen(left._decimalPlaces);
         var result = (left._rawValue * right._rawValue) / scale;
@@ -224,10 +244,14 @@ public readonly record struct FixedPoint128 :
     public static FixedPoint128 operator /(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot divide FixedPoint128 values with different decimal places.");
+        }
 
         if (right._rawValue == 0)
+        {
             throw new DivideByZeroException();
+        }
 
         var scale = PowerOfTen(left._decimalPlaces);
         var result = (left._rawValue * scale) / right._rawValue;
@@ -257,10 +281,14 @@ public readonly record struct FixedPoint128 :
     public static FixedPoint128 Sqrt(FixedPoint128 value)
     {
         if (value._rawValue < 0)
+        {
             throw new ArgumentException("Cannot take square root of negative number.");
+        }
 
         if (value._rawValue == 0)
+        {
             return Zero(value._decimalPlaces);
+        }
 
         // Use BigInteger square root with Newton's method
         var scale = PowerOfTen(value._decimalPlaces);
@@ -268,7 +296,10 @@ public readonly record struct FixedPoint128 :
 
         // Initial guess
         var guess = scaledValue >> 1;
-        if (guess == 0) guess = 1;
+        if (guess == 0)
+        {
+            guess = 1;
+        }
 
         // Newton's method iterations
         BigInteger previous;
@@ -291,7 +322,9 @@ public readonly record struct FixedPoint128 :
     public static bool operator <(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint128 values with different decimal places.");
+        }
 
         return left._rawValue < right._rawValue;
     }
@@ -302,7 +335,9 @@ public readonly record struct FixedPoint128 :
     public static bool operator <=(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint128 values with different decimal places.");
+        }
 
         return left._rawValue <= right._rawValue;
     }
@@ -313,7 +348,9 @@ public readonly record struct FixedPoint128 :
     public static bool operator >(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint128 values with different decimal places.");
+        }
 
         return left._rawValue > right._rawValue;
     }
@@ -324,7 +361,9 @@ public readonly record struct FixedPoint128 :
     public static bool operator >=(FixedPoint128 left, FixedPoint128 right)
     {
         if (left._decimalPlaces != right._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint128 values with different decimal places.");
+        }
 
         return left._rawValue >= right._rawValue;
     }
@@ -335,7 +374,9 @@ public readonly record struct FixedPoint128 :
     public int CompareTo(FixedPoint128 other)
     {
         if (_decimalPlaces != other._decimalPlaces)
+        {
             throw new InvalidOperationException("Cannot compare FixedPoint128 values with different decimal places.");
+        }
 
         return _rawValue.CompareTo(other._rawValue);
     }
@@ -432,7 +473,9 @@ public readonly record struct FixedPoint128 :
     public FixedPoint128 Round(byte decimalPlaces)
     {
         if (decimalPlaces >= _decimalPlaces)
+        {
             return this;
+        }
 
         var oldScale = PowerOfTen(_decimalPlaces);
         var newScale = PowerOfTen(decimalPlaces);
@@ -449,7 +492,9 @@ public readonly record struct FixedPoint128 :
     public FixedPoint128 Truncate(byte decimalPlaces)
     {
         if (decimalPlaces >= _decimalPlaces)
+        {
             return this;
+        }
 
         var oldScale = PowerOfTen(_decimalPlaces);
         var newScale = PowerOfTen(decimalPlaces);
@@ -465,7 +510,9 @@ public readonly record struct FixedPoint128 :
     public FixedPoint128 ConvertPrecision(byte newDecimalPlaces)
     {
         if (newDecimalPlaces == _decimalPlaces)
+        {
             return this;
+        }
 
         if (newDecimalPlaces > _decimalPlaces)
         {

@@ -10,7 +10,11 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A = 255)
     public static Rgba FromHex(string hex)
     {
         var s = hex.TrimStart('#');
-        if (s.Length != 6) throw new FormatException($"Expected #rrggbb, got '{hex}'.");
+        if (s.Length != 6)
+        {
+            throw new FormatException($"Expected #rrggbb, got '{hex}'.");
+        }
+
         var v = Convert.ToInt32(s, 16);
         return new Rgba((byte)(v >> 16), (byte)(v >> 8), (byte)v);
     }
@@ -28,7 +32,11 @@ public sealed class RasterImage
     /// <summary>Creates a <paramref name="width"/> x <paramref name="height"/> image filled with <paramref name="background"/>.</summary>
     public RasterImage(int width, int height, Rgba? background = null)
     {
-        if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width), "The size must be positive.");
+        if (width <= 0 || height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), "The size must be positive.");
+        }
+
         Width = width;
         Height = height;
         _pixels = new byte[width * height * 4];
@@ -47,7 +55,11 @@ public sealed class RasterImage
         get { var o = (y * Width + x) * 4; return new Rgba(_pixels[o], _pixels[o + 1], _pixels[o + 2], _pixels[o + 3]); }
         set
         {
-            if (x < 0 || y < 0 || x >= Width || y >= Height) return;
+            if (x < 0 || y < 0 || x >= Width || y >= Height)
+            {
+                return;
+            }
+
             var o = (y * Width + x) * 4;
             _pixels[o] = value.R; _pixels[o + 1] = value.G; _pixels[o + 2] = value.B; _pixels[o + 3] = value.A;
         }
@@ -63,7 +75,12 @@ public sealed class RasterImage
     public void FillRect(int x0, int y0, int x1, int y1, Rgba c)
     {
         for (int y = Math.Max(0, y0); y < Math.Min(Height, y1); y++)
-            for (int x = Math.Max(0, x0); x < Math.Min(Width, x1); x++) this[x, y] = c;
+        {
+            for (int x = Math.Max(0, x0); x < Math.Min(Width, x1); x++)
+            {
+                this[x, y] = c;
+            }
+        }
     }
 
     /// <summary>
@@ -73,17 +90,34 @@ public sealed class RasterImage
     /// </summary>
     public void DrawLine(double x0, double y0, double x1, double y1, Rgba c, int thickness = 1, int dash = 0)
     {
-        if (!double.IsFinite(x0) || !double.IsFinite(y0) || !double.IsFinite(x1) || !double.IsFinite(y1)) return;
+        if (!double.IsFinite(x0) || !double.IsFinite(y0) || !double.IsFinite(x1) || !double.IsFinite(y1))
+        {
+            return;
+        }
+
         var steps = (int)Math.Ceiling(Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)));
-        if (steps > 100_000) return;          // far outside: callers clip first
+        if (steps > 100_000)
+        {
+            return;          // far outside: callers clip first
+        }
+
         int r0 = (thickness - 1) / 2, r1 = thickness / 2;
         for (int k = 0; k <= steps; k++)
         {
-            if (dash > 0 && (k / dash) % 2 == 1) continue;
+            if (dash > 0 && (k / dash) % 2 == 1)
+            {
+                continue;
+            }
+
             var t = steps == 0 ? 0 : (double)k / steps;
             int px = (int)Math.Round(x0 + t * (x1 - x0)), py = (int)Math.Round(y0 + t * (y1 - y0));
             for (int dy = -r0; dy <= r1; dy++)
-                for (int dx = -r0; dx <= r1; dx++) this[px + dx, py + dy] = c;
+            {
+                for (int dx = -r0; dx <= r1; dx++)
+                {
+                    this[px + dx, py + dy] = c;
+                }
+            }
         }
     }
 
@@ -93,7 +127,11 @@ public sealed class RasterImage
     /// </summary>
     public void Blend(int x, int y, Rgba c, double coverage)
     {
-        if (x < 0 || y < 0 || x >= Width || y >= Height || !(coverage > 0)) return;
+        if (x < 0 || y < 0 || x >= Width || y >= Height || !(coverage > 0))
+        {
+            return;
+        }
+
         double a = Math.Min(1, coverage) * c.A / 255.0;
         var o = (y * Width + x) * 4;
         _pixels[o] = (byte)Math.Round(_pixels[o] + a * (c.R - _pixels[o]));
@@ -114,10 +152,18 @@ public sealed class RasterImage
     /// </remarks>
     public void DrawLineSmooth(double x0, double y0, double x1, double y1, Rgba c, double width = 1, int dash = 0)
     {
-        if (!double.IsFinite(x0) || !double.IsFinite(y0) || !double.IsFinite(x1) || !double.IsFinite(y1)) return;
+        if (!double.IsFinite(x0) || !double.IsFinite(y0) || !double.IsFinite(x1) || !double.IsFinite(y1))
+        {
+            return;
+        }
+
         double dx = x1 - x0, dy = y1 - y0;
         double length = Math.Sqrt(dx * dx + dy * dy);
-        if (length > 100_000) return;
+        if (length > 100_000)
+        {
+            return;
+        }
+
         double half = Math.Max(width, 0.5) / 2, reach = half + 1;
         bool steep = Math.Abs(dy) > Math.Abs(dx);
         // iterate over the major axis u, scan the minor axis v in a band around the line
@@ -137,8 +183,16 @@ public sealed class RasterImage
                 double ex = px - (x0 + t * dx), ey = py - (y0 + t * dy);
                 double d = Math.Sqrt(ex * ex + ey * ey);
                 double coverage = half + 0.5 - d;
-                if (coverage <= 0) continue;
-                if (dash > 0 && ((int)(t * length / dash)) % 2 == 1) continue;
+                if (coverage <= 0)
+                {
+                    continue;
+                }
+
+                if (dash > 0 && ((int)(t * length / dash)) % 2 == 1)
+                {
+                    continue;
+                }
+
                 Blend((int)px, (int)py, c, coverage);
             }
         }
@@ -153,20 +207,40 @@ public sealed class RasterImage
     public void DrawText(string text, int x, int y, Rgba c, int scale = 1, bool vertical = false)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (scale < 1) throw new ArgumentOutOfRangeException(nameof(scale), "The scale must be at least 1.");
+        if (scale < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale), "The scale must be at least 1.");
+        }
+
         for (int k = 0; k < text.Length; k++)
+        {
             for (int col = 0; col < BitmapFont.GlyphWidth; col++)
+            {
                 for (int row = 0; row < BitmapFont.GlyphHeight; row++)
                 {
-                    if (!BitmapFont.IsSet(text[k], col, row)) continue;
+                    if (!BitmapFont.IsSet(text[k], col, row))
+                    {
+                        continue;
+                    }
+
                     int along = (k * BitmapFont.Advance + col) * scale;
                     for (int sy = 0; sy < scale; sy++)
+                    {
                         for (int sx = 0; sx < scale; sx++)
                         {
-                            if (vertical) this[x + row * scale + sy, y - along - sx] = c;
-                            else this[x + along + sx, y + row * scale + sy] = c;
+                            if (vertical)
+                            {
+                                this[x + row * scale + sy, y - along - sx] = c;
+                            }
+                            else
+                            {
+                                this[x + along + sx, y + row * scale + sy] = c;
+                            }
                         }
+                    }
                 }
+            }
+        }
     }
 
     /// <summary>Encodes the image as PNG (colour type 6, 8 bit per channel, filter type 0, one zlib stream).</summary>
@@ -217,8 +291,16 @@ public sealed class RasterImage
     public static uint Crc32(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second = default)
     {
         uint crc = 0xFFFFFFFF;
-        foreach (var b in first) crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
-        foreach (var b in second) crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        foreach (var b in first)
+        {
+            crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        }
+
+        foreach (var b in second)
+        {
+            crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        }
+
         return crc ^ 0xFFFFFFFF;
     }
 
@@ -230,7 +312,11 @@ public sealed class RasterImage
         for (uint n = 0; n < 256; n++)
         {
             var c = n;
-            for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+            for (int k = 0; k < 8; k++)
+            {
+                c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+            }
+
             t[n] = c;
         }
         return t;

@@ -113,7 +113,7 @@ public class ExpressionRenderer : IDisposable
 
         // Add expression metadata
         var variables = expression.GetVariables();
-        if (variables.Any())
+        if (!variables.IsEmpty)
         {
             html.AppendLine("<div class=\"metadata\">");
             html.AppendLine($"<strong>Variables:</strong> {string.Join(", ", variables.Select(System.Net.WebUtility.HtmlEncode))}");
@@ -310,11 +310,15 @@ public class ExpressionRenderer : IDisposable
     {
         // Show explicit symbol between constants
         if (left is ConstantExpression && right is ConstantExpression)
+        {
             return true;
+        }
 
         // Show symbol before parentheses
         if (right is BinaryExpression)
+        {
             return true;
+        }
 
         return false;
     }
@@ -353,7 +357,11 @@ public class ExpressionRenderer : IDisposable
         var sb = new StringBuilder();
         for (int i = 0; i < boxes.Count; i++)
         {
-            if (i > 0) x += gap;
+            if (i > 0)
+            {
+                x += gap;
+            }
+
             sb.Append($"<g transform=\"translate({N(x)},0)\">{boxes[i].Svg}</g>");
             x += boxes[i].Width;
             asc = Math.Max(asc, boxes[i].Ascent);

@@ -28,7 +28,10 @@ public static partial class ModularArithmetic
 
     private static void RequirePositive(BigInteger m, string name)
     {
-        if (m.Sign <= 0) throw new ArgumentException("Modulus must be positive", name);
+        if (m.Sign <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive", name);
+        }
     }
 
     /// <summary>Modular addition $(a + b) \bmod m \in [0, m)$ for integers of any size.</summary>
@@ -63,7 +66,11 @@ public static partial class ModularArithmetic
     /// </remarks>
     public static int LegendreSymbol(BigInteger a, BigInteger p)
     {
-        if (!PrimeNumbers.IsPrime(p)) throw new ArgumentException("p must be prime", nameof(p));
+        if (!PrimeNumbers.IsPrime(p))
+        {
+            throw new ArgumentException("p must be prime", nameof(p));
+        }
+
         return p == 2 ? KroneckerSymbol(a, p) : JacobiSymbol(a, p);
     }
 
@@ -74,20 +81,35 @@ public static partial class ModularArithmetic
     /// </summary>
     public static int KroneckerSymbol(BigInteger a, BigInteger n)
     {
-        if (n.IsZero) return BigInteger.Abs(a).IsOne ? 1 : 0;
+        if (n.IsZero)
+        {
+            return BigInteger.Abs(a).IsOne ? 1 : 0;
+        }
+
         int result = 1;
         if (n.Sign < 0)
         {
-            if (a.Sign < 0) result = -result;
+            if (a.Sign < 0)
+            {
+                result = -result;
+            }
+
             n = -n;
         }
         int twos = 0;
         while (n.IsEven) { n >>= 1; twos++; }
         if (twos > 0)
         {
-            if (a.IsEven) return 0;
+            if (a.IsEven)
+            {
+                return 0;
+            }
+
             int a8 = (int)Mod(a, 8);
-            if ((twos & 1) != 0 && (a8 == 3 || a8 == 5)) result = -result;
+            if ((twos & 1) != 0 && (a8 == 3 || a8 == 5))
+            {
+                result = -result;
+            }
         }
         return n.IsOne ? result : result * JacobiSymbol(a, n);
     }
@@ -100,7 +122,11 @@ public static partial class ModularArithmetic
     public static BigInteger ModPow(BigInteger baseNum, BigInteger exp, BigInteger m)
     {
         RequirePositive(m, nameof(m));
-        if (m.IsOne) return BigInteger.Zero;
+        if (m.IsOne)
+        {
+            return BigInteger.Zero;
+        }
+
         BigInteger b = Mod(baseNum, m);
         if (exp.Sign < 0)
         {
@@ -109,7 +135,10 @@ public static partial class ModularArithmetic
             Steps.AddFormula("Negative exponent: use the inverse", $@"{baseNum}^{{-1}} \equiv {b} \pmod{{{m}}}", rule: "modular inverse");
         }
 
-        if (!Steps.IsRecording) return BigInteger.ModPow(b, exp, m);
+        if (!Steps.IsRecording)
+        {
+            return BigInteger.ModPow(b, exp, m);
+        }
 
         if (exp.IsZero)
         {
@@ -122,7 +151,10 @@ public static partial class ModularArithmetic
         {
             result = result * result % m;
             if (bit != top)
+            {
                 Steps.AddFormula($"Square (bit {bit})", $@"r \leftarrow r^2 \equiv {result} \pmod{{{m}}}", rule: "square and multiply");
+            }
+
             if (!((exp >> (int)bit) & 1).IsZero)
             {
                 result = result * b % m;
@@ -144,14 +176,24 @@ public static partial class ModularArithmetic
         {
             BigInteger q = BigInteger.DivRem(oldR, r, out BigInteger rem);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Divide {oldR} by {r}", $@"{oldR} = {q} \cdot {r} + {rem}", rule: "extended Euclidean algorithm");
+            }
+
             (oldR, r) = (r, rem);
             (oldS, s) = (s, oldS - q * s);
             (oldT, t) = (t, oldT - q * t);
         }
-        if (oldR.Sign < 0) (oldR, oldS, oldT) = (-oldR, -oldS, -oldT);
+        if (oldR.Sign < 0)
+        {
+            (oldR, oldS, oldT) = (-oldR, -oldS, -oldT);
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Bezout identity", $@"{oldR} = {a} \cdot ({oldS}) + {b} \cdot ({oldT})", rule: "extended Euclidean algorithm");
+        }
+
         return (oldR, oldS, oldT);
     }
 
@@ -159,7 +201,11 @@ public static partial class ModularArithmetic
     public static BigInteger? ModInverse(BigInteger a, BigInteger m)
     {
         RequirePositive(m, nameof(m));
-        if (m.IsOne) return BigInteger.Zero;
+        if (m.IsOne)
+        {
+            return BigInteger.Zero;
+        }
+
         var (g, x, _) = ExtendedGCD(Mod(a, m), m);
         return g.IsOne ? Mod(x, m) : null;
     }
@@ -197,8 +243,15 @@ public static partial class ModularArithmetic
     /// </remarks>
     public static CongruenceClass? SolveCongruences(IReadOnlyList<BigInteger> remainders, IReadOnlyList<BigInteger> moduli)
     {
-        if (remainders.Count != moduli.Count) throw new ArgumentException("Arrays must have same length");
-        foreach (var m in moduli) RequirePositive(m, nameof(moduli));
+        if (remainders.Count != moduli.Count)
+        {
+            throw new ArgumentException("Arrays must have same length");
+        }
+
+        foreach (var m in moduli)
+        {
+            RequirePositive(m, nameof(moduli));
+        }
 
         var acc = new CongruenceClass(BigInteger.Zero, BigInteger.One);
         for (int i = 0; i < moduli.Count; i++)
@@ -217,8 +270,10 @@ public static partial class ModularArithmetic
             BigInteger lcm = m * ng;
             acc = new CongruenceClass(Mod(a + m * k, lcm), lcm);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Merge x = {b} (mod {n})",
                     $@"x = {a} + {m} \cdot {k} \equiv {acc.Residue} \pmod{{{lcm}}}", rule: "Chinese remainder theorem");
+            }
         }
         return acc;
     }
@@ -229,7 +284,11 @@ public static partial class ModularArithmetic
     /// </summary>
     public static int JacobiSymbol(BigInteger a, BigInteger n)
     {
-        if (n.Sign <= 0 || n.IsEven) throw new ArgumentException("n must be odd and positive", nameof(n));
+        if (n.Sign <= 0 || n.IsEven)
+        {
+            throw new ArgumentException("n must be odd and positive", nameof(n));
+        }
+
         a = Mod(a, n);
         int result = 1;
         while (!a.IsZero)
@@ -238,10 +297,17 @@ public static partial class ModularArithmetic
             {
                 a >>= 1;
                 int r8 = (int)(n % 8);
-                if (r8 == 3 || r8 == 5) result = -result;
+                if (r8 == 3 || r8 == 5)
+                {
+                    result = -result;
+                }
             }
             (a, n) = (n, a);
-            if ((int)(a % 4) == 3 && (int)(n % 4) == 3) result = -result;
+            if ((int)(a % 4) == 3 && (int)(n % 4) == 3)
+            {
+                result = -result;
+            }
+
             a %= n;
         }
         return n.IsOne ? result : 0;
@@ -288,12 +354,27 @@ public static partial class ModularArithmetic
     /// </remarks>
     public static BigInteger? DiscreteLog(BigInteger g, BigInteger h, BigInteger n, BigInteger? order = null)
     {
-        if (n <= 1) throw new ArgumentException("Modulus must be greater than 1", nameof(n));
+        if (n <= 1)
+        {
+            throw new ArgumentException("Modulus must be greater than 1", nameof(n));
+        }
+
         g = Mod(g, n);
         h = Mod(h, n);
-        if (!BigInteger.GreatestCommonDivisor(g, n).IsOne) throw new ArgumentException("g must be coprime to n", nameof(g));
-        if (order is { Sign: <= 0 }) throw new ArgumentOutOfRangeException(nameof(order), "The order bound must be positive");
-        if (h.IsOne) return BigInteger.Zero;
+        if (!BigInteger.GreatestCommonDivisor(g, n).IsOne)
+        {
+            throw new ArgumentException("g must be coprime to n", nameof(g));
+        }
+
+        if (order is { Sign: <= 0 })
+        {
+            throw new ArgumentOutOfRangeException(nameof(order), "The order bound must be positive");
+        }
+
+        if (h.IsOne)
+        {
+            return BigInteger.Zero;
+        }
 
         const long Small = 1L << 32;
         BigInteger multiple = order ?? (n - 1 <= Small || PrimeNumbers.IsPrime(n) ? n - 1 : NumberTheoreticFunctions.EulerTotient(n));
@@ -318,7 +399,13 @@ public static partial class ModularArithmetic
         var factors = PrimeNumbers.PrimeFactorization(multiple);
         BigInteger m = multiple;
         foreach (var q in factors.Keys)
-            while ((m % q).IsZero && BigInteger.ModPow(g, m / q, n).IsOne) m /= q;
+        {
+            while ((m % q).IsZero && BigInteger.ModPow(g, m / q, n).IsOne)
+            {
+                m /= q;
+            }
+        }
+
         Steps.AddFormula("Order of g", $@"\operatorname{{ord}}_{{{n}}}({g}) = {m}", rule: "Pohlig-Hellman");
 
         BigInteger x = BigInteger.Zero, modulus = BigInteger.One;
@@ -326,8 +413,16 @@ public static partial class ModularArithmetic
         foreach (var q in factors.Keys.Order())
         {
             int e = 0;
-            for (BigInteger t = m; (t % q).IsZero; t /= q) e++;
-            if (e == 0) continue;
+            for (BigInteger t = m; (t % q).IsZero; t /= q)
+            {
+                e++;
+            }
+
+            if (e == 0)
+            {
+                continue;
+            }
+
             BigInteger gamma = BigInteger.ModPow(g, m / q, n);   // an element of order q
             IndexCalculus? table = null;
             if (UseIndexCalculus(n, q))
@@ -369,15 +464,27 @@ public static partial class ModularArithmetic
     private static BigInteger? BabyStepGiantStep(BigInteger g, BigInteger h, BigInteger n, BigInteger bound)
     {
         BigInteger s = RationalMath.IntegerSqrt(bound);
-        if (s * s < bound) s++;
-        if (s > 1 << 26) throw new ArgumentOutOfRangeException(nameof(n), "Baby-step table would exceed 2^26 entries");
+        if (s * s < bound)
+        {
+            s++;
+        }
+
+        if (s > 1 << 26)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "Baby-step table would exceed 2^26 entries");
+        }
+
         int size = (int)s;
 
         var table = new Dictionary<BigInteger, int>(size);
         BigInteger value = BigInteger.One;
         for (int j = 0; j < size; j++)
         {
-            if (value == h) return j;
+            if (value == h)
+            {
+                return j;
+            }
+
             table.TryAdd(value, j);
             value = value * g % n;
         }
@@ -386,7 +493,11 @@ public static partial class ModularArithmetic
         value = h;
         for (int i = 0; i <= size; i++)
         {
-            if (table.TryGetValue(value, out int j)) return i * s + j;
+            if (table.TryGetValue(value, out int j))
+            {
+                return i * s + j;
+            }
+
             value = value * gamma % n;
         }
         return null;
@@ -407,10 +518,22 @@ public static partial class ModularArithmetic
     /// <exception cref="ArgumentException"><paramref name="p"/> is not prime.</exception>
     public static BigInteger? ModSqrt(BigInteger a, BigInteger p)
     {
-        if (!PrimeNumbers.IsPrime(p)) throw new ArgumentException("p must be prime", nameof(p));
+        if (!PrimeNumbers.IsPrime(p))
+        {
+            throw new ArgumentException("p must be prime", nameof(p));
+        }
+
         a = Mod(a, p);
-        if (a.IsZero) return BigInteger.Zero;
-        if (p == 2) return a;
+        if (a.IsZero)
+        {
+            return BigInteger.Zero;
+        }
+
+        if (p == 2)
+        {
+            return a;
+        }
+
         if (!BigInteger.ModPow(a, (p - 1) / 2, p).IsOne)
         {
             Steps.AddFormula("Euler's criterion: non-residue", $@"{a}^{{(p-1)/2}} \equiv -1 \pmod{{{p}}}", rule: "Euler's criterion");
@@ -427,7 +550,11 @@ public static partial class ModularArithmetic
         int s = 0;
         while (q.IsEven) { q >>= 1; s++; }
         BigInteger z = 2;
-        while (BigInteger.ModPow(z, (p - 1) / 2, p).IsOne) z++;
+        while (BigInteger.ModPow(z, (p - 1) / 2, p).IsOne)
+        {
+            z++;
+        }
+
         Steps.AddFormula("Decompose p - 1 and pick a non-residue", $@"p - 1 = {q} \cdot 2^{{{s}}}, \quad z = {z}", rule: "Tonelli-Shanks");
 
         int m = s;
@@ -460,8 +587,16 @@ public static partial class ModularArithmetic
     /// </remarks>
     public static BigInteger? MultiplicativeOrder(BigInteger a, BigInteger n)
     {
-        if (n.Sign <= 0 || !BigInteger.GreatestCommonDivisor(a, n).IsOne) return null;
-        if (n.IsOne) return BigInteger.One;
+        if (n.Sign <= 0 || !BigInteger.GreatestCommonDivisor(a, n).IsOne)
+        {
+            return null;
+        }
+
+        if (n.IsOne)
+        {
+            return BigInteger.One;
+        }
+
         a = Mod(a, n);
         BigInteger order = NumberTheoreticFunctions.CarmichaelLambda(n);
         foreach (var q in PrimeNumbers.PrimeFactorization(order).Keys)
@@ -487,13 +622,33 @@ public static partial class ModularArithmetic
     /// </remarks>
     public static BigInteger? PrimitiveRoot(BigInteger n)
     {
-        if (n <= 1) return null;
-        if (n == 2) return BigInteger.One;
-        if (n == 4) return new BigInteger(3);
+        if (n <= 1)
+        {
+            return null;
+        }
+
+        if (n == 2)
+        {
+            return BigInteger.One;
+        }
+
+        if (n == 4)
+        {
+            return new BigInteger(3);
+        }
+
         BigInteger odd = (int)(n % 4) == 2 ? n >> 1 : n;
-        if (odd.IsEven) return null;
+        if (odd.IsEven)
+        {
+            return null;
+        }
+
         var oddFactors = PrimeNumbers.PrimeFactorization(odd);
-        if (oddFactors.Count != 1) return null;
+        if (oddFactors.Count != 1)
+        {
+            return null;
+        }
+
         var (p, e) = oddFactors.First();
         BigInteger phi = BigInteger.Pow(p, e - 1) * (p - 1);
         var phiFactors = PrimeNumbers.PrimeFactorization(phi);
@@ -502,10 +657,17 @@ public static partial class ModularArithmetic
             rule: "primitive root test");
         for (BigInteger g = 2; g < n; g++)
         {
-            if (!BigInteger.GreatestCommonDivisor(g, n).IsOne) continue;
+            if (!BigInteger.GreatestCommonDivisor(g, n).IsOne)
+            {
+                continue;
+            }
+
             BigInteger failing = BigInteger.Zero;
             foreach (var q in phiFactors.Keys)
+            {
                 if (BigInteger.ModPow(g, phi / q, n).IsOne) { failing = q; break; }
+            }
+
             if (!failing.IsZero)
             {
                 Steps.AddFormula($"{g} is not a primitive root", $@"{g}^{{{phi}/{failing}}} \equiv 1 \pmod{{{n}}}", rule: "primitive root test");

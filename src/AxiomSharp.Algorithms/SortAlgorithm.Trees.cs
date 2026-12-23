@@ -15,7 +15,11 @@ public abstract partial class SortAlgorithm
     {
         private protected override void Run<T, C>(Span<T> x, C c)
         {
-            for (int i = x.Length / 2 - 1; i >= 0; i--) Sift(x, i, c);
+            for (int i = x.Length / 2 - 1; i >= 0; i--)
+            {
+                Sift(x, i, c);
+            }
+
             for (int end = x.Length - 1; end > 0; end--)
             {
                 Swap(x, 0, end);
@@ -26,15 +30,30 @@ public abstract partial class SortAlgorithm
         private static void Sift<T, C>(Span<T> x, int i, C c) where C : struct, IOrder<T>
         {
             int j = i;
-            while (2 * j + 2 < x.Length) j = c.Less(x[2 * j + 1], x[2 * j + 2]) ? 2 * j + 2 : 2 * j + 1;
-            if (2 * j + 1 < x.Length) j = 2 * j + 1;
+            while (2 * j + 2 < x.Length)
+            {
+                j = c.Less(x[2 * j + 1], x[2 * j + 2]) ? 2 * j + 2 : 2 * j + 1;
+            }
+
+            if (2 * j + 1 < x.Length)
+            {
+                j = 2 * j + 1;
+            }
+
             T v = x[i];
-            while (c.Less(x[j], v)) j = (j - 1) / 2;
+            while (c.Less(x[j], v))
+            {
+                j = (j - 1) / 2;
+            }
             // everything on the path moves up by one place
             while (true)
             {
                 (x[j], v) = (v, x[j]);
-                if (j == i) break;
+                if (j == i)
+                {
+                    break;
+                }
+
                 j = (j - 1) / 2;
             }
         }
@@ -48,7 +67,11 @@ public abstract partial class SortAlgorithm
         private static int[] Numbers()
         {
             var l = new List<int> { 1, 1 };
-            while (int.MaxValue - l[^1] > l[^2] + 1) l.Add(l[^1] + l[^2] + 1);
+            while (int.MaxValue - l[^1] > l[^2] + 1)
+            {
+                l.Add(l[^1] + l[^2] + 1);
+            }
+
             return [.. l];
         }
 
@@ -62,7 +85,10 @@ public abstract partial class SortAlgorithm
                     orders.RemoveAt(orders.Count - 1);
                     orders[^1]++;
                 }
-                else orders.Add(orders.Count > 0 && orders[^1] == 1 ? 0 : 1);
+                else
+                {
+                    orders.Add(orders.Count > 0 && orders[^1] == 1 ? 0 : 1);
+                }
                 // the roots must be in order only when the heap does not become part of a larger one
                 Trinkle(x, i, orders, orders.Count - 1, c);
             }
@@ -70,7 +96,11 @@ public abstract partial class SortAlgorithm
             {
                 int k = orders[^1];
                 orders.RemoveAt(orders.Count - 1);
-                if (k < 2) continue;
+                if (k < 2)
+                {
+                    continue;
+                }
+
                 orders.Add(k - 1);
                 Trinkle(x, i - 1 - Leonardo[k - 2], orders, orders.Count - 1, c);
                 orders.Add(k - 2);
@@ -84,9 +114,16 @@ public abstract partial class SortAlgorithm
             while (h > 0)
             {
                 int k = orders[h], before = root - Leonardo[k];
-                if (!c.Less(x[root], x[before])) break;
+                if (!c.Less(x[root], x[before]))
+                {
+                    break;
+                }
                 // only if the neighbour is larger than the children, too; otherwise the heap itself is repaired first
-                if (k > 1 && (c.Less(x[before], x[root - 1]) || c.Less(x[before], x[root - 1 - Leonardo[k - 2]]))) break;
+                if (k > 1 && (c.Less(x[before], x[root - 1]) || c.Less(x[before], x[root - 1 - Leonardo[k - 2]])))
+                {
+                    break;
+                }
+
                 Swap(x, root, before);
                 (root, h) = (before, h - 1);
             }
@@ -94,7 +131,11 @@ public abstract partial class SortAlgorithm
             {
                 int right = root - 1, left = right - Leonardo[k - 2];
                 var (child, order) = c.Less(x[left], x[right]) ? (right, k - 2) : (left, k - 1);
-                if (!c.Less(x[root], x[child])) break;
+                if (!c.Less(x[root], x[child]))
+                {
+                    break;
+                }
+
                 Swap(x, root, child);
                 (root, k) = (child, order);
             }
@@ -162,14 +203,25 @@ public abstract partial class SortAlgorithm
             int n = x.Length, size = (int)BitOperations.RoundUpToPowerOf2((uint)n);
             var value = x.ToArray();
             var winner = new int[2 * size];     // -1: no player
-            for (int i = 0; i < size; i++) winner[size + i] = i < n ? i : -1;
-            for (int i = size - 1; i > 0; i--) winner[i] = Match(winner[2 * i], winner[2 * i + 1]);
+            for (int i = 0; i < size; i++)
+            {
+                winner[size + i] = i < n ? i : -1;
+            }
+
+            for (int i = size - 1; i > 0; i--)
+            {
+                winner[i] = Match(winner[2 * i], winner[2 * i + 1]);
+            }
+
             for (int k = 0; k < n; k++)
             {
                 int best = winner[1], i = size + best;
                 x[k] = value[best];
                 winner[i] = -1;
-                while ((i >>= 1) > 0) winner[i] = Match(winner[2 * i], winner[2 * i + 1]);
+                while ((i >>= 1) > 0)
+                {
+                    winner[i] = Match(winner[2 * i], winner[2 * i + 1]);
+                }
             }
 
             int Match(int p, int q) => p < 0 ? q : q < 0 || !c.Less(value[q], value[p]) ? p : q;

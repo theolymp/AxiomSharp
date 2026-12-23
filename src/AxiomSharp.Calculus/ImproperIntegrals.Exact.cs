@@ -56,32 +56,58 @@ public static partial class ImproperIntegrals
         ArgumentNullException.ThrowIfNull(f);
         var x = VariableNames.Of(variable);
         f = f.Tidy();
-        if (lower is { } l0 && upper is { } u0 && l0 >= u0) throw new ArgumentException("The lower bound must be below the upper bound.");
+        if (lower is { } l0 && upper is { } u0 && l0 >= u0)
+        {
+            throw new ArgumentException("The lower bound must be below the upper bound.");
+        }
+
         Steps.AddFormula("Improper integral", $"\\int_{{{Bound(lower, -1)}}}^{{{Bound(upper, 1)}}} {f.ToLatex()}\\,d{x}");
 
-        if (f.GetVariables().Any(v => v != x)) return WithLetters(f, x, lower, upper);
-        if (Known(f, x, lower, upper) is { } known) return known;
+        if (f.GetVariables().Any(v => v != x))
+        {
+            return WithLetters(f, x, lower, upper);
+        }
+
+        if (Known(f, x, lower, upper) is { } known)
+        {
+            return known;
+        }
 
         // critical points inside: excluded points of the domain
         var domain = Antiderivatives.Quiet(() => CurveAnalysis.Domain(f, variable));
         var inner = new List<Rational>();
         foreach (var i in domain.Intervals)
+        {
             foreach (var e in new[] { i.Lower, i.Upper })
+            {
                 if (e is not null && LimitAlgebra.Approximate(e) is { } v && (lower is null || v > lower) && (upper is null || v < upper)
                     && !domain.Contains(v) && !inner.Contains(v))
                 {
-                    if (e is not ConstantExpression) return new(Convergence.Undecided, null, null, "irrational singular point inside the interval");
+                    if (e is not ConstantExpression)
+                    {
+                        return new(Convergence.Undecided, null, null, "irrational singular point inside the interval");
+                    }
+
                     inner.Add(v);
                 }
+            }
+        }
+
         inner.Sort();
         var cuts = new List<Rational?> { lower };
         cuts.AddRange(inner.Select(r => (Rational?)r));
         cuts.Add(upper);
-        if (inner.Count > 0) Steps.AddFormula("Split at the singular points inside", string.Join(", ", inner.Select(r => $"{x} = {LatexFormatter.Format(r)}")), "additivity");
+        if (inner.Count > 0)
+        {
+            Steps.AddFormula("Split at the singular points inside", string.Join(", ", inner.Select(r => $"{x} = {LatexFormatter.Format(r)}")), "additivity");
+        }
 
         // x^n e^(ax) sin bx: the form with one term per power has limits that the algebra of limits finds
         var F = Antiderivatives.Quiet(() => Antiderivatives.DampedOscillation(f, x) ?? Antiderivatives.TryIntegrate(f, x) ?? Antiderivatives.TryIntegrate(PolynomialSystems.Normal(f), x));
-        if (F is not null) Steps.AddFormula("Antiderivative", $"F({x}) = {F.ToLatex()}", "antiderivative");
+        if (F is not null)
+        {
+            Steps.AddFormula("Antiderivative", $"F({x}) = {F.ToLatex()}", "antiderivative");
+        }
 
         Expression total = Expression.Constant(Rational.Zero);
         Rational approx = Rational.Zero;
@@ -113,8 +139,20 @@ public static partial class ImproperIntegrals
                     Steps.Add("A piece diverges, so the integral diverges", null, piece.Reason);
                     return new(Convergence.Divergent, null, null, piece.Reason);
                 }
-                if (piece.Convergence == Convergence.Undecided) return piece;
-                if (piece.Exact is { } pe) total += pe; else exact = false;
+                if (piece.Convergence == Convergence.Undecided)
+                {
+                    return piece;
+                }
+
+                if (piece.Exact is { } pe)
+                {
+                    total += pe;
+                }
+                else
+                {
+                    exact = false;
+                }
+
                 approx += piece.Value!.Value;
             }
         }
@@ -148,9 +186,17 @@ public static partial class ImproperIntegrals
                 return new(Convergence.Divergent, null, null, l.IsInfinite ? "infinite limit of the antiderivative" : "the antiderivative oscillates");
             }
         }
-        if (!la.IsFinite || !lb.IsFinite) return null;
+        if (!la.IsFinite || !lb.IsFinite)
+        {
+            return null;
+        }
+
         var value = PolynomialSystems.Normal(lb.Value! - la.Value!);
-        if (LimitAlgebra.Approximate(value) is not { } v) return null;
+        if (LimitAlgebra.Approximate(value) is not { } v)
+        {
+            return null;
+        }
+
         Steps.AddFormula("Limits of the antiderivative",
             $"\\int_{{{Bound(a, -1)}}}^{{{Bound(b, 1)}}} = \\lim_{{{x} \\to {EndLatex(b, 1)}}} F - \\lim_{{{x} \\to {EndLatex(a, -1)}}} F = {lb.Value!.ToLatex()} - {la.Value!.ToLatex()} = {value.ToLatex()}", "fundamental theorem");
         return new(Convergence.Convergent, value, v, "finite limits of the antiderivative");
@@ -182,7 +228,9 @@ public static partial class ImproperIntegrals
                     var value = (critical > 0 ? lim.Value! - Fr : Fr - lim.Value!).Tidy();
                     Steps.AddFormula("Limit of the antiderivative", $"\\lim_{{{x} \\to {endTex}}} F({x}) = {lim.Value!.ToLatex()}", "fundamental theorem");
                     if (LimitAlgebra.Approximate(value) is { } v)
+                    {
                         return new(Convergence.Convergent, value, v, proper ? "proper integral" : "finite limit of the antiderivative");
+                    }
                 }
                 else
                 {
@@ -192,14 +240,28 @@ public static partial class ImproperIntegrals
                 }
             }
         }
-        if (proper) return Numeric(f, x, from!.Value, to!.Value, "proper integral");
+        if (proper)
+        {
+            return Numeric(f, x, from!.Value, to!.Value, "proper integral");
+        }
+
         var decision = Compare(f, x, end, critical);
         if (decision.Convergence == Convergence.Undecided && end is null && Dirichlet(f, x, critical, regular) is { } oscillating)
+        {
             return oscillating;
-        if (decision.Convergence != Convergence.Convergent) return decision;
+        }
+
+        if (decision.Convergence != Convergence.Convergent)
+        {
+            return decision;
+        }
         // numerical value of a convergent piece
         var numeric = DoubleExponential(f, x, regular, end, critical);
-        if (numeric is { } nv) Steps.AddValue("Numerical value of the piece (double-exponential quadrature)", "I", nv, approximate: true);
+        if (numeric is { } nv)
+        {
+            Steps.AddValue("Numerical value of the piece (double-exponential quadrature)", "I", nv, approximate: true);
+        }
+
         return new(Convergence.Convergent, null, numeric, decision.Reason);
     }
 
@@ -245,18 +307,32 @@ public static partial class ImproperIntegrals
                     double half = (ed - rd) / 2;
                     xv = u > 0 ? ed - (ed - rd) / (1 + Math.Exp(2 * u)) : rd + (ed - rd) / (1 + Math.Exp(-2 * u));
                     w = Math.Abs(half) * du / (Math.Cosh(u) * Math.Cosh(u));
-                    if (xv == ed || xv == rd) continue;
+                    if (xv == ed || xv == rd)
+                    {
+                        continue;
+                    }
                 }
-                if (double.IsInfinity(xv) || w == 0) continue;
+                if (double.IsInfinity(xv) || w == 0)
+                {
+                    continue;
+                }
+
                 double fv = F(xv);
-                if (double.IsNaN(fv) || double.IsInfinity(fv)) continue;
+                if (double.IsNaN(fv) || double.IsInfinity(fv))
+                {
+                    continue;
+                }
+
                 sum += fv * w;
             }
             sum *= h;
             if (!double.IsNaN(prev) && Math.Abs(sum - prev) < 1e-12 * Math.Max(1, Math.Abs(sum))) { prev = sum; break; }
             prev = sum;
         }
-        if (double.IsNaN(prev)) return null;
+        if (double.IsNaN(prev))
+        {
+            return null;
+        }
         // the weights are positive, so the sum is the integral from the smaller to the larger end
         return Rational.FromDouble(prev, 1e-15);
     }
@@ -325,10 +401,19 @@ public static partial class ImproperIntegrals
     {
         var v = Expression.Variable(x);
         var sum = Antiderivatives.Quiet(() => PolynomialSystems.Normal(f + f.Accept(new ReciprocalSubstitution(x)) / (v * v)));
-        if (sum is null || !sum.IsZero) return false;
+        if (sum is null || !sum.IsZero)
+        {
+            return false;
+        }
         // guard against a symbolic slip: the identity must also hold at sample points
         foreach (var t in new Rational[] { new(1, 3), new(5, 2), new(7) })
-            if (RealNumbers.ValueAt(f, x, t) is not { } a || RealNumbers.ValueAt(f, x, 1 / t) is not { } b || Rational.Abs(a + b / (t * t)) > new Rational(1, 1_000_000_000)) return false;
+        {
+            if (RealNumbers.ValueAt(f, x, t) is not { } a || RealNumbers.ValueAt(f, x, 1 / t) is not { } b || Rational.Abs(a + b / (t * t)) > new Rational(1, 1_000_000_000))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

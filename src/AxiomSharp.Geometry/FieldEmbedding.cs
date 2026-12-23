@@ -24,7 +24,10 @@ internal sealed class FieldEmbedding
         {
             _powers = new Expression[field.Degree];
             _powers[0] = Expression.Constant(Rational.One);
-            for (int k = 1; k < field.Degree; k++) _powers[k] = (_powers[k - 1] * root).Simplify();
+            for (int k = 1; k < field.Degree; k++)
+            {
+                _powers[k] = (_powers[k - 1] * root).Simplify();
+            }
         }
     }
 
@@ -53,11 +56,25 @@ internal sealed class FieldEmbedding
     internal Expression ToExpression(NumberFieldElement g)
     {
         var c = g.Coefficients;
-        if (g.IsRational) return Expression.Constant(c[0]);
-        if (_powers is null) return AlgebraicNumber.SurdExpression(c[0], c[1], _d);
+        if (g.IsRational)
+        {
+            return Expression.Constant(c[0]);
+        }
+
+        if (_powers is null)
+        {
+            return AlgebraicNumber.SurdExpression(c[0], c[1], _d);
+        }
+
         Expression sum = Expression.Constant(c[0]);
         for (int k = 1; k < c.Count; k++)
-            if (!c[k].IsZero) sum = sum + Expression.Constant(c[k]) * _powers[k];
+        {
+            if (!c[k].IsZero)
+            {
+                sum = sum + Expression.Constant(c[k]) * _powers[k];
+            }
+        }
+
         return sum.Simplify();
     }
 
@@ -65,10 +82,22 @@ internal sealed class FieldEmbedding
     internal Rational Approximate(NumberFieldElement g, int digits = 40)
     {
         var c = g.Coefficients;
-        if (g.IsRational) return c[0];
-        if (_powers is null) return c[0] + c[1] * RationalMath.Sqrt(_d, digits);
+        if (g.IsRational)
+        {
+            return c[0];
+        }
+
+        if (_powers is null)
+        {
+            return c[0] + c[1] * RationalMath.Sqrt(_d, digits);
+        }
+
         var value = Rational.Zero;
-        for (int k = c.Count - 1; k >= 0; k--) value = value * _approx + c[k];
+        for (int k = c.Count - 1; k >= 0; k--)
+        {
+            value = value * _approx + c[k];
+        }
+
         return value;
     }
 
@@ -76,8 +105,16 @@ internal sealed class FieldEmbedding
     internal int Sign(NumberFieldElement g)
     {
         var c = g.Coefficients;
-        if (g.IsRational) return c[0].Numerator.Sign;
-        if (_powers is null) return AlgebraicNumber.SurdSign(c[0], c[1], _d);
+        if (g.IsRational)
+        {
+            return c[0].Numerator.Sign;
+        }
+
+        if (_powers is null)
+        {
+            return AlgebraicNumber.SurdSign(c[0], c[1], _d);
+        }
+
         return Approximate(g).Numerator.Sign;
     }
 
@@ -94,9 +131,17 @@ internal sealed class FieldEmbedding
     /// </summary>
     internal Expression Sqrt(NumberFieldElement g)
     {
-        if (Sign(g) < 0) throw new ArgumentException("Square root of a negative number is not real.", nameof(g));
+        if (Sign(g) < 0)
+        {
+            throw new ArgumentException("Square root of a negative number is not real.", nameof(g));
+        }
+
         var coefficients = g.Coefficients;
-        if (g.IsRational) return RationalLinear.SqrtOf(coefficients[0]);
+        if (g.IsRational)
+        {
+            return RationalLinear.SqrtOf(coefficients[0]);
+        }
+
         if (_powers is null)
         {
             Rational a = coefficients[0], b = coefficients[1];
@@ -121,7 +166,11 @@ internal sealed class FieldEmbedding
     internal NumberFieldElement Dot(NumberFieldElement[] u, NumberFieldElement[] v)
     {
         var s = Field.Zero;
-        for (int i = 0; i < u.Length; i++) s += u[i] * v[i];
+        for (int i = 0; i < u.Length; i++)
+        {
+            s += u[i] * v[i];
+        }
+
         return s;
     }
 }

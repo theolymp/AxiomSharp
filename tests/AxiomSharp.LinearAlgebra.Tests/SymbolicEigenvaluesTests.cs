@@ -91,7 +91,11 @@ public class SymbolicEigenvaluesTests
 
     private static Expression Normalize(Expression e)
     {
-        for (int i = 0; i < 4; i++) e = e.Expand().Simplify();
+        for (int i = 0; i < 4; i++)
+        {
+            e = e.Expand().Simplify();
+        }
+
         return e;
     }
 
@@ -106,7 +110,11 @@ public class SymbolicEigenvaluesTests
             for (int i = 0; i < n; i++)
             {
                 Expression sum = C(0);
-                for (int j = 0; j < n; j++) sum += m[i, j] * e.Eigenvectors[j, k];
+                for (int j = 0; j < n; j++)
+                {
+                    sum += m[i, j] * e.Eigenvectors[j, k];
+                }
+
                 Assert.True(Normalize(sum - lambda * e.Eigenvectors[i, k]).IsZero, $"row {i}, column {k}");
                 nonzero |= !e.Eigenvectors[i, k].Simplify().IsZero;
             }
@@ -160,22 +168,32 @@ public class SymbolicEigenvaluesTests
         int n = m.Rows;
         var w = new System.Numerics.Complex[n, n];
         for (int r = 0; r < n; r++)
+        {
             for (int c = 0; c < n; c++)
             {
                 env["i"] = Rational.Zero;
                 w[r, c] = m[r, c].Evaluate(env).ToDouble() - (r == c ? z : 0);
             }
+        }
+
         var det = System.Numerics.Complex.One;
         for (int c = 0; c < n; c++)
         {
             int piv = Enumerable.Range(c, n - c).MaxBy(r => System.Numerics.Complex.Abs(w[r, c]));
-            if (System.Numerics.Complex.Abs(w[piv, c]) < 1e-300) return 0;
-            if (piv != c) { for (int j = 0; j < n; j++) (w[c, j], w[piv, j]) = (w[piv, j], w[c, j]); det = -det; }
+            if (System.Numerics.Complex.Abs(w[piv, c]) < 1e-300)
+            {
+                return 0;
+            }
+
+            if (piv != c) { for (int j = 0; j < n; j++) { (w[c, j], w[piv, j]) = (w[piv, j], w[c, j]); } det = -det; }
             det *= w[c, c];
             for (int r = c + 1; r < n; r++)
             {
                 var f = w[r, c] / w[c, c];
-                for (int j = c; j < n; j++) w[r, j] -= f * w[c, j];
+                for (int j = c; j < n; j++)
+                {
+                    w[r, j] -= f * w[c, j];
+                }
             }
         }
         return System.Numerics.Complex.Abs(det);
@@ -193,7 +211,10 @@ public class SymbolicEigenvaluesTests
         Assert.Equal(4, s.Eigenvalues.Length);
         // at a=5, b=1, c=2 the discriminant q^2/4 + p^3/27 of the depressed cubic is positive (one real root, a complex pair)
         var v = new (string, Rational)[] { ("a", 5), ("b", 1), ("c", 2), ("d", 7), ("x", 3) };
-        foreach (var e in s.Eigenvalues) Assert.True(Residual(m, e, v) < 1e-8, e.ToString());
+        foreach (var e in s.Eigenvalues)
+        {
+            Assert.True(Residual(m, e, v) < 1e-8, e.ToString());
+        }
     }
 
     [Fact]
@@ -213,7 +234,10 @@ public class SymbolicEigenvaluesTests
         Assert.True(s.IsComplete, s.Remainder + " / " + string.Join(";", s.Eigenvalues));
         Assert.Equal(4, s.Eigenvalues.Length);
         var v = new (string, Rational)[] { ("a", 2), ("b", 3), ("c", 1), ("e", 1), ("f", -1) };
-        foreach (var l in s.Eigenvalues) Assert.True(Residual(m, l, v) < 1e-8, l.ToString());
+        foreach (var l in s.Eigenvalues)
+        {
+            Assert.True(Residual(m, l, v) < 1e-8, l.ToString());
+        }
     }
 
     [Fact]
@@ -238,6 +262,7 @@ public class SymbolicEigenvaluesTests
         foreach (var v in new[] { new (string, Rational)[] { ("a", 2), ("b", 3), ("c", 1), ("f", -1) },
                                   new (string, Rational)[] { ("a", -1), ("b", 1), ("c", 2), ("f", 3) },
                                   new (string, Rational)[] { ("a", 0), ("b", -2), ("c", 5), ("f", 1) } })
+        {
             foreach (var l in s.Eigenvalues)
             {
                 var env = v.ToDictionary(x => x.Item1, x => x.Item2);
@@ -245,6 +270,7 @@ public class SymbolicEigenvaluesTests
                 Assert.False(double.IsNaN(l.Evaluate(env).ToDouble()), l.ToString());
                 Assert.True(Residual(m, l, v) < 1e-8, l.ToString());
             }
+        }
     }
 
     /// <summary>Checks A v = lambda v numerically for every real eigenvalue of the decomposition at the given parameter values; returns how many were checked.</summary>
@@ -265,13 +291,21 @@ public class SymbolicEigenvaluesTests
                 lambdaI = e.Eigenvalues[k].Evaluate(envI).ToDouble();
             }
             catch (ArgumentOutOfRangeException) { continue; }   // the real-part evaluation of a complex radical is not real
-            if (double.IsNaN(lambda) || v.Any(double.IsNaN) || Math.Abs(lambda - lambdaI) > 1e-12) continue;   // complex eigenvalue at these values
+            if (double.IsNaN(lambda) || v.Any(double.IsNaN) || Math.Abs(lambda - lambdaI) > 1e-12)
+            {
+                continue;   // complex eigenvalue at these values
+            }
+
             Assert.True(v.Any(x => Math.Abs(x) > 1e-12), "zero eigenvector");
             double scale = Math.Max(1, v.Max(Math.Abs));
             for (int r = 0; r < n; r++)
             {
                 double av = 0;
-                for (int c = 0; c < n; c++) av += m[r, c].Evaluate(env).ToDouble() * v[c];
+                for (int c = 0; c < n; c++)
+                {
+                    av += m[r, c].Evaluate(env).ToDouble() * v[c];
+                }
+
                 Assert.True(Math.Abs(av - lambda * v[r]) < 1e-8 * scale * Math.Max(1, Math.Abs(lambda)), $"row {r}, lambda {lambda}");
             }
             checkedCount++;
@@ -292,7 +326,9 @@ public class SymbolicEigenvaluesTests
         foreach (var v in new[] { new (string, Rational)[] { ("a", 1), ("b", 1), ("c", 1), ("d", 5) },
                                   new (string, Rational)[] { ("a", 2), ("b", 0), ("c", 1), ("d", -3) },
                                   new (string, Rational)[] { ("a", 3), ("b", 2), ("c", 0), ("d", 1) } })
+        {
             Assert.Equal(2, CheckRealEigenpairs(m, e, v));   // exactly one real cubic root at each sample, plus d
+        }
     }
 
     [Fact]
@@ -303,7 +339,9 @@ public class SymbolicEigenvaluesTests
         var m = Companion(a * a * a * a, C(0), -(C(2) * a * a + C(1)), C(0));
         var e = Decompositions.Eigenvalues(m);
         foreach (var v in new[] { new (string, Rational)[] { ("a", 1) }, new (string, Rational)[] { ("a", 2) }, new (string, Rational)[] { ("a", -3) } })
+        {
             Assert.Equal(4, CheckRealEigenpairs(m, e, v));
+        }
     }
 
     [Fact]
@@ -320,7 +358,9 @@ public class SymbolicEigenvaluesTests
         });
         var e = Decompositions.Eigenvalues(m);
         foreach (var v in new[] { new (string, Rational)[] { ("a", 0) }, new (string, Rational)[] { ("a", 3) }, new (string, Rational)[] { ("a", -5) } })
+        {
             Assert.Equal(2, CheckRealEigenpairs(m, e, v));   // the real eigenvalues a + 2 and a + (real root of x^3 - x - 1); also asserts that no eigenvector is zero
+        }
     }
 
     [Fact]
@@ -331,7 +371,9 @@ public class SymbolicEigenvaluesTests
         var m = Companion((a * a * a * a - C(2)).Expand().Simplify(), (-C(4) * a * a * a), C(6) * a * a, -C(4) * a);
         var e = Decompositions.Eigenvalues(m);
         foreach (var v in new[] { new (string, Rational)[] { ("a", 0) }, new (string, Rational)[] { ("a", 3) }, new (string, Rational)[] { ("a", -5) } })
+        {
             Assert.Equal(2, CheckRealEigenpairs(m, e, v));   // a + 2^(1/4) and a - 2^(1/4); also asserts that no eigenvector is zero
+        }
     }
 
     /// <summary>Companion matrix of lambda^4 + c3 lambda^3 + c2 lambda^2 + c1 lambda + c0: its characteristic polynomial is exactly that polynomial.</summary>
@@ -346,6 +388,7 @@ public class SymbolicEigenvaluesTests
         Assert.True(s.IsComplete, s.Remainder + " / " + string.Join(";", s.Eigenvalues));
         Assert.Equal(4, s.Eigenvalues.Length);
         foreach (var v in valueSets)
+        {
             foreach (var l in s.Eigenvalues)
             {
                 var env = v.ToDictionary(x => x.Item1, x => x.Item2);
@@ -353,6 +396,7 @@ public class SymbolicEigenvaluesTests
                 Assert.False(double.IsNaN(l.Evaluate(env).ToDouble()), l.ToString());
                 Assert.True(Residual(m, l, v) < 1e-8, l.ToString());
             }
+        }
     }
 
     [Fact]
@@ -488,7 +532,11 @@ public class SymbolicEigenvaluesTests
             for (int i = 0; i < 4; i++)
             {
                 System.Numerics.Complex sum = 0;
-                for (int j = 0; j < 4; j++) sum += Num(m[i, j], env) * v[j];
+                for (int j = 0; j < 4; j++)
+                {
+                    sum += Num(m[i, j], env) * v[j];
+                }
+
                 Assert.True(System.Numerics.Complex.Abs(sum - lam * v[i]) < 1e-8 * (1 + v.Max(System.Numerics.Complex.Abs)), $"k={k} row {i}");
             }
         }

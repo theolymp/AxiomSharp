@@ -13,15 +13,22 @@ public class CholeskySvdTests
     {
         Assert.Equal((expected.Rows, expected.Columns), (actual.Rows, actual.Columns));
         for (int i = 0; i < expected.Rows; i++)
+        {
             for (int j = 0; j < expected.Columns; j++)
+            {
                 Assert.True(Math.Abs(expected[i, j] - actual[i, j]) <= tol, $"[{i},{j}] {expected[i, j]} vs {actual[i, j]}");
+            }
+        }
     }
 
     private static void AssertValues(double[] expected, IEnumerable<double> actual)
     {
         var a = actual.ToArray();
         Assert.Equal(expected.Length, a.Length);
-        for (int i = 0; i < a.Length; i++) Assert.Equal(expected[i], a[i], 1e-12);
+        for (int i = 0; i < a.Length; i++)
+        {
+            Assert.Equal(expected[i], a[i], 1e-12);
+        }
     }
 
     [Fact]
@@ -101,12 +108,19 @@ public class CholeskySvdTests
             var q = new Rational[n, n];
             var r = new double[n, n];
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j <= i; j++)
                 {
                     int v = random.Next(3) == 0 ? random.Next(-3, 4) : 0;
-                    if (i == j && round % 2 == 0) v = 0;
+                    if (i == j && round % 2 == 0)
+                    {
+                        v = 0;
+                    }
+
                     (q[i, j], q[j, i], r[i, j], r[j, i]) = (v, v, v, v);
                 }
+            }
+
             Matrix<Rational> a = new(q);
             Matrix<double> b = new(r);
             var f = a.Ldlt();

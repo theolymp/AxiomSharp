@@ -64,20 +64,42 @@ public sealed class Monad<TObj, TArr>
         var equal = arrowEquality ?? ((a, b) => a.Id == b.Id);
         var c = Category;
         var t = Functor;
-        if (t is Functor<TObj, TArr, TObj, TArr> concrete ? !concrete.VerifyFunctorLaws(equal) : !t.VerifyFunctorLaws()) return false;
+        if (t is Functor<TObj, TArr, TObj, TArr> concrete ? !concrete.VerifyFunctorLaws(equal) : !t.VerifyFunctorLaws())
+        {
+            return false;
+        }
+
         foreach (var x in c.Objects)
         {
             var tx = t.MapObject(x);
             var mu = Multiplication(x);
-            if (!equal(c.Compose(mu, t.MapMorphism(mu)), c.Compose(mu, Multiplication(tx)))) return false;     // associativity
-            if (!equal(c.Compose(mu, Unit(tx)), c.Identity(tx))) return false;                                   // left unit
-            if (!equal(c.Compose(mu, t.MapMorphism(Unit(x))), c.Identity(tx))) return false;                     // right unit
+            if (!equal(c.Compose(mu, t.MapMorphism(mu)), c.Compose(mu, Multiplication(tx))))
+            {
+                return false;     // associativity
+            }
+
+            if (!equal(c.Compose(mu, Unit(tx)), c.Identity(tx)))
+            {
+                return false;                                   // left unit
+            }
+
+            if (!equal(c.Compose(mu, t.MapMorphism(Unit(x))), c.Identity(tx)))
+            {
+                return false;                     // right unit
+            }
         }
         foreach (var f in c.Morphisms)
         {
-            if (!equal(c.Compose(t.MapMorphism(f), Unit(f.Source)), c.Compose(Unit(f.Target), f))) return false;
+            if (!equal(c.Compose(t.MapMorphism(f), Unit(f.Source)), c.Compose(Unit(f.Target), f)))
+            {
+                return false;
+            }
+
             if (!equal(c.Compose(t.MapMorphism(f), Multiplication(f.Source)),
-                    c.Compose(Multiplication(f.Target), t.MapMorphism(t.MapMorphism(f))))) return false;
+                    c.Compose(Multiplication(f.Target), t.MapMorphism(t.MapMorphism(f)))))
+            {
+                return false;
+            }
         }
         Steps.Add("Monad laws μ∘Tμ = μ∘μT and μ∘ηT = id = μ∘Tη and naturality of η, μ hold on the listed data", rule: "monad laws");
         return true;
@@ -138,22 +160,34 @@ public sealed class Adjunction<TC, TCArr, TD, TDArr>
         foreach (var x in c.Objects)
         {
             var fx = Left.MapObject(x);
-            if (!eqD(d.Compose(Counit(fx), Left.MapMorphism(Unit(x))), d.Identity(fx))) return false;
+            if (!eqD(d.Compose(Counit(fx), Left.MapMorphism(Unit(x))), d.Identity(fx)))
+            {
+                return false;
+            }
         }
         foreach (var y in d.Objects)
         {
             var gy = Right.MapObject(y);
-            if (!eqC(c.Compose(Right.MapMorphism(Counit(y)), Unit(gy)), c.Identity(gy))) return false;
+            if (!eqC(c.Compose(Right.MapMorphism(Counit(y)), Unit(gy)), c.Identity(gy)))
+            {
+                return false;
+            }
         }
         foreach (var f in c.Morphisms)
         {
             var gf = Right.MapMorphism(Left.MapMorphism(f));
-            if (!eqC(c.Compose(gf, Unit(f.Source)), c.Compose(Unit(f.Target), f))) return false;
+            if (!eqC(c.Compose(gf, Unit(f.Source)), c.Compose(Unit(f.Target), f)))
+            {
+                return false;
+            }
         }
         foreach (var g in d.Morphisms)
         {
             var fg = Left.MapMorphism(Right.MapMorphism(g));
-            if (!eqD(d.Compose(g, Counit(g.Source)), d.Compose(Counit(g.Target), fg))) return false;
+            if (!eqD(d.Compose(g, Counit(g.Source)), d.Compose(Counit(g.Target), fg)))
+            {
+                return false;
+            }
         }
         Steps.Add("Triangle identities εF∘Fη = id and Gε∘ηG = id and naturality of η, ε hold on the listed data", rule: "adjunction");
         return true;

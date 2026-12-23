@@ -31,7 +31,11 @@ public static partial class ComplexAnalysis
         /// <summary>The coefficient $c_n$ ($0$ if it is not among the computed terms).</summary>
         public ComplexExpression Coefficient(int n)
         {
-            if (n < MinPower || n > MaxPower) throw new ArgumentOutOfRangeException(nameof(n), "The power was not computed.");
+            if (n < MinPower || n > MaxPower)
+            {
+                throw new ArgumentOutOfRangeException(nameof(n), "The power was not computed.");
+            }
+
             return Terms.FirstOrDefault(t => t.Power == n)?.Coefficient ?? ComplexExpression.FromReal(Expression.Constant(Rational.Zero));
         }
 
@@ -112,8 +116,16 @@ public static partial class ComplexAnalysis
     /// or for the cases of the Gaussian-rational overload.</exception>
     public static LaurentSeries LaurentAt(Expression f, string z, AlgebraicNumber center, int minPower, int maxPower, Rational? radius = null)
     {
-        if (minPower > maxPower) throw new ArgumentException("minPower must not exceed maxPower.");
-        if (radius is { } r0 && !r0.IsPositive) throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
+        if (minPower > maxPower)
+        {
+            throw new ArgumentException("minPower must not exceed maxPower.");
+        }
+
+        if (radius is { } r0 && !r0.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
+        }
+
         var (num, den) = LaurentAnalysis.ParseRational(f, z);
         var c = center;
         List<LaurentAnalysis.PoleInfo> poles;
@@ -129,7 +141,11 @@ public static partial class ComplexAnalysis
             if (p.AtCenter) { inside.Add(p); continue; }
             if (radius is not { } rho) { outside.Add(p); continue; }
             int sign = AlgebraicNumber.SurdSign(p.DistanceSquared.A - rho * rho, p.DistanceSquared.B, p.DistanceSquared.D);
-            if (sign == 0) throw new ArgumentException($"The pole {p.Location.ToLatex()} lies on the circle |z - z_0| = ρ.");
+            if (sign == 0)
+            {
+                throw new ArgumentException($"The pole {p.Location.ToLatex()} lies on the circle |z - z_0| = ρ.");
+            }
+
             (sign < 0 ? inside : outside).Add(p);
         }
         var innerPole = inside.Where(p => !p.AtCenter).OrderByDescending(p => p.Approximation).FirstOrDefault();
@@ -137,8 +153,10 @@ public static partial class ComplexAnalysis
         Expression inner = innerPole?.Distance ?? Expression.Constant(Rational.Zero);
         Expression? outer = outerPole?.Distance;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Annulus of convergence",
                 $"{inner.ToLatex()} \\lt |{z} - z_0| \\lt {(outer is null ? "\\infty" : outer.ToLatex())}, \\quad z_0 = {c.ToLatex()}", "Laurent series");
+        }
 
         var acc = new Dictionary<int, LaurentAnalysis.Accumulator>();
         LaurentAnalysis.Accumulator At(int n) => acc.TryGetValue(n, out var a) ? a : acc[n] = new LaurentAnalysis.Accumulator();
@@ -171,10 +189,18 @@ public static partial class ComplexAnalysis
             for (int k = 1; k <= m; k++)
             {
                 var a = g[m - k];
-                if (a.IsZero) continue;
+                if (a.IsZero)
+                {
+                    continue;
+                }
+
                 if (p.AtCenter)
                 {
-                    if (-k >= minPower && -k <= maxPower) At(-k).Add(a);
+                    if (-k >= minPower && -k <= maxPower)
+                    {
+                        At(-k).Add(a);
+                    }
+
                     continue;
                 }
                 var delta = p.Delta;
@@ -207,7 +233,10 @@ public static partial class ComplexAnalysis
         bool finite = inside.All(p => p.AtCenter);
         var series = new LaurentSeries(c.IsGaussian ? new ComplexOf<Rational>(c.A, c.C) : c.Approximate(), inner, outer, minPower, maxPower, terms, finite, c);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Laurent series", $"f = {series.ToExpression(Expression.Variable(z)).ToLatex()} + \\dots", "Laurent series");
+        }
+
         return series;
     }
 
@@ -244,6 +273,7 @@ public static partial class ComplexAnalysis
             _ => new(SingularityKind.Unknown, 0, false),
         };
         if (Steps.IsRecording)
+        {
             Steps.Add(result.Kind switch
             {
                 SingularityKind.Pole => $"Pole of order {result.Order} at z0 = {point}",
@@ -253,14 +283,24 @@ public static partial class ComplexAnalysis
                 SingularityKind.BranchPoint => $"Branch point at z0 = {point}",
                 _ => "The kind of the point could not be decided",
             });
+        }
+
         return result;
     }
 
     private static BigInteger Binomial(int n, int k)
     {
-        if (k < 0 || k > n) return BigInteger.Zero;
+        if (k < 0 || k > n)
+        {
+            return BigInteger.Zero;
+        }
+
         BigInteger r = 1;
-        for (int i = 1; i <= k; i++) r = r * (n - k + i) / i;
+        for (int i = 1; i <= k; i++)
+        {
+            r = r * (n - k + i) / i;
+        }
+
         return r;
     }
 
@@ -268,7 +308,13 @@ public static partial class ComplexAnalysis
     {
         var r = AlgebraicNumber.One;
         for (int e = n; e > 0; e >>= 1, b *= b)
-            if ((e & 1) == 1) r *= b;
+        {
+            if ((e & 1) == 1)
+            {
+                r *= b;
+            }
+        }
+
         return r;
     }
 }
@@ -289,7 +335,10 @@ internal static class LaurentAnalysis
     public static (Polynomial<Rational> Num, Polynomial<Rational> Den) ParseRational(Expression f, string z)
     {
         if (!RationalFunctions.TryParse(f, z, out var num, out var den))
+        {
             throw new NotSupportedException("The function must be a rational function with rational coefficients.");
+        }
+
         return (num, den);
     }
 
@@ -334,13 +383,20 @@ internal static class LaurentAnalysis
 
         public void Add(AlgebraicNumber x)
         {
-            if (x.IsZero) return;
+            if (x.IsZero)
+            {
+                return;
+            }
+
             for (int i = 0; i < _parts.Count; i++)
+            {
                 if (_parts[i].IsGaussian || x.IsGaussian || _parts[i].D == x.D)
                 {
                     _parts[i] += x;
                     return;
                 }
+            }
+
             _parts.Add(x);
         }
 
@@ -385,7 +441,11 @@ internal static class LaurentAnalysis
         private bool VanishesRational(Expression e, out bool parsed)
         {
             parsed = RationalFunctions.TryParse(e, z, out var n, out var d);
-            if (!parsed) return false;
+            if (!parsed)
+            {
+                return false;
+            }
+
             return n.IsZero || Multiplicity(n) > Multiplicity(d);
         }
 
@@ -393,12 +453,18 @@ internal static class LaurentAnalysis
         {
             var vars = e.GetVariables();
             if (!vars.Contains(z))
+            {
                 return e.Tidy() is ConstantExpression { Value.IsZero: true } ? new Info(InfoKind.Zero, 0, false) : Info.Mero(0, false);
+            }
 
             if (RationalFunctions.TryParse(e, z, out var num, out var den))
             {
                 bool undefined = HasVanishingDenominator(e);
-                if (num.IsZero) return new Info(InfoKind.Zero, 0, undefined);
+                if (num.IsZero)
+                {
+                    return new Info(InfoKind.Zero, 0, undefined);
+                }
+
                 int order = Multiplicity(num) - Multiplicity(den);
                 return Info.Mero(order, undefined || order < 0);
             }
@@ -424,8 +490,16 @@ internal static class LaurentAnalysis
                                 _ => Info.Unknown,
                             };
                         }
-                        if (b.IsMero && b.Order == 0 && !b.Undefined) return TaylorOrder(e);
-                        if (b.IsMero && b.Order != 0 || b.Kind == InfoKind.Zero) return new Info(InfoKind.Branch, 0, true);
+                        if (b.IsMero && b.Order == 0 && !b.Undefined)
+                        {
+                            return TaylorOrder(e);
+                        }
+
+                        if (b.IsMero && b.Order != 0 || b.Kind == InfoKind.Zero)
+                        {
+                            return new Info(InfoKind.Branch, 0, true);
+                        }
+
                         return Info.Unknown;
                     }
                 case FunctionExpression f:
@@ -444,17 +518,37 @@ internal static class LaurentAnalysis
                         bool entire = name is "exp" or "sin" or "cos" or "sinh" or "cosh";
                         if (entire)
                         {
-                            if (h.Kind == InfoKind.Essential || (h.IsMero && h.Order < 0)) return new Info(InfoKind.Essential, 0, true);
-                            if (h.Analytic) return TaylorOrder(e);
+                            if (h.Kind == InfoKind.Essential || (h.IsMero && h.Order < 0))
+                            {
+                                return new Info(InfoKind.Essential, 0, true);
+                            }
+
+                            if (h.Analytic)
+                            {
+                                return TaylorOrder(e);
+                            }
+
                             return Info.Unknown;
                         }
                         if (name is "ln" or "log")
                         {
-                            if (h.IsMero && h.Order == 0 && !h.Undefined) return TaylorOrder(e);
-                            if (h.IsMero || h.Kind == InfoKind.Zero) return new Info(InfoKind.Branch, 0, true);
+                            if (h.IsMero && h.Order == 0 && !h.Undefined)
+                            {
+                                return TaylorOrder(e);
+                            }
+
+                            if (h.IsMero || h.Kind == InfoKind.Zero)
+                            {
+                                return new Info(InfoKind.Branch, 0, true);
+                            }
+
                             return Info.Unknown;
                         }
-                        if (h.Analytic) return TaylorOrder(e);
+                        if (h.Analytic)
+                        {
+                            return TaylorOrder(e);
+                        }
+
                         return Info.Unknown;
                     }
             }
@@ -474,30 +568,65 @@ internal static class LaurentAnalysis
         private static Info Product(Info a, Info b, bool divide)
         {
             bool undefined = a.Undefined || b.Undefined;
-            if (divide && b.Kind == InfoKind.Zero) return Info.Unknown;
+            if (divide && b.Kind == InfoKind.Zero)
+            {
+                return Info.Unknown;
+            }
+
             if (a.Kind == InfoKind.Zero || (!divide && b.Kind == InfoKind.Zero))
+            {
                 return a.Kind is InfoKind.Zero or InfoKind.Meromorphic && b.Kind is InfoKind.Zero or InfoKind.Meromorphic
                     ? new Info(InfoKind.Zero, 0, undefined || (divide && b.Order > 0)) : Info.Unknown;
+            }
+
             if (a.Kind is InfoKind.Unknown or InfoKind.Branch || b.Kind is InfoKind.Unknown or InfoKind.Branch)
+            {
                 return a.Kind == InfoKind.Branch && b.IsMero || b.Kind == InfoKind.Branch && a.IsMero ? new Info(InfoKind.Branch, 0, true) : Info.Unknown;
+            }
+
             if (a.Kind == InfoKind.Essential || b.Kind == InfoKind.Essential)
+            {
                 return a.Kind == InfoKind.Essential && b.Kind == InfoKind.Essential ? Info.Unknown : new Info(InfoKind.Essential, 0, true);
+            }
+
             int order = divide ? a.Order - b.Order : a.Order + b.Order;
             return Info.Mero(order, undefined || (divide && b.Order > 0) || order < 0);
         }
 
         private Info Sum(Expression e, Info a, Info b)
         {
-            if (a.Kind == InfoKind.Zero) return b with { Undefined = a.Undefined || b.Undefined };
-            if (b.Kind == InfoKind.Zero) return a with { Undefined = a.Undefined || b.Undefined };
-            if (a.Kind == InfoKind.Unknown || b.Kind == InfoKind.Unknown) return Info.Unknown;
+            if (a.Kind == InfoKind.Zero)
+            {
+                return b with { Undefined = a.Undefined || b.Undefined };
+            }
+
+            if (b.Kind == InfoKind.Zero)
+            {
+                return a with { Undefined = a.Undefined || b.Undefined };
+            }
+
+            if (a.Kind == InfoKind.Unknown || b.Kind == InfoKind.Unknown)
+            {
+                return Info.Unknown;
+            }
+
             if (a.Kind == InfoKind.Branch || b.Kind == InfoKind.Branch)
+            {
                 return a.Kind == InfoKind.Branch && b.Kind == InfoKind.Branch ? Info.Unknown : new Info(InfoKind.Branch, 0, true);
+            }
+
             if (a.Kind == InfoKind.Essential || b.Kind == InfoKind.Essential)
+            {
                 return a.Kind == InfoKind.Essential && b.Kind == InfoKind.Essential ? Info.Unknown : new Info(InfoKind.Essential, 0, true);
+            }
+
             bool undefined = a.Undefined || b.Undefined;
             if (a.Order != b.Order) { int o = Math.Min(a.Order, b.Order); return Info.Mero(o, undefined || o < 0); }
-            if (a.Order >= 0 && !undefined) return TaylorOrder(e);
+            if (a.Order >= 0 && !undefined)
+            {
+                return TaylorOrder(e);
+            }
+
             return Info.Unknown;
         }
 
@@ -508,20 +637,31 @@ internal static class LaurentAnalysis
             var d = e;
             for (int k = 0; k <= 10; k++)
             {
-                if (k > 0) d = d.Differentiate(z).Tidy();
+                if (k > 0)
+                {
+                    d = d.Differentiate(z).Tidy();
+                }
+
                 ComplexOf<Rational> value;
                 try
                 {
                     if (point.Im.IsZero && !d.GetVariables().Contains("i"))
+                    {
                         value = new ComplexOf<Rational>(d.Evaluate(EvaluationContext.Empty.WithDigits(30).With(z, point.Re)));
+                    }
                     else
+                    {
                         value = ComplexAnalysis.ComplexFunction.FromExpression(d, z, "__x", "__y").Evaluate(point, EvaluationContext.Empty.WithDigits(30));
+                    }
                 }
                 catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException)
                 {
                     return Info.Unknown;
                 }
-                if (Rational.Abs(value.Re) > Tol || Rational.Abs(value.Im) > Tol) return Info.Mero(k, false);
+                if (Rational.Abs(value.Re) > Tol || Rational.Abs(value.Im) > Tol)
+                {
+                    return Info.Mero(k, false);
+                }
             }
             return Info.Unknown;
         }

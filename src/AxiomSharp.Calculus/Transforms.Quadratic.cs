@@ -36,12 +36,24 @@ internal static class QuadraticFieldFunctions
         first = second = Polynomial.Of();
         denominator = Polynomial.Of(1);
         radical = Expression.Constant(Rational.One);
-        if (FindRadicand(f) is not { } d) return false;
+        if (FindRadicand(f) is not { } d)
+        {
+            return false;
+        }
+
         var parsed = Parse(f, x, d);
-        if (parsed is not { } p || p.Den.IsZero) return false;
+        if (parsed is not { } p || p.Den.IsZero)
+        {
+            return false;
+        }
+
         var (n, q) = (p.Num, p.Den);
         var norm = q.A * q.A - d * (q.B * q.B);
-        if (norm.IsZero) return false;
+        if (norm.IsZero)
+        {
+            return false;
+        }
+
         first = n.A * q.A - d * (n.B * q.B);
         second = n.B * q.A - n.A * q.B;
         denominator = norm;
@@ -56,9 +68,18 @@ internal static class QuadraticFieldFunctions
     {
         if (e is PowerExpression { Left: ConstantExpression { Value: var c }, Right: ConstantExpression { Value: var h } }
             && h == new Rational(1, 2) && c.IsPositive && !PolynomialRoots.IsSquare(c, out _))
+        {
             return SquareFreePart(c);
+        }
+
         foreach (var child in e.GetChildren())
-            if (FindRadicand(child) is { } d) return d;
+        {
+            if (FindRadicand(child) is { } d)
+            {
+                return d;
+            }
+        }
+
         return null;
     }
 
@@ -71,7 +92,10 @@ internal static class QuadraticFieldFunctions
         {
             int k = 0;
             while ((n % p).IsZero) { n /= p; k++; }
-            if (k % 2 == 1) d *= p;
+            if (k % 2 == 1)
+            {
+                d *= p;
+            }
         }
         return new Rational(d * n);
     }
@@ -84,8 +108,16 @@ internal static class QuadraticFieldFunctions
             case ConstantExpression c: return (QPoly.Rational(Polynomial.Of(c.Value)), one);
             case VariableExpression v: return v.Name == x ? (QPoly.Rational(Polynomial.X), one) : null;
             case PowerExpression { Left: ConstantExpression { Value: var c }, Right: ConstantExpression { Value: var h } } when h == new Rational(1, 2):
-                if (PolynomialRoots.IsSquare(c, out var root)) return (QPoly.Rational(Polynomial.Of(root)), one);
-                if (!PolynomialRoots.IsSquare(c / d, out var multiple)) return null;
+                if (PolynomialRoots.IsSquare(c, out var root))
+                {
+                    return (QPoly.Rational(Polynomial.Of(root)), one);
+                }
+
+                if (!PolynomialRoots.IsSquare(c / d, out var multiple))
+                {
+                    return null;
+                }
+
                 return (new QPoly(Polynomial.Of(), Polynomial.Of(multiple)), one);
             case NegateExpression n:
                 return Parse(n.Operand, x, d) is { } o ? (new QPoly(-o.Num.A, -o.Num.B), o.Den) : null;
@@ -96,15 +128,23 @@ internal static class QuadraticFieldFunctions
             case MultiplyExpression m when Parse(m.Left, x, d) is { } l && Parse(m.Right, x, d) is { } r:
                 return (l.Num.Mul(r.Num, d), l.Den.Mul(r.Den, d));
             case DivideExpression q when Parse(q.Left, x, d) is { } l && Parse(q.Right, x, d) is { } r:
-                if (r.Num.IsZero) return null;
+                if (r.Num.IsZero)
+                {
+                    return null;
+                }
+
                 return (l.Num.Mul(r.Den, d), l.Den.Mul(r.Num, d));
             case PowerExpression { Right: ConstantExpression { Value: var k } } p when k.IsInteger && BigInteger.Abs(k.Numerator) <= 32:
                 {
-                    if (Parse(p.Left, x, d) is not { } b) return null;
+                    if (Parse(p.Left, x, d) is not { } b)
+                    {
+                        return null;
+                    }
+
                     int n = (int)BigInteger.Abs(k.Numerator);
                     var (num, den) = (one, one);
                     for (int i = 0; i < n; i++) { num = num.Mul(b.Num, d); den = den.Mul(b.Den, d); }
-                    if (k.IsNegative) { if (b.Num.IsZero) return null; (num, den) = (den, num); }
+                    if (k.IsNegative) { if (b.Num.IsZero) { return null; } (num, den) = (den, num); }
                     return (num, den);
                 }
             default: return null;

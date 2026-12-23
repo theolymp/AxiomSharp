@@ -20,17 +20,29 @@ internal static class OptimizationHelpers
 
     public static Rational Limit(Rational x, int bits)
     {
-        if (x.Denominator.GetBitLength() <= bits) return x;
+        if (x.Denominator.GetBitLength() <= bits)
+        {
+            return x;
+        }
+
         var scaled = x.Numerator << bits;
         var q = BigInteger.DivRem(scaled, x.Denominator, out var r);
-        if (BigInteger.Abs(r) * 2 >= x.Denominator) q += scaled.Sign;
+        if (BigInteger.Abs(r) * 2 >= x.Denominator)
+        {
+            q += scaled.Sign;
+        }
+
         return new Rational(q, BigInteger.One << bits);
     }
 
     public static Rational[] Limit(Rational[] x, int bits)
     {
         var r = new Rational[x.Length];
-        for (int i = 0; i < r.Length; i++) r[i] = Limit(x[i], bits);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = Limit(x[i], bits);
+        }
+
         return r;
     }
 
@@ -46,35 +58,57 @@ internal static class OptimizationHelpers
     {
         var a = new Rational[r, c];
         for (int i = 0; i < r; i++)
-            for (int j = 0; j < c; j++) a[i, j] = Rational.Zero;
+        {
+            for (int j = 0; j < c; j++)
+            {
+                a[i, j] = Rational.Zero;
+            }
+        }
+
         return a;
     }
 
     public static Rational[,] Identity(int n)
     {
         var a = Zeros(n, n);
-        for (int i = 0; i < n; i++) a[i, i] = Rational.One;
+        for (int i = 0; i < n; i++)
+        {
+            a[i, i] = Rational.One;
+        }
+
         return a;
     }
 
     public static Rational Dot(Rational[] a, Rational[] b)
     {
         var s = Rational.Zero;
-        for (int i = 0; i < a.Length; i++) s += a[i] * b[i];
+        for (int i = 0; i < a.Length; i++)
+        {
+            s += a[i] * b[i];
+        }
+
         return s;
     }
 
     public static Rational[] Add(Rational[] a, Rational[] b, Rational scaleB)
     {
         var r = new Rational[a.Length];
-        for (int i = 0; i < r.Length; i++) r[i] = a[i] + scaleB * b[i];
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = a[i] + scaleB * b[i];
+        }
+
         return r;
     }
 
     public static Rational[] Scale(Rational[] a, Rational s)
     {
         var r = new Rational[a.Length];
-        for (int i = 0; i < r.Length; i++) r[i] = a[i] * s;
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = a[i] * s;
+        }
+
         return r;
     }
 
@@ -87,7 +121,11 @@ internal static class OptimizationHelpers
         for (int i = 0; i < r; i++)
         {
             var s = Rational.Zero;
-            for (int j = 0; j < c; j++) s += m[i, j] * v[j];
+            for (int j = 0; j < c; j++)
+            {
+                s += m[i, j] * v[j];
+            }
+
             res[i] = s;
         }
         return res;
@@ -98,7 +136,14 @@ internal static class OptimizationHelpers
     public static Rational MaxAbs(Rational[] v)
     {
         var m = Rational.Zero;
-        foreach (var x in v) if (Rational.Abs(x) > m) m = Rational.Abs(x);
+        foreach (var x in v)
+        {
+            if (Rational.Abs(x) > m)
+            {
+                m = Rational.Abs(x);
+            }
+        }
+
         return m;
     }
 
@@ -109,29 +154,60 @@ internal static class OptimizationHelpers
         var m = new Rational[n, n + 1];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) m[i, j] = a[i, j];
+            for (int j = 0; j < n; j++)
+            {
+                m[i, j] = a[i, j];
+            }
+
             m[i, n] = b[i];
         }
         for (int k = 0; k < n; k++)
         {
             int piv = -1;
             for (int i = k; i < n; i++)
-                if (!m[i, k].IsZero && (piv < 0 || Rational.Abs(m[i, k]) > Rational.Abs(m[piv, k]))) piv = i;
-            if (piv < 0) return null;
+            {
+                if (!m[i, k].IsZero && (piv < 0 || Rational.Abs(m[i, k]) > Rational.Abs(m[piv, k])))
+                {
+                    piv = i;
+                }
+            }
+
+            if (piv < 0)
+            {
+                return null;
+            }
+
             if (piv != k)
-                for (int j = k; j <= n; j++) (m[k, j], m[piv, j]) = (m[piv, j], m[k, j]);
+            {
+                for (int j = k; j <= n; j++)
+                {
+                    (m[k, j], m[piv, j]) = (m[piv, j], m[k, j]);
+                }
+            }
+
             for (int i = k + 1; i < n; i++)
             {
-                if (m[i, k].IsZero) continue;
+                if (m[i, k].IsZero)
+                {
+                    continue;
+                }
+
                 var f = m[i, k] / m[k, k];
-                for (int j = k; j <= n; j++) m[i, j] -= f * m[k, j];
+                for (int j = k; j <= n; j++)
+                {
+                    m[i, j] -= f * m[k, j];
+                }
             }
         }
         var x = new Rational[n];
         for (int i = n - 1; i >= 0; i--)
         {
             var s = m[i, n];
-            for (int j = i + 1; j < n; j++) s -= m[i, j] * x[j];
+            for (int j = i + 1; j < n; j++)
+            {
+                s -= m[i, j] * x[j];
+            }
+
             x[i] = s / m[i, i];
         }
         return x;
@@ -144,7 +220,11 @@ internal static class OptimizationHelpers
     public static Rational[] ToArray(Vector v, EvaluationContext? context)
     {
         var r = new Rational[v.Dimension];
-        for (int i = 0; i < r.Length; i++) r[i] = ToRational(v[i], context);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = ToRational(v[i], context);
+        }
+
         return r;
     }
 
@@ -156,7 +236,13 @@ internal static class OptimizationHelpers
     {
         var r = new Rational[m.Rows, m.Columns];
         for (int i = 0; i < m.Rows; i++)
-            for (int j = 0; j < m.Columns; j++) r[i, j] = ToRational(m[i, j], context);
+        {
+            for (int j = 0; j < m.Columns; j++)
+            {
+                r[i, j] = ToRational(m[i, j], context);
+            }
+        }
+
         return r;
     }
 
@@ -167,32 +253,52 @@ internal static class OptimizationHelpers
 
     public static string Fmt(Rational x)
     {
-        if (IsShort(x)) return LatexFormatter.Format(x);
+        if (IsShort(x))
+        {
+            return LatexFormatter.Format(x);
+        }
+
         var scale = BigInteger.Pow(10, 10);
         var scaled = BigInteger.Abs(x.Numerator) * scale / x.Denominator;
         var s = scaled.ToString().PadLeft(11, '0');
         var sb = new StringBuilder();
-        if (x.IsNegative && !scaled.IsZero) sb.Append('-');
+        if (x.IsNegative && !scaled.IsZero)
+        {
+            sb.Append('-');
+        }
+
         sb.Append(s, 0, s.Length - 10).Append('.').Append(s, s.Length - 10, 10);
         return sb.ToString();
     }
 
     public static void Value(string description, string symbol, Rational x)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         var exact = IsShort(x);
         Steps.AddFormula(description, $"{symbol} {(exact ? "=" : @"\approx")} {Fmt(x)}", approximate: !exact);
     }
 
     public static void Values(string description, string symbol, IReadOnlyList<Rational> x)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         Steps.AddFormula(description, $"{symbol} = \\left({string.Join(", ", x.Select(Fmt))}\\right)", approximate: !x.All(IsShort));
     }
 
     public static void Iteration(int k, Rational[] x, Rational fx, Rational gradNormSquared, Rational tolerance)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         bool done = gradNormSquared < tolerance * tolerance;
         using (Steps.Section($"Iteration {k}"))
         {
@@ -245,8 +351,12 @@ internal sealed class Smooth
             int n = vars.Length;
             hc = new CompiledExpression[n, n];
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < n; j++)
+                {
                     hc[i, j] = global::AxiomSharp.Calculus.DifferentialCalculus.Differentiate(grad[i], vars[j]).Compile(ctx, names);
+                }
+            }
             // The Hessian is constant (quadratic objective) if it takes the same value at several probe points
             // (symbolic derivatives are not always simplified, so the expression text cannot be inspected).
             try
@@ -259,13 +369,29 @@ internal sealed class Smooth
                 };
                 var h0 = new Rational[n, n];
                 for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++) h0[i, j] = hc[i, j].Invoke(probes[0]);
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        h0[i, j] = hc[i, j].Invoke(probes[0]);
+                    }
+                }
+
                 bool isConst = true;
                 for (int pr = 1; pr < probes.Length && isConst; pr++)
+                {
                     for (int i = 0; i < n && isConst; i++)
+                    {
                         for (int j = 0; j < n; j++)
+                        {
                             if (hc[i, j].Invoke(probes[pr]) != h0[i, j]) { isConst = false; break; }
-                if (isConst) constant = h0;
+                        }
+                    }
+                }
+
+                if (isConst)
+                {
+                    constant = h0;
+                }
             }
             catch (Exception) { constant = null; }
         }
@@ -280,7 +406,13 @@ internal sealed class Smooth
                 int n = x.Length;
                 var m = new Rational[n, n];
                 for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++) m[i, j] = hcLocal[i, j].Invoke(x);
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        m[i, j] = hcLocal[i, j].Invoke(x);
+                    }
+                }
+
                 return m;
             },
             ConstantHessian = constant,

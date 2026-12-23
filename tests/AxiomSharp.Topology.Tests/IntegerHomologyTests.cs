@@ -36,17 +36,24 @@ public class IntegerHomologyTests
         // 3 x 3 grid on the square with (i, 3) ~ (i, 0) and (3, j) ~ (0, 3 - j) (the side identification is reversed)
         static int L(int i, int j)
         {
-            if (i == 3) (i, j) = (0, (3 - j) % 3);
+            if (i == 3)
+            {
+                (i, j) = (0, (3 - j) % 3);
+            }
+
             j %= 3;
             return 3 * i + j;
         }
         var facets = new List<int[]>();
         for (var i = 0; i < 3; i++)
+        {
             for (var j = 0; j < 3; j++)
             {
                 facets.Add([L(i, j), L(i + 1, j), L(i + 1, j + 1)]);
                 facets.Add([L(i, j), L(i, j + 1), L(i + 1, j + 1)]);
             }
+        }
+
         var k = SimplicialComplex.FromFacets([.. facets]);
         Assert.Equal(new[] { 9, 27, 18 }, k.FVector());
         Assert.Equal(0, k.EulerCharacteristic());

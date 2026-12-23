@@ -194,8 +194,12 @@ public class GenericDecompositionTests
     {
         var a = Q([5, R(1, 2), 0], [0, 3, 1], [0, 0, 5]);   // triangular: lambda = 3, 5, 5
         foreach (var space in a.Eigen().Eigenspaces)
+        {
             foreach (var v in space.Eigenvectors)
+            {
                 Assert.Equal(space.Value * v, a * v);
+            }
+        }
     }
 
     [Fact]
@@ -255,16 +259,26 @@ public class GenericDecompositionTests
         Matrix<GF<P5>> a = [[1, 2, 0], [0, 0, 1]];
         var qr = a.QR();
         GF<P5> zero = 0, two = 2;
-        for (int i = 0; i < 2; i++) Assert.Equal(zero, qr.Q[i, 1]);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Equal(zero, qr.Q[i, 1]);
+        }
+
         Assert.Equal(two, qr.R[0, 1]);
         Assert.Equal(zero, qr.R[1, 2]);
         for (int i = 0; i < 2; i++)
+        {
             for (int j = 0; j < 3; j++)
             {
                 var s = zero;
-                for (int k = 0; k < 3; k++) s += qr.Q[i, k] * qr.R[k, j];
+                for (int k = 0; k < 3; k++)
+                {
+                    s += qr.Q[i, k] * qr.R[k, j];
+                }
+
                 Assert.Equal(a[i, j], s);
             }
+        }
     }
 
     private static void AssertClose(Matrix<double> expected, Matrix<double> actual, double tol)
@@ -272,7 +286,11 @@ public class GenericDecompositionTests
         Assert.Equal(expected.Rows, actual.Rows);
         Assert.Equal(expected.Columns, actual.Columns);
         for (int i = 0; i < expected.Rows; i++)
+        {
             for (int j = 0; j < expected.Columns; j++)
+            {
                 Assert.Equal(expected[i, j], actual[i, j], tol);
+            }
+        }
     }
 }

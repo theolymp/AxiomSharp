@@ -100,7 +100,11 @@ public static class CurveAnalysis
     public static IntervalSet Domain(Expression f, Expression variable, Rational windowStart, Rational windowEnd)
     {
         ArgumentNullException.ThrowIfNull(f);
-        if (windowStart > windowEnd) (windowStart, windowEnd) = (windowEnd, windowStart);
+        if (windowStart > windowEnd)
+        {
+            (windowStart, windowEnd) = (windowEnd, windowStart);
+        }
+
         var set = new Discussion(f.Tidy(), VariableNames.Of(variable), windowStart, windowEnd).ComputeDomain(f.Tidy(), report: false).Set;
         return set.Intersect(IntervalSet.Of(RealInterval.Closed(Expression.Constant(windowStart), Expression.Constant(windowEnd))));
     }
@@ -197,7 +201,10 @@ public static class CurveAnalysis
         var speed2 = (x1 * x1 + y1 * y1).Tidy();
         var cross = (x1 * y2 - y1 * x2).Tidy();
         if (LimitAlgebra.Approximate(cross) is not { } cv || Rational.Abs(cv) < LimitAlgebra.ZeroTolerance)
+        {
             throw new ArgumentException("The curvature vanishes at this point; there is no osculating circle.");
+        }
+
         var kappa = (cross / Expression.Pow(speed2, Expression.Constant(new Rational(3, 2)))).Tidy();
         var radius = (Expression.Pow(speed2, Expression.Constant(new Rational(3, 2))) / Expression.Abs(cross)).Tidy();
         var cx = (x - speed2 * y1 / cross).Tidy();
@@ -261,14 +268,42 @@ public static class CurveAnalysis
     // sqrt(u) with u = v² for a rational function v without sign change on (a, b): sqrt(u) = ±v
     private static Expression SimplifyRoot(Expression root, string x, Expression a, Expression b)
     {
-        if (root is not PowerExpression { Exponent: ConstantExpression { Value: var h } } pw || h != new Rational(1, 2)) return root;
-        if (!RationalFunctions.TryParse(pw.Base, x, out var num, out var den)) return root;
-        if (SquareRoot(num) is not { } sn || SquareRoot(den) is not { } sd) return root;
-        if (LimitAlgebra.Approximate(a.Tidy()) is not { } lo || LimitAlgebra.Approximate(b.Tidy()) is not { } hi) return root;
-        if (lo > hi) (lo, hi) = (hi, lo);
+        if (root is not PowerExpression { Exponent: ConstantExpression { Value: var h } } pw || h != new Rational(1, 2))
+        {
+            return root;
+        }
+
+        if (!RationalFunctions.TryParse(pw.Base, x, out var num, out var den))
+        {
+            return root;
+        }
+
+        if (SquareRoot(num) is not { } sn || SquareRoot(den) is not { } sd)
+        {
+            return root;
+        }
+
+        if (LimitAlgebra.Approximate(a.Tidy()) is not { } lo || LimitAlgebra.Approximate(b.Tidy()) is not { } hi)
+        {
+            return root;
+        }
+
+        if (lo > hi)
+        {
+            (lo, hi) = (hi, lo);
+        }
+
         foreach (var poly in new[] { sn, sd })
+        {
             foreach (var (r, _) in RealNumbers.RealRoots(poly))
-                if (r.Approximation > lo && r.Approximation < hi) return root;
+            {
+                if (r.Approximation > lo && r.Approximation < hi)
+                {
+                    return root;
+                }
+            }
+        }
+
         var mid = (lo + hi) / 2;
         var sign = (sn.Evaluate(mid) / sd.Evaluate(mid)).Numerator.Sign;
         var v = RationalFunctions.ToExpression(sign < 0 ? -sn : sn, sd, Expression.Variable(x));
@@ -278,8 +313,15 @@ public static class CurveAnalysis
 
     private static Polynomial<Rational>? SquareRoot(Polynomial<Rational> p)
     {
-        if (p.Degree % 2 != 0 || !p.LeadingCoefficient.IsPositive) return null;
-        if (!AlgebraicRoots.IsSquare(p.LeadingCoefficient, out var lc)) return null;
+        if (p.Degree % 2 != 0 || !p.LeadingCoefficient.IsPositive)
+        {
+            return null;
+        }
+
+        if (!AlgebraicRoots.IsSquare(p.LeadingCoefficient, out var lc))
+        {
+            return null;
+        }
         // Newton-like coefficient recursion for r with r² = p
         int n = p.Degree / 2;
         var r = new Rational[n + 1];
@@ -292,7 +334,10 @@ public static class CurveAnalysis
             for (int i = k + 1; i < n; i++)
             {
                 int j = n + k - i;
-                if (j > k && j < n + 1 && j != n) s -= r[i] * r[j];
+                if (j > k && j < n + 1 && j != n)
+                {
+                    s -= r[i] * r[j];
+                }
             }
             r[k] = s / (2 * r[n]);
         }
@@ -341,14 +386,20 @@ public static class CurveAnalysis
             {
                 _a.Symmetry.IsEven = IsIdentity(_f.Substitute(_x, -Expression.Variable(_x)) - _f, domain);
                 _a.Symmetry.IsOdd = !_a.Symmetry.IsEven && IsIdentity(_f.Substitute(_x, -Expression.Variable(_x)) + _f, domain);
-                if (_a.Symmetry.IsEven) Steps.AddFormula("f(-x) = f(x): the graph is symmetric to the y-axis", "f(-x) = f(x)", "even function");
+                if (_a.Symmetry.IsEven)
+                {
+                    Steps.AddFormula("f(-x) = f(x): the graph is symmetric to the y-axis", "f(-x) = f(x)", "even function");
+                }
                 else if (_a.Symmetry.IsOdd)
                 {
                     Steps.AddFormula("f(-x) = -f(x): the graph is symmetric to the origin", "f(-x) = -f(x)", "odd function");
                     _a.Symmetry.HasPointSymmetry = true;
                     _a.Symmetry.SymmetryCenter = (Expression.Constant(Rational.Zero), Expression.Constant(Rational.Zero));
                 }
-                else Steps.Add("Neither f(-x) = f(x) nor f(-x) = -f(x)", null, "no symmetry to the axis or the origin");
+                else
+                {
+                    Steps.Add("Neither f(-x) = f(x) nor f(-x) = -f(x)", null, "no symmetry to the axis or the origin");
+                }
             }
 
             using (Steps.Section("Zeros and y-intercept"))
@@ -361,7 +412,11 @@ public static class CurveAnalysis
                     Steps.AddFormula(m is > 1 ? $"Zero of multiplicity {m}" : "Zero", $"{_x}_0 = {p.ToLatex()}", sign ? "sign change" : "touching zero");
                     _exact &= p.IsExact;
                 }
-                if (_a.Zeros.Count == 0) Steps.Add("No zeros", null);
+                if (_a.Zeros.Count == 0)
+                {
+                    Steps.Add("No zeros", null);
+                }
+
                 if (InSet(domain, RealValue.Of(0)) && RealNumbers.At(_f, _x, RealValue.Of(0)) is { } y0)
                 {
                     _a.YIntercept = y0;
@@ -390,10 +445,21 @@ public static class CurveAnalysis
                     IsDecreasing = c.Sign < 0,
                 }).ToList();
                 foreach (var c in chart)
+                {
                     Steps.AddFormula(c.Sign > 0 ? "f' > 0: strictly increasing" : c.Sign < 0 ? "f' < 0: strictly decreasing" : "f' = 0: constant",
                         IntervalLatex(c.Lo, c.Hi), "monotonicity criterion");
-                foreach (var p in stationary) ClassifyStationary(d1, p);
-                foreach (var p in singular) ClassifyBySignChange(p, _a.Monotonicity);
+                }
+
+                foreach (var p in stationary)
+                {
+                    ClassifyStationary(d1, p);
+                }
+
+                foreach (var p in singular)
+                {
+                    ClassifyBySignChange(p, _a.Monotonicity);
+                }
+
                 _a.Extrema.Sort((u, v) => u.X!.CompareTo(v.X));
             }
 
@@ -412,11 +478,18 @@ public static class CurveAnalysis
                     IsConcave = c.Sign < 0,
                 }).ToList();
                 foreach (var c in chart)
+                {
                     Steps.AddFormula(c.Sign > 0 ? "f'' > 0: convex (curved upwards)" : c.Sign < 0 ? "f'' < 0: concave (curved downwards)" : "f'' = 0: straight",
                         IntervalLatex(c.Lo, c.Hi), "convexity criterion");
+                }
+
                 foreach (var p in flat.Concat(singular).OrderBy(p => p))
                 {
-                    if (!ConcavityChanges(p)) continue;
+                    if (!ConcavityChanges(p))
+                    {
+                        continue;
+                    }
+
                     var y = RealNumbers.At(_f, _x, p);
                     var slope = RealNumbers.At(d1, _x, p);
                     _a.InflectionPoints.Add(new InflectionPointInfo
@@ -435,12 +508,21 @@ public static class CurveAnalysis
             }
 
             using (Steps.Section("Further symmetry"))
+            {
                 FurtherSymmetry(domain);
+            }
 
             _a.IsExact = _exact;
-            if (_windowUsed) _a.SearchInterval = (_lo, _hi);
             if (_windowUsed)
+            {
+                _a.SearchInterval = (_lo, _hi);
+            }
+
+            if (_windowUsed)
+            {
                 Steps.AddFormula("Zeros were searched on a finite interval", $"[{LatexFormatter.Format(_lo)}, {LatexFormatter.Format(_hi)}]", "search interval");
+            }
+
             return _a;
         }
 
@@ -466,11 +548,23 @@ public static class CurveAnalysis
                 var tex = $"{c.U.ToLatex()} {Symbol(c.Kind)} 0";
                 latex.Add(tex);
                 var s = Solve(c);
-                if (report) Steps.AddFormula($"Condition {tex}", $"{_x} \\in {s.ToLatex()}", "domain condition");
+                if (report)
+                {
+                    Steps.AddFormula($"Condition {tex}", $"{_x} \\in {s.ToLatex()}", "domain condition");
+                }
+
                 set = set.Intersect(s);
             }
-            if (_windowUsed) set = set.Intersect(IntervalSet.Of(RealInterval.Closed(Expression.Constant(_lo), Expression.Constant(_hi))));
-            if (report) Steps.AddFormula(conditions.Count == 0 ? "No restrictions: defined for all real numbers" : "Domain", $"D = {(set.IsAll ? "\\mathbb{R}" : set.ToLatex())}", "domain");
+            if (_windowUsed)
+            {
+                set = set.Intersect(IntervalSet.Of(RealInterval.Closed(Expression.Constant(_lo), Expression.Constant(_hi))));
+            }
+
+            if (report)
+            {
+                Steps.AddFormula(conditions.Count == 0 ? "No restrictions: defined for all real numbers" : "Domain", $"D = {(set.IsAll ? "\\mathbb{R}" : set.ToLatex())}", "domain");
+            }
+
             return (set, latex);
         }
 
@@ -491,9 +585,19 @@ public static class CurveAnalysis
                     list.Add(new(d.Right.Tidy(), InequalityKind.NotEqual));
                     break;
                 case PowerExpression { Exponent: ConstantExpression { Value: var r } } p when p.Base.GetVariables().Contains(_x):
-                    if (!r.IsInteger && r.Denominator.IsEven) list.Add(new(p.Base.Tidy(), r.IsNegative ? InequalityKind.Greater : InequalityKind.GreaterOrEqual));
-                    else if (r.IsNegative) list.Add(new(p.Base.Tidy(), InequalityKind.NotEqual));
-                    else if (!r.IsInteger) list.Add(new(p.Base.Tidy(), InequalityKind.GreaterOrEqual));
+                    if (!r.IsInteger && r.Denominator.IsEven)
+                    {
+                        list.Add(new(p.Base.Tidy(), r.IsNegative ? InequalityKind.Greater : InequalityKind.GreaterOrEqual));
+                    }
+                    else if (r.IsNegative)
+                    {
+                        list.Add(new(p.Base.Tidy(), InequalityKind.NotEqual));
+                    }
+                    else if (!r.IsInteger)
+                    {
+                        list.Add(new(p.Base.Tidy(), InequalityKind.GreaterOrEqual));
+                    }
+
                     break;
                 case PowerExpression p when p.Exponent.GetVariables().Contains(_x) && p.Base.GetVariables().Contains(_x):
                     list.Add(new(p.Base.Tidy(), InequalityKind.Greater));
@@ -521,7 +625,10 @@ public static class CurveAnalysis
                         break;
                     }
             }
-            foreach (var c in e.GetChildren()) Collect(c, list);
+            foreach (var c in e.GetChildren())
+            {
+                Collect(c, list);
+            }
         }
 
         private IntervalSet Solve(Condition c)
@@ -562,7 +669,11 @@ public static class CurveAnalysis
             for (int i = 0; i + 1 < cuts.Count; i++)
             {
                 var sample = RealNumbers.Between(cuts[i]?.Approximation, cuts[i + 1]?.Approximation);
-                if (RealNumbers.ValueAt(u, _x, sample) is not { } v) continue;
+                if (RealNumbers.ValueAt(u, _x, sample) is not { } v)
+                {
+                    continue;
+                }
+
                 int s = v.Numerator.Sign;
                 bool ok = kind switch
                 {
@@ -570,11 +681,22 @@ public static class CurveAnalysis
                     InequalityKind.Less or InequalityKind.LessOrEqual => s < 0,
                     _ => s != 0,
                 };
-                if (ok) intervals.Add(new RealInterval(cuts[i]?.Value, i == 0 && lo is not null, cuts[i + 1]?.Value, i + 2 == cuts.Count && hi is not null));
+                if (ok)
+                {
+                    intervals.Add(new RealInterval(cuts[i]?.Value, i == 0 && lo is not null, cuts[i + 1]?.Value, i + 2 == cuts.Count && hi is not null));
+                }
             }
             var set = IntervalSet.Of(intervals);
-            if (allowZero) set = set.Union(IntervalSet.Points(points.Select(p => p.Value)));
-            if (!zeros.Global) _windowUsed = true;
+            if (allowZero)
+            {
+                set = set.Union(IntervalSet.Points(points.Select(p => p.Value)));
+            }
+
+            if (!zeros.Global)
+            {
+                _windowUsed = true;
+            }
+
             return set;
         }
 
@@ -584,7 +706,10 @@ public static class CurveAnalysis
             {
                 int lower = i.Lower is null ? 1 : p.CompareTo(RealValue.Of(i.Lower));
                 int upper = i.Upper is null ? -1 : p.CompareTo(RealValue.Of(i.Upper));
-                if ((lower > 0 || (lower == 0 && i.LowerClosed)) && (upper < 0 || (upper == 0 && i.UpperClosed))) return true;
+                if ((lower > 0 || (lower == 0 && i.LowerClosed)) && (upper < 0 || (upper == 0 && i.UpperClosed)))
+                {
+                    return true;
+                }
             }
             return false;
         }
@@ -598,9 +723,16 @@ public static class CurveAnalysis
         {
             var list = new List<RealValue>();
             foreach (var i in inner.Intervals)
+            {
                 foreach (var e in new[] { i.Lower, i.Upper })
+                {
                     if (e is not null && RealValue.Of(e) is var p && Interior(outer, p) && !InSet(inner, p) && !list.Any(q => q.SameAs(p)))
+                    {
                         list.Add(p);
+                    }
+                }
+            }
+
             return list;
         }
 
@@ -611,9 +743,16 @@ public static class CurveAnalysis
         public ZeroSet ZerosOf(Expression g)
         {
             g = g.Tidy();
-            if (!g.GetVariables().Contains(_x)) return new([], true);
+            if (!g.GetVariables().Contains(_x))
+            {
+                return new([], true);
+            }
+
             if (RationalFunctions.TryParse(g, _x, out var p, out _))
+            {
                 return new(RealNumbers.RealRoots(p).Select(r => (r.Root, (int?)r.Multiplicity)).ToList(), true);
+            }
+
             switch (g)
             {
                 case NegateExpression n: return ZerosOf(n.Operand);
@@ -639,8 +778,16 @@ public static class CurveAnalysis
                         break;
                     }
             }
-            if (CommonFactor(g) is { } factored) return factored;
-            if (Isolate(SeparateRationalPart(g)) is { } isolated) return isolated;
+            if (CommonFactor(g) is { } factored)
+            {
+                return factored;
+            }
+
+            if (Isolate(SeparateRationalPart(g)) is { } isolated)
+            {
+                return isolated;
+            }
+
             return Numeric(g);
         }
 
@@ -681,15 +828,27 @@ public static class CurveAnalysis
         {
             var terms = new List<(int Sign, Expression Term)>();
             Terms(g, 1, terms);
-            if (terms.Count < 2) return null;
+            if (terms.Count < 2)
+            {
+                return null;
+            }
+
             var factorLists = terms.Select(t => { var l = new List<Expression>(); Factors(t.Term, l); return l; }).ToList();
             var common = factorLists[0].Where(f => f.GetVariables().Contains(_x)).Distinct()
                 .Where(f => factorLists.All(l => l.Contains(f))).ToList();
-            if (common.Count == 0) return null;
+            if (common.Count == 0)
+            {
+                return null;
+            }
+
             var rest = terms.Select((t, i) =>
             {
                 var l = new List<Expression>(factorLists[i]);
-                foreach (var c in common) l.Remove(c);
+                foreach (var c in common)
+                {
+                    l.Remove(c);
+                }
+
                 var p = Product(l);
                 return t.Sign < 0 ? -p : p;
             }).Aggregate((a, b) => a + b).Tidy();
@@ -702,24 +861,42 @@ public static class CurveAnalysis
         {
             var terms = new List<(int Sign, Expression Term)>();
             Terms(g, 1, terms);
-            if (terms.Count < 2) return g;
+            if (terms.Count < 2)
+            {
+                return g;
+            }
+
             Expression Sum(IEnumerable<(int Sign, Expression Term)> ts) =>
                 ts.Select(t => t.Sign < 0 ? -t.Term : t.Term).DefaultIfEmpty(Expression.Constant(Rational.Zero)).Aggregate((a, b) => a + b);
             var rational = terms.Where(t => RationalFunctions.TryParse(t.Term, _x, out _, out _)).ToList();
             var other = terms.Except(rational).ToList();
-            if (rational.Count == 0 || other.Count == 0) return g;
+            if (rational.Count == 0 || other.Count == 0)
+            {
+                return g;
+            }
+
             var r = Sum(rational);
             if (RationalFunctions.TryParse(r, _x, out var num, out var den) && num.Degree <= 0 && den.Degree == 0)
+            {
                 r = Expression.Constant(num[0] / den[0]);
+            }
+
             return r + Sum(other);
         }
 
         // h(x) + c = 0 with c free of x: invert the outer functions of h
         private ZeroSet? Isolate(Expression g)
         {
-            if (g is not (AddExpression or SubtractExpression) || g is not BinaryExpression bin) return null;
+            if (g is not (AddExpression or SubtractExpression) || g is not BinaryExpression bin)
+            {
+                return null;
+            }
+
             bool leftHas = bin.Left.GetVariables().Contains(_x), rightHas = bin.Right.GetVariables().Contains(_x);
-            if (leftHas == rightHas) return null;
+            if (leftHas == rightHas)
+            {
+                return null;
+            }
             // L + R = 0: h = -(other side); L - R = 0: L = R
             var h = leftHas ? bin.Left : bin.Right;
             var other = leftHas ? bin.Right : bin.Left;
@@ -727,7 +904,11 @@ public static class CurveAnalysis
             c = c.Tidy();
             for (int depth = 0; depth < 8; depth++)
             {
-                if (LimitAlgebra.Approximate(c) is not { } cv) return null;
+                if (LimitAlgebra.Approximate(c) is not { } cv)
+                {
+                    return null;
+                }
+
                 switch (h)
                 {
                     case VariableExpression v when v.Name == _x:
@@ -750,13 +931,25 @@ public static class CurveAnalysis
                         Steps.AddFormula("Invert the logarithm", $"{fn.Argument.ToLatex()} = e^{{{c.ToLatex()}}}", "inverse function");
                         return Drop(ZerosOf((fn.Argument - Expression.Exp(c)).Tidy()));
                     case FunctionExpression { FunctionName: "exp" } fn:
-                        if (!cv.IsPositive) return new([], true);
+                        if (!cv.IsPositive)
+                        {
+                            return new([], true);
+                        }
+
                         return Drop(ZerosOf((fn.Argument - Expression.Function("ln", c)).Tidy()));
                     case FunctionExpression { FunctionName: "sqrt" } fn:
-                        if (cv.IsNegative) return new([], true);
+                        if (cv.IsNegative)
+                        {
+                            return new([], true);
+                        }
+
                         return Drop(ZerosOf((fn.Argument - c * c).Tidy()));
                     case PowerExpression { Exponent: ConstantExpression { Value: var r } } pw when r == new Rational(1, 2):
-                        if (cv.IsNegative) return new([], true);
+                        if (cv.IsNegative)
+                        {
+                            return new([], true);
+                        }
+
                         return Drop(ZerosOf((pw.Base - c * c).Tidy()));
                     case FunctionExpression { FunctionName: "arctan" or "atan" } fn:
                         return Drop(ZerosOf((fn.Argument - Expression.Tan(c)).Tidy()));
@@ -780,8 +973,14 @@ public static class CurveAnalysis
             foreach (var p in a.Points.Concat(b.Points))
             {
                 int k = list.FindIndex(q => q.Item1.SameAs(p.Point));
-                if (k < 0) list.Add(p);
-                else list[k] = (list[k].Item1, list[k].Item2 is { } m1 && p.Multiplicity is { } m2 ? m1 + m2 : null);
+                if (k < 0)
+                {
+                    list.Add(p);
+                }
+                else
+                {
+                    list[k] = (list[k].Item1, list[k].Item2 is { } m1 && p.Multiplicity is { } m2 ? m1 + m2 : null);
+                }
             }
             list.Sort((u, v) => u.Item1.CompareTo(v.Item1));
             return new(list, a.Global && b.Global);
@@ -791,7 +990,11 @@ public static class CurveAnalysis
         {
             var t = u.Tidy();
             var d = Antiderivatives.Quiet(() => t.Differentiate(_x)).Tidy();
-            if (d is not ConstantExpression { Value: var a } || a.IsZero) return null;
+            if (d is not ConstantExpression { Value: var a } || a.IsZero)
+            {
+                return null;
+            }
+
             var b = (t - Expression.Constant(a) * Expression.Variable(_x)).Tidy();
             return b.GetVariables().Contains(_x) ? null : (a, b);
         }
@@ -813,7 +1016,9 @@ public static class CurveAnalysis
                 var value = ((Expression.Constant(k + offset) * Expression.Pi - b) / Expression.Constant(a)).Tidy();
                 var rv = RealValue.Of(value);
                 if (rv.Approximation >= _lo - LimitAlgebra.ZeroTolerance && rv.Approximation <= _hi + LimitAlgebra.ZeroTolerance)
+                {
                     list.Add((rv, 1));
+                }
             }
             return new(list, false);
         }
@@ -826,7 +1031,11 @@ public static class CurveAnalysis
             {
                 var x = Expression.Variable(_x);
                 var found = Antiderivatives.Quiet(() => CertifiedRoots.Find(g, x));
-                if (found.IsComplete) return new(found.Roots.Select(Proved).ToList(), true);
+                if (found.IsComplete)
+                {
+                    return new(found.Roots.Select(Proved).ToList(), true);
+                }
+
                 found = Antiderivatives.Quiet(() => CertifiedRoots.Find(g, x, _lo, _hi));
                 if (found.IsComplete)
                 {
@@ -850,17 +1059,29 @@ public static class CurveAnalysis
                 }
                 formulas ??= SolverCandidates(g);
                 var exact = formulas.FirstOrDefault(f => Rational.Abs(f.Approximation - r) < new Rational(1, BigInteger.Pow(10, 20)));
-                if (exact is null) _exact = false;
+                if (exact is null)
+                {
+                    _exact = false;
+                }
+
                 list.Add((exact ?? RealValue.Approximate(r), null));
             }
             return new(list, false);
 
             (RealValue, int?) Proved(RealRoot root)
             {
-                if (root.Exact is { } e) return (RealValue.Of(e.Tidy()), root.Multiplicity);
+                if (root.Exact is { } e)
+                {
+                    return (RealValue.Of(e.Tidy()), root.Multiplicity);
+                }
+
                 formulas ??= SolverCandidates(g);
                 var formula = formulas.FirstOrDefault(f => Rational.Abs(f.Approximation - root.Value) < new Rational(1, BigInteger.Pow(10, 20)));
-                if (formula is null) _exact = false;
+                if (formula is null)
+                {
+                    _exact = false;
+                }
+
                 return (formula ?? RealValue.Approximate(root.Value), root.Multiplicity);
             }
         }
@@ -872,9 +1093,13 @@ public static class CurveAnalysis
             {
                 var s = Antiderivatives.Quiet(() => new EquationSolver().Solve(g, _x));
                 foreach (var e in s.Solutions)
+                {
                     if (e.GetVariables().Count == 0 && LimitAlgebra.Approximate(e) is { } a
                         && RealNumbers.ValueAt(g, _x, a) is { } check && Rational.Abs(check) < new Rational(1, BigInteger.Pow(10, 25)))
+                    {
                         list.Add(new RealValue(e.Tidy(), a, true));
+                    }
+                }
             }
             catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException or KeyNotFoundException)
             {
@@ -901,7 +1126,11 @@ public static class CurveAnalysis
             var pieces = new List<Piece>();
             foreach (var interval in domain.Intervals)
             {
-                if (interval.IsPoint) continue;
+                if (interval.IsPoint)
+                {
+                    continue;
+                }
+
                 RealValue? lo = interval.Lower is null ? null : RealValue.Of(interval.Lower);
                 RealValue? hi = interval.Upper is null ? null : RealValue.Of(interval.Upper);
                 var inner = cuts.Where(c => (lo is null || c.CompareTo(lo) > 0) && (hi is null || c.CompareTo(hi) < 0)).ToList();
@@ -913,8 +1142,14 @@ public static class CurveAnalysis
                 {
                     var sample = RealNumbers.Between(bounds[i]?.Approximation, bounds[i + 1]?.Approximation);
                     int sign = RealNumbers.ValueAt(g, _x, sample) is { } v ? (Rational.Abs(v) < LimitAlgebra.ZeroTolerance ? 0 : v.Numerator.Sign) : 0;
-                    if (local.Count > 0 && local[^1].Sign == sign) local[^1] = local[^1] with { Hi = bounds[i + 1] };
-                    else local.Add(new Piece(bounds[i], bounds[i + 1], sign));
+                    if (local.Count > 0 && local[^1].Sign == sign)
+                    {
+                        local[^1] = local[^1] with { Hi = bounds[i + 1] };
+                    }
+                    else
+                    {
+                        local.Add(new Piece(bounds[i], bounds[i + 1], sign));
+                    }
                 }
                 pieces.AddRange(local);
             }
@@ -933,8 +1168,16 @@ public static class CurveAnalysis
             {
                 d = Derivative(d);
                 var v = RealNumbers.At(d, _x, p);
-                if (v is null) break;
-                if (v.Sign == 0) continue;
+                if (v is null)
+                {
+                    break;
+                }
+
+                if (v.Sign == 0)
+                {
+                    continue;
+                }
+
                 var type = order % 2 == 1 ? ExtremumType.SaddlePoint : v.Sign > 0 ? ExtremumType.LocalMinimum : ExtremumType.LocalMaximum;
                 AddExtremum(p, type, $"f^{{({order})}}({p.ToLatex()}) = {v.ToLatex()}", order);
                 return;
@@ -948,10 +1191,20 @@ public static class CurveAnalysis
             foreach (var m in chart)
             {
                 int s = m.IsIncreasing ? 1 : m.IsDecreasing ? -1 : 0;
-                if (m.End is not null && RealValue.Of(m.End).SameAs(p)) before = s;
-                if (m.Start is not null && RealValue.Of(m.Start).SameAs(p)) after = s;
+                if (m.End is not null && RealValue.Of(m.End).SameAs(p))
+                {
+                    before = s;
+                }
+
+                if (m.Start is not null && RealValue.Of(m.Start).SameAs(p))
+                {
+                    after = s;
+                }
+
                 if ((m.Start is null || RealValue.Of(m.Start).CompareTo(p) < 0) && (m.End is null || RealValue.Of(m.End).CompareTo(p) > 0))
+                {
                     before = after = s;   // p lies inside a piece of strict monotonicity
+                }
             }
             var type = before > 0 && after < 0 ? ExtremumType.LocalMaximum
                 : before < 0 && after > 0 ? ExtremumType.LocalMinimum
@@ -991,8 +1244,15 @@ public static class CurveAnalysis
             foreach (var c in _a.Concavity)
             {
                 int s = c.IsConvex ? 1 : c.IsConcave ? -1 : 0;
-                if (c.End is not null && RealValue.Of(c.End).SameAs(p)) before = s;
-                if (c.Start is not null && RealValue.Of(c.Start).SameAs(p)) after = s;
+                if (c.End is not null && RealValue.Of(c.End).SameAs(p))
+                {
+                    before = s;
+                }
+
+                if (c.Start is not null && RealValue.Of(c.Start).SameAs(p))
+                {
+                    after = s;
+                }
             }
             return before * after < 0;
         }
@@ -1001,7 +1261,11 @@ public static class CurveAnalysis
 
         private Lim LimitAt(Expression g, RealValue a, int side)
         {
-            if (a.RationalValue is { } r) return Antiderivatives.Quiet(() => LimitAlgebra.Compute(g, _x, new Approach(r, side)));
+            if (a.RationalValue is { } r)
+            {
+                return Antiderivatives.Quiet(() => LimitAlgebra.Compute(g, _x, new Approach(r, side)));
+            }
+
             const string t = "t⁣";
             var shifted = g.Substitute(_x, a.Value + Expression.Variable(t));
             return Antiderivatives.Quiet(() => LimitAlgebra.Compute(shifted, t, new Approach(Rational.Zero, side)));
@@ -1011,14 +1275,30 @@ public static class CurveAnalysis
         {
             var points = new List<RealValue>();
             foreach (var i in domain.Intervals)
+            {
                 foreach (var e in new[] { i.Lower, i.Upper })
-                    if (e is not null && RealValue.Of(e) is var p && !points.Any(q => q.SameAs(p))) points.Add(p);
+                {
+                    if (e is not null && RealValue.Of(e) is var p && !points.Any(q => q.SameAs(p)))
+                    {
+                        points.Add(p);
+                    }
+                }
+            }
+
             points.Sort();
             Polynomial<Rational>? reducedDen = RationalFunctions.TryParse(_f, _x, out _, out var den) ? den : null;
             foreach (var p in points)
             {
-                if (_windowUsed && (p.Approximation == _lo || p.Approximation == _hi)) continue;
-                if (InSet(domain, p)) continue;
+                if (_windowUsed && (p.Approximation == _lo || p.Approximation == _hi))
+                {
+                    continue;
+                }
+
+                if (InSet(domain, p))
+                {
+                    continue;
+                }
+
                 var eps = new Rational(1, BigInteger.Pow(10, 25));
                 bool left = InSet(domain, RealValue.Of(p.Approximation - eps));
                 bool right = InSet(domain, RealValue.Of(p.Approximation + eps));
@@ -1029,8 +1309,16 @@ public static class CurveAnalysis
                 {
                     int? order = null;
                     if (reducedDen is not null)
+                    {
                         foreach (var (root, m) in RealNumbers.RealRoots(reducedDen))
-                            if (root.SameAs(p)) order = m;
+                        {
+                            if (root.SameAs(p))
+                            {
+                                order = m;
+                            }
+                        }
+                    }
+
                     bool change = l is { IsInfinite: true } && r is { IsInfinite: true } && l.Value.InfinitySign != r.Value.InfinitySign;
                     _a.Poles.Add(new PoleInfo(p, order, change));
                     _a.Asymptotes.Add(new AsymptoteInfo
@@ -1047,7 +1335,11 @@ public static class CurveAnalysis
                 else if (left && right && l is { IsFinite: true } ll && r is { IsFinite: true } rr && Rational.Abs(ll.Approx - rr.Approx) < LimitAlgebra.ZeroTolerance)
                 {
                     var value = new RealValue(ll.Value!, ll.Approx, true);
-                    if (ll.Value is ConstantExpression c) value = RealValue.Of(c.Value);
+                    if (ll.Value is ConstantExpression c)
+                    {
+                        value = RealValue.Of(c.Value);
+                    }
+
                     _a.Gaps.Add(new GapInfo(p, value));
                     Steps.AddFormula("Removable gap (the limit exists)", $"\\lim_{{x \\to {p.ToLatex()}}} f(x) = {value.ToLatex()}", "removable discontinuity");
                 }
@@ -1056,7 +1348,11 @@ public static class CurveAnalysis
 
         private static string Side(Lim? l, string side, RealValue p)
         {
-            if (l is not { } v) return "";
+            if (l is not { } v)
+            {
+                return "";
+            }
+
             var value = v.Kind switch
             {
                 LimitKind.PlusInfinity => "\\infty",
@@ -1069,12 +1365,20 @@ public static class CurveAnalysis
 
         private void AtInfinity(IntervalSet domain)
         {
-            if (_windowUsed) return;
+            if (_windowUsed)
+            {
+                return;
+            }
+
             var x = Expression.Variable(_x);
             foreach (var sign in new[] { -1, 1 })
             {
                 bool unbounded = sign < 0 ? domain.Intervals.Any(i => i.Lower is null) : domain.Intervals.Any(i => i.Upper is null);
-                if (!unbounded) continue;
+                if (!unbounded)
+                {
+                    continue;
+                }
+
                 var inf = sign > 0 ? "\\infty" : "-\\infty";
                 var l = Antiderivatives.Quiet(() => LimitAlgebra.Compute(_f, _x, Approach.Infinity(sign)));
                 if (l.IsFinite)
@@ -1100,7 +1404,10 @@ public static class CurveAnalysis
                     }
                     Steps.AddFormula("No asymptote", $"\\lim_{{x \\to {inf}}} f(x) = {(l.InfinitySign > 0 ? "\\infty" : "-\\infty")}", "behaviour at infinity");
                 }
-                else Steps.AddFormula("No limit", $"x \\to {inf}: \\text{{{(l.Kind == LimitKind.Oscillates ? "f oscillates" : "not decided")}}}", "behaviour at infinity");
+                else
+                {
+                    Steps.AddFormula("No limit", $"x \\to {inf}: \\text{{{(l.Kind == LimitKind.Oscillates ? "f oscillates" : "not decided")}}}", "behaviour at infinity");
+                }
             }
         }
 
@@ -1125,15 +1432,25 @@ public static class CurveAnalysis
                 if (e is FunctionExpression { FunctionName: "sin" or "cos" or "tan" or "cot" or "sec" or "csc" } fn && fn.Argument.GetVariables().Contains(_x))
                 {
                     if (Linear(fn.Argument) is { } lin)
+                    {
                         periods.Add((fn.FunctionName is "tan" or "cot" ? 1 : 2) / Rational.Abs(lin.A));
-                    else ok = false;
+                    }
+                    else
+                    {
+                        ok = false;
+                    }
+
                     return Expression.Variable("⁣trig");
                 }
                 var children = e.GetChildren();
                 return children.Count == 0 ? e : e.WithChildren([.. children.Select(Replace)]);
             }
             var rest = Replace(_f);
-            if (!ok || periods.Count == 0 || rest.GetVariables().Contains(_x)) return null;
+            if (!ok || periods.Count == 0 || rest.GetVariables().Contains(_x))
+            {
+                return null;
+            }
+
             var lcm = periods.Aggregate(Lcm);
             for (int k = 12; k >= 1; k--)
             {
@@ -1159,14 +1476,30 @@ public static class CurveAnalysis
         private bool IsIdentity(Expression g, IntervalSet domain)
         {
             var t = g.Tidy();
-            if (!t.GetVariables().Contains(_x)) return LimitAlgebra.Approximate(t) is { } c && Rational.Abs(c) < LimitAlgebra.ZeroTolerance;
-            if (RationalFunctions.TryParse(t, _x, out var p, out _)) return p.IsZero;
+            if (!t.GetVariables().Contains(_x))
+            {
+                return LimitAlgebra.Approximate(t) is { } c && Rational.Abs(c) < LimitAlgebra.ZeroTolerance;
+            }
+
+            if (RationalFunctions.TryParse(t, _x, out var p, out _))
+            {
+                return p.IsZero;
+            }
+
             int ok = 0;
             foreach (var s in Samples(domain))
             {
                 var v = RealNumbers.ValueAt(t, _x, s);
-                if (v is null) continue;
-                if (Rational.Abs(v.Value) > new Rational(1, BigInteger.Pow(10, 25))) return false;
+                if (v is null)
+                {
+                    continue;
+                }
+
+                if (Rational.Abs(v.Value) > new Rational(1, BigInteger.Pow(10, 25)))
+                {
+                    return false;
+                }
+
                 ok++;
             }
             return ok >= 4;
@@ -1178,15 +1511,31 @@ public static class CurveAnalysis
             Rational[] offsets = [new(1, 3), new(7, 5), new(13, 4), new(5, 9), new(11, 6)];
             foreach (var i in domain.Intervals)
             {
-                if (i.IsPoint) continue;
+                if (i.IsPoint)
+                {
+                    continue;
+                }
+
                 var lo = i.Lower is null ? (Rational?)null : RealValue.Of(i.Lower).Approximation;
                 var hi = i.Upper is null ? (Rational?)null : RealValue.Of(i.Upper).Approximation;
                 for (int k = 0; k < fractions.Length; k++)
                 {
-                    if (lo is { } a && hi is { } b) yield return RationalMath.Round(a + (b - a) * fractions[k], 30);
-                    else if (lo is { } a2) yield return RationalMath.Round(a2 + offsets[k], 30);
-                    else if (hi is { } b2) yield return RationalMath.Round(b2 - offsets[k], 30);
-                    else yield return (k % 2 == 0 ? 1 : -1) * offsets[k];
+                    if (lo is { } a && hi is { } b)
+                    {
+                        yield return RationalMath.Round(a + (b - a) * fractions[k], 30);
+                    }
+                    else if (lo is { } a2)
+                    {
+                        yield return RationalMath.Round(a2 + offsets[k], 30);
+                    }
+                    else if (hi is { } b2)
+                    {
+                        yield return RationalMath.Round(b2 - offsets[k], 30);
+                    }
+                    else
+                    {
+                        yield return (k % 2 == 0 ? 1 : -1) * offsets[k];
+                    }
                 }
             }
         }
@@ -1209,8 +1558,13 @@ public static class CurveAnalysis
             var centres = _a.InflectionPoints.Where(i => i.X is not null && i.Y is not null).Select(i => (i.X!, i.Y!.Value)).ToList();
             var both = _a.Asymptotes.FirstOrDefault(a => a.Type is AsymptoteType.Horizontal or AsymptoteType.Oblique && a.Direction == 0);
             if (both?.Equation is { } line)
+            {
                 foreach (var pole in _a.Poles)
+                {
                     centres.Add((pole.Point, line.Substitute(_x, pole.Point.Value).Tidy()));
+                }
+            }
+
             foreach (var (a, b) in centres)
             {
                 var g = _f.Substitute(_x, a.Value + hv) + _f.Substitute(_x, a.Value - hv) - 2 * b;
@@ -1228,13 +1582,25 @@ public static class CurveAnalysis
         private bool Shifted(Expression g, string h)
         {
             var t = g.Tidy();
-            if (RationalFunctions.TryParse(t, h, out var p, out _)) return p.IsZero;
+            if (RationalFunctions.TryParse(t, h, out var p, out _))
+            {
+                return p.IsZero;
+            }
+
             int ok = 0;
             foreach (var s in new Rational[] { new(1, 3), new(5, 7), new(11, 9), new(2, 1), new(13, 5), new(1, 11) })
             {
                 var v = RealNumbers.ValueAt(t, h, s);
-                if (v is null) continue;
-                if (Rational.Abs(v.Value) > new Rational(1, BigInteger.Pow(10, 25))) return false;
+                if (v is null)
+                {
+                    continue;
+                }
+
+                if (Rational.Abs(v.Value) > new Rational(1, BigInteger.Pow(10, 25)))
+                {
+                    return false;
+                }
+
                 ok++;
             }
             return ok >= 3;
@@ -1410,10 +1776,16 @@ public static class NumericalMethods
             var fValue = EvaluateAt(f, variable, current);
             var fPrimeValue = EvaluateAt(fPrime, variable, current);
             if (Math.Abs(fPrimeValue) < tolerance)
+            {
                 throw new InvalidOperationException("Derivative too close to zero");
+            }
+
             var next = current - fValue / fPrimeValue;
             if (Math.Abs(next - current) < tolerance)
+            {
                 return next;
+            }
+
             current = next;
         }
         throw new InvalidOperationException($"Newton's method did not converge after {maxIterations} iterations");
@@ -1431,11 +1803,17 @@ public static class NumericalMethods
         for (int i = 0; i < maxIterations; i++)
         {
             if (Math.Abs(f1 - f0) < tolerance)
+            {
                 throw new InvalidOperationException("Function values too close");
+            }
+
             var x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
             var f2 = EvaluateAt(f, variable, x2);
             if (Math.Abs(f2) < tolerance)
+            {
                 return x2;
+            }
+
             x0 = x1;
             f0 = f1;
             x1 = x2;

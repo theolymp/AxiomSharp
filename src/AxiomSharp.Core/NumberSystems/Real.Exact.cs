@@ -28,7 +28,11 @@ public abstract partial class Real
     internal Iv Enclose(int bits)
     {
         var c = _cache;
-        if (c is not null && c.Bits >= bits) return c.Iv;
+        if (c is not null && c.Bits >= bits)
+        {
+            return c.Iv;
+        }
+
         var iv = Compute(bits);
         _cache = new EncCache(bits, iv);
         return iv;
@@ -36,9 +40,17 @@ public abstract partial class Real
 
     private static Rational Down(Rational r, int bits)
     {
-        if (r.Denominator.IsOne) return r;
+        if (r.Denominator.IsOne)
+        {
+            return r;
+        }
+
         var q = BigInteger.DivRem(r.Numerator << bits, r.Denominator, out var rem);
-        if (rem.Sign < 0) q -= BigInteger.One;
+        if (rem.Sign < 0)
+        {
+            q -= BigInteger.One;
+        }
+
         return new Rational(q, BigInteger.One << bits);
     }
 
@@ -70,7 +82,10 @@ public abstract partial class Real
         for (int g = guard; ; g *= 2)
         {
             var iv = f(bits + g);
-            if (iv.Width <= target || g > 4 * bits + 128) return iv;
+            if (iv.Width <= target || g > 4 * bits + 128)
+            {
+                return iv;
+            }
         }
     }
 
@@ -127,12 +142,26 @@ public abstract partial class Real
         var merged = new List<Term>(terms.Count);
         foreach (var t in terms)
         {
-            if (merged.Count > 0 && merged[^1].D == t.D) merged[^1] = merged[^1] with { C = merged[^1].C + t.C };
-            else merged.Add(t);
+            if (merged.Count > 0 && merged[^1].D == t.D)
+            {
+                merged[^1] = merged[^1] with { C = merged[^1].C + t.C };
+            }
+            else
+            {
+                merged.Add(t);
+            }
         }
         merged.RemoveAll(t => t.C.IsZero);
-        if (merged.Count == 0) return Zero;
-        if (merged.Count == 1 && merged[0].D.IsOne) return Of(merged[0].C);
+        if (merged.Count == 0)
+        {
+            return Zero;
+        }
+
+        if (merged.Count == 1 && merged[0].D.IsOne)
+        {
+            return Of(merged[0].C);
+        }
+
         return new SurdReal(merged.ToArray());
     }
 
@@ -148,27 +177,50 @@ public abstract partial class Real
 
     private static Real MulExact(Real a, Real b)
     {
-        if (a is RationalReal x && b is SurdReal sb) return ScaleSurd(sb, x.Q);
-        if (b is RationalReal y && a is SurdReal sa) return ScaleSurd(sa, y.Q);
+        if (a is RationalReal x && b is SurdReal sb)
+        {
+            return ScaleSurd(sb, x.Q);
+        }
+
+        if (b is RationalReal y && a is SurdReal sa)
+        {
+            return ScaleSurd(sa, y.Q);
+        }
+
         var ta = TermsOf(a);
         var tb = TermsOf(b);
         var l = new List<Term>(ta.Length * tb.Length);
         foreach (var u in ta)
+        {
             foreach (var v in tb)
             {
                 var g = BigInteger.GreatestCommonDivisor(u.D, v.D);
                 // sqrt(d1) sqrt(d2) = g sqrt((d1/g)(d2/g)); the two quotients are coprime and square-free
                 l.Add(new Term(u.D / g * (v.D / g), u.C * v.C * new Rational(g)));
             }
+        }
+
         return FromTerms(l);
     }
 
     private static Real ScaleSurd(SurdReal s, Rational q)
     {
-        if (q.IsZero) return Zero;
-        if (q.IsOne) return s;
+        if (q.IsZero)
+        {
+            return Zero;
+        }
+
+        if (q.IsOne)
+        {
+            return s;
+        }
+
         var t = new Term[s.Terms.Length];
-        for (int i = 0; i < t.Length; i++) t[i] = s.Terms[i] with { C = s.Terms[i].C * q };
+        for (int i = 0; i < t.Length; i++)
+        {
+            t[i] = s.Terms[i] with { C = s.Terms[i].C * q };
+        }
+
         return new SurdReal(t);
     }
 
@@ -181,9 +233,16 @@ public abstract partial class Real
         var list = new List<int>();
         for (int i = 2; i <= PrimeLimit; i++)
         {
-            if (sieve[i]) continue;
+            if (sieve[i])
+            {
+                continue;
+            }
+
             list.Add(i);
-            for (long j = (long)i * i; j <= PrimeLimit; j += i) sieve[j] = true;
+            for (long j = (long)i * i; j <= PrimeLimit; j += i)
+            {
+                sieve[j] = true;
+            }
         }
         return list.ToArray();
     });
@@ -201,18 +260,40 @@ public abstract partial class Real
         foreach (int p in s_primes.Value)
         {
             if ((BigInteger)p * p * p > c) { certified = true; break; }
-            if (!(c % p).IsZero) continue;
+            if (!(c % p).IsZero)
+            {
+                continue;
+            }
+
             int cnt = 0;
             do { c /= p; cnt++; } while ((c % p).IsZero);
-            if (cnt >= 2) s *= BigInteger.Pow(p, cnt / 2);
-            if ((cnt & 1) != 0) d *= p;
+            if (cnt >= 2)
+            {
+                s *= BigInteger.Pow(p, cnt / 2);
+            }
+
+            if ((cnt & 1) != 0)
+            {
+                d *= p;
+            }
         }
         if (!certified)
         {
-            if (c > BigInteger.Pow(10, 15)) return false;
+            if (c > BigInteger.Pow(10, 15))
+            {
+                return false;
+            }
         }
         var r = RationalMath.IntegerSqrt(c);
-        if (r * r == c) s *= r; else d *= c;
+        if (r * r == c)
+        {
+            s *= r;
+        }
+        else
+        {
+            d *= c;
+        }
+
         return true;
     }
 
@@ -222,10 +303,18 @@ public abstract partial class Real
         var c = d;
         foreach (int p in s_primes.Value)
         {
-            if ((BigInteger)p * p > c) break;
+            if ((BigInteger)p * p > c)
+            {
+                break;
+            }
+
             if ((c % p).IsZero) { res.Add(p); c /= p; }
         }
-        if (c > 1) res.Add(c);
+        if (c > 1)
+        {
+            res.Add(c);
+        }
+
         return res;
     }
 
@@ -240,9 +329,16 @@ public abstract partial class Real
         var (s, d) = PowerFree(radicand, n);
         int m = n;
         for (int j = 2; j <= m; j++)
+        {
             while (m % j == 0 && !d.IsOne && RationalMath.IntegerRoot(d, j) is var e && BigInteger.Pow(e, j) == d) { d = e; m /= j; }
+        }
+
         var c = new Rational(s, q.Denominator);
-        if (d.IsOne) return Of(c);
+        if (d.IsOne)
+        {
+            return Of(c);
+        }
+
         var root = m == 2 ? SqrtOfRational(new Rational(d)) : new RootNode(Of(new Rational(d)), m);
         return c.IsOne ? root : MakeMul(Of(c), root);
     }
@@ -253,15 +349,31 @@ public abstract partial class Real
         BigInteger s = BigInteger.One, d = BigInteger.One, c = n;
         foreach (int p in s_primes.Value)
         {
-            if (BigInteger.Pow(p, 2) > c) break;
-            if (!(c % p).IsZero) continue;
+            if (BigInteger.Pow(p, 2) > c)
+            {
+                break;
+            }
+
+            if (!(c % p).IsZero)
+            {
+                continue;
+            }
+
             int count = 0;
             do { c /= p; count++; } while ((c % p).IsZero);
             s *= BigInteger.Pow(p, count / k);
             d *= BigInteger.Pow(p, count % k);
         }
         var r = RationalMath.IntegerRoot(c, k);
-        if (BigInteger.Pow(r, k) == c) s *= r; else d *= c;
+        if (BigInteger.Pow(r, k) == c)
+        {
+            s *= r;
+        }
+        else
+        {
+            d *= c;
+        }
+
         return (s, d);
     }
 
@@ -275,26 +387,56 @@ public abstract partial class Real
     private static Real? DenestRoot(SurdReal x, int n)
     {
         var t = x.Terms;
-        if (n > 12 || t.Length > 32) return null;
+        if (n > 12 || t.Length > 32)
+        {
+            return null;
+        }
+
         var primes = new List<BigInteger>();
         foreach (var term in t)
+        {
             foreach (var p in PrimeFactorsOfSquareFree(term.D))
-                if (!primes.Contains(p)) primes.Add(p);
+            {
+                if (!primes.Contains(p))
+                {
+                    primes.Add(p);
+                }
+            }
+        }
+
         int k = primes.Count, size = 1 << k;
-        if (k == 0 || k > (n % 2 == 0 ? 3 : 5)) return null;
+        if (k == 0 || k > (n % 2 == 0 ? 3 : 5))
+        {
+            return null;
+        }
         // the value of σ(x) for the sign pattern σ (bit i set: √p_i ↦ -√p_i)
         int Character(BigInteger d, int sigma)
         {
             int sign = 1;
-            for (int i = 0; i < k; i++) if ((sigma >> i & 1) == 1 && (d % primes[i]).IsZero) sign = -sign;
+            for (int i = 0; i < k; i++)
+            {
+                if ((sigma >> i & 1) == 1 && (d % primes[i]).IsZero)
+                {
+                    sign = -sign;
+                }
+            }
+
             return sign;
         }
         var roots = new double[size];
         for (int sigma = 0; sigma < size; sigma++)
         {
             double value = 0;
-            foreach (var term in t) value += Character(term.D, sigma) * term.C.ToDouble() * Math.Sqrt((double)term.D);
-            if (value < 0 && n % 2 == 0) return null;
+            foreach (var term in t)
+            {
+                value += Character(term.D, sigma) * term.C.ToDouble() * Math.Sqrt((double)term.D);
+            }
+
+            if (value < 0 && n % 2 == 0)
+            {
+                return null;
+            }
+
             roots[sigma] = Math.Sign(value) * Math.Pow(Math.Abs(value), 1.0 / n);
         }
         var basis = Enumerable.Range(0, size).Select(s => Enumerable.Range(0, k).Where(i => (s >> i & 1) == 1).Aggregate(BigInteger.One, (a, i) => a * primes[i])).ToArray();
@@ -307,19 +449,32 @@ public abstract partial class Real
             {
                 double sum = 0;
                 for (int sigma = 0; sigma < size; sigma++)
+                {
                     sum += Character(basis[s], sigma) * (sigma > 0 && (pattern >> (sigma - 1) & 1) == 1 ? -roots[sigma] : roots[sigma]);
+                }
+
                 var c = Near(sum / size / Math.Sqrt((double)basis[s]));
                 if (c is null) { found = false; break; }
-                if (!c.Value.IsZero) candidate = AddExact(candidate, basis[s].IsOne ? Of(c.Value) : MulExact(Of(c.Value), SqrtOfRational(new Rational(basis[s]))));
+                if (!c.Value.IsZero)
+                {
+                    candidate = AddExact(candidate, basis[s].IsOne ? Of(c.Value) : MulExact(Of(c.Value), SqrtOfRational(new Rational(basis[s]))));
+                }
             }
-            if (found && candidate.Sign > 0 && candidate is SurdReal or RationalReal && (Pow(candidate, n) - x) is RationalReal { Q.IsZero: true }) return candidate;
+            if (found && candidate.Sign > 0 && candidate is SurdReal or RationalReal && (Pow(candidate, n) - x) is RationalReal { Q.IsZero: true })
+            {
+                return candidate;
+            }
         }
         return null;
 
         // a rational with a small denominator within the accuracy of double
         static Rational? Near(double value)
         {
-            if (double.IsNaN(value) || Math.Abs(value) > 1e9) return null;
+            if (double.IsNaN(value) || Math.Abs(value) > 1e9)
+            {
+                return null;
+            }
+
             double y = value;
             BigInteger h0 = 0, h1 = 1, k0 = 1, k1 = 0;
             for (int i = 0; i < 30; i++)
@@ -328,9 +483,21 @@ public abstract partial class Real
                 var c = (BigInteger)f;
                 (h0, h1) = (h1, c * h1 + h0);
                 (k0, k1) = (k1, c * k1 + k0);
-                if (k1 > 100_000) return null;
-                if (Math.Abs(value - (double)h1 / (double)k1) <= 1e-9 * Math.Max(1, Math.Abs(value))) return new Rational(h1, k1);
-                if (y - f < 1e-12) return null;
+                if (k1 > 100_000)
+                {
+                    return null;
+                }
+
+                if (Math.Abs(value - (double)h1 / (double)k1) <= 1e-9 * Math.Max(1, Math.Abs(value)))
+                {
+                    return new Rational(h1, k1);
+                }
+
+                if (y - f < 1e-12)
+                {
+                    return null;
+                }
+
                 y = 1 / (y - f);
             }
             return null;
@@ -345,18 +512,44 @@ public abstract partial class Real
     /// </summary>
     private static Real? DenestSquareRoot(Real x, int depth)
     {
-        if (x is RationalReal q) return q.Q < Rational.Zero ? null : q.Q.IsZero ? Zero : SqrtOfRational(q.Q);
-        if (x is not SurdReal s || depth > 12 || s.Terms.Length > 64 || x.Sign <= 0) return null;
+        if (x is RationalReal q)
+        {
+            return q.Q < Rational.Zero ? null : q.Q.IsZero ? Zero : SqrtOfRational(q.Q);
+        }
+
+        if (x is not SurdReal s || depth > 12 || s.Terms.Length > 64 || x.Sign <= 0)
+        {
+            return null;
+        }
+
         var p = s.Terms.SelectMany(t => PrimeFactorsOfSquareFree(t.D)).Max();
         List<Term> a = [], b = [];
         foreach (var t in s.Terms)
-            if ((t.D % p).IsZero) b.Add(t with { D = t.D / p }); else a.Add(t);
+        {
+            if ((t.D % p).IsZero)
+            {
+                b.Add(t with { D = t.D / p });
+            }
+            else
+            {
+                a.Add(t);
+            }
+        }
+
         Real alpha = FromTerms(a), beta = FromTerms(b);
         var square = AddExact(MulExact(alpha, alpha), MulExact(MulExact(beta, beta), Of(new Rational(-p))));
-        if (square is not (RationalReal or SurdReal) || square.Sign < 0 || DenestSquareRoot(square, depth + 1) is not { } delta) return null;
+        if (square is not (RationalReal or SurdReal) || square.Sign < 0 || DenestSquareRoot(square, depth + 1) is not { } delta)
+        {
+            return null;
+        }
+
         var half = Of(new Rational(1, 2));
         var (u, v) = (MulExact(AddExact(alpha, delta), half), MulExact(AddExact(alpha, Negate(delta)), half));
-        if (u.Sign < 0 || v.Sign < 0 || DenestSquareRoot(u, depth + 1) is not { } r1 || DenestSquareRoot(v, depth + 1) is not { } r2) return null;
+        if (u.Sign < 0 || v.Sign < 0 || DenestSquareRoot(u, depth + 1) is not { } r1 || DenestSquareRoot(v, depth + 1) is not { } r2)
+        {
+            return null;
+        }
+
         var candidate = AddExact(r1, beta.Sign < 0 ? Negate(r2) : r2);
         return candidate.Sign > 0 && candidate is SurdReal or RationalReal && AddExact(MulExact(candidate, candidate), Negate(x)) is RationalReal { Q.IsZero: true } ? candidate : null;
     }
@@ -365,9 +558,16 @@ public abstract partial class Real
     {
         var n = q.Numerator * q.Denominator;
         if (!TrySquareFree(n, out var s, out var d))
+        {
             return new SqrtNode(Of(q));
+        }
+
         var c = new Rational(s, q.Denominator);
-        if (d.IsOne) return Of(c);
+        if (d.IsOne)
+        {
+            return Of(c);
+        }
+
         return new SurdReal([new Term(d, c)]);
     }
 
@@ -375,12 +575,20 @@ public abstract partial class Real
     private static Real? InvertSurd(SurdReal x)
     {
         var t = x.Terms;
-        if (t.Length > 60) return null;
+        if (t.Length > 60)
+        {
+            return null;
+        }
+
         var primes = new List<BigInteger>();
         var masks = new int[t.Length];
         for (int i = 0; i < t.Length; i++)
         {
-            if (t[i].D.IsOne) continue;
+            if (t[i].D.IsOne)
+            {
+                continue;
+            }
+
             foreach (var p in PrimeFactorsOfSquareFree(t[i].D))
             {
                 int idx = primes.IndexOf(p);
@@ -388,25 +596,45 @@ public abstract partial class Real
                 masks[i] |= 1 << idx;
             }
         }
-        if (primes.Count > 4) return null;
+        if (primes.Count > 4)
+        {
+            return null;
+        }
+
         var patterns = new HashSet<ulong>();
         for (int s = 1; s < 1 << primes.Count; s++)
         {
             ulong pat = 0;
             for (int i = 0; i < t.Length; i++)
-                if ((BitOperations.PopCount((uint)(s & masks[i])) & 1) != 0) pat |= 1UL << i;
-            if (pat != 0) patterns.Add(pat);
+            {
+                if ((BitOperations.PopCount((uint)(s & masks[i])) & 1) != 0)
+                {
+                    pat |= 1UL << i;
+                }
+            }
+
+            if (pat != 0)
+            {
+                patterns.Add(pat);
+            }
         }
         Real prod = One;
         foreach (var pat in patterns)
         {
             var conj = new List<Term>(t.Length);
             for (int i = 0; i < t.Length; i++)
+            {
                 conj.Add((pat >> i & 1) != 0 ? t[i] with { C = -t[i].C } : t[i]);
+            }
+
             prod = MulExact(prod, FromTerms(conj));
         }
         var norm = MulExact(x, prod);
-        if (norm is not RationalReal { Q.IsZero: false } nq) return null; // not a full orbit: give up soundly
+        if (norm is not RationalReal { Q.IsZero: false } nq)
+        {
+            return null; // not a full orbit: give up soundly
+        }
+
         return MulExact(prod, Of(nq.Q.Reciprocal()));
     }
 
@@ -431,18 +659,56 @@ public abstract partial class Real
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        if (a is RationalReal { Q.IsZero: true }) return b;
-        if (b is RationalReal { Q.IsZero: true }) return a;
-        if (a is RationalReal x && b is RationalReal y) return Of(x.Q + y.Q);
-        if (a is not LazyReal && b is not LazyReal) return AddExact(a, b);
-        if (b is NegNode nb && ReferenceEquals(nb.A, a)) return Zero;
-        if (a is NegNode na && ReferenceEquals(na.A, b)) return Zero;
+        if (a is RationalReal { Q.IsZero: true })
+        {
+            return b;
+        }
+
+        if (b is RationalReal { Q.IsZero: true })
+        {
+            return a;
+        }
+
+        if (a is RationalReal x && b is RationalReal y)
+        {
+            return Of(x.Q + y.Q);
+        }
+
+        if (a is not LazyReal && b is not LazyReal)
+        {
+            return AddExact(a, b);
+        }
+
+        if (b is NegNode nb && ReferenceEquals(nb.A, a))
+        {
+            return Zero;
+        }
+
+        if (a is NegNode na && ReferenceEquals(na.A, b))
+        {
+            return Zero;
+        }
         // c*y + d*y = (c+d)*y
         if (a is MulNode { A: RationalReal ca } ma && b is MulNode { A: RationalReal cb } mb && ReferenceEquals(ma.B, mb.B))
+        {
             return MakeMul(Of(ca.Q + cb.Q), ma.B);
-        if (a is MulNode { A: RationalReal c1 } m1 && ReferenceEquals(m1.B, b)) return MakeMul(Of(c1.Q + Rational.One), b);
-        if (b is MulNode { A: RationalReal c2 } m2 && ReferenceEquals(m2.B, a)) return MakeMul(Of(c2.Q + Rational.One), a);
-        if (ReferenceEquals(a, b)) return MakeMul(Of(new Rational(2)), a);
+        }
+
+        if (a is MulNode { A: RationalReal c1 } m1 && ReferenceEquals(m1.B, b))
+        {
+            return MakeMul(Of(c1.Q + Rational.One), b);
+        }
+
+        if (b is MulNode { A: RationalReal c2 } m2 && ReferenceEquals(m2.B, a))
+        {
+            return MakeMul(Of(c2.Q + Rational.One), a);
+        }
+
+        if (ReferenceEquals(a, b))
+        {
+            return MakeMul(Of(new Rational(2)), a);
+        }
+
         return new AddNode(a, b);
     }
 
@@ -450,32 +716,96 @@ public abstract partial class Real
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        if (a is RationalReal x && b is RationalReal y) return Of(x.Q * y.Q);
-        if (a is not LazyReal && b is not LazyReal) return MulExact(a, b);
+        if (a is RationalReal x && b is RationalReal y)
+        {
+            return Of(x.Q * y.Q);
+        }
+
+        if (a is not LazyReal && b is not LazyReal)
+        {
+            return MulExact(a, b);
+        }
+
         return MakeMul(a, b);
     }
 
     // at least one operand is lazy
     private static Real MakeMul(Real a, Real b)
     {
-        if (a is RationalReal { Q.IsZero: true } || b is RationalReal { Q.IsZero: true }) return Zero;
-        if (a is RationalReal { Q.IsOne: true }) return b;
-        if (b is RationalReal { Q.IsOne: true }) return a;
-        if (b is RationalReal) (a, b) = (b, a);
+        if (a is RationalReal { Q.IsZero: true } || b is RationalReal { Q.IsZero: true })
+        {
+            return Zero;
+        }
+
+        if (a is RationalReal { Q.IsOne: true })
+        {
+            return b;
+        }
+
+        if (b is RationalReal { Q.IsOne: true })
+        {
+            return a;
+        }
+
+        if (b is RationalReal)
+        {
+            (a, b) = (b, a);
+        }
+
         if (a is RationalReal q)
         {
-            if (b is MulNode { A: RationalReal q2 } m) return MakeMul(Of(q.Q * q2.Q), m.B);
-            if (b is RationalReal q3) return Of(q.Q * q3.Q);
+            if (b is MulNode { A: RationalReal q2 } m)
+            {
+                return MakeMul(Of(q.Q * q2.Q), m.B);
+            }
+
+            if (b is RationalReal q3)
+            {
+                return Of(q.Q * q3.Q);
+            }
+
             return new MulNode(a, b);
         }
-        if (b is InvNode ib && ReferenceEquals(ib.A, a)) return One;
-        if (a is InvNode ia && ReferenceEquals(ia.A, b)) return One;
-        if (a is SqrtNode sa && b is SqrtNode sb && ReferenceEquals(sa.A, sb.A)) return sa.A;
-        if (a is SqrtNode { A: RationalReal } ra && b is SqrtNode { A: RationalReal } rb) return Sqrt(Multiply(ra.A, rb.A));
-        if (a is RootNode { A: RationalReal } ka && b is RootNode { A: RationalReal } kb && ka.K == kb.K) return Root(Multiply(ka.A, kb.A), ka.K);
-        if (a is ExpNode ea && b is ExpNode eb) return Exp(Add(ea.A, eb.A));
-        if (a is MulNode { A: RationalReal qa } ma) return MakeMul(Of(qa.Q), Multiply(ma.B, b));
-        if (b is MulNode { A: RationalReal qb } mb) return MakeMul(Of(qb.Q), Multiply(a, mb.B));
+        if (b is InvNode ib && ReferenceEquals(ib.A, a))
+        {
+            return One;
+        }
+
+        if (a is InvNode ia && ReferenceEquals(ia.A, b))
+        {
+            return One;
+        }
+
+        if (a is SqrtNode sa && b is SqrtNode sb && ReferenceEquals(sa.A, sb.A))
+        {
+            return sa.A;
+        }
+
+        if (a is SqrtNode { A: RationalReal } ra && b is SqrtNode { A: RationalReal } rb)
+        {
+            return Sqrt(Multiply(ra.A, rb.A));
+        }
+
+        if (a is RootNode { A: RationalReal } ka && b is RootNode { A: RationalReal } kb && ka.K == kb.K)
+        {
+            return Root(Multiply(ka.A, kb.A), ka.K);
+        }
+
+        if (a is ExpNode ea && b is ExpNode eb)
+        {
+            return Exp(Add(ea.A, eb.A));
+        }
+
+        if (a is MulNode { A: RationalReal qa } ma)
+        {
+            return MakeMul(Of(qa.Q), Multiply(ma.B, b));
+        }
+
+        if (b is MulNode { A: RationalReal qb } mb)
+        {
+            return MakeMul(Of(qb.Q), Multiply(a, mb.B));
+        }
+
         return new MulNode(a, b);
     }
 
@@ -485,7 +815,11 @@ public abstract partial class Real
         switch (x)
         {
             case RationalReal r:
-                if (r.Q.IsZero) throw new DivideByZeroException("Division by zero.");
+                if (r.Q.IsZero)
+                {
+                    throw new DivideByZeroException("Division by zero.");
+                }
+
                 return Of(r.Q.Reciprocal());
             case SurdReal s:
                 return InvertSurd(s) ?? new InvNode(x);

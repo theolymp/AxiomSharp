@@ -33,12 +33,19 @@ public static class SpecialFunctionRegistration
     /// <summary>Registers all functions (idempotent, thread-safe).</summary>
     public static void EnsureRegistered()
     {
-        if (Interlocked.Exchange(ref _registered, 1) == 1) return;
+        if (Interlocked.Exchange(ref _registered, 1) == 1)
+        {
+            return;
+        }
 
         FunctionRegistry.Register("gamma", (x, c) => RationalSpecialFunctions.Gamma(x, c.Digits));
         FunctionRegistry.Register("factorial", (x, c) => RationalSpecialFunctions.Gamma(x + 1, c.Digits));
         Func<Rational, EvaluationContext, Rational> lnGamma = (x, c) => RationalSpecialFunctions.LnGamma(x, c.Digits);
-        foreach (var name in new[] { "lngamma", "loggamma", "ln_gamma" }) FunctionRegistry.Register(name, lnGamma);
+        foreach (var name in new[] { "lngamma", "loggamma", "ln_gamma" })
+        {
+            FunctionRegistry.Register(name, lnGamma);
+        }
+
         Func<Rational, EvaluationContext, Rational> psi = (x, c) => RationalSpecialFunctions.Digamma(x, c.Digits);
         FunctionRegistry.Register("digamma", psi);
         FunctionRegistry.Register("psi", psi);

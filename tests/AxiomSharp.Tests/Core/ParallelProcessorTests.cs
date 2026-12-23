@@ -14,7 +14,11 @@ public class ParallelProcessorTests
         var ex = Assert.Throws<AggregateException>(() => ParallelExpressionProcessor.ProcessBatch(items, e =>
         {
             Interlocked.Increment(ref done);
-            if (e.Equals(items[1])) throw new InvalidOperationException("boom");
+            if (e.Equals(items[1]))
+            {
+                throw new InvalidOperationException("boom");
+            }
+
             return 1;
         }));
         Assert.Single(ex.InnerExceptions);

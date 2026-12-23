@@ -15,21 +15,36 @@ internal static class RadicalReduction
     /// </summary>
     public static Expression? Reduce(Rational value, Rational exponent)
     {
-        if (value <= Rational.Zero || exponent.Denominator.IsOne || exponent.Denominator > 64) return null;
+        if (value <= Rational.Zero || exponent.Denominator.IsOne || exponent.Denominator > 64)
+        {
+            return null;
+        }
+
         int q = (int)exponent.Denominator;
         var whole = BigInteger.Divide(exponent.Numerator - (exponent.Numerator.Sign < 0 ? q - 1 : 0), q);   // floor(p/q)
         var s = (int)(exponent.Numerator - whole * q);                                                      // 0 < s < q
-        if (BigInteger.Abs(whole) > 64) return null;
+        if (BigInteger.Abs(whole) > 64)
+        {
+            return null;
+        }
         // value^s = N/D, and (N/D)^(1/q) = (N D^(q-1))^(1/q) / D
         var power = Rational.Power(value, s);
         var (n, d) = (power.Numerator, power.Denominator);
         var radicand = n * BigInteger.Pow(d, q - 1);
-        if (radicand.GetBitLength() > 4096) return null;
+        if (radicand.GetBitLength() > 4096)
+        {
+            return null;
+        }
+
         var outside = BigInteger.One;
         for (int prime = 2; prime < TrialLimit && radicand > 1; prime += prime == 2 ? 1 : 2)
         {
             var pq = BigInteger.Pow(prime, q);
-            if (pq > radicand && BigInteger.Pow(prime, 2) > radicand) break;
+            if (pq > radicand && BigInteger.Pow(prime, 2) > radicand)
+            {
+                break;
+            }
+
             while (radicand % pq == 0)
             {
                 radicand /= pq;
@@ -37,8 +52,16 @@ internal static class RadicalReduction
             }
         }
         var coefficient = Rational.Power(value, (int)whole) * new Rational(outside, d);
-        if (radicand.IsOne) return new ConstantExpression(coefficient);
-        if (outside.IsOne && d.IsOne && whole.IsZero && s == 1) return null;
+        if (radicand.IsOne)
+        {
+            return new ConstantExpression(coefficient);
+        }
+
+        if (outside.IsOne && d.IsOne && whole.IsZero && s == 1)
+        {
+            return null;
+        }
+
         var root = new PowerExpression(new ConstantExpression(new Rational(radicand)), new ConstantExpression(new Rational(1, q)));
         return coefficient.IsOne ? root : new MultiplyExpression(new ConstantExpression(coefficient), root);
     }
@@ -46,11 +69,23 @@ internal static class RadicalReduction
     /// <summary>The exact value of sin, cos or tan at a rational multiple of $\pi$ with denominator 1, 2, 3, 4 or 6; null otherwise or where tan has a pole.</summary>
     public static Expression? SpecialAngle(string function, Expression argument)
     {
-        if (PiMultiple(argument) is not { } c) return null;
+        if (PiMultiple(argument) is not { } c)
+        {
+            return null;
+        }
+
         var twelfths = c * 12;
-        if (!twelfths.Denominator.IsOne) return null;
+        if (!twelfths.Denominator.IsOne)
+        {
+            return null;
+        }
+
         var k = (int)(((twelfths.Numerator % 24) + 24) % 24);   // the angle in steps of 15 degrees
-        if (k % 2 == 1 && k % 3 != 0) return null;   // multiples of 30 or 45 degrees
+        if (k % 2 == 1 && k % 3 != 0)
+        {
+            return null;   // multiples of 30 or 45 degrees
+        }
+
         int degrees = k * 15;
         return function switch
         {
@@ -87,20 +122,30 @@ internal static class RadicalReduction
             if (function == "cos")
             {
                 q = c - two * Rational.Floor(c / two);   // [0, 2)
-                if (q > Rational.One) q = two - q;
+                if (q > Rational.One)
+                {
+                    q = two - q;
+                }
             }
             else if (function == "sin")
             {
                 q = c - two * Rational.Floor(c / two);   // [0, 2)
                 if (q > Rational.One) { q -= Rational.One; negative = true; }
-                if (q > new Rational(1, 2)) q = Rational.One - q;
+                if (q > new Rational(1, 2))
+                {
+                    q = Rational.One - q;
+                }
             }
             else
             {
                 q = c - Rational.Floor(c);   // [0, 1)
                 if (q > new Rational(1, 2)) { q = Rational.One - q; negative = true; }
             }
-            if (q == c && !negative) return null;
+            if (q == c && !negative)
+            {
+                return null;
+            }
+
             var angle = q.IsZero ? new ConstantExpression(Rational.Zero) : q.IsOne ? Expression.Pi : (Expression)new MultiplyExpression(new ConstantExpression(q), Expression.Pi);
             var result = new FunctionExpression(function, angle).Simplify();
             return negative ? new NegateExpression(result).Simplify() : result;
@@ -117,7 +162,11 @@ internal static class RadicalReduction
                 => new DivideExpression(k.Value == -Rational.One ? r : new MultiplyExpression(new ConstantExpression(-k.Value), r), d),
             _ => null,
         };
-        if (positive is null) return null;
+        if (positive is null)
+        {
+            return null;
+        }
+
         var inner = new FunctionExpression(function, positive).Simplify();
         return function == "cos" ? inner : new NegateExpression(inner).Simplify();
     }
@@ -129,8 +178,16 @@ internal static class RadicalReduction
     /// </summary>
     public static Expression? InverseSpecialAngle(string function, Expression argument)
     {
-        if (argument.GetVariables().Count > 0) return null;
-        if (Square(argument) is not { } square) return null;
+        if (argument.GetVariables().Count > 0)
+        {
+            return null;
+        }
+
+        if (Square(argument) is not { } square)
+        {
+            return null;
+        }
+
         Rational value;
         try { value = argument.Evaluate(new Dictionary<string, Rational>()); }
         catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException or InvalidOperationException) { return null; }
@@ -143,10 +200,22 @@ internal static class RadicalReduction
             "arctan" or "atan" => square == 0 ? 0 : square == new Rational(1, 3) ? new Rational(1, 6) : square == 1 ? new Rational(1, 4) : square == 3 ? new Rational(1, 3) : null,
             _ => null,
         };
-        if (angle is not { } t) return null;
+        if (angle is not { } t)
+        {
+            return null;
+        }
+
         var multiple = sign < 0 ? -t : t;
-        if (function is "arccos" or "acos") multiple = new Rational(1, 2) - multiple;   // arccos u = π/2 - arcsin u
-        if (multiple.IsZero) return new ConstantExpression(Rational.Zero);
+        if (function is "arccos" or "acos")
+        {
+            multiple = new Rational(1, 2) - multiple;   // arccos u = π/2 - arcsin u
+        }
+
+        if (multiple.IsZero)
+        {
+            return new ConstantExpression(Rational.Zero);
+        }
+
         var pi = Expression.Pi;
         return multiple.IsOne ? pi : new MultiplyExpression(new ConstantExpression(multiple), pi);
     }
@@ -169,20 +238,44 @@ internal static class RadicalReduction
                 case NegateExpression neg: return Collect(neg.Operand, -sign);
                 case ConstantExpression k: a += sign * k.Value; return true;
             }
-            if (Surd(e) is not (var coefficient, var r)) return false;
-            if (c is { } known && known != r) return false;
+            if (Surd(e) is not (var coefficient, var r))
+            {
+                return false;
+            }
+
+            if (c is { } known && known != r)
+            {
+                return false;
+            }
+
             c = r;
             b += sign * coefficient;
             return true;
         }
-        if (!Collect(radicand, Rational.One) || c is not { } cv || b.IsZero || !a.IsPositive) return null;
-        if (LikeTerms.ExactPower(a * a - b * b * cv, new Rational(1, 2)) is not { } d) return null;
+        if (!Collect(radicand, Rational.One) || c is not { } cv || b.IsZero || !a.IsPositive)
+        {
+            return null;
+        }
+
+        if (LikeTerms.ExactPower(a * a - b * b * cv, new Rational(1, 2)) is not { } d)
+        {
+            return null;
+        }
+
         var x = (a + d) / 2;
         var y = (a - d) / 2;
-        if (y.IsNegative) return null;
+        if (y.IsNegative)
+        {
+            return null;
+        }
+
         Expression Root(Rational v) => new PowerExpression(new ConstantExpression(v), new ConstantExpression(new Rational(1, 2))).Simplify();
         var first = Root(x);
-        if (y.IsZero) return first;
+        if (y.IsZero)
+        {
+            return first;
+        }
+
         var second = Root(y);
         return b.IsPositive ? new AddExpression(first, second).Simplify() : new SubtractExpression(first, second).Simplify();
     }
@@ -203,41 +296,85 @@ internal static class RadicalReduction
         while (stack.Count > 0)
         {
             var e = stack.Pop();
-            if (e is VariableExpression v) { symbols.Add(v); if (symbols.Count > 1) return null; }
-            foreach (var child in e.GetChildren()) stack.Push(child);
+            if (e is VariableExpression v)
+            {
+                symbols.Add(v); if (symbols.Count > 1)
+                {
+                    return null;
+                }
+            }
+            foreach (var child in e.GetChildren())
+            {
+                stack.Push(child);
+            }
         }
-        if (symbols.Count != 1) return null;
+        if (symbols.Count != 1)
+        {
+            return null;
+        }
+
         var variable = symbols.First();
-        if (Solving.PolynomialSolver.Coefficients(radicand, variable.Name) is not { Count: > 1 } coefficients) return null;
+        if (Solving.PolynomialSolver.Coefficients(radicand, variable.Name) is not { Count: > 1 } coefficients)
+        {
+            return null;
+        }
+
         int degree = coefficients.Keys.Max();
-        if (degree % 2 != 0) return null;
+        if (degree % 2 != 0)
+        {
+            return null;
+        }
+
         var a = new Rational[degree + 1];
         foreach (var (k, c) in coefficients)
         {
-            if (c is not ConstantExpression constant) return null;
+            if (c is not ConstantExpression constant)
+            {
+                return null;
+            }
+
             a[k] = constant.Value;
         }
         int m = degree / 2;
-        if (!a[degree].IsPositive || LikeTerms.ExactPower(a[degree], new Rational(1, 2)) is not { } lead) return null;
+        if (!a[degree].IsPositive || LikeTerms.ExactPower(a[degree], new Rational(1, 2)) is not { } lead)
+        {
+            return null;
+        }
+
         var q = new Rational[m + 1];
         q[m] = lead;
         for (int j = 1; j <= m; j++)
         {
             var sum = a[degree - j];
-            for (int i = 1; i < j; i++) sum -= q[m - i] * q[m - j + i];
+            for (int i = 1; i < j; i++)
+            {
+                sum -= q[m - i] * q[m - j + i];
+            }
+
             q[m - j] = sum / (2 * lead);
         }
         // verify q^2 = p (the recurrence fixes only the upper half of the coefficients)
         for (int k = 0; k <= degree; k++)
         {
             var sum = Rational.Zero;
-            for (int i = Math.Max(0, k - m); i <= Math.Min(k, m); i++) sum += q[i] * q[k - i];
-            if (sum != a[k]) return null;
+            for (int i = Math.Max(0, k - m); i <= Math.Min(k, m); i++)
+            {
+                sum += q[i] * q[k - i];
+            }
+
+            if (sum != a[k])
+            {
+                return null;
+            }
         }
         Expression poly = C(Rational.Zero);
         for (int k = m; k >= 0; k--)
         {
-            if (q[k].IsZero) continue;
+            if (q[k].IsZero)
+            {
+                continue;
+            }
+
             Expression term = k == 0 ? C(q[k]) : k == 1 ? (q[k].IsOne ? variable : new MultiplyExpression(C(q[k]), variable))
                 : (q[k].IsOne ? new PowerExpression(variable, C(k)) : new MultiplyExpression(C(q[k]), new PowerExpression(variable, C(k))));
             poly = poly is ConstantExpression { Value.IsZero: true } ? term : new AddExpression(poly, term);
@@ -265,8 +402,16 @@ internal static class RadicalReduction
 
     private static Expression Sine(int degrees)
     {
-        if (degrees >= 180) return Negate(Sine(degrees - 180));
-        if (degrees > 90) degrees = 180 - degrees;
+        if (degrees >= 180)
+        {
+            return Negate(Sine(degrees - 180));
+        }
+
+        if (degrees > 90)
+        {
+            degrees = 180 - degrees;
+        }
+
         return degrees switch
         {
             0 => Value(0, 1),
@@ -287,7 +432,11 @@ internal static class RadicalReduction
     /// <summary>$c\sqrt r$ (or $c$ when $r = 1$).</summary>
     private static Expression Value(Rational c, int r)
     {
-        if (r == 1 || c.IsZero) return new ConstantExpression(c);
+        if (r == 1 || c.IsZero)
+        {
+            return new ConstantExpression(c);
+        }
+
         var root = new PowerExpression(new ConstantExpression(new Rational(r)), new ConstantExpression(new Rational(1, 2)));
         return c.IsOne ? root : new MultiplyExpression(new ConstantExpression(c), root);
     }

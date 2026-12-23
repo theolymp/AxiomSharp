@@ -1,5 +1,5 @@
-using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.Algebra;
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.Control;
@@ -14,9 +14,17 @@ public sealed partial class TransferFunction
     /// <exception cref="ArgumentException">The sample time is not positive or the degree exceeds 64.</exception>
     public DiscreteTransferFunction Tustin(Rational sampleTime)
     {
-        if (!(sampleTime > Rational.Zero)) throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
         int m = Math.Max(Numerator.IsZero ? 0 : Numerator.Degree, Denominator.Degree);
-        if (m > 64) throw new ArgumentException("The degree is limited to 64.");
+        if (m > 64)
+        {
+            throw new ArgumentException("The degree is limited to 64.");
+        }
+
         var c = new Rational(2) / sampleTime;
         var zm = Polynomial.Of(-1, 1);
         var zp = Polynomial.Of(1, 1);
@@ -29,7 +37,13 @@ public sealed partial class TransferFunction
             var sum = Polynomial.Of(0);
             var ck = Rational.One;
             for (int k = 0; k <= m; k++, ck *= c)
-                if (k <= p.Degree && !p[k].IsZero) sum += (zmPow[k] * zpPow[m - k]).Scale(p[k] * ck);
+            {
+                if (k <= p.Degree && !p[k].IsZero)
+                {
+                    sum += (zmPow[k] * zpPow[m - k]).Scale(p[k] * ck);
+                }
+            }
+
             return sum;
         }
         Steps.Add($"Substitute s = (2/{sampleTime}) (z - 1)/(z + 1) and clear the denominators");
@@ -44,8 +58,16 @@ public sealed partial class TransferFunction
     /// <exception cref="ArgumentException">The sample time is not positive or the transfer function is improper.</exception>
     public DiscreteTransferFunction ZeroOrderHold(Rational sampleTime)
     {
-        if (!(sampleTime > Rational.Zero)) throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
-        if (Order == 0) return new DiscreteTransferFunction(Numerator, Denominator, sampleTime);
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
+        if (Order == 0)
+        {
+            return new DiscreteTransferFunction(Numerator, Denominator, sampleTime);
+        }
+
         return StateSpace.FromTransferFunction(this).ZeroOrderHold(sampleTime).ToTransferFunction();
     }
 }

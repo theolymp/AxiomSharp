@@ -30,14 +30,30 @@ public static class DistributionSort
             }
             return;
         }
-        if (!Range<T>(values, out ulong min, out int bits)) return;
-        if (bits > 28) throw new ArgumentException("Counting sort needs a counter for every value between the smallest and the largest one; use Radix.", nameof(values));
+        if (!Range<T>(values, out ulong min, out int bits))
+        {
+            return;
+        }
+
+        if (bits > 28)
+        {
+            throw new ArgumentException("Counting sort needs a counter for every value between the smallest and the largest one; use Radix.", nameof(values));
+        }
+
         var count = new int[1 << bits];
-        foreach (T v in values) count[Key(v) - min]++;
+        foreach (T v in values)
+        {
+            count[Key(v) - min]++;
+        }
+
         int k = 0;
         for (int i = 0; i < count.Length; i++)
         {
-            if (count[i] == 0) continue;
+            if (count[i] == 0)
+            {
+                continue;
+            }
+
             values.Slice(k, count[i]).Fill(Value<T>(min + (ulong)i));
             k += count[i];
         }
@@ -62,7 +78,11 @@ public static class DistributionSort
     /// <exception cref="NotSupportedException">The key type is not a number type of this module.</exception>
     public static void Radix<TKey, TItem>(Span<TKey> keys, Span<TItem> items) where TKey : unmanaged, INumberBase<TKey>
     {
-        if (keys.Length != items.Length) throw new ArgumentException("Keys and items must have the same length.", nameof(items));
+        if (keys.Length != items.Length)
+        {
+            throw new ArgumentException("Keys and items must have the same length.", nameof(items));
+        }
+
         if (NetworkSort.Wide<TKey>())
         {
             int[] index = WideOrder<TKey>(keys);
@@ -80,13 +100,20 @@ public static class DistributionSort
 
     private static void Lsd<T, TItem>(Span<T> x, Span<TItem> items, bool withItems) where T : unmanaged, INumberBase<T>
     {
-        if (!Range<T>(x, out ulong min, out int bits)) return;
+        if (!Range<T>(x, out ulong min, out int bits))
+        {
+            return;
+        }
+
         int n = x.Length, digits = (bits + 7) / 8;
         var count = new int[digits * 256];
         foreach (T v in x)
         {
             ulong key = Key(v) - min;
-            for (int d = 0; d < digits; d++, key >>= 8) count[d * 256 + (int)(key & 255)]++;
+            for (int d = 0; d < digits; d++, key >>= 8)
+            {
+                count[d * 256 + (int)(key & 255)]++;
+            }
         }
         Span<T> from = x, to = new T[n];
         Span<TItem> itemsFrom = items, itemsTo = withItems ? new TItem[n] : default;
@@ -94,15 +121,26 @@ public static class DistributionSort
         for (int d = 0; d < digits; d++)
         {
             var next = count.AsSpan(d * 256, 256);
-            if (next.Contains(n)) continue;
+            if (next.Contains(n))
+            {
+                continue;
+            }
+
             int sum = 0;
-            foreach (ref int c in next) (c, sum) = (sum, sum + c);
+            foreach (ref int c in next)
+            {
+                (c, sum) = (sum, sum + c);
+            }
+
             int shift = 8 * d;
             for (int i = 0; i < from.Length; i++)
             {
                 int place = next[(int)((Key(from[i]) - min) >> shift) & 255]++;
                 to[place] = from[i];
-                if (withItems) itemsTo[place] = itemsFrom[i];
+                if (withItems)
+                {
+                    itemsTo[place] = itemsFrom[i];
+                }
             }
             var last = from;
             from = to;
@@ -112,7 +150,11 @@ public static class DistributionSort
             itemsTo = lastItems;
             moved = !moved;
         }
-        if (!moved) return;
+        if (!moved)
+        {
+            return;
+        }
+
         from.CopyTo(x);
         itemsFrom.CopyTo(items);
     }
@@ -143,10 +185,18 @@ public static class DistributionSort
             }
             return;
         }
-        if (!Range<T>(values, out ulong min, out int bits)) return;
+        if (!Range<T>(values, out ulong min, out int bits))
+        {
+            return;
+        }
+
         var place = new int[values.Length];
         double scale = Scale(values.Length, bits);
-        for (int i = 0; i < place.Length; i++) place[i] = (int)((Key(values[i]) - min) * scale);
+        for (int i = 0; i < place.Length; i++)
+        {
+            place[i] = (int)((Key(values[i]) - min) * scale);
+        }
+
         Scatter(values, place, values.Length);
     }
 
@@ -161,12 +211,24 @@ public static class DistributionSort
             }
             return;
         }
-        if (!Range<T>(values, out ulong min, out int bits)) return;
+        if (!Range<T>(values, out ulong min, out int bits))
+        {
+            return;
+        }
+
         int classes = Math.Max(2, (int)(0.43 * values.Length));
         double scale = Scale(classes, bits);
         var end = new int[classes];
-        foreach (T v in values) end[Class(v)]++;
-        for (int k = 1; k < classes; k++) end[k] += end[k - 1];
+        foreach (T v in values)
+        {
+            end[Class(v)]++;
+        }
+
+        for (int k = 1; k < classes; k++)
+        {
+            end[k] += end[k - 1];
+        }
+
         var next = new int[classes];
         end.AsSpan(0, classes - 1).CopyTo(next.AsSpan(1));
         for (int k = 0, start = 0; k < classes; start = end[k++])
@@ -174,7 +236,11 @@ public static class DistributionSort
             while (next[k] < end[k])
             {
                 T v = values[next[k]];
-                for (int c; (c = Class(v)) != k;) (values[next[c]], v) = (v, values[next[c]++]);
+                for (int c; (c = Class(v)) != k;)
+                {
+                    (values[next[c]], v) = (v, values[next[c]++]);
+                }
+
                 values[next[k]++] = v;
             }
             Rest(values[start..end[k]]);
@@ -199,13 +265,28 @@ public static class DistributionSort
         }
         int n = values.Length;
         if (n < 4096) { AmericanFlag(values); return; }
-        if (!Range<T>(values, out _, out _)) return;
+        if (!Range<T>(values, out _, out _))
+        {
+            return;
+        }
+
         var random = new Random(n);
         var sample = new ulong[Math.Min(n / 4, 1 << 14)];
-        for (int i = 0; i < sample.Length; i++) sample[i] = Key(values[random.Next(n)]);
+        for (int i = 0; i < sample.Length; i++)
+        {
+            sample[i] = Key(values[random.Next(n)]);
+        }
+
         NetworkSort.Sort(sample.AsSpan());
         var knots = new List<ulong>();
-        for (int i = 0; i < sample.Length; i += 32) if (knots.Count == 0 || sample[i] > knots[^1]) knots.Add(sample[i]);
+        for (int i = 0; i < sample.Length; i += 32)
+        {
+            if (knots.Count == 0 || sample[i] > knots[^1])
+            {
+                knots.Add(sample[i]);
+            }
+        }
+
         var knot = knots.ToArray();
         int part = Math.Max(1, n / 8 / knot.Length);        // buckets between two knots
         var place = new int[n];
@@ -216,7 +297,14 @@ public static class DistributionSort
             while (lo < hi)
             {
                 int m = (lo + hi) >>> 1;
-                if (knot[m] <= key) lo = m + 1; else hi = m;
+                if (knot[m] <= key)
+                {
+                    lo = m + 1;
+                }
+                else
+                {
+                    hi = m;
+                }
             }
             // below the first knot: bucket 0; above the last one: the last bucket
             place[i] = lo == 0 ? 0 : lo == knot.Length ? 1 + (lo - 1) * part
@@ -242,25 +330,52 @@ public static class DistributionSort
             }
             return;
         }
-        if (!Range<T>(values, out ulong min, out int bits)) return;
+        if (!Range<T>(values, out ulong min, out int bits))
+        {
+            return;
+        }
+
         int level = Math.Min(BitOperations.Log2((uint)values.Length) + 1, 22);
-        if (bits <= level) Bins<T, byte>(values, min, bits, 0);
-        else if (bits <= level + 8) Bins<T, byte>(values, min, bits, 8);
-        else if (bits <= level + 16) Bins<T, ushort>(values, min, bits, 16);
-        else if (bits <= level + 32) Bins<T, uint>(values, min, bits, 32);
-        else Bins<T, ulong>(values, min, bits, bits - level);
+        if (bits <= level)
+        {
+            Bins<T, byte>(values, min, bits, 0);
+        }
+        else if (bits <= level + 8)
+        {
+            Bins<T, byte>(values, min, bits, 8);
+        }
+        else if (bits <= level + 16)
+        {
+            Bins<T, ushort>(values, min, bits, 16);
+        }
+        else if (bits <= level + 32)
+        {
+            Bins<T, uint>(values, min, bits, 32);
+        }
+        else
+        {
+            Bins<T, ulong>(values, min, bits, bits - level);
+        }
     }
 
     private static void Bins<T, TTail>(Span<T> x, ulong min, int bits, int tailBits)
         where T : unmanaged, INumberBase<T> where TTail : unmanaged, IBinaryInteger<TTail>
     {
         var end = new int[1 << Math.Max(0, bits - tailBits)];
-        foreach (T v in x) end[(Key(v) - min) >> tailBits]++;
+        foreach (T v in x)
+        {
+            end[(Key(v) - min) >> tailBits]++;
+        }
+
         TTail[] tails = [];
         if (tailBits > 0)
         {
             int sum = 0;
-            foreach (ref int e in end.AsSpan()) (e, sum) = (sum, sum + e);
+            foreach (ref int e in end.AsSpan())
+            {
+                (e, sum) = (sum, sum + e);
+            }
+
             tails = new TTail[x.Length];
             foreach (T v in x)
             {
@@ -281,18 +396,28 @@ public static class DistributionSort
             }
             var tail = tails.AsSpan(start..end[bin]);
             // the ulong tails still hold the leading bits, which are the same in the whole bin
-            if (tail.Length > 16) NetworkSort.Sort(tail);
+            if (tail.Length > 16)
+            {
+                NetworkSort.Sort(tail);
+            }
             else
             {
                 for (int i = 1; i < tail.Length; i++)
                 {
                     TTail v = tail[i];
                     int j = i;
-                    for (; j > 0 && v < tail[j - 1]; j--) tail[j] = tail[j - 1];
+                    for (; j > 0 && v < tail[j - 1]; j--)
+                    {
+                        tail[j] = tail[j - 1];
+                    }
+
                     tail[j] = v;
                 }
             }
-            foreach (TTail t in tail) x[start++] = Value<T>(head + (ulong.CreateTruncating(t) & mask));
+            foreach (TTail t in tail)
+            {
+                x[start++] = Value<T>(head + (ulong.CreateTruncating(t) & mask));
+            }
         }
     }
 
@@ -303,18 +428,36 @@ public static class DistributionSort
     private static void Scatter<T>(Span<T> x, int[] place, int buckets) where T : unmanaged, INumberBase<T>
     {
         var end = new int[buckets];
-        foreach (int p in place) end[p]++;
+        foreach (int p in place)
+        {
+            end[p]++;
+        }
+
         int sum = 0;
-        foreach (ref int e in end.AsSpan()) (e, sum) = (sum, sum + e);
+        foreach (ref int e in end.AsSpan())
+        {
+            (e, sum) = (sum, sum + e);
+        }
+
         var copy = x.ToArray();
-        for (int i = 0; i < copy.Length; i++) x[end[place[i]]++] = copy[i];
-        for (int b = 0, start = 0; b < buckets; start = end[b++]) Rest(x[start..end[b]]);
+        for (int i = 0; i < copy.Length; i++)
+        {
+            x[end[place[i]]++] = copy[i];
+        }
+
+        for (int b = 0, start = 0; b < buckets; start = end[b++])
+        {
+            Rest(x[start..end[b]]);
+        }
     }
 
     private static void Rest<T>(Span<T> x) where T : unmanaged, INumberBase<T>
     {
         if (x.Length <= Small) { Insert(x); return; }
-        if (Range<T>(x, out ulong min, out int bits)) Flag(x, min, Math.Max(0, bits - 8));
+        if (Range<T>(x, out ulong min, out int bits))
+        {
+            Flag(x, min, Math.Max(0, bits - 8));
+        }
     }
 
     private static void Flag<T>(Span<T> x, ulong min, int shift) where T : unmanaged, INumberBase<T>
@@ -322,7 +465,11 @@ public static class DistributionSort
         if (x.Length <= Small) { Insert(x); return; }
         Span<int> next = stackalloc int[256], end = stackalloc int[256];
         end.Clear();
-        foreach (T v in x) end[(int)((Key(v) - min) >> shift) & 255]++;
+        foreach (T v in x)
+        {
+            end[(int)((Key(v) - min) >> shift) & 255]++;
+        }
+
         int sum = 0;
         for (int d = 0; d < 256; d++) { next[d] = sum; end[d] = sum += end[d]; }
         for (int d = 0; d < 256; d++)
@@ -330,12 +477,23 @@ public static class DistributionSort
             while (next[d] < end[d])
             {
                 T v = x[next[d]];
-                for (int c; (c = (int)((Key(v) - min) >> shift) & 255) != d;) (x[next[c]], v) = (v, x[next[c]++]);
+                for (int c; (c = (int)((Key(v) - min) >> shift) & 255) != d;)
+                {
+                    (x[next[c]], v) = (v, x[next[c]++]);
+                }
+
                 x[next[d]++] = v;
             }
         }
-        if (shift == 0) return;
-        for (int d = 0, start = 0; d < 256; start = end[d++]) Flag(x[start..end[d]], min, Math.Max(0, shift - 8));
+        if (shift == 0)
+        {
+            return;
+        }
+
+        for (int d = 0, start = 0; d < 256; start = end[d++])
+        {
+            Flag(x[start..end[d]], min, Math.Max(0, shift - 8));
+        }
     }
 
     private static void Insert<T>(Span<T> x) where T : unmanaged, INumberBase<T>
@@ -345,7 +503,11 @@ public static class DistributionSort
             T v = x[i];
             ulong key = Key(v);
             int j = i;
-            for (; j > 0 && key < Key(x[j - 1]); j--) x[j] = x[j - 1];
+            for (; j > 0 && key < Key(x[j - 1]); j--)
+            {
+                x[j] = x[j - 1];
+            }
+
             x[j] = v;
         }
     }
@@ -456,7 +618,11 @@ public static class DistributionSort
             _ => Unsafe.BitCast<T, ulong>(v),
         };
         ulong sign = 1UL << (8 * Unsafe.SizeOf<T>() - 1);
-        if (IsFloat<T>()) return (raw & sign) != 0 ? ~raw & (sign | (sign - 1)) : raw | sign;
+        if (IsFloat<T>())
+        {
+            return (raw & sign) != 0 ? ~raw & (sign | (sign - 1)) : raw | sign;
+        }
+
         return IsSigned<T>() ? raw ^ sign : raw;
     }
 

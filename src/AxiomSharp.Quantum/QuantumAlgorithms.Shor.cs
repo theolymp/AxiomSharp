@@ -58,17 +58,35 @@ public static partial class QuantumAlgorithms
     /// <exception cref="ArgumentException">$a$ is not coprime to $N$ or out of range, or $t$ is out of range.</exception>
     public static OrderFindingResult OrderFinding(int a, int n, int? countingQubits = null)
     {
-        if (n < 3) throw new ArgumentOutOfRangeException(nameof(n), "N must be at least 3.");
-        if (a <= 1 || a >= n) throw new ArgumentOutOfRangeException(nameof(a), "The base must satisfy 1 < a < N.");
-        if (BigInteger.GreatestCommonDivisor(a, n) != 1) throw new ArgumentException($"gcd({a}, {n}) ≠ 1: the base must be coprime to N.", nameof(a));
+        if (n < 3)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "N must be at least 3.");
+        }
+
+        if (a <= 1 || a >= n)
+        {
+            throw new ArgumentOutOfRangeException(nameof(a), "The base must satisfy 1 < a < N.");
+        }
+
+        if (BigInteger.GreatestCommonDivisor(a, n) != 1)
+        {
+            throw new ArgumentException($"gcd({a}, {n}) ≠ 1: the base must be coprime to N.", nameof(a));
+        }
+
         int t = countingQubits ?? DefaultCountingQubits(n);
-        if (t is < 1 or > 10) throw new ArgumentOutOfRangeException(nameof(countingQubits), "Between 1 and 10 counting qubits are supported.");
+        if (t is < 1 or > 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(countingQubits), "Between 1 and 10 counting qubits are supported.");
+        }
+
         int q = 1 << t;
 
         using var section = Steps.Section($"Order finding for a = {a} modulo N = {n} with t = {t} counting qubits (Q = {q})");
         Steps.AddFormula("Circuit", @"(\mathrm{QFT}_{" + q + @"}\otimes I)\,U_f\,(H^{\otimes " + t + @"}\otimes I)\,|0\rangle|0\rangle,\quad f(x) = " + a + "^x \\bmod " + n, rule: "order finding");
         if ((long)n * n > q)
+        {
             Steps.Add($"Q = {q} < N² = {n * n}: the continued-fraction step is not guaranteed to find the order", rule: "precision");
+        }
 
         // f(x) = a^x mod N on the counting range and the coincidence counts C(d).
         var f = new int[q];
@@ -78,7 +96,14 @@ public static partial class QuantumAlgorithms
         for (int d = 0; d < q; d++)
         {
             long count = 0;
-            for (int x = 0; x + d < q; x++) if (f[x] == f[x + d]) count++;
+            for (int x = 0; x + d < q; x++)
+            {
+                if (f[x] == f[x + d])
+                {
+                    count++;
+                }
+            }
+
             coincidences[d] = count;
         }
 
@@ -91,7 +116,11 @@ public static partial class QuantumAlgorithms
             weights[0] = coincidences[0];
             for (int d = 1; d < q; d++)
             {
-                if (coincidences[d] == 0) continue;
+                if (coincidences[d] == 0)
+                {
+                    continue;
+                }
+
                 int k = (int)((long)c * d % q);
                 weights[k] += coincidences[d];
                 weights[(q - k) % q] += coincidences[d];
@@ -104,7 +133,11 @@ public static partial class QuantumAlgorithms
         var success = CyclotomicNumber.Zero;
         for (int c = 0; c < q; c++)
         {
-            if (probabilities[c].IsZero) continue;
+            if (probabilities[c].IsZero)
+            {
+                continue;
+            }
+
             recovered[c] = RecoverOrder(c, q, a, n);
             if (recovered[c] is { } r)
             {
@@ -136,8 +169,12 @@ public static partial class QuantumAlgorithms
         int q = 1 << countingQubits;
         var comb = Amplitude.Filled(q);
         long v = 1;
-        for (int x = 0; x < q; x++) { if (v == workValue) comb[x] = CyclotomicNumber.One; v = v * a % n; }
-        if (comb.All(z => z.IsZero)) throw new ArgumentException($"{workValue} is not a power of {a} modulo {n}.", nameof(workValue));
+        for (int x = 0; x < q; x++) { if (v == workValue) { comb[x] = CyclotomicNumber.One; } v = v * a % n; }
+        if (comb.All(z => z.IsZero))
+        {
+            throw new ArgumentException($"{workValue} is not a power of {a} modulo {n}.", nameof(workValue));
+        }
+
         return QuantumState.FromUnnormalized(comb).Apply(QuantumGate.Qft(countingQubits));
     }
 
@@ -161,8 +198,16 @@ public static partial class QuantumAlgorithms
     /// <exception cref="ArgumentException">$N$ is prime, out of range, or the prescribed base does not lead to a factor.</exception>
     public static ShorResult Shor(int n, int? a = null, Random? random = null)
     {
-        if (n is < 4 or > 32) throw new ArgumentOutOfRangeException(nameof(n), "The exact simulation supports 4 ≤ N ≤ 32.");
-        if (IsPrime(n)) throw new ArgumentException($"{n} is prime.", nameof(n));
+        if (n is < 4 or > 32)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "The exact simulation supports 4 ≤ N ≤ 32.");
+        }
+
+        if (IsPrime(n))
+        {
+            throw new ArgumentException($"{n} is prime.", nameof(n));
+        }
+
         using var section = Steps.Section($"Shor's algorithm for N = {n}");
 
         if (n % 2 == 0)
@@ -174,17 +219,23 @@ public static partial class QuantumAlgorithms
         {
             int b = (int)Math.Round(Math.Pow(n, 1.0 / k));
             for (int cand = Math.Max(2, b - 1); cand <= b + 1; cand++)
+            {
                 if (BigInteger.Pow(cand, k) == n)
                 {
                     Steps.Add($"N = {cand}^{k} is a perfect power: factor {cand}", rule: "classical reduction");
                     return new ShorResult(n, cand, n / cand, null, null, null, null, "perfect power");
                 }
+            }
         }
 
         IEnumerable<int> bases = a is { } fixedBase ? [fixedBase] : Enumerable.Range(2, n - 3);
         foreach (var basis in bases)
         {
-            if (basis <= 1 || basis >= n) throw new ArgumentOutOfRangeException(nameof(a), "The base must satisfy 1 < a < N.");
+            if (basis <= 1 || basis >= n)
+            {
+                throw new ArgumentOutOfRangeException(nameof(a), "The base must satisfy 1 < a < N.");
+            }
+
             int g = (int)BigInteger.GreatestCommonDivisor(basis, n);
             if (g > 1)
             {
@@ -192,7 +243,11 @@ public static partial class QuantumAlgorithms
                 return new ShorResult(n, g, n / g, basis, null, null, null, "gcd(a, N)");
             }
             var of = OrderFinding(basis, n);
-            if (of.Order is not { } r) continue;
+            if (of.Order is not { } r)
+            {
+                continue;
+            }
+
             int outcome = PickOutcome(of, random);
             Steps.Add($"Measured c = {outcome}: continued fraction of {outcome}/{1 << of.CountingQubits} gives r = {r}", rule: "measurement");
             if (r % 2 == 1)
@@ -219,7 +274,11 @@ public static partial class QuantumAlgorithms
     private static int DefaultCountingQubits(int n)
     {
         int t = 1;
-        while ((1L << t) < (long)n * n) t++;
+        while ((1L << t) < (long)n * n)
+        {
+            t++;
+        }
+
         return t;
     }
 
@@ -235,7 +294,10 @@ public static partial class QuantumAlgorithms
                 double cum = 0;
                 int c = q - 1;
                 for (int i = 0; i < q; i++) { cum += p[i].ToDouble(); if (u < cum) { c = i; break; } }
-                if (of.RecoveredOrders[c] is not null) return c;
+                if (of.RecoveredOrders[c] is not null)
+                {
+                    return c;
+                }
             }
         }
         return Enumerable.Range(0, q).Where(c => of.RecoveredOrders[c] is not null)
@@ -253,8 +315,15 @@ public static partial class QuantumAlgorithms
             (num, den) = (den, num - t * den);
             (h0, h1) = (h1, t * h1 + h0);
             (k0, k1) = (k1, t * k1 + k0);
-            if (k1 >= n) break;
-            if (k1 > 0 && BigInteger.ModPow(a, k1, n).IsOne) return Reduce((int)k1, a, n);
+            if (k1 >= n)
+            {
+                break;
+            }
+
+            if (k1 > 0 && BigInteger.ModPow(a, k1, n).IsOne)
+            {
+                return Reduce((int)k1, a, n);
+            }
         }
         return null;
     }
@@ -262,14 +331,31 @@ public static partial class QuantumAlgorithms
     private static int Reduce(int q, int a, int n)
     {
         for (int p = 2; p <= q; p++)
-            while (q % p == 0 && BigInteger.ModPow(a, q / p, n).IsOne) q /= p;
+        {
+            while (q % p == 0 && BigInteger.ModPow(a, q / p, n).IsOne)
+            {
+                q /= p;
+            }
+        }
+
         return q;
     }
 
     private static bool IsPrime(int n)
     {
-        if (n < 2) return false;
-        for (int d = 2; d * d <= n; d++) if (n % d == 0) return false;
+        if (n < 2)
+        {
+            return false;
+        }
+
+        for (int d = 2; d * d <= n; d++)
+        {
+            if (n % d == 0)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 }

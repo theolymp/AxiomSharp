@@ -99,9 +99,17 @@ public class IntegerSearchTests
         {
             int[] c = [.. Enumerable.Range(0, 6).Select(_ => random.Next(-3, 4))];
             int Value(int a, int b) => c[0] * a * a + c[1] * a * b + c[2] * b * b + c[3] * a + c[4] * b + c[5];
-            if (c[..5].All(v => v == 0) || c[..3].All(v => v == 0)) continue;
+            if (c[..5].All(v => v == 0) || c[..3].All(v => v == 0))
+            {
+                continue;
+            }
+
             var f = c[0] * x * x + c[1] * x * y + c[2] * y * y + c[3] * x + c[4] * y + c[5];
-            if (f.Simplify().GetVariables().Count < 2) continue;
+            if (f.Simplify().GetVariables().Count < 2)
+            {
+                continue;
+            }
+
             var expected = (from a in Enumerable.Range(-8, 17) from b in Enumerable.Range(-8, 17) where Value(a, b) == 0 select $"{a},{b}").ToArray();
             var s = Solver.Solve([(f, 0)], [x, y], x >= -8, x <= 8, y >= -8, y <= 8);
             Assert.Equal((string.Join(" ", expected), SolutionStatus.Complete), (string.Join(" ", Text(s)), s.Status));

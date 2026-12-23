@@ -17,8 +17,16 @@ internal static class AlgebraicRoots
     /// <summary>All roots of <paramref name="q"/> with multiplicity, or <c>null</c> if an irreducible factor is not supported.</summary>
     public static List<AlgebraicRoot>? Of(Polynomial<Rational> q)
     {
-        if (q.Degree < 1) return [];
-        if (!PolynomialRoots.TryExactRoots(q.Coefficients, out var roots)) return null;
+        if (q.Degree < 1)
+        {
+            return [];
+        }
+
+        if (!PolynomialRoots.TryExactRoots(q.Coefficients, out var roots))
+        {
+            return null;
+        }
+
         return [.. roots.Select(r => new AlgebraicRoot(r.Root, r.Multiplicity))];
     }
 
@@ -35,7 +43,11 @@ internal static class AlgebraicRoots
         while (c.Degree >= 1)
         {
             var a = PolyMath.Gcd(c, d);
-            if (a.Degree >= 1) list.Add((a, i));
+            if (a.Degree >= 1)
+            {
+                list.Add((a, i));
+            }
+
             c = c.DivRem(a).Quotient;
             d = d.DivRem(a).Quotient - c.Derivative();
             i++;
@@ -52,7 +64,11 @@ internal static class AlgebraicRoots
     public static AlgebraicNumber Evaluate(Polynomial<Rational> p, AlgebraicNumber z)
     {
         var r = AlgebraicNumber.Zero with { D = z.D };
-        for (int k = p.Degree; k >= 0; k--) r = r * z + AlgebraicNumber.Of(p[k]);
+        for (int k = p.Degree; k >= 0; k--)
+        {
+            r = r * z + AlgebraicNumber.Of(p[k]);
+        }
+
         return r;
     }
 
@@ -74,10 +90,18 @@ internal static class AlgebraicRoots
     private static (AlgebraicNumber[] Quotient, AlgebraicNumber Remainder) SyntheticDivision(AlgebraicNumber[] p, AlgebraicNumber z0)
     {
         int n = p.Length - 1;
-        if (n < 1) return ([], n == 0 ? p[0] : AlgebraicNumber.Zero);
+        if (n < 1)
+        {
+            return ([], n == 0 ? p[0] : AlgebraicNumber.Zero);
+        }
+
         var q = new AlgebraicNumber[n];
         q[n - 1] = p[n];
-        for (int k = n - 1; k >= 1; k--) q[k - 1] = p[k] + z0 * q[k];
+        for (int k = n - 1; k >= 1; k--)
+        {
+            q[k - 1] = p[k] + z0 * q[k];
+        }
+
         return (q, p[0] + z0 * q[0]);
     }
 
@@ -93,18 +117,30 @@ internal static class AlgebraicRoots
         for (int k = 0; k < m; k++)
         {
             var (q, r) = SyntheticDivision(h, z0);
-            if (!r.IsZero) throw new ArgumentException("The point is not a root of the denominator of the given multiplicity.");
+            if (!r.IsZero)
+            {
+                throw new ArgumentException("The point is not a root of the denominator of the given multiplicity.");
+            }
+
             h = q;
         }
         var P = num.IsZero ? [AlgebraicNumber.Zero] : num.Coefficients.Select(AlgebraicNumber.Of).ToArray();
         var pt = TaylorCoefficients(P, z0, m, out _);
         var ht = TaylorCoefficients(h, z0, m, out _);
-        if (ht[0].IsZero) throw new ArgumentException("The multiplicity of the root is larger than given.");
+        if (ht[0].IsZero)
+        {
+            throw new ArgumentException("The multiplicity of the root is larger than given.");
+        }
+
         var g = new AlgebraicNumber[m];
         for (int k = 0; k < m; k++)
         {
             var acc = pt[k];
-            for (int i = 1; i <= k; i++) acc -= ht[i] * g[k - i];
+            for (int i = 1; i <= k; i++)
+            {
+                acc -= ht[i] * g[k - i];
+            }
+
             g[k] = acc / ht[0];
         }
         return g;
@@ -129,7 +165,11 @@ internal static class RationalFunctions
         var r = Parse(e, x);
         numerator = Polynomial.Of();
         denominator = Polynomial.Of(1);
-        if (r is null || r.Value.Den.IsZero) return false;
+        if (r is null || r.Value.Den.IsZero)
+        {
+            return false;
+        }
+
         var (n, d) = Reduce(r.Value.Num, r.Value.Den);
         numerator = n;
         denominator = d;
@@ -139,7 +179,11 @@ internal static class RationalFunctions
     /// <summary>Cancels the greatest common divisor and makes the denominator monic.</summary>
     public static (Polynomial<Rational> Num, Polynomial<Rational> Den) Reduce(Polynomial<Rational> n, Polynomial<Rational> d)
     {
-        if (n.IsZero) return (Polynomial.Of(), Polynomial.Of(1));
+        if (n.IsZero)
+        {
+            return (Polynomial.Of(), Polynomial.Of(1));
+        }
+
         var g = PolyMath.Gcd(n, d);
         if (g.Degree >= 1)
         {
@@ -170,7 +214,11 @@ internal static class RationalFunctions
             }
         }
         var n = num.ToExpression(x);
-        if (factors.Count == 0) return n;
+        if (factors.Count == 0)
+        {
+            return n;
+        }
+
         var d = factors.Aggregate((p, q) => p * q);
         return n / d;
     }
@@ -189,14 +237,30 @@ internal static class RationalFunctions
             case MultiplyExpression m when Parse(m.Left, x) is { } l && Parse(m.Right, x) is { } r:
                 return Reduce(l.Num * r.Num, l.Den * r.Den);
             case DivideExpression d when Parse(d.Left, x) is { } l && Parse(d.Right, x) is { } r:
-                if (r.Num.IsZero) return null;
+                if (r.Num.IsZero)
+                {
+                    return null;
+                }
+
                 return Reduce(l.Num * r.Den, l.Den * r.Num);
             case PowerExpression { Right: ConstantExpression { Value: var k } } p when k.IsInteger && BigInteger.Abs(k.Numerator) <= 64:
                 {
-                    if (Parse(p.Left, x) is not { } b) return null;
+                    if (Parse(p.Left, x) is not { } b)
+                    {
+                        return null;
+                    }
+
                     int n = (int)k.Numerator;
-                    if (n >= 0) return (b.Num.Pow(n), b.Den.Pow(n));
-                    if (b.Num.IsZero) return null;
+                    if (n >= 0)
+                    {
+                        return (b.Num.Pow(n), b.Den.Pow(n));
+                    }
+
+                    if (b.Num.IsZero)
+                    {
+                        return null;
+                    }
+
                     return (b.Den.Pow(-n), b.Num.Pow(-n));
                 }
             case FunctionExpression f when !f.GetVariables().Contains(x):

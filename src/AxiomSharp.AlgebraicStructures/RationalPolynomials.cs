@@ -78,15 +78,26 @@ public static partial class RationalPolynomials
     /// </summary>
     public static IReadOnlyList<Rational> RationalRoots(Polynomial<Rational> p)
     {
-        if (p.IsZero) throw new ArgumentException("Every number is a root of the zero polynomial.", nameof(p));
+        if (p.IsZero)
+        {
+            throw new ArgumentException("Every number is a root of the zero polynomial.", nameof(p));
+        }
+
         var roots = new List<Rational>();
         var f = p;
         if (f[0].IsZero)
         {
             roots.Add(Rational.Zero);
-            while (f[0].IsZero) f = p.Ring.DivideExact(f, p.Ring.X);
+            while (f[0].IsZero)
+            {
+                f = p.Ring.DivideExact(f, p.Ring.X);
+            }
         }
-        if (f.Degree < 1) return roots;
+        if (f.Degree < 1)
+        {
+            return roots;
+        }
+
         var a = PrimitiveIntegerCoefficients(f);
         var constant = BigInteger.Abs(a[0]);
         var leading = BigInteger.Abs(a[^1]);
@@ -100,20 +111,33 @@ public static partial class RationalPolynomials
             return roots;
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Rational root test: candidates p/q with p | a_0 and q | a_n",
                 $@"p \in \{{{string.Join(", ", ps)}\}}, \quad q \in \{{{string.Join(", ", qs)}\}}", "rational root test");
+        }
+
         var candidates = new SortedSet<Rational>();
         foreach (var num in ps)
+        {
             foreach (var den in qs)
             {
                 candidates.Add(new Rational(num, den));
                 candidates.Add(new Rational(-num, den));
             }
+        }
+
         foreach (var r in candidates)
         {
-            if (!f.Evaluate(r).IsZero) continue;
+            if (!f.Evaluate(r).IsZero)
+            {
+                continue;
+            }
+
             roots.Add(r);
-            if (Steps.IsRecording) Steps.AddFormula("Rational root", $@"p\left({LatexFormatter.Format(r)}\right) = 0", "rational root test");
+            if (Steps.IsRecording)
+            {
+                Steps.AddFormula("Rational root", $@"p\left({LatexFormatter.Format(r)}\right) = 0", "rational root test");
+            }
         }
         roots.Sort();
         return roots;
@@ -123,11 +147,22 @@ public static partial class RationalPolynomials
     /// <exception cref="NotSupportedException">The factorisation hit its search limit, so irreducibility is not proven.</exception>
     public static bool IsIrreducible(Polynomial<Rational> p)
     {
-        if (p.Degree < 1) return false;
+        if (p.Degree < 1)
+        {
+            return false;
+        }
+
         var f = Factor(p);
-        if (f.Factors.Count == 1 && f.Factors[0].Multiplicity == 1) return true;
+        if (f.Factors.Count == 1 && f.Factors[0].Multiplicity == 1)
+        {
+            return true;
+        }
+
         if (!f.IsComplete && f.Factors.Count == 1)
+        {
             throw new NotSupportedException("The recombination reached its search limit; irreducibility is not proven.");
+        }
+
         return false;
     }
 
@@ -140,7 +175,11 @@ public static partial class RationalPolynomials
     /// reached the result has <see cref="Factored{R, U}.IsComplete"/> <c>false</c>.</param>
     public static Factored<Polynomial<Rational>, Rational> Factor(Polynomial<Rational> p, int maxCandidates = 200_000)
     {
-        if (p.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(p));
+        if (p.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(p));
+        }
+
         var ring = p.Ring;
         bool complete = true;
         var factors = new List<FactorPower<Polynomial<Rational>>>();
@@ -158,7 +197,11 @@ public static partial class RationalPolynomials
                 }
                 rootsTested = true;
             }
-            if (rest.Degree < 1) continue;
+            if (rest.Degree < 1)
+            {
+                continue;
+            }
+
             if (rest.Degree == 1 || (rootsTested && rest.Degree <= 3))
             {
                 Steps.Add($"{rest} has degree {rest.Degree} and no rational root: irreducible", rule: "rational root test");
@@ -166,11 +209,19 @@ public static partial class RationalPolynomials
                 continue;
             }
             using (Steps.Section($"Factor {rest} over Z"))
+            {
                 foreach (var irreducible in Zassenhaus(ring, ring.MakeMonic(rest), maxCandidates, ref complete))
+                {
                     factors.Add(new(irreducible, part.Multiplicity, true));
+                }
+            }
         }
         // A search limit leaves the factors of degree >= 4 unproven (smaller ones are settled by the root test).
-        if (!complete) factors = [.. factors.Select(f => f.Degree >= 4 ? f with { IsIrreducible = false } : f)];
+        if (!complete)
+        {
+            factors = [.. factors.Select(f => f.Degree >= 4 ? f with { IsIrreducible = false } : f)];
+        }
+
         return new Factored<Polynomial<Rational>, Rational>(p.LeadingCoefficient, PolynomialRing<Rational>.Sort(factors), complete);
     }
 
@@ -180,14 +231,34 @@ public static partial class RationalPolynomials
     /// </summary>
     public static BigInteger[] PrimitiveIntegerCoefficients(Polynomial<Rational> p)
     {
-        if (p.IsZero) return [];
+        if (p.IsZero)
+        {
+            return [];
+        }
+
         var lcm = BigInteger.One;
-        foreach (var c in p.Coefficients) lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, c.Denominator) * c.Denominator;
+        foreach (var c in p.Coefficients)
+        {
+            lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, c.Denominator) * c.Denominator;
+        }
+
         var a = p.Coefficients.Select(c => c.Numerator * (lcm / c.Denominator)).ToArray();
         var g = BigInteger.Zero;
-        foreach (var x in a) g = BigInteger.GreatestCommonDivisor(g, x);
-        if (a[^1].Sign < 0) g = -g;
-        for (int i = 0; i < a.Length; i++) a[i] /= g;
+        foreach (var x in a)
+        {
+            g = BigInteger.GreatestCommonDivisor(g, x);
+        }
+
+        if (a[^1].Sign < 0)
+        {
+            g = -g;
+        }
+
+        for (int i = 0; i < a.Length; i++)
+        {
+            a[i] /= g;
+        }
+
         return a;
     }
 
@@ -199,15 +270,30 @@ public static partial class RationalPolynomials
 
     private static List<BigInteger>? Divisors(BigInteger n)
     {
-        if (n.IsZero) return [BigInteger.One];
-        if (n > DivisorLimit) return null;
+        if (n.IsZero)
+        {
+            return [BigInteger.One];
+        }
+
+        if (n > DivisorLimit)
+        {
+            return null;
+        }
+
         var small = new List<BigInteger>();
         var large = new List<BigInteger>();
         for (BigInteger d = 1; d * d <= n; d++)
         {
-            if (!(n % d).IsZero) continue;
+            if (!(n % d).IsZero)
+            {
+                continue;
+            }
+
             small.Add(d);
-            if (d * d != n) large.Add(n / d);
+            if (d * d != n)
+            {
+                large.Add(n / d);
+            }
         }
         large.Reverse();
         small.AddRange(large);

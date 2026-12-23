@@ -32,7 +32,11 @@ public static class TransformationRules
     /// <summary>Form of the overload that takes the variable by name.</summary>
     public static Expression CompleteSquare(Expression expr, string variable)
     {
-        if (Quadratic(expr, variable) is not var (a, b, c)) throw new ArgumentException($"{expr} is not quadratic in {variable}.", nameof(expr));
+        if (Quadratic(expr, variable) is not var (a, b, c))
+        {
+            throw new ArgumentException($"{expr} is not quadratic in {variable}.", nameof(expr));
+        }
+
         var square = Expression.Pow((Expression.Variable(variable) + b / (2 * a)).Tidy(), 2);
         return a * square + (c - b * b / (4 * a)).Tidy();
     }
@@ -98,7 +102,11 @@ public static class TransformationRules
                 _ => null,
             }
             : null).Apply(expr);
-        if (result.DependsOn(variable)) throw new ArgumentException($"{expr} is not a rational function of sin {variable} and cos {variable}.", nameof(expr));
+        if (result.DependsOn(variable))
+        {
+            throw new ArgumentException($"{expr} is not a rational function of sin {variable} and cos {variable}.", nameof(expr));
+        }
+
         return ((result * 2 / denominator).Tidy(), Expression.Tan(x / 2));
     }
 
@@ -154,7 +162,10 @@ public static class TransformationRules
 
     private static void CheckNew(Expression f, string t)
     {
-        if (f.DependsOn(t)) throw new ArgumentException($"The new variable {t} already occurs in the integrand.", nameof(t));
+        if (f.DependsOn(t))
+        {
+            throw new ArgumentException($"The new variable {t} already occurs in the integrand.", nameof(t));
+        }
     }
 
     // e = q^(n/2) with odd n
@@ -178,7 +189,10 @@ public static class TransformationRules
     {
         var (a, b, c) = RootQuadratic(f, x);
         if (!b.IsZero || a is not ConstantExpression { Value: var s } || (s != 1 && s != -1) || c is not ConstantExpression { Value: var k } || k.IsZero)
+        {
             throw new ArgumentException($"The quadratic under the square root in {f} is not of the form ±{x}² ± a².", nameof(f));
+        }
+
         return (Expression.Sqrt(Expression.Constant(Rational.Abs(k))).Tidy(), s > 0 ? 1 : -1, k > 0 ? 1 : -1);
     }
 
@@ -186,7 +200,11 @@ public static class TransformationRules
     {
         var first = q.Differentiate(x);
         var a = (first.Differentiate(x) / 2).Expand().Tidy();
-        if (a.IsZero || a.DependsOn(x)) return null;
+        if (a.IsZero || a.DependsOn(x))
+        {
+            return null;
+        }
+
         Expression zero = Expression.Constant(Rational.Zero);
         return (a, first.Substitute(x, zero).Tidy(), q.Substitute(x, zero).Tidy());
     }

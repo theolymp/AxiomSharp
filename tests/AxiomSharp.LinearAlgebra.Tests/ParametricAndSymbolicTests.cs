@@ -89,12 +89,25 @@ public class ParametricAndSymbolicTests
         var xs = Enumerable.Range(1, 5).Select(i => Expression.Variable($"x{i}")).ToArray();
         var v = new Expression[5, 5];
         for (int i = 0; i < 5; i++)
-            for (int j = 0; j < 5; j++) v[i, j] = j == 0 ? C(1) : j == 1 ? xs[i] : Expression.Pow(xs[i], C(j));
+        {
+            for (int j = 0; j < 5; j++)
+            {
+                v[i, j] = j == 0 ? C(1) : j == 1 ? xs[i] : Expression.Pow(xs[i], C(j));
+            }
+        }
+
         var det = new Matrix(v).Determinant;   // 5 x 5: Berkowitz
         Rational[] values = [2, -1, new Rational(1, 2), 3, 5];
         var bind = Enumerable.Range(0, 5).ToDictionary(i => $"x{i + 1}", i => values[i]);
         var expected = Rational.One;
-        for (int i = 0; i < 5; i++) for (int j = i + 1; j < 5; j++) expected *= values[j] - values[i];
+        for (int i = 0; i < 5; i++)
+        {
+            for (int j = i + 1; j < 5; j++)
+            {
+                expected *= values[j] - values[i];
+            }
+        }
+
         Assert.Equal(expected, det.Evaluate(bind));
     }
 
@@ -107,11 +120,14 @@ public class ParametricAndSymbolicTests
         var r = new Expression[6, 6];
         Rational xv = new(2, 3), yv = -5;
         for (int i = 0; i < 6; i++)
+        {
             for (int j = 0; j < 6; j++)
             {
                 e[i, j] = C(i + 1) * x + C(j) * Expression.Pow(y, C(i % 2)) + C(i == j ? 1 : 0) + C((i * j) % 4);
                 r[i, j] = Expression.Constant((i + 1) * xv + j * (i % 2 == 1 ? yv : Rational.One) + (i == j ? 1 : 0) + (i * j) % 4);
             }
+        }
+
         var det = Berkowitz.Determinant(new Matrix(e)).Evaluate(("x", xv), ("y", yv));
         Assert.Equal(LinearSystems.Determinant(new Matrix(r)).Evaluate(EvaluationContext.Empty), det);
     }
@@ -201,7 +217,11 @@ public class SymbolicCubicEigenvalueTests
         for (int r = 0; r < 3; r++)
         {
             var sum = Rational.Zero;
-            for (int c = 0; c < 3; c++) sum += (mm[r, c] - (r == c ? real : Rational.Zero)) * v[c];
+            for (int c = 0; c < 3; c++)
+            {
+                sum += (mm[r, c] - (r == c ? real : Rational.Zero)) * v[c];
+            }
+
             Assert.True(Rational.Abs(sum) < Tol);
         }
         // the complex pair a - cbrt(b)/2 ± i (sqrt3/2) cbrt(b): real part at i = 0

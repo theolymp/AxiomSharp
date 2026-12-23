@@ -34,49 +34,49 @@ public class RealBenchmarks
     }
 
     [Benchmark(Baseline = true), BenchmarkCategory("Add")]
-    public double DoubleAdd() { double s = 0; for (int k = 1; k < _d.Length; k++) s += _d[k - 1] + _d[k]; return s; }
+    public double DoubleAdd() { double s = 0; for (int k = 1; k < _d.Length; k++) { s += _d[k - 1] + _d[k]; } return s; }
 
     [Benchmark, BenchmarkCategory("Add")]
-    public int RationalAdd() { int h = 0; for (int k = 1; k < _q.Length; k++) h += (_q[k - 1] + _q[k]).Numerator.Sign; return h; }
+    public int RationalAdd() { int h = 0; for (int k = 1; k < _q.Length; k++) { h += (_q[k - 1] + _q[k]).Numerator.Sign; } return h; }
 
     [Benchmark, BenchmarkCategory("Add")]
-    public int RealExactAdd() { int h = 0; for (int k = 1; k < _exact.Length; k++) h += ((Real)(_exact[k - 1] + _exact[k])).IsRational ? 1 : 0; return h; }
+    public int RealExactAdd() { int h = 0; for (int k = 1; k < _exact.Length; k++) { h += ((Real)(_exact[k - 1] + _exact[k])).IsRational ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Add")]
-    public int RealSurdAdd() { int h = 0; for (int k = 1; k < _surd.Length; k++) h += (_surd[k - 1] + _surd[k]).IsExact ? 1 : 0; return h; }
+    public int RealSurdAdd() { int h = 0; for (int k = 1; k < _surd.Length; k++) { h += (_surd[k - 1] + _surd[k]).IsExact ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Add")]
-    public int RealLazyAdd() { int h = 0; for (int k = 1; k < _lazy.Length; k++) h += (_lazy[k - 1] + _lazy[k]).Sign; return h; }
+    public int RealLazyAdd() { int h = 0; for (int k = 1; k < _lazy.Length; k++) { h += (_lazy[k - 1] + _lazy[k]).Sign; } return h; }
 
     [Benchmark(Baseline = true), BenchmarkCategory("Mul")]
-    public double DoubleMul() { double s = 0; for (int k = 1; k < _d.Length; k++) s += _d[k - 1] * _d[k]; return s; }
+    public double DoubleMul() { double s = 0; for (int k = 1; k < _d.Length; k++) { s += _d[k - 1] * _d[k]; } return s; }
 
     [Benchmark, BenchmarkCategory("Mul")]
-    public int RationalMul() { int h = 0; for (int k = 1; k < _q.Length; k++) h += (_q[k - 1] * _q[k]).Numerator.Sign; return h; }
+    public int RationalMul() { int h = 0; for (int k = 1; k < _q.Length; k++) { h += (_q[k - 1] * _q[k]).Numerator.Sign; } return h; }
 
     [Benchmark, BenchmarkCategory("Mul")]
-    public int RealExactMul() { int h = 0; for (int k = 1; k < _exact.Length; k++) h += (_exact[k - 1] * _exact[k]).IsRational ? 1 : 0; return h; }
+    public int RealExactMul() { int h = 0; for (int k = 1; k < _exact.Length; k++) { h += (_exact[k - 1] * _exact[k]).IsRational ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Mul")]
-    public int RealSurdMul() { int h = 0; for (int k = 1; k < _surd.Length; k++) h += (_surd[k - 1] * _surd[k]).IsExact ? 1 : 0; return h; }
+    public int RealSurdMul() { int h = 0; for (int k = 1; k < _surd.Length; k++) { h += (_surd[k - 1] * _surd[k]).IsExact ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Mul")]
-    public int RealLazyMul() { int h = 0; for (int k = 1; k < _lazy.Length; k++) h += (_lazy[k - 1] * _lazy[k]).Sign; return h; }
+    public int RealLazyMul() { int h = 0; for (int k = 1; k < _lazy.Length; k++) { h += (_lazy[k - 1] * _lazy[k]).Sign; } return h; }
 
     [Benchmark(Baseline = true), BenchmarkCategory("Cmp")]
-    public int DoubleCmp() { int h = 0; for (int k = 1; k < _d.Length; k++) h += _d[k - 1] < _d[k] ? 1 : 0; return h; }
+    public int DoubleCmp() { int h = 0; for (int k = 1; k < _d.Length; k++) { h += _d[k - 1] < _d[k] ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Cmp")]
-    public int RationalCmp() { int h = 0; for (int k = 1; k < _q.Length; k++) h += _q[k - 1] < _q[k] ? 1 : 0; return h; }
+    public int RationalCmp() { int h = 0; for (int k = 1; k < _q.Length; k++) { h += _q[k - 1] < _q[k] ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Cmp")]
-    public int RealExactCmp() { int h = 0; for (int k = 1; k < _exact.Length; k++) h += _exact[k - 1] < _exact[k] ? 1 : 0; return h; }
+    public int RealExactCmp() { int h = 0; for (int k = 1; k < _exact.Length; k++) { h += _exact[k - 1] < _exact[k] ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Cmp")]
-    public int RealSurdCmp() { int h = 0; for (int k = 1; k < _surd.Length; k++) h += _surd[k - 1] < _surd[k] ? 1 : 0; return h; }
+    public int RealSurdCmp() { int h = 0; for (int k = 1; k < _surd.Length; k++) { h += _surd[k - 1] < _surd[k] ? 1 : 0; } return h; }
 
     [Benchmark, BenchmarkCategory("Cmp")]
-    public int RealLazyCmp() { int h = 0; for (int k = 1; k < _lazy.Length; k++) h += _lazy[k - 1] < _lazy[k] ? 1 : 0; return h; }
+    public int RealLazyCmp() { int h = 0; for (int k = 1; k < _lazy.Length; k++) { h += _lazy[k - 1] < _lazy[k] ? 1 : 0; } return h; }
 }
 
 /// <summary>Real specials: enclosure to 30 and 100 digits, and comparison of close irrationals.</summary>

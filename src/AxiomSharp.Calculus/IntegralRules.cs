@@ -16,22 +16,32 @@ public static class IntegralRules
     {
         // Try product rules first
         if (TryProductIntegral(expr, variable, out var productResult))
+        {
             return productResult;
+        }
         // the product patterns expect the power of the variable first: also try the swapped order (exp(x) * x)
         if (expr is MultiplyExpression swap && TryProductIntegral(new MultiplyExpression(swap.Right, swap.Left), variable, out var swapped))
+        {
             return swapped;
+        }
 
         // Try rational function integration
         if (TryRationalIntegral(expr, variable, out var rationalResult))
+        {
             return rationalResult;
+        }
 
         // Try square root integrals
         if (TrySqrtIntegral(expr, variable, out var sqrtResult))
+        {
             return sqrtResult;
+        }
 
         // Try exponential-trigonometric combinations
         if (TryExpTrigIntegral(expr, variable, out var expTrigResult))
+        {
             return expTrigResult;
+        }
 
         return null;
     }
@@ -44,7 +54,9 @@ public static class IntegralRules
         result = null;
 
         if (expr is not MultiplyExpression product)
+        {
             return false;
+        }
 
         // Check for x^n * sin(x) or x^n * cos(x)
         if (IsPowerOfVariable(product.Left, variable, out var power) &&
@@ -176,7 +188,9 @@ public static class IntegralRules
         result = null;
 
         if (expr is not MultiplyExpression product)
+        {
             return false;
+        }
 
         // x^n * e^(ax) Integrale
         if (IsPowerOfVariable(product.Left, variable, out var power) &&
@@ -286,7 +300,9 @@ public static class IntegralRules
         result = null;
 
         if (expr is not DivideExpression division)
+        {
             return false;
+        }
 
         // Simple cases: 1/(x+a)
         if (division.Left is ConstantExpression { Value: var c } && c == Rational.One)
@@ -355,7 +371,9 @@ public static class IntegralRules
         result = null;
 
         if (expr is not FunctionExpression { FunctionName: "sqrt" } sqrt)
+        {
             return false;
+        }
 
         // √x → (2/3)*x^(3/2)
         if (sqrt.Argument.Equals(variable))
@@ -489,7 +507,9 @@ public static class IntegralRules
         result = null;
 
         if (expr is not MultiplyExpression product)
+        {
             return false;
+        }
 
         // e^(ax) * sin(bx) or e^(ax) * cos(bx)
         if (product.Left is FunctionExpression { FunctionName: "exp" } exp &&

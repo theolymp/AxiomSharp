@@ -199,12 +199,24 @@ public class PolynomialOptimumTests
             double F(double x, double y) => c[0] * x * x + c[1] * x * y + c[2] * y * y + c[3] * x + c[4] * y + (cubic ? c[5] * x * x * y : 0);
             var (region, inside) = regions[run / 3 % 3];
             var s = Solver.Minimize(f, [X, Y], region);
-            if (s.Status == SolutionStatus.Unknown) continue;
+            if (s.Status == SolutionStatus.Unknown)
+            {
+                continue;
+            }
+
             solved++;
             double least = double.PositiveInfinity;
             for (int i = -200; i <= 200; i++)
+            {
                 for (int j = -200; j <= 200; j++)
-                    if (inside(i / 64.0, j / 64.0)) least = Math.Min(least, F(i / 64.0, j / 64.0));
+                {
+                    if (inside(i / 64.0, j / 64.0))
+                    {
+                        least = Math.Min(least, F(i / 64.0, j / 64.0));
+                    }
+                }
+            }
+
             double value = s.Value!.Evaluate().ToDouble();
             Assert.True(value <= least + 1e-9, $"run {run}: {value} > {least}");
             Assert.True(value >= least - 0.5, $"run {run}: {value} is far below {least}");

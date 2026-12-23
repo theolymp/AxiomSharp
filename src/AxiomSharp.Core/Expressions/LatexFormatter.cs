@@ -27,7 +27,11 @@ public static class LatexFormatter
     /// <summary>LaTeX for a rational number: <c>3</c>, <c>-\frac{1}{2}</c>.</summary>
     public static string Format(Rational value)
     {
-        if (value.IsInteger) return value.Numerator.ToString();
+        if (value.IsInteger)
+        {
+            return value.Numerator.ToString();
+        }
+
         var sign = value.IsNegative ? "-" : "";
         return $"{sign}\\frac{{{BigIntegerAbs(value.Numerator)}}}{{{value.Denominator}}}";
     }
@@ -44,7 +48,11 @@ public static class LatexFormatter
     /// <summary>Tree for a rational number: <c>3</c>, <c>-\frac{1}{2}</c>.</summary>
     public static MathNode ToMathNode(Rational value)
     {
-        if (value.IsInteger) return new MathNumber(value.Numerator.ToString());
+        if (value.IsInteger)
+        {
+            return new MathNumber(value.Numerator.ToString());
+        }
+
         var frac = new MathFraction(new MathNumber(BigIntegerAbs(value.Numerator).ToString()), new MathNumber(value.Denominator.ToString()));
         return value.IsNegative ? MathNode.Row(Minus, frac) : frac;
     }
@@ -101,17 +109,30 @@ public static class LatexFormatter
 
             case AddExpression a:
                 // x + (-y) is shown as x - y
-                if (a.Right is NegateExpression n) return MathNode.Row(Build(a.Left), InfixMinus, Wrap(n.Operand, Precedence(n.Operand) <= 1));
-                if (a.Right is ConstantExpression { Value.IsNegative: true } k) return MathNode.Row(Build(a.Left), InfixMinus, ToMathNode(-k.Value));
+                if (a.Right is NegateExpression n)
+                {
+                    return MathNode.Row(Build(a.Left), InfixMinus, Wrap(n.Operand, Precedence(n.Operand) <= 1));
+                }
+
+                if (a.Right is ConstantExpression { Value.IsNegative: true } k)
+                {
+                    return MathNode.Row(Build(a.Left), InfixMinus, ToMathNode(-k.Value));
+                }
                 // x + (-2)y is shown as x - 2y
                 if (a.Right is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } ka } ma)
+                {
                     return MathNode.Row(Build(a.Left), InfixMinus, Build(new MultiplyExpression(new ConstantExpression(-ka.Value), ma.Right)));
+                }
+
                 return MathNode.Row(Build(a.Left), Plus, Wrap(a.Right, Precedence(a.Right) == 3 && a.Right is not ConstantExpression));
 
             case SubtractExpression s:
                 // x - (-2)y is shown as x + 2y
                 if (s.Right is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } ks } ms)
+                {
                     return MathNode.Row(Build(s.Left), Plus, Build(new MultiplyExpression(new ConstantExpression(-ks.Value), ms.Right)));
+                }
+
                 return MathNode.Row(Build(s.Left), InfixMinus, Wrap(s.Right, Precedence(s.Right) <= 1 || Precedence(s.Right) == 3));
 
             case MultiplyExpression m:
@@ -163,7 +184,11 @@ public static class LatexFormatter
                     var indices = new List<MathNode>();
                     for (int i = 0; i < ix.Indices.Length; i++)
                     {
-                        if (i > 0) indices.Add(Comma);
+                        if (i > 0)
+                        {
+                            indices.Add(Comma);
+                        }
+
                         indices.Add(Build(ix.Indices[i]));
                     }
                     return new MathScripts(new MathIdentifier(ix.Family.Name), MathNode.Row(indices), null);
@@ -180,7 +205,11 @@ public static class LatexFormatter
                     for (int i = 0; i < children.Count; i++)
                     {
                         // Legendre form: the characteristic is separated from amplitude and modulus by a semicolon, Π(n; φ, k)
-                        if (i > 0) args.Add(i == 1 && children.Count == 3 && fe.FunctionName.Equals("EllipticPi", StringComparison.OrdinalIgnoreCase) ? Semicolon : Comma);
+                        if (i > 0)
+                        {
+                            args.Add(i == 1 && children.Count == 3 && fe.FunctionName.Equals("EllipticPi", StringComparison.OrdinalIgnoreCase) ? Semicolon : Comma);
+                        }
+
                         args.Add(Build(children[i]));
                     }
                     return MathNode.Row(FunctionName(fe.FunctionName), Paren(MathNode.Row(args)));
@@ -224,15 +253,46 @@ public static class LatexFormatter
             "log" => "ln",
             _ => name.ToLowerInvariant(),
         };
-        if (OperatorNames.Contains(key)) return new MathFunctionName(key);
-        if (key is "elliptick") return new MathIdentifier("K");
-        if (key is "elliptice") return new MathIdentifier("E");
-        if (key is "ellipticf") return new MathIdentifier("F");
-        if (key is "ellipticpi") return new MathIdentifier("Π");
-        if (key is "gamma") return new MathIdentifier("Γ");
-        if (key is "digamma" or "psi") return new MathIdentifier("ψ");
+        if (OperatorNames.Contains(key))
+        {
+            return new MathFunctionName(key);
+        }
+
+        if (key is "elliptick")
+        {
+            return new MathIdentifier("K");
+        }
+
+        if (key is "elliptice")
+        {
+            return new MathIdentifier("E");
+        }
+
+        if (key is "ellipticf")
+        {
+            return new MathIdentifier("F");
+        }
+
+        if (key is "ellipticpi")
+        {
+            return new MathIdentifier("Π");
+        }
+
+        if (key is "gamma")
+        {
+            return new MathIdentifier("Γ");
+        }
+
+        if (key is "digamma" or "psi")
+        {
+            return new MathIdentifier("ψ");
+        }
+
         if (key.StartsWith("polygamma", StringComparison.Ordinal) && int.TryParse(key.AsSpan(9), out int order))
+        {
             return new MathScripts(new MathIdentifier("ψ"), null, Paren(new MathNumber(order.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        }
+
         return new MathRaw($"\\operatorname{{{EscapeText(name)}}}", null, null, new MathFunctionName(name));
     }
 

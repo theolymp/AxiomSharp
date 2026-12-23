@@ -141,8 +141,12 @@ public class GraphTheoryExamples
         #region StructuralProperties
         var k33 = new Graph<int>(isDirected: false);   // complete bipartite graph K_{3,3}
         foreach (int u in new[] { 1, 2, 3 })
+        {
             foreach (int v in new[] { 4, 5, 6 })
+            {
                 k33.AddEdge(u, v);
+            }
+        }
 
         bool bipartite = k33.IsBipartite(out var left, out var right);  // true, parts of size 3 and 3
         bool planar = k33.IsPlanar();                // false: |E| = 9 > 2|V| - 4 = 8 for bipartite planar graphs

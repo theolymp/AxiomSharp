@@ -16,7 +16,11 @@ public sealed class Monomial : IEquatable<Monomial>
     public Monomial(params int[] exponents)
     {
         ArgumentNullException.ThrowIfNull(exponents);
-        if (exponents.Any(e => e < 0)) throw new ArgumentException("Exponents must be non-negative.", nameof(exponents));
+        if (exponents.Any(e => e < 0))
+        {
+            throw new ArgumentException("Exponents must be non-negative.", nameof(exponents));
+        }
+
         this.exponents = (int[])exponents.Clone();
         var h = new HashCode();
         foreach (var e in this.exponents) { h.Add(e); TotalDegree += e; }
@@ -58,14 +62,25 @@ public sealed class Monomial : IEquatable<Monomial>
     public Monomial Multiply(Monomial other)
     {
         var e = new int[exponents.Length];
-        for (int i = 0; i < e.Length; i++) e[i] = exponents[i] + other.exponents[i];
+        for (int i = 0; i < e.Length; i++)
+        {
+            e[i] = exponents[i] + other.exponents[i];
+        }
+
         return new(e, true);
     }
 
     /// <summary>True if $x^\alpha \mid x^\beta$, i.e. $\alpha_i \le \beta_i$ for all $i$.</summary>
     public bool Divides(Monomial other)
     {
-        for (int i = 0; i < exponents.Length; i++) if (exponents[i] > other.exponents[i]) return false;
+        for (int i = 0; i < exponents.Length; i++)
+        {
+            if (exponents[i] > other.exponents[i])
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -76,7 +91,10 @@ public sealed class Monomial : IEquatable<Monomial>
         for (int i = 0; i < e.Length; i++)
         {
             e[i] = exponents[i] - divisor.exponents[i];
-            if (e[i] < 0) throw new ArgumentException("The divisor does not divide the monomial.", nameof(divisor));
+            if (e[i] < 0)
+            {
+                throw new ArgumentException("The divisor does not divide the monomial.", nameof(divisor));
+            }
         }
         return new(e, true);
     }
@@ -85,14 +103,25 @@ public sealed class Monomial : IEquatable<Monomial>
     public Monomial Lcm(Monomial other)
     {
         var e = new int[exponents.Length];
-        for (int i = 0; i < e.Length; i++) e[i] = Math.Max(exponents[i], other.exponents[i]);
+        for (int i = 0; i < e.Length; i++)
+        {
+            e[i] = Math.Max(exponents[i], other.exponents[i]);
+        }
+
         return new(e, true);
     }
 
     /// <summary>True if no variable occurs in both monomials ($\operatorname{lcm} = $ product).</summary>
     public bool IsCoprimeTo(Monomial other)
     {
-        for (int i = 0; i < exponents.Length; i++) if (exponents[i] > 0 && other.exponents[i] > 0) return false;
+        for (int i = 0; i < exponents.Length; i++)
+        {
+            if (exponents[i] > 0 && other.exponents[i] > 0)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -101,8 +130,19 @@ public sealed class Monomial : IEquatable<Monomial>
     /// <inheritdoc/>
     public bool Equals(Monomial? other)
     {
-        if (other is null || other.hash != hash || other.exponents.Length != exponents.Length) return false;
-        for (int i = 0; i < exponents.Length; i++) if (exponents[i] != other.exponents[i]) return false;
+        if (other is null || other.hash != hash || other.exponents.Length != exponents.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < exponents.Length; i++)
+        {
+            if (exponents[i] != other.exponents[i])
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -146,9 +186,19 @@ public abstract class MonomialOrder : IComparer<Monomial>
     {
         int da = 0, db = 0;
         for (int i = from; i < to; i++) { da += a[i]; db += b[i]; }
-        if (da != db) return da.CompareTo(db);
+        if (da != db)
+        {
+            return da.CompareTo(db);
+        }
+
         for (int i = to - 1; i >= from; i--)
-            if (a[i] != b[i]) return b[i].CompareTo(a[i]);
+        {
+            if (a[i] != b[i])
+            {
+                return b[i].CompareTo(a[i]);
+            }
+        }
+
         return 0;
     }
 
@@ -156,7 +206,14 @@ public abstract class MonomialOrder : IComparer<Monomial>
     {
         public override int Compare(Monomial? a, Monomial? b)
         {
-            for (int i = 0; i < a!.Count; i++) if (a[i] != b![i]) return a[i].CompareTo(b[i]);
+            for (int i = 0; i < a!.Count; i++)
+            {
+                if (a[i] != b![i])
+                {
+                    return a[i].CompareTo(b[i]);
+                }
+            }
+
             return 0;
         }
         public override string ToString() => "lex";
@@ -166,7 +223,11 @@ public abstract class MonomialOrder : IComparer<Monomial>
     {
         public override int Compare(Monomial? a, Monomial? b)
         {
-            if (a!.TotalDegree != b!.TotalDegree) return a.TotalDegree.CompareTo(b.TotalDegree);
+            if (a!.TotalDegree != b!.TotalDegree)
+            {
+                return a.TotalDegree.CompareTo(b.TotalDegree);
+            }
+
             return Lex.Compare(a, b);
         }
         public override string ToString() => "grlex";
@@ -210,7 +271,11 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     {
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentNullException.ThrowIfNull(variables);
-        if (variables.Distinct().Count() != variables.Length) throw new ArgumentException("Variable names must be distinct.", nameof(variables));
+        if (variables.Distinct().Count() != variables.Length)
+        {
+            throw new ArgumentException("Variable names must be distinct.", nameof(variables));
+        }
+
         Domain = domain;
         this.variables = (string[])variables.Clone();
         Order = order ?? MonomialOrder.GradedReverseLex;
@@ -252,7 +317,11 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     /// <summary>The term $c\, x^\alpha$.</summary>
     public MultivariatePolynomial<T> Term(T c, Monomial monomial)
     {
-        if (monomial.Count != variables.Length) throw new ArgumentException("Wrong number of exponents.", nameof(monomial));
+        if (monomial.Count != variables.Length)
+        {
+            throw new ArgumentException("Wrong number of exponents.", nameof(monomial));
+        }
+
         return Domain.IsZero(c) ? Zero : new(this, [(monomial, c)]);
     }
 
@@ -262,7 +331,11 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
         var sum = new Dictionary<Monomial, T>();
         foreach (var (m, c) in terms)
         {
-            if (m.Count != variables.Length) throw new ArgumentException("Wrong number of exponents.", nameof(terms));
+            if (m.Count != variables.Length)
+            {
+                throw new ArgumentException("Wrong number of exponents.", nameof(terms));
+            }
+
             sum[m] = sum.TryGetValue(m, out var old) ? Domain.Add(old, c) : c;
         }
         return FromDictionary(sum);
@@ -282,7 +355,11 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     /// <exception cref="ArgumentException">A variable that occurs in <paramref name="p"/> is missing in this ring.</exception>
     public MultivariatePolynomial<T> Embed(MultivariatePolynomial<T> p)
     {
-        if (p.Ring.Equals(this)) return p;
+        if (p.Ring.Equals(this))
+        {
+            return p;
+        }
+
         var map = p.Ring.variables.Select(v => Array.IndexOf(variables, v)).ToArray();
         var terms = new List<(Monomial, T)>();
         foreach (var (m, c) in p.Terms)
@@ -290,8 +367,16 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
             var e = new int[variables.Length];
             for (int i = 0; i < map.Length; i++)
             {
-                if (m[i] == 0) continue;
-                if (map[i] < 0) throw new ArgumentException($"The variable '{p.Ring.variables[i]}' does not belong to {this}.", nameof(p));
+                if (m[i] == 0)
+                {
+                    continue;
+                }
+
+                if (map[i] < 0)
+                {
+                    throw new ArgumentException($"The variable '{p.Ring.variables[i]}' does not belong to {this}.", nameof(p));
+                }
+
                 e[map[i]] = m[i];
             }
             terms.Add((new Monomial(e), c));
@@ -302,7 +387,14 @@ public class MultivariatePolynomialRing<T> : IEquatable<MultivariatePolynomialRi
     internal MultivariatePolynomial<T> FromDictionary(Dictionary<Monomial, T> terms)
     {
         var list = new List<(Monomial, T)>(terms.Count);
-        foreach (var kv in terms) if (!Domain.IsZero(kv.Value)) list.Add((kv.Key, kv.Value));
+        foreach (var kv in terms)
+        {
+            if (!Domain.IsZero(kv.Value))
+            {
+                list.Add((kv.Key, kv.Value));
+            }
+        }
+
         list.Sort((a, b) => Order.Compare(b.Item1, a.Item1));
         return new(this, list);
     }
@@ -393,7 +485,11 @@ public static class RationalMultivariatePolynomials
         public Rational Evaluate(params ReadOnlySpan<Binding> bindings)
         {
             var point = new (string, Rational)[bindings.Length];
-            for (int i = 0; i < bindings.Length; i++) point[i] = (bindings[i].Name, bindings[i].Value);
+            for (int i = 0; i < bindings.Length; i++)
+            {
+                point[i] = (bindings[i].Name, bindings[i].Value);
+            }
+
             return f.ValueAt(point);
         }
 
@@ -403,14 +499,22 @@ public static class RationalMultivariatePolynomials
         /// <summary>The expression $\sum c_\alpha x^\alpha$ (leading term first, negative coefficients as subtraction).</summary>
         public Expression ToExpression()
         {
-            if (f.IsZero) return Expression.Constant(Rational.Zero);
+            if (f.IsZero)
+            {
+                return Expression.Constant(Rational.Zero);
+            }
+
             Expression? result = null;
             foreach (var (m, c) in f.Terms)
             {
                 Expression? power = null;
                 for (int i = 0; i < m.Count; i++)
                 {
-                    if (m[i] == 0) continue;
+                    if (m[i] == 0)
+                    {
+                        continue;
+                    }
+
                     var v = Expression.Variable(f.Ring.Variables[i]);
                     var e = m[i] == 1 ? v : v.Power(m[i]);
                     power = power is null ? e : power * e;
@@ -474,10 +578,18 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
     /// <exception cref="InvalidOperationException">Other variables occur.</exception>
     public Polynomial<T> ToUnivariate(int variable)
     {
-        if (!IsUnivariateIn(variable)) throw new InvalidOperationException($"{this} is not univariate in {Ring.Variables[variable]}.");
+        if (!IsUnivariateIn(variable))
+        {
+            throw new InvalidOperationException($"{this} is not univariate in {Ring.Variables[variable]}.");
+        }
+
         var c = new T[Math.Max(DegreeIn(variable), 0) + 1];
         Array.Fill(c, D.Zero);
-        foreach (var (m, a) in terms) c[m[variable]] = a;
+        foreach (var (m, a) in terms)
+        {
+            c[m[variable]] = a;
+        }
+
         return Polynomial<T>.Create(D, c);
     }
 
@@ -485,7 +597,11 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
     /// <exception cref="InvalidOperationException">The leading coefficient is not invertible in $R$.</exception>
     public MultivariatePolynomial<T> MakeMonic()
     {
-        if (IsZero || D.AreEqual(LeadingCoefficient, D.One)) return this;
+        if (IsZero || D.AreEqual(LeadingCoefficient, D.One))
+        {
+            return this;
+        }
+
         return D.TryInverse(LeadingCoefficient, out var inverse) ? this * inverse
             : throw new InvalidOperationException($"The leading coefficient {LeadingCoefficient} is not invertible.");
     }
@@ -493,14 +609,25 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
     /// <summary>$f^k$ for $k \ge 0$ by repeated squaring.</summary>
     public MultivariatePolynomial<T> Power(int k)
     {
-        if (k < 0) throw new ArgumentOutOfRangeException(nameof(k));
+        if (k < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k));
+        }
+
         var result = Ring.One;
         var b = this;
         while (k > 0)
         {
-            if ((k & 1) == 1) result *= b;
+            if ((k & 1) == 1)
+            {
+                result *= b;
+            }
+
             k >>= 1;
-            if (k > 0) b *= b;
+            if (k > 0)
+            {
+                b *= b;
+            }
         }
         return result;
     }
@@ -518,8 +645,16 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
             var t = c;
             for (int i = 0; i < m.Count; i++)
             {
-                if (m[i] == 0) continue;
-                if (!known[i]) throw new ArgumentException($"No value for '{Ring.Variables[i]}'.", nameof(point));
+                if (m[i] == 0)
+                {
+                    continue;
+                }
+
+                if (!known[i])
+                {
+                    throw new ArgumentException($"No value for '{Ring.Variables[i]}'.", nameof(point));
+                }
+
                 t = D.Multiply(t, Pow(values[i], m[i]));
             }
             sum = D.Add(sum, t);
@@ -548,9 +683,16 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
         var result = D.One;
         while (k > 0)
         {
-            if ((k & 1) == 1) result = D.Multiply(result, a);
+            if ((k & 1) == 1)
+            {
+                result = D.Multiply(result, a);
+            }
+
             k >>= 1;
-            if (k > 0) a = D.Multiply(a, a);
+            if (k > 0)
+            {
+                a = D.Multiply(a, a);
+            }
         }
         return result;
     }
@@ -563,19 +705,37 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
 
     private string Format(bool latex)
     {
-        if (IsZero) return "0";
+        if (IsZero)
+        {
+            return "0";
+        }
+
         var formatter = D as ICoefficientFormatter<T>;
         var sb = new StringBuilder();
         foreach (var (m, c) in terms)
         {
             bool negative = formatter?.IsNegative(c) ?? Polynomial<T>.IsNegative(c);
             var abs = negative ? D.Negate(c) : c;
-            if (sb.Length == 0) { if (negative) sb.Append('-'); }
-            else sb.Append(negative ? " - " : " + ");
+            if (sb.Length == 0)
+            {
+                if (negative)
+                {
+                    sb.Append('-');
+                }
+            }
+            else
+            {
+                sb.Append(negative ? " - " : " + ");
+            }
+
             var factors = new List<string>();
             for (int i = 0; i < m.Count; i++)
             {
-                if (m[i] == 0) continue;
+                if (m[i] == 0)
+                {
+                    continue;
+                }
+
                 var name = Ring.Variables[i];
                 factors.Add(m[i] == 1 ? name : latex ? $"{name}^{{{m[i]}}}" : $"{name}^{m[i]}");
             }
@@ -584,11 +744,21 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
                 ? (latex ? LatexFormatter.Format(r) : r.ToString())
                 : formatter is not null ? formatter.Format(abs, latex, out compound) : Polynomial<T>.FormatCoefficient(abs, latex, out compound);
             if (abs is not Rational && factors.Count > 0 && (coefficient.Contains(' ') || coefficient.Contains('+')))
+            {
                 coefficient = latex ? $@"\left({coefficient}\right)" : $"({coefficient})";
-            if (factors.Count == 0) sb.Append(coefficient);
+            }
+
+            if (factors.Count == 0)
+            {
+                sb.Append(coefficient);
+            }
             else
             {
-                if (!D.AreEqual(abs, D.One)) factors.Insert(0, coefficient);
+                if (!D.AreEqual(abs, D.One))
+                {
+                    factors.Insert(0, coefficient);
+                }
+
                 sb.Append(string.Join(latex ? " " : "*", factors));
             }
         }
@@ -615,12 +785,15 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
         var d = ring.Domain;
         var sum = new Dictionary<Monomial, T>();
         foreach (var (ma, ca) in a.terms)
+        {
             foreach (var (mb, cb) in b.terms)
             {
                 var m = ma.Multiply(mb);
                 var c = d.Multiply(ca, cb);
                 sum[m] = sum.TryGetValue(m, out var old) ? d.Add(old, c) : c;
             }
+        }
+
         return ring.FromDictionary(sum);
     }
 
@@ -628,12 +801,19 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
     public static MultivariatePolynomial<T> operator *(MultivariatePolynomial<T> a, T c)
     {
         var d = a.D;
-        if (d.IsZero(c)) return a.Ring.Zero;
+        if (d.IsZero(c))
+        {
+            return a.Ring.Zero;
+        }
+
         var result = new List<(Monomial, T)>(a.terms.Count);
         foreach (var (m, x) in a.terms)
         {
             var v = d.Multiply(x, c);
-            if (!d.IsZero(v)) result.Add((m, v));   // zero divisors (e.g. over Z/6) can annihilate terms
+            if (!d.IsZero(v))
+            {
+                result.Add((m, v));   // zero divisors (e.g. over Z/6) can annihilate terms
+            }
         }
         return a.Ring.FromSorted(result);
     }
@@ -658,12 +838,19 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
         while (i < a.terms.Count || j < b.terms.Count)
         {
             int c = i == a.terms.Count ? -1 : j == b.terms.Count ? 1 : order.Compare(a.terms[i].Monomial, b.terms[j].Monomial);
-            if (c > 0) result.Add(a.terms[i++]);
+            if (c > 0)
+            {
+                result.Add(a.terms[i++]);
+            }
             else if (c < 0) { var y = b.terms[j].Coefficient; result.Add((b.terms[j].Monomial, negate ? d.Negate(y) : y)); j++; }
             else
             {
                 var v = negate ? d.Subtract(a.terms[i].Coefficient, b.terms[j].Coefficient) : d.Add(a.terms[i].Coefficient, b.terms[j].Coefficient);
-                if (!d.IsZero(v)) result.Add((a.terms[i].Monomial, v));
+                if (!d.IsZero(v))
+                {
+                    result.Add((a.terms[i].Monomial, v));
+                }
+
                 i++; j++;
             }
         }
@@ -673,9 +860,19 @@ public sealed class MultivariatePolynomial<T> : IEquatable<MultivariatePolynomia
     /// <inheritdoc/>
     public bool Equals(MultivariatePolynomial<T>? other)
     {
-        if (other is null || !Ring.Equals(other.Ring) || terms.Count != other.terms.Count) return false;
+        if (other is null || !Ring.Equals(other.Ring) || terms.Count != other.terms.Count)
+        {
+            return false;
+        }
+
         for (int i = 0; i < terms.Count; i++)
-            if (!terms[i].Monomial.Equals(other.terms[i].Monomial) || !D.AreEqual(terms[i].Coefficient, other.terms[i].Coefficient)) return false;
+        {
+            if (!terms[i].Monomial.Equals(other.terms[i].Monomial) || !D.AreEqual(terms[i].Coefficient, other.terms[i].Coefficient))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

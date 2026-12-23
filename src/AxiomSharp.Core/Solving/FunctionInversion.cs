@@ -56,9 +56,17 @@ internal static class FunctionInversion
 
     public static Outcome? Solve(Expression f, string variable, int depth = 0)
     {
-        if (depth > 8) return null;
+        if (depth > 8)
+        {
+            return null;
+        }
+
         var kernel = FindKernel(f, variable);
-        if (kernel is null) return null;
+        if (kernel is null)
+        {
+            return null;
+        }
+
         var steps = new List<string>();
         void Add(string description, Expression? e = null, string? rule = null)
         {
@@ -70,15 +78,27 @@ internal static class FunctionInversion
         var t = FreshName(f, "t");
         var tVar = Expression.Variable(t);
         var h = Replace(f, kernel, tVar);
-        if (h.GetVariables().Contains(variable)) return null;
+        if (h.GetVariables().Contains(variable))
+        {
+            return null;
+        }
+
         Add($"Substitute {t} = {kernel}", h, "substitution");
         var outer = PolynomialSolver.Solve(h, t);
-        if (outer is null) return null;
+        if (outer is null)
+        {
+            return null;
+        }
+
         bool exact = outer.IsExact, periodic = false;
         var roots = new List<Expression>();
         foreach (var c in outer.Roots)
         {
-            if (c.GetVariables().Contains("i")) continue;      // complex value of the kernel: no real solution
+            if (c.GetVariables().Contains("i"))
+            {
+                continue;      // complex value of the kernel: no real solution
+            }
+
             var inner = Invert(kernel, c, variable, Add, ref periodic);
             foreach (var (g, value) in inner)
             {
@@ -93,7 +113,11 @@ internal static class FunctionInversion
                     continue;
                 }
                 var nested = Solve(equation, variable, depth + 1);
-                if (nested is null) return null;
+                if (nested is null)
+                {
+                    return null;
+                }
+
                 exact &= nested.IsExact;
                 periodic |= nested.Periodic;
                 roots.AddRange(nested.Roots);
@@ -130,7 +154,11 @@ internal static class FunctionInversion
                 periodic = true;
                 var asin = Expression.Function("arcsin", c);
                 result.Add((g, asin + 2 * k * pi));
-                if (numeric is not { } one || Rational.Abs(one) != 1) result.Add((g, pi - asin + 2 * k * pi));
+                if (numeric is not { } one || Rational.Abs(one) != 1)
+                {
+                    result.Add((g, pi - asin + 2 * k * pi));
+                }
+
                 break;
             case FunctionExpression { FunctionName: "cos", Argument: var g }:
                 if (numeric is { } cc && Rational.Abs(cc) > 1) { add($"|cos u| <= 1: cos u = {c} has no solution", null, "range"); break; }
@@ -138,7 +166,11 @@ internal static class FunctionInversion
                 periodic = true;
                 var acos = Expression.Function("arccos", c);
                 result.Add((g, acos + 2 * k * pi));
-                if (numeric is not { } edge || Rational.Abs(edge) != 1) result.Add((g, -acos + 2 * k * pi));
+                if (numeric is not { } edge || Rational.Abs(edge) != 1)
+                {
+                    result.Add((g, -acos + 2 * k * pi));
+                }
+
                 break;
             case FunctionExpression { FunctionName: "tan", Argument: var g }:
                 add($"tan u = {c}: u = arctan({c}) + k pi", null, "arctangent");
@@ -148,7 +180,11 @@ internal static class FunctionInversion
             case PowerExpression { Base: var a, Exponent: var g } when g.GetVariables().Contains(variable):
                 {
                     var av = TryNumber(a);
-                    if (av is not { } base0 || base0.Numerator.Sign <= 0 || base0 == Rational.One) break;
+                    if (av is not { } base0 || base0.Numerator.Sign <= 0 || base0 == Rational.One)
+                    {
+                        break;
+                    }
+
                     if (numeric is { } cp && cp.Numerator.Sign <= 0) { add($"a^u = {c} has no real solution", null, "range"); break; }
                     add($"Take the logarithm: {g} = ln({c}) / ln({a})", null, "logarithm");
                     result.Add((g, Expression.Log(c) / Expression.Log(a)));
@@ -164,9 +200,16 @@ internal static class FunctionInversion
                         var value = numeric is { } exactC && TryExactPower(exactC, inverse) is { } ev ? (Expression)new ConstantExpression(ev) : Expression.Pow(c, new ConstantExpression(inverse));
                         result.Add((g, value));
                         // even numerator: g^(2m/q) = c also for g = -c^(q/p)
-                        if (e.Numerator.IsEven && (numeric is not { } z || !z.IsZero)) result.Add((g, -value));
+                        if (e.Numerator.IsEven && (numeric is not { } z || !z.IsZero))
+                        {
+                            result.Add((g, -value));
+                        }
                     }
-                    else add($"A root is never negative: no solution for {c}", null, "range");
+                    else
+                    {
+                        add($"A root is never negative: no solution for {c}", null, "range");
+                    }
+
                     break;
                 }
         }
@@ -176,7 +219,11 @@ internal static class FunctionInversion
     // c^r if it is rational (RationalMath.Pow is exact for perfect powers): checked by (c^r)^d = c^n for r = n/d
     private static Rational? TryExactPower(Rational c, Rational r)
     {
-        if (BigInteger.Abs(r.Numerator) > 64 || r.Denominator > 64) return null;
+        if (BigInteger.Abs(r.Numerator) > 64 || r.Denominator > 64)
+        {
+            return null;
+        }
+
         try
         {
             var value = RationalMath.Pow(c, r, 40);
@@ -187,7 +234,11 @@ internal static class FunctionInversion
 
     private static Rational? TryNumber(Expression e)
     {
-        if (!e.GetVariables().IsEmpty) return null;
+        if (!e.GetVariables().IsEmpty)
+        {
+            return null;
+        }
+
         try { return e.Evaluate(EvaluationContext.Empty.WithDigits(30)); }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { return null; }
     }
@@ -203,7 +254,11 @@ internal static class FunctionInversion
 
         void Visit(Expression e)
         {
-            if (!ok || !e.GetVariables().Contains(variable)) return;
+            if (!ok || !e.GetVariables().Contains(variable))
+            {
+                return;
+            }
+
             bool isKernel = e switch
             {
                 FunctionExpression fe => Invertible.Contains(fe.FunctionName),
@@ -213,20 +268,38 @@ internal static class FunctionInversion
             };
             if (isKernel)
             {
-                if (kernel is null) kernel = e;
-                else if (!kernel.Equals(e)) ok = false;
+                if (kernel is null)
+                {
+                    kernel = e;
+                }
+                else if (!kernel.Equals(e))
+                {
+                    ok = false;
+                }
+
                 return;
             }
             if (e is VariableExpression || e is FunctionExpression) { ok = false; return; }   // bare variable or unknown function
-            foreach (var c in e.GetChildren()) Visit(c);
+            foreach (var c in e.GetChildren())
+            {
+                Visit(c);
+            }
         }
     }
 
     private static Expression Replace(Expression e, Expression target, Expression replacement)
     {
-        if (e.Equals(target)) return replacement;
+        if (e.Equals(target))
+        {
+            return replacement;
+        }
+
         var children = e.GetChildren();
-        if (children.Count == 0) return e;
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
         var mapped = children.Select(c => Replace(c, target, replacement)).ToList();
         return mapped.SequenceEqual(children) ? e : e.WithChildren(mapped);
     }
@@ -234,7 +307,17 @@ internal static class FunctionInversion
     private static string FreshName(Expression f, string name)
     {
         var used = f.GetVariables();
-        if (!used.Contains(name) && name != PeriodParameter) return name;
-        for (int i = 1; ; i++) if (!used.Contains(name + i)) return name + i;
+        if (!used.Contains(name) && name != PeriodParameter)
+        {
+            return name;
+        }
+
+        for (int i = 1; ; i++)
+        {
+            if (!used.Contains(name + i))
+            {
+                return name + i;
+            }
+        }
     }
 }

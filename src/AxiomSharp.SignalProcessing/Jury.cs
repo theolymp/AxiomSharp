@@ -44,13 +44,29 @@ public static class Jury
     public static JuryResult Analyze(Polynomial<Rational> polynomial)
     {
         ArgumentNullException.ThrowIfNull(polynomial);
-        if (polynomial.IsZero) throw new ArgumentException("The zero polynomial has no stability class.", nameof(polynomial));
-        if (polynomial.Degree > MaxDegree) throw new ArgumentException($"The degree is limited to {MaxDegree}.", nameof(polynomial));
+        if (polynomial.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no stability class.", nameof(polynomial));
+        }
+
+        if (polynomial.Degree > MaxDegree)
+        {
+            throw new ArgumentException($"The degree is limited to {MaxDegree}.", nameof(polynomial));
+        }
+
         int n = polynomial.Degree;
         var conditions = new List<JuryCondition>();
         var table = new List<Rational[]>();
-        if (n == 0) return new JuryResult(Stability.Stable, conditions, table);
-        if (polynomial.LeadingCoefficient.IsNegative) polynomial = -polynomial;
+        if (n == 0)
+        {
+            return new JuryResult(Stability.Stable, conditions, table);
+        }
+
+        if (polynomial.LeadingCoefficient.IsNegative)
+        {
+            polynomial = -polynomial;
+        }
+
         using var section = Steps.Section("Jury test");
         Steps.AddFormula("Polynomial", $"P(z) = {polynomial.ToLatex("z")}");
 
@@ -62,7 +78,11 @@ public static class Jury
 
         var p1 = polynomial.Evaluate(Rational.One);
         var pm1 = polynomial.Evaluate(Rational.NegativeOne);
-        if (n % 2 == 1) pm1 = -pm1;
+        if (n % 2 == 1)
+        {
+            pm1 = -pm1;
+        }
+
         Check($"P(1) = {p1} > 0", p1.IsPositive);
         Check($"(-1)^{n} P(-1) = {pm1} > 0", pm1.IsPositive);
         var a0 = Rational.Abs(polynomial[0]);
@@ -75,7 +95,11 @@ public static class Jury
         {
             int m = cur.Length - 1;
             var next = new Rational[m];
-            for (int k = 0; k < m; k++) next[k] = cur[0] * cur[k] - cur[m] * cur[m - k];
+            for (int k = 0; k < m; k++)
+            {
+                next[k] = cur[0] * cur[k] - cur[m] * cur[m - k];
+            }
+
             table.Add(next);
             Check($"|{next[0]}| > |{next[m - 1]}| (row of length {m})", Rational.Abs(next[0]) > Rational.Abs(next[m - 1]));
             cur = next;
@@ -108,10 +132,18 @@ public static class Jury
             double error = r.ErrorBound.ToDouble();
             bool rational = r.Imaginary.IsZero && r.ErrorBound.IsZero;
             double tolerance = rational ? 0 : Math.Max(error, 1e-12);
-            if (modulus > 1 + tolerance) return Stability.Unstable;
+            if (modulus > 1 + tolerance)
+            {
+                return Stability.Unstable;
+            }
+
             if (modulus >= 1 - tolerance)
             {
-                if (r.Multiplicity > 1) return Stability.Unstable;
+                if (r.Multiplicity > 1)
+                {
+                    return Stability.Unstable;
+                }
+
                 onCircle = true;
             }
         }

@@ -23,7 +23,10 @@ public class SymbolicIntegrationEngineTests
         // independent check F' = f at two points
         var dF = F.Differentiate("x");
         foreach (var p in new[] { new Rational(1, 3), new Rational(3, 7) })
+        {
             Assert.True(Rational.Abs(At(dF, p) - At(f, p)) < Tol, $"F' != f at {p} for F = {F}");
+        }
+
         return F;
     }
 

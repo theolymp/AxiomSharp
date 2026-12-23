@@ -46,7 +46,10 @@ public class CertifiedSpectrumTests
         Assert.True(s.Eigenvalues.Length >= 5, $"{s.Eigenvalues.Length} certified");
         var nystrom = t.Nystrom(16);
         for (int k = 0; k < s.Eigenvalues.Length; k++)
+        {
             Assert.True(s.Eigenvalues[k].Contains(nystrom.Eigenvalues[k]), $"k = {k}: {nystrom.Eigenvalues[k].ToDouble()} not in {s.Eigenvalues[k]}");
+        }
+
         Assert.True(s.Eigenvalues[0].Width < new Rational(1, 1_000_000));
         Assert.True(s.OperatorNorm.Contains(nystrom.OperatorNorm));
     }

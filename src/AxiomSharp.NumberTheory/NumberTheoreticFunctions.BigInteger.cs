@@ -12,7 +12,11 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static BigInteger GCD(BigInteger a, BigInteger b)
     {
-        if (!Steps.IsRecording) return BigInteger.GreatestCommonDivisor(a, b);
+        if (!Steps.IsRecording)
+        {
+            return BigInteger.GreatestCommonDivisor(a, b);
+        }
+
         BigInteger x = BigInteger.Abs(a), y = BigInteger.Abs(b);
         while (!y.IsZero)
         {
@@ -26,7 +30,11 @@ public static partial class NumberTheoreticFunctions
     /// <summary>Least common multiple $\operatorname{lcm}(a, b) = \lvert a b \rvert / \gcd(a, b)$ (0 if one argument is 0).</summary>
     public static BigInteger LCM(BigInteger a, BigInteger b)
     {
-        if (a.IsZero || b.IsZero) return BigInteger.Zero;
+        if (a.IsZero || b.IsZero)
+        {
+            return BigInteger.Zero;
+        }
+
         return BigInteger.Abs(a / BigInteger.GreatestCommonDivisor(a, b) * b);
     }
 
@@ -36,10 +44,17 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static BigInteger EulerTotient(BigInteger n)
     {
-        if (n <= 0) throw new ArgumentException("n must be positive", nameof(n));
+        if (n <= 0)
+        {
+            throw new ArgumentException("n must be positive", nameof(n));
+        }
+
         BigInteger result = n;
         foreach (var p in PrimeNumbers.PrimeFactorization(n).Keys)
+        {
             result = result / p * (p - 1);
+        }
+
         return result;
     }
 
@@ -49,8 +64,16 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static int MoebiusFunction(BigInteger n)
     {
-        if (n.Sign <= 0) return 0;
-        if (n.IsOne) return 1;
+        if (n.Sign <= 0)
+        {
+            return 0;
+        }
+
+        if (n.IsOne)
+        {
+            return 1;
+        }
+
         var factors = PrimeNumbers.PrimeFactorization(n);
         int mu = factors.Values.Any(e => e > 1) ? 0 : (factors.Count % 2 == 0 ? 1 : -1);
         Steps.AddFormula("Möbius function from the factorization", $@"\mu({n}) = {mu}", rule: "Möbius function");
@@ -62,9 +85,17 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static BigInteger DivisorCount(BigInteger n)
     {
-        if (n.Sign <= 0) return BigInteger.Zero;
+        if (n.Sign <= 0)
+        {
+            return BigInteger.Zero;
+        }
+
         BigInteger count = BigInteger.One;
-        foreach (var e in PrimeNumbers.PrimeFactorization(n).Values) count *= e + 1;
+        foreach (var e in PrimeNumbers.PrimeFactorization(n).Values)
+        {
+            count *= e + 1;
+        }
+
         Steps.AddFormula("Product of the exponents plus one", $@"\tau({n}) = {count}", rule: "divisor count");
         return count;
     }
@@ -79,9 +110,21 @@ public static partial class NumberTheoreticFunctions
     /// <exception cref="ArgumentException"><paramref name="k"/> is negative.</exception>
     public static BigInteger DivisorSumPower(BigInteger n, int k)
     {
-        if (k < 0) throw new ArgumentException("Exponent must be non-negative", nameof(k));
-        if (n.Sign <= 0) return BigInteger.Zero;
-        if (k == 0) return DivisorCount(n);
+        if (k < 0)
+        {
+            throw new ArgumentException("Exponent must be non-negative", nameof(k));
+        }
+
+        if (n.Sign <= 0)
+        {
+            return BigInteger.Zero;
+        }
+
+        if (k == 0)
+        {
+            return DivisorCount(n);
+        }
+
         BigInteger sum = BigInteger.One;
         foreach (var (p, e) in PrimeNumbers.PrimeFactorization(n))
         {
@@ -102,8 +145,16 @@ public static partial class NumberTheoreticFunctions
     /// <exception cref="ArgumentException"><paramref name="k"/> is negative.</exception>
     public static BigInteger JordanTotient(BigInteger n, int k)
     {
-        if (k < 0) throw new ArgumentException("Exponent must be non-negative", nameof(k));
-        if (n.Sign <= 0) return BigInteger.Zero;
+        if (k < 0)
+        {
+            throw new ArgumentException("Exponent must be non-negative", nameof(k));
+        }
+
+        if (n.Sign <= 0)
+        {
+            return BigInteger.Zero;
+        }
+
         BigInteger result = BigInteger.One;
         foreach (var (p, e) in PrimeNumbers.PrimeFactorization(n))
         {
@@ -124,7 +175,11 @@ public static partial class NumberTheoreticFunctions
     /// </remarks>
     public static BigInteger CarmichaelLambda(BigInteger n)
     {
-        if (n.Sign <= 0) return BigInteger.Zero;
+        if (n.Sign <= 0)
+        {
+            return BigInteger.Zero;
+        }
+
         BigInteger lambda = BigInteger.One;
         foreach (var (p, e) in PrimeNumbers.PrimeFactorization(n))
         {

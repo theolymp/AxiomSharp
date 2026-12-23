@@ -23,7 +23,11 @@ public class AdvancedFunctionsTests
     private static Rational D(string s)
     {
         bool neg = s.StartsWith('-');
-        if (neg) s = s[1..];
+        if (neg)
+        {
+            s = s[1..];
+        }
+
         int dot = s.IndexOf('.');
         var digits = s.Replace(".", "");
         var r = new Rational(System.Numerics.BigInteger.Parse(digits),
@@ -123,7 +127,11 @@ public class AdvancedFunctionsTests
         Close(1 / x, wi, tol);
         // Neumann identity J_0 + 2 Σ J_2k = 1
         Rational sum = RationalSpecialFunctions.BesselJ(0, x);
-        for (int k = 1; k <= 50; k++) sum += 2 * RationalSpecialFunctions.BesselJ(2 * k, x);
+        for (int k = 1; k <= 50; k++)
+        {
+            sum += 2 * RationalSpecialFunctions.BesselJ(2 * k, x);
+        }
+
         Close(Rational.One, sum, tol);
     }
 

@@ -148,7 +148,9 @@ public class FunctionalAnalysisTests
         ComplexOf<Rational>[] expected = [new(0, -1), new(0, 1), new(1, -2), new(1, 2)];
         Assert.Equal(4, sigma.Count);
         for (int k = 0; k < 4; k++)
+        {
             Assert.True(Rational.Abs(sigma[k].Re - expected[k].Re) < Tight && Rational.Abs(sigma[k].Im - expected[k].Im) < Tight);
+        }
         // spectral radius |1 + 2i| = sqrt 5 is bounded by every operator norm
         var rho = c.SpectralRadius();
         Assert.True(Rational.Abs(rho - RationalMath.Sqrt(5)) < Tight);

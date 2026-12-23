@@ -34,7 +34,10 @@ internal static class NormalOrderStatistics
         var (ss, sw) = Grid(0, 2 * Limit);
         // log of n!/((i-1)!(n-i)!) and of n!/((i-1)!(j-i-1)!(n-j)!)
         var logFactorial = new double[n + 1];
-        for (int k = 1; k <= n; k++) logFactorial[k] = logFactorial[k - 1] + Math.Log(k);
+        for (int k = 1; k <= n; k++)
+        {
+            logFactorial[k] = logFactorial[k - 1] + Math.Log(k);
+        }
 
         var mean = new double[n];
         var second = new double[n, n];
@@ -60,49 +63,78 @@ internal static class NormalOrderStatistics
         // double integrals E X_(i) X_(j), i < j, with y = x + s
         var coefficient = new double[n + 1, n + 1];
         for (int i = 1; i <= n; i++)
+        {
             for (int j = i + 1; j <= n; j++)
+            {
                 coefficient[i, j] = Math.Exp(logFactorial[n] - logFactorial[i - 1] - logFactorial[j - i - 1] - logFactorial[n - j]);
+            }
+        }
+
         for (int k = 0; k < xs.Length; k++)
         {
             double x = xs[k], phiX = Density(x), fx = Cdf(x), qx = Cdf(-x);
-            if (phiX * ws[k] < 1e-300) continue;
+            if (phiX * ws[k] < 1e-300)
+            {
+                continue;
+            }
+
             Powers(pF, fx, n);
             for (int l = 0; l < ss.Length; l++)
             {
                 double y = x + ss[l];
-                if (y > Limit) break;
+                if (y > Limit)
+                {
+                    break;
+                }
+
                 double phiY = Density(y), qy = Cdf(-y);
                 // Phi(y) - Phi(x) without cancellation: Q(x) - Q(y) for x >= 0, Phi(y) - Phi(x) otherwise
                 double d = x >= 0 ? qx - qy : Cdf(y) - fx;
                 double w = ws[k] * sw[l] * x * y * phiX * phiY;
-                if (w == 0) continue;
+                if (w == 0)
+                {
+                    continue;
+                }
+
                 Powers(pQ, qy, n);
                 Powers(pD, d, n);
                 for (int i = 1; i <= n; i++)
                 {
                     double wi = w * pF[i - 1];
-                    if (wi == 0) continue;
+                    if (wi == 0)
+                    {
+                        continue;
+                    }
+
                     for (int j = i + 1; j <= n; j++)
+                    {
                         second[i - 1, j - 1] += wi * coefficient[i, j] * pD[j - i - 1] * pQ[n - j];
+                    }
                 }
             }
         }
 
         var covariance = new double[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = i; j < n; j++)
             {
                 double v = second[i, j] - mean[i] * mean[j];
                 covariance[i, j] = v;
                 covariance[j, i] = v;
             }
+        }
+
         return (mean, covariance);
     }
 
     private static void Powers(double[] p, double v, int n)
     {
         p[0] = 1;
-        for (int k = 1; k <= n; k++) p[k] = p[k - 1] * v;
+        for (int k = 1; k <= n; k++)
+        {
+            p[k] = p[k - 1] * v;
+        }
     }
 
     private static (double[] Nodes, double[] Weights) Grid(double from, double to)
@@ -142,7 +174,10 @@ internal static class NormalOrderStatistics
                 term *= -t2 / k;
                 double add = term / (2 * k + 1);
                 sum += add;
-                if (Math.Abs(add) < 1e-17 * Math.Abs(sum)) break;
+                if (Math.Abs(add) < 1e-17 * Math.Abs(sum))
+                {
+                    break;
+                }
             }
             return 1 - 2 / Math.Sqrt(Math.PI) * sum;
         }
@@ -153,13 +188,24 @@ internal static class NormalOrderStatistics
         {
             double a = k / 2.0;
             dv = t + a * dv;
-            if (Math.Abs(dv) < tiny) dv = tiny;
+            if (Math.Abs(dv) < tiny)
+            {
+                dv = tiny;
+            }
+
             c = t + a / c;
-            if (Math.Abs(c) < tiny) c = tiny;
+            if (Math.Abs(c) < tiny)
+            {
+                c = tiny;
+            }
+
             dv = 1 / dv;
             double delta = c * dv;
             fv *= delta;
-            if (Math.Abs(delta - 1) < 1e-16) break;
+            if (Math.Abs(delta - 1) < 1e-16)
+            {
+                break;
+            }
         }
         return Math.Exp(-t * t) / Math.Sqrt(Math.PI) / fv;
     }

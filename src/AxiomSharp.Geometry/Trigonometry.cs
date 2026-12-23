@@ -79,7 +79,9 @@ public static class Trigonometry
     public static Expression AngleBetweenVectors(Point vector1, Point vector2)
     {
         if (vector1.Is3D != vector2.Is3D)
+        {
             throw new ArgumentException("Vectors must have same dimensionality");
+        }
 
         var dotProduct = DotProduct(vector1, vector2);
         var magnitude1 = VectorMagnitude(vector1);
@@ -94,7 +96,9 @@ public static class Trigonometry
     public static Expression DotProduct(Point vector1, Point vector2)
     {
         if (vector1.Is3D != vector2.Is3D)
+        {
             throw new ArgumentException("Vectors must have same dimensionality");
+        }
 
         var product = vector1.X * vector2.X + vector1.Y * vector2.Y;
 
@@ -128,7 +132,9 @@ public static class Trigonometry
     public static Point CrossProduct(Point vector1, Point vector2)
     {
         if (!vector1.Is3D || !vector2.Is3D)
+        {
             throw new ArgumentException("Cross product requires 3D vectors");
+        }
 
         var x = vector1.Y * vector2.Z! - vector1.Z! * vector2.Y;
         var y = vector1.Z! * vector2.X - vector1.X * vector2.Z!;

@@ -82,10 +82,17 @@ public readonly struct Duration<TNumber> :
     /// <summary>Returns this duration re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Duration<TNumber> ToUnit(DurationUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Duration<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Duration<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Duration<TNumber>(As(unit), unit);
     }
 

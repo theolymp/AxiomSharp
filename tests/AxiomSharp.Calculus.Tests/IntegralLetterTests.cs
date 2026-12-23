@@ -23,7 +23,11 @@ public class IntegralLetterTests
         Expression Put(Expression e) => e.Substitute(a, 2).Substitute(b, new Rational(3, 2));
         var found = ImproperIntegrals.Evaluate(f, x, lower, upper);
         Assert.True(found.Converges, $"{f}: {found.Reason}");
-        if (found.Exact!.GetVariables().Count > 0) Assert.Null(found.Value);
+        if (found.Exact!.GetVariables().Count > 0)
+        {
+            Assert.Null(found.Value);
+        }
+
         var numbers = ImproperIntegrals.Evaluate(Put(f), x, lower, upper);
         Assert.Equal(numbers.Value!.Value.ToDouble(), Put(found.Exact!).Evaluate().ToDouble(), 1e-9);
     }
@@ -72,7 +76,11 @@ public class IntegralLetterTests
     [Fact]
     public void Gaussian_and_Dirichlet_integrals()
     {
-        for (int n = 0; n <= 3; n++) Same(Expression.Pow(x, n) * Expression.Exp(-a * x * x), 0, null);
+        for (int n = 0; n <= 3; n++)
+        {
+            Same(Expression.Pow(x, n) * Expression.Exp(-a * x * x), 0, null);
+        }
+
         Same(Expression.Exp(-a * x * x + b * x + 1), null, null);
         Same(x * x * Expression.Exp(-a * x * x), null, null);
         Same(Expression.Sin(b * x) / x, 0, null);

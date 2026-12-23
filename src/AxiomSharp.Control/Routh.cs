@@ -62,7 +62,11 @@ public static class Routh
     public static RouthResult Analyze(Polynomial<Rational> polynomial)
     {
         ArgumentNullException.ThrowIfNull(polynomial);
-        if (polynomial.IsZero) throw new ArgumentException("The zero polynomial has no Routh array.", nameof(polynomial));
+        if (polynomial.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no Routh array.", nameof(polynomial));
+        }
+
         var p = polynomial.LeadingCoefficient.IsNegative ? -polynomial : polynomial;
         Steps.AddFormula("Polynomial to test", p.ToLatex("s"));
         var coefficients = Enumerable.Range(0, p.Degree + 1).Select(k => Rf.Of(p[p.Degree - k])).ToArray();
@@ -75,7 +79,11 @@ public static class Routh
     public static RouthResult Analyze(Expression polynomial, VariableExpression s)
     {
         ArgumentNullException.ThrowIfNull(polynomial);
-        if (!Polynomial.TryFrom(polynomial, s, out var p)) throw new ArgumentException($"{polynomial} is not a polynomial in {s.Name} with rational coefficients.", nameof(polynomial));
+        if (!Polynomial.TryFrom(polynomial, s, out var p))
+        {
+            throw new ArgumentException($"{polynomial} is not a polynomial in {s.Name} with rational coefficients.", nameof(polynomial));
+        }
+
         return Analyze(p);
     }
 
@@ -94,7 +102,9 @@ public static class Routh
         ArgumentNullException.ThrowIfNull(k);
         // Anything but a polynomial in s would never differentiate to zero, so reject it before the loop.
         if (!IsPolynomialIn(characteristic, s.Name))
+        {
             throw new ArgumentException($"The characteristic polynomial must be a polynomial in {s.Name}.", nameof(characteristic));
+        }
         // coefficient of s^i: the i-th derivative at s = 0 divided by i!
         var coefficients = new List<Polynomial<Rational>>();
         var derivative = characteristic;
@@ -102,10 +112,18 @@ public static class Routh
         for (int i = 0; i < 64; i++)
         {
             var c = derivative.Substitute(s.Name, Expression.Constant(Rational.Zero)).Tidy() / Expression.Constant(factorial);
-            if (!Polynomial.TryFrom(c.Tidy(), k, out var ck)) throw new ArgumentException($"The coefficient of {s.Name}^{i} is not a polynomial in {k.Name} with rational coefficients.", nameof(characteristic));
+            if (!Polynomial.TryFrom(c.Tidy(), k, out var ck))
+            {
+                throw new ArgumentException($"The coefficient of {s.Name}^{i} is not a polynomial in {k.Name} with rational coefficients.", nameof(characteristic));
+            }
+
             coefficients.Add(ck);
             derivative = DifferentialCalculus.Differentiate(derivative, s).Tidy();
-            if (derivative.IsZero) break;
+            if (derivative.IsZero)
+            {
+                break;
+            }
+
             factorial *= new Rational(i + 1);
         }
         return StabilityRange(coefficients);
@@ -118,8 +136,16 @@ public static class Routh
     {
         ArgumentNullException.ThrowIfNull(coefficients);
         int n = coefficients.Count - 1;
-        while (n >= 0 && coefficients[n].IsZero) n--;
-        if (n < 0) throw new ArgumentException("All coefficients are zero.", nameof(coefficients));
+        while (n >= 0 && coefficients[n].IsZero)
+        {
+            n--;
+        }
+
+        if (n < 0)
+        {
+            throw new ArgumentException("All coefficients are zero.", nameof(coefficients));
+        }
+
         var rf = Enumerable.Range(0, n + 1).Select(i => new Rf(coefficients[n - i], Polynomial.Of(1))).ToArray();
 
         // Delta_j = e_0 e_1 ... e_j (the Hurwitz minors times a_n) are polynomials in K; the polynomial is stable iff all have the sign pattern
@@ -139,7 +165,11 @@ public static class Routh
                 product *= raw.Rows[j][0];
                 foreach (var part in new[] { product.Num, product.Den })
                 {
-                    if (part.IsConstant) continue;
+                    if (part.IsConstant)
+                    {
+                        continue;
+                    }
+
                     critical.AddRange(PolynomialRoots.Roots(part.Coefficients).Where(r => r.IsReal));
                 }
             }
@@ -147,7 +177,13 @@ public static class Routh
         critical.Sort((a, b) => a.Real.CompareTo(b.Real));
         var points = new List<PolynomialRoot>();
         foreach (var r in critical)
-            if (points.Count == 0 || points[^1].Real + points[^1].ErrorBound + r.ErrorBound < r.Real) points.Add(r);
+        {
+            if (points.Count == 0 || points[^1].Real + points[^1].ErrorBound + r.ErrorBound < r.Real)
+            {
+                points.Add(r);
+            }
+        }
+
         Steps.Add($"Critical gains (roots of the first-column products): {(points.Count == 0 ? "none" : string.Join(", ", points.Select(r => r.Value.ToString())))}");
 
         var intervals = new List<RealInterval>();
@@ -159,9 +195,17 @@ public static class Routh
                 : (points[g - 1].Real + points[g].Real) / new Rational(2);
             var numeric = Polynomial<Rational>.Create(Polynomial.Of(1).Domain, Enumerable.Range(0, n + 1).Select(i => coefficients[i].Evaluate(sample)));
             bool stable;
-            using (Steps.Suppress()) stable = Analyze(numeric).IsStable;
+            using (Steps.Suppress())
+            {
+                stable = Analyze(numeric).IsStable;
+            }
+
             Steps.Add($"Test gain K = {sample} between the critical gains: {(stable ? "stable" : "not stable")}");
-            if (!stable) continue;
+            if (!stable)
+            {
+                continue;
+            }
+
             intervals.Add(points.Count == 0 ? RealInterval.All
                 : g == 0 ? RealInterval.LessThan(points[0].Value)
                 : g == points.Count ? RealInterval.GreaterThan(points[^1].Value)
@@ -190,11 +234,22 @@ public static class Routh
         int n = a.Length - 1;
         int width = n / 2 + 1;
         var rows = new List<Rf[]>();
-        for (int i = 0; i <= n; i++) rows.Add(Enumerable.Repeat(Rf.Zero, width).ToArray());
+        for (int i = 0; i <= n; i++)
+        {
+            rows.Add(Enumerable.Repeat(Rf.Zero, width).ToArray());
+        }
+
         for (int j = 0; j < width; j++)
         {
-            if (2 * j <= n) rows[0][j] = a[2 * j];
-            if (2 * j + 1 <= n) rows[1][j] = a[2 * j + 1];
+            if (2 * j <= n)
+            {
+                rows[0][j] = a[2 * j];
+            }
+
+            if (2 * j + 1 <= n)
+            {
+                rows[1][j] = a[2 * j + 1];
+            }
         }
         var raw = new RawArray { Degree = n, Rows = rows };
         for (int i = 2; i <= n + 1; i++)
@@ -214,10 +269,18 @@ public static class Routh
                 var aux = Polynomial<Rational>.Create(Polynomial.Of(1).Domain, coefficients);
                 if (raw.Auxiliary is null) { raw.Auxiliary = aux; raw.AuxiliaryRow = last - 1; }
                 Steps.AddFormula($"Zero row s^{{{n - last}}}: auxiliary polynomial from the row above", aux.ToLatex("s"));
-                for (int j = 0; power - 2 * j > 0; j++) rows[last][j] = above[j] * Rf.Of(new Rational(power - 2 * j));
+                for (int j = 0; power - 2 * j > 0; j++)
+                {
+                    rows[last][j] = above[j] * Rf.Of(new Rational(power - 2 * j));
+                }
+
                 Steps.Add($"Replace the zero row by the derivative of the auxiliary polynomial {aux.Derivative().ToString("s")}");
             }
-            if (i > n) break;
+            if (i > n)
+            {
+                break;
+            }
+
             var prev = rows[last];
             var prevPrev = rows[last - 1];
             if (prev[0].IsZero)
@@ -230,8 +293,14 @@ public static class Routh
             }
             var pivot = prev[0];
             for (int j = 0; j < width - 1; j++)
+            {
                 rows[i][j] = (pivot * prevPrev[j + 1] - prevPrev[0] * prev[j + 1]) / pivot;
-            if (Steps.IsRecording) Steps.Add($"Row of s^{n - i}: " + string.Join(", ", rows[i].Take(width - 1).Where(x => !x.IsZero).Select(x => x.ToExpression("epsilon").ToString())));
+            }
+
+            if (Steps.IsRecording)
+            {
+                Steps.Add($"Row of s^{n - i}: " + string.Join(", ", rows[i].Take(width - 1).Where(x => !x.IsZero).Select(x => x.ToExpression("epsilon").ToString())));
+            }
         }
         return raw;
     }
@@ -243,12 +312,22 @@ public static class Routh
         int Changes(int from)
         {
             int c = 0;
-            for (int i = from; i < signs.Length - 1; i++) if (signs[i] * signs[i + 1] < 0) c++;
+            for (int i = from; i < signs.Length - 1; i++)
+            {
+                if (signs[i] * signs[i + 1] < 0)
+                {
+                    c++;
+                }
+            }
+
             return c;
         }
         int rhp = Changes(0);
         int imaginary = 0;
-        if (raw.Auxiliary is { } aux) imaginary = aux.Degree - 2 * Changes(raw.AuxiliaryRow);
+        if (raw.Auxiliary is { } aux)
+        {
+            imaginary = aux.Degree - 2 * Changes(raw.AuxiliaryRow);
+        }
         // A zero in the first column that is not a replaced pivot cannot occur after the zero-row rule; guard anyway.
         int left = n - rhp - imaginary;
         var rows = raw.Rows.Select(r => (IReadOnlyList<Expression>)[.. r.Select(x => x.ToExpression("epsilon"))]).ToArray();
@@ -268,7 +347,11 @@ public static class Routh
 
         // g(s) = s^m h(s^2): a root on the axis is s = 0, or s^2 = x for a root x < 0 of h (two roots each)
         int m = 0;
-        while (g[m].IsZero) m++;
+        while (g[m].IsZero)
+        {
+            m++;
+        }
+
         var h = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, (g.Degree - m) / 2 + 1).Select(k => g[m + 2 * k]));
         int imaginary = m;
         // repeating with gcd(d, d') counts every root with its multiplicity
@@ -329,9 +412,17 @@ public static class Routh
         foreach (var member in chain)
         {
             var v = value(member);
-            if (v.IsZero) continue;
+            if (v.IsZero)
+            {
+                continue;
+            }
+
             int sign = v.IsNegative ? -1 : 1;
-            if (previous * sign < 0) changes++;
+            if (previous * sign < 0)
+            {
+                changes++;
+            }
+
             previous = sign;
         }
         return changes;
@@ -340,7 +431,11 @@ public static class Routh
     /// <summary>True when <paramref name="e"/> is built from sums, products, negations and non-negative integer powers of anything free of <paramref name="name"/> and <paramref name="name"/> itself.</summary>
     private static bool IsPolynomialIn(Expression e, string name)
     {
-        if (!e.GetVariables().Contains(name)) return true;
+        if (!e.GetVariables().Contains(name))
+        {
+            return true;
+        }
+
         return e switch
         {
             VariableExpression => true,

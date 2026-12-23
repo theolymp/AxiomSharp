@@ -14,7 +14,11 @@ public static class FiniteSums
     /// </summary>
     public static Rational Arithmetic(Rational first, Rational difference, int n)
     {
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         var result = new Rational(n) * (2 * first + (n - 1) * difference) / 2;
         Steps.AddFormula("Arithmetic series", $@"s_{{{n}}} = \frac{{n}}{{2}}\,(2a_1 + (n-1)d) = {result}", rule: "arithmetic series");
         return result;
@@ -26,7 +30,11 @@ public static class FiniteSums
     /// </summary>
     public static Rational Geometric(Rational first, Rational ratio, int n)
     {
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         var result = ratio == Rational.One
             ? first * n
             : first * (Rational.One - Rational.Pow(ratio, n)) / (Rational.One - ratio);
@@ -40,9 +48,16 @@ public static class FiniteSums
     /// <exception cref="ArgumentException">$\lvert q \rvert \ge 1$ and $a \ne 0$: the series diverges.</exception>
     public static Rational InfiniteGeometric(Rational first, Rational ratio)
     {
-        if (first.IsZero) return Rational.Zero;
+        if (first.IsZero)
+        {
+            return Rational.Zero;
+        }
+
         if (Rational.Abs(ratio) >= Rational.One)
+        {
             throw new ArgumentException("The geometric series converges only for |q| < 1", nameof(ratio));
+        }
+
         var result = first / (Rational.One - ratio);
         Steps.AddFormula("Infinite geometric series", $@"\sum_{{k \ge 0}} a q^k = \frac{{a}}{{1-q}} = {result}", rule: "geometric series");
         return result;
@@ -54,14 +69,21 @@ public static class FiniteSums
     /// </summary>
     public static Rational[] BernoulliNumbers(int count)
     {
-        if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        if (count < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count));
+        }
+
         var b = new Rational[count];
         for (int m = 0; m < count; m++)
         {
             if (m == 0) { b[0] = Rational.One; continue; }
             var sum = Rational.Zero;
             for (int j = 0; j < m; j++)
+            {
                 sum += new Rational(Combinatorics.BinomialCoefficient(m + 1, j)) * b[j];
+            }
+
             b[m] = -sum / (m + 1);
         }
         return b;
@@ -73,7 +95,11 @@ public static class FiniteSums
     /// </summary>
     public static Rational[] PowerSumPolynomial(int p)
     {
-        if (p < 0) throw new ArgumentOutOfRangeException(nameof(p));
+        if (p < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(p));
+        }
+
         var b = BernoulliNumbers(p + 1);
         var coefficients = new Rational[p + 2];
         Array.Fill(coefficients, Rational.Zero);
@@ -83,20 +109,31 @@ public static class FiniteSums
             coefficients[p + 1 - j] = new Rational(Combinatorics.BinomialCoefficient(p + 1, j)) * bj / (p + 1);
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Faulhaber polynomial for p = {p}",
                 $@"S_{{{p}}}(n) = " + string.Join(" + ", Enumerable.Range(0, p + 2).Reverse()
                     .Where(i => !coefficients[i].IsZero)
                     .Select(i => $"{LatexFormatter.Format(coefficients[i])}\\,n^{{{i}}}")), rule: "Faulhaber formula");
+        }
+
         return coefficients;
     }
 
     /// <summary>Power sum $\sum_{k=1}^{n} k^p$ evaluated through <see cref="PowerSumPolynomial"/>.</summary>
     public static Rational PowerSum(int p, int n)
     {
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         var c = PowerSumPolynomial(p);
         var result = Rational.Zero;
-        for (int i = c.Length - 1; i >= 0; i--) result = result * n + c[i]; // Horner
+        for (int i = c.Length - 1; i >= 0; i--)
+        {
+            result = result * n + c[i]; // Horner
+        }
+
         return result;
     }
 
@@ -113,7 +150,9 @@ public static class FiniteSums
             var term = compiled.Invoke(k);
             total += term;
             if (Steps.IsRecording)
+            {
                 Steps.AddValue($"Term k = {k}", $"f({k})", term);
+            }
         }
         Steps.AddValue("Sum", @"\sum f(k)", total);
         return total;
@@ -133,7 +172,9 @@ public static class FiniteSums
             var factor = compiled.Invoke(k);
             total *= factor;
             if (Steps.IsRecording)
+            {
                 Steps.AddValue($"Factor k = {k}", $"f({k})", factor);
+            }
         }
         Steps.AddValue("Product", @"\prod f(k)", total);
         return total;
@@ -160,9 +201,15 @@ public static class Means
     private static void Require(IReadOnlyList<Rational> x, bool positive)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (x.Count == 0) throw new ArgumentException("At least one value is required", nameof(x));
+        if (x.Count == 0)
+        {
+            throw new ArgumentException("At least one value is required", nameof(x));
+        }
+
         if (positive && x.Any(v => !v.IsPositive))
+        {
             throw new ArgumentException("All values must be positive", nameof(x));
+        }
     }
 
     /// <summary>Arithmetic mean $A = \frac{1}{n}\sum x_i$.</summary>
@@ -170,7 +217,11 @@ public static class Means
     {
         Require(x, false);
         var sum = Rational.Zero;
-        foreach (var v in x) sum += v;
+        foreach (var v in x)
+        {
+            sum += v;
+        }
+
         var mean = sum / x.Count;
         Steps.AddValue("Arithmetic mean", @"A", mean);
         return mean;
@@ -180,8 +231,16 @@ public static class Means
     public static Rational WeightedArithmetic(IReadOnlyList<Rational> x, IReadOnlyList<Rational> weights)
     {
         Require(x, false);
-        if (weights.Count != x.Count) throw new ArgumentException("One weight per value is required", nameof(weights));
-        if (weights.Any(w => !w.IsPositive)) throw new ArgumentException("Weights must be positive", nameof(weights));
+        if (weights.Count != x.Count)
+        {
+            throw new ArgumentException("One weight per value is required", nameof(weights));
+        }
+
+        if (weights.Any(w => !w.IsPositive))
+        {
+            throw new ArgumentException("Weights must be positive", nameof(weights));
+        }
+
         Rational num = Rational.Zero, den = Rational.Zero;
         for (int i = 0; i < x.Count; i++) { num += weights[i] * x[i]; den += weights[i]; }
         var mean = num / den;
@@ -194,7 +253,11 @@ public static class Means
     {
         Require(x, true);
         var sum = Rational.Zero;
-        foreach (var v in x) sum += Rational.One / v;
+        foreach (var v in x)
+        {
+            sum += Rational.One / v;
+        }
+
         var mean = x.Count / sum;
         Steps.AddValue("Harmonic mean", @"H", mean);
         return mean;
@@ -205,7 +268,11 @@ public static class Means
     {
         Require(x, true);
         var product = Rational.One;
-        foreach (var v in x) product *= v;
+        foreach (var v in x)
+        {
+            product *= v;
+        }
+
         var mean = RationalMath.Root(product, x.Count, (context ?? EvaluationContext.Empty).Digits);
         Steps.AddValue("Geometric mean", @"G", mean, approximate: !IsPerfectPower(product, x.Count));
         return mean;
@@ -228,9 +295,17 @@ public static class Means
     public static Rational Power(IReadOnlyList<Rational> x, int p, EvaluationContext? context = null)
     {
         Require(x, true);
-        if (p == 0) return Geometric(x, context); // limit p -> 0
+        if (p == 0)
+        {
+            return Geometric(x, context); // limit p -> 0
+        }
+
         var sum = Rational.Zero;
-        foreach (var v in x) sum += Rational.Pow(v, p);
+        foreach (var v in x)
+        {
+            sum += Rational.Pow(v, p);
+        }
+
         var radicand = sum / x.Count;
         int digits = (context ?? EvaluationContext.Empty).Digits;
         return p > 0
@@ -255,7 +330,11 @@ public static class Means
             var q = Quadratic(x, context);
 
             var product = Rational.One;
-            foreach (var v in x) product *= v;
+            foreach (var v in x)
+            {
+                product *= v;
+            }
+
             bool hg = Rational.Pow(h, n) <= product;
             bool ga = product <= Rational.Pow(a, n);
             bool aq = a * a <= MeanSquare(x);
@@ -269,7 +348,11 @@ public static class Means
     private static Rational MeanSquare(IReadOnlyList<Rational> x)
     {
         var sum = Rational.Zero;
-        foreach (var v in x) sum += v * v;
+        foreach (var v in x)
+        {
+            sum += v * v;
+        }
+
         return sum / x.Count;
     }
 
@@ -286,7 +369,11 @@ public static class Inequalities
     /// </summary>
     public static (Rational Left, Rational Right, bool Holds) CauchySchwarz(IReadOnlyList<Rational> a, IReadOnlyList<Rational> b)
     {
-        if (a.Count != b.Count) throw new ArgumentException("The vectors must have equal length");
+        if (a.Count != b.Count)
+        {
+            throw new ArgumentException("The vectors must have equal length");
+        }
+
         Rational dot = Rational.Zero, aa = Rational.Zero, bb = Rational.Zero;
         for (int i = 0; i < a.Count; i++) { dot += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
         var left = dot * dot;
@@ -300,8 +387,16 @@ public static class Inequalities
     /// </summary>
     public static (Rational Left, Rational Right, bool Holds) Bernoulli(Rational x, int n)
     {
-        if (x < new Rational(-1)) throw new ArgumentOutOfRangeException(nameof(x), "x must be at least -1");
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (x < new Rational(-1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "x must be at least -1");
+        }
+
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         var left = Rational.Pow(Rational.One + x, n);
         var right = Rational.One + n * x;
         Steps.AddFormula("Bernoulli inequality", $@"(1+x)^n = {LatexFormatter.Format(left)} \ge {LatexFormatter.Format(right)} = 1 + nx", rule: "Bernoulli inequality");

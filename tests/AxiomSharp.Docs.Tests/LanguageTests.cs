@@ -16,17 +16,27 @@ public partial class LanguageTests
         var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", ".."));
         var found = new List<string>();
         foreach (var folder in (string[])["src", "docs", "samples", "tests", "benchmarks"])
+        {
             foreach (var file in Files(Path.Combine(root, folder)))
             {
                 var path = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (Path.GetExtension(file) is not (".cs" or ".md" or ".yml") || path.EndsWith("/LanguageTests.cs")) continue;
+                if (Path.GetExtension(file) is not (".cs" or ".md" or ".yml") || path.EndsWith("/LanguageTests.cs"))
+                {
+                    continue;
+                }
+
                 int number = 0;
                 foreach (var line in File.ReadLines(file))
                 {
                     number++;
-                    if (GermanWord.Match(line) is { Success: true } m) found.Add($"{path}:{number}: {m.Value}");
+                    if (GermanWord.Match(line) is { Success: true } m)
+                    {
+                        found.Add($"{path}:{number}: {m.Value}");
+                    }
                 }
             }
+        }
+
         Assert.True(found.Count == 0, string.Join('\n', found));
     }
 

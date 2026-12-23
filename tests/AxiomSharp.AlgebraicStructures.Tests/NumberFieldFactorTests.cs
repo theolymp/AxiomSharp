@@ -173,7 +173,9 @@ public class NumberFieldFactorTests
         var norm = NumberFieldPolynomials.Norm(g);
         Assert.Equal(10, norm.Degree);
         foreach (var c in new Rational[] { 17, new(-5, 2) })
+        {
             Assert.Equal(Det(k.MultiplicationMatrix(g.Evaluate(R(k, c)))), norm.Evaluate(c));
+        }
     }
 
     private static Rational Det(Rational[,] m)
@@ -184,14 +186,25 @@ public class NumberFieldFactorTests
         for (int c = 0; c < n; c++)
         {
             int p = c;
-            while (p < n && a[p, c].IsZero) p++;
-            if (p == n) return Rational.Zero;
-            if (p != c) { for (int j = 0; j < n; j++) (a[c, j], a[p, j]) = (a[p, j], a[c, j]); det = -det; }
+            while (p < n && a[p, c].IsZero)
+            {
+                p++;
+            }
+
+            if (p == n)
+            {
+                return Rational.Zero;
+            }
+
+            if (p != c) { for (int j = 0; j < n; j++) { (a[c, j], a[p, j]) = (a[p, j], a[c, j]); } det = -det; }
             det *= a[c, c];
             for (int i = c + 1; i < n; i++)
             {
                 var f = a[i, c] / a[c, c];
-                for (int j = c; j < n; j++) a[i, j] -= f * a[c, j];
+                for (int j = c; j < n; j++)
+                {
+                    a[i, j] -= f * a[c, j];
+                }
             }
         }
         return det;
@@ -230,7 +243,11 @@ public class ModularGcdTests
         var r = k3.PolynomialRing();
         var th = k3.Generator;
         var g = r.One;
-        for (int k = 1; k <= 6; k++) g = r.Multiply(g, r.Create(-(new Rational(k) * th) - k3.FromRational(new Rational(1, k)), k3.One));
+        for (int k = 1; k <= 6; k++)
+        {
+            g = r.Multiply(g, r.Create(-(new Rational(k) * th) - k3.FromRational(new Rational(1, k)), k3.One));
+        }
+
         var u = r.Add(r.Power(r.X, 8), r.Create(th, k3.FromRational(3)));
         var v = r.Add(r.Power(r.X, 8), r.Create(k3.FromRational(-5), th * th));
         var gcd = NumberFieldPolynomials.Gcd(r.Multiply(g, u), r.Multiply(g, v));

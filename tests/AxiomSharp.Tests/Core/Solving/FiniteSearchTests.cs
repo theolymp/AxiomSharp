@@ -76,7 +76,12 @@ public class FiniteSearchTests
             rules &= Condition.AllDifferent(Enumerable.Range(0, 9).Select(j => x[9 * j + i]));
             rules &= Condition.AllDifferent(Enumerable.Range(0, 9).Select(j => x[9 * (3 * (i / 3) + j / 3) + 3 * (i % 3) + j % 3]));
             for (int j = 0; j < 9; j++)
-                if (rows[i][j] != '.') rules &= x[9 * i + j].EqualTo(rows[i][j] - '0');
+            {
+                if (rows[i][j] != '.')
+                {
+                    rules &= x[9 * i + j].EqualTo(rows[i][j] - '0');
+                }
+            }
         }
         var s = Solver.Solve(rules, x);
         Assert.Equal(SolutionStatus.Complete, s.Status);

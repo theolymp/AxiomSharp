@@ -154,7 +154,11 @@ public static class OrdinaryDifferentialEquations
                 case MultiplyExpression { Right: ConstantExpression c } m: Walk(m.Left, k * c.Value); return;
                 case DivideExpression { Right: ConstantExpression { Value.IsZero: false } c } d: Walk(d.Left, k / c.Value); return;
                 case FunctionExpression { FunctionName: "ln", Argument: var g } when k.IsInteger:
-                    if (g is FunctionExpression { FunctionName: "abs", Argument: var inner }) g = inner;
+                    if (g is FunctionExpression { FunctionName: "abs", Argument: var inner })
+                    {
+                        g = inner;
+                    }
+
                     power *= k == Rational.One ? g : Expression.Pow(g, Expression.Constant(k));
                     return;
                 default: rest += Expression.Constant(k) * e; return;
@@ -186,10 +190,16 @@ public static class OrdinaryDifferentialEquations
         var solution = ((integral_muq + C) / mu).Tidy();
         // μ = g·e^{u}: multiply by 1/μ = e^{-u}/g term by term, so that (x e^x - e^x + C)/e^x reads x - 1 + C e^{-x}
         if (ExponentialReciprocal(mu) is { } inverse)
+        {
             solution = Summands(integral_muq).Append((Sign: Rational.One, Term: (Expression)C))
                 .Select(t => MergeExponentials((Expression.Constant(t.Sign) * t.Term * inverse).Simplify()))
                 .Aggregate((a, b) => a + b).Tidy();
-        else if (solution.GetVariables().Count <= 2 && SymbolicIdentity.IsRationalInVariables(solution)) solution = Normal(solution);
+        }
+        else if (solution.GetVariables().Count <= 2 && SymbolicIdentity.IsRationalInVariables(solution))
+        {
+            solution = Normal(solution);
+        }
+
         Steps.Add("General solution y = (integral of mu q + C) / mu", solution, "integrating factor");
         bool exact = !HasUnevaluatedIntegral(solution);
         return new ODESolution
@@ -234,9 +244,16 @@ public static class OrdinaryDifferentialEquations
                 exponent = divide ? exponent - e.Argument : exponent + e.Argument;
                 count++;
             }
-            else rest = divide ? rest / f : rest * f;
+            else
+            {
+                rest = divide ? rest / f : rest * f;
+            }
         }
-        if (count < 2) return term;
+        if (count < 2)
+        {
+            return term;
+        }
+
         exponent = exponent.Simplify();
         return (exponent.IsZero ? rest : rest * Expression.Exp(exponent)).Simplify();
     }
@@ -264,13 +281,18 @@ public static class OrdinaryDifferentialEquations
             return SolveLinearFirstOrder((p_x - q_x).Tidy(), Expression.Constant(Rational.Zero), x_var);
         }
         if (n == Rational.Zero)
+        {
             return SolveLinearFirstOrder(p_x, q_x, x_var);
+        }
 
         var one_minus_n = Rational.One - n;
         Steps.AddFormula("Substitution", $"z = y^{{{LatexFormatter.Format(one_minus_n)}}}", "Bernoulli substitution");
         var z_solution = SolveLinearFirstOrder((Expression.Constant(one_minus_n) * p_x).Tidy(), (Expression.Constant(one_minus_n) * q_x).Tidy(), x_var);
         if (z_solution.AnalyticalSolution is null)
+        {
             return new ODESolution { Method = "Bernoulli equation (failed)", IsExact = false };
+        }
+
         var y_solution = Expression.Power(z_solution.AnalyticalSolution, Expression.Constant(Rational.One / one_minus_n)).Tidy();
         Steps.Add("Back-substitution y = z^(1/(1-n))", y_solution);
         return new ODESolution
@@ -299,7 +321,9 @@ public static class OrdinaryDifferentialEquations
     public static ODESolution SolveExact(Expression M, Expression N, string x_var = "x", string y_var = "y")
     {
         if (!IsExact(M, N, x_var, y_var))
+        {
             return new ODESolution { Method = "Exact equation (not exact)", IsExact = false };
+        }
 
         var F = M.Integrate(x_var);
         var g_prime = Normal(N - F.Differentiate(y_var));
@@ -433,8 +457,15 @@ public static class OrdinaryDifferentialEquations
     public static ODESolution SolveRungeKuttaFehlberg(InitialValueProblem ivp, Rational xEnd,
         Rational tolerance = default, Rational initialStepSize = default)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
-        if (initialStepSize == default) initialStepSize = new Rational(1, 100);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
+
+        if (initialStepSize == default)
+        {
+            initialStepSize = new Rational(1, 100);
+        }
 
         var solution = new ODESolution
         {
@@ -452,7 +483,10 @@ public static class OrdinaryDifferentialEquations
 
         while (x < xEnd)
         {
-            if (x + h > xEnd) h = xEnd - x;
+            if (x + h > xEnd)
+            {
+                h = xEnd - x;
+            }
 
             // RK45 coefficients
             var k1 = h * ivp.Equation.Evaluate(x, y);
@@ -497,7 +531,9 @@ public static class OrdinaryDifferentialEquations
             }
 
             if (h < new Rational(1, 1000000)) // Minimum step size
+            {
                 break;
+            }
         }
 
         solution.Steps = steps;
@@ -511,7 +547,10 @@ public static class OrdinaryDifferentialEquations
     public static ODESolution SolveImplicitEuler(InitialValueProblem ivp, Rational xEnd, Rational stepSize,
         int maxIterations = 10, Rational tolerance = default)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
 
         var solution = new ODESolution
         {
@@ -538,13 +577,27 @@ public static class OrdinaryDifferentialEquations
             for (int iter = 0; iter <= maxIterations; iter++)
             {
                 var residual = y_next - y - h * ivp.Equation.Evaluate(x_next, y_next);
-                if (converged = Rational.Abs(residual) < tolerance) break;
+                if (converged = Rational.Abs(residual) < tolerance)
+                {
+                    break;
+                }
+
                 var jacobian = Rational.One - h * slope.Evaluate(new Dictionary<string, Rational> { [ivp.Equation.IndependentVariable] = x_next, [ivp.Equation.DependentVariable] = y_next });
-                if (jacobian.IsZero) break;
+                if (jacobian.IsZero)
+                {
+                    break;
+                }
+
                 y_next -= residual / jacobian;
-                if (y_next.Denominator.GetBitLength() > 256) y_next = RationalMath.Round(y_next, 40);   // Newton doubles the digits in every step
+                if (y_next.Denominator.GetBitLength() > 256)
+                {
+                    y_next = RationalMath.Round(y_next, 40);   // Newton doubles the digits in every step
+                }
             }
-            if (!converged) throw new ArithmeticException($"Newton's method does not converge at {ivp.Equation.IndependentVariable} = {x_next}; choose a smaller step.");
+            if (!converged)
+            {
+                throw new ArithmeticException($"Newton's method does not converge at {ivp.Equation.IndependentVariable} = {x_next}; choose a smaller step.");
+            }
 
             x = x_next;
             y = y_next;
@@ -583,7 +636,9 @@ public static class LinearODESolver
         public LinearConstantCoefficientODE(Rational[] coefficients, Expression? forcingFunction = null)
         {
             if (coefficients == null || coefficients.Length == 0)
+            {
                 throw new ArgumentException("Must provide at least one coefficient");
+            }
 
             Coefficients = coefficients;
             ForcingFunction = forcingFunction ?? Expression.Constant(Rational.Zero);
@@ -603,7 +658,11 @@ public static class LinearODESolver
     public static ComplexRoot[] SolveCharacteristicEquation(LinearConstantCoefficientODE ode)
     {
         var p = Polynomial.Of(ode.Coefficients);
-        if (p.Degree < 1) return [];
+        if (p.Degree < 1)
+        {
+            return [];
+        }
+
         var lambda = Expression.Variable("λ");
         Steps.Add("Characteristic polynomial", p.ToExpression(lambda), "characteristic equation");
 
@@ -616,6 +675,7 @@ public static class LinearODESolver
             {
                 Steps.Add("Irreducible cubic factor: roots in closed form (Cardano or trigonometric form)", factor.Factor.ToExpression(lambda), "cubic formula");
                 foreach (var c in AxiomSharp.Core.Solving.CubicFormula.Roots(factor.Factor.Coefficients))
+                {
                     roots.Add(new ComplexRoot
                     {
                         Real = c.Approximation.Re,
@@ -624,6 +684,8 @@ public static class LinearODESolver
                         RealExpression = c.RealPart,
                         ImaginaryExpression = c.ImaginaryPart,
                     });
+                }
+
                 continue;
             }
             foreach (var r in AxiomSharp.Core.Solving.PolynomialRoots.RootsOfFactor(factor))
@@ -642,12 +704,17 @@ public static class LinearODESolver
                     });
                 }
                 else
+                {
                     roots.Add(new ComplexRoot { Real = r.Real, Imaginary = r.Imaginary, Multiplicity = m, IsExact = false });
+                }
             }
         }
         foreach (var r in roots)
+        {
             Steps.AddFormula(r.IsExact ? $"Root (multiplicity {r.Multiplicity})" : $"Root (approximation, multiplicity {r.Multiplicity})",
                 $"\\lambda = {r.ValueExpression.ToLatex()}", approximate: !r.IsExact);
+        }
+
         return [.. roots];
     }
 
@@ -659,7 +726,9 @@ public static class LinearODESolver
     public static Expression BuildHomogeneousSolution(LinearConstantCoefficientODE ode, string variable = "x")
     {
         if (!ode.IsHomogeneous)
+        {
             throw new ArgumentException("ODE must be homogeneous");
+        }
 
         var roots = SolveCharacteristicEquation(ode);
         Expression solution = Expression.Constant(Rational.Zero);
@@ -709,13 +778,24 @@ public static class LinearODESolver
     /// <exception cref="NotSupportedException">The right-hand side contains another kind of term.</exception>
     public static Expression FindParticularSolution(LinearConstantCoefficientODE ode, string variable = "x")
     {
-        if (ode.IsHomogeneous) return Expression.Constant(Rational.Zero);
-        if (ode.Coefficients.All(c => c.IsZero)) throw new ArgumentException("All coefficients are zero.", nameof(ode));
+        if (ode.IsHomogeneous)
+        {
+            return Expression.Constant(Rational.Zero);
+        }
+
+        if (ode.Coefficients.All(c => c.IsZero))
+        {
+            throw new ArgumentException("All coefficients are zero.", nameof(ode));
+        }
+
         Expression sum = Expression.Constant(Rational.Zero);
         foreach (var term in Summands(ode.ForcingFunction.Expand().Tidy()))
         {
             var parts = new ForcingTerm(Expression.Constant(Rational.One), 0, Expression.Constant(Rational.Zero), []);
-            foreach (var part in Factors(term, parts, variable)) sum += Response(ode.Coefficients, part, variable);
+            foreach (var part in Factors(term, parts, variable))
+            {
+                sum += Response(ode.Coefficients, part, variable);
+            }
         }
         var result = sum.Tidy();
         Steps.Add("Particular solution", result, "undetermined coefficients");
@@ -735,7 +815,11 @@ public static class LinearODESolver
     // the term times the factor e; hyperbolic functions split the term into two
     private static IEnumerable<ForcingTerm> Factors(Expression e, ForcingTerm t, string x)
     {
-        if (!e.DependsOn(x)) return [t with { Constant = t.Constant * e }];
+        if (!e.DependsOn(x))
+        {
+            return [t with { Constant = t.Constant * e }];
+        }
+
         switch (e)
         {
             case VariableExpression: return [t with { Degree = t.Degree + 1 }];
@@ -779,7 +863,13 @@ public static class LinearODESolver
         // c_j = P^(j)(lambda)/j! by repeated synthetic division
         var c = a.Select(v => new ComplexOf<Rational>(v, Rational.Zero)).ToArray();
         for (int j = 0; j < c.Length; j++)
-            for (int i = c.Length - 2; i >= j; i--) c[i] += lambda * c[i + 1];
+        {
+            for (int i = c.Length - 2; i >= j; i--)
+            {
+                c[i] += lambda * c[i + 1];
+            }
+        }
+
         int s = Array.FindIndex(c, v => v != zero);
 
         // sum_j c_j u^(j) = x^d
@@ -788,7 +878,11 @@ public static class LinearODESolver
         for (int m = t.Degree; m >= 0; m--)
         {
             var right = m == t.Degree ? new ComplexOf<Rational>(Rational.One, Rational.Zero) : zero;
-            for (int j = s + 1; j < c.Length && m + j < u.Length; j++) right -= c[j] * u[m + j] * Falling(m, j);
+            for (int j = s + 1; j < c.Length && m + j < u.Length; j++)
+            {
+                right -= c[j] * u[m + j] * Falling(m, j);
+            }
+
             u[m + s] = right / (c[s] * Falling(m, s));
         }
 
@@ -849,8 +943,12 @@ public class ComplexRoot
     public override string ToString()
     {
         if (IsReal)
+        {
             return Multiplicity > 1 ? $"{Real} (mult. {Multiplicity})" : $"{Real}";
+        }
         else
+        {
             return Multiplicity > 1 ? $"{Real} ± {Imaginary}i (mult. {Multiplicity})" : $"{Real} ± {Imaginary}i";
+        }
     }
 }

@@ -23,7 +23,10 @@ internal readonly record struct PreciseComplex(Rational Re, Rational Im)
     public static PreciseComplex FromComplex(ComplexNumber z)
     {
         if (!double.IsFinite(z.Real) || !double.IsFinite(z.Imaginary))
+        {
             throw new ArgumentException("Order and argument must be finite.");
+        }
+
         return new(Rational.FromDouble(z.Real, 0), Rational.FromDouble(z.Imaginary, 0));
     }
 
@@ -40,7 +43,11 @@ internal readonly record struct PreciseComplex(Rational Re, Rational Im)
         {
             double a = Log10Abs(Re), b = Log10Abs(Im);
             double m = Math.Max(a, b);
-            if (double.IsNegativeInfinity(m)) return m;
+            if (double.IsNegativeInfinity(m))
+            {
+                return m;
+            }
+
             double n = Math.Min(a, b);
             return m + 0.5 * Math.Log10(1 + Math.Pow(10, 2 * (n - m)));
         }
@@ -59,7 +66,11 @@ internal readonly record struct PreciseComplex(Rational Re, Rational Im)
         new(a.Re * b.Re - a.Im * b.Im, a.Re * b.Im + a.Im * b.Re);
     public static PreciseComplex operator /(PreciseComplex a, PreciseComplex b)
     {
-        if (b.Im.IsZero) return new(a.Re / b.Re, a.Im / b.Re);
+        if (b.Im.IsZero)
+        {
+            return new(a.Re / b.Re, a.Im / b.Re);
+        }
+
         var n = b.NormSquared;
         var p = a * b.Conjugate;
         return new(p.Re / n, p.Im / n);
@@ -71,7 +82,11 @@ internal readonly record struct PreciseComplex(Rational Re, Rational Im)
     /// <summary>Rounded to about <paramref name="digits"/> significant digits relative to $|z|$.</summary>
     public PreciseComplex RoundRelative(int digits)
     {
-        if (IsZero) return this;
+        if (IsZero)
+        {
+            return this;
+        }
+
         int places = Math.Max(1, digits - (int)Math.Floor(Log10Magnitude));
         return Round(places);
     }
@@ -88,7 +103,11 @@ internal static class PreciseComplexMath
         double re = z.Re.ToDouble();
         int extra = re < 0 ? (int)Math.Ceiling(-re * Log10E) : 0;
         var m = RationalMath.Exp(z.Re, digits + 5 + extra);
-        if (z.Im.IsZero) return new PreciseComplex(m, Rational.Zero).RoundRelative(digits + 3);
+        if (z.Im.IsZero)
+        {
+            return new PreciseComplex(m, Rational.Zero).RoundRelative(digits + 3);
+        }
+
         var c = RationalMath.Cos(z.Im, digits + 5);
         var s = RationalMath.Sin(z.Im, digits + 5);
         return new PreciseComplex(m * c, m * s).RoundRelative(digits + 3);
@@ -97,7 +116,11 @@ internal static class PreciseComplexMath
     /// <summary>Principal logarithm $\operatorname{Ln} z = \ln|z| + i\arg z$, $\arg z \in (-\pi, \pi]$, to <paramref name="digits"/> decimal places.</summary>
     public static PreciseComplex Ln(PreciseComplex z, int digits)
     {
-        if (z.IsZero) throw new ArgumentException("Ln(0) is undefined.");
+        if (z.IsZero)
+        {
+            throw new ArgumentException("Ln(0) is undefined.");
+        }
+
         var re = RationalMath.Ln(z.NormSquared, digits + 3) / 2;
         var im = z.Im.IsZero && z.Re.IsPositive ? Rational.Zero : RationalMath.Atan2(z.Im, z.Re, digits + 3);
         return new PreciseComplex(re, im).Round(digits + 2);
@@ -106,14 +129,22 @@ internal static class PreciseComplexMath
     /// <summary>Principal power $z^{w} = e^{w\operatorname{Ln} z}$ to <paramref name="digits"/> significant digits (exact powers for small integer $w$).</summary>
     public static PreciseComplex Pow(PreciseComplex z, PreciseComplex w, int digits)
     {
-        if (w.IsZero) return PreciseComplex.One;
+        if (w.IsZero)
+        {
+            return PreciseComplex.One;
+        }
+
         if (w.IsInteger && BigInteger.Abs(w.Re.Numerator) <= 4096)
         {
             int n = (int)w.Re.Numerator;
             var p = IntegerPower(z, Math.Abs(n), digits + 10);
             return (n < 0 ? PreciseComplex.One / p : p).RoundRelative(digits + 3);
         }
-        if (z.IsZero) return PreciseComplex.Zero;
+        if (z.IsZero)
+        {
+            return PreciseComplex.Zero;
+        }
+
         int scale = (int)Math.Ceiling(Math.Max(0, Math.Log10(w.Magnitude + 1)));
         var lnz = Ln(z, digits + 5 + scale);
         return Exp(w * lnz, digits);
@@ -125,9 +156,16 @@ internal static class PreciseComplexMath
         var b = z;
         while (n > 0)
         {
-            if ((n & 1) != 0) result = (result * b).RoundRelative(digits);
+            if ((n & 1) != 0)
+            {
+                result = (result * b).RoundRelative(digits);
+            }
+
             n >>= 1;
-            if (n > 0) b = (b * b).RoundRelative(digits);
+            if (n > 0)
+            {
+                b = (b * b).RoundRelative(digits);
+            }
         }
         return result;
     }
@@ -163,13 +201,21 @@ internal static class PreciseComplexMath
         double toZero = Math.Min(Math.Abs(re - Math.Round(re)), Math.Abs(re - 0.5 - Math.Round(re - 0.5)));
         double dist = Math.Sqrt(toZero * toZero + im * im);
         int guard = dist > 0 ? Math.Max(0, (int)Math.Ceiling(-Math.Log10(dist))) : 0;
-        if (dist == 0) guard = (int)Math.Ceiling(-Math.Min(PreciseComplex.Log10Abs(r.Re - Rational.Round(2 * r.Re) / 2), 0)) + 2;
+        if (dist == 0)
+        {
+            guard = (int)Math.Ceiling(-Math.Min(PreciseComplex.Log10Abs(r.Re - Rational.Round(2 * r.Re) / 2), 0)) + 2;
+        }
+
         int work = digits + guard + 5;
         var pi = RationalMath.Pi(work + 3);
         var a = pi * r.Re;
         var b = pi * r.Im;
         var (sa, ca) = (RationalMath.Sin(a, work), RationalMath.Cos(a, work));
-        if (b.IsZero) return (new PreciseComplex(sa, Rational.Zero).RoundRelative(digits + 3), new PreciseComplex(ca, Rational.Zero).RoundRelative(digits + 3));
+        if (b.IsZero)
+        {
+            return (new PreciseComplex(sa, Rational.Zero).RoundRelative(digits + 3), new PreciseComplex(ca, Rational.Zero).RoundRelative(digits + 3));
+        }
+
         var (sh, ch) = (RationalMath.Sinh(b, work), RationalMath.Cosh(b, work));
         // sin(a + ib) = sin a cosh b + i cos a sinh b, cos(a + ib) = cos a cosh b - i sin a sinh b
         var sin = new PreciseComplex(sa * ch, ca * sh).RoundRelative(digits + 3);
@@ -193,15 +239,25 @@ internal static class PreciseComplexMath
     {
         if (z.IsInteger)
         {
-            if (!z.Re.IsPositive) return PreciseComplex.Zero;
+            if (!z.Re.IsPositive)
+            {
+                return PreciseComplex.Zero;
+            }
+
             if (z.Re.Numerator <= 2000)
+            {
                 return new Rational(BigInteger.One, RationalSpecialFunctions.Factorial((int)z.Re.Numerator - 1));
+            }
         }
         double target = Math.Max(10, 0.6 * digits + 5);
         double re = z.Re.ToDouble();
         int n = re >= target ? 0 : (int)Math.Ceiling(target - re);
         var p = PreciseComplex.One;
-        for (int k = 0; k < n; k++) p = (p * (z + k)).RoundRelative(digits + 10);
+        for (int k = 0; k < n; k++)
+        {
+            p = (p * (z + k)).RoundRelative(digits + 10);
+        }
+
         var w = z + n;
         var lg = LnGammaStirling(w, digits + 5);
         return (p * Exp(-lg, digits + 5)).RoundRelative(digits + 3);
@@ -222,7 +278,11 @@ internal static class PreciseComplexMath
         {
             var term = power * (RationalSpecialFunctions.Bernoulli(2 * k) / ((2 * k) * (2 * k - 1)));
             sum += term;
-            if (term.Log10Magnitude < -(digits + 3)) break;
+            if (term.Log10Magnitude < -(digits + 3))
+            {
+                break;
+            }
+
             power = (power * inv2).RoundRelative(work + 5);
         }
         return sum.Round(digits + 2);

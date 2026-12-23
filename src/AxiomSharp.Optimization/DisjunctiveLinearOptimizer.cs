@@ -25,7 +25,11 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
         IReadOnlyList<VariableExpression> unknowns)
     {
         var ring = new MultivariatePolynomialRing(VariableList.Of([.. unknowns]));
-        if (LinearForm.Read(ring, objective) is not var (cost, shift)) return null;
+        if (LinearForm.Read(ring, objective) is not var (cost, shift))
+        {
+            return null;
+        }
+
         var search = new Search(ring, [.. unknowns.Select(x => Assumptions.DomainOf(x).IsInteger)], unknowns);
         var zero = Expression.Constant(Rational.Zero);
         var all = equations.Select(f => f.EqualTo(zero)).Concat(conditions)
@@ -33,7 +37,11 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
         var formulas = new List<Node>();
         foreach (var c in all)
         {
-            if (search.Read(c, false) is not { } node) return null;
+            if (search.Read(c, false) is not { } node)
+            {
+                return null;
+            }
+
             formulas.Add(node);
         }
         return search.Minimize(new Node.All(formulas), cost, shift);
@@ -101,6 +109,7 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
             // the same direction for 2x - 2y and y - x, so that related inequalities share their variables
             var lead = a[first];
             if (lead.IsNegative)
+            {
                 kind = kind switch
                 {
                     RelationKind.Less => RelationKind.Greater,
@@ -109,6 +118,8 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
                     RelationKind.GreaterOrEqual => RelationKind.LessOrEqual,
                     _ => kind,
                 };
+            }
+
             a = [.. a.Select(v => v / lead)];
             b /= lead;
             return Relation(kind, negated, strict => Number(a, b, strict));
@@ -120,12 +131,20 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
             var row = LinearProblemOptimizer.Tighten(new Row(a, b, strict), integer);
             (b, strict) = (row.B / row.A[Array.FindIndex(a, v => !v.IsZero)], row.IsStrict);
             var key = (string.Join(" ", a), b, strict);
-            if (_numbers.TryGetValue(key, out int v)) return v;
+            if (_numbers.TryGetValue(key, out int v))
+            {
+                return v;
+            }
+
             v = _sat.AddVariable();
             // a x <= b1 implies a x <= b2 for b1 < b2, and a x < b implies a x <= b
             foreach (var ((direction, bound, isStrict), w) in _numbers)
             {
-                if (direction != key.Item1) continue;
+                if (direction != key.Item1)
+                {
+                    continue;
+                }
+
                 int order = b.CompareTo(bound);
                 bool first = order < 0 || (order == 0 && strict && !isStrict);
                 _sat.AddClause(first ? [-v, w] : [-w, v]);
@@ -139,11 +158,24 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
         // a literal that implies the node
         private int Define(Node node)
         {
-            if (node is Node.Literal l) return l.Code;
+            if (node is Node.Literal l)
+            {
+                return l.Code;
+            }
+
             int r = _sat.AddVariable();
             if (node is Node.All all)
-                foreach (var p in all.Parts) _sat.AddClause(-r, Define(p));
-            else _sat.AddClause([-r, .. ((Node.Any)node).Parts.Select(Define)]);
+            {
+                foreach (var p in all.Parts)
+                {
+                    _sat.AddClause(-r, Define(p));
+                }
+            }
+            else
+            {
+                _sat.AddClause([-r, .. ((Node.Any)node).Parts.Select(Define)]);
+            }
+
             return r;
         }
 
@@ -161,7 +193,11 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
             {
                 case Node.Literal l: literals.Add(l.Code); break;
                 case Node.All all:
-                    foreach (var p in all.Parts) Collect(p, literals);
+                    foreach (var p in all.Parts)
+                    {
+                        Collect(p, literals);
+                    }
+
                     break;
                 default: Collect(((Node.Any)node).Parts.First(Holds), literals); break;
             }
@@ -169,9 +205,17 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
 
         private static void CollectFacts(Node node, HashSet<int> facts)
         {
-            if (node is Node.Literal l) facts.Add(l.Code);
+            if (node is Node.Literal l)
+            {
+                facts.Add(l.Code);
+            }
             else if (node is Node.All all)
-                foreach (var p in all.Parts) CollectFacts(p, facts);
+            {
+                foreach (var p in all.Parts)
+                {
+                    CollectFacts(p, facts);
+                }
+            }
         }
 
         public OptimizationOutcome? Minimize(Node formula, Rational[] cost, Rational shift)
@@ -185,24 +229,48 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
             int rounds = 0, clauses = 0;
             while (_sat.Solve())
             {
-                if (++rounds > MaxRounds) return null;
+                if (++rounds > MaxRounds)
+                {
+                    return null;
+                }
+
                 var chosen = new HashSet<int>();
                 Collect(formula, chosen);
-                if (Solve(chosen) is not { } found) return null;
-                if (found.Kind == OptimumKind.Unbounded) return new(found.Kind, [], null);
+                if (Solve(chosen) is not { } found)
+                {
+                    return null;
+                }
+
+                if (found.Kind == OptimumKind.Unbounded)
+                {
+                    return new(found.Kind, [], null);
+                }
+
                 if (!IsUseless(found))
                 {
                     best = found;
                     Steps.Add($"These inequalities can hold together: {Describe(chosen)}" + (anyPoint ? "" : $"; smallest value {found.Value + shift}"), rule: "simplex method");
-                    if (anyPoint) break;
+                    if (anyPoint)
+                    {
+                        break;
+                    }
                 }
                 // a small part that is already contradictory, or cannot beat the best value, gives a strong clause
                 var core = chosen.ToList();
                 core.RemoveAll(facts.Contains);
                 foreach (int l in core.ToArray())
-                    if (Solve(facts.Concat(core.Where(k => k != l))) is { } rest && IsUseless(rest)) core.Remove(l);
+                {
+                    if (Solve(facts.Concat(core.Where(k => k != l))) is { } rest && IsUseless(rest))
+                    {
+                        core.Remove(l);
+                    }
+                }
+
                 _sat.AddClause([.. core.Select(l => -l)]);
-                if (++clauses <= 10) Steps.Add($"{(best is null ? "Contradiction" : "No better value")}, {(core.Count == 0 ? "whatever else is chosen" : $"so not all of: {Describe(core)}")}", rule: "new clause");
+                if (++clauses <= 10)
+                {
+                    Steps.Add($"{(best is null ? "Contradiction" : "No better value")}, {(core.Count == 0 ? "whatever else is chosen" : $"so not all of: {Describe(core)}")}", rule: "new clause");
+                }
             }
             Steps.Add($"{rounds} choices of inequalities, {clauses} new clauses", rule: "satisfiability modulo linear arithmetic");
             return best is not { } b ? new(OptimumKind.Infeasible, [], null)
@@ -210,13 +278,24 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
 
             (OptimumKind Kind, Rational[] X, Rational Value)? Solve(IEnumerable<int> literals)
             {
-                using (Steps.Suppress()) return LinearProblemOptimizer.Minimize([.. literals.Select(l => _rows[l])], cost, integer);
+                using (Steps.Suppress())
+                {
+                    return LinearProblemOptimizer.Minimize([.. literals.Select(l => _rows[l])], cost, integer);
+                }
             }
 
             bool IsUseless((OptimumKind Kind, Rational[] X, Rational Value) found)
             {
-                if (found.Kind == OptimumKind.Infeasible) return true;
-                if (found.Kind == OptimumKind.Unbounded || best is not { } b) return false;
+                if (found.Kind == OptimumKind.Infeasible)
+                {
+                    return true;
+                }
+
+                if (found.Kind == OptimumKind.Unbounded || best is not { } b)
+                {
+                    return false;
+                }
+
                 int order = found.Value.CompareTo(b.Value);
                 return order > 0 || (order == 0 && (b.Kind == OptimumKind.Attained || found.Kind == OptimumKind.NotAttained));
             }
@@ -226,7 +305,11 @@ public sealed class DisjunctiveLinearOptimizer : IProblemOptimizer
         {
             var row = _rows[l];
             Expression sum = Expression.Constant(Rational.Zero);
-            for (int i = 0; i < row.A.Length; i++) sum += Expression.Constant(row.A[i]) * unknowns[i];
+            for (int i = 0; i < row.A.Length; i++)
+            {
+                sum += Expression.Constant(row.A[i]) * unknowns[i];
+            }
+
             return $"{sum.Simplify()} {(row.IsStrict ? "<" : "≤")} {row.B}";
         }));
     }

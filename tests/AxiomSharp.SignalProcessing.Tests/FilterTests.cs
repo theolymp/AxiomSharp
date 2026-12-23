@@ -39,7 +39,9 @@ public class FilterTests
         var m = f.MagnitudeSquared();
         var data = f.FrequencyResponse(9);
         for (int i = 0; i < 9; i++)
+        {
             Assert.Equal(m.Evaluate(Rational.FromDouble(Math.Cos(data.Omega[i]), 1e-15)).ToDouble(), data.Magnitude[i] * data.Magnitude[i], 1e-9);
+        }
     }
 
     [Fact]

@@ -27,7 +27,11 @@ public static partial class ImproperIntegrals
         const string s = "s⁣";
         var sv = Expression.Variable(s);
         var g = f.Substitute(x, critical * sv).Tidy();
-        if (!TrySplitOscillation(g, s, out var g0, out var phase, out var isSin)) return null;
+        if (!TrySplitOscillation(g, s, out var g0, out var phase, out var isSin))
+        {
+            return null;
+        }
+
         var dp = phase.Derivative();
         var h = phase.Degree == 1 ? (g0 / Expression.Constant(dp[0])).Tidy() : (g0 / dp.ToExpression(sv)).Tidy();
 
@@ -38,7 +42,11 @@ public static partial class ImproperIntegrals
         bool monotone = !derivative.DependsOn(s)
                         || (LimitAlgebra.Leading(derivative, s) is { } lead && lead.Approx != Rational.Zero)
                         || EventualSign(derivative, s) != 0;
-        if (!monotone) return null;
+        if (!monotone)
+        {
+            return null;
+        }
+
         var trig = $"\\{(isSin ? "sin" : "cos")}({phase.ToExpression(sv).ToLatex()})";
         if (limit.IsZero)
         {
@@ -46,7 +54,11 @@ public static partial class ImproperIntegrals
                 $"u = {phase.ToExpression(sv).ToLatex()}:\\ \\Big|\\int_{{u_0}}^{{U}} \\{(isSin ? "sin" : "cos")} u\\,du\\Big| \\le 2,\\quad h(s) = \\frac{{g_0}}{{p'}} = {h.ToLatex()} \\to 0 \\text{{ monotonically}}",
                 "Dirichlet test");
             var value = OscillatoryTail(g0, s, phase, isSin, critical * regular);
-            if (value is { } v) Steps.AddValue("Numerical value of the piece (sum over half periods, Wynn epsilon)", "I", v, approximate: true);
+            if (value is { } v)
+            {
+                Steps.AddValue("Numerical value of the piece (sum over half periods, Wynn epsilon)", "I", v, approximate: true);
+            }
+
             return new(Convergence.Convergent, null, value, "Dirichlet test (bounded oscillating factor times a monotone null function)");
         }
         if ((limit.IsFinite && !limit.IsZero) || limit.IsInfinite)
@@ -65,8 +77,16 @@ public static partial class ImproperIntegrals
     /// </summary>
     private static int EventualSign(Expression e, string s)
     {
-        if (!e.DependsOn(s)) return e.Tidy() is ConstantExpression c ? c.Value.Numerator.Sign : 0;
-        if (Polynomial.TryFrom(e, s, out var poly)) return poly.LeadingCoefficient.Numerator.Sign;
+        if (!e.DependsOn(s))
+        {
+            return e.Tidy() is ConstantExpression c ? c.Value.Numerator.Sign : 0;
+        }
+
+        if (Polynomial.TryFrom(e, s, out var poly))
+        {
+            return poly.LeadingCoefficient.Numerator.Sign;
+        }
+
         switch (e)
         {
             case NegateExpression n: return -EventualSign(n.Operand, s);
@@ -86,8 +106,16 @@ public static partial class ImproperIntegrals
             case PowerExpression pw when pw.Exponent is ConstantExpression ce:
                 {
                     int b = EventualSign(pw.Base, s);
-                    if (b > 0) return 1;
-                    if (b < 0 && ce.Value.IsInteger) return ce.Value.Numerator.IsEven ? 1 : -1;
+                    if (b > 0)
+                    {
+                        return 1;
+                    }
+
+                    if (b < 0 && ce.Value.IsInteger)
+                    {
+                        return ce.Value.Numerator.IsEven ? 1 : -1;
+                    }
+
                     return 0;
                 }
             case FunctionExpression { FunctionName: "exp" }: return 1;
@@ -121,19 +149,45 @@ public static partial class ImproperIntegrals
         Walk(g, true);
         int index = -1;
         for (int i = 0; i < numerator.Count; i++)
+        {
             if (numerator[i] is FunctionExpression { FunctionName: "sin" or "cos" } fe && fe.Argument.DependsOn(s))
             {
-                if (index >= 0) return false;
+                if (index >= 0)
+                {
+                    return false;
+                }
+
                 index = i;
             }
-        if (index < 0) return false;
+        }
+
+        if (index < 0)
+        {
+            return false;
+        }
+
         var trig = (FunctionExpression)numerator[index];
-        if (!Polynomial.TryFrom(trig.Argument, s, out var p) || p.Degree < 1 || p.Degree > 8) return false;
+        if (!Polynomial.TryFrom(trig.Argument, s, out var p) || p.Degree < 1 || p.Degree > 8)
+        {
+            return false;
+        }
+
         phase = p;
         isSin = trig.FunctionName == "sin";
         Expression rest = Expression.Constant(Rational.One);
-        for (int i = 0; i < numerator.Count; i++) if (i != index) rest *= numerator[i];
-        foreach (var d in denominator) rest /= d;
+        for (int i = 0; i < numerator.Count; i++)
+        {
+            if (i != index)
+            {
+                rest *= numerator[i];
+            }
+        }
+
+        foreach (var d in denominator)
+        {
+            rest /= d;
+        }
+
         g0 = rest.Tidy();
         bool Oscillates(Expression e) => e switch
         {
@@ -157,7 +211,7 @@ public static partial class ImproperIntegrals
         var compiled = g0.Compile(EvaluationContext.Empty.WithDigits(20), s);
         var pc = phase.Coefficients.Select(c => c.ToDouble()).ToArray();
         double shift = isSin ? 0 : Math.PI / 2;                                         // cos u = sin(u + π/2)
-        double Phi(double v) { double r = 0; for (int i = pc.Length - 1; i >= 0; i--) r = r * v + pc[i]; return r + shift; }
+        double Phi(double v) { double r = 0; for (int i = pc.Length - 1; i >= 0; i--) { r = r * v + pc[i]; } return r + shift; }
         double G(double v)
         {
             try { return compiled.Invoke(Rational.FromDouble(v, Math.Max(Math.Abs(v) * 1e-17, 1e-300))).ToDouble() * Math.Sin(Phi(v)); }
@@ -170,21 +224,31 @@ public static partial class ImproperIntegrals
             foreach (var (l, h) in new[] { (lo, (lo + hi) / 2), ((lo + hi) / 2, hi) })
             {
                 double c = (l + h) / 2, r = (h - l) / 2;
-                for (int i = 0; i < nodes.Length; i++) sum += weights[i] * G(c + r * nodes[i]) * r;
+                for (int i = 0; i < nodes.Length; i++)
+                {
+                    sum += weights[i] * G(c + r * nodes[i]) * r;
+                }
             }
             return sum;
         }
         double s0 = start.ToDouble();
         var dp = phase.Derivative();
         double bound = 1;
-        for (int i = 0; i < dp.Degree; i++) bound = Math.Max(bound, 1 + Math.Abs(dp[i].ToDouble() / dp.LeadingCoefficient.ToDouble()));
+        for (int i = 0; i < dp.Degree; i++)
+        {
+            bound = Math.Max(bound, 1 + Math.Abs(dp[i].ToDouble() / dp.LeadingCoefficient.ToDouble()));
+        }
+
         double s1 = phase.Degree == 1 ? s0 : Math.Max(s0, bound);
         double total = 0;
         if (s1 > s0)
         {
             int pieces = (int)Math.Min(20_000, 8 + 4 * Math.Abs(Phi(s1) - Phi(s0)) / Math.PI);
             double w = (s1 - s0) / pieces;
-            for (int i = 0; i < pieces; i++) total += Segment(s0 + i * w, s0 + (i + 1) * w);
+            for (int i = 0; i < pieces; i++)
+            {
+                total += Segment(s0 + i * w, s0 + (i + 1) * w);
+            }
         }
         int dir = Math.Sign(dp.LeadingCoefficient.ToDouble());                                     // direction of the phase for s → ∞
         double Next(double from, double target)
@@ -196,11 +260,18 @@ public static partial class ImproperIntegrals
             for (int it = 0; it < 200 && hi - lo > 1e-15 * Math.Max(1, Math.Abs(hi)); it++)
             {
                 double mid = (lo + hi) / 2;
-                if (dir * (Phi(mid) - target) < 0) lo = mid; else hi = mid;
+                if (dir * (Phi(mid) - target) < 0)
+                {
+                    lo = mid;
+                }
+                else
+                {
+                    hi = mid;
+                }
             }
             return (lo + hi) / 2;
         }
-        double DerivAt(double v) { double r = 0; for (int i = dp.Degree; i >= 0; i--) r = r * v + dp[i].ToDouble(); return r; }
+        double DerivAt(double v) { double r = 0; for (int i = dp.Degree; i >= 0; i--) { r = r * v + dp[i].ToDouble(); } return r; }
         double m = dir > 0 ? Math.Floor(Phi(s1) / Math.PI) + 1 : Math.Ceiling(Phi(s1) / Math.PI) - 1;
         double z = Next(s1, m * Math.PI);
         total += Segment(s1, z);
@@ -214,7 +285,11 @@ public static partial class ImproperIntegrals
             partial[k] = total;
             z = z2;
         }
-        if (partial.Any(double.IsNaN)) return null;
+        if (partial.Any(double.IsNaN))
+        {
+            return null;
+        }
+
         var value = WynnEpsilon(partial);
         return double.IsFinite(value) ? Rational.FromDouble(value, 1e-15) : null;
     }
@@ -232,13 +307,24 @@ public static partial class ImproperIntegrals
             for (int k = 0; k < next.Length; k++)
             {
                 double diff = current[k + 1] - current[k];
-                if (diff == 0 || !double.IsFinite(diff)) return best;
+                if (diff == 0 || !double.IsFinite(diff))
+                {
+                    return best;
+                }
+
                 next[k] = previous[k + 1] + 1 / diff;
             }
             previous = current;
             current = next;
-            if (column % 2 == 0 && current.Length > 0 && double.IsFinite(current[^1])) best = current[^1];
-            if (current.Length < 2) break;
+            if (column % 2 == 0 && current.Length > 0 && double.IsFinite(current[^1]))
+            {
+                best = current[^1];
+            }
+
+            if (current.Length < 2)
+            {
+                break;
+            }
         }
         return best;
     }
@@ -254,11 +340,18 @@ public static partial class ImproperIntegrals
             for (int it = 0; it < 100; it++)
             {
                 double p0 = 1, p1 = z;                            // three-term recurrence of the Legendre polynomials
-                for (int k = 2; k <= n; k++) (p0, p1) = (p1, ((2 * k - 1) * z * p1 - (k - 1) * p0) / k);
+                for (int k = 2; k <= n; k++)
+                {
+                    (p0, p1) = (p1, ((2 * k - 1) * z * p1 - (k - 1) * p0) / k);
+                }
+
                 dp = n * (z * p1 - p0) / (z * z - 1);
                 double dz = p1 / dp;
                 z -= dz;
-                if (Math.Abs(dz) < 1e-16) break;
+                if (Math.Abs(dz) < 1e-16)
+                {
+                    break;
+                }
             }
             x[i] = z;
             w[i] = 2 / ((1 - z * z) * dp * dp);

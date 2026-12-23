@@ -26,7 +26,11 @@ public static class WindowFunctions
     /// <exception cref="ArgumentOutOfRangeException">Length outside 0 to $2^{20}$.</exception>
     public static double[] Create(WindowType type, int length)
     {
-        if (!Enum.IsDefined(type)) throw new ArgumentOutOfRangeException(nameof(type));
+        if (!Enum.IsDefined(type))
+        {
+            throw new ArgumentOutOfRangeException(nameof(type));
+        }
+
         Sequence.CheckLength(length, nameof(length));
         var w = new double[length];
         if (length == 1) { w[0] = 1; return w; }

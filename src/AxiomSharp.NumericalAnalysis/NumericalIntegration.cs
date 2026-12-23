@@ -53,7 +53,9 @@ public static partial class NumericalIntegration
         int n)
     {
         if (n <= 0)
+        {
             throw new ArgumentException("Number of intervals must be positive");
+        }
 
         var h = (b - a) / new Rational(n);
         if (Steps.IsRecording)
@@ -63,7 +65,9 @@ public static partial class NumericalIntegration
         }
         var sum = (function(a) + function(b)) / new Rational(2);
         for (int i = 1; i < n; i++)
+        {
             sum += function(a + new Rational(i) * h);
+        }
 
         var result = h * sum;
         var error = h * h * (b - a) / new Rational(12);
@@ -84,7 +88,10 @@ public static partial class NumericalIntegration
         int n)
     {
         if (n <= 0)
+        {
             throw new ArgumentException("Number of intervals must be positive");
+        }
+
         var h = (b - a) / new Rational(n);
         if (Steps.IsRecording)
         {
@@ -93,7 +100,10 @@ public static partial class NumericalIntegration
         }
         var sum = Rational.Zero;
         for (int i = 0; i < n; i++)
+        {
             sum += function(a + (new Rational(2 * i + 1, 2)) * h);
+        }
+
         var result = h * sum;
         NumericHelpers.Value("Integral", "M_n", result);
         return new IntegrationResult(result, h * h * (b - a) / new Rational(24), n, "Midpoint");
@@ -112,7 +122,9 @@ public static partial class NumericalIntegration
         int n)
     {
         if (n <= 0 || n % 2 != 0)
+        {
             throw new ArgumentException("Number of intervals must be positive and even");
+        }
 
         var h = (b - a) / new Rational(n);
         if (Steps.IsRecording)
@@ -122,9 +134,14 @@ public static partial class NumericalIntegration
         }
         var sum = function(a) + function(b);
         for (int i = 1; i < n; i += 2)
+        {
             sum += new Rational(4) * function(a + new Rational(i) * h);
+        }
+
         for (int i = 2; i < n; i += 2)
+        {
             sum += new Rational(2) * function(a + new Rational(i) * h);
+        }
 
         var result = h * sum / new Rational(3);
         var error = h * h * h * h * (b - a) / new Rational(180);
@@ -145,7 +162,9 @@ public static partial class NumericalIntegration
         int n)
     {
         if (n <= 0 || n % 3 != 0)
+        {
             throw new ArgumentException("Number of intervals must be positive and divisible by 3");
+        }
 
         var h = (b - a) / new Rational(n);
         if (Steps.IsRecording)
@@ -180,11 +199,17 @@ public static partial class NumericalIntegration
         Rational tolerance = default)
     {
         tolerance = NumericHelpers.Tol(tolerance);
-        if (maxIterations < 1) throw new ArgumentOutOfRangeException(nameof(maxIterations));
+        if (maxIterations < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxIterations));
+        }
+
         var R = Zeros(maxIterations, maxIterations);
         int evaluations = 0;
         if (Steps.IsRecording)
+        {
             Rule("Trapezoid sums with halved step width, then Richardson extrapolation", @"R_{i,j} = \frac{4^j R_{i,j-1} - R_{i-1,j-1}}{4^j - 1}", "Romberg integration");
+        }
 
         for (int i = 0; i < maxIterations; i++)
         {
@@ -215,6 +240,7 @@ public static partial class NumericalIntegration
 
             Rational diff = i > 0 ? Rational.Abs(R[i, i] - R[i - 1, i - 1]) : Rational.Zero;
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Row {i} ({n} subinterval{(n == 1 ? "" : "s")})"))
                 {
                     NumericHelpers.Value("Trapezoid sum", $"R_{{{i},0}}", R[i, 0]);
@@ -225,8 +251,12 @@ public static partial class NumericalIntegration
                             $"|R_{{{i},{i}}} - R_{{{i - 1},{i - 1}}}| = {NumericHelpers.Fmt(diff)} {(diff < tolerance ? "<" : @"\ge")} {NumericHelpers.Fmt(tolerance)}");
                     }
                 }
+            }
+
             if (i > 0 && diff < tolerance)
+            {
                 return new IntegrationResult(R[i, i], diff, evaluations, "Romberg");
+            }
         }
 
         var last = maxIterations - 1;
@@ -249,7 +279,11 @@ public static partial class NumericalIntegration
     /// <remarks>Accurate to <paramref name="context"/> digits (default 30), rounded to dyadic rationals.</remarks>
     public static (Rational[] Nodes, Rational[] Weights) GaussLegendreRule(int n, EvaluationContext? context = null)
     {
-        if (n < 1) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         int digits = (context ?? EvaluationContext.Empty).Digits;
         var (nodes, weights) = LegendreCache.GetOrAdd((n, digits), key => ComputeLegendre(key.N, key.Digits));
         return ((Rational[])nodes.Clone(), (Rational[])weights.Clone());
@@ -257,7 +291,11 @@ public static partial class NumericalIntegration
 
     private static (Rational P, Rational DP) Legendre(int n, Rational x, int bits)
     {
-        if (n == 0) return (Rational.One, Rational.Zero);
+        if (n == 0)
+        {
+            return (Rational.One, Rational.Zero);
+        }
+
         Rational p0 = Rational.One, p1 = x;
         for (int k = 2; k <= n; k++)
         {
@@ -278,7 +316,10 @@ public static partial class NumericalIntegration
         for (int i = 0; i < (n + 1) / 2; i++)
         {
             Rational x;
-            if (n % 2 == 1 && i == n / 2) x = Rational.Zero;
+            if (n % 2 == 1 && i == n / 2)
+            {
+                x = Rational.Zero;
+            }
             else
             {
                 x = Rational.FromDouble(Math.Cos(Math.PI * (i + 0.75) / (n + 0.5)), 1e-17);
@@ -287,7 +328,10 @@ public static partial class NumericalIntegration
                     var (p, dp) = Legendre(n, x, bits);
                     var dx = p / dp;
                     x = NumericHelpers.Limit(x - dx, bits);
-                    if (Rational.Abs(dx) < eps) break;
+                    if (Rational.Abs(dx) < eps)
+                    {
+                        break;
+                    }
                 }
             }
             var (_, d) = Legendre(n, x, bits);
@@ -305,7 +349,10 @@ public static partial class NumericalIntegration
         var mid = (a + b) / new Rational(2);
         var sum = Rational.Zero;
         for (int i = 0; i < nodes.Length; i++)
+        {
             sum += weights[i] * function(half * nodes[i] + mid);
+        }
+
         return new IntegrationResult(half * sum, Rational.Zero, nodes.Length, "");
     }
 
@@ -374,7 +421,11 @@ public static partial class NumericalIntegration
         /// <summary>Nodes and weights (ascending nodes) of the $(2n+1)$-point Kronrod extension of the $n$-point Gauss-Legendre rule, plus the Gauss rule itself.</summary>
         public static (Rational[] Nodes, Rational[] Weights, Rational[] GaussNodes, Rational[] GaussWeights) KronrodRule(int n, EvaluationContext? context = null)
         {
-            if (n < 1) throw new ArgumentOutOfRangeException(nameof(n));
+            if (n < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(n));
+            }
+
             int digits = (context ?? EvaluationContext.Empty).Digits;
             var r = KronrodCache.GetOrAdd((n, digits), key => ComputeKronrod(key.N, key.Digits));
             return ((Rational[])r.Nodes.Clone(), (Rational[])r.Weights.Clone(), (Rational[])r.GaussNodes.Clone(), (Rational[])r.GaussWeights.Clone());
@@ -399,7 +450,13 @@ public static partial class NumericalIntegration
             {
                 var s = Rational.Zero;
                 for (int i = 0; i < pn.Length; i++)
-                    if ((i + j) % 2 == 0) s += pn[i] * new Rational(2, i + j + 1);
+                {
+                    if ((i + j) % 2 == 0)
+                    {
+                        s += pn[i] * new Rational(2, i + j + 1);
+                    }
+                }
+
                 return s;
             }
             // Monic E of degree n+1: sum_i e_i M(i+j) = -M(n+1+j), j = 0..n
@@ -407,17 +464,29 @@ public static partial class NumericalIntegration
             var rhs = Zeros(n + 1);
             for (int j = 0; j <= n; j++)
             {
-                for (int i = 0; i <= n; i++) M[j, i] = Moment(i + j);
+                for (int i = 0; i <= n; i++)
+                {
+                    M[j, i] = Moment(i + j);
+                }
+
                 rhs[j] = -Moment(n + 1 + j);
             }
             var e = Solve(M, rhs) ?? throw new InvalidOperationException("The Kronrod extension does not exist for this n.");
             var E = new Rational[n + 2];
-            for (int i = 0; i <= n; i++) E[i] = e[i];
+            for (int i = 0; i <= n; i++)
+            {
+                E[i] = e[i];
+            }
+
             E[n + 1] = Rational.One;
             Rational EvalE(Rational x)
             {
                 var r = E[n + 1];
-                for (int i = n; i >= 0; i--) r = NumericHelpers.Limit(r * x + E[i], bits * 2);
+                for (int i = n; i >= 0; i--)
+                {
+                    r = NumericHelpers.Limit(r * x + E[i], bits * 2);
+                }
+
                 return r;
             }
 
@@ -433,13 +502,20 @@ public static partial class NumericalIntegration
                 var fhi = EvalE(hi);
                 if (flo.IsZero) { kNodes.Add(lo); continue; }
                 if (flo.Numerator.Sign == fhi.Numerator.Sign)
+                {
                     throw new InvalidOperationException("The Kronrod nodes do not interlace the Gauss nodes for this n.");
+                }
+
                 for (int it = 0; it < bits + 10; it++)
                 {
                     var mid = NumericHelpers.Limit((lo + hi) / 2, bits * 2);
                     var fm = EvalE(mid);
                     if (fm.IsZero) { lo = hi = mid; break; }
-                    if (fm.Numerator.Sign == flo.Numerator.Sign) { lo = mid; flo = fm; } else hi = mid;
+                    if (fm.Numerator.Sign == flo.Numerator.Sign) { lo = mid; flo = fm; }
+                    else
+                    {
+                        hi = mid;
+                    }
                 }
                 kNodes.Add(NumericHelpers.Limit((lo + hi) / 2, bits));
             }
@@ -447,14 +523,24 @@ public static partial class NumericalIntegration
 
             // symmetric weights from exactness for x^{2k}, k = 0..n over the non-negative nodes
             var nonNeg = all.Where(x => x >= Rational.Zero).ToArray();
-            for (int i = 0; i < nonNeg.Length; i++) if (Rational.Abs(nonNeg[i]) < new Rational(1, System.Numerics.BigInteger.One << (bits - 20))) nonNeg[i] = Rational.Zero;
+            for (int i = 0; i < nonNeg.Length; i++)
+            {
+                if (Rational.Abs(nonNeg[i]) < new Rational(1, System.Numerics.BigInteger.One << (bits - 20)))
+                {
+                    nonNeg[i] = Rational.Zero;
+                }
+            }
+
             int cnt = nonNeg.Length;   // = n + 1
             var V = Zeros(cnt, cnt);
             var b = Zeros(cnt);
             for (int k = 0; k < cnt; k++)
             {
                 for (int i = 0; i < cnt; i++)
+                {
                     V[k, i] = (nonNeg[i].IsZero ? Rational.One : new Rational(2)) * (k == 0 ? Rational.One : Rational.Pow(nonNeg[i], 2 * k));
+                }
+
                 b[k] = new Rational(2, 2 * k + 1);
             }
             var w = Solve(V, b) ?? throw new InvalidOperationException("Singular Kronrod weight system.");
@@ -485,9 +571,16 @@ public static partial class NumericalIntegration
             int n = 16,
             EvaluationContext? context = null)
         {
-            if (n < 2 || n % 2 != 0) throw new ArgumentException("N must be even and at least 2", nameof(n));
+            if (n < 2 || n % 2 != 0)
+            {
+                throw new ArgumentException("N must be even and at least 2", nameof(n));
+            }
+
             if (Steps.IsRecording)
+            {
                 Rule("Integrate the interpolant at the Chebyshev points $\\cos(k\\pi/N)$ exactly", @"\int_{-1}^{1} f\,dx \approx \sum_{k=0}^{N} w_k f\!\left(\cos\tfrac{k\pi}{N}\right)", "Clenshaw-Curtis quadrature");
+            }
+
             var fine = ClenshawCurtisSum(function, a, b, n, context);
             var coarse = ClenshawCurtisSum(function, a, b, Math.Max(2, n / 2 - (n / 2) % 2), context);
             NumericHelpers.Value("Integral", "Q_N", fine);
@@ -496,7 +589,11 @@ public static partial class NumericalIntegration
 
         private static Rational ClenshawCurtisSum(Func<Rational, Rational> f, Rational a, Rational b, int n, EvaluationContext? context)
         {
-            if (n < 2) n = 2;
+            if (n < 2)
+            {
+                n = 2;
+            }
+
             int digits = (context ?? EvaluationContext.Empty).Digits + 5;
             int bits = NumericHelpers.Bits(context);
             var pi = RationalMath.Pi(digits);
@@ -504,8 +601,16 @@ public static partial class NumericalIntegration
             var mid = (a + b) / 2;
             // cos(k pi / N) for k = 0..N, then cos(2 j k pi / N) = cos((2jk mod 2N) pi / N)
             var cosTable = new Rational[2 * n];
-            for (int k = 0; k <= n; k++) cosTable[k] = RationalMath.Cos(pi * new Rational(k, n), digits);
-            for (int k = n + 1; k < 2 * n; k++) cosTable[k] = cosTable[2 * n - k];
+            for (int k = 0; k <= n; k++)
+            {
+                cosTable[k] = RationalMath.Cos(pi * new Rational(k, n), digits);
+            }
+
+            for (int k = n + 1; k < 2 * n; k++)
+            {
+                cosTable[k] = cosTable[2 * n - k];
+            }
+
             var sum = Rational.Zero;
             for (int k = 0; k <= n; k++)
             {
@@ -544,7 +649,9 @@ public static partial class NumericalIntegration
         int evaluations = 3;
         var errorSum = Rational.Zero;
         if (Steps.IsRecording)
+        {
             Rule("Split an interval until the Simpson estimates on the whole and on its halves agree", @"\delta = S_2 - S_1,\quad I \approx S_2 + \frac{\delta}{15}", "adaptive Simpson rule");
+        }
 
         Rational Helper(Rational left, Rational right, Rational fl, Rational fm, Rational fr, Rational whole, Rational tol, int depth)
         {
@@ -559,11 +666,14 @@ public static partial class NumericalIntegration
             var delta = leftHalf + rightHalf - whole;
             bool accept = Rational.Abs(delta) <= 15 * tol || depth >= maxDepth;
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Interval [{NumericHelpers.Decimal(left, 5)}, {NumericHelpers.Decimal(right, 5)}], depth {depth}"))
                 {
                     NumericHelpers.Value("Difference of the two Simpson estimates", @"\delta", delta);
                     Steps.AddFormula(accept ? "Accepted" : "Split", $"|\\delta| = {NumericHelpers.Fmt(Rational.Abs(delta))} {(accept ? @"\le" : "\\gt")} 15\\cdot\\text{{tol}} = {NumericHelpers.Fmt(15 * tol)}");
                 }
+            }
+
             if (accept)
             {
                 errorSum += Rational.Abs(delta) / 15;
@@ -598,7 +708,11 @@ public static partial class NumericalIntegration
         int samples = 10000,
         int? seed = null)
     {
-        if (samples < 1) throw new ArgumentOutOfRangeException(nameof(samples));
+        if (samples < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(samples));
+        }
+
         var random = seed is { } s ? new Random(s) : new Random();
         var sum = Rational.Zero;
         var sumSquares = Rational.Zero;
@@ -614,7 +728,11 @@ public static partial class NumericalIntegration
         var mean = sum / new Rational(samples);
         var result = (b - a) * mean;
         var variance = sumSquares / new Rational(samples) - mean * mean;
-        if (variance.IsNegative) variance = Rational.Zero;
+        if (variance.IsNegative)
+        {
+            variance = Rational.Zero;
+        }
+
         var error = Rational.Abs(b - a) * RationalMath.Sqrt(variance / new Rational(samples), 15);
         if (Steps.IsRecording)
         {

@@ -451,8 +451,16 @@ public static class SetPatternMatcher
 
     private static SetExpression? GetUniversalSetFromComplement(SetUnionExpression union)
     {
-        if (union.Left is SetComplementExpression complement) return complement.UniversalSet;
-        if (union.Right is SetComplementExpression complement2) return complement2.UniversalSet;
+        if (union.Left is SetComplementExpression complement)
+        {
+            return complement.UniversalSet;
+        }
+
+        if (union.Right is SetComplementExpression complement2)
+        {
+            return complement2.UniversalSet;
+        }
+
         return null;
     }
 

@@ -12,7 +12,11 @@ public readonly struct GroupElement<T> : IEquatable<GroupElement<T>> where T : I
     /// <summary>Wraps <paramref name="value"/> as an element of <paramref name="group"/>.</summary>
     public GroupElement(IGroup<T> group, T value)
     {
-        if (!group.Contains(value)) throw new ArgumentException($"{value} is not an element of {group}.", nameof(value));
+        if (!group.Contains(value))
+        {
+            throw new ArgumentException($"{value} is not an element of {group}.", nameof(value));
+        }
+
         Group = group;
         Value = value;
     }
@@ -38,7 +42,11 @@ public readonly struct GroupElement<T> : IEquatable<GroupElement<T>> where T : I
             var p = Value;
             for (var k = 1; k <= limit; k++)
             {
-                if (p.Equals(Group.Identity)) return k;
+                if (p.Equals(Group.Identity))
+                {
+                    return k;
+                }
+
                 p = Group.Operation(p, Value);
             }
             return null;
@@ -89,7 +97,11 @@ public readonly struct RingElement<T> : IEquatable<RingElement<T>> where T : IEq
     /// <summary>Wraps <paramref name="value"/> as an element of <paramref name="ring"/>.</summary>
     public RingElement(IRing<T> ring, T value)
     {
-        if (!ring.Contains(value)) throw new ArgumentException($"{value} is not an element of {ring}.", nameof(value));
+        if (!ring.Contains(value))
+        {
+            throw new ArgumentException($"{value} is not an element of {ring}.", nameof(value));
+        }
+
         Ring = ring;
         Value = value;
     }
@@ -125,8 +137,16 @@ public readonly struct RingElement<T> : IEquatable<RingElement<T>> where T : IEq
     public static RingElement<T> operator /(RingElement<T> a, RingElement<T> b)
     {
         var ring = Same(a, b);
-        if (ring is IField<T> field) return new(ring, field.Divide(a.Value, b.Value));
-        if (!TryInv(ring, b.Value, out var inv)) throw new InvalidOperationException($"{b} has no multiplicative inverse in {ring}.");
+        if (ring is IField<T> field)
+        {
+            return new(ring, field.Divide(a.Value, b.Value));
+        }
+
+        if (!TryInv(ring, b.Value, out var inv))
+        {
+            throw new InvalidOperationException($"{b} has no multiplicative inverse in {ring}.");
+        }
+
         return new(ring, ring.Multiply(a.Value, inv));
     }
 
@@ -136,15 +156,26 @@ public readonly struct RingElement<T> : IEquatable<RingElement<T>> where T : IEq
         var ring = a.Ring;
         if (n < 0)
         {
-            if (!TryInv(ring, a.Value, out var inv)) throw new InvalidOperationException($"{a} has no multiplicative inverse in {ring}.");
+            if (!TryInv(ring, a.Value, out var inv))
+            {
+                throw new InvalidOperationException($"{a} has no multiplicative inverse in {ring}.");
+            }
+
             return new RingElement<T>(ring, inv) ^ checked(-n);
         }
         var result = ring.One ?? throw new InvalidOperationException("The ring has no unity.");
         var b = a.Value;
         for (var e = n; e > 0; e >>= 1)
         {
-            if ((e & 1) == 1) result = ring.Multiply(result, b);
-            if (e > 1) b = ring.Multiply(b, b);
+            if ((e & 1) == 1)
+            {
+                result = ring.Multiply(result, b);
+            }
+
+            if (e > 1)
+            {
+                b = ring.Multiply(b, b);
+            }
         }
         return new RingElement<T>(ring, result);
     }

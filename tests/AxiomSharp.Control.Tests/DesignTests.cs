@@ -1,5 +1,5 @@
-using AxiomSharp.Core.Algebra;
 using AxiomSharp.Control;
+using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.LinearAlgebra;
@@ -194,6 +194,7 @@ public class DesignTests
             for (int j = 0; j < 2; j++) { am[i, j] = Num(system.A[i, j]); pm[i, j] = Num(p[i, j]); }
         }
         for (int i = 0; i < 2; i++)
+        {
             for (int j = 0; j < 2; j++)
             {
                 double pbi = pm[i, 0] * bv[0] + pm[i, 1] * bv[1], pbj = pm[j, 0] * bv[0] + pm[j, 1] * bv[1];
@@ -201,6 +202,8 @@ public class DesignTests
                 Assert.Equal(0, residual, 9);
                 Assert.Equal(numeric.P[i, j], pm[i, j], 7);
             }
+        }
+
         Assert.True(pm[0, 0] > 0 && pm[0, 0] * pm[1, 1] > pm[0, 1] * pm[1, 0]);
     }
 

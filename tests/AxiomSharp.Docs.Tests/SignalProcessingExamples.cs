@@ -176,7 +176,10 @@ public class SignalProcessingExamples
         #endregion
 
         Assert.Equal(4, periodogram.Power[1], 9);
-        for (int k = 0; k < welch.Power.Length; k++) Assert.Equal(periodogram.Power[k], welch.Power[k], 9);
+        for (int k = 0; k < welch.Power.Length; k++)
+        {
+            Assert.Equal(periodogram.Power[k], welch.Power[k], 9);
+        }
 
         #region Wavelets
         var signal = new double[] { 1, 2, 3, 4, 5, 6, 7, 8 };
@@ -185,7 +188,10 @@ public class SignalProcessingExamples
         #endregion
 
         Assert.Equal(2, levels.Approximation.Length);
-        for (int i = 0; i < signal.Length; i++) Assert.Equal(signal[i], back[i], 9);
+        for (int i = 0; i < signal.Length; i++)
+        {
+            Assert.Equal(signal[i], back[i], 9);
+        }
 
         #region Adaptive
         var input = new double[] { 1, -1, 1, -1 };

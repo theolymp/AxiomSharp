@@ -34,7 +34,11 @@ public abstract partial record Expression
     public static bool TryParse(string? text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Expression? result)
     {
         result = null;
-        if (text is null) return false;
+        if (text is null)
+        {
+            return false;
+        }
+
         try
         {
             result = Parse(text);
@@ -70,9 +74,17 @@ public abstract partial record Expression
 
         public Expression ParseAll()
         {
-            if (Peek.Kind == Kind.End) throw Error("The text is empty.", Peek);
+            if (Peek.Kind == Kind.End)
+            {
+                throw Error("The text is empty.", Peek);
+            }
+
             var e = Sum();
-            if (Peek.Kind != Kind.End) throw Error($"Unexpected '{Peek.Text}'.", Peek);
+            if (Peek.Kind != Kind.End)
+            {
+                throw Error($"Unexpected '{Peek.Text}'.", Peek);
+            }
+
             return e;
         }
 
@@ -84,7 +96,11 @@ public abstract partial record Expression
 
         private void Expect(string op)
         {
-            if (!IsOp(op)) throw Error(Peek.Kind == Kind.End ? $"'{op}' is missing at the end." : $"'{op}' expected instead of '{Peek.Text}'.", Peek);
+            if (!IsOp(op))
+            {
+                throw Error(Peek.Kind == Kind.End ? $"'{op}' is missing at the end." : $"'{op}' expected instead of '{Peek.Text}'.", Peek);
+            }
+
             _next++;
         }
 
@@ -111,17 +127,27 @@ public abstract partial record Expression
             {
                 if (IsOp("*") || IsOp("/"))
                 {
-                    if (stopAtFunction) return e;
+                    if (stopAtFunction)
+                    {
+                        return e;
+                    }
+
                     var op = Take().Text;
                     var r = Unary(stopAtFunction);
                     e = op == "*" ? e * r : e / r;
                 }
                 else if (StartsFactor && !(stopAtFunction && Peek.Kind == Kind.Function))
+                {
                     e *= Power(stopAtFunction);
+                }
                 else if (IsOp("|") && !_inBars)
+                {
                     e *= Power(stopAtFunction);
+                }
                 else
+                {
                     return e;
+                }
             }
         }
 
@@ -143,7 +169,11 @@ public abstract partial record Expression
         private Expression Power(bool stopAtFunction)
         {
             var b = Atom();
-            if (!IsOp("^")) return b;
+            if (!IsOp("^"))
+            {
+                return b;
+            }
+
             _next++;
             var exponent = Unary(stopAtFunction: true);
             return b is FunctionExpression { FunctionName: "e" } ? Exp(exponent) : Pow(b, exponent);
@@ -209,12 +239,20 @@ public abstract partial record Expression
                 argument = Sum();
                 _inBars = outer;
                 Expect(")");
-                if (IsOp(",")) throw Error("Functions take one argument here.", Peek);
+                if (IsOp(","))
+                {
+                    throw Error("Functions take one argument here.", Peek);
+                }
             }
             else if (StartsFactor)
+            {
                 argument = Product(stopAtFunction: true);
+            }
             else
+            {
                 throw Error($"'{f.Text}' needs an argument.", Peek);
+            }
+
             var value = @base is not null ? Log(argument, @base) : f.Text switch
             {
                 "sqrt" => Sqrt(argument),
@@ -239,12 +277,19 @@ public abstract partial record Expression
                 int start = i;
                 if (char.IsAsciiDigit(c) || (c == '.' && i + 1 < s.Length && char.IsAsciiDigit(s[i + 1])))
                 {
-                    while (i < s.Length && char.IsAsciiDigit(s[i])) i++;
+                    while (i < s.Length && char.IsAsciiDigit(s[i]))
+                    {
+                        i++;
+                    }
+
                     int dot = -1;
                     if (i < s.Length && s[i] == '.' && i + 1 < s.Length && char.IsAsciiDigit(s[i + 1]))
                     {
                         dot = i++;
-                        while (i < s.Length && char.IsAsciiDigit(s[i])) i++;
+                        while (i < s.Length && char.IsAsciiDigit(s[i]))
+                        {
+                            i++;
+                        }
                     }
                     var digits = s[start..i].Replace(".", "", StringComparison.Ordinal);
                     var n = BigInteger.Parse(digits.Length == 0 ? "0" : digits, CultureInfo.InvariantCulture);
@@ -254,14 +299,22 @@ public abstract partial record Expression
                 }
                 if (char.IsAsciiLetter(c))
                 {
-                    while (i < s.Length && char.IsAsciiLetter(s[i])) i++;
+                    while (i < s.Length && char.IsAsciiLetter(s[i]))
+                    {
+                        i++;
+                    }
+
                     if (i < s.Length && (char.IsAsciiDigit(s[i]) || (s[i] == '_' && s[start..i] != "log")))
                     {
                         // letters with digits or an underscore: one name, unless it starts with a function (sin2x stays sin 2x)
                         var head = s[start..i];
                         if (!Functions.Contains(head) || s[i] == '_')
                         {
-                            while (i < s.Length && (char.IsAsciiLetterOrDigit(s[i]) || s[i] == '_')) i++;
+                            while (i < s.Length && (char.IsAsciiLetterOrDigit(s[i]) || s[i] == '_'))
+                            {
+                                i++;
+                            }
+
                             _tokens.Add(new Token(Kind.Name, s[start..i], start));
                             continue;
                         }

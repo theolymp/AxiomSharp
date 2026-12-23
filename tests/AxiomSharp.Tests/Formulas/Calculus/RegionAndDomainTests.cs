@@ -93,7 +93,7 @@ public class RegionAndDomainTests
         // ∫_0^1 ∫_0^1 exp(x^2) dx dy has no elementary inner antiderivative; it equals ∫_0^1 e^{x^2} dx = 1.4626517459071816...
         // (series sum_n 1/(n! (2n + 1)), independent of the quadrature)
         double series = 0, factorial = 1;
-        for (int n = 0; n < 30; n++) { if (n > 0) factorial *= n; series += 1 / (factorial * (2 * n + 1)); }
+        for (int n = 0; n < 30; n++) { if (n > 0) { factorial *= n; } series += 1 / (factorial * (2 * n + 1)); }
         var value = _integral.MultipleIntegral(Expression.Exp(x * x), [new("x", 0, 1), new("y", 0, 1)]);
         Assert.True(Math.Abs(value.ToDouble() - series) < 1e-12);
     }
@@ -108,7 +108,7 @@ public class RegionAndDomainTests
         double J0(double a, double b)
         {
             double sum = 0, factorial = 1;
-            for (int n = 0; n < 40; n++) { if (n > 0) factorial *= n; sum += (Math.Pow(b, 2 * n + 1) - Math.Pow(a, 2 * n + 1)) / (factorial * (2 * n + 1)); }
+            for (int n = 0; n < 40; n++) { if (n > 0) { factorial *= n; } sum += (Math.Pow(b, 2 * n + 1) - Math.Pow(a, 2 * n + 1)) / (factorial * (2 * n + 1)); }
             return sum;
         }
         double J1(double a, double b) => (Math.Exp(b * b) - Math.Exp(a * a)) / 2;

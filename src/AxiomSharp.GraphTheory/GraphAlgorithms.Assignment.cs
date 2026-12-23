@@ -47,13 +47,24 @@ public static partial class GraphAlgorithms
         int n = costs.GetLength(0), m = costs.GetLength(1);
         var c = new Rational?[n, m];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < m; j++)
+            {
                 c[i, j] = maximize ? -costs[i, j] : costs[i, j];
+            }
+        }
+
         var assignment = SolveAssignment(c)
             ?? throw new InvalidOperationException("No complete assignment exists"); // unreachable without forbidden cells
         Rational total = Rational.Zero;
         for (int i = 0; i < n; i++)
-            if (assignment[i] >= 0) total += costs[i, assignment[i]];
+        {
+            if (assignment[i] >= 0)
+            {
+                total += costs[i, assignment[i]];
+            }
+        }
+
         Steps.AddValue(maximize ? "Maximum total" : "Minimum total", @"\sum_i c_{i,\sigma(i)}", total);
         return new AssignmentResult(assignment, total);
     }
@@ -74,8 +85,13 @@ public static partial class GraphAlgorithms
         var cols = transpose ? left : right;
         var c = new Rational?[rows.Count, cols.Count];
         for (int i = 0; i < rows.Count; i++)
+        {
             for (int j = 0; j < cols.Count; j++)
+            {
                 c[i, j] = transpose ? Weight(weights, cols[j], rows[i]) : Weight(weights, rows[i], cols[j]);
+            }
+        }
+
         var assignment = SolveAssignment(c);
         if (assignment is null)
         {
@@ -110,19 +126,28 @@ public static partial class GraphAlgorithms
         int size = Math.Max(left.Count, right.Count);
         var c = new Rational?[size, size];
         for (int i = 0; i < size; i++)
+        {
             for (int j = 0; j < size; j++)
             {
                 Rational profit = Rational.Zero;
-                if (i < left.Count && j < right.Count && Weight(weights, left[i], right[j]) is { } w && w > Rational.Zero) profit = w;
+                if (i < left.Count && j < right.Count && Weight(weights, left[i], right[j]) is { } w && w > Rational.Zero)
+                {
+                    profit = w;
+                }
+
                 c[i, j] = -profit;
             }
+        }
+
         var assignment = SolveAssignment(c)!;
         var pairs = new List<WeightedPair<TVertex>>();
         for (int i = 0; i < left.Count; i++)
         {
             int j = assignment[i];
             if (j < right.Count && Weight(weights, left[i], right[j]) is { } w && w > Rational.Zero)
+            {
                 pairs.Add(new WeightedPair<TVertex>(left[i], right[j], w));
+            }
         }
         return Finish(pairs);
     }
@@ -130,7 +155,11 @@ public static partial class GraphAlgorithms
     private static WeightedMatchingResult<TVertex> Finish<TVertex>(List<WeightedPair<TVertex>> pairs)
     {
         Rational total = Rational.Zero;
-        foreach (var p in pairs) total += p.Weight;
+        foreach (var p in pairs)
+        {
+            total += p.Weight;
+        }
+
         Steps.AddValue($"Optimal matching with {pairs.Count} edges, total weight", "w(M)", total);
         return new WeightedMatchingResult<TVertex>(pairs, total);
     }
@@ -150,9 +179,15 @@ public static partial class GraphAlgorithms
         {
             bool sl = leftSet.Contains(e.Source), tl = leftSet.Contains(e.Target);
             if (sl == tl)
+            {
                 throw new ArgumentException($"Edge {e.Source} - {e.Target} does not join the two sides", nameof(leftSide));
+            }
+
             var key = sl ? (e.Source, e.Target) : (e.Target, e.Source);
-            if (!weights.TryGetValue(key, out var old) || e.Weight < old) weights[key] = e.Weight;
+            if (!weights.TryGetValue(key, out var old) || e.Weight < old)
+            {
+                weights[key] = e.Weight;
+            }
         }
         return (left, right, weights);
     }
@@ -191,7 +226,11 @@ public static partial class GraphAlgorithms
                 Rational? delta = null;
                 for (int j = 1; j <= m; j++)
                 {
-                    if (used[j]) continue;
+                    if (used[j])
+                    {
+                        continue;
+                    }
+
                     if (C(i0 - 1, j - 1) is { } cij)
                     {
                         var cur = cij - u[i0] - v[j];
@@ -199,15 +238,25 @@ public static partial class GraphAlgorithms
                     }
                     if (minv[j] is { } candidate && (delta is not { } d || candidate < d)) { delta = candidate; j1 = j; }
                 }
-                if (delta is not { } dd) return null;   // every reachable column is forbidden: no complete assignment
+                if (delta is not { } dd)
+                {
+                    return null;   // every reachable column is forbidden: no complete assignment
+                }
+
                 for (int j = 0; j <= m; j++)
                 {
                     if (used[j]) { u[p[j]] += dd; v[j] -= dd; }
-                    else if (minv[j] is { } mj) minv[j] = mj - dd;
+                    else if (minv[j] is { } mj)
+                    {
+                        minv[j] = mj - dd;
+                    }
                 }
                 if (Steps.IsRecording && !dd.IsZero)
+                {
                     Steps.AddFormula("Shift the potentials of the visited rows and columns",
                         $@"\delta = {LatexFormatter.Format(dd)}", rule: "Hungarian method");
+                }
+
                 j0 = j1;
             } while (p[j0] != 0);
 
@@ -217,30 +266,53 @@ public static partial class GraphAlgorithms
             {
                 int j1 = way[j0];
                 p[j0] = p[j1];
-                if (Steps.IsRecording) path.Add($"({p[j0]}, {j0})");
+                if (Steps.IsRecording)
+                {
+                    path.Add($"({p[j0]}, {j0})");
+                }
+
                 j0 = j1;
             } while (j0 != 0);
             if (Steps.IsRecording)
+            {
                 Steps.Add($"Augment along the tight cells {string.Join(", ", path)}", rule: "augmenting path");
+            }
         }
 
         var result = new int[rows];
         Array.Fill(result, -1);
         for (int j = 1; j <= m; j++)
         {
-            if (p[j] == 0) continue;
-            if (transpose) result[j - 1] = p[j] - 1;
-            else result[p[j] - 1] = j - 1;
+            if (p[j] == 0)
+            {
+                continue;
+            }
+
+            if (transpose)
+            {
+                result[j - 1] = p[j] - 1;
+            }
+            else
+            {
+                result[p[j] - 1] = j - 1;
+            }
         }
         if (Steps.IsRecording)
+        {
             Steps.AddValue("Dual bound of the minimised costs (sum of the potentials)", @"\sum u_i + \sum v_j", SumFrom1(u) + SumFrom1(v));
+        }
+
         return result;
     }
 
     private static Rational SumFrom1(Rational[] values)
     {
         Rational s = Rational.Zero;
-        for (int k = 1; k < values.Length; k++) s += values[k];
+        for (int k = 1; k < values.Length; k++)
+        {
+            s += values[k];
+        }
+
         return s;
     }
 }

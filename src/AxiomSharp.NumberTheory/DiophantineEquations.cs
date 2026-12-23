@@ -41,7 +41,11 @@ public static class DiophantineEquations
     /// <exception cref="ArgumentException">$a = b = 0$ (then every pair or no pair solves the equation).</exception>
     public static LinearDiophantineSolution? SolveLinear(BigInteger a, BigInteger b, BigInteger c)
     {
-        if (a.IsZero && b.IsZero) throw new ArgumentException("a and b must not both be zero");
+        if (a.IsZero && b.IsZero)
+        {
+            throw new ArgumentException("a and b must not both be zero");
+        }
+
         var (g, u, v) = ModularArithmetic.ExtendedGCD(a, b);
         if (!(c % g).IsZero)
         {
@@ -141,9 +145,17 @@ public static class DiophantineEquations
 
     private static PeriodicContinuedFraction ExpandPellRoot(BigInteger d)
     {
-        if (d.Sign <= 0) throw new ArgumentOutOfRangeException(nameof(d), "D must be positive");
+        if (d.Sign <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(d), "D must be positive");
+        }
+
         var cf = ContinuedFractions.ExpandSquareRoot(d);
-        if (cf.Period.Count == 0) throw new ArgumentException("D must not be a perfect square", nameof(d));
+        if (cf.Period.Count == 0)
+        {
+            throw new ArgumentException("D must not be a perfect square", nameof(d));
+        }
+
         return cf;
     }
 }

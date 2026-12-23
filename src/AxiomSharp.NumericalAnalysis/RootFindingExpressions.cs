@@ -34,7 +34,11 @@ public static partial class RootFinding
         EvaluationContext? context = null, Rational tolerance = default, int maxIterations = 100)
     {
         var derivative = NumericHelpers.Differentiate(function, variable);
-        if (Steps.IsRecording) Steps.Add("Differentiate symbolically: $f'(x)$", derivative, rule: "differentiation");
+        if (Steps.IsRecording)
+        {
+            Steps.Add("Differentiate symbolically: $f'(x)$", derivative, rule: "differentiation");
+        }
+
         return NewtonRaphson(function, derivative, variable, initialGuess, context, tolerance, maxIterations);
     }
 
@@ -87,11 +91,18 @@ public static partial class RootFinding
         int subintervals = 100, EvaluationContext? context = null, Rational tolerance = default)
     {
         var f = NumericHelpers.Func1(function, variable, context);
-        if (b < a) (a, b) = (b, a);
+        if (b < a)
+        {
+            (a, b) = (b, a);
+        }
+
         try
         {
             var found = CertifiedRoots.Find(function, variable, a, b);
-            if (found.IsComplete) return [.. found.Roots.Select(r => new RootResult(r.Value, r.Exact is null ? f(r.Value) : Rational.Zero, 0, true, "Interval Newton"))];
+            if (found.IsComplete)
+            {
+                return [.. found.Roots.Select(r => new RootResult(r.Value, r.Exact is null ? f(r.Value) : Rational.Zero, 0, true, "Interval Newton"))];
+            }
         }
         catch (Exception e) when (e is NotSupportedException or ArgumentException) { }
         return FindAllRootsInInterval(f, a, b, subintervals, tolerance, context);

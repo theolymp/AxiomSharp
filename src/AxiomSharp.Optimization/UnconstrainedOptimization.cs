@@ -174,7 +174,11 @@ public static partial class UnconstrainedOptimization
     public static OptimizationResult LBFGS(Expression objective, Expression[] variables, Rational[] start, int memory = 5,
         int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null)
     {
-        if (memory < 1) throw new ArgumentOutOfRangeException(nameof(memory));
+        if (memory < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(memory));
+        }
+
         return Wrap(Solvers.LBfgs(Build(objective, variables, context, false), start, maxIterations, Tol(tolerance), memory, Bits(context)), "L-BFGS");
     }
 
@@ -243,7 +247,11 @@ public static partial class UnconstrainedOptimization
         int maxIterations = 1000, Rational tolerance = default, Rational edge = default, EvaluationContext? context = null)
     {
         var p = Smooth.ValueOnly(objective, variables, context);
-        if (edge == default) edge = new Rational(1, 10);
+        if (edge == default)
+        {
+            edge = new Rational(1, 10);
+        }
+
         var raw = Solvers.NelderMead(p, start, maxIterations, Tol(tolerance), edge, Bits(context));
         if (raw.G.All(g => g.IsZero))
         {

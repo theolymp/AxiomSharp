@@ -44,8 +44,13 @@ public static class MultivariableExtrema
         var system = PolynomialSystems.SolveNamed(grad, vars);
         var hessian = new Expression[vars.Length, vars.Length];
         for (int i = 0; i < vars.Length; i++)
+        {
             for (int j = 0; j < vars.Length; j++)
+            {
                 hessian[i, j] = Antiderivatives.Quiet(() => grad[i].Differentiate(vars[j])).Tidy();
+            }
+        }
+
         var points = new List<StationaryPoint>();
         foreach (var p in system.Solutions)
         {
@@ -58,7 +63,11 @@ public static class MultivariableExtrema
                 points.Add(new StationaryPoint(p, value, type, []));
             }
         }
-        if (!system.Complete) Steps.Add("The elimination did not finish: further stationary points may exist", null);
+        if (!system.Complete)
+        {
+            Steps.Add("The elimination did not finish: further stationary points may exist", null);
+        }
+
         return new ExtremaResult(points, system.Complete);
     }
 
@@ -72,11 +81,19 @@ public static class MultivariableExtrema
         ArgumentNullException.ThrowIfNull(constraints);
         var vars = variables.Select(VariableNames.Of).ToArray();
         int n = vars.Length, m = constraints.Length;
-        if (m == 0 || m >= n) throw new ArgumentException("Between 1 and n - 1 constraints are required.", nameof(constraints));
+        if (m == 0 || m >= n)
+        {
+            throw new ArgumentException("Between 1 and n - 1 constraints are required.", nameof(constraints));
+        }
+
         string[] names = ["lambda", "mu", "nu", "kappa"];
         var lambdas = Enumerable.Range(0, m).Select(j => m <= names.Length ? names[j] : $"lambda{j + 1}").ToArray();
         Expression lagrangian = f;
-        for (int j = 0; j < m; j++) lagrangian -= Expression.Variable(lambdas[j]) * constraints[j];
+        for (int j = 0; j < m; j++)
+        {
+            lagrangian -= Expression.Variable(lambdas[j]) * constraints[j];
+        }
+
         Steps.AddFormula("Lagrange function", $"L = {lagrangian.Tidy().ToLatex()}", "Lagrange multipliers");
         var dL = vars.Select(v => Antiderivatives.Quiet(() => lagrangian.Differentiate(v)).Tidy()).ToList();
         var equations = dL.Concat(constraints.Select(c => c.Tidy())).ToList();
@@ -85,12 +102,21 @@ public static class MultivariableExtrema
 
         var hl = new Expression[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int k = 0; k < n; k++)
+            {
                 hl[i, k] = Antiderivatives.Quiet(() => dL[i].Differentiate(vars[k])).Tidy();
+            }
+        }
+
         var jac = new Expression[m, n];
         for (int j = 0; j < m; j++)
+        {
             for (int i = 0; i < n; i++)
+            {
                 jac[j, i] = Antiderivatives.Quiet(() => constraints[j].Differentiate(vars[i])).Tidy();
+            }
+        }
 
         var allVars = vars.Concat(lambdas).ToArray();
         var points = new List<StationaryPoint>();
@@ -103,11 +129,16 @@ public static class MultivariableExtrema
                 var size = m + n;
                 var bordered = new Expression[size, size];
                 for (int r = 0; r < size; r++)
+                {
                     for (int c = 0; c < size; c++)
+                    {
                         bordered[r, c] = r < m && c < m ? Expression.Constant(Rational.Zero)
                             : r < m ? jac[r, c - m]
                             : c < m ? jac[c, r - m]
                             : hl[r - m, c - m];
+                    }
+                }
+
                 var b = At(bordered, allVars, p);
                 var type = ClassifyBordered(b, m, n);
                 var value = Value(f, vars, x);
@@ -115,7 +146,11 @@ public static class MultivariableExtrema
                 points.Add(new StationaryPoint(x, value, type, lam));
             }
         }
-        if (!system.Complete) Steps.Add("The elimination did not finish: further stationary points may exist", null);
+        if (!system.Complete)
+        {
+            Steps.Add("The elimination did not finish: further stationary points may exist", null);
+        }
+
         return new ExtremaResult(points, system.Complete);
     }
 
@@ -124,28 +159,49 @@ public static class MultivariableExtrema
         int r = m.GetLength(0), c = m.GetLength(1);
         var result = new Expression[r, c];
         for (int i = 0; i < r; i++)
+        {
             for (int j = 0; j < c; j++)
             {
                 var e = m[i, j];
                 for (int k = 0; k < vars.Count; k++)
-                    if (e.GetVariables().Contains(vars[k])) e = e.Substitute(vars[k], p[k].Value);
+                {
+                    if (e.GetVariables().Contains(vars[k]))
+                    {
+                        e = e.Substitute(vars[k], p[k].Value);
+                    }
+                }
+
                 result[i, j] = PolynomialSystems.Normal(e);
             }
+        }
+
         return result;
     }
 
     private static RealValue Value(Expression f, IReadOnlyList<string> vars, IReadOnlyList<RealValue> p)
     {
         var e = f;
-        for (int k = 0; k < vars.Count; k++) e = e.Substitute(vars[k], p[k].Value);
+        for (int k = 0; k < vars.Count; k++)
+        {
+            e = e.Substitute(vars[k], p[k].Value);
+        }
+
         var n = PolynomialSystems.Normal(e);
-        if (p.All(v => v.IsExact)) return RealValue.Of(n);
+        if (p.All(v => v.IsExact))
+        {
+            return RealValue.Of(n);
+        }
+
         return RealValue.Approximate(LimitAlgebra.Approximate(n) ?? Rational.Zero);
     }
 
     private static int Sign(Expression e)
     {
-        if (e is ConstantExpression c) return c.Value.Numerator.Sign;
+        if (e is ConstantExpression c)
+        {
+            return c.Value.Numerator.Sign;
+        }
+
         var a = LimitAlgebra.Approximate(e);
         return a is null || Rational.Abs(a.Value) < LimitAlgebra.ZeroTolerance ? 0 : a.Value.Numerator.Sign;
     }
@@ -153,7 +209,14 @@ public static class MultivariableExtrema
     private static Expression[,] Leading(Expression[,] m, int k)
     {
         var r = new Expression[k, k];
-        for (int i = 0; i < k; i++) for (int j = 0; j < k; j++) r[i, j] = m[i, j];
+        for (int i = 0; i < k; i++)
+        {
+            for (int j = 0; j < k; j++)
+            {
+                r[i, j] = m[i, j];
+            }
+        }
+
         return r;
     }
 
@@ -187,10 +250,22 @@ public static class MultivariableExtrema
     {
         int n = h.GetLength(0);
         var diag = Enumerable.Range(0, n).Select(i => Sign(h[i, i])).ToList();
-        if (diag.Contains(1) && diag.Contains(-1)) return true;
+        if (diag.Contains(1) && diag.Contains(-1))
+        {
+            return true;
+        }
+
         for (int i = 0; i < n; i++)
+        {
             for (int j = i + 1; j < n; j++)
-                if (Sign(PolynomialSystems.Normal(h[i, i] * h[j, j] - h[i, j] * h[j, i])) < 0) return true;
+            {
+                if (Sign(PolynomialSystems.Normal(h[i, i] * h[j, j] - h[i, j] * h[j, i])) < 0)
+                {
+                    return true;
+                }
+            }
+        }
+
         return false;
     }
 

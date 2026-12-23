@@ -20,7 +20,10 @@ internal static class Plan
             var low = Enumerable.Range(0, 2 * w).Where(i => (i & d) == 0).ToArray();
             plan.Add([.. low.Select(i => at[i])]);
             plan.Add([.. low.Select(i => at[i + d])]);
-            for (int k = 0; k < w; k++) (at[low[k]], at[low[k] + d]) = (k, w + k);
+            for (int k = 0; k < w; k++)
+            {
+                (at[low[k]], at[low[k] + d]) = (k, w + k);
+            }
         }
         plan.Add(at[..w]);
         plan.Add(at[w..]);

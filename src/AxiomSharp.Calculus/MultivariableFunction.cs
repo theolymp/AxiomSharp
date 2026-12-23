@@ -28,7 +28,9 @@ public class MultivariableFunction
         Variables = variables?.ToList() ?? throw new ArgumentNullException(nameof(variables));
 
         if (Variables.Count == 0)
+        {
             throw new ArgumentException("At least one variable must be specified");
+        }
     }
 
     /// <summary>Creates $f(x_1, \dots, x_n)$ from typed variables: <c>new MultivariableFunction(f, x, y)</c>.</summary>
@@ -40,7 +42,9 @@ public class MultivariableFunction
     public Rational Evaluate(params Rational[] values)
     {
         if (values.Length != Variables.Count)
+        {
             throw new ArgumentException($"Expected {Variables.Count} values, got {values.Length}");
+        }
 
         var substitutions = new Dictionary<string, Rational>();
         for (int i = 0; i < Variables.Count; i++)
@@ -65,7 +69,9 @@ public class MultivariableFunction
     public MultivariableFunction PartialDerivative(string variable)
     {
         if (!Variables.Contains(variable))
+        {
             throw new ArgumentException($"Variable '{variable}' not found in function variables");
+        }
 
         var derivative = Expression.Differentiate(variable);
         return new MultivariableFunction(derivative, Variables.ToArray());
@@ -116,10 +122,14 @@ public class MultivariableFunction
     {
         int n = Variables.Count;
         var criticalPoints = new List<CriticalPoint>();
-        if (n == 0) return criticalPoints;
+        if (n == 0)
+        {
+            return criticalPoints;
+        }
         // exact elimination first (polynomial and rational systems); its points are exact when rational
         var exact = Antiderivatives.Quiet(() => MultivariableExtrema.CriticalPoints(Expression, [.. Variables.Select(v => Expression.Variable(v))]));
         if (exact.IsComplete)
+        {
             return exact.Points.Select(p => new CriticalPoint
             {
                 Position = p.Coordinates.Select(c => c.RationalValue ?? RationalMath.Round(c.Approximation, 40)).ToArray(),
@@ -127,13 +137,24 @@ public class MultivariableFunction
                 Variables = [.. Variables],
                 Type = p.Type,
             }).ToList();
-        if (n > 3) return criticalPoints;
+        }
+
+        if (n > 3)
+        {
+            return criticalPoints;
+        }
+
         var vars = Variables.Select(v => (Expression)Expression.Variable(v)).ToArray();
         var grad = Variables.Select(v => Expression.Differentiate(v).Compile(vars)).ToArray();
         var hess = new CompiledExpression[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
+            {
                 hess[i, j] = Expression.Differentiate(Variables[i]).Differentiate(Variables[j]).Compile(vars);
+            }
+        }
+
         var f = Expression.Compile(vars);
         var tol = new Rational(1, System.Numerics.BigInteger.Pow(10, 25));
 
@@ -148,19 +169,40 @@ public class MultivariableFunction
                     var g = grad.Select(c => c.Invoke(x)).ToArray();
                     if (g.All(v => Rational.Abs(v) < tol)) { converged = true; break; }
                     var h = new Rational[n, n];
-                    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) h[i, j] = hess[i, j].Invoke(x);
+                    for (int i = 0; i < n; i++)
+                    {
+                        for (int j = 0; j < n; j++)
+                        {
+                            h[i, j] = hess[i, j].Invoke(x);
+                        }
+                    }
+
                     var step = SolveLinear(h, g);
-                    if (step is null) break;
+                    if (step is null)
+                    {
+                        break;
+                    }
+
                     x = x.Select((v, i) => RationalMath.Round(v - step[i], 40)).ToArray();
                 }
             }
             catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException) { continue; }
-            if (!converged) continue;
+            if (!converged)
+            {
+                continue;
+            }
             // snap to short rationals when they are exact critical points
             var snapped = x.Select(v => Rational.FromDouble(v.ToDouble(), 1e-12)).ToArray();
-            if (grad.All(c => { try { return c.Invoke(snapped).IsZero; } catch { return false; } })) x = snapped;
+            if (grad.All(c => { try { return c.Invoke(snapped).IsZero; } catch { return false; } }))
+            {
+                x = snapped;
+            }
+
             if (criticalPoints.Any(p => p.Position.Zip(x).All(t => Rational.Abs(t.First - t.Second) < new Rational(1, 1_000_000_000_000))))
+            {
                 continue;
+            }
+
             var point = new CriticalPoint
             {
                 Position = x,
@@ -204,8 +246,12 @@ public class MultivariableFunction
     {
         if (n == 0) { yield return []; yield break; }
         foreach (var rest in Grid(n - 1))
+        {
             for (int v = -2; v <= 2; v++)
+            {
                 yield return [.. rest, v];
+            }
+        }
     }
 
     private static Rational[]? SolveLinear(Rational[,] a, Rational[] b) => FieldMath.Solve(a, b);
@@ -216,7 +262,9 @@ public class MultivariableFunction
     public Expression DirectionalDerivative(params Expression[] direction)
     {
         if (direction.Length != Variables.Count)
+        {
             throw new ArgumentException($"Direction vector must have {Variables.Count} components");
+        }
 
         var gradient = Gradient();
         var dotProduct = Expression.Constant(Rational.Zero);
@@ -295,29 +343,40 @@ public class MultivariableFunction
     {
         // Check if expression is structurally zero
         if (expr is ConstantExpression c && c.Value.Equals(Rational.Zero))
+        {
             return true;
+        }
 
         // Check for 0 * anything
         if (expr is MultiplyExpression mult)
         {
             if (IsStructurallyZero(mult.Left) || IsStructurallyZero(mult.Right))
+            {
                 return true;
+            }
         }
 
         // Check for x - x patterns
         if (expr is SubtractExpression sub)
         {
             if (sub.Left.Equals(sub.Right))
+            {
                 return true;
+            }
         }
 
         // Check for -x + x patterns
         if (expr is AddExpression add)
         {
             if (add.Left is NegateExpression neg && neg.Expression.Equals(add.Right))
+            {
                 return true;
+            }
+
             if (add.Right is NegateExpression neg2 && neg2.Expression.Equals(add.Left))
+            {
                 return true;
+            }
         }
 
         // Default: cannot determine if zero
@@ -347,7 +406,9 @@ public class MultivariableFunction
     public MultivariableFunction LinearApproximation(params Rational[] point)
     {
         if (point.Length != Variables.Count)
+        {
             throw new ArgumentException($"Point must have {Variables.Count} coordinates");
+        }
 
         var f0 = Evaluate(point);
         var gradient = Gradient();
@@ -411,7 +472,9 @@ public class VectorField
         Variables = variables ?? throw new ArgumentNullException(nameof(variables));
 
         if (Components.Length == 0)
+        {
             throw new ArgumentException("Vector field must have at least one component");
+        }
     }
 
     /// <summary>Creates a vector field over typed variables: <c>new VectorField(components, [x, y])</c>.</summary>
@@ -423,7 +486,9 @@ public class VectorField
     public Rational[] Evaluate(params Rational[] point)
     {
         if (point.Length != Variables.Length)
+        {
             throw new ArgumentException($"Point must have {Variables.Length} coordinates");
+        }
 
         var substitutions = Variables.Zip(point, (var, val) => new KeyValuePair<string, Rational>(var, val))
                                    .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
@@ -437,7 +502,9 @@ public class VectorField
     public Expression Divergence()
     {
         if (Components.Length != Variables.Length)
+        {
             throw new InvalidOperationException("Divergence requires equal number of components and variables");
+        }
 
         var divergence = Expression.Constant(Rational.Zero);
 
@@ -456,7 +523,9 @@ public class VectorField
     public VectorField Curl()
     {
         if (Components.Length != 3 || Variables.Length != 3)
+        {
             throw new InvalidOperationException("Curl requires 3D vector field");
+        }
 
         var P = Components[0]; // x-component
         var Q = Components[1]; // y-component  
@@ -482,7 +551,10 @@ public class VectorField
     public Expression ScalarCurl()
     {
         if (Components.Length != 2 || Variables.Length != 2)
+        {
             throw new InvalidOperationException("The scalar curl requires a 2D vector field; use Curl() in 3D.");
+        }
+
         return (Components[1].Differentiate(Variables[0]) - Components[0].Differentiate(Variables[1])).Tidy();
     }
 
@@ -508,7 +580,9 @@ public class VectorField
 
             // Check for exact equality
             if (dPdy_simplified.Equals(dQdx_simplified))
+            {
                 return true;
+            }
 
             // Check if their difference is zero
             var difference = (dPdy_simplified - dQdx_simplified).Simplify();
@@ -533,7 +607,9 @@ public class VectorField
     public MultivariableFunction FindPotential()
     {
         if (!IsConservative())
+        {
             throw new InvalidOperationException("Vector field is not conservative");
+        }
 
         try
         {
@@ -739,10 +815,14 @@ public class HessianMatrix
         Variables = variables ?? throw new ArgumentNullException(nameof(variables));
 
         if (matrix.GetLength(0) != matrix.GetLength(1))
+        {
             throw new ArgumentException("Hessian matrix must be square");
+        }
 
         if (matrix.GetLength(0) != variables.Length)
+        {
             throw new ArgumentException("Matrix size must match number of variables");
+        }
     }
 
     /// <summary>Creates a Hessian matrix over typed variables: <c>new HessianMatrix(entries, [x, y])</c>.</summary>
@@ -754,7 +834,9 @@ public class HessianMatrix
     public Rational[,] Evaluate(params Rational[] point)
     {
         if (point.Length != Variables.Length)
+        {
             throw new ArgumentException($"Point must have {Variables.Length} coordinates");
+        }
 
         var substitutions = Variables.Zip(point, (var, val) => new KeyValuePair<string, Rational>(var, val))
                                    .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
@@ -788,7 +870,14 @@ public class HessianMatrix
     {
         var h = Evaluate(point);
         var m = new Expression[Size, Size];
-        for (int i = 0; i < Size; i++) for (int j = 0; j < Size; j++) m[i, j] = Expression.Constant(h[i, j]);
+        for (int i = 0; i < Size; i++)
+        {
+            for (int j = 0; j < Size; j++)
+            {
+                m[i, j] = Expression.Constant(h[i, j]);
+            }
+        }
+
         return MultivariableExtrema.ClassifyHessian(m);
     }
 
@@ -800,10 +889,14 @@ public class HessianMatrix
         int n = matrix.GetLength(0);
 
         if (n == 1)
+        {
             return matrix[0, 0];
+        }
 
         if (n == 2)
+        {
             return matrix[0, 0] * matrix[1, 1] - matrix[0, 1] * matrix[1, 0];
+        }
 
         // For larger matrices, use cofactor expansion (simplified)
         var det = Rational.Zero;
@@ -828,11 +921,19 @@ public class HessianMatrix
         int r = 0;
         for (int i = 0; i < n; i++)
         {
-            if (i == row) continue;
+            if (i == row)
+            {
+                continue;
+            }
+
             int c = 0;
             for (int j = 0; j < n; j++)
             {
-                if (j == col) continue;
+                if (j == col)
+                {
+                    continue;
+                }
+
                 cofactor[r, c] = matrix[i, j];
                 c++;
             }

@@ -31,8 +31,15 @@ internal static partial class Solvers
                 if (fnext >= fcur) { lo = prev; hi = next; bracketed = true; break; }
                 prev = cur; cur = next; fcur = fnext;
             }
-            if (!bracketed) return Limit(Add(x, d, cur), bits);
-            if (lo > hi) (lo, hi) = (hi, lo);
+            if (!bracketed)
+            {
+                return Limit(Add(x, d, cur), bits);
+            }
+
+            if (lo > hi)
+            {
+                (lo, hi) = (hi, lo);
+            }
         }
         var phi = (RationalMath.Sqrt(new Rational(5), digits) - 1) / 2;
         var width = tol / 100;
@@ -56,17 +63,25 @@ internal static partial class Solvers
         for (int i = 0; i < n; i++) { dirs[i] = Zeros(n); dirs[i][i] = Rational.One; }
         var x = x0;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Minimise along each direction of the set in turn, then along the net displacement, which replaces the oldest direction",
                 @"d_{\mathrm{new}} = x_n - x_0", rule: "Powell's method");
+        }
+
         int k = 0;
         bool converged = false;
         for (; k < maxIterations; k++)
         {
             var start = x;
-            foreach (var d in dirs) x = LineMinimum(p, x, d, tol, digits, bits);
+            foreach (var d in dirs)
+            {
+                x = LineMinimum(p, x, d, tol, digits, bits);
+            }
+
             var net = Add(x, start, Rational.NegativeOne);
             var moved = NormSquared(net);
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Cycle {k + 1}"))
                 {
                     Values("Iterate", @"\mathbf{x}", x);
@@ -74,9 +89,15 @@ internal static partial class Solvers
                     Steps.AddFormula(moved < tol * tol ? "Stopping criterion met" : "Stopping criterion not met",
                         $"\\|x_n-x_0\\|^2 = {Fmt(moved)} {(moved < tol * tol ? "<" : @"\ge")} \\text{{tol}}^2");
                 }
+            }
+
             if (moved < tol * tol) { converged = true; break; }
             x = LineMinimum(p, x, net, tol, digits, bits);
-            for (int i = 0; i < n - 1; i++) dirs[i] = dirs[i + 1];
+            for (int i = 0; i < n - 1; i++)
+            {
+                dirs[i] = dirs[i + 1];
+            }
+
             dirs[n - 1] = net;
         }
         Rational[] g;
@@ -98,12 +119,18 @@ internal static partial class Solvers
         int gridBits = stepSize > 0 ? Math.Max(0, 40 - Math.ILogB(stepSize)) : 40;
         var grid = new Rational(1, System.Numerics.BigInteger.One << gridBits);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Accept a worse neighbour with probability $e^{-\\Delta f/T}$ while the temperature $T$ falls", @"T_{k+1} = c\,T_k", rule: "simulated annealing");
+        }
+
         for (int k = 0; k < iterations; k++)
         {
             var cand = new Rational[n];
             for (int i = 0; i < n; i++)
+            {
                 cand[i] = x[i] + grid * new Rational(new System.Numerics.BigInteger(Math.Round(Math.ScaleB((rng.NextDouble() * 2 - 1) * stepSize * Math.Max(Math.Sqrt(t), 1e-3), gridBits))));
+            }
+
             var fc = p.F(cand);
             var delta = (fc - fx).ToDouble();
             if (delta < 0 || rng.NextDouble() < Math.Exp(-delta / Math.Max(t, 1e-300)))
@@ -113,11 +140,13 @@ internal static partial class Solvers
             }
             t *= cooling;
             if (Steps.IsRecording && (k + 1) % Math.Max(iterations / 10, 1) == 0)
+            {
                 using (Steps.Section($"Iteration {k + 1}"))
                 {
                     Value("Best value so far", @"f_{\min}", fbest);
                     Steps.AddFormula("Temperature", $"T = {t:G4}", approximate: true);
                 }
+            }
         }
         Rational[] g;
         try { g = p.G(best); } catch (Exception) { g = Zeros(n); }

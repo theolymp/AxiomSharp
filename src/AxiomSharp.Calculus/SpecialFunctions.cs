@@ -103,12 +103,22 @@ public static class SpecialFunctions
 
         private static Rational Factorial(int n)
         {
-            if (n < 0) throw new ArgumentException("Factorial not defined for negative numbers");
-            if (n == 0 || n == 1) return Rational.One;
+            if (n < 0)
+            {
+                throw new ArgumentException("Factorial not defined for negative numbers");
+            }
+
+            if (n == 0 || n == 1)
+            {
+                return Rational.One;
+            }
 
             Rational result = Rational.One;
             for (int i = 2; i <= n; i++)
+            {
                 result *= new Rational(i);
+            }
+
             return result;
         }
     }
@@ -157,7 +167,10 @@ public static class SpecialFunctions
             // Special values
             if (x is ConstantExpression { Value: var v })
             {
-                if (v == Rational.Zero) return Expression.Constant(Rational.Zero);
+                if (v == Rational.Zero)
+                {
+                    return Expression.Constant(Rational.Zero);
+                }
                 // erf(∞) = 1, erf(-∞) = -1
             }
 
@@ -214,13 +227,17 @@ public static class SpecialFunctions
                 {
                     // J₀(0) = 1
                     if (x is ConstantExpression { Value: var xVal } && xVal == Rational.Zero)
+                    {
                         return Expression.Constant(Rational.One);
+                    }
                 }
                 else if (order == Rational.One)
                 {
                     // J₁(0) = 0
                     if (x is ConstantExpression { Value: var xVal } && xVal == Rational.Zero)
+                    {
                         return Expression.Constant(Rational.Zero);
+                    }
                 }
             }
 
@@ -303,13 +320,24 @@ public static class SpecialFunctions
             if (n is ConstantExpression { Value: var order })
             {
                 if (order == Rational.Zero)
+                {
                     return Expression.Constant(Rational.One);
+                }
+
                 if (order == Rational.One)
+                {
                     return x;
+                }
+
                 if (order == new Rational(2))
+                {
                     return (3 * x * x - 1) / 2;
+                }
+
                 if (order == new Rational(3))
+                {
                     return (5 * x * x * x - 3 * x) / 2;
+                }
             }
 
             return new FunctionExpression($"LegendreP[{n}]", x);
@@ -375,13 +403,24 @@ public static class SpecialFunctions
             if (n is ConstantExpression { Value: var order })
             {
                 if (order == Rational.Zero)
+                {
                     return Expression.Constant(Rational.One);
+                }
+
                 if (order == Rational.One)
+                {
                     return 2 * x;
+                }
+
                 if (order == new Rational(2))
+                {
                     return 4 * x * x - 2;
+                }
+
                 if (order == new Rational(3))
+                {
                     return 8 * x * x * x - 12 * x;
+                }
             }
 
             return new FunctionExpression($"HermiteH[{n}]", x);
@@ -421,11 +460,19 @@ public static class SpecialFunctions
             if (n is ConstantExpression { Value: var order })
             {
                 if (order == Rational.Zero)
+                {
                     return Expression.Constant(Rational.One);
+                }
+
                 if (order == Rational.One)
+                {
                     return 1 - x;
+                }
+
                 if (order == new Rational(2))
+                {
                     return (x * x - 4 * x + 2) / 2;
+                }
             }
 
             return new FunctionExpression($"LaguerreL[{n}]", x);
@@ -455,13 +502,24 @@ public static class SpecialFunctions
             if (n is ConstantExpression { Value: var order })
             {
                 if (order == Rational.Zero)
+                {
                     return Expression.Constant(Rational.One);
+                }
+
                 if (order == Rational.One)
+                {
                     return x;
+                }
+
                 if (order == new Rational(2))
+                {
                     return 2 * x * x - 1;
+                }
+
                 if (order == new Rational(3))
+                {
                     return 4 * x * x * x - 3 * x;
+                }
             }
 
             return new FunctionExpression($"ChebyshevT[{n}]", x);

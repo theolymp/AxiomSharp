@@ -68,7 +68,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>The rational number <paramref name="r"/>.</summary>
     public static CyclotomicNumber Of(Rational r)
     {
-        if (r.IsZero) return Zero;
+        if (r.IsZero)
+        {
+            return Zero;
+        }
+
         var c = Level4Zeros();
         c[0] = r;
         return new(4, [BigInteger.One], [c]);
@@ -77,7 +81,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>The Gaussian rational $re + i\,im$.</summary>
     public static CyclotomicNumber Gaussian(Rational re, Rational im)
     {
-        if (re.IsZero && im.IsZero) return Zero;
+        if (re.IsZero && im.IsZero)
+        {
+            return Zero;
+        }
+
         return new(4, [BigInteger.One], [[re, im]]);
     }
 
@@ -98,10 +106,18 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="n"/> is not positive.</exception>
     public static CyclotomicNumber RootOfUnity(int k, int n)
     {
-        if (n <= 0) throw new ArgumentOutOfRangeException(nameof(n), "The order must be positive.");
+        if (n <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "The order must be positive.");
+        }
+
         int level = Lcm(n, 4);
         int j = (int)(((long)k * (level / n)) % level);
-        if (j < 0) j += level;
+        if (j < 0)
+        {
+            j += level;
+        }
+
         return new(level, [BigInteger.One], [Cyclo.Get(level).Power(j)]);
     }
 
@@ -114,14 +130,25 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     public static CyclotomicNumber SumOfRootsOfUnity(ReadOnlySpan<Rational> weights)
     {
         int n = weights.Length;
-        if (n == 0) throw new ArgumentException("At least one weight is required.", nameof(weights));
+        if (n == 0)
+        {
+            throw new ArgumentException("At least one weight is required.", nameof(weights));
+        }
+
         int level = Lcm(n, 4), step = level / n;
         var field = Cyclo.Get(level);
         var acc = field.Zeros();
         bool any = false;
         for (int k = 0; k < n; k++)
+        {
             if (!weights[k].IsZero) { field.AddPower(acc, k * step, weights[k]); any = true; }
-        if (!any || Array.TrueForAll(acc, c => c.IsZero)) return Zero;
+        }
+
+        if (!any || Array.TrueForAll(acc, c => c.IsZero))
+        {
+            return Zero;
+        }
+
         return new(level, [BigInteger.One], [acc]);
     }
 
@@ -129,7 +156,10 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     public static CyclotomicNumber ExpIPi(Rational r)
     {
         if (r.Denominator > 1_000_000 || BigInteger.Abs(r.Numerator) > int.MaxValue)
+        {
             throw new NotSupportedException("The angle needs a denominator of at most 10^6.");
+        }
+
         var q = (int)r.Denominator;
         var p = (int)(r.Numerator % (2 * q));
         return RootOfUnity(p, 2 * q);
@@ -155,12 +185,19 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// </summary>
     public static CyclotomicNumber Sqrt(Rational q)
     {
-        if (q.IsZero) return Zero;
+        if (q.IsZero)
+        {
+            return Zero;
+        }
+
         var a = Rational.Abs(q);
         var (k, m) = SquarefreeSplit(a.Numerator * a.Denominator);
         var coeff = new Rational(k, a.Denominator);
         CyclotomicNumber root;
-        if (m.IsOne) root = Of(coeff);
+        if (m.IsOne)
+        {
+            root = Of(coeff);
+        }
         else
         {
             var c = Level4Zeros();
@@ -173,7 +210,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>$1/\sqrt q$ for a positive rational $q$.</summary>
     public static CyclotomicNumber InverseSqrt(Rational q)
     {
-        if (!q.IsPositive) throw new ArgumentOutOfRangeException(nameof(q), "The radicand must be positive.");
+        if (!q.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(q), "The radicand must be positive.");
+        }
+
         var r = Sqrt(q);
         // 1/(c sqrt m) = sqrt m / (c m)
         return (Rational.One / q) * r;
@@ -204,7 +245,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <exception cref="InvalidOperationException">The number is not rational.</exception>
     public Rational ToRational()
     {
-        if (!IsRational) throw new InvalidOperationException("The value is not rational.");
+        if (!IsRational)
+        {
+            throw new InvalidOperationException("The value is not rational.");
+        }
+
         return TermCount == 0 ? Rational.Zero : _coeffs![0][0];
     }
 
@@ -227,8 +272,16 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>Sum.</summary>
     public static CyclotomicNumber operator +(CyclotomicNumber x, CyclotomicNumber y)
     {
-        if (x.IsZero) return y;
-        if (y.IsZero) return x;
+        if (x.IsZero)
+        {
+            return y;
+        }
+
+        if (y.IsZero)
+        {
+            return x;
+        }
+
         int n = Common(ref x, ref y);
         return Merge(n, x, y, 1);
     }
@@ -236,7 +289,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>Difference.</summary>
     public static CyclotomicNumber operator -(CyclotomicNumber x, CyclotomicNumber y)
     {
-        if (y.IsZero) return x;
+        if (y.IsZero)
+        {
+            return x;
+        }
+
         int n = Common(ref x, ref y);
         return Merge(n, x, y, -1);
     }
@@ -247,21 +304,42 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>Product with a rational.</summary>
     public static CyclotomicNumber operator *(Rational r, CyclotomicNumber x)
     {
-        if (r.IsZero || x.IsZero) return Zero;
-        if (r.IsOne) return x;
+        if (r.IsZero || x.IsZero)
+        {
+            return Zero;
+        }
+
+        if (r.IsOne)
+        {
+            return x;
+        }
+
         return new(x._n, x._surds!, [.. x._coeffs!.Select(c => c.Select(v => r * v).ToArray())]);
     }
 
     /// <summary>Product: $\sqrt{m_1}\sqrt{m_2} = g\sqrt{m_1 m_2/g^2}$, polynomial parts multiplied modulo $\Phi_N$.</summary>
     public static CyclotomicNumber operator *(CyclotomicNumber x, CyclotomicNumber y)
     {
-        if (x.IsZero || y.IsZero) return Zero;
-        if (x.IsRational) return x.ToRational() * y;
-        if (y.IsRational) return y.ToRational() * x;
+        if (x.IsZero || y.IsZero)
+        {
+            return Zero;
+        }
+
+        if (x.IsRational)
+        {
+            return x.ToRational() * y;
+        }
+
+        if (y.IsRational)
+        {
+            return y.ToRational() * x;
+        }
+
         int n = Common(ref x, ref y);
         var field = Cyclo.Get(n);
         var acc = new SortedDictionary<BigInteger, Rational[]>();
         for (int a = 0; a < x.TermCount; a++)
+        {
             for (int b = 0; b < y.TermCount; b++)
             {
                 var m1 = x._surds![a];
@@ -271,6 +349,8 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
                 var prod = field.Field.Multiply(x._coeffs![a], y._coeffs![b]);
                 AddInto(acc, m, prod, new Rational(g), field.Phi);
             }
+        }
+
         return FromMap(n, acc);
     }
 
@@ -282,8 +362,16 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <exception cref="DivideByZeroException">The number is zero.</exception>
     public CyclotomicNumber Reciprocal()
     {
-        if (IsZero) throw new DivideByZeroException("Division by the cyclotomic number 0.");
-        if (IsRational) return Of(Rational.One / ToRational());
+        if (IsZero)
+        {
+            throw new DivideByZeroException("Division by the cyclotomic number 0.");
+        }
+
+        if (IsRational)
+        {
+            return Of(Rational.One / ToRational());
+        }
+
         var w = this;
         var numerator = One;
         foreach (var p in w.SurdPrimes())
@@ -293,7 +381,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             w *= c;
         }
         // w lies in Q(zeta_N) now (only m = 1)
-        if (w.TermCount != 1 || !w._surds![0].IsOne) throw new InvalidOperationException("Surd elimination failed.");
+        if (w.TermCount != 1 || !w._surds![0].IsOne)
+        {
+            throw new InvalidOperationException("Surd elimination failed.");
+        }
+
         var field = Cyclo.Get(w._n);
         var inv = new CyclotomicNumber(w._n, [BigInteger.One], [field.Field.Inverse(w._coeffs![0])]);
         return numerator * inv;
@@ -302,14 +394,25 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>Integer power by repeated squaring (negative exponents through the reciprocal).</summary>
     public CyclotomicNumber Pow(int k)
     {
-        if (k < 0) return Reciprocal().Pow(-k);
+        if (k < 0)
+        {
+            return Reciprocal().Pow(-k);
+        }
+
         var result = One;
         var b = this;
         while (k > 0)
         {
-            if ((k & 1) == 1) result *= b;
+            if ((k & 1) == 1)
+            {
+                result *= b;
+            }
+
             k >>= 1;
-            if (k > 0) b *= b;
+            if (k > 0)
+            {
+                b *= b;
+            }
         }
         return result;
     }
@@ -317,7 +420,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>Complex conjugate: $\zeta_N \mapsto \zeta_N^{-1}$, surds fixed.</summary>
     public CyclotomicNumber Conjugate()
     {
-        if (IsZero) return this;
+        if (IsZero)
+        {
+            return this;
+        }
+
         var c = Cyclo.Get(_n);
         var coeffs = new Rational[TermCount][];
         for (int t = 0; t < TermCount; t++)
@@ -325,7 +432,13 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             var r = c.Zeros();
             var src = _coeffs![t];
             for (int j = 0; j < src.Length; j++)
-                if (!src[j].IsZero) c.AddPower(r, (_n - j) % _n, src[j]);
+            {
+                if (!src[j].IsZero)
+                {
+                    c.AddPower(r, (_n - j) % _n, src[j]);
+                }
+            }
+
             coeffs[t] = r;
         }
         return new(_n, _surds!, coeffs);
@@ -335,7 +448,13 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     {
         var primes = new SortedSet<BigInteger>();
         for (int t = 0; t < TermCount; t++)
-            foreach (var p in PrimeFactors(_surds![t])) primes.Add(p);
+        {
+            foreach (var p in PrimeFactors(_surds![t]))
+            {
+                primes.Add(p);
+            }
+        }
+
         return primes;
     }
 
@@ -344,7 +463,10 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     {
         var coeffs = new Rational[TermCount][];
         for (int t = 0; t < TermCount; t++)
+        {
             coeffs[t] = _surds![t] % p == 0 ? [.. _coeffs![t].Select(v => -v)] : _coeffs![t];
+        }
+
         return new(_n, _surds!, coeffs);
     }
 
@@ -352,8 +474,16 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     {
         var acc = new SortedDictionary<BigInteger, Rational[]>();
         int phi = Cyclo.Get(n).Phi;
-        for (int t = 0; t < x.TermCount; t++) AddInto(acc, x._surds![t], x._coeffs![t], Rational.One, phi);
-        for (int t = 0; t < y.TermCount; t++) AddInto(acc, y._surds![t], y._coeffs![t], new Rational(sign), phi);
+        for (int t = 0; t < x.TermCount; t++)
+        {
+            AddInto(acc, x._surds![t], x._coeffs![t], Rational.One, phi);
+        }
+
+        for (int t = 0; t < y.TermCount; t++)
+        {
+            AddInto(acc, y._surds![t], y._coeffs![t], new Rational(sign), phi);
+        }
+
         return FromMap(n, acc);
     }
 
@@ -366,7 +496,12 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             acc[m] = target;
         }
         for (int j = 0; j < phi; j++)
-            if (!c[j].IsZero) target[j] += scale * c[j];
+        {
+            if (!c[j].IsZero)
+            {
+                target[j] += scale * c[j];
+            }
+        }
     }
 
     private static CyclotomicNumber FromMap(int n, SortedDictionary<BigInteger, Rational[]> acc)
@@ -375,7 +510,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
         var coeffs = new List<Rational[]>();
         foreach (var (m, c) in acc)
         {
-            if (c.All(v => v.IsZero)) continue;
+            if (c.All(v => v.IsZero))
+            {
+                continue;
+            }
+
             surds.Add(m);
             coeffs.Add(c);
         }
@@ -397,8 +536,16 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// </summary>
     private CyclotomicNumber Lift(int n)
     {
-        if (IsZero) return new(n, [], []);
-        if (n == _n) return this;
+        if (IsZero)
+        {
+            return new(n, [], []);
+        }
+
+        if (n == _n)
+        {
+            return this;
+        }
+
         var target = Cyclo.Get(n);
         int step = n / _n;
         var acc = new SortedDictionary<BigInteger, Rational[]>();
@@ -407,9 +554,19 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             var r = target.Zeros();
             var src = _coeffs![t];
             for (int j = 0; j < src.Length; j++)
-                if (!src[j].IsZero) target.AddPower(r, j * step % n, src[j]);
+            {
+                if (!src[j].IsZero)
+                {
+                    target.AddPower(r, j * step % n, src[j]);
+                }
+            }
+
             var (absorbed, rest) = SplitAbsorbed(_surds![t], n);
-            if (!absorbed.IsOne) r = target.Field.Multiply(r, target.SqrtInField(absorbed));
+            if (!absorbed.IsOne)
+            {
+                r = target.Field.Multiply(r, target.SqrtInField(absorbed));
+            }
+
             AddInto(acc, rest, r, Rational.One, target.Phi);
         }
         return FromMap(n, acc);
@@ -420,7 +577,13 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     {
         BigInteger absorbed = BigInteger.One;
         foreach (var p in PrimeFactors(m))
-            if (p == 2 ? n % 8 == 0 : n % p == 0) absorbed *= p;
+        {
+            if (p == 2 ? n % 8 == 0 : n % p == 0)
+            {
+                absorbed *= p;
+            }
+        }
+
         return (absorbed, m / absorbed);
     }
 
@@ -431,8 +594,16 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>Rational approximation of the real and imaginary part, accurate to about <paramref name="digits"/> decimals.</summary>
     public ComplexOf<Rational> Approximate(int digits = 30)
     {
-        if (IsZero) return ComplexOf<Rational>.Zero;
-        if (IsRational) return new ComplexOf<Rational>(ToRational());
+        if (IsZero)
+        {
+            return ComplexOf<Rational>.Zero;
+        }
+
+        if (IsRational)
+        {
+            return new ComplexOf<Rational>(ToRational());
+        }
+
         int work = digits + 6;
         var twoPiOverN = 2 * RationalMath.Pi(work) / _n;
         var phi = Cyclo.Get(_n).Phi;
@@ -451,7 +622,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             for (int j = 0; j < phi; j++)
             {
                 var c = _coeffs![t][j];
-                if (c.IsZero) continue;
+                if (c.IsZero)
+                {
+                    continue;
+                }
+
                 pr += c * cos[j];
                 pi += c * sin[j];
             }
@@ -475,7 +650,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// </summary>
     public IReadOnlyList<(BigInteger Radicand, Rational Real, Rational Imaginary)>? ToSurdForm()
     {
-        if (IsZero) return [];
+        if (IsZero)
+        {
+            return [];
+        }
+
         var c = Cyclo.Get(_n);
         var absorbed = AbsorbedPrimes(_n);
         var result = new List<(BigInteger, Rational, Rational)>();
@@ -488,16 +667,31 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             for (int mask = 0; mask < 1 << absorbed.Count; mask++)
             {
                 BigInteger d = BigInteger.One;
-                for (int b = 0; b < absorbed.Count; b++) if ((mask >> b & 1) == 1) d *= absorbed[b];
+                for (int b = 0; b < absorbed.Count; b++)
+                {
+                    if ((mask >> b & 1) == 1)
+                    {
+                        d *= absorbed[b];
+                    }
+                }
+
                 var sq = d.IsOne ? One : new CyclotomicNumber(_n, [BigInteger.One], [c.SqrtInField(d)]);
                 var a = (re * sq).NormalizedTraceCyclotomic() / new Rational(d);
                 var bb = (im * sq).NormalizedTraceCyclotomic() / new Rational(d);
-                if (a.IsZero && bb.IsZero) continue;
+                if (a.IsZero && bb.IsZero)
+                {
+                    continue;
+                }
+
                 result.Add((d * _surds![t], a, bb));
                 check += (Gaussian(a, bb) * sq) * SurdAtLevel(_surds[t], _n);
             }
         }
-        if (check != this) return null;
+        if (check != this)
+        {
+            return null;
+        }
+
         result.Sort((x, y) => x.Item1.CompareTo(y.Item1));
         return result;
     }
@@ -516,10 +710,19 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
         var s = Rational.Zero;
         for (int t = 0; t < TermCount; t++)
         {
-            if (!_surds![t].IsOne) continue;
+            if (!_surds![t].IsOne)
+            {
+                continue;
+            }
+
             var c = _coeffs![t];
             for (int j = 0; j < c.Length; j++)
-                if (!c[j].IsZero) s += c[j] * Cyclo.NormalizedTraceOfPower(_n, j);
+            {
+                if (!c[j].IsZero)
+                {
+                    s += c[j] * Cyclo.NormalizedTraceOfPower(_n, j);
+                }
+            }
         }
         return s;
     }
@@ -540,8 +743,15 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             foreach (var (k, a, b) in surd)
             {
                 Expression root = k.IsOne ? Expression.Constant(Rational.One) : Expression.Sqrt(Expression.Constant(new Rational(k)));
-                if (!a.IsZero) re = Add(re, k.IsOne ? Expression.Constant(a) : a.IsOne ? root : Expression.Constant(a) * root);
-                if (!b.IsZero) im = Add(im, k.IsOne ? Expression.Constant(b) : b.IsOne ? root : Expression.Constant(b) * root);
+                if (!a.IsZero)
+                {
+                    re = Add(re, k.IsOne ? Expression.Constant(a) : a.IsOne ? root : Expression.Constant(a) * root);
+                }
+
+                if (!b.IsZero)
+                {
+                    im = Add(im, k.IsOne ? Expression.Constant(b) : b.IsOne ? root : Expression.Constant(b) * root);
+                }
             }
         }
         else
@@ -552,15 +762,26 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
                 for (int j = 0; j < _coeffs![t].Length; j++)
                 {
                     var c = _coeffs[t][j];
-                    if (c.IsZero) continue;
+                    if (c.IsZero)
+                    {
+                        continue;
+                    }
+
                     var angle = Expression.Constant(new Rational(2 * j, _n)) * Expression.Pi;
                     Expression factor = _surds[t].IsOne ? Expression.Constant(c) : Expression.Constant(c) * root;
                     re = Add(re, j == 0 ? factor : factor * Expression.Cos(angle));
-                    if (j != 0) im = Add(im, factor * Expression.Sin(angle));
+                    if (j != 0)
+                    {
+                        im = Add(im, factor * Expression.Sin(angle));
+                    }
                 }
             }
         }
-        if (im is null) return re ?? Expression.Constant(Rational.Zero);
+        if (im is null)
+        {
+            return re ?? Expression.Constant(Rational.Zero);
+        }
+
         var imTerm = im is ConstantExpression { Value: var v } && v.IsOne ? i : im * i;
         return re is null ? imTerm : re + imTerm;
     }
@@ -568,7 +789,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <summary>LaTeX of the number (surd form when possible, otherwise with $\zeta_N$).</summary>
     public string ToLatex()
     {
-        if (IsZero) return "0";
+        if (IsZero)
+        {
+            return "0";
+        }
+
         var surd = ToSurdForm();
         if (surd is not null)
         {
@@ -578,32 +803,57 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
                 foreach (var t in surd)
                 {
                     var c = pick(t);
-                    if (c.IsZero) continue;
+                    if (c.IsZero)
+                    {
+                        continue;
+                    }
+
                     var abs = Rational.Abs(c);
                     var root = t.Radicand.IsOne ? "" : $@"\sqrt{{{t.Radicand}}}";
                     var body = t.Radicand.IsOne ? LatexFormatter.Format(abs) : abs.IsOne ? root : LatexFormatter.Format(abs) + root;
-                    if (sb.Length == 0) sb.Append(c.IsNegative ? "-" : "").Append(body);
-                    else sb.Append(c.IsNegative ? " - " : " + ").Append(body);
+                    if (sb.Length == 0)
+                    {
+                        sb.Append(c.IsNegative ? "-" : "").Append(body);
+                    }
+                    else
+                    {
+                        sb.Append(c.IsNegative ? " - " : " + ").Append(body);
+                    }
                 }
                 return sb.ToString();
             }
             var re = Part(t => t.Real);
             var im = Part(t => t.Imaginary);
-            if (im.Length == 0) return re;
+            if (im.Length == 0)
+            {
+                return re;
+            }
+
             var imText = im == "1" ? "i" : im == "-1" ? "-i" : surd.Count(t => !t.Imaginary.IsZero) > 1 ? $@"\left({im}\right) i" : $@"{im}\,i";
-            if (re.Length == 0) return imText;
+            if (re.Length == 0)
+            {
+                return imText;
+            }
+
             return imText.StartsWith('-') ? $"{re} - {imText[1..]}" : $"{re} + {imText}";
         }
         var terms = new List<string>();
         for (int t = 0; t < TermCount; t++)
+        {
             for (int j = 0; j < _coeffs![t].Length; j++)
             {
                 var c = _coeffs[t][j];
-                if (c.IsZero) continue;
+                if (c.IsZero)
+                {
+                    continue;
+                }
+
                 var root = _surds![t].IsOne ? "" : $@"\sqrt{{{_surds[t]}}}";
                 var zeta = j == 0 ? "" : j == 1 ? $@"\zeta_{{{_n}}}" : $@"\zeta_{{{_n}}}^{{{j}}}";
                 terms.Add($"{LatexFormatter.Format(c)}{root}{zeta}");
             }
+        }
+
         return string.Join(" + ", terms).Replace("+ -", "- ");
     }
 
@@ -617,13 +867,27 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
     /// <inheritdoc />
     public bool Equals(CyclotomicNumber other)
     {
-        if (IsZero || other.IsZero) return IsZero && other.IsZero;
+        if (IsZero || other.IsZero)
+        {
+            return IsZero && other.IsZero;
+        }
+
         var x = this;
         var y = other;
         Common(ref x, ref y);
-        if (x.TermCount != y.TermCount) return false;
+        if (x.TermCount != y.TermCount)
+        {
+            return false;
+        }
+
         for (int t = 0; t < x.TermCount; t++)
-            if (x._surds![t] != y._surds![t] || !x._coeffs![t].AsSpan().SequenceEqual(y._coeffs![t])) return false;
+        {
+            if (x._surds![t] != y._surds![t] || !x._coeffs![t].AsSpan().SequenceEqual(y._coeffs![t]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -650,19 +914,41 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
         var list = new List<BigInteger>();
         for (BigInteger f = 2; f * f <= m; f += f == 2 ? 1 : 2)
         {
-            if (m % f != 0) continue;
+            if (m % f != 0)
+            {
+                continue;
+            }
+
             list.Add(f);
-            while (m % f == 0) m /= f;
+            while (m % f == 0)
+            {
+                m /= f;
+            }
         }
-        if (m > 1) list.Add(m);
+        if (m > 1)
+        {
+            list.Add(m);
+        }
+
         return list;
     }
 
     private static List<BigInteger> AbsorbedPrimes(int n)
     {
         var list = new List<BigInteger>();
-        if (n % 8 == 0) list.Add(2);
-        foreach (var p in PrimeFactors(n)) if (p != 2) list.Add(p);
+        if (n % 8 == 0)
+        {
+            list.Add(2);
+        }
+
+        foreach (var p in PrimeFactors(n))
+        {
+            if (p != 2)
+            {
+                list.Add(p);
+            }
+        }
+
         return list;
     }
 
@@ -674,8 +960,15 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
         {
             int e = 0;
             while (x % f == 0) { x /= f; e++; }
-            for (int t = 0; t < e / 2; t++) k *= f;
-            if (e % 2 == 1) m *= f;
+            for (int t = 0; t < e / 2; t++)
+            {
+                k *= f;
+            }
+
+            if (e % 2 == 1)
+            {
+                m *= f;
+            }
         }
         m *= x;
         return (k, m);
@@ -701,7 +994,15 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             var current = Zeros();
             current[0] = Rational.One;
             var zeta = Zeros();
-            if (Phi > 1) zeta[1] = Rational.One; else zeta[0] = Rational.One;
+            if (Phi > 1)
+            {
+                zeta[1] = Rational.One;
+            }
+            else
+            {
+                zeta[0] = Rational.One;
+            }
+
             for (int j = 0; j < n; j++)
             {
                 _powers[j] = current;
@@ -723,7 +1024,13 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
         public void AddPower(Rational[] acc, int j, Rational s)
         {
             var row = _powers[((j % N) + N) % N];
-            for (int k = 0; k < row.Length; k++) if (!row[k].IsZero) acc[k] += s * row[k];
+            for (int k = 0; k < row.Length; k++)
+            {
+                if (!row[k].IsZero)
+                {
+                    acc[k] += s * row[k];
+                }
+            }
         }
 
         /// <summary>$\sqrt d$ in $\mathbb{Q}(\zeta_N)$ for a squarefree $d$ whose primes all lie in the field (Gauss sums).</summary>
@@ -744,7 +1051,11 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
                 else
                 {
                     int q = (int)p, step = N / q;
-                    for (int a = 1; a < q; a++) AddPower(g, a * step, new Rational(Legendre(a, q)));
+                    for (int a = 1; a < q; a++)
+                    {
+                        AddPower(g, a * step, new Rational(Legendre(a, q)));
+                    }
+
                     if (q % 4 == 3)
                     {
                         // g = i sqrt p  ->  sqrt p = -i g
@@ -777,9 +1088,17 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             int result = 1;
             for (int f = 2; f * f <= q; f++)
             {
-                if (q % f != 0) continue;
+                if (q % f != 0)
+                {
+                    continue;
+                }
+
                 q /= f;
-                if (q % f == 0) return 0;
+                if (q % f == 0)
+                {
+                    return 0;
+                }
+
                 result = -result;
             }
             return q > 1 ? -result : result;
@@ -790,11 +1109,23 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             int result = q;
             for (int f = 2; f * f <= q; f++)
             {
-                if (q % f != 0) continue;
-                while (q % f == 0) q /= f;
+                if (q % f != 0)
+                {
+                    continue;
+                }
+
+                while (q % f == 0)
+                {
+                    q /= f;
+                }
+
                 result -= result / f;
             }
-            if (q > 1) result -= result / q;
+            if (q > 1)
+            {
+                result -= result / q;
+            }
+
             return result;
         }
 
@@ -807,7 +1138,13 @@ public readonly struct CyclotomicNumber : IEquatable<CyclotomicNumber>, IMathFor
             c[k] = Rational.One;
             var p = Polynomial.Of(c);
             for (int d = 1; d < k; d++)
-                if (k % d == 0) p /= CyclotomicPolynomial(d);
+            {
+                if (k % d == 0)
+                {
+                    p /= CyclotomicPolynomial(d);
+                }
+            }
+
             return p;
         });
     }

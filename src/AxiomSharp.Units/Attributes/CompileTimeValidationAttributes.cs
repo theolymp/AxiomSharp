@@ -28,10 +28,14 @@ public sealed class ExpectedUnitAttribute : Attribute
     public ExpectedUnitAttribute(Type expectedUnit)
     {
         if (expectedUnit == null)
+        {
             throw new ArgumentNullException(nameof(expectedUnit));
+        }
 
         if (!expectedUnit.IsEnum)
+        {
             throw new ArgumentException("Expected unit must be an enum type", nameof(expectedUnit));
+        }
 
         ExpectedUnit = expectedUnit;
     }
@@ -171,7 +175,9 @@ public sealed class PhysicalQuantityAttribute : Attribute
     public PhysicalQuantityAttribute(string quantityName)
     {
         if (string.IsNullOrEmpty(quantityName))
+        {
             throw new ArgumentException("Quantity name cannot be null or empty", nameof(quantityName));
+        }
 
         QuantityName = quantityName;
     }
@@ -236,7 +242,9 @@ public sealed class ReferenceStandardAttribute : Attribute
     public ReferenceStandardAttribute(string standard)
     {
         if (string.IsNullOrEmpty(standard))
+        {
             throw new ArgumentException("Standard name cannot be null or empty", nameof(standard));
+        }
 
         Standard = standard;
     }

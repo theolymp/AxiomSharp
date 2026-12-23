@@ -31,7 +31,11 @@ public class RationalExamples
         static T Mean<T>(ReadOnlySpan<T> values) where T : INumber<T>
         {
             T sum = T.Zero;
-            foreach (var v in values) sum += v;
+            foreach (var v in values)
+            {
+                sum += v;
+            }
+
             return sum / T.CreateChecked(values.Length);
         }
 

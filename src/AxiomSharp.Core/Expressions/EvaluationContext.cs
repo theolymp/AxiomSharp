@@ -69,7 +69,11 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
     /// <summary>Returns a copy with additional or replaced bindings.</summary>
     public EvaluationContext With(params ReadOnlySpan<Binding> bindings)
     {
-        if (bindings.IsEmpty) return this;
+        if (bindings.IsEmpty)
+        {
+            return this;
+        }
+
         var builder = _values.ToBuilder();
         var symbols = _symbolValues.ToBuilder();
         foreach (var b in bindings)
@@ -77,9 +81,15 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
             if (b.Symbol is { } sym)
             {
                 symbols[sym] = b.Value;
-                if (sym.IsShared) builder[b.Name] = b.Value;   // the shared symbol of a name is what name-based code means
+                if (sym.IsShared)
+                {
+                    builder[b.Name] = b.Value;   // the shared symbol of a name is what name-based code means
+                }
             }
-            else builder[b.Name] = b.Value;
+            else
+            {
+                builder[b.Name] = b.Value;
+            }
         }
         return new EvaluationContext(builder.ToImmutable(), symbols.ToImmutable(), Digits, Functions);
     }
@@ -100,7 +110,10 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
     public EvaluationContext WithDigits(int digits)
     {
         if (digits < 1 || digits > RationalMath.MaxDigits)
+        {
             throw new ArgumentOutOfRangeException(nameof(digits));
+        }
+
         return new EvaluationContext(_values, _symbolValues, digits, Functions);
     }
 
@@ -116,8 +129,16 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
     public Rational CallFunction(string name, Rational argument)
     {
         var key = name.ToLowerInvariant();
-        if (Functions.TryGetValue(key, out var f)) return f(argument, this);
-        if (FunctionRegistry.TryGet(key, out var g)) return g(argument, this);
+        if (Functions.TryGetValue(key, out var f))
+        {
+            return f(argument, this);
+        }
+
+        if (FunctionRegistry.TryGet(key, out var g))
+        {
+            return g(argument, this);
+        }
+
         throw new NotSupportedException(
             $"Function '{name}' is not known. Register it with FunctionRegistry.Register or EvaluationContext.WithFunction.");
     }
@@ -147,7 +168,11 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
     /// <summary>Looks up a variable; the symbol <c>π</c> resolves to $\pi$ at the context's accuracy unless bound explicitly.</summary>
     public bool TryGetValue(string key, [MaybeNullWhen(false)] out Rational value)
     {
-        if (_values.TryGetValue(key, out value)) return true;
+        if (_values.TryGetValue(key, out value))
+        {
+            return true;
+        }
+
         if (key == "π") { value = RationalMath.Pi(Digits); return true; }
         value = default;
         return false;

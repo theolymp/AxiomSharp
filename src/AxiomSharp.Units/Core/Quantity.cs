@@ -67,9 +67,12 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
         {
             var affine = new Quantity((Value + Unit.Offset) * factor - target.Offset, target);
             if (Steps.IsRecording && Unit.Symbol != target.Symbol)
+            {
                 Steps.AddFormula($"Convert {Unit.Symbol} to {target.Symbol} (affine scales: shift, scale, shift back)",
                     $@"({LatexFormatter.Format(Value)} + {LatexFormatter.Format(Unit.Offset)})\cdot{LatexFormatter.Format(factor)} - {LatexFormatter.Format(target.Offset)} = {LatexFormatter.Format(affine.Value)}",
                     rule: "affine unit conversion");
+            }
+
             return affine;
         }
         var result = new Quantity(Value * factor, target);
@@ -105,7 +108,11 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     /// <exception cref="DimensionalAnalysisException">The dimensions differ.</exception>
     public int CompareTo(Quantity? other)
     {
-        if (other is null) return 1;
+        if (other is null)
+        {
+            return 1;
+        }
+
         Require(this, other, "compare");
         return SIValue.CompareTo(other.SIValue);
     }
@@ -113,8 +120,10 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     private static void RequireMultiplicative(Quantity a, string op)
     {
         if (a.Unit.IsAffine)
+        {
             throw new DimensionalAnalysisException(
                 $"Cannot {op} {a}: {a.Unit.Symbol} is an affine scale; convert to K first (or use Temperature<T> and TemperatureInterval<T>).");
+        }
     }
 
     private static void Require(Quantity a, Quantity b, string op)
@@ -122,8 +131,10 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
         RequireMultiplicative(a, op);
         RequireMultiplicative(b, op);
         if (a.Dimensions != b.Dimensions)
+        {
             throw new DimensionalAnalysisException(
                 $"Cannot {op} {a} [{a.Dimensions}] and {b} [{b.Dimensions}]: the dimensions differ.");
+        }
     }
 
     /// <summary>Sum in the unit of the left operand; requires equal dimensions.</summary>
@@ -190,7 +201,11 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     /// </summary>
     public Quantity Pow(Rational k, EvaluationContext? context = null)
     {
-        if (k.IsInteger && BigInteger.Abs(k.Numerator) <= int.MaxValue) return Pow((int)k.Numerator);
+        if (k.IsInteger && BigInteger.Abs(k.Numerator) <= int.MaxValue)
+        {
+            return Pow((int)k.Numerator);
+        }
+
         RequireMultiplicative(this, "raise to a power");
         int digits = (context ?? EvaluationContext.Empty).Digits;
         return new(RationalMath.Pow(SIValueIn(context), k, digits), PhysicalUnit.SI(Dimensions.Power(k)));
@@ -229,10 +244,18 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     {
         ArgumentNullException.ThrowIfNull(text);
         var m = NumberPrefix.Match(text);
-        if (!m.Success) throw new FormatException($"Invalid quantity '{text}': a leading number is expected.");
+        if (!m.Success)
+        {
+            throw new FormatException($"Invalid quantity '{text}': a leading number is expected.");
+        }
+
         var value = ParseExactNumber(m.Groups[1].Value);
         var unitText = text[m.Length..].Trim();
-        if (unitText.StartsWith('/')) unitText = "1" + unitText;
+        if (unitText.StartsWith('/'))
+        {
+            unitText = "1" + unitText;
+        }
+
         return new(value, unitText.Length == 0 ? PhysicalUnit.One : PhysicalUnit.Parse(unitText));
     }
 
@@ -240,7 +263,11 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     public static bool TryParse(string? text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Quantity? quantity)
     {
         quantity = null;
-        if (text is null) return false;
+        if (text is null)
+        {
+            return false;
+        }
+
         try { quantity = Parse(text); return true; }
         catch (FormatException) { return false; }
     }
@@ -250,7 +277,11 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
     {
         s = s.Trim();
         int slash = s.IndexOf('/');
-        if (slash > 0) return ParseExactNumber(s[..slash]) / ParseExactNumber(s[(slash + 1)..]);
+        if (slash > 0)
+        {
+            return ParseExactNumber(s[..slash]) / ParseExactNumber(s[(slash + 1)..]);
+        }
+
         int exp = 0;
         int e = s.IndexOfAny(['e', 'E']);
         if (e >= 0) { exp = int.Parse(s[(e + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture); s = s[..e]; }
@@ -258,10 +289,22 @@ public sealed record Quantity(Rational Value, PhysicalUnit Unit) : IQuantityConv
         s = s.TrimStart('+', '-');
         int dot = s.IndexOf('.');
         string digits = dot < 0 ? s : s[..dot] + s[(dot + 1)..];
-        if (dot >= 0) exp -= s.Length - dot - 1;
-        if (digits.Length == 0) throw new FormatException($"Invalid number '{s}'.");
+        if (dot >= 0)
+        {
+            exp -= s.Length - dot - 1;
+        }
+
+        if (digits.Length == 0)
+        {
+            throw new FormatException($"Invalid number '{s}'.");
+        }
+
         var n = BigInteger.Parse(digits, CultureInfo.InvariantCulture);
-        if (negative) n = -n;
+        if (negative)
+        {
+            n = -n;
+        }
+
         return exp >= 0 ? new Rational(n * BigInteger.Pow(10, exp), BigInteger.One) : new Rational(n, BigInteger.Pow(10, -exp));
     }
 

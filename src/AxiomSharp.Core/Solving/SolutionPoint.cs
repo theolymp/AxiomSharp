@@ -28,7 +28,10 @@ public sealed class SolutionPoint
         Unknowns = [.. unknowns];
         Values = [.. values];
         IsExact = isExact;
-        if (Unknowns.Length != Values.Length) throw new ArgumentException("One value per unknown is needed.", nameof(values));
+        if (Unknowns.Length != Values.Length)
+        {
+            throw new ArgumentException("One value per unknown is needed.", nameof(values));
+        }
     }
 
     /// <summary>The unknowns.</summary>
@@ -50,10 +53,24 @@ public sealed class SolutionPoint
     /// <exception cref="ArgumentException">There is not one value per parameter, or a value is not in the parameter's domain.</exception>
     public SolutionPoint At(params int[] values)
     {
-        if (values.Length != Parameters.Length) throw new ArgumentException($"The solution has {Parameters.Length} parameter(s), not {values.Length}.", nameof(values));
+        if (values.Length != Parameters.Length)
+        {
+            throw new ArgumentException($"The solution has {Parameters.Length} parameter(s), not {values.Length}.", nameof(values));
+        }
+
         for (int i = 0; i < values.Length; i++)
-            if (!Parameters[i].Domain.Contains(values[i])) throw new ArgumentException($"{Parameters[i]} = {values[i]} is not in {Parameters[i].Domain}.", nameof(values));
-        if (Member is { } member) return member(values[0]);
+        {
+            if (!Parameters[i].Domain.Contains(values[i]))
+            {
+                throw new ArgumentException($"{Parameters[i]} = {values[i]} is not in {Parameters[i].Domain}.", nameof(values));
+            }
+        }
+
+        if (Member is { } member)
+        {
+            return member(values[0]);
+        }
+
         var result = Values.AsEnumerable();
         for (int i = 0; i < values.Length; i++)
         {
@@ -71,7 +88,13 @@ public sealed class SolutionPoint
         {
             var variable = Expression.Var(unknown);
             for (int i = 0; i < Unknowns.Length; i++)
-                if (Unknowns[i].Symbol == variable.Symbol) return Values[i];
+            {
+                if (Unknowns[i].Symbol == variable.Symbol)
+                {
+                    return Values[i];
+                }
+            }
+
             throw new KeyNotFoundException($"{unknown} is not an unknown of the problem.");
         }
     }
@@ -104,13 +127,22 @@ public sealed class SolutionPoint
     private T Replace<T>(T target, Func<T, string, Expression, T> substitute)
     {
         for (int i = 0; i < Unknowns.Length; i++)
-            if (!Values[i].Equals(Unknowns[i])) target = substitute(target, Unknowns[i].Name, Values[i]);
+        {
+            if (!Values[i].Equals(Unknowns[i]))
+            {
+                target = substitute(target, Unknowns[i].Name, Values[i]);
+            }
+        }
+
         return target;
     }
 
     private void Require(int count)
     {
-        if (Unknowns.Length != count) throw new InvalidOperationException($"The problem has {Unknowns.Length} unknowns, not {count}.");
+        if (Unknowns.Length != count)
+        {
+            throw new InvalidOperationException($"The problem has {Unknowns.Length} unknowns, not {count}.");
+        }
     }
 
     /// <summary>

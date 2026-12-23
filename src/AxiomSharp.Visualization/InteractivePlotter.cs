@@ -123,7 +123,10 @@ updateFunctionInfo();
         // Plotly's surface takes z[j][i] = f(x_i, y_j) (rows follow y).
         var z = new string[resolution];
         for (int j = 0; j < resolution; j++)
+        {
             z[j] = "[" + string.Join(",", xs.Select(x => Num(Eval(() => f.Invoke(Rational.FromDouble(x), Rational.FromDouble(ys[j])))))) + "]";
+        }
+
         bool live = JavaScriptTranslator.TryTranslate(function, out var code);
 
         var html = new StringBuilder();
@@ -149,7 +152,11 @@ updateFunctionInfo();
         {(_options.EnableExport ? "<button class=\"btn btn-secondary\" onclick=\"export3DPlot()\">Export PNG</button>" : "")}</div>
 </div>
 """);
-        if (!live) html.AppendLine("<p class=\"note\">This function has no JavaScript translation: the surface keeps the values sampled when the page was generated.</p>");
+        if (!live)
+        {
+            html.AppendLine("<p class=\"note\">This function has no JavaScript translation: the surface keeps the values sampled when the page was generated.</p>");
+        }
+
         html.AppendLine($"<div id=\"plot3d-{plotId}\" class=\"plot3d-container\"></div>");
         html.AppendLine("</div>");
 
@@ -217,17 +224,28 @@ Plotly.newPlot(plotDiv, [trace()], layout(), { displaylogo: false });
         CheckRange(xMin, xMax, nameof(xMax));
         var unbound = function.GetVariables().Where(n => n != variable.Name && !parameters.ContainsKey(n)).ToList();
         if (unbound.Count > 0)
+        {
             throw new ArgumentException($"No slider for the variable(s) {string.Join(", ", unbound)}.", nameof(parameters));
+        }
+
         if (parameters.ContainsKey(variable.Name))
+        {
             throw new ArgumentException("The abscissa cannot also be a parameter.", nameof(parameters));
+        }
+
         var code = JavaScriptTranslator.Translate(function);
         var plist = parameters.ToList();
         foreach (var (name, (min, max, initial)) in plist)
         {
             if (!(min < max) || !double.IsFinite(min) || !double.IsFinite(max))
+            {
                 throw new ArgumentException($"Parameter '{name}' needs a finite range min < max.", nameof(parameters));
+            }
+
             if (initial < min || initial > max)
+            {
                 throw new ArgumentException($"The initial value of '{name}' lies outside [{min}, {max}].", nameof(parameters));
+            }
         }
         var explorerId = NewId();
 
@@ -255,7 +273,11 @@ Plotly.newPlot(plotDiv, [trace()], layout(), { displaylogo: false });
             html.AppendLine("<div class=\"animation-controls\">");
             html.AppendLine("<h3>Animation</h3>");
             html.AppendLine("<label>Parameter: <select id=\"animate-param\">");
-            for (int i = 0; i < plist.Count; i++) html.AppendLine($"<option value=\"{i}\">{Html(plist[i].Key)}</option>");
+            for (int i = 0; i < plist.Count; i++)
+            {
+                html.AppendLine($"<option value=\"{i}\">{Html(plist[i].Key)}</option>");
+            }
+
             html.AppendLine("</select></label>");
             html.AppendLine("<button id=\"play-btn\" class=\"btn btn-primary\">Play</button>");
             html.AppendLine("<button id=\"pause-btn\" class=\"btn btn-secondary\">Pause</button>");
@@ -366,13 +388,22 @@ recompute();
         html.AppendLine("<div id=\"intersection-points\"><h4>Intersections</h4><ul>");
         int found = 0;
         for (int i = 0; i < functions.Count; i++)
+        {
             for (int j = i + 1; j < functions.Count; j++)
+            {
                 foreach (var x in Intersections(xs, values[i], values[j], t => Value(i, t) - Value(j, t)))
                 {
                     found++;
                     html.AppendLine($"<li>{Html(functions[i].Name)} = {Html(functions[j].Name)} at x ≈ {x.ToString("G6", CultureInfo.InvariantCulture)}, y ≈ {Value(i, x).ToString("G6", CultureInfo.InvariantCulture)}</li>");
                 }
-        if (found == 0) html.AppendLine("<li>none in this range</li>");
+            }
+        }
+
+        if (found == 0)
+        {
+            html.AppendLine("<li>none in this range</li>");
+        }
+
         html.AppendLine("</ul></div>");
         html.AppendLine("<div id=\"function-properties\"><h4>Sampled ranges</h4><ul>");
         for (int i = 0; i < functions.Count; i++)
@@ -410,7 +441,9 @@ initializeChart();
     private static void CheckRange(double a, double b, string name)
     {
         if (!double.IsFinite(a) || !double.IsFinite(b) || !(a < b))
+        {
             throw new ArgumentException("The range needs finite bounds with min < max.", name);
+        }
     }
 
     private static string Html(string text) => WebUtility.HtmlEncode(text);
@@ -426,7 +459,11 @@ initializeChart();
     private static double[] Grid(double a, double b, int n)
     {
         var xs = new double[n];
-        for (int i = 0; i < n; i++) xs[i] = a + (b - a) * i / (n - 1);
+        for (int i = 0; i < n; i++)
+        {
+            xs[i] = a + (b - a) * i / (n - 1);
+        }
+
         xs[n - 1] = b;
         return xs;
     }
@@ -459,11 +496,23 @@ initializeChart();
         for (int k = 0; k < xs.Length; k++)
         {
             double dk = fi[k] - fj[k];
-            if (!double.IsFinite(dk)) continue;
+            if (!double.IsFinite(dk))
+            {
+                continue;
+            }
+
             if (dk == 0) { result.Add(xs[k]); continue; }
-            if (k + 1 >= xs.Length) continue;
+            if (k + 1 >= xs.Length)
+            {
+                continue;
+            }
+
             double dn = fi[k + 1] - fj[k + 1];
-            if (!double.IsFinite(dn) || dn == 0 || Math.Sign(dk) == Math.Sign(dn)) continue;
+            if (!double.IsFinite(dn) || dn == 0 || Math.Sign(dk) == Math.Sign(dn))
+            {
+                continue;
+            }
+
             double a = xs[k], b = xs[k + 1], ga = dk;
             for (int it = 0; it < 60 && b - a > 0; it++)
             {
@@ -471,13 +520,28 @@ initializeChart();
                 double gm = g(m);
                 if (!double.IsFinite(gm)) { a = double.NaN; break; }
                 if (gm == 0) { a = b = m; break; }
-                if (Math.Sign(gm) == Math.Sign(ga)) { a = m; ga = gm; } else b = m;
+                if (Math.Sign(gm) == Math.Sign(ga)) { a = m; ga = gm; }
+                else
+                {
+                    b = m;
+                }
             }
-            if (double.IsNaN(a)) continue;
+            if (double.IsNaN(a))
+            {
+                continue;
+            }
+
             double root = 0.5 * (a + b);
-            if (Math.Abs(root) < 1e-12 * (xs[^1] - xs[0])) root = 0;          // print a root at the origin as 0
+            if (Math.Abs(root) < 1e-12 * (xs[^1] - xs[0]))
+            {
+                root = 0;          // print a root at the origin as 0
+            }
+
             double scale = 1 + Math.Max(Math.Abs(dk), Math.Abs(dn));
-            if (Math.Abs(g(root)) <= 1e-6 * scale) result.Add(root); // a pole changes sign without |g| becoming small
+            if (Math.Abs(g(root)) <= 1e-6 * scale)
+            {
+                result.Add(root); // a pole changes sign without |g| becoming small
+            }
         }
         return result;
     }
@@ -493,13 +557,21 @@ initializeChart();
         html.AppendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">");
         html.AppendLine($"<title>{Html(title)}</title>");
         html.AppendLine($"<script id=\"MathJax-script\" async src=\"{MathJax}\"></script>");
-        if (chart) html.AppendLine($"<script src=\"{ChartJs}\"></script>");
+        if (chart)
+        {
+            html.AppendLine($"<script src=\"{ChartJs}\"></script>");
+        }
+
         if (zoom)
         {
             html.AppendLine($"<script src=\"{HammerJs}\"></script>");
             html.AppendLine($"<script src=\"{ChartZoom}\"></script>");
         }
-        if (!chart) html.AppendLine($"<script src=\"{PlotlyJs}\"></script>");
+        if (!chart)
+        {
+            html.AppendLine($"<script src=\"{PlotlyJs}\"></script>");
+        }
+
         html.AppendLine($$"""
 <style>
     body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: {{bg}}; color: {{text}}; }

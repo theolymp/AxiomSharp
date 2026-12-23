@@ -27,7 +27,14 @@ public class NormalSpectralTests
         Assert.True((p[0][0] - new Rational(1, 2)).IsZero);
         Assert.True((p[0][1] - AlgebraicNumber.Gaussian(0, new Rational(1, 2))).IsZero);
         Assert.True((p[1][0] - AlgebraicNumber.Gaussian(0, new Rational(-1, 2))).IsZero);
-        foreach (var e in s.Eigenvalues) foreach (var v in e.Eigenvectors) AssertEigen(a, e.Exact!.Value, v);
+        foreach (var e in s.Eigenvalues)
+        {
+            foreach (var v in e.Eigenvectors)
+            {
+                AssertEigen(a, e.Exact!.Value, v);
+            }
+        }
+
         AssertMatrix(Rows(a), s.Reconstruct(1));
         AssertMatrix(Identity(2), s.Reconstruct(0));
         // A^2 = -I
@@ -42,7 +49,14 @@ public class NormalSpectralTests
         Assert.True(a.IsNormal);
         var s = a.NormalSpectralDecomposition();
         Assert.Equal([AlgebraicNumber.Gaussian(1, -1), AlgebraicNumber.Gaussian(1, 1)], s.Eigenvalues.Select(e => e.Exact!.Value));
-        foreach (var e in s.Eigenvalues) foreach (var v in e.Eigenvectors) AssertEigen(a, e.Exact!.Value, v);
+        foreach (var e in s.Eigenvalues)
+        {
+            foreach (var v in e.Eigenvectors)
+            {
+                AssertEigen(a, e.Exact!.Value, v);
+            }
+        }
+
         AssertMatrix(Rows(a), s.Reconstruct(1));
     }
 
@@ -78,7 +92,11 @@ public class NormalSpectralTests
         Assert.Equal(AlgebraicNumber.I, i.Exact);
         Assert.Equal(2, i.Eigenvectors.Length);
         Assert.True(Inner(i.Eigenvectors[0], i.Eigenvectors[1]).IsZero);
-        foreach (var v in i.Eigenvectors) AssertEigen(a, AlgebraicNumber.I, v);
+        foreach (var v in i.Eigenvectors)
+        {
+            AssertEigen(a, AlgebraicNumber.I, v);
+        }
+
         AssertMatrix(Rows(a), s.Reconstruct(1));
     }
 
@@ -88,7 +106,14 @@ public class NormalSpectralTests
         // the 5-cycle has the fifth roots of unity; x^4 + x^3 + x^2 + x + 1 does not split over a field Q(sqrt d, i),
         // so the four primitive roots are approximations, while the reconstruction stays exact
         var c = new ComplexOf<Rational>[5, 5];
-        for (int r = 0; r < 5; r++) for (int col = 0; col < 5; col++) c[r, col] = r == (col + 1) % 5 ? Z(1) : Z(0);
+        for (int r = 0; r < 5; r++)
+        {
+            for (int col = 0; col < 5; col++)
+            {
+                c[r, col] = r == (col + 1) % 5 ? Z(1) : Z(0);
+            }
+        }
+
         var a = Op(c);
         var s = a.NormalSpectralDecomposition();
         Assert.Equal(5, s.Eigenvalues.Length);
@@ -103,7 +128,11 @@ public class NormalSpectralTests
             for (int r = 0; r < 5; r++)
             {
                 var av = ComplexOf<Rational>.Zero;
-                for (int col = 0; col < 5; col++) av += a[r, col] * v[col].Approximate();
+                for (int col = 0; col < 5; col++)
+                {
+                    av += a[r, col] * v[col].Approximate();
+                }
+
                 var diff = av - lambda * v[r].Approximate();
                 Assert.True((diff * diff.Conjugate()).Re < tol, $"A v != lambda v for lambda = {e.Value}");
             }
@@ -119,7 +148,11 @@ public class NormalSpectralTests
     private static AlgebraicNumber Inner(ImmutableArray<AlgebraicNumber> x, ImmutableArray<AlgebraicNumber> y)
     {
         var s = AlgebraicNumber.Zero;
-        for (int i = 0; i < x.Length; i++) s += x[i] * y[i].Conjugate();
+        for (int i = 0; i < x.Length; i++)
+        {
+            s += x[i] * y[i].Conjugate();
+        }
+
         return s;
     }
 
@@ -129,7 +162,11 @@ public class NormalSpectralTests
         for (int i = 0; i < a.Rows; i++)
         {
             var s = AlgebraicNumber.Zero;
-            for (int j = 0; j < a.Columns; j++) s += AlgebraicNumber.Of(a[i, j]) * v[j];
+            for (int j = 0; j < a.Columns; j++)
+            {
+                s += AlgebraicNumber.Of(a[i, j]) * v[j];
+            }
+
             Assert.True((lambda * v[i] - s).IsZero);
         }
     }

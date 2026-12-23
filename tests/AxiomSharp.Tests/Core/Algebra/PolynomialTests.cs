@@ -13,7 +13,11 @@ public class PolynomialTests
     private static Polynomial<Rational> Random(Random r, int degree)
     {
         var c = new Rational[degree + 1];
-        for (int i = 0; i <= degree; i++) c[i] = new Rational(r.Next(-9, 10), r.Next(1, 4));
+        for (int i = 0; i <= degree; i++)
+        {
+            c[i] = new Rational(r.Next(-9, 10), r.Next(1, 4));
+        }
+
         return Polynomial.Of(c);
     }
 
@@ -49,7 +53,13 @@ public class PolynomialTests
             // Schoolbook product, coefficient by coefficient.
             var expected = new Rational[Math.Max(0, a.Coefficients.Length + b.Coefficients.Length - 1)];
             for (int i = 0; i < a.Coefficients.Length; i++)
-                for (int j = 0; j < b.Coefficients.Length; j++) expected[i + j] += a.Coefficients[i] * b.Coefficients[j];
+            {
+                for (int j = 0; j < b.Coefficients.Length; j++)
+                {
+                    expected[i + j] += a.Coefficients[i] * b.Coefficients[j];
+                }
+            }
+
             Assert.Equal(Polynomial.Of(expected), a * b);
             if (!b.IsZero)
             {
@@ -113,13 +123,20 @@ public class PolynomialTests
         Assert.NotEmpty(recorded.Steps);                                  // Euclid reports its remainders
         var quiet = Steps.Capture(() =>
         {
-            using (Steps.Suppress()) PolyMath.Gcd(p, q);
+            using (Steps.Suppress())
+            {
+                PolyMath.Gcd(p, q);
+            }
+
             Steps.Add("after the scope");
             return 0;
         });
         Assert.Equal(["after the scope"], quiet.Steps.Select(s => s.Description));
         Assert.False(Steps.IsRecording);
-        using (Steps.Suppress()) Assert.False(Steps.IsRecording);         // no-op without a capture
+        using (Steps.Suppress())
+        {
+            Assert.False(Steps.IsRecording);         // no-op without a capture
+        }
     }
 
     [Fact]

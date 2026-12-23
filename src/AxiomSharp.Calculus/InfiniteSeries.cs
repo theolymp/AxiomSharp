@@ -212,8 +212,15 @@ public static class InfiniteSeries
 
         private static Rational ComputeFactorial(int n)
         {
-            if (n < 0) throw new ArgumentException("Factorial undefined for negative numbers");
-            if (n == 0 || n == 1) return Rational.One;
+            if (n < 0)
+            {
+                throw new ArgumentException("Factorial undefined for negative numbers");
+            }
+
+            if (n == 0 || n == 1)
+            {
+                return Rational.One;
+            }
 
             var result = Rational.One;
             for (int i = 2; i <= n; i++)
@@ -283,7 +290,10 @@ public static class InfiniteSeries
             var r1 = Raabe(n);
             var r2 = Raabe(2 * n);
             if (r1 is null || r2 is null)
+            {
                 return new ConvergenceResult { Converges = null, TestMethod = "Gauss test", Details = "Insufficient non-zero terms" };
+            }
+
             var R = r1.Value == r2.Value ? r1.Value : 2 * r2.Value - r1.Value;
             bool converges = R > 1 + new Rational(1, 100);
             Steps.AddValue("Gauss test: estimated R in |a(n)/a(n+1)| = 1 + R/n + ...", "R", R, approximate: r1.Value != r2.Value);
@@ -308,7 +318,10 @@ public static class InfiniteSeries
             int n = Math.Max(Math.Max(series.StartIndex, 1), testTerms / 4);
             var (a1, a2, a4) = (Rational.Abs(series.GetTerm(n)), Rational.Abs(series.GetTerm(2 * n)), Rational.Abs(series.GetTerm(4 * n)));
             if (a1.IsZero || a2.IsZero || a4.IsZero)
+            {
                 return new ConvergenceResult { Converges = null, TestMethod = "Root test", Details = "Insufficient non-zero terms" };
+            }
+
             var q = RationalMath.Root(a4 / a2, n, 30) * RationalMath.Root(a1 / a2, n, 30);    // r(2N)^2 = (a4/a2)^(1/N)
             bool? converges = Rational.Abs(q - Rational.One) < new Rational(1, 1_000_000) ? null : q < Rational.One;
             return new ConvergenceResult
@@ -416,12 +429,22 @@ public static class InfiniteSeries
             for (int n = start + 1; n <= start + testTerms; n++)
             {
                 var term = series.GetTerm(n);
-                if (term.IsZero || previous.IsZero || term.Numerator.Sign == previous.Numerator.Sign) isAlternating = false;
-                if (Rational.Abs(term) > Rational.Abs(previous)) isDecreasing = false;
+                if (term.IsZero || previous.IsZero || term.Numerator.Sign == previous.Numerator.Sign)
+                {
+                    isAlternating = false;
+                }
+
+                if (Rational.Abs(term) > Rational.Abs(previous))
+                {
+                    isDecreasing = false;
+                }
+
                 previous = term;
             }
             if (!isAlternating)
+            {
                 return new ConvergenceResult { Converges = null, TestMethod = "Alternating series test", Details = "Series is not alternating" };
+            }
 
             bool approachesZero = TermsApproachZero(series, testTerms);
             bool converges = isDecreasing && approachesZero;
@@ -452,7 +475,11 @@ public static class InfiniteSeries
             var a1 = Rational.Abs(series.GetTerm(n));
             var a2 = Rational.Abs(series.GetTerm(2 * n));
             var a4 = Rational.Abs(series.GetTerm(4 * n));
-            if (a4.IsZero) return true;
+            if (a4.IsZero)
+            {
+                return true;
+            }
+
             return a2 <= a1 && a4 <= new Rational(9, 10) * a2;
         }
 
@@ -476,10 +503,16 @@ public static class InfiniteSeries
                 };
             }
             var alternating = AlternatingSeriesTest(series);
-            if (alternating.Converges == true) return alternating;
+            if (alternating.Converges == true)
+            {
+                return alternating;
+            }
 
             var ratio = RatioTest(series);
-            if (ratio.AbsolutelyConverges.HasValue) return ratio;
+            if (ratio.AbsolutelyConverges.HasValue)
+            {
+                return ratio;
+            }
 
             var abs = new Series(k => Rational.Abs(series.GetTerm(k)), null, "absolute values", series.StartIndex);
             return GaussTest(abs);
@@ -496,7 +529,10 @@ public static class InfiniteSeries
         /// </summary>
         public static ConvergenceResult EvaluateSum(Series series, Rational tolerance = default, int maxTerms = 10000)
         {
-            if (tolerance == default) tolerance = new Rational(1, 1000000);
+            if (tolerance == default)
+            {
+                tolerance = new Rational(1, 1000000);
+            }
 
             var partialSums = new List<Rational>();
             var sum = Rational.Zero;
@@ -578,7 +614,10 @@ public static class InfiniteSeries
             /// </summary>
             public static ConvergenceResult AitkenAcceleration(Series series, Rational tolerance = default, int maxTerms = 1000)
             {
-                if (tolerance == default) tolerance = new Rational(1, 1000000);
+                if (tolerance == default)
+                {
+                    tolerance = new Rational(1, 1000000);
+                }
 
                 var partialSums = series.PartialSums(Math.Min(maxTerms, 200));
                 var accelerated = new List<Rational>();
@@ -627,7 +666,10 @@ public static class InfiniteSeries
             /// </summary>
             public static ConvergenceResult ShanksTransformation(Series series, int order = 2, Rational tolerance = default)
             {
-                if (tolerance == default) tolerance = new Rational(1, 1000000);
+                if (tolerance == default)
+                {
+                    tolerance = new Rational(1, 1000000);
+                }
 
                 // Simplified Shanks transformation of order 2 (equivalent to Aitken)
                 return AitkenAcceleration(series, tolerance);
@@ -638,7 +680,10 @@ public static class InfiniteSeries
             /// </summary>
             public static ConvergenceResult EulerTransformation(Series series, Rational tolerance = default)
             {
-                if (tolerance == default) tolerance = new Rational(1, 1000000);
+                if (tolerance == default)
+                {
+                    tolerance = new Rational(1, 1000000);
+                }
 
                 // Simplified Euler transformation
                 var partialSums = series.PartialSums(100);
@@ -685,8 +730,15 @@ public static class InfiniteSeries
 
             private static Rational ComputeBinomial(int n, int k)
             {
-                if (k > n || k < 0) return Rational.Zero;
-                if (k == 0 || k == n) return Rational.One;
+                if (k > n || k < 0)
+                {
+                    return Rational.Zero;
+                }
+
+                if (k == 0 || k == n)
+                {
+                    return Rational.One;
+                }
 
                 var result = Rational.One;
                 for (int i = 0; i < k; i++)

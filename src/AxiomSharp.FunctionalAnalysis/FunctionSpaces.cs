@@ -47,10 +47,18 @@ public sealed class PolynomialInnerProduct : InnerProduct<Polynomial<Rational>>
     /// <summary>Rational part $m_k = \mu_k / \kappa$ of the $k$-th moment.</summary>
     public Rational Moment(int k)
     {
-        if (k < 0) throw new ArgumentOutOfRangeException(nameof(k));
+        if (k < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k));
+        }
+
         lock (_cache)
         {
-            while (_cache.Count <= k) _cache.Add(_moment(_cache.Count));
+            while (_cache.Count <= k)
+            {
+                _cache.Add(_moment(_cache.Count));
+            }
+
             return _cache[k];
         }
     }
@@ -61,9 +69,18 @@ public sealed class PolynomialInnerProduct : InnerProduct<Polynomial<Rational>>
         var sum = Rational.Zero;
         for (int i = 0; i <= p.Degree; i++)
         {
-            if (p[i].IsZero) continue;
+            if (p[i].IsZero)
+            {
+                continue;
+            }
+
             for (int j = 0; j <= q.Degree; j++)
-                if (!q[j].IsZero) sum += p[i] * q[j] * Moment(i + j);
+            {
+                if (!q[j].IsZero)
+                {
+                    sum += p[i] * q[j] * Moment(i + j);
+                }
+            }
         }
         return sum;
     }
@@ -80,14 +97,22 @@ public sealed class PolynomialInnerProduct : InnerProduct<Polynomial<Rational>>
     private static Rational CentralBinomial(int m)
     {
         BigInteger c = BigInteger.One;
-        for (int i = 1; i <= m; i++) c = c * (m + i) / i;
+        for (int i = 1; i <= m; i++)
+        {
+            c = c * (m + i) / i;
+        }
+
         return new Rational(c);
     }
 
     private static Rational Factorial(int n)
     {
         BigInteger f = BigInteger.One;
-        for (int i = 2; i <= n; i++) f *= i;
+        for (int i = 2; i <= n; i++)
+        {
+            f *= i;
+        }
+
         return new Rational(f);
     }
 
@@ -99,7 +124,11 @@ public sealed class PolynomialInnerProduct : InnerProduct<Polynomial<Rational>>
     /// <exception cref="ArgumentException">$a \ge b$.</exception>
     public static PolynomialInnerProduct Interval(Rational a, Rational b)
     {
-        if (a >= b) throw new ArgumentException("The interval needs a < b.");
+        if (a >= b)
+        {
+            throw new ArgumentException("The interval needs a < b.");
+        }
+
         return new($@"\int_{{{LatexFormatter.Format(a)}}}^{{{LatexFormatter.Format(b)}}} p\,q\,dx",
             k => (Rational.Pow(b, k + 1) - Rational.Pow(a, k + 1)) / (k + 1), Expression.Constant(Rational.One), Rational.One);
     }
@@ -149,7 +178,11 @@ public sealed class PolynomialInnerProduct : InnerProduct<Polynomial<Rational>>
     /// </summary>
     public static PolynomialInnerProduct Weighted(Expression weight, string variable, Rational a, Rational b)
     {
-        if (a >= b) throw new ArgumentException("The interval needs a < b.");
+        if (a >= b)
+        {
+            throw new ArgumentException("The interval needs a < b.");
+        }
+
         var x = Expression.Variable(variable);
         return new($@"\int_{{{LatexFormatter.Format(a)}}}^{{{LatexFormatter.Format(b)}}} p\,q\,{weight.ToLatex()}\,d{variable}",
             k => AxiomSharp.Formulas.Calculus.CalculusExtensions.DefiniteIntegral(
@@ -164,11 +197,15 @@ public sealed class PolynomialInnerProduct : InnerProduct<Polynomial<Rational>>
     /// </summary>
     public static PolynomialInnerProduct Discrete(IReadOnlyList<Rational> points, IReadOnlyList<Rational>? weights = null)
     {
-        if (weights is not null && weights.Count != points.Count) throw new ArgumentException("One weight per point is needed.");
+        if (weights is not null && weights.Count != points.Count)
+        {
+            throw new ArgumentException("One weight per point is needed.");
+        }
+
         var w = weights ?? [.. Enumerable.Repeat(Rational.One, points.Count)];
         var pts = points.ToArray();
         return new($@"\sum_{{i=1}}^{{{points.Count}}} w_i\,p(x_i)\,q(x_i)",
-            k => { var s = Rational.Zero; for (int i = 0; i < pts.Length; i++) s += w[i] * Rational.Pow(pts[i], k); return s; },
+            k => { var s = Rational.Zero; for (int i = 0; i < pts.Length; i++) { s += w[i] * Rational.Pow(pts[i], k); } return s; },
             Expression.Constant(Rational.One), Rational.One, pts.Distinct().Count() - 1);
     }
 
@@ -225,14 +262,27 @@ public sealed class PolynomialHilbertSpace : HilbertSpace<Polynomial<Rational>>
     /// <exception cref="ArgumentException">$n$ exceeds <see cref="PolynomialInnerProduct.MaxDegree"/>.</exception>
     public ImmutableArray<Polynomial<Rational>> OrthogonalPolynomials(int n)
     {
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
-        if (_inner.MaxDegree is int max && n > max) throw new ArgumentException($"The inner product is only definite up to degree {max}.");
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
+        if (_inner.MaxDegree is int max && n > max)
+        {
+            throw new ArgumentException($"The inner product is only definite up to degree {max}.");
+        }
+
         using (Steps.Section($"Gram-Schmidt on 1, x, ..., x^{n} with {_inner.Description}"))
         {
             var result = GramSchmidtOrthogonal(Enumerable.Range(0, n + 1).Select(k => Polynomial.Monomial(1, k)));
             if (Steps.IsRecording)
+            {
                 for (int k = 0; k < result.Length; k++)
+                {
                     Steps.AddFormula($"Monic orthogonal polynomial of degree {k}", $@"\pi_{{{k}}}(x) = {result[k].ToLatex(Variable)}");
+                }
+            }
+
             return result;
         }
     }
@@ -244,7 +294,11 @@ public sealed class PolynomialHilbertSpace : HilbertSpace<Polynomial<Rational>>
     /// </summary>
     public ProjectionResult<Polynomial<Rational>> BestApproximation(Polynomial<Rational> f, int n)
     {
-        if (_inner.MaxDegree is int max && n > max) throw new ArgumentException($"The inner product is only definite up to degree {max}.");
+        if (_inner.MaxDegree is int max && n > max)
+        {
+            throw new ArgumentException($"The inner product is only definite up to degree {max}.");
+        }
+
         return ProjectOntoSpan(f, [.. Enumerable.Range(0, n + 1).Select(k => Polynomial.Monomial(1, k))]);
     }
 
@@ -275,10 +329,22 @@ public static class OrthogonalPolynomials
 
     private static Polynomial<Rational> Recurrence(int n, Polynomial<Rational> p0, Polynomial<Rational> p1, Func<int, Polynomial<Rational>, Polynomial<Rational>, Polynomial<Rational>> next)
     {
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
-        if (n == 0) return p0;
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
+        if (n == 0)
+        {
+            return p0;
+        }
+
         var (a, b) = (p0, p1);
-        for (int k = 1; k < n; k++) (a, b) = (b, next(k, b, a));
+        for (int k = 1; k < n; k++)
+        {
+            (a, b) = (b, next(k, b, a));
+        }
+
         return b;
     }
 
@@ -349,7 +415,11 @@ public sealed class ExpressionInnerProduct : InnerProduct<Expression>
     /// <exception cref="NotSupportedException">No antiderivative of $f g w$ was found.</exception>
     public Expression ComputeExact(Expression f, Expression g)
     {
-        if (TryPolynomial(f, g, out var value)) return Expression.Constant(value);
+        if (TryPolynomial(f, g, out var value))
+        {
+            return Expression.Constant(value);
+        }
+
         var integrand = (f * g * Weight).Simplify();
         var F = AxiomSharp.Calculus.Antiderivatives.TryIntegrate(integrand, Variable)
             ?? throw new NotSupportedException($"No antiderivative of {integrand} with respect to {Variable} was found.");
@@ -362,10 +432,17 @@ public sealed class ExpressionInnerProduct : InnerProduct<Expression>
     private Expression At(Expression antiderivative, Expression bound)
     {
         var sign = InfinitySign(bound);
-        if (sign == 0) return antiderivative.Substitute(Variable, bound);
+        if (sign == 0)
+        {
+            return antiderivative.Substitute(Variable, bound);
+        }
+
         var limit = AxiomSharp.Calculus.Limits.LimitAtInfinity(antiderivative, Variable, sign);
         if (!limit.IsFinite)
+        {
             throw new ArgumentException($"The improper integral diverges: the antiderivative {antiderivative} has no finite limit at {(sign > 0 ? "+" : "-")}infinity.");
+        }
+
         Steps.Add($"lim F({Variable}) for {Variable} -> {(sign > 0 ? "+" : "-")}infinity = {limit}", rule: "improper integral");
         return limit.Symbolic ?? Expression.Constant(limit.Value!.Value);
     }
@@ -373,7 +450,11 @@ public sealed class ExpressionInnerProduct : InnerProduct<Expression>
     /// <inheritdoc/>
     public override Rational Compute(Expression x, Expression y)
     {
-        if (TryPolynomial(x, y, out var value)) return value;
+        if (TryPolynomial(x, y, out var value))
+        {
+            return value;
+        }
+
         var v = ComputeExact(x, y).Evaluate(Context);
         // values below the working accuracy are rounding noise of exact zeros such as sin(k pi)
         return Rational.Abs(v) < new Rational(1, BigInteger.Pow(10, Context.Digits - 2)) ? Rational.Zero : RationalMath.Round(v, Context.Digits);
@@ -382,12 +463,23 @@ public sealed class ExpressionInnerProduct : InnerProduct<Expression>
     private bool TryPolynomial(Expression f, Expression g, out Rational value)
     {
         value = Rational.Zero;
-        if (Lower is not ConstantExpression { Value: var a } || Upper is not ConstantExpression { Value: var b }) return false;
+        if (Lower is not ConstantExpression { Value: var a } || Upper is not ConstantExpression { Value: var b })
+        {
+            return false;
+        }
+
         if (!Polynomial<Rational>.TryFromExpression(f, Variable, out var p, Context) || !Polynomial<Rational>.TryFromExpression(g, Variable, out var q, Context)
-            || !Polynomial<Rational>.TryFromExpression(Weight, Variable, out var w, Context)) return false;
+            || !Polynomial<Rational>.TryFromExpression(Weight, Variable, out var w, Context))
+        {
+            return false;
+        }
+
         var prod = p * q * w;
         for (int k = 0; k <= prod.Degree; k++)
+        {
             value += prod[k] * (Rational.Pow(b, k + 1) - Rational.Pow(a, k + 1)) / (k + 1);
+        }
+
         return true;
     }
 }

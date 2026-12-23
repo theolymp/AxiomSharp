@@ -21,13 +21,23 @@ public class IntegerCurveTests
     {
         var found = new SortedSet<(int, int)>();
         foreach (var p in s.Points)
+        {
             foreach (int k in p.Parameters.IsEmpty ? [0] : Enumerable.Range(-200, 401))
             {
-                if (!p.Parameters.IsEmpty && !p.Parameters[0].Domain.Contains(k)) continue;
+                if (!p.Parameters.IsEmpty && !p.Parameters[0].Domain.Contains(k))
+                {
+                    continue;
+                }
+
                 var (x, y) = p.Parameters.IsEmpty ? p : p.At(k);
                 var (a, b) = (x.Evaluate().ToDouble(), y.Evaluate().ToDouble());
-                if (Math.Abs(a) <= Limit && Math.Abs(b) <= Limit) found.Add(((int)a, (int)b));
+                if (Math.Abs(a) <= Limit && Math.Abs(b) <= Limit)
+                {
+                    found.Add(((int)a, (int)b));
+                }
             }
+        }
+
         return found;
     }
 

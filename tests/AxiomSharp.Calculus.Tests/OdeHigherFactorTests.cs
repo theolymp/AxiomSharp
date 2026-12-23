@@ -60,6 +60,8 @@ public class OdeHigherFactorTests
         Assert.Equal(SolutionStatus.Complete, s.Status);
         var expected = Solver.DifferentialSystem(4, (t, u) => F(3, 2, u)).At(0, 1, 0, 0, 0).ValueAt(2);
         for (int i = 0; i < 4; i++)
+        {
             Assert.Equal(expected[i], s.Functions[i].Evaluate(("k", 3), ("m", 2), ("t", 2)).ToDouble(), 1e-8);
+        }
     }
 }

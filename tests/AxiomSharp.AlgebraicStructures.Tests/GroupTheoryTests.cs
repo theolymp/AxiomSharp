@@ -113,7 +113,14 @@ public class GroupTheoryTests
     {
         // Klein four-group: i * j = i XOR j; abelian, every element has order <= 2, not cyclic
         var table = new int[4, 4];
-        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) table[i, j] = i ^ j;
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = 0; j < 4; j++)
+            {
+                table[i, j] = i ^ j;
+            }
+        }
+
         var v4 = CayleyTableGroup<int>.FromTable(table);
         Assert.Equal(0, v4.Identity);
         Assert.True(v4.IsAbelian);
@@ -121,7 +128,14 @@ public class GroupTheoryTests
         Assert.All(v4.Elements, g => Assert.True(v4.ElementOrder(g) <= 2));
         // i * j = i - j mod 3 is closed but not associative ((0-1)-1 = 1, 0-(1-1) = 0)
         var sub = new int[3, 3];
-        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) sub[i, j] = ((i - j) % 3 + 3) % 3;
+        for (int i = 0; i < 3; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                sub[i, j] = ((i - j) % 3 + 3) % 3;
+            }
+        }
+
         Assert.Throws<ArgumentException>(() => CayleyTableGroup<int>.FromTable(sub));
     }
 
@@ -226,7 +240,14 @@ public class GroupTheoryTests
     {
         // (Z/2)^10 under XOR: 1024 elements (above the former limit of 256), abelian, 10 generators suffice
         var table = new int[1024, 1024];
-        for (int i = 0; i < 1024; i++) for (int j = 0; j < 1024; j++) table[i, j] = i ^ j;
+        for (int i = 0; i < 1024; i++)
+        {
+            for (int j = 0; j < 1024; j++)
+            {
+                table[i, j] = i ^ j;
+            }
+        }
+
         Assert.Equal(1024, CayleyTableGroup<int>.FromTable(table).Order);
         // a loop of order 5 (identity 0, every element self-inverse, Latin square) is not a group: groups of prime order 5
         // are cyclic and have no element of order 2, so associativity must fail
@@ -266,7 +287,14 @@ public class GroupTheoryTests
         Assert.True(new CyclicGroup(5000).IsAbelian);
         // generating sets: Z_2^3 under XOR needs exactly 3 generators, a cyclic group one
         var table = new int[8, 8];
-        for (int i = 0; i < 8; i++) for (int j = 0; j < 8; j++) table[i, j] = i ^ j;
+        for (int i = 0; i < 8; i++)
+        {
+            for (int j = 0; j < 8; j++)
+            {
+                table[i, j] = i ^ j;
+            }
+        }
+
         Assert.Equal(3, CayleyTableGroup<int>.FromTable(table).GeneratingSet().Count);
         Assert.Single(new CyclicGroup(97).GeneratingSet());
     }

@@ -28,7 +28,9 @@ public static class VectorCalculus
     public static Expression Divergence(Vector vectorField, params VariableExpression[] variables)
     {
         if (vectorField.Dimension != variables.Length)
+        {
             throw new ArgumentException("Vector field dimension must match number of variables");
+        }
 
         Expression result = Expression.Constant(Rational.Zero);
 
@@ -47,7 +49,10 @@ public static class VectorCalculus
     public static Expression Curl(Vector vectorField, VariableExpression x, VariableExpression y)
     {
         if (vectorField.Dimension != 2)
+        {
             throw new ArgumentException("The scalar curl is defined for 2D vector fields; use the overload with z in 3D.");
+        }
+
         return (DifferentialCalculus.PartialDerivative(vectorField[1], x) - DifferentialCalculus.PartialDerivative(vectorField[0], y)).Tidy();
     }
 
@@ -57,7 +62,9 @@ public static class VectorCalculus
     public static Vector Curl(Vector vectorField, VariableExpression x, VariableExpression y, VariableExpression z)
     {
         if (vectorField.Dimension != 3)
+        {
             throw new ArgumentException("Curl is only defined for 3D vector fields");
+        }
 
         var Fx = vectorField[0];
         var Fy = vectorField[1];
@@ -115,7 +122,9 @@ public static class VectorCalculus
         params VariableExpression[] variables)
     {
         if (direction.Dimension != variables.Length)
+        {
             throw new ArgumentException("Direction dimension must match number of variables");
+        }
 
         var grad = Gradient(scalarField, variables);
         return grad.DotProduct(direction);
@@ -314,7 +323,9 @@ public static class VectorCalculus
             VariableExpression z)
         {
             if (vectorField.Dimension != 3)
+            {
                 throw new ArgumentException("Vector field must be 3D");
+            }
 
             var Fr = vectorField[0];
             var Ftheta = vectorField[1];
@@ -338,7 +349,9 @@ public static class VectorCalculus
             VariableExpression phi)
         {
             if (vectorField.Dimension != 3)
+            {
                 throw new ArgumentException("Vector field must be 3D");
+            }
 
             var Fr = vectorField[0];
             var Ftheta = vectorField[1];

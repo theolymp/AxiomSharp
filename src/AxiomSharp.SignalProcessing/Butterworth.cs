@@ -69,7 +69,13 @@ public static class Butterworth
         var a = new Complex[order + 1];
         a[0] = 1;
         for (int k = 0; k < order; k++)
-            for (int i = k + 1; i >= 1; i--) a[i] -= poles[k] * a[i - 1];
+        {
+            for (int i = k + 1; i >= 1; i--)
+            {
+                a[i] -= poles[k] * a[i - 1];
+            }
+        }
+
         Complex aOne = a.Aggregate(Complex.Zero, (x, c) => x + c);
         double gain = aOne.Real / Math.Pow(2, order);
         var b = new double[order + 1];
@@ -85,7 +91,11 @@ public static class Butterworth
     /// <summary>The low-pass for a cutoff in cycles per sample ($0 &lt; f_c &lt; 0.5$), pre-warped as $t = \tan(\pi f_c)$ and rounded to a rational.</summary>
     public static DigitalFilter LowPassAt(int order, double cutoff)
     {
-        if (!(cutoff > 0 && cutoff < 0.5)) throw new ArgumentOutOfRangeException(nameof(cutoff), cutoff, "The cutoff must be in (0, 0.5) cycles per sample.");
+        if (!(cutoff > 0 && cutoff < 0.5))
+        {
+            throw new ArgumentOutOfRangeException(nameof(cutoff), cutoff, "The cutoff must be in (0, 0.5) cycles per sample.");
+        }
+
         return LowPass(order, Rational.FromDouble(Math.Tan(Math.PI * cutoff), 1e-12));
     }
 

@@ -110,16 +110,30 @@ public abstract partial class Real
             if (first.Lo.Numerator.Sign <= 0 && first.Hi.Numerator.Sign >= 0)
             {
                 int? sign = SignWithin(A, cut);
-                if (sign == 0) throw new DivideByZeroException("The divisor is zero.");
-                if (sign is not null) cut = MaxProofBits + 64;
+                if (sign == 0)
+                {
+                    throw new DivideByZeroException("The divisor is zero.");
+                }
+
+                if (sign is not null)
+                {
+                    cut = MaxProofBits + 64;
+                }
             }
             Iv c;
             while (true)
             {
                 c = A.Enclose(b);
-                if (c.Lo.Numerator.Sign > 0 || c.Hi.Numerator.Sign < 0) break;
+                if (c.Lo.Numerator.Sign > 0 || c.Hi.Numerator.Sign < 0)
+                {
+                    break;
+                }
+
                 if (b >= cut)
+                {
                     throw new DivideByZeroException($"The divisor cannot be distinguished from zero within {ComparisonDigits} digits.");
+                }
+
                 b = Math.Min(b * 2, cut);
             }
             var min = Mn(Rational.Abs(c.Lo), Rational.Abs(c.Hi));
@@ -128,7 +142,9 @@ public abstract partial class Real
             {
                 c = A.Enclose(need);
                 if (c.Lo.Numerator.Sign <= 0 && c.Hi.Numerator.Sign >= 0)
+                {
                     throw new DivideByZeroException("The divisor cannot be distinguished from zero.");
+                }
             }
             return Round(c.Hi.Reciprocal(), c.Lo.Reciprocal(), bits + 2);
         }
@@ -226,8 +242,15 @@ public abstract partial class Real
             Rational lo = v - rad, hi = v + rad;
             if (bounded)
             {
-                if (lo < Rational.NegativeOne) lo = Rational.NegativeOne;
-                if (hi > Rational.One) hi = Rational.One;
+                if (lo < Rational.NegativeOne)
+                {
+                    lo = Rational.NegativeOne;
+                }
+
+                if (hi > Rational.One)
+                {
+                    hi = Rational.One;
+                }
             }
             return Round(lo, hi, bits + 2);
         }
@@ -260,7 +283,11 @@ public abstract partial class Real
     {
         ArgumentNullException.ThrowIfNull(x);
         var sign = TrySignCore(x);
-        if (sign < 0) throw new ArgumentOutOfRangeException(nameof(x), "The square root of a negative real number is not real.");
+        if (sign < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "The square root of a negative real number is not real.");
+        }
+
         switch (x)
         {
             case RationalReal r:
@@ -284,22 +311,46 @@ public abstract partial class Real
     /// </summary>
     private static Real? DenestNested(Real x)
     {
-        if (x is not AddNode add) return null;
-        if ((Split(add.A, add.B) ?? Split(add.B, add.A)) is not var (alpha, beta, gamma)) return null;
+        if (x is not AddNode add)
+        {
+            return null;
+        }
+
+        if ((Split(add.A, add.B) ?? Split(add.B, add.A)) is not var (alpha, beta, gamma))
+        {
+            return null;
+        }
+
         var square = AddExact(MulExact(alpha, alpha), Negate(MulExact(MulExact(beta, beta), gamma)));
-        if (square.Sign < 0) return null;
+        if (square.Sign < 0)
+        {
+            return null;
+        }
+
         var delta = square is RationalReal q ? (q.Q.IsZero ? Zero : SqrtOfRational(q.Q)) : DenestSquareRoot(square, 0);
-        if (delta is not (RationalReal or SurdReal)) return null;
+        if (delta is not (RationalReal or SurdReal))
+        {
+            return null;
+        }
+
         var half = Of(new Rational(1, 2));
         var (u, v) = (MulExact(AddExact(alpha, delta), half), MulExact(AddExact(alpha, Negate(delta)), half));
-        if (u.Sign < 0 || v.Sign < 0) return null;
+        if (u.Sign < 0 || v.Sign < 0)
+        {
+            return null;
+        }
+
         var (r1, r2) = (Sqrt(u), Sqrt(v));
         return beta.Sign < 0 ? r1 - r2 : r1 + r2;
 
         // exact α and a term β√γ with exact β, γ
         static (Real, Real, Real)? Split(Real exact, Real term)
         {
-            if (exact is not (RationalReal or SurdReal)) return null;
+            if (exact is not (RationalReal or SurdReal))
+            {
+                return null;
+            }
+
             return term switch
             {
                 SqrtNode { A: RationalReal or SurdReal } s => (exact, One, s.A),
@@ -319,7 +370,7 @@ public abstract partial class Real
     private static Real? DenestTower(Real x)
     {
         var terms = new List<Real>();
-        void Flatten(Real r) { if (r is AddNode a) { Flatten(a.A); Flatten(a.B); } else terms.Add(r); }
+        void Flatten(Real r) { if (r is AddNode a) { Flatten(a.A); Flatten(a.B); } else { terms.Add(r); } }
         Flatten(x);
         // the outer root: a term β·√γ with γ not exact
         static (Real Beta, SqrtNode Root)? Outer(Real t) => t switch
@@ -331,7 +382,11 @@ public abstract partial class Real
             _ => null,
         };
         int index = terms.FindIndex(t => Outer(t) is not null);
-        if (index < 0 || terms.Skip(index + 1).Any(t => Outer(t) is not null)) return null;
+        if (index < 0 || terms.Skip(index + 1).Any(t => Outer(t) is not null))
+        {
+            return null;
+        }
+
         var (beta, root) = Outer(terms[index])!.Value;
         // the inner root n = √γ₀ with exact γ₀, found in α or γ
         SqrtNode? n = null;
@@ -345,8 +400,16 @@ public abstract partial class Real
                 case NegNode g: Find(g.A); break;
             }
         }
-        foreach (var t in terms) Find(ReferenceEquals(t, terms[index]) ? root.A : t);
-        if (n is null) return null;
+        foreach (var t in terms)
+        {
+            Find(ReferenceEquals(t, terms[index]) ? root.A : t);
+        }
+
+        if (n is null)
+        {
+            return null;
+        }
+
         var g0 = n.A;
         bool Same(SqrtNode s) => s.A is RationalReal or SurdReal && AddExact(s.A, Negate(g0)) is RationalReal { Q.IsZero: true };
         // p + q·n with exact p, q
@@ -366,23 +429,51 @@ public abstract partial class Real
         (Real, Real) alpha = (Zero, Zero);
         for (int i = 0; i < terms.Count; i++)
         {
-            if (i == index) continue;
-            if (Tower(terms[i]) is not { } t) return null;
+            if (i == index)
+            {
+                continue;
+            }
+
+            if (Tower(terms[i]) is not { } t)
+            {
+                return null;
+            }
+
             alpha = (AddExact(alpha.Item1, t.P), AddExact(alpha.Item2, t.Q));
         }
-        if (Tower(root.A) is not { } gamma) return null;
+        if (Tower(root.A) is not { } gamma)
+        {
+            return null;
+        }
+
         var b = (beta, Zero);
         var square = Sub(Mul(alpha, alpha), Mul(Mul(b, b), gamma));
         var sq = Back(square);
-        if (sq.Sign < 0) return null;
+        if (sq.Sign < 0)
+        {
+            return null;
+        }
+
         var deltaReal = sq.Sign == 0 ? Zero : Sqrt(sq);
-        if (Tower(deltaReal) is not { } delta) return null;
+        if (Tower(deltaReal) is not { } delta)
+        {
+            return null;
+        }
+
         var half = (Of(new Rational(1, 2)), Zero);
         Real u = Back(Mul(half, (AddExact(alpha.Item1, delta.P), AddExact(alpha.Item2, delta.Q)))), v = Back(Mul(half, Sub(alpha, delta)));
-        if (u.Sign < 0 || v.Sign < 0) return null;
+        if (u.Sign < 0 || v.Sign < 0)
+        {
+            return null;
+        }
+
         var (r1, r2) = (Sqrt(u), Sqrt(v));
         // only a real denesting: both roots one level lower than √γ
-        if (r1 is SqrtNode { A: var a1 } && Tower(a1) is null || r2 is SqrtNode { A: var a2 } && Tower(a2) is null) return null;
+        if (r1 is SqrtNode { A: var a1 } && Tower(a1) is null || r2 is SqrtNode { A: var a2 } && Tower(a2) is null)
+        {
+            return null;
+        }
+
         return beta.Sign < 0 ? r1 - r2 : r1 + r2;
     }
 
@@ -401,8 +492,16 @@ public abstract partial class Real
             {
                 case RationalReal or SurdReal: return true;
                 case SqrtNode s:
-                    if (!Collect(s.A)) return false;
-                    if (!roots.Any(n => ReferenceEquals(n, s) || n.A == s.A)) roots.Add(s);
+                    if (!Collect(s.A))
+                    {
+                        return false;
+                    }
+
+                    if (!roots.Any(n => ReferenceEquals(n, s) || n.A == s.A))
+                    {
+                        roots.Add(s);
+                    }
+
                     return roots.Count <= 4;
                 case AddNode a: return Collect(a.A) && Collect(a.B);
                 case MulNode m: return Collect(m.A) && Collect(m.B);
@@ -411,12 +510,30 @@ public abstract partial class Real
                 default: return false;
             }
         }
-        if (!Collect(x) || roots.Count == 0) return null;
+        if (!Collect(x) || roots.Count == 0)
+        {
+            return null;
+        }
+
         int k = roots.Count;
         var gammas = new Real[k][];
         for (int i = 0; i < k; i++)
-            if (Elem(roots[i].A, i) is { } g) gammas[i] = g; else return null;
-        if (Elem(x, k) is not { } e || Root(e, k) is not { } root) return null;
+        {
+            if (Elem(roots[i].A, i) is { } g)
+            {
+                gammas[i] = g;
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        if (Elem(x, k) is not { } e || Root(e, k) is not { } root)
+        {
+            return null;
+        }
+
         var result = Back(root, k);
         return result.Sign < 0 ? -result : result;
 
@@ -430,7 +547,11 @@ public abstract partial class Real
                 case RationalReal or SurdReal: return Constant(r, j);
                 case SqrtNode s:
                     int i = roots.FindIndex(n => ReferenceEquals(n, s) || n.A == s.A);
-                    if (i < 0 || i >= j) return null;
+                    if (i < 0 || i >= j)
+                    {
+                        return null;
+                    }
+
                     var unit = Constant(Zero, j);
                     unit[1 << i] = One;
                     return unit;
@@ -447,31 +568,50 @@ public abstract partial class Real
         static Real[] Join(Real[] a, Real[] b) => [.. a, .. b];
         Real[] Mul(Real[] p, Real[] q, int j)
         {
-            if (j == 0) return [MulExact(p[0], q[0])];
+            if (j == 0)
+            {
+                return [MulExact(p[0], q[0])];
+            }
+
             var ((a1, b1), (a2, b2)) = (Split(p), Split(q));
             return Join(Add(Mul(a1, a2, j - 1), Mul(Mul(b1, b2, j - 1), gammas[j - 1], j - 1)), Add(Mul(a1, b2, j - 1), Mul(b1, a2, j - 1)));
         }
         Real[]? Inv(Real[] p, int j)
         {
             if (j == 0)
+            {
                 return p[0] switch
                 {
                     RationalReal { Q.IsZero: false } q => [Of(q.Q.Reciprocal())],
                     SurdReal s when InvertSurd(s) is { } i => [i],
                     _ => null,
                 };
+            }
+
             var (a, b) = Split(p);
             var norm = Add(Mul(a, a, j - 1), Scale(Mul(Mul(b, b, j - 1), gammas[j - 1], j - 1), Negate(One)));
             return Inv(norm, j - 1) is { } n ? Join(Mul(a, n, j - 1), Scale(Mul(b, n, j - 1), Negate(One))) : null;
         }
         Real Back(Real[] p, int j)
         {
-            if (j == 0) return p[0];
+            if (j == 0)
+            {
+                return p[0];
+            }
+
             var (a, b) = Split(p);
             Real low = Back(a, j - 1), high = Back(b, j - 1);
-            if (IsZero(high)) return low;
+            if (IsZero(high))
+            {
+                return low;
+            }
+
             bool negative = high is RationalReal { Q.Numerator.Sign: < 0 };
-            if (negative) high = Negate(high);
+            if (negative)
+            {
+                high = Negate(high);
+            }
+
             var term = high is RationalReal { Q.IsOne: true } ? roots[j - 1] : high * roots[j - 1];
             return IsZero(low) ? (negative ? -term : term) : negative ? low - term : low + term;
         }
@@ -480,22 +620,42 @@ public abstract partial class Real
         {
             if (j == 0)
             {
-                if (p[0].Sign < 0) return null;
+                if (p[0].Sign < 0)
+                {
+                    return null;
+                }
+
                 return (p[0] is RationalReal q ? (q.Q.IsZero ? Zero : SqrtOfRational(q.Q)) : DenestSquareRoot(p[0], 0)) is { } r and (RationalReal or SurdReal) ? [r] : null;
             }
             var (a, b) = Split(p);
             var zero = Constant(Zero, j - 1);
             if (b.All(IsZero))
             {
-                if (Root(a, j - 1) is { } low) return Join(low, zero);
+                if (Root(a, j - 1) is { } low)
+                {
+                    return Join(low, zero);
+                }
+
                 return Inv(gammas[j - 1], j - 1) is { } g && Root(Mul(a, g, j - 1), j - 1) is { } c ? Join(zero, c) : null;
             }
             var square = Add(Mul(a, a, j - 1), Scale(Mul(Mul(b, b, j - 1), gammas[j - 1], j - 1), Negate(One)));
-            if (Back(square, j - 1).Sign < 0 || Root(square, j - 1) is not { } delta) return null;
+            if (Back(square, j - 1).Sign < 0 || Root(square, j - 1) is not { } delta)
+            {
+                return null;
+            }
+
             var half = Of(new Rational(1, 2));
             Real[] u = Scale(Add(a, delta), half), v = Scale(Add(a, Scale(delta, Negate(One))), half);
-            if (Back(u, j - 1).Sign < 0 || Back(v, j - 1).Sign < 0) return null;
-            if (Root(Join(u, zero), j) is not { } r1 || Root(Join(v, zero), j) is not { } r2) return null;
+            if (Back(u, j - 1).Sign < 0 || Back(v, j - 1).Sign < 0)
+            {
+                return null;
+            }
+
+            if (Root(Join(u, zero), j) is not { } r1 || Root(Join(v, zero), j) is not { } r2)
+            {
+                return null;
+            }
+
             return Add(r1, Back(b, j - 1).Sign < 0 ? Scale(r2, Negate(One)) : r2);
         }
     }
@@ -503,20 +663,43 @@ public abstract partial class Real
     private static Real? DenestSqrt(SurdReal s)
     {
         var t = s.Terms;
-        if (t.Length != 2 || !t[0].D.IsOne) return null;
+        if (t.Length != 2 || !t[0].D.IsOne)
+        {
+            return null;
+        }
+
         var a = t[0].C;
         var c = t[1].C;
         var disc = a * a - c * c * new Rational(t[1].D);
-        if (disc.Numerator.Sign < 0) return null;
+        if (disc.Numerator.Sign < 0)
+        {
+            return null;
+        }
+
         var root = SqrtOfRational(disc);
-        if (root is not RationalReal rt) return null;
+        if (root is not RationalReal rt)
+        {
+            return null;
+        }
+
         var u = (a + rt.Q) / 2;
         var v = (a - rt.Q) / 2;
-        if (u.Numerator.Sign < 0 || v.Numerator.Sign < 0) return null;
+        if (u.Numerator.Sign < 0 || v.Numerator.Sign < 0)
+        {
+            return null;
+        }
+
         var su = SqrtOfRational(u.IsZero ? Rational.One : u);
         var sv = SqrtOfRational(v.IsZero ? Rational.One : v);
-        if (u.IsZero) su = Zero;
-        if (v.IsZero) sv = Zero;
+        if (u.IsZero)
+        {
+            su = Zero;
+        }
+
+        if (v.IsZero)
+        {
+            sv = Zero;
+        }
         // positive root: for c > 0 both terms add, for c < 0 the larger root minus the smaller one
         var res = c.Numerator.Sign > 0 ? AddExact(su, sv) : AddExact(su, Negate(sv));
         return res.Sign >= 0 ? res : Negate(res);
@@ -529,20 +712,51 @@ public abstract partial class Real
     public static Real Root(Real x, int n)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (n < 1) throw new ArgumentOutOfRangeException(nameof(n), n, "The root index must be at least 1.");
-        if (n == 1) return x;
-        if (n == 2) return Sqrt(x);
+        if (n < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), n, "The root index must be at least 1.");
+        }
+
+        if (n == 1)
+        {
+            return x;
+        }
+
+        if (n == 2)
+        {
+            return Sqrt(x);
+        }
+
         var sign = TrySignCore(x);
         if (sign < 0)
         {
-            if (n % 2 == 0) throw new ArgumentOutOfRangeException(nameof(x), "An even root of a negative real number is not real.");
+            if (n % 2 == 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(x), "An even root of a negative real number is not real.");
+            }
+
             return Negate(Root(Negate(x), n));
         }
-        if (sign == 0) return Zero;
-        if (x is RationalReal r) return RootOfRational(r.Q, n);
-        if (x is SurdReal s && DenestRoot(s, n) is { } denested) return denested;
+        if (sign == 0)
+        {
+            return Zero;
+        }
+
+        if (x is RationalReal r)
+        {
+            return RootOfRational(r.Q, n);
+        }
+
+        if (x is SurdReal s && DenestRoot(s, n) is { } denested)
+        {
+            return denested;
+        }
         // an even root over more primes: first the square root one prime at a time, then the root of half the index
-        if (x is SurdReal even && n % 2 == 0 && DenestSquareRoot(even, 0) is SurdReal half) return Root(half, n / 2);
+        if (x is SurdReal even && n % 2 == 0 && DenestSquareRoot(even, 0) is SurdReal half)
+        {
+            return Root(half, n / 2);
+        }
+
         return new RootNode(x, n);
     }
 
@@ -559,20 +773,42 @@ public abstract partial class Real
         ArgumentNullException.ThrowIfNull(y);
         if (y is RationalReal q)
         {
-            if (q.Q.IsInteger && BigInteger.Abs(q.Q.Numerator) <= int.MaxValue) return Pow(x, (int)q.Q.Numerator);
+            if (q.Q.IsInteger && BigInteger.Abs(q.Q.Numerator) <= int.MaxValue)
+            {
+                return Pow(x, (int)q.Q.Numerator);
+            }
+
             if (q.Q.Denominator <= int.MaxValue && BigInteger.Abs(q.Q.Numerator) <= int.MaxValue)
+            {
                 return Pow(Root(x, (int)q.Q.Denominator), (int)q.Q.Numerator);
+            }
         }
         var sx = x.Sign;
         if (sx == 0)
         {
             var sy = y.Sign;
-            if (sy > 0) return Zero;
-            if (sy == 0) return One;
+            if (sy > 0)
+            {
+                return Zero;
+            }
+
+            if (sy == 0)
+            {
+                return One;
+            }
+
             throw new DivideByZeroException("Zero to a negative power.");
         }
-        if (sx < 0) throw new ArgumentOutOfRangeException(nameof(x), "A negative base needs an integer or rational exponent with odd denominator.");
-        if (x is RationalReal { Q.IsOne: true }) return One;
+        if (sx < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "A negative base needs an integer or rational exponent with odd denominator.");
+        }
+
+        if (x is RationalReal { Q.IsOne: true })
+        {
+            return One;
+        }
+
         return Exp(y * Ln(x));
     }
 
@@ -580,14 +816,25 @@ public abstract partial class Real
     public static Real Pow(Real x, int n)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (n < 0) return Invert(Pow(x, checked(-n)));
+        if (n < 0)
+        {
+            return Invert(Pow(x, checked(-n)));
+        }
+
         Real result = One;
         var b = x;
         while (n > 0)
         {
-            if ((n & 1) != 0) result = result * b;
+            if ((n & 1) != 0)
+            {
+                result = result * b;
+            }
+
             n >>= 1;
-            if (n > 0) b = b * b;
+            if (n > 0)
+            {
+                b = b * b;
+            }
         }
         return result;
     }
@@ -601,10 +848,21 @@ public abstract partial class Real
         ArgumentNullException.ThrowIfNull(x);
         if (x is RationalReal r)
         {
-            if (r.Q.IsZero) return One;
-            if (r.Q.IsOne) return E;
+            if (r.Q.IsZero)
+            {
+                return One;
+            }
+
+            if (r.Q.IsOne)
+            {
+                return E;
+            }
         }
-        if (x is LnNode ln) return ln.A;
+        if (x is LnNode ln)
+        {
+            return ln.A;
+        }
+
         return new ExpNode(x);
     }
 
@@ -627,10 +885,26 @@ public abstract partial class Real
     public static Real Ln(Real x)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (x.Sign <= 0) throw new ArgumentOutOfRangeException(nameof(x), "The logarithm needs a positive argument.");
-        if (x is RationalReal { Q.IsOne: true }) return Zero;
-        if (x is ENode) return One;
-        if (x is ExpNode e) return e.A;
+        if (x.Sign <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "The logarithm needs a positive argument.");
+        }
+
+        if (x is RationalReal { Q.IsOne: true })
+        {
+            return Zero;
+        }
+
+        if (x is ENode)
+        {
+            return One;
+        }
+
+        if (x is ExpNode e)
+        {
+            return e.A;
+        }
+
         return new LnNode(x);
     }
 
@@ -649,7 +923,10 @@ public abstract partial class Real
             if (double.IsFinite(approx) && Math.Abs(approx) < 10_000)
             {
                 int k = (int)Math.Round(approx);
-                if (Rational.Pow(rb.Q, k) == rx.Q) return Of(new Rational(k));
+                if (Rational.Pow(rb.Q, k) == rx.Q)
+                {
+                    return Of(new Rational(k));
+                }
             }
         }
         return Ln(x) / Ln(newBase);
@@ -684,13 +961,33 @@ public abstract partial class Real
         var m = r - new Rational(2) * Rational.Floor(r / 2); // [0, 2)
         int sign = 1;
         if (m > Rational.One) { m -= Rational.One; sign = -1; }
-        if (m > s_half) m = Rational.One - m;
+        if (m > s_half)
+        {
+            m = Rational.One - m;
+        }
+
         Real? v = null;
-        if (m.IsZero) v = Zero;
-        else if (m == new Rational(1, 6)) v = Of(s_half);
-        else if (m == new Rational(1, 4)) v = SqrtOfRational(s_half);
-        else if (m == new Rational(1, 3)) v = Sqrt(Of(new Rational(3))) / Of(new Rational(2));
-        else if (m == s_half) v = One;
+        if (m.IsZero)
+        {
+            v = Zero;
+        }
+        else if (m == new Rational(1, 6))
+        {
+            v = Of(s_half);
+        }
+        else if (m == new Rational(1, 4))
+        {
+            v = SqrtOfRational(s_half);
+        }
+        else if (m == new Rational(1, 3))
+        {
+            v = Sqrt(Of(new Rational(3))) / Of(new Rational(2));
+        }
+        else if (m == s_half)
+        {
+            v = One;
+        }
+
         return v is null ? null : sign < 0 ? Negate(v) : v;
     }
 
@@ -698,10 +995,26 @@ public abstract partial class Real
     public static Real Sin(Real x)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (x is RationalReal { Q.IsZero: true }) return Zero;
-        if (TryPiMultiple(x, out var r) && SinPiExact(r) is { } v) return v;
-        if (x is NegNode n) return Negate(Sin(n.A));
-        if (x is MulNode { A: RationalReal q } m && q.Q.IsNegative) return Negate(Sin(MakeMul(Of(-q.Q), m.B)));
+        if (x is RationalReal { Q.IsZero: true })
+        {
+            return Zero;
+        }
+
+        if (TryPiMultiple(x, out var r) && SinPiExact(r) is { } v)
+        {
+            return v;
+        }
+
+        if (x is NegNode n)
+        {
+            return Negate(Sin(n.A));
+        }
+
+        if (x is MulNode { A: RationalReal q } m && q.Q.IsNegative)
+        {
+            return Negate(Sin(MakeMul(Of(-q.Q), m.B)));
+        }
+
         return new SinNode(x);
     }
 
@@ -709,10 +1022,26 @@ public abstract partial class Real
     public static Real Cos(Real x)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (x is RationalReal { Q.IsZero: true }) return One;
-        if (TryPiMultiple(x, out var r) && SinPiExact(r + s_half) is { } v) return v;
-        if (x is NegNode n) return Cos(n.A);
-        if (x is MulNode { A: RationalReal q } m && q.Q.IsNegative) return Cos(MakeMul(Of(-q.Q), m.B));
+        if (x is RationalReal { Q.IsZero: true })
+        {
+            return One;
+        }
+
+        if (TryPiMultiple(x, out var r) && SinPiExact(r + s_half) is { } v)
+        {
+            return v;
+        }
+
+        if (x is NegNode n)
+        {
+            return Cos(n.A);
+        }
+
+        if (x is MulNode { A: RationalReal q } m && q.Q.IsNegative)
+        {
+            return Cos(MakeMul(Of(-q.Q), m.B));
+        }
+
         return new CosNode(x);
     }
 
@@ -738,14 +1067,33 @@ public abstract partial class Real
     public static Real Atan(Real x)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (x.Sign < 0) return Negate(Atan(Negate(x)));
-        if (x is RationalReal { Q.IsZero: true }) return Zero;
-        if (x is RationalReal { Q.IsOne: true }) return Pi / Of(new Rational(4));
+        if (x.Sign < 0)
+        {
+            return Negate(Atan(Negate(x)));
+        }
+
+        if (x is RationalReal { Q.IsZero: true })
+        {
+            return Zero;
+        }
+
+        if (x is RationalReal { Q.IsOne: true })
+        {
+            return Pi / Of(new Rational(4));
+        }
+
         if (x is SurdReal)
         {
             var s3 = Sqrt(Of(new Rational(3)));
-            if (x == s3) return Pi / Of(new Rational(3));
-            if (x == s3 / Of(new Rational(3))) return Pi / Of(new Rational(6));
+            if (x == s3)
+            {
+                return Pi / Of(new Rational(3));
+            }
+
+            if (x == s3 / Of(new Rational(3)))
+            {
+                return Pi / Of(new Rational(6));
+            }
         }
         return new AtanNode(x);
     }
@@ -758,15 +1106,42 @@ public abstract partial class Real
     {
         ArgumentNullException.ThrowIfNull(x);
         var one = One;
-        if (x > one || x < NegativeOne) throw new ArgumentOutOfRangeException(nameof(x), "arcsin is defined on [-1, 1].");
-        if (x.Sign < 0) return Negate(Asin(Negate(x)));
+        if (x > one || x < NegativeOne)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "arcsin is defined on [-1, 1].");
+        }
+
+        if (x.Sign < 0)
+        {
+            return Negate(Asin(Negate(x)));
+        }
+
         if (x.IsExact)
         {
-            if (x.Sign == 0) return Zero;
-            if (x == one) return Pi / Of(new Rational(2));
-            if (x == Of(s_half)) return Pi / Of(new Rational(6));
-            if (x == SqrtOfRational(s_half)) return Pi / Of(new Rational(4));
-            if (x == Sqrt(Of(new Rational(3))) / Of(new Rational(2))) return Pi / Of(new Rational(3));
+            if (x.Sign == 0)
+            {
+                return Zero;
+            }
+
+            if (x == one)
+            {
+                return Pi / Of(new Rational(2));
+            }
+
+            if (x == Of(s_half))
+            {
+                return Pi / Of(new Rational(6));
+            }
+
+            if (x == SqrtOfRational(s_half))
+            {
+                return Pi / Of(new Rational(4));
+            }
+
+            if (x == Sqrt(Of(new Rational(3))) / Of(new Rational(2)))
+            {
+                return Pi / Of(new Rational(3));
+            }
         }
         return Atan(x / Sqrt(one - x * x));
     }

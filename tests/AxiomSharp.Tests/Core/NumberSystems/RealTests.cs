@@ -596,7 +596,10 @@ public class RealTests
     public void ToExpression_RoundTrips()
     {
         foreach (var x in new[] { S(2), 3 * S(2) + 1, S(2) - S(3) / 2, Real.Pi * 2, Real.Exp(S(2)), Real.Sin(1) + Real.Cos(2), Real.Cbrt(5), R(-3, 7), Real.Atan(R(1, 3)) })
+        {
             Assert.True(x.ToExpression().ToReal() == x);
+        }
+
         Assert.Equal("\\pi", Real.Pi.ToLatex());
         Assert.Contains("\\sqrt{2}", (3 * S(2) + 1).ToLatex());
         Assert.Equal("1/3", R(1, 3).ToExpression().ToString());

@@ -32,16 +32,31 @@ internal sealed class SingularEnd
     /// <exception cref="NotSupportedException">The coefficients are not rational, or the singularity has another type.</exception>
     public static SingularEnd? Of(Expression p, Expression q, Expression r, string t)
     {
-        if (Parse(p, t) is not var (pn, pd) || Parse(q, t) is not var (qn, qd) || Parse(r, t) is not var (rn, rd)) return null;
-        static int Low(Polynomial<Rational> f) { int k = 0; while (f[k].IsZero) k++; return k; }
+        if (Parse(p, t) is not var (pn, pd) || Parse(q, t) is not var (qn, qd) || Parse(r, t) is not var (rn, rd))
+        {
+            return null;
+        }
+
+        static int Low(Polynomial<Rational> f) { int k = 0; while (f[k].IsZero) { k++; } return k; }
         int kappa = Low(pn) - Low(pd), qo = qn.IsZero ? int.MaxValue : Low(qn) - Low(qd), ro = rn.IsZero ? int.MaxValue : Low(rn) - Low(rd);
-        if (kappa == 0 && qo >= 0 && ro >= 0) return null;
-        if (kappa < 0 || ro < kappa - 1 || qo < kappa - 2) throw new NotSupportedException("The singular end of the interval is not a regular singular point.");
+        if (kappa == 0 && qo >= 0 && ro >= 0)
+        {
+            return null;
+        }
+
+        if (kappa < 0 || ro < kappa - 1 || qo < kappa - 2)
+        {
+            throw new NotSupportedException("The singular end of the interval is not a regular singular point.");
+        }
 
         // f t^{-k} as a fraction without a common power of t
         static (Polynomial<Rational> N, Polynomial<Rational> D) Shift(Polynomial<Rational> n, Polynomial<Rational> d, int k)
         {
-            if (n.IsZero) return (n, Polynomial.Of(1));
+            if (n.IsZero)
+            {
+                return (n, Polynomial.Of(1));
+            }
+
             int low = Low(n), other = Low(d), e = low - other - k;
             return (Polynomial.Of([.. n.Coefficients.Skip(low)]) * Polynomial.X.Pow(Math.Max(e, 0)), Polynomial.Of([.. d.Coefficients.Skip(other)]) * Polynomial.X.Pow(Math.Max(-e, 0)));
         }
@@ -49,10 +64,22 @@ internal sealed class SingularEnd
         var (bn, bd) = Shift(qn, qd, kappa - 2);
         var (cn, cd) = Shift(rn, rd, kappa - 1);
         var p0 = an[0] / ad[0];
-        if (!p0.IsPositive) throw new NotSupportedException("p is not positive near the singular end.");
+        if (!p0.IsPositive)
+        {
+            throw new NotSupportedException("p is not positive near the singular end.");
+        }
+
         var square = (kappa - 1) * (kappa - 1) - 4 * (bn[0] / bd[0]) / p0;
-        if (square.IsNegative) throw new NotSupportedException("The solutions oscillate at the singular end.");
-        if (!PolynomialRoots.IsSquare(square, out var root)) throw new NotSupportedException($"The exponent at the singular end, (1 - {kappa} + √({square}))/2, is not rational.");
+        if (square.IsNegative)
+        {
+            throw new NotSupportedException("The solutions oscillate at the singular end.");
+        }
+
+        if (!PolynomialRoots.IsSquare(square, out var root))
+        {
+            throw new NotSupportedException($"The exponent at the singular end, (1 - {kappa} + √({square}))/2, is not rational.");
+        }
+
         var s = (1 - kappa + root) / 2;
 
         var top = s * (s + kappa - 1) * (an * bd) + bn * ad;          // vanishes at 0 by the choice of s
@@ -83,7 +110,10 @@ internal sealed class SingularEnd
         var q = j.Q.Zip(j.R, (a, b) => a + l * b).ToArray();
         var wide = j.WideQ.Zip(j.WideR, (a, b) => a + l * b).ToArray();
         double size = j.WideA[0].Abs().Hi, most = wide[0].Abs().Hi;
-        if (h * size * most > 0.25) return null;            // k >= 1, so |u - 1| < 1/2
+        if (h * size * most > 0.25)
+        {
+            return null;            // k >= 1, so |u - 1| < 1/2
+        }
         // the coefficients with the remainder of the Taylor polynomials in the last one
         var (a1, q1) = ((Bounds[])j.A.Clone(), (Bounds[])q.Clone());
         (a1[Order], q1[Order]) = (j.WideA[Order], wide[Order]);
@@ -92,18 +122,30 @@ internal sealed class SingularEnd
         Bounds Product(Bounds[] f, Bounds[] g, int n)
         {
             var sum = Bounds.Zero;
-            for (int i = Math.Max(0, n - g.Length + 1); i <= Math.Min(n, f.Length - 1); i++) sum += f[i] * g[n - i];
+            for (int i = Math.Max(0, n - g.Length + 1); i <= Math.Min(n, f.Length - 1); i++)
+            {
+                sum += f[i] * g[n - i];
+            }
+
             return sum;
         }
         for (int n = 0; n < Order; n++)
         {
-            if (n > 0) u[n] = Product(a1, v, n - 1) * new Bounds(n, n).Reciprocal()!.Value;
+            if (n > 0)
+            {
+                u[n] = Product(a1, v, n - 1) * new Bounds(n, n).Reciprocal()!.Value;
+            }
+
             v[n] = -Product(q1, u, n) * (k + new Bounds(n, n)).Reciprocal()!.Value;
         }
         Bounds Defect(Bounds[] f, Bounds[] g, int from)     // the terms of the product of degree >= from over [0, h]
         {
             var sum = Bounds.Zero;
-            for (int n = from; n <= f.Length + g.Length - 2; n++) sum += Product(f, g, n) * length.Pow(n);
+            for (int n = from; n <= f.Length + g.Length - 2; n++)
+            {
+                sum += Product(f, g, n) * length.Pow(n);
+            }
+
             return sum;
         }
         double Up(double d) => d * (1 + 1e-12) + double.Epsilon;
@@ -111,7 +153,11 @@ internal sealed class SingularEnd
         double dv = Up(Up(most * h * r1 + r2) / (_k.ToDouble() * (1 - 1e-12) - h * size * most * (1 + 1e-12))), du = Up(h * Up(size * dv + r1));
         var at = new Bounds(h, h);
         var (x, y) = (Bounds.Zero, Bounds.Zero);
-        for (int n = Order - 1; n >= 0; n--) (x, y) = (u[n] + at * x, v[n] + at * y);
+        for (int n = Order - 1; n >= 0; n--)
+        {
+            (x, y) = (u[n] + at * x, v[n] + at * y);
+        }
+
         (x, y) = (x + new Bounds(-du, du), y + new Bounds(-dv, dv));
         // p y' = t^κ (P s u/t + v) t^s
         return (x, at.Pow(_kappa) * (Bounds.Around(_s) * j.P[0] * x * at.Reciprocal()!.Value + y));

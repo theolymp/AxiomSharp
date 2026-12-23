@@ -17,7 +17,11 @@ public class PdeBoundaryValueTests
     private static Rational At(Expression e, params (string, Rational)[] values)
     {
         var ctx = EvaluationContext.Empty.WithDigits(40);
-        foreach (var (k, v) in values) ctx = ctx.With(k, v);
+        foreach (var (k, v) in values)
+        {
+            ctx = ctx.With(k, v);
+        }
+
         return e.Evaluate(ctx);
     }
 
@@ -34,7 +38,9 @@ public class PdeBoundaryValueTests
         Assert.NotNull(u.Particular);
         Close(2, At(u.Particular!, ("x", Pi / 2), ("t", 0)));   // w(π/2) = 1 + 1
         foreach (var (xv, tv) in new[] { (new Rational(1, 3), new Rational(1, 2)), (new Rational(2), new Rational(1)) })
+        {
             Close(1 + 2 * xv / Pi + RationalMath.Exp(-tv, 40) * RationalMath.Sin(xv, 40), At(u.PartialSum, ("x", xv), ("t", tv)));
+        }
         // boundary values hold for every t
         Close(1, At(u.PartialSum, ("x", 0), ("t", 2)));
         Close(3, At(u.PartialSum, ("x", Pi), ("t", 2)), 10);
@@ -51,7 +57,10 @@ public class PdeBoundaryValueTests
         // at t = 0 and x = π/3 the first three modes: Σ 32/(π m³) sin(m π/3), m = 1/2, 3/2, 5/2
         Rational expected = Rational.Zero;
         foreach (var m in new[] { new Rational(1, 2), new Rational(3, 2), new Rational(5, 2) })
+        {
             expected += 32 / (Pi * 8 * m * m * m) * RationalMath.Sin(m * Pi / 3, 40);
+        }
+
         Close(expected, At(u.PartialSum, ("x", Pi / 3), ("t", 0)));
         // Neumann left, Dirichlet right with f = π² - x²: ∫_0^π f cos mx dx = 2 sin(mπ)/m³, so c_n = 32(-1)^{n+1}/(π(2n-1)³)
         var nd = BoundaryValueProblems.HeatEquation(Expression.Pi * Expression.Pi - x * x, x, t, 1, Expression.Pi,
@@ -217,7 +226,9 @@ public class PdeBoundaryValueTests
         Assert.True(first.Eigenvalue < second.Eigenvalue && second.Eigenvalue < spectrum.Eigenpairs[2].Eigenvalue);
         Assert.False(spectrum.Eigenpairs[2].IsBelowPotential);
         foreach (var e in new[] { first, second })
+        {
             Close(0, RationalMath.Tanh(e.Frequency * length, 40) - 2 * h * e.Frequency / (h * h + e.Frequency * e.Frequency), 14);
+        }
     }
 
     [Fact]

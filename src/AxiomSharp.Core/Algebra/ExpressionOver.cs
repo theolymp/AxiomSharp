@@ -31,9 +31,16 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
         var k = BigInteger.Abs(n);
         while (!k.IsZero)
         {
-            if (!k.IsEven) result = domain.Add(result, power);
+            if (!k.IsEven)
+            {
+                result = domain.Add(result, power);
+            }
+
             k >>= 1;
-            if (!k.IsZero) power = domain.Add(power, power);
+            if (!k.IsZero)
+            {
+                power = domain.Add(power, power);
+            }
         }
         return n.Sign < 0 ? domain.Negate(result) : result;
     }
@@ -44,10 +51,21 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
         var d = Same(a, b);
         if (a.TryGetConstant(out var x))
         {
-            if (b.TryGetConstant(out var y)) return Constant(d, d.Add(x, y));
-            if (d.IsZero(x)) return b;
+            if (b.TryGetConstant(out var y))
+            {
+                return Constant(d, d.Add(x, y));
+            }
+
+            if (d.IsZero(x))
+            {
+                return b;
+            }
         }
-        if (b.TryGetConstant(out var z) && d.IsZero(z)) return a;
+        if (b.TryGetConstant(out var z) && d.IsZero(z))
+        {
+            return a;
+        }
+
         return new(new AddExpression(a.Tree, b.Tree), d);
     }
 
@@ -55,8 +73,16 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
     public static Expression<R> operator -(Expression<R> a, Expression<R> b)
     {
         var d = Same(a, b);
-        if (a.TryGetConstant(out var x) && b.TryGetConstant(out var y)) return Constant(d, d.Subtract(x, y));
-        if (b.TryGetConstant(out var z) && d.IsZero(z)) return a;
+        if (a.TryGetConstant(out var x) && b.TryGetConstant(out var y))
+        {
+            return Constant(d, d.Subtract(x, y));
+        }
+
+        if (b.TryGetConstant(out var z) && d.IsZero(z))
+        {
+            return a;
+        }
+
         return new(new SubtractExpression(a.Tree, b.Tree), d);
     }
 
@@ -70,14 +96,32 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
         var d = Same(a, b);
         if (a.TryGetConstant(out var x))
         {
-            if (b.TryGetConstant(out var y)) return Constant(d, d.Multiply(x, y));
-            if (d.IsZero(x)) return a;
-            if (d.AreEqual(x, d.One)) return b;
+            if (b.TryGetConstant(out var y))
+            {
+                return Constant(d, d.Multiply(x, y));
+            }
+
+            if (d.IsZero(x))
+            {
+                return a;
+            }
+
+            if (d.AreEqual(x, d.One))
+            {
+                return b;
+            }
         }
         if (b.TryGetConstant(out var z))
         {
-            if (d.IsZero(z)) return b;
-            if (d.AreEqual(z, d.One)) return a;
+            if (d.IsZero(z))
+            {
+                return b;
+            }
+
+            if (d.AreEqual(z, d.One))
+            {
+                return a;
+            }
         }
         return new(new MultiplyExpression(a.Tree, b.Tree), d);
     }
@@ -89,8 +133,15 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
         var d = Same(a, b);
         if (b.TryGetConstant(out var y))
         {
-            if (d.IsZero(y)) throw new DivideByZeroException();
-            if (d.TryInverse(y, out var inverse)) return a * Constant(d, inverse);
+            if (d.IsZero(y))
+            {
+                throw new DivideByZeroException();
+            }
+
+            if (d.TryInverse(y, out var inverse))
+            {
+                return a * Constant(d, inverse);
+            }
         }
         return new(new DivideExpression(a.Tree, b.Tree), d);
     }
@@ -127,12 +178,24 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
     public Expression<R> Pow(int k)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(k);
-        if (k == 0) return Constant(Domain, Domain.One);
-        if (k == 1) return this;
+        if (k == 0)
+        {
+            return Constant(Domain, Domain.One);
+        }
+
+        if (k == 1)
+        {
+            return this;
+        }
+
         if (TryGetConstant(out var x))
         {
             R result = Domain.One;
-            for (int i = 0; i < k; i++) result = Domain.Multiply(result, x);
+            for (int i = 0; i < k; i++)
+            {
+                result = Domain.Multiply(result, x);
+            }
+
             return Constant(Domain, result);
         }
         return new(new PowerExpression(Tree, Expression.Constant(k)), Domain);
@@ -156,7 +219,11 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
     public R Evaluate(params ReadOnlySpan<(string Name, R Value)> point)
     {
         var values = new Dictionary<string, Expression<R>>(StringComparer.Ordinal);
-        foreach (var (name, value) in point) values[name] = Constant(Domain, value);
+        foreach (var (name, value) in point)
+        {
+            values[name] = Constant(Domain, value);
+        }
+
         var result = Rebuild(Tree, Domain, name => values.TryGetValue(name, out var v) ? v : null);
         return result.TryGetConstant(out var r) ? r
             : throw new ArgumentException($"{result} does not reduce to a constant of {Domain} (missing values or functions).", nameof(point));
@@ -176,12 +243,19 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
             case PowerExpression p when p.Exponent is ConstantExpression { Value: { IsInteger: true } k } && k >= 0 && k <= int.MaxValue:
                 return Go(p.Base).Pow((int)k.Numerator);
         }
-        if (TryConstant(t, d, out var c)) return Constant(d, c);
+        if (TryConstant(t, d, out var c))
+        {
+            return Constant(d, c);
+        }
+
         if (t is FunctionExpression f && f.GetType() == typeof(FunctionExpression))
         {
             var argument = Go(f.Argument);
             if (d is IFunctionDomain<R> functions && argument.TryGetConstant(out var a) && functions.TryApply(f.FunctionName, a, out var value))
+            {
                 return Constant(d, value);
+            }
+
             return new(new FunctionExpression(f.FunctionName, argument.Tree), d);
         }
         var children = t.GetChildren();
@@ -193,7 +267,11 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
     /// <exception cref="ArgumentException">The expression is not a polynomial in these variables.</exception>
     public MultivariatePolynomial<R> ToPolynomial(MultivariatePolynomialRing<R> ring)
     {
-        if (!Polynomial<R>.SameDomain(ring.Domain, Domain)) throw new ArgumentException("The ring has another coefficient domain.", nameof(ring));
+        if (!Polynomial<R>.SameDomain(ring.Domain, Domain))
+        {
+            throw new ArgumentException("The ring has another coefficient domain.", nameof(ring));
+        }
+
         return ToPolynomial(Tree, ring) ?? throw new ArgumentException($"{this} is not a polynomial in {string.Join(", ", ring.Variables)}.", nameof(ring));
     }
 
@@ -244,7 +322,11 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
                 int n2 = (int)k.Numerator;
                 return V(p.Base).Pow(n2 - 1) * n2 * D(p.Base);
         }
-        if (t.GetVariables().Count == 0 || TryConstant(t, d, out _)) return Constant(d, d.Zero);
+        if (t.GetVariables().Count == 0 || TryConstant(t, d, out _))
+        {
+            return Constant(d, d.Zero);
+        }
+
         if (t is FunctionExpression f && f.GetType() == typeof(FunctionExpression))
         {
             var u = V(f.Argument);
@@ -256,7 +338,10 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
                 "log" or "ln" => Constant(d, d.One) / u,
                 _ => null,
             };
-            if (outer is { } o) return o * D(f.Argument);
+            if (outer is { } o)
+            {
+                return o * D(f.Argument);
+            }
         }
         throw new NotSupportedException($"No derivative rule over {d} for {t}.");
     }
@@ -332,7 +417,13 @@ public static class ExpressionOverExtensions
             var x = Expression<R>.Variable(d, variable);
             var result = Expression<R>.Constant(d, d.Zero);
             for (int k = p.Coefficients.Length - 1; k >= 0; k--)
-                if (!d.IsZero(p.Coefficients[k])) result += Expression<R>.Constant(d, p.Coefficients[k]) * x.Pow(k);
+            {
+                if (!d.IsZero(p.Coefficients[k]))
+                {
+                    result += Expression<R>.Constant(d, p.Coefficients[k]) * x.Pow(k);
+                }
+            }
+
             return result;
         }
     }
@@ -348,7 +439,13 @@ public static class ExpressionOverExtensions
             {
                 var term = Expression<R>.Constant(d, c);
                 for (int i = 0; i < m.Count; i++)
-                    if (m[i] > 0) term *= Expression<R>.Variable(d, f.Ring.Variables[i]).Pow(m[i]);
+                {
+                    if (m[i] > 0)
+                    {
+                        term *= Expression<R>.Variable(d, f.Ring.Variables[i]).Pow(m[i]);
+                    }
+                }
+
                 result += term;
             }
             return result;

@@ -73,7 +73,10 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
     private static Rational Common(AlgebraicNumber x, AlgebraicNumber y)
     {
         if (x.HasSurd && y.HasSurd && x.D != y.D)
+        {
             throw new InvalidOperationException("Algebraic numbers from different quadratic fields cannot be combined.");
+        }
+
         return x.HasSurd ? x.D : y.HasSurd ? y.D : (x.D != Rational.One ? x.D : y.D);
     }
 
@@ -116,7 +119,11 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
     /// <exception cref="DivideByZeroException">The number is zero.</exception>
     public AlgebraicNumber Reciprocal()
     {
-        if (IsZero) throw new DivideByZeroException("Division by the algebraic number 0.");
+        if (IsZero)
+        {
+            throw new DivideByZeroException("Division by the algebraic number 0.");
+        }
+
         var n0 = A * A + D * B * B + C * C + D * E * E;
         var n1 = 2 * (A * B + C * E);
         var norm = n0 * n0 - D * n1 * n1;
@@ -133,17 +140,32 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
     /// <summary>Integer power by repeated squaring (negative exponents through the reciprocal).</summary>
     public AlgebraicNumber Pow(int n)
     {
-        if (n < 0) return Reciprocal().Pow(-n);
-        if (n == 0) return One with { D = D };
+        if (n < 0)
+        {
+            return Reciprocal().Pow(-n);
+        }
+
+        if (n == 0)
+        {
+            return One with { D = D };
+        }
         // No multiplication by the initial 1 and no squaring after the highest bit
         // (Make gives the same normal form as the former product 1 * b).
         AlgebraicNumber? r = null;
         var b = this;
         while (true)
         {
-            if ((n & 1) == 1) r = r is { } acc ? acc * b : Make(b.A, b.B, b.C, b.E, b.D);
+            if ((n & 1) == 1)
+            {
+                r = r is { } acc ? acc * b : Make(b.A, b.B, b.C, b.E, b.D);
+            }
+
             n >>= 1;
-            if (n == 0) return r!.Value;
+            if (n == 0)
+            {
+                return r!.Value;
+            }
+
             b *= b;
         }
     }
@@ -167,7 +189,11 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
     /// <summary>Rational approximation of the real and imaginary part, accurate to <paramref name="digits"/> decimals.</summary>
     public ComplexOf<Rational> Approximate(int digits = 30)
     {
-        if (!HasSurd) return new ComplexOf<Rational>(A, C);
+        if (!HasSurd)
+        {
+            return new ComplexOf<Rational>(A, C);
+        }
+
         var root = RationalMath.Sqrt(D, digits + 4);
         return new ComplexOf<Rational>(RationalMath.Round(A + B * root, digits), RationalMath.Round(C + E * root, digits));
     }
@@ -179,8 +205,16 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
     public static int SurdSign(Rational x, Rational y, Rational d)
     {
         int sx = x.Numerator.Sign, sy = y.Numerator.Sign;
-        if (sy == 0) return sx;
-        if (sx == 0 || sx == sy) return sy;
+        if (sy == 0)
+        {
+            return sx;
+        }
+
+        if (sx == 0 || sx == sy)
+        {
+            return sy;
+        }
+
         var cmp = (x * x).CompareTo(d * y * y);
         return cmp > 0 ? sx : cmp < 0 ? sy : 0;
     }
@@ -198,23 +232,39 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
     public Expression ToExpression(Expression? imaginaryUnit = null)
     {
         var re = RealExpression();
-        if (IsReal) return re;
+        if (IsReal)
+        {
+            return re;
+        }
+
         var i = imaginaryUnit ?? Expression.Variable("i");
         var im = ImaginaryExpression();
         Expression imTerm = im is ConstantExpression { Value: var v } && v.IsOne ? i
             : im is ConstantExpression { Value: var w } && w == Rational.NegativeOne ? -i
             : im * i;
-        if (A.IsZero && B.IsZero) return imTerm;
+        if (A.IsZero && B.IsZero)
+        {
+            return imTerm;
+        }
+
         return re + imTerm;
     }
 
     /// <summary>$x + y\sqrt d$ as an expression (a constant if $y = 0$).</summary>
     public static Expression SurdExpression(Rational x, Rational y, Rational d)
     {
-        if (y.IsZero) return Expression.Constant(x);
+        if (y.IsZero)
+        {
+            return Expression.Constant(x);
+        }
+
         var root = Expression.Sqrt(Expression.Constant(d));
         Expression surd = y.IsOne ? root : y == Rational.NegativeOne ? -root : Expression.Constant(y) * root;
-        if (x.IsZero) return surd;
+        if (x.IsZero)
+        {
+            return surd;
+        }
+
         return y.IsNegative
             ? Expression.Constant(x) - (y == Rational.NegativeOne ? root : Expression.Constant(-y) * root)
             : Expression.Constant(x) + surd;
@@ -222,11 +272,19 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
 
     private static string SurdLatex(Rational x, Rational y, Rational d)
     {
-        if (y.IsZero) return LatexFormatter.Format(x);
+        if (y.IsZero)
+        {
+            return LatexFormatter.Format(x);
+        }
+
         var abs = Rational.Abs(y);
         var root = $@"\sqrt{{{LatexFormatter.Format(d)}}}";
         var surd = abs.IsOne ? root : $"{LatexFormatter.Format(abs)}{root}";
-        if (x.IsZero) return y.IsNegative ? "-" + surd : surd;
+        if (x.IsZero)
+        {
+            return y.IsNegative ? "-" + surd : surd;
+        }
+
         return $"{LatexFormatter.Format(x)} {(y.IsNegative ? "-" : "+")} {surd}";
     }
 
@@ -234,15 +292,30 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
     public string ToLatex()
     {
         var re = SurdLatex(A, B, D);
-        if (IsReal) return re;
+        if (IsReal)
+        {
+            return re;
+        }
+
         string im;
         if (E.IsZero)
+        {
             im = C.IsOne ? "i" : C == Rational.NegativeOne ? "-i" : $@"{LatexFormatter.Format(C)}\,i";
+        }
         else if (C.IsZero)
+        {
             im = $@"{SurdLatex(C, E, D)}\,i";
+        }
         else
+        {
             im = $@"\left({SurdLatex(C, E, D)}\right) i";
-        if (A.IsZero && B.IsZero) return im;
+        }
+
+        if (A.IsZero && B.IsZero)
+        {
+            return im;
+        }
+
         return im.StartsWith('-') ? $"{re} - {im[1..]}" : $"{re} + {im}";
     }
 

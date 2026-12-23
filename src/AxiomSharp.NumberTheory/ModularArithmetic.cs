@@ -32,7 +32,9 @@ public static partial class ModularArithmetic
     internal static ulong MulMod(ulong a, ulong b, ulong m)
     {
         if (m <= uint.MaxValue)
+        {
             return a * b % m; // a, b < 2^32 => product fits in 64 bits
+        }
 
         ulong hi = Math.BigMul(a, b, out ulong lo);
         return (ulong)(new UInt128(hi, lo) % m);
@@ -41,16 +43,27 @@ public static partial class ModularArithmetic
     /// <summary>(b^e) mod m for b &lt; m, m &gt; 1.</summary>
     internal static ulong PowMod(ulong b, ulong e, ulong m)
     {
-        if (e == 0) return 1;
+        if (e == 0)
+        {
+            return 1;
+        }
 
         if (m <= uint.MaxValue)
         {
             ulong result = 1;
             while (true)
             {
-                if ((e & 1) != 0) result = result * b % m;
+                if ((e & 1) != 0)
+                {
+                    result = result * b % m;
+                }
+
                 e >>= 1;
-                if (e == 0) return result;
+                if (e == 0)
+                {
+                    return result;
+                }
+
                 b = b * b % m;
             }
         }
@@ -62,9 +75,17 @@ public static partial class ModularArithmetic
             ulong rm = mont.One;
             while (true)
             {
-                if ((e & 1) != 0) rm = mont.Mul(rm, bm);
+                if ((e & 1) != 0)
+                {
+                    rm = mont.Mul(rm, bm);
+                }
+
                 e >>= 1;
-                if (e == 0) return mont.FromMont(rm);
+                if (e == 0)
+                {
+                    return mont.FromMont(rm);
+                }
+
                 bm = mont.Mul(bm, bm);
             }
         }
@@ -72,9 +93,17 @@ public static partial class ModularArithmetic
         ulong r = 1;
         while (true)
         {
-            if ((e & 1) != 0) r = MulMod(r, b, m);
+            if ((e & 1) != 0)
+            {
+                r = MulMod(r, b, m);
+            }
+
             e >>= 1;
-            if (e == 0) return r;
+            if (e == 0)
+            {
+                return r;
+            }
+
             b = MulMod(b, b, m);
         }
     }
@@ -91,7 +120,11 @@ public static partial class ModularArithmetic
         {
             N = n;
             ulong inv = n; // correct to 3 bits for odd n; each Newton step doubles the precision
-            for (int i = 0; i < 5; i++) inv *= 2 - n * inv;
+            for (int i = 0; i < 5; i++)
+            {
+                inv *= 2 - n * inv;
+            }
+
             _nInv = inv;
             One = (0UL - n) % n;
             _r2 = (ulong)((UInt128)One * One % n);
@@ -124,7 +157,11 @@ public static partial class ModularArithmetic
     /// </summary>
     public static long ModAdd(long a, long b, long m)
     {
-        if (m <= 0) throw new ArgumentException("Modulus must be positive");
+        if (m <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive");
+        }
+
         ulong x = (ulong)Mod(a, m), y = (ulong)Mod(b, m);
         ulong s = x + y; // < 2m <= 2^64 - 2, cannot wrap
         return (long)(s >= (ulong)m ? s - (ulong)m : s);
@@ -135,7 +172,11 @@ public static partial class ModularArithmetic
     /// </summary>
     public static long ModSub(long a, long b, long m)
     {
-        if (m <= 0) throw new ArgumentException("Modulus must be positive");
+        if (m <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive");
+        }
+
         long x = Mod(a, m), y = Mod(b, m);
         return x >= y ? x - y : m - (y - x);
     }
@@ -146,7 +187,11 @@ public static partial class ModularArithmetic
     /// </summary>
     public static long ModMul(long a, long b, long m)
     {
-        if (m <= 0) throw new ArgumentException("Modulus must be positive");
+        if (m <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive");
+        }
+
         return (long)MulMod((ulong)Mod(a, m), (ulong)Mod(b, m), (ulong)m);
     }
 
@@ -155,12 +200,25 @@ public static partial class ModularArithmetic
     /// </summary>
     public static long ModPow(long baseNum, long exp, long m)
     {
-        if (m <= 0) throw new ArgumentException("Modulus must be positive");
-        if (exp < 0) throw new ArgumentException("Exponent must be non-negative");
-        if (m == 1) return 0;
+        if (m <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive");
+        }
+
+        if (exp < 0)
+        {
+            throw new ArgumentException("Exponent must be non-negative");
+        }
+
+        if (m == 1)
+        {
+            return 0;
+        }
 
         if (Steps.IsRecording)
+        {
             return ModPowWithSteps(baseNum, exp, m);
+        }
 
         return (long)PowMod((ulong)Mod(baseNum, m), (ulong)exp, (ulong)m);
     }
@@ -179,7 +237,10 @@ public static partial class ModularArithmetic
         {
             result = result * result % m;
             if (bit != 63 - BitOperations.LeadingZeroCount((ulong)exp))
+            {
                 Steps.AddFormula($"Square (bit {bit})", $@"r \leftarrow r^2 \equiv {result} \pmod{{{m}}}", rule: "square and multiply");
+            }
+
             if (((exp >> bit) & 1) != 0)
             {
                 result = result * b % m;
@@ -209,14 +270,19 @@ public static partial class ModularArithmetic
     /// </summary>
     public static long? ModInverse(long a, long m)
     {
-        if (m <= 0) throw new ArgumentException("Modulus must be positive");
+        if (m <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive");
+        }
 
         a = Mod(a, m);
 
         var (gcd, x, _) = ExtendedGCD(a, m);
 
         if (gcd != 1)
+        {
             return null; // Inverse doesn't exist
+        }
 
         return Mod(x, m);
     }
@@ -236,16 +302,25 @@ public static partial class ModularArithmetic
         {
             long q = oldR / r;
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Divide {oldR} by {r}", $@"{oldR} = {q} \cdot {r} + {oldR - q * r}", rule: "extended Euclidean algorithm");
+            }
+
             (oldR, r) = (r, oldR - q * r);
             (oldS, s) = (s, oldS - q * s);
             (oldT, t) = (t, oldT - q * t);
         }
 
-        if (oldR < 0) (oldR, oldS, oldT) = (-oldR, -oldS, -oldT); // gcd >= 0 also for negative inputs
+        if (oldR < 0)
+        {
+            (oldR, oldS, oldT) = (-oldR, -oldS, -oldT); // gcd >= 0 also for negative inputs
+        }
 
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Bezout identity", $@"{oldR} = {a} \cdot ({oldS}) + {b} \cdot ({oldT})", rule: "extended Euclidean algorithm");
+        }
+
         return (oldR, oldS, oldT);
     }
 
@@ -255,7 +330,10 @@ public static partial class ModularArithmetic
     /// </summary>
     public static List<long>? SolveLinearCongruence(long a, long b, long m)
     {
-        if (m <= 0) throw new ArgumentException("Modulus must be positive");
+        if (m <= 0)
+        {
+            throw new ArgumentException("Modulus must be positive");
+        }
 
         a = Mod(a, m);
         b = Mod(b, m);
@@ -263,7 +341,9 @@ public static partial class ModularArithmetic
         var (gcd, x, _) = ExtendedGCD(a, m); // gcd > 0 because a, m >= 0 and m > 0
 
         if (b % gcd != 0)
+        {
             return null; // No solution exists
+        }
 
         long step = m / gcd;
         long x0 = ModMul(x, b / gcd, step); // particular solution reduced modulo m/gcd
@@ -293,12 +373,19 @@ public static partial class ModularArithmetic
     public static long? ChineseRemainderTheorem(long[] remainders, long[] moduli)
     {
         if (remainders.Length != moduli.Length)
+        {
             throw new ArgumentException("Arrays must have same length");
+        }
 
         int n = remainders.Length;
 
         foreach (var mod in moduli)
-            if (mod <= 0) throw new ArgumentException("Moduli must be positive");
+        {
+            if (mod <= 0)
+            {
+                throw new ArgumentException("Moduli must be positive");
+            }
+        }
 
         // Check pairwise coprimality
         for (int i = 0; i < n; i++)
@@ -309,7 +396,11 @@ public static partial class ModularArithmetic
                 {
                     // Not pairwise coprime: merge the congruences (consistent iff the gcds divide the differences)
                     var merged = SolveCongruences(remainders.Select(r => (BigInteger)r).ToArray(), moduli.Select(m => (BigInteger)m).ToArray());
-                    if (merged is null) return null;
+                    if (merged is null)
+                    {
+                        return null;
+                    }
+
                     return merged.Residue <= long.MaxValue ? (long)merged.Residue : throw new OverflowException("CRT solution does not fit into a long.");
                 }
             }
@@ -317,10 +408,15 @@ public static partial class ModularArithmetic
 
         // Product of the moduli; BigInteger only if it does not fit into 63 bits.
         BigInteger bigM = BigInteger.One;
-        foreach (var m in moduli) bigM *= m;
+        foreach (var m in moduli)
+        {
+            bigM *= m;
+        }
 
         if (Steps.IsRecording)
+        {
             TraceCrt(remainders, moduli, bigM);
+        }
 
         if (bigM > long.MaxValue)
         {
@@ -342,7 +438,10 @@ public static partial class ModularArithmetic
         {
             long Mi = M / moduli[i];
             long? yi = QuietInverse(Mi, moduli[i]);
-            if (yi == null) return null;
+            if (yi == null)
+            {
+                return null;
+            }
 
             result = ModAdd(result, ModMul(ModMul(remainders[i], Mi, M), yi.Value, M), M);
         }
@@ -377,9 +476,14 @@ public static partial class ModularArithmetic
     public static bool IsQuadraticResidue(long a, long p)
     {
         if (!PrimeNumbers.IsPrime(p))
+        {
             throw new ArgumentException("p must be prime");
+        }
 
-        if (p == 2) return Mod(a, 2) == 1; // 1 = 1^2 is the only unit square; 0 is excluded as for odd p
+        if (p == 2)
+        {
+            return Mod(a, 2) == 1; // 1 = 1^2 is the only unit square; 0 is excluded as for odd p
+        }
 
         a = Mod(a, p);
 
@@ -398,12 +502,20 @@ public static partial class ModularArithmetic
     public static int LegendreSymbol(long a, long p)
     {
         if (!PrimeNumbers.IsPrime(p))
+        {
             throw new ArgumentException("p must be prime");
+        }
 
-        if (p == 2) return KroneckerSymbol(a, 2);
+        if (p == 2)
+        {
+            return KroneckerSymbol(a, 2);
+        }
 
         a = Mod(a, p);
-        if (a == 0) return 0;
+        if (a == 0)
+        {
+            return 0;
+        }
 
         long result = ModPow(a, (p - 1) / 2, p);
         return result == p - 1 ? -1 : (int)result;
@@ -415,7 +527,9 @@ public static partial class ModularArithmetic
     public static int JacobiSymbol(long a, long n)
     {
         if (n <= 0 || n % 2 == 0)
+        {
             throw new ArgumentException("n must be positive and odd");
+        }
 
         a = Mod(a, n);
         int result = 1;
@@ -428,12 +542,16 @@ public static partial class ModularArithmetic
                 a >>= tz;
                 long n8 = n & 7;
                 if ((tz & 1) != 0 && (n8 == 3 || n8 == 5))
+                {
                     result = -result;
+                }
             }
 
             (a, n) = (n, a);
             if ((a & 3) == 3 && (n & 3) == 3)
+            {
                 result = -result;
+            }
 
             a %= n;
         }
@@ -449,22 +567,39 @@ public static partial class ModularArithmetic
     /// </summary>
     public static int KroneckerSymbol(long a, long n)
     {
-        if (n == 0) return a == 1 || a == -1 ? 1 : 0;
+        if (n == 0)
+        {
+            return a == 1 || a == -1 ? 1 : 0;
+        }
 
         int result = 1;
         ulong un = n < 0 ? (ulong)(-(n + 1)) + 1 : (ulong)n;
-        if (n < 0 && a < 0) result = -result; // (a/-1) = sign(a)
+        if (n < 0 && a < 0)
+        {
+            result = -result; // (a/-1) = sign(a)
+        }
 
         int twos = BitOperations.TrailingZeroCount(un);
         un >>= twos;
         if (twos > 0)
         {
-            if ((a & 1) == 0) return 0;
+            if ((a & 1) == 0)
+            {
+                return 0;
+            }
+
             long a8 = Mod(a, 8);
-            if ((twos & 1) != 0 && (a8 == 3 || a8 == 5)) result = -result;
+            if ((twos & 1) != 0 && (a8 == 3 || a8 == 5))
+            {
+                result = -result;
+            }
         }
 
-        if (un == 1) return result;
+        if (un == 1)
+        {
+            return result;
+        }
+
         return result * JacobiSymbol(a, (long)un);
     }
 
@@ -475,15 +610,26 @@ public static partial class ModularArithmetic
     public static long? ModSqrt(long a, long p)
     {
         if (!PrimeNumbers.IsPrime(p))
+        {
             throw new ArgumentException("p must be prime");
+        }
 
         a = Mod(a, p);
 
-        if (a == 0) return 0;
-        if (p == 2) return a;
+        if (a == 0)
+        {
+            return 0;
+        }
+
+        if (p == 2)
+        {
+            return a;
+        }
 
         if (ModPow(a, (p - 1) / 2, p) != 1)
+        {
             return null; // Euler's criterion: non-residue
+        }
 
         if ((p & 3) == 3)
         {
@@ -509,7 +655,10 @@ public static partial class ModularArithmetic
 
         while (true)
         {
-            if (t == 1) return r;
+            if (t == 1)
+            {
+                return r;
+            }
 
             // Find least i such that t^(2^i) = 1
             int i = 1;
@@ -534,23 +683,46 @@ public static partial class ModularArithmetic
     /// </summary>
     public static long? PrimitiveRoot(long n)
     {
-        if (n <= 0) return null;
-        if (n == 1) return null;
-        if (n == 2) return 1;
-        if (n == 4) return 3;
+        if (n <= 0)
+        {
+            return null;
+        }
+
+        if (n == 1)
+        {
+            return null;
+        }
+
+        if (n == 2)
+        {
+            return 1;
+        }
+
+        if (n == 4)
+        {
+            return 3;
+        }
 
         // Primitive roots exist only for n = 1, 2, 4, p^k, 2p^k (p odd prime)
-        if (!HasPrimitiveRoot(n)) return null;
+        if (!HasPrimitiveRoot(n))
+        {
+            return null;
+        }
 
         long phi = NumberTheoreticFunctions.EulerTotient(n);
         var primeFactors = PrimeNumbers.PrimeFactorization(phi).Keys.ToArray();
         var exponents = new long[primeFactors.Length];
-        for (int i = 0; i < exponents.Length; i++) exponents[i] = phi / primeFactors[i];
+        for (int i = 0; i < exponents.Length; i++)
+        {
+            exponents[i] = phi / primeFactors[i];
+        }
 
         for (long g = 2; g < n; g++)
         {
             if (NumberTheoreticFunctions.GCD(g, n) != 1)
+            {
                 continue;
+            }
 
             bool isPrimitive = true;
             foreach (var e in exponents)
@@ -563,7 +735,9 @@ public static partial class ModularArithmetic
             }
 
             if (isPrimitive)
+            {
                 return g;
+            }
         }
 
         return null;
@@ -574,11 +748,20 @@ public static partial class ModularArithmetic
     /// </summary>
     private static bool HasPrimitiveRoot(long n)
     {
-        if (n == 1 || n == 2 || n == 4) return true;
+        if (n == 1 || n == 2 || n == 4)
+        {
+            return true;
+        }
 
         // 2p^k: strip a single factor 2 (n ≡ 2 mod 4), then test for an odd prime power
-        if ((n & 3) == 2) n >>= 1;
-        else if ((n & 1) == 0) return false; // divisible by 4 (and n != 4)
+        if ((n & 3) == 2)
+        {
+            n >>= 1;
+        }
+        else if ((n & 1) == 0)
+        {
+            return false; // divisible by 4 (and n != 4)
+        }
 
         var factors = PrimeNumbers.PrimeFactorization(n);
         return factors.Count == 1 && !factors.ContainsKey(2);
@@ -596,20 +779,39 @@ public static partial class ModularArithmetic
     public static long? DiscreteLog(long g, long h, long p)
     {
         if (!PrimeNumbers.IsPrime(p))
+        {
             throw new ArgumentException("p must be prime");
+        }
 
         g = Mod(g, p);
         h = Mod(h, p);
 
-        if (h == 1) return 0;
-        if (g == 0) return h == 0 ? 1 : null;
+        if (h == 1)
+        {
+            return 0;
+        }
+
+        if (g == 0)
+        {
+            return h == 0 ? 1 : null;
+        }
+
         if (p - 1 > 1L << 32)
+        {
             return (long?)DiscreteLog((BigInteger)g, h, p, p - 1);
+        }
 
         // m = ceil(sqrt(p - 1)), computed exactly in integer arithmetic
         long m = (long)Math.Sqrt(p - 1);
-        while (m * m < p - 1) m++;
-        while (m > 1 && (m - 1) * (m - 1) >= p - 1) m--;
+        while (m * m < p - 1)
+        {
+            m++;
+        }
+
+        while (m > 1 && (m - 1) * (m - 1) >= p - 1)
+        {
+            m--;
+        }
 
         var table = new Dictionary<long, long>((int)Math.Min(m, 1 << 24));
 
@@ -617,14 +819,21 @@ public static partial class ModularArithmetic
         long value = 1;
         for (long j = 0; j < m; j++)
         {
-            if (value == h) return j;
+            if (value == h)
+            {
+                return j;
+            }
+
             table.TryAdd(value, j);
             value = ModMul(value, g, p);
         }
 
         // Giant steps: h * (g^(-m))^i
         long? gInv = ModInverse(g, p);
-        if (gInv == null) return null;
+        if (gInv == null)
+        {
+            return null;
+        }
 
         long gamma = ModPow(gInv.Value, m, p);
         value = h;
@@ -647,9 +856,20 @@ public static partial class ModularArithmetic
     /// </summary>
     public static long? MultiplicativeOrder(long a, long n)
     {
-        if (n <= 0) return null;
-        if (NumberTheoreticFunctions.GCD(a, n) != 1) return null;
-        if (n == 1) return 1; // every integer is ≡ 1 (mod 1)
+        if (n <= 0)
+        {
+            return null;
+        }
+
+        if (NumberTheoreticFunctions.GCD(a, n) != 1)
+        {
+            return null;
+        }
+
+        if (n == 1)
+        {
+            return 1; // every integer is ≡ 1 (mod 1)
+        }
 
         // The order divides φ(n): start at φ(n) and strip prime factors while a^(order/q) ≡ 1.
         long order = NumberTheoreticFunctions.EulerTotient(n);
@@ -658,7 +878,9 @@ public static partial class ModularArithmetic
         foreach (var q in PrimeNumbers.PrimeFactorization(order).Keys)
         {
             while (order % q == 0 && ModPow(a, order / q, n) == 1)
+            {
                 order /= q;
+            }
         }
 
         return order;

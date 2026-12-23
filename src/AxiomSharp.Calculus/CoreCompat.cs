@@ -31,7 +31,11 @@ public record MultiArgFunctionExpression : FunctionExpression
     {
         var h = new HashCode();
         h.Add(FunctionName);
-        foreach (var a in Args) h.Add(a);
+        foreach (var a in Args)
+        {
+            h.Add(a);
+        }
+
         return h.ToHashCode();
     }
 
@@ -45,7 +49,10 @@ public record MultiArgFunctionExpression : FunctionExpression
     {
         var name = FunctionName.ToLowerInvariant();
         if (name is "integral")
+        {
             throw new NotSupportedException("An unevaluated integral marker integral(f, x) cannot be evaluated: no antiderivative was found.");
+        }
+
         var values = Args.Select(a => a.Evaluate(variables)).ToArray();
         int digits = EvaluationContext.For(variables).Digits;
         int Order() => values[0].IsInteger && BigInteger.Abs(values[0].Numerator) <= 10_000
@@ -74,7 +81,11 @@ public record MultiArgFunctionExpression : FunctionExpression
     public override Expression WithChildren(IReadOnlyList<Expression> children)
     {
         ArgumentNullException.ThrowIfNull(children);
-        if (children.Count != Args.Length) throw new ArgumentException($"Expected {Args.Length} children.", nameof(children));
+        if (children.Count != Args.Length)
+        {
+            throw new ArgumentException($"Expected {Args.Length} children.", nameof(children));
+        }
+
         return new MultiArgFunctionExpression(FunctionName, children);
     }
 
@@ -116,7 +127,10 @@ public static class CoreCompat
             Flatten<T>(b.Left, into);
             Flatten<T>(b.Right, into);
         }
-        else into.Add(e);
+        else
+        {
+            into.Add(e);
+        }
     }
 
     internal static OperandList Flat<T>(T e) where T : BinaryExpression

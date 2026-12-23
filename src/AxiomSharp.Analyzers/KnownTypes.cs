@@ -49,9 +49,19 @@ internal sealed class KnownTypes
 
     public static bool Derives(ITypeSymbol? t, ITypeSymbol? baseType)
     {
-        if (baseType is null) return false;
+        if (baseType is null)
+        {
+            return false;
+        }
+
         for (var cur = t; cur is not null; cur = cur.BaseType)
-            if (SymbolEqualityComparer.Default.Equals(cur, baseType)) return true;
+        {
+            if (SymbolEqualityComparer.Default.Equals(cur, baseType))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 }

@@ -64,7 +64,9 @@ public class TriangulatedManifoldTests
         // a closed connected n-pseudomanifold is orientable iff H_n(K; Z) = Z
         foreach (var k in new[] { SimplicialComplex.Sphere(2), SimplicialComplex.Sphere(3), SimplicialComplex.Torus(),
                      SimplicialComplex.ProjectivePlane(), SimplicialComplex.KleinBottle() })
+        {
             Assert.Equal(k.IntegerHomology()[k.Dimension].Rank == 1, k.IsOrientable());
+        }
     }
 
     [Fact]
@@ -259,7 +261,11 @@ public class RiemannianGeodesicTests
     private static double Simpson(Func<double, double> h, double a, double b, int n)
     {
         double w = (b - a) / n, sum = h(a) + h(b);
-        for (int k = 1; k < n; k++) sum += (k % 2 == 1 ? 4 : 2) * h(a + k * w);
+        for (int k = 1; k < n; k++)
+        {
+            sum += (k % 2 == 1 ? 4 : 2) * h(a + k * w);
+        }
+
         return sum * w / 3;
     }
 

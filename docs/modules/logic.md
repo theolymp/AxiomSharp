@@ -199,11 +199,11 @@ absorption and picks a product with the fewest implicants and then the fewest li
 
 ### Karnaugh maps
 
-A <xref:AxiomSharp.Logic.KarnaughMap> is the truth table of $1$ to $6$ variables arranged so that cells that are
+A <xref:AxiomSharp.Logic.KarnaughMap> is the truth table of $1$ to $8$ variables arranged so that cells that are
 neighbours, also across the edges of the map, differ in exactly one variable. Rows and columns are labelled in Gray code
 $g(i) = i \oplus (i \gg 1)$ ($00, 01, 11, 10$), the first variables label the rows, the last ones the columns. Up to
-$4$ variables the map is one grid, $5$ and $6$ variables are $2$ or $4$ grids of $4$ variables selected by the first
-variables (cells at the same place of adjacent grids are neighbours). A *group* of $2^k$ cells that all contain a $1$ (or a
+$4$ variables the map is one grid, $5$ to $8$ variables are $2$, $4$, $8$ or $16$ grids of $4$ variables selected by the first
+variables in Gray order (cells at the same place of adjacent grids, the last and the first included, are neighbours). A *group* of $2^k$ cells that all contain a $1$ (or a
 don't care) and form a rectangle on the torus that may wrap around the edges is a product of the $n-k$ variables that do
 not change inside it, because $x p \vee \bar x p \equiv p$. The groups are the prime implicants of Quine–McCluskey and the
 cover is the same exact cheapest cover (fewest groups, then fewest literals), so the result is a minimal sum of
@@ -422,8 +422,7 @@ and an expansion with more than 200000 products switches to the same search.
 
 ## Limitations and known issues
 
-* `KarnaughMap` supports $1$ to $6$ variables (pinned by `ConstantsAndErrors`); `ToLatex` marks the
-  groups by letters, outlines are drawn by `ToSvg` only.
+* `KarnaughMap`: `ToLatex` marks the groups by letters, outlines are drawn by `ToSvg` only.
 * For more than $62$ candidate implicants (or a Petrick product above 200000 terms) `QuineMcCluskey` finds a minimal cover by branch and bound
   and lists every cover of the same cost in `MinimalCovers`; only if the first search exceeds two million nodes does it keep a greedy
   cover that need not be minimal, and only if the second search exceeds the budget does `MinimalCovers` contain just the optimum.

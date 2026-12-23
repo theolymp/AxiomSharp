@@ -18,7 +18,11 @@ public class SatSolverTests
                 .Select(_ => (random.Next(n) + 1) * (random.Next(2) == 0 ? 1 : -1)).ToArray()).ToList();
             bool expected = Enumerable.Range(0, 1 << n).Any(a => clauses.All(c => c.Any(l => ((a >> (Math.Abs(l) - 1)) & 1) == (l > 0 ? 1 : 0))));
             var sat = new SatSolver();
-            foreach (var c in clauses) sat.AddClause(c);
+            foreach (var c in clauses)
+            {
+                sat.AddClause(c);
+            }
+
             Assert.Equal(expected, sat.Solve());
             if (expected)
             {
@@ -42,8 +46,16 @@ public class SatSolverTests
         {
             var sat = new SatSolver();
             int In(int p, int h) => p * holes + h + 1;
-            for (int p = 0; p < pigeons; p++) sat.AddClause([.. Enumerable.Range(0, holes).Select(h => In(p, h))]);
-            for (int h = 0; h < holes; h++) sat.AddAtMostOne([.. Enumerable.Range(0, pigeons).Select(p => In(p, h))]);
+            for (int p = 0; p < pigeons; p++)
+            {
+                sat.AddClause([.. Enumerable.Range(0, holes).Select(h => In(p, h))]);
+            }
+
+            for (int h = 0; h < holes; h++)
+            {
+                sat.AddAtMostOne([.. Enumerable.Range(0, pigeons).Select(p => In(p, h))]);
+            }
+
             return sat;
         }
     }
@@ -61,7 +73,11 @@ public class SatSolverTests
             sat.AddExactlyOne([.. Enumerable.Range(0, n).Select(j => At(j, i))]);
         }
         var cells = (from r in Enumerable.Range(0, n) from c in Enumerable.Range(0, n) select (r, c)).ToList();
-        foreach (var d in cells.GroupBy(p => p.r - p.c).Concat(cells.GroupBy(p => p.r + p.c))) sat.AddAtMostOne([.. d.Select(p => At(p.r, p.c))]);
+        foreach (var d in cells.GroupBy(p => p.r - p.c).Concat(cells.GroupBy(p => p.r + p.c)))
+        {
+            sat.AddAtMostOne([.. d.Select(p => At(p.r, p.c))]);
+        }
+
         Assert.True(sat.Solve());
         var queens = cells.Where(p => sat[At(p.r, p.c)]).ToList();
         Assert.Equal(n, queens.Count);

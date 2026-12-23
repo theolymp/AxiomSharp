@@ -44,7 +44,9 @@ public class HyperellipticReductionTests
     public void First_and_second_kind_on_the_quintic_are_not_elementary()
     {
         foreach (var m in new[] { 0, 1, 2, 3 })
+        {
             Assert.Equal(RischOutcome.NotElementary, Decide((m == 0 ? C(1) : Pw(m)) / Expression.Sqrt(P5)).Outcome);
+        }
         // (5x^4 + 1)/(2y) = exact part + 1/(2y)
         Assert.Equal(RischOutcome.NotElementary, Decide((C(5) * Pw(4) + 1) / (C(2) * Expression.Sqrt(P5))).Outcome);
         // sqrt(P) = P/y = (2/7)(x y)' * ... + (5/7)/y-type remainder: non-zero, not exact
@@ -56,7 +58,9 @@ public class HyperellipticReductionTests
     public void Sextic_without_residue_at_infinity_is_not_elementary()
     {
         foreach (var m in new[] { 0, 1, 3, 4 })
+        {
             Assert.Equal(RischOutcome.NotElementary, Decide((m == 0 ? C(1) : Pw(m)) / Expression.Sqrt(P6)).Outcome);
+        }
     }
 
     // x^2 dx / sqrt(x^6+1) = d(x^3)/(3 sqrt(x^6+1)): genus 0 after u = x^3, found elsewhere; here only: no error and elementary

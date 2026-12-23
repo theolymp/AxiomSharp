@@ -28,7 +28,11 @@ public static class IntegralApplications
         Rational? Exact(Expression f, Rational lo, Rational hi)
         {
             var F = Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(f, variable));
-            if (F is null) return null;
+            if (F is null)
+            {
+                return null;
+            }
+
             try { return F.Evaluate(ctx.With(variable, hi)) - F.Evaluate(ctx.With(variable, lo)); }
             catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException) { return null; }
         }
@@ -45,7 +49,14 @@ public static class IntegralApplications
             for (int i = 0; i + 1 < cuts.Count && ok; i++)
             {
                 var piece = Exact((coefficient * inner).Tidy(), cuts[i], cuts[i + 1]);
-                if (piece is null) ok = false; else sum += Rational.Abs(piece.Value);
+                if (piece is null)
+                {
+                    ok = false;
+                }
+                else
+                {
+                    sum += Rational.Abs(piece.Value);
+                }
             }
             if (ok)
             {
@@ -66,8 +77,16 @@ public static class IntegralApplications
     // c * |g|  ->  (c, g) with c ≥ 0 constant
     private static (Expression Coefficient, Expression? Inner) SplitAbs(Expression e)
     {
-        if (e is FunctionExpression { FunctionName: "abs" } f) return (Expression.Constant(Rational.One), f.Argument);
-        if (e is MultiplyExpression { Left: var c, Right: FunctionExpression { FunctionName: "abs" } g } && c.IsConstant) return (c, g.Argument);
+        if (e is FunctionExpression { FunctionName: "abs" } f)
+        {
+            return (Expression.Constant(Rational.One), f.Argument);
+        }
+
+        if (e is MultiplyExpression { Left: var c, Right: FunctionExpression { FunctionName: "abs" } g } && c.IsConstant)
+        {
+            return (c, g.Argument);
+        }
+
         return (e, null);
     }
 
@@ -140,7 +159,9 @@ public static class IntegralApplications
         public static Rational RegionArea(List<Expression> boundaries, string variable, Rational a, Rational b)
         {
             if (boundaries.Count != 2)
+            {
                 throw new ArgumentException("Need exactly two boundary curves");
+            }
 
             var upper = boundaries[0];
             var lower = boundaries[1];
@@ -409,7 +430,9 @@ public static class IntegralApplications
             var area = AreaCalculations.AreaUnderCurve(f, variable, a, b);
 
             if (area == Rational.Zero)
+            {
                 throw new ArgumentException("Region has zero area");
+            }
 
             // Calculate x-coordinate of centroid
             var x = Expression.Variable(variable);
@@ -443,7 +466,9 @@ public static class IntegralApplications
             var area = AreaCalculations.AreaBetweenCurves(upper, lower, variable, a, b);
 
             if (area == Rational.Zero)
+            {
                 throw new ArgumentException("Region has zero area");
+            }
 
             var x = Expression.Variable(variable);
 
@@ -480,7 +505,9 @@ public static class IntegralApplications
             var totalMass = massResult.Value;
 
             if (totalMass == Rational.Zero)
+            {
                 throw new ArgumentException("Total mass is zero");
+            }
 
             // First moment
             var x = Expression.Variable(variable);
@@ -502,7 +529,9 @@ public static class IntegralApplications
             var arcLength = ArcLengthCalculations.CartesianArcLength(f, variable, a, b);
 
             if (arcLength == Rational.Zero)
+            {
                 throw new ArgumentException("Arc has zero length");
+            }
 
             var fPrime = f.Differentiate(variable);
             var dsElement = Expression.Sqrt(Expression.Constant(Rational.One) + fPrime * fPrime);
@@ -584,7 +613,9 @@ public static class IntegralApplications
         public static Rational RadiusOfGyration(Rational momentOfInertia, Rational area)
         {
             if (area == Rational.Zero)
+            {
                 throw new ArgumentException("Area cannot be zero");
+            }
 
             return Rational.Sqrt(momentOfInertia / area);
         }

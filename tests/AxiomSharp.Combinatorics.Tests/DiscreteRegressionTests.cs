@@ -27,7 +27,11 @@ public class DiscreteRegressionTests
                 .Select(_ => (ISet<int>)new HashSet<int>(Enumerable.Range(0, rng.Next(0, 8)).Select(_ => rng.Next(10))))
                 .ToArray();
             var union = new HashSet<int>();
-            foreach (var s in sets) union.UnionWith(s);
+            foreach (var s in sets)
+            {
+                union.UnionWith(s);
+            }
+
             Assert.Equal(union.Count, DiscreteStructures.InclusionExclusionUnion(sets));
         }
     }

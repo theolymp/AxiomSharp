@@ -61,7 +61,9 @@ public class MixedEquationAndCancellationTests
         var e = ((X * X * X - X) / (X * X + X)).Simplify();
         Assert.IsNotType<DivideExpression>(e);
         foreach (var t in new Rational[] { 2, -3, new(5, 7) })
+        {
             Assert.Equal(t - 1, e.Evaluate(EvaluationContext.Empty.With("x", t)));
+        }
     }
 
     [Fact]

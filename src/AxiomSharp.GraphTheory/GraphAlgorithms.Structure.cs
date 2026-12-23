@@ -17,9 +17,17 @@ public static partial class GraphAlgorithms
     /// </remarks>
     public static List<TVertex>? FindEulerianCircuit<TVertex>(Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
-        if (!HasEulerianCircuit(graph)) return null;
+        if (!HasEulerianCircuit(graph))
+        {
+            return null;
+        }
+
         var start = graph.Vertices.Where(v => graph.GetEdges(v).Any()).Take(1).ToList();
-        if (start.Count == 0) return graph.Vertices.Take(1).ToList();
+        if (start.Count == 0)
+        {
+            return graph.Vertices.Take(1).ToList();
+        }
+
         return Hierholzer(graph, start[0]);
     }
 
@@ -33,9 +41,17 @@ public static partial class GraphAlgorithms
     /// </remarks>
     public static List<TVertex>? FindEulerianPath<TVertex>(Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
-        if (!HasEulerianPath(graph)) return null;
+        if (!HasEulerianPath(graph))
+        {
+            return null;
+        }
+
         var withEdges = graph.Vertices.Where(v => graph.GetEdges(v).Any()).ToList();
-        if (withEdges.Count == 0) return graph.Vertices.Take(1).ToList();
+        if (withEdges.Count == 0)
+        {
+            return graph.Vertices.Take(1).ToList();
+        }
+
         var start = graph.IsDirected
             ? graph.Vertices.Where(v => graph.GetOutDegree(v) == graph.GetInDegree(v) + 1).DefaultIfEmpty(withEdges[0]).First()
             : graph.Vertices.Where(v => graph.GetDegree(v) % 2 == 1).DefaultIfEmpty(withEdges[0]).First();
@@ -47,17 +63,28 @@ public static partial class GraphAlgorithms
         // Every edge gets an id; undirected edges appear in the incidence lists of both endpoints
         var edges = graph.Edges.ToList();
         var incident = new Dictionary<TVertex, List<(TVertex Other, int Id)>>();
-        foreach (var v in graph.Vertices) incident[v] = [];
+        foreach (var v in graph.Vertices)
+        {
+            incident[v] = [];
+        }
+
         for (int id = 0; id < edges.Count; id++)
         {
             var e = edges[id];
             incident[e.Source].Add((e.Target, id));
-            if (!graph.IsDirected && !e.Source.Equals(e.Target)) incident[e.Target].Add((e.Source, id));
+            if (!graph.IsDirected && !e.Source.Equals(e.Target))
+            {
+                incident[e.Target].Add((e.Source, id));
+            }
         }
 
         var used = new bool[edges.Count];
         var pointer = new Dictionary<TVertex, int>();
-        foreach (var v in graph.Vertices) pointer[v] = 0;
+        foreach (var v in graph.Vertices)
+        {
+            pointer[v] = 0;
+        }
+
         var stack = new Stack<TVertex>();
         var tour = new List<TVertex>();
         stack.Push(start);
@@ -65,7 +92,11 @@ public static partial class GraphAlgorithms
         {
             var v = stack.Peek();
             var list = incident[v];
-            while (pointer[v] < list.Count && used[list[pointer[v]].Id]) pointer[v]++;
+            while (pointer[v] < list.Count && used[list[pointer[v]].Id])
+            {
+                pointer[v]++;
+            }
+
             if (pointer[v] == list.Count)
             {
                 tour.Add(stack.Pop());
@@ -108,18 +139,34 @@ public static partial class GraphAlgorithms
     {
         var (vertices, successors) = IndexedSuccessors(graph);
         int n = vertices.Count;
-        if (n == 0) return null;
+        if (n == 0)
+        {
+            return null;
+        }
+
         var path = new List<int>(n);
         var onPath = new bool[n];
 
         bool Extend(int v)
         {
-            if (path.Count == n) return true;
+            if (path.Count == n)
+            {
+                return true;
+            }
+
             foreach (var w in successors[v])
             {
-                if (onPath[w]) continue;
+                if (onPath[w])
+                {
+                    continue;
+                }
+
                 onPath[w] = true; path.Add(w);
-                if (Extend(w)) return true;
+                if (Extend(w))
+                {
+                    return true;
+                }
+
                 onPath[w] = false; path.RemoveAt(path.Count - 1);
             }
             return false;
@@ -152,7 +199,11 @@ public static partial class GraphAlgorithms
     {
         var (vertices, successors) = IndexedSuccessors(graph);
         int n = vertices.Count;
-        if (n < (graph.IsDirected ? 2 : 3)) return null;
+        if (n < (graph.IsDirected ? 2 : 3))
+        {
+            return null;
+        }
+
         if (successors.Any(s => s.Length == 0) || (!graph.IsDirected && successors.Any(s => s.Length < 2)))
         {
             Steps.Add("A vertex has too few neighbours to lie on a cycle: no Hamiltonian cycle", rule: "degree condition");
@@ -165,12 +216,24 @@ public static partial class GraphAlgorithms
 
         bool Extend(int v)
         {
-            if (path.Count == n) return successors[v].Contains(0);
+            if (path.Count == n)
+            {
+                return successors[v].Contains(0);
+            }
+
             foreach (var w in successors[v])
             {
-                if (onPath[w]) continue;
+                if (onPath[w])
+                {
+                    continue;
+                }
+
                 onPath[w] = true; path.Add(w);
-                if (Extend(w)) return true;
+                if (Extend(w))
+                {
+                    return true;
+                }
+
                 onPath[w] = false; path.RemoveAt(path.Count - 1);
             }
             return false;
@@ -192,7 +255,11 @@ public static partial class GraphAlgorithms
     {
         var vertices = graph.Vertices.ToList();
         var index = new Dictionary<TVertex, int>();
-        for (int i = 0; i < vertices.Count; i++) index[vertices[i]] = i;
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            index[vertices[i]] = i;
+        }
+
         var successors = vertices
             .Select(v => graph.GetEdges(v).Select(e => index[e.Target]).Where(w => !w.Equals(index[v])).Distinct().ToArray())
             .ToArray();
@@ -215,13 +282,26 @@ public static partial class GraphAlgorithms
         {
             var used = new HashSet<int>();
             foreach (var w in graph.GetNeighbors(vertex))
-                if (!w.Equals(vertex) && colours.TryGetValue(w, out var c)) used.Add(c);
+            {
+                if (!w.Equals(vertex) && colours.TryGetValue(w, out var c))
+                {
+                    used.Add(c);
+                }
+            }
+
             int colour = 0;
-            while (used.Contains(colour)) colour++;
+            while (used.Contains(colour))
+            {
+                colour++;
+            }
+
             colours[vertex] = colour;
         }
         if (colours.Count > 0)
+        {
             Steps.Add($"Greedy colouring uses {colours.Values.Max() + 1} colours", rule: "greedy colouring");
+        }
+
         return colours;
     }
 
@@ -244,25 +324,46 @@ public static partial class GraphAlgorithms
     public static Dictionary<TVertex, int> OptimalColoring<TVertex>(Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         var best = WelshPowellColoring(graph);
-        if (best.Count == 0) return best;
+        if (best.Count == 0)
+        {
+            return best;
+        }
 
         var vertices = graph.Vertices.OrderByDescending(v => UndirectedDegree(graph, v)).ToList();
         var index = new Dictionary<TVertex, int>();
-        for (int i = 0; i < vertices.Count; i++) index[vertices[i]] = i;
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            index[vertices[i]] = i;
+        }
+
         var adjacent = vertices.Select(v => graph.GetNeighbors(v).Where(w => !w.Equals(v)).Select(w => index[w]).ToArray()).ToArray();
         var colour = new int[vertices.Count];
 
         bool Colour(int position, int used, int limit)
         {
-            if (position == colour.Length) return true;
+            if (position == colour.Length)
+            {
+                return true;
+            }
+
             for (int c = 0; c < Math.Min(used + 1, limit); c++)
             {
                 bool clash = false;
                 foreach (var w in adjacent[position])
+                {
                     if (w < position && colour[w] == c) { clash = true; break; }
-                if (clash) continue;
+                }
+
+                if (clash)
+                {
+                    continue;
+                }
+
                 colour[position] = c;
-                if (Colour(position + 1, Math.Max(used, c + 1), limit)) return true;
+                if (Colour(position + 1, Math.Max(used, c + 1), limit))
+                {
+                    return true;
+                }
             }
             return false;
         }
@@ -306,7 +407,10 @@ public static partial class GraphAlgorithms
     {
         var undirected = graph.IsDirected ? Undirected(graph) : graph;
         if (!undirected.IsBipartite(out var left, out _))
+        {
             throw new ArgumentException("The graph is not bipartite", nameof(graph));
+        }
+
         return MaximumBipartiteMatching(undirected, left!);
     }
 
@@ -332,7 +436,10 @@ public static partial class GraphAlgorithms
             foreach (var w in graph.GetNeighbors(u))
             {
                 if (left.Contains(w))
+                {
                     throw new ArgumentException($"Edge {u} - {w} joins two left vertices", nameof(leftSide));
+                }
+
                 list.Add(w);
             }
             adjacency[u] = list;
@@ -352,13 +459,20 @@ public static partial class GraphAlgorithms
                 var x = queue.Dequeue();
                 foreach (var y in adjacency[x])
                 {
-                    if (cameFrom.ContainsKey(y)) continue;
+                    if (cameFrom.ContainsKey(y))
+                    {
+                        continue;
+                    }
+
                     cameFrom[y] = x;
                     if (!matchRight.TryGetValue(y, out var next)) { found = true; end = y; break; }
                     queue.Enqueue(next);
                 }
             }
-            if (!found) continue;
+            if (!found)
+            {
+                continue;
+            }
 
             // Flip the augmenting path from the free right vertex back to u
             var path = new List<TVertex>();
@@ -370,7 +484,11 @@ public static partial class GraphAlgorithms
                 matchLeft[xx] = yy;
                 matchRight[yy] = xx;
                 path.Add(yy); path.Add(xx);
-                if (!hadMatch) break;
+                if (!hadMatch)
+                {
+                    break;
+                }
+
                 yy = previous!;
             }
             if (Steps.IsRecording)
@@ -384,19 +502,39 @@ public static partial class GraphAlgorithms
         var reachable = new HashSet<TVertex>();
         var work = new Queue<TVertex>();
         foreach (var u in left)
+        {
             if (!matchLeft.ContainsKey(u)) { reachable.Add(u); work.Enqueue(u); }
+        }
+
         while (work.Count > 0)
         {
             var x = work.Dequeue();
             foreach (var y in adjacency[x])
             {
-                if (matchLeft.TryGetValue(x, out var mx) && mx.Equals(y)) continue;
-                if (!reachable.Add(y)) continue;
-                if (matchRight.TryGetValue(y, out var back) && reachable.Add(back)) work.Enqueue(back);
+                if (matchLeft.TryGetValue(x, out var mx) && mx.Equals(y))
+                {
+                    continue;
+                }
+
+                if (!reachable.Add(y))
+                {
+                    continue;
+                }
+
+                if (matchRight.TryGetValue(y, out var back) && reachable.Add(back))
+                {
+                    work.Enqueue(back);
+                }
             }
         }
         var cover = new HashSet<TVertex>(left.Where(u => !reachable.Contains(u)));
-        foreach (var y in matchRight.Keys) if (reachable.Contains(y)) cover.Add(y);
+        foreach (var y in matchRight.Keys)
+        {
+            if (reachable.Contains(y))
+            {
+                cover.Add(y);
+            }
+        }
 
         var pairs = matchLeft.Select(p => (p.Key, p.Value)).ToList();
         Steps.Add($"No augmenting path remains: maximum matching with {pairs.Count} edges, minimum vertex cover of the same size",
@@ -407,8 +545,16 @@ public static partial class GraphAlgorithms
     private static Graph<TVertex> Undirected<TVertex>(Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         var g = new Graph<TVertex>(isDirected: false);
-        foreach (var v in graph.Vertices) g.AddVertex(v);
-        foreach (var e in graph.Edges) g.AddEdge(e.Source, e.Target, e.Weight);
+        foreach (var v in graph.Vertices)
+        {
+            g.AddVertex(v);
+        }
+
+        foreach (var e in graph.Edges)
+        {
+            g.AddEdge(e.Source, e.Target, e.Weight);
+        }
+
         return g;
     }
 
@@ -435,12 +581,20 @@ public static partial class GraphAlgorithms
     {
         var vertices = graph.Vertices.ToList();
         var index = new Dictionary<TVertex, int>();
-        for (int i = 0; i < vertices.Count; i++) index[vertices[i]] = i;
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            index[vertices[i]] = i;
+        }
+
         var sets = vertices.Select(_ => new HashSet<int>()).ToArray();
         foreach (var e in graph.Edges)
         {
             int a = index[e.Source], b = index[e.Target];
-            if (a == b) continue;
+            if (a == b)
+            {
+                continue;
+            }
+
             sets[a].Add(b); sets[b].Add(a);
         }
         var adj = sets.Select(s => s.ToArray()).ToArray();
@@ -466,16 +620,28 @@ public static partial class GraphAlgorithms
         {
             var blockVertices = block.SelectMany(e => new[] { e.U, e.V }).Distinct().ToList();
             int nb = blockVertices.Count, mb = block.Count;
-            if (nb <= 4 || mb == nb) continue; // small blocks and cycles are planar
+            if (nb <= 4 || mb == nb)
+            {
+                continue; // small blocks and cycles are planar
+            }
+
             if (mb > 3 * nb - 6)
             {
                 Steps.AddFormula("A block violates Euler's bound", $@"m = {mb} > 3n - 6 = {3 * nb - 6}", rule: "Euler's formula");
                 return false;
             }
             var local = new Dictionary<int, int>();
-            for (int i = 0; i < nb; i++) local[blockVertices[i]] = i;
+            for (int i = 0; i < nb; i++)
+            {
+                local[blockVertices[i]] = i;
+            }
+
             var blockAdj = new List<int>[nb];
-            for (int i = 0; i < nb; i++) blockAdj[i] = [];
+            for (int i = 0; i < nb; i++)
+            {
+                blockAdj[i] = [];
+            }
+
             foreach (var (u, v) in block)
             {
                 blockAdj[local[u]].Add(local[v]);
@@ -499,7 +665,11 @@ public static partial class GraphAlgorithms
         var queue = new Queue<int>();
         for (int s = 0; s < adj.Length; s++)
         {
-            if (colour[s] >= 0) continue;
+            if (colour[s] >= 0)
+            {
+                continue;
+            }
+
             colour[s] = 0; queue.Enqueue(s);
             while (queue.Count > 0)
             {
@@ -507,7 +677,10 @@ public static partial class GraphAlgorithms
                 foreach (var w in adj[u])
                 {
                     if (colour[w] < 0) { colour[w] = 1 - colour[u]; queue.Enqueue(w); }
-                    else if (colour[w] == colour[u]) return false;
+                    else if (colour[w] == colour[u])
+                    {
+                        return false;
+                    }
                 }
             }
         }
@@ -529,7 +702,11 @@ public static partial class GraphAlgorithms
 
         for (int r = 0; r < n; r++)
         {
-            if (disc[r] >= 0) continue;
+            if (disc[r] >= 0)
+            {
+                continue;
+            }
+
             disc[r] = low[r] = time++;
             parent[r] = -1;
             var stack = new Stack<int>();
@@ -556,7 +733,11 @@ public static partial class GraphAlgorithms
                 }
                 stack.Pop();
                 int p = parent[v];
-                if (p < 0) continue;
+                if (p < 0)
+                {
+                    continue;
+                }
+
                 low[p] = Math.Min(low[p], low[v]);
                 if (low[v] >= disc[p])
                 {
@@ -565,7 +746,10 @@ public static partial class GraphAlgorithms
                     {
                         var e = edgeStack.Pop();
                         block.Add(e);
-                        if (e == (p, v)) break;
+                        if (e == (p, v))
+                        {
+                            break;
+                        }
                     }
                     blocks.Add(block);
                 }
@@ -592,13 +776,21 @@ public static partial class GraphAlgorithms
             int u = q.Dequeue();
             foreach (var w in adj[u])
             {
-                if (prev[w] != -2 || (u == a0 && w == 0)) continue;
+                if (prev[w] != -2 || (u == a0 && w == 0))
+                {
+                    continue;
+                }
+
                 prev[w] = u;
                 q.Enqueue(w);
             }
         }
         var cycle = new List<int>();
-        for (int v = prev[0]; v != -1; v = prev[v]) cycle.Add(v); // ends with a0
+        for (int v = prev[0]; v != -1; v = prev[v])
+        {
+            cycle.Add(v); // ends with a0
+        }
+
         cycle.Reverse();                                              // a0 ... (neighbour of 0)
         cycle.Insert(0, 0);
 
@@ -617,15 +809,27 @@ public static partial class GraphAlgorithms
             var fragments = new List<(HashSet<int> Attach, int ChordU, int ChordV, HashSet<int>? Component)>();
             for (int u = 0; u < n; u++)
             {
-                if (!inH[u]) continue;
+                if (!inH[u])
+                {
+                    continue;
+                }
+
                 foreach (var w in adj[u])
+                {
                     if (w > u && inH[w] && !hEdges.Contains(Key(u, w)))
+                    {
                         fragments.Add((new HashSet<int> { u, w }, u, w, null));
+                    }
+                }
             }
             var seen = new bool[n];
             for (int s = 0; s < n; s++)
             {
-                if (inH[s] || seen[s]) continue;
+                if (inH[s] || seen[s])
+                {
+                    continue;
+                }
+
                 var component = new HashSet<int>();
                 var attach = new HashSet<int>();
                 var st = new Stack<int>();
@@ -636,7 +840,10 @@ public static partial class GraphAlgorithms
                     component.Add(u);
                     foreach (var w in adj[u])
                     {
-                        if (inH[w]) attach.Add(w);
+                        if (inH[w])
+                        {
+                            attach.Add(w);
+                        }
                         else if (!seen[w]) { seen[w] = true; st.Push(w); }
                     }
                 }
@@ -651,12 +858,26 @@ public static partial class GraphAlgorithms
                 int count = 0, first = -1;
                 for (int f = 0; f < faces.Count; f++)
                 {
-                    if (!fragments[i].Attach.IsSubsetOf(faceSets[f])) continue;
-                    if (count++ == 0) first = f;
+                    if (!fragments[i].Attach.IsSubsetOf(faceSets[f]))
+                    {
+                        continue;
+                    }
+
+                    if (count++ == 0)
+                    {
+                        first = f;
+                    }
                 }
-                if (count == 0) return false;
+                if (count == 0)
+                {
+                    return false;
+                }
+
                 if (count < chosenCount) { chosen = i; chosenFace = first; chosenCount = count; }
-                if (count == 1) break;
+                if (count == 1)
+                {
+                    break;
+                }
             }
 
             // Path through the chosen fragment between two attachment vertices
@@ -678,13 +899,21 @@ public static partial class GraphAlgorithms
                     int u = bq.Dequeue();
                     foreach (var w in adj[u])
                     {
-                        if (from.ContainsKey(w)) continue;
+                        if (from.ContainsKey(w))
+                        {
+                            continue;
+                        }
+
                         if (frag.Component.Contains(w)) { from[w] = u; bq.Enqueue(w); }
                         else if (u != start && inH[w] && w != start) { from[w] = u; end = w; break; }
                     }
                 }
                 path = [];
-                for (int v = end; v != -1; v = from[v]) path.Add(v);
+                for (int v = end; v != -1; v = from[v])
+                {
+                    path.Add(v);
+                }
+
                 path.Reverse();
             }
 
@@ -693,16 +922,39 @@ public static partial class GraphAlgorithms
             int ia = face.IndexOf(path[0]), ib = face.IndexOf(path[^1]);
             var interior = path.GetRange(1, path.Count - 2);
             var face1 = new List<int>();
-            for (int k = ia; ; k = (k + 1) % face.Count) { face1.Add(face[k]); if (k == ib) break; }
-            for (int k = interior.Count - 1; k >= 0; k--) face1.Add(interior[k]);
+            for (int k = ia; ; k = (k + 1) % face.Count)
+            {
+                face1.Add(face[k]); if (k == ib)
+                {
+                    break;
+                }
+            }
+            for (int k = interior.Count - 1; k >= 0; k--)
+            {
+                face1.Add(interior[k]);
+            }
+
             var face2 = new List<int>();
-            for (int k = ib; ; k = (k + 1) % face.Count) { face2.Add(face[k]); if (k == ia) break; }
+            for (int k = ib; ; k = (k + 1) % face.Count)
+            {
+                face2.Add(face[k]); if (k == ia)
+                {
+                    break;
+                }
+            }
             face2.AddRange(interior);
             faces[chosenFace] = face1;
             faces.Add(face2);
 
-            for (int i = 0; i + 1 < path.Count; i++) hEdges.Add(Key(path[i], path[i + 1]));
-            foreach (var v in path) inH[v] = true;
+            for (int i = 0; i + 1 < path.Count; i++)
+            {
+                hEdges.Add(Key(path[i], path[i + 1]));
+            }
+
+            foreach (var v in path)
+            {
+                inH[v] = true;
+            }
         }
         return true;
     }

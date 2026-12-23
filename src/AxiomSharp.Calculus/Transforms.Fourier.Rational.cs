@@ -24,10 +24,17 @@ public static partial class Transforms
         private static ComplexExpression? RationalTransform(Polynomial<Rational> num, Polynomial<Rational> den, string t, Expression omega)
         {
             (num, den) = RationalFunctions.Reduce(num, den);
-            if (num.IsZero || den.Degree < num.Degree + 1) return null;
+            if (num.IsZero || den.Degree < num.Degree + 1)
+            {
+                return null;
+            }
+
             if (den.Degree > 3 && SplitCubicFactors(num, den, higher: true) is { } split && split.Cubics.Any(p => p.IsRootSum))
             {
-                if (split.Cubics.Any(p => HalfPlaneSums.HasRealRoot(p.Factor))) return null;
+                if (split.Cubics.Any(p => HalfPlaneSums.HasRealRoot(p.Factor)))
+                {
+                    return null;
+                }
                 // F(ω) = Re J(|ω|) - i sgn(ω) Im J(|ω|) with J(w) = ∫ R e^{iwt} dt
                 var (reJ, imJ) = (Zero, Zero);
                 foreach (var part in split.Cubics)
@@ -36,19 +43,28 @@ public static partial class Transforms
                     (reJ, imJ) = (reJ + r, imJ + i);
                 }
                 var rest0 = split.Num.IsZero ? new ComplexExpression(Zero, Zero) : RationalTransform(split.Num, split.Den, t, omega);
-                if (rest0 is null) return null;
+                if (rest0 is null)
+                {
+                    return null;
+                }
+
                 Polynomial<Rational> Mirror(Polynomial<Rational> p) => Polynomial.Of([.. p.Coefficients.Select((c, k) => k % 2 == 0 ? c : -c)]);
                 var (left, right) = (Mirror(num) * den, num * Mirror(den));
                 bool evenR = left.Equals(right), oddR = left.Equals(Rational.NegativeOne * right);
                 return new ComplexExpression(oddR ? Zero : (rest0.Real + reJ).Tidy(), evenR ? Zero : (rest0.Imaginary - Expression.Function("sign", omega) * imJ).Tidy());
             }
             var roots = Antiderivatives.Quiet(() => AlgebraicRoots.Of(den));
-            if (roots is null) return null;                                                   // unsupported factor
+            if (roots is null)
+            {
+                return null;                                                   // unsupported factor
+            }
             // real poles: Cauchy principal value (simple) or Hadamard finite part (multiple), both as half residues
             if (roots.Any(r => r.Value.ImaginarySign == 0))
+            {
                 Steps.AddFormula("Real poles: principal value / finite part (half residues on the real axis)",
                     @"\operatorname{PV}\!\int R(t)e^{-i\omega t}dt = -2\pi i\sum_{\operatorname{Im} z_k \lt 0}\operatorname{Res} - \pi i\sum_{z_k \in \mathbb{R}}\operatorname{Res}\ (\omega \gt 0)",
                     "principal value");
+            }
 
             var neg = Polynomial.Of(Enumerable.Range(0, num.Degree + 1).Select(k => k % 2 == 0 ? num[k] : -num[k]));
             var negDen = Polynomial.Of(Enumerable.Range(0, den.Degree + 1).Select(k => k % 2 == 0 ? den[k] : -den[k]));
@@ -62,7 +78,11 @@ public static partial class Transforms
             {
                 var w = Expression.Abs(omega);
                 var plus = HalfPlaneTransform(num, den, roots, lower: true, w);
-                if (even) return plus;
+                if (even)
+                {
+                    return plus;
+                }
+
                 var sign = Expression.Function("sign", omega);
                 return new ComplexExpression(sign * plus.Real, sign * plus.Imaginary);
             }

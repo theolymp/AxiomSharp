@@ -7,7 +7,10 @@ public class SpectralWaveletTests
     private static void AssertClose(double[] expected, double[] actual, int precision)
     {
         Assert.Equal(expected.Length, actual.Length);
-        for (int i = 0; i < expected.Length; i++) Assert.Equal(expected[i], actual[i], precision);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i], actual[i], precision);
+        }
     }
 
     private static double[] Cosine(int n, int k0) => [.. Enumerable.Range(0, n).Select(i => Math.Cos(2 * Math.PI * k0 * i / n))];
@@ -169,7 +172,11 @@ public class SpectralWaveletTests
         var rng = new Random(12345);
         var x = Enumerable.Range(0, 4000).Select(_ => rng.Next(2) == 0 ? 1.0 : -1.0).ToArray();
         var d = new double[x.Length];
-        for (int n = 0; n < x.Length; n++) d[n] = x[n] - (n > 0 ? 0.5 * x[n - 1] : 0);
+        for (int n = 0; n < x.Length; n++)
+        {
+            d[n] = x[n] - (n > 0 ? 0.5 * x[n - 1] : 0);
+        }
+
         var r = AdaptiveFilter.Nlms(x, d, 2, 0.5);
         Assert.Equal(1, r.Weights[0], 6);
         Assert.Equal(-0.5, r.Weights[1], 6);
@@ -221,7 +228,11 @@ public class SpectralWaveletTests
         var rng = new Random(12345);
         var x = Enumerable.Range(0, 4000).Select(_ => rng.Next(2) == 0 ? 1.0 : -1.0).ToArray();
         var d = new double[x.Length];
-        for (int n = 0; n < x.Length; n++) d[n] = x[n] - (n > 0 ? 0.5 * x[n - 1] : 0);
+        for (int n = 0; n < x.Length; n++)
+        {
+            d[n] = x[n] - (n > 0 ? 0.5 * x[n - 1] : 0);
+        }
+
         var r = AdaptiveFilter.Rls(x, d, 2, 1.0, 1e-3);
         Assert.Equal(1, r.Weights[0], 6);
         Assert.Equal(-0.5, r.Weights[1], 6);

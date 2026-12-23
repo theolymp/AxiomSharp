@@ -17,10 +17,14 @@ public static class Combinatorics
     public static BigInteger Factorial(int n)
     {
         if (n < 0)
+        {
             throw new ArgumentException("Factorial is not defined for negative numbers", nameof(n));
+        }
 
         if (n <= 1)
+        {
             return 1;
+        }
 
         BigInteger result = 1;
         for (int i = 2; i <= n; i++)
@@ -36,10 +40,14 @@ public static class Combinatorics
     public static BigInteger DoubleFactorial(int n)
     {
         if (n < -1)
+        {
             throw new ArgumentException("Double factorial not defined for n < -1", nameof(n));
+        }
 
         if (n <= 1)
+        {
             return 1;
+        }
 
         BigInteger result = 1;
         for (int i = n; i > 0; i -= 2)
@@ -55,14 +63,20 @@ public static class Combinatorics
     public static BigInteger BinomialCoefficient(int n, int k)
     {
         if (k < 0 || k > n)
+        {
             return 0;
+        }
 
         if (k == 0 || k == n)
+        {
             return 1;
+        }
 
         // Optimize by using symmetry: C(n,k) = C(n,n-k)
         if (k > n - k)
+        {
             k = n - k;
+        }
 
         BigInteger result = 1;
         for (int i = 0; i < k; i++)
@@ -80,9 +94,14 @@ public static class Combinatorics
     public static BigInteger MultinomialCoefficient(int n, params int[] k)
     {
         if (k.Any(ki => ki < 0))
+        {
             throw new ArgumentException("The k values must not be negative", nameof(k));
+        }
+
         if (k.Sum() != n)
+        {
             throw new ArgumentException("Sum of k values must equal n");
+        }
 
         var numerator = Factorial(n);
         var denominator = k.Aggregate(BigInteger.One, (acc, ki) => acc * Factorial(ki));
@@ -100,22 +119,34 @@ public static class Combinatorics
     public static BigInteger StirlingSecondKind(int n, int k)
     {
         if (n == 0 && k == 0)
+        {
             return 1;
+        }
 
         if (k > n || k <= 0 || n <= 0)
+        {
             return 0;
+        }
 
         if (k == 1 || k == n)
+        {
             return 1;
+        }
 
         // Use dynamic programming to avoid recomputation
         var dp = new BigInteger[n + 1, k + 1];
 
         // Base cases
         for (int i = 0; i <= n; i++)
+        {
             dp[i, 0] = 0;
+        }
+
         for (int j = 0; j <= k; j++)
+        {
             dp[0, j] = 0;
+        }
+
         dp[0, 0] = 1;
 
         // Fill the table using recurrence: S(n,k) = k*S(n-1,k) + S(n-1,k-1)
@@ -137,7 +168,9 @@ public static class Combinatorics
     public static BigInteger BellNumber(int n)
     {
         if (n == 0)
+        {
             return 1;
+        }
 
         BigInteger sum = 0;
         for (int k = 0; k <= n; k++)
@@ -154,7 +187,9 @@ public static class Combinatorics
     public static BigInteger CatalanNumber(int n)
     {
         if (n < 0)
+        {
             return 0;
+        }
 
         return BinomialCoefficient(2 * n, n) / (n + 1);
     }
@@ -166,10 +201,14 @@ public static class Combinatorics
     public static BigInteger FibonacciNumber(int n)
     {
         if (n < 0)
+        {
             throw new ArgumentException("Fibonacci not defined for negative n");
+        }
 
         if (n <= 1)
+        {
             return n;
+        }
 
         BigInteger a = 0, b = 1;
         for (int i = 2; i <= n; i++)
@@ -242,8 +281,15 @@ public static class Permutations
         int total = 0;
         foreach (var item in items)
         {
-            if (!counts.TryAdd(item, 1)) counts[item]++;
-            else order.Add(item);
+            if (!counts.TryAdd(item, 1))
+            {
+                counts[item]++;
+            }
+            else
+            {
+                order.Add(item);
+            }
+
             total++;
         }
 
@@ -259,10 +305,18 @@ public static class Permutations
             }
             foreach (var item in order)
             {
-                if (counts[item] == 0) continue;
+                if (counts[item] == 0)
+                {
+                    continue;
+                }
+
                 counts[item]--;
                 current.Add(item);
-                foreach (var p in Recurse()) yield return p;
+                foreach (var p in Recurse())
+                {
+                    yield return p;
+                }
+
                 current.RemoveAt(current.Count - 1);
                 counts[item]++;
             }
@@ -282,10 +336,14 @@ public static class Variations
     public static BigInteger WithoutRepetition(int n, int k)
     {
         if (k > n || k < 0)
+        {
             return 0;
+        }
 
         if (k == 0)
+        {
             return 1;
+        }
 
         BigInteger result = 1;
         for (int i = 0; i < k; i++)
@@ -302,7 +360,9 @@ public static class Variations
     public static BigInteger WithRepetition(int n, int k)
     {
         if (n < 0 || k < 0)
+        {
             return 0;
+        }
 
         return BigInteger.Pow(n, k); // 0^0 = 1 (the empty word), 0^k = 0 for k > 0
     }
@@ -322,7 +382,9 @@ public static class Variations
         }
 
         if (k > list.Count)
+        {
             yield break;
+        }
 
         for (int i = 0; i < list.Count; i++)
         {
@@ -381,11 +443,20 @@ public static class Combinations
     public static BigInteger WithRepetition(int n, int k)
     {
         if (n < 0 || k < 0)
+        {
             return 0;
+        }
+
         if (k == 0)
+        {
             return 1; // exactly one empty selection, also from the empty set
+        }
+
         if (n == 0)
+        {
             return 0;
+        }
+
         return Combinatorics.BinomialCoefficient(n + k - 1, k);
     }
 
@@ -404,7 +475,9 @@ public static class Combinations
         }
 
         if (k > list.Count)
+        {
             yield break;
+        }
 
         for (int i = 0; i <= list.Count - k; i++)
         {
@@ -480,7 +553,9 @@ public class PascalsTriangle
 
             _triangle.Add(row);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Row {n} of the triangle", string.Join(@" \; ", row), rule: "Pascal identity");
+            }
         }
     }
 
@@ -490,7 +565,9 @@ public class PascalsTriangle
     public BigInteger GetBinomialCoefficient(int n, int k)
     {
         if (n < 0 || k < 0 || k > n)
+        {
             return 0;
+        }
 
         if (n >= _triangle.Count)
         {
@@ -510,7 +587,9 @@ public class PascalsTriangle
     public IReadOnlyList<BigInteger> GetRow(int n)
     {
         if (n < 0)
+        {
             return new List<BigInteger>();
+        }
 
         if (n >= _triangle.Count)
         {

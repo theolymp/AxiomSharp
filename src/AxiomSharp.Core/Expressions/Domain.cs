@@ -144,8 +144,16 @@ public sealed class Domain : IEquatable<Domain>, IMathFormattable
     /// <summary>The intersection of two domains.</summary>
     public Domain Intersect(Domain other)
     {
-        if (IsDynamic) return other;
-        if (other.IsDynamic) return this;
+        if (IsDynamic)
+        {
+            return other;
+        }
+
+        if (other.IsDynamic)
+        {
+            return this;
+        }
+
         return new((NumberSet)Math.Min((int)Set, (int)other.Set), Range.Intersect(other.Range), false);
     }
 
@@ -184,13 +192,25 @@ public sealed class Domain : IEquatable<Domain>, IMathFormattable
     public Condition ToCondition(Expression variable)
     {
         Condition c = Condition.True;
-        if (Range.IsAll) return c;
+        if (Range.IsAll)
+        {
+            return c;
+        }
+
         Condition? any = null;
         foreach (var i in Range.Intervals)
         {
             Condition part = Condition.True;
-            if (i.Lower is not null) part &= i.LowerClosed ? variable >= i.Lower : variable > i.Lower;
-            if (i.Upper is not null) part &= i.UpperClosed ? variable <= i.Upper : variable < i.Upper;
+            if (i.Lower is not null)
+            {
+                part &= i.LowerClosed ? variable >= i.Lower : variable > i.Lower;
+            }
+
+            if (i.Upper is not null)
+            {
+                part &= i.UpperClosed ? variable <= i.Upper : variable < i.Upper;
+            }
+
             any = any is null ? part : any | part;
         }
         return any ?? Condition.False;
@@ -227,28 +247,92 @@ public sealed class Domain : IEquatable<Domain>, IMathFormattable
     /// <summary>The domain as text: <c>ℝ⁺</c>, <c>ℕ</c>, <c>ℤ ∩ (100, 200)</c>, <c>ℝ ∖ {0}</c>; <c>dynamic</c> if unspecified.</summary>
     public override string ToString()
     {
-        if (IsDynamic) return "dynamic";
-        if (Range.IsAll) return SetSymbol(Set, false);
-        if (this.Equals(Naturals)) return "ℕ";
-        if (this.Equals(Binary)) return "{0, 1}";
-        if (this.Equals(PositiveIntegers)) return "ℕ⁺";
-        if (this.Equals(PositiveReals)) return "ℝ⁺";
-        if (this.Equals(NonNegativeReals)) return "ℝ₀⁺";
-        if (this.Equals(NegativeReals)) return "ℝ⁻";
+        if (IsDynamic)
+        {
+            return "dynamic";
+        }
+
+        if (Range.IsAll)
+        {
+            return SetSymbol(Set, false);
+        }
+
+        if (this.Equals(Naturals))
+        {
+            return "ℕ";
+        }
+
+        if (this.Equals(Binary))
+        {
+            return "{0, 1}";
+        }
+
+        if (this.Equals(PositiveIntegers))
+        {
+            return "ℕ⁺";
+        }
+
+        if (this.Equals(PositiveReals))
+        {
+            return "ℝ⁺";
+        }
+
+        if (this.Equals(NonNegativeReals))
+        {
+            return "ℝ₀⁺";
+        }
+
+        if (this.Equals(NegativeReals))
+        {
+            return "ℝ⁻";
+        }
+
         return $"{SetSymbol(Set, false)} ∩ {Range}";
     }
 
     /// <summary>The domain in LaTeX.</summary>
     public string ToLatex()
     {
-        if (IsDynamic) return "\\text{dynamic}";
-        if (Range.IsAll) return SetSymbol(Set, true);
-        if (this.Equals(Naturals)) return "\\mathbb{N}";
-        if (this.Equals(Binary)) return "\\{0, 1\\}";
-        if (this.Equals(PositiveIntegers)) return "\\mathbb{N}^{+}";
-        if (this.Equals(PositiveReals)) return "\\mathbb{R}^{+}";
-        if (this.Equals(NonNegativeReals)) return "\\mathbb{R}_{0}^{+}";
-        if (this.Equals(NegativeReals)) return "\\mathbb{R}^{-}";
+        if (IsDynamic)
+        {
+            return "\\text{dynamic}";
+        }
+
+        if (Range.IsAll)
+        {
+            return SetSymbol(Set, true);
+        }
+
+        if (this.Equals(Naturals))
+        {
+            return "\\mathbb{N}";
+        }
+
+        if (this.Equals(Binary))
+        {
+            return "\\{0, 1\\}";
+        }
+
+        if (this.Equals(PositiveIntegers))
+        {
+            return "\\mathbb{N}^{+}";
+        }
+
+        if (this.Equals(PositiveReals))
+        {
+            return "\\mathbb{R}^{+}";
+        }
+
+        if (this.Equals(NonNegativeReals))
+        {
+            return "\\mathbb{R}_{0}^{+}";
+        }
+
+        if (this.Equals(NegativeReals))
+        {
+            return "\\mathbb{R}^{-}";
+        }
+
         return $"{SetSymbol(Set, true)} \\cap {Range.ToLatex()}";
     }
 }

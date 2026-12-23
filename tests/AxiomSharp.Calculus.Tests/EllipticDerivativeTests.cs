@@ -23,7 +23,11 @@ public class EllipticDerivativeTests
     private static double Eval(Expression e, params (string, Rational)[] vars)
     {
         var ctx = EvaluationContext.Of(vars[0]).WithDigits(30);
-        foreach (var v in vars.Skip(1)) ctx = ctx.With(v.Item1, v.Item2);
+        foreach (var v in vars.Skip(1))
+        {
+            ctx = ctx.With(v.Item1, v.Item2);
+        }
+
         return e.Evaluate(ctx).ToDouble();
     }
 
@@ -59,7 +63,12 @@ public class EllipticDerivativeTests
     public void Third_kind_in_n_phi_and_k()
     {
         foreach (var pt in Points)
-            foreach (var v in new[] { "n", "p", "k" }) Check(Pi(n, p, k), v, pt);
+        {
+            foreach (var v in new[] { "n", "p", "k" })
+            {
+                Check(Pi(n, p, k), v, pt);
+            }
+        }
     }
 
     [Fact]

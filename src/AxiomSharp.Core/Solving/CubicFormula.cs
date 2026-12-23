@@ -39,7 +39,11 @@ public static class CubicFormula
     /// <summary>$\sqrt[3]{r}$ for a rational $r$: a constant if the cube root is rational, otherwise <c>cbrt(r)</c>.</summary>
     private static Expression CubeRoot(Rational r)
     {
-        if (r.IsZero) return C(Rational.Zero);
+        if (r.IsZero)
+        {
+            return C(Rational.Zero);
+        }
+
         var root = RationalMath.Root(r, 3, 20);
         return root * root * root == r ? C(root) : Expression.Function("cbrt", C(r));
     }
@@ -53,14 +57,25 @@ public static class CubicFormula
     {
         ArgumentNullException.ThrowIfNull(coefficients);
         var poly = Polynomial.Of(coefficients);
-        if (poly.Degree != 3) throw new ArgumentException("The polynomial must have degree 3.", nameof(coefficients));
+        if (poly.Degree != 3)
+        {
+            throw new ArgumentException("The polynomial must have degree 3.", nameof(coefficients));
+        }
+
         Rational a3 = poly[3], a2 = poly[2], a1 = poly[1], a0 = poly[0];
         var p = (3 * a3 * a1 - a2 * a2) / (3 * a3 * a3);
         var q = (2 * a2 * a2 * a2 - 9 * a3 * a2 * a1 + 27 * a3 * a3 * a0) / (27 * a3 * a3 * a3);
         var delta = q * q / 4 + p * p * p / 27;
         if (PolynomialRoots.Factor(coefficients).Factors.Any(f => f.Degree == 1))
+        {
             throw new ArgumentException("The cubic has a rational root and is not irreducible.", nameof(coefficients));
-        if (delta.IsZero) throw new ArgumentException("The cubic has a repeated (hence rational) root.", nameof(coefficients));
+        }
+
+        if (delta.IsZero)
+        {
+            throw new ArgumentException("The cubic has a repeated (hence rational) root.", nameof(coefficients));
+        }
+
         var shift = -a2 / (3 * a3);
         int w = digits + 10;
         Expression Shift(Expression y) => (shift.IsZero ? y : y + C(shift)).Simplify();

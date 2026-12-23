@@ -28,15 +28,34 @@ internal sealed partial class IntegerSearch
 
     private (ImmutableArray<SolutionPoint> Points, string Method)? Curves()
     {
-        if (Quadratic() is not { } form || _others.Count > 0 || _constraints.Any(l => !l.IsEquation && l.Terms.Any(m => m.E.Sum() != 1))) return null;
+        if (Quadratic() is not { } form || _others.Count > 0 || _constraints.Any(l => !l.IsEquation && l.Terms.Any(m => m.E.Sum() != 1)))
+        {
+            return null;
+        }
+
         bool swapped = form.A.IsZero && !form.C.IsZero;
         var (a, b, c, d, e, f) = swapped ? (form.C, form.B, form.A, form.E, form.D, form.F) : (form.A, form.B, form.C, form.D, form.E, form.F);
-        if (a.IsZero && b.IsZero) return null;
-        if (a.Sign < 0) (a, b, c, d, e, f) = (-a, -b, -c, -d, -e, -f);
+        if (a.IsZero && b.IsZero)
+        {
+            return null;
+        }
+
+        if (a.Sign < 0)
+        {
+            (a, b, c, d, e, f) = (-a, -b, -c, -d, -e, -f);
+        }
+
         var discriminant = b * b - 4 * a * c;
-        if (discriminant.Sign < 0) return null;
+        if (discriminant.Sign < 0)
+        {
+            return null;
+        }
+
         var root = Root(discriminant, 2);
-        if (root * root != discriminant) return null;
+        if (root * root != discriminant)
+        {
+            return null;
+        }
 
         var families = new List<(Parabola X, Parabola Y)>();
         string method = "Pair of lines";
@@ -44,10 +63,22 @@ internal sealed partial class IntegerSearch
         bool Line(BigInteger p, BigInteger q, BigInteger r)
         {
             var (g, u, v) = Euclid.ExtendedGcd(p, q);
-            if (g.Sign < 0) (g, u, v) = (-g, -u, -v);
-            if (!(r % g).IsZero) return false;
+            if (g.Sign < 0)
+            {
+                (g, u, v) = (-g, -u, -v);
+            }
+
+            if (!(r % g).IsZero)
+            {
+                return false;
+            }
+
             var (stepX, stepY) = (q / g, -p / g);
-            if (stepX.Sign < 0 || stepX.IsZero && stepY.Sign < 0) (stepX, stepY) = (-stepX, -stepY);
+            if (stepX.Sign < 0 || stepX.IsZero && stepY.Sign < 0)
+            {
+                (stepX, stepY) = (-stepX, -stepY);
+            }
+
             var (x, y) = (u * (r / g), v * (r / g));
             var shift = stepX.IsZero ? Floor(y, stepY) : Floor(x, stepX);      // the smallest start that is not negative
             families.Add((Parabola.Line(x - shift * stepX, stepX), Parabola.Line(y - shift * stepY, stepY)));
@@ -59,19 +90,29 @@ internal sealed partial class IntegerSearch
         void Lines(params (BigInteger P, BigInteger Q, BigInteger R)[] lines)
         {
             foreach (var (p, q, r) in lines.Distinct())
+            {
                 Steps.Add(Line(p, q, r) ? Text(p, q, r) : $"{Text(p, q, r)} has no integer solution: the greatest common divisor of the coefficients does not divide {r}", rule: "line");
+            }
         }
 
         if (a.IsZero)
         {
-            if (!(d * e - b * f).IsZero) return null;                          // (b x + e)(b y + d) = 0
+            if (!(d * e - b * f).IsZero)
+            {
+                return null;                          // (b x + e)(b y + d) = 0
+            }
+
             Lines((b, 0, -e), (0, b, -d));
         }
         else if (!discriminant.IsZero)
         {
             // k(2ax + by + d) = ±(Dy + h)
             var h = b * d - 2 * a * e;
-            if (!(discriminant * (d * d - 4 * a * f) - h * h).IsZero) return null;
+            if (!(discriminant * (d * d - 4 * a * f) - h * h).IsZero)
+            {
+                return null;
+            }
+
             Lines((2 * a * root, root * b - discriminant, h - root * d), (2 * a * root, root * b + discriminant, -h - root * d));
         }
         else
@@ -92,7 +133,11 @@ internal sealed partial class IntegerSearch
             else
             {
                 method = "Parabola";
-                if (!Parabolas(a, b, d, f, m, families)) return null;
+                if (!Parabolas(a, b, d, f, m, families))
+                {
+                    return null;
+                }
+
                 Steps.Add($"With u = {(Expression.Constant(new Rational(2 * a)) * first + Expression.Constant(new Rational(b)) * second).Simplify()} the equation is {second} = -(u² + {2 * d} u + {4 * a * f})/{m}; " +
                     $"the remainders of u modulo {BigInteger.Abs(2 * a * m)} decide whether both unknowns are integers: {families.Count} families", rule: "parabola");
             }
@@ -101,7 +146,13 @@ internal sealed partial class IntegerSearch
         var points = new List<BigInteger[]>();
         var result = new List<SolutionPoint>();
         foreach (var (x, y) in families)
-            if (!Restrict(swapped ? y : x, swapped ? x : y, points, result)) return null;
+        {
+            if (!Restrict(swapped ? y : x, swapped ? x : y, points, result))
+            {
+                return null;
+            }
+        }
+
         return ([.. Points(points), .. result], method);
     }
 
@@ -109,7 +160,11 @@ internal sealed partial class IntegerSearch
     private static bool Parabolas(BigInteger a, BigInteger b, BigInteger d, BigInteger f, BigInteger m, List<(Parabola, Parabola)> families)
     {
         var modulus = BigInteger.Abs(2 * a * m);
-        if (modulus > MaxCases) return false;
+        if (modulus > MaxCases)
+        {
+            return false;
+        }
+
         int size = (int)modulus;
         var whole = new bool[size];
         for (int u = 0; u < size; u++)
@@ -117,12 +172,24 @@ internal sealed partial class IntegerSearch
             var top = u * (u + 2 * d) + 4 * a * f;
             whole[u] = (top % m).IsZero && ((u + b * (top / m)) % (2 * a)).IsZero;
         }
-        if (!whole.Contains(true)) return true;
+        if (!whole.Contains(true))
+        {
+            return true;
+        }
+
         int step = Enumerable.Range(1, size).First(s => size % s == 0 && Enumerable.Range(0, size).All(i => whole[i] == whole[i % s]));
-        if (whole.Take(step).Count(w => w) > MaxFamilies) return false;
+        if (whole.Take(step).Count(w => w) > MaxFamilies)
+        {
+            return false;
+        }
+
         for (int r = 0; r < step; r++)
         {
-            if (!whole[r]) continue;
+            if (!whole[r])
+            {
+                continue;
+            }
+
             BigInteger from = 2 * r <= step ? r : r - step;
             // three values determine the polynomials of degree 2
             families.Add((Through(k => X(from + step * k)), Through(k => Y(from + step * k))));
@@ -145,14 +212,30 @@ internal sealed partial class IntegerSearch
         var limits = _constraints.Where(l => !l.IsEquation).Select(l => (l.Min, l.Max, Form: l.Terms.Aggregate(new Parabola(0, 0, 0), (s, t) => s.Plus(t.E[0] == 1 ? x : y, t.C)))).ToList();
         var cuts = new SortedSet<BigInteger>();
         foreach (var (min, max, form) in limits)
+        {
             foreach (var bound in new[] { min, max })
+            {
                 if (!IsInfinite(bound))
+                {
                     foreach (var r in Roots(form with { C0 = form.C0 - 2 * bound }))
-                        for (int i = -1; i <= 2; i++) cuts.Add(r + i);
+                    {
+                        for (int i = -1; i <= 2; i++)
+                        {
+                            cuts.Add(r + i);
+                        }
+                    }
+                }
+            }
+        }
+
         bool Allowed(BigInteger k) => limits.All(l => l.Form.At(k) is var v && (IsInfinite(l.Min) || v >= l.Min) && (IsInfinite(l.Max) || v <= l.Max));
         if (cuts.Count == 0)
         {
-            if (Allowed(0)) families.Add(Family(x, y, Domain.Integers));
+            if (Allowed(0))
+            {
+                families.Add(Family(x, y, Domain.Integers));
+            }
+
             return true;
         }
         // between two neighbouring cuts nothing changes
@@ -161,7 +244,10 @@ internal sealed partial class IntegerSearch
         for (int i = 0; i < list.Count; i++)
         {
             parts.Add((list[i], list[i]));
-            if (i + 1 < list.Count && list[i + 1] - list[i] > 1) parts.Add((list[i] + 1, list[i + 1] - 1));
+            if (i + 1 < list.Count && list[i + 1] - list[i] > 1)
+            {
+                parts.Add((list[i] + 1, list[i + 1] - 1));
+            }
         }
         parts.Add((list[^1] + 1, null));
         var allowed = new List<(BigInteger? From, BigInteger? To)>();
@@ -169,22 +255,45 @@ internal sealed partial class IntegerSearch
         foreach (var part in parts)
         {
             bool ok = Allowed(part.From ?? part.To!.Value);
-            if (ok && joined) allowed[^1] = (allowed[^1].From, part.To);
-            else if (ok) allowed.Add(part);
+            if (ok && joined)
+            {
+                allowed[^1] = (allowed[^1].From, part.To);
+            }
+            else if (ok)
+            {
+                allowed.Add(part);
+            }
+
             joined = ok;
         }
         foreach (var (from, to) in allowed)
         {
-            if (from is null && to is null) families.Add(Family(x, y, Domain.Integers));
-            else if (to is null) families.Add(Family(x.From(from!.Value, 1), y.From(from.Value, 1), Domain.Naturals));
-            else if (from is null) families.Add(Family(x.From(to.Value, -1), y.From(to.Value, -1), Domain.Naturals));
+            if (from is null && to is null)
+            {
+                families.Add(Family(x, y, Domain.Integers));
+            }
+            else if (to is null)
+            {
+                families.Add(Family(x.From(from!.Value, 1), y.From(from.Value, 1), Domain.Naturals));
+            }
+            else if (from is null)
+            {
+                families.Add(Family(x.From(to.Value, -1), y.From(to.Value, -1), Domain.Naturals));
+            }
             else
             {
-                if (to.Value - from.Value + points.Count > MaxSteps) return false;
+                if (to.Value - from.Value + points.Count > MaxSteps)
+                {
+                    return false;
+                }
+
                 for (var k = from.Value; k <= to.Value; k++)
                 {
                     BigInteger[] p = [x.At(k), y.At(k)];
-                    if (!points.Any(o => o.SequenceEqual(p))) points.Add(p);
+                    if (!points.Any(o => o.SequenceEqual(p)))
+                    {
+                        points.Add(p);
+                    }
                 }
             }
         }
@@ -194,9 +303,17 @@ internal sealed partial class IntegerSearch
     // the real zeros, rounded down with an error below 1
     private static IEnumerable<BigInteger> Roots(Parabola p)
     {
-        if (p.C2.IsZero) return p.C1.IsZero ? [] : [Floor(-p.C0, p.C1)];
+        if (p.C2.IsZero)
+        {
+            return p.C1.IsZero ? [] : [Floor(-p.C0, p.C1)];
+        }
+
         var discriminant = p.C1 * p.C1 - 4 * p.C2 * p.C0;
-        if (discriminant.Sign < 0) return [];
+        if (discriminant.Sign < 0)
+        {
+            return [];
+        }
+
         var w = Root(discriminant, 2);
         return [Floor(-p.C1 - w, 2 * p.C2), Floor(-p.C1 + w, 2 * p.C2)];
     }

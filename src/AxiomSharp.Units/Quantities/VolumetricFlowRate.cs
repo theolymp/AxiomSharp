@@ -87,10 +87,17 @@ public readonly struct VolumetricFlowRate<TNumber> :
     /// <summary>Returns this volumetric flow rate re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public VolumetricFlowRate<TNumber> ToUnit(VolumetricFlowRateUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new VolumetricFlowRate<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new VolumetricFlowRate<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new VolumetricFlowRate<TNumber>(As(unit), unit);
     }
 

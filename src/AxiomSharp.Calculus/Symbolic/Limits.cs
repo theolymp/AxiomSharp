@@ -77,7 +77,9 @@ public static class Limits
         var (fromLeft, fromRight) = Sides(domain, point);
         LimitValue r;
         if (direction == LimitDirection.Left ? !fromLeft : direction == LimitDirection.Right ? !fromRight : !fromLeft && !fromRight)
+        {
             r = new LimitValue(null, 0, false, $"the point is not approached within {variable} ∈ {domain}", true);
+        }
         else
         {
             if (direction == LimitDirection.Both && fromLeft != fromRight)
@@ -111,12 +113,20 @@ public static class Limits
         sign = sign >= 0 ? 1 : -1;
         LimitValue r;
         if (domain.IsReal && !domain.Range.Intervals.Any(i => (sign > 0 ? i.Upper : i.Lower) is null))
+        {
             r = new LimitValue(null, 0, false, $"the point is not approached within {variable} ∈ {domain}", true);
+        }
         else
         {
             f = Assumptions.Refine(f.Tidy()).Tidy();
-            if (f.GetVariables().Any(v => v != variable)) r = WithLetters(f, variable, null, sign > 0 ? LimitDirection.Right : LimitDirection.Left);
-            else r = AtInfinity(LimitAlgebra.OneSided(f, variable, Approach.Infinity(sign)).Tidy(), variable, sign);
+            if (f.GetVariables().Any(v => v != variable))
+            {
+                r = WithLetters(f, variable, null, sign > 0 ? LimitDirection.Right : LimitDirection.Left);
+            }
+            else
+            {
+                r = AtInfinity(LimitAlgebra.OneSided(f, variable, Approach.Infinity(sign)).Tidy(), variable, sign);
+            }
         }
         Steps.AddFormula($"Result ({r.Method})", $"\\lim_{{{variable} \\to {inf}}} {f.ToLatex()} = {Latex(r)}");
         return r;
@@ -130,7 +140,11 @@ public static class Limits
     // from which sides the point can be approached without leaving the domain; integers count as samples of a real variable
     private static (bool Left, bool Right) Sides(Domain domain, Rational point)
     {
-        if (!domain.IsReal || domain.Set == NumberSet.Integer) return (true, true);
+        if (!domain.IsReal || domain.Set == NumberSet.Integer)
+        {
+            return (true, true);
+        }
+
         Expression a = Expression.Constant(point);
         return (domain.Range.Intersect(IntervalSet.Of(RealInterval.LessThan(a))).Intervals.Any(i => a.Equals(i.Upper)),
             domain.Range.Intersect(IntervalSet.Of(RealInterval.GreaterThan(a))).Intervals.Any(i => a.Equals(i.Lower)));
@@ -139,12 +153,24 @@ public static class Limits
     // a kink or a jump (|x|, sgn x, floor x): each side has its own formula
     private static LimitValue Sided(Expression f, string x, Rational a, LimitDirection dir)
     {
-        if (!LimitAlgebra.HasJump(f, x)) return At(f, x, a, dir, 0);
+        if (!LimitAlgebra.HasJump(f, x))
+        {
+            return At(f, x, a, dir, 0);
+        }
+
         LimitValue One(LimitDirection d) => At(LimitAlgebra.OneSided(f, x, d == LimitDirection.Left ? Approach.Left(a) : Approach.Right(a)).Tidy(), x, a, d, 0);
-        if (dir != LimitDirection.Both) return One(dir);
+        if (dir != LimitDirection.Both)
+        {
+            return One(dir);
+        }
+
         var l = One(LimitDirection.Left);
         var r = One(LimitDirection.Right);
-        if (!l.Exists || !r.Exists) return l.Exists ? r : l;
+        if (!l.Exists || !r.Exists)
+        {
+            return l.Exists ? r : l;
+        }
+
         bool same = l.Infinity == r.Infinity && (l.Infinity != 0 || Near0(l.Value!.Value - r.Value!.Value));
         return same ? r with { IsExact = l.IsExact && r.IsExact } : new LimitValue(null, 0, false, "one-sided limits differ", l.IsExact && r.IsExact);
     }
@@ -155,16 +181,28 @@ public static class Limits
         LimitValue One(LimitDirection d)
         {
             var lim = LimitAlgebra.ComputeWithLetters(f, x, new Approach(a, d == LimitDirection.Left ? -1 : 1), out var undecided);
-            if (lim.IsFinite) return new LimitValue((lim.Value as ConstantExpression)?.Value, 0, true, "algebra of limits", true) { Symbolic = lim.Value };
+            if (lim.IsFinite)
+            {
+                return new LimitValue((lim.Value as ConstantExpression)?.Value, 0, true, "algebra of limits", true) { Symbolic = lim.Value };
+            }
+
             return FromLim(lim) ?? throw new NotSupportedException(undecided is null
                 ? $"The limit depends on '{f.GetVariables().First(v => v != x)}' and the algebra of limits does not decide it. Substitute a value for it first."
                 : $"The limit depends on the sign of {undecided}. Declare a domain for its variables (scope.Positive(out var a)) or assume it: using (Assumptions.That(a > 0)).");
         }
 
-        if (dir != LimitDirection.Both) return One(dir);
+        if (dir != LimitDirection.Both)
+        {
+            return One(dir);
+        }
+
         var l = One(LimitDirection.Left);
         var r = One(LimitDirection.Right);
-        if (!l.Exists || !r.Exists) return l.Exists ? r : l;
+        if (!l.Exists || !r.Exists)
+        {
+            return l.Exists ? r : l;
+        }
+
         bool same = l.Infinity == r.Infinity && (l.Infinity != 0 || (l.Symbolic! - r.Symbolic!).Simplify().IsZero);
         return same ? r : new LimitValue(null, 0, false, "one-sided limits differ", true);
     }
@@ -204,13 +242,19 @@ public static class Limits
             }
             var pv = p.Evaluate(a);
             var qv = q.Evaluate(a);
-            if (!qv.IsZero) return Finite(pv / qv, "rational function");
+            if (!qv.IsZero)
+            {
+                return Finite(pv / qv, "rational function");
+            }
+
             return Pole(f, x, a, dir, "pole of a rational function");
         }
 
         // 2. substitution
         if (TryEval(f, x, a) is { } direct && depth == 0 && !SplitQuotient(f, out _, out _))
+        {
             return ExactAt(f, x, a) is { } e0 ? Finite(e0, "substitution (continuity)") : Finite(direct, "substitution (continuity)", IsRationalOnly(f));
+        }
 
         if (SplitQuotient(f, out num, out den))
         {
@@ -219,7 +263,10 @@ public static class Limits
             if (nv is { } n0 && dv is { } d0)
             {
                 if (!Near0(d0))
+                {
                     return ExactAt(f, x, a) is { } e1 ? Finite(e1, "substitution (continuity)") : Finite(n0 / d0, "substitution (continuity)", IsRationalOnly(f));
+                }
+
                 if (Near0(n0) && depth < 5)
                 {
                     // 0/0: L'Hôpital
@@ -230,7 +277,10 @@ public static class Limits
                     var r = At(SplitQuotient(next, out _, out _) ? next : dn / dd, x, a, dir, depth + 1);
                     return r with { Method = "L'Hôpital's rule" };
                 }
-                if (!Near0(n0)) return Pole(f, x, a, dir, "c/0");
+                if (!Near0(n0))
+                {
+                    return Pole(f, x, a, dir, "c/0");
+                }
             }
         }
         else if (TryEval(f, x, a) is { } v)
@@ -238,7 +288,11 @@ public static class Limits
             return Finite(v, "substitution (continuity)", IsRationalOnly(f));
         }
 
-        if (Structural(f, x, a, dir) is { } structural) return structural;
+        if (Structural(f, x, a, dir) is { } structural)
+        {
+            return structural;
+        }
+
         return Numeric(f, x, a, dir);
     }
 
@@ -246,10 +300,17 @@ public static class Limits
     private static LimitValue? Structural(Expression f, string x, Rational a, LimitDirection dir)
     {
         if (dir != LimitDirection.Both)
+        {
             return FromLim(LimitAlgebra.Compute(f, x, new Approach(a, dir == LimitDirection.Left ? -1 : 1)));
+        }
+
         var left = LimitAlgebra.Compute(f, x, Approach.Left(a));
         var right = LimitAlgebra.Compute(f, x, Approach.Right(a));
-        if (FromLim(left) is not { } l || FromLim(right) is not { } r) return null;
+        if (FromLim(left) is not { } l || FromLim(right) is not { } r)
+        {
+            return null;
+        }
+
         bool same = l.Exists && r.Exists && l.Infinity == r.Infinity
                     && (l.Infinity != 0 || Rational.Abs(l.Value!.Value - r.Value!.Value) < LimitAlgebra.ZeroTolerance);
         return same ? l : new LimitValue(null, 0, false, "one-sided limits differ", true);
@@ -305,25 +366,45 @@ public static class Limits
     {
         if (SplitQuotient(f, out var num, out var den)
             && Polynomial.TryFrom(num, x, out var p) && Polynomial.TryFrom(den, x, out var q) && !q.IsZero)
+        {
             return PolynomialRatioAtInfinity(p, q, sign);
-        if (Polynomial.TryFrom(f, x, out var poly))
-            return PolynomialRatioAtInfinity(poly, Polynomial.Of(1), sign);
+        }
 
-        if (FromLim(LimitAlgebra.Compute(f, x, Approach.Infinity(sign))) is { } structural) return structural;
+        if (Polynomial.TryFrom(f, x, out var poly))
+        {
+            return PolynomialRatioAtInfinity(poly, Polynomial.Of(1), sign);
+        }
+
+        if (FromLim(LimitAlgebra.Compute(f, x, Approach.Infinity(sign))) is { } structural)
+        {
+            return structural;
+        }
 
         // x = ±1/t, t -> 0+
         var t = "t__lim";
         var substituted = f.Substitute(x, Expression.Constant(sign) / Expression.Variable(t)).Tidy();
         Steps.Add($"Substitute {x} = {(sign > 0 ? "" : "-")}1/t and let t -> 0+", substituted, "substitution");
         var r = At(substituted, t, Rational.Zero, LimitDirection.Right, 0);
-        if (r.Exists && r.IsExact) return r;
+        if (r.Exists && r.IsExact)
+        {
+            return r;
+        }
+
         return NumericInfinity(f, x, sign);
     }
 
     private static LimitValue PolynomialRatioAtInfinity(Polynomial<Rational> p, Polynomial<Rational> q, int sign)
     {
-        if (p.Degree < q.Degree) return Finite(Rational.Zero, "degree of numerator < degree of denominator");
-        if (p.Degree == q.Degree) return Finite(p.LeadingCoefficient / q.LeadingCoefficient, "equal degrees: ratio of leading coefficients");
+        if (p.Degree < q.Degree)
+        {
+            return Finite(Rational.Zero, "degree of numerator < degree of denominator");
+        }
+
+        if (p.Degree == q.Degree)
+        {
+            return Finite(p.LeadingCoefficient / q.LeadingCoefficient, "equal degrees: ratio of leading coefficients");
+        }
+
         int s = (p.LeadingCoefficient / q.LeadingCoefficient).Numerator.Sign * ((p.Degree - q.Degree) % 2 == 1 ? sign : 1);
         return new LimitValue(null, s, true, "degree of numerator > degree of denominator", true);
     }
@@ -336,7 +417,10 @@ public static class Limits
             var l = Numeric(f, x, a, LimitDirection.Left);
             var r = Numeric(f, x, a, LimitDirection.Right);
             if (l.IsFinite && r.IsFinite && Rational.Abs(l.Value!.Value - r.Value!.Value) < new Rational(1, 1_000_000))
+            {
                 return Finite((l.Value.Value + r.Value.Value) / 2, "numerical extrapolation", false);
+            }
+
             return new LimitValue(null, 0, false, "numerical extrapolation: one-sided limits differ or do not exist", false);
         }
         int s = dir == LimitDirection.Left ? -1 : 1;
@@ -353,7 +437,11 @@ public static class Limits
         Rational? previous = null;
         for (int k = 0; k < K; k++)
         {
-            if (sample(k) is not { } v) return new LimitValue(null, 0, false, "numerical extrapolation failed (not evaluable)", false);
+            if (sample(k) is not { } v)
+            {
+                return new LimitValue(null, 0, false, "numerical extrapolation failed (not evaluable)", false);
+            }
+
             var row = new Rational[k + 1];
             row[0] = RationalMath.Round(v, Digits);
             for (int j = 1; j <= k; j++)
@@ -364,12 +452,18 @@ public static class Limits
             table.Add(row);
             var est = row[k];
             if (previous is { } prev && k >= 4 && Rational.Abs(est - prev) < new Rational(1, BigInteger.Pow(10, 12)))
+            {
                 return Finite(est, "numerical extrapolation", false);
+            }
+
             previous = est;
         }
         var last = table[^1][0];
         if (Rational.Abs(last) > new Rational(BigInteger.Pow(10, 6)))
+        {
             return new LimitValue(null, last.Numerator.Sign, true, "numerical extrapolation (unbounded growth)", false);
+        }
+
         return new LimitValue(null, 0, false, "numerical extrapolation did not settle", false);
     }
 }

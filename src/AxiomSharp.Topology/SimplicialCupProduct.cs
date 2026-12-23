@@ -26,7 +26,14 @@ public sealed record CupProductTable(
     {
         get
         {
-            foreach (var c in Coefficients) if (!c.IsZero) return false;
+            foreach (var c in Coefficients)
+            {
+                if (!c.IsZero)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
     }
@@ -37,13 +44,23 @@ public sealed record CupProductTable(
     /// </summary>
     public Rational[] Multiply(IReadOnlyList<Rational> a, IReadOnlyList<Rational> b)
     {
-        if (a.Count != BasisK.Count || b.Count != BasisL.Count) throw new ArgumentException("Coordinates must match the bases.");
+        if (a.Count != BasisK.Count || b.Count != BasisL.Count)
+        {
+            throw new ArgumentException("Coordinates must match the bases.");
+        }
+
         var r = new Rational[BasisKL.Count];
         for (var m = 0; m < r.Length; m++)
         {
             var s = Rational.Zero;
             for (var i = 0; i < a.Count; i++)
-                for (var j = 0; j < b.Count; j++) s += a[i] * b[j] * Coefficients[i, j, m];
+            {
+                for (var j = 0; j < b.Count; j++)
+                {
+                    s += a[i] * b[j] * Coefficients[i, j, m];
+                }
+            }
+
             r[m] = SimplicialCupProduct.Reduce(s, Modulus);
         }
         return r;
@@ -55,11 +72,19 @@ internal static class SimplicialCupProduct
 {
     public static Rational Reduce(Rational x, int? p)
     {
-        if (p is not { } m) return x;
+        if (p is not { } m)
+        {
+            return x;
+        }
+
         var mod = new BigInteger(m);
         var n = ((x.Numerator % mod) + mod) % mod;
         var d = ((x.Denominator % mod) + mod) % mod;
-        if (d.IsZero) throw new ArithmeticException($"The denominator is divisible by {m}.");
+        if (d.IsZero)
+        {
+            throw new ArithmeticException($"The denominator is divisible by {m}.");
+        }
+
         return new Rational(n * BigInteger.ModPow(d, mod - 2, mod) % mod);
     }
 
@@ -72,16 +97,39 @@ internal static class SimplicialCupProduct
         for (var c = 0; c < cols && r < rows; c++)
         {
             var piv = -1;
-            for (var i = r; i < rows; i++) if (!a[i, c].IsZero) { piv = i; break; }
-            if (piv < 0) continue;
-            for (var j = 0; j < cols; j++) (a[r, j], a[piv, j]) = (a[piv, j], a[r, j]);
+            for (var i = r; i < rows; i++)
+            {
+                if (!a[i, c].IsZero) { piv = i; break; }
+            }
+
+            if (piv < 0)
+            {
+                continue;
+            }
+
+            for (var j = 0; j < cols; j++)
+            {
+                (a[r, j], a[piv, j]) = (a[piv, j], a[r, j]);
+            }
+
             var inv = Reduce(Rational.One / a[r, c], p);
-            for (var j = 0; j < cols; j++) a[r, j] = Reduce(a[r, j] * inv, p);
+            for (var j = 0; j < cols; j++)
+            {
+                a[r, j] = Reduce(a[r, j] * inv, p);
+            }
+
             for (var i = 0; i < rows; i++)
             {
-                if (i == r || a[i, c].IsZero) continue;
+                if (i == r || a[i, c].IsZero)
+                {
+                    continue;
+                }
+
                 var f = a[i, c];
-                for (var j = 0; j < cols; j++) a[i, j] = Reduce(a[i, j] - f * a[r, j], p);
+                for (var j = 0; j < cols; j++)
+                {
+                    a[i, j] = Reduce(a[i, j] - f * a[r, j], p);
+                }
             }
             pivots.Add(c);
             r++;
@@ -98,10 +146,18 @@ internal static class SimplicialCupProduct
         var basis = new List<Rational[]>();
         for (var free = 0; free < cols; free++)
         {
-            if (pivots.Contains(free)) continue;
+            if (pivots.Contains(free))
+            {
+                continue;
+            }
+
             var v = Enumerable.Repeat(Rational.Zero, cols).ToArray();
             v[free] = Rational.One;
-            for (var r = 0; r < pivots.Count; r++) v[pivots[r]] = Reduce(-a[r, free], p);
+            for (var r = 0; r < pivots.Count; r++)
+            {
+                v[pivots[r]] = Reduce(-a[r, free], p);
+            }
+
             basis.Add(v);
         }
         return basis;
@@ -110,9 +166,20 @@ internal static class SimplicialCupProduct
     /// <summary>Rank of the vectors (as columns).</summary>
     public static int Rank(IReadOnlyList<Rational[]> vectors, int length, int? p)
     {
-        if (vectors.Count == 0) return 0;
+        if (vectors.Count == 0)
+        {
+            return 0;
+        }
+
         var a = new Rational[length, vectors.Count];
-        for (var j = 0; j < vectors.Count; j++) for (var i = 0; i < length; i++) a[i, j] = vectors[j][i];
+        for (var j = 0; j < vectors.Count; j++)
+        {
+            for (var i = 0; i < length; i++)
+            {
+                a[i, j] = vectors[j][i];
+            }
+        }
+
         return RowReduce(a, p).Count;
     }
 
@@ -123,13 +190,25 @@ internal static class SimplicialCupProduct
         var a = new Rational[n, m + 1];
         for (var i = 0; i < n; i++)
         {
-            for (var j = 0; j < m; j++) a[i, j] = vectors[j][i];
+            for (var j = 0; j < m; j++)
+            {
+                a[i, j] = vectors[j][i];
+            }
+
             a[i, m] = Reduce(b[i], p);
         }
         var pivots = RowReduce(a, p);
-        if (pivots.Contains(m)) throw new InvalidOperationException("The cochain is not in the span (not a cocycle).");
+        if (pivots.Contains(m))
+        {
+            throw new InvalidOperationException("The cochain is not in the span (not a cocycle).");
+        }
+
         var x = Enumerable.Repeat(Rational.Zero, m).ToArray();
-        for (var r = 0; r < pivots.Count; r++) x[pivots[r]] = a[r, m];
+        for (var r = 0; r < pivots.Count; r++)
+        {
+            x[pivots[r]] = a[r, m];
+        }
+
         return x;
     }
 }
@@ -148,10 +227,25 @@ public sealed partial class SimplicialComplex
         if (k + 1 >= 1 && k + 1 <= Dimension && k >= 0)
         {
             var b = BoundaryMatrix(k + 1);
-            for (var i = 0; i < rows; i++) for (var j = 0; j < cols; j++) d[i, j] = new Rational(b[j, i]);
+            for (var i = 0; i < rows; i++)
+            {
+                for (var j = 0; j < cols; j++)
+                {
+                    d[i, j] = new Rational(b[j, i]);
+                }
+            }
         }
         else
-            for (var i = 0; i < rows; i++) for (var j = 0; j < cols; j++) d[i, j] = Rational.Zero;
+        {
+            for (var i = 0; i < rows; i++)
+            {
+                for (var j = 0; j < cols; j++)
+                {
+                    d[i, j] = Rational.Zero;
+                }
+            }
+        }
+
         return d;
     }
 
@@ -165,7 +259,10 @@ public sealed partial class SimplicialComplex
     private (List<Rational[]> Coboundaries, List<Rational[]> Classes) CohomologyBases(int k, int? modulus)
     {
         if (modulus is { } p && (p < 2 || Enumerable.Range(2, Math.Max(0, (int)Math.Sqrt(p) - 1)).Any(d => p % d == 0)))
+        {
             throw new ArgumentException("The modulus must be prime.");
+        }
+
         var length = Simplices(k).Count;
         var cocycles = SimplicialCupProduct.NullSpace(Coboundary(k), modulus);
         var coboundaries = new List<Rational[]>();
@@ -176,14 +273,20 @@ public sealed partial class SimplicialComplex
             {
                 var col = Enumerable.Range(0, length).Select(i => SimplicialCupProduct.Reduce(d[i, j], modulus)).ToArray();
                 var trial = coboundaries.Append(col).ToList();
-                if (SimplicialCupProduct.Rank(trial, length, modulus) > coboundaries.Count) coboundaries.Add(col);
+                if (SimplicialCupProduct.Rank(trial, length, modulus) > coboundaries.Count)
+                {
+                    coboundaries.Add(col);
+                }
             }
         }
         var classes = new List<Rational[]>();
         foreach (var z in cocycles)
         {
             var trial = coboundaries.Concat(classes).Append(z).ToList();
-            if (SimplicialCupProduct.Rank(trial, length, modulus) > coboundaries.Count + classes.Count) classes.Add(z);
+            if (SimplicialCupProduct.Rank(trial, length, modulus) > coboundaries.Count + classes.Count)
+            {
+                classes.Add(z);
+            }
         }
         return (coboundaries, classes);
     }
@@ -198,11 +301,23 @@ public sealed partial class SimplicialComplex
     {
         var sk = Simplices(k);
         var sl = Simplices(l);
-        if (phi.Count != sk.Count || psi.Count != sl.Count) throw new ArgumentException("The cochains must have one value per simplex.");
+        if (phi.Count != sk.Count || psi.Count != sl.Count)
+        {
+            throw new ArgumentException("The cochains must have one value per simplex.");
+        }
+
         var ik = new Dictionary<string, int>();
-        for (var i = 0; i < sk.Count; i++) ik[Key(sk[i])] = i;
+        for (var i = 0; i < sk.Count; i++)
+        {
+            ik[Key(sk[i])] = i;
+        }
+
         var il = new Dictionary<string, int>();
-        for (var i = 0; i < sl.Count; i++) il[Key(sl[i])] = i;
+        for (var i = 0; i < sl.Count; i++)
+        {
+            il[Key(sl[i])] = i;
+        }
+
         var top = Simplices(k + l);
         var result = new Rational[top.Count];
         for (var s = 0; s < top.Count; s++)
@@ -223,21 +338,32 @@ public sealed partial class SimplicialComplex
     /// </summary>
     public CupProductTable CupProductTable(int k, int l, int? modulus = null)
     {
-        if (k < 0 || l < 0) throw new ArgumentOutOfRangeException(k < 0 ? nameof(k) : nameof(l));
+        if (k < 0 || l < 0)
+        {
+            throw new ArgumentOutOfRangeException(k < 0 ? nameof(k) : nameof(l));
+        }
+
         var (_, bk) = CohomologyBases(k, modulus);
         var (_, bl) = CohomologyBases(l, modulus);
         var (bKLco, bKL) = CohomologyBases(k + l, modulus);
         var span = bKL.Concat(bKLco).ToList();
         var c = new Rational[bk.Count, bl.Count, bKL.Count];
         for (var i = 0; i < bk.Count; i++)
+        {
             for (var j = 0; j < bl.Count; j++)
             {
                 var product = CupProduct(k, bk[i], l, bl[j], modulus);
                 var coords = SimplicialCupProduct.Coordinates(span, product, modulus);
-                for (var m = 0; m < bKL.Count; m++) c[i, j, m] = coords[m];
+                for (var m = 0; m < bKL.Count; m++)
+                {
+                    c[i, j, m] = coords[m];
+                }
+
                 Steps.Add($"e{i + 1} ∪ f{j + 1} = ({string.Join(", ", Enumerable.Range(0, bKL.Count).Select(m => c[i, j, m]))}) in H^{k + l}",
                     rule: "cup product (front face × back face)");
             }
+        }
+
         return new CupProductTable(k, l, modulus, bk, bl, bKL, c);
     }
 }

@@ -45,7 +45,7 @@ public class StepsHandlerTests
     public void Suppressed_recording_does_not_evaluate_holes()
     {
         _evaluated = 0;
-        Steps.Capture(() => { using (Steps.Suppress()) Steps.Add($"a {Hole()}"); return 0; });
+        Steps.Capture(() => { using (Steps.Suppress()) { Steps.Add($"a {Hole()}"); } return 0; });
         Assert.Equal(0, _evaluated);
     }
 }

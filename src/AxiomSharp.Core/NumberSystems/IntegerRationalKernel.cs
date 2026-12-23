@@ -29,14 +29,26 @@ internal static class IntegerRationalKernel
 
     private static ulong Gcd(ulong a, ulong b)
     {
-        if (a == 0) return b;
-        if (b == 0) return a;
+        if (a == 0)
+        {
+            return b;
+        }
+
+        if (b == 0)
+        {
+            return a;
+        }
+
         int shift = BitOperations.TrailingZeroCount(a | b);
         a >>= BitOperations.TrailingZeroCount(a);
         do
         {
             b >>= BitOperations.TrailingZeroCount(b);
-            if (a > b) (a, b) = (b, a);
+            if (a > b)
+            {
+                (a, b) = (b, a);
+            }
+
             b -= a;
         }
         while (b != 0);
@@ -115,7 +127,10 @@ internal static class IntegerRationalKernel
     {
         if (an.TryGetInt64(out long a) && bm1.TryGetInt64(out long b0) && cn.TryGetInt64(out long c) && dm1.TryGetInt64(out long d0)
             && (ulong)b0 < (ulong)Limit62 && (ulong)d0 < (ulong)Limit62)
+        {
             return MulLongs(a, b0 + 1, c, d0 + 1, out n, out dm1Out);
+        }
+
         n = default; dm1Out = default;
         return false;
     }

@@ -20,7 +20,11 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
     /// <summary>Creates a vector quantity from SI components and a dimension.</summary>
     public VectorQuantity(Dimensions dimensions, params Rational[] components)
     {
-        if (components.Length == 0) throw new ArgumentException("At least one component is required.", nameof(components));
+        if (components.Length == 0)
+        {
+            throw new ArgumentException("At least one component is required.", nameof(components));
+        }
+
         Dimensions = dimensions;
         _components = [.. components];
     }
@@ -42,7 +46,10 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
     private static Rational EvaluateConstant(Expression e)
     {
         if (!e.GetVariables().IsEmpty)
+        {
             throw new ArgumentException($"Component '{e}' is not constant; bind its variables first.");
+        }
+
         return e.Evaluate(EvaluationContext.Empty);
     }
 
@@ -80,9 +87,14 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
     private static void RequireSame(VectorQuantity a, VectorQuantity b, string op)
     {
         if (a.Dimensions != b.Dimensions)
+        {
             throw new DimensionalAnalysisException($"Cannot {op} vectors of dimension [{a.Dimensions}] and [{b.Dimensions}].");
+        }
+
         if (a.Count != b.Count)
+        {
             throw new ArgumentException($"Cannot {op} vectors with {a.Count} and {b.Count} components.");
+        }
     }
 
     /// <summary>Vector sum (equal dimensions required).</summary>
@@ -121,14 +133,22 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
     /// <summary>Splits a two-component vector: <c>var (x, y) = v</c> (the components in SI units).</summary>
     public void Deconstruct(out Rational x, out Rational y)
     {
-        if (Count != 2) throw new InvalidOperationException($"Deconstruction into 2 values needs 2 components, the vector has {Count}.");
+        if (Count != 2)
+        {
+            throw new InvalidOperationException($"Deconstruction into 2 values needs 2 components, the vector has {Count}.");
+        }
+
         (x, y) = (_components[0], _components[1]);
     }
 
     /// <summary>Splits a three-component vector: <c>var (x, y, z) = v</c> (the components in SI units).</summary>
     public void Deconstruct(out Rational x, out Rational y, out Rational z)
     {
-        if (Count != 3) throw new InvalidOperationException($"Deconstruction into 3 values needs 3 components, the vector has {Count}.");
+        if (Count != 3)
+        {
+            throw new InvalidOperationException($"Deconstruction into 3 values needs 3 components, the vector has {Count}.");
+        }
+
         (x, y, z) = (_components[0], _components[1], _components[2]);
     }
 
@@ -139,7 +159,11 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
     /// <summary>Scalar product $\vec a\cdot\vec b = \sum_i a_i b_i$ (dimension $[\vec a][\vec b]$).</summary>
     public Quantity Dot(VectorQuantity other)
     {
-        if (Count != other.Count) throw new ArgumentException("The vectors have different lengths.", nameof(other));
+        if (Count != other.Count)
+        {
+            throw new ArgumentException("The vectors have different lengths.", nameof(other));
+        }
+
         return Quantity.FromSI(EvaluateConstant(ToVector().DotProduct(other.ToVector())), Dimensions * other.Dimensions);
     }
 
@@ -149,7 +173,11 @@ public sealed class VectorQuantity : IDimensional, IEquatable<VectorQuantity>, I
     /// </summary>
     public VectorQuantity Cross(VectorQuantity other)
     {
-        if (Count != 3 || other.Count != 3) throw new InvalidOperationException("The vector product needs three components.");
+        if (Count != 3 || other.Count != 3)
+        {
+            throw new InvalidOperationException("The vector product needs three components.");
+        }
+
         return new(ToVector().CrossProduct(other.ToVector()), Dimensions * other.Dimensions);
     }
 

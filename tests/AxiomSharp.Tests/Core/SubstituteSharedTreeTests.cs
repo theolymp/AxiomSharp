@@ -17,7 +17,10 @@ public class SubstituteSharedTreeTests
         _ = new SymbolScope().Variable("x");           // a homonym: names are now ambiguous across scopes
 
         Expression e = x;
-        for (int i = 0; i < 40; i++) e = e + e;
+        for (int i = 0; i < 40; i++)
+        {
+            e = e + e;
+        }
 
         var (count, named) = await Task.Run(() => (e.GetSymbols().Count, e.SymbolNamed("x")));
         Assert.Equal(1, count);
@@ -35,7 +38,10 @@ public class SubstituteSharedTreeTests
         _ = new SymbolScope().Variable("x");
 
         Expression e = x;
-        for (int i = 1; i <= 3000; i++) e = e + i;
+        for (int i = 1; i <= 3000; i++)
+        {
+            e = e + i;
+        }
 
         var g = await Task.Run(() => e.Substitute("x", 0));
         Assert.Equal(new AxiomSharp.Core.NumberSystems.Rational(3000 * 3001 / 2), g.Evaluate());

@@ -22,7 +22,11 @@ public static partial class BoundaryValueProblems
         var found = SymbolIsolation.Distinct([p ?? C(1), q ?? C(0), r ?? C(1), from ?? C(0), to ?? C(0)], [x], (e, v) => CertifiedEigenvalues.SturmLiouville(e[0], e[1], e[2], v[0].Name,
             from is null ? null : e[3], to is null ? null : e[4],
             Pair(left), Pair(right), count, tolerance));
-        foreach (var e in found) Steps.Add($"Number of zeros of the solution (Prüfer angle): {e.Lower.ToDouble():G12} ≤ λ_{e.Index} ≤ {e.Upper.ToDouble():G12}", null, "oscillation theorem");
+        foreach (var e in found)
+        {
+            Steps.Add($"Number of zeros of the solution (Prüfer angle): {e.Lower.ToDouble():G12} ≤ λ_{e.Index} ≤ {e.Upper.ToDouble():G12}", null, "oscillation theorem");
+        }
+
         return found;
 
         static (Rational, Rational)? Pair(RobinCondition c) => c.IsBounded ? null : (c.ValueCoefficient, c.DerivativeCoefficient);
@@ -39,7 +43,11 @@ public static partial class BoundaryValueProblems
     {
         ArgumentNullException.ThrowIfNull(x);
         var found = SymbolIsolation.Distinct([p ?? C(1), q ?? C(0), r ?? C(1), from, to], [x], (e, v) => CertifiedEigenvalues.Periodic(e[0], e[1], e[2], v[0].Name, e[3], e[4], count, tolerance));
-        foreach (var e in found) Steps.Add($"Trace of the monodromy and zeros of one solution: {e.Lower.ToDouble():G12} ≤ λ_{e.Index} ≤ {e.Upper.ToDouble():G12}", null, "periodic oscillation theorem");
+        foreach (var e in found)
+        {
+            Steps.Add($"Trace of the monodromy and zeros of one solution: {e.Lower.ToDouble():G12} ≤ λ_{e.Index} ≤ {e.Upper.ToDouble():G12}", null, "periodic oscillation theorem");
+        }
+
         return found;
     }
 }

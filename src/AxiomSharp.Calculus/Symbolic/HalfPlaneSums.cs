@@ -23,8 +23,16 @@ internal static class HalfPlaneSums
             var decay = Expression.Sqrt(-root * root);
             Expression g = real ? -decay / root : C(1);
             Rational factorial = Rational.One;
-            for (int k = 1; k < l; k++) (g, factorial) = (g * (-w * decay / root), factorial * k);
-            if (!factorial.IsOne) g = g / C(factorial);
+            for (int k = 1; k < l; k++)
+            {
+                (g, factorial) = (g * (-w * decay / root), factorial * k);
+            }
+
+            if (!factorial.IsOne)
+            {
+                g = g / C(factorial);
+            }
+
             return w.IsZero ? g : g * Expression.Exp(-(w * decay));
         })).Tidy();
         // without the exponential function the coefficients of higher powers vanish
@@ -34,12 +42,20 @@ internal static class HalfPlaneSums
     /// <summary>Whether the polynomial has a real root (Sturm's theorem at $\pm\infty$).</summary>
     public static bool HasRealRoot(Polynomial<Rational> p)
     {
-        if (p.Degree % 2 == 1) return true;
+        if (p.Degree % 2 == 1)
+        {
+            return true;
+        }
+
         var chain = new List<Polynomial<Rational>> { p, p.Derivative() };
         while (chain[^1].Degree > 0)
         {
             var rest = chain[^2].DivRem(chain[^1]).Remainder;
-            if (rest.IsZero) break;
+            if (rest.IsZero)
+            {
+                break;
+            }
+
             chain.Add(Rational.NegativeOne * rest);
         }
         int Changes(bool left)
@@ -62,12 +78,20 @@ internal static class HalfPlaneSums
         Expression Even(int l)
         {
             Expression p = 1 / a;
-            for (int k = 2; k <= l; k++) p = ((size * p - p.Differentiate(a).Simplify()) / (C(2 * (k - 1)) * a)).Expand().Simplify();
+            for (int k = 2; k <= l; k++)
+            {
+                p = ((size * p - p.Differentiate(a).Simplify()) / (C(2 * (k - 1)) * a)).Expand().Simplify();
+            }
+
             return p;
         }
         Expression Full(Expression p) => (Expression.Pi * p.Substitute(a.Name, width) * Expression.Exp(-(width * size).Tidy())).Tidy();
         var real = c.IsZero ? C(0) : (c * Full(Even(power))).Tidy();
-        if (b.IsZero) return ComplexExpression.FromReal(real);
+        if (b.IsZero)
+        {
+            return ComplexExpression.FromReal(real);
+        }
+
         var odd = power == 1 ? -(Expression.Function("sign", omega) * Full(C(1))) : -(omega * Full(Even(power - 1)) / C(2 * (power - 1)));
         return new(real, (b * odd).Tidy());
     }

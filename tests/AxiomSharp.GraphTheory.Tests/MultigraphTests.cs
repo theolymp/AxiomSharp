@@ -51,7 +51,11 @@ public class MultigraphTests
     {
         Assert.Equal(g.EdgeCount, tour.Count);
         Assert.Equal(g.EdgeCount, tour.Select(e => e.Id).Distinct().Count());
-        for (int i = 0; i + 1 < tour.Count; i++) Assert.Equal(tour[i].Target, tour[i + 1].Source);
+        for (int i = 0; i + 1 < tour.Count; i++)
+        {
+            Assert.Equal(tour[i].Target, tour[i + 1].Source);
+        }
+
         foreach (var e in tour)
         {
             var stored = g.GetEdge(e.Id);

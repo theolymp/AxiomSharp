@@ -19,13 +19,22 @@ public class AlgebraWitnessTests
     {
         long[] moduli = [1, 2, 3037000499, 3037000500, 1L << 31, 1L << 32, (1L << 61) - 1, long.MaxValue];
         foreach (long m in moduli)
+        {
             foreach (long a in (long[])[0, 1, -1, 12345678901, long.MaxValue - 1, long.MinValue + 1])
+            {
                 foreach (long e in (long[])[0, 1, 2, 77, long.MaxValue])
                 {
                     var expected = System.Numerics.BigInteger.ModPow(a, e, m);
-                    if (expected.Sign < 0) expected += m;
+                    if (expected.Sign < 0)
+                    {
+                        expected += m;
+                    }
+
                     Assert.Equal((long)expected, Euclid.ModPow(a, e, m));
                 }
+            }
+        }
+
         Assert.Equal(1, Euclid.ModPow(2, int.MaxValue - 1, int.MaxValue)); // 2^31 - 1 is prime
         Assert.Equal((sbyte)1, Euclid.ModPow<sbyte>(5, 126, 127));          // 127 is prime
         var big = (Int128.One << 89) - 1;            // 2^89 - 1 is prime

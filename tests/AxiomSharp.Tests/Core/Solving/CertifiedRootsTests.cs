@@ -119,10 +119,15 @@ public class CertifiedRootsTests
             1 / X, Expression.Pow(X, 3), Expression.Pow(X, -2), Expression.Pow(X, new Rational(3, 2)), Fn.Abs(X), Expression.Pow(X, 2) * Fn.Exp(-X), Fn.Sin(X * X) / (1 + X * X)];
         var random = new Random(3);
         foreach (var f in functions)
+        {
             for (int i = 0; i < 60; i++)
             {
                 double lo = random.NextDouble() * 4 - 2, hi = lo + random.NextDouble() * Math.Pow(10, -random.Next(4)), v = lo + random.NextDouble() * (hi - lo);
-                if (IntervalJet.Of(f, "x", new(lo, hi), 2) is not { } j) continue;
+                if (IntervalJet.Of(f, "x", new(lo, hi), 2) is not { } j)
+                {
+                    continue;
+                }
+
                 Rational at, next;
                 var p = Bounds.Exact(v)!.Value;
                 var h = new Rational(1, 1_000_000_000_000);
@@ -132,5 +137,6 @@ public class CertifiedRootsTests
                 double slope = ((next - at) / h).ToDouble(), tolerance = 1e-6 * (1 + Math.Abs(slope));
                 Assert.True(j[1].Lo - tolerance <= slope && slope <= j[1].Hi + tolerance, $"{f}' on [{lo}, {hi}] at {v}: {slope} {j[1]}");
             }
+        }
     }
 }

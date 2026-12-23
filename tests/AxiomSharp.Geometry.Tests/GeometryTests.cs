@@ -421,18 +421,39 @@ public class GeometryTests
         // d_mu Gamma^rho_{nu sigma}: only d_r of Gamma^r_{tt} = -r (-> -1) and Gamma^t_{rt} = 1/r (-> -1/4)
         Rational dGamma(int mu, int rho, int nu, int sigma)
         {
-            if (mu != 0) return Rational.Zero;
-            if (rho == 0 && nu == 1 && sigma == 1) return new Rational(-1);
-            if (rho == 1 && ((nu == 0 && sigma == 1) || (nu == 1 && sigma == 0))) return new Rational(-1, 4);
+            if (mu != 0)
+            {
+                return Rational.Zero;
+            }
+
+            if (rho == 0 && nu == 1 && sigma == 1)
+            {
+                return new Rational(-1);
+            }
+
+            if (rho == 1 && ((nu == 0 && sigma == 1) || (nu == 1 && sigma == 0)))
+            {
+                return new Rational(-1, 4);
+            }
+
             return Rational.Zero;
         }
         var riemann = new RiemannTensor(2);
         riemann.ComputeFromChristoffel(gamma, dGamma);
         for (int a = 0; a < 2; a++)
+        {
             for (int b = 0; b < 2; b++)
+            {
                 for (int c = 0; c < 2; c++)
+                {
                     for (int d = 0; d < 2; d++)
+                    {
                         Assert.Equal(Rational.Zero, riemann[a, b, c, d]);          // the plane is flat
+                    }
+                }
+            }
+        }
+
         Assert.Equal(Rational.Zero, riemann.RicciScalar(g));
         // without the derivative terms the curvature would wrongly be non-zero
         var wrong = new RiemannTensor(2);

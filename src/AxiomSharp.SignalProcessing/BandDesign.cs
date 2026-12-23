@@ -18,7 +18,9 @@ internal static class BandDesign
     public static void CheckEdges(double lower, double upper)
     {
         if (!(lower > 0 && lower < upper && upper < 0.5))
+        {
             throw new ArgumentOutOfRangeException(nameof(lower), lower, "The edges must satisfy 0 < lower < upper < 0.5 cycles per sample.");
+        }
     }
 
     public static DigitalFilter Design(Complex[] prototype, double lower, double upper, bool stop, double target)
@@ -107,7 +109,11 @@ internal static class BandDesign
     private static double MagnitudeAt(Complex[] poly, Complex w)
     {
         var acc = Complex.Zero;
-        for (int i = poly.Length - 1; i >= 0; i--) acc = acc * w + poly[i];
+        for (int i = poly.Length - 1; i >= 0; i--)
+        {
+            acc = acc * w + poly[i];
+        }
+
         return acc.Magnitude;
     }
 }

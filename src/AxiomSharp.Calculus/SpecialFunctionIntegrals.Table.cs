@@ -25,14 +25,22 @@ public static partial class SpecialFunctionIntegrals
     private static BigInteger BigFactorial(int n)
     {
         BigInteger f = BigInteger.One;
-        for (int k = 2; k <= n; k++) f *= k;
+        for (int k = 2; k <= n; k++)
+        {
+            f *= k;
+        }
+
         return f;
     }
 
     /// <summary>$\Gamma(s)$ in closed form for positive integers and half-integers, otherwise the symbolic <c>gamma(s)</c>.</summary>
     public static Expression Gamma(Rational s)
     {
-        if (s.IsInteger && s.IsPositive) return K(new Rational(BigFactorial((int)s.Numerator - 1)));
+        if (s.IsInteger && s.IsPositive)
+        {
+            return K(new Rational(BigFactorial((int)s.Numerator - 1)));
+        }
+
         if (s.Denominator == 2 && s.IsPositive)
         {
             int n = (int)((s.Numerator - 1) / 2);   // s = n + 1/2
@@ -45,7 +53,11 @@ public static partial class SpecialFunctionIntegrals
     /// <summary>$\int_0^\infty x^{s-1}e^{-x}\,dx = \Gamma(s)$ for $s \gt 0$.</summary>
     public static Expression GammaIntegral(Rational s)
     {
-        if (!s.IsPositive) throw new ArgumentOutOfRangeException(nameof(s), "The integral converges only for s > 0.");
+        if (!s.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(s), "The integral converges only for s > 0.");
+        }
+
         var r = Gamma(s);
         Steps.AddFormula("Gamma integral", $"\\int_0^\\infty x^{{{LatexFormatter.Format(s - 1)}}} e^{{-x}}\\,dx = \\Gamma({LatexFormatter.Format(s)}) = {r.ToLatex()}", "gamma function");
         return r;
@@ -54,7 +66,11 @@ public static partial class SpecialFunctionIntegrals
     /// <summary>$\int_0^1 x^{a-1}(1-x)^{b-1}\,dx = B(a, b) = \frac{\Gamma(a)\Gamma(b)}{\Gamma(a+b)}$ for $a, b \gt 0$.</summary>
     public static Expression BetaIntegral(Rational a, Rational b)
     {
-        if (!a.IsPositive || !b.IsPositive) throw new ArgumentOutOfRangeException(nameof(a), "The integral converges only for a, b > 0.");
+        if (!a.IsPositive || !b.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(a), "The integral converges only for a, b > 0.");
+        }
+
         var r = PolynomialSystems.Normal(Gamma(a) * Gamma(b) / Gamma(a + b));
         Steps.AddFormula("Beta integral", $"B({LatexFormatter.Format(a)}, {LatexFormatter.Format(b)}) = \\frac{{\\Gamma(a)\\Gamma(b)}}{{\\Gamma(a+b)}} = {r.ToLatex()}", "beta function");
         return r;
@@ -63,7 +79,11 @@ public static partial class SpecialFunctionIntegrals
     /// <summary>$\int_0^\infty x^{n}e^{-ax^2}\,dx = \frac{\Gamma(\frac{n+1}{2})}{2a^{(n+1)/2}}$ for $n \ge 0$, $a \gt 0$.</summary>
     public static Expression GaussianMoment(int n, Rational a)
     {
-        if (n < 0 || !a.IsPositive) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 0 || !a.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         var s = new Rational(n + 1, 2);
         var r = PolynomialSystems.Normal(Gamma(s) / (2 * Expression.Pow(K(a), K(s))));
         Steps.AddFormula("Gaussian moment (t = a x^2)", $"\\int_0^\\infty x^{{{n}}} e^{{-{LatexFormatter.Format(a)} x^2}}\\,dx = {r.ToLatex()}", "gamma function");
@@ -73,16 +93,28 @@ public static partial class SpecialFunctionIntegrals
     /// <summary>$\int_0^\infty x^{n}e^{-ax}\,dx = \frac{n!}{a^{n+1}}$ for $n \ge 0$, $a \gt 0$.</summary>
     public static Expression ExponentialMoment(int n, Rational a)
     {
-        if (n < 0 || !a.IsPositive) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 0 || !a.IsPositive)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         return K(new Rational(BigFactorial(n)) / Rational.Pow(a, n + 1));
     }
 
     /// <summary>$\int_0^{\pi/2}\sin^m x\,dx = \int_0^{\pi/2}\cos^m x\,dx$ (Wallis).</summary>
     public static Expression WallisIntegral(int m)
     {
-        if (m < 0) throw new ArgumentOutOfRangeException(nameof(m));
+        if (m < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(m));
+        }
+
         var c = Rational.One;
-        for (int k = m; k >= 2; k -= 2) c *= new Rational(k - 1, k);
+        for (int k = m; k >= 2; k -= 2)
+        {
+            c *= new Rational(k - 1, k);
+        }
+
         return m % 2 == 0 ? (K(c / 2) * Expression.Pi).Tidy() : K(c);
     }
 
@@ -95,14 +127,22 @@ public static partial class SpecialFunctionIntegrals
     /// <summary>$\int x^n J_{n-1}(x)\,dx = x^n J_n(x)$ ($n \ge 1$); $J_n$ is the registered function <c>besselj{n}</c> ($n \le 20$).</summary>
     public static Expression BesselRaisingIntegral(int n, Expression x)
     {
-        if (n < 1) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         return Expression.Pow(x, K(n)) * Expression.Function($"besselj{n}", x);
     }
 
     /// <summary>$\int x^{-n} J_{n+1}(x)\,dx = -x^{-n}J_n(x)$ ($n \ge 0$).</summary>
     public static Expression BesselLoweringIntegral(int n, Expression x)
     {
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         return -(Expression.Function($"besselj{n}", x) / Expression.Pow(x, K(n)));
     }
 }

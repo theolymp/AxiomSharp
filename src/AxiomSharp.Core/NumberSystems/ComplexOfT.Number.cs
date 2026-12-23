@@ -32,8 +32,16 @@ public readonly partial record struct ComplexOf<T> : INumberBase<ComplexOf<T>>
 
     private static T Modulus(ComplexOf<T> z)
     {
-        if (T.IsZero(z.Im)) return T.Abs(z.Re);
-        if (T.IsZero(z.Re)) return T.Abs(z.Im);
+        if (T.IsZero(z.Im))
+        {
+            return T.Abs(z.Re);
+        }
+
+        if (T.IsZero(z.Re))
+        {
+            return T.Abs(z.Im);
+        }
+
         object? r = z switch
         {
             ComplexOf<double> d => double.Hypot(d.Re, d.Im),
@@ -124,14 +132,27 @@ public readonly partial record struct ComplexOf<T> : INumberBase<ComplexOf<T>>
         if (value is TOther same) { result = same; return true; }
         try
         {
-            if (value.IsReal) result = create(value.Re);
+            if (value.IsReal)
+            {
+                result = create(value.Re);
+            }
 #if NET11_0_OR_GREATER
             // System.Numerics.Complex converts through this type
-            else if (typeof(TOther) == typeof(Complex<double>)) result = (TOther)(object)new Complex<double>(double.CreateChecked(value.Re), double.CreateChecked(value.Im));
+            else if (typeof(TOther) == typeof(Complex<double>))
+            {
+                result = (TOther)(object)new Complex<double>(double.CreateChecked(value.Re), double.CreateChecked(value.Im));
+            }
 #endif
-            else if (typeof(TOther) == typeof(Complex)) result = whole(new(double.CreateChecked(value.Re), double.CreateChecked(value.Im)));
+            else if (typeof(TOther) == typeof(Complex))
+            {
+                result = whole(new(double.CreateChecked(value.Re), double.CreateChecked(value.Im)));
+            }
             // false, not an exception: .NET 11 first asks for a double before it asks for System.Numerics.Complex
-            else return false;
+            else
+            {
+                return false;
+            }
+
             return true;
         }
         catch (NotSupportedException) { return false; }

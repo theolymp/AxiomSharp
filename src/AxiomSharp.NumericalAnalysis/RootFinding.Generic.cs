@@ -23,9 +23,21 @@ public static partial class RootFinding
     {
         var tol = TolOf(tolerance);
         T fa = function(a), fb = function(b);
-        if (T.Sign(fa) * T.Sign(fb) > 0) throw new ArgumentException("Function must have opposite signs at endpoints");
-        if (T.IsZero(fa)) return new(a, fa, 0, true, "Bisection");
-        if (T.IsZero(fb)) return new(b, fb, 0, true, "Bisection");
+        if (T.Sign(fa) * T.Sign(fb) > 0)
+        {
+            throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
+
+        if (T.IsZero(fa))
+        {
+            return new(a, fa, 0, true, "Bisection");
+        }
+
+        if (T.IsZero(fb))
+        {
+            return new(b, fb, 0, true, "Bisection");
+        }
+
         var two = T.CreateChecked(2);
         T mid = (a + b) / two, fmid = function(mid);
         int k = 0;
@@ -33,8 +45,12 @@ public static partial class RootFinding
         {
             mid = (a + b) / two;
             fmid = function(mid);
-            if (T.Abs(fmid) < tol) break;
-            if (T.Sign(fa) * T.Sign(fmid) < 0) b = mid; else { a = mid; fa = fmid; }
+            if (T.Abs(fmid) < tol)
+            {
+                break;
+            }
+
+            if (T.Sign(fa) * T.Sign(fmid) < 0) { b = mid; } else { a = mid; fa = fmid; }
             k++;
         }
         return new(mid, fmid, k, T.Abs(fmid) < tol || T.Abs(b - a) <= tol, "Bisection");
@@ -51,13 +67,24 @@ public static partial class RootFinding
         T x = initialGuess, fx = function(x);
         for (int k = 0; k < maxIterations; k++)
         {
-            if (T.Abs(fx) < tol) return new(x, fx, k, true, "Newton-Raphson");
+            if (T.Abs(fx) < tol)
+            {
+                return new(x, fx, k, true, "Newton-Raphson");
+            }
+
             var d = derivative(x);
-            if (T.IsZero(d)) return new(x, fx, k, false, "Newton-Raphson");
+            if (T.IsZero(d))
+            {
+                return new(x, fx, k, false, "Newton-Raphson");
+            }
+
             var step = fx / d;
             x -= step;
             fx = function(x);
-            if (T.Abs(step) < tol) return new(x, fx, k + 1, true, "Newton-Raphson");
+            if (T.Abs(step) < tol)
+            {
+                return new(x, fx, k + 1, true, "Newton-Raphson");
+            }
         }
         return new(x, fx, maxIterations, T.Abs(fx) < tol, "Newton-Raphson");
     }
@@ -73,12 +100,23 @@ public static partial class RootFinding
         T f0 = function(x0), f1 = function(x1);
         for (int k = 0; k < maxIterations; k++)
         {
-            if (T.Abs(f1) < tol) return new(x1, f1, k, true, "Secant");
-            if (f1 == f0) return new(x1, f1, k, false, "Secant");
+            if (T.Abs(f1) < tol)
+            {
+                return new(x1, f1, k, true, "Secant");
+            }
+
+            if (f1 == f0)
+            {
+                return new(x1, f1, k, false, "Secant");
+            }
+
             var x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
             (x0, f0, x1) = (x1, f1, x2);
             f1 = function(x1);
-            if (T.Abs(x1 - x0) < tol) return new(x1, f1, k + 1, true, "Secant");
+            if (T.Abs(x1 - x0) < tol)
+            {
+                return new(x1, f1, k + 1, true, "Secant");
+            }
         }
         return new(x1, f1, maxIterations, T.Abs(f1) < tol, "Secant");
     }
@@ -94,7 +132,11 @@ public static partial class RootFinding
     {
         var tol = TolOf(tolerance);
         T fa = function(a), fb = function(b);
-        if (T.Sign(fa) * T.Sign(fb) > 0) throw new ArgumentException("Function must have opposite signs at endpoints");
+        if (T.Sign(fa) * T.Sign(fb) > 0)
+        {
+            throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
+
         T two = T.CreateChecked(2), three = T.CreateChecked(3);
         T c = a, fc = fa, d = b - a, e = d;
         for (int k = 0; k < maxIterations; k++)
@@ -102,7 +144,11 @@ public static partial class RootFinding
             if (T.Sign(fb) * T.Sign(fc) > 0) { c = a; fc = fa; d = e = b - a; }
             if (T.Abs(fc) < T.Abs(fb)) { (a, b, c) = (b, c, b); (fa, fb, fc) = (fb, fc, fb); }
             var m = (c - b) / two;
-            if (T.Abs(fb) < tol || T.Abs(m) <= tol) return new(b, fb, k, true, "Brent");
+            if (T.Abs(fb) < tol || T.Abs(m) <= tol)
+            {
+                return new(b, fb, k, true, "Brent");
+            }
+
             if (T.Abs(e) >= tol && T.Abs(fa) > T.Abs(fb))
             {
                 T p, q, s = fb / fa;
@@ -113,7 +159,15 @@ public static partial class RootFinding
                     p = s * (two * m * qa * (qa - r) - (b - a) * (r - T.One));
                     q = (qa - T.One) * (r - T.One) * (s - T.One);
                 }
-                if (p > T.Zero) q = -q; else p = -p;
+                if (p > T.Zero)
+                {
+                    q = -q;
+                }
+                else
+                {
+                    p = -p;
+                }
+
                 if (two * p < T.Min(three * m * q - T.Abs(tol * q), T.Abs(e * q))) { e = d; d = p / q; }
                 else { d = m; e = m; }
             }
@@ -136,16 +190,24 @@ public static partial class RootFinding
     {
         var tol = TolOf(tolerance);
         T fa = function(a), fb = function(b);
-        if (T.Sign(fa) * T.Sign(fb) > 0) throw new ArgumentException("Function must have opposite signs at endpoints");
+        if (T.Sign(fa) * T.Sign(fb) > 0)
+        {
+            throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
+
         T c = b, fc = fb, two = T.CreateChecked(2);
         int side = 0;
         for (int k = 0; k < maxIterations; k++)
         {
             c = b - fb * (b - a) / (fb - fa);
             fc = function(c);
-            if (T.Abs(fc) < tol || T.Abs(b - a) < tol) return new(c, fc, k + 1, true, "Regula Falsi");
-            if (T.Sign(fc) == T.Sign(fb)) { b = c; fb = fc; if (side == -1) fa /= two; side = -1; }
-            else { a = c; fa = fc; if (side == 1) fb /= two; side = 1; }
+            if (T.Abs(fc) < tol || T.Abs(b - a) < tol)
+            {
+                return new(c, fc, k + 1, true, "Regula Falsi");
+            }
+
+            if (T.Sign(fc) == T.Sign(fb)) { b = c; fb = fc; if (side == -1) { fa /= two; } side = -1; }
+            else { a = c; fa = fc; if (side == 1) { fb /= two; } side = 1; }
         }
         return new(c, fc, maxIterations, T.Abs(fc) < tol, "Regula Falsi");
     }
@@ -161,23 +223,46 @@ public static partial class RootFinding
     {
         var tol = TolOf(tolerance);
         T fa = function(a), fb = function(b);
-        if (T.Sign(fa) * T.Sign(fb) > 0) throw new ArgumentException("Function must have opposite signs at endpoints");
-        if (T.IsZero(fa)) return new(a, fa, 0, true, "Ridders");
-        if (T.IsZero(fb)) return new(b, fb, 0, true, "Ridders");
+        if (T.Sign(fa) * T.Sign(fb) > 0)
+        {
+            throw new ArgumentException("Function must have opposite signs at endpoints");
+        }
+
+        if (T.IsZero(fa))
+        {
+            return new(a, fa, 0, true, "Ridders");
+        }
+
+        if (T.IsZero(fb))
+        {
+            return new(b, fb, 0, true, "Ridders");
+        }
+
         T x = a, fx = fa, two = T.CreateChecked(2);
         for (int k = 0; k < maxIterations; k++)
         {
             var m = (a + b) / two;
             var fm = function(m);
             var root = T.Sqrt(fm * fm - fa * fb);
-            if (T.IsZero(root)) return new(m, fm, k + 1, T.Abs(fm) < tol, "Ridders");
+            if (T.IsZero(root))
+            {
+                return new(m, fm, k + 1, T.Abs(fm) < tol, "Ridders");
+            }
+
             x = m + (m - a) * T.CreateChecked(T.Sign(fa - fb)) * fm / root;
             fx = function(x);
-            if (T.Abs(fx) < tol) return new(x, fx, k + 1, true, "Ridders");
+            if (T.Abs(fx) < tol)
+            {
+                return new(x, fx, k + 1, true, "Ridders");
+            }
+
             if (T.Sign(fm) != T.Sign(fx)) { a = m; fa = fm; b = x; fb = fx; }
             else if (T.Sign(fa) != T.Sign(fx)) { b = x; fb = fx; }
             else { a = x; fa = fx; }
-            if (T.Abs(b - a) < tol) return new(x, fx, k + 1, true, "Ridders");
+            if (T.Abs(b - a) < tol)
+            {
+                return new(x, fx, k + 1, true, "Ridders");
+            }
         }
         return new(x, fx, maxIterations, T.Abs(fx) < tol, "Ridders");
     }

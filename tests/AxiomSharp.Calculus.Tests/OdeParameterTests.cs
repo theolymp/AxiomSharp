@@ -15,7 +15,10 @@ public class OdeParameterTests
 
     private static void Same(DifferentialSolution s, Func<double, double> expected, params double[] at)
     {
-        foreach (double x in at) Assert.Equal(expected(x), s.ValueAt(x), 1e-9 * (1 + Math.Abs(expected(x))));
+        foreach (double x in at)
+        {
+            Assert.Equal(expected(x), s.ValueAt(x), 1e-9 * (1 + Math.Abs(expected(x))));
+        }
     }
 
     [Fact]

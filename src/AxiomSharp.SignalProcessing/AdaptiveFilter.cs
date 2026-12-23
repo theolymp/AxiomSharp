@@ -39,7 +39,11 @@ public static class AdaptiveFilter
     public static AdaptiveResult Nlms(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double stepSize, double regularization = 1e-12)
     {
         CheckArguments(input, desired, taps, stepSize);
-        if (!(regularization >= 0 && double.IsFinite(regularization))) throw new ArgumentOutOfRangeException(nameof(regularization), regularization, "The regularisation must be finite and not negative.");
+        if (!(regularization >= 0 && double.IsFinite(regularization)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(regularization), regularization, "The regularisation must be finite and not negative.");
+        }
+
         return Run(input, desired, taps, stepSize, normalised: true, regularization);
     }
 
@@ -57,17 +61,45 @@ public static class AdaptiveFilter
     /// <exception cref="InvalidOperationException">The iteration diverged (the error became infinite or undefined).</exception>
     public static AdaptiveResult Rls(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double forgetting = 1.0, double delta = 1.0)
     {
-        if (input.Length != desired.Length) throw new ArgumentException("The input and the desired signal must have the same length.", nameof(desired));
-        if (input.Length == 0) throw new ArgumentException("The signals must not be empty.", nameof(input));
-        if (taps < 1 || taps > MaxRlsTaps) throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxRlsTaps}.");
-        if (!(forgetting > 0 && forgetting <= 1)) throw new ArgumentOutOfRangeException(nameof(forgetting), forgetting, "The forgetting factor must be in (0, 1].");
-        if (!(delta > 0 && double.IsFinite(delta))) throw new ArgumentOutOfRangeException(nameof(delta), delta, "The regularisation must be finite and positive.");
-        if ((long)input.Length * taps * taps > MaxWork) throw new ArgumentException($"The work (samples times taps squared) is limited to {MaxWork}.", nameof(input));
+        if (input.Length != desired.Length)
+        {
+            throw new ArgumentException("The input and the desired signal must have the same length.", nameof(desired));
+        }
+
+        if (input.Length == 0)
+        {
+            throw new ArgumentException("The signals must not be empty.", nameof(input));
+        }
+
+        if (taps < 1 || taps > MaxRlsTaps)
+        {
+            throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxRlsTaps}.");
+        }
+
+        if (!(forgetting > 0 && forgetting <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(forgetting), forgetting, "The forgetting factor must be in (0, 1].");
+        }
+
+        if (!(delta > 0 && double.IsFinite(delta)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(delta), delta, "The regularisation must be finite and positive.");
+        }
+
+        if ((long)input.Length * taps * taps > MaxWork)
+        {
+            throw new ArgumentException($"The work (samples times taps squared) is limited to {MaxWork}.", nameof(input));
+        }
+
         var w = new double[taps];
         var u = new double[taps];
         var pu = new double[taps];
         var p = new double[taps, taps];
-        for (int i = 0; i < taps; i++) p[i, i] = 1 / delta;
+        for (int i = 0; i < taps; i++)
+        {
+            p[i, i] = 1 / delta;
+        }
+
         var y = new double[input.Length];
         var e = new double[input.Length];
         for (int n = 0; n < input.Length; n++)
@@ -78,13 +110,21 @@ public static class AdaptiveFilter
             for (int i = 0; i < taps; i++)
             {
                 double sum = 0;
-                for (int j = 0; j < taps; j++) sum += p[i, j] * u[j];
+                for (int j = 0; j < taps; j++)
+                {
+                    sum += p[i, j] * u[j];
+                }
+
                 pu[i] = sum;
                 output += w[i] * u[i];
                 quadratic += u[i] * sum;
             }
             double error = desired[n] - output;
-            if (!double.IsFinite(error)) throw new InvalidOperationException($"The adaptive iteration diverged at sample {n}.");
+            if (!double.IsFinite(error))
+            {
+                throw new InvalidOperationException($"The adaptive iteration diverged at sample {n}.");
+            }
+
             y[n] = output;
             e[n] = error;
             double denominator = forgetting + quadratic;
@@ -92,7 +132,10 @@ public static class AdaptiveFilter
             {
                 double gain = pu[i] / denominator;
                 w[i] += gain * error;
-                for (int j = 0; j < taps; j++) p[i, j] = (p[i, j] - gain * pu[j]) / forgetting;
+                for (int j = 0; j < taps; j++)
+                {
+                    p[i, j] = (p[i, j] - gain * pu[j]) / forgetting;
+                }
             }
         }
         return new AdaptiveResult(w, y, e);
@@ -116,21 +159,47 @@ public static class AdaptiveFilter
                 energy += u[i] * u[i];
             }
             double error = d[n] - output;
-            if (!double.IsFinite(error)) throw new InvalidOperationException($"The adaptive iteration diverged at sample {n}; reduce the step size.");
+            if (!double.IsFinite(error))
+            {
+                throw new InvalidOperationException($"The adaptive iteration diverged at sample {n}; reduce the step size.");
+            }
+
             y[n] = output;
             e[n] = error;
             double gain = normalised ? mu / (regularization + energy) : mu;
-            for (int i = 0; i < taps; i++) w[i] += gain * error * u[i];
+            for (int i = 0; i < taps; i++)
+            {
+                w[i] += gain * error * u[i];
+            }
         }
         return new AdaptiveResult(w, y, e);
     }
 
     private static void CheckArguments(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double stepSize)
     {
-        if (input.Length != desired.Length) throw new ArgumentException("The input and the desired signal must have the same length.", nameof(desired));
-        if (input.Length == 0) throw new ArgumentException("The signals must not be empty.", nameof(input));
-        if (taps < 1 || taps > MaxTaps) throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxTaps}.");
-        if (!(stepSize > 0 && stepSize < 2)) throw new ArgumentOutOfRangeException(nameof(stepSize), stepSize, "The step size must be in (0, 2).");
-        if ((long)input.Length * taps > MaxWork) throw new ArgumentException($"The signal length times the number of taps is limited to {MaxWork}.", nameof(input));
+        if (input.Length != desired.Length)
+        {
+            throw new ArgumentException("The input and the desired signal must have the same length.", nameof(desired));
+        }
+
+        if (input.Length == 0)
+        {
+            throw new ArgumentException("The signals must not be empty.", nameof(input));
+        }
+
+        if (taps < 1 || taps > MaxTaps)
+        {
+            throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxTaps}.");
+        }
+
+        if (!(stepSize > 0 && stepSize < 2))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stepSize), stepSize, "The step size must be in (0, 2).");
+        }
+
+        if ((long)input.Length * taps > MaxWork)
+        {
+            throw new ArgumentException($"The signal length times the number of taps is limited to {MaxWork}.", nameof(input));
+        }
     }
 }

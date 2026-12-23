@@ -97,8 +97,16 @@ public class NotationTests
         // Every LaTeX control word in a string literal of src/ (doc comments excluded) must be understood by the reader,
         // so every module ToLatex() also has a Typst and a MathML form. Single letters are C#/regex escapes (\n, \d).
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "AxiomSharp.slnx"))) root = root.Parent;
-        if (root is null) return;
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "AxiomSharp.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        if (root is null)
+        {
+            return;
+        }
+
         var commands = Directory.EnumerateFiles(Path.Combine(root.FullName, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .SelectMany(File.ReadLines)
@@ -142,9 +150,16 @@ public class NotationTests
     {
         // Validated with the Typst compiler when it is installed (CI installs it; locally it is optional).
         if (Environment.GetEnvironmentVariable("AXIOM_NOTATION_DUMP") is { Length: > 0 } dump)   // for reviewing the output
+        {
             File.WriteAllLines(dump, AllTrees().SelectMany(t => new[] { t.ToLatex(), t.ToTypst(), t.ToMathMl(), "" }));
+        }
+
         var typst = FindTypst();
-        if (typst is null) return;
+        if (typst is null)
+        {
+            return;
+        }
+
         var trees = AllTrees().ToList();
         var dir = Directory.CreateTempSubdirectory("axiom-typst");
         try

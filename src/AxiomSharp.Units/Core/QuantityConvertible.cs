@@ -55,7 +55,11 @@ public static class QuantityNumbers
             case Half h: return FromDouble((double)h);
             case BigInteger b: return new Rational(b);
         }
-        if (TNumber.IsInteger(value)) return new Rational(BigInteger.CreateChecked(value));
+        if (TNumber.IsInteger(value))
+        {
+            return new Rational(BigInteger.CreateChecked(value));
+        }
+
         throw new NotSupportedException($"Number type {typeof(TNumber)} cannot be converted to Rational.");
     }
 
@@ -71,19 +75,41 @@ public static class QuantityNumbers
     /// </summary>
     public static TNumber FromRational<TNumber>(Rational value) where TNumber : INumber<TNumber>
     {
-        if (typeof(TNumber) == typeof(Rational)) return (TNumber)(object)value;
-        if (typeof(TNumber) == typeof(double)) return (TNumber)(object)value.ToDouble();
-        if (typeof(TNumber) == typeof(float)) return (TNumber)(object)(float)value.ToDouble();
+        if (typeof(TNumber) == typeof(Rational))
+        {
+            return (TNumber)(object)value;
+        }
+
+        if (typeof(TNumber) == typeof(double))
+        {
+            return (TNumber)(object)value.ToDouble();
+        }
+
+        if (typeof(TNumber) == typeof(float))
+        {
+            return (TNumber)(object)(float)value.ToDouble();
+        }
+
         if (typeof(TNumber) == typeof(decimal))
+        {
             return (TNumber)(object)((decimal)value.Numerator / (decimal)value.Denominator);
+        }
+
         if (!value.IsInteger)
+        {
             throw new ArgumentException($"{value} is not an integer and cannot be represented as {typeof(TNumber)}.", nameof(value));
+        }
+
         return TNumber.CreateChecked(value.Numerator);
     }
 
     private static Rational FromDouble(double d)
     {
-        if (!double.IsFinite(d)) throw new ArgumentException($"{d} is not a finite number.", nameof(d));
+        if (!double.IsFinite(d))
+        {
+            throw new ArgumentException($"{d} is not a finite number.", nameof(d));
+        }
+
         return Quantity.ParseExactNumber(d.ToString("R", CultureInfo.InvariantCulture));
     }
 
@@ -138,28 +164,94 @@ public static class QuantityNumbers
     internal static bool TryFromRationalKnown<TNumber>(Rational value, out TNumber result)
     {
         object? boxed;
-        if (typeof(TNumber) == typeof(Rational)) boxed = value;
-        else if (typeof(TNumber) == typeof(double)) boxed = value.ToDouble();
-        else if (typeof(TNumber) == typeof(float)) boxed = (float)value.ToDouble();
-        else if (typeof(TNumber) == typeof(decimal)) boxed = (decimal)value.Numerator / (decimal)value.Denominator;
-        else if (typeof(TNumber) == typeof(Half)) boxed = (Half)value.ToDouble();
-        else if (typeof(TNumber) == typeof(Real)) boxed = Real.Of(value);
-        else if (typeof(TNumber) == typeof(BigInteger)) boxed = WholeNumber(value);
-        else if (typeof(TNumber) == typeof(Rational<BigInteger>)) boxed = new Rational<BigInteger>(value.Numerator, value.Denominator);
-        else if (typeof(TNumber) == typeof(Rational<long>)) boxed = new Rational<long>((long)value.Numerator, (long)value.Denominator);
-        else if (typeof(TNumber) == typeof(Rational<int>)) boxed = new Rational<int>((int)value.Numerator, (int)value.Denominator);
-        else if (typeof(TNumber) == typeof(Int128)) boxed = (Int128)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(UInt128)) boxed = (UInt128)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(long)) boxed = (long)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(ulong)) boxed = (ulong)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(int)) boxed = (int)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(uint)) boxed = (uint)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(short)) boxed = (short)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(ushort)) boxed = (ushort)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(sbyte)) boxed = (sbyte)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(byte)) boxed = (byte)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(nint)) boxed = (nint)(long)WholeNumber(value);
-        else if (typeof(TNumber) == typeof(nuint)) boxed = (nuint)(ulong)WholeNumber(value);
+        if (typeof(TNumber) == typeof(Rational))
+        {
+            boxed = value;
+        }
+        else if (typeof(TNumber) == typeof(double))
+        {
+            boxed = value.ToDouble();
+        }
+        else if (typeof(TNumber) == typeof(float))
+        {
+            boxed = (float)value.ToDouble();
+        }
+        else if (typeof(TNumber) == typeof(decimal))
+        {
+            boxed = (decimal)value.Numerator / (decimal)value.Denominator;
+        }
+        else if (typeof(TNumber) == typeof(Half))
+        {
+            boxed = (Half)value.ToDouble();
+        }
+        else if (typeof(TNumber) == typeof(Real))
+        {
+            boxed = Real.Of(value);
+        }
+        else if (typeof(TNumber) == typeof(BigInteger))
+        {
+            boxed = WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(Rational<BigInteger>))
+        {
+            boxed = new Rational<BigInteger>(value.Numerator, value.Denominator);
+        }
+        else if (typeof(TNumber) == typeof(Rational<long>))
+        {
+            boxed = new Rational<long>((long)value.Numerator, (long)value.Denominator);
+        }
+        else if (typeof(TNumber) == typeof(Rational<int>))
+        {
+            boxed = new Rational<int>((int)value.Numerator, (int)value.Denominator);
+        }
+        else if (typeof(TNumber) == typeof(Int128))
+        {
+            boxed = (Int128)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(UInt128))
+        {
+            boxed = (UInt128)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(long))
+        {
+            boxed = (long)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(ulong))
+        {
+            boxed = (ulong)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(int))
+        {
+            boxed = (int)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(uint))
+        {
+            boxed = (uint)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(short))
+        {
+            boxed = (short)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(ushort))
+        {
+            boxed = (ushort)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(sbyte))
+        {
+            boxed = (sbyte)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(byte))
+        {
+            boxed = (byte)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(nint))
+        {
+            boxed = (nint)(long)WholeNumber(value);
+        }
+        else if (typeof(TNumber) == typeof(nuint))
+        {
+            boxed = (nuint)(ulong)WholeNumber(value);
+        }
         else
         {
             result = default!;

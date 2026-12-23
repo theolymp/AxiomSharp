@@ -35,12 +35,19 @@ public static partial class Transforms
             {
                 Expression Poly(IEnumerable<Expression> c) => c.Select((a, k) => a.IsZero ? Zero : k == 0 ? a : a * (k == 1 ? root : Expression.Pow(root, C(k))))
                     .Where(e => !e.IsZero).DefaultIfEmpty(Zero).Aggregate((x, y) => x + y);
-                if (p.Power == 1) return (Poly(p.A) / Poly(monic.Skip(1).Select((c, k) => C(k + 1) * c)) * g(root)).Tidy();
+                if (p.Power == 1)
+                {
+                    return (Poly(p.A) / Poly(monic.Skip(1).Select((c, k) => C(k + 1) * c)) * g(root)).Tidy();
+                }
                 // f^l: the residue at α is the (l-1)-th derivative of A·g/q^l at α over (l-1)!, with q = f/(s - α) by synthetic division (q_{k-1} = c_k + α q_k)
                 var s = Expression.Variable("σ");
                 var q = new Expression[monic.Length - 1];
                 q[^1] = monic[^1];
-                for (int k = q.Length - 1; k > 0; k--) q[k - 1] = (monic[k] + root * q[k]).Tidy();
+                for (int k = q.Length - 1; k > 0; k--)
+                {
+                    q[k - 1] = (monic[k] + root * q[k]).Tidy();
+                }
+
                 Expression PolyIn(IEnumerable<Expression> c, Expression v) => c.Select((a, k) => a.IsZero ? Zero : k == 0 ? a : a * (k == 1 ? v : Expression.Pow(v, C(k))))
                     .Where(e => !e.IsZero).DefaultIfEmpty(Zero).Aggregate((x, y) => x + y);
                 Expression h = PolyIn(p.A, s) * g(s) / Expression.Pow(PolyIn(q, s), C(p.Power));
@@ -52,30 +59,50 @@ public static partial class Transforms
         private static Expression? Term(ParametricFractions.Term p, string s, Expression t)
         {
             static Expression Over(Expression t, int k) => k == 0 ? One : k == 1 ? t : Expression.Pow(t, C(k)) / C(Factorial(k));   // t^k/k!
-            if (p.Monic is { } m) return RootTerm(p, m, root => Expression.Exp(root * t));
+            if (p.Monic is { } m)
+            {
+                return RootTerm(p, m, root => Expression.Exp(root * t));
+            }
+
             if (p.Factor is { } q)
             {
                 Expression sum = Zero;
                 for (int k = 0; k < p.A.Length; k++)
                 {
-                    if (p.A[k].IsZero) continue;
-                    if (InverseRational(Polynomial.X.Pow(k), q.Pow(p.Power), s, t) is not { } g) return null;
+                    if (p.A[k].IsZero)
+                    {
+                        continue;
+                    }
+
+                    if (InverseRational(Polynomial.X.Pow(k), q.Pow(p.Power), s, t) is not { } g)
+                    {
+                        return null;
+                    }
+
                     sum = Sum(sum, p.A[k] * g);
                 }
                 return sum.Tidy();
             }
             var growth = Expression.Exp((p.Half * t).Tidy());
-            if (p.Degree == 1) return (p.A[0] * Over(t, p.Power - 1) * growth).Tidy();
+            if (p.Degree == 1)
+            {
+                return (p.A[0] * Over(t, p.Power - 1) * growth).Tidy();
+            }
             // (u, 1)/(u² - δ)^l with u = s - h
             Expression c, d;
-            if (p.Sign == 0) (c, d) = (Over(t, 2 * p.Power - 2), Over(t, 2 * p.Power - 1));
+            if (p.Sign == 0)
+            {
+                (c, d) = (Over(t, 2 * p.Power - 2), Over(t, 2 * p.Power - 1));
+            }
             else
             {
                 var angle = (p.Width * t).Tidy();
                 (c, d) = p.Sign > 0 ? (Expression.Cosh(angle), Expression.Sinh(angle) / p.Width) : (Expression.Cos(angle), Expression.Sin(angle) / p.Width);
                 // multiplication theorem: c_l = t d_{l-1}/(2(l-1)), and δ d_l = c_l' - d_{l-1} with c_l' = (d_{l-1} + t c_{l-1})/(2(l-1))
                 for (int l = 2; l <= p.Power; l++)
+                {
                     (c, d) = (t * d / C(2 * (l - 1)), ((d + t * c) / C(2 * (l - 1)) - d) / p.Delta);
+                }
             }
             return (growth * Sum(p.A[1].IsZero ? Zero : p.A[1] * c, p.Centered.IsZero ? Zero : p.Centered * d)).Tidy();
         }
@@ -102,11 +129,19 @@ public static partial class Transforms
 
         private static Expression? Term(ParametricFractions.Term p, string z, Expression n)
         {
-            if (p.Monic is { } m) return Laplace.RootTerm(p, m, root => Expression.Pow(root, n));
+            if (p.Monic is { } m)
+            {
+                return Laplace.RootTerm(p, m, root => Expression.Pow(root, n));
+            }
+
             Expression Choose(int k)
             {
                 Expression c = One;
-                for (int i = 0; i < k; i++) c = c.IsOne ? n - C(i) : c * (n - C(i));
+                for (int i = 0; i < k; i++)
+                {
+                    c = c.IsOne ? n - C(i) : c * (n - C(i));
+                }
+
                 return k < 2 ? (k == 0 ? One : n) : c / C(Factorial(k));
             }
             Expression Shifted(int k) => k == 0 ? n : n - C(k);
@@ -115,16 +150,30 @@ public static partial class Transforms
                 Expression sum = Zero;
                 for (int k = 0; k < p.A.Length; k++)
                 {
-                    if (p.A[k].IsZero) continue;
-                    if (InverseRational(Polynomial.X.Pow(k + 1), q.Pow(p.Power), z, n) is not { } g) return null;
+                    if (p.A[k].IsZero)
+                    {
+                        continue;
+                    }
+
+                    if (InverseRational(Polynomial.X.Pow(k + 1), q.Pow(p.Power), z, n) is not { } g)
+                    {
+                        return null;
+                    }
+
                     sum = Sum(sum, p.A[k] * g);
                 }
                 return sum.Tidy();
             }
-            if (p.Degree == 1) return (p.A[0] * Choose(p.Power - 1) * Expression.Pow(p.Half, Shifted(p.Power - 1))).Tidy();
+            if (p.Degree == 1)
+            {
+                return (p.A[0] * Choose(p.Power - 1) * Expression.Pow(p.Half, Shifted(p.Power - 1))).Tidy();
+            }
+
             if (p.Sign == 0)
+            {
                 return Sum(p.A[1].IsZero ? Zero : p.A[1] * Choose(2 * p.Power - 2) * Expression.Pow(p.Half, Shifted(2 * p.Power - 2)),
                     p.Centered.IsZero ? Zero : p.Centered * Choose(2 * p.Power - 1) * Expression.Pow(p.Half, Shifted(2 * p.Power - 1))).Tidy();
+            }
 
             // E_m = (p₊^m + p₋^m)/2 and O_m = (p₊^m - p₋^m)/(2w): u/(u² - δ) ↦ E_n, 1/(u² - δ) ↦ O_n; the powers follow by ∂/∂δ:
             // ∂E_m = m O_{m-1}/2, ∂O_m = (m E_{m-1} - O_m)/(2δ)
@@ -133,8 +182,15 @@ public static partial class Transforms
                 var next = new List<(Expression, bool, int, int)>();
                 foreach (var (a, even, k, d) in terms)
                 {
-                    if (d != 0) next.Add((a * C(d), even, k, d - 1));
-                    if (even) next.Add((a * Shifted(k) / C(2), false, k + 1, d));
+                    if (d != 0)
+                    {
+                        next.Add((a * C(d), even, k, d - 1));
+                    }
+
+                    if (even)
+                    {
+                        next.Add((a * Shifted(k) / C(2), false, k + 1, d));
+                    }
                     else
                     {
                         next.Add((a * Shifted(k) / C(2), true, k + 1, d - 1));
@@ -146,7 +202,11 @@ public static partial class Transforms
             Expression Value(bool even)
             {
                 List<(Expression Factor, bool Even, int Shift, int Delta)> terms = [(One, even, 0, 0)];
-                for (int l = 1; l < p.Power; l++) terms = [.. Derive(terms).Select(x => (x.Factor / C(l), x.Even, x.Shift, x.Delta))];
+                for (int l = 1; l < p.Power; l++)
+                {
+                    terms = [.. Derive(terms).Select(x => (x.Factor / C(l), x.Even, x.Shift, x.Delta))];
+                }
+
                 return terms.Select(x => x.Factor * Wave(x.Even, Shifted(x.Shift)) * Expression.Pow(p.Delta, C(x.Delta))).Aggregate(Zero, Sum);
             }
             Expression Wave(bool even, Expression m)

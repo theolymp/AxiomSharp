@@ -57,7 +57,11 @@ public sealed record RealInterval(Expression? Lower, bool LowerClosed, Expressio
     {
         get
         {
-            if (Lower is null || Upper is null) return false;
+            if (Lower is null || Upper is null)
+            {
+                return false;
+            }
+
             int c = RealOrder.Compare(Lower, Upper);
             return c > 0 || (c == 0 && !(LowerClosed && UpperClosed));
         }
@@ -73,12 +77,18 @@ public sealed record RealInterval(Expression? Lower, bool LowerClosed, Expressio
         if (Lower is not null)
         {
             int c = RealOrder.Compare(e, Lower);
-            if (c < 0 || (c == 0 && !LowerClosed)) return false;
+            if (c < 0 || (c == 0 && !LowerClosed))
+            {
+                return false;
+            }
         }
         if (Upper is not null)
         {
             int c = RealOrder.Compare(e, Upper);
-            if (c > 0 || (c == 0 && !UpperClosed)) return false;
+            if (c > 0 || (c == 0 && !UpperClosed))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -86,7 +96,11 @@ public sealed record RealInterval(Expression? Lower, bool LowerClosed, Expressio
     /// <summary>Interval notation, e.g. <c>[-2, ∞)</c> or <c>{3}</c>.</summary>
     public override string ToString()
     {
-        if (IsPoint) return $"{{{Lower}}}";
+        if (IsPoint)
+        {
+            return $"{{{Lower}}}";
+        }
+
         var lo = Lower is null ? "-∞" : Lower.ToString();
         var hi = Upper is null ? "∞" : Upper.ToString();
         return $"{(LowerClosed ? '[' : '(')}{lo}, {hi}{(UpperClosed ? ']' : ')')}";
@@ -95,7 +109,11 @@ public sealed record RealInterval(Expression? Lower, bool LowerClosed, Expressio
     /// <summary>LaTeX interval notation, e.g. <c>[-2, \infty)</c> or <c>\{3\}</c>.</summary>
     public string ToLatex()
     {
-        if (IsPoint) return $"\\{{{Lower!.ToLatex()}\\}}";
+        if (IsPoint)
+        {
+            return $"\\{{{Lower!.ToLatex()}\\}}";
+        }
+
         var lo = Lower is null ? "-\\infty" : Lower.ToLatex();
         var hi = Upper is null ? "\\infty" : Upper.ToLatex();
         return $"{(LowerClosed ? "[" : "(")}{lo}, {hi}{(UpperClosed ? "]" : ")")}";
@@ -140,13 +158,19 @@ public sealed class IntervalSet : IEquatable<IntervalSet>, IMathFormattable
     {
         var parts = new List<RealInterval>();
         foreach (var a in Intervals)
+        {
             foreach (var b in other.Intervals)
             {
                 var (lo, loC) = MaxLower(a, b);
                 var (hi, hiC) = MinUpper(a, b);
                 var i = new RealInterval(lo, loC, hi, hiC);
-                if (!i.IsEmpty) parts.Add(i);
+                if (!i.IsEmpty)
+                {
+                    parts.Add(i);
+                }
             }
+        }
+
         return Of(parts);
     }
 
@@ -159,11 +183,17 @@ public sealed class IntervalSet : IEquatable<IntervalSet>, IMathFormattable
         foreach (var i in Intervals)
         {
             if (i.Lower is not null)
+            {
                 parts.Add(new RealInterval(start ? null : prev, !start && !prevClosed, i.Lower, !i.LowerClosed));
+            }
+
             start = false;
             prev = i.Upper;
             prevClosed = i.UpperClosed;
-            if (prev is null) return Of(parts);
+            if (prev is null)
+            {
+                return Of(parts);
+            }
         }
         parts.Add(new RealInterval(start ? null : prev, !start && !prevClosed, null, false));
         return Of(parts);
@@ -184,12 +214,23 @@ public sealed class IntervalSet : IEquatable<IntervalSet>, IMathFormattable
     /// <inheritdoc/>
     public bool Equals(IntervalSet? other)
     {
-        if (other is null || other.Intervals.Length != Intervals.Length) return false;
+        if (other is null || other.Intervals.Length != Intervals.Length)
+        {
+            return false;
+        }
+
         for (int k = 0; k < Intervals.Length; k++)
         {
             var (a, b) = (Intervals[k], other.Intervals[k]);
-            if (a.LowerClosed != b.LowerClosed || a.UpperClosed != b.UpperClosed) return false;
-            if (!SameEnd(a.Lower, b.Lower) || !SameEnd(a.Upper, b.Upper)) return false;
+            if (a.LowerClosed != b.LowerClosed || a.UpperClosed != b.UpperClosed)
+            {
+                return false;
+            }
+
+            if (!SameEnd(a.Lower, b.Lower) || !SameEnd(a.Upper, b.Upper))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -206,32 +247,64 @@ public sealed class IntervalSet : IEquatable<IntervalSet>, IMathFormattable
 
     private static int CompareLower(RealInterval a, RealInterval b)
     {
-        if (a.Lower is null) return b.Lower is null ? 0 : -1;
-        if (b.Lower is null) return 1;
+        if (a.Lower is null)
+        {
+            return b.Lower is null ? 0 : -1;
+        }
+
+        if (b.Lower is null)
+        {
+            return 1;
+        }
+
         int c = RealOrder.Compare(a.Lower, b.Lower);
-        if (c != 0) return c;
+        if (c != 0)
+        {
+            return c;
+        }
+
         return a.LowerClosed == b.LowerClosed ? 0 : a.LowerClosed ? -1 : 1;
     }
 
     private static (Expression?, bool) MaxLower(RealInterval a, RealInterval b)
     {
-        if (a.Lower is null) return (b.Lower, b.LowerClosed);
-        if (b.Lower is null) return (a.Lower, a.LowerClosed);
+        if (a.Lower is null)
+        {
+            return (b.Lower, b.LowerClosed);
+        }
+
+        if (b.Lower is null)
+        {
+            return (a.Lower, a.LowerClosed);
+        }
+
         int c = RealOrder.Compare(a.Lower, b.Lower);
         return c > 0 ? (a.Lower, a.LowerClosed) : c < 0 ? (b.Lower, b.LowerClosed) : (a.Lower, a.LowerClosed && b.LowerClosed);
     }
 
     private static (Expression?, bool) MinUpper(RealInterval a, RealInterval b)
     {
-        if (a.Upper is null) return (b.Upper, b.UpperClosed);
-        if (b.Upper is null) return (a.Upper, a.UpperClosed);
+        if (a.Upper is null)
+        {
+            return (b.Upper, b.UpperClosed);
+        }
+
+        if (b.Upper is null)
+        {
+            return (a.Upper, a.UpperClosed);
+        }
+
         int c = RealOrder.Compare(a.Upper, b.Upper);
         return c < 0 ? (a.Upper, a.UpperClosed) : c > 0 ? (b.Upper, b.UpperClosed) : (a.Upper, a.UpperClosed && b.UpperClosed);
     }
 
     private static (Expression?, bool) MaxUpper(RealInterval a, RealInterval b)
     {
-        if (a.Upper is null || b.Upper is null) return (null, false);
+        if (a.Upper is null || b.Upper is null)
+        {
+            return (null, false);
+        }
+
         int c = RealOrder.Compare(a.Upper, b.Upper);
         return c > 0 ? (a.Upper, a.UpperClosed) : c < 0 ? (b.Upper, b.UpperClosed) : (a.Upper, a.UpperClosed || b.UpperClosed);
     }
@@ -278,17 +351,38 @@ internal static class RealOrder
     /// </summary>
     public static int Compare(Expression a, Expression b)
     {
-        if (a is ConstantExpression ca && b is ConstantExpression cb) return ca.Value.CompareTo(cb.Value);
-        if (a.Equals(b)) return 0;
+        if (a is ConstantExpression ca && b is ConstantExpression cb)
+        {
+            return ca.Value.CompareTo(cb.Value);
+        }
+
+        if (a.Equals(b))
+        {
+            return 0;
+        }
+
         var d = Value(a) - Value(b);
-        if (Rational.Abs(d) > Tolerance) return d.IsNegative ? -1 : 1;
+        if (Rational.Abs(d) > Tolerance)
+        {
+            return d.IsNegative ? -1 : 1;
+        }
+
         using (Steps.Record())
-            if ((a - b).Simplify() is ConstantExpression { Value: var exact }) return exact.CompareTo(Rational.Zero);
+        {
+            if ((a - b).Simplify() is ConstantExpression { Value: var exact })
+            {
+                return exact.CompareTo(Rational.Zero);
+            }
+        }
         // closer than the tolerance: the exact order of the real numbers decides whenever it can be proved (close irrational roots)
         try
         {
             var (ra, rb) = (a.ToReal(), b.ToReal());
-            if (ra.IsExact && rb.IsExact) return ra.CompareTo(rb);
+            if (ra.IsExact && rb.IsExact)
+            {
+                return ra.CompareTo(rb);
+            }
+
             return Real.TryCompare(ra, rb, Real.ComparisonDigits, out int sign) ? sign : 0;
         }
         catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException)
@@ -307,11 +401,21 @@ internal static class RealOrder
     /// <summary>The memoised 60-digit value used for ordering.</summary>
     internal static Rational Value(Expression e)
     {
-        if (e is ConstantExpression c) return c.Value;
+        if (e is ConstantExpression c)
+        {
+            return c.Value;
+        }
+
         var registry = FunctionRegistry.Snapshot;
         var cache = _cache ??= new (Expression, object, Rational)[CacheSize];
         foreach (var entry in cache)
-            if (ReferenceEquals(entry.Key, e) && ReferenceEquals(entry.Registry, registry)) return entry.Value;
+        {
+            if (ReferenceEquals(entry.Key, e) && ReferenceEquals(entry.Registry, registry))
+            {
+                return entry.Value;
+            }
+        }
+
         var value = e.Evaluate(Context);
         cache[_next] = (e, registry, value);
         _next = (_next + 1) % CacheSize;

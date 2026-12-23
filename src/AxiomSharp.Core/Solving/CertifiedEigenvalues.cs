@@ -79,14 +79,38 @@ public static class CertifiedEigenvalues
     public static IReadOnlyList<EigenvalueEnclosure> SturmLiouville(Expression p, Expression q, Expression r, string x, Expression? from, Expression? to,
         (Rational Value, Rational Derivative)? left, (Rational Value, Rational Derivative)? right, int count = 3, double tolerance = 1e-9)
     {
-        foreach (var e in new[] { p, q, r }) ArgumentNullException.ThrowIfNull(e);
-        if (from is null || to is null) return Unbounded(p, q, r, x, from, to, from is null ? null : left, to is null ? null : right, count, tolerance);
+        foreach (var e in new[] { p, q, r })
+        {
+            ArgumentNullException.ThrowIfNull(e);
+        }
+
+        if (from is null || to is null)
+        {
+            return Unbounded(p, q, r, x, from, to, from is null ? null : left, to is null ? null : right, count, tolerance);
+        }
+
         ArgumentException.ThrowIfNullOrEmpty(x);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
-        if (!(tolerance > 0)) throw new ArgumentOutOfRangeException(nameof(tolerance));
-        if (left is { Value.IsZero: true, Derivative.IsZero: true } || right is { Value.IsZero: true, Derivative.IsZero: true }) throw new ArgumentException("A boundary condition has α = β = 0.");
-        if (from.GetVariables().Count > 0 || to.GetVariables().Count > 0) throw new ArgumentException("The ends of the interval must be numbers.");
-        if (new[] { p, q, r }.SelectMany(e => e.GetVariables()).Any(v => v != x)) throw new ArgumentException($"The coefficients may contain {x} only.");
+        if (!(tolerance > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        }
+
+        if (left is { Value.IsZero: true, Derivative.IsZero: true } || right is { Value.IsZero: true, Derivative.IsZero: true })
+        {
+            throw new ArgumentException("A boundary condition has α = β = 0.");
+        }
+
+        if (from.GetVariables().Count > 0 || to.GetVariables().Count > 0)
+        {
+            throw new ArgumentException("The ends of the interval must be numbers.");
+        }
+
+        if (new[] { p, q, r }.SelectMany(e => e.GetVariables()).Any(v => v != x))
+        {
+            throw new ArgumentException($"The coefficients may contain {x} only.");
+        }
+
         return new Problem(p, q, r, x, from, to, left, right).Solve(count, tolerance);
     }
 
@@ -106,12 +130,28 @@ public static class CertifiedEigenvalues
     /// <exception cref="NotSupportedException">A coefficient is not smooth on $[a, b]$, or $p$ or $r$ is not proven positive.</exception>
     public static IReadOnlyList<EigenvalueEnclosure> Periodic(Expression p, Expression q, Expression r, string x, Expression from, Expression to, int count = 3, double tolerance = 1e-9)
     {
-        foreach (var e in new[] { p, q, r, from, to }) ArgumentNullException.ThrowIfNull(e);
+        foreach (var e in new[] { p, q, r, from, to })
+        {
+            ArgumentNullException.ThrowIfNull(e);
+        }
+
         ArgumentException.ThrowIfNullOrEmpty(x);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
-        if (!(tolerance > 0)) throw new ArgumentOutOfRangeException(nameof(tolerance));
-        if (from.GetVariables().Count > 0 || to.GetVariables().Count > 0) throw new ArgumentException("The ends of the interval must be numbers.");
-        if (new[] { p, q, r }.SelectMany(e => e.GetVariables()).Any(v => v != x)) throw new ArgumentException($"The coefficients may contain {x} only.");
+        if (!(tolerance > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        }
+
+        if (from.GetVariables().Count > 0 || to.GetVariables().Count > 0)
+        {
+            throw new ArgumentException("The ends of the interval must be numbers.");
+        }
+
+        if (new[] { p, q, r }.SelectMany(e => e.GetVariables()).Any(v => v != x))
+        {
+            throw new ArgumentException($"The coefficients may contain {x} only.");
+        }
+
         return new Problem(p, q, r, x, from, to, (Rational.One, Rational.Zero), (Rational.One, Rational.Zero), periodic: true).Solve(count, tolerance);
     }
 
@@ -121,7 +161,11 @@ public static class CertifiedEigenvalues
     {
         ArgumentException.ThrowIfNullOrEmpty(x);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
-        if (!(tolerance > 0)) throw new ArgumentOutOfRangeException(nameof(tolerance));
+        if (!(tolerance > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        }
+
         Polynomial<Rational>? Poly(Expression e) => Polynomial.TryFrom(e.Simplify(), x, out var poly) ? poly : null;
         var (pp, qq, rr) = (Poly(p), Poly(q), Poly(r));
         bool polynomial = pp is not null && qq is not null && rr is not null;
@@ -131,8 +175,16 @@ public static class CertifiedEigenvalues
         // f > 0 on [c, ∞) (side 1) or on (-∞, -c] (side -1)
         static bool Positive(Polynomial<Rational> f, Rational c)
         {
-            if (f.IsZero || f.SignAt(c) <= 0 || f[f.Degree].Sign() <= 0) return false;
-            if (f.Degree == 0) return true;
+            if (f.IsZero || f.SignAt(c) <= 0 || f[f.Degree].Sign() <= 0)
+            {
+                return false;
+            }
+
+            if (f.Degree == 0)
+            {
+                return true;
+            }
+
             var bound = (c > f.RootBound() ? c : f.RootBound()) + 1;
             return Polynomial.CountRoots(f.SturmSequence(), c, bound) == 0;
         }
@@ -144,7 +196,13 @@ public static class CertifiedEigenvalues
             bool Pos(double lo, double hi, int depth) => IntervalJet.Of(f, x, new Bounds(lo, hi), 0) is { } j && j[0].Lo > 0
                 || depth > 0 && double.IsFinite(hi) && Pos(lo, (lo + hi) / 2, depth - 1) && Pos((lo + hi) / 2, hi, depth - 1);
             for (double X = c; X < 1e12; X *= 2)
-                if (Pos(X, double.PositiveInfinity, 0)) return X == c || Pos(c, X, 14);
+            {
+                if (Pos(X, double.PositiveInfinity, 0))
+                {
+                    return X == c || Pos(c, X, 14);
+                }
+            }
+
             return false;
         }
         var v = Expression.Variable(x);
@@ -162,7 +220,11 @@ public static class CertifiedEigenvalues
         bool continuous = false;
         for (int length = 4; length <= 64; length *= 2)
         {
-            if ((from is not null && a >= length / 2) || (to is not null && b <= -length / 2)) continue;
+            if ((from is not null && a >= length / 2) || (to is not null && b <= -length / 2))
+            {
+                continue;
+            }
+
             var (lo, hi) = (from ?? Expression.Constant(-length), to ?? Expression.Constant(length));
             var (dirichlet, neumann) = ((Rational.One, Rational.Zero), (Rational.Zero, Rational.One));
             IReadOnlyList<EigenvalueEnclosure> upper, lower;
@@ -175,18 +237,34 @@ public static class CertifiedEigenvalues
             var m = upper[^1].Upper + 1;
             int found = count;
             bool positive = polynomial ? Outside(pp!, length) && Outside(rr!, length) : OutsideOf(p, length) && OutsideOf(r, length);
-            if (!positive) continue;
+            if (!positive)
+            {
+                continue;
+            }
+
             if (!(polynomial ? Outside(-qq! - rr!.Scale(m), length) : OutsideOf(-q - Expression.Constant(m) * r, length)))
             {
                 {
                     // continuous spectrum: only the eigenvalues below a proven floor m of -q/r are discrete
                     // the decaying solution beyond the cut encloses eigenvalues close to the continuous spectrum as well; the cuts with y = 0 and y' = 0 are the fallback
-                    if (!continuous && NearContinuum(p, q, r, x, from, to, left, right, count, tolerance) is { } near) return near;
+                    if (!continuous && NearContinuum(p, q, r, x, from, to, left, right, count, tolerance) is { } near)
+                    {
+                        return near;
+                    }
+
                     continuous = true;
                     var floor = Floor(length);
-                    if (!double.IsFinite(floor)) continue;
+                    if (!double.IsFinite(floor))
+                    {
+                        continue;
+                    }
+
                     m = Rational.FromDouble(floor) - new Rational(1, 1 << 20);
-                    if (!OutsideOf(-q - Expression.Constant(m) * r, length)) continue;
+                    if (!OutsideOf(-q - Expression.Constant(m) * r, length))
+                    {
+                        continue;
+                    }
+
                     found = upper.Count(u => u.Upper < m);
                     // the ones below m are as narrow as wanted: eigenvalues closer to the continuous spectrum are not reported
                     if (found > 0 && upper.Take(found).Select((u, i) => (u.Upper - lower[i].Lower).ToDouble() <= 2 * tolerance * Math.Max(1, Math.Abs(u.Upper.ToDouble()))).All(b => b))
@@ -197,7 +275,10 @@ public static class CertifiedEigenvalues
                 }
             }
             best = [.. upper.Take(found).Select((u, i) => new EigenvalueEnclosure(u.Index, lower[i].Lower < u.Upper ? lower[i].Lower : u.Upper, u.Upper, u.Eigenfunction))];
-            if (found == count && best.All(e => (e.Upper - e.Lower).ToDouble() <= 2 * tolerance * Math.Max(1, Math.Abs(e.Eigenvalue.ToDouble())))) break;
+            if (found == count && best.All(e => (e.Upper - e.Lower).ToDouble() <= 2 * tolerance * Math.Max(1, Math.Abs(e.Eigenvalue.ToDouble()))))
+            {
+                break;
+            }
         }
         return best ?? throw new NotSupportedException("-q - m r > 0 is not proven at the infinite ends (or p, r are not positive there): no discrete eigenvalues are proven.");
     }
@@ -213,18 +294,32 @@ public static class CertifiedEigenvalues
         {
             var (lo, hi) = (from ?? Expression.Constant(-length), to ?? Expression.Constant(length));
             static double At(Expression e) => IntervalJet.Of(e, "t__", Bounds.Zero, 0) is { } j && j[0].IsFinite ? j[0].Middle : double.NaN;
-            if (!(At(lo) < At(hi))) continue;
+            if (!(At(lo) < At(hi)))
+            {
+                continue;
+            }
+
             var leftTail = from is null ? Tail.Of(p.Substitute(x, -v), q.Substitute(x, -v), r.Substitute(x, -v), x, length) : null;
             var rightTail = to is null ? Tail.Of(p, q, r, x, length) : null;
-            if ((from is null && leftTail is null) || (to is null && rightTail is null)) continue;
+            if ((from is null && leftTail is null) || (to is null && rightTail is null))
+            {
+                continue;
+            }
+
             double limit = Math.Min(leftTail?.Floor ?? double.PositiveInfinity, rightTail?.Floor ?? double.PositiveInfinity);
             IReadOnlyList<EigenvalueEnclosure> found;
             try { found = new Problem(p, q, r, x, lo, hi, left, right, leftTail: leftTail, rightTail: rightTail).Solve(count, tolerance, limit); }
             catch (NotSupportedException) { continue; }
             bool same = best is not null && found.Count == best.Count;
-            if (best is null || found.Count > best.Count || (same && Narrow(found) && !Narrow(best))) best = found;
+            if (best is null || found.Count > best.Count || (same && Narrow(found) && !Narrow(best)))
+            {
+                best = found;
+            }
             // a longer cut adds nothing when the count stays and the bounds are narrow
-            if ((found.Count == count || same) && Narrow(found)) break;
+            if ((found.Count == count || same) && Narrow(found))
+            {
+                break;
+            }
         }
         return best;
     }
@@ -253,12 +348,30 @@ public static class CertifiedEigenvalues
             {
                 var result = new Bounds[pieces.Length];
                 for (int i = 0; i < pieces.Length; i++)
-                    if (IntervalJet.Of(f, x, pieces[i], 0) is { } j && j[0].IsFinite) result[i] = j[0]; else return null;
+                {
+                    if (IntervalJet.Of(f, x, pieces[i], 0) is { } j && j[0].IsFinite)
+                    {
+                        result[i] = j[0];
+                    }
+                    else
+                    {
+                        return null;
+                    }
+                }
+
                 return result;
             }
-            if (Ranges(p) is not { } pp || Ranges(q) is not { } qq || Ranges(r) is not { } rr) return null;
+            if (Ranges(p) is not { } pp || Ranges(q) is not { } qq || Ranges(r) is not { } rr)
+            {
+                return null;
+            }
+
             double p1 = pp.Min(b => b.Lo), p2 = pp.Max(b => b.Hi);
-            if (!(p1 > 0) || rr.Min(b => b.Lo) <= 0) return null;
+            if (!(p1 > 0) || rr.Min(b => b.Lo) <= 0)
+            {
+                return null;
+            }
+
             double floor = qq.Zip(rr, (a, b) => (-a * b.Reciprocal()!.Value).Lo).Min();
             return double.IsFinite(floor) ? new Tail(qq, rr) { _p1 = p1, _p2 = p2, Floor = floor } : null;
         }
@@ -273,7 +386,11 @@ public static class CertifiedEigenvalues
                 var b = -_q[i] - l * _r[i];
                 (q1, q2) = (Math.Min(q1, b.Lo), Math.Max(q2, b.Hi));
             }
-            if (!(q1 > 0) || !double.IsFinite(q2)) return null;
+            if (!(q1 > 0) || !double.IsFinite(q2))
+            {
+                return null;
+            }
+
             double low = (new Bounds(_p1, _p1) * new Bounds(q1, q1)).Lo, high = (new Bounds(_p2, _p2) * new Bounds(q2, q2)).Hi;
             return low > 0 ? new Bounds(Bounds.RootAt(low, 2).Lo, Bounds.RootAt(high, 2).Hi) : null;
         }
@@ -303,15 +420,27 @@ public static class CertifiedEigenvalues
             Expression Moved(Expression e) => e.Substitute(x, at);
             (_a, _q, _r, _left, _right) = (length * length / Moved(p), Moved(q), Moved(r), left ?? default, right ?? default);
             _length = Constant(length);
-            if (_length.Sign <= 0) throw new ArgumentException("The interval must have a positive length.");
+            if (_length.Sign <= 0)
+            {
+                throw new ArgumentException("The interval must have a positive length.");
+            }
+
             (_from, _to) = (Constant(from).Middle, Constant(to).Middle);
             var back = to - length * Expression.Variable(T);
             SingularEnd? End(Expression u, bool given)
             {
                 Expression On(Expression e) => e.Substitute(x, u);
                 var end = SingularEnd.Of(On(p) / (length * length), On(q), On(r), T);
-                if (end is null && !given) throw new ArgumentException("A boundary condition has α = β = 0 (allowed at singular ends only).");
-                if (end is not null && given) throw new NotSupportedException("An end of the interval is singular (p vanishes or a coefficient has a pole): only the bounded solution is supported there, without a boundary condition.");
+                if (end is null && !given)
+                {
+                    throw new ArgumentException("A boundary condition has α = β = 0 (allowed at singular ends only).");
+                }
+
+                if (end is not null && given)
+                {
+                    throw new NotSupportedException("An end of the interval is singular (p vanishes or a coefficient has a pole): only the bounded solution is supported there, without a boundary condition.");
+                }
+
                 return end;
             }
             (_first, _last) = (leftTail is null ? End(at, left is not null) : null, rightTail is null ? End(back, right is not null) : null);
@@ -328,17 +457,23 @@ public static class CertifiedEigenvalues
         // j, k: the singular intervals are [0, 2^-j] and [1 - 2^-k, 1] (0: regular end)
         private Step[] Steps(int n, int j, int k)
         {
-            if (_steps.TryGetValue((n, j, k), out var known)) return known;
+            if (_steps.TryGetValue((n, j, k), out var known))
+            {
+                return known;
+            }
             // n is a power of 2: all nodes are exact
             var nodes = new List<double>();
             void Half(int singular, Func<double, double> place)
             {
-                if (singular == 0) { for (int i = 0; i < n / 2; i++) nodes.Add(place((double)i / n)); return; }
+                if (singular == 0) { for (int i = 0; i < n / 2; i++) { nodes.Add(place((double)i / n)); } return; }
                 for (int b = 2; b <= singular; b++)                    // the block [2^-b, 2^(1-b)], steps at most 1/8 of the distance to the singular end
                 {
                     double low = Math.ScaleB(1, -b);
                     int parts = Math.Max(8, n >> b);
-                    for (int i = 0; i < parts; i++) nodes.Add(place(low + low * i / parts));
+                    for (int i = 0; i < parts; i++)
+                    {
+                        nodes.Add(place(low + low * i / parts));
+                    }
                 }
             }
             Half(j, t => t);
@@ -351,8 +486,15 @@ public static class CertifiedEigenvalues
                 double h = nodes[i + 1] - nodes[i];
                 var (point, wide) = (new Bounds(nodes[i], nodes[i]), new Bounds(nodes[i], nodes[i + 1]));
                 result[i] = new(nodes[i], h, Jet(_a, point), Jet(_q, point), Jet(_r, point), Jet(_a, wide), Jet(_q, wide), Jet(_r, wide));
-                if (result[i].WideA[0].Sign <= 0) throw new NotSupportedException("p is not proven positive on the interval.");
-                if (result[i].WideR[0].Sign <= 0) throw new NotSupportedException("r is not proven positive on the interval.");
+                if (result[i].WideA[0].Sign <= 0)
+                {
+                    throw new NotSupportedException("p is not proven positive on the interval.");
+                }
+
+                if (result[i].WideR[0].Sign <= 0)
+                {
+                    throw new NotSupportedException("r is not proven positive on the interval.");
+                }
             }
             return _steps[(n, j, k)] = result;
         }
@@ -375,9 +517,16 @@ public static class CertifiedEigenvalues
             {
                 for (int n = least, tries = 0; n <= 4096 && tries < 3; n *= 2)
                 {
-                    if (Mesh(n, lambda, out var first, out var last) is not { } steps || !Short(steps, lambda)) continue;
+                    if (Mesh(n, lambda, out var first, out var last) is not { } steps || !Short(steps, lambda))
+                    {
+                        continue;
+                    }
+
                     tries++;                                                    // a few shorter meshes help where a sign is open
-                    if ((_periodic ? Periodic(lambda, steps) : Count(lambda, steps, first, last)) is { } c) return c;
+                    if ((_periodic ? Periodic(lambda, steps) : Count(lambda, steps, first, last)) is { } c)
+                    {
+                        return c;
+                    }
                 }
                 return null;
             }
@@ -387,8 +536,15 @@ public static class CertifiedEigenvalues
                 foreach (double part in new[] { 0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875 })
                 {
                     double at = lo + (hi - lo) * part;
-                    if (at <= lo || at >= hi) return null;
-                    if (N(at) is { } c) return (at, c);
+                    if (at <= lo || at >= hi)
+                    {
+                        return null;
+                    }
+
+                    if (N(at) is { } c)
+                    {
+                        return (at, c);
+                    }
                 }
                 return null;
             }
@@ -401,24 +557,58 @@ public static class CertifiedEigenvalues
                 for (int k = 2; k <= 52; k++)
                 {
                     double at = limit - Math.ScaleB(Math.Max(1, Math.Abs(limit)), -k);
-                    if (at >= limit) break;
-                    if (N(at) is { } c) top = (at, c);
-                    else if (top is not null) break;
+                    if (at >= limit)
+                    {
+                        break;
+                    }
+
+                    if (N(at) is { } c)
+                    {
+                        top = (at, c);
+                    }
+                    else if (top is not null)
+                    {
+                        break;
+                    }
                 }
-                if (top is not var (atTop, below)) throw new NotSupportedException("No count below the continuous spectrum is proven.");
+                if (top is not var (atTop, below))
+                {
+                    throw new NotSupportedException("No count below the continuous spectrum is proven.");
+                }
+
                 count = Math.Min(count, below);
-                if (count == 0) return [];
+                if (count == 0)
+                {
+                    return [];
+                }
+
                 known[atTop] = below;
             }
             for (double step = 1, at = 0; ; at -= step, step *= 2)
             {
-                if (N(at) is { } c) { known[at] = c; if (c == 0) break; }
-                if (step > 1e9) throw new NotSupportedException("No lower bound of the spectrum was found.");
+                if (N(at) is { } c)
+                {
+                    known[at] = c; if (c == 0)
+                    {
+                        break;
+                    }
+                }
+                if (step > 1e9)
+                {
+                    throw new NotSupportedException("No lower bound of the spectrum was found.");
+                }
             }
             for (double step = 1, at = known.Keys.Last() + 1; known.Values.Max() < count; at += step, step *= 2)
             {
-                if (N(at) is { } c) known[at] = c;
-                if (step > 1e9) throw new NotSupportedException("The eigenvalues are too large for double precision.");
+                if (N(at) is { } c)
+                {
+                    known[at] = c;
+                }
+
+                if (step > 1e9)
+                {
+                    throw new NotSupportedException("The eigenvalues are too large for double precision.");
+                }
             }
 
             var result = new List<EigenvalueEnclosure>();
@@ -444,16 +634,39 @@ public static class CertifiedEigenvalues
             static int Find(SingularEnd? end, double lambda, out (Bounds U, Bounds V)? value)
             {
                 value = null;
-                if (end is null) return 0;
-                for (int b = 3; b <= 30; b++) if ((value = end.At(Math.ScaleB(1, -b), lambda)) is not null) return b;
+                if (end is null)
+                {
+                    return 0;
+                }
+
+                for (int b = 3; b <= 30; b++)
+                {
+                    if ((value = end.At(Math.ScaleB(1, -b), lambda)) is not null)
+                    {
+                        return b;
+                    }
+                }
+
                 return -1;
             }
             int j = Find(_first, lambda, out first), k = Find(_last, lambda, out last);
             // beyond a cut to an infinite end: y = 1 and v = p y'/L with the slope of the square-integrable solution (its sign changes with the direction on the right)
             var scale = _length.Reciprocal()!.Value;
-            if (_leftTail is not null) first = _leftTail.Slope(lambda) is { } s ? (Bounds.One, s * scale) : null;
-            if (_rightTail is not null) last = _rightTail.Slope(lambda) is { } s ? (Bounds.One, s * scale) : null;
-            if ((_leftTail is not null && first is null) || (_rightTail is not null && last is null)) return null;
+            if (_leftTail is not null)
+            {
+                first = _leftTail.Slope(lambda) is { } s ? (Bounds.One, s * scale) : null;
+            }
+
+            if (_rightTail is not null)
+            {
+                last = _rightTail.Slope(lambda) is { } s ? (Bounds.One, s * scale) : null;
+            }
+
+            if ((_leftTail is not null && first is null) || (_rightTail is not null && last is null))
+            {
+                return null;
+            }
+
             return j < 0 || k < 0 ? null : Steps(n, j, k);
         }
 
@@ -465,7 +678,11 @@ public static class CertifiedEigenvalues
             foreach (var s in steps)
             {
                 double a = s.WideA[0].Hi, q = (s.WideQ[0] + l * s.WideR[0]).Abs().Hi;
-                if (Math.Sqrt(Math.Max(a, a0) * Math.Max(q, q0)) * (s.Width + before) > limit || Math.Sqrt(a * Math.Max(q, 1e-3)) * s.Width > 1.6) return false;
+                if (Math.Sqrt(Math.Max(a, a0) * Math.Max(q, q0)) * (s.Width + before) > limit || Math.Sqrt(a * Math.Max(q, 1e-3)) * s.Width > 1.6)
+                {
+                    return false;
+                }
+
                 (before, a0, q0) = (s.Width, a, q);
             }
             return true;
@@ -496,18 +713,29 @@ public static class CertifiedEigenvalues
             {
                 state = state.Times(Matrix(s, lambda, ratio));
                 int next = state.U.Sign;
-                if (next == 0) { if (++open > 1) return null; continue; }
-                if (next != sign) zeros++;
+                if (next == 0) { if (++open > 1) { return null; } continue; }
+                if (next != sign)
+                {
+                    zeros++;
+                }
+
                 (sign, open) = (next, 0);
             }
-            if (open > 0) return null;
+            if (open > 0)
+            {
+                return null;
+            }
+
             if (last is var (ub, vb))
             {
                 // the solution from the right end is positive: cot φ < cot θ_b = p y_b'/y_b, where the derivative changes its sign with the direction
                 var d = state.V * new Bounds(ratio, ratio) + vb * ub.Reciprocal()!.Value * state.U;
                 return d.Sign == 0 ? null : d.Sign != sign ? zeros + 1 : zeros;
             }
-            if (_right.Derivative.IsZero) return zeros;
+            if (_right.Derivative.IsZero)
+            {
+                return zeros;
+            }
             // cot φ = p y'/y < -α₁p/β₁, that is v + (α₁ p/(β₁ L)) u has the sign of -u; p/L = L P
             var end = IntervalJet.Of(_a, T, Bounds.One, 0)![0].Reciprocal()!.Value;
             var w = state.V * new Bounds(ratio, ratio) + Bounds.Around(_right.Value / _right.Derivative) * _length * end * state.U;
@@ -525,14 +753,25 @@ public static class CertifiedEigenvalues
                 var m = Matrix(s, lambda, ratio);
                 (one, two) = (one.Times(m), two.Times(m));
                 int next = two.U.Sign;
-                if (next == 0) { if (++open > 1) return null; continue; }
-                if (next != sign) zeros++;
+                if (next == 0) { if (++open > 1) { return null; } continue; }
+                if (next != sign)
+                {
+                    zeros++;
+                }
+
                 (sign, open) = (next, 0);
             }
-            if (open > 0) return null;
+            if (open > 0)
+            {
+                return null;
+            }
             // the trace does not change under the scaling (u, v/ratio)
             var trace = one.U.Times2(one.Shift) + two.V.Times2(two.Shift) - new Bounds(2, 2);
-            if (trace.Sign == 0) return null;
+            if (trace.Sign == 0)
+            {
+                return null;
+            }
+
             return (zeros % 2 == 0) == (trace.Sign > 0) ? zeros : zeros + 1;
         }
 
@@ -553,7 +792,10 @@ public static class CertifiedEigenvalues
 
         private (Bounds U, Bounds V, int Sign) Initial((Bounds U, Bounds V)? first)
         {
-            if (first is var (u, v)) return (u, v, 1);
+            if (first is var (u, v))
+            {
+                return (u, v, 1);
+            }
             // y(a) = β₀, y'(a) = -α₀; v = p y'/L
             var start = IntervalJet.Of(_a, T, Bounds.Zero, 0)![0].Reciprocal()!.Value;
             return (Bounds.Around(_left.Derivative), -Bounds.Around(_left.Value) * _length * start, !_left.Derivative.IsZero ? _left.Derivative.Sign() : -_left.Value.Sign());
@@ -565,7 +807,11 @@ public static class CertifiedEigenvalues
         private static Bounds[,] Matrix(Step s, Bounds l, double ratio)
         {
             var (q, wide) = (new Bounds[Order + 1], new Bounds[Order + 1]);
-            for (int k = 0; k <= Order; k++) (q[k], wide[k]) = (s.Q[k] + l * s.R[k], s.WideQ[k] + l * s.WideR[k]);
+            for (int k = 0; k <= Order; k++)
+            {
+                (q[k], wide[k]) = (s.Q[k] + l * s.R[k], s.WideQ[k] + l * s.WideR[k]);
+            }
+
             var h = new Bounds(s.Width, s.Width);
             var (up, down) = (new Bounds(ratio, ratio), new Bounds(ratio, ratio).Reciprocal()!.Value);
             // |u|, |v|/c <= e^(h sqrt(A Q)) for c = sqrt(Q/A), by Gronwall
@@ -578,7 +824,11 @@ public static class CertifiedEigenvalues
                 double bu = j == 0 ? growth : growth / c * (1 + 1e-9), bv = j == 0 ? growth * c * (1 + 1e-9) : growth;
                 var (ru, rv) = Series(s.WideA, wide, new(-bu, bu), new(-bv, bv), Order);
                 var (x, y) = (ru[Order], rv[Order]);
-                for (int k = Order - 1; k >= 0; k--) (x, y) = (u[k] + h * x, v[k] + h * y);
+                for (int k = Order - 1; k >= 0; k--)
+                {
+                    (x, y) = (u[k] + h * x, v[k] + h * y);
+                }
+
                 (m[0, j], m[1, j]) = j == 0 ? (x, y * down) : (x * up, y);
             }
             return m;
@@ -592,7 +842,11 @@ public static class CertifiedEigenvalues
             for (int k = 0; k < order; k++)
             {
                 var (x, y) = (Bounds.Zero, Bounds.Zero);
-                for (int i = 0; i <= k; i++) (x, y) = (x + a[i] * v[k - i], y + q[i] * u[k - i]);
+                for (int i = 0; i <= k; i++)
+                {
+                    (x, y) = (x + a[i] * v[k - i], y + q[i] * u[k - i]);
+                }
+
                 var inverse = new Bounds(k + 1, k + 1).Reciprocal()!.Value;
                 (u[k + 1], v[k + 1]) = (x * inverse, -y * inverse);
             }
@@ -602,10 +856,18 @@ public static class CertifiedEigenvalues
         // the solution from the left end for all λ in [lo, hi] at once: its enclosure at the nodes
         private ImmutableArray<(double X, double Lower, double Upper)> Tube(double lo, double hi, int least)
         {
-            if (_first is not null || _leftTail is not null) return [];
+            if (_first is not null || _leftTail is not null)
+            {
+                return [];
+            }
+
             double middle = lo + (hi - lo) / 2;
             int n = least;
-            while (n < 4096 && (Mesh(n, middle, out _, out _) is not { } m0 || !Short(m0, middle, 1.2))) n *= 2;
+            while (n < 4096 && (Mesh(n, middle, out _, out _) is not { } m0 || !Short(m0, middle, 1.2)))
+            {
+                n *= 2;
+            }
+
             var steps = Mesh(n, middle, out _, out _)!;
             double ratio = Scale(steps, middle);
             var (u0, v0, _) = Initial(null);
@@ -625,23 +887,39 @@ public static class CertifiedEigenvalues
         private ImmutableArray<(double X, double Y)> Samples(double lambda, int least)
         {
             int n = least;
-            while (n < 4096 && (Mesh(n, lambda, out _, out _) is not { } m0 || !Short(m0, lambda, 1.2))) n *= 2;
+            while (n < 4096 && (Mesh(n, lambda, out _, out _) is not { } m0 || !Short(m0, lambda, 1.2)))
+            {
+                n *= 2;
+            }
+
             var steps = Mesh(n, lambda, out var first, out var last)!;
             double ratio = Scale(steps, lambda);
             var (u0, v0, _) = Initial(first);
             double u = u0.Middle, v = v0.Middle / ratio;
-            if (_periodic) (u, v) = Start(steps, lambda, ratio);
+            if (_periodic)
+            {
+                (u, v) = Start(steps, lambda, ratio);
+            }
+
             double X(double t) => _from + (_to - _from) * t;
             // y(0) : y(h) = 0 or 1 : u(h), with the common factor h^s left out
             var values = new List<(double X, double Y)> { (_from, _first is null ? u : _first.Exponent.IsZero ? 1 : 0) };
-            if (_first is not null) values.Add((X(steps[0].At), u));
+            if (_first is not null)
+            {
+                values.Add((X(steps[0].At), u));
+            }
+
             foreach (var s in steps)
             {
                 var m = Matrix(s, lambda, ratio);
                 (u, v) = (m[0, 0].Middle * u + m[0, 1].Middle * v, m[1, 0].Middle * u + m[1, 1].Middle * v);
                 values.Add((X(s.At + s.Width), u));
             }
-            if (_last is not null) values.Add((_to, _last.Exponent.IsZero ? u / last!.Value.U.Middle : 0));
+            if (_last is not null)
+            {
+                values.Add((_to, _last.Exponent.IsZero ? u / last!.Value.U.Middle : 0));
+            }
+
             double peak = values.MaxBy(p => Math.Abs(p.Y)).Y;
             return [.. values.Select(p => (p.X, p.Y / peak))];
         }
@@ -680,7 +958,11 @@ public static class CertifiedEigenvalues
             double first = Math.Max(Math.Abs(g00.Middle), Math.Abs(g10.Middle)) * _e0.Width, second = Math.Max(Math.Abs(g01.Middle), Math.Abs(g11.Middle)) * _e1.Width;
             var (d0, d1) = first >= second ? (g00.Middle, g10.Middle) : (g01.Middle, g11.Middle);
             double size = Math.Sqrt(d0 * d0 + d1 * d1);
-            if (!(size > 0) || !double.IsFinite(size)) (d0, d1, size) = (1, 0, 1);
+            if (!(size > 0) || !double.IsFinite(size))
+            {
+                (d0, d1, size) = (1, 0, 1);
+            }
+
             var (c, s) = (d0 / size, d1 / size);
             // B = [[c, -s], [s, c]] with the exact inverse [[c, s], [-s, c]]/(c² + s²)
             var det = (P(c) * P(c) + P(s) * P(s)).Reciprocal()!.Value;

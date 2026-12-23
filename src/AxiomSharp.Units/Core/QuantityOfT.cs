@@ -50,7 +50,11 @@ public readonly record struct Quantity<T>(T Value, PhysicalUnit? Unit) :
     /// <exception cref="DimensionalAnalysisException">The dimensions differ or a unit is affine.</exception>
     public Quantity<T> To(PhysicalUnit target)
     {
-        if (Unit is null) return new(Value, target);
+        if (Unit is null)
+        {
+            return new(Value, target);
+        }
+
         Require(Unit, target, "convert");
         return new(Value * Factor(Unit, target), target);
     }
@@ -72,8 +76,16 @@ public readonly record struct Quantity<T>(T Value, PhysicalUnit? Unit) :
     /// <summary>Sum in the unit of the left operand; requires equal dimensions.</summary>
     public static Quantity<T> operator +(Quantity<T> a, Quantity<T> b)
     {
-        if (b.Unit is null && b.Value == T.AdditiveIdentity) return a;
-        if (a.Unit is null && a.Value == T.AdditiveIdentity) return b;
+        if (b.Unit is null && b.Value == T.AdditiveIdentity)
+        {
+            return a;
+        }
+
+        if (a.Unit is null && a.Value == T.AdditiveIdentity)
+        {
+            return b;
+        }
+
         var (ua, ub) = (a.Unit ?? PhysicalUnit.One, b.Unit ?? PhysicalUnit.One);
         Require(ua, ub, "add");
         return new(a.Value + b.Value * Factor(ub, ua), ua);
@@ -88,7 +100,11 @@ public readonly record struct Quantity<T>(T Value, PhysicalUnit? Unit) :
     /// <summary>Product: values multiply, units multiply.</summary>
     public static Quantity<T> operator *(Quantity<T> a, Quantity<T> b)
     {
-        if (a.Unit is null || b.Unit is null) return new(a.Value * b.Value, a.Unit ?? b.Unit);
+        if (a.Unit is null || b.Unit is null)
+        {
+            return new(a.Value * b.Value, a.Unit ?? b.Unit);
+        }
+
         RequireLinear(a.Unit, "multiply"); RequireLinear(b.Unit, "multiply");
         return new(a.Value * b.Value, a.Unit * b.Unit);
     }
@@ -116,7 +132,11 @@ public readonly record struct Quantity<T>(T Value, PhysicalUnit? Unit) :
     /// </summary>
     public int CompareTo(Quantity<T> other)
     {
-        if (Unit is not null && other.Unit is not null) Require(Unit, other.Unit, "compare");
+        if (Unit is not null && other.Unit is not null)
+        {
+            Require(Unit, other.Unit, "compare");
+        }
+
         return Comparer<T>.Default.Compare(SIValue, other.SIValue);
     }
 
@@ -138,14 +158,18 @@ public readonly record struct Quantity<T>(T Value, PhysicalUnit? Unit) :
     private static void RequireLinear(PhysicalUnit unit, string op)
     {
         if (unit.IsAffine)
+        {
             throw new DimensionalAnalysisException($"Cannot {op} a quantity in {unit.Symbol}: an affine scale; convert to K first.");
+        }
     }
 
     private static void Require(PhysicalUnit a, PhysicalUnit b, string op)
     {
         RequireLinear(a, op); RequireLinear(b, op);
         if (a.Dimensions != b.Dimensions)
+        {
             throw new DimensionalAnalysisException($"Cannot {op} [{a.Dimensions}] and [{b.Dimensions}]: the dimensions differ.");
+        }
     }
 
     /// <summary>The value of a dimensionless quantity in the unit 1 (retraction to <typeparamref name="T"/>).</summary>
@@ -197,8 +221,16 @@ public readonly record struct Quantity<T>(T Value, PhysicalUnit? Unit) :
         [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Guarded by IsDynamicCodeSupported.")]
         private static TDelegate? Bind<TDelegate>(string name) where TDelegate : Delegate
         {
-            if (!RuntimeFeature.IsDynamicCodeSupported) return null;
-            if (!typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INumber<>))) return null;
+            if (!RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return null;
+            }
+
+            if (!typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INumber<>)))
+            {
+                return null;
+            }
+
             return typeof(QuantityNumbers).GetMethod(name, BindingFlags.Public | BindingFlags.Static)?
                 .MakeGenericMethod(typeof(T)).CreateDelegate<TDelegate>();
         }

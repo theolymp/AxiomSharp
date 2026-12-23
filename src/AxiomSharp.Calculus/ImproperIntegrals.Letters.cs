@@ -21,9 +21,16 @@ public static partial class ImproperIntegrals
         ArgumentNullException.ThrowIfNull(f);
         Rational? Number(Expression? e) => e?.Simplify() is ConstantExpression c ? c.Value : null;
         if ((lower is null || Number(lower) is not null) && (upper is null || Number(upper) is not null))
+        {
             return Evaluate(f, variable, Number(lower), Number(upper));
+        }
+
         var x = VariableNames.Of(variable);
-        if (lower?.DependsOn(x) == true || upper?.DependsOn(x) == true) throw new ArgumentException("A bound contains the variable of integration.");
+        if (lower?.DependsOn(x) == true || upper?.DependsOn(x) == true)
+        {
+            throw new ArgumentException("A bound contains the variable of integration.");
+        }
+
         Steps.AddFormula("Improper integral", $"\\int_{{{lower?.ToLatex() ?? "-\\infty"}}}^{{{upper?.ToLatex() ?? "\\infty"}}} {f.Tidy().ToLatex()}\\,d{x}");
         return WithLetters(f.Tidy(), x, lower?.Simplify(), upper?.Simplify());
     }
@@ -37,19 +44,40 @@ public static partial class ImproperIntegrals
         ImproperIntegralResult Open(string reason) => new(Convergence.Undecided, null, null, reason);
         f = Assumptions.Refine(f).Tidy();
         if (a is not null && b is not null && !Assumptions.IsPositive((b - a).Simplify()))
+        {
             return Open($"the order of the bounds, {b.ToLatex()} > {a.ToLatex()}, is not known");
+        }
+
         Rational? Number(Expression? e) => e is ConstantExpression c ? c.Value : null;
-        if ((a is null || a is ConstantExpression) && (b is null || b is ConstantExpression) && Known(f, x, Number(a), Number(b)) is { } known) return known;
-        if (!Continuous(f, x, a, b)) return Open("the integrand is not proven continuous inside the interval: the signs of the letters may be missing");
+        if ((a is null || a is ConstantExpression) && (b is null || b is ConstantExpression) && Known(f, x, Number(a), Number(b)) is { } known)
+        {
+            return known;
+        }
+
+        if (!Continuous(f, x, a, b))
+        {
+            return Open("the integrand is not proven continuous inside the interval: the signs of the letters may be missing");
+        }
 
         var requirements = System.Collections.Immutable.ImmutableArray<Requirement>.Empty;
         Expression? F = null;
-        if (Antiderivatives.Quiet(() => Antiderivatives.Parametric(f, x)) is [var only]) (F, requirements) = (only.Value, only.Requirements);
+        if (Antiderivatives.Quiet(() => Antiderivatives.Parametric(f, x)) is [var only])
+        {
+            (F, requirements) = (only.Value, only.Requirements);
+        }
+
         F ??= Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(f, x));
-        if (F is null) return Open("no antiderivative was found");
+        if (F is null)
+        {
+            return Open("no antiderivative was found");
+        }
+
         F = Assumptions.Refine(F).Tidy();
         Steps.AddFormula("Antiderivative", $"F({x}) = {F.ToLatex()}", "antiderivative");
-        if (!Continuous(F, x, a, b)) return Open("the antiderivative is not proven continuous inside the interval");
+        if (!Continuous(F, x, a, b))
+        {
+            return Open("the antiderivative is not proven continuous inside the interval");
+        }
 
         var ends = new Expression[2];
         const string near = "__end";                                   // x = a + t or x = b - t with t → 0⁺ at a bound with letters
@@ -64,8 +92,15 @@ public static partial class ImproperIntegrals
             };
             var limit = Antiderivatives.Quiet(() => LimitAlgebra.ComputeWithLetters(G, at, approach, out sign));
             if (limit.Kind is LimitKind.PlusInfinity or LimitKind.MinusInfinity or LimitKind.Oscillates)
+            {
                 return new(Convergence.Divergent, null, null, limit.IsInfinite ? "infinite limit of the antiderivative" : "the antiderivative oscillates") { Requirements = requirements };
-            if (!limit.IsFinite) return Open(sign is null ? "a limit of the antiderivative is not known" : $"the sign of {sign} is not known");
+            }
+
+            if (!limit.IsFinite)
+            {
+                return Open(sign is null ? "a limit of the antiderivative is not known" : $"the sign of {sign} is not known");
+            }
+
             ends[k] = limit.Value!;
             Steps.AddFormula("Limit of the antiderivative", $"\\lim_{{{x} \\to {(bound is null or ConstantExpression ? EndLatex(Number(bound), side) : bound.ToLatex() + (side > 0 ? "^-" : "^+"))}}} F({x}) = {limit.Value!.ToLatex()}", "fundamental theorem");
         }
@@ -80,7 +115,11 @@ public static partial class ImproperIntegrals
     /// </summary>
     private static ImproperIntegralResult? Known(Expression f, string x, Rational? a, Rational? b)
     {
-        if (b is not null || a is { IsZero: false }) return null;
+        if (b is not null || a is { IsZero: false })
+        {
+            return null;
+        }
+
         bool whole = a is null;
         Expression constant = C(1), under = C(1);
         FunctionExpression? special = null;
@@ -90,7 +129,15 @@ public static partial class ImproperIntegrals
             switch (e)
             {
                 case var _ when !e.DependsOn(x):
-                    if (sign > 0) constant *= e; else under *= e;
+                    if (sign > 0)
+                    {
+                        constant *= e;
+                    }
+                    else
+                    {
+                        under *= e;
+                    }
+
                     return true;
                 case NegateExpression m: constant = -constant; return Collect(m.Operand, sign);
                 case MultiplyExpression m: return Collect(m.Left, sign) && Collect(m.Right, sign);
@@ -101,7 +148,11 @@ public static partial class ImproperIntegrals
                 default: return false;
             }
         }
-        if (!Collect(f, 1) || special is null) return null;
+        if (!Collect(f, 1) || special is null)
+        {
+            return null;
+        }
+
         Expression At0(Expression e) => e.Substitute(x, C(0)).Simplify();
         var slope = Antiderivatives.Quiet(() => special.Argument.Differentiate(x).Simplify());
         ImproperIntegralResult Found(Expression value, string rule)
@@ -111,18 +162,39 @@ public static partial class ImproperIntegrals
             return new(Convergence.Convergent, value, value.GetVariables().Count == 0 ? LimitAlgebra.Approximate(value) : null, rule);
         }
         if (special.FunctionName == "sin")
+        {
             return n == -1 && !slope.DependsOn(x) && At0(special.Argument).IsZero && (Assumptions.IsPositive(slope) ? 1 : Assumptions.IsNegative(slope) ? -1 : 0) is var s and not 0
                 ? Found(C(new Rational(s, whole ? 1 : 2)) * Expression.Pi, "Dirichlet integral") : null;
+        }
 
         var second = Antiderivatives.Quiet(() => slope.Differentiate(x).Simplify());
-        if (second.DependsOn(x) || second.IsZero || n < 0) return null;
+        if (second.DependsOn(x) || second.IsZero || n < 0)
+        {
+            return null;
+        }
+
         var A = (-second / C(2)).Simplify();
-        if (!Assumptions.IsPositive(A)) return null;
+        if (!Assumptions.IsPositive(A))
+        {
+            return null;
+        }
+
         var (B, c) = (At0(slope), At0(special.Argument));
         var shift = Expression.Exp((c + B * B / (C(4) * A)).Simplify());
-        if (whole && n == 0) return Found(Expression.Sqrt(Expression.Pi / A) * shift, "Gaussian integral");
-        if (!B.IsZero) return null;
-        if (whole && n % 2 == 1) return Found(C(0), "odd integrand");
+        if (whole && n == 0)
+        {
+            return Found(Expression.Sqrt(Expression.Pi / A) * shift, "Gaussian integral");
+        }
+
+        if (!B.IsZero)
+        {
+            return null;
+        }
+
+        if (whole && n % 2 == 1)
+        {
+            return Found(C(0), "odd integrand");
+        }
         // Γ(m + 1) = m! for n = 2m + 1, Γ(m + 1/2) = √π (2m-1)!!/2^m for n = 2m
         var gamma = n % 2 == 1 ? C(Enumerable.Range(1, n / 2).Aggregate(Rational.One, (p, k) => p * k))
             : C(Enumerable.Range(1, n / 2).Aggregate(Rational.One, (p, k) => p * (2 * k - 1) / 2)) * Expression.Sqrt(Expression.Pi);
@@ -166,10 +238,18 @@ public static partial class ImproperIntegrals
         // A z² + B z + C with 4AC > B²
         bool Definite(Expression u)
         {
-            if (!u.DependsOn(z.Name)) return false;
+            if (!u.DependsOn(z.Name))
+            {
+                return false;
+            }
+
             var d1 = u.Differentiate(z).Simplify();
             var d2 = d1.Differentiate(z).Simplify();
-            if (!PolynomialSystems.Normal(d2.Differentiate(z)).IsZero) return false;
+            if (!PolynomialSystems.Normal(d2.Differentiate(z)).IsZero)
+            {
+                return false;
+            }
+
             Expression At0(Expression v) => v.Substitute(z.Name, C(0));
             var gap = PolynomialSystems.Normal(C(2) * At0(d2) * At0(u) - At0(d1) * At0(d1));
             return Assumptions.IsPositive(gap) || Assumptions.IsPositive(gap.Simplify());

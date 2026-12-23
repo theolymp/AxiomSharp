@@ -218,8 +218,16 @@ public static class BitmapFont
         {
             var columns = new byte[GlyphWidth];
             for (int row = 0; row < GlyphHeight; row++)
+            {
                 for (int col = 0; col < GlyphWidth; col++)
-                    if (r[row][col] == '#') columns[col] |= (byte)(1 << row);
+                {
+                    if (r[row][col] == '#')
+                    {
+                        columns[col] |= (byte)(1 << row);
+                    }
+                }
+            }
+
             result[c] = columns;
         }
         return result;
@@ -238,8 +246,16 @@ public static class BitmapFont
     /// </summary>
     public static bool IsSet(char c, int column, int row)
     {
-        if (column < 0 || column >= GlyphWidth || row < 0 || row >= GlyphHeight) return false;
-        if (Extra.TryGetValue(c, out var glyph)) return (glyph[column] >> row & 1) == 1;
+        if (column < 0 || column >= GlyphWidth || row < 0 || row >= GlyphHeight)
+        {
+            return false;
+        }
+
+        if (Extra.TryGetValue(c, out var glyph))
+        {
+            return (glyph[column] >> row & 1) == 1;
+        }
+
         int index = Map(c) - 32;
         return (Glyphs[index * GlyphWidth + column] >> row & 1) == 1;
     }

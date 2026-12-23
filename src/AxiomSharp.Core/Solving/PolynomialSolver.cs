@@ -38,7 +38,11 @@ internal static class PolynomialSolver
     internal static Dictionary<int, Expression>? Coefficients(Expression e, string variable)
     {
         var poly = ToPoly(e, variable);
-        if (poly is null) return null;
+        if (poly is null)
+        {
+            return null;
+        }
+
         return poly.Where(kv => !kv.Value.IsZero).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
@@ -46,7 +50,11 @@ internal static class PolynomialSolver
     internal static int Degree(Expression e, string variable)
     {
         var c = Coefficients(e, variable);
-        if (c is null) return int.MaxValue;
+        if (c is null)
+        {
+            return int.MaxValue;
+        }
+
         return c.Count == 0 ? 0 : c.Keys.Max();
     }
 
@@ -54,7 +62,11 @@ internal static class PolynomialSolver
 
     private static Dictionary<int, Expression>? ToPoly(Expression e, string v)
     {
-        if (!e.GetVariables().Contains(v)) return Constant(e);
+        if (!e.GetVariables().Contains(v))
+        {
+            return Constant(e);
+        }
+
         switch (e)
         {
             case VariableExpression:
@@ -72,12 +84,19 @@ internal static class PolynomialSolver
             case PowerExpression { Exponent: ConstantExpression { Value: var ex } } pw when ex.IsInteger && ex.Numerator >= 0 && ex.Numerator <= 32:
                 {
                     var b = ToPoly(pw.Base, v);
-                    if (b is null) return null;
+                    if (b is null)
+                    {
+                        return null;
+                    }
+
                     var result = Constant(C(1));
                     for (int i = 0; i < (int)ex.Numerator; i++)
                     {
                         result = Multiply(result, b);
-                        if (result is null) return null;
+                        if (result is null)
+                        {
+                            return null;
+                        }
                     }
                     return result;
                 }
@@ -91,23 +110,37 @@ internal static class PolynomialSolver
 
     private static Dictionary<int, Expression>? Combine(Dictionary<int, Expression>? p, Dictionary<int, Expression>? q, int sign)
     {
-        if (p is null || q is null) return null;
+        if (p is null || q is null)
+        {
+            return null;
+        }
+
         var r = new Dictionary<int, Expression>(p);
         foreach (var (k, c) in q)
+        {
             r[k] = r.TryGetValue(k, out var old) ? (sign > 0 ? old + c : old - c).Simplify() : (sign > 0 ? c : -c).Simplify();
+        }
+
         return r;
     }
 
     private static Dictionary<int, Expression>? Multiply(Dictionary<int, Expression>? p, Dictionary<int, Expression>? q)
     {
-        if (p is null || q is null) return null;
+        if (p is null || q is null)
+        {
+            return null;
+        }
+
         var r = new Dictionary<int, Expression>();
         foreach (var (i, a) in p)
+        {
             foreach (var (j, b) in q)
             {
                 var term = (a * b).Simplify();
                 r[i + j] = r.TryGetValue(i + j, out var old) ? (old + term).Simplify() : term;
             }
+        }
+
         return r;
     }
 
@@ -121,7 +154,10 @@ internal static class PolynomialSolver
     public static Outcome? Solve(Expression equation, string variable)
     {
         var poly = Coefficients(equation.Simplify(), variable) ?? Coefficients(equation, variable);
-        if (poly is null) return null;
+        if (poly is null)
+        {
+            return null;
+        }
 
         var log = new StepLog();
         int degree = poly.Count == 0 ? 0 : poly.Keys.Max();
@@ -135,7 +171,10 @@ internal static class PolynomialSolver
             return new Outcome([], "Contradiction", true, [.. log.Lines]);
         }
 
-        if (coeffs.All(c => c is ConstantExpression)) return SolveRational(coeffs.Select(c => ((ConstantExpression)c).Value).ToList(), log);
+        if (coeffs.All(c => c is ConstantExpression))
+        {
+            return SolveRational(coeffs.Select(c => ((ConstantExpression)c).Value).ToList(), log);
+        }
 
         // Symbolic coefficients: linear and quadratic formulas only.
         if (degree == 1)
@@ -164,10 +203,13 @@ internal static class PolynomialSolver
         var exact = true;
         string method;
 
-        void Trim() { while (c.Count > 1 && c[^1].IsZero) c.RemoveAt(c.Count - 1); }
+        void Trim() { while (c.Count > 1 && c[^1].IsZero) { c.RemoveAt(c.Count - 1); } }
         void AddRoot(Rational r)
         {
-            if (!roots.Any(e => e is ConstantExpression { Value: var v } && v == r)) roots.Add(C(r));
+            if (!roots.Any(e => e is ConstantExpression { Value: var v } && v == r))
+            {
+                roots.Add(C(r));
+            }
         }
 
         Trim();
@@ -201,13 +243,25 @@ internal static class PolynomialSolver
                     break;
                 }
             case 2:
-                foreach (var r in Quadratic(c[2], c[1], c[0], log)) AddExpression(roots, r);
+                foreach (var r in Quadratic(c[2], c[1], c[0], log))
+                {
+                    AddExpression(roots, r);
+                }
+
                 break;
             case 3:
-                foreach (var r in Cubic(c[3], c[2], c[1], c[0], log)) AddExpression(roots, r);
+                foreach (var r in Cubic(c[3], c[2], c[1], c[0], log))
+                {
+                    AddExpression(roots, r);
+                }
+
                 break;
             case 4:
-                foreach (var r in Quartic(c, log)) AddExpression(roots, r);
+                foreach (var r in Quartic(c, log))
+                {
+                    AddExpression(roots, r);
+                }
+
                 break;
             default:
                 {
@@ -221,14 +275,18 @@ internal static class PolynomialSolver
                         switch (factor.Degree)
                         {
                             case 1: AddRoot(-f[0] / f[1]); break;
-                            case 2: foreach (var r in Quadratic(f[2], f[1], f[0], log)) AddExpression(roots, r); break;
-                            case 3: foreach (var r in Cubic(f[3], f[2], f[1], f[0], log)) AddExpression(roots, r); break;
-                            case 4: foreach (var r in Quartic([.. f], log)) AddExpression(roots, r); break;
+                            case 2: foreach (var r in Quadratic(f[2], f[1], f[0], log)) { AddExpression(roots, r); } break;
+                            case 3: foreach (var r in Cubic(f[3], f[2], f[1], f[0], log)) { AddExpression(roots, r); } break;
+                            case 4: foreach (var r in Quartic([.. f], log)) { AddExpression(roots, r); } break;
                             case >= 5 when factor.IsIrreducible:
                                 method = "Factorisation over Q and RootOf";
                                 log.Add($"The factor of degree {factor.Degree} is irreducible; there is no general solution in radicals, " +
                                     "so its roots are kept exactly as RootOf(f, k), the generators of Q[x]/(f)", null, "Abel-Ruffini");
-                                foreach (var r in RootOfExpression.AllRoots(f)) AddExpression(roots, r);
+                                foreach (var r in RootOfExpression.AllRoots(f))
+                                {
+                                    AddExpression(roots, r);
+                                }
+
                                 break;
                             default:
                                 exact = false;
@@ -236,7 +294,10 @@ internal static class PolynomialSolver
                                 log.Add($"The factor of degree {factor.Degree} is {(factor.IsIrreducible ? "irreducible" : "not factored further")}; " +
                                     "there is no general solution in radicals, so its roots are approximated with a guaranteed error bound", null, "Abel-Ruffini");
                                 foreach (var r in PolynomialRoots.Roots(f))
+                                {
                                     AddExpression(roots, r.Value);
+                                }
+
                                 break;
                         }
                     }
@@ -249,7 +310,10 @@ internal static class PolynomialSolver
 
     private static void AddExpression(List<Expression> roots, Expression r)
     {
-        if (!roots.Contains(r)) roots.Add(r);
+        if (!roots.Contains(r))
+        {
+            roots.Add(r);
+        }
     }
 
     // ---- rational roots ---------------------------------------------------------------------------
@@ -258,34 +322,60 @@ internal static class PolynomialSolver
     {
         // integer coefficients
         var lcm = System.Numerics.BigInteger.One;
-        foreach (var r in c) lcm = lcm * r.Denominator / System.Numerics.BigInteger.GreatestCommonDivisor(lcm, r.Denominator);
+        foreach (var r in c)
+        {
+            lcm = lcm * r.Denominator / System.Numerics.BigInteger.GreatestCommonDivisor(lcm, r.Denominator);
+        }
+
         var a = c.Select(r => (r * new Rational(lcm)).Numerator).ToList();
         var constant = System.Numerics.BigInteger.Abs(a[0]);
         var lead = System.Numerics.BigInteger.Abs(a[^1]);
         var ps = Divisors(constant);
         var qs = Divisors(lead);
-        if (ps is null || qs is null) return null;
+        if (ps is null || qs is null)
+        {
+            return null;
+        }
 
         foreach (var p in ps)
+        {
             foreach (var q in qs)
+            {
                 foreach (var sign in new[] { 1, -1 })
                 {
                     var cand = new Rational(sign * p, q);
-                    if (EvaluatePoly(c, cand).IsZero) return cand;
+                    if (EvaluatePoly(c, cand).IsZero)
+                    {
+                        return cand;
+                    }
                 }
+            }
+        }
+
         return null;
     }
 
     private static List<System.Numerics.BigInteger>? Divisors(System.Numerics.BigInteger n)
     {
-        if (n > 1_000_000_000_000L) return null;
+        if (n > 1_000_000_000_000L)
+        {
+            return null;
+        }
+
         long m = (long)n;
         var result = new List<System.Numerics.BigInteger>();
         for (long i = 1; i * i <= m; i++)
         {
-            if (m % i != 0) continue;
+            if (m % i != 0)
+            {
+                continue;
+            }
+
             result.Add(i);
-            if (i != m / i) result.Add(m / i);
+            if (i != m / i)
+            {
+                result.Add(m / i);
+            }
         }
         return result;
     }
@@ -293,7 +383,11 @@ internal static class PolynomialSolver
     private static Rational EvaluatePoly(List<Rational> c, Rational x)
     {
         var acc = Rational.Zero;
-        for (int k = c.Count - 1; k >= 0; k--) acc = acc * x + c[k];
+        for (int k = c.Count - 1; k >= 0; k--)
+        {
+            acc = acc * x + c[k];
+        }
+
         return acc;
     }
 
@@ -334,12 +428,24 @@ internal static class PolynomialSolver
     private static Expression RealPlusMultipleOfRoot(Rational re, Rational coefficient, System.Numerics.BigInteger m, bool imaginary)
     {
         // re + coefficient * sqrt(m) [* i]
-        if (m.IsOne && !imaginary) return C(re + coefficient);
+        if (m.IsOne && !imaginary)
+        {
+            return C(re + coefficient);
+        }
+
         Expression root = m.IsOne ? C(1) : Expression.Sqrt(C(new Rational(m)));
-        if (imaginary) root = m.IsOne ? Imaginary : root * Imaginary;
+        if (imaginary)
+        {
+            root = m.IsOne ? Imaginary : root * Imaginary;
+        }
+
         var abs = Rational.Abs(coefficient);
         Expression term = abs.IsOne ? root : C(abs) * root;
-        if (re.IsZero) return coefficient < Rational.Zero ? -term : term;
+        if (re.IsZero)
+        {
+            return coefficient < Rational.Zero ? -term : term;
+        }
+
         return coefficient < Rational.Zero ? C(re) - term : C(re) + term;
     }
 
@@ -408,7 +514,11 @@ internal static class PolynomialSolver
     private static Expression SignedSqrt(Expression radicand)
     {
         var value = Numeric(radicand);
-        if (Math.Abs(value) < 1e-25) return C(0);
+        if (Math.Abs(value) < 1e-25)
+        {
+            return C(0);
+        }
+
         return value > 0 ? Expression.Sqrt(radicand) : Imaginary * Expression.Sqrt((-radicand).Simplify());
     }
 
@@ -454,7 +564,10 @@ internal static class PolynomialSolver
         log.Add("Ferrari's method: find a positive root m of the resolvent cubic 8m^3 + 8p m^2 + (2p^2 - 8r) m - q^2 = 0", null, "Ferrari's method");
         var resolvent = new List<Rational> { -q * q, 2 * p * p - 8 * r, 8 * p, 8 };
         Expression mExpr;
-        if (FindPositiveRationalRoot(resolvent) is { } rm) mExpr = C(rm);
+        if (FindPositiveRationalRoot(resolvent) is { } rm)
+        {
+            mExpr = C(rm);
+        }
         else
         {
             var rootsOfResolvent = Cubic(8, 8 * p, 2 * p * p - 8 * r, -q * q, new StepLog()).ToList();
@@ -470,7 +583,10 @@ internal static class PolynomialSolver
             var radicand = (-(C(2) * mExpr + C(2) * pe + C(sign) * C(2) * qe / s)).Simplify();
             var root = SignedSqrt(radicand);
             var lead = C(sign) * s;
-            if (root.IsZero) results.Add(lead / C(2));
+            if (root.IsZero)
+            {
+                results.Add(lead / C(2));
+            }
             else
             {
                 results.Add((lead + root) / C(2));
@@ -483,17 +599,31 @@ internal static class PolynomialSolver
     private static Rational? FindPositiveRationalRoot(List<Rational> c)
     {
         var lcm = System.Numerics.BigInteger.One;
-        foreach (var r in c) lcm = lcm * r.Denominator / System.Numerics.BigInteger.GreatestCommonDivisor(lcm, r.Denominator);
+        foreach (var r in c)
+        {
+            lcm = lcm * r.Denominator / System.Numerics.BigInteger.GreatestCommonDivisor(lcm, r.Denominator);
+        }
+
         var a = c.Select(r => (r * new Rational(lcm)).Numerator).ToList();
         var ps = Divisors(System.Numerics.BigInteger.Abs(a[0]));
         var qs = Divisors(System.Numerics.BigInteger.Abs(a[^1]));
-        if (ps is null || qs is null) return null;
+        if (ps is null || qs is null)
+        {
+            return null;
+        }
+
         foreach (var pv in ps)
+        {
             foreach (var qv in qs)
             {
                 var cand = new Rational(pv, qv);
-                if (EvaluatePoly(c, cand).IsZero) return cand;
+                if (EvaluatePoly(c, cand).IsZero)
+                {
+                    return cand;
+                }
             }
+        }
+
         return null;
     }
 }

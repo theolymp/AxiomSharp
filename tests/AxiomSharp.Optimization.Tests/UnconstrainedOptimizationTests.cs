@@ -176,13 +176,20 @@ public class UnconstrainedOptimizationTests
     {
         // f = sum_i (i+1) (x_i - i)^2, minimum x_i = i; memory 3
         Expression f = C(0);
-        for (int i = 0; i < 6; i++) f = f + C(i + 1) * (X(i) - C(i)).Power(2);
+        for (int i = 0; i < 6; i++)
+        {
+            f = f + C(i + 1) * (X(i) - C(i)).Power(2);
+        }
+
         var start = Point(Enumerable.Range(0, 6).Select(_ => C(0)).ToArray());
 
         var result = UnconstrainedOptimization.LBFGS(f, start, memory: 3, maxIterations: 200, tolerance: new Rational(1, 100000));
 
         Assert.True(result.Converged);
-        for (int i = 0; i < 6; i++) Assert.True(Math.Abs(Coord(result, i) - i) < 1e-3, $"x{i} = {Coord(result, i)}");
+        for (int i = 0; i < 6; i++)
+        {
+            Assert.True(Math.Abs(Coord(result, i) - i) < 1e-3, $"x{i} = {Coord(result, i)}");
+        }
     }
 
     [Fact]

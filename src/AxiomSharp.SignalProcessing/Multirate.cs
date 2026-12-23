@@ -30,9 +30,17 @@ public static class Multirate
     {
         ArgumentNullException.ThrowIfNull(x);
         CheckFactor(factor, nameof(factor));
-        if (x.Length == 0) return x;
+        if (x.Length == 0)
+        {
+            return x;
+        }
+
         var values = new List<Rational>((x.Length - 1) / factor + 1);
-        for (int i = 0; i < x.Length; i += factor) values.Add(x[i]);
+        for (int i = 0; i < x.Length; i += factor)
+        {
+            values.Add(x[i]);
+        }
+
         return Sequence.From(values);
     }
 
@@ -44,9 +52,17 @@ public static class Multirate
     {
         ArgumentNullException.ThrowIfNull(x);
         CheckFactor(factor, nameof(factor));
-        if ((long)x.Length * factor > Sequence.MaxLength) throw new ArgumentException($"The upsampled length is limited to {Sequence.MaxLength} values.", nameof(x));
+        if ((long)x.Length * factor > Sequence.MaxLength)
+        {
+            throw new ArgumentException($"The upsampled length is limited to {Sequence.MaxLength} values.", nameof(x));
+        }
+
         var values = new Rational[x.Length * factor];
-        for (int i = 0; i < x.Length; i++) values[i * factor] = x[i];
+        for (int i = 0; i < x.Length; i++)
+        {
+            values[i * factor] = x[i];
+        }
+
         return Sequence.From(values);
     }
 
@@ -95,18 +111,38 @@ public static class Multirate
         ArgumentNullException.ThrowIfNull(taps);
         CheckFactor(up, nameof(up));
         CheckFactor(down, nameof(down));
-        if (taps.Length == 0 || taps.Length > MaxTaps) throw new ArgumentException($"The number of taps must be between 1 and {MaxTaps}.", nameof(taps));
+        if (taps.Length == 0 || taps.Length > MaxTaps)
+        {
+            throw new ArgumentException($"The number of taps must be between 1 and {MaxTaps}.", nameof(taps));
+        }
+
         int delay = 0;
         if (compensateDelay)
         {
             bool symmetric = taps.Length % 2 == 1;
-            for (int j = 0; symmetric && j < taps.Length / 2; j++) symmetric = taps[j] == taps[taps.Length - 1 - j];
-            if (!symmetric) throw new ArgumentException("Delay compensation needs symmetric taps of odd length.", nameof(taps));
+            for (int j = 0; symmetric && j < taps.Length / 2; j++)
+            {
+                symmetric = taps[j] == taps[taps.Length - 1 - j];
+            }
+
+            if (!symmetric)
+            {
+                throw new ArgumentException("Delay compensation needs symmetric taps of odd length.", nameof(taps));
+            }
+
             delay = taps.Length / 2;
         }
-        if (x.Length == 0) return x;
+        if (x.Length == 0)
+        {
+            return x;
+        }
+
         long outLength = (long)(x.Length - 1) * up / down + 1;
-        if (outLength * taps.Length > MaxWork) throw new ArgumentException($"The output length times the number of taps is limited to {MaxWork}.", nameof(x));
+        if (outLength * taps.Length > MaxWork)
+        {
+            throw new ArgumentException($"The output length times the number of taps is limited to {MaxWork}.", nameof(x));
+        }
+
         var y = new Rational[outLength];
         var factor = new Rational(up);
         for (int m = 0; m < y.Length; m++)
@@ -115,7 +151,11 @@ public static class Multirate
             for (int j = 0; j < taps.Length; j++)
             {
                 long i = (long)m * down + delay - j;
-                if (i < 0 || i % up != 0 || i / up >= x.Length) continue;
+                if (i < 0 || i % up != 0 || i / up >= x.Length)
+                {
+                    continue;
+                }
+
                 sum += taps[j] * x[(int)(i / up)];
             }
             y[m] = factor * sum;
@@ -125,6 +165,9 @@ public static class Multirate
 
     private static void CheckFactor(int factor, string name)
     {
-        if (factor < 1 || factor > MaxFactor) throw new ArgumentOutOfRangeException(name, factor, $"The factor must be between 1 and {MaxFactor}.");
+        if (factor < 1 || factor > MaxFactor)
+        {
+            throw new ArgumentOutOfRangeException(name, factor, $"The factor must be between 1 and {MaxFactor}.");
+        }
     }
 }

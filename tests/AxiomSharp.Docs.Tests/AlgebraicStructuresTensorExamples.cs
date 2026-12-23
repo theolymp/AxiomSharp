@@ -148,8 +148,13 @@ public class AlgebraicStructuresTensorExamples
     {
         var r = new Rational[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < a.GetLength(0); i++)
+        {
             for (int j = 0; j < a.GetLength(1); j++)
+            {
                 r[i, j] = a[i, j];
+            }
+        }
+
         return r;
     }
 

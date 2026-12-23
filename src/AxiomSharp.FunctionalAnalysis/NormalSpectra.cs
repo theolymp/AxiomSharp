@@ -49,20 +49,33 @@ public sealed record NormalSpectralDecomposition(
     /// </summary>
     public ImmutableArray<ImmutableArray<ComplexOf<Rational>>> Reconstruct(int power = 1)
     {
-        if (power < 0) throw new ArgumentOutOfRangeException(nameof(power));
+        if (power < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(power));
+        }
+
         int n = Eigenvalues.Length == 0 ? 0 : Eigenvalues[0].FieldProjection.Length;
         var sum = new ComplexOf<Rational>[n, n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) sum[i, j] = ComplexOf<Rational>.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                sum[i, j] = ComplexOf<Rational>.Zero;
+            }
+        }
+
         foreach (var group in Eigenvalues.GroupBy(e => e.Field))
         {
             var e = group.First();
             var t = e.Field.Generator.Pow(power);
             for (int i = 0; i < n; i++)
+            {
                 for (int j = 0; j < n; j++)
                 {
                     var p = e.FieldProjection[i][j];
                     sum[i, j] += new ComplexOf<Rational>(HermitianSpectralDecomposition.Trace(t * p.Real), HermitianSpectralDecomposition.Trace(t * p.Imaginary));
                 }
+            }
         }
         return [.. Enumerable.Range(0, n).Select(i => Enumerable.Range(0, n).Select(j => sum[i, j]).ToImmutableArray())];
     }
@@ -89,7 +102,11 @@ public sealed partial class ComplexMatrixOperator
     /// <exception cref="NotSupportedException">A factor could not be proven irreducible (only for very large coefficients).</exception>
     public NormalSpectralDecomposition NormalSpectralDecomposition(EvaluationContext? context = null)
     {
-        if (!IsNormal) throw new InvalidOperationException("The spectral theorem needs a normal matrix (A A* = A* A).");
+        if (!IsNormal)
+        {
+            throw new InvalidOperationException("The spectral theorem needs a normal matrix (A A* = A* A).");
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         int n = Rows;
         var chi = CharacteristicPolynomial();
@@ -97,18 +114,34 @@ public sealed partial class ComplexMatrixOperator
         var norm = new Rational[2 * n + 1];
         Array.Fill(norm, Rational.Zero);
         for (int a = 0; a <= n; a++)
-            for (int b = 0; b <= n; b++) norm[a + b] += (chi[a] * chi[b].Conjugate()).Re;
+        {
+            for (int b = 0; b <= n; b++)
+            {
+                norm[a + b] += (chi[a] * chi[b].Conjugate()).Re;
+            }
+        }
+
         Steps.Add("N = chi * conj(chi) has rational coefficients; factor it over Q", rule: "characteristic polynomial");
         var factorization = PolynomialRoots.Factor(norm);
         if (factorization.Factors.Any(f => !f.IsIrreducible))
+        {
             throw new NotSupportedException("A factor of chi * conj(chi) could not be proven irreducible.");
+        }
+
         var minimal = new[] { Rational.One };
-        foreach (var f in factorization.Factors) minimal = PolyMul(minimal, [.. f.Factor.Coefficients]);
+        foreach (var f in factorization.Factors)
+        {
+            minimal = PolyMul(minimal, [.. f.Factor.Coefficients]);
+        }
+
         Steps.Add($"Annihilating polynomial M: product of the {factorization.Factors.Count} distinct irreducible factors (A is diagonalisable)", rule: "spectral theorem");
 
         int dm = minimal.Length - 1;
         var powers = new List<ComplexOf<Rational>[,]> { Identity(n) };
-        for (int k = 1; k < dm; k++) powers.Add(Mul(powers[^1], _a));
+        for (int k = 1; k < dm; k++)
+        {
+            powers.Add(Mul(powers[^1], _a));
+        }
 
         var list = new List<NormalEigenvalue>();
         foreach (var factor in factorization.Factors)
@@ -126,7 +159,11 @@ public sealed partial class ComplexMatrixOperator
                 {
                     var tr = traceField.Evaluate(z);
                     multiplicity = tr.IsRational ? (int)tr.A.Numerator / (int)tr.A.Denominator : 0;
-                    if (multiplicity == 0) continue;
+                    if (multiplicity == 0)
+                    {
+                        continue;
+                    }
+
                     var pz = p.Select(r => r.Select(x => x.Evaluate(z)).ToArray()).ToArray();
                     projection = [.. pz.Select(r => r.ToImmutableArray())];
                     vectors = ExactOrthogonalBasis(pz, multiplicity);
@@ -136,7 +173,11 @@ public sealed partial class ComplexMatrixOperator
                     var rho = root.Approximation;
                     var tr = EvaluateAt(traceField, rho);
                     multiplicity = (int)Rational.Round(tr.Re).Numerator;
-                    if (multiplicity == 0) continue;
+                    if (multiplicity == 0)
+                    {
+                        continue;
+                    }
+
                     var pz = p.Select(r => r.Select(x => RoundGaussian(EvaluateAt(x, rho), ctx.Digits)).ToArray()).ToArray();
                     projection = [.. pz.Select(r => r.Select(AlgebraicNumber.Of).ToImmutableArray())];
                     vectors = RoundedOrthogonalBasis(pz, multiplicity, ctx.Digits);
@@ -152,7 +193,10 @@ public sealed partial class ComplexMatrixOperator
             return c != 0 ? c : x.Approximation.Im.CompareTo(y.Approximation.Im);
         });
         if (list.Sum(e => e.Multiplicity) != n)
+        {
             throw new InvalidOperationException("The eigenvalue multiplicities do not add up to the dimension (increase context.Digits).");
+        }
+
         return new NormalSpectralDecomposition(chi, [.. minimal], [.. list]);
     }
 
@@ -162,9 +206,17 @@ public sealed partial class ComplexMatrixOperator
         var theta = k.Generator;
         var q = new NumberFieldElement[dm];
         q[dm - 1] = k.FromRational(minimal[dm]);
-        for (int j = dm - 1; j >= 1; j--) q[j - 1] = k.FromRational(minimal[j]) + theta * q[j];
+        for (int j = dm - 1; j >= 1; j--)
+        {
+            q[j - 1] = k.FromRational(minimal[j]) + theta * q[j];
+        }
+
         var derivative = k.Zero;
-        for (int j = dm; j >= 1; j--) derivative = derivative * theta + k.FromRational(j * minimal[j]);
+        for (int j = dm; j >= 1; j--)
+        {
+            derivative = derivative * theta + k.FromRational(j * minimal[j]);
+        }
+
         var scale = derivative.Reciprocal();
         var p = new ComplexFieldElement[n][];
         for (int i = 0; i < n; i++)
@@ -177,8 +229,15 @@ public sealed partial class ComplexMatrixOperator
                 for (int t = 0; t < dm; t++)
                 {
                     var z = powers[t][i, j];
-                    if (!z.Re.IsZero) re += z.Re * q[t];
-                    if (!z.Im.IsZero) im += z.Im * q[t];
+                    if (!z.Re.IsZero)
+                    {
+                        re += z.Re * q[t];
+                    }
+
+                    if (!z.Im.IsZero)
+                    {
+                        im += z.Im * q[t];
+                    }
                 }
                 p[i][j] = new ComplexFieldElement(re * scale, im * scale);
             }
@@ -201,9 +260,15 @@ public sealed partial class ComplexMatrixOperator
             foreach (var u in basis)
             {
                 var c = Inner(w, u) / Inner(u, u);
-                for (int i = 0; i < n; i++) w[i] -= c * u[i];
+                for (int i = 0; i < n; i++)
+                {
+                    w[i] -= c * u[i];
+                }
             }
-            if (w.Any(z => !z.IsZero)) basis.Add(w);
+            if (w.Any(z => !z.IsZero))
+            {
+                basis.Add(w);
+            }
         }
         return [.. basis.Select(v => v.ToImmutableArray())];
     }
@@ -211,7 +276,11 @@ public sealed partial class ComplexMatrixOperator
     private static AlgebraicNumber Inner(AlgebraicNumber[] x, AlgebraicNumber[] y)
     {
         var s = AlgebraicNumber.Zero;
-        for (int i = 0; i < x.Length; i++) s += x[i] * y[i].Conjugate();
+        for (int i = 0; i < x.Length; i++)
+        {
+            s += x[i] * y[i].Conjugate();
+        }
+
         return s;
     }
 
@@ -225,14 +294,24 @@ public sealed partial class ComplexMatrixOperator
         var basis = new List<ComplexOf<Rational>[]>();
         foreach (var col in columns)
         {
-            if (basis.Count == count) break;
+            if (basis.Count == count)
+            {
+                break;
+            }
+
             var w = (ComplexOf<Rational>[])col.Clone();
             foreach (var u in basis)
             {
                 var c = InnerC(w, u) / InnerC(u, u);
-                for (int i = 0; i < n; i++) w[i] = RoundGaussian(w[i] - c * u[i], digits);
+                for (int i = 0; i < n; i++)
+                {
+                    w[i] = RoundGaussian(w[i] - c * u[i], digits);
+                }
             }
-            if (InnerC(w, w).Re > tolerance * tolerance) basis.Add(w);
+            if (InnerC(w, w).Re > tolerance * tolerance)
+            {
+                basis.Add(w);
+            }
         }
         return [.. basis.Select(v => v.Select(AlgebraicNumber.Of).ToImmutableArray())];
     }
@@ -240,7 +319,11 @@ public sealed partial class ComplexMatrixOperator
     private static ComplexOf<Rational> InnerC(ComplexOf<Rational>[] x, ComplexOf<Rational>[] y)
     {
         var s = ComplexOf<Rational>.Zero;
-        for (int i = 0; i < x.Length; i++) s += x[i] * y[i].Conjugate();
+        for (int i = 0; i < x.Length; i++)
+        {
+            s += x[i] * y[i].Conjugate();
+        }
+
         return s;
     }
 }

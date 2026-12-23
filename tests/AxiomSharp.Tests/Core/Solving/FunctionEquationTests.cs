@@ -55,7 +55,10 @@ public class FunctionEquationTests
         var values = result.Solutions.Select(s => Value(s)).Order().ToList();
         Assert.Equal(Rational.Zero, values[0]);
         Assert.True(Rational.Abs(values[1] - RationalMath.Ln(new Rational(2), 40)) < Tol);
-        foreach (var s in result.Solutions) Satisfies(f, s);
+        foreach (var s in result.Solutions)
+        {
+            Satisfies(f, s);
+        }
 
         // e^x + 1 = 0: e^x = -1 has no real solution
         Assert.Empty(new EquationSolver().Solve(Expression.Exp(X) + 1, "x").Solutions);
@@ -106,7 +109,10 @@ public class FunctionEquationTests
         foreach (var root in result.Solutions)
         {
             Assert.Contains(expected, v => Rational.Abs(v - Value(root)) < Tol);
-            for (int k = -2; k <= 2; k++) Satisfies(f, root, k);
+            for (int k = -2; k <= 2; k++)
+            {
+                Satisfies(f, root, k);
+            }
             // the period: the k = 1 member is 2 pi further
             Assert.True(Rational.Abs(Value(root, 1) - Value(root, 0) - 2 * pi) < Tol);
         }
@@ -117,7 +123,12 @@ public class FunctionEquationTests
         var cosine = new EquationSolver().Solve(g, "x");
         Assert.Equal(2, cosine.Solutions.Length);
         foreach (var root in cosine.Solutions)
-            for (int k = -1; k <= 1; k++) Satisfies(g, root, k);
+        {
+            for (int k = -1; k <= 1; k++)
+            {
+                Satisfies(g, root, k);
+            }
+        }
 
         // tan x = 1  =>  x = pi/4 + k pi
         var tan = Assert.Single(new EquationSolver().Solve(Expression.Tan(X) - 1, "x").Solutions);
@@ -143,7 +154,10 @@ public class FunctionEquationTests
         var f = Expression.Exp(Expression.Sin(X)) - 1;
         var result = new EquationSolver().Solve(f, "x");
         Assert.Equal(2, result.Solutions.Length);
-        foreach (var root in result.Solutions) Satisfies(f, root, 3);
+        foreach (var root in result.Solutions)
+        {
+            Satisfies(f, root, 3);
+        }
     }
 
     [Fact]
@@ -172,6 +186,8 @@ public class FunctionEquationTests
         Assert.False(numeric.IsExact);
         Assert.Contains(numeric.Solutions, s => Rational.Abs(Value(s) - Dec("1.895494267033980947144035738")) < new Rational(1, 1_000_000_000_000_000L));
         foreach (var s in numeric.Solutions)
+        {
             Assert.True(Rational.Abs(f.Evaluate(Ctx.With("x", Value(s)))) < new Rational(1, 1_000_000_000_000_000L));
+        }
     }
 }

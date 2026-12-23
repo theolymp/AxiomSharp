@@ -30,7 +30,10 @@ public partial class Tensor<TScalar>
     {
         var t = new Tensor<TScalar>(contravariantDegree, covariantDegree, dimension, field);
         foreach (var index in AllIndices(contravariantDegree + covariantDegree, dimension))
+        {
             t.SetComponent(component(index), index);
+        }
+
         return t;
     }
 
@@ -38,7 +41,11 @@ public partial class Tensor<TScalar>
     public static Tensor<TScalar> Covariant2(IField<TScalar> field, TScalar[,] components)
     {
         int n = components.GetLength(0);
-        if (components.GetLength(1) != n) throw new ArgumentException("The component matrix must be square.", nameof(components));
+        if (components.GetLength(1) != n)
+        {
+            throw new ArgumentException("The component matrix must be square.", nameof(components));
+        }
+
         return FromComponents(0, 2, n, field, ix => components[ix[0], ix[1]]);
     }
 
@@ -46,7 +53,11 @@ public partial class Tensor<TScalar>
     public static Tensor<TScalar> Mixed11(IField<TScalar> field, TScalar[,] components)
     {
         int n = components.GetLength(0);
-        if (components.GetLength(1) != n) throw new ArgumentException("The component matrix must be square.", nameof(components));
+        if (components.GetLength(1) != n)
+        {
+            throw new ArgumentException("The component matrix must be square.", nameof(components));
+        }
+
         return FromComponents(1, 1, n, field, ix => components[ix[0], ix[1]]);
     }
 
@@ -68,7 +79,10 @@ public partial class Tensor<TScalar>
         var minusOne = field.AdditiveInverse(field.One!);
         var t = new Tensor<TScalar>(contravariant ? dimension : 0, contravariant ? 0 : dimension, dimension, field);
         foreach (var p in Permutations(dimension))
+        {
             t.SetComponent(PermutationSign(p) > 0 ? field.One! : minusOne, p);
+        }
+
         Steps.Add($"Levi-Civita symbol in dimension {dimension}: sign of each of the {Factorial(dimension)} permutations", rule: "Levi-Civita symbol");
         return t;
     }
@@ -81,11 +95,21 @@ public partial class Tensor<TScalar>
     {
         int inversions = 0;
         for (int k = 0; k < indices.Length; k++)
+        {
             for (int l = k + 1; l < indices.Length; l++)
             {
-                if (indices[k] == indices[l]) return 0;
-                if (indices[k] > indices[l]) inversions++;
+                if (indices[k] == indices[l])
+                {
+                    return 0;
+                }
+
+                if (indices[k] > indices[l])
+                {
+                    inversions++;
+                }
             }
+        }
+
         return inversions % 2 == 0 ? 1 : -1;
     }
 
@@ -100,19 +124,38 @@ public partial class Tensor<TScalar>
     public static Tensor<TScalar> Einstein(string specification, params Tensor<TScalar>[] factors)
     {
         var parts = specification.Replace(" ", "").Split("->");
-        if (parts.Length != 2) throw new ArgumentException("The specification needs exactly one '->'.", nameof(specification));
+        if (parts.Length != 2)
+        {
+            throw new ArgumentException("The specification needs exactly one '->'.", nameof(specification));
+        }
+
         var inputs = parts[0].Split(',');
-        if (inputs.Length != factors.Length) throw new ArgumentException($"{inputs.Length} index strings for {factors.Length} factors.", nameof(specification));
-        if (factors.Length == 0) throw new ArgumentException("At least one factor is needed.", nameof(factors));
+        if (inputs.Length != factors.Length)
+        {
+            throw new ArgumentException($"{inputs.Length} index strings for {factors.Length} factors.", nameof(specification));
+        }
+
+        if (factors.Length == 0)
+        {
+            throw new ArgumentException("At least one factor is needed.", nameof(factors));
+        }
+
         int n = factors[0].Dimension;
         var field = factors[0]._field;
         var labels = new List<(string Upper, string Lower)>();
         for (int f = 0; f < factors.Length; f++)
         {
             var (upper, lower) = ParseLabels(inputs[f]);
-            if (factors[f].Dimension != n) throw new ArgumentException("All factors need the same dimension.", nameof(factors));
+            if (factors[f].Dimension != n)
+            {
+                throw new ArgumentException("All factors need the same dimension.", nameof(factors));
+            }
+
             if (upper.Length != factors[f].ContravariantDegree || lower.Length != factors[f].CovariantDegree)
+            {
                 throw new ArgumentException($"Factor {f + 1} has type ({factors[f].ContravariantDegree},{factors[f].CovariantDegree}) but labels '{inputs[f]}'.", nameof(specification));
+            }
+
             labels.Add((upper, lower));
         }
         var (outUpper, outLower) = ParseLabels(parts[1]);
@@ -125,19 +168,31 @@ public partial class Tensor<TScalar>
             int u = upperCount.GetValueOrDefault(c), l = lowerCount.GetValueOrDefault(c);
             if (u == 1 && l == 1)
             {
-                if (outUpper.Contains(c) || outLower.Contains(c)) throw new ArgumentException($"The summed label '{c}' cannot be free.", nameof(specification));
+                if (outUpper.Contains(c) || outLower.Contains(c))
+                {
+                    throw new ArgumentException($"The summed label '{c}' cannot be free.", nameof(specification));
+                }
+
                 summed.Add(c);
             }
             else if (u + l == 1)
             {
                 if (u == 1 ? !outUpper.Contains(c) : !outLower.Contains(c))
+                {
                     throw new ArgumentException($"The free label '{c}' must appear in the result in the same position.", nameof(specification));
+                }
             }
-            else throw new ArgumentException($"Label '{c}' occurs {u} time(s) up and {l} time(s) down; the convention allows one of each.", nameof(specification));
+            else
+            {
+                throw new ArgumentException($"Label '{c}' occurs {u} time(s) up and {l} time(s) down; the convention allows one of each.", nameof(specification));
+            }
         }
         var free = (outUpper + outLower).ToList();
         if (free.Distinct().Count() != free.Count || free.Any(c => !all.Contains(c)))
+        {
             throw new ArgumentException("The result labels must be distinct free labels of the factors.", nameof(specification));
+        }
+
         var order = free.Concat(summed).ToList();
         var position = order.Select((c, k) => (c, k)).ToDictionary(t => t.c, t => t.k);
         var maps = labels.Select(l => (l.Upper + l.Lower).Select(c => position[c]).ToArray()).ToList();
@@ -150,15 +205,21 @@ public partial class Tensor<TScalar>
                 var assignment = freeIndex.Concat(summedIndex).ToArray();
                 var product = field.One!;
                 for (int f = 0; f < factors.Length && !product.Equals(field.Zero); f++)
+                {
                     product = field.Multiply(product, factors[f].GetComponent([.. maps[f].Select(k => assignment[k])]));
+                }
+
                 sum = field.Add(sum, product);
             }
             result.SetComponent(sum, freeIndex);
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Einstein summation over {(summed.Count == 0 ? "no index" : string.Join(", ", summed))}",
                 $"{Latex(outUpper, outLower, "R")} = {string.Join(" ", labels.Select((l, f) => Latex(l.Upper, l.Lower, $"T_{{{f + 1}}}")))}",
                 rule: "Einstein summation convention");
+        }
+
         return result;
     }
 
@@ -181,7 +242,11 @@ public partial class Tensor<TScalar>
     public Tensor<TScalar> LowerIndex(int upperIndex, Tensor<TScalar> metric)
     {
         RequireMetric(metric);
-        if (upperIndex < 0 || upperIndex >= ContravariantDegree) throw new ArgumentOutOfRangeException(nameof(upperIndex));
+        if (upperIndex < 0 || upperIndex >= ContravariantDegree)
+        {
+            throw new ArgumentOutOfRangeException(nameof(upperIndex));
+        }
+
         var (u, l) = Labels(ContravariantDegree, CovariantDegree);
         var summed = u[upperIndex];
         var resultUpper = u.Remove(upperIndex, 1);
@@ -194,7 +259,11 @@ public partial class Tensor<TScalar>
     /// </summary>
     public Tensor<TScalar> RaiseIndex(int lowerIndex, Tensor<TScalar> metric)
     {
-        if (lowerIndex < 0 || lowerIndex >= CovariantDegree) throw new ArgumentOutOfRangeException(nameof(lowerIndex));
+        if (lowerIndex < 0 || lowerIndex >= CovariantDegree)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lowerIndex));
+        }
+
         var inverse = InverseMetric(metric);
         var (u, l) = Labels(ContravariantDegree, CovariantDegree);
         var summed = l[lowerIndex];
@@ -226,7 +295,10 @@ public partial class Tensor<TScalar>
     {
         int n = Dimension;
         if (basisChange.GetLength(0) != n || basisChange.GetLength(1) != n)
+        {
             throw new ArgumentException($"Expected a {n}×{n} matrix.", nameof(basisChange));
+        }
+
         var rows = Enumerable.Range(0, n).Select(i => (IReadOnlyList<TScalar>)[.. Enumerable.Range(0, n).Select(j => basisChange[i, j])]).ToList();
         var inv = FieldLinearAlgebra.Inverse(_field, rows);
         var p = Mixed11(_field, basisChange);
@@ -257,21 +329,46 @@ public partial class Tensor<TScalar>
     private static void RequireMetric(Tensor<TScalar> metric)
     {
         if (metric.ContravariantDegree != 0 || metric.CovariantDegree != 2)
+        {
             throw new ArgumentException("A metric is a tensor of type (0, 2).", nameof(metric));
+        }
+
         int n = metric.Dimension;
         for (int i = 0; i < n; i++)
+        {
             for (int j = i + 1; j < n; j++)
+            {
                 if (!metric.GetComponent(i, j).Equals(metric.GetComponent(j, i)))
+                {
                     throw new ArgumentException("A metric must be symmetric.", nameof(metric));
+                }
+            }
+        }
     }
 
     private static (string Upper, string Lower) ParseLabels(string text)
     {
         string upper = "", lower = "";
         int k = 0;
-        if (k < text.Length && text[k] == '^') { k++; while (k < text.Length && char.IsLetter(text[k])) upper += text[k++]; }
-        if (k < text.Length && text[k] == '_') { k++; while (k < text.Length && char.IsLetter(text[k])) lower += text[k++]; }
-        if (k != text.Length) throw new ArgumentException($"Index labels '{text}' must have the form ^abc_def (upper indices first).", nameof(text));
+        if (k < text.Length && text[k] == '^')
+        {
+            k++; while (k < text.Length && char.IsLetter(text[k]))
+            {
+                upper += text[k++];
+            }
+        }
+        if (k < text.Length && text[k] == '_')
+        {
+            k++; while (k < text.Length && char.IsLetter(text[k]))
+            {
+                lower += text[k++];
+            }
+        }
+        if (k != text.Length)
+        {
+            throw new ArgumentException($"Index labels '{text}' must have the form ^abc_def (upper indices first).", nameof(text));
+        }
+
         return (upper, lower);
     }
 
@@ -279,7 +376,11 @@ public partial class Tensor<TScalar>
     private static (string Upper, string Lower) Labels(int r, int s)
     {
         const string letters = "abcdefghijklmnopqrstuvwxy";
-        if (r + s > letters.Length) throw new NotSupportedException("Too many indices.");
+        if (r + s > letters.Length)
+        {
+            throw new NotSupportedException("Too many indices.");
+        }
+
         return (letters[..r], letters[r..(r + s)]);
     }
 
@@ -292,13 +393,20 @@ public partial class Tensor<TScalar>
     internal static IEnumerable<int[]> AllIndices(int length, int dimension)
     {
         var index = new int[length];
-        if (length > 0 && dimension == 0) yield break;
+        if (length > 0 && dimension == 0)
+        {
+            yield break;
+        }
+
         while (true)
         {
             yield return (int[])index.Clone();
             int k = length - 1;
             while (k >= 0 && ++index[k] == dimension) { index[k] = 0; k--; }
-            if (k < 0) yield break;
+            if (k < 0)
+            {
+                yield break;
+            }
         }
     }
 
@@ -309,10 +417,22 @@ public partial class Tensor<TScalar>
         {
             yield return (int[])p.Clone();
             int i = n - 2;
-            while (i >= 0 && p[i] >= p[i + 1]) i--;
-            if (i < 0) yield break;
+            while (i >= 0 && p[i] >= p[i + 1])
+            {
+                i--;
+            }
+
+            if (i < 0)
+            {
+                yield break;
+            }
+
             int j = n - 1;
-            while (p[j] <= p[i]) j--;
+            while (p[j] <= p[i])
+            {
+                j--;
+            }
+
             (p[i], p[j]) = (p[j], p[i]);
             Array.Reverse(p, i + 1, n - i - 1);
         }

@@ -18,8 +18,15 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static long EulerTotient(long n)
     {
-        if (n <= 0) return 0;
-        if (n == 1) return 1;
+        if (n <= 0)
+        {
+            return 0;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
 
         long result = n;
 
@@ -42,15 +49,25 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static int MoebiusFunction(long n)
     {
-        if (n <= 0) return 0;
-        if (n == 1) return 1;
+        if (n <= 0)
+        {
+            return 0;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
 
         var factors = PrimeNumbers.PrimeFactorization(n);
 
         // Check for squared factors
         foreach (var exponent in factors.Values)
         {
-            if (exponent > 1) return 0;
+            if (exponent > 1)
+            {
+                return 0;
+            }
         }
 
         // Count number of distinct prime factors
@@ -62,8 +79,15 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static long DivisorCount(long n)
     {
-        if (n <= 0) return 0;
-        if (n == 1) return 1;
+        if (n <= 0)
+        {
+            return 0;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
 
         var factors = PrimeNumbers.PrimeFactorization(n);
         long count = 1;
@@ -83,14 +107,21 @@ public static partial class NumberTheoreticFunctions
     /// <exception cref="OverflowException">σ(n) does not fit into a <see cref="long"/> (only possible for n above ~1.5·10^18).</exception>
     public static long DivisorSum(long n)
     {
-        if (n <= 0) return 0;
+        if (n <= 0)
+        {
+            return 0;
+        }
+
         return checked((long)DivisorSumWide(n));
     }
 
     /// <summary>σ(n) as a 128-bit value (never overflows for 64-bit n).</summary>
     private static UInt128 DivisorSumWide(long n)
     {
-        if (n == 1) return 1;
+        if (n == 1)
+        {
+            return 1;
+        }
 
         UInt128 sum = 1;
 
@@ -116,9 +147,20 @@ public static partial class NumberTheoreticFunctions
     /// <exception cref="OverflowException">The result does not fit into a <see cref="long"/>.</exception>
     public static long DivisorSumPower(long n, int k)
     {
-        if (n <= 0) return 0;
-        if (n == 1) return 1;
-        if (k < 0) throw new ArgumentException("Exponent must be non-negative");
+        if (n <= 0)
+        {
+            return 0;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
+
+        if (k < 0)
+        {
+            throw new ArgumentException("Exponent must be non-negative");
+        }
 
         // Multiplicative: σ_k(n) = ∏ (1 + p^k + … + p^(k·e)); no divisor enumeration needed.
         long sum = 1;
@@ -145,7 +187,10 @@ public static partial class NumberTheoreticFunctions
     public static List<long> GetDivisors(long n)
     {
         var divisors = new List<long>();
-        if (n <= 0) return divisors;
+        if (n <= 0)
+        {
+            return divisors;
+        }
 
         divisors.Add(1);
         foreach (var (prime, exponent) in PrimeNumbers.PrimeFactorization(n))
@@ -156,7 +201,9 @@ public static partial class NumberTheoreticFunctions
             {
                 pk *= prime; // divides n, cannot overflow
                 for (int i = 0; i < existing; i++)
+                {
                     divisors.Add(divisors[i] * pk);
+                }
             }
         }
 
@@ -170,8 +217,15 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static int LiouvilleFunction(long n)
     {
-        if (n <= 0) return 0;
-        if (n == 1) return 1;
+        if (n <= 0)
+        {
+            return 0;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
 
         var factors = PrimeNumbers.PrimeFactorization(n);
         int totalFactors = 0;
@@ -190,7 +244,10 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static double VonMangoldtFunction(long n)
     {
-        if (n <= 1) return 0;
+        if (n <= 1)
+        {
+            return 0;
+        }
 
         var factors = PrimeNumbers.PrimeFactorization(n);
 
@@ -209,7 +266,11 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static bool IsPerfectNumber(long n)
     {
-        if (n <= 1) return false;
+        if (n <= 1)
+        {
+            return false;
+        }
+
         return DivisorSumWide(n) == 2 * (UInt128)(ulong)n;
     }
 
@@ -218,7 +279,11 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static bool IsAbundantNumber(long n)
     {
-        if (n <= 1) return false;
+        if (n <= 1)
+        {
+            return false;
+        }
+
         return DivisorSumWide(n) > 2 * (UInt128)(ulong)n;
     }
 
@@ -228,8 +293,16 @@ public static partial class NumberTheoreticFunctions
     /// <remarks>1 is deficient (its sum of proper divisors is 0 &lt; 1); n ≤ 0 is not.</remarks>
     public static bool IsDeficientNumber(long n)
     {
-        if (n <= 0) return false;
-        if (n == 1) return true;
+        if (n <= 0)
+        {
+            return false;
+        }
+
+        if (n == 1)
+        {
+            return true;
+        }
+
         return DivisorSumWide(n) < 2 * (UInt128)(ulong)n;
     }
 
@@ -238,8 +311,15 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static long CarmichaelLambda(long n)
     {
-        if (n <= 0) return 0;
-        if (n == 1) return 1;
+        if (n <= 0)
+        {
+            return 0;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
 
         var factors = PrimeNumbers.PrimeFactorization(n);
         long lambda = 1;
@@ -268,8 +348,15 @@ public static partial class NumberTheoreticFunctions
     /// <exception cref="OverflowException">p(n) does not fit into a <see cref="long"/> (n ≥ 417 or so).</exception>
     public static long PartitionFunction(int n)
     {
-        if (n < 0) return 0;
-        if (n == 0) return 1;
+        if (n < 0)
+        {
+            return 0;
+        }
+
+        if (n == 0)
+        {
+            return 1;
+        }
 
         // p(m) = Σ_{k≥1} (-1)^(k+1) [ p(m - k(3k-1)/2) + p(m - k(3k+1)/2) ]
         var p = new long[n + 1];
@@ -281,11 +368,17 @@ public static partial class NumberTheoreticFunctions
             for (int k = 1; ; k++)
             {
                 long g1 = (long)k * (3 * k - 1) / 2;
-                if (g1 > m) break;
+                if (g1 > m)
+                {
+                    break;
+                }
 
                 Int128 term = p[(int)(m - g1)];
                 long g2 = g1 + k;
-                if (g2 <= m) term += p[(int)(m - g2)];
+                if (g2 <= m)
+                {
+                    term += p[(int)(m - g2)];
+                }
 
                 sum += (k & 1) != 0 ? term : -term;
             }
@@ -301,7 +394,10 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     public static bool AreAmicableNumbers(long a, long b)
     {
-        if (a <= 0 || b <= 0 || a == b) return false;
+        if (a <= 0 || b <= 0 || a == b)
+        {
+            return false;
+        }
 
         UInt128 sumA = DivisorSumWide(a) - (ulong)a; // Sum of proper divisors
         UInt128 sumB = DivisorSumWide(b) - (ulong)b;
@@ -319,21 +415,30 @@ public static partial class NumberTheoreticFunctions
     public static List<(long, long)> FindAmicablePairs(long n)
     {
         var pairs = new List<(long, long)>();
-        if (n < 2) return pairs;
+        if (n < 2)
+        {
+            return pairs;
+        }
 
         if (n <= 50_000_000)
         {
             int limit = (int)n;
             var s = new uint[limit + 1]; // s[i] = sum of proper divisors of i (< 5n, fits uint for n ≤ 5·10^7)
             for (int d = 1; d <= limit / 2; d++)
+            {
                 for (int m = 2 * d; m <= limit; m += d)
+                {
                     s[m] += (uint)d;
+                }
+            }
 
             for (int i = 2; i <= limit; i++)
             {
                 uint partner = s[i];
                 if (partner > i && partner <= limit && s[partner] == i)
+                {
                     pairs.Add((i, partner));
+                }
             }
 
             return pairs;
@@ -343,7 +448,9 @@ public static partial class NumberTheoreticFunctions
         {
             ulong sum = (ulong)(DivisorSumWide(i) - (ulong)i);
             if (sum > (ulong)i && sum <= (ulong)n && DivisorSumWide((long)sum) - sum == (ulong)i)
+            {
                 pairs.Add((i, (long)sum));
+            }
         }
 
         return pairs;
@@ -356,9 +463,20 @@ public static partial class NumberTheoreticFunctions
     /// <remarks>Computed as ∏ p^(k(e-1))·(p^k - 1); throws <see cref="OverflowException"/> if J_k(n) exceeds the long range.</remarks>
     public static long JordanTotient(long n, int k)
     {
-        if (n <= 0) return 0;
-        if (n == 1) return 1;
-        if (k < 0) throw new ArgumentException("Exponent must be non-negative");
+        if (n <= 0)
+        {
+            return 0;
+        }
+
+        if (n == 1)
+        {
+            return 1;
+        }
+
+        if (k < 0)
+        {
+            throw new ArgumentException("Exponent must be non-negative");
+        }
 
         long result = 1;
 
@@ -388,13 +506,23 @@ public static partial class NumberTheoreticFunctions
     /// <returns>$\tau(n)$ for $n \ge 1$, and $0$ for $n \le 0$.</returns>
     public static BigInteger RamanujanTauBig(int n)
     {
-        if (n <= 0) return BigInteger.Zero;
+        if (n <= 0)
+        {
+            return BigInteger.Zero;
+        }
+
         lock (TauLock)
         {
             if (_tauSeries.Length < n)
+            {
                 _tauSeries = ComputeEtaPower24(Math.Max(n, 2 * _tauSeries.Length));
+            }
+
             if (Steps.IsRecording)
+            {
                 Steps.AddValue($"Coefficient of q^{n} in q * prod (1 - q^m)^24", $@"\tau({n})", new AxiomSharp.Core.NumberSystems.Rational(_tauSeries[n - 1]));
+            }
+
             return _tauSeries[n - 1];
         }
     }
@@ -416,7 +544,11 @@ public static partial class NumberTheoreticFunctions
         for (long k = 0; ; k++)
         {
             long e = k * (k + 1) / 2;
-            if (e >= count) break;
+            if (e >= count)
+            {
+                break;
+            }
+
             j[e] = (k & 1) == 0 ? 2 * k + 1 : -(2 * k + 1);
         }
         var j2 = MultiplyTruncated(j, j, count);
@@ -429,10 +561,17 @@ public static partial class NumberTheoreticFunctions
         var result = new BigInteger[count];
         for (int i = 0; i < count; i++)
         {
-            if (a[i].IsZero) continue;
+            if (a[i].IsZero)
+            {
+                continue;
+            }
+
             for (int k = 0; i + k < count; k++)
             {
-                if (!b[k].IsZero) result[i + k] += a[i] * b[k];
+                if (!b[k].IsZero)
+                {
+                    result[i + k] += a[i] * b[k];
+                }
             }
         }
         return result;
@@ -447,7 +586,10 @@ public static partial class NumberTheoreticFunctions
     public static long GCD(long a, long b)
     {
         if (Steps.IsRecording)
+        {
             return GcdWithSteps(a, b);
+        }
+
         return checked((long)GcdU(Magnitude(a), Magnitude(b)));
     }
 
@@ -487,7 +629,10 @@ public static partial class NumberTheoreticFunctions
     /// <exception cref="OverflowException">The result does not fit into a <see cref="long"/>.</exception>
     public static long LCM(long a, long b)
     {
-        if (a == 0 || b == 0) return 0;
+        if (a == 0 || b == 0)
+        {
+            return 0;
+        }
         // Divide first: a/gcd(a,b) * b, so only a genuinely too-large result overflows.
         return Math.Abs(checked(a / GCD(a, b) * b));
     }
@@ -497,14 +642,25 @@ public static partial class NumberTheoreticFunctions
     /// </summary>
     private static long Power(long baseNum, int exp)
     {
-        if (exp < 0) throw new ArgumentException("Exponent must be non-negative");
+        if (exp < 0)
+        {
+            throw new ArgumentException("Exponent must be non-negative");
+        }
 
         long result = 1;
         while (true)
         {
-            if ((exp & 1) != 0) result = checked(result * baseNum);
+            if ((exp & 1) != 0)
+            {
+                result = checked(result * baseNum);
+            }
+
             exp >>= 1;
-            if (exp == 0) return result;
+            if (exp == 0)
+            {
+                return result;
+            }
+
             baseNum = checked(baseNum * baseNum); // skipped after the last bit, so no spurious overflow
         }
     }

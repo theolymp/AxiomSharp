@@ -123,7 +123,11 @@ public class ComplexOfTTests
             {
                 var expected = functions[k].Reference(p);
                 // on a cut of arcsin and arctan the two one-sided values are both in use
-                if (k is 9 or 10 or 11 && (p.Real == 0 || p.Imaginary == 0) && p.Magnitude > 1) continue;
+                if (k is 9 or 10 or 11 && (p.Real == 0 || p.Imaginary == 0) && p.Magnitude > 1)
+                {
+                    continue;
+                }
+
                 var actual = functions[k].Own(new(p.Real, p.Imaginary));
                 Assert.True(Complex.Abs(new Complex(actual.Re, actual.Im) - expected) < 1e-13 * (1 + expected.Magnitude), $"function {k} at {p}: {actual}, {expected}");
             }

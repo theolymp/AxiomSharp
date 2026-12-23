@@ -45,8 +45,11 @@ public static partial class ComplexAnalysis
             var parts = ComplexParts.Split(f, z, Expression.Variable(x), Expression.Variable(y));
             var result = new ComplexFunction(parts.Real.Tidy(), parts.Imaginary.Tidy()) { X = x, Y = y };
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Real and imaginary part with {z} = {x} + i{y}",
                     $"u = {result.RealPart.ToLatex()}, \\quad v = {result.ImaginaryPart.ToLatex()}", "z = x + iy");
+            }
+
             return result;
         }
 
@@ -128,11 +131,19 @@ public static partial class ComplexAnalysis
         public bool IsHolomorphicAt(ComplexOf<Rational> point, EvaluationContext? context = null)
         {
             var cr = CauchyRiemann();
-            if (!cr.Holds) return false;
+            if (!cr.Holds)
+            {
+                return false;
+            }
+
             var ctx = (context ?? EvaluationContext.Empty).With(X, point.Re).With(Y, point.Im);
             try
             {
-                foreach (var e in new[] { RealPart, ImaginaryPart, cr.Ux, cr.Uy, cr.Vx, cr.Vy }) _ = e.Evaluate(ctx);
+                foreach (var e in new[] { RealPart, ImaginaryPart, cr.Ux, cr.Uy, cr.Vx, cr.Vy })
+                {
+                    _ = e.Evaluate(ctx);
+                }
+
                 return true;
             }
             catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException)
@@ -177,9 +188,15 @@ public static partial class ComplexAnalysis
         {
             var determinant = a * d - b * c;
             if (determinant.IsZero)
+            {
                 throw new ArgumentException("Invalid Möbius transformation (determinant is zero)");
+            }
+
             if ((c * z + d).IsZero)
+            {
                 throw new DivideByZeroException("Möbius transformation undefined at this point");
+            }
+
             return new MobiusTransformation(a, b, c, d).Apply(z)!.Value;
         }
 
@@ -195,11 +212,21 @@ public static partial class ComplexAnalysis
             if (n.IsInteger && BigInteger.Abs(n.Numerator) <= 1 << 16)
             {
                 int k = (int)n.Numerator;
-                if (k < 0 && z.IsZero) throw new DivideByZeroException("0 has no negative power.");
+                if (k < 0 && z.IsZero)
+                {
+                    throw new DivideByZeroException("0 has no negative power.");
+                }
+
                 var p = ComplexOf<Rational>.One;
                 var b = k < 0 ? z.Reciprocal() : z;
                 for (int e = Math.Abs(k); e > 0; e >>= 1, b *= b)
-                    if ((e & 1) == 1) p *= b;
+                {
+                    if ((e & 1) == 1)
+                    {
+                        p *= b;
+                    }
+                }
+
                 return p;
             }
             return ComplexOf<Rational>.Pow(z, new ComplexOf<Rational>(n));
@@ -212,7 +239,10 @@ public static partial class ComplexAnalysis
         public static ComplexOf<Rational> JoukowskyTransform(ComplexOf<Rational> z)
         {
             if (z.IsZero)
+            {
                 throw new DivideByZeroException("Joukowsky transformation undefined at z = 0");
+            }
+
             return (z + z.Reciprocal()) / 2;
         }
 
@@ -222,7 +252,10 @@ public static partial class ComplexAnalysis
             var i = ComplexOf<Rational>.I;
             var denominator = z + i;
             if (denominator.IsZero)
+            {
                 throw new DivideByZeroException("Cayley transformation undefined at z = -i");
+            }
+
             return (z - i) / denominator;
         }
 
@@ -232,7 +265,10 @@ public static partial class ComplexAnalysis
             var i = ComplexOf<Rational>.I;
             var denominator = ComplexOf<Rational>.One - w;
             if (denominator.IsZero)
+            {
                 throw new DivideByZeroException("Inverse Cayley transformation undefined at w = 1");
+            }
+
             return i * (ComplexOf<Rational>.One + w) / denominator;
         }
     }
@@ -262,11 +298,19 @@ public static partial class ComplexAnalysis
         public static Rational RadiusOfConvergence(ComplexOf<Rational>[] coefficients)
         {
             if (coefficients.Length < 2)
+            {
                 return new Rational(-1);
+            }
+
             var ratios = new List<Rational>();
             for (int i = 0; i < coefficients.Length - 1; i++)
+            {
                 if (!coefficients[i + 1].IsZero)
+                {
                     ratios.Add((coefficients[i] / coefficients[i + 1]).Magnitude);
+                }
+            }
+
             return ratios.LastOrDefault();
         }
 
@@ -282,7 +326,11 @@ public static partial class ComplexAnalysis
         public static Expression? RadiusOfConvergence(Expression f, string z, ComplexOf<Rational> center)
         {
             var poles = LaurentAnalysis.PoleDistances(f, z, center);
-            if (poles.Any(p => p.AtCenter)) throw new ArgumentException("The centre is a pole of the function.");
+            if (poles.Any(p => p.AtCenter))
+            {
+                throw new ArgumentException("The centre is a pole of the function.");
+            }
+
             var nearest = poles.OrderBy(p => p.Approximation).FirstOrDefault();
             Steps.Add(nearest is null ? "The function has no poles: R = ∞"
                 : "The radius of convergence is the distance to the nearest pole", nearest?.Distance);
@@ -323,7 +371,11 @@ public static partial class ComplexAnalysis
         {
             ArgumentOutOfRangeException.ThrowIfNegative(order);
             var g = f with { X = x.Name, Y = y.Name };
-            if (!g.CauchyRiemann().Holds) throw new ArgumentException("The function is not holomorphic (Cauchy–Riemann equations fail).");
+            if (!g.CauchyRiemann().Holds)
+            {
+                throw new ArgumentException("The function is not holomorphic (Cauchy–Riemann equations fail).");
+            }
+
             var ctx = context ?? EvaluationContext.Empty;
             var coefficients = new ComplexOf<Rational>[order + 1];
             Expression u = g.RealPart, v = g.ImaginaryPart;
@@ -366,7 +418,10 @@ public static partial class ComplexAnalysis
                 var t = a + new Rational(i) * h;
                 var g = G(t);
                 ends += i == 0 || i == subdivisions ? g : 2 * g;
-                if (i < subdivisions) mids += G(t + h / 2);
+                if (i < subdivisions)
+                {
+                    mids += G(t + h / 2);
+                }
             }
             return new ComplexOf<Rational>(h / 6) * (ends + 4 * mids);
         }
@@ -420,14 +475,21 @@ public static partial class ComplexAnalysis
         /// <exception cref="NotSupportedException">If an antiderivative is not found.</exception>
         public static Expression FindHarmonicConjugate(Expression u, VariableExpression x, VariableExpression y)
         {
-            if (!IsHarmonic(u, x, y)) throw new ArgumentException("The function is not harmonic.");
+            if (!IsHarmonic(u, x, y))
+            {
+                throw new ArgumentException("The function is not harmonic.");
+            }
+
             var ux = u.Differentiate(x).Tidy();
             var uy = u.Differentiate(y).Tidy();
             var v0 = Antiderivatives.TryIntegrate(ux, y)
                 ?? throw new NotSupportedException("No antiderivative of u_x with respect to y was found.");
             var phiPrime = ComplexParts.Normal(-uy - v0.Differentiate(x));
             if (phiPrime.GetVariables().Contains(y.Name))
+            {
                 throw new NotSupportedException("The remainder φ'(x) still depends on y; the normal form could not cancel it.");
+            }
+
             var phi = phiPrime.IsZero ? Expression.Constant(Rational.Zero)
                 : Antiderivatives.TryIntegrate(phiPrime, x) ?? throw new NotSupportedException("No antiderivative of φ'(x) was found.");
             var v = ComplexParts.Normal(v0 + phi);
@@ -455,7 +517,11 @@ public static partial class ComplexAnalysis
         public static Rational PoissonIntegral(Expression boundary, string phi, Rational r, Rational theta, int points = 256,
             EvaluationContext? context = null)
         {
-            if (r.IsNegative || r >= 1) throw new ArgumentOutOfRangeException(nameof(r), "0 ≤ r < 1 is required.");
+            if (r.IsNegative || r >= 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(r), "0 ≤ r < 1 is required.");
+            }
+
             var ctx = context ?? EvaluationContext.Empty;
             int digits = ctx.Digits + 5;
             var pi = RationalMath.Pi(digits);
@@ -487,7 +553,11 @@ internal static class ComplexParts
     /// <summary>(is zero, decided rigorously).</summary>
     public static (bool IsZero, bool Exact) ZeroTest(Expression e)
     {
-        if (e is ConstantExpression c) return (c.Value.IsZero, true);
+        if (e is ConstantExpression c)
+        {
+            return (c.Value.IsZero, true);
+        }
+
         bool zero = SymbolicIdentity.IsZero(e);
         return (zero, !zero);
     }
@@ -503,7 +573,11 @@ internal static class ComplexParts
 
     public static ComplexExpression Split(Expression e, string z, Expression x, Expression y)
     {
-        if (Free(e, z)) return new ComplexExpression(e, Zero);
+        if (Free(e, z))
+        {
+            return new ComplexExpression(e, Zero);
+        }
+
         switch (e)
         {
             case VariableExpression v when v.Name == z: return new ComplexExpression(x, y);
@@ -525,8 +599,15 @@ internal static class ComplexParts
                     var sq = b;
                     for (int m = Math.Abs(n); m > 0; m >>= 1)
                     {
-                        if ((m & 1) == 1) result = Tidy(result * sq);
-                        if (m > 1) sq = Tidy(sq * sq);
+                        if ((m & 1) == 1)
+                        {
+                            result = Tidy(result * sq);
+                        }
+
+                        if (m > 1)
+                        {
+                            sq = Tidy(sq * sq);
+                        }
                     }
                     return n < 0 ? Divide(new ComplexExpression(One, Zero), result) : result;
                 }
@@ -570,7 +651,11 @@ internal static class ComplexParts
 
     private static ComplexExpression Divide(ComplexExpression a, ComplexExpression b)
     {
-        if (b.Imaginary.Tidy().IsZero) return new ComplexExpression(a.Real / b.Real, a.Imaginary / b.Real);
+        if (b.Imaginary.Tidy().IsZero)
+        {
+            return new ComplexExpression(a.Real / b.Real, a.Imaginary / b.Real);
+        }
+
         var den = b.Real * b.Real + b.Imaginary * b.Imaginary;
         return new ComplexExpression((a.Real * b.Real + a.Imaginary * b.Imaginary) / den, (a.Imaginary * b.Real - a.Real * b.Imaginary) / den);
     }
@@ -580,7 +665,11 @@ internal static class ComplexParts
         var re = w.Real.Tidy();
         var im = w.Imaginary.Tidy();
         var ea = re.IsZero ? One : Expression.Exp(re);
-        if (im.IsZero) return new ComplexExpression(ea, Zero);
+        if (im.IsZero)
+        {
+            return new ComplexExpression(ea, Zero);
+        }
+
         return new ComplexExpression(ea * Expression.Cos(im), ea * Expression.Sin(im));
     }
 
@@ -588,7 +677,11 @@ internal static class ComplexParts
     {
         var re = w.Real.Tidy();
         var im = w.Imaginary.Tidy();
-        if (im.IsZero) return new ComplexExpression(Expression.Ln(re), Zero);
+        if (im.IsZero)
+        {
+            return new ComplexExpression(Expression.Ln(re), Zero);
+        }
+
         var half = Expression.Constant(new Rational(1, 2));
         return new ComplexExpression(half * Expression.Ln(re * re + im * im), Expression.Atan(im / re));
     }

@@ -25,9 +25,16 @@ public static class ConfidenceIntervals
 {
     private static Rational Level(Rational confidence)
     {
-        if (confidence == default) return new Rational(95, 100);
+        if (confidence == default)
+        {
+            return new Rational(95, 100);
+        }
+
         if (confidence <= Rational.Zero || confidence >= Rational.One)
+        {
             throw new ArgumentOutOfRangeException(nameof(confidence), "The confidence level must lie strictly between 0 and 1.");
+        }
+
         return confidence;
     }
 
@@ -38,7 +45,11 @@ public static class ConfidenceIntervals
     {
         confidence = Level(confidence);
         var data = sample.ToList();
-        if (data.Count < 2) throw new ArgumentException("Need at least 2 observations");
+        if (data.Count < 2)
+        {
+            throw new ArgumentException("Need at least 2 observations");
+        }
+
         using var _ = Steps.Section("Confidence interval for the mean (t)");
 
         var (variance, mean, _) = DescriptiveStatistics.VarianceCore(data, true);
@@ -58,8 +69,16 @@ public static class ConfidenceIntervals
     {
         confidence = Level(confidence);
         var data = sample.ToList();
-        if (data.Count < 1) throw new ArgumentException("Need at least 1 observation");
-        if (standardDeviation <= Rational.Zero) throw new ArgumentException("The standard deviation must be positive");
+        if (data.Count < 1)
+        {
+            throw new ArgumentException("Need at least 1 observation");
+        }
+
+        if (standardDeviation <= Rational.Zero)
+        {
+            throw new ArgumentException("The standard deviation must be positive");
+        }
+
         using var _ = Steps.Section("Confidence interval for the mean (z)");
 
         var mean = DescriptiveStatistics.MeanCore(data);
@@ -78,7 +97,11 @@ public static class ConfidenceIntervals
     public static ConfidenceInterval ProportionWilson(int successes, int trials, Rational confidence = default, EvaluationContext? context = null)
     {
         confidence = Level(confidence);
-        if (trials <= 0 || successes < 0 || successes > trials) throw new ArgumentException("Need 0 <= successes <= trials and trials > 0");
+        if (trials <= 0 || successes < 0 || successes > trials)
+        {
+            throw new ArgumentException("Need 0 <= successes <= trials and trials > 0");
+        }
+
         using var _ = Steps.Section("Wilson score interval for a proportion");
 
         int digits = ProbabilityDistribution.DigitsOf(context);
@@ -103,7 +126,11 @@ public static class ConfidenceIntervals
     public static ConfidenceInterval ProportionWald(int successes, int trials, Rational confidence = default, EvaluationContext? context = null)
     {
         confidence = Level(confidence);
-        if (trials <= 0 || successes < 0 || successes > trials) throw new ArgumentException("Need 0 <= successes <= trials and trials > 0");
+        if (trials <= 0 || successes < 0 || successes > trials)
+        {
+            throw new ArgumentException("Need 0 <= successes <= trials and trials > 0");
+        }
+
         using var _ = Steps.Section("Wald interval for a proportion");
 
         var pHat = new Rational(successes, trials);
@@ -122,7 +149,11 @@ public static class ConfidenceIntervals
     {
         confidence = Level(confidence);
         var data = sample.ToList();
-        if (data.Count < 2) throw new ArgumentException("Need at least 2 observations");
+        if (data.Count < 2)
+        {
+            throw new ArgumentException("Need at least 2 observations");
+        }
+
         using var _ = Steps.Section("Confidence interval for the variance");
 
         var variance = DescriptiveStatistics.VarianceCore(data, true).Variance;

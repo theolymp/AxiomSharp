@@ -35,15 +35,28 @@ public static partial class PrimeNumbers
     /// </remarks>
     public static bool IsPrime(long n)
     {
-        if (n < 2) return false;
+        if (n < 2)
+        {
+            return false;
+        }
 
         foreach (int p in SmallPrimes)
         {
-            if (n == p) return true;
-            if (n % p == 0) return false;
+            if (n == p)
+            {
+                return true;
+            }
+
+            if (n % p == 0)
+            {
+                return false;
+            }
         }
 
-        if (n < NoSmallFactorPrimeBound) return true;
+        if (n < NoSmallFactorPrimeBound)
+        {
+            return true;
+        }
 
         return IsStrongProbablePrimeToAllBases(n);
     }
@@ -59,12 +72,22 @@ public static partial class PrimeNumbers
     /// </param>
     public static bool MillerRabin(long n, int k = 5)
     {
-        if (n <= 1) return false;
+        if (n <= 1)
+        {
+            return false;
+        }
 
         foreach (ulong p in Witnesses)
         {
-            if ((ulong)n == p) return true;
-            if ((ulong)n % p == 0) return false;
+            if ((ulong)n == p)
+            {
+                return true;
+            }
+
+            if ((ulong)n % p == 0)
+            {
+                return false;
+            }
         }
 
         return IsStrongProbablePrimeToAllBases(n);
@@ -87,18 +110,31 @@ public static partial class PrimeNumbers
         foreach (ulong a in bases)
         {
             ulong am = mont.ToMont(a % n);
-            if (am == 0) continue;
+            if (am == 0)
+            {
+                continue;
+            }
 
             // x = a^d (Montgomery form)
             ulong x = one;
             ulong b = am;
             for (ulong e = d; e != 0; e >>= 1)
             {
-                if ((e & 1) != 0) x = mont.Mul(x, b);
-                if (e > 1) b = mont.Mul(b, b);
+                if ((e & 1) != 0)
+                {
+                    x = mont.Mul(x, b);
+                }
+
+                if (e > 1)
+                {
+                    b = mont.Mul(b, b);
+                }
             }
 
-            if (x == one || x == minusOne) continue;
+            if (x == one || x == minusOne)
+            {
+                continue;
+            }
 
             bool composite = true;
             for (int i = 1; i < r; i++)
@@ -107,7 +143,10 @@ public static partial class PrimeNumbers
                 if (x == minusOne) { composite = false; break; }
             }
 
-            if (composite) return false;
+            if (composite)
+            {
+                return false;
+            }
         }
 
         return true;
@@ -119,7 +158,10 @@ public static partial class PrimeNumbers
     /// <remarks>Odd-only sieve (half the memory); supports n up to about 4.29·10^9.</remarks>
     public static List<long> SieveOfEratosthenes(long n)
     {
-        if (n < 2) return new List<long>();
+        if (n < 2)
+        {
+            return new List<long>();
+        }
 
         var sieve = OddSieve(n); // sieve[k] <=> 2k+1 is prime
         long kMax = (n - 1) / 2;
@@ -134,7 +176,10 @@ public static partial class PrimeNumbers
                 int bit = System.Numerics.BitOperations.TrailingZeroCount(bits);
                 bits &= bits - 1;
                 long k = ((long)w << 6) + bit;
-                if (k != 0) primes.Add(2 * k + 1);
+                if (k != 0)
+                {
+                    primes.Add(2 * k + 1);
+                }
             }
         }
 
@@ -144,7 +189,11 @@ public static partial class PrimeNumbers
     /// <summary>Upper bound for π(n) (Rosser-Schoenfeld: π(n) &lt; 1.25506 n / ln n for n ≥ 17).</summary>
     private static int EstimatePrimeCount(long n)
     {
-        if (n < 17) return 8;
+        if (n < 17)
+        {
+            return 8;
+        }
+
         double est = 1.25506 * n / Math.Log(n) + 8;
         return est > Array.MaxLength ? Array.MaxLength : (int)est;
     }
@@ -154,21 +203,37 @@ public static partial class PrimeNumbers
     {
         long kMax = (n - 1) / 2;
         if (kMax + 1 > Array.MaxLength)
+        {
             throw new ArgumentOutOfRangeException(nameof(n), "n is too large for an in-memory sieve; use PrimePi to count primes.");
+        }
 
         long length = kMax + 1;
         var words = new ulong[(length + 63) >> 6];
         words.AsSpan().Fill(ulong.MaxValue);
         words[0] &= ~1UL;
-        if ((length & 63) != 0) words[^1] &= (1UL << (int)(length & 63)) - 1;
+        if ((length & 63) != 0)
+        {
+            words[^1] &= (1UL << (int)(length & 63)) - 1;
+        }
 
         for (long k = 1; ; k++)
         {
             long p = 2 * k + 1;
             long start = (p * p - 1) / 2;
-            if (start > kMax) break;
-            if ((words[k >> 6] >> (int)(k & 63) & 1) == 0) continue;
-            for (long j = start; j <= kMax; j += p) words[j >> 6] &= ~(1UL << (int)(j & 63));
+            if (start > kMax)
+            {
+                break;
+            }
+
+            if ((words[k >> 6] >> (int)(k & 63) & 1) == 0)
+            {
+                continue;
+            }
+
+            for (long j = start; j <= kMax; j += p)
+            {
+                words[j >> 6] &= ~(1UL << (int)(j & 63));
+            }
         }
 
         return new OddSieveBits(words, length);
@@ -186,8 +251,16 @@ public static partial class PrimeNumbers
     /// <exception cref="ArgumentException"><paramref name="n"/> is 0 or <see cref="long.MinValue"/>.</exception>
     public static Factored<long, int> Factor(long n)
     {
-        if (n == 0) throw new ArgumentException("0 has no factorisation.", nameof(n));
-        if (n == long.MinValue) throw new ArgumentException("|n| must fit into a long; use the BigInteger overload.", nameof(n));
+        if (n == 0)
+        {
+            throw new ArgumentException("0 has no factorisation.", nameof(n));
+        }
+
+        if (n == long.MinValue)
+        {
+            throw new ArgumentException("|n| must fit into a long; use the BigInteger overload.", nameof(n));
+        }
+
         return new(Math.Sign(n), [.. PrimeFactorization(Math.Abs(n)).Select(kv => new FactorPower<long>(kv.Key, kv.Value, true))]);
     }
 
@@ -202,17 +275,28 @@ public static partial class PrimeNumbers
     {
         var factors = new Dictionary<long, int>();
 
-        if (n <= 1) return factors;
+        if (n <= 1)
+        {
+            return factors;
+        }
 
         var found = new List<long>(8);
 
         int tz = BitOperations.TrailingZeroCount(n);
-        for (int i = 0; i < tz; i++) found.Add(2);
+        for (int i = 0; i < tz; i++)
+        {
+            found.Add(2);
+        }
+
         n >>= tz;
 
         foreach (int p in SmallPrimes[1..])
         {
-            if ((long)p * p > n) break;
+            if ((long)p * p > n)
+            {
+                break;
+            }
+
             while (n % p == 0)
             {
                 found.Add(p);
@@ -220,11 +304,16 @@ public static partial class PrimeNumbers
             }
         }
 
-        if (n > 1) FactorLarge(n, found);
+        if (n > 1)
+        {
+            FactorLarge(n, found);
+        }
 
         found.Sort();
         foreach (long f in found)
+        {
             factors[f] = factors.GetValueOrDefault(f, 0) + 1;
+        }
 
         return factors;
     }
@@ -232,7 +321,11 @@ public static partial class PrimeNumbers
     /// <summary>Recursively splits n (no prime factor ≤ 317, or prime) into primes.</summary>
     private static void FactorLarge(long n, List<long> primes)
     {
-        if (n == 1) return;
+        if (n == 1)
+        {
+            return;
+        }
+
         if (IsPrime(n))
         {
             primes.Add(n);
@@ -254,26 +347,53 @@ public static partial class PrimeNumbers
     /// </remarks>
     public static long PollardRho(long n)
     {
-        if (n <= 1) return n;
-        if ((n & 1) == 0) return 2;
+        if (n <= 1)
+        {
+            return n;
+        }
+
+        if ((n & 1) == 0)
+        {
+            return 2;
+        }
 
         foreach (int p in SmallPrimes[1..])
         {
-            if (n == p) return n;
-            if (n % p == 0) return p;
+            if (n == p)
+            {
+                return n;
+            }
+
+            if (n % p == 0)
+            {
+                return p;
+            }
         }
 
-        if (n < NoSmallFactorPrimeBound) return n;
-        if (IsStrongProbablePrimeToAllBases(n)) return n;
+        if (n < NoSmallFactorPrimeBound)
+        {
+            return n;
+        }
+
+        if (IsStrongProbablePrimeToAllBases(n))
+        {
+            return n;
+        }
 
         long root = ISqrt(n);
-        if (root * root == n) return root;
+        if (root * root == n)
+        {
+            return root;
+        }
 
         var mont = new ModularArithmetic.Montgomery((ulong)n);
         for (ulong c = 1; ; c++)
         {
             ulong d = BrentRho(mont, mont.ToMont(c));
-            if (d != 1 && d != (ulong)n) return (long)d;
+            if (d != 1 && d != (ulong)n)
+            {
+                return (long)d;
+            }
         }
     }
 
@@ -287,7 +407,10 @@ public static partial class PrimeNumbers
         do
         {
             x = y;
-            for (long i = 0; i < r; i++) y = mont.Add(mont.Mul(y, y), c);
+            for (long i = 0; i < r; i++)
+            {
+                y = mont.Add(mont.Mul(y, y), c);
+            }
 
             long k = 0;
             do
@@ -324,8 +447,16 @@ public static partial class PrimeNumbers
     private static long ISqrt(long n)
     {
         long r = (long)Math.Sqrt(n);
-        while ((ulong)r * (ulong)r > (ulong)n) r--;
-        while ((ulong)(r + 1) * (ulong)(r + 1) <= (ulong)n) r++;
+        while ((ulong)r * (ulong)r > (ulong)n)
+        {
+            r--;
+        }
+
+        while ((ulong)(r + 1) * (ulong)(r + 1) <= (ulong)n)
+        {
+            r++;
+        }
+
         return r;
     }
 
@@ -338,8 +469,15 @@ public static partial class PrimeNumbers
     /// </remarks>
     public static long PrimePi(long n)
     {
-        if (n < 2) return 0;
-        if (n < 3) return 1;
+        if (n < 2)
+        {
+            return 0;
+        }
+
+        if (n < 3)
+        {
+            return 1;
+        }
 
         const int segmentSize = 1 << 17; // 128 KiB of flags, L2-resident
 
@@ -350,7 +488,12 @@ public static partial class PrimeNumbers
         var small = OddSieve(sqrtN);
         var basePrimes = new List<long>();
         for (long k = 1; k < small.Length; k++)
-            if (small[k]) basePrimes.Add(2 * k + 1);
+        {
+            if (small[k])
+            {
+                basePrimes.Add(2 * k + 1);
+            }
+        }
 
         long count = 1; // the prime 2
         var seg = new bool[segmentSize];
@@ -367,16 +510,25 @@ public static partial class PrimeNumbers
             foreach (long p in basePrimes)
             {
                 long pp = p * p;
-                if (pp > highV) break;
+                if (pp > highV)
+                {
+                    break;
+                }
 
                 long v = pp;
                 if (v < lowV)
                 {
                     v = (lowV + p - 1) / p * p;
-                    if ((v & 1) == 0) v += p;
+                    if ((v & 1) == 0)
+                    {
+                        v += p;
+                    }
                 }
 
-                for (long j = (v - 1) / 2 - k0; j < len; j += p) s[(int)j] = false;
+                for (long j = (v - 1) / 2 - k0; j < len; j += p)
+                {
+                    s[(int)j] = false;
+                }
             }
 
             count += s.Count(true);
@@ -390,8 +542,15 @@ public static partial class PrimeNumbers
     /// </summary>
     public static long NthPrime(int n)
     {
-        if (n <= 0) throw new ArgumentException("n must be positive");
-        if (n == 1) return 2;
+        if (n <= 0)
+        {
+            throw new ArgumentException("n must be positive");
+        }
+
+        if (n == 1)
+        {
+            return 2;
+        }
 
         // Rosser: p_n < n (ln n + ln ln n) for n ≥ 6, so one sieve is always enough.
         long upperBound = n < 6 ? 13 : (long)(n * (Math.Log(n) + Math.Log(Math.Log(n)))) + 3;
@@ -400,7 +559,10 @@ public static partial class PrimeNumbers
         int remaining = n - 1; // the prime 2 is the first
         for (long k = 1; k < sieve.Length; k++)
         {
-            if (sieve[k] && --remaining == 0) return 2 * k + 1;
+            if (sieve[k] && --remaining == 0)
+            {
+                return 2 * k + 1;
+            }
         }
 
         throw new InvalidOperationException("Prime bound too small."); // unreachable
@@ -420,10 +582,16 @@ public static partial class PrimeNumbers
     /// <exception cref="OverflowException">There is no prime above n that fits into a <see cref="long"/>.</exception>
     public static long NextPrime(long n)
     {
-        if (n < 2) return 2;
+        if (n < 2)
+        {
+            return 2;
+        }
 
         long candidate = checked(n + 1);
-        if (candidate % 2 == 0) candidate = checked(candidate + 1);
+        if (candidate % 2 == 0)
+        {
+            candidate = checked(candidate + 1);
+        }
 
         while (!IsPrime(candidate))
         {
@@ -438,11 +606,21 @@ public static partial class PrimeNumbers
     /// </summary>
     public static long? PreviousPrime(long n)
     {
-        if (n <= 2) return null;
-        if (n == 3) return 2;
+        if (n <= 2)
+        {
+            return null;
+        }
+
+        if (n == 3)
+        {
+            return 2;
+        }
 
         long candidate = n - 1;
-        if (candidate % 2 == 0) candidate--;
+        if (candidate % 2 == 0)
+        {
+            candidate--;
+        }
 
         while (candidate >= 2 && !IsPrime(candidate))
         {
@@ -477,7 +655,10 @@ public static partial class PrimeNumbers
     /// </summary>
     public static bool IsMersennePrime(long n)
     {
-        if (!IsPrime(n)) return false;
+        if (!IsPrime(n))
+        {
+            return false;
+        }
 
         // Check if n + 1 is a power of 2 (n < long.MaxValue here: long.MaxValue = 7^2·73·… is composite)
         long m = n + 1;
@@ -491,8 +672,15 @@ public static partial class PrimeNumbers
     /// <remarks>Exact for any exponent: 64-bit arithmetic for p ≤ 62, BigInteger beyond.</remarks>
     public static bool LucasLehmerTest(int p)
     {
-        if (p == 2) return true;
-        if (!IsPrime(p)) return false;
+        if (p == 2)
+        {
+            return true;
+        }
+
+        if (!IsPrime(p))
+        {
+            return false;
+        }
 
         if (p <= 62)
         {
@@ -502,7 +690,10 @@ public static partial class PrimeNumbers
             for (int i = 0; i < p - 2; i++)
             {
                 s = ModularArithmetic.MulMod(s, s, M) + M - 2; // < 2M
-                if (s >= M) s -= M;
+                if (s >= M)
+                {
+                    s -= M;
+                }
             }
 
             return s == 0;
@@ -515,11 +706,17 @@ public static partial class PrimeNumbers
             for (int i = 0; i < p - 2; i++)
             {
                 s = s * s - 2;
-                if (s.Sign < 0) s += M;
+                if (s.Sign < 0)
+                {
+                    s += M;
+                }
                 // reduce modulo 2^p - 1 by folding
                 s = (s & M) + (s >> p);
                 s = (s & M) + (s >> p);
-                if (s >= M) s -= M;
+                if (s >= M)
+                {
+                    s -= M;
+                }
             }
 
             return s.IsZero;
@@ -531,11 +728,17 @@ public static partial class PrimeNumbers
     /// </summary>
     public static bool IsFermatNumber(long n)
     {
-        if (n <= 2) return false;
+        if (n <= 2)
+        {
+            return false;
+        }
 
         long m = n - 1;
         // m must be a power of two, 2^e ...
-        if ((m & (m - 1)) != 0) return false;
+        if ((m & (m - 1)) != 0)
+        {
+            return false;
+        }
 
         // ... whose exponent e is itself a power of two
         int e = BitOperations.TrailingZeroCount(m);
@@ -547,9 +750,15 @@ public static partial class PrimeNumbers
     /// </summary>
     public static (long, long)? GoldbachDecomposition(long n)
     {
-        if (n <= 2 || n % 2 != 0) return null;
+        if (n <= 2 || n % 2 != 0)
+        {
+            return null;
+        }
 
-        if (n == 4) return (2, 2);
+        if (n == 4)
+        {
+            return (2, 2);
+        }
 
         // n even > 4: both primes are odd, so only odd p need to be tried
         for (long p = 3; p <= n / 2; p += 2)

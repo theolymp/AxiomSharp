@@ -17,7 +17,11 @@ public abstract partial class SortAlgorithm
     private static int PivotIndex<T, C>(Span<T> x, C c) where C : struct, IOrder<T>
     {
         int n = x.Length, mid = n / 2;
-        if (n < 128) return Median(x, 0, mid, n - 1, c);
+        if (n < 128)
+        {
+            return Median(x, 0, mid, n - 1, c);
+        }
+
         int s = n / 8;
         return Median(x, Median(x, 0, s, 2 * s, c), Median(x, mid - s, mid, mid + s, c), Median(x, n - 1 - 2 * s, n - 1 - s, n - 1, c), c);
     }
@@ -30,9 +34,21 @@ public abstract partial class SortAlgorithm
         untouched = true;
         while (true)
         {
-            while (i <= j && c.Less(x[i], pivot)) i++;
-            while (i <= j && c.Less(pivot, x[j])) j--;
-            if (i >= j) break;
+            while (i <= j && c.Less(x[i], pivot))
+            {
+                i++;
+            }
+
+            while (i <= j && c.Less(pivot, x[j]))
+            {
+                j--;
+            }
+
+            if (i >= j)
+            {
+                break;
+            }
+
             untouched = false;
             Swap(x, i++, j--);
         }
@@ -45,8 +61,16 @@ public abstract partial class SortAlgorithm
         T v = x[i];
         for (int child; (child = 2 * i + 1) < x.Length; i = child)
         {
-            if (child + 1 < x.Length && c.Less(x[child], x[child + 1])) child++;
-            if (!c.Less(v, x[child])) break;
+            if (child + 1 < x.Length && c.Less(x[child], x[child + 1]))
+            {
+                child++;
+            }
+
+            if (!c.Less(v, x[child]))
+            {
+                break;
+            }
+
             x[i] = x[child];
         }
         x[i] = v;
@@ -54,7 +78,11 @@ public abstract partial class SortAlgorithm
 
     private static void HeapSorted<T, C>(Span<T> x, C c) where C : struct, IOrder<T>
     {
-        for (int i = x.Length / 2 - 1; i >= 0; i--) SiftDown(x, i, c);
+        for (int i = x.Length / 2 - 1; i >= 0; i--)
+        {
+            SiftDown(x, i, c);
+        }
+
         for (int end = x.Length - 1; end > 0; end--)
         {
             Swap(x, 0, end);
@@ -100,9 +128,18 @@ public abstract partial class SortAlgorithm
                 int less = 0, i = 0, greater = x.Length;
                 while (i < greater)
                 {
-                    if (c.Less(x[i], pivot)) Swap(x, less++, i++);
-                    else if (c.Less(pivot, x[i])) Swap(x, i, --greater);
-                    else i++;
+                    if (c.Less(x[i], pivot))
+                    {
+                        Swap(x, less++, i++);
+                    }
+                    else if (c.Less(pivot, x[i]))
+                    {
+                        Swap(x, i, --greater);
+                    }
+                    else
+                    {
+                        i++;
+                    }
                 }
                 if (less < x.Length - greater) { Run(x[..less], c); x = x[greater..]; }
                 else { Run(x[greater..], c); x = x[..less]; }
@@ -124,15 +161,28 @@ public abstract partial class SortAlgorithm
                 int less = 1, i = 1, greater = n - 2;
                 while (i <= greater)
                 {
-                    if (c.Less(x[i], p)) Swap(x, less++, i++);
-                    else if (c.Less(q, x[i])) Swap(x, i, greater--);
-                    else i++;
+                    if (c.Less(x[i], p))
+                    {
+                        Swap(x, less++, i++);
+                    }
+                    else if (c.Less(q, x[i]))
+                    {
+                        Swap(x, i, greater--);
+                    }
+                    else
+                    {
+                        i++;
+                    }
                 }
                 Swap(x, 0, --less);
                 Swap(x, n - 1, ++greater);
                 Run(x[..less], c);
                 Run(x[(greater + 1)..], c);
-                if (!c.Less(p, q)) return;          // the middle part is equal to both
+                if (!c.Less(p, q))
+                {
+                    return;          // the middle part is equal to both
+                }
+
                 x = x[(less + 1)..greater];
             }
             Insert(x, c);
@@ -160,7 +210,14 @@ public abstract partial class SortAlgorithm
                 {
                     // the pivot is the smallest element: everything equal to it is finished
                     int equal = 1;
-                    for (int i = 1; i < n; i++) if (!c.Less(x[0], x[i])) Swap(x, i, equal++);
+                    for (int i = 1; i < n; i++)
+                    {
+                        if (!c.Less(x[0], x[i]))
+                        {
+                            Swap(x, i, equal++);
+                        }
+                    }
+
                     start += equal;
                     x = all[start..];
                     continue;
@@ -173,7 +230,11 @@ public abstract partial class SortAlgorithm
                     Break(x[..p]);
                     Break(x[(p + 1)..]);
                 }
-                else if (untouched && Nearly(x[..p], c) && Nearly(x[(p + 1)..], c)) return;
+                else if (untouched && Nearly(x[..p], c) && Nearly(x[(p + 1)..], c))
+                {
+                    return;
+                }
+
                 Sort(all[..(start + p)], c, bad, start);
                 start += p + 1;
                 x = all[start..];
@@ -185,7 +246,11 @@ public abstract partial class SortAlgorithm
         private static void Break<T>(Span<T> x)
         {
             int n = x.Length;
-            if (n <= Small) return;
+            if (n <= Small)
+            {
+                return;
+            }
+
             int q = n / 4;
             Swap(x, 0, q);
             Swap(x, n / 2, n / 2 - q / 2);
@@ -200,9 +265,16 @@ public abstract partial class SortAlgorithm
             {
                 T v = x[i];
                 int j = i;
-                for (; j > 0 && c.Less(v, x[j - 1]); j--) x[j] = x[j - 1];
+                for (; j > 0 && c.Less(v, x[j - 1]); j--)
+                {
+                    x[j] = x[j - 1];
+                }
+
                 x[j] = v;
-                if ((moves += i - j) > 8) return false;
+                if ((moves += i - j) > 8)
+                {
+                    return false;
+                }
             }
             return true;
         }
@@ -219,10 +291,21 @@ public abstract partial class SortAlgorithm
             // splitters from a sorted sample; equal splitters are dropped, elements equal to a splitter get a bucket of their own
             var random = new Random(n);
             var sample = new T[Buckets * 8];
-            for (int i = 0; i < sample.Length; i++) sample[i] = x[random.Next(n)];
+            for (int i = 0; i < sample.Length; i++)
+            {
+                sample[i] = x[random.Next(n)];
+            }
+
             IntroSorted(sample.AsSpan(), c, Depth(sample.Length));
             var splitters = new List<T>();
-            for (int i = 8; i < sample.Length; i += 8) if (splitters.Count == 0 || c.Less(splitters[^1], sample[i])) splitters.Add(sample[i]);
+            for (int i = 8; i < sample.Length; i += 8)
+            {
+                if (splitters.Count == 0 || c.Less(splitters[^1], sample[i]))
+                {
+                    splitters.Add(sample[i]);
+                }
+            }
+
             var split = splitters.ToArray();
             int buckets = 2 * split.Length + 1, parts = Math.Max(1, Math.Min(Environment.ProcessorCount, n >> 13));
 
@@ -245,18 +328,27 @@ public abstract partial class SortAlgorithm
             for (int b = 0; b < buckets; b++)
             {
                 start[b] = sum;
-                for (int p = 0; p < parts; p++) (counts[p][b], sum) = (sum, sum + counts[p][b]);
+                for (int p = 0; p < parts; p++)
+                {
+                    (counts[p][b], sum) = (sum, sum + counts[p][b]);
+                }
             }
             start[buckets] = n;
             Parallel.For(0, parts, p =>
             {
                 var next = counts[p];
-                for (int i = From(p); i < From(p + 1); i++) target[next[bucket[i]]++] = source[i];
+                for (int i = From(p); i < From(p + 1); i++)
+                {
+                    target[next[bucket[i]]++] = source[i];
+                }
             });
             Parallel.For(0, split.Length + 1, k =>
             {
                 var part = target.AsSpan(start[2 * k]..start[2 * k + 1]);
-                if (part.Length > 1) IntroSorted(part, c, Depth(part.Length));
+                if (part.Length > 1)
+                {
+                    IntroSorted(part, c, Depth(part.Length));
+                }
             });
             target.CopyTo(x);
 

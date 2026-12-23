@@ -21,8 +21,16 @@ internal readonly record struct Ext(int Inf, Rational V)
 
     public static Ext Mul(Ext a, Ext b)
     {
-        if ((a.IsFinite && a.V.IsZero) || (b.IsFinite && b.V.IsZero)) return Of(Rational.Zero);
-        if (a.IsFinite && b.IsFinite) return Of(a.V * b.V);
+        if ((a.IsFinite && a.V.IsZero) || (b.IsFinite && b.V.IsZero))
+        {
+            return Of(Rational.Zero);
+        }
+
+        if (a.IsFinite && b.IsFinite)
+        {
+            return Of(a.V * b.V);
+        }
+
         return new(a.Sign * b.Sign, Rational.Zero);
     }
 }
@@ -59,18 +67,45 @@ internal readonly record struct Iv(Ext Lo, bool LoC, Ext Hi, bool HiC)
         for (int i = 1; i < 4; i++)
         {
             int cl = Ext.Compare(c[i].V, lo.V);
-            if (cl < 0) lo = c[i]; else if (cl == 0) lo.C |= c[i].C;
+            if (cl < 0)
+            {
+                lo = c[i];
+            }
+            else if (cl == 0)
+            {
+                lo.C |= c[i].C;
+            }
+
             int ch = Ext.Compare(c[i].V, hi.V);
-            if (ch > 0) hi = c[i]; else if (ch == 0) hi.C |= c[i].C;
+            if (ch > 0)
+            {
+                hi = c[i];
+            }
+            else if (ch == 0)
+            {
+                hi.C |= c[i].C;
+            }
         }
         return new(lo.V, lo.C && lo.V.IsFinite, hi.V, hi.C && hi.V.IsFinite);
 
         static (Ext, bool) Cand(Ext x, bool xc, Ext y, bool yc)
         {
             var p = Ext.Mul(x, y);
-            if (!p.IsFinite) return (p, false);
-            if (x.IsFinite && x.V.IsZero && !(y.IsFinite)) return (p, xc);
-            if (y.IsFinite && y.V.IsZero && !(x.IsFinite)) return (p, yc);
+            if (!p.IsFinite)
+            {
+                return (p, false);
+            }
+
+            if (x.IsFinite && x.V.IsZero && !(y.IsFinite))
+            {
+                return (p, xc);
+            }
+
+            if (y.IsFinite && y.V.IsZero && !(x.IsFinite))
+            {
+                return (p, yc);
+            }
+
             return (p, xc && yc);
         }
     }
@@ -78,7 +113,11 @@ internal readonly record struct Iv(Ext Lo, bool LoC, Ext Hi, bool HiC)
     /// <summary>The reciprocal, or <c>null</c> if the interval contains zero.</summary>
     public static Iv? Reciprocal(Iv a)
     {
-        if (a.ContainsZero) return null;
+        if (a.ContainsZero)
+        {
+            return null;
+        }
+
         bool positive = a.Lo.Sign > 0 || (a.Lo.IsFinite && a.Lo.V.IsZero && !a.LoC);
         if (!positive)
         {
@@ -95,20 +134,44 @@ internal readonly record struct Iv(Ext Lo, bool LoC, Ext Hi, bool HiC)
 
     public static Iv Pow(Iv a, int n)
     {
-        if (n == 0) return Point(Rational.One);
+        if (n == 0)
+        {
+            return Point(Rational.One);
+        }
+
         Iv? r = n > 0 ? PowPositive(a, n) : null;
-        if (r is { } v) return v;
+        if (r is { } v)
+        {
+            return v;
+        }
+
         var p = PowPositive(a, -n)!.Value;
         return Reciprocal(p) ?? All;
     }
 
     private static Iv? PowPositive(Iv a, int n)
     {
-        if (n < 0) return null;
+        if (n < 0)
+        {
+            return null;
+        }
+
         Ext P(Ext e) => e.Inf != 0 ? new(n % 2 == 0 ? 1 : e.Inf, Rational.Zero) : Ext.Of(Rational.Pow(e.V, n));
-        if (n % 2 == 1) return new(P(a.Lo), a.LoC, P(a.Hi), a.HiC);
-        if (Ext.Compare(a.Lo, Ext.Of(Rational.Zero)) >= 0) return new(P(a.Lo), a.LoC, P(a.Hi), a.HiC);
-        if (Ext.Compare(a.Hi, Ext.Of(Rational.Zero)) <= 0) return new(P(a.Hi), a.HiC, P(a.Lo), a.LoC);
+        if (n % 2 == 1)
+        {
+            return new(P(a.Lo), a.LoC, P(a.Hi), a.HiC);
+        }
+
+        if (Ext.Compare(a.Lo, Ext.Of(Rational.Zero)) >= 0)
+        {
+            return new(P(a.Lo), a.LoC, P(a.Hi), a.HiC);
+        }
+
+        if (Ext.Compare(a.Hi, Ext.Of(Rational.Zero)) <= 0)
+        {
+            return new(P(a.Hi), a.HiC, P(a.Lo), a.LoC);
+        }
+
         var pl = P(a.Lo); var ph = P(a.Hi);
         int c = Ext.Compare(pl, ph);
         return new(Ext.Of(Rational.Zero), true, c > 0 ? pl : ph, c > 0 ? a.LoC : c < 0 ? a.HiC : a.LoC || a.HiC);
@@ -116,8 +179,16 @@ internal readonly record struct Iv(Ext Lo, bool LoC, Ext Hi, bool HiC)
 
     public static Iv Abs(Iv a)
     {
-        if (Ext.Compare(a.Lo, Ext.Of(Rational.Zero)) >= 0) return a;
-        if (Ext.Compare(a.Hi, Ext.Of(Rational.Zero)) <= 0) return Neg(a);
+        if (Ext.Compare(a.Lo, Ext.Of(Rational.Zero)) >= 0)
+        {
+            return a;
+        }
+
+        if (Ext.Compare(a.Hi, Ext.Of(Rational.Zero)) <= 0)
+        {
+            return Neg(a);
+        }
+
         var nl = Ext.Neg(a.Lo);
         int c = Ext.Compare(nl, a.Hi);
         return new(Ext.Of(Rational.Zero), true, c > 0 ? nl : a.Hi, c > 0 ? a.LoC : c < 0 ? a.HiC : a.LoC || a.HiC);
@@ -137,7 +208,11 @@ internal static class RangeAnalysis
 
     public static IntervalSet? ToSet(List<Iv>? list)
     {
-        if (list is null) return null;
+        if (list is null)
+        {
+            return null;
+        }
+
         return IntervalSet.Of(list.Select(i => new RealInterval(
             i.Lo.IsFinite ? Expression.Constant(i.Lo.V) : null, i.LoC,
             i.Hi.IsFinite ? Expression.Constant(i.Hi.V) : null, i.HiC)));
@@ -152,26 +227,48 @@ internal static class RangeAnalysis
 
     private static List<Iv> Hull(List<Iv> l)
     {
-        if (l.Count <= MaxIntervals) return l;
+        if (l.Count <= MaxIntervals)
+        {
+            return l;
+        }
+
         var lo = l[0]; var hi = l[0];
         foreach (var i in l)
         {
-            if (Ext.Compare(i.Lo, lo.Lo) < 0) lo = i;
-            if (Ext.Compare(i.Hi, hi.Hi) > 0) hi = i;
+            if (Ext.Compare(i.Lo, lo.Lo) < 0)
+            {
+                lo = i;
+            }
+
+            if (Ext.Compare(i.Hi, hi.Hi) > 0)
+            {
+                hi = i;
+            }
         }
         return [new(lo.Lo, lo.LoC, hi.Hi, hi.HiC)];
     }
 
     private static List<Iv>? Combine(List<Iv>? a, List<Iv>? b, Func<Iv, Iv, Iv?> op)
     {
-        if (a is null || b is null) return null;
+        if (a is null || b is null)
+        {
+            return null;
+        }
+
         var r = new List<Iv>();
         foreach (var x in a)
+        {
             foreach (var y in b)
             {
-                if (op(x, y) is not { } v) return [Iv.All];
+                if (op(x, y) is not { } v)
+                {
+                    return [Iv.All];
+                }
+
                 r.Add(v);
             }
+        }
+
         return Hull(r);
     }
 
@@ -187,39 +284,71 @@ internal static class RangeAnalysis
         var below = new Iv(Ext.Neg(bound), false, zero, false);
         var result = new List<Iv>();
         bool negative = arg.Any(i => Ext.Compare(i.Lo, zero) < 0), positive = arg.Any(i => Ext.Compare(i.Hi, zero) > 0), hit = arg.Any(i => i.ContainsZero);
-        if (hit) return [new(negative ? below.Lo : zero, !negative, positive ? bound : zero, !positive)];
-        if (negative) result.Add(below);
-        if (positive) result.Add(new(zero, false, bound, false));
+        if (hit)
+        {
+            return [new(negative ? below.Lo : zero, !negative, positive ? bound : zero, !positive)];
+        }
+
+        if (negative)
+        {
+            result.Add(below);
+        }
+
+        if (positive)
+        {
+            result.Add(new(zero, false, bound, false));
+        }
+
         return result;
     }
 
     private static List<Iv>? Eval(Expression e, int depth)
     {
-        if (depth > 64) return null;
+        if (depth > 64)
+        {
+            return null;
+        }
+
         switch (e)
         {
             case ConstantExpression c: return [Iv.Point(c.Value)];
             case VariableExpression v:
                 {
                     var d = Assumptions.DomainOf(v.Symbol);
-                    if (!d.IsReal) return null;
+                    if (!d.IsReal)
+                    {
+                        return null;
+                    }
+
                     return FromSet(d.Range);
                 }
             case AddExpression a: return Combine(Eval(a.Left, depth + 1), Eval(a.Right, depth + 1), (x, y) => Iv.Add(x, y));
             case SubtractExpression s: return Combine(Eval(s.Left, depth + 1), Map(Eval(s.Right, depth + 1), Iv.Neg), (x, y) => Iv.Add(x, y));
             case NegateExpression n: return Map(Eval(n.Operand, depth + 1), Iv.Neg);
             case MultiplyExpression m:
-                if (m.Left.Equals(m.Right)) return Map(Eval(m.Left, depth + 1), x => Iv.Pow(x, 2));
+                if (m.Left.Equals(m.Right))
+                {
+                    return Map(Eval(m.Left, depth + 1), x => Iv.Pow(x, 2));
+                }
+
                 return Combine(Eval(m.Left, depth + 1), Eval(m.Right, depth + 1), (x, y) => Iv.Mul(x, y));
             case DivideExpression d:
                 {
                     var den = Eval(d.Right, depth + 1);
                     var num = Eval(d.Left, depth + 1);
-                    if (den is null || num is null) return null;
+                    if (den is null || num is null)
+                    {
+                        return null;
+                    }
+
                     var recips = new List<Iv>();
                     foreach (var iv in den)
                     {
-                        if (Iv.Reciprocal(iv) is not { } r) return [Iv.All];
+                        if (Iv.Reciprocal(iv) is not { } r)
+                        {
+                            return [Iv.All];
+                        }
+
                         recips.Add(r);
                     }
                     return Combine(num, recips, (x, y) => Iv.Mul(x, y));
@@ -230,14 +359,22 @@ internal static class RangeAnalysis
             case PowerExpression p when Eval(p.Base, depth + 1) is { } b && Eval(p.Exponent, depth + 1) is { } exponent:
                 {
                     bool positive = b.All(i => ConditionAnalysis.Holds(i, RelationKind.Greater));
-                    if (!positive && !(b.All(i => ConditionAnalysis.Holds(i, RelationKind.GreaterOrEqual)) && exponent.All(i => ConditionAnalysis.Holds(i, RelationKind.Greater)))) return null;
+                    if (!positive && !(b.All(i => ConditionAnalysis.Holds(i, RelationKind.GreaterOrEqual)) && exponent.All(i => ConditionAnalysis.Holds(i, RelationKind.Greater))))
+                    {
+                        return null;
+                    }
+
                     return [new(Ext.Of(Rational.Zero), !positive, Ext.PosInf, false)];
                 }
             case FunctionExpression { FunctionName: "pi" }: return [new(Ext.Of(3), false, Ext.Of(4), false)];
             case FunctionExpression f:
                 {
                     var arg = Eval(f.Argument, depth + 1);
-                    if (arg is null) return null;
+                    if (arg is null)
+                    {
+                        return null;
+                    }
+
                     switch (f.FunctionName.ToLowerInvariant())
                     {
                         case "abs": return Map(arg, Iv.Abs);
@@ -265,7 +402,11 @@ internal static class RangeAnalysis
                                 foreach (var x in arg)
                                 {
                                     var nonNeg = Ext.Compare(x.Lo, Ext.Of(Rational.Zero)) >= 0;
-                                    if (!nonNeg) return null;   // a negative argument leaves the reals
+                                    if (!nonNeg)
+                                    {
+                                        return null;   // a negative argument leaves the reals
+                                    }
+
                                     bool zeroClosed = x.Lo.IsFinite && x.Lo.V.IsZero && x.LoC;
                                     var hi = x.Hi.Inf != 0 ? Ext.PosInf : Ext.Of((x.Hi.V > Rational.One ? x.Hi.V : Rational.One));
                                     r.Add(new(Ext.Of(Rational.Zero), zeroClosed, hi, hi.IsFinite));

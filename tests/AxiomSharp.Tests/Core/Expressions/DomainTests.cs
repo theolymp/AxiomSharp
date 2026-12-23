@@ -242,7 +242,10 @@ public class DomainTests
         {
             Assert.True(Assumptions.IsPositive(x));
             Assert.True(Assumptions.IsPositive(x * x + 1));
-            using (Assumptions.That(x < 10)) Assert.True(Assumptions.IsPositive(10 - x));
+            using (Assumptions.That(x < 10))
+            {
+                Assert.True(Assumptions.IsPositive(10 - x));
+            }
         }
         Assert.False(Assumptions.IsPositive(x));
         Assert.Empty(Assumptions.Current);

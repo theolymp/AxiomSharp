@@ -177,6 +177,9 @@ public static class ParallelExpressionProcessor
     // All items are processed first; failures are then reported together instead of being printed and dropped.
     private static void ThrowIfAny(ConcurrentQueue<Exception> errors)
     {
-        if (!errors.IsEmpty) throw new AggregateException("Some items failed.", errors);
+        if (!errors.IsEmpty)
+        {
+            throw new AggregateException("Some items failed.", errors);
+        }
     }
 }

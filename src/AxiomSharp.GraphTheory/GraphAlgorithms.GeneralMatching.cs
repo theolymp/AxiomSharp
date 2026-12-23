@@ -81,23 +81,38 @@ public static partial class GraphAlgorithms
         var vertices = graph.Vertices.ToList();
         vertexCount = vertices.Count;
         var index = new Dictionary<TVertex, int>();
-        for (int i = 0; i < vertices.Count; i++) index[vertices[i]] = i;
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            index[vertices[i]] = i;
+        }
         // of two opposite arcs of a directed graph the one with the larger transformed weight is used
         var best = new Dictionary<(int, int), (Rational W, Rational Original)>();
         foreach (var e in graph.Edges)
         {
             int i = index[e.Source], j = index[e.Target];
-            if (i == j) continue;
+            if (i == j)
+            {
+                continue;
+            }
+
             var key = i < j ? (i, j) : (j, i);
             var w = transform(e.Weight);
-            if (!best.TryGetValue(key, out var old) || w > old.W) best[key] = (w, e.Weight);
+            if (!best.TryGetValue(key, out var old) || w > old.W)
+            {
+                best[key] = (w, e.Weight);
+            }
         }
         var edges = best.Select(kv => (kv.Key.Item1, kv.Key.Item2, kv.Value.W)).ToList();
         var mate = new Blossom(vertices.Count, edges, maximumCardinality).Solve();
         var pairs = new List<WeightedPair<TVertex>>();
         for (int v = 0; v < vertices.Count; v++)
+        {
             if (mate[v] > v)
+            {
                 pairs.Add(new WeightedPair<TVertex>(vertices[v], vertices[mate[v]], best[(v, mate[v])].Original));
+            }
+        }
+
         return Finish(pairs);
     }
 
@@ -127,7 +142,11 @@ public static partial class GraphAlgorithms
             int m = edges.Count;
             _endpoint = new int[2 * m];
             _neighbend = new List<int>[n];
-            for (int v = 0; v < n; v++) _neighbend[v] = [];
+            for (int v = 0; v < n; v++)
+            {
+                _neighbend[v] = [];
+            }
+
             for (int k = 0; k < m; k++)
             {
                 var (i, j, _) = edges[k];
@@ -137,22 +156,45 @@ public static partial class GraphAlgorithms
                 _neighbend[j].Add(2 * k);
             }
             var maxWeight = Rational.Zero;
-            foreach (var e in edges) if (e.W > maxWeight) maxWeight = e.W;
+            foreach (var e in edges)
+            {
+                if (e.W > maxWeight)
+                {
+                    maxWeight = e.W;
+                }
+            }
+
             _mate = Filled(n, -1);
             _label = new int[2 * n];
             _labelEnd = Filled(2 * n, -1);
             _inBlossom = new int[n];
-            for (int v = 0; v < n; v++) _inBlossom[v] = v;
+            for (int v = 0; v < n; v++)
+            {
+                _inBlossom[v] = v;
+            }
+
             _blossomParent = Filled(2 * n, -1);
             _blossomChilds = new List<int>?[2 * n];
             _blossomBase = Filled(2 * n, -1);
-            for (int v = 0; v < n; v++) _blossomBase[v] = v;
+            for (int v = 0; v < n; v++)
+            {
+                _blossomBase[v] = v;
+            }
+
             _blossomEndps = new List<int>?[2 * n];
             _bestEdge = Filled(2 * n, -1);
             _blossomBestEdges = new List<int>?[2 * n];
-            for (int b = 2 * n - 1; b >= n; b--) _unused.Push(b);
+            for (int b = 2 * n - 1; b >= n; b--)
+            {
+                _unused.Push(b);
+            }
+
             _dual = new Rational[2 * n];
-            for (int v = 0; v < 2 * n; v++) _dual[v] = v < n ? maxWeight : Rational.Zero;
+            for (int v = 0; v < 2 * n; v++)
+            {
+                _dual[v] = v < n ? maxWeight : Rational.Zero;
+            }
+
             _allowEdge = new bool[m];
         }
 
@@ -172,8 +214,17 @@ public static partial class GraphAlgorithms
             if (b < _n) { yield return b; yield break; }
             foreach (var t in _blossomChilds[b]!)
             {
-                if (t < _n) yield return t;
-                else foreach (var v in Leaves(t)) yield return v;
+                if (t < _n)
+                {
+                    yield return t;
+                }
+                else
+                {
+                    foreach (var v in Leaves(t))
+                    {
+                        yield return v;
+                    }
+                }
             }
         }
 
@@ -184,7 +235,9 @@ public static partial class GraphAlgorithms
             _labelEnd[w] = _labelEnd[b] = p;
             _bestEdge[w] = _bestEdge[b] = -1;
             if (t == 1)
+            {
                 _queue.AddRange(Leaves(b));
+            }
             else
             {
                 int baseVertex = _blossomBase[b];
@@ -203,16 +256,26 @@ public static partial class GraphAlgorithms
                 if ((_label[b] & 4) != 0) { baseVertex = _blossomBase[b]; break; }
                 path.Add(b);
                 _label[b] = 5;
-                if (_labelEnd[b] == -1) v = -1;
+                if (_labelEnd[b] == -1)
+                {
+                    v = -1;
+                }
                 else
                 {
                     v = _endpoint[_labelEnd[b]];
                     b = _inBlossom[v];
                     v = _endpoint[_labelEnd[b]];
                 }
-                if (w != -1) (v, w) = (w, v);
+                if (w != -1)
+                {
+                    (v, w) = (w, v);
+                }
             }
-            foreach (var b in path) _label[b] = 1;
+            foreach (var b in path)
+            {
+                _label[b] = 1;
+            }
+
             return baseVertex;
         }
 
@@ -253,7 +316,11 @@ public static partial class GraphAlgorithms
             _dual[b] = Rational.Zero;
             foreach (var leaf in Leaves(b).ToList())
             {
-                if (_label[_inBlossom[leaf]] == 2) _queue.Add(leaf);
+                if (_label[_inBlossom[leaf]] == 2)
+                {
+                    _queue.Add(leaf);
+                }
+
                 _inBlossom[leaf] = b;
             }
 
@@ -264,21 +331,35 @@ public static partial class GraphAlgorithms
                     ? [own]
                     : Leaves(child).Select(leaf => _neighbend[leaf].Select(p => p / 2)).ToList();
                 foreach (var list in lists)
+                {
                     foreach (var e in list)
                     {
                         var (i, j, _) = _edges[e];
-                        if (_inBlossom[j] == b) (i, j) = (j, i);
+                        if (_inBlossom[j] == b)
+                        {
+                            (i, j) = (j, i);
+                        }
+
                         int bj = _inBlossom[j];
                         if (bj != b && _label[bj] == 1 && (bestEdgeTo[bj] == -1 || Slack(e) < Slack(bestEdgeTo[bj])))
+                        {
                             bestEdgeTo[bj] = e;
+                        }
                     }
+                }
+
                 _blossomBestEdges[child] = null;
                 _bestEdge[child] = -1;
             }
             _blossomBestEdges[b] = bestEdgeTo.Where(e => e != -1).ToList();
             _bestEdge[b] = -1;
             foreach (var e in _blossomBestEdges[b]!)
-                if (_bestEdge[b] == -1 || Slack(e) < Slack(_bestEdge[b])) _bestEdge[b] = e;
+            {
+                if (_bestEdge[b] == -1 || Slack(e) < Slack(_bestEdge[b]))
+                {
+                    _bestEdge[b] = e;
+                }
+            }
         }
 
         private void ExpandBlossom(int b, bool endStage)
@@ -287,9 +368,21 @@ public static partial class GraphAlgorithms
             foreach (var s in childs)
             {
                 _blossomParent[s] = -1;
-                if (s < _n) _inBlossom[s] = s;
-                else if (endStage && _dual[s].IsZero) ExpandBlossom(s, endStage);
-                else foreach (var v in Leaves(s)) _inBlossom[v] = s;
+                if (s < _n)
+                {
+                    _inBlossom[s] = s;
+                }
+                else if (endStage && _dual[s].IsZero)
+                {
+                    ExpandBlossom(s, endStage);
+                }
+                else
+                {
+                    foreach (var v in Leaves(s))
+                    {
+                        _inBlossom[v] = s;
+                    }
+                }
             }
             if (!endStage && _label[b] == 2)
             {
@@ -321,7 +414,10 @@ public static partial class GraphAlgorithms
                     if (_label[bv] == 1) { j += jstep; continue; }
                     int found = -1;
                     foreach (var v in Leaves(bv))
+                    {
                         if (_label[v] != 0) { found = v; break; }
+                    }
+
                     if (found >= 0)
                     {
                         _label[found] = 0;
@@ -342,8 +438,16 @@ public static partial class GraphAlgorithms
         private void AugmentBlossom(int b, int v)
         {
             int t = v;
-            while (_blossomParent[t] != b) t = _blossomParent[t];
-            if (t >= _n) AugmentBlossom(t, v);
+            while (_blossomParent[t] != b)
+            {
+                t = _blossomParent[t];
+            }
+
+            if (t >= _n)
+            {
+                AugmentBlossom(t, v);
+            }
+
             var childs = _blossomChilds[b]!;
             var endps = _blossomEndps[b]!;
             int i = childs.IndexOf(t), j = i, jstep, endptrick;
@@ -354,10 +458,18 @@ public static partial class GraphAlgorithms
                 j += jstep;
                 t = At(childs, j);
                 int p = At(endps, j - endptrick) ^ endptrick;
-                if (t >= _n) AugmentBlossom(t, _endpoint[p]);
+                if (t >= _n)
+                {
+                    AugmentBlossom(t, _endpoint[p]);
+                }
+
                 j += jstep;
                 t = At(childs, j);
-                if (t >= _n) AugmentBlossom(t, _endpoint[p ^ 1]);
+                if (t >= _n)
+                {
+                    AugmentBlossom(t, _endpoint[p ^ 1]);
+                }
+
                 _mate[_endpoint[p]] = p ^ 1;
                 _mate[_endpoint[p ^ 1]] = p;
             }
@@ -375,14 +487,26 @@ public static partial class GraphAlgorithms
                 while (true)
                 {
                     int bs = _inBlossom[s];
-                    if (bs >= _n) AugmentBlossom(bs, s);
+                    if (bs >= _n)
+                    {
+                        AugmentBlossom(bs, s);
+                    }
+
                     _mate[s] = p;
-                    if (_labelEnd[bs] == -1) break;
+                    if (_labelEnd[bs] == -1)
+                    {
+                        break;
+                    }
+
                     int t = _endpoint[_labelEnd[bs]];
                     int bt = _inBlossom[t];
                     s = _endpoint[_labelEnd[bt]];
                     int j = _endpoint[_labelEnd[bt] ^ 1];
-                    if (bt >= _n) AugmentBlossom(bt, j);
+                    if (bt >= _n)
+                    {
+                        AugmentBlossom(bt, j);
+                    }
+
                     _mate[j] = _labelEnd[bt];
                     p = _labelEnd[bt] ^ 1;
                 }
@@ -396,11 +520,20 @@ public static partial class GraphAlgorithms
             {
                 Array.Fill(_label, 0);
                 Array.Fill(_bestEdge, -1);
-                for (int b = n; b < 2 * n; b++) _blossomBestEdges[b] = null;
+                for (int b = n; b < 2 * n; b++)
+                {
+                    _blossomBestEdges[b] = null;
+                }
+
                 Array.Fill(_allowEdge, false);
                 _queue.Clear();
                 for (int v = 0; v < n; v++)
-                    if (_mate[v] == -1 && _label[_inBlossom[v]] == 0) AssignLabel(v, 1, -1);
+                {
+                    if (_mate[v] == -1 && _label[_inBlossom[v]] == 0)
+                    {
+                        AssignLabel(v, 1, -1);
+                    }
+                }
 
                 bool augmented = false;
                 while (true)
@@ -412,20 +545,33 @@ public static partial class GraphAlgorithms
                         foreach (var p in _neighbend[v])
                         {
                             int k = p / 2, w = _endpoint[p];
-                            if (_inBlossom[v] == _inBlossom[w]) continue;
+                            if (_inBlossom[v] == _inBlossom[w])
+                            {
+                                continue;
+                            }
+
                             Rational kslack = Rational.Zero;
                             if (!_allowEdge[k])
                             {
                                 kslack = Slack(k);
-                                if (kslack <= 0) _allowEdge[k] = true;
+                                if (kslack <= 0)
+                                {
+                                    _allowEdge[k] = true;
+                                }
                             }
                             if (_allowEdge[k])
                             {
-                                if (_label[_inBlossom[w]] == 0) AssignLabel(w, 2, p ^ 1);
+                                if (_label[_inBlossom[w]] == 0)
+                                {
+                                    AssignLabel(w, 2, p ^ 1);
+                                }
                                 else if (_label[_inBlossom[w]] == 1)
                                 {
                                     int baseVertex = ScanBlossom(v, w);
-                                    if (baseVertex >= 0) AddBlossom(baseVertex, k);
+                                    if (baseVertex >= 0)
+                                    {
+                                        AddBlossom(baseVertex, k);
+                                    }
                                     else { AugmentMatching(k); augmented = true; break; }
                                 }
                                 else if (_label[w] == 0)
@@ -437,15 +583,24 @@ public static partial class GraphAlgorithms
                             else if (_label[_inBlossom[w]] == 1)
                             {
                                 int b = _inBlossom[v];
-                                if (_bestEdge[b] == -1 || kslack < Slack(_bestEdge[b])) _bestEdge[b] = k;
+                                if (_bestEdge[b] == -1 || kslack < Slack(_bestEdge[b]))
+                                {
+                                    _bestEdge[b] = k;
+                                }
                             }
                             else if (_label[w] == 0)
                             {
-                                if (_bestEdge[w] == -1 || kslack < Slack(_bestEdge[w])) _bestEdge[w] = k;
+                                if (_bestEdge[w] == -1 || kslack < Slack(_bestEdge[w]))
+                                {
+                                    _bestEdge[w] = k;
+                                }
                             }
                         }
                     }
-                    if (augmented) break;
+                    if (augmented)
+                    {
+                        break;
+                    }
 
                     // dual change
                     int deltaType = -1, deltaEdge = -1, deltaBlossom = -1;
@@ -454,53 +609,100 @@ public static partial class GraphAlgorithms
                     {
                         deltaType = 1;
                         delta = _dual[0];
-                        for (int v = 1; v < n; v++) if (_dual[v] < delta) delta = _dual[v];
+                        for (int v = 1; v < n; v++)
+                        {
+                            if (_dual[v] < delta)
+                            {
+                                delta = _dual[v];
+                            }
+                        }
                     }
                     for (int v = 0; v < n; v++)
+                    {
                         if (_label[_inBlossom[v]] == 0 && _bestEdge[v] != -1)
                         {
                             var d = Slack(_bestEdge[v]);
                             if (deltaType == -1 || d < delta) { delta = d; deltaType = 2; deltaEdge = _bestEdge[v]; }
                         }
+                    }
+
                     for (int b = 0; b < 2 * n; b++)
+                    {
                         if (_blossomParent[b] == -1 && _label[b] == 1 && _bestEdge[b] != -1)
                         {
                             var d = Slack(_bestEdge[b]) / 2;
                             if (deltaType == -1 || d < delta) { delta = d; deltaType = 3; deltaEdge = _bestEdge[b]; }
                         }
+                    }
+
                     for (int b = n; b < 2 * n; b++)
+                    {
                         if (_blossomBase[b] >= 0 && _blossomParent[b] == -1 && _label[b] == 2 && (deltaType == -1 || _dual[b] < delta))
                         {
                             delta = _dual[b]; deltaType = 4; deltaBlossom = b;
                         }
+                    }
+
                     if (deltaType == -1)
                     {
                         // maximum cardinality: no further augmentation possible; a last dual change for optimality
                         deltaType = 1;
                         delta = _dual[0];
-                        for (int v = 1; v < n; v++) if (_dual[v] < delta) delta = _dual[v];
-                        if (delta < 0) delta = Rational.Zero;
+                        for (int v = 1; v < n; v++)
+                        {
+                            if (_dual[v] < delta)
+                            {
+                                delta = _dual[v];
+                            }
+                        }
+
+                        if (delta < 0)
+                        {
+                            delta = Rational.Zero;
+                        }
                     }
 
                     for (int v = 0; v < n; v++)
                     {
                         int l = _label[_inBlossom[v]];
-                        if (l == 1) _dual[v] -= delta;
-                        else if (l == 2) _dual[v] += delta;
+                        if (l == 1)
+                        {
+                            _dual[v] -= delta;
+                        }
+                        else if (l == 2)
+                        {
+                            _dual[v] += delta;
+                        }
                     }
                     for (int b = n; b < 2 * n; b++)
+                    {
                         if (_blossomBase[b] >= 0 && _blossomParent[b] == -1)
                         {
-                            if (_label[b] == 1) _dual[b] += delta;
-                            else if (_label[b] == 2) _dual[b] -= delta;
+                            if (_label[b] == 1)
+                            {
+                                _dual[b] += delta;
+                            }
+                            else if (_label[b] == 2)
+                            {
+                                _dual[b] -= delta;
+                            }
                         }
+                    }
 
-                    if (deltaType == 1) break;
+                    if (deltaType == 1)
+                    {
+                        break;
+                    }
+
                     if (deltaType == 2)
                     {
                         _allowEdge[deltaEdge] = true;
                         var (i, j, _) = _edges[deltaEdge];
-                        if (_label[_inBlossom[i]] == 0) (i, j) = (j, i);
+                        if (_label[_inBlossom[i]] == 0)
+                        {
+                            (i, j) = (j, i);
+                        }
+
                         _queue.Add(i);
                     }
                     else if (deltaType == 3)
@@ -508,15 +710,30 @@ public static partial class GraphAlgorithms
                         _allowEdge[deltaEdge] = true;
                         _queue.Add(_edges[deltaEdge].I);
                     }
-                    else ExpandBlossom(deltaBlossom, false);
+                    else
+                    {
+                        ExpandBlossom(deltaBlossom, false);
+                    }
                 }
-                if (!augmented) break;
+                if (!augmented)
+                {
+                    break;
+                }
+
                 for (int b = n; b < 2 * n; b++)
+                {
                     if (_blossomParent[b] == -1 && _blossomBase[b] >= 0 && _label[b] == 1 && _dual[b].IsZero)
+                    {
                         ExpandBlossom(b, true);
+                    }
+                }
             }
             var result = new int[n];
-            for (int v = 0; v < n; v++) result[v] = _mate[v] >= 0 ? _endpoint[_mate[v]] : -1;
+            for (int v = 0; v < n; v++)
+            {
+                result[v] = _mate[v] >= 0 ? _endpoint[_mate[v]] : -1;
+            }
+
             return result;
         }
     }

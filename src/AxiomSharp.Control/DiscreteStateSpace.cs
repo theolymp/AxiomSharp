@@ -34,7 +34,11 @@ public sealed class DiscreteStateSpace
     /// <summary>Creates the model; the shapes follow <see cref="StateSpace"/>.</summary>
     public DiscreteStateSpace(Matrix a, Matrix b, Matrix c, Matrix d, Rational sampleTime, bool isExact = true)
     {
-        if (!(sampleTime > Rational.Zero)) throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
         _model = new StateSpace(a, b, c, d);
         SampleTime = sampleTime;
         IsExact = isExact;
@@ -81,9 +85,21 @@ public sealed class DiscreteStateSpace
     public Rational[] Simulate(IReadOnlyList<Rational> x0, IReadOnlyList<Rational> input)
     {
         ArgumentNullException.ThrowIfNull(x0); ArgumentNullException.ThrowIfNull(input);
-        if (Inputs != 1 || Outputs != 1) throw new NotSupportedException("Only single-input single-output models are simulated.");
-        if (x0.Count != States) throw new ArgumentException("The initial state needs one entry per state.", nameof(x0));
-        if (input.Count > DiscreteTransferFunction.MaxSamples) throw new ArgumentException("Too many samples.", nameof(input));
+        if (Inputs != 1 || Outputs != 1)
+        {
+            throw new NotSupportedException("Only single-input single-output models are simulated.");
+        }
+
+        if (x0.Count != States)
+        {
+            throw new ArgumentException("The initial state needs one entry per state.", nameof(x0));
+        }
+
+        if (input.Count > DiscreteTransferFunction.MaxSamples)
+        {
+            throw new ArgumentException("Too many samples.", nameof(input));
+        }
+
         RMat.CheckSize(States, nameof(x0));
         var a = RMat.From(A); var b = RMat.From(B); var c = RMat.From(C); var d = RMat.From(D)[0, 0];
         int n = States;
@@ -92,13 +108,21 @@ public sealed class DiscreteStateSpace
         for (int k = 0; k < y.Length; k++)
         {
             Rational v = d * input[k];
-            for (int i = 0; i < n; i++) v += c[0, i] * x[i];
+            for (int i = 0; i < n; i++)
+            {
+                v += c[0, i] * x[i];
+            }
+
             y[k] = v;
             var next = new Rational[n];
             for (int i = 0; i < n; i++)
             {
                 Rational s = b[i, 0] * input[k];
-                for (int j = 0; j < n; j++) s += a[i, j] * x[j];
+                for (int j = 0; j < n; j++)
+                {
+                    s += a[i, j] * x[j];
+                }
+
                 next[i] = s;
             }
             x = next;
@@ -109,7 +133,11 @@ public sealed class DiscreteStateSpace
     /// <summary>The unit step response of a single-input single-output model from the zero state, by recursion.</summary>
     public Rational[] StepResponse(int samples)
     {
-        if (samples < 0 || samples > DiscreteTransferFunction.MaxSamples) throw new ArgumentOutOfRangeException(nameof(samples));
+        if (samples < 0 || samples > DiscreteTransferFunction.MaxSamples)
+        {
+            throw new ArgumentOutOfRangeException(nameof(samples));
+        }
+
         return Simulate([.. Enumerable.Repeat(Rational.Zero, States)], [.. Enumerable.Repeat(Rational.One, samples)]);
     }
 }

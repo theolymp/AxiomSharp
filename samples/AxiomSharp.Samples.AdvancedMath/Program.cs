@@ -167,11 +167,24 @@ public class Program
         {
             var sat = new AxiomSharp.Logic.SatSolver();
             var cells = (from r in Enumerable.Range(0, n) from c in Enumerable.Range(0, n) select (r, c, v: r * n + c + 1)).ToList();
-            foreach (var line in cells.GroupBy(p => p.r).Concat(cells.GroupBy(p => p.c))) sat.AddExactlyOne([.. line.Select(p => p.v)]);
-            foreach (var line in cells.GroupBy(p => p.r - p.c).Concat(cells.GroupBy(p => p.r + p.c))) sat.AddAtMostOne([.. line.Select(p => p.v)]);
+            foreach (var line in cells.GroupBy(p => p.r).Concat(cells.GroupBy(p => p.c)))
+            {
+                sat.AddExactlyOne([.. line.Select(p => p.v)]);
+            }
+
+            foreach (var line in cells.GroupBy(p => p.r - p.c).Concat(cells.GroupBy(p => p.r + p.c)))
+            {
+                sat.AddAtMostOne([.. line.Select(p => p.v)]);
+            }
+
             Console.WriteLine($"{n} queens that do not attack each other (SAT, {sat.ClauseCount} clauses)");
             if (sat.Solve())
-                foreach (var row in cells.GroupBy(p => p.r)) Console.WriteLine("  " + string.Join(" ", row.Select(p => sat[p.v] ? "Q" : ".")));
+            {
+                foreach (var row in cells.GroupBy(p => p.r))
+                {
+                    Console.WriteLine("  " + string.Join(" ", row.Select(p => sat[p.v] ? "Q" : ".")));
+                }
+            }
         }
 
         // x[9r + c] is the digit in row r, column c
@@ -180,14 +193,26 @@ public class Program
             var x = new SymbolScope().Variables("x", 81, Domain.Between(1, 9));
             var rules = Condition.True;
             foreach (int i in Enumerable.Range(0, 9))
+            {
                 rules &= Condition.AllDifferent(Enumerable.Range(0, 9).Select(j => x[9 * i + j]))
                     & Condition.AllDifferent(Enumerable.Range(0, 9).Select(j => x[9 * j + i]))
                     & Condition.AllDifferent(Enumerable.Range(0, 9).Select(j => x[9 * (3 * (i / 3) + j / 3) + 3 * (i % 3) + j % 3]));
+            }
+
             foreach (var (i, digit) in given.Replace(" ", "").Index())
-                if (digit != '.') rules &= x[i].EqualTo(digit - '0');
+            {
+                if (digit != '.')
+                {
+                    rules &= x[i].EqualTo(digit - '0');
+                }
+            }
+
             var s = Solver.Solve(rules, x);
             Console.WriteLine($"Sudoku [{s.Method}, {s.Status}]");
-            foreach (var row in s.Point.Values.Chunk(9)) Console.WriteLine("  " + string.Join(" ", row.AsEnumerable()));
+            foreach (var row in s.Point.Values.Chunk(9))
+            {
+                Console.WriteLine("  " + string.Join(" ", row.AsEnumerable()));
+            }
         }
 
         static void ShowOde(string equation, DifferentialSolution s) => Console.WriteLine($"{equation}\n  {s}\n  [{s.Method}, {s.Status}]");
@@ -812,7 +837,11 @@ public class Program
                     n /= i;
                 }
             }
-            if (n > 1) factors.Add(n);
+            if (n > 1)
+            {
+                factors.Add(n);
+            }
+
             return factors;
         }).ConfigureAwait(false);
     }
@@ -837,7 +866,10 @@ public class Program
         while (exponent > 0)
         {
             if (exponent % 2 == 1)
+            {
                 result = (result * baseValue) % modulus;
+            }
+
             exponent >>= 1;
             baseValue = (baseValue * baseValue) % modulus;
         }
@@ -851,11 +883,19 @@ public class Program
         {
             if (n % p == 0)
             {
-                while (n % p == 0) n /= p;
+                while (n % p == 0)
+                {
+                    n /= p;
+                }
+
                 result -= result / p;
             }
         }
-        if (n > 1) result -= result / n;
+        if (n > 1)
+        {
+            result -= result / n;
+        }
+
         return result;
     }
 
@@ -890,7 +930,10 @@ public class Program
             for (int j = 0; j < cols; j++)
             {
                 Console.Write($"{matrix[i, j],3:F0}");
-                if (j < cols - 1) Console.Write(",");
+                if (j < cols - 1)
+                {
+                    Console.Write(",");
+                }
             }
             Console.WriteLine("]");
         }

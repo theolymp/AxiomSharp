@@ -68,18 +68,38 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
     private static Site? ToSite(GeneratorSyntaxContext ctx, CancellationToken ct)
     {
         var inv = (InvocationExpressionSyntax)ctx.Node;
-        if (ctx.SemanticModel.GetSymbolInfo(inv, ct).Symbol is not IMethodSymbol method) return null;
+        if (ctx.SemanticModel.GetSymbolInfo(inv, ct).Symbol is not IMethodSymbol method)
+        {
+            return null;
+        }
+
         string type = method.ContainingType.ToDisplayString();
         var ps = method.Parameters;
         bool domainOnly = ps.Length == 1 && ps[0].Type.Name == "Domain";
         string kind;
-        if (type == "AxiomSharp.Core.Expressions.Var" && method.Name == "New" && method.IsStatic && domainOnly) kind = "Var";
-        else if (type == "AxiomSharp.Core.Expressions.SymbolScope" && method.Name == "Variable" && !method.IsStatic && (ps.Length == 0 || domainOnly)) kind = "Scope";
-        else if (type == "AxiomSharp.Core.Expressions.SymbolScope" && method.Name == "Indexed" && !method.IsStatic && (ps.Length == 0 || domainOnly)) kind = "Indexed";
-        else return null;
+        if (type == "AxiomSharp.Core.Expressions.Var" && method.Name == "New" && method.IsStatic && domainOnly)
+        {
+            kind = "Var";
+        }
+        else if (type == "AxiomSharp.Core.Expressions.SymbolScope" && method.Name == "Variable" && !method.IsStatic && (ps.Length == 0 || domainOnly))
+        {
+            kind = "Scope";
+        }
+        else if (type == "AxiomSharp.Core.Expressions.SymbolScope" && method.Name == "Indexed" && !method.IsStatic && (ps.Length == 0 || domainOnly))
+        {
+            kind = "Indexed";
+        }
+        else
+        {
+            return null;
+        }
 
         var location = ctx.SemanticModel.GetInterceptableLocation(inv, ct);
-        if (location is null) return null;
+        if (location is null)
+        {
+            return null;
+        }
+
         string? parameterType = ps.Length == 1
             ? ps[0].Type.WithNullableAnnotation(ps[0].NullableAnnotation).ToDisplayString(
                 SymbolDisplayFormat.FullyQualifiedFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier))
@@ -91,11 +111,18 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
 
     private static void Emit(SourceProductionContext spc, ImmutableArray<Site> sites, bool enabled)
     {
-        if (sites.IsEmpty) return;
+        if (sites.IsEmpty)
+        {
+            return;
+        }
+
         if (!enabled)
         {
             foreach (var s in sites)
+            {
                 spc.ReportDiagnostic(Diagnostic.Create(NotEnabled, Location.Create(s.Path, s.Span, s.Lines), s.Call));
+            }
+
             return;
         }
 
@@ -118,16 +145,25 @@ public sealed class VariableNameGenerator : IIncrementalGenerator
         {
             var (key, i) = (group.g.Key, group.i);
             foreach (var s in group.g)
+            {
                 sb.AppendLine($"        [global::System.Runtime.CompilerServices.InterceptsLocation({s.Version}, \"{s.Data}\")] // {s.Path}({s.Lines.Start.Line + 1})");
+            }
+
             string name = SymbolDisplay.FormatLiteral(key.Name, quote: true);
             string p = key.ParameterType is null ? "" : $", {key.ParameterType} domain";
             string arg = key.ParameterType is null ? "" : ", domain";
             if (key.Kind == "Var")
+            {
                 sb.AppendLine($"        public static global::AxiomSharp.Core.Expressions.VariableExpression Named{i}({key.ParameterType} domain) => global::AxiomSharp.Core.Expressions.Var.New({name}, domain);");
+            }
             else if (key.Kind == "Indexed")
+            {
                 sb.AppendLine($"        public static global::AxiomSharp.Core.Expressions.SymbolScope.IndexedFamily Named{i}(this global::AxiomSharp.Core.Expressions.SymbolScope scope{p}) => scope.Indexed({name}{(key.ParameterType is null ? "" : ", domain: domain")});");
+            }
             else
+            {
                 sb.AppendLine($"        public static global::AxiomSharp.Core.Expressions.VariableExpression Named{i}(this global::AxiomSharp.Core.Expressions.SymbolScope scope{p}) => scope.Fresh({name}{arg});");
+            }
         }
         sb.AppendLine("    }");
         sb.AppendLine("}");

@@ -29,15 +29,27 @@ public static class MathWriter
     // A space is needed between a control word (\sin, \alpha) and a following letter.
     private static void AppendLatex(StringBuilder sb, string text)
     {
-        if (text.Length > 0 && char.IsAsciiLetter(text[0]) && EndsWithControlWord(sb)) sb.Append(' ');
+        if (text.Length > 0 && char.IsAsciiLetter(text[0]) && EndsWithControlWord(sb))
+        {
+            sb.Append(' ');
+        }
+
         sb.Append(text);
     }
 
     private static bool EndsWithControlWord(StringBuilder sb)
     {
         int i = sb.Length - 1;
-        if (i < 0 || !char.IsAsciiLetter(sb[i])) return false;
-        while (i >= 0 && char.IsAsciiLetter(sb[i])) i--;
+        if (i < 0 || !char.IsAsciiLetter(sb[i]))
+        {
+            return false;
+        }
+
+        while (i >= 0 && char.IsAsciiLetter(sb[i]))
+        {
+            i--;
+        }
+
         return i >= 0 && sb[i] == '\\' && (i == 0 || sb[i - 1] != '\\');
     }
 
@@ -61,7 +73,7 @@ public static class MathWriter
                 break;
             case MathText t: AppendLatex(sb, $"\\text{{{EscapeLatexText(t.Text)}}}"); break;
             case MathSpace s: AppendLatex(sb, LatexSpace(s.Em)); break;
-            case MathRow r: foreach (var c in r.Children) WriteLatex(sb, c); break;
+            case MathRow r: foreach (var c in r.Children) { WriteLatex(sb, c); } break;
             case MathFraction fr:
                 sb.Append(fr.Small ? "\\tfrac{" : "\\frac{");
                 WriteLatex(sb, fr.Numerator);
@@ -136,15 +148,27 @@ public static class MathWriter
                     sb.Append("\\begin{").Append(env).Append('}');
                     for (int i = 0; i < tb.Rows.Length; i++)
                     {
-                        if (i > 0) sb.Append(" \\\\ ");
+                        if (i > 0)
+                        {
+                            sb.Append(" \\\\ ");
+                        }
+
                         for (int j = 0; j < tb.Rows[i].Length; j++)
                         {
-                            if (j > 0) sb.Append(" & ");
+                            if (j > 0)
+                            {
+                                sb.Append(" & ");
+                            }
+
                             WriteLatex(sb, tb.Rows[i][j]);
                         }
                     }
                     sb.Append("\\end{").Append(env).Append('}');
-                    if (custom) AppendLatex(sb, "\\right" + MathSymbols.LatexDelimiter(tb.Close));
+                    if (custom)
+                    {
+                        AppendLatex(sb, "\\right" + MathSymbols.LatexDelimiter(tb.Close));
+                    }
+
                     break;
                 }
             case MathBinomial b:
@@ -155,7 +179,15 @@ public static class MathWriter
                 sb.Append('}');
                 break;
             case MathRaw raw:
-                if (raw.Latex is { } l) AppendLatex(sb, l); else WriteLatex(sb, raw.Fallback);
+                if (raw.Latex is { } l)
+                {
+                    AppendLatex(sb, l);
+                }
+                else
+                {
+                    WriteLatex(sb, raw.Fallback);
+                }
+
                 break;
             default: throw new NotSupportedException($"Unknown math node {node.GetType().Name}.");
         }
@@ -226,10 +258,18 @@ public static class MathWriter
         bool glue = false;
         foreach (var p in parts)
         {
-            if (p.Length == 0) continue;
+            if (p.Length == 0)
+            {
+                continue;
+            }
+
             if (glue) { tokens[^1] += p; glue = false; continue; }
             if (p is "," or ";" or "\\," or "\\;" && tokens.Count > 0) { tokens[^1] += p; continue; }
-            if (p is "-" or "+" && (tokens.Count == 0 || IsPrefixContext(tokens[^1]))) glue = true;
+            if (p is "-" or "+" && (tokens.Count == 0 || IsPrefixContext(tokens[^1])))
+            {
+                glue = true;
+            }
+
             tokens.Add(p);
         }
         return string.Join(" ", tokens);
@@ -274,7 +314,7 @@ public static class MathWriter
                 break;
             case MathText t: o.Add(TypstString(t.Text)); break;
             case MathSpace s: o.Add(TypstSpace(s.Em)); break;
-            case MathRow r: foreach (var c in r.Children) WriteTypst(o, c, inArgument); break;
+            case MathRow r: foreach (var c in r.Children) { WriteTypst(o, c, inArgument); } break;
             case MathFraction fr:
                 {
                     string f = $"frac({ArgumentOf(fr.Numerator)}, {ArgumentOf(fr.Denominator)})";
@@ -287,14 +327,30 @@ public static class MathWriter
                     if (!IsTypstAtom(b, sc.Base))
                     {
                         var args = new List<string> { ArgumentOf(sc.Base) };
-                        if (sc.Subscript is { } s1) args.Add("b: " + ArgumentOf(s1));
-                        if (sc.Superscript is { } s2) args.Add("t: " + ArgumentOf(s2));
+                        if (sc.Subscript is { } s1)
+                        {
+                            args.Add("b: " + ArgumentOf(s1));
+                        }
+
+                        if (sc.Superscript is { } s2)
+                        {
+                            args.Add("t: " + ArgumentOf(s2));
+                        }
+
                         o.Add($"attach({string.Join(", ", args)})");
                         break;
                     }
                     var text = new StringBuilder(b);
-                    if (sc.Subscript is { } sub) text.Append('_').Append(TypstScript(sub));
-                    if (sc.Superscript is { } sup) text.Append('^').Append(TypstScript(sup));
+                    if (sc.Subscript is { } sub)
+                    {
+                        text.Append('_').Append(TypstScript(sub));
+                    }
+
+                    if (sc.Superscript is { } sup)
+                    {
+                        text.Append('^').Append(TypstScript(sup));
+                    }
+
                     o.Add(text.ToString());
                     break;
                 }
@@ -323,7 +379,15 @@ public static class MathWriter
             case MathTable tb: o.Add(TypstTable(tb)); break;
             case MathBinomial b: o.Add($"binom({ArgumentOf(b.Top)}, {ArgumentOf(b.Bottom)})"); break;
             case MathRaw raw:
-                if (raw.Typst is { } t2) o.Add(t2); else WriteTypst(o, raw.Fallback, inArgument);
+                if (raw.Typst is { } t2)
+                {
+                    o.Add(t2);
+                }
+                else
+                {
+                    WriteTypst(o, raw.Fallback, inArgument);
+                }
+
                 break;
             default: throw new NotSupportedException($"Unknown math node {node.GetType().Name}.");
         }
@@ -332,30 +396,76 @@ public static class MathWriter
     // A script or base needs no parentheses if it is one token: a letter, a number, a string or one call.
     private static bool IsTypstAtom(string s, MathNode node)
     {
-        if (s.Length == 0) return false;
-        if (node is MathFenced) return true;          // (…), […] and abs(…) attach as a whole: (1 + x)^n
-        if (s.EnumerateRunes().Count() == 1) return true;
-        if (s.All(char.IsAsciiDigit)) return true;
-        if (s.Length >= 2 && s[0] == '"' && s[^1] == '"' && s.IndexOf('"', 1) == s.Length - 1) return true;
-        if (!s.Contains(' ') && s.All(c => char.IsAsciiLetter(c) || c == '.')) return true;   // sin, dot.op
+        if (s.Length == 0)
+        {
+            return false;
+        }
+
+        if (node is MathFenced)
+        {
+            return true;          // (…), […] and abs(…) attach as a whole: (1 + x)^n
+        }
+
+        if (s.EnumerateRunes().Count() == 1)
+        {
+            return true;
+        }
+
+        if (s.All(char.IsAsciiDigit))
+        {
+            return true;
+        }
+
+        if (s.Length >= 2 && s[0] == '"' && s[^1] == '"' && s.IndexOf('"', 1) == s.Length - 1)
+        {
+            return true;
+        }
+
+        if (!s.Contains(' ') && s.All(c => char.IsAsciiLetter(c) || c == '.'))
+        {
+            return true;   // sin, dot.op
+        }
+
         return IsSingleCall(s);
     }
 
     private static bool IsSingleCall(string s)
     {
         int open = s.IndexOf('(');
-        if (open <= 0 || !s.EndsWith(')')) return false;
-        if (!s[..open].All(c => char.IsAsciiLetter(c) || c == '.')) return false;
+        if (open <= 0 || !s.EndsWith(')'))
+        {
+            return false;
+        }
+
+        if (!s[..open].All(c => char.IsAsciiLetter(c) || c == '.'))
+        {
+            return false;
+        }
+
         int depth = 0;
         bool inString = false;
         for (int i = open; i < s.Length; i++)
         {
             char c = s[i];
             if (c == '\\') { i++; continue; }
-            if (c == '"') inString = !inString;
-            if (inString) continue;
-            if (c == '(') depth++;
-            else if (c == ')' && --depth == 0 && i != s.Length - 1) return false;
+            if (c == '"')
+            {
+                inString = !inString;
+            }
+
+            if (inString)
+            {
+                continue;
+            }
+
+            if (c == '(')
+            {
+                depth++;
+            }
+            else if (c == ')' && --depth == 0 && i != s.Length - 1)
+            {
+                return false;
+            }
         }
         return depth == 0;
     }
@@ -438,10 +548,24 @@ public static class MathWriter
         {
             char c = s[i];
             if (c == '\\') { i++; continue; }
-            if (c == '"') inString = !inString;
-            if (inString) continue;
-            if (c is '(' or '[') depth++;
-            else if (c is ')' or ']' && --depth < 0) return false;
+            if (c == '"')
+            {
+                inString = !inString;
+            }
+
+            if (inString)
+            {
+                continue;
+            }
+
+            if (c is '(' or '[')
+            {
+                depth++;
+            }
+            else if (c is ')' or ']' && --depth < 0)
+            {
+                return false;
+            }
         }
         return depth == 0;
     }
@@ -504,7 +628,11 @@ public static class MathWriter
     public static string MathMl(MathNode node, bool display = false)
     {
         var sb = new StringBuilder("<math xmlns=\"http://www.w3.org/1998/Math/MathML\"");
-        if (display) sb.Append(" display=\"block\"");
+        if (display)
+        {
+            sb.Append(" display=\"block\"");
+        }
+
         sb.Append('>');
         WriteMl(sb, node, MathVariant.Default);
         sb.Append("</math>");
@@ -527,7 +655,10 @@ public static class MathWriter
             WriteMl(sb, node, style);
             sb.Append("</mrow>");
         }
-        else WriteMl(sb, node, style);
+        else
+        {
+            WriteMl(sb, node, style);
+        }
     }
 
     private static void WriteMl(StringBuilder sb, MathNode node, MathVariant style)
@@ -535,7 +666,11 @@ public static class MathWriter
         switch (node)
         {
             case MathNumber n:
-                if (n.Text.StartsWith('-')) sb.Append("<mo>−</mo>");
+                if (n.Text.StartsWith('-'))
+                {
+                    sb.Append("<mo>−</mo>");
+                }
+
                 sb.Append("<mn>").Append(Xml(n.Text.TrimStart('-'))).Append("</mn>");
                 break;
             case MathIdentifier id:
@@ -566,14 +701,22 @@ public static class MathWriter
             case MathFunctionName f: sb.Append("<mi>").Append(Xml(f.Name)).Append("</mi>"); break;
             case MathText t: sb.Append("<mtext>").Append(Xml(t.Text)).Append("</mtext>"); break;
             case MathSpace s: sb.Append($"<mspace width=\"{s.Em.ToString("0.###", CultureInfo.InvariantCulture)}em\"/>"); break;
-            case MathRow r: foreach (var c in r.Children) WriteMl(sb, c, style); break;
+            case MathRow r: foreach (var c in r.Children) { WriteMl(sb, c, style); } break;
             case MathFraction fr:
-                if (fr.Small) sb.Append("<mstyle displaystyle=\"false\">");
+                if (fr.Small)
+                {
+                    sb.Append("<mstyle displaystyle=\"false\">");
+                }
+
                 sb.Append("<mfrac>");
                 Group(sb, fr.Numerator, style);
                 Group(sb, fr.Denominator, style);
                 sb.Append("</mfrac>");
-                if (fr.Small) sb.Append("</mstyle>");
+                if (fr.Small)
+                {
+                    sb.Append("</mstyle>");
+                }
+
                 break;
             case MathScripts sc:
                 {
@@ -587,8 +730,16 @@ public static class MathWriter
                     };
                     sb.Append('<').Append(tag).Append('>');
                     Group(sb, sc.Base, style);
-                    if (sc.Subscript is { } sub) Group(sb, sub, style);
-                    if (sc.Superscript is { } sup) Group(sb, sup, style);
+                    if (sc.Subscript is { } sub)
+                    {
+                        Group(sb, sub, style);
+                    }
+
+                    if (sc.Superscript is { } sup)
+                    {
+                        Group(sb, sup, style);
+                    }
+
                     sb.Append("</").Append(tag).Append('>');
                     break;
                 }
@@ -611,9 +762,17 @@ public static class MathWriter
                 {
                     string stretch = fe.Stretchy ? "" : " stretchy=\"false\"";
                     sb.Append("<mrow>");
-                    if (fe.Open.Length > 0) sb.Append($"<mo fence=\"true\"{stretch}>").Append(Xml(fe.Open)).Append("</mo>");
+                    if (fe.Open.Length > 0)
+                    {
+                        sb.Append($"<mo fence=\"true\"{stretch}>").Append(Xml(fe.Open)).Append("</mo>");
+                    }
+
                     WriteMl(sb, fe.Body, style);
-                    if (fe.Close.Length > 0) sb.Append($"<mo fence=\"true\"{stretch}>").Append(Xml(fe.Close)).Append("</mo>");
+                    if (fe.Close.Length > 0)
+                    {
+                        sb.Append($"<mo fence=\"true\"{stretch}>").Append(Xml(fe.Close)).Append("</mo>");
+                    }
+
                     sb.Append("</mrow>");
                     break;
                 }
@@ -636,7 +795,11 @@ public static class MathWriter
                     string open = tb.Kind == MathTableKind.Cases ? "{" : tb.Kind == MathTableKind.Aligned ? "" : tb.Open;
                     string close = tb.Kind == MathTableKind.Matrix ? tb.Close : "";
                     sb.Append("<mrow>");
-                    if (open.Length > 0) sb.Append("<mo fence=\"true\">").Append(Xml(open)).Append("</mo>");
+                    if (open.Length > 0)
+                    {
+                        sb.Append("<mo fence=\"true\">").Append(Xml(open)).Append("</mo>");
+                    }
+
                     sb.Append("<mtable").Append(align).Append('>');
                     foreach (var row in tb.Rows)
                     {
@@ -650,7 +813,11 @@ public static class MathWriter
                         sb.Append("</mtr>");
                     }
                     sb.Append("</mtable>");
-                    if (close.Length > 0) sb.Append("<mo fence=\"true\">").Append(Xml(close)).Append("</mo>");
+                    if (close.Length > 0)
+                    {
+                        sb.Append("<mo fence=\"true\">").Append(Xml(close)).Append("</mo>");
+                    }
+
                     sb.Append("</mrow>");
                     break;
                 }
@@ -661,7 +828,15 @@ public static class MathWriter
                 sb.Append("</mfrac><mo>)</mo></mrow>");
                 break;
             case MathRaw raw:
-                if (raw.MathMl is { } m) sb.Append(m); else WriteMl(sb, raw.Fallback, style);
+                if (raw.MathMl is { } m)
+                {
+                    sb.Append(m);
+                }
+                else
+                {
+                    WriteMl(sb, raw.Fallback, style);
+                }
+
                 break;
             default: throw new NotSupportedException($"Unknown math node {node.GetType().Name}.");
         }

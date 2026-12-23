@@ -27,12 +27,22 @@ public sealed class RiemannianMetric
     {
         var n = coordinates.Count;
         if (components.GetLength(0) != n || components.GetLength(1) != n)
+        {
             throw new ArgumentException("The metric must be an n x n matrix for n coordinates.");
+        }
+
         Coordinates = coordinates.ToArray();
         _g = (Expression[,])components.Clone();
         for (var i = 0; i < n; i++)
+        {
             for (var j = i + 1; j < n; j++)
-                if (!IsZero(_g[i, j] - _g[j, i])) throw new ArgumentException("The metric must be symmetric.");
+            {
+                if (!IsZero(_g[i, j] - _g[j, i]))
+                {
+                    throw new ArgumentException("The metric must be symmetric.");
+                }
+            }
+        }
     }
 
     /// <summary>Coordinate names.</summary>
@@ -53,11 +63,22 @@ public sealed class RiemannianMetric
     /// <summary>Inverse metric $g^{ij}$.</summary>
     public Expression[,] Inverse()
     {
-        if (_inverse is not null) return _inverse;
+        if (_inverse is not null)
+        {
+            return _inverse;
+        }
+
         var inv = new Matrix(_g).Inverse;
         var n = Dimension;
         var r = new Expression[n, n];
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) r[i, j] = Simp(inv[i, j]);
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                r[i, j] = Simp(inv[i, j]);
+            }
+        }
+
         return _inverse = r;
     }
 
@@ -66,22 +87,44 @@ public sealed class RiemannianMetric
     /// <summary>Christoffel symbols of the second kind $\Gamma^k_{ij}$, indexed <c>[k, i, j]</c> (symmetric in $i, j$).</summary>
     public Expression[,,] Christoffel()
     {
-        if (_gamma is not null) return _gamma;
+        if (_gamma is not null)
+        {
+            return _gamma;
+        }
+
         var n = Dimension;
         var inv = Inverse();
         var dg = new Expression[n, n, n]; // dg[l, i, j] = d_l g_ij
-        for (var l = 0; l < n; l++) for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) dg[l, i, j] = D(_g[i, j], l);
+        for (var l = 0; l < n; l++)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                for (var j = 0; j < n; j++)
+                {
+                    dg[l, i, j] = D(_g[i, j], l);
+                }
+            }
+        }
+
         var gamma = new Expression[n, n, n];
         for (var k = 0; k < n; k++)
+        {
             for (var i = 0; i < n; i++)
+            {
                 for (var j = i; j < n; j++)
                 {
                     Expression sum = C(0);
                     for (var l = 0; l < n; l++)
+                    {
                         sum += inv[k, l] * (dg[i, j, l] + dg[j, i, l] - dg[l, i, j]) / C(2);
+                    }
+
                     gamma[k, i, j] = gamma[k, j, i] = Simp(sum);
                     Steps.Add($"Gamma^{Coordinates[k]}_{{{Coordinates[i]}{Coordinates[j]}}} = {gamma[k, i, j]}");
                 }
+            }
+        }
+
         return _gamma = gamma;
     }
 
@@ -92,15 +135,25 @@ public sealed class RiemannianMetric
         var g = Christoffel();
         var r = new Expression[n, n, n, n];
         for (var rho = 0; rho < n; rho++)
+        {
             for (var sigma = 0; sigma < n; sigma++)
+            {
                 for (var mu = 0; mu < n; mu++)
+                {
                     for (var nu = 0; nu < n; nu++)
                     {
                         var e = D(g[rho, nu, sigma], mu) - D(g[rho, mu, sigma], nu);
                         for (var lam = 0; lam < n; lam++)
+                        {
                             e += g[rho, mu, lam] * g[lam, nu, sigma] - g[rho, nu, lam] * g[lam, mu, sigma];
+                        }
+
                         r[rho, sigma, mu, nu] = Simp(e);
                     }
+                }
+            }
+        }
+
         return r;
     }
 
@@ -111,12 +164,19 @@ public sealed class RiemannianMetric
         var riem = Riemann();
         var ric = new Expression[n, n];
         for (var s = 0; s < n; s++)
+        {
             for (var v = 0; v < n; v++)
             {
                 Expression e = C(0);
-                for (var rho = 0; rho < n; rho++) e += riem[rho, s, rho, v];
+                for (var rho = 0; rho < n; rho++)
+                {
+                    e += riem[rho, s, rho, v];
+                }
+
                 ric[s, v] = Simp(e);
             }
+        }
+
         return ric;
     }
 
@@ -127,7 +187,14 @@ public sealed class RiemannianMetric
         var inv = Inverse();
         var ric = Ricci();
         Expression e = C(0);
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) e += inv[i, j] * ric[i, j];
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                e += inv[i, j] * ric[i, j];
+            }
+        }
+
         return Simp(e);
     }
 
@@ -142,29 +209,61 @@ public sealed class RiemannianMetric
     {
         var n = Dimension;
         if (oldInTermsOfNew.Count != n || newCoordinates.Count != n)
+        {
             throw new ArgumentException("A chart transition needs one expression per old coordinate and as many new coordinates.");
+        }
         // simultaneous substitution through temporary names (new and old names may overlap)
         Expression Pull(Expression e)
         {
-            for (var i = 0; i < n; i++) e = e.Substitute(Coordinates[i], Expression.Variable($"__old{i}"));
-            for (var i = 0; i < n; i++) e = e.Substitute($"__old{i}", oldInTermsOfNew[i]);
+            for (var i = 0; i < n; i++)
+            {
+                e = e.Substitute(Coordinates[i], Expression.Variable($"__old{i}"));
+            }
+
+            for (var i = 0; i < n; i++)
+            {
+                e = e.Substitute($"__old{i}", oldInTermsOfNew[i]);
+            }
+
             return e;
         }
         var jac = new Expression[n, n]; // jac[i, a] = d phi^i / d y^a
         for (var i = 0; i < n; i++)
-            for (var a = 0; a < n; a++) jac[i, a] = Simp(oldInTermsOfNew[i].Differentiate(newCoordinates[a]));
+        {
+            for (var a = 0; a < n; a++)
+            {
+                jac[i, a] = Simp(oldInTermsOfNew[i].Differentiate(newCoordinates[a]));
+            }
+        }
+
         var pulled = new Expression[n, n];
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) pulled[i, j] = Pull(_g[i, j]);
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                pulled[i, j] = Pull(_g[i, j]);
+            }
+        }
+
         var g = new Expression[n, n];
         for (var a = 0; a < n; a++)
+        {
             for (var b = a; b < n; b++)
             {
                 Expression sum = C(0);
                 for (var i = 0; i < n; i++)
-                    for (var j = 0; j < n; j++) sum += jac[i, a] * jac[j, b] * pulled[i, j];
+                {
+                    for (var j = 0; j < n; j++)
+                    {
+                        sum += jac[i, a] * jac[j, b] * pulled[i, j];
+                    }
+                }
+
                 g[a, b] = g[b, a] = Simp(sum);
                 Steps.Add($"g~_{{{newCoordinates[a]}{newCoordinates[b]}}} = {g[a, b]}", rule: "pull-back under the chart transition");
             }
+        }
+
         return new RiemannianMetric(newCoordinates, g);
     }
 
@@ -175,16 +274,27 @@ public sealed class RiemannianMetric
     public Expression[] GeodesicAcceleration(IReadOnlyList<string> velocities)
     {
         var n = Dimension;
-        if (velocities.Count != n) throw new ArgumentException("One velocity name per coordinate is needed.");
+        if (velocities.Count != n)
+        {
+            throw new ArgumentException("One velocity name per coordinate is needed.");
+        }
+
         var gamma = Christoffel();
         var acc = new Expression[n];
         for (var k = 0; k < n; k++)
         {
             Expression sum = C(0);
             for (var i = 0; i < n; i++)
+            {
                 for (var j = 0; j < n; j++)
+                {
                     if (!(gamma[k, i, j] is ConstantExpression c && c.Value.IsZero))
+                    {
                         sum -= gamma[k, i, j] * Expression.Variable(velocities[i]) * Expression.Variable(velocities[j]);
+                    }
+                }
+            }
+
             acc[k] = Simp(sum);
         }
         return acc;
@@ -200,20 +310,43 @@ public sealed class RiemannianMetric
         EvaluationContext? context = null)
     {
         var n = Dimension;
-        if (x0.Count != n || v0.Count != n) throw new ArgumentException("Start point and velocity need one component per coordinate.");
-        if (steps < 1) throw new ArgumentOutOfRangeException(nameof(steps));
+        if (x0.Count != n || v0.Count != n)
+        {
+            throw new ArgumentException("Start point and velocity need one component per coordinate.");
+        }
+
+        if (steps < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(steps));
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         var digits = ctx.Digits;
         var velocityNames = Enumerable.Range(0, n).Select(i => $"__v{i}").ToArray();
         var parameters = Coordinates.Concat(velocityNames).ToArray();
         var acc = GeodesicAcceleration(velocityNames).Select(e => e.Compile(ctx, parameters)).ToArray();
         var metric = new CompiledExpression[n, n];
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) metric[i, j] = _g[i, j].Compile(ctx, [.. Coordinates]);
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                metric[i, j] = _g[i, j].Compile(ctx, [.. Coordinates]);
+            }
+        }
+
         Rational[] F(Rational[] y)
         {
             var d = new Rational[2 * n];
-            for (var i = 0; i < n; i++) d[i] = y[n + i];
-            for (var k = 0; k < n; k++) d[n + k] = RationalMath.Round(acc[k].Invoke(y), digits);
+            for (var i = 0; i < n; i++)
+            {
+                d[i] = y[n + i];
+            }
+
+            for (var k = 0; k < n; k++)
+            {
+                d[n + k] = RationalMath.Round(acc[k].Invoke(y), digits);
+            }
+
             return d;
         }
         Rational[] Axpy(Rational[] y, Rational h, Rational[] k) =>
@@ -238,7 +371,13 @@ public sealed class RiemannianMetric
         {
             var sum = Rational.Zero;
             for (var i = 0; i < n; i++)
-                for (var j = 0; j < n; j++) sum += metric[i, j].Invoke(p) * velocities[idx][i] * velocities[idx][j];
+            {
+                for (var j = 0; j < n; j++)
+                {
+                    sum += metric[i, j].Invoke(p) * velocities[idx][i] * velocities[idx][j];
+                }
+            }
+
             return RationalMath.Round(sum, digits);
         }).ToList();
         Steps.Add($"Runge-Kutta 4 with {steps} steps of h = {h}: x({tEnd}) = ({string.Join(", ", points[^1].Select(v => v.ToDouble().ToString("G10")))})",
@@ -255,26 +394,51 @@ public sealed class RiemannianMetric
         EvaluationContext? context = null)
     {
         var n = Dimension;
-        if (curve.Count != n) throw new ArgumentException("The curve needs one expression per coordinate.");
-        if (intervals < 2 || intervals % 2 != 0) throw new ArgumentOutOfRangeException(nameof(intervals), "Simpson's rule needs an even number of intervals.");
+        if (curve.Count != n)
+        {
+            throw new ArgumentException("The curve needs one expression per coordinate.");
+        }
+
+        if (intervals < 2 || intervals % 2 != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(intervals), "Simpson's rule needs an even number of intervals.");
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         var t = parameter is VariableExpression pv ? pv.Name : throw new ArgumentException("The parameter must be a variable.", nameof(parameter));
         var x = curve.Select(c => c.Compile(ctx, t)).ToArray();
         var dx = curve.Select(c => Simp(c.Differentiate(t)).Compile(ctx, t)).ToArray();
         var metric = new CompiledExpression[n, n];
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) metric[i, j] = _g[i, j].Compile(ctx, [.. Coordinates]);
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                metric[i, j] = _g[i, j].Compile(ctx, [.. Coordinates]);
+            }
+        }
+
         Rational Speed(Rational s)
         {
             var p = x.Select(f => f.Invoke(s)).ToArray();
             var v = dx.Select(f => f.Invoke(s)).ToArray();
             var q = Rational.Zero;
             for (var i = 0; i < n; i++)
-                for (var j = 0; j < n; j++) q += metric[i, j].Invoke(p) * v[i] * v[j];
+            {
+                for (var j = 0; j < n; j++)
+                {
+                    q += metric[i, j].Invoke(p) * v[i] * v[j];
+                }
+            }
+
             return RationalMath.Sqrt(RationalMath.Round(q, ctx.Digits + 5), ctx.Digits + 5);
         }
         var h = (b - a) / intervals;
         var sum = Speed(a) + Speed(b);
-        for (var k = 1; k < intervals; k++) sum += (k % 2 == 1 ? 4 : 2) * Speed(a + k * h);
+        for (var k = 1; k < intervals; k++)
+        {
+            sum += (k % 2 == 1 ? 4 : 2) * Speed(a + k * h);
+        }
+
         var length = RationalMath.Round(sum * h / 3, ctx.Digits);
         Steps.Add($"Simpson's rule with {intervals} intervals: L = {length.ToDouble():G12}", rule: "arc length");
         return length;
@@ -310,36 +474,66 @@ public sealed class RiemannianMetric
         EvaluationContext? context = null, IEnumerable<IReadOnlyList<Rational>>? initialVelocities = null)
     {
         var n = Dimension;
-        if (p.Count != n || q.Count != n) throw new ArgumentException("Both points need one component per coordinate.");
-        if (steps < 2) throw new ArgumentOutOfRangeException(nameof(steps));
+        if (p.Count != n || q.Count != n)
+        {
+            throw new ArgumentException("Both points need one component per coordinate.");
+        }
+
+        if (steps < 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(steps));
+        }
+
         var ctx = context ?? EvaluationContext.Empty;
         var digits = Math.Max(ctx.Digits, 20);
         var shooter = new Shooter(this, ctx, digits);
         var x0 = p.ToArray();
         var target = q.ToArray();
         var starts = new List<Rational[]>();
-        if (shooter.Relax(x0, target) is { } relaxed) starts.Add(relaxed);
+        if (shooter.Relax(x0, target) is { } relaxed)
+        {
+            starts.Add(relaxed);
+        }
+
         starts.Add(Enumerable.Range(0, n).Select(i => target[i] - x0[i]).ToArray());
         if (initialVelocities is not null)
+        {
             foreach (var v in initialVelocities)
+            {
                 starts.Add(v.Count == n ? v.ToArray() : throw new ArgumentException("A start velocity needs one component per coordinate."));
+            }
+        }
+
         var tolerance = new Rational(1, System.Numerics.BigInteger.Pow(10, digits / 2 + 2));
 
         GeodesicDistanceResult? best = null;
         foreach (var start in starts)
         {
             var coarse = shooter.Solve(x0, target, start, steps, tolerance);
-            if (coarse is null) continue;
+            if (coarse is null)
+            {
+                continue;
+            }
+
             var fine = shooter.Solve(x0, target, coarse, 2 * steps, tolerance);
-            if (fine is null) continue;
+            if (fine is null)
+            {
+                continue;
+            }
+
             var lCoarse = shooter.Speed(x0, coarse);
             var lFine = shooter.Speed(x0, fine);
             var error = RationalMath.Round(Rational.Abs(lFine - lCoarse) / 15 + tolerance, digits);
             if (best is null || lFine < best.Length)
+            {
                 best = new GeodesicDistanceResult(lFine, error, fine, IntegrateGeodesicCore(shooter, x0, fine, 2 * steps));
+            }
         }
         if (best is null)
+        {
             throw new ArithmeticException("No geodesic from p to q was found (conjugate point or a chart boundary in between).");
+        }
+
         Steps.Add($"shooting with RK4 ({steps} and {2 * steps} steps): v = ({string.Join(", ", best.InitialVelocity.Select(v => v.ToDouble().ToString("G10")))}), " +
                   $"L = sqrt(g(p)(v, v)) = {best.Length.ToDouble():G12} ± {best.ErrorEstimate.ToDouble():G3}", rule: "geodesic distance");
         return best;
@@ -373,7 +567,14 @@ public sealed class RiemannianMetric
             var c = ctx.WithDigits(digits);
             _acc = g.GeodesicAcceleration(velocityNames).Select(e => e.Compile(c, parameters)).ToArray();
             _metric = new CompiledExpression[_n, _n];
-            for (var i = 0; i < _n; i++) for (var j = 0; j < _n; j++) _metric[i, j] = g._g[i, j].Compile(c, [.. g.Coordinates]);
+            for (var i = 0; i < _n; i++)
+            {
+                for (var j = 0; j < _n; j++)
+                {
+                    _metric[i, j] = g._g[i, j].Compile(c, [.. g.Coordinates]);
+                }
+            }
+
             _g = g;
             _ctx = c;
         }
@@ -383,7 +584,13 @@ public sealed class RiemannianMetric
         {
             var q = Rational.Zero;
             for (var i = 0; i < _n; i++)
-                for (var j = 0; j < _n; j++) q += _metric[i, j].Invoke(x) * v[i] * v[j];
+            {
+                for (var j = 0; j < _n; j++)
+                {
+                    q += _metric[i, j].Invoke(x) * v[i] * v[j];
+                }
+            }
+
             return RationalMath.Round(q, _digits);
         }
 
@@ -391,7 +598,11 @@ public sealed class RiemannianMetric
         public Rational Speed(Rational[] x, Rational[] v)
         {
             var q = SquaredSpeed(x, v);
-            if (q.IsNegative) throw new ArithmeticException("The metric is not positive definite along the geodesic.");
+            if (q.IsNegative)
+            {
+                throw new ArithmeticException("The metric is not positive definite along the geodesic.");
+            }
+
             return RationalMath.Sqrt(q, _digits);
         }
 
@@ -401,14 +612,26 @@ public sealed class RiemannianMetric
             Rational[] F(Rational[] y)
             {
                 var d = new Rational[2 * n];
-                for (var i = 0; i < n; i++) d[i] = y[n + i];
-                for (var k = 0; k < n; k++) d[n + k] = RationalMath.Round(_acc[k].Invoke(y), _digits);
+                for (var i = 0; i < n; i++)
+                {
+                    d[i] = y[n + i];
+                }
+
+                for (var k = 0; k < n; k++)
+                {
+                    d[n + k] = RationalMath.Round(_acc[k].Invoke(y), _digits);
+                }
+
                 return d;
             }
             Rational[] Axpy(Rational[] y, Rational h, Rational[] k)
             {
                 var r = new Rational[y.Length];
-                for (var i = 0; i < y.Length; i++) r[i] = RationalMath.Round(y[i] + h * k[i], _digits);
+                for (var i = 0; i < y.Length; i++)
+                {
+                    r[i] = RationalMath.Round(y[i] + h * k[i], _digits);
+                }
+
                 return r;
             }
             var h = new Rational(1, steps);
@@ -422,7 +645,11 @@ public sealed class RiemannianMetric
                 var k3 = F(Axpy(state, h / 2, k2));
                 var k4 = F(Axpy(state, h, k3));
                 var next = new Rational[2 * n];
-                for (var i = 0; i < 2 * n; i++) next[i] = RationalMath.Round(state[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]), _digits);
+                for (var i = 0; i < 2 * n; i++)
+                {
+                    next[i] = RationalMath.Round(state[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]), _digits);
+                }
+
                 state = next;
                 if (record || s == steps - 1)
                 {
@@ -462,14 +689,25 @@ public sealed class RiemannianMetric
             {
                 var d = new CompiledExpression[n, n, n];
                 for (var l = 0; l < n; l++)
+                {
                     for (var i = 0; i < n; i++)
-                        for (var j = 0; j < n; j++) d[l, i, j] = _g.D(_g._g[i, j], l).Compile(_ctx, [.. _g.Coordinates]);
+                    {
+                        for (var j = 0; j < n; j++)
+                        {
+                            d[l, i, j] = _g.D(_g._g[i, j], l).Compile(_ctx, [.. _g.Coordinates]);
+                        }
+                    }
+                }
+
                 _dmetric = d;
             }
             var m = segments;
             var x = new Rational[m + 1][];
             for (var k = 0; k <= m; k++)
+            {
                 x[k] = Enumerable.Range(0, n).Select(i => RationalMath.Round(x0[i] + new Rational(k, m) * (target[i] - x0[i]), digits)).ToArray();
+            }
+
             var tol = new Rational(1, 100_000_000);
             try
             {
@@ -492,7 +730,13 @@ public sealed class RiemannianMetric
                             {
                                 var dq = Rational.Zero;
                                 for (var i = 0; i < n; i++)
-                                    for (var j = 0; j < n; j++) dq += _dmetric[l, i, j].Invoke(mid) * delta[i] * delta[j];
+                                {
+                                    for (var j = 0; j < n; j++)
+                                    {
+                                        dq += _dmetric[l, i, j].Invoke(mid) * delta[i] * delta[j];
+                                    }
+                                }
+
                                 var gd = Rational.Zero;
                                 for (var j = 0; j < n; j++)
                                 {
@@ -506,17 +750,27 @@ public sealed class RiemannianMetric
                         for (var i = 0; i < n; i++)
                         {
                             grad[i] = RationalMath.Round(-grad[i], digits);
-                            for (var j = 0; j < n; j++) h[i, j] = RationalMath.Round(h[i, j], digits);
+                            for (var j = 0; j < n; j++)
+                            {
+                                h[i, j] = RationalMath.Round(h[i, j], digits);
+                            }
                         }
                         var step = SolveLinear(h, grad);
-                        if (step is null) return null;
+                        if (step is null)
+                        {
+                            return null;
+                        }
+
                         for (var i = 0; i < n; i++)
                         {
                             x[k][i] = RationalMath.Round(x[k][i] + step[i], digits);
                             change = Rational.Max(change, Rational.Abs(step[i]));
                         }
                     }
-                    if (change < tol) break;
+                    if (change < tol)
+                    {
+                        break;
+                    }
                 }
             }
             catch (Exception e) when (e is ArithmeticException or DivideByZeroException or ArgumentException)
@@ -529,7 +783,11 @@ public sealed class RiemannianMetric
         public Rational[]? Solve(Rational[] x0, Rational[] target, Rational[] start, int steps, Rational tolerance)
         {
             var v = Newton(x0, target, start, steps, tolerance);
-            if (v is not null) return v;
+            if (v is not null)
+            {
+                return v;
+            }
+
             foreach (var m in new[] { 8 })
             {
                 var current = start.Select(c => c / m).ToArray();
@@ -538,10 +796,19 @@ public sealed class RiemannianMetric
                 {
                     var qs = x0.Select((a, i) => a + new Rational(s, m) * (target[i] - a)).ToArray();
                     var next = Newton(x0, qs, current, steps, tolerance);
-                    if (next is null) ok = false;
-                    else current = s < m ? next.Select(c => c * (s + 1) / s).ToArray() : next;
+                    if (next is null)
+                    {
+                        ok = false;
+                    }
+                    else
+                    {
+                        current = s < m ? next.Select(c => c * (s + 1) / s).ToArray() : next;
+                    }
                 }
-                if (ok) return current;
+                if (ok)
+                {
+                    return current;
+                }
             }
             return null;
         }
@@ -551,12 +818,19 @@ public sealed class RiemannianMetric
             var n = _n;
             var v = start.ToArray();
             var r = Residual(x0, target, v, steps);
-            if (r is null) return null;
+            if (r is null)
+            {
+                return null;
+            }
+
             var delta = new Rational(1, System.Numerics.BigInteger.Pow(10, _digits / 3));
             for (var iteration = 0; iteration < 20; iteration++)
             {
                 var norm = Norm(r);
-                if (norm <= tolerance) return v;
+                if (norm <= tolerance)
+                {
+                    return v;
+                }
                 // Jacobian dS/dv by central differences
                 var jac = new Rational[n, n];
                 for (var j = 0; j < n; j++)
@@ -567,11 +841,21 @@ public sealed class RiemannianMetric
                     minus[j] -= delta;
                     var rp = Residual(x0, target, plus, steps);
                     var rm = Residual(x0, target, minus, steps);
-                    if (rp is null || rm is null) return null;
-                    for (var i = 0; i < n; i++) jac[i, j] = RationalMath.Round((rp[i] - rm[i]) / (2 * delta), _digits);
+                    if (rp is null || rm is null)
+                    {
+                        return null;
+                    }
+
+                    for (var i = 0; i < n; i++)
+                    {
+                        jac[i, j] = RationalMath.Round((rp[i] - rm[i]) / (2 * delta), _digits);
+                    }
                 }
                 var step = SolveLinear(jac, r.Select(x => -x).ToArray());
-                if (step is null) return null;   // singular: conjugate point
+                if (step is null)
+                {
+                    return null;   // singular: conjugate point
+                }
                 // damping: halve the step until the residual decreases
                 var lambda = Rational.One;
                 Rational[]? accepted = null;
@@ -582,7 +866,11 @@ public sealed class RiemannianMetric
                     var rt = Residual(x0, target, trial, steps);
                     if (rt is not null && Norm(rt) < norm) { accepted = trial; acceptedResidual = rt; break; }
                 }
-                if (accepted is null) return null;
+                if (accepted is null)
+                {
+                    return null;
+                }
+
                 v = accepted;
                 r = acceptedResidual!;
             }
@@ -598,26 +886,52 @@ public sealed class RiemannianMetric
             {
                 var pivot = col;
                 for (var row = col + 1; row < n; row++)
-                    if (Rational.Abs(m[row, col]) > Rational.Abs(m[pivot, col])) pivot = row;
+                {
+                    if (Rational.Abs(m[row, col]) > Rational.Abs(m[pivot, col]))
+                    {
+                        pivot = row;
+                    }
+                }
+
                 var scale = Rational.Zero;
-                for (var j = 0; j < n; j++) scale = Rational.Max(scale, Rational.Abs(m[pivot, j]));
-                if (scale.IsZero || Rational.Abs(m[pivot, col]) * System.Numerics.BigInteger.Pow(10, _digits / 3) < scale) return null;
+                for (var j = 0; j < n; j++)
+                {
+                    scale = Rational.Max(scale, Rational.Abs(m[pivot, j]));
+                }
+
+                if (scale.IsZero || Rational.Abs(m[pivot, col]) * System.Numerics.BigInteger.Pow(10, _digits / 3) < scale)
+                {
+                    return null;
+                }
+
                 if (pivot != col)
                 {
-                    for (var j = 0; j < n; j++) (m[col, j], m[pivot, j]) = (m[pivot, j], m[col, j]);
+                    for (var j = 0; j < n; j++)
+                    {
+                        (m[col, j], m[pivot, j]) = (m[pivot, j], m[col, j]);
+                    }
+
                     (x[col], x[pivot]) = (x[pivot], x[col]);
                 }
                 for (var row = col + 1; row < n; row++)
                 {
                     var f = m[row, col] / m[col, col];
-                    for (var j = col; j < n; j++) m[row, j] = RationalMath.Round(m[row, j] - f * m[col, j], _digits);
+                    for (var j = col; j < n; j++)
+                    {
+                        m[row, j] = RationalMath.Round(m[row, j] - f * m[col, j], _digits);
+                    }
+
                     x[row] = RationalMath.Round(x[row] - f * x[col], _digits);
                 }
             }
             for (var row = n - 1; row >= 0; row--)
             {
                 var s = x[row];
-                for (var j = row + 1; j < n; j++) s -= m[row, j] * x[j];
+                for (var j = row + 1; j < n; j++)
+                {
+                    s -= m[row, j] * x[j];
+                }
+
                 x[row] = RationalMath.Round(s / m[row, row], _digits);
             }
             return x;
@@ -628,7 +942,14 @@ public sealed class RiemannianMetric
     public static RiemannianMetric Euclidean(int n)
     {
         var g = new Expression[n, n];
-        for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) g[i, j] = C(i == j ? 1 : 0);
+        for (var i = 0; i < n; i++)
+        {
+            for (var j = 0; j < n; j++)
+            {
+                g[i, j] = C(i == j ? 1 : 0);
+            }
+        }
+
         return new RiemannianMetric(Enumerable.Range(1, n).Select(i => $"x{i}").ToArray(), g);
     }
 

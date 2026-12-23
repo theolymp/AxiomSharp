@@ -161,7 +161,10 @@ public class OpenIntervalDomain : Domain
     public OpenIntervalDomain(Rational lower, Rational upper)
     {
         if (lower >= upper)
+        {
             throw new ArgumentException("Lower bound must be less than upper bound");
+        }
+
         Lower = lower;
         Upper = upper;
     }
@@ -194,7 +197,10 @@ public class ClosedIntervalDomain : Domain
     public ClosedIntervalDomain(Rational lower, Rational upper)
     {
         if (lower > upper)
+        {
             throw new ArgumentException("Lower bound must be less than or equal to upper bound");
+        }
+
         Lower = lower;
         Upper = upper;
     }
@@ -502,7 +508,9 @@ public class IntervalDomain : Domain
     public IntervalDomain(Rational? lower, Rational? upper, bool includeLower = true, bool includeUpper = true)
     {
         if (lower.HasValue && upper.HasValue && lower > upper)
+        {
             throw new ArgumentException("Lower bound must be less than or equal to upper bound");
+        }
 
         Lower = lower;
         Upper = upper;
@@ -515,14 +523,28 @@ public class IntervalDomain : Domain
     {
         if (Lower.HasValue)
         {
-            if (IncludeLower && value < Lower) return false;
-            if (!IncludeLower && value <= Lower) return false;
+            if (IncludeLower && value < Lower)
+            {
+                return false;
+            }
+
+            if (!IncludeLower && value <= Lower)
+            {
+                return false;
+            }
         }
 
         if (Upper.HasValue)
         {
-            if (IncludeUpper && value > Upper) return false;
-            if (!IncludeUpper && value >= Upper) return false;
+            if (IncludeUpper && value > Upper)
+            {
+                return false;
+            }
+
+            if (!IncludeUpper && value >= Upper)
+            {
+                return false;
+            }
         }
 
         return true;

@@ -48,7 +48,11 @@ public static class IteratedIntegrals
     public static MultipleIntegralResult Integrate(Expression f, params IntegrationLimits[] limits)
     {
         ArgumentNullException.ThrowIfNull(f);
-        if (limits.Length == 0) throw new ArgumentException("At least one integration is required.", nameof(limits));
+        if (limits.Length == 0)
+        {
+            throw new ArgumentException("At least one integration is required.", nameof(limits));
+        }
+
         Steps.AddFormula("Iterated integral", Latex(f, limits));
         var current = f;
         for (int k = 0; k < limits.Length; k++)
@@ -66,7 +70,10 @@ public static class IteratedIntegrals
             current = next;
         }
         if (LimitAlgebra.Approximate(current) is not { } value)
+        {
             throw new ArgumentException("The outermost bounds must be numbers.", nameof(limits));
+        }
+
         return new(current, current is ConstantExpression c ? c.Value : value, true);
     }
 
@@ -80,11 +87,20 @@ public static class IteratedIntegrals
         ArgumentNullException.ThrowIfNull(system);
         var g = f;
         for (int i = 0; i < system.Dimension; i++)
+        {
             if (g.GetVariables().Contains(system.CartesianVariables[i].Name) && !system.Coordinates.Any(c => c.Name == system.CartesianVariables[i].Name))
+            {
                 g = g.Substitute(system.CartesianVariables[i].Name, system.ToCartesianMap[i]);
+            }
+        }
+
         var det = system.JacobianDeterminant;
         // |det J| on the region: the sign at an interior point decides (the determinant keeps its sign on standard domains)
-        if (SampleSign(det, limits) < 0) det = -det;
+        if (SampleSign(det, limits) < 0)
+        {
+            det = -det;
+        }
+
         var integrand = PolynomialSystems.Normal(g * det);
         Steps.AddFormula($"Change of variables to {system.Name} coordinates", $"|\\det J| = {PolynomialSystems.Normal(det).ToLatex()}", "transformation formula");
         return Integrate(integrand, limits);
@@ -118,16 +134,26 @@ public static class IteratedIntegrals
     {
         ArgumentNullException.ThrowIfNull(density);
         int dim = limits.Length;
-        if (dim is not (2 or 3)) throw new ArgumentException("Two (plane region) or three (solid) integrations are required.", nameof(limits));
+        if (dim is not (2 or 3))
+        {
+            throw new ArgumentException("Two (plane region) or three (solid) integrations are required.", nameof(limits));
+        }
+
         Expression[] xs = system is null
             ? [.. limits.Reverse().Select(l => l.Variable)]
             : [.. system.CartesianVariables];
         // order the Cartesian coordinates x, y, z by name when the limits are Cartesian
-        if (system is null) xs = [.. xs.OrderBy(v => VariableNames.Of(v), StringComparer.Ordinal)];
+        if (system is null)
+        {
+            xs = [.. xs.OrderBy(v => VariableNames.Of(v), StringComparer.Ordinal)];
+        }
+
         MultipleIntegralResult Run(Expression g)
         {
             using (Steps.Section($"Integral of {g}"))
+            {
                 return system is null ? Integrate(g, limits) : Integrate(g, system, limits);
+            }
         }
         var mass = Run(density);
         var centroid = xs.Select(x => Divide(Run(x * density), mass)).ToList();
@@ -182,9 +208,17 @@ public static class IteratedIntegrals
     private static string Latex(Expression f, IntegrationLimits[] limits)
     {
         var sb = new StringBuilder();
-        foreach (var l in limits.Reverse()) sb.Append($"\\int_{{{l.Lower.ToLatex()}}}^{{{l.Upper.ToLatex()}}} ");
+        foreach (var l in limits.Reverse())
+        {
+            sb.Append($"\\int_{{{l.Lower.ToLatex()}}}^{{{l.Upper.ToLatex()}}} ");
+        }
+
         sb.Append(f.ToLatex()).Append("\\,");
-        foreach (var l in limits) sb.Append($"d{l.Variable.ToLatex()}\\,");
+        foreach (var l in limits)
+        {
+            sb.Append($"d{l.Variable.ToLatex()}\\,");
+        }
+
         return sb.ToString().TrimEnd(',').TrimEnd('\\');
     }
 
@@ -211,7 +245,11 @@ public static class IteratedIntegrals
             }, a, b, MaxIntervals(k));
         }
         var (value, error) = Level(n - 1);
-        if (double.IsNaN(value) || double.IsInfinity(value)) throw new ArithmeticException("The quadrature of the integrand did not give a finite value.");
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            throw new ArithmeticException("The quadrature of the integrand did not give a finite value.");
+        }
+
         Steps.Add($"Adaptive Gauss–Kronrod quadrature: {value:G15} (estimated error {error:G3})", null, "Gauss–Kronrod quadrature");
         return (Rational.FromDouble(value, 1e-15), Rational.FromDouble(Math.Max(error, Math.Abs(value) * 1e-15), 1e-18));
     }
@@ -244,7 +282,11 @@ public static class IteratedIntegrals
     /// </summary>
     private static (double Value, double Error) AdaptiveKronrod(Func<double, (double Value, double Error)> g, double a, double b, int maxIntervals)
     {
-        if (a == b) return (0, 0);
+        if (a == b)
+        {
+            return (0, 0);
+        }
+
         (double K, double E) Rule(double lo, double hi)
         {
             double half = (hi - lo) / 2, mid = (hi + lo) / 2, k = 0, gauss = 0, inner = 0;
@@ -256,7 +298,10 @@ public static class IteratedIntegrals
                     var (v, e) = g(x);
                     k += KronrodWeights[i] * v;
                     inner += KronrodWeights[i] * e;
-                    if (i % 2 == 1) gauss += GaussWeights[i / 2] * v;
+                    if (i % 2 == 1)
+                    {
+                        gauss += GaussWeights[i / 2] * v;
+                    }
                 }
             }
             return (k * half, Math.Abs((k - gauss) * half) + Math.Abs(inner * half));
@@ -268,7 +313,14 @@ public static class IteratedIntegrals
         while (error > Math.Max(1e-13, 1e-10 * Math.Abs(total)) && intervals.Count < maxIntervals)
         {
             int worst = 0;
-            for (int i = 1; i < intervals.Count; i++) if (intervals[i].E > intervals[worst].E) worst = i;
+            for (int i = 1; i < intervals.Count; i++)
+            {
+                if (intervals[i].E > intervals[worst].E)
+                {
+                    worst = i;
+                }
+            }
+
             var (lo, hi, k, e) = intervals[worst];
             var mid = (lo + hi) / 2;
             var left = Rule(lo, mid);

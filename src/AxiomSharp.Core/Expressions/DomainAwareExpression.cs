@@ -195,8 +195,16 @@ public static class ExpressionDomainInference
 
     private static IDomain<Rational> InferConstantDomain(Rational value)
     {
-        if (value > Rational.Zero) return PositiveRealNumbers;
-        if (value < Rational.Zero) return NegativeRealNumbers;
+        if (value > Rational.Zero)
+        {
+            return PositiveRealNumbers;
+        }
+
+        if (value < Rational.Zero)
+        {
+            return NegativeRealNumbers;
+        }
+
         return RealNumbers;
     }
 
@@ -211,53 +219,86 @@ public static class ExpressionDomainInference
 
     private static IDomain<Rational>? InferAdditionDomain(IDomain<Rational>? left, IDomain<Rational>? right)
     {
-        if (left == null || right == null) return null;
+        if (left == null || right == null)
+        {
+            return null;
+        }
 
         if (left == PositiveRealNumbers && right == PositiveRealNumbers)
+        {
             return PositiveRealNumbers;
+        }
+
         if (left == NegativeRealNumbers && right == NegativeRealNumbers)
+        {
             return NegativeRealNumbers;
+        }
 
         return RealNumbers;
     }
 
     private static IDomain<Rational>? InferSubtractionDomain(IDomain<Rational>? left, IDomain<Rational>? right)
     {
-        if (left == null || right == null) return null;
+        if (left == null || right == null)
+        {
+            return null;
+        }
+
         return RealNumbers;
     }
 
     private static IDomain<Rational>? InferMultiplicationDomain(IDomain<Rational>? left, IDomain<Rational>? right)
     {
-        if (left == null || right == null) return null;
+        if (left == null || right == null)
+        {
+            return null;
+        }
 
         if (left == PositiveRealNumbers && right == PositiveRealNumbers)
+        {
             return PositiveRealNumbers;
+        }
+
         if ((left == PositiveRealNumbers && right == NegativeRealNumbers) ||
             (left == NegativeRealNumbers && right == PositiveRealNumbers))
+        {
             return NegativeRealNumbers;
+        }
+
         if (left == NegativeRealNumbers && right == NegativeRealNumbers)
+        {
             return PositiveRealNumbers;
+        }
 
         return RealNumbers;
     }
 
     private static IDomain<Rational>? InferDivisionDomain(IDomain<Rational>? left, IDomain<Rational>? right)
     {
-        if (left == null || right == null) return null;
+        if (left == null || right == null)
+        {
+            return null;
+        }
 
         if (left == PositiveRealNumbers && right == PositiveRealNumbers)
+        {
             return PositiveRealNumbers;
+        }
 
         return RealNumbers;
     }
 
     private static IDomain<Rational>? InferPowerDomain(IDomain<Rational>? baseDomain, IDomain<Rational>? exponentDomain)
     {
-        if (baseDomain == null || exponentDomain == null) return null;
+        if (baseDomain == null || exponentDomain == null)
+        {
+            return null;
+        }
 
         if (baseDomain == PositiveRealNumbers)
+        {
             return PositiveRealNumbers;
+        }
 
         return RealNumbers;
     }

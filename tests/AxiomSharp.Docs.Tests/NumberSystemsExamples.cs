@@ -118,8 +118,16 @@ public class NumberSystemsExamples
         Assert.False(valid);
         Assert.Equal("X\u0305I\u0305V\u0305CD", large);
         Assert.Equal(4000, fromBar);
-        for (int i = 0; i <= 3999; i++) Assert.Equal(i, RomanNumeral.Parse(new RomanNumeral(i).ToString()).Value);
-        for (int i = 4000; i <= RomanNumeral.MaxValue; i += 997) Assert.Equal(i, RomanNumeral.Parse(new RomanNumeral(i).ToString()).Value);
+        for (int i = 0; i <= 3999; i++)
+        {
+            Assert.Equal(i, RomanNumeral.Parse(new RomanNumeral(i).ToString()).Value);
+        }
+
+        for (int i = 4000; i <= RomanNumeral.MaxValue; i += 997)
+        {
+            Assert.Equal(i, RomanNumeral.Parse(new RomanNumeral(i).ToString()).Value);
+        }
+
         Assert.Equal(RomanNumeral.MaxValue, RomanNumeral.Parse(new RomanNumeral(RomanNumeral.MaxValue).ToString()).Value);
         Assert.Equal("N", new RomanNumeral(0).ToString());
         Assert.Throws<ArgumentOutOfRangeException>(() => new RomanNumeral(4_000_000));

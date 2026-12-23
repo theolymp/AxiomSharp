@@ -13,8 +13,13 @@ public class LinearAlgebraExamples
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
+        {
             for (int j = 0; j < e.GetLength(1); j++)
+            {
                 e[i, j] = C(a[i, j]);
+            }
+        }
+
         return new Matrix(e);
     }
     private static Rational Val(Expression e) => e.Evaluate(NoVars);

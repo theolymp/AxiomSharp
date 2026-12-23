@@ -83,10 +83,17 @@ public readonly struct Power<TNumber> :
     /// <summary>Returns this power re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Power<TNumber> ToUnit(PowerUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Power<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Power<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Power<TNumber>(As(unit), unit);
     }
 

@@ -20,10 +20,18 @@ internal static class NumericHelpers
     /// </summary>
     public static Rational Limit(Rational x, int bits)
     {
-        if (x.Denominator.GetBitLength() <= bits) return x;
+        if (x.Denominator.GetBitLength() <= bits)
+        {
+            return x;
+        }
+
         var scaled = x.Numerator << bits;
         var q = BigInteger.DivRem(scaled, x.Denominator, out var r);
-        if (BigInteger.Abs(r) * 2 >= x.Denominator) q += scaled.Sign;
+        if (BigInteger.Abs(r) * 2 >= x.Denominator)
+        {
+            q += scaled.Sign;
+        }
+
         return new Rational(q, BigInteger.One << bits);
     }
 
@@ -39,7 +47,11 @@ internal static class NumericHelpers
         var scaled = BigInteger.Abs(x.Numerator) * scale / x.Denominator;
         var s = scaled.ToString().PadLeft(decimals + 1, '0');
         var sb = new StringBuilder();
-        if (x.IsNegative && !scaled.IsZero) sb.Append('-');
+        if (x.IsNegative && !scaled.IsZero)
+        {
+            sb.Append('-');
+        }
+
         sb.Append(s, 0, s.Length - decimals).Append('.').Append(s, s.Length - decimals, decimals);
         return sb.ToString();
     }
@@ -47,7 +59,11 @@ internal static class NumericHelpers
     /// <summary>Records <c>symbol = value</c> (approximate if the fraction is long).</summary>
     public static void Value(string description, string symbol, Rational x)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         var exact = IsShort(x);
         Steps.AddFormula(description, $"{symbol} {(exact ? "=" : @"\approx")} {Fmt(x)}", approximate: !exact);
     }
@@ -55,7 +71,11 @@ internal static class NumericHelpers
     /// <summary>Records a vector of values.</summary>
     public static void Values(string description, string symbol, IReadOnlyList<Rational> x)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         Steps.AddFormula(description, $"{symbol} = \\left({string.Join(", ", x.Select(Fmt))}\\right)", approximate: !x.All(IsShort));
     }
 

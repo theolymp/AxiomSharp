@@ -45,8 +45,15 @@ public sealed record RootSumExpression : FunctionExpression
     private static RootSumExpression Build(ImmutableArray<Expression> coefficients, Expression term)
     {
         if (coefficients.All(c => c is ConstantExpression))
+        {
             return new(new RootSet([.. coefficients.Select(c => ((ConstantExpression)c).Value)]), term);
-        if (coefficients.Length < 2) throw new ArgumentException("The polynomial must have degree at least 1.", nameof(coefficients));
+        }
+
+        if (coefficients.Length < 2)
+        {
+            throw new ArgumentException("The polynomial must have degree at least 1.", nameof(coefficients));
+        }
+
         return new(null, term, coefficients);
     }
 
@@ -77,10 +84,22 @@ public sealed record RootSumExpression : FunctionExpression
 
     private static Expression Replace(Expression e, Expression root)
     {
-        if (e is SummationRoot) return root;
-        if (e is RootSumExpression) return e;         // an inner sum has its own root
+        if (e is SummationRoot)
+        {
+            return root;
+        }
+
+        if (e is RootSumExpression)
+        {
+            return e;         // an inner sum has its own root
+        }
+
         var children = e.GetChildren();
-        if (children.Count == 0) return e;
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
         var replaced = children.Select(c => Replace(c, root)).ToArray();
         return replaced.Zip(children).All(p => ReferenceEquals(p.First, p.Second)) ? e : e.WithChildren(replaced);
     }
@@ -90,14 +109,21 @@ public sealed record RootSumExpression : FunctionExpression
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (_roots is null)
+        {
             return Build([.. _letters.Select(c => (Expression)new ConstantExpression(c.Evaluate(variables)))], Term).Evaluate(variables);
+        }
+
         var context = EvaluationContext.For(variables);
         int digits = context.Digits + 10;
         var inner = context.WithDigits(digits);
         var sum = Rational.Zero;
         foreach (var root in _roots.Values(digits + 5))
         {
-            if (root.Im.IsNegative) continue;           // counted with its conjugate
+            if (root.Im.IsNegative)
+            {
+                continue;           // counted with its conjugate
+            }
+
             var value = Value(Term, root, inner, digits).Re;
             sum += root.Im.IsZero ? value : 2 * value;
         }
@@ -121,7 +147,11 @@ public sealed record RootSumExpression : FunctionExpression
             case DivideExpression d:
                 {
                     var divisor = Of(d.Right);
-                    if (divisor.Re.IsZero && divisor.Im.IsZero) throw new DivideByZeroException("Cannot divide by zero.");
+                    if (divisor.Re.IsZero && divisor.Im.IsZero)
+                    {
+                        throw new DivideByZeroException("Cannot divide by zero.");
+                    }
+
                     return Rounded(Of(d.Left) / divisor);
                 }
             case PowerExpression p:
@@ -133,15 +163,38 @@ public sealed record RootSumExpression : FunctionExpression
                         var (result, square) = (ComplexOf<Rational>.One, b);
                         for (int k = Math.Abs(n); k > 0; k >>= 1)
                         {
-                            if ((k & 1) == 1) result = Significant(result * square, digits + 20);
-                            if (k > 1) square = Significant(square * square, digits + 20);
+                            if ((k & 1) == 1)
+                            {
+                                result = Significant(result * square, digits + 20);
+                            }
+
+                            if (k > 1)
+                            {
+                                square = Significant(square * square, digits + 20);
+                            }
                         }
-                        if (n >= 0) return result;
-                        if (result.Re.IsZero && result.Im.IsZero) throw new DivideByZeroException("Cannot divide by zero.");
+                        if (n >= 0)
+                        {
+                            return result;
+                        }
+
+                        if (result.Re.IsZero && result.Im.IsZero)
+                        {
+                            throw new DivideByZeroException("Cannot divide by zero.");
+                        }
+
                         return ComplexOf<Rational>.One / result;
                     }
-                    if (b.Re.IsZero && b.Im.IsZero) return x.Re.IsPositive ? b : throw new DivideByZeroException("Cannot divide by zero.");
-                    if (b.Im.IsZero && x.Im.IsZero && b.Re.IsPositive) return new(RationalMath.Pow(b.Re, x.Re, digits), Rational.Zero);
+                    if (b.Re.IsZero && b.Im.IsZero)
+                    {
+                        return x.Re.IsPositive ? b : throw new DivideByZeroException("Cannot divide by zero.");
+                    }
+
+                    if (b.Im.IsZero && x.Im.IsZero && b.Re.IsPositive)
+                    {
+                        return new(RationalMath.Pow(b.Re, x.Re, digits), Rational.Zero);
+                    }
+
                     var l = new ComplexOf<Rational>(RationalMath.Ln(b.Re * b.Re + b.Im * b.Im, digits) / 2, Arg(b, digits));
                     return Exp(Rounded(x * l), digits);
                 }
@@ -151,13 +204,28 @@ public sealed record RootSumExpression : FunctionExpression
                     var name = f.FunctionName.ToLowerInvariant();
                     if (name is "ln" or "log")
                     {
-                        if (u.Im.IsZero) return new(RationalMath.Ln(Rational.Abs(u.Re), digits), Rational.Zero);
+                        if (u.Im.IsZero)
+                        {
+                            return new(RationalMath.Ln(Rational.Abs(u.Re), digits), Rational.Zero);
+                        }
+
                         return new(RationalMath.Ln(u.Re * u.Re + u.Im * u.Im, digits) / 2, Arg(u, digits));
                     }
-                    if (name is "digamma" or "psi") return Digamma(u, digits);
+                    if (name is "digamma" or "psi")
+                    {
+                        return Digamma(u, digits);
+                    }
+
                     if (name.StartsWith("polygamma", StringComparison.Ordinal) && int.TryParse(name.AsSpan(9), out int order) && order >= 1)
+                    {
                         return Polygamma(order, u, digits);
-                    if (u.Im.IsZero) return new(context.CallFunction(f.FunctionName, u.Re), Rational.Zero);
+                    }
+
+                    if (u.Im.IsZero)
+                    {
+                        return new(context.CallFunction(f.FunctionName, u.Re), Rational.Zero);
+                    }
+
                     switch (name)
                     {
                         case "exp": return Exp(u, digits);
@@ -180,12 +248,20 @@ public sealed record RootSumExpression : FunctionExpression
     // ψ(z) = ψ(z + N) - Σ 1/(z + k) and ψ(w) = ln w - 1/(2w) - Σ B_2k/(2k w^2k) for a large real part of w
     private static ComplexOf<Rational> Digamma(ComplexOf<Rational> z, int digits)
     {
-        if (z.Im.IsZero && z.Re.IsInteger && !z.Re.IsPositive) throw new DivideByZeroException("The digamma function has a pole there.");
+        if (z.Im.IsZero && z.Re.IsInteger && !z.Re.IsPositive)
+        {
+            throw new DivideByZeroException("The digamma function has a pole there.");
+        }
+
         int work = digits + 10;
         ComplexOf<Rational> Rounded(ComplexOf<Rational> v) => new(RationalMath.Round(v.Re, work), RationalMath.Round(v.Im, work));
         var one = ComplexOf<Rational>.One;
         var sum = ComplexOf<Rational>.Zero;
-        for (; z.Re < work; z += one) sum -= Rounded(one / z);
+        for (; z.Re < work; z += one)
+        {
+            sum -= Rounded(one / z);
+        }
+
         sum += new ComplexOf<Rational>(RationalMath.Ln(z.Re * z.Re + z.Im * z.Im, work) / 2, Arg(z, work)) - one / (z + z);
         var inverse = Rounded(one / Rounded(z * z));
         var power = inverse;
@@ -195,7 +271,11 @@ public sealed record RootSumExpression : FunctionExpression
             var factor = -(Bernoulli(2 * k) / (2 * k));
             var term = new ComplexOf<Rational>(factor * power.Re, factor * power.Im);
             sum += Rounded(term);
-            if (Rational.Abs(term.Re) + Rational.Abs(term.Im) < limit) break;
+            if (Rational.Abs(term.Re) + Rational.Abs(term.Im) < limit)
+            {
+                break;
+            }
+
             power = new(RationalMath.Round(power.Re * inverse.Re - power.Im * inverse.Im, 4 * work), RationalMath.Round(power.Re * inverse.Im + power.Im * inverse.Re, 4 * work));
         }
         return Rounded(sum);
@@ -204,13 +284,21 @@ public sealed record RootSumExpression : FunctionExpression
     // ψ^(m)(z) = (-1)^(m+1) m! ζ(m+1, z) with ζ(s, z) = Σ_{k<N} (z+k)^-s + w^(1-s)/(s-1) + w^-s/2 + Σ_j B_2j (s)_(2j-1)/(2j)! w^(-s-2j+1), w = z + N
     private static ComplexOf<Rational> Polygamma(int m, ComplexOf<Rational> z, int digits)
     {
-        if (z.Im.IsZero && z.Re.IsInteger && !z.Re.IsPositive) throw new DivideByZeroException("The polygamma function has a pole there.");
+        if (z.Im.IsZero && z.Re.IsInteger && !z.Re.IsPositive)
+        {
+            throw new DivideByZeroException("The polygamma function has a pole there.");
+        }
+
         int work = digits + 10, s = m + 1;
         ComplexOf<Rational> Rounded(ComplexOf<Rational> v) => new(RationalMath.Round(v.Re, work), RationalMath.Round(v.Im, work));
-        ComplexOf<Rational> Power(ComplexOf<Rational> v, int k) { var r = ComplexOf<Rational>.One; for (int i = 0; i < k; i++) r = Rounded(r * v); return r; }
+        ComplexOf<Rational> Power(ComplexOf<Rational> v, int k) { var r = ComplexOf<Rational>.One; for (int i = 0; i < k; i++) { r = Rounded(r * v); } return r; }
         var one = ComplexOf<Rational>.One;
         var sum = ComplexOf<Rational>.Zero;
-        for (; z.Re < work; z += one) sum += Rounded(one / Power(z, s));
+        for (; z.Re < work; z += one)
+        {
+            sum += Rounded(one / Power(z, s));
+        }
+
         var inverse = Rounded(one / z);
         var power = Power(inverse, s - 1);                                    // w^(1-s)
         sum += Rounded(new ComplexOf<Rational>(power.Re / (s - 1), power.Im / (s - 1)));
@@ -225,13 +313,21 @@ public sealed record RootSumExpression : FunctionExpression
             var factor = Bernoulli(2 * j) * rising / factorial;
             var term = Rounded(new ComplexOf<Rational>(factor * power.Re, factor * power.Im));
             sum += term;
-            if (Rational.Abs(term.Re) + Rational.Abs(term.Im) < limit) break;
+            if (Rational.Abs(term.Re) + Rational.Abs(term.Im) < limit)
+            {
+                break;
+            }
+
             rising *= (s + 2 * j - 1) * (s + 2 * j);
             factorial *= (2 * j + 1) * (2 * j + 2);
             power = Rounded(power * square);
         }
         Rational sign = m % 2 == 1 ? 1 : -1, scale = sign;
-        for (int i = 2; i <= m; i++) scale *= i;
+        for (int i = 2; i <= m; i++)
+        {
+            scale *= i;
+        }
+
         return Rounded(new ComplexOf<Rational>(scale * sum.Re, scale * sum.Im));
     }
 
@@ -240,8 +336,16 @@ public sealed record RootSumExpression : FunctionExpression
     // B_m = -1/(m + 1) Σ_{j<m} (m+1 choose j) B_j
     private static Rational Bernoulli(int m) => Numbers.GetOrAdd(m, static m =>
     {
-        if (m == 0) return Rational.One;
-        if (m > 1 && m % 2 == 1) return Rational.Zero;
+        if (m == 0)
+        {
+            return Rational.One;
+        }
+
+        if (m > 1 && m % 2 == 1)
+        {
+            return Rational.Zero;
+        }
+
         var (sum, binomial) = (Rational.Zero, BigInteger.One);
         for (int j = 0; j < m; j++)
         {
@@ -255,7 +359,11 @@ public sealed record RootSumExpression : FunctionExpression
     private static ComplexOf<Rational> Significant(ComplexOf<Rational> z, int digits)
     {
         var size = Rational.Abs(z.Re) + Rational.Abs(z.Im);
-        if (size.IsZero) return z;
+        if (size.IsZero)
+        {
+            return z;
+        }
+
         int lead = (int)(((long)size.Denominator.GetBitLength() - (long)size.Numerator.GetBitLength()) * 30103 / 100000);
         int places = Math.Max(0, digits + lead + 1);
         return new(RationalMath.Round(z.Re, places), RationalMath.Round(z.Im, places));
@@ -270,7 +378,11 @@ public sealed record RootSumExpression : FunctionExpression
     // the argument in (-π, π]
     private static Rational Arg(ComplexOf<Rational> z, int digits)
     {
-        if (z.Im.IsZero) return z.Re.IsNegative ? RationalMath.Pi(digits) : Rational.Zero;
+        if (z.Im.IsZero)
+        {
+            return z.Re.IsNegative ? RationalMath.Pi(digits) : Rational.Zero;
+        }
+
         var half = RationalMath.Pi(digits) / 2;
         return (z.Im.IsPositive ? half : -half) - RationalMath.Atan(z.Re / z.Im, digits);
     }
@@ -282,7 +394,11 @@ public sealed record RootSumExpression : FunctionExpression
     {
         var f = global::AxiomSharp.Core.Algebra.Polynomial.Of([.. coefficients]).MakeMonic();
         var (g, s, _) = PolyMath.ExtendedGcd(q.DivRem(f).Remainder, f);
-        if (g.Degree != 0) return null;
+        if (g.Degree != 0)
+        {
+            return null;
+        }
+
         var r = (Rational.One / g[0] * (p * s)).DivRem(f).Remainder;
         // Newton's identities for the power sums of the roots
         int n = f.Degree;
@@ -291,11 +407,19 @@ public sealed record RootSumExpression : FunctionExpression
         for (int k = 1; k < n; k++)
         {
             var sum = -k * f[n - k];
-            for (int i = 1; i < k; i++) sum -= f[n - i] * power[k - i];
+            for (int i = 1; i < k; i++)
+            {
+                sum -= f[n - i] * power[k - i];
+            }
+
             power[k] = sum;
         }
         var total = Rational.Zero;
-        for (int k = 0; k <= r.Degree; k++) total += r[k] * power[k];
+        for (int k = 0; k <= r.Degree; k++)
+        {
+            total += r[k] * power[k];
+        }
+
         return total;
     }
 
@@ -303,13 +427,21 @@ public sealed record RootSumExpression : FunctionExpression
     protected override Expression SimplifyInternal()
     {
         var term = Term.Simplify();
-        if (term.IsZero) return term;
+        if (term.IsZero)
+        {
+            return term;
+        }
+
         if (_roots is null)
         {
             ImmutableArray<Expression> letters = [.. _letters.Select(c => c.Simplify())];
             return letters.All(c => c is ConstantExpression) ? Build(letters, term).Simplify() : Build(letters, term);
         }
-        if (term.GetSymbols().Count == 0 && Quotient(term) is var (p, q) && Sum(Polynomial, p, q) is { } value) return Expression.Constant(value);
+        if (term.GetSymbols().Count == 0 && Quotient(term) is var (p, q) && Sum(Polynomial, p, q) is { } value)
+        {
+            return Expression.Constant(value);
+        }
+
         return ReferenceEquals(term, Term) ? this : WithTerm(term);
     }
 
@@ -339,7 +471,11 @@ public sealed record RootSumExpression : FunctionExpression
     public override Expression WithChildren(IReadOnlyList<Expression> children)
     {
         ArgumentNullException.ThrowIfNull(children);
-        if (_roots is null && children.Count == _letters.Length + 1) return Build([.. children.Skip(1)], children[0]);
+        if (_roots is null && children.Count == _letters.Length + 1)
+        {
+            return Build([.. children.Skip(1)], children[0]);
+        }
+
         return children.Count == 1 ? WithTerm(children[0]) : throw new ArgumentException("Expected one child.", nameof(children));
     }
 
@@ -385,8 +521,16 @@ public sealed record RootSumExpression : FunctionExpression
         {
             ArgumentNullException.ThrowIfNull(coefficients);
             var f = global::AxiomSharp.Core.Algebra.Polynomial.Of([.. coefficients]);
-            if (f.Degree < 1) throw new ArgumentException("The polynomial must have degree at least 1.", nameof(coefficients));
-            if (PolyMath.Gcd(f, f.Derivative()).Degree > 0) throw new ArgumentException("The polynomial must be square-free.", nameof(coefficients));
+            if (f.Degree < 1)
+            {
+                throw new ArgumentException("The polynomial must have degree at least 1.", nameof(coefficients));
+            }
+
+            if (PolyMath.Gcd(f, f.Derivative()).Degree > 0)
+            {
+                throw new ArgumentException("The polynomial must be square-free.", nameof(coefficients));
+            }
+
             Polynomial = [.. f.MakeMonic().Coefficients];
         }
 
@@ -394,7 +538,11 @@ public sealed record RootSumExpression : FunctionExpression
 
         public ComplexOf<Rational>[] Values(int digits)
         {
-            if (_cache is { } c && c.Digits >= digits) return c.Values;
+            if (_cache is { } c && c.Digits >= digits)
+            {
+                return c.Values;
+            }
+
             ComplexOf<Rational>[] values = [.. PolynomialRoots.NumericRoots(global::AxiomSharp.Core.Algebra.Polynomial.Of([.. Polynomial]), digits).Select(r => r.Center)];
             _cache = (digits, values);
             return values;

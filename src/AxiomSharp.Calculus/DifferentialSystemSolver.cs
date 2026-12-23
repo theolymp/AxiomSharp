@@ -36,9 +36,16 @@ public static class DifferentialSystemSolver
         ArgumentNullException.ThrowIfNull(rightHandSides);
         var (f, v) = DifferentialSolver.Apart(["t", .. names], w => rightHandSides(w[0], w[1..]));
         var (t, u) = (v[0], v[1..]);
-        if (f.Length != u.Length) throw new ArgumentException($"{u.Length} functions need {u.Length} right-hand sides, not {f.Length}.", nameof(rightHandSides));
+        if (f.Length != u.Length)
+        {
+            throw new ArgumentException($"{u.Length} functions need {u.Length} right-hand sides, not {f.Length}.", nameof(rightHandSides));
+        }
+
         if (f.SelectMany(e => e.GetVariables()).FirstOrDefault(OdeSolver.IsConstantName) is { } clash)
+        {
             throw new ArgumentException($"The name {clash} is reserved for the constants of integration.", nameof(rightHandSides));
+        }
+
         UnitCalculus.Check(t, u, f);
         var system = new DifferentialSystemSolution { RightHandSides = [.. f], T = t, U = [.. u] };
         return system.Closed(Rational.Zero, [.. Enumerable.Range(1, u.Length).Select(i => (Expression)Expression.Symbol($"C{i}"))]) ?? system;
@@ -86,7 +93,11 @@ public sealed record DifferentialSystemSolution
     /// <exception cref="ArgumentException">Not one value per function.</exception>
     public DifferentialSystemSolution At(Expression t0, params Expression[] values)
     {
-        if (values.Length != U.Length) throw new ArgumentException($"{U.Length} functions need {U.Length} initial values.", nameof(values));
+        if (values.Length != U.Length)
+        {
+            throw new ArgumentException($"{U.Length} functions need {U.Length} initial values.", nameof(values));
+        }
+
         var given = this with { Functions = [], Cases = [], Requirements = [], Given = (t0, [.. values]) };
         return given.Closed(t0, values) ?? (t0.GetVariables().Count > 0 || values.Any(v => v.GetVariables().Count > 0) ? given with { Start = null }
             : given with { Start = (t0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = "Dormand-Prince method" });
@@ -99,7 +110,10 @@ public sealed record DifferentialSystemSolution
     public DifferentialSystemSolution For(params Binding[] parameters)
     {
         if (parameters.FirstOrDefault(b => b.Name == T.Name || OdeSolver.IsConstantName(b.Name) || U.Any(u => u.Name == b.Name)) is { Name: not null } wrong)
+        {
             throw new ArgumentException($"{wrong.Name} is not a parameter of the system.", nameof(parameters));
+        }
+
         Expression Put(Expression e) => parameters.Aggregate(e, (f, b) => f.Substitute(b.Name, Expression.Constant(b.Value)));
         var system = new DifferentialSystemSolution { RightHandSides = [.. RightHandSides.Select(Put)], T = T, U = U };
         return Given is { } g ? system.At(Put(g.T0), [.. g.Values.Select(Put)])
@@ -116,7 +130,13 @@ public sealed record DifferentialSystemSolution
         {
             var r = new Expression[n, n];
             for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) r[i, j] = OrdinaryDifferentialEquations.Normal(Sum(Enumerable.Range(0, n).Select(k => p[i, k] * q[k, j])));
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    r[i, j] = OrdinaryDifferentialEquations.Normal(Sum(Enumerable.Range(0, n).Select(k => p[i, k] * q[k, j])));
+                }
+            }
+
             return r;
         }
         Expression[] Apply(Expression[,] p, Expression[] v) => [.. Enumerable.Range(0, n).Select(i => Sum(Enumerable.Range(0, n).Select(k => p[i, k] * v[k])).Tidy())];
@@ -134,7 +154,13 @@ public sealed record DifferentialSystemSolution
             c[n] = one;
             var m = new Expression[n, n];
             for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) m[i, j] = i == j ? one : zero;
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    m[i, j] = i == j ? one : zero;
+                }
+            }
+
             for (int k = n - 1; k >= 0; k--)
             {
                 adjoint[k] = m;
@@ -142,15 +168,26 @@ public sealed record DifferentialSystemSolution
                 c[k] = OrdinaryDifferentialEquations.Normal(-Sum(Enumerable.Range(0, n).Select(i => am[i, i])) / Expression.Constant(new Rational(n - k)));
                 m = new Expression[n, n];
                 for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++) m[i, j] = i == j ? OrdinaryDifferentialEquations.Normal(am[i, j] + c[k]) : am[i, j];
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        m[i, j] = i == j ? OrdinaryDifferentialEquations.Normal(am[i, j] + c[k]) : am[i, j];
+                    }
+                }
             }
             var slopes = new Expression[n + 1][];                       // derivatives of b
             slopes[0] = b;
-            for (int k = 1; k <= n; k++) slopes[k] = [.. slopes[k - 1].Select(e => OdeSolver.Derivative(e, T, 1))];
+            for (int k = 1; k <= n; k++)
+            {
+                slopes[k] = [.. slopes[k - 1].Select(e => OdeSolver.Derivative(e, T, 1))];
+            }
             // u, u', ... at s = 0 from u' = A u + b
             var start = new Expression[n][];
             start[0] = values;
-            for (int k = 1; k < n; k++) start[k] = [.. Apply(a, start[k - 1]).Zip(slopes[k - 1], (p, q) => (p + q.Substitute(T.Name, zero)).Tidy())];
+            for (int k = 1; k < n; k++)
+            {
+                start[k] = [.. Apply(a, start[k - 1]).Zip(slopes[k - 1], (p, q) => (p + q.Substitute(T.Name, zero)).Tidy())];
+            }
 
             var y = Enumerable.Range(0, n + 1).Select(k => Expression.Variable($"ode_y{k}")).ToArray();
             // the initial values may be the constants C1, C2, ...: other names until the end
@@ -162,7 +199,11 @@ public sealed record DifferentialSystemSolution
                 var equation = Sum(Enumerable.Range(0, n + 1).Select(k => c[k] * y[k])) - right;
                 int row = i;
                 var r = new OdeSolver(Restore(equation), T, y).Solve();
-                if (r.Status != SolutionStatus.Complete) return null;
+                if (r.Status != SolutionStatus.Complete)
+                {
+                    return null;
+                }
+
                 r = r.At(zero, [.. start.Select(s => Hide(s[row]))]);
                 results[i] = r with { Solutions = [.. r.Solutions.Select(Final)], Cases = [.. r.Cases.Select(q => q with { Solutions = [.. q.Solutions.Select(Final)] })] };
             }
@@ -177,15 +218,24 @@ public sealed record DifferentialSystemSolution
             Requirements = [.. parts.SelectMany(p => p.Requirements).Select(r => r with { Condition = own.Aggregate(r.Condition, (q, v) => q.Substitute(v.Name, v)) }).DistinctBy(r => r.Condition)],
         };
         int count = results[0].Cases.Length;
-        if (results.Any(r => r.Cases.Length != count)) return null;
+        if (results.Any(r => r.Cases.Length != count))
+        {
+            return null;
+        }
+
         var captured = Core.Expressions.Steps.Capture(() =>
         {
             Core.Expressions.Steps.Add("Every function satisfies the equation of order n that belongs to the characteristic polynomial of the matrix", rule: "elimination");
             var joined = count == 0 ? Join(results)
                 : this with { Functions = [], Start = null, Method = "Linear system, characteristic equation", Cases = [.. Enumerable.Range(0, count).Select(k => Join(results.Select(r => r.Cases[k])))] };
             foreach (var one in count == 0 ? [joined] : joined.Cases)
+            {
                 for (int i = 0; i < n; i++)
+                {
                     Core.Expressions.Steps.Add($"{U[i]}(t)" + (one.Requirements.IsEmpty ? "" : $" for {string.Join(", ", one.Requirements.Select(r => r.Condition))}"), one.Functions[i], "solution");
+                }
+            }
+
             return joined;
         });
         return captured.Value with { Steps = captured.Steps };
@@ -200,31 +250,57 @@ public sealed record DifferentialSystemSolution
             var a = new Expression[n, n];
             var b = RightHandSides.ToArray();
             using (Core.Expressions.Steps.Suppress())
+            {
                 for (int i = 0; i < n; i++)
                 {
                     for (int j = 0; j < n; j++)
                     {
                         a[i, j] = RightHandSides[i].Differentiate(U[j].Name).Tidy();
-                        if (a[i, j].DependsOn(T.Name) || U.Any(u => a[i, j].DependsOn(u.Name))) return null;
+                        if (a[i, j].DependsOn(T.Name) || U.Any(u => a[i, j].DependsOn(u.Name)))
+                        {
+                            return null;
+                        }
+
                         b[i] = b[i].Substitute(U[j].Name, Expression.Constant(Rational.Zero));
                     }
                     b[i] = b[i].Substitute(T.Name, T + t0).Tidy();
                 }
-            if (a.Cast<Expression>().Any(e => e is not ConstantExpression) || b.Any(e => e.GetVariables().Any(v => v != T.Name))) return WithParameters(a, b, t0, values);
+            }
+
+            if (a.Cast<Expression>().Any(e => e is not ConstantExpression) || b.Any(e => e.GetVariables().Any(v => v != T.Name)))
+            {
+                return WithParameters(a, b, t0, values);
+            }
+
             var captured = Core.Expressions.Steps.Capture(() =>
             {
                 var x = b.All(e => e.IsZero) ? BoundaryValueProblems.SolveSystem(new Matrix(a), new Vector(values), T)
                     : BoundaryValueProblems.SolveSystem(new Matrix(a), new Vector(values), new Vector(b), T);
                 var functions = Enumerable.Range(0, n).Select(i => x[i].Substitute(T.Name, T - t0).Tidy()).ToImmutableArray();
-                for (int i = 0; i < n; i++) Core.Expressions.Steps.Add($"{U[i]}(t)", functions[i], "solution");
+                for (int i = 0; i < n; i++)
+                {
+                    Core.Expressions.Steps.Add($"{U[i]}(t)", functions[i], "solution");
+                }
+
                 return functions;
             });
-            if (captured.Value.Any(OdeSolver.HasIntegral)) return null;
+            if (captured.Value.Any(OdeSolver.HasIntegral))
+            {
+                return null;
+            }
+
             for (int i = 0; i < n; i++)
             {
                 var f = RightHandSides[i];
-                for (int j = 0; j < n; j++) f = f.Substitute(U[j].Name, captured.Value[j]);
-                if (!OdeSolver.Vanishes(OdeSolver.Derivative(captured.Value[i], T, 1) - f)) return null;
+                for (int j = 0; j < n; j++)
+                {
+                    f = f.Substitute(U[j].Name, captured.Value[j]);
+                }
+
+                if (!OdeSolver.Vanishes(OdeSolver.Derivative(captured.Value[i], T, 1) - f))
+                {
+                    return null;
+                }
             }
             return this with { Functions = captured.Value, Start = null, Steps = captured.Steps, Method = "Linear system, matrix exponential" };
         }
@@ -240,7 +316,10 @@ public sealed record DifferentialSystemSolution
     {
         var used = RightHandSides.SelectMany(e => e.GetVariables()).Concat(Functions.SelectMany(e => e.GetVariables())).ToHashSet();
         if (used.FirstOrDefault(v => v != T.Name && !OdeSolver.IsConstantName(v) && U.All(u => u.Name != v)) is { } free)
+        {
             throw new InvalidOperationException($"The parameter {free} is free: give it a value with For(...).");
+        }
+
         if (Start is { } start)
         {
             string[] names = [T.Name, .. U.Select(v => v.Name)];
@@ -252,7 +331,10 @@ public sealed record DifferentialSystemSolution
             }, start.T0.ToDouble(), [.. start.Values.Select(v => v.ToDouble())], t.ToDouble());
         }
         if (Functions.IsEmpty || Functions.Any(e => e.GetVariables().Any(OdeSolver.IsConstantName)))
+        {
             throw new InvalidOperationException("Give initial values with At(...).");
+        }
+
         return [.. Functions.Select(e => e.Evaluate(T.Is(t)).ToDouble())];
     }
 

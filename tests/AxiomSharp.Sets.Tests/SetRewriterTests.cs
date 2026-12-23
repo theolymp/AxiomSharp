@@ -107,7 +107,9 @@ public class SetRewriterTests
     public void EmptySetIntersection_IsDeterministic()
     {
         for (int i = 0; i < 50; i++)
+        {
             Assert.Equal(Rational.Zero, S(1, 2).Intersect(SetExpression.Empty).Evaluate(None));
+        }
     }
 
     [Fact]
@@ -193,14 +195,24 @@ public class SetRewriterTests
             var a = Random(); var b = Random();
             var inter = a.Intersection(b);
             foreach (var x in points)
+            {
                 Assert.Equal(a.Contains(x) && b.Contains(x), inter?.Contains(x) ?? false);
+            }
+
             var union = a.Union(b);
             if (union is not null)
+            {
                 foreach (var x in points)
+                {
                     Assert.Equal(a.Contains(x) || b.Contains(x), union.Contains(x));
+                }
+            }
+
             var diff = a.Difference(b);
             foreach (var x in points)
+            {
                 Assert.Equal(a.Contains(x) && !b.Contains(x), diff.Any(d => d.Contains(x)));
+            }
         }
     }
 

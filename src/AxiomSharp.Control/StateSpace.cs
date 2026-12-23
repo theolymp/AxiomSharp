@@ -1,5 +1,5 @@
-using AxiomSharp.Calculus;
 using System.Collections.Immutable;
+using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -34,10 +34,26 @@ public sealed partial class StateSpace
     public StateSpace(Matrix a, Matrix b, Matrix c, Matrix d)
     {
         ArgumentNullException.ThrowIfNull(a); ArgumentNullException.ThrowIfNull(b); ArgumentNullException.ThrowIfNull(c); ArgumentNullException.ThrowIfNull(d);
-        if (!a.IsSquare) throw new ArgumentException("A must be square.", nameof(a));
-        if (b.Rows != a.Rows) throw new ArgumentException("B must have as many rows as A.", nameof(b));
-        if (c.Columns != a.Rows) throw new ArgumentException("C must have as many columns as A.", nameof(c));
-        if (d.Rows != c.Rows || d.Columns != b.Columns) throw new ArgumentException("D must be (outputs x inputs).", nameof(d));
+        if (!a.IsSquare)
+        {
+            throw new ArgumentException("A must be square.", nameof(a));
+        }
+
+        if (b.Rows != a.Rows)
+        {
+            throw new ArgumentException("B must have as many rows as A.", nameof(b));
+        }
+
+        if (c.Columns != a.Rows)
+        {
+            throw new ArgumentException("C must have as many columns as A.", nameof(c));
+        }
+
+        if (d.Rows != c.Rows || d.Columns != b.Columns)
+        {
+            throw new ArgumentException("D must be (outputs x inputs).", nameof(d));
+        }
+
         (A, B, C, D) = (a, b, c, d);
     }
 
@@ -121,7 +137,11 @@ public sealed partial class StateSpace
     /// <exception cref="NotSupportedException">The model has more than one input or output.</exception>
     public TransferFunction ToTransferFunction()
     {
-        if (Inputs != 1 || Outputs != 1) throw new NotSupportedException("Only single-input single-output models have a scalar transfer function.");
+        if (Inputs != 1 || Outputs != 1)
+        {
+            throw new NotSupportedException("Only single-input single-output models have a scalar transfer function.");
+        }
+
         var (p, adj) = Faddeev();
         var c = ToRational(C);
         var b = ToRational(B);
@@ -133,7 +153,11 @@ public sealed partial class StateSpace
         {
             Rational v = Rational.Zero;
             var nb = Multiply(adj[k], b);
-            for (int i = 0; i < n; i++) v += c[0, i] * nb[i, 0];
+            for (int i = 0; i < n; i++)
+            {
+                v += c[0, i] * nb[i, 0];
+            }
+
             numerator += Polynomial.Monomial(v, n - 1 - k);
         }
         numerator += p.Scale(d);
@@ -151,9 +175,17 @@ public sealed partial class StateSpace
     public static StateSpace FromTransferFunction(TransferFunction g)
     {
         ArgumentNullException.ThrowIfNull(g);
-        if (!g.IsProper) throw new ArgumentException("An improper transfer function has no state-space realization.", nameof(g));
+        if (!g.IsProper)
+        {
+            throw new ArgumentException("An improper transfer function has no state-space realization.", nameof(g));
+        }
+
         int n = g.Order;
-        if (n == 0) throw new NotSupportedException("A static gain has no states.");
+        if (n == 0)
+        {
+            throw new NotSupportedException("A static gain has no states.");
+        }
+
         var den = g.Denominator;
         var (q, r) = g.Numerator.DivRem(den);   // q is the constant feed-through, r has degree < n
         var a = new Expression[n, n];
@@ -161,7 +193,11 @@ public sealed partial class StateSpace
         var cm = new Expression[1, n];
         for (int i = 0; i < n; i++)
         {
-            for (int j = 0; j < n; j++) a[i, j] = Expression.Constant(i == n - 1 ? -den[j] : (j == i + 1 ? Rational.One : Rational.Zero));
+            for (int j = 0; j < n; j++)
+            {
+                a[i, j] = Expression.Constant(i == n - 1 ? -den[j] : (j == i + 1 ? Rational.One : Rational.Zero));
+            }
+
             bm[i, 0] = Expression.Constant(i == n - 1 ? Rational.One : Rational.Zero);
             cm[0, i] = Expression.Constant(r[i]);
         }
@@ -184,18 +220,30 @@ public sealed partial class StateSpace
         coefficients[n] = Rational.One;
         var nk = new Rational[n][,];
         var current = new Rational[n, n];
-        for (int i = 0; i < n; i++) current[i, i] = Rational.One;
+        for (int i = 0; i < n; i++)
+        {
+            current[i, i] = Rational.One;
+        }
+
         nk[0] = current;
         for (int k = 1; k <= n; k++)
         {
             var an = Multiply(a, nk[k - 1]);
             Rational trace = Rational.Zero;
-            for (int i = 0; i < n; i++) trace += an[i, i];
+            for (int i = 0; i < n; i++)
+            {
+                trace += an[i, i];
+            }
+
             var c = -trace / new Rational(k);
             coefficients[n - k] = c;
             if (k < n)
             {
-                for (int i = 0; i < n; i++) an[i, i] += c;
+                for (int i = 0; i < n; i++)
+                {
+                    an[i, i] += c;
+                }
+
                 nk[k] = an;
             }
         }
@@ -207,11 +255,14 @@ public sealed partial class StateSpace
         var r = new Rational[m.Rows, m.Columns];
         var empty = new Dictionary<string, Rational>();
         for (int i = 0; i < m.Rows; i++)
+        {
             for (int j = 0; j < m.Columns; j++)
             {
                 try { r[i, j] = m[i, j].Evaluate(empty); }
                 catch (Exception e) when (e is not OutOfMemoryException) { throw new NotSupportedException($"Entry ({i}, {j}) = {m[i, j]} is not a rational constant; symbolic entries are not supported here.", e); }
             }
+        }
+
         return r;
     }
 
@@ -220,12 +271,19 @@ public sealed partial class StateSpace
         int n = x.GetLength(0), m = y.GetLength(1), k = x.GetLength(1);
         var r = new Rational[n, m];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < m; j++)
             {
                 Rational v = Rational.Zero;
-                for (int l = 0; l < k; l++) v += x[i, l] * y[l, j];
+                for (int l = 0; l < k; l++)
+                {
+                    v += x[i, l] * y[l, j];
+                }
+
                 r[i, j] = v;
             }
+        }
+
         return r;
     }
 
@@ -238,8 +296,13 @@ public sealed partial class StateSpace
         foreach (var b in blocks)
         {
             for (int i = 0; i < b.Rows; i++)
+            {
                 for (int j = 0; j < b.Columns; j++)
+                {
                     e[horizontal ? i : offset + i, horizontal ? offset + j : j] = b[i, j].Tidy();
+                }
+            }
+
             offset += horizontal ? b.Columns : b.Rows;
         }
         return new Matrix(e);

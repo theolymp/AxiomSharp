@@ -48,14 +48,22 @@ public static class FiniteSpectrum
     /// <summary>All eigenvalues (complex ones included) of a square rational matrix, sorted by real then imaginary part.</summary>
     public static ImmutableArray<SpectralValue> Eigenvalues(ImmutableArray<ImmutableArray<Rational>> matrix, EvaluationContext? context = null)
     {
-        if (matrix.Any(r => r.Length != matrix.Length)) throw new ArgumentException("The spectrum needs a square matrix.");
+        if (matrix.Any(r => r.Length != matrix.Length))
+        {
+            throw new ArgumentException("The spectrum needs a square matrix.");
+        }
+
         return Roots(CharacteristicPolynomial(matrix), context);
     }
 
     /// <summary>All complex roots of a polynomial with rational coefficients, with multiplicities (see the remarks).</summary>
     public static ImmutableArray<SpectralValue> Roots(Polynomial<Rational> p, EvaluationContext? context = null)
     {
-        if (p.Degree < 1) return [];
+        if (p.Degree < 1)
+        {
+            return [];
+        }
+
         int digits = (context ?? EvaluationContext.Empty).Digits;
         var result = new List<SpectralValue>();
 
@@ -88,7 +96,11 @@ public static class FiniteSpectrum
         for (int r = 0; r < sq.Count; r++)
         {
             var f = r + 1 < sq.Count ? sq[r] / sq[r + 1] : sq[r];
-            if (f.Degree < 1) continue;
+            if (f.Degree < 1)
+            {
+                continue;
+            }
+
             result.AddRange(RootsOfSquarefree(f.MakeMonic(), r + 1, digits));
         }
         result.Sort((a, b) => a.Value.Re != b.Value.Re ? a.Value.Re.CompareTo(b.Value.Re) : a.Value.Im.CompareTo(b.Value.Im));
@@ -115,14 +127,18 @@ public static class FiniteSpectrum
             {
                 var re = -b / (2 * a);
                 foreach (var s in new[] { -1, 1 })
+                {
                     yield return new SpectralValue(new ComplexOf<Rational>(re, s * root / (2 * a)), mult, exact,
                         Expression.Constant(re), (s < 0 ? -rootExpr : rootExpr) / den);
+                }
             }
             else
             {
                 foreach (var s in new[] { -1, 1 })
+                {
                     yield return new SpectralValue(new ComplexOf<Rational>((-b + s * root) / (2 * a)), mult, exact,
                         (Expression.Constant(-b) + (s < 0 ? -rootExpr : rootExpr)) / den, Expression.Constant(Rational.Zero));
+                }
             }
             yield break;
         }
@@ -132,19 +148,33 @@ public static class FiniteSpectrum
         // |x - p/q| < 1/(2q^2) is a continued-fraction convergent of x. With accuracy 10^-w, w > 2 log10 L + 1, every rational
         // root is therefore recognised exactly among the convergents of its approximation.
         var lcm = BigInteger.One;
-        for (int i = 0; i <= f.Degree; i++) lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, f[i].Denominator) * f[i].Denominator;
+        for (int i = 0; i <= f.Degree; i++)
+        {
+            lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, f[i].Denominator) * f[i].Denominator;
+        }
+
         int work = Math.Max(digits, 2 * lcm.ToString().Length + 6);
         var approximations = DurandKerner(f, work);
         foreach (var z in approximations.Where(z => z.Im.IsZero))
         {
-            if (RecognizeRational(f, z.Re, lcm) is not { } r) continue;
+            if (RecognizeRational(f, z.Re, lcm) is not { } r)
+            {
+                continue;
+            }
+
             Steps.AddFormula("Rational root recognised from its approximation (continued fraction)",
                 $@"\lambda = {LatexFormatter.Format(r)}", "continued fraction");
             // divide it out and solve the quotient again (it may now be linear or quadratic)
             yield return new SpectralValue(new ComplexOf<Rational>(r), mult, true);
             var quotient = DivideByLinear(f, r);
             if (quotient.Degree >= 1)
-                foreach (var v in RootsOfSquarefree(quotient.MakeMonic(), mult, digits)) yield return v;
+            {
+                foreach (var v in RootsOfSquarefree(quotient.MakeMonic(), mult, digits))
+                {
+                    yield return v;
+                }
+            }
+
             yield break;
         }
         if (f.Degree == 3)
@@ -159,7 +189,9 @@ public static class FiniteSpectrum
             yield break;
         }
         foreach (var z in approximations)
+        {
             yield return new SpectralValue(Round(z, digits), mult, false);
+        }
     }
 
     private static Rational Distance2(ComplexOf<Rational> x, ComplexOf<Rational> y)
@@ -179,11 +211,23 @@ public static class FiniteSpectrum
             var a = Floor(rest);
             (h0, h1) = (a * h0 + h1, h0);
             (k0, k1) = (a * k0 + k1, k0);
-            if (k0 > maxDenominator) break;
+            if (k0 > maxDenominator)
+            {
+                break;
+            }
+
             var candidate = new Rational(h0, k0);
-            if (f.Evaluate(candidate).IsZero) return candidate;
+            if (f.Evaluate(candidate).IsZero)
+            {
+                return candidate;
+            }
+
             var frac = rest - new Rational(a);
-            if (frac.IsZero) break;
+            if (frac.IsZero)
+            {
+                break;
+            }
+
             rest = Rational.One / frac;
         }
         return null;
@@ -216,14 +260,31 @@ public static class FiniteSpectrum
             {
                 var num = Horner(monic, z[k]);
                 var den = ComplexOf<Rational>.One;
-                for (int j = 0; j < n; j++) if (j != k) den *= z[k] - z[j];
-                if (den.IsZero) den = new ComplexOf<Rational>(new Rational(1, BigInteger.Pow(10, digits)));
+                for (int j = 0; j < n; j++)
+                {
+                    if (j != k)
+                    {
+                        den *= z[k] - z[j];
+                    }
+                }
+
+                if (den.IsZero)
+                {
+                    den = new ComplexOf<Rational>(new Rational(1, BigInteger.Pow(10, digits)));
+                }
+
                 var delta = num / den;
                 z[k] = Round(z[k] - delta, work);
                 var d2 = delta.Re * delta.Re + delta.Im * delta.Im;
-                if (d2 > maxDelta) maxDelta = d2;
+                if (d2 > maxDelta)
+                {
+                    maxDelta = d2;
+                }
             }
-            if (maxDelta < eps2) break;
+            if (maxDelta < eps2)
+            {
+                break;
+            }
         }
         Steps.Add($"Weierstrass (Durand-Kerner) iteration for a degree-{n} factor converged after {iteration + 1} sweeps", rule: "Durand-Kerner");
         // real coefficients: tiny imaginary parts of real roots are rounding noise
@@ -235,10 +296,18 @@ public static class FiniteSpectrum
         foreach (var c in z)
         {
             if (Rational.Abs(c.Im) < tiny) { roots.Add(new ComplexOf<Rational>(RationalMath.Round(c.Re, digits))); continue; }
-            if (c.Im.IsNegative) continue;
+            if (c.Im.IsNegative)
+            {
+                continue;
+            }
+
             var u = Round(c, digits);
             roots.Add(u);
-            if (lower.Count == 0) continue;
+            if (lower.Count == 0)
+            {
+                continue;
+            }
+
             var partner = lower.MinBy(l => Rational.Abs(l.Re - c.Re) + Rational.Abs(l.Im + c.Im));
             lower.Remove(partner);
             roots.Add(u.Conjugate());
@@ -252,31 +321,60 @@ public static class FiniteSpectrum
     private static ComplexOf<Rational> Horner(Polynomial<Rational> p, ComplexOf<Rational> z)
     {
         var r = ComplexOf<Rational>.Zero;
-        for (int i = p.Degree; i >= 0; i--) r = r * z + new ComplexOf<Rational>(p[i]);
+        for (int i = p.Degree; i >= 0; i--)
+        {
+            r = r * z + new ComplexOf<Rational>(p[i]);
+        }
+
         return r;
     }
 
     private static IEnumerable<Rational> RationalRootCandidates(Polynomial<Rational> p)
     {
         // scale to integer coefficients; a root 0 is handled first
-        if (p[0].IsZero) yield return Rational.Zero;
+        if (p[0].IsZero)
+        {
+            yield return Rational.Zero;
+        }
+
         int low = 0;
-        while (p[low].IsZero) low++;
+        while (p[low].IsZero)
+        {
+            low++;
+        }
+
         BigInteger lcm = BigInteger.One;
         for (int i = 0; i <= p.Degree; i++)
-            if (!p[i].IsZero) lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, p[i].Denominator) * p[i].Denominator;
+        {
+            if (!p[i].IsZero)
+            {
+                lcm = lcm / BigInteger.GreatestCommonDivisor(lcm, p[i].Denominator) * p[i].Denominator;
+            }
+        }
+
         var a0 = BigInteger.Abs((p[low] * lcm).Numerator);
         var an = BigInteger.Abs((p.LeadingCoefficient * lcm).Numerator);
         var limit = BigInteger.Pow(10, 14);
-        if (a0 > limit || an > limit) yield break; // divisor enumeration too expensive: leave everything to the numerical part
+        if (a0 > limit || an > limit)
+        {
+            yield break; // divisor enumeration too expensive: leave everything to the numerical part
+        }
+
         var seen = new HashSet<Rational>();
         foreach (var num in Divisors(a0))
+        {
             foreach (var den in Divisors(an))
+            {
                 foreach (var s in new[] { 1, -1 })
                 {
                     var r = new Rational(s * num, den);
-                    if (seen.Add(r)) yield return r;
+                    if (seen.Add(r))
+                    {
+                        yield return r;
+                    }
                 }
+            }
+        }
     }
 
     private static List<BigInteger> Divisors(BigInteger n)
@@ -285,9 +383,16 @@ public static class FiniteSpectrum
         var large = new List<BigInteger>();
         for (BigInteger d = 1; d * d <= n; d++)
         {
-            if (n % d != 0) continue;
+            if (n % d != 0)
+            {
+                continue;
+            }
+
             small.Add(d);
-            if (d * d != n) large.Add(n / d);
+            if (d * d != n)
+            {
+                large.Add(n / d);
+            }
         }
         large.Reverse();
         return [.. small, .. large];
@@ -299,8 +404,13 @@ public static class FiniteSpectrum
     {
         var e = new Expression[m.Length, m[0].Length];
         for (int i = 0; i < m.Length; i++)
+        {
             for (int j = 0; j < m[0].Length; j++)
+            {
                 e[i, j] = Expression.Constant(m[i][j]);
+            }
+        }
+
         return new LA.Matrix(e);
     }
 }

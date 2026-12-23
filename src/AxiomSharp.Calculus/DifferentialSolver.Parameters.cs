@@ -27,7 +27,11 @@ internal sealed class ParametricLinearOde : ParameterField
         public static Pair operator *(Pair a, Pair b) => new(a.Re * b.Re - a.Im * b.Im, a.Re * b.Im + a.Im * b.Re);
         public static Pair operator /(Pair a, Pair b)
         {
-            if (b.Im.IsZero) return new(a.Re / b.Re, a.Im / b.Re);
+            if (b.Im.IsZero)
+            {
+                return new(a.Re / b.Re, a.Im / b.Re);
+            }
+
             var n = b.Re * b.Re + b.Im * b.Im;
             return new((a.Re * b.Re + a.Im * b.Im) / n, (a.Im * b.Re - a.Re * b.Im) / n);
         }
@@ -47,7 +51,11 @@ internal sealed class ParametricLinearOde : ParameterField
     {
         (_a, _g, _x) = (a, right, x);
         _right = Waves(right);
-        foreach (var e in a) Collect(e);
+        foreach (var e in a)
+        {
+            Collect(e);
+        }
+
         foreach (var w in _right ?? [])
         {
             Collect(w.Alpha);
@@ -67,8 +75,19 @@ internal sealed class ParametricLinearOde : ParameterField
         // x = e^t, written with the same variable: x^n becomes e^(nt), ln x becomes t
         var solver = new ParametricLinearOde(a, euler ? right.Substitute(x.Name, Expression.Exp(x)).Tidy() : right, x, template.Equation);
         List<DifferentialSolution>? found;
-        using (Steps.Suppress()) found = solver.Run(template, euler, right, variation);
-        if (found is not null) foreach (var (title, result, rule) in solver._log) Steps.Add(title, result, rule);
+        using (Steps.Suppress())
+        {
+            found = solver.Run(template, euler, right, variation);
+        }
+
+        if (found is not null)
+        {
+            foreach (var (title, result, rule) in solver._log)
+            {
+                Steps.Add(title, result, rule);
+            }
+        }
+
         return found;
     }
 
@@ -76,36 +95,67 @@ internal sealed class ParametricLinearOde : ParameterField
     {
         var ratios = _a.Select(Parse).ToArray();
         var scale = _ring.One;
-        foreach (var r in ratios) scale = MultivariatePolynomials.Lcm(scale, r.D);
+        foreach (var r in ratios)
+        {
+            scale = MultivariatePolynomials.Lcm(scale, r.D);
+        }
+
         var lambda = _ring.Variable(Lambda);
         var p = _ring.Zero;
-        for (int k = 0; k < ratios.Length; k++) p += ratios[k].N * MultivariatePolynomials.DivideExact(scale, ratios[k].D) * lambda.Power(k);
+        for (int k = 0; k < ratios.Length; k++)
+        {
+            p += ratios[k].N * MultivariatePolynomials.DivideExact(scale, ratios[k].D) * lambda.Power(k);
+        }
+
         _log.Add(("Characteristic polynomial", Show(p), euler ? "y = x^λ" : "y = e^(λx)"));
 
         var needs = new List<Requirement>();
         Need(needs, ratios[^1].N, "order of the equation");
-        if (Cases(p, scale, needs) is not { } cases) return null;
+        if (Cases(p, scale, needs) is not { } cases)
+        {
+            return null;
+        }
 
         var results = new List<DifferentialSolution>();
         bool all = true;
         foreach (var c in cases)
         {
             var own = new List<Requirement>(c.Needs);
-            if (own.Any(r => r.Condition is Condition.Constant { Value: false })) continue;
+            if (own.Any(r => r.Condition is Condition.Constant { Value: false }))
+            {
+                continue;
+            }
+
             var homogeneous = Homogeneous(c.Modes, euler);
             var particular = _g.IsZero ? Zero : Particular(c, own, euler) ?? variation(homogeneous);
-            if (particular is null) return null;
+            if (particular is null)
+            {
+                return null;
+            }
+
             var y = (homogeneous + particular).Tidy();
             bool? ok = Check(y, c, own, euler, given);
-            if (ok == false) return null;
+            if (ok == false)
+            {
+                return null;
+            }
+
             if (ok is null) { all = false; continue; }
             own.RemoveAll(r => r.Condition is Condition.Relation { Kind: RelationKind.NotEqual } n && own.Any(o =>
                 o.Condition is Condition.Relation { Kind: RelationKind.Less or RelationKind.Greater } s && s.Left.Equals(n.Left) && s.Right.Equals(n.Right)));
-            if (particular is { IsZero: false }) _log.Add(("Particular solution", particular, _right is not null ? "undetermined coefficients" : "variation of the constants"));
+            if (particular is { IsZero: false })
+            {
+                _log.Add(("Particular solution", particular, _right is not null ? "undetermined coefficients" : "variation of the constants"));
+            }
+
             _log.Add((own.Count == 0 ? "General solution, checked by substitution" : $"General solution for {string.Join(", ", own.Select(r => r.Condition))}, checked by substitution", y, "linear equation"));
             results.Add(template with { Solutions = [y], Requirements = [.. own], Status = SolutionStatus.Complete });
         }
-        if (results.Count == 0) return null;
+        if (results.Count == 0)
+        {
+            return null;
+        }
+
         return all ? results : results.Select(r => r with { Status = SolutionStatus.Partial }).ToList();
     }
 
@@ -119,12 +169,15 @@ internal sealed class ParametricLinearOde : ParameterField
         {
             if (factor.DegreeIn(0) > 2)
             {
-                if (HigherModes(factor, multiplicity) is not { } kinds || cases.Count * kinds.Count > 9) return null;
+                if (HigherModes(factor, multiplicity) is not { } kinds || cases.Count * kinds.Count > 9)
+                {
+                    return null;
+                }
+
                 cases = [.. cases.SelectMany(s => kinds.Select(k =>
                 {
                     var own = new List<Requirement>(s.Needs);
-                    foreach (var r in k.Needs) if (!own.Any(o => o.Condition.Equals(r.Condition))) own.Add(r);
-                    return s with { Needs = [.. own], Modes = s.Modes.AddRange(k.Modes), Factors = s.Factors.Add(factor) };
+                    foreach (var r in k.Needs) { if (!own.Any(o => o.Condition.Equals(r.Condition))) { own.Add(r); } } return s with { Needs = [.. own], Modes = s.Modes.AddRange(k.Modes), Factors = s.Factors.Add(factor) };
                 }))];
                 continue;
             }
@@ -145,14 +198,33 @@ internal sealed class ParametricLinearOde : ParameterField
                 _ => [new(half, null, 2 * multiplicity)],
             };
             var (distinct, signs) = (split.Distinct, split.Signs);
-            if (cases.Count * signs.Length > 9) return null;
+            if (cases.Count * signs.Length > 9)
+            {
+                return null;
+            }
+
             var next = new List<Case>();
             foreach (var old in cases)
+            {
                 foreach (int s in signs)
                 {
                     var own = new List<Requirement>(old.Needs);
-                    if (!open.IsConstant) Add(own, open, s == 0 ? RelationKind.Equal : s == sign ? RelationKind.Greater : RelationKind.Less, "discriminant");
-                    if (s != 0) foreach (var d in distinct) if (!own.Any(o => o.Condition.Equals(d.Condition))) own.Add(d);
+                    if (!open.IsConstant)
+                    {
+                        Add(own, open, s == 0 ? RelationKind.Equal : s == sign ? RelationKind.Greater : RelationKind.Less, "discriminant");
+                    }
+
+                    if (s != 0)
+                    {
+                        foreach (var d in distinct)
+                        {
+                            if (!own.Any(o => o.Condition.Equals(d.Condition)))
+                            {
+                                own.Add(d);
+                            }
+                        }
+                    }
+
                     var (num, den) = (old.Num, old.Den);
                     var shown = factor;
                     if (s == 0)
@@ -164,6 +236,8 @@ internal sealed class ParametricLinearOde : ParameterField
                     }
                     next.Add(new([.. own], old.Modes.AddRange(Modes(s)), old.Factors.Add(shown), num, den));
                 }
+            }
+
             cases = next;
         }
         // common roots of different factors would need more powers of x
@@ -173,14 +247,24 @@ internal sealed class ParametricLinearOde : ParameterField
             var own = new List<Requirement>(c.Needs);
             bool possible = true;
             for (int i = 0; i < c.Factors.Length; i++)
+            {
                 for (int j = 0; j < i; j++)
                 {
                     var common = Resultant(c.Factors[i], c.Factors[j]);
-                    if (common is null) return null;
+                    if (common is null)
+                    {
+                        return null;
+                    }
+
                     possible &= !common.IsZero;                      // two discriminants 0 with the same double root: excluded by the other cases
                     Need(own, common, "different roots");
                 }
-            if (possible) separate.Add(c with { Needs = [.. own] });
+            }
+
+            if (possible)
+            {
+                separate.Add(c with { Needs = [.. own] });
+            }
         }
         return separate;
     }
@@ -193,7 +277,11 @@ internal sealed class ParametricLinearOde : ParameterField
     private List<(List<Requirement> Needs, Mode[] Modes)>? HigherModes(Poly factor, int multiplicity)
     {
         int degree = factor.DegreeIn(0);
-        if (degree > 4 || !Coefficient(factor, 1).IsZero || !Coefficient(factor, 3).IsZero && degree == 4 || !Coefficient(factor, 2).IsZero && degree == 3) return null;
+        if (degree > 4 || !Coefficient(factor, 1).IsZero || !Coefficient(factor, 3).IsZero && degree == 4 || !Coefficient(factor, 2).IsZero && degree == 3)
+        {
+            return null;
+        }
+
         var (a, b, c) = (Coefficient(factor, degree), Coefficient(factor, 2), Coefficient(factor, 0));
         var basic = new List<Requirement>();
         Need(basic, c, "different roots");
@@ -215,8 +303,17 @@ internal sealed class ParametricLinearOde : ParameterField
             foreach (var (value, wanted) in signs)
             {
                 var (sign, open) = SignParts(value);
-                if (open.IsConstant) { if (sign != wanted) return; }
-                else Add(needs, open, sign == wanted ? RelationKind.Greater : RelationKind.Less, "type of the roots");
+                if (open.IsConstant)
+                {
+                    if (sign != wanted)
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    Add(needs, open, sign == wanted ? RelationKind.Greater : RelationKind.Less, "type of the roots");
+                }
             }
             found.Add((needs, modes));
         }
@@ -241,13 +338,26 @@ internal sealed class ParametricLinearOde : ParameterField
     // the sign of the factors with a known sign, and the product of the others with an odd exponent
     private (int Sign, Poly Open) SignParts(Poly p)
     {
-        if (p.IsZero) return (0, _ring.One);
+        if (p.IsZero)
+        {
+            return (0, _ring.One);
+        }
+
         var parts = MultivariatePolynomials.Factor(p);
         int sign = SignOf(parts.Unit);
         var open = _ring.One;
         foreach (var f in parts.Factors.Where(f => f.Multiplicity % 2 == 1))
-            if (Sign(f.Factor) is { } known) sign *= known;
-            else open *= f.Factor;
+        {
+            if (Sign(f.Factor) is { } known)
+            {
+                sign *= known;
+            }
+            else
+            {
+                open *= f.Factor;
+            }
+        }
+
         return (sign, open);
     }
 
@@ -268,7 +378,10 @@ internal sealed class ParametricLinearOde : ParameterField
             Expression Power(int j) => j == 0 ? One : j == 1 ? t : Expression.Pow(t, j);
             for (int j = 0; j < m.Count; j++)
             {
-                if (m.Beta is null) inner += Constant() * Power(j);
+                if (m.Beta is null)
+                {
+                    inner += Constant() * Power(j);
+                }
                 else
                 {
                     var angle = (m.Beta * t).Tidy();
@@ -287,7 +400,11 @@ internal sealed class ParametricLinearOde : ParameterField
         var list = new List<Wave>();
         foreach (var term in Terms(g))
         {
-            if (term.IsZero) continue;
+            if (term.IsZero)
+            {
+                continue;
+            }
+
             Expression alpha = Zero, polynomial = One, constant = One;
             Expression? angle = null;
             bool sine = false;
@@ -296,30 +413,68 @@ internal sealed class ParametricLinearOde : ParameterField
             foreach (var (part, below) in Product(term, false))
             {
                 var factor = WithoutLogarithm(part);
-                if (!factor.DependsOn(_x.Name)) constant = below ? constant / factor : constant * factor;
+                if (!factor.DependsOn(_x.Name))
+                {
+                    constant = below ? constant / factor : constant * factor;
+                }
                 else if (factor is FunctionExpression { FunctionName: "exp" } e)
                 {
-                    if (Line(e.Argument) is not { } l) return null;
+                    if (Line(e.Argument) is not { } l)
+                    {
+                        return null;
+                    }
+
                     alpha = below ? alpha - l.Rate : alpha + l.Rate;
-                    if (!l.Offset.IsZero) constant *= Expression.Exp(below ? -l.Offset : l.Offset);
+                    if (!l.Offset.IsZero)
+                    {
+                        constant *= Expression.Exp(below ? -l.Offset : l.Offset);
+                    }
                 }
                 else if (factor is PowerExpression { Base: FunctionExpression { FunctionName: "exp" } root, Exponent: var n } && !n.DependsOn(_x.Name))
                 {
-                    if (Line(root.Argument) is not { } l || !l.Offset.IsZero) return null;
+                    if (Line(root.Argument) is not { } l || !l.Offset.IsZero)
+                    {
+                        return null;
+                    }
+
                     alpha = below ? alpha - n * l.Rate : alpha + n * l.Rate;
                 }
-                else if (below) return null;
-                else if (factor is FunctionExpression { FunctionName: "cos" or "sin" } c && angle is null) (angle, sine) = (c.Argument, c.FunctionName == "sin");
-                else polynomial *= factor;
+                else if (below)
+                {
+                    return null;
+                }
+                else if (factor is FunctionExpression { FunctionName: "cos" or "sin" } c && angle is null)
+                {
+                    (angle, sine) = (c.Argument, c.FunctionName == "sin");
+                }
+                else
+                {
+                    polynomial *= factor;
+                }
             }
-            if (PolynomialSystems.CoefficientList(polynomial.Tidy(), _x.Name) is not { } p) return null;
+            if (PolynomialSystems.CoefficientList(polynomial.Tidy(), _x.Name) is not { } p)
+            {
+                return null;
+            }
+
             Expression beta = Zero, cos = One, sin = Zero;
             if (angle is not null)
             {
-                if (Line(angle) is not { } l) return null;
+                if (Line(angle) is not { } l)
+                {
+                    return null;
+                }
+
                 beta = l.Rate;
-                if (!l.Offset.IsZero) (cos, sin) = (Expression.Cos(l.Offset), Expression.Sin(l.Offset));
-                if (sine) (cos, sin) = (sin, -cos);                 // sin u = Re(-i e^(iu))
+                if (!l.Offset.IsZero)
+                {
+                    (cos, sin) = (Expression.Cos(l.Offset), Expression.Sin(l.Offset));
+                }
+
+                if (sine)
+                {
+                    (cos, sin) = (sin, -cos);                 // sin u = Re(-i e^(iu))
+                }
             }
             list.Add(new(alpha.Tidy(), beta.Tidy(), [.. p.Select(c => ((c * constant * cos).Tidy(), (c * constant * sin).Tidy()))]));
         }
@@ -353,7 +508,11 @@ internal sealed class ParametricLinearOde : ParameterField
     // L(x^m e^(zx)) = e^(zx) * sum_i m!/(m-i)! p_i x^(m-i) with p_i = P^(i)(z) / i!
     private Expression? Particular(Case c, List<Requirement> needs, bool euler)
     {
-        if (_right is null) return null;
+        if (_right is null)
+        {
+            return null;
+        }
+
         Expression sum = Zero, t = euler ? Expression.Ln(_x) : _x;
         var none = new Ratio(_ring.Zero, _ring.One);
         int order = c.Num.DegreeIn(0);
@@ -365,7 +524,10 @@ internal sealed class ParametricLinearOde : ParameterField
             {
                 var value = new Pair(none, none);                    // Horner's scheme for P^(i) / i!
                 for (int k = order; k >= i; k--)
+                {
                     value = value * z + new Pair(Ratio.Of(Coefficient(c.Num, k) * Binomial(k, i), c.Den), none);
+                }
+
                 p[i] = new(Vanishes(value.Re) ? none : value.Re, Vanishes(value.Im) ? none : value.Im);
             }
             int s = Array.FindIndex(p, v => !v.Re.IsZero || !v.Im.IsZero);
@@ -377,7 +539,13 @@ internal sealed class ParametricLinearOde : ParameterField
             {
                 var rest = new Pair(Parse(w.C[j].Re), Parse(w.C[j].Im));
                 for (int m = j + s + 1; m <= n + s; m++)
-                    if (m - j <= order) rest -= b[m] * p[m - j] * Falling(m, j);
+                {
+                    if (m - j <= order)
+                    {
+                        rest -= b[m] * p[m - j] * Falling(m, j);
+                    }
+                }
+
                 b[j + s] = rest / (p[s] * Falling(j + s, j));
             }
             Expression inner = Zero;
@@ -386,7 +554,10 @@ internal sealed class ParametricLinearOde : ParameterField
             {
                 Expression power = m == 0 ? One : m == 1 ? t : Expression.Pow(t, m);
                 inner += Back(b[m].Re) * power * (w.Beta.IsZero ? One : Expression.Cos(angle));
-                if (!w.Beta.IsZero && !b[m].Im.IsZero) inner += Back(-b[m].Im) * power * Expression.Sin(angle);
+                if (!w.Beta.IsZero && !b[m].Im.IsZero)
+                {
+                    inner += Back(-b[m].Im) * power * Expression.Sin(angle);
+                }
             }
             sum += Growth(w.Alpha, euler) * inner;
         }
@@ -395,13 +566,21 @@ internal sealed class ParametricLinearOde : ParameterField
         static Rational Binomial(int n, int k)
         {
             Rational r = Rational.One;
-            for (int i = 1; i <= k; i++) r = r * (n - k + i) / i;
+            for (int i = 1; i <= k; i++)
+            {
+                r = r * (n - k + i) / i;
+            }
+
             return r;
         }
         Pair Falling(int m, int j)
         {
             Rational r = Rational.One;
-            for (int i = j + 1; i <= m; i++) r *= i;
+            for (int i = j + 1; i <= m; i++)
+            {
+                r *= i;
+            }
+
             return new(new(_ring.Constant(r), _ring.One), none);
         }
     }
@@ -411,16 +590,26 @@ internal sealed class ParametricLinearOde : ParameterField
     // the residual at three sets of values that satisfy the conditions; null if no such values were found
     private bool? Check(Expression y, Case c, List<Requirement> needs, bool euler, Expression given)
     {
-        if (OdeSolver.HasIntegral(y)) return false;
+        if (OdeSolver.HasIntegral(y))
+        {
+            return false;
+        }
+
         int order = c.Num.DegreeIn(0);
         var a = Enumerable.Range(0, order + 1).Select(k => (Back(Coefficient(c.Num, k)) / Back(c.Den)).Tidy()).ToArray();
         Expression residual = -given, d = y;
         using (Steps.Suppress())
+        {
             for (int k = 0; k <= order; k++)
             {
                 residual += a[k] * d;                                 // with t = ln x: d/dt = x d/dx
-                if (k < order) d = euler ? _x * d.Differentiate(_x.Name) : d.Differentiate(_x.Name);
+                if (k < order)
+                {
+                    d = euler ? _x * d.Differentiate(_x.Name) : d.Differentiate(_x.Name);
+                }
             }
+        }
+
         var names = residual.GetSymbols().Concat(needs.SelectMany(n => n.Condition.Symbols)).Where(s => s.ToString() != _x.Name)
             .Select(s => new VariableExpression(s)).DistinctBy(v => v.Name).ToList();
         var random = new Random(20261213);
@@ -432,15 +621,26 @@ internal sealed class ParametricLinearOde : ParameterField
             {
                 var value = new Rational(random.Next(1, 60), random.Next(1, 12));
                 values[v.Name] = attempt % 3 == 2 && random.Next(2) == 0 ? -value : value;
-                if (!v.EffectiveDomain.Contains(values[v.Name])) values[v.Name] = Rational.Ceiling(value);
+                if (!v.EffectiveDomain.Contains(values[v.Name]))
+                {
+                    values[v.Name] = Rational.Ceiling(value);
+                }
             }
             if (c.Needs.Where(n => n.Condition is Condition.Relation { Kind: not RelationKind.Equal }).Concat(needs.Except(c.Needs))
-                .Any(n => !Holds(n.Condition, values))) continue;
+                .Any(n => !Holds(n.Condition, values)))
+            {
+                continue;
+            }
+
             try
             {
                 var at = residual.Evaluate(EvaluationContext.From(values).WithDigits(60));
                 var size = Rational.One + Rational.Abs((a[^1] * d).Evaluate(EvaluationContext.From(values).WithDigits(60)));
-                if (Rational.Abs(at) > size / Rational.Pow(10, 25)) return false;
+                if (Rational.Abs(at) > size / Rational.Pow(10, 25))
+                {
+                    return false;
+                }
+
                 good++;
             }
             catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException) { }

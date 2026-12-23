@@ -14,8 +14,12 @@ public class ExpressionMatrixParityTests
     private static void SameEntries(Matrix<Expression> a, Matrix<Expression> b)
     {
         for (int i = 0; i < a.Rows; i++)
+        {
             for (int j = 0; j < a.Columns; j++)
+            {
                 Assert.Equal(a[i, j].Simplify().ToString(), b[i, j].Simplify().ToString());
+            }
+        }
     }
 
     [Fact]

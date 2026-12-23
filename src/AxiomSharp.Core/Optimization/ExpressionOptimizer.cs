@@ -35,7 +35,9 @@ public static class ExpressionOptimizer
                 var currentHash = optimized.GetHashCode();
 
                 if (currentHash == previousHash)
+                {
                     break; // No further optimizations possible
+                }
 
                 previousHash = currentHash;
                 iterations++;
@@ -428,9 +430,13 @@ public static class ExpressionOptimizer
     private static void CountSubexpressions(Expression expression, Dictionary<Expression, int> counts)
     {
         if (counts.ContainsKey(expression))
+        {
             counts[expression]++;
+        }
         else
+        {
             counts[expression] = 1;
+        }
 
         switch (expression)
         {
@@ -476,7 +482,9 @@ public static class ExpressionOptimizer
     private static Expression ReplaceSubexpression(Expression expression, Expression target, Expression replacement)
     {
         if (expression.Equals(target))
+        {
             return replacement;
+        }
 
         return expression switch
         {
@@ -559,7 +567,11 @@ public static class ExpressionOptimizer
 
     private static Expression PropagateConstantsInFunction(FunctionExpression function)
     {
-        if (function.GetType() != typeof(FunctionExpression)) return function;
+        if (function.GetType() != typeof(FunctionExpression))
+        {
+            return function;
+        }
+
         var argument = PropagateConstants(function.Argument);
 
         if (argument is ConstantExpression)
@@ -689,9 +701,20 @@ public static class ExpressionOptimizer
 
     private static Rational RationalPower(Rational baseValue, int exponent)
     {
-        if (exponent == 0) return Rational.One;
-        if (exponent == 1) return baseValue;
-        if (exponent < 0) return new Rational(1) / RationalPower(baseValue, -exponent);
+        if (exponent == 0)
+        {
+            return Rational.One;
+        }
+
+        if (exponent == 1)
+        {
+            return baseValue;
+        }
+
+        if (exponent < 0)
+        {
+            return new Rational(1) / RationalPower(baseValue, -exponent);
+        }
 
         var result = Rational.One;
         var currentBase = baseValue;
@@ -700,7 +723,9 @@ public static class ExpressionOptimizer
         while (currentExponent > 0)
         {
             if ((currentExponent & 1) == 1)
+            {
                 result *= currentBase;
+            }
 
             currentBase *= currentBase;
             currentExponent >>= 1;

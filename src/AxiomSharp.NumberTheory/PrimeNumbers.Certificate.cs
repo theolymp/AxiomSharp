@@ -59,7 +59,11 @@ public sealed record PrimalityCertificate(BigInteger N, PrimalityProofMethod Met
         get
         {
             BigInteger f = BigInteger.One;
-            foreach (var q in Factors) f *= BigInteger.Pow(q.Prime, q.Exponent);
+            foreach (var q in Factors)
+            {
+                f *= BigInteger.Pow(q.Prime, q.Exponent);
+            }
+
             return f;
         }
     }
@@ -116,19 +120,34 @@ public static partial class PrimeNumbers
     {
         var cert = ProvePrimeCore(n);
         if (cert is null)
+        {
             Steps.AddFormula("No primality proof", $@"{n}", rule: "n - 1 primality proof");
+        }
+
         return cert;
     }
 
     private static PrimalityCertificate? ProvePrimeCore(BigInteger n)
     {
-        if (n < 2) return null;
+        if (n < 2)
+        {
+            return null;
+        }
+
         if (n < ThirteenBaseLimit)
         {
-            if (!IsPrimeQuiet(n)) return null;
+            if (!IsPrimeQuiet(n))
+            {
+                return null;
+            }
+
             return new PrimalityCertificate(n, PrimalityProofMethod.DeterministicMillerRabin, []);
         }
-        if (n.IsEven || !IsPrimeQuiet(n)) return null;
+        if (n.IsEven || !IsPrimeQuiet(n))
+        {
+            return null;
+        }
+
         return ProveByFactoredPart(n) ?? ProveByLucasFactoredPart(n);
     }
 
@@ -149,24 +168,45 @@ public static partial class PrimeNumbers
         }
 
         foreach (int p in ProofTrialPrimes.Value)
-            if ((rest % p).IsZero) Take(p, new PrimalityCertificate(p, PrimalityProofMethod.DeterministicMillerRabin, []));
+        {
+            if ((rest % p).IsZero)
+            {
+                Take(p, new PrimalityCertificate(p, PrimalityProofMethod.DeterministicMillerRabin, []));
+            }
+        }
 
         // Factor on until the method's bound holds; once it is sufficient only cheap splitting is used.
         var work = new Stack<BigInteger>();
-        if (!rest.IsOne) work.Push(rest);
+        if (!rest.IsOne)
+        {
+            work.Push(rest);
+        }
+
         while (!complete(product) && work.Count > 0)
         {
             var c = work.Pop();
             c = RemoveKnown(c, primes);
-            if (c.IsOne) continue;
+            if (c.IsOne)
+            {
+                continue;
+            }
+
             if (IsPrimeQuiet(c))
             {
                 var sub = ProvePrimeCore(c);
-                if (sub is not null) Take(c, sub);
+                if (sub is not null)
+                {
+                    Take(c, sub);
+                }
+
                 continue;
             }
             var d = SplitForProof(c, cheap: enough(product));
-            if (d.IsOne || d == c) continue;   // cofactor out of reach
+            if (d.IsOne || d == c)
+            {
+                continue;   // cofactor out of reach
+            }
+
             work.Push(c / d);
             work.Push(d);
         }
@@ -180,7 +220,9 @@ public static partial class PrimeNumbers
         BigInteger m = n - 1;
         var primes = new List<(BigInteger Q, PrimalityCertificate Cert)>();
         if (!CollectFactoredPart(m, x => (x + 1) * (x + 1) > n, x => BigInteger.Pow(x, 3) >= n, primes, out var f))
+        {
             return null;
+        }
 
         // Witnesses: the factored part may contain more than needed; keep it, all factors are proven.
         primes.Sort((x, y) => x.Q.CompareTo(y.Q));
@@ -188,28 +230,50 @@ public static partial class PrimeNumbers
         foreach (var (q, cert) in primes)
         {
             int e = 0;
-            for (BigInteger t = m; (t % q).IsZero; t /= q) e++;
+            for (BigInteger t = m; (t % q).IsZero; t /= q)
+            {
+                e++;
+            }
+
             BigInteger? witness = null;
             for (int a = 2; a < 10_000; a++)
             {
-                if (!BigInteger.ModPow(a, m, n).IsOne) return null;   // Fermat: n is composite
+                if (!BigInteger.ModPow(a, m, n).IsOne)
+                {
+                    return null;   // Fermat: n is composite
+                }
+
                 var g = BigInteger.GreatestCommonDivisor(BigInteger.ModPow(a, m / q, n) - 1, n);
                 if (g.IsOne) { witness = a; break; }
-                if (g != n) return null;                                  // proper factor of n
+                if (g != n)
+                {
+                    return null;                                  // proper factor of n
+                }
             }
-            if (witness is null) return null;
+            if (witness is null)
+            {
+                return null;
+            }
+
             factors.Add(new PocklingtonFactor(q, e, witness.Value, cert));
         }
 
         bool pocklington = (f + 1) * (f + 1) > n;
-        if (!pocklington && !BlsDiscriminantIsNonSquare(n, f)) return null;   // n = (aF+1)(bF+1)
+        if (!pocklington && !BlsDiscriminantIsNonSquare(n, f))
+        {
+            return null;   // n = (aF+1)(bF+1)
+        }
+
         var certificate = new PrimalityCertificate(n,
             pocklington ? PrimalityProofMethod.Pocklington : PrimalityProofMethod.BrillhartLehmerSelfridge, factors);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula(pocklington ? "Pocklington's theorem: every prime factor is 1 mod F and F + 1 > sqrt(n)"
                     : "Brillhart–Lehmer–Selfridge: F^3 >= n and c1^2 - 4 c2 is not a square",
                 $@"n - 1 = F R,\ F = {string.Join(@" \cdot ", factors.Select(q => q.Exponent == 1 ? $"{q.Prime}" : $"{q.Prime}^{{{q.Exponent}}}"))}\ \Rightarrow\ {n} \text{{ is prime}}",
                 rule: "n - 1 primality proof");
+        }
+
         return certificate;
     }
 
@@ -219,26 +283,42 @@ public static partial class PrimeNumbers
     /// </summary>
     internal static PrimalityCertificate? ProveByLucasFactoredPart(BigInteger n)
     {
-        if (n < 3 || n.IsEven) return null;
+        if (n < 3 || n.IsEven)
+        {
+            return null;
+        }
+
         BigInteger m = n + 1;
         var primes = new List<(BigInteger Q, PrimalityCertificate Cert)>();
         if (!CollectFactoredPart(m, x => (x - 1) * (x - 1) > n, x => (x - 1) * (x - 1) > n, primes, out _))
+        {
             return null;
+        }
 
         primes.Sort((x, y) => x.Q.CompareTo(y.Q));
         // For a prime n the witness condition at q = 2 can only hold when (Q/n) = -1, so only such Q are tried.
         var candidates = Enumerable.Range(2, LucasSearchLimitQ - 1).Where(q => JacobiSymbol(q, n) == -1).Take(4).ToList();
         for (int p = 1; p <= LucasSearchLimitP; p++)
+        {
             foreach (int q in candidates)
             {
                 var lucas = new LucasParameters(p, q);
-                if (!TryLucasWitnesses(n, m, lucas, primes, out var factors)) continue;
+                if (!TryLucasWitnesses(n, m, lucas, primes, out var factors))
+                {
+                    continue;
+                }
+
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula("Morrison's theorem: every prime factor is -(D/p) mod F and F - 1 > sqrt(n)",
                         $@"n + 1 = F R,\ F = {string.Join(@" \cdot ", factors.Select(q => q.Exponent == 1 ? $"{q.Prime}" : $"{q.Prime}^{{{q.Exponent}}}"))}\ \Rightarrow\ {n} \text{{ is prime}}",
                         rule: "n + 1 primality proof");
+                }
+
                 return new PrimalityCertificate(n, PrimalityProofMethod.Morrison, factors) { Lucas = lucas };
             }
+        }
+
         return null;
     }
 
@@ -247,15 +327,35 @@ public static partial class PrimeNumbers
         List<(BigInteger Q, PrimalityCertificate Cert)> primes, out List<PocklingtonFactor> factors)
     {
         factors = [];
-        if (!BigInteger.GreatestCommonDivisor(lucas.Q, n).IsOne) return false;
-        if (JacobiSymbol(lucas.P * lucas.P - 4 * lucas.Q, n) != -1) return false;
-        if (!LucasU(lucas, n, m).IsZero) return false;
+        if (!BigInteger.GreatestCommonDivisor(lucas.Q, n).IsOne)
+        {
+            return false;
+        }
+
+        if (JacobiSymbol(lucas.P * lucas.P - 4 * lucas.Q, n) != -1)
+        {
+            return false;
+        }
+
+        if (!LucasU(lucas, n, m).IsZero)
+        {
+            return false;
+        }
+
         foreach (var (q, cert) in primes)
         {
             int e = 0;
-            for (BigInteger t = m; (t % q).IsZero; t /= q) e++;
+            for (BigInteger t = m; (t % q).IsZero; t /= q)
+            {
+                e++;
+            }
+
             BigInteger w = LucasU(lucas, n, m / q);
-            if (!BigInteger.GreatestCommonDivisor(w, n).IsOne) return false;
+            if (!BigInteger.GreatestCommonDivisor(w, n).IsOne)
+            {
+                return false;
+            }
+
             factors.Add(new PocklingtonFactor(q, e, w, cert));
         }
         return true;
@@ -273,7 +373,10 @@ public static partial class PrimeNumbers
             u = u * v % n;
             v = Residue(v * v - 2 * qk, n);
             qk = qk * qk % n;
-            if (((k >> (int)bit) & 1).IsZero) continue;
+            if (((k >> (int)bit) & 1).IsZero)
+            {
+                continue;
+            }
             // 2k -> 2k + 1: U = (P U + V) / 2, V = (D U + P V) / 2
             BigInteger nu = Residue(p * u + v, n) * inv2 % n;
             BigInteger nv = Residue(d * u + p * v, n) * inv2 % n;
@@ -301,10 +404,17 @@ public static partial class PrimeNumbers
             {
                 a >>= 1;
                 int r8 = (int)(n & 7);
-                if (r8 == 3 || r8 == 5) result = -result;
+                if (r8 == 3 || r8 == 5)
+                {
+                    result = -result;
+                }
             }
             (a, n) = (n, a);
-            if ((a & 3) == 3 && (n & 3) == 3) result = -result;
+            if ((a & 3) == 3 && (n & 3) == 3)
+            {
+                result = -result;
+            }
+
             a %= n;
         }
         return n.IsOne ? result : 0;
@@ -313,7 +423,13 @@ public static partial class PrimeNumbers
     private static BigInteger RemoveKnown(BigInteger c, List<(BigInteger Q, PrimalityCertificate Cert)> primes)
     {
         foreach (var (q, _) in primes)
-            while ((c % q).IsZero) c /= q;
+        {
+            while ((c % q).IsZero)
+            {
+                c /= q;
+            }
+        }
+
         return c;
     }
 
@@ -322,18 +438,38 @@ public static partial class PrimeNumbers
     /// <summary>A factor of the composite c found with bounded effort, or c itself.</summary>
     private static BigInteger SplitForProof(BigInteger c, bool cheap)
     {
-        if (c <= long.MaxValue) return PollardRho((long)c);
+        if (c <= long.MaxValue)
+        {
+            return PollardRho((long)c);
+        }
+
         var root = RationalMath.IntegerSqrt(c);
-        if (root * root == c) return root;
+        if (root * root == c)
+        {
+            return root;
+        }
+
         var d = BrentRho(c, 1, cheap ? 1 << 12 : RhoStepBudget);
-        if (cheap || (!d.IsOne && d != c)) return d;
-        if (c.ToString().Length <= 60) return SplitWithoutSmallFactors(c);
+        if (cheap || (!d.IsOne && d != c))
+        {
+            return d;
+        }
+
+        if (c.ToString().Length <= 60)
+        {
+            return SplitWithoutSmallFactors(c);
+        }
+
         long sigma = 6;
         for (int level = 0; level < 2; level++)
         {
             var (b1, curves) = EcmLevels[level];
             d = EllipticCurveFactor(c, b1, curves, 0, sigma);
-            if (d != c) return d;
+            if (d != c)
+            {
+                return d;
+            }
+
             sigma += curves;
         }
         return c;
@@ -345,7 +481,11 @@ public static partial class PrimeNumbers
         BigInteger r = (n - 1) / f;
         BigInteger c1 = r % f, c2 = r / f;
         BigInteger disc = c1 * c1 - 4 * c2;
-        if (disc.Sign < 0) return true;
+        if (disc.Sign < 0)
+        {
+            return true;
+        }
+
         var s = RationalMath.IntegerSqrt(disc);
         return s * s != disc;
     }
@@ -361,40 +501,98 @@ public static partial class PrimeNumbers
         ArgumentNullException.ThrowIfNull(certificate);
         BigInteger n = certificate.N;
         if (certificate.Method == PrimalityProofMethod.DeterministicMillerRabin)
+        {
             return n >= 2 && n < ThirteenBaseLimit && certificate.Factors.Count == 0 && IsPrimeQuiet(n);
-        if (n < 3 || n.IsEven || certificate.Factors.Count == 0) return false;
+        }
+
+        if (n < 3 || n.IsEven || certificate.Factors.Count == 0)
+        {
+            return false;
+        }
 
         bool lucas = certificate.Method == PrimalityProofMethod.Morrison;
-        if (lucas != (certificate.Lucas is not null)) return false;
-        if (certificate.Factors.Select(q => q.Prime).Distinct().Count() != certificate.Factors.Count) return false;
+        if (lucas != (certificate.Lucas is not null))
+        {
+            return false;
+        }
+
+        if (certificate.Factors.Select(q => q.Prime).Distinct().Count() != certificate.Factors.Count)
+        {
+            return false;
+        }
 
         BigInteger m = lucas ? n + 1 : n - 1, f = BigInteger.One;
         if (lucas)
         {
             var l = certificate.Lucas!;
-            if (JacobiSymbol(l.P * l.P - 4 * l.Q, n) != -1) return false;
-            if (!BigInteger.GreatestCommonDivisor(l.Q, n).IsOne) return false;
-            if (!LucasU(l, n, m).IsZero) return false;
+            if (JacobiSymbol(l.P * l.P - 4 * l.Q, n) != -1)
+            {
+                return false;
+            }
+
+            if (!BigInteger.GreatestCommonDivisor(l.Q, n).IsOne)
+            {
+                return false;
+            }
+
+            if (!LucasU(l, n, m).IsZero)
+            {
+                return false;
+            }
         }
         foreach (var q in certificate.Factors)
         {
-            if (q.Prime < 2 || q.Exponent < 1 || q.Certificate is null || q.Certificate.N != q.Prime) return false;
+            if (q.Prime < 2 || q.Exponent < 1 || q.Certificate is null || q.Certificate.N != q.Prime)
+            {
+                return false;
+            }
             // Checked before recursing: q < n rules out certificates that contain themselves, the exponent bound huge powers
-            if (q.Prime >= n || !(m % q.Prime).IsZero || q.Exponent > m.GetBitLength()) return false;
-            if (!q.Certificate.Verify()) return false;
+            if (q.Prime >= n || !(m % q.Prime).IsZero || q.Exponent > m.GetBitLength())
+            {
+                return false;
+            }
+
+            if (!q.Certificate.Verify())
+            {
+                return false;
+            }
+
             f *= BigInteger.Pow(q.Prime, q.Exponent);
             if (lucas)
             {
-                if (q.Witness != LucasU(certificate.Lucas!, n, m / q.Prime)) return false;
-                if (!BigInteger.GreatestCommonDivisor(q.Witness, n).IsOne) return false;
+                if (q.Witness != LucasU(certificate.Lucas!, n, m / q.Prime))
+                {
+                    return false;
+                }
+
+                if (!BigInteger.GreatestCommonDivisor(q.Witness, n).IsOne)
+                {
+                    return false;
+                }
+
                 continue;
             }
             BigInteger a = q.Witness;
-            if (a < 2 || a >= n) return false;
-            if (!BigInteger.ModPow(a, m, n).IsOne) return false;
-            if (!BigInteger.GreatestCommonDivisor(BigInteger.ModPow(a, m / q.Prime, n) - 1, n).IsOne) return false;
+            if (a < 2 || a >= n)
+            {
+                return false;
+            }
+
+            if (!BigInteger.ModPow(a, m, n).IsOne)
+            {
+                return false;
+            }
+
+            if (!BigInteger.GreatestCommonDivisor(BigInteger.ModPow(a, m / q.Prime, n) - 1, n).IsOne)
+            {
+                return false;
+            }
         }
-        if (!(m % f).IsZero) return false;
+        if (!(m % f).IsZero)
+        {
+            return false;
+        }
+
         return certificate.Method switch
         {
             PrimalityProofMethod.Pocklington => (f + 1) * (f + 1) > n,

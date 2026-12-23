@@ -42,7 +42,9 @@ public static class RationalExtensions
     {
         var list = source.ToList();
         if (list.Count == 0)
+        {
             throw new InvalidOperationException("Sequence contains no elements");
+        }
 
         return list.Sum() / new Rational(list.Count);
     }
@@ -54,13 +56,17 @@ public static class RationalExtensions
     {
         using var enumerator = source.GetEnumerator();
         if (!enumerator.MoveNext())
+        {
             throw new InvalidOperationException("Sequence contains no elements");
+        }
 
         var min = enumerator.Current;
         while (enumerator.MoveNext())
         {
             if (enumerator.Current < min)
+            {
                 min = enumerator.Current;
+            }
         }
         return min;
     }
@@ -72,13 +78,17 @@ public static class RationalExtensions
     {
         using var enumerator = source.GetEnumerator();
         if (!enumerator.MoveNext())
+        {
             throw new InvalidOperationException("Sequence contains no elements");
+        }
 
         var max = enumerator.Current;
         while (enumerator.MoveNext())
         {
             if (enumerator.Current > max)
+            {
                 max = enumerator.Current;
+            }
         }
         return max;
     }
@@ -89,13 +99,19 @@ public static class RationalExtensions
     public static Rational Sqrt(this Rational value)
     {
         if (value < Rational.Zero)
+        {
             throw new ArgumentException("Cannot take square root of negative number");
+        }
 
         if (value == Rational.Zero)
+        {
             return Rational.Zero;
+        }
 
         if (value == Rational.One)
+        {
             return Rational.One;
+        }
 
         // Use double approximation and convert back to rational
         var sqrt = Math.Sqrt(value.ToDouble());

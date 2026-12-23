@@ -104,7 +104,11 @@ public class DistributionAccuracyTests
         AssertWithin(new Rational(5, 2) * invE, dist.CumulativeProbability(new Rational(2)));
         // the PMFs sum to (almost) one
         var total = Rational.Zero;
-        for (int k = 0; k < 40; k++) total += new PoissonDistribution(new Rational(3)).ProbabilityMass(new Rational(k));
+        for (int k = 0; k < 40; k++)
+        {
+            total += new PoissonDistribution(new Rational(3)).ProbabilityMass(new Rational(k));
+        }
+
         Assert.True(Rational.One - total < Rational.Parse("1/1000000000000000"));
     }
 
@@ -174,7 +178,11 @@ public class DistributionAccuracyTests
         var factorial = Rational.One;
         for (int n = 0; n < 60; n++)
         {
-            if (n > 0) factorial *= n;
+            if (n > 0)
+            {
+                factorial *= n;
+            }
+
             var term = power / (Rational.Pow(new Rational(2), n) * factorial * (2 * n + 1));
             sum += n % 2 == 0 ? term : -term;
             power *= z * z;

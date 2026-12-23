@@ -17,7 +17,11 @@ public class TimeSeriesTests
         for (int i = 0; i < 3; i++)
         {
             var lhs = Rational.Zero;
-            for (int j = 0; j < 3; j++) lhs += rho[Math.Abs(i - j)] * model.Coefficients[j];
+            for (int j = 0; j < 3; j++)
+            {
+                lhs += rho[Math.Abs(i - j)] * model.Coefficients[j];
+            }
+
             Assert.Equal(rho[i + 1], lhs);
         }
     }
@@ -39,7 +43,11 @@ public class TimeSeriesTests
 
         var walk = new List<Rational> { 0 };
         int[] steps = [1, 1, -1, 1, 1, 1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1, -1, 1, 1, 1];
-        foreach (var s in steps) walk.Add(walk[^1] + s);
+        foreach (var s in steps)
+        {
+            walk.Add(walk[^1] + s);
+        }
+
         var result = TimeSeriesAnalysis.AugmentedDickeyFullerTest(walk, 1);
         Assert.Contains("Fail to reject", result.Conclusion);
         Assert.True(result.PValue > new Rational(5, 100));

@@ -212,7 +212,9 @@ public static partial class AdvancedNumericalMethods
             int? seed = null)
         {
             if (lowerBounds.Length != upperBounds.Length)
+            {
                 throw new ArgumentException("Bounds arrays must have same length");
+            }
 
             var dimension = lowerBounds.Length;
             var random = seed is { } s ? new Random(s) : new Random();
@@ -220,7 +222,9 @@ public static partial class AdvancedNumericalMethods
             var volume = Rational.One;
 
             for (int i = 0; i < dimension; i++)
+            {
                 volume *= (upperBounds[i] - lowerBounds[i]);
+            }
 
             for (int sample = 0; sample < sampleCount; sample++)
             {
@@ -264,7 +268,9 @@ public static partial class AdvancedNumericalMethods
             var x = (Rational[])initialGuess.Clone();
             int n = x.Length;
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Linearise at the current iterate and solve for the step", @"J(\mathbf{x}_k)\,\Delta\mathbf{x} = -\mathbf{f}(\mathbf{x}_k),\quad \mathbf{x}_{k+1} = \mathbf{x}_k + \Delta\mathbf{x}", rule: "Newton's method for systems");
+            }
 
             for (int iter = 1; iter <= maxIterations; iter++)
             {
@@ -273,18 +279,26 @@ public static partial class AdvancedNumericalMethods
                 var dx = Solve(J, fx.Select(v => -v).ToArray())
                          ?? throw new InvalidOperationException("The Jacobian is singular at the current iterate.");
                 for (int i = 0; i < n; i++)
+                {
                     x[i] = bits > 0 ? NumericHelpers.Limit(x[i] + dx[i], bits) : x[i] + dx[i];
+                }
 
                 var norm2 = dx.Aggregate(Rational.Zero, (sum, v) => sum + v * v);
                 bool done = norm2 < tolerance * tolerance;
                 if (Steps.IsRecording)
+                {
                     using (Steps.Section($"Iteration {iter}"))
                     {
                         NumericHelpers.Values("Iterate", @"\mathbf{x}", x);
                         NumericHelpers.Value("Squared step length", @"\|\Delta\mathbf{x}\|^2", norm2);
                         Steps.AddFormula(done ? "Stopping criterion met" : "Stopping criterion not met", $"\\|\\Delta\\mathbf{{x}}\\|^2 {(done ? "<" : @"\ge")} \\text{{tol}}^2");
                     }
-                if (done) break;
+                }
+
+                if (done)
+                {
+                    break;
+                }
             }
             return x;
         }
@@ -307,17 +321,27 @@ public static partial class AdvancedNumericalMethods
             int maxIterations = 100)
         {
             if (functions.Length != variables.Length || variables.Length != initialGuess.Length)
+            {
                 throw new ArgumentException("Number of functions, variables and start values must agree");
+            }
+
             var names = variables.Select(v => NumericHelpers.AsVariable(v).Name).ToArray();
             var ctx = context ?? EvaluationContext.Empty;
             var fc = functions.Select(e => e.Compile(ctx, names)).ToArray();
             var jac = global::AxiomSharp.Calculus.DifferentialCalculus.Jacobian(functions, variables.Select(NumericHelpers.AsVariable).ToArray());
             var jc = new CompiledExpression[functions.Length, variables.Length];
             for (int i = 0; i < functions.Length; i++)
+            {
                 for (int j = 0; j < variables.Length; j++)
+                {
                     jc[i, j] = jac[i, j].Compile(ctx, names);
+                }
+            }
+
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Jacobian matrix of partial derivatives", @"J_{ij} = \frac{\partial f_i}{\partial x_j}");
+            }
 
             return NewtonSystemCore(
                 x => fc.Select(c => c.Invoke(x)).ToArray(),
@@ -325,8 +349,13 @@ public static partial class AdvancedNumericalMethods
                 {
                     var m = new Rational[jc.GetLength(0), jc.GetLength(1)];
                     for (int i = 0; i < m.GetLength(0); i++)
+                    {
                         for (int j = 0; j < m.GetLength(1); j++)
+                        {
                             m[i, j] = jc[i, j].Invoke(x);
+                        }
+                    }
+
                     return m;
                 },
                 initialGuess, tolerance, maxIterations, NumericHelpers.Bits(context));
@@ -357,41 +386,69 @@ public static partial class AdvancedNumericalMethods
                 var xp = (Rational[])x.Clone();
                 xp[j] += eps;
                 var fp = f(xp);
-                for (int i = 0; i < n; i++) B[i, j] = (fp[i] - fx[i]) / eps;
+                for (int i = 0; i < n; i++)
+                {
+                    B[i, j] = (fp[i] - fx[i]) / eps;
+                }
             }
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Rank-one update of the Jacobian approximation", @"B_{k+1} = B_k + \frac{(\Delta\mathbf{f} - B_k\Delta\mathbf{x})\,\Delta\mathbf{x}^{\top}}{\Delta\mathbf{x}^{\top}\Delta\mathbf{x}}", rule: "Broyden's method");
+            }
 
             for (int iter = 1; iter <= maxIterations; iter++)
             {
                 var dx = Solve(B, fx.Select(v => -v).ToArray())
                          ?? throw new InvalidOperationException("The Jacobian approximation is singular.");
                 var xNew = new Rational[n];
-                for (int i = 0; i < n; i++) xNew[i] = x[i] + dx[i];
+                for (int i = 0; i < n; i++)
+                {
+                    xNew[i] = x[i] + dx[i];
+                }
+
                 var fNew = f(xNew);
                 var dxTdx = dx.Aggregate(Rational.Zero, (s, v) => s + v * v);
                 var norm2 = dxTdx;
                 if (!dxTdx.IsZero)
                 {
                     var y = new Rational[n];
-                    for (int i = 0; i < n; i++) y[i] = fNew[i] - fx[i];
+                    for (int i = 0; i < n; i++)
+                    {
+                        y[i] = fNew[i] - fx[i];
+                    }
+
                     var Bdx = Zeros(n);
                     for (int i = 0; i < n; i++)
+                    {
                         for (int j = 0; j < n; j++)
+                        {
                             Bdx[i] += B[i, j] * dx[j];
+                        }
+                    }
+
                     for (int i = 0; i < n; i++)
+                    {
                         for (int j = 0; j < n; j++)
+                        {
                             B[i, j] += (y[i] - Bdx[i]) * dx[j] / dxTdx;
+                        }
+                    }
                 }
                 x = xNew; fx = fNew;
                 bool done = norm2 < tolerance * tolerance;
                 if (Steps.IsRecording)
+                {
                     using (Steps.Section($"Iteration {iter}"))
                     {
                         NumericHelpers.Values("Iterate", @"\mathbf{x}", x);
                         NumericHelpers.Value("Squared step length", @"\|\Delta\mathbf{x}\|^2", norm2);
                     }
-                if (done) break;
+                }
+
+                if (done)
+                {
+                    break;
+                }
             }
             return x;
         }
@@ -420,7 +477,9 @@ public static partial class AdvancedNumericalMethods
             var phi = (RationalMath.Sqrt(new Rational(5), (context ?? EvaluationContext.Empty).Digits) + 1) / 2;
             var resphi = 2 - phi;
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Probe two interior points at the golden ratio; the sub-interval around the smaller value keeps the minimum", @"x_1 = a + (2-\varphi)(b-a),\quad x_2 = b - (2-\varphi)(b-a)", rule: "golden section search");
+            }
 
             var x1 = a + resphi * (b - a);
             var x2 = b - resphi * (b - a);
@@ -444,11 +503,13 @@ public static partial class AdvancedNumericalMethods
                 }
                 k++;
                 if (Steps.IsRecording)
+                {
                     using (Steps.Section($"Iteration {k}"))
                     {
                         Steps.AddFormula("New interval", $"[a,b] = [{NumericHelpers.Fmt(a)},\\ {NumericHelpers.Fmt(b)}]");
                         NumericHelpers.Value("Interval length", "b-a", b - a);
                     }
+                }
             }
 
             return (a + b) / 2;
@@ -472,7 +533,11 @@ public static partial class AdvancedNumericalMethods
             int maxIterations = 1000,
             Rational step = default)
         {
-            if (step == default) step = Rational.One;
+            if (step == default)
+            {
+                step = Rational.One;
+            }
+
             int n = initialSimplex.Length;
             var simplex = new Rational[n + 1][];
             simplex[0] = (Rational[])initialSimplex.Clone();
@@ -500,7 +565,10 @@ public static partial class AdvancedNumericalMethods
             tolerance = NumericHelpers.Tol(tolerance);
             int n = initialSimplex.Length - 1;
             if (n < 1 || initialSimplex.Any(v => v.Length != n))
+            {
                 throw new ArgumentException("A simplex in R^n needs n+1 vertices of dimension n", nameof(initialSimplex));
+            }
+
             const int bits = 160;
             var simplex = initialSimplex.Select(v => (Rational[])v.Clone()).ToArray();
             var values = simplex.Select(f).ToArray();
@@ -510,13 +578,19 @@ public static partial class AdvancedNumericalMethods
             Rational[] Combine(Rational[] c, Rational[] p, Rational t)   // c + t (p - c)
             {
                 var r = new Rational[n];
-                for (int j = 0; j < n; j++) r[j] = NumericHelpers.Limit(c[j] + t * (p[j] - c[j]), bits);
+                for (int j = 0; j < n; j++)
+                {
+                    r[j] = NumericHelpers.Limit(c[j] + t * (p[j] - c[j]), bits);
+                }
+
                 return r;
             }
 
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Reflect the worst vertex through the centroid of the others; expand, contract or shrink depending on the new value",
                     @"x_r = c + (c - x_w),\quad x_e = c + 2(x_r - c),\quad x_c = c + \tfrac12(x_{r|w} - c)", rule: "Nelder-Mead simplex");
+            }
 
             for (int iter = 1; iter <= maxIterations; iter++)
             {
@@ -527,15 +601,31 @@ public static partial class AdvancedNumericalMethods
                 var spread = values[n] - values[0];
                 var diameter = Rational.Zero;
                 for (int i = 1; i <= n; i++)
+                {
                     for (int j = 0; j < n; j++)
+                    {
                         diameter = diameter > Rational.Abs(simplex[i][j] - simplex[0][j]) ? diameter : Rational.Abs(simplex[i][j] - simplex[0][j]);
-                if (spread < tolerance && diameter < tolerance) break;
+                    }
+                }
+
+                if (spread < tolerance && diameter < tolerance)
+                {
+                    break;
+                }
 
                 var centroid = Zeros(n);
                 for (int i = 0; i < n; i++)
+                {
                     for (int j = 0; j < n; j++)
+                    {
                         centroid[j] += simplex[i][j];
-                for (int j = 0; j < n; j++) centroid[j] /= n;
+                    }
+                }
+
+                for (int j = 0; j < n; j++)
+                {
+                    centroid[j] /= n;
+                }
 
                 var worst = simplex[n];
                 var reflected = Combine(centroid, worst, Rational.NegativeOne);
@@ -572,12 +662,14 @@ public static partial class AdvancedNumericalMethods
                     }
                 }
                 if (Steps.IsRecording)
+                {
                     using (Steps.Section($"Iteration {iter}"))
                     {
                         Steps.Add($"Step: {action}");
                         NumericHelpers.Value("Best value", "f_{\\min}", values.Min());
                         NumericHelpers.Value("Spread of the vertex values", @"f_{\max}-f_{\min}", values.Max() - values.Min());
                     }
+                }
             }
 
             var best = Enumerable.Range(0, n + 1).OrderBy(i => values[i]).First();

@@ -39,7 +39,9 @@ public class RationalHypergeometricTests
         var a = Q(1, 3);
         var b = Q(2, 5);
         foreach (var x in new[] { Q(4, 5), Q(-5), Q(1, 2), Q(-7, 10) })
+        {
             Assert.True(Rational.Abs(R.GaussHypergeometric2F1(a, b, b, x, 35) - RationalMath.Pow(1 - x, -a, 45)) < Eps(33));
+        }
         // arcsin(x)/x at x = 9/10 (x² = 81/100), arctan(3)/3 (Pfaff to 9/10)
         var s = Q(9, 10);
         Assert.True(Rational.Abs(R.GaussHypergeometric2F1(Q(1, 2), Q(1, 2), Q(3, 2), s * s, 35) - RationalMath.Asin(s, 45) / s) < Eps(33));

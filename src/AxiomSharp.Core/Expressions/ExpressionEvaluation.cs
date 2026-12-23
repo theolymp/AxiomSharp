@@ -35,17 +35,51 @@ public abstract partial record Expression
     {
         ArgumentNullException.ThrowIfNull(children);
         if (children.Count != GetChildren().Count)
+        {
             throw new ArgumentException($"Expected {GetChildren().Count} children, got {children.Count}.", nameof(children));
-        if (children.Count == 0) return this;
+        }
+
+        if (children.Count == 0)
+        {
+            return this;
+        }
 
         var t = GetType();
-        if (t == typeof(AddExpression)) return new AddExpression(children[0], children[1]);
-        if (t == typeof(SubtractExpression)) return new SubtractExpression(children[0], children[1]);
-        if (t == typeof(MultiplyExpression)) return new MultiplyExpression(children[0], children[1]);
-        if (t == typeof(DivideExpression)) return new DivideExpression(children[0], children[1]);
-        if (t == typeof(PowerExpression)) return new PowerExpression(children[0], children[1]);
-        if (t == typeof(NegateExpression)) return new NegateExpression(children[0]);
-        if (this is FunctionExpression f && t == typeof(FunctionExpression)) return new FunctionExpression(f.FunctionName, children[0]);
+        if (t == typeof(AddExpression))
+        {
+            return new AddExpression(children[0], children[1]);
+        }
+
+        if (t == typeof(SubtractExpression))
+        {
+            return new SubtractExpression(children[0], children[1]);
+        }
+
+        if (t == typeof(MultiplyExpression))
+        {
+            return new MultiplyExpression(children[0], children[1]);
+        }
+
+        if (t == typeof(DivideExpression))
+        {
+            return new DivideExpression(children[0], children[1]);
+        }
+
+        if (t == typeof(PowerExpression))
+        {
+            return new PowerExpression(children[0], children[1]);
+        }
+
+        if (t == typeof(NegateExpression))
+        {
+            return new NegateExpression(children[0]);
+        }
+
+        if (this is FunctionExpression f && t == typeof(FunctionExpression))
+        {
+            return new FunctionExpression(f.FunctionName, children[0]);
+        }
+
         throw new NotSupportedException($"{t.Name} exposes children but does not override WithChildren.");
     }
 
@@ -86,13 +120,28 @@ public abstract partial record Expression
     {
         // The homonym check walks the whole tree, so it runs once at the top of a substitution, not at every level.
         bool outermost = !s_inSubstitute;
-        if (outermost && Symbol.HasHomonyms) _ = SymbolNamed(name);   // throws if the name is ambiguous
-        if (this is VariableExpression v) return v.Name == name ? replacement : this;
-        if (!GetVariables().Contains(name)) return this;
+        if (outermost && Symbol.HasHomonyms)
+        {
+            _ = SymbolNamed(name);   // throws if the name is ambiguous
+        }
+
+        if (this is VariableExpression v)
+        {
+            return v.Name == name ? replacement : this;
+        }
+
+        if (!GetVariables().Contains(name))
+        {
+            return this;
+        }
+
         var children = GetChildren();
         if (children.Count == 0)
+        {
             throw new NotSupportedException(
                 $"{GetType().Name} depends on '{name}' but does not expose its structure (override GetChildren/WithChildren or Substitute).");
+        }
+
         var replaced = new Expression[children.Count];
         bool changed = false;
         s_inSubstitute = true;
@@ -106,7 +155,10 @@ public abstract partial record Expression
         }
         finally
         {
-            if (outermost) s_inSubstitute = false;
+            if (outermost)
+            {
+                s_inSubstitute = false;
+            }
         }
         return changed ? WithChildren(replaced) : this;
     }
@@ -119,15 +171,27 @@ public abstract partial record Expression
     {
         var symbol = Binding.SymbolOf(variable);
         // Without homonyms a name identifies the symbol, and node types with their own Substitute(string) take part.
-        if (!Symbol.HasHomonyms) return Substitute(symbol.ToString(), replacement);
+        if (!Symbol.HasHomonyms)
+        {
+            return Substitute(symbol.ToString(), replacement);
+        }
+
         return SubstituteSymbol(symbol, replacement);
     }
 
     private Expression SubstituteSymbol(Symbol symbol, Expression replacement)
     {
-        if (this is VariableExpression v) return v.Symbol == symbol ? replacement : this;
+        if (this is VariableExpression v)
+        {
+            return v.Symbol == symbol ? replacement : this;
+        }
+
         var children = GetChildren();
-        if (children.Count == 0) return this;
+        if (children.Count == 0)
+        {
+            return this;
+        }
+
         var replaced = new Expression[children.Count];
         bool changed = false;
         for (int i = 0; i < children.Count; i++)
@@ -142,9 +206,17 @@ public abstract partial record Expression
     public Expression ReplaceSymbols(IReadOnlyDictionary<Symbol, Expression> map)
     {
         ArgumentNullException.ThrowIfNull(map);
-        if (this is VariableExpression v) return map.TryGetValue(v.Symbol, out var r) ? r : this;
+        if (this is VariableExpression v)
+        {
+            return map.TryGetValue(v.Symbol, out var r) ? r : this;
+        }
+
         var children = GetChildren();
-        if (children.Count == 0) return this;
+        if (children.Count == 0)
+        {
+            return this;
+        }
+
         var replaced = new Expression[children.Count];
         bool changed = false;
         for (int i = 0; i < children.Count; i++)
@@ -163,9 +235,16 @@ public abstract partial record Expression
         var visited = new HashSet<Expression>(ReferenceEqualityComparer.Instance);
         void Walk(Expression e)
         {
-            if (e is VariableExpression v) { if (!seen.Contains(v.Symbol)) seen.Add(v.Symbol); return; }
-            if (!visited.Add(e)) return;
-            foreach (var c in e.GetChildren()) Walk(c);
+            if (e is VariableExpression v) { if (!seen.Contains(v.Symbol)) { seen.Add(v.Symbol); } return; }
+            if (!visited.Add(e))
+            {
+                return;
+            }
+
+            foreach (var c in e.GetChildren())
+            {
+                Walk(c);
+            }
         }
         Walk(this);
         return seen;
@@ -180,8 +259,16 @@ public abstract partial record Expression
         Symbol? found = null;
         foreach (var s in GetSymbols())
         {
-            if (s.Name != name) continue;
-            if (found is not null) throw new AmbiguousSymbolException(name);
+            if (s.Name != name)
+            {
+                continue;
+            }
+
+            if (found is not null)
+            {
+                throw new AmbiguousSymbolException(name);
+            }
+
             found = s;
         }
         return found;
@@ -192,7 +279,10 @@ public abstract partial record Expression
     {
         var result = this;
         foreach (var b in bindings)
+        {
             result = result.Substitute(b.Name, new ConstantExpression(b.Value));
+        }
+
         return result;
     }
 
@@ -261,7 +351,10 @@ public abstract partial record Expression
                 => context.TryGetSymbol(symbol, out value) || (symbol.Name is { } n && context.TryGetValue(n, out value));
             var missing = free.Where(sym => !Lookup(sym, out _)).Select(sym => sym.ToString()).ToList();
             if (missing.Count > 0)
+            {
                 throw new ArgumentException($"No value for variable(s) {string.Join(", ", missing)}.");
+            }
+
             var values = new Dictionary<Symbol, Expression>();
             foreach (var sym in free)
             {
@@ -293,7 +386,11 @@ public abstract partial record Expression
         var children = e.GetChildren();
         for (int i = 0; i < children.Count; i++)
         {
-            if (children[i] is ConstantExpression) continue;
+            if (children[i] is ConstantExpression)
+            {
+                continue;
+            }
+
             var (child, reduced, value, approx) = ReduceInnermost(children[i], context);
             var copy = children.ToArray();
             copy[i] = child;
@@ -332,7 +429,10 @@ public sealed class VariableSet(IReadOnlyList<VariableExpression> variables) : I
 
     private void Check(int n)
     {
-        if (variables.Count != n) throw new InvalidOperationException($"Cannot deconstruct {variables.Count} variables into {n}.");
+        if (variables.Count != n)
+        {
+            throw new InvalidOperationException($"Cannot deconstruct {variables.Count} variables into {n}.");
+        }
     }
 }
 
@@ -364,16 +464,29 @@ public sealed class CompiledExpression
         if (!parameterSymbols.IsDefault)
         {
             _symbolIndex = [];
-            for (int i = 0; i < parameterSymbols.Length; i++) _symbolIndex[parameterSymbols[i]] = i;
+            for (int i = 0; i < parameterSymbols.Length; i++)
+            {
+                _symbolIndex[parameterSymbols[i]] = i;
+            }
         }
         _context = context ?? EvaluationContext.Empty;
         var index = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (int pi = 0; pi < parameters.Length; pi++) index[parameters[pi]] = pi;   // homonyms: the symbol index decides
+        for (int pi = 0; pi < parameters.Length; pi++)
+        {
+            index[parameters[pi]] = pi;   // homonyms: the symbol index decides
+        }
+
         var unbound = expression.GetVariables().Where(v => !index.ContainsKey(v) && !_context.TryGetValue(v, out _)).ToList();
         if (_symbolIndex is not null && Symbol.HasHomonyms)
+        {
             unbound = expression.GetSymbols().Where(s => !_symbolIndex.ContainsKey(s) && !_context.TryGetValue(s.ToString(), out _)).Select(s => s.ToString()).ToList();
+        }
+
         if (unbound.Count > 0)
+        {
             throw new ArgumentException($"Variable(s) {string.Join(", ", unbound)} are neither parameters nor bound in the context.");
+        }
+
         _body = Build(expression, index);
     }
 
@@ -387,7 +500,10 @@ public sealed class CompiledExpression
     public Rational Invoke(params ReadOnlySpan<Rational> arguments)
     {
         if (arguments.Length != Parameters.Length)
+        {
             throw new ArgumentException($"Expected {Parameters.Length} argument(s) ({string.Join(", ", Parameters)}), got {arguments.Length}.");
+        }
+
         return _body(arguments.ToArray());
     }
 
@@ -402,7 +518,10 @@ public sealed class CompiledExpression
 
     private void Require(int n)
     {
-        if (Parameters.Length != n) throw new InvalidOperationException($"The function has {Parameters.Length} parameter(s), not {n}.");
+        if (Parameters.Length != n)
+        {
+            throw new InvalidOperationException($"The function has {Parameters.Length} parameter(s), not {n}.");
+        }
     }
 
     private Func<Rational[], Rational> Build(Expression e, Dictionary<string, int> index)
@@ -422,13 +541,29 @@ public sealed class CompiledExpression
             var b = (BinaryExpression)e;
             var l = Build(b.Left, index);
             var r = Build(b.Right, index);
-            if (t == typeof(AddExpression)) return a => l(a) + r(a);
-            if (t == typeof(SubtractExpression)) return a => l(a) - r(a);
-            if (t == typeof(MultiplyExpression)) return a => l(a) * r(a);
+            if (t == typeof(AddExpression))
+            {
+                return a => l(a) + r(a);
+            }
+
+            if (t == typeof(SubtractExpression))
+            {
+                return a => l(a) - r(a);
+            }
+
+            if (t == typeof(MultiplyExpression))
+            {
+                return a => l(a) * r(a);
+            }
+
             return a =>
             {
                 var d = r(a);
-                if (d.IsZero) throw new DivideByZeroException();
+                if (d.IsZero)
+                {
+                    throw new DivideByZeroException();
+                }
+
                 return l(a) / d;
             };
         }
@@ -463,7 +598,11 @@ public sealed class CompiledExpression
         return a =>
         {
             var c = ctx;
-            for (int i = 0; i < names.Length; i++) c = c.With(names[i], a[i]);
+            for (int i = 0; i < names.Length; i++)
+            {
+                c = c.With(names[i], a[i]);
+            }
+
             return e.Evaluate(c);
         };
     }

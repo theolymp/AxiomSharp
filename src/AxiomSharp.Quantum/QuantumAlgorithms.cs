@@ -12,7 +12,11 @@ public static partial class QuantumAlgorithms
     public static QuantumState UniformSuperposition(int numQubits)
     {
         var s = QuantumState.Zero(numQubits);
-        for (var q = 0; q < numQubits; q++) s = s.Apply(QuantumGate.H, q);
+        for (var q = 0; q < numQubits; q++)
+        {
+            s = s.Apply(QuantumGate.H, q);
+        }
+
         return s;
     }
 
@@ -33,9 +37,16 @@ public static partial class QuantumAlgorithms
     {
         var ones = Enumerable.Range(0, 1 << numBits).Count(f);
         if (ones != 0 && ones != 1 << numBits && ones != 1 << (numBits - 1))
+        {
             throw new ArgumentException("f must be constant or balanced.");
+        }
+
         var s = PhaseOracle(UniformSuperposition(numBits), f);
-        for (var q = 0; q < numBits; q++) s = s.Apply(QuantumGate.H, q);
+        for (var q = 0; q < numBits; q++)
+        {
+            s = s.Apply(QuantumGate.H, q);
+        }
+
         var p = s.Probability(0);
         Steps.Add($"Probability of |0...0> after the interference is {p}");
         return (p.IsOne, p);
@@ -46,11 +57,25 @@ public static partial class QuantumAlgorithms
     /// </summary>
     public static int BernsteinVazirani(int secret, int numBits)
     {
-        if (secret < 0 || secret >= 1 << numBits) throw new ArgumentOutOfRangeException(nameof(secret));
+        if (secret < 0 || secret >= 1 << numBits)
+        {
+            throw new ArgumentOutOfRangeException(nameof(secret));
+        }
+
         var s = PhaseOracle(UniformSuperposition(numBits), x => (System.Numerics.BitOperations.PopCount((uint)(x & secret)) & 1) == 1);
-        for (var q = 0; q < numBits; q++) s = s.Apply(QuantumGate.H, q);
+        for (var q = 0; q < numBits; q++)
+        {
+            s = s.Apply(QuantumGate.H, q);
+        }
+
         for (var i = 0; i < s.Dimension; i++)
-            if (s.Probability(i).IsOne) return i;
+        {
+            if (s.Probability(i).IsOne)
+            {
+                return i;
+            }
+        }
+
         throw new InvalidOperationException("Unexpected: the final state is not a basis state.");
     }
 
@@ -66,7 +91,11 @@ public static partial class QuantumAlgorithms
     public static QuantumState Grover(Func<int, bool> marked, int numQubits, int? iterations = null)
     {
         var count = Enumerable.Range(0, 1 << numQubits).Count(marked);
-        if (count == 0) throw new ArgumentException("No marked element.");
+        if (count == 0)
+        {
+            throw new ArgumentException("No marked element.");
+        }
+
         var k = iterations ?? GroverIterations(numQubits, count);
         var s = UniformSuperposition(numQubits);
         var n = new Rational(s.Dimension);
@@ -93,8 +122,16 @@ public static partial class QuantumAlgorithms
     /// <returns>The final state ($t$ counting qubits first) and the exact probability of each counting outcome $x$.</returns>
     public static (QuantumState State, CyclotomicNumber[] OutcomeProbabilities) PhaseEstimation(QuantumGate unitary, QuantumState eigenstate, int countingQubits)
     {
-        if (countingQubits < 1) throw new ArgumentOutOfRangeException(nameof(countingQubits));
-        if (eigenstate.NumQubits != unitary.NumQubits) throw new ArgumentException("The eigenstate must have as many qubits as the unitary.");
+        if (countingQubits < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(countingQubits));
+        }
+
+        if (eigenstate.NumQubits != unitary.NumQubits)
+        {
+            throw new ArgumentException("The eigenstate must have as many qubits as the unitary.");
+        }
+
         int t = countingQubits, m = unitary.NumQubits;
         var s = UniformSuperposition(t).TensorProduct(eigenstate);
         var target = Enumerable.Range(t, m).ToArray();
@@ -103,13 +140,20 @@ public static partial class QuantumAlgorithms
         {
             s = s.Apply(power.Controlled(), [k, .. target]);
             Steps.Add($"Controlled U^(2^{t - 1 - k}) with control qubit {k}");
-            if (k > 0) power = QuantumGate.Compose(power, power);
+            if (k > 0)
+            {
+                power = QuantumGate.Compose(power, power);
+            }
         }
         s = s.Apply(QuantumGate.Qft(t).Adjoint(), Enumerable.Range(0, t).ToArray());
         Steps.Add("Inverse QFT on the counting register");
         var probabilities = new CyclotomicNumber[1 << t];
         Array.Fill(probabilities, CyclotomicNumber.Zero);
-        for (var i = 0; i < s.Dimension; i++) probabilities[i >> m] += s[i].AbsSquared;
+        for (var i = 0; i < s.Dimension; i++)
+        {
+            probabilities[i >> m] += s[i].AbsSquared;
+        }
+
         return (s, probabilities);
     }
 }

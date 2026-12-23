@@ -30,17 +30,37 @@ public static partial class TimeSeriesAnalysis
         Rational Kappa(int i, int j)
         {
             int lo = Math.Min(i, j), hi = Math.Max(i, j), h = hi - lo;
-            if (hi <= m) return Gamma(h);
+            if (hi <= m)
+            {
+                return Gamma(h);
+            }
+
             if (lo <= m)
             {
-                if (hi > 2 * m) return Rational.Zero;
+                if (hi > 2 * m)
+                {
+                    return Rational.Zero;
+                }
+
                 var v = Gamma(h);
-                for (int r = 1; r <= p; r++) v -= phi[r - 1] * Gamma(r - h);
+                for (int r = 1; r <= p; r++)
+                {
+                    v -= phi[r - 1] * Gamma(r - h);
+                }
+
                 return v;
             }
-            if (h > q) return Rational.Zero;
+            if (h > q)
+            {
+                return Rational.Zero;
+            }
+
             var s = Rational.Zero;
-            for (int r = 0; r + h <= q; r++) s += Th(r) * Th(r + h);
+            for (int r = 0; r + h <= q; r++)
+            {
+                s += Th(r) * Th(r + h);
+            }
+
             return s;
         }
 
@@ -59,11 +79,18 @@ public static partial class TimeSeriesAnalysis
                 var sum = Kappa(k + 1, l + 1);
                 int lengthL = coefficients[l].Length;
                 for (int j = Math.Max(0, Math.Max(k - length, l - lengthL)); j < l; j++)
+                {
                     sum -= coefficients[l][l - j - 1] * row[k - j - 1] * v[j];
+                }
+
                 row[offset - 1] = RationalMath.Round(sum / v[l], digits);
             }
             var vk = Kappa(k + 1, k + 1);
-            for (int j = Math.Max(0, k - length); j < k; j++) vk -= row[k - j - 1] * row[k - j - 1] * v[j];
+            for (int j = Math.Max(0, k - length); j < k; j++)
+            {
+                vk -= row[k - j - 1] * row[k - j - 1] * v[j];
+            }
+
             v[k] = RationalMath.Round(vk, digits);
             coefficients[k] = row;
         }
@@ -79,11 +106,20 @@ public static partial class TimeSeriesAnalysis
         {
             var prediction = Rational.Zero;
             if (t >= m)
-                for (int i = 1; i <= p; i++) prediction += phi[i - 1] * z[t - i];
+            {
+                for (int i = 1; i <= p; i++)
+                {
+                    prediction += phi[i - 1] * z[t - i];
+                }
+            }
+
             if (t > 0)
             {
                 var row = coefficients[t];
-                for (int j = 1; j <= row.Length; j++) prediction += row[j - 1] * errors[t - j];
+                for (int j = 1; j <= row.Length; j++)
+                {
+                    prediction += row[j - 1] * errors[t - j];
+                }
             }
             errors[t] = RationalMath.Round(z[t] - prediction, digits);
         }
@@ -99,13 +135,21 @@ public static partial class TimeSeriesAnalysis
         for (int j = 0; j <= q; j++)
         {
             var s = Th(j);
-            for (int r = 1; r <= Math.Min(j, p); r++) s += phi[r - 1] * psi[j - r];
+            for (int r = 1; r <= Math.Min(j, p); r++)
+            {
+                s += phi[r - 1] * psi[j - r];
+            }
+
             psi[j] = s;
         }
         Rational Rhs(int k)
         {
             var s = Rational.Zero;
-            for (int j = k; j <= q; j++) s += Th(j) * psi[j - k];
+            for (int j = k; j <= q; j++)
+            {
+                s += Th(j) * psi[j - k];
+            }
+
             return s;
         }
 
@@ -115,17 +159,33 @@ public static partial class TimeSeriesAnalysis
         var b = new Rational[p + 1];
         for (int k = 0; k <= p; k++)
         {
-            for (int c = 0; c <= p; c++) a[k, c] = Rational.Zero;
+            for (int c = 0; c <= p; c++)
+            {
+                a[k, c] = Rational.Zero;
+            }
+
             a[k, k] += Rational.One;
-            for (int r = 1; r <= p; r++) a[k, Math.Abs(k - r)] -= phi[r - 1];
+            for (int r = 1; r <= p; r++)
+            {
+                a[k, Math.Abs(k - r)] -= phi[r - 1];
+            }
+
             b[k] = Rhs(k);
         }
         var head = SolveLinearSystem(a, b);
-        for (int k = 0; k <= p; k++) gamma[k] = RationalMath.Round(head[k], digits);
+        for (int k = 0; k <= p; k++)
+        {
+            gamma[k] = RationalMath.Round(head[k], digits);
+        }
+
         for (int k = p + 1; k < gamma.Length; k++)
         {
             var s = Rhs(k);
-            for (int r = 1; r <= p; r++) s += phi[r - 1] * gamma[k - r];
+            for (int r = 1; r <= p; r++)
+            {
+                s += phi[r - 1] * gamma[k - r];
+            }
+
             gamma[k] = RationalMath.Round(s, digits);
         }
         return gamma;
@@ -153,7 +213,11 @@ public static partial class TimeSeriesAnalysis
         }
         var mu = RationalMath.Round(num / den, digits);
         var e = new Rational[w.Length];
-        for (int t = 0; t < w.Length; t++) e[t] = ew[t] - mu * e1[t];
+        for (int t = 0; t < w.Length; t++)
+        {
+            e[t] = ew[t] - mu * e1[t];
+        }
+
         int n = w.Length;
         var product = Rational.One;
         var s = Rational.Zero;
@@ -208,21 +272,40 @@ public static partial class TimeSeriesAnalysis
             {
                 var ph = phi.ToArray();
                 var th = theta.ToArray();
-                if (c < p) ph[c] += h; else th[c - p] += h;
+                if (c < p)
+                {
+                    ph[c] += h;
+                }
+                else
+                {
+                    th[c - p] += h;
+                }
+
                 var (uc, _, _, _) = ScaledInnovations(w, ph, th, digits);
                 jac[c] = new Rational[n];
-                for (int t = 0; t < n; t++) jac[c][t] = RationalMath.Round((uc[t] - u[t]) / h, digits);
+                for (int t = 0; t < n; t++)
+                {
+                    jac[c][t] = RationalMath.Round((uc[t] - u[t]) / h, digits);
+                }
             }
             var m = new Rational[k, k];
             var g = new Rational[k];
             for (int i = 0; i < k; i++)
             {
                 g[i] = Rational.Zero;
-                for (int t = 0; t < n; t++) g[i] -= jac[i][t] * u[t];
+                for (int t = 0; t < n; t++)
+                {
+                    g[i] -= jac[i][t] * u[t];
+                }
+
                 for (int j = 0; j < k; j++)
                 {
                     var sum = Rational.Zero;
-                    for (int t = 0; t < n; t++) sum += jac[i][t] * jac[j][t];
+                    for (int t = 0; t < n; t++)
+                    {
+                        sum += jac[i][t] * jac[j][t];
+                    }
+
                     m[i, j] = sum;
                 }
             }
@@ -230,7 +313,11 @@ public static partial class TimeSeriesAnalysis
             while (true)
             {
                 var damped = (Rational[,])m.Clone();
-                for (int i = 0; i < k; i++) damped[i, i] = m[i, i] * (Rational.One + lambda);
+                for (int i = 0; i < k; i++)
+                {
+                    damped[i, i] = m[i, i] * (Rational.One + lambda);
+                }
+
                 var delta = SolveLinearSystem(damped, g).Select(v => RationalMath.Round(v, digits)).ToArray();
                 bool small = delta.All(v => Rational.Abs(v) < tolerance);
                 var newPhi = phi.Select((v, i) => v + delta[i]).ToArray();
@@ -243,16 +330,30 @@ public static partial class TimeSeriesAnalysis
                         (phi, theta, u, f, s, mu) = (newPhi, newTheta, newU, newF, newS, newMu);
                         lambda /= 10;
                         if (Steps.IsRecording)
+                        {
                             Steps.AddFormula($"Iteration {iteration}",
                                 $@"N e^{{\ell}} = {StatSteps.Decimal(f, 10)},\quad \max|\delta| = {StatSteps.Decimal(delta.Max(Rational.Abs), 3)}",
                                 "Levenberg-Marquardt step on the exact likelihood", approximate: true);
-                        if (small) return (phi, theta, s, mu, true);
+                        }
+
+                        if (small)
+                        {
+                            return (phi, theta, s, mu, true);
+                        }
+
                         break;
                     }
                 }
-                if (small) return (phi, theta, s, mu, true);
+                if (small)
+                {
+                    return (phi, theta, s, mu, true);
+                }
+
                 lambda *= 10;
-                if (lambda > new Rational(1_000_000_000_000)) return (phi, theta, s, mu, true);
+                if (lambda > new Rational(1_000_000_000_000))
+                {
+                    return (phi, theta, s, mu, true);
+                }
             }
         }
         return (phi, theta, s, mu, false);

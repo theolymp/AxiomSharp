@@ -23,11 +23,23 @@ public static class ComplexFunctions
         {
             get
             {
-                if (z.IsZero) throw new ArgumentException("The argument of 0 is undefined.");
+                if (z.IsZero)
+                {
+                    throw new ArgumentException("The argument of 0 is undefined.");
+                }
+
                 T a = z.Re, b = z.Im, half = T.Pi / T.CreateChecked(2);
-                if (T.IsZero(a)) return T.IsNegative(b) ? -half : half;
+                if (T.IsZero(a))
+                {
+                    return T.IsNegative(b) ? -half : half;
+                }
+
                 T t = T.Atan(b / a);
-                if (!T.IsNegative(a)) return t;
+                if (!T.IsNegative(a))
+                {
+                    return t;
+                }
+
                 return T.IsNegative(b) && !T.IsZero(b) ? t - T.Pi : t + T.Pi;
             }
         }
@@ -39,7 +51,11 @@ public static class ComplexFunctions
         public ComplexOf<T>[] Roots(int n)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(n, 1);
-            if (z.IsZero) return [z];
+            if (z.IsZero)
+            {
+                return [z];
+            }
+
             var first = n == 1 ? z : n == 2 ? ComplexOf<T>.Sqrt(z) : ComplexOf<T>.FromPolar(T.RootN(z.Abs, n), z.Arg / T.CreateChecked(n));
             return [.. ComplexOf<T>.RootsOfUnity(n).Select(w => first * w)];
         }
@@ -67,10 +83,17 @@ public static class ComplexFunctions
         /// <summary>The principal square root: the one with a non-negative real part ($\sqrt{-1} = i$).</summary>
         public static ComplexOf<T> Sqrt(ComplexOf<T> z)
         {
-            if (z.IsZero) return z;
+            if (z.IsZero)
+            {
+                return z;
+            }
             // the larger of the two parts first, so that nothing cancels: w = u + iv with u^2 - v^2 = a, 2uv = b
             T two = T.CreateChecked(2), s = T.Sqrt((z.Abs + T.Abs(z.Re)) / two);
-            if (!T.IsNegative(z.Re)) return new(s, z.Im / (two * s));
+            if (!T.IsNegative(z.Re))
+            {
+                return new(s, z.Im / (two * s));
+            }
+
             return new(T.Abs(z.Im) / (two * s), T.IsNegative(z.Im) && !T.IsZero(z.Im) ? -s : s);
         }
 
@@ -85,7 +108,11 @@ public static class ComplexFunctions
         /// <exception cref="ArgumentException">$0^w$ with $\operatorname{Re} w \le 0$.</exception>
         public static ComplexOf<T> Pow(ComplexOf<T> z, ComplexOf<T> w)
         {
-            if (!z.IsZero) return ComplexOf<T>.Exp(w * ComplexOf<T>.Log(z));
+            if (!z.IsZero)
+            {
+                return ComplexOf<T>.Exp(w * ComplexOf<T>.Log(z));
+            }
+
             return w.Re > T.Zero ? z : throw new ArgumentException("0^w is undefined for Re(w) <= 0.");
         }
 

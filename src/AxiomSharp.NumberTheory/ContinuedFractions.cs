@@ -16,17 +16,33 @@ public sealed record PeriodicContinuedFraction(BigInteger IntegerPart, IReadOnly
     public BigInteger Term(int k)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(k);
-        if (k == 0) return IntegerPart;
-        if (Period.Count == 0) throw new ArgumentOutOfRangeException(nameof(k), "The expansion of a perfect square ends after a_0.");
+        if (k == 0)
+        {
+            return IntegerPart;
+        }
+
+        if (Period.Count == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(k), "The expansion of a perfect square ends after a_0.");
+        }
+
         return Period[(k - 1) % Period.Count];
     }
 
     /// <summary>The first <paramref name="count"/> terms $a_0, a_1, \dots$.</summary>
     public IReadOnlyList<BigInteger> Terms(int count)
     {
-        if (Period.Count == 0) count = Math.Min(count, 1);
+        if (Period.Count == 0)
+        {
+            count = Math.Min(count, 1);
+        }
+
         var terms = new List<BigInteger>(count);
-        for (int k = 0; k < count; k++) terms.Add(Term(k));
+        for (int k = 0; k < count; k++)
+        {
+            terms.Add(Term(k));
+        }
+
         return terms;
     }
 
@@ -37,7 +53,11 @@ public sealed record PeriodicContinuedFraction(BigInteger IntegerPart, IReadOnly
     public override string ToString()
     {
         var sb = new StringBuilder("[").Append(IntegerPart);
-        if (Period.Count > 0) sb.Append("; (").AppendJoin(", ", Period).Append(")");
+        if (Period.Count > 0)
+        {
+            sb.Append("; (").AppendJoin(", ", Period).Append(")");
+        }
+
         return sb.Append(']').ToString();
     }
 }
@@ -62,19 +82,29 @@ public static class ContinuedFractions
             BigInteger a = BigInteger.DivRem(p, q, out BigInteger r);
             if (r.Sign < 0) { a -= 1; r += q; }   // floor division for negative numerators
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Divide {p} by {q}", $@"{p} = {a} \cdot {q} + {r}", rule: "Euclidean algorithm");
+            }
+
             terms.Add(a);
             (p, q) = (q, r);
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Continued fraction", $@"{LatexFormatter.Format(value)} = {ToLatex(terms)}", rule: "continued fraction expansion");
+        }
+
         return terms;
     }
 
     /// <summary>The value $[a_0; a_1, \dots, a_n]$ of a finite continued fraction (exact).</summary>
     public static Rational Evaluate(IReadOnlyList<BigInteger> terms)
     {
-        if (terms.Count == 0) throw new ArgumentException("At least one term is required", nameof(terms));
+        if (terms.Count == 0)
+        {
+            throw new ArgumentException("At least one term is required", nameof(terms));
+        }
+
         var (p, q) = LastConvergent(terms);
         return new Rational(p, q);
     }
@@ -93,7 +123,9 @@ public static class ContinuedFractions
             (p2, p1, q2, q1) = (p1, p, q1, q);
             result.Add(new Rational(p, q));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Convergent {k}", $@"\frac{{p_{{{k}}}}}{{q_{{{k}}}}} = \frac{{{p}}}{{{q}}}", rule: "convergent recurrence");
+            }
         }
         return result;
     }
@@ -106,7 +138,11 @@ public static class ContinuedFractions
             BigInteger p = a * p1 + p2, q = a * q1 + q2;
             (p2, p1, q2, q1) = (p1, p, q1, q);
         }
-        if (q1.Sign < 0) (p1, q1) = (-p1, -q1);
+        if (q1.Sign < 0)
+        {
+            (p1, q1) = (-p1, -q1);
+        }
+
         return (p1, q1);
     }
 
@@ -118,11 +154,18 @@ public static class ContinuedFractions
     /// </summary>
     public static PeriodicContinuedFraction ExpandSquareRoot(BigInteger d)
     {
-        if (d.Sign < 0) throw new ArgumentOutOfRangeException(nameof(d), "D must be non-negative");
+        if (d.Sign < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(d), "D must be non-negative");
+        }
+
         BigInteger a0 = RationalMath.IntegerSqrt(d);
         Steps.AddFormula("Integer part", $@"a_0 = \lfloor \sqrt{{{d}}} \rfloor = {a0}", rule: "continued fraction of a square root");
         var period = new List<BigInteger>();
-        if (a0 * a0 == d) return new PeriodicContinuedFraction(a0, period);
+        if (a0 * a0 == d)
+        {
+            return new PeriodicContinuedFraction(a0, period);
+        }
 
         BigInteger m = 0, den = 1, a = a0;
         do
@@ -132,9 +175,11 @@ public static class ContinuedFractions
             a = (a0 + m) / den;
             period.Add(a);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Term {period.Count}",
                     $@"m = {m},\ d = {den},\ a_{{{period.Count}}} = \left\lfloor \frac{{{a0} + {m}}}{{{den}}} \right\rfloor = {a}",
                     rule: "continued fraction of a square root");
+            }
         } while (a != 2 * a0);
         var result = new PeriodicContinuedFraction(a0, period);
         Steps.AddFormula("Period complete", $@"\sqrt{{{d}}} = {result.ToLatexPeriodic()}", rule: "continued fraction of a square root");
@@ -144,9 +189,17 @@ public static class ContinuedFractions
     /// <summary>LaTeX $[a_0; a_1, \dots, a_n]$ of a finite continued fraction.</summary>
     public static string ToLatex(IReadOnlyList<BigInteger> terms)
     {
-        if (terms.Count == 0) return "[]";
+        if (terms.Count == 0)
+        {
+            return "[]";
+        }
+
         var sb = new StringBuilder("[").Append(terms[0]);
-        if (terms.Count > 1) sb.Append("; ").AppendJoin(", ", terms.Skip(1));
+        if (terms.Count > 1)
+        {
+            sb.Append("; ").AppendJoin(", ", terms.Skip(1));
+        }
+
         return sb.Append(']').ToString();
     }
 

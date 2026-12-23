@@ -59,7 +59,11 @@ public readonly record struct Binding(string Name, Rational Value, Symbol? Symbo
     internal static Binding Checked(Expression variable, Rational value)
     {
         var symbol = SymbolOf(variable);
-        if (Assumptions.Violation(symbol, value) is { } why) throw new ValueOutsideDomainException(symbol, value, why);
+        if (Assumptions.Violation(symbol, value) is { } why)
+        {
+            throw new ValueOutsideDomainException(symbol, value, why);
+        }
+
         return new(NameOf(variable), value, symbol);
     }
 
@@ -130,12 +134,19 @@ public static class Var
     {
         var s = expression.Trim();
         int dot = s.LastIndexOf('.');
-        if (dot >= 0) s = s[(dot + 1)..];
+        if (dot >= 0)
+        {
+            s = s[(dot + 1)..];
+        }
+
         s = s.TrimStart('@');
         if (s.Length == 0 || !(char.IsLetter(s[0]) || s[0] == '_') || !s.All(c => char.IsLetterOrDigit(c) || c == '_'))
+        {
             throw new ArgumentException(
                 $"Var.Of needs a variable or member access as argument, got '{expression}'. Use Var.Named(name, value) for other expressions.",
                 nameof(expression));
+        }
+
         return s;
     }
 }

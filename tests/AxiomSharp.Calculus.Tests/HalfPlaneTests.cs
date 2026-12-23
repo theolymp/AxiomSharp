@@ -15,7 +15,11 @@ public class HalfPlaneTests
     private static double Line(Func<double, double> f)
     {
         double h = 0.005, sum = 0;
-        for (int k = -8000; k <= 8000; k++) sum += f(Math.Sinh(k * h)) * Math.Cosh(k * h);
+        for (int k = -8000; k <= 8000; k++)
+        {
+            sum += f(Math.Sinh(k * h)) * Math.Cosh(k * h);
+        }
+
         return sum * h;
     }
 

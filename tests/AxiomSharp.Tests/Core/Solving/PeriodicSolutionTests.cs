@@ -10,7 +10,10 @@ public class PeriodicSolutionTests
     private static void Same(double[] expected, ProblemSolution s)
     {
         Assert.Equal(expected.Length, s.Points.Length);
-        for (int i = 0; i < expected.Length; i++) Assert.Equal(expected[i], s.Points[i].Values[0].EvaluateDouble(), 1e-12);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i], s.Points[i].Values[0].EvaluateDouble(), 1e-12);
+        }
     }
 
     [Fact]

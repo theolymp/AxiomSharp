@@ -24,7 +24,11 @@ public class CertifiedEigenvaluesTests
         var dd = CertifiedEigenvalues.SturmLiouville(C(1), C(0), C(1), "x", C(0), Expression.Pi, Dirichlet, Dirichlet, 6);
         var nn = CertifiedEigenvalues.SturmLiouville(C(1), C(0), C(1), "x", C(0), Expression.Pi, Neumann, Neumann, 4);
         var dn = CertifiedEigenvalues.SturmLiouville(C(1), C(0), C(1), "x", C(0), Expression.Pi, Dirichlet, Neumann, 4);
-        for (int n = 1; n <= 6; n++) Contains(dd[n - 1], n * n);
+        for (int n = 1; n <= 6; n++)
+        {
+            Contains(dd[n - 1], n * n);
+        }
+
         for (int n = 1; n <= 4; n++) { Contains(nn[n - 1], (n - 1) * (n - 1)); Contains(dn[n - 1], (n - 0.5) * (n - 0.5)); }
         // the eigenfunction sin 2x: 1 at π/4
         Assert.All(dd[1].Eigenfunction, p => Assert.Equal(Math.Sin(2 * p.X), Math.Abs(p.Y) * Math.Sign(Math.Sin(2 * p.X) + 1e-300), 1e-6));
@@ -42,7 +46,10 @@ public class CertifiedEigenvaluesTests
         // -y'' = λy with period 2π: 1, cos nx and sin nx give 0, 1, 1, 4, 4, 9, 9 (double eigenvalues appear twice)
         var free = CertifiedEigenvalues.Periodic(C(1), C(0), C(1), "x", C(0), 2 * Expression.Pi, 7);
         double[] expected = [0, 1, 1, 4, 4, 9, 9];
-        for (int n = 0; n < 7; n++) Contains(free[n], expected[n], 1e-5);
+        for (int n = 0; n < 7; n++)
+        {
+            Contains(free[n], expected[n], 1e-5);
+        }
         // Mathieu y'' + (λ - 2 cos 2x) y = 0 with period π: the characteristic values a₀, b₂, a₂ for q = 1
         // (b₂ belongs to sin-like solutions, so it is also the second Dirichlet eigenvalue on [0, π] in Mathieu_and_Robin)
         var mathieu = CertifiedEigenvalues.Periodic(C(1), -2 * Expression.Cos(2 * x), C(1), "x", C(0), Expression.Pi, 3);
@@ -61,7 +68,10 @@ public class CertifiedEigenvaluesTests
     {
         // harmonic oscillator -y'' + x² y = λy on the whole line: 2n - 1 (Hermite functions)
         var oscillator = CertifiedEigenvalues.SturmLiouville(C(1), -x * x, C(1), "x", null, null, null, null, 3);
-        for (int n = 1; n <= 3; n++) Contains(oscillator[n - 1], 2 * n - 1);
+        for (int n = 1; n <= 3; n++)
+        {
+            Contains(oscillator[n - 1], 2 * n - 1);
+        }
         // on [0, ∞) with y(0) = 0 only the odd Hermite functions remain: 3, 7
         var half = CertifiedEigenvalues.SturmLiouville(C(1), -x * x, C(1), "x", C(0), null, Dirichlet, null, 2);
         Contains(half[0], 3);
@@ -109,10 +119,16 @@ public class CertifiedEigenvaluesTests
     {
         // -(x² y')' = λy on [1, e]: y = sin(nπ ln x)/√x, λ = n²π² + 1/4
         var found = CertifiedEigenvalues.SturmLiouville(x * x, C(0), C(1), "x", C(1), Expression.Exp(C(1)), Dirichlet, Dirichlet, 4);
-        for (int n = 1; n <= 4; n++) Contains(found[n - 1], n * n * Math.PI * Math.PI + 0.25);
+        for (int n = 1; n <= 4; n++)
+        {
+            Contains(found[n - 1], n * n * Math.PI * Math.PI + 0.25);
+        }
         // -(x y')' = λ y/x on [1, e]: λ = n²π²
         var weighted = CertifiedEigenvalues.SturmLiouville(x, C(0), 1 / x, "x", C(1), Expression.Exp(C(1)), Dirichlet, Dirichlet, 3);
-        for (int n = 1; n <= 3; n++) Contains(weighted[n - 1], n * n * Math.PI * Math.PI);
+        for (int n = 1; n <= 3; n++)
+        {
+            Contains(weighted[n - 1], n * n * Math.PI * Math.PI);
+        }
     }
 
     [Fact]
@@ -152,9 +168,17 @@ public class CertifiedEigenvaluesTests
     {
         // -(x y')' + ν²/x y = λ x y, y(1) = 0: squares of the zeros of J_ν; y'(1) = 0: squares of the zeros of J_ν'
         var j0 = CertifiedEigenvalues.SturmLiouville(x, C(0), x, "x", C(0), C(1), null, Dirichlet, 3);
-        foreach (var (e, zero) in j0.Zip([2.404825557695773, 5.520078110286311, 8.653727912911012])) Contains(e, zero * zero);
+        foreach (var (e, zero) in j0.Zip([2.404825557695773, 5.520078110286311, 8.653727912911012]))
+        {
+            Contains(e, zero * zero);
+        }
+
         var j1 = CertifiedEigenvalues.SturmLiouville(x, -1 / x, x, "x", C(0), C(1), null, Dirichlet, 2);
-        foreach (var (e, zero) in j1.Zip([3.831705970207512, 7.015586669815619])) Contains(e, zero * zero);
+        foreach (var (e, zero) in j1.Zip([3.831705970207512, 7.015586669815619]))
+        {
+            Contains(e, zero * zero);
+        }
+
         Contains(CertifiedEigenvalues.SturmLiouville(x, -1 / x, x, "x", C(0), C(1), null, Neumann, 1)[0], 1.841183781340659 * 1.841183781340659);
         // ν = 1/2: J is sin(x)/√x, so λ = n²π²; in three dimensions -(x² y')' = λ x² y has the same eigenvalues
         var half = CertifiedEigenvalues.SturmLiouville(x, -1 / (4 * x), x, "x", C(0), C(1), null, Dirichlet, 2);
@@ -172,7 +196,10 @@ public class CertifiedEigenvaluesTests
         for (int m = 0; m <= 2; m++)
         {
             var found = CertifiedEigenvalues.SturmLiouville(1 - x * x, -m * m / (1 - x * x), C(1), "x", C(-1), C(1), null, null, 3);
-            for (int l = m; l < m + 3; l++) Contains(found[l - m], l * (l + 1));
+            for (int l = m; l < m + 3; l++)
+            {
+                Contains(found[l - m], l * (l + 1));
+            }
         }
         // P₂ = (3x² - 1)/2 has the value -1/2 at 0
         var p2 = CertifiedEigenvalues.SturmLiouville(1 - x * x, C(0), C(1), "x", C(-1), C(1), null, null, 3)[2].Eigenfunction;

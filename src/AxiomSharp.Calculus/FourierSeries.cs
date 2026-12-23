@@ -64,7 +64,11 @@ public static class FourierSeries
     public static FourierSeriesResult Compute(IReadOnlyList<FourierPiece> pieces, string variable, Expression halfPeriod)
     {
         ArgumentNullException.ThrowIfNull(pieces);
-        if (pieces.Count == 0) throw new ArgumentException("At least one piece is required.", nameof(pieces));
+        if (pieces.Count == 0)
+        {
+            throw new ArgumentException("At least one piece is required.", nameof(pieces));
+        }
+
         var all = pieces.SelectMany(p => Split(p, variable)).ToList();
         return new FourierSeriesResult(all, variable, halfPeriod);
     }
@@ -94,14 +98,24 @@ public static class FourierSeries
         if (root > lo && root < hi)
         {
             var r = Expression.Constant(root);
-            foreach (var q in Split(piece with { To = r, Function = Replace(piece.Function, original, Value(leftSign)) }, x)) yield return q;
-            foreach (var q in Split(piece with { From = r, Function = Replace(piece.Function, original, Value(-leftSign)) }, x)) yield return q;
+            foreach (var q in Split(piece with { To = r, Function = Replace(piece.Function, original, Value(leftSign)) }, x))
+            {
+                yield return q;
+            }
+
+            foreach (var q in Split(piece with { From = r, Function = Replace(piece.Function, original, Value(-leftSign)) }, x))
+            {
+                yield return q;
+            }
         }
         else
         {
             var mid = (lo + hi) / 2;
             int sign = (p[1] * mid + p[0]).IsPositive ? 1 : -1;
-            foreach (var q in Split(piece with { Function = Replace(piece.Function, original, Value(sign)) }, x)) yield return q;
+            foreach (var q in Split(piece with { Function = Replace(piece.Function, original, Value(sign)) }, x))
+            {
+                yield return q;
+            }
         }
     }
 
@@ -109,17 +123,34 @@ public static class FourierSeries
     {
         if (e is FunctionExpression f && f.GetType() == typeof(FunctionExpression)
             && f.FunctionName.ToLowerInvariant() is "abs" or "sgn" or "sign" or "heaviside" or "step" && f.Argument.DependsOn(x))
+        {
             return (f.FunctionName, f.Argument);
+        }
+
         foreach (var c in e.GetChildren())
-            if (Find(c, x) is { } found) return found;
+        {
+            if (Find(c, x) is { } found)
+            {
+                return found;
+            }
+        }
+
         return null;
     }
 
     internal static Expression Replace(Expression e, Expression target, Expression replacement)
     {
-        if (e.Equals(target)) return replacement;
+        if (e.Equals(target))
+        {
+            return replacement;
+        }
+
         var children = e.GetChildren();
-        if (children.Count == 0) return e;
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
         var replaced = children.Select(c => Replace(c, target, replacement)).ToList();
         return replaced.SequenceEqual(children) ? e : e.WithChildren(replaced);
     }
@@ -178,13 +209,18 @@ public sealed class FourierSeriesResult
             _kappa = Expression.Constant(1 / c);
         }
         else if (HalfPeriod is ConstantExpression { Value: var l } && l.IsPositive)
+        {
             _kappa = Expression.Constant(1 / l) * Expression.Pi;
-        else if (!HalfPeriod.GetVariables().Any() && LimitAlgebra.Approximate(HalfPeriod) is { IsPositive: true })
+        }
+        else if (HalfPeriod.GetVariables().IsEmpty && LimitAlgebra.Approximate(HalfPeriod) is { IsPositive: true })
         {
             _generalLength = true;
             _kappa = (Expression.Pi / HalfPeriod).Tidy();
         }
-        else throw new ArgumentException("The half period must be a positive constant.", nameof(halfPeriod));
+        else
+        {
+            throw new ArgumentException("The half period must be a positive constant.", nameof(halfPeriod));
+        }
 
         Steps.AddFormula("Fourier coefficients",
             $"a_n = \\frac{{1}}{{L}}\\int_{{-L}}^{{L}} f({variable})\\cos\\frac{{n\\pi {variable}}}{{L}}\\,d{variable},\\quad b_n = \\frac{{1}}{{L}}\\int_{{-L}}^{{L}} f({variable})\\sin\\frac{{n\\pi {variable}}}{{L}}\\,d{variable},\\quad L = {HalfPeriod.ToLatex()}");
@@ -208,7 +244,10 @@ public sealed class FourierSeriesResult
             Steps.AddFormula("Coefficients in closed form (pieces c x^m e^{ax}, λ = a + ik)",
                 $"a_n = {An.ToLatex()},\\quad b_n = {Bn.ToLatex()}", "complex exponential");
         }
-        else Steps.Add("A piece is not a polynomial: the coefficients are integrated for each n separately");
+        else
+        {
+            Steps.Add("A piece is not a polynomial: the coefficients are integrated for each n separately");
+        }
     }
 
     #region Closed forms with rational coefficients in powers of π
@@ -221,7 +260,11 @@ public sealed class FourierSeriesResult
         public static PiPoly Of(Rational r, int e = 0)
         {
             var p = new PiPoly();
-            if (!r.IsZero) p.Terms[e] = r;
+            if (!r.IsZero)
+            {
+                p.Terms[e] = r;
+            }
+
             return p;
         }
 
@@ -230,7 +273,14 @@ public sealed class FourierSeriesResult
             foreach (var (e, r) in o.Terms)
             {
                 var v = (Terms.TryGetValue(e + shift, out var old) ? old : Rational.Zero) + scale * r;
-                if (v.IsZero) Terms.Remove(e + shift); else Terms[e + shift] = v;
+                if (v.IsZero)
+                {
+                    Terms.Remove(e + shift);
+                }
+                else
+                {
+                    Terms[e + shift] = v;
+                }
             }
         }
 
@@ -252,10 +302,21 @@ public sealed class FourierSeriesResult
         {
             Expression? top = factor;
             if (!r.Numerator.IsOne || (top is null && e <= 0))
+            {
                 top = top is null ? Expression.Constant(new Rational(r.Numerator)) : Expression.Constant(new Rational(r.Numerator)) * top;
-            if (e > 0) top = top is null ? PiPow(e) : top * PiPow(e);
+            }
+
+            if (e > 0)
+            {
+                top = top is null ? PiPow(e) : top * PiPow(e);
+            }
+
             Expression? den = r.Denominator.IsOne ? null : Expression.Constant(new Rational(r.Denominator));
-            if (e < 0) den = den is null ? PiPow(-e) : den * PiPow(-e);
+            if (e < 0)
+            {
+                den = den is null ? PiPow(-e) : den * PiPow(-e);
+            }
+
             top ??= One;
             return den is null ? top : top / den;
         }
@@ -276,10 +337,17 @@ public sealed class FourierSeriesResult
     /// <summary>$p(b)$ as a polynomial in $\pi$ (or <c>null</c>).</summary>
     private static PiPoly? ValueAt(Polynomial<Rational> p, Expression bound)
     {
-        if (!TryPiValue(bound, out var c, out var power)) return null;
+        if (!TryPiValue(bound, out var c, out var power))
+        {
+            return null;
+        }
+
         var r = new PiPoly();
         for (int i = 0; i <= p.Degree; i++)
+        {
             r.Add(PiPoly.Of(p[i] * Rational.Pow(c, i)), Rational.One, i * power);
+        }
+
         return r;
     }
 
@@ -289,14 +357,26 @@ public sealed class FourierSeriesResult
 
     private PiPoly? ConstantTerm(bool square)
     {
-        if (_generalLength) return null;
+        if (_generalLength)
+        {
+            return null;
+        }
+
         var (invL, invLPower, _, _) = Scales();
         var total = new PiPoly();
         foreach (var piece in _pieces)
         {
-            if (!Polynomial.TryFrom(piece.Function, Variable, out var p)) return null;
+            if (!Polynomial.TryFrom(piece.Function, Variable, out var p))
+            {
+                return null;
+            }
+
             var P = (square ? p * p : p).Integral();
-            if (ValueAt(P, piece.To) is not { } hi || ValueAt(P, piece.From) is not { } lo) return null;
+            if (ValueAt(P, piece.To) is not { } hi || ValueAt(P, piece.From) is not { } lo)
+            {
+                return null;
+            }
+
             total.Add(hi, invL, invLPower);
             total.Add(lo, -invL, invLPower);
         }
@@ -311,7 +391,11 @@ public sealed class FourierSeriesResult
     /// </summary>
     private List<(PiPoly Coefficient, Expression? Trig, int M)>? ClosedTerms(bool cosine)
     {
-        if (_generalLength) return null;
+        if (_generalLength)
+        {
+            return null;
+        }
+
         var (invL, invLPower, invKappa, invKappaPower) = Scales();
         var list = new List<(PiPoly Coefficient, Expression? Trig, int M)>();
         void Add(PiPoly c, Rational scale, int shift, Expression? trig, int m)
@@ -322,7 +406,11 @@ public sealed class FourierSeriesResult
         }
         foreach (var piece in _pieces)
         {
-            if (!Polynomial.TryFrom(piece.Function, Variable, out var p)) return null;
+            if (!Polynomial.TryFrom(piece.Function, Variable, out var p))
+            {
+                return null;
+            }
+
             foreach (var (bound, side) in new[] { (piece.To, 1), (piece.From, -1) })
             {
                 var (s, c) = TrigAt(bound, N);
@@ -332,9 +420,21 @@ public sealed class FourierSeriesResult
                     int m = j + 1;
                     int phase = (m + (cosine ? 0 : 1)) % 4;
                     var (trig, sign) = phase switch { 1 => (s, 1), 2 => (c, -1), 3 => (s, -1), _ => (c, 1) };
-                    if (trig.IsZero) continue;
-                    if (ValueAt(d, bound) is not { } value) return null;
-                    if (value.IsZero) continue;
+                    if (trig.IsZero)
+                    {
+                        continue;
+                    }
+
+                    if (ValueAt(d, bound) is not { } value)
+                    {
+                        return null;
+                    }
+
+                    if (value.IsZero)
+                    {
+                        continue;
+                    }
+
                     int total = side * sign * (j % 2 == 0 ? 1 : -1);
                     // value · trig / k^m · (1/L), k = κ n
                     Add(value, total * invL * Rational.Pow(invKappa, m), invLPower + m * invKappaPower, trig.IsOne ? null : trig, m);
@@ -362,7 +462,11 @@ public sealed class FourierSeriesResult
                 int e = exponents[0];
                 var rs = items.Select(i => i.Coefficient.Terms[e]).ToList();
                 var g = Content(rs);
-                if (rs[0].IsNegative) g = -g;
+                if (rs[0].IsNegative)
+                {
+                    g = -g;
+                }
+
                 var inner = Transforms.Combination(items.Select((it, k) => (rs[k] / g, Rational.Zero, Rational.One, it.Trig)));
                 negative = g.IsNegative;
                 term = PiPoly.Magnitude(Rational.Abs(g), e, inner.IsOne ? null : inner);
@@ -440,7 +544,11 @@ public sealed class FourierSeriesResult
             bool Factor(Expression e, bool inverse)
             {
                 if (!e.DependsOn(Variable)) { c = inverse ? c / e : c * e; return true; }
-                if (inverse) return false;
+                if (inverse)
+                {
+                    return false;
+                }
+
                 switch (e)
                 {
                     case MultiplyExpression mul: return Factor(mul.Left, false) && Factor(mul.Right, false);
@@ -451,14 +559,30 @@ public sealed class FourierSeriesResult
                         m += (int)k.Numerator; return true;
                     case FunctionExpression { FunctionName: "exp" } exp when exp.GetType() == typeof(FunctionExpression):
                         if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(exp.Argument), Variable) is not { Count: <= 2 } cl
-                            || cl.Any(x => x.DependsOn(Variable))) return false;
-                        if (cl.Count == 2) a = (a + cl[1]).Tidy();
-                        if (cl.Count >= 1 && !PolynomialSystems.IsZero(cl[0])) c = c * Expression.Exp(cl[0]);
+                            || cl.Any(x => x.DependsOn(Variable)))
+                        {
+                            return false;
+                        }
+
+                        if (cl.Count == 2)
+                        {
+                            a = (a + cl[1]).Tidy();
+                        }
+
+                        if (cl.Count >= 1 && !PolynomialSystems.IsZero(cl[0]))
+                        {
+                            c = c * Expression.Exp(cl[0]);
+                        }
+
                         return true;
                     default: return false;
                 }
             }
-            if (!Factor(term, false)) return null;
+            if (!Factor(term, false))
+            {
+                return null;
+            }
+
             result.Add((c.Tidy(), m, a));
         }
         return result;
@@ -516,14 +640,22 @@ public sealed class FourierSeriesResult
     private static Rational Binomial(int n, int r)
     {
         Rational v = Rational.One;
-        for (int i = 1; i <= r; i++) v = v * (n - r + i) / i;
+        for (int i = 1; i <= r; i++)
+        {
+            v = v * (n - r + i) / i;
+        }
+
         return v;
     }
 
     private static Rational Falling(int m, int j)
     {
         Rational v = Rational.One;
-        for (int i = 0; i < j; i++) v *= m - i;
+        for (int i = 0; i < j; i++)
+        {
+            v *= m - i;
+        }
+
         return v;
     }
 
@@ -539,9 +671,19 @@ public sealed class FourierSeriesResult
         foreach (var piece in _pieces)
         {
             Expression part;
-            if (Polynomial.TryFrom(piece.Function, Variable, out var p)) part = polynomial(new PieceInfo(piece, p, piece.Function));
-            else if (other is not null) part = other(piece.Function, piece);
-            else throw new InvalidOperationException("Closed form requires polynomial pieces.");
+            if (Polynomial.TryFrom(piece.Function, Variable, out var p))
+            {
+                part = polynomial(new PieceInfo(piece, p, piece.Function));
+            }
+            else if (other is not null)
+            {
+                part = other(piece.Function, piece);
+            }
+            else
+            {
+                throw new InvalidOperationException("Closed form requires polynomial pieces.");
+            }
+
             sum = sum is null ? part : sum + part;
         }
         return (One / HalfPeriod) * (sum ?? Zero);
@@ -570,11 +712,24 @@ public sealed class FourierSeriesResult
         Rational? r = null;
         if (bound.Tidy() is ConstantExpression { Value: var bv })
         {
-            if (_piMultiple is null && HalfPeriod is ConstantExpression { Value: var l }) r = bv / l;
-            else if (bv.IsZero) r = Rational.Zero;
+            if (_piMultiple is null && HalfPeriod is ConstantExpression { Value: var l })
+            {
+                r = bv / l;
+            }
+            else if (bv.IsZero)
+            {
+                r = Rational.Zero;
+            }
         }
-        else if (_piMultiple is { } c && Transforms.IsPiMultiple(bound.Tidy(), out var bc)) r = bc / c;
-        else if (_generalLength && PolynomialSystems.Normal(bound / HalfPeriod) is ConstantExpression { Value: var ratio }) r = ratio;
+        else if (_piMultiple is { } c && Transforms.IsPiMultiple(bound.Tidy(), out var bc))
+        {
+            r = bc / c;
+        }
+        else if (_generalLength && PolynomialSystems.Normal(bound / HalfPeriod) is ConstantExpression { Value: var ratio })
+        {
+            r = ratio;
+        }
+
         if (r is { } q)
         {
             if (q.IsInteger)
@@ -605,9 +760,17 @@ public sealed class FourierSeriesResult
                 int m = j + 1;
                 int phase = (m + (cosine ? 0 : 1)) % 4;   // cos: m=1 sin, m=2 -cos, m=3 -sin, m=0 cos
                 var (trig, sign) = phase switch { 1 => (s, 1), 2 => (c, -1), 3 => (s, -1), _ => (c, 1) };
-                if (trig.IsZero) continue;
+                if (trig.IsZero)
+                {
+                    continue;
+                }
+
                 var value = AtBound(d, b.Tidy(), _x);
-                if (value.IsZero) continue;
+                if (value.IsZero)
+                {
+                    continue;
+                }
+
                 int total = sign * (j % 2 == 0 ? 1 : -1);
                 var term = value * trig / (m == 1 ? k : Expression.Pow(k, Expression.Constant(m)));
                 sum = sum is null ? (total > 0 ? term : -term) : total > 0 ? sum + term : sum - term;
@@ -628,11 +791,17 @@ public sealed class FourierSeriesResult
         if (children.Count > 0)
         {
             var c = children.Select(Exact).ToList();
-            if (!c.SequenceEqual(children)) e = e.WithChildren(c);
+            if (!c.SequenceEqual(children))
+            {
+                e = e.WithChildren(c);
+            }
         }
         if (e is FunctionExpression { FunctionName: "sin" or "cos" } f && f.GetType() == typeof(FunctionExpression)
-            && !f.Argument.GetVariables().Any())
+            && f.Argument.GetVariables().IsEmpty)
+        {
             return Transforms.TrigValue(f.FunctionName, f.Argument);
+        }
+
         return e;
     }
 
@@ -640,8 +809,16 @@ public sealed class FourierSeriesResult
     public Expression A(int n)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(n);
-        if (n == 0) return A0;
-        if (_a.TryGetValue(n, out var v)) return v;
+        if (n == 0)
+        {
+            return A0;
+        }
+
+        if (_a.TryGetValue(n, out var v))
+        {
+            return v;
+        }
+
         return _a[n] = Coefficient(n, cosine: true);
     }
 
@@ -649,17 +826,32 @@ public sealed class FourierSeriesResult
     public Expression B(int n)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(n);
-        if (_b.TryGetValue(n, out var v)) return v;
+        if (_b.TryGetValue(n, out var v))
+        {
+            return v;
+        }
+
         return _b[n] = Coefficient(n, cosine: false);
     }
 
     private Expression Coefficient(int n, bool cosine)
     {
-        if ((cosine ? _closedA : _closedB) is { } terms) return EvaluateClosed(terms, n);
+        if ((cosine ? _closedA : _closedB) is { } terms)
+        {
+            return EvaluateClosed(terms, n);
+        }
+
         var closed = cosine ? An : Bn;
-        if (closed is not null) return Antiderivatives.Quiet(() => Simplify(closed.Substitute(N, Expression.Constant(n))));
+        if (closed is not null)
+        {
+            return Antiderivatives.Quiet(() => Simplify(closed.Substitute(N, Expression.Constant(n))));
+        }
+
         if (_piMultiple is null)
+        {
             throw new NotSupportedException("Non-polynomial pieces need a half period that is a rational multiple of π.");
+        }
+
         var arg = (Expression.Constant(n * (1 / _piMultiple.Value)) * _x).Tidy();
         var trig = cosine ? Expression.Cos(arg) : Expression.Sin(arg);
         var value = Antiderivatives.Quiet(() => Integrate(p => TrigPolyIntegral(p.Poly, p.Piece, cosine, Expression.Constant(n)),
@@ -670,7 +862,11 @@ public sealed class FourierSeriesResult
     /// <summary>Complex coefficient $c_n = \frac{a_n - i b_n}{2}$ ($c_0 = a_0/2$, $c_{-n} = \overline{c_n}$) of $f \sim \sum c_n e^{in\pi x/L}$.</summary>
     public ComplexExpression C(int n)
     {
-        if (n == 0) return ComplexExpression.FromReal(Simplify(A0 / 2));
+        if (n == 0)
+        {
+            return ComplexExpression.FromReal(Simplify(A0 / 2));
+        }
+
         int m = Math.Abs(n);
         var half = Expression.Constant(new Rational(1, 2));
         var re = Simplify(half * A(m));
@@ -684,14 +880,25 @@ public sealed class FourierSeriesResult
         ArgumentOutOfRangeException.ThrowIfNegative(terms);
         var list = new List<Expression>();
         var a0 = Simplify(A0 / 2);
-        if (!a0.IsZero) list.Add(a0);
+        if (!a0.IsZero)
+        {
+            list.Add(a0);
+        }
+
         for (int n = 1; n <= terms; n++)
         {
             var arg = (_kappa * Expression.Constant(n) * _x).Tidy();
             var a = A(n);
             var b = B(n);
-            if (!a.IsZero) list.Add((a * Expression.Cos(arg)).Tidy());
-            if (!b.IsZero) list.Add((b * Expression.Sin(arg)).Tidy());
+            if (!a.IsZero)
+            {
+                list.Add((a * Expression.Cos(arg)).Tidy());
+            }
+
+            if (!b.IsZero)
+            {
+                list.Add((b * Expression.Sin(arg)).Tidy());
+            }
         }
         var sum = list.Count == 0 ? Zero : list.Aggregate((p, q) => p + q);
         Steps.AddFormula($"Partial sum S_{{{terms}}}", sum.ToLatex());

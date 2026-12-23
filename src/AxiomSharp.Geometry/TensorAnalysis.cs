@@ -20,14 +20,27 @@ public class Tensor
     {
         get
         {
-            if (Rank > 4) throw new InvalidOperationException("Components as a 4-dimensional array need rank <= 4; use the indexer.");
+            if (Rank > 4)
+            {
+                throw new InvalidOperationException("Components as a 4-dimensional array need rank <= 4; use the indexer.");
+            }
+
             int d(int k) => Rank > k ? Dimension : 1;
             var c = new Rational[d(0), d(1), d(2), d(3)];
             for (int i = 0; i < d(0); i++)
+            {
                 for (int j = 0; j < d(1); j++)
+                {
                     for (int k = 0; k < d(2); k++)
+                    {
                         for (int l = 0; l < d(3); l++)
+                        {
                             c[i, j, k, l] = _data[((i * d(1) + j) * d(2) + k) * d(3) + l];
+                        }
+                    }
+                }
+            }
+
             return c;
         }
     }
@@ -62,13 +75,25 @@ public class Tensor
     /// <exception cref="ArgumentException">A rank is negative, the dimension is not positive, or $n^{p+q}$ exceeds $2^{24}$ components.</exception>
     public Tensor(int contravariantRank, int covariantRank, int dimension)
     {
-        if (contravariantRank < 0 || covariantRank < 0) throw new ArgumentException("Ranks must be non-negative.");
-        if (dimension < 1) throw new ArgumentException("The dimension must be positive.");
+        if (contravariantRank < 0 || covariantRank < 0)
+        {
+            throw new ArgumentException("Ranks must be non-negative.");
+        }
+
+        if (dimension < 1)
+        {
+            throw new ArgumentException("The dimension must be positive.");
+        }
+
         ContravariantRank = contravariantRank;
         CovariantRank = covariantRank;
         Dimension = dimension;
         double size = Math.Pow(dimension, contravariantRank + covariantRank);
-        if (size > 1 << 24) throw new ArgumentException($"A tensor with {size} components is too large.");
+        if (size > 1 << 24)
+        {
+            throw new ArgumentException($"A tensor with {size} components is too large.");
+        }
+
         _data = new Rational[(int)size];
         Array.Fill(_data, Rational.Zero);
     }
@@ -85,12 +110,18 @@ public class Tensor
     private int Offset(int[] indices)
     {
         if (indices.Length != Rank)
+        {
             throw new ArgumentException($"Expected {Rank} indices, got {indices.Length}");
+        }
+
         int offset = 0;
         foreach (var index in indices)
         {
             if (index < 0 || index >= Dimension)
+            {
                 throw new ArgumentOutOfRangeException($"Index {index} out of range [0, {Dimension})");
+            }
+
             offset = offset * Dimension + index;
         }
         return offset;
@@ -140,7 +171,9 @@ public class Tensor
     public Tensor Contract(int upperIndex, int lowerIndex)
     {
         if (upperIndex < 0 || upperIndex >= ContravariantRank || lowerIndex < 0 || lowerIndex >= CovariantRank)
+        {
             throw new ArgumentException("Invalid contraction indices");
+        }
 
         var result = new Tensor(ContravariantRank - 1, CovariantRank - 1, Dimension);
         int upperPos = upperIndex;
@@ -154,7 +187,10 @@ public class Tensor
             {
                 int r = 0;
                 for (int pos = 0; pos < Rank; pos++)
+                {
                     source[pos] = pos == upperPos || pos == lowerPos ? k : resultIndices[r++];
+                }
+
                 sum += this[source];
             }
             result[resultIndices] = sum;
@@ -169,7 +205,9 @@ public class Tensor
     public static Tensor TensorProduct(Tensor left, Tensor right)
     {
         if (left.Dimension != right.Dimension)
+        {
             throw new ArgumentException("Tensors must have same dimension");
+        }
 
         var result = new Tensor(left.ContravariantRank + right.ContravariantRank, left.CovariantRank + right.CovariantRank, left.Dimension);
         var li = new int[left.Rank];
@@ -178,10 +216,26 @@ public class Tensor
         Tensor.IterateOverAllIndices(result, idx =>
         {
             int pos = 0;
-            for (int i = 0; i < left.ContravariantRank; i++) li[i] = idx[pos++];
-            for (int i = 0; i < right.ContravariantRank; i++) ri[i] = idx[pos++];
-            for (int i = 0; i < left.CovariantRank; i++) li[left.ContravariantRank + i] = idx[pos++];
-            for (int i = 0; i < right.CovariantRank; i++) ri[right.ContravariantRank + i] = idx[pos++];
+            for (int i = 0; i < left.ContravariantRank; i++)
+            {
+                li[i] = idx[pos++];
+            }
+
+            for (int i = 0; i < right.ContravariantRank; i++)
+            {
+                ri[i] = idx[pos++];
+            }
+
+            for (int i = 0; i < left.CovariantRank; i++)
+            {
+                li[left.ContravariantRank + i] = idx[pos++];
+            }
+
+            for (int i = 0; i < right.CovariantRank; i++)
+            {
+                ri[right.ContravariantRank + i] = idx[pos++];
+            }
+
             result[idx] = left[li] * right[ri];
         });
         return result;
@@ -242,7 +296,9 @@ public class MetricTensor : Tensor
     public void SetMinkowski()
     {
         if (Dimension != 4)
+        {
             throw new InvalidOperationException("Minkowski metric requires 4 dimensions");
+        }
 
         for (int i = 0; i < 4; i++)
         {
@@ -277,16 +333,26 @@ public class MetricTensor : Tensor
         var m = ToArray();
         var inv = new Rational[Dimension, Dimension];
         for (int i = 0; i < Dimension; i++)
+        {
             for (int j = 0; j < Dimension; j++)
+            {
                 inv[i, j] = i == j ? Rational.One : Rational.Zero;
+            }
+        }
 
         if (GaussJordan(m, inv).IsZero)
+        {
             throw new InvalidOperationException("Metric tensor is singular and has no inverse");
+        }
 
         var result = new MetricTensor(Dimension);
         for (int i = 0; i < Dimension; i++)
+        {
             for (int j = 0; j < Dimension; j++)
+            {
                 result[i, j] = inv[i, j];
+            }
+        }
 
         return result;
     }
@@ -295,8 +361,13 @@ public class MetricTensor : Tensor
     {
         var m = new Rational[Dimension, Dimension];
         for (int i = 0; i < Dimension; i++)
+        {
             for (int j = 0; j < Dimension; j++)
+            {
                 m[i, j] = this[i, j];
+            }
+        }
+
         return m;
     }
 
@@ -318,7 +389,9 @@ public class MetricTensor : Tensor
                 if (!m[r, col].IsZero) { pivot = r; break; }
             }
             if (pivot < 0)
+            {
                 return Rational.Zero;
+            }
 
             if (pivot != col)
             {
@@ -326,7 +399,9 @@ public class MetricTensor : Tensor
                 {
                     (m[col, k], m[pivot, k]) = (m[pivot, k], m[col, k]);
                     if (companion != null)
+                    {
                         (companion[col, k], companion[pivot, k]) = (companion[pivot, k], companion[col, k]);
+                    }
                 }
                 det = -det;
             }
@@ -337,18 +412,26 @@ public class MetricTensor : Tensor
             {
                 m[col, k] /= p;
                 if (companion != null)
+                {
                     companion[col, k] /= p;
+                }
             }
 
             for (int r = 0; r < n; r++)
             {
-                if (r == col || m[r, col].IsZero) continue;
+                if (r == col || m[r, col].IsZero)
+                {
+                    continue;
+                }
+
                 var f = m[r, col];
                 for (int k = 0; k < n; k++)
                 {
                     m[r, k] -= f * m[col, k];
                     if (companion != null)
+                    {
                         companion[r, k] -= f * companion[col, k];
+                    }
                 }
             }
         }
@@ -388,11 +471,16 @@ public class RiemannTensor : Tensor
     public void ComputeFromChristoffel(ChristoffelSymbols christoffel, Func<int, int, int, int, Rational> derivative)
     {
         if (christoffel.Dimension != Dimension)
+        {
             throw new ArgumentException("Dimension mismatch");
+        }
 
         for (int rho = 0; rho < Dimension; rho++)
+        {
             for (int sigma = 0; sigma < Dimension; sigma++)
+            {
                 for (int mu = 0; mu < Dimension; mu++)
+                {
                     for (int nu = 0; nu < Dimension; nu++)
                     {
                         var component = derivative(mu, rho, nu, sigma) - derivative(nu, rho, mu, sigma);
@@ -403,6 +491,9 @@ public class RiemannTensor : Tensor
                         }
                         this[rho, sigma, mu, nu] = component;
                     }
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -550,7 +641,9 @@ public class CovariantDerivative
         Func<int, int, Rational> partialDerivative)
     {
         if (vector.ContravariantRank != 1 || vector.CovariantRank != 0)
+        {
             throw new ArgumentException("Expected contravariant vector");
+        }
 
         var result = new Tensor(1, 1, _connection.Dimension);
 
@@ -577,7 +670,9 @@ public class CovariantDerivative
         Func<int, int, Rational> partialDerivative)
     {
         if (oneForm.ContravariantRank != 0 || oneForm.CovariantRank != 1)
+        {
             throw new ArgumentException("Expected covariant vector (one-form)");
+        }
 
         var result = new Tensor(0, 2, _connection.Dimension);
 
@@ -658,9 +753,14 @@ public static class TensorCalculus
     public static Tensor RaiseIndex(Tensor covariantTensor, MetricTensor metric, int indexToRaise)
     {
         if (covariantTensor.CovariantRank == 0)
+        {
             throw new ArgumentException("No covariant indices to raise");
+        }
+
         if (indexToRaise < 0 || indexToRaise >= covariantTensor.CovariantRank)
+        {
             throw new ArgumentOutOfRangeException(nameof(indexToRaise));
+        }
 
         int n = metric.Dimension;
         int up = covariantTensor.ContravariantRank;
@@ -675,10 +775,17 @@ public static class TensorCalculus
             for (int nu = 0; nu < n; nu++)
             {
                 int k = 0;
-                for (int pos = 0; pos < up; pos++) source[pos] = idx[k++];
+                for (int pos = 0; pos < up; pos++)
+                {
+                    source[pos] = idx[k++];
+                }
+
                 int mu = idx[k++];
                 for (int pos = up; pos < source.Length; pos++)
+                {
                     source[pos] = pos == srcPos ? nu : idx[k++];
+                }
+
                 sum += inverse[mu, nu] * covariantTensor[source];
             }
             result[idx] = sum;
@@ -693,9 +800,14 @@ public static class TensorCalculus
     public static Tensor LowerIndex(Tensor contravariantTensor, MetricTensor metric, int indexToLower)
     {
         if (contravariantTensor.ContravariantRank == 0)
+        {
             throw new ArgumentException("No contravariant indices to lower");
+        }
+
         if (indexToLower < 0 || indexToLower >= contravariantTensor.ContravariantRank)
+        {
             throw new ArgumentOutOfRangeException(nameof(indexToLower));
+        }
 
         int n = metric.Dimension;
         int up = contravariantTensor.ContravariantRank - 1;
@@ -711,10 +823,16 @@ public static class TensorCalculus
             {
                 int k = 0;
                 for (int pos = 0; pos < contravariantTensor.ContravariantRank; pos++)
+                {
                     source[pos] = pos == indexToLower ? nu : idx[k++];
+                }
+
                 k = up + 1;
                 for (int pos = contravariantTensor.ContravariantRank; pos < source.Length; pos++)
+                {
                     source[pos] = idx[k++];
+                }
+
                 sum += metric[mu, nu] * contravariantTensor[source];
             }
             result[idx] = sum;
@@ -729,7 +847,9 @@ public static class TensorCalculus
     public static Rational VectorNorm(Tensor vector, MetricTensor metric)
     {
         if (vector.ContravariantRank != 1 || vector.CovariantRank != 0)
+        {
             throw new ArgumentException("Expected contravariant vector");
+        }
 
         var normSquared = Rational.Zero;
 

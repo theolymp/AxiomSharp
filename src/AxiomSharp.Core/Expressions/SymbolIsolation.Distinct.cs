@@ -16,8 +16,16 @@ public static partial class SymbolIsolation
         ArgumentNullException.ThrowIfNull(expressions);
         ArgumentNullException.ThrowIfNull(variables);
         ArgumentNullException.ThrowIfNull(operation);
-        foreach (var e in expressions) ArgumentNullException.ThrowIfNull(e, nameof(expressions));
-        if (Renaming.For(expressions.SelectMany(e => e.GetSymbols()), variables) is not { } names) return operation(expressions, variables);
+        foreach (var e in expressions)
+        {
+            ArgumentNullException.ThrowIfNull(e, nameof(expressions));
+        }
+
+        if (Renaming.For(expressions.SelectMany(e => e.GetSymbols()), variables) is not { } names)
+        {
+            return operation(expressions, variables);
+        }
+
         var result = names.Run(() => operation([.. expressions.Select(names.Forward)], [.. variables.Select(names.Forward)]));
         return restore is null ? result : restore(result, names.Back);
     }
@@ -47,30 +55,53 @@ public static partial class SymbolIsolation
         /// <summary>The renaming for the symbols, or <c>null</c> if no two of them share a name.</summary>
         public static Renaming? For(IEnumerable<Symbol> symbols, IEnumerable<VariableExpression> first)
         {
-            if (!Symbol.HasUnshared) return null;
+            if (!Symbol.HasUnshared)
+            {
+                return null;
+            }
+
             var all = first.Select(v => v.Symbol).Concat(symbols.OrderByDescending(s => s.IsShared)).Distinct().ToList();
             var groups = all.GroupBy(s => s.ToString()).Where(g => g.Count() > 1).ToList();
-            if (groups.Count == 0) return null;
+            if (groups.Count == 0)
+            {
+                return null;
+            }
 
             var result = new Renaming();
             var taken = all.Select(s => s.ToString()).ToHashSet(StringComparer.Ordinal);
             foreach (var group in groups)
             {
                 // an algorithm may build the variable from its name; in the result that means the symbol that kept the name
-                if (!group.First().IsShared) result._back[Symbol.Named(group.Key)] = new VariableExpression(group.First());
+                if (!group.First().IsShared)
+                {
+                    result._back[Symbol.Named(group.Key)] = new VariableExpression(group.First());
+                }
+
                 int k = 2;
                 foreach (var s in group.Skip(1))
                 {
                     string name;
-                    do name = $"{group.Key}_({k++})"; while (!taken.Add(name));
+                    do
+                    {
+                        name = $"{group.Key}_({k++})";
+                    }
+                    while (!taken.Add(name));
                     var standIn = Symbol.Create(name, kind: s.Kind, domain: s.Domain);
                     result._forward[s] = new VariableExpression(standIn);
                     result._back[standIn] = result._back[Symbol.Named(name)] = new VariableExpression(s);
                 }
             }
             foreach (var s in all)
+            {
                 if (result._forward.TryGetValue(s, out var standIn))
-                    foreach (var g in s.Guards) ((VariableExpression)standIn).Symbol.AddGuard(result.Forward(g));
+                {
+                    foreach (var g in s.Guards)
+                    {
+                        ((VariableExpression)standIn).Symbol.AddGuard(result.Forward(g));
+                    }
+                }
+            }
+
             return result;
         }
 
@@ -89,12 +120,18 @@ public static partial class SymbolIsolation
             try { return SymbolScope.WithoutAmbient(operation); }
             finally
             {
-                foreach (var p in Enumerable.Reverse(pushed)) p.Dispose();
+                foreach (var p in Enumerable.Reverse(pushed))
+                {
+                    p.Dispose();
+                }
+
                 if (recording is not null)
                 {
                     recording.Dispose();
                     foreach (var step in recording.Steps)
+                    {
                         Steps.Add(step.Expression is null ? step : step with { Expression = Back(step.Expression) });
+                    }
                 }
             }
         }

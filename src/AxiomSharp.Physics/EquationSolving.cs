@@ -21,30 +21,58 @@ internal static class EquationSolving
     public static Expression? Isolate(Expression lhs, Expression rhs, string u)
     {
         bool l = Has(lhs, u), r = Has(rhs, u);
-        if (l == r) return null;
-        if (!l) (lhs, rhs) = (rhs, lhs);
+        if (l == r)
+        {
+            return null;
+        }
+
+        if (!l)
+        {
+            (lhs, rhs) = (rhs, lhs);
+        }
+
         var notes = new List<(string Text, string Rule)>();
         while (true)
         {
             switch (lhs)
             {
                 case VariableExpression v when v.Name == u:
-                    foreach (var (text, rule) in notes) Steps.Add(text, rule: rule);
+                    foreach (var (text, rule) in notes)
+                    {
+                        Steps.Add(text, rule: rule);
+                    }
+
                     return rhs;
                 case AddExpression { Left: var a, Right: var b }:
-                    if (Has(a, u) == Has(b, u)) return null;
+                    if (Has(a, u) == Has(b, u))
+                    {
+                        return null;
+                    }
+
                     (lhs, rhs) = Has(a, u) ? (a, rhs - b) : (b, rhs - a);
                     break;
                 case SubtractExpression { Left: var a, Right: var b }:
-                    if (Has(a, u) == Has(b, u)) return null;
+                    if (Has(a, u) == Has(b, u))
+                    {
+                        return null;
+                    }
+
                     (lhs, rhs) = Has(a, u) ? (a, rhs + b) : (b, a - rhs);
                     break;
                 case MultiplyExpression { Left: var a, Right: var b }:
-                    if (Has(a, u) == Has(b, u)) return null;
+                    if (Has(a, u) == Has(b, u))
+                    {
+                        return null;
+                    }
+
                     (lhs, rhs) = Has(a, u) ? (a, rhs / b) : (b, rhs / a);
                     break;
                 case DivideExpression { Left: var a, Right: var b }:
-                    if (Has(a, u) == Has(b, u)) return null;
+                    if (Has(a, u) == Has(b, u))
+                    {
+                        return null;
+                    }
+
                     (lhs, rhs) = Has(a, u) ? (a, rhs * b) : (b, a / rhs);
                     break;
                 case NegateExpression { Operand: var a }:
@@ -121,30 +149,61 @@ internal static class EquationSolving
     {
         for (int step = 0; step < maxSteps; step++)
         {
-            if (!IsAlgebraic(e, u)) return null;
+            if (!IsAlgebraic(e, u))
+            {
+                return null;
+            }
+
             var radicals = new List<Radical>();
             CollectRadicals(e, u, radicals);
-            if (radicals.Count == 0) return e;
+            if (radicals.Count == 0)
+            {
+                return e;
+            }
             // a radical that does not occur inside the base of another one
             var r = radicals.FirstOrDefault(c => radicals.All(o => o == c || !ContainsRadical(o.Base, c)));
-            if (r is null) return null;
-            if (Decompose(e, r) is not var (num, _)) return null;
+            if (r is null)
+            {
+                return null;
+            }
+
+            if (Decompose(e, r) is not var (num, _))
+            {
+                return null;
+            }
+
             var c = Reduce(num, r);
             Expression? next;
-            if (c.Skip(1).All(x => x is null)) next = c[0] ?? C(Rational.Zero);
+            if (c.Skip(1).All(x => x is null))
+            {
+                next = c[0] ?? C(Rational.Zero);
+            }
             else if (r.Index == 2)
+            {
                 next = Sub(Mul(c[0], c[0]), Mul(Mul(c[1], c[1]), r.Base));
+            }
             else if (r.Index == 3)
+            {
                 next = Sub(Add(Add(Pow(c[0], 3), Mul(Pow(c[1], 3), r.Base)), Mul(Pow(c[2], 3), Pow(r.Base, 2))),
                     Mul(Mul(Mul(Mul(c[0], c[1]), c[2]), r.Base), C(3)));
+            }
             else if (c.Skip(2).All(x => x is null))
+            {
                 next = Sub(Pow(Neg(c[0]), r.Index), Mul(Pow(c[1], r.Index), r.Base));
-            else return null;
+            }
+            else
+            {
+                return null;
+            }
+
             next ??= C(Rational.Zero);
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula(
                     $"Isolate the radical and raise both sides to the power {r.Index} (y = ({r.Base})^(1/{r.Index}), y^{r.Index} = {r.Base})",
                     $"{next.ToLatex()} = 0", rule: "eliminate a radical");
+            }
+
             e = next;
         }
         return null;
@@ -153,7 +212,11 @@ internal static class EquationSolving
     /// <summary>True if <paramref name="u"/> enters only through rational operations and constant rational powers.</summary>
     private static bool IsAlgebraic(Expression e, string u)
     {
-        if (!Has(e, u)) return true;
+        if (!Has(e, u))
+        {
+            return true;
+        }
+
         return e switch
         {
             VariableExpression => true,
@@ -176,9 +239,20 @@ internal static class EquationSolving
 
     private static void CollectRadicals(Expression e, string u, List<Radical> list)
     {
-        if (!Has(e, u)) return;
-        if (AsRadical(e, u) is { } r && !list.Contains(r)) list.Add(r);
-        foreach (var c in e.GetChildren()) CollectRadicals(c, u, list);
+        if (!Has(e, u))
+        {
+            return;
+        }
+
+        if (AsRadical(e, u) is { } r && !list.Contains(r))
+        {
+            list.Add(r);
+        }
+
+        foreach (var c in e.GetChildren())
+        {
+            CollectRadicals(c, u, list);
+        }
     }
 
     /// <summary>The power $m$ with $e = y^m$ for the radical $y$, or <c>null</c> if <paramref name="e"/> is not a power of it.</summary>
@@ -205,8 +279,15 @@ internal static class EquationSolving
     private static (Expression?[] Num, Expression?[] Den)? Decompose(Expression e, Radical r)
     {
         if (RadicalPower(e, r) is int m)
+        {
             return m >= 0 ? (Monomial(m), [One]) : ([One], Monomial(-m));
-        if (!ContainsRadical(e, r)) return ([e], [One]);
+        }
+
+        if (!ContainsRadical(e, r))
+        {
+            return ([e], [One]);
+        }
+
         switch (e)
         {
             case NegateExpression { Operand: var a }:
@@ -214,7 +295,11 @@ internal static class EquationSolving
             case AddExpression or SubtractExpression:
                 {
                     var c = e.GetChildren();
-                    if (Decompose(c[0], r) is not var (a, b) || Decompose(c[1], r) is not var (p, q)) return null;
+                    if (Decompose(c[0], r) is not var (a, b) || Decompose(c[1], r) is not var (p, q))
+                    {
+                        return null;
+                    }
+
                     var right = PMul(p, b);
                     return (PAdd(PMul(a, q), e is AddExpression ? right : PNeg(right)), PMul(b, q));
                 }
@@ -230,7 +315,11 @@ internal static class EquationSolving
                 }
             case PowerExpression { Base: var b0, Exponent: ConstantExpression { Value: { IsInteger: true } k } } when BigInteger.Abs(k.Numerator) <= 16:
                 {
-                    if (Decompose(b0, r) is not var (a, b)) return null;
+                    if (Decompose(b0, r) is not var (a, b))
+                    {
+                        return null;
+                    }
+
                     Expression?[] n = [One], d = [One];
                     for (int j = 0; j < (int)BigInteger.Abs(k.Numerator); j++) { n = PMul(n, a); d = PMul(d, b); }
                     return k.Numerator.Sign >= 0 ? (n, d) : (d, n);
@@ -246,12 +335,20 @@ internal static class EquationSolving
         var c = (Expression?[])a.Clone();
         for (int k = c.Length - 1; k >= r.Index; k--)
         {
-            if (c[k] is null) continue;
+            if (c[k] is null)
+            {
+                continue;
+            }
+
             c[k - r.Index] = Add(c[k - r.Index], Mul(c[k], r.Base));
             c[k] = null;
         }
         var result = new Expression?[r.Index];
-        for (int k = 0; k < Math.Min(c.Length, r.Index); k++) result[k] = c[k];
+        for (int k = 0; k < Math.Min(c.Length, r.Index); k++)
+        {
+            result[k] = c[k];
+        }
+
         return result;
     }
 
@@ -269,7 +366,11 @@ internal static class EquationSolving
     private static Expression?[] PAdd(Expression?[] a, Expression?[] b)
     {
         var r = new Expression?[Math.Max(a.Length, b.Length)];
-        for (int i = 0; i < r.Length; i++) r[i] = Add(i < a.Length ? a[i] : null, i < b.Length ? b[i] : null);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = Add(i < a.Length ? a[i] : null, i < b.Length ? b[i] : null);
+        }
+
         return r;
     }
 
@@ -277,18 +378,37 @@ internal static class EquationSolving
     {
         var r = new Expression?[a.Length + b.Length - 1];
         for (int i = 0; i < a.Length; i++)
+        {
             if (a[i] is not null)
-                for (int j = 0; j < b.Length; j++) r[i + j] = Add(r[i + j], Mul(a[i], b[j]));
+            {
+                for (int j = 0; j < b.Length; j++)
+                {
+                    r[i + j] = Add(r[i + j], Mul(a[i], b[j]));
+                }
+            }
+        }
+
         return r;
     }
 
     // Expression arithmetic with null as zero and folding of rational constants.
     private static Expression? Add(Expression? a, Expression? b)
     {
-        if (a is null) return b;
-        if (b is null) return a;
+        if (a is null)
+        {
+            return b;
+        }
+
+        if (b is null)
+        {
+            return a;
+        }
+
         if (a is ConstantExpression { Value: var x } && b is ConstantExpression { Value: var y })
+        {
             return (x + y).IsZero ? null : C(x + y);
+        }
+
         return a + b;
     }
 
@@ -304,20 +424,39 @@ internal static class EquationSolving
 
     private static Expression? Mul(Expression? a, Expression? b)
     {
-        if (a is null || b is null) return null;
+        if (a is null || b is null)
+        {
+            return null;
+        }
+
         if (a is ConstantExpression { Value: var x })
         {
-            if (b is ConstantExpression { Value: var y }) return C(x * y);
-            if (x.IsOne) return b;
+            if (b is ConstantExpression { Value: var y })
+            {
+                return C(x * y);
+            }
+
+            if (x.IsOne)
+            {
+                return b;
+            }
         }
-        if (b is ConstantExpression { Value.IsOne: true }) return a;
+        if (b is ConstantExpression { Value.IsOne: true })
+        {
+            return a;
+        }
+
         return a * b;
     }
 
     private static Expression? Pow(Expression? a, int k)
     {
         Expression? r = One;
-        for (int i = 0; i < k; i++) r = Mul(r, a);
+        for (int i = 0; i < k; i++)
+        {
+            r = Mul(r, a);
+        }
+
         return r;
     }
 

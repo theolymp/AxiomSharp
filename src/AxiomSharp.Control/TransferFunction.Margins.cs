@@ -1,5 +1,5 @@
-using AxiomSharp.Calculus;
 using System.Collections.Immutable;
+using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -44,7 +44,13 @@ public sealed partial class TransferFunction
         var re = InU(p.ReNum, 0);
         var list = new List<(Crossover, PolynomialRoot)>();
         foreach (var u in PositiveRealRoots(q))
-            if (Horner(re, u.Real.ToDouble()) < 0) list.Add((FromU(u), u));
+        {
+            if (Horner(re, u.Real.ToDouble()) < 0)
+            {
+                list.Add((FromU(u), u));
+            }
+        }
+
         return list;
     }
 
@@ -70,7 +76,10 @@ public sealed partial class TransferFunction
             // at a phase crossover G = Re G < 0, so 1/|G| = -D(u)/Re(u)
             var exact = (AtU(den, u) / -AtU(re, u)).Tidy();
             double v = -Horner(den, u.Real.ToDouble()) / Horner(re, u.Real.ToDouble());
-            if (best is null || v < best.Value) best = new StabilityMargin(exact, v, c);
+            if (best is null || v < best.Value)
+            {
+                best = new StabilityMargin(exact, v, c);
+            }
         }
         return best;
     }
@@ -85,7 +94,11 @@ public sealed partial class TransferFunction
     public StabilityMargin? PhaseMargin()
     {
         var gc = GainCrossovers();
-        if (gc.IsEmpty) return null;
+        if (gc.IsEmpty)
+        {
+            return null;
+        }
+
         var c = gc[^1];
         double pm = Math.PI + PhaseRadiansAt(c.Value);
         int turns = 0;
@@ -93,7 +106,11 @@ public sealed partial class TransferFunction
         while (pm <= -Math.PI) { pm += 2 * Math.PI; turns++; }
         var w = Omega;
         var exact = Expression.Pi + PhaseRadians(w).Substitute(w.Name, c.Omega);
-        if (turns != 0) exact += turns * 2 * Expression.Pi;
+        if (turns != 0)
+        {
+            exact += turns * 2 * Expression.Pi;
+        }
+
         return new StabilityMargin(exact.Tidy(), pm, c);
     }
 
@@ -104,8 +121,16 @@ public sealed partial class TransferFunction
 
     private static int RhpRoots(Polynomial<Rational> p)
     {
-        if (p.IsZero) throw new ArgumentException("The characteristic polynomial is zero.");
-        if (p.Degree > MaxOrder) throw new NotSupportedException($"Limited to degree {MaxOrder}.");
+        if (p.IsZero)
+        {
+            throw new ArgumentException("The characteristic polynomial is zero.");
+        }
+
+        if (p.Degree > MaxOrder)
+        {
+            throw new NotSupportedException($"Limited to degree {MaxOrder}.");
+        }
+
         return p.IsConstant ? 0 : Routh.Analyze(p).RightHalfPlaneRoots;
     }
 
@@ -161,13 +186,22 @@ public sealed partial class TransferFunction
         var breakaways = new List<BreakawayPoint>();
         var b = Denominator.Derivative() * Numerator - Denominator * Numerator.Derivative();
         if (!b.IsZero && !b.IsConstant)
+        {
             foreach (var r in PolynomialRoots.Roots(b.Coefficients).Where(r => r.IsReal))
             {
                 double s0 = r.Real.ToDouble(), nv = Horner(Numerator, s0);
-                if (nv == 0) continue;
+                if (nv == 0)
+                {
+                    continue;
+                }
+
                 double k = -Horner(Denominator, s0) / nv;
-                if (k > 1e-12) breakaways.Add(new BreakawayPoint(r.IsExact ? r.Value.Tidy() : Expression.Constant(r.Real), s0, k));
+                if (k > 1e-12)
+                {
+                    breakaways.Add(new BreakawayPoint(r.IsExact ? r.Value.Tidy() : Expression.Constant(r.Real), s0, k));
+                }
             }
+        }
 
         Expression? critical = null;
         double? criticalValue = null;

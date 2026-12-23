@@ -43,15 +43,27 @@ internal static class MultivariateGcd
     // Division by leading terms: in any monomial order, b | a exactly when this reduction ends in 0.
     private static MultivariatePolynomial<Rational>? Divide(MultivariatePolynomial<Rational> a, MultivariatePolynomial<Rational> b)
     {
-        if (b.IsZero) return null;
+        if (b.IsZero)
+        {
+            return null;
+        }
+
         var (lmB, lcB) = b.Terms[0];
         var quotient = new List<(Monomial, Rational)>();
         var r = a;
         while (!r.IsZero)
         {
-            if (quotient.Count > 4 * MaxTerms || r.Terms.Count > MaxTerms) throw new SizeExceededException();
+            if (quotient.Count > 4 * MaxTerms || r.Terms.Count > MaxTerms)
+            {
+                throw new SizeExceededException();
+            }
+
             var (lmR, lcR) = r.Terms[0];
-            if (!lmB.Divides(lmR)) return null;
+            if (!lmB.Divides(lmR))
+            {
+                return null;
+            }
+
             var t = a.Ring.Term(lcR / lcB, lmR.Divide(lmB));
             quotient.Add(t.Terms[0]);
             r -= t * b;
@@ -64,12 +76,26 @@ internal static class MultivariateGcd
 
     private static MultivariatePolynomial<Rational> GcdFrom(MultivariatePolynomial<Rational> a, MultivariatePolynomial<Rational> b, int v)
     {
-        if (a.IsZero) return b;
-        if (b.IsZero) return a;
+        if (a.IsZero)
+        {
+            return b;
+        }
+
+        if (b.IsZero)
+        {
+            return a;
+        }
         // invariant: a and b contain only x_v, ..., x_n; one that contains none of them is a non-zero rational (a unit)
         int n = a.Ring.Variables.Count;
-        while (v < n && a.DegreeIn(v) == 0 && b.DegreeIn(v) == 0) v++;
-        if (v == n || a.IsConstant || b.IsConstant) return a.Ring.One;
+        while (v < n && a.DegreeIn(v) == 0 && b.DegreeIn(v) == 0)
+        {
+            v++;
+        }
+
+        if (v == n || a.IsConstant || b.IsConstant)
+        {
+            return a.Ring.One;
+        }
 
         var contA = Content(a, v);
         var contB = Content(b, v);
@@ -77,7 +103,11 @@ internal static class MultivariateGcd
         var ppB = Exact(b, contB);
         var contGcd = GcdFrom(contA, contB, v + 1);
 
-        if (ppA.DegreeIn(v) < ppB.DegreeIn(v)) (ppA, ppB) = (ppB, ppA);
+        if (ppA.DegreeIn(v) < ppB.DegreeIn(v))
+        {
+            (ppA, ppB) = (ppB, ppA);
+        }
+
         while (!ppB.IsZero && ppB.DegreeIn(v) > 0)
         {
             var r = PseudoRemainder(ppA, ppB, v);
@@ -95,7 +125,10 @@ internal static class MultivariateGcd
         foreach (var c in CoefficientsIn(p, v))
         {
             g = g is null ? c : GcdFrom(g, c, v + 1);
-            if (g.IsConstant) return p.Ring.One;
+            if (g.IsConstant)
+            {
+                return p.Ring.One;
+            }
         }
         return g?.MakeMonic() ?? p.Ring.One;
     }
@@ -109,7 +142,11 @@ internal static class MultivariateGcd
         int guard = 0;
         while (!r.IsZero && r.DegreeIn(v) >= db)
         {
-            if (++guard > 4 * MaxDegree || r.Terms.Count > MaxTerms) throw new SizeExceededException();
+            if (++guard > 4 * MaxDegree || r.Terms.Count > MaxTerms)
+            {
+                throw new SizeExceededException();
+            }
+
             int dr = r.DegreeIn(v);
             r = lcB * r - CoefficientIn(r, v, dr) * VariablePower(r.Ring, v, dr - db) * b;
         }

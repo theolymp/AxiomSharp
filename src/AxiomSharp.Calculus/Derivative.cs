@@ -17,7 +17,9 @@ public record DerivativeExpression : Expression
     public DerivativeExpression(Expression function, VariableExpression variable, int order = 1)
     {
         if (order <= 0)
+        {
             throw new ArgumentException("Derivative order must be positive", nameof(order));
+        }
 
         Function = function ?? throw new ArgumentNullException(nameof(function));
         Variable = variable ?? throw new ArgumentNullException(nameof(variable));
@@ -44,15 +46,21 @@ public record DerivativeExpression : Expression
     {
         // Constant rule: d/dx(c) = 0
         if (expr is ConstantExpression)
+        {
             return Expression.Constant(Rational.Zero);
+        }
 
         // Variable rule: d/dx(x) = 1, d/dx(y) = 0
         if (expr is VariableExpression v)
         {
             if (v.Equals(variable))
+            {
                 return Expression.Constant(Rational.One);
+            }
             else
+            {
                 return Expression.Constant(Rational.Zero);
+            }
         }
 
         // Power rule: d/dx(x^n) = n*x^(n-1)
@@ -116,8 +124,14 @@ public record DerivativeExpression : Expression
 
         // a sum over the roots of a polynomial: term by term
         if (expr is Core.Solving.RootSumExpression { IsParametric: true } moving && moving.Coefficients.Any(c => c.DependsOn(variable.Name)))
+        {
             throw new NotSupportedException("The roots of the sum depend on the variable.");
-        if (expr is Core.Solving.RootSumExpression roots) return roots.WithTerm(ComputeFirstDerivative(roots.Term, variable).Tidy()).Simplify();
+        }
+
+        if (expr is Core.Solving.RootSumExpression roots)
+        {
+            return roots.WithTerm(ComputeFirstDerivative(roots.Term, variable).Tidy()).Simplify();
+        }
 
         // Chain rule for functions: d/dx(f(g(x))) = f'(g(x)) * g'(x)
         if (expr is FunctionExpression func)
@@ -222,7 +236,10 @@ public record DerivativeExpression : Expression
     {
         var computed = Compute();
         if (computed is DerivativeExpression)
+        {
             throw new NotSupportedException($"Cannot evaluate the derivative {this}: no differentiation rule is available for it.");
+        }
+
         return computed.Evaluate(variables);
     }
 
@@ -240,7 +257,9 @@ public record DerivativeExpression : Expression
     {
         var simplifiedFunction = Function.Simplify();
         if (ReferenceEquals(simplifiedFunction, Function))
+        {
             return this;
+        }
 
         return new DerivativeExpression(simplifiedFunction, Variable, Order);
     }
@@ -259,7 +278,9 @@ public record DerivativeExpression : Expression
 
         // If the function hasn't changed, return this unchanged
         if (ReferenceEquals(simplifiedFunction, Function))
+        {
             return this;
+        }
 
         // Return new derivative with simplified function
         return new DerivativeExpression(simplifiedFunction, Variable, Order);
@@ -320,7 +341,9 @@ public static class DifferentialCalculus
     public static Expression DirectionalDerivative(Expression function, VariableList variables, Expression[] direction)
     {
         if (variables.Count != direction.Length)
+        {
             throw new ArgumentException("Variables and direction must have same dimension");
+        }
 
         var gradient = Gradient(function, variables);
         Expression result = Expression.Constant(Rational.Zero);
@@ -387,12 +410,23 @@ public static class DifferentialCalculus
         {
             if (n > 0) { factorial *= n; derivative = Differentiate(derivative, variable); }
             var c = (derivative.SubstituteVar(variable, a) / Expression.Constant(factorial)).Simplify();
-            if (c is ConstantExpression { Value.IsZero: true }) continue;
+            if (c is ConstantExpression { Value.IsZero: true })
+            {
+                continue;
+            }
             // A leading negative factor becomes a subtraction: "1 - x/2" instead of "1 + -x/2".
             bool minus = result is not null && (c is ConstantExpression { Value.IsNegative: true } || c is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } });
-            if (minus) c = (-c).Simplify();
+            if (minus)
+            {
+                c = (-c).Simplify();
+            }
+
             var term = n == 0 ? c : n == 1 ? shift : Power(shift, n);
-            if (n > 0 && c is not ConstantExpression { Value.IsOne: true }) term = c * term;
+            if (n > 0 && c is not ConstantExpression { Value.IsOne: true })
+            {
+                term = c * term;
+            }
+
             result = result is null ? term : minus ? result - term : result + term;
         }
         return result ?? Expression.Constant(Rational.Zero);
@@ -407,7 +441,11 @@ public static class DifferentialCalculus
     {
         var a = limit.Evaluate(EvaluationContext.Empty);
         var r = Limits.Limit(numerator / denominator, variable, a);
-        if (r.IsFinite) return r.Value is { } value ? Expression.Constant(value) : r.Symbolic!;
+        if (r.IsFinite)
+        {
+            return r.Value is { } value ? Expression.Constant(value) : r.Symbolic!;
+        }
+
         return (Differentiate(numerator, variable) / Differentiate(denominator, variable)).Tidy();
     }
 
@@ -430,11 +468,17 @@ public static class DifferentialCalculus
         var value = secondDerivativeAtPoint.Evaluate(new Dictionary<string, Rational>());
 
         if (value > Rational.Zero)
+        {
             return "Local Minimum";
+        }
         else if (value < Rational.Zero)
+        {
             return "Local Maximum";
+        }
         else
+        {
             return "Inconclusive (need higher order test)";
+        }
     }
 
     /// <summary>
@@ -504,7 +548,9 @@ public record IntegralExpression(Expression Integrand, VariableExpression Integr
         if (ReferenceEquals(simplifiedIntegrand, Integrand) &&
             ReferenceEquals(simplifiedLower, LowerBound) &&
             ReferenceEquals(simplifiedUpper, UpperBound))
+        {
             return this;
+        }
 
         return new IntegralExpression(simplifiedIntegrand, IntegrationVariable, simplifiedLower, simplifiedUpper);
     }

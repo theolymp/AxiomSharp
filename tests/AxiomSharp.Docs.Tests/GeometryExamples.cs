@@ -333,7 +333,11 @@ public class GeometryExamples
         #region HigherRankTensor
         // delta^a_b in 3D; delta (x) delta (x) delta has rank 6, contracting all three pairs gives tr(I)^3 = 27
         var delta = new Tensor(1, 1, 3);
-        for (int i = 0; i < 3; i++) delta[i, i] = 1;
+        for (int i = 0; i < 3; i++)
+        {
+            delta[i, i] = 1;
+        }
+
         var t = Tensor.TensorProduct(Tensor.TensorProduct(delta, delta), delta);
         Rational full = t.Contract(0, 0).Contract(0, 0).Contract(0, 0).Scalar;     // 27
 

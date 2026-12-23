@@ -41,9 +41,19 @@ public abstract partial class SortAlgorithm
     /// <param name="comparer">The order; by default that of <see cref="Comparer{T}.Default"/>.</param>
     public void Sort<T>(Span<T> values, IComparer<T>? comparer = null)
     {
-        if (values.Length < 2) return;
-        if (comparer is null || ReferenceEquals(comparer, Comparer<T>.Default)) Run(values, default(Natural<T>));
-        else Run(values, new By<T>(comparer));
+        if (values.Length < 2)
+        {
+            return;
+        }
+
+        if (comparer is null || ReferenceEquals(comparer, Comparer<T>.Default))
+        {
+            Run(values, default(Natural<T>));
+        }
+        else
+        {
+            Run(values, new By<T>(comparer));
+        }
     }
 
     /// <inheritdoc cref="Sort{T}(Span{T}, IComparer{T}?)"/>

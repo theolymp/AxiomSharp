@@ -53,7 +53,11 @@ public static class NetworkSort
     internal static void Sort<T>(Span<T> values, int width) where T : unmanaged, INumberBase<T>
     {
         Check<T>();
-        if (values.Length < 2) return;
+        if (values.Length < 2)
+        {
+            return;
+        }
+
         if (typeof(T) == typeof(decimal))
         {
             MemoryMarshal.Cast<T, decimal>(values).Sort();
@@ -87,9 +91,17 @@ public static class NetworkSort
         {
             var buffer = ArrayPool<int>.Shared.Rent(values.Length);
             var keys = buffer.AsSpan(0, values.Length);
-            for (int i = 0; i < keys.Length; i++) keys[i] = ToKey(values[i]);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                keys[i] = ToKey(values[i]);
+            }
+
             Core(keys, width);
-            for (int i = 0; i < keys.Length; i++) values[i] = FromKey<T>(keys[i]);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                values[i] = FromKey<T>(keys[i]);
+            }
+
             ArrayPool<int>.Shared.Return(buffer, clearArray: true);
         }
     }
@@ -107,10 +119,18 @@ public static class NetworkSort
     /// <exception cref="NotSupportedException">The key type is not supported.</exception>
     public static void Sort<TKey, TItem>(Span<TKey> keys, Span<TItem> items) where TKey : unmanaged, INumberBase<TKey>
     {
-        if (keys.Length != items.Length) throw new ArgumentException("Keys and items must have the same length.", nameof(items));
+        if (keys.Length != items.Length)
+        {
+            throw new ArgumentException("Keys and items must have the same length.", nameof(items));
+        }
+
         var order = ArgSort<TKey>(keys);
         var copy = items.ToArray();
-        for (int i = 0; i < order.Length; i++) items[i] = copy[order[i]];
+        for (int i = 0; i < order.Length; i++)
+        {
+            items[i] = copy[order[i]];
+        }
+
         Sort(keys);
     }
 
@@ -133,7 +153,11 @@ public static class NetworkSort
         {
             // stable: ties are broken by the position
             var d = MemoryMarshal.Cast<T, decimal>(values);
-            for (int i = 0; i < n; i++) order[i] = i;
+            for (int i = 0; i < n; i++)
+            {
+                order[i] = i;
+            }
+
             var keyed = d.ToArray();
             Array.Sort(order, (p, q) => keyed[p].CompareTo(keyed[q]) is var c and not 0 ? c : p.CompareTo(q));
             return order;
@@ -147,13 +171,33 @@ public static class NetworkSort
             var keys = keyBuffer.AsSpan(0, n);
             MemoryMarshal.Cast<T, long>(values).CopyTo(keys);
             Flip<T>(keys);
-            for (int i = 0; i < n; i++) packed[i] = (long)((int)keys[i] ^ int.MinValue) << 32 | (uint)i;
+            for (int i = 0; i < n; i++)
+            {
+                packed[i] = (long)((int)keys[i] ^ int.MinValue) << 32 | (uint)i;
+            }
+
             Core(packed, Widest);
-            for (int i = 0; i < n; i++) order[i] = (int)packed[i];
-            for (int i = 0; i < n; i++) packed[i] = keys[order[i]] & ~0xFFFFFFFFL | (uint)i;
+            for (int i = 0; i < n; i++)
+            {
+                order[i] = (int)packed[i];
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                packed[i] = keys[order[i]] & ~0xFFFFFFFFL | (uint)i;
+            }
+
             Core(packed, Widest);
-            for (int i = 0; i < n; i++) packed[i] = order[(int)packed[i]];
-            for (int i = 0; i < n; i++) order[i] = (int)packed[i];
+            for (int i = 0; i < n; i++)
+            {
+                packed[i] = order[(int)packed[i]];
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                order[i] = (int)packed[i];
+            }
+
             pool.Return(keyBuffer, clearArray: true);
         }
         else
@@ -166,11 +210,21 @@ public static class NetworkSort
             }
             else
             {
-                for (int i = 0; i < n; i++) keys[i] = ToKey(values[i]);
+                for (int i = 0; i < n; i++)
+                {
+                    keys[i] = ToKey(values[i]);
+                }
             }
-            for (int i = 0; i < n; i++) packed[i] = (long)keys[i] << 32 | (uint)i;
+            for (int i = 0; i < n; i++)
+            {
+                packed[i] = (long)keys[i] << 32 | (uint)i;
+            }
+
             Core(packed, Widest);
-            for (int i = 0; i < n; i++) order[i] = (int)packed[i];
+            for (int i = 0; i < n; i++)
+            {
+                order[i] = (int)packed[i];
+            }
         }
         pool.Return(buffer, clearArray: true);
         return order;
@@ -237,7 +291,10 @@ public static class NetworkSort
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(count, values.Length);
         var result = new T[count];
-        if (count == 0) return result;
+        if (count == 0)
+        {
+            return result;
+        }
 
         // the best values so far in the first half, the next block in the second; a power of two of at least 256 elements fits every vector width
         int block = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(count, 256));
@@ -247,7 +304,11 @@ public static class NetworkSort
             var all = copy.AsSpan(0, values.Length);
             values.CopyTo(all);
             Sort(all);
-            if (largest) all.Reverse();
+            if (largest)
+            {
+                all.Reverse();
+            }
+
             all[..count].CopyTo(result);
             ArrayPool<T>.Shared.Return(copy, clearArray: true);
             return result;
@@ -261,13 +322,24 @@ public static class NetworkSort
                 var keys = buffer.AsSpan(start == 0 ? 0 : block, block);
                 MemoryMarshal.Cast<T, long>(part).CopyTo(keys);
                 Flip<T>(keys[..part.Length]);
-                if (largest) Complement(keys[..part.Length]);
+                if (largest)
+                {
+                    Complement(keys[..part.Length]);
+                }
+
                 keys[part.Length..].Fill(long.MaxValue);
                 Core(keys, Widest);
-                if (start > 0) Merge(buffer);
+                if (start > 0)
+                {
+                    Merge(buffer);
+                }
             }
             var best = buffer.AsSpan(0, count);
-            if (largest) Complement(best);
+            if (largest)
+            {
+                Complement(best);
+            }
+
             Flip<T>(best);
             MemoryMarshal.Cast<long, T>(best).CopyTo(result);
         }
@@ -285,15 +357,32 @@ public static class NetworkSort
                 }
                 else
                 {
-                    for (int i = 0; i < part.Length; i++) keys[i] = ToKey(part[i]);
+                    for (int i = 0; i < part.Length; i++)
+                    {
+                        keys[i] = ToKey(part[i]);
+                    }
                 }
-                if (largest) Complement(MemoryMarshal.Cast<int, long>(keys));      // the filling below is not touched by it
+                if (largest)
+                {
+                    Complement(MemoryMarshal.Cast<int, long>(keys));      // the filling below is not touched by it
+                }
+
                 keys[part.Length..].Fill(int.MaxValue);
                 Core(keys, Widest);
-                if (start > 0) Merge(buffer);
+                if (start > 0)
+                {
+                    Merge(buffer);
+                }
             }
             var best = buffer.AsSpan(0, count);
-            if (largest) for (int i = 0; i < best.Length; i++) best[i] = ~best[i];
+            if (largest)
+            {
+                for (int i = 0; i < best.Length; i++)
+                {
+                    best[i] = ~best[i];
+                }
+            }
+
             if (Four<T>())
             {
                 Flip<T>(best);
@@ -301,7 +390,10 @@ public static class NetworkSort
             }
             else
             {
-                for (int i = 0; i < count; i++) result[i] = FromKey<T>(best[i]);
+                for (int i = 0; i < count; i++)
+                {
+                    result[i] = FromKey<T>(best[i]);
+                }
             }
         }
         return result;
@@ -310,21 +402,32 @@ public static class NetworkSort
     // 16-bit keys as ints; Half gets the total-order key of float (negative numbers: all bits but the sign flipped), which is its own inverse
     private static int ToKey<T>(T value) where T : unmanaged, INumberBase<T>
     {
-        if (typeof(T) != typeof(Half)) return int.CreateTruncating(value);
+        if (typeof(T) != typeof(Half))
+        {
+            return int.CreateTruncating(value);
+        }
+
         short bits = BitConverter.HalfToInt16Bits((Half)(object)value);
         return bits ^ (bits >> 15 & 0x7FFF);
     }
 
     private static T FromKey<T>(int key) where T : unmanaged, INumberBase<T>
     {
-        if (typeof(T) != typeof(Half)) return T.CreateTruncating(key);
+        if (typeof(T) != typeof(Half))
+        {
+            return T.CreateTruncating(key);
+        }
+
         short bits = (short)(key ^ (key >> 15 & 0x7FFF));
         return (T)(object)BitConverter.Int16BitsToHalf(bits);
     }
 
     private static void Complement(Span<long> keys)
     {
-        for (int i = 0; i < keys.Length; i++) keys[i] = ~keys[i];
+        for (int i = 0; i < keys.Length; i++)
+        {
+            keys[i] = ~keys[i];
+        }
     }
 
     /// <summary><c>true</c> for <see cref="Int128"/> and <see cref="UInt128"/>.</summary>
@@ -369,13 +472,20 @@ public static class NetworkSort
 
     private static void Check<T>()
     {
-        if (!IsSupported<T>()) throw new NotSupportedException($"NetworkSort does not support {typeof(T).Name}; see NetworkSort.IsSupported.");
+        if (!IsSupported<T>())
+        {
+            throw new NotSupportedException($"NetworkSort does not support {typeof(T).Name}; see NetworkSort.IsSupported.");
+        }
     }
 
     // the order of T becomes the order of signed integers; applied twice it changes nothing
     private static void Flip<T>(Span<int> keys)
     {
-        if (typeof(T) == typeof(int)) return;
+        if (typeof(T) == typeof(int))
+        {
+            return;
+        }
+
         var sign = new Vector<int>(int.MinValue);
         int i = 0;
         for (; i <= keys.Length - Vector<int>.Count; i += Vector<int>.Count)
@@ -383,12 +493,19 @@ public static class NetworkSort
             var v = new Vector<int>(keys[i..]);
             (v ^ (typeof(T) == typeof(uint) ? sign : Vector.AndNot(v >> 31, sign))).CopyTo(keys[i..]);
         }
-        for (; i < keys.Length; i++) keys[i] ^= typeof(T) == typeof(uint) ? int.MinValue : keys[i] >> 31 & int.MaxValue;
+        for (; i < keys.Length; i++)
+        {
+            keys[i] ^= typeof(T) == typeof(uint) ? int.MinValue : keys[i] >> 31 & int.MaxValue;
+        }
     }
 
     private static void Flip<T>(Span<long> keys)
     {
-        if (typeof(T) == typeof(long)) return;
+        if (typeof(T) == typeof(long))
+        {
+            return;
+        }
+
         var sign = new Vector<long>(long.MinValue);
         int i = 0;
         for (; i <= keys.Length - Vector<long>.Count; i += Vector<long>.Count)
@@ -396,40 +513,87 @@ public static class NetworkSort
             var v = new Vector<long>(keys[i..]);
             (v ^ (typeof(T) == typeof(ulong) ? sign : Vector.AndNot(v >> 63, sign))).CopyTo(keys[i..]);
         }
-        for (; i < keys.Length; i++) keys[i] ^= typeof(T) == typeof(ulong) ? long.MinValue : keys[i] >> 63 & long.MaxValue;
+        for (; i < keys.Length; i++)
+        {
+            keys[i] ^= typeof(T) == typeof(ulong) ? long.MinValue : keys[i] >> 63 & long.MaxValue;
+        }
     }
 
     // short inputs use shorter vectors, because the smallest block is a square of vectors
     private static void Core(Span<int> keys, int width)
     {
-        if (keys.Length < 2) return;
-        if (keys.Length <= 16 || width == 128) Run<int, Vector128<int>, Int32x4>(keys);
-        else if (keys.Length <= 128 || width == 256) Run<int, Vector256<int>, Int32x8>(keys);
-        else Run<int, Vector512<int>, Int32x16>(keys);
+        if (keys.Length < 2)
+        {
+            return;
+        }
+
+        if (keys.Length <= 16 || width == 128)
+        {
+            Run<int, Vector128<int>, Int32x4>(keys);
+        }
+        else if (keys.Length <= 128 || width == 256)
+        {
+            Run<int, Vector256<int>, Int32x8>(keys);
+        }
+        else
+        {
+            Run<int, Vector512<int>, Int32x16>(keys);
+        }
     }
 
     private static void Core(Span<long> keys, int width)
     {
-        if (keys.Length < 2) return;
-        if (keys.Length <= 4 || width == 128) Run<long, Vector128<long>, Int64x2>(keys);
-        else if (keys.Length <= 128 || width == 256) Run<long, Vector256<long>, Int64x4>(keys);
-        else Run<long, Vector512<long>, Int64x8>(keys);
+        if (keys.Length < 2)
+        {
+            return;
+        }
+
+        if (keys.Length <= 4 || width == 128)
+        {
+            Run<long, Vector128<long>, Int64x2>(keys);
+        }
+        else if (keys.Length <= 128 || width == 256)
+        {
+            Run<long, Vector256<long>, Int64x4>(keys);
+        }
+        else
+        {
+            Run<long, Vector512<long>, Int64x8>(keys);
+        }
     }
 
     private static void Merge(Span<int> halves)
     {
         ref int x = ref MemoryMarshal.GetReference(halves);
-        if (Widest == 512) Network<int, Vector512<int>, Int32x16>.Merge(ref x, halves.Length / 16);
-        else if (Widest == 256) Network<int, Vector256<int>, Int32x8>.Merge(ref x, halves.Length / 8);
-        else Network<int, Vector128<int>, Int32x4>.Merge(ref x, halves.Length / 4);
+        if (Widest == 512)
+        {
+            Network<int, Vector512<int>, Int32x16>.Merge(ref x, halves.Length / 16);
+        }
+        else if (Widest == 256)
+        {
+            Network<int, Vector256<int>, Int32x8>.Merge(ref x, halves.Length / 8);
+        }
+        else
+        {
+            Network<int, Vector128<int>, Int32x4>.Merge(ref x, halves.Length / 4);
+        }
     }
 
     private static void Merge(Span<long> halves)
     {
         ref long x = ref MemoryMarshal.GetReference(halves);
-        if (Widest == 512) Network<long, Vector512<long>, Int64x8>.Merge(ref x, halves.Length / 8);
-        else if (Widest == 256) Network<long, Vector256<long>, Int64x4>.Merge(ref x, halves.Length / 4);
-        else Network<long, Vector128<long>, Int64x2>.Merge(ref x, halves.Length / 2);
+        if (Widest == 512)
+        {
+            Network<long, Vector512<long>, Int64x8>.Merge(ref x, halves.Length / 8);
+        }
+        else if (Widest == 256)
+        {
+            Network<long, Vector256<long>, Int64x4>.Merge(ref x, halves.Length / 4);
+        }
+        else
+        {
+            Network<long, Vector128<long>, Int64x2>.Merge(ref x, halves.Length / 2);
+        }
     }
 
     // whole blocks are sorted in place, other lengths in a buffer that is filled up with the largest value
@@ -447,6 +611,9 @@ public static class NetworkSort
         padded[x.Length..].Fill(L.Largest);
         Network<T, V, L>.Sort(ref MemoryMarshal.GetReference(padded), size / L.Count);
         padded[..x.Length].CopyTo(x);
-        if (rented is not null) ArrayPool<T>.Shared.Return(rented, clearArray: true);
+        if (rented is not null)
+        {
+            ArrayPool<T>.Shared.Return(rented, clearArray: true);
+        }
     }
 }

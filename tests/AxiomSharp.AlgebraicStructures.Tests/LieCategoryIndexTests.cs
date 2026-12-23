@@ -78,7 +78,12 @@ public class LieGroupSeriesTests
         Assert.True(Rational.Abs(la.Value[0, 0]) <= la.ErrorBound);
         var back = gl3.ExponentialWithBound(la.Value, EvaluationContext.Empty.WithDigits(30)).Value;
         for (int i = 0; i < 3; i++)
-            for (int j = 0; j < 3; j++) Assert.True(Rational.Abs(back[i, j] - a[i, j]) < Rational.Pow(10, -25));
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                Assert.True(Rational.Abs(back[i, j] - a[i, j]) < Rational.Pow(10, -25));
+            }
+        }
 
         // eigenvalue -1 (rotation by pi) and a negative real eigenvalue: no real principal logarithm
         Assert.Throws<ArgumentException>(() => gl.Logarithm(M([-1, 0], [0, -1])));
@@ -203,8 +208,13 @@ public class TensorIndexNotationTests
     {
         var r = new Rational[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < a.GetLength(0); i++)
+        {
             for (int j = 0; j < a.GetLength(1); j++)
+            {
                 r[i, j] = a[i, j];
+            }
+        }
+
         return r;
     }
 

@@ -75,10 +75,22 @@ public static class CertifiedRoots
 
     internal static RealRootSet Find(Expression f, string x, Rational? a = null, Rational? b = null)
     {
-        if (a > b) throw new ArgumentException("The lower end must not be above the upper end.", nameof(a));
-        if (f.GetVariables().Remove(x) is { IsEmpty: false } others) throw new NotSupportedException($"Other variables than {x}: {string.Join(", ", others)}.");
+        if (a > b)
+        {
+            throw new ArgumentException("The lower end must not be above the upper end.", nameof(a));
+        }
+
+        if (f.GetVariables().Remove(x) is { IsEmpty: false } others)
+        {
+            throw new NotSupportedException($"Other variables than {x}: {string.Join(", ", others)}.");
+        }
+
         RealRootSet result;
-        using (Steps.Suppress()) result = new Search(f, x, a, b).Run();
+        using (Steps.Suppress())
+        {
+            result = new Search(f, x, a, b).Run();
+        }
+
         Steps.Add(result.IsComplete ? $"Interval Newton method: {result} are all real roots" : $"Interval Newton method: {result}", rule: "certified roots");
         return result;
     }
@@ -93,8 +105,16 @@ public static class CertifiedRoots
     {
         ArgumentNullException.ThrowIfNull(f);
         gap = null;
-        if (x is not VariableExpression v) throw new ArgumentException("A variable is needed.", nameof(x));
-        if (a > b) (a, b) = (b, a);
+        if (x is not VariableExpression v)
+        {
+            throw new ArgumentException("A variable is needed.", nameof(x));
+        }
+
+        if (a > b)
+        {
+            (a, b) = (b, a);
+        }
+
         if (Pole(f, v, a, b) is { } pole) { gap = pole; return false; }
         var work = new Stack<(Rational Lo, Rational Hi, int Depth)>();
         work.Push((a, b, 0));
@@ -105,19 +125,29 @@ public static class CertifiedRoots
             IntervalJet? j;
             try { j = IntervalJet.Of(f, v.Name, new Bounds(Bounds.Around(lo).Lo, Bounds.Around(hi).Hi), 0); }
             catch (NotSupportedException) { return null; }
-            if (j is { Smooth: true } && j[0].IsFinite) continue;
+            if (j is { Smooth: true } && j[0].IsFinite)
+            {
+                continue;
+            }
+
             if (depth >= 40)
             {
                 // a tiny piece that is not proved continuous: a point where f is not defined decides it
                 foreach (var t in new[] { lo, (lo + hi) / 2, hi, Simplest(lo, hi) })
+                {
                     if (!Defined(f, v.Name, t)) { gap = t; return false; }
+                }
+
                 decided = false;
                 continue;
             }
             var mid = (lo + hi) / 2;
             work.Push((mid, hi, depth + 1));
             work.Push((lo, mid, depth + 1));
-            if (work.Count > 4000) return null;
+            if (work.Count > 4000)
+            {
+                return null;
+            }
         }
         return decided ? true : null;
     }
@@ -132,12 +162,20 @@ public static class CertifiedRoots
             FunctionExpression { FunctionName: "cot" or "csc" } t => (Expression.Function("cos", t.Argument), Expression.Function("sin", t.Argument)),
             _ => (null!, null!),
         };
-        if (d is null || d.IsConstant) return null;
+        if (d is null || d.IsConstant)
+        {
+            return null;
+        }
+
         try
         {
             foreach (var r in Find(d, x.Name, a, b).Roots)
+            {
                 if (IntervalJet.Of(n, x.Name, new Bounds(Bounds.Around(r.Lower).Lo, Bounds.Around(r.Upper).Hi), 0) is { Smooth: true } j && !j[0].HasZero)
+                {
                     return r.Exact?.IsConstant == true && r.Exact is ConstantExpression c ? c.Value : r.Value;
+                }
+            }
         }
         catch (Exception e) when (e is NotSupportedException or ArgumentException) { }
         return null;
@@ -154,7 +192,11 @@ public static class CertifiedRoots
     /// <exception cref="NotSupportedException">The sign is not decided.</exception>
     internal static int? SignAt(Expression f, string x, Rational t)
     {
-        if (IntervalJet.Of(f, x, Bounds.Around(t), 0) is not { } j) return null;
+        if (IntervalJet.Of(f, x, Bounds.Around(t), 0) is not { } j)
+        {
+            return null;
+        }
+
         return j.Smooth && j[0].Sign != 0 ? j[0].Sign : throw new NotSupportedException($"The sign of '{f}' at {x} = {t} is not decided.");
     }
 
@@ -164,10 +206,22 @@ public static class CertifiedRoots
     /// <summary>The fraction with the smallest denominator in $[lo, hi]$.</summary>
     internal static Rational Simplest(Rational lo, Rational hi)
     {
-        if (lo.IsNegative && !hi.IsNegative || lo.IsZero) return Rational.Zero;
-        if (hi.IsNegative) return -Simplest(-hi, -lo);
+        if (lo.IsNegative && !hi.IsNegative || lo.IsZero)
+        {
+            return Rational.Zero;
+        }
+
+        if (hi.IsNegative)
+        {
+            return -Simplest(-hi, -lo);
+        }
+
         var floor = Rational.Floor(lo);
-        if (floor == lo) return floor;
+        if (floor == lo)
+        {
+            return floor;
+        }
+
         return floor + 1 <= hi ? floor + 1 : floor + Rational.One / Simplest(Rational.One / (hi - floor), Rational.One / (lo - floor));
     }
 
@@ -198,8 +252,15 @@ public static class CertifiedRoots
                 {
                     // the other factors and the denominators must be defined there
                     var valid = Valid(f, h);
-                    if (valid is null) open.Add(h.Box);
-                    if (valid == true) all.Add(h with { Order = h.Order * order });
+                    if (valid is null)
+                    {
+                        open.Add(h.Box);
+                    }
+
+                    if (valid == true)
+                    {
+                        all.Add(h with { Order = h.Order * order });
+                    }
                 }
                 open.AddRange(_open);
             }
@@ -208,17 +269,28 @@ public static class CertifiedRoots
             all.Sort((s, t) => s.Box.Lo.CompareTo(t.Box.Lo));
             for (int i = all.Count - 1; i > 0; i--)
             {
-                if (all[i - 1].Box.Meet(all[i].Box) is null) continue;
+                if (all[i - 1].Box.Meet(all[i].Box) is null)
+                {
+                    continue;
+                }
+
                 if (all[i].Exact is { } s && all[i - 1].Exact is { } t)
                 {
-                    if (!(s - t).Simplify().IsZero) continue;
+                    if (!(s - t).Simplify().IsZero)
+                    {
+                        continue;
+                    }
+
                     all[i - 1] = all[i - 1] with { Order = all[i - 1].Order + all[i].Order };
                 }
                 else
                 {
                     open.Add(all[i - 1].Box.Hull(all[i].Box));
                     all.RemoveAt(i--);
-                    if (i < 0) break;
+                    if (i < 0)
+                    {
+                        break;
+                    }
                 }
                 all.RemoveAt(Math.Max(i, 0));
             }
@@ -227,8 +299,14 @@ public static class CertifiedRoots
             foreach (var h in all)
             {
                 var root = Finish(h);
-                if (Inside(root, h) is not { } inside) open.Add(h.Box);
-                else if (inside) roots.Add(root);
+                if (Inside(root, h) is not { } inside)
+                {
+                    open.Add(h.Box);
+                }
+                else if (inside)
+                {
+                    roots.Add(root);
+                }
             }
             return new([.. roots.OrderBy(r => r.Value)], [.. Merge(open)]);
         }
@@ -249,13 +327,21 @@ public static class CertifiedRoots
 
         private (Expression N, Expression? D) Fraction(Expression e)
         {
-            if (!HasPole(e)) return (e, null);
+            if (!HasPole(e))
+            {
+                return (e, null);
+            }
+
             static Expression? Times(Expression? p, Expression? q) => p is null ? q : q is null ? p : p * q;
             (Expression, Expression?) Sum(Expression l, Expression r, bool minus)
             {
                 var (n, d) = Fraction(l);
                 var (m, c) = Fraction(r);
-                if (d is not null && d.Equals(c)) return (minus ? n - m : n + m, d);
+                if (d is not null && d.Equals(c))
+                {
+                    return (minus ? n - m : n + m, d);
+                }
+
                 var (left, right) = (c is null ? n : n * c, d is null ? m : m * d);
                 return (minus ? left - right : left + right, Times(d, c));
             }
@@ -288,7 +374,11 @@ public static class CertifiedRoots
         {
             if (!e.GetVariables().Contains(x))
             {
-                if (e.Simplify().IsZero) throw new ArgumentException("The function is 0 everywhere.");
+                if (e.Simplify().IsZero)
+                {
+                    throw new ArgumentException("The function is 0 everywhere.");
+                }
+
                 return;
             }
             switch (e)
@@ -302,7 +392,10 @@ public static class CertifiedRoots
             }
             if (Polynomial.TryFrom(e, x, out var p1))
             {
-                if (p1.IsZero) throw new ArgumentException("The function is 0 everywhere.");
+                if (p1.IsZero)
+                {
+                    throw new ArgumentException("The function is 0 everywhere.");
+                }
                 // Yun: f = product of a_i^i with square-free a_i
                 var df = p1.Derivative();
                 var g = Polynomial.QuietGcd(p1, df);
@@ -313,7 +406,11 @@ public static class CertifiedRoots
                     for (int i = 1; c.Degree >= 1; i++)
                     {
                         var s = Polynomial.QuietGcd(c, d);
-                        if (s.Degree >= 1) parts.Add((s.ToExpression(x), order * i));
+                        if (s.Degree >= 1)
+                        {
+                            parts.Add((s.ToExpression(x), order * i));
+                        }
+
                         c = c.DivRem(s).Quotient;
                         d = d.DivRem(s).Quotient - c.Derivative();
                     }
@@ -330,15 +427,44 @@ public static class CertifiedRoots
             // the part beyond the last proved tail is cut into pieces that grow by the factor 2, nearest to 0 first
             var pieces = new List<Bounds>();
             double right = hi, left = lo;
-            if (double.IsInfinity(hi)) right = Tail(1, lo);
-            if (double.IsInfinity(lo)) left = -Tail(-1, -hi);
-            if (left >= right) { if (left > right) (left, right) = (right, left); else return; }
+            if (double.IsInfinity(hi))
+            {
+                right = Tail(1, lo);
+            }
+
+            if (double.IsInfinity(lo))
+            {
+                left = -Tail(-1, -hi);
+            }
+
+            if (left >= right)
+            {
+                if (left > right)
+                {
+                    (left, right) = (right, left);
+                }
+                else
+                {
+                    return;
+                }
+            }
             var cuts = new List<double> { left, right };
-            for (double c = Grid; c < Math.Max(Math.Abs(left), Math.Abs(right)); c *= 2) cuts.AddRange([c, -c]);
+            for (double c = Grid; c < Math.Max(Math.Abs(left), Math.Abs(right)); c *= 2)
+            {
+                cuts.AddRange([c, -c]);
+            }
+
             cuts.Add(-0.0371);
             var inner = cuts.Where(c => c >= left && c <= right).Distinct().Order().ToList();
-            for (int i = 1; i < inner.Count; i++) pieces.Add(new(inner[i - 1], inner[i]));
-            foreach (var piece in pieces.OrderBy(p => p.Abs().Lo)) Box(piece);
+            for (int i = 1; i < inner.Count; i++)
+            {
+                pieces.Add(new(inner[i - 1], inner[i]));
+            }
+
+            foreach (var piece in pieces.OrderBy(p => p.Abs().Lo))
+            {
+                Box(piece);
+            }
         }
 
         // the smallest bound beyond which no root exists; otherwise the rest is open and the search ends at 16
@@ -347,8 +473,15 @@ public static class CertifiedRoots
             for (int k = 0; k <= 40; k++)
             {
                 double c = Grid * Math.ScaleB(1, k);
-                if (c <= start) continue;
-                if (NoRootBeyond(side, c)) return c;
+                if (c <= start)
+                {
+                    continue;
+                }
+
+                if (NoRootBeyond(side, c))
+                {
+                    return c;
+                }
             }
             double end = Math.Max(16 * Grid, double.IsFinite(start) ? 2 * start : 0);
             _open.Add(side > 0 ? new(end, double.PositiveInfinity) : new(double.NegativeInfinity, -end));
@@ -359,18 +492,37 @@ public static class CertifiedRoots
         {
             const int Order = 8;
             var T = side > 0 ? new Bounds(c, double.PositiveInfinity) : new(double.NegativeInfinity, -c);
-            if (IntervalJet.Of(_g, x, T, Order) is not { } j || j[0].Sign != 0) return true;
-            if (!j.Smooth || IntervalJet.Of(_g, x, new(side * c, side * c), Order) is not { } at) return false;
+            if (IntervalJet.Of(_g, x, T, Order) is not { } j || j[0].Sign != 0)
+            {
+                return true;
+            }
+
+            if (!j.Smooth || IntervalJet.Of(_g, x, new(side * c, side * c), Order) is not { } at)
+            {
+                return false;
+            }
+
             int sign = at[0].Sign;
-            if (sign == 0) return false;
+            if (sign == 0)
+            {
+                return false;
+            }
+
             for (int n = 1; n <= Order; n++)
             {
                 // derivatives in the direction away from 0
                 int s = side < 0 && n % 2 == 1 ? -1 : 1;
                 var d = j[n];
-                if (s * sign > 0 ? d.Lo >= 0 : d.Hi <= 0) return true;
+                if (s * sign > 0 ? d.Lo >= 0 : d.Hi <= 0)
+                {
+                    return true;
+                }
+
                 var v = at[n];
-                if (!(s * sign > 0 ? v.Lo >= 0 : v.Hi <= 0)) return false;
+                if (!(s * sign > 0 ? v.Lo >= 0 : v.Hi <= 0))
+                {
+                    return false;
+                }
             }
             return false;
         }
@@ -382,19 +534,38 @@ public static class CertifiedRoots
             var stack = new Stack<Bounds>([start]);
             while (stack.TryPop(out var X))
             {
-                if (Clip(X) is not { } clipped) continue;
-                if (clipped.Count > 1) { foreach (var part in clipped) stack.Push(part); continue; }
+                if (Clip(X) is not { } clipped)
+                {
+                    continue;
+                }
+
+                if (clipped.Count > 1) { foreach (var part in clipped) { stack.Push(part); } continue; }
                 X = clipped[0];
                 if (++_boxes > MaxBoxes) { _open.Add(X); continue; }
-                if (IntervalJet.Of(_g, x, X, 2) is not { } j || j[0].Sign != 0) continue;
+                if (IntervalJet.Of(_g, x, X, 2) is not { } j || j[0].Sign != 0)
+                {
+                    continue;
+                }
+
                 double scale = Math.Max(1, Math.Max(Math.Abs(X.Lo), Math.Abs(X.Hi)));
                 bool noisy = false;
                 if (j.Smooth)
                 {
-                    if (Excluded(X, j, out var slope, out noisy)) continue;
-                    if (slope.Sign != 0 && Monotone(X, slope)) continue;
+                    if (Excluded(X, j, out var slope, out noisy))
+                    {
+                        continue;
+                    }
+
+                    if (slope.Sign != 0 && Monotone(X, slope))
+                    {
+                        continue;
+                    }
                 }
-                if (X.Width < 1e-3 * scale && Multiple(X)) continue;
+                if (X.Width < 1e-3 * scale && Multiple(X))
+                {
+                    continue;
+                }
+
                 if (noisy || X.Width < 1e-11 * scale) { _open.Add(X); continue; }
                 double cut = X.Lo + 0.4876 * X.Width;
                 stack.Push(new(cut, X.Hi));
@@ -407,7 +578,11 @@ public static class CertifiedRoots
             List<Bounds> parts = [X];
             foreach (var c in _cleared)
             {
-                if (X.Meet(c) is null) continue;
+                if (X.Meet(c) is null)
+                {
+                    continue;
+                }
+
                 parts = [.. parts.SelectMany(p => p.Meet(c) is null ? [p] : new[] { new Bounds(p.Lo, c.Lo), new Bounds(c.Hi, p.Hi) }.Where(q => q.Lo < q.Hi))];
             }
             return parts.Count == 0 ? null : parts;
@@ -418,7 +593,11 @@ public static class CertifiedRoots
         {
             (slope, noisy) = (j[1], false);
             double m = X.Middle;
-            if (IntervalJet.Of(_g, x, new(m, m), 1) is not { } at) return false;
+            if (IntervalJet.Of(_g, x, new(m, m), 1) is not { } at)
+            {
+                return false;
+            }
+
             var h = X - new Bounds(m, m);
             var second = new Bounds(2, 2) * j[2];
             slope = slope.Meet(at[1] + second * h) ?? slope;
@@ -434,8 +613,16 @@ public static class CertifiedRoots
         {
             for (int attempt = 0; attempt < 4; attempt++)
             {
-                if (At(X.Lo) is not { } l || At(X.Hi) is not { } r) return false;
-                if (l.Sign * r.Sign > 0) return true;
+                if (At(X.Lo) is not { } l || At(X.Hi) is not { } r)
+                {
+                    return false;
+                }
+
+                if (l.Sign * r.Sign > 0)
+                {
+                    return true;
+                }
+
                 if (l.Sign * r.Sign < 0)
                 {
                     var box = Shrink(X, slope);
@@ -445,9 +632,16 @@ public static class CertifiedRoots
                 // a root at an end or very close to it: go beyond it
                 double d = 0.3 * X.Width;
                 X = new(l.Sign == 0 ? X.Lo - d : X.Lo, r.Sign == 0 ? X.Hi + d : X.Hi);
-                if (IntervalJet.Of(_g, x, X, 2) is not { Smooth: true } j) return false;
+                if (IntervalJet.Of(_g, x, X, 2) is not { Smooth: true } j)
+                {
+                    return false;
+                }
+
                 Excluded(X, j, out slope, out _);
-                if (slope.Sign == 0) return false;
+                if (slope.Sign == 0)
+                {
+                    return false;
+                }
             }
             return false;
         }
@@ -456,7 +650,10 @@ public static class CertifiedRoots
         private void Add(Hit hit)
         {
             _cleared.Add(hit.Alone);
-            if (!_hits.Any(h => h.Alone.Contains(hit.Box))) _hits.Add(hit);
+            if (!_hits.Any(h => h.Alone.Contains(hit.Box)))
+            {
+                _hits.Add(hit);
+            }
         }
 
         private Bounds Shrink(Bounds X, Bounds slope)
@@ -464,15 +661,26 @@ public static class CertifiedRoots
             for (int i = 0; i < 100; i++)
             {
                 double m = X.Middle;
-                if (m <= X.Lo || m >= X.Hi || At(m) is not { } v) break;
+                if (m <= X.Lo || m >= X.Hi || At(m) is not { } v)
+                {
+                    break;
+                }
+
                 var next = (new Bounds(m, m) - v * slope.Reciprocal()!.Value).Meet(X) ?? X;
                 if (next.Width > 0.6 * X.Width)
                 {
-                    if (v.Sign == 0) break;
+                    if (v.Sign == 0)
+                    {
+                        break;
+                    }
+
                     next = v.Sign == slope.Sign ? new(X.Lo, m) : new(m, X.Hi);
                 }
                 X = next;
-                if (IntervalJet.Of(_g, x, X, 1) is { } j && j[1].Meet(slope) is { } s) slope = s;
+                if (IntervalJet.Of(_g, x, X, 1) is { } j && j[1].Meet(slope) is { } s)
+                {
+                    slope = s;
+                }
             }
             return X;
         }
@@ -482,7 +690,11 @@ public static class CertifiedRoots
         private Expression Derivative(int n)
         {
             var d = _g;
-            for (int i = 0; i < n; i++) d = (EquationSolver.Derivative(d, x) ?? throw new NotSupportedException()).Simplify();
+            for (int i = 0; i < n; i++)
+            {
+                d = (EquationSolver.Derivative(d, x) ?? throw new NotSupportedException()).Simplify();
+            }
+
             return d;
         }
 
@@ -498,24 +710,55 @@ public static class CertifiedRoots
 
         private static IEnumerable<(Expression C, Bounds Box)> Candidates(Bounds X)
         {
-            if (!X.IsFinite) yield break;
+            if (!X.IsFinite)
+            {
+                yield break;
+            }
+
             Rational lo = Bounds.Exact(X.Lo)!.Value, hi = Bounds.Exact(X.Hi)!.Value;
             var r = Simplest(lo, hi);
-            if (r.Denominator <= 1000) yield return (Expression.Constant(r), Bounds.Around(r));
+            if (r.Denominator <= 1000)
+            {
+                yield return (Expression.Constant(r), Bounds.Around(r));
+            }
+
             (Expression, Bounds)? Form(Bounds image, int limit, Func<Rational, Expression> form)
             {
-                if (!image.IsFinite) return null;
+                if (!image.IsFinite)
+                {
+                    return null;
+                }
+
                 var k = Simplest(Bounds.Exact(image.Lo)!.Value, Bounds.Exact(image.Hi)!.Value);
-                if (k.IsZero || k.Denominator > limit || BigInteger.Abs(k.Numerator) > 10_000) return null;
+                if (k.IsZero || k.Denominator > limit || BigInteger.Abs(k.Numerator) > 10_000)
+                {
+                    return null;
+                }
+
                 var e = form(k).Simplify();
                 return IntervalJet.Of(e, "", Bounds.Zero, 0) is { } j ? (e, j[0]) : null;
             }
-            if (Form(X * Bounds.Pi.Reciprocal()!.Value, 24, k => Expression.Constant(k) * Expression.Pi) is { } pi) yield return pi;
+            if (Form(X * Bounds.Pi.Reciprocal()!.Value, 24, k => Expression.Constant(k) * Expression.Pi) is { } pi)
+            {
+                yield return pi;
+            }
+
             if (X.Sign != 0)
             {
-                if (Form(X.Pow(2), 100, k => X.Sign > 0 ? Expression.Sqrt(Expression.Constant(k)) : -Expression.Sqrt(Expression.Constant(k))) is { } root) yield return root;
-                if (Math.Abs(X.Lo) < 30 && Form(X.Monotone(Bounds.ExpAt), 24, k => Expression.Log(Expression.Constant(k))) is { } ln) yield return ln;
-                if (X.Lo > 0 && Form(X.Monotone(Bounds.LnAt), 12, k => Expression.Exp(Expression.Constant(k))) is { } exp) yield return exp;
+                if (Form(X.Pow(2), 100, k => X.Sign > 0 ? Expression.Sqrt(Expression.Constant(k)) : -Expression.Sqrt(Expression.Constant(k))) is { } root)
+                {
+                    yield return root;
+                }
+
+                if (Math.Abs(X.Lo) < 30 && Form(X.Monotone(Bounds.ExpAt), 24, k => Expression.Log(Expression.Constant(k))) is { } ln)
+                {
+                    yield return ln;
+                }
+
+                if (X.Lo > 0 && Form(X.Monotone(Bounds.LnAt), 12, k => Expression.Exp(Expression.Constant(k))) is { } exp)
+                {
+                    yield return exp;
+                }
             }
         }
 
@@ -523,7 +766,13 @@ public static class CertifiedRoots
         private Expression? Closed(Bounds X, Bounds range)
         {
             foreach (var (c, box) in Candidates(X))
-                if (range.Contains(box) && IntervalJet.Of(_g, x, box, 0) is { } at && at[0].HasZero && IsZeroAt(_g, c)) return c;
+            {
+                if (range.Contains(box) && IntervalJet.Of(_g, x, box, 0) is { } at && at[0].HasZero && IsZeroAt(_g, c))
+                {
+                    return c;
+                }
+            }
+
             return null;
         }
 
@@ -534,21 +783,42 @@ public static class CertifiedRoots
             var wide = new Bounds(X.Lo - 0.5 * X.Width, X.Hi + 0.5 * X.Width);
             foreach (var (c, box) in Candidates(wide))
             {
-                if (!wide.Contains(box) || IntervalJet.Of(_g, x, box, 0) is not { } at || !at[0].HasZero || !IsZeroAt(_g, c)) continue;
+                if (!wide.Contains(box) || IntervalJet.Of(_g, x, box, 0) is not { } at || !at[0].HasZero || !IsZeroAt(_g, c))
+                {
+                    continue;
+                }
+
                 if (IntervalJet.Of(_g, x, wide, Order) is { Smooth: true } j)
                 {
                     for (int m = 1; m <= Order; m++)
                     {
-                        if (j[m].Sign != 0) return Accept(m);
-                        try { if (!IsZeroAt(Derivative(m), c)) break; }
+                        if (j[m].Sign != 0)
+                        {
+                            return Accept(m);
+                        }
+
+                        try
+                        {
+                            if (!IsZeroAt(Derivative(m), c))
+                            {
+                                break;
+                            }
+                        }
                         catch (NotSupportedException) { break; }
                     }
                     continue;
                 }
                 // the domain begins or ends at c: no points on one side, strictly monotone on the other
-                if (c is not ConstantExpression { Value: var v } || Bounds.Around(v) is not { Width: 0 } point) continue;
+                if (c is not ConstantExpression { Value: var v } || Bounds.Around(v) is not { Width: 0 } point)
+                {
+                    continue;
+                }
+
                 Bounds before = new(wide.Lo, point.Lo), after = new(point.Hi, wide.Hi);
-                if (Alone(before, 1) && Alone(after, -1)) return Accept(1);
+                if (Alone(before, 1) && Alone(after, -1))
+                {
+                    return Accept(1);
+                }
 
                 bool Accept(int order)
                 {
@@ -570,7 +840,11 @@ public static class CertifiedRoots
                 PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: false, Denominator.IsEven: true } } } p => p.Base,
                 _ => null
             };
-            if (u is not null && u.GetVariables().Contains(x) && IntervalJet.Of(u, x, side, 1) is { Smooth: true } j && j[1].Sign == direction && IsZeroAt(u, c)) return true;
+            if (u is not null && u.GetVariables().Contains(x) && IntervalJet.Of(u, x, side, 1) is { Smooth: true } j && j[1].Sign == direction && IsZeroAt(u, c))
+            {
+                return true;
+            }
+
             return e.GetChildren().Any(child => Outside(child, side, c, direction));
         }
 
@@ -585,12 +859,20 @@ public static class CertifiedRoots
         // whether f is defined at the root; null if that cannot be decided
         private bool? Valid(Expression e, Hit h)
         {
-            if (!e.GetVariables().Contains(x)) return true;
+            if (!e.GetVariables().Contains(x))
+            {
+                return true;
+            }
+
             bool? result = true;
             foreach (var child in e.GetChildren())
             {
                 var v = Valid(child, h);
-                if (v == false) return false;
+                if (v == false)
+                {
+                    return false;
+                }
+
                 result = v is null ? null : result;
             }
             var (u, zeroAllowed, positive) = e switch
@@ -606,25 +888,52 @@ public static class CertifiedRoots
             };
             if (u is null)
             {
-                if (e is FunctionExpression && (IntervalJet.Of(e, x, h.Box, 0) is not { } j || !j.Smooth)) return null;
+                if (e is FunctionExpression && (IntervalJet.Of(e, x, h.Box, 0) is not { } j || !j.Smooth))
+                {
+                    return null;
+                }
+
                 return result;
             }
-            if (IntervalJet.Of(u, x, h.Box, 0) is not { } at) return false;
-            if (at[0].Sign != 0) return positive && at[0].Sign < 0 ? false : result;
-            if (h.Exact is { } c && IsZeroAt(u, c)) return zeroAllowed ? result : false;
+            if (IntervalJet.Of(u, x, h.Box, 0) is not { } at)
+            {
+                return false;
+            }
+
+            if (at[0].Sign != 0)
+            {
+                return positive && at[0].Sign < 0 ? false : result;
+            }
+
+            if (h.Exact is { } c && IsZeroAt(u, c))
+            {
+                return zeroAllowed ? result : false;
+            }
+
             return null;
         }
 
         private RealRoot Finish(Hit h)
         {
             var (lo, hi) = (Bounds.Exact(h.Box.Lo)!.Value, Bounds.Exact(h.Box.Hi)!.Value);
-            if (h.Exact is ConstantExpression { Value: var r }) return new(r, h.Order, h.Exact, r, r);
-            if (h.Exact is { } e) return new(RationalMath.Round(e.Evaluate(45), 40), h.Order, e, lo, hi);
+            if (h.Exact is ConstantExpression { Value: var r })
+            {
+                return new(r, h.Order, h.Exact, r, r);
+            }
+
+            if (h.Exact is { } e)
+            {
+                return new(RationalMath.Round(e.Evaluate(45), 40), h.Order, e, lo, hi);
+            }
             // Newton steps in higher precision; the slope from the enclosure is accurate to about 15 digits
             var v = (lo + hi) / 2;
             foreach (var (g, _) in Parts())
             {
-                if (IntervalJet.Of(g, x, h.Box, 1) is not { } j || !j[0].HasZero || j[1].Sign == 0) continue;
+                if (IntervalJet.Of(g, x, h.Box, 1) is not { } j || !j[0].HasZero || j[1].Sign == 0)
+                {
+                    continue;
+                }
+
                 var slope = Bounds.Exact(j[1].Middle)!.Value;
                 try
                 {
@@ -632,7 +941,11 @@ public static class CertifiedRoots
                     for (int i = 0; i < 4; i++)
                     {
                         var next = RationalMath.Round(v - g.Evaluate(context.With(x, v)) / slope, 50);
-                        if (next < lo || next > hi) break;
+                        if (next < lo || next > hi)
+                        {
+                            break;
+                        }
+
                         v = next;
                     }
                 }
@@ -657,13 +970,26 @@ public static class CertifiedRoots
             bool? result = true;
             foreach (var (end, side) in new[] { (a, 1), (b, -1) })
             {
-                if (end is not { } e) continue;
+                if (end is not { } e)
+                {
+                    continue;
+                }
+
                 if (root.Exact is { } exact)
                 {
-                    if (side * RealOrder.Compare(exact, Expression.Constant(e)) < 0) return false;
+                    if (side * RealOrder.Compare(exact, Expression.Constant(e)) < 0)
+                    {
+                        return false;
+                    }
                 }
-                else if (side > 0 ? root.Upper < e : root.Lower > e) return false;
-                else if (root.Lower <= e && e <= root.Upper) result = null;
+                else if (side > 0 ? root.Upper < e : root.Lower > e)
+                {
+                    return false;
+                }
+                else if (root.Lower <= e && e <= root.Upper)
+                {
+                    result = null;
+                }
             }
             return result;
         }
@@ -674,17 +1000,46 @@ public static class CertifiedRoots
             foreach (var X in open.OrderBy(o => o.Lo))
             {
                 if (last is { } l && X.Lo <= l.Hi + 1e-9 * Math.Max(1, Math.Abs(l.Hi))) { last = l.Hull(X); continue; }
-                if (last is { } done && Range(done) is { } r) yield return r;
+                if (last is { } done && Range(done) is { } r)
+                {
+                    yield return r;
+                }
+
                 last = X;
             }
-            if (last is { } end && Range(end) is { } s) yield return s;
+            if (last is { } end && Range(end) is { } s)
+            {
+                yield return s;
+            }
         }
 
         private UndecidedRange? Range(Bounds X)
         {
             Rational? lo = Bounds.Exact(X.Lo), hi = Bounds.Exact(X.Hi);
-            if (a is { } p) { if (hi < p) return null; if (lo is null || lo < p) lo = p; }
-            if (b is { } q) { if (lo > q) return null; if (hi is null || hi > q) hi = q; }
+            if (a is { } p)
+            {
+                if (hi < p)
+                {
+                    return null;
+                }
+
+                if (lo is null || lo < p)
+                {
+                    lo = p;
+                }
+            }
+            if (b is { } q)
+            {
+                if (lo > q)
+                {
+                    return null;
+                }
+
+                if (hi is null || hi > q)
+                {
+                    hi = q;
+                }
+            }
             return new(lo, hi);
         }
     }

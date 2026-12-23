@@ -181,7 +181,10 @@ public class SymbolExamples
         // d/dx = 2xy, d/dy = x^2 + 1
         Rational[] expected = [4, 5];
         foreach (var g in new[] { g1, g2, g3, g4 })
+        {
             Assert.Equal(expected, g.Select(e => e.Evaluate(("x", 2), ("y", 1))).ToArray());
+        }
+
         Assert.Single(gx);
         Assert.NotNull(system);
         Assert.Throws<ArgumentException>(() => VariableList.Of(x, x));   // duplicates are rejected

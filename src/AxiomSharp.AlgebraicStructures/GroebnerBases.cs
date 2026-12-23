@@ -62,7 +62,11 @@ public static class Groebner
     /// </summary>
     public static MultivariatePolynomial<T> SPolynomial<T>(MultivariatePolynomial<T> f, MultivariatePolynomial<T> g)
     {
-        if (f.IsZero || g.IsZero) throw new ArgumentException("S-polynomials need non-zero polynomials.");
+        if (f.IsZero || g.IsZero)
+        {
+            throw new ArgumentException("S-polynomials need non-zero polynomials.");
+        }
+
         var lcm = f.LeadingMonomial.Lcm(g.LeadingMonomial);
         var d = f.Ring.Domain;
         return Shift(f, lcm.Divide(f.LeadingMonomial), Inverse(d, f.LeadingCoefficient))
@@ -74,8 +78,16 @@ public static class Groebner
     {
         var g = basis.Where(p => !p.IsZero).ToList();
         for (int i = 0; i < g.Count; i++)
+        {
             for (int j = i + 1; j < g.Count; j++)
-                if (!Reduce(SPolynomial(g[i], g[j]), g).IsZero) return false;
+            {
+                if (!Reduce(SPolynomial(g[i], g[j]), g).IsZero)
+                {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 
@@ -104,9 +116,16 @@ public static class Groebner
     {
         ArgumentNullException.ThrowIfNull(generators);
         var input = generators.ToList();
-        if (input.Count == 0) return [];
+        if (input.Count == 0)
+        {
+            return [];
+        }
+
         var ring = input[0].Ring;
-        if (input.Any(p => !p.Ring.Equals(ring))) throw new ArgumentException("All generators must belong to the same ring.", nameof(generators));
+        if (input.Any(p => !p.Ring.Equals(ring)))
+        {
+            throw new ArgumentException("All generators must belong to the same ring.", nameof(generators));
+        }
 
         var polys = new List<MultivariatePolynomial<T>>();
         var sugar = new List<int>();
@@ -136,12 +155,28 @@ public static class Groebner
                 var p = candidates[c];
                 bool coprime = lmH.IsCoprimeTo(polys[p.J].LeadingMonomial);
                 bool covered = !coprime && (candidates.Skip(c + 1).Any(q => q.Lcm.Divides(p.Lcm)) || kept.Any(q => q.Lcm.Divides(p.Lcm)));
-                if (covered) discarded++; else kept.Add(p);
+                if (covered)
+                {
+                    discarded++;
+                }
+                else
+                {
+                    kept.Add(p);
+                }
             }
             var fresh = new List<Pair>();
             foreach (var p in kept)
-                if (lmH.IsCoprimeTo(polys[p.J].LeadingMonomial)) discarded++;       // product criterion
-                else fresh.Add(p);
+            {
+                if (lmH.IsCoprimeTo(polys[p.J].LeadingMonomial))
+                {
+                    discarded++;       // product criterion
+                }
+                else
+                {
+                    fresh.Add(p);
+                }
+            }
+
             int before = pairs.Count;
             pairs.RemoveAll(p => lmH.Divides(p.Lcm)
                 && !polys[p.I].LeadingMonomial.Lcm(lmH).Equals(p.Lcm)
@@ -164,10 +199,21 @@ public static class Groebner
         {
             foreach (var f in input)
             {
-                if (f.IsZero) continue;
+                if (f.IsZero)
+                {
+                    continue;
+                }
+
                 var h = Reduce(f, Current());
-                if (h.IsZero) continue;
-                if (Add(h, f.TotalDegree)) return Finish();
+                if (h.IsZero)
+                {
+                    continue;
+                }
+
+                if (Add(h, f.TotalDegree))
+                {
+                    return Finish();
+                }
             }
             while (algorithm == GroebnerAlgorithm.F4 && pairs.Count > 0)
             {
@@ -177,10 +223,22 @@ public static class Groebner
                 reductions += batch.Count;
                 var fresh = MacaulayReduce(ring, batch.Select(p => (polys[p.I], polys[p.J], p.Lcm)), Current(), out int rows, out int columns);
                 if (Steps.IsRecording)
+                {
                     Steps.Add($"F4 step (sugar {minSugar}): {batch.Count} pairs, Macaulay matrix {rows} × {columns}, {fresh.Count} new elements", rule: "F4 reduction");
-                if (fresh.Count == 0) zeroReductions += batch.Count;
+                }
+
+                if (fresh.Count == 0)
+                {
+                    zeroReductions += batch.Count;
+                }
+
                 foreach (var h in fresh)
-                    if (Add(h, minSugar)) return Finish();
+                {
+                    if (Add(h, minSugar))
+                    {
+                        return Finish();
+                    }
+                }
             }
             while (pairs.Count > 0)
             {
@@ -188,7 +246,10 @@ public static class Groebner
                 for (int k = 1; k < pairs.Count; k++)
                 {
                     int c = pairs[k].Sugar.CompareTo(pairs[best].Sugar);
-                    if (c < 0 || (c == 0 && ring.Order.Compare(pairs[k].Lcm, pairs[best].Lcm) < 0)) best = k;
+                    if (c < 0 || (c == 0 && ring.Order.Compare(pairs[k].Lcm, pairs[best].Lcm) < 0))
+                    {
+                        best = k;
+                    }
                 }
                 var pair = pairs[best];
                 pairs.RemoveAt(best);
@@ -196,9 +257,15 @@ public static class Groebner
                 var h = Reduce(SPolynomial(polys[pair.I], polys[pair.J]), Current());
                 if (h.IsZero) { zeroReductions++; continue; }
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"S-polynomial of g{pair.I + 1}, g{pair.J + 1} (sugar {pair.Sugar}) reduces to a new element",
                         $@"g_{{{polys.Count + 1}}} = {h.MakeMonic().ToLatex()}", "Buchberger step");
-                if (Add(h, pair.Sugar)) return Finish();
+                }
+
+                if (Add(h, pair.Sugar))
+                {
+                    return Finish();
+                }
             }
             return Finish();
         }
@@ -221,8 +288,11 @@ public static class Groebner
             }
             reduced.Sort((a, b) => ring.Order.Compare(a.LeadingMonomial, b.LeadingMonomial));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Reduced Gröbner basis ({ring.Order}); {reductions} S-polynomials reduced ({zeroReductions} to zero), {skipped} pairs skipped by the criteria",
                     @"G = \left\{ " + string.Join(", ", reduced.Select(p => p.ToLatex())) + @" \right\}", "reduced Gröbner basis");
+            }
+
             return reduced;
         }
     }
@@ -241,7 +311,11 @@ public static class Groebner
         var seen = new HashSet<(Monomial, MultivariatePolynomial<T>)>();
         bool AddRow(MultivariatePolynomial<T> g, Monomial shift)
         {
-            if (!seen.Add((shift, g))) return false;
+            if (!seen.Add((shift, g)))
+            {
+                return false;
+            }
+
             rows.Add(Shift(g, shift, Inverse(ring.Domain, g.LeadingCoefficient)));
             return true;
         }
@@ -256,16 +330,34 @@ public static class Groebner
         while (todo.Count > 0)                                       // symbolic preprocessing
         {
             var m = todo.Pop();
-            if (!done.Add(m)) continue;
+            if (!done.Add(m))
+            {
+                continue;
+            }
+
             var reducer = basis.FirstOrDefault(b => b.LeadingMonomial.Divides(m));
-            if (reducer is null || !AddRow(reducer, m.Divide(reducer.LeadingMonomial))) continue;
+            if (reducer is null || !AddRow(reducer, m.Divide(reducer.LeadingMonomial)))
+            {
+                continue;
+            }
+
             inputLeads.Add(m);
-            foreach (var t in rows[^1].Terms) if (!done.Contains(t.Monomial)) todo.Push(t.Monomial);
+            foreach (var t in rows[^1].Terms)
+            {
+                if (!done.Contains(t.Monomial))
+                {
+                    todo.Push(t.Monomial);
+                }
+            }
         }
         var columns = done.ToList();
         columns.Sort((a, b) => ring.Order.Compare(b, a));            // column 0 = largest monomial
         var index = new Dictionary<Monomial, int>(columns.Count);
-        for (int c = 0; c < columns.Count; c++) index[columns[c]] = c;
+        for (int c = 0; c < columns.Count; c++)
+        {
+            index[columns[c]] = c;
+        }
+
         rowCount = rows.Count;
         columnCount = columns.Count;
 
@@ -277,20 +369,35 @@ public static class Groebner
             var vals = r.Terms.Select(t => t.Coefficient).ToArray();
             Array.Sort(cols, vals);
             while (cols.Length > 0 && pivots.TryGetValue(cols[0], out var pivot))
+            {
                 (cols, vals) = SubtractRow(d, cols, vals, vals[0], pivot.Cols, pivot.Vals);
-            if (cols.Length == 0) continue;
+            }
+
+            if (cols.Length == 0)
+            {
+                continue;
+            }
+
             var lead = vals[0];
             if (!d.AreEqual(lead, d.One))
             {
                 var inverse = Inverse(d, lead);
-                for (int k = 0; k < vals.Length; k++) vals[k] = d.Multiply(vals[k], inverse);
+                for (int k = 0; k < vals.Length; k++)
+                {
+                    vals[k] = d.Multiply(vals[k], inverse);
+                }
             }
             pivots[cols[0]] = (cols, vals);
         }
         var fresh = new List<MultivariatePolynomial<T>>();
         foreach (var (lead, (cols, vals)) in pivots.OrderBy(p => p.Key))
+        {
             if (!inputLeads.Contains(columns[lead]))
+            {
                 fresh.Add(ring.FromSorted([.. cols.Select((c, k) => (columns[c], vals[k]))]));
+            }
+        }
+
         return fresh;
     }
 
@@ -349,7 +456,10 @@ public static class Groebner
             d = f.Ring.Domain;
             var order = f.Ring.Order;
             terms = new SortedDictionary<Monomial, T>(Comparer<Monomial>.Create((a, b) => order.Compare(b, a)));
-            foreach (var (m, c) in f.Terms) terms[m] = c;
+            foreach (var (m, c) in f.Terms)
+            {
+                terms[m] = c;
+            }
         }
 
         public bool TryLeading(out Monomial m, out T c)
@@ -369,7 +479,14 @@ public static class Groebner
             {
                 var key = m.Multiply(q);
                 var v = d.Subtract(terms.TryGetValue(key, out var old) ? old : d.Zero, d.Multiply(a, c));
-                if (d.IsZero(v)) terms.Remove(key); else terms[key] = v;
+                if (d.IsZero(v))
+                {
+                    terms.Remove(key);
+                }
+                else
+                {
+                    terms[key] = v;
+                }
             }
         }
     }
@@ -429,7 +546,13 @@ public sealed record AlgebraicSolution(NumberField Field, IReadOnlyDictionary<st
         {
             var term = Field.FromRational(c);
             for (int i = 0; i < m.Count; i++)
-                if (m[i] > 0) term *= Coordinates[f.Ring.Variables[i]].Pow(m[i]);
+            {
+                if (m[i] > 0)
+                {
+                    term *= Coordinates[f.Ring.Variables[i]].Pow(m[i]);
+                }
+            }
+
             sum += term;
         }
         return sum;
@@ -452,13 +575,23 @@ public sealed record AlgebraicSolution(NumberField Field, IReadOnlyDictionary<st
             // sharpen the roots so that the propagated error (at most r F, F the bound for r = 1) stays below 10^-digits
             var worst = Rational.One;
             foreach (var r in roots)
+            {
                 foreach (var g in Coordinates.Values)
                 {
                     var f = Propagation(g, r.Approximation, Rational.One);
-                    if (f > worst) worst = f;
+                    if (f > worst)
+                    {
+                        worst = f;
+                    }
                 }
+            }
+
             int extra = 1;
-            for (var w = worst; w > 1; w /= 10) extra++;
+            for (var w = worst; w > 1; w /= 10)
+            {
+                extra++;
+            }
+
             roots = PolynomialRoots.RootsOfFactor(factor, (context ?? EvaluationContext.Empty).WithDigits(digits + extra));
         }
         var result = new List<IReadOnlyDictionary<string, PolynomialRoot>>();
@@ -470,7 +603,11 @@ public sealed record AlgebraicSolution(NumberField Field, IReadOnlyDictionary<st
                 if (root.Exact is { } z)
                 {
                     var v = AlgebraicNumber.Zero;
-                    for (int k = g.Coefficients.Count - 1; k >= 0; k--) v = v * z + g.Coefficients[k];
+                    for (int k = g.Coefficients.Count - 1; k >= 0; k--)
+                    {
+                        v = v * z + g.Coefficients[k];
+                    }
+
                     var approx = v.Approximate(digits + 2);
                     point[name] = new PolynomialRoot(v.IsRational ? v.A : approx.Re, v.IsReal ? Rational.Zero : approx.Im, Rational.Zero, 1, v);
                 }
@@ -549,9 +686,19 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
         get
         {
             var g = GroebnerBasis;
-            if (IsWholeRing) return true;
+            if (IsWholeRing)
+            {
+                return true;
+            }
+
             for (int i = 0; i < Ring.Variables.Count; i++)
-                if (!g.Any(p => p.LeadingMonomial[i] > 0 && p.LeadingMonomial[i] == p.LeadingMonomial.TotalDegree)) return false;
+            {
+                if (!g.Any(p => p.LeadingMonomial[i] > 0 && p.LeadingMonomial[i] == p.LeadingMonomial.TotalDegree))
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
     }
@@ -587,16 +734,23 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     /// </summary>
     public PolynomialIdeal<T> Eliminate(params string[] variables)
     {
-        foreach (var v in variables) Ring.IndexOf(v);
+        foreach (var v in variables)
+        {
+            Ring.IndexOf(v);
+        }
+
         var rest = Ring.Variables.Where(v => !variables.Contains(v)).ToArray();
         var block = new MultivariatePolynomialRing<T>(Ring.Domain, MonomialOrder.Elimination(variables.Length), [.. variables, .. rest]);
         var g = Groebner.Basis(Generators.Select(block.Embed));
         var target = new MultivariatePolynomialRing<T>(Ring.Domain, Ring.Order, rest);
         var kept = g.Where(p => Enumerable.Range(0, variables.Length).All(i => p.LeadingMonomial[i] == 0)).Select(target.Embed).ToList();
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Elimination of {string.Join(", ", variables)}: the basis elements free of them",
                 (typeof(T) == typeof(Rational) ? @"I \cap \mathbb{Q}[" : @"I \cap K[") + string.Join(", ", rest) + @"] = \left\langle " + string.Join(", ", kept.Select(p => p.ToLatex())) + @" \right\rangle",
                 "elimination theorem");
+        }
+
         return Create(target, kept);
     }
 
@@ -633,13 +787,19 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     private protected void RequireZeroDimensional()
     {
         if (!IsZeroDimensional)
+        {
             throw new InvalidOperationException("The ideal is not zero-dimensional: the quotient is infinite-dimensional.");
+        }
     }
 
     // monomials not divisible by any leading monomial, inside the box given by the pure powers x_i^{a_i}
     private protected static List<Monomial> StandardMonomials(IReadOnlyList<MultivariatePolynomial<T>> basis)
     {
-        if (basis is [{ IsConstant: true, IsZero: false }]) return [];
+        if (basis is [{ IsConstant: true, IsZero: false }])
+        {
+            return [];
+        }
+
         var ring = basis[0].Ring;
         int n = ring.Variables.Count;
         var bounds = new int[n];
@@ -647,8 +807,18 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
         {
             int best = int.MaxValue;
             foreach (var g in basis)
-                if (g.LeadingMonomial[i] > 0 && g.LeadingMonomial[i] == g.LeadingMonomial.TotalDegree) best = Math.Min(best, g.LeadingMonomial[i]);
-            if (best == int.MaxValue) throw new InvalidOperationException("The ideal is not zero-dimensional: the quotient is infinite-dimensional.");
+            {
+                if (g.LeadingMonomial[i] > 0 && g.LeadingMonomial[i] == g.LeadingMonomial.TotalDegree)
+                {
+                    best = Math.Min(best, g.LeadingMonomial[i]);
+                }
+            }
+
+            if (best == int.MaxValue)
+            {
+                throw new InvalidOperationException("The ideal is not zero-dimensional: the quotient is infinite-dimensional.");
+            }
+
             bounds[i] = best;
         }
         var leading = basis.Select(g => g.LeadingMonomial).ToList();
@@ -657,10 +827,17 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
         while (true)
         {
             var m = new Monomial((int[])e.Clone());
-            if (!leading.Any(l => l.Divides(m))) result.Add(m);
+            if (!leading.Any(l => l.Divides(m)))
+            {
+                result.Add(m);
+            }
+
             int k = 0;
             while (k < n && ++e[k] == bounds[k]) { e[k] = 0; k++; }
-            if (k == n) break;
+            if (k == n)
+            {
+                break;
+            }
         }
         return result;
     }
@@ -669,7 +846,11 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     private protected string FreshName()
     {
         var name = "t";
-        while (Ring.Variables.Contains(name)) name += "_";
+        while (Ring.Variables.Contains(name))
+        {
+            name += "_";
+        }
+
         return name;
     }
 
@@ -684,7 +865,11 @@ public class PolynomialIdeal<T> : IEquatable<PolynomialIdeal<T>>
     public override int GetHashCode()
     {
         var h = new HashCode();
-        foreach (var g in GroebnerBasis) h.Add(g);
+        foreach (var g in GroebnerBasis)
+        {
+            h.Add(g);
+        }
+
         return h.ToHashCode();
     }
 
@@ -732,7 +917,11 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
     /// <exception cref="InvalidOperationException">The ideal is not zero-dimensional, or it is the whole ring.</exception>
     public Polynomial<Rational> MinimalPolynomial(MultivariatePolynomial<Rational> f)
     {
-        if (IsWholeRing) throw new InvalidOperationException("The quotient by the whole ring is zero; there is no minimal polynomial.");
+        if (IsWholeRing)
+        {
+            throw new InvalidOperationException("The quotient by the whole ring is zero; there is no minimal polynomial.");
+        }
+
         RequireZeroDimensional();
         return new PowerBasis().MinimalPolynomial(Ring.Embed(f), GroebnerBasis);
     }
@@ -750,10 +939,17 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
         var lexBasis = Groebner.Basis(Generators.Select(lexRing.Embed));
         var lexIdeal = new PolynomialIdeal(lexRing, lexBasis);
         if (!lexIdeal.IsZeroDimensional)
+        {
             throw new InvalidOperationException("The ideal is not zero-dimensional: the system has infinitely many complex solutions.");
+        }
+
         var solutions = new List<IReadOnlyDictionary<string, Rational>>();
         var families = new List<AlgebraicSolution>();
-        if (lexIdeal.IsWholeRing) return new PolynomialSystemSolution(solutions, true, lexBasis, families);
+        if (lexIdeal.IsWholeRing)
+        {
+            return new PolynomialSystemSolution(solutions, true, lexBasis, families);
+        }
+
         int n = Ring.Variables.Count;
 
         // 1. radical: add the square-free parts of the eliminants p_i(x_i) (Seidenberg's lemma)
@@ -763,14 +959,24 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
         for (int i = 0; i < n; i++)
         {
             var p = new PowerBasis().MinimalPolynomial(lexRing.Variable(i), basis);
-            if (q.IsSquareFree(p)) continue;
+            if (q.IsSquareFree(p))
+            {
+                continue;
+            }
+
             var reduced = q.MakeMonic(q.DivideExact(p, q.Gcd(p, p.Derivative())));
             extra.Add(FromUnivariate(lexRing, i, reduced));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Eliminant in {Ring.Variables[i]} has repeated roots: add its square-free part",
                     $@"{p.ToLatex()} \;\to\; {reduced.ToLatex()}", "radical (Seidenberg)");
+            }
         }
-        if (extra.Count > 0) basis = Groebner.Basis(basis.Concat(extra));
+        if (extra.Count > 0)
+        {
+            basis = Groebner.Basis(basis.Concat(extra));
+        }
+
         int dimension = StandardMonomials(basis).Count;
         Steps.Add($"The radical has {dimension} standard monomials: the system has {dimension} distinct complex solutions", rule: "dimension of the quotient");
 
@@ -782,15 +988,24 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
         {
             var pb = new PowerBasis();
             var m = pb.MinimalPolynomial(candidate, basis);
-            if (m.Degree != dimension) continue;
+            if (m.Degree != dimension)
+            {
+                continue;
+            }
+
             (powers, minimal, u) = (pb, m, candidate);
             break;
         }
         if (powers is null || minimal is null || u is null)
+        {
             throw new InvalidOperationException("No separating linear form was found.");
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Separating element u = {u}: its minimal polynomial (in x = u) has degree {dimension}",
                 $"q = {minimal.ToLatex()}", "separating element");
+        }
 
         // 3. coordinates x_i = g_i(u) in the basis 1, u, ..., u^(D-1) of the quotient
         var coordinates = new Polynomial<Rational>[n];
@@ -798,8 +1013,10 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
         {
             coordinates[i] = powers.Express(Groebner.Reduce(lexRing.Variable(i), basis));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Coordinate {Ring.Variables[i]} as a polynomial in x = u", $"{Ring.Variables[i]} = {coordinates[i].ToLatex()}",
                     "rational univariate representation");
+            }
         }
 
         // 4. one solution family per irreducible factor of q
@@ -810,18 +1027,28 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
             {
                 var root = -factor.Factor[0] / factor.Factor[1];
                 var point = new Dictionary<string, Rational>();
-                for (int i = 0; i < n; i++) point[Ring.Variables[i]] = coordinates[i].Evaluate(root);
+                for (int i = 0; i < n; i++)
+                {
+                    point[Ring.Variables[i]] = coordinates[i].Evaluate(root);
+                }
+
                 solutions.Add(point);
                 Steps.Add($"u = {root}: rational solution ({string.Join(", ", point.Values)})", rule: "rational univariate representation");
                 continue;
             }
             var field = new NumberField([.. factor.Factor.Coefficients]);
             var values = new Dictionary<string, NumberFieldElement>();
-            for (int i = 0; i < n; i++) values[Ring.Variables[i]] = field.FromPolynomial([.. coordinates[i].Coefficients]);
+            for (int i = 0; i < n; i++)
+            {
+                values[Ring.Variables[i]] = field.FromPolynomial([.. coordinates[i].Coefficients]);
+            }
+
             families.Add(new AlgebraicSolution(field, values));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"{factor.Factor.Degree} conjugate solutions, θ a root of {factor.Factor}",
                     string.Join(@",\; ", values.Select(v => $"{v.Key} = {AlgebraicNumberField.Format(v.Value, latex: true)}")), "number field");
+            }
         }
         return new PolynomialSystemSolution(solutions, factorisation.IsComplete, lexBasis, families);
     }
@@ -831,7 +1058,11 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
     private static IEnumerable<MultivariatePolynomial<Rational>> SeparatingCandidates(MultivariatePolynomialRing<Rational> ring, int dimension)
     {
         int n = ring.Variables.Count;
-        for (int i = n - 1; i >= 0; i--) yield return ring.Variable(i);
+        for (int i = n - 1; i >= 0; i--)
+        {
+            yield return ring.Variable(i);
+        }
+
         long limit = (long)(n - 1) * dimension * (dimension - 1) / 2 + 1;
         for (long c = 1; c <= limit; c++)
         {
@@ -850,7 +1081,11 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
     {
         var result = ring.Zero;
         var x = ring.Variable(variable);
-        for (int k = p.Degree; k >= 0; k--) result = result * x + p[k];
+        for (int k = p.Degree; k >= 0; k--)
+        {
+            result = result * x + p[k];
+        }
+
         return result;
     }
     /// <summary>
@@ -872,7 +1107,11 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
                 combination[k] = Rational.One;
                 var v = ToDictionary(power);
                 Eliminate(v, combination);
-                if (v.Count == 0) return Polynomial.Of(combination);
+                if (v.Count == 0)
+                {
+                    return Polynomial.Of(combination);
+                }
+
                 rows.Add((v.Keys.First(), v, combination));
                 power = Groebner.Reduce(power * u, basis);
             }
@@ -885,7 +1124,11 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
             Array.Fill(combination, Rational.Zero);
             var v = ToDictionary(value);
             Eliminate(v, combination);
-            if (v.Count != 0) throw new InvalidOperationException("The value is not in the span of the powers.");
+            if (v.Count != 0)
+            {
+                throw new InvalidOperationException("The value is not in the span of the powers.");
+            }
+
             return Polynomial.Of([.. combination.Select(c => -c)]);
         }
 
@@ -893,21 +1136,39 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
         {
             foreach (var (pivot, row, rowCombination) in rows)
             {
-                if (!v.TryGetValue(pivot, out var a)) continue;
+                if (!v.TryGetValue(pivot, out var a))
+                {
+                    continue;
+                }
+
                 var f = a / row[pivot];
                 foreach (var (m, c) in row)
                 {
                     var value = (v.TryGetValue(m, out var old) ? old : Rational.Zero) - f * c;
-                    if (value.IsZero) v.Remove(m); else v[m] = value;
+                    if (value.IsZero)
+                    {
+                        v.Remove(m);
+                    }
+                    else
+                    {
+                        v[m] = value;
+                    }
                 }
-                for (int j = 0; j < rowCombination.Length; j++) combination[j] -= f * rowCombination[j];
+                for (int j = 0; j < rowCombination.Length; j++)
+                {
+                    combination[j] -= f * rowCombination[j];
+                }
             }
         }
 
         private static Dictionary<Monomial, Rational> ToDictionary(MultivariatePolynomial<Rational> p)
         {
             var d = new Dictionary<Monomial, Rational>();
-            foreach (var (m, c) in p.Terms) d[m] = c;
+            foreach (var (m, c) in p.Terms)
+            {
+                d[m] = c;
+            }
+
             return d;
         }
     }

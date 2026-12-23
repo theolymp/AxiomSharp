@@ -55,8 +55,15 @@ public static class MatrixSeries
         for (int i = 0; i < a.Rows; i++)
         {
             var sum = Rational.Zero;
-            for (int j = 0; j < a.Columns; j++) sum += Rational.Abs(a[i, j]);
-            if (sum > norm) norm = sum;
+            for (int j = 0; j < a.Columns; j++)
+            {
+                sum += Rational.Abs(a[i, j]);
+            }
+
+            if (sum > norm)
+            {
+                norm = sum;
+            }
         }
         return norm;
     }
@@ -69,7 +76,10 @@ public static class MatrixSeries
         for (int k = 1; k <= a.Rows; k++)
         {
             power = power.Multiply(a);
-            if (power.IsZero) return k;
+            if (power.IsZero)
+            {
+                return k;
+            }
         }
         return a.Rows == 0 ? 0 : null;
     }
@@ -104,7 +114,11 @@ public static class MatrixSeries
             term = term.Multiply(a).ScalarMultiply(new Rational(1, k));
             result = result.Add(term);
             sPower *= s / k;
-            if (k + 2 <= 2 * s) continue;   // the geometric bound needs s/(N+2) < 1/2
+            if (k + 2 <= 2 * s)
+            {
+                continue;   // the geometric bound needs s/(N+2) < 1/2
+            }
+
             var bound = sPower * s / (k + 1) / (1 - s / (k + 2));
             if (bound < tolerance)
             {
@@ -130,7 +144,11 @@ public static class MatrixSeries
         var x = a.Subtract(Matrix<Rational>.Identity(n));
         var nilpotent = NilpotencyIndex(x);
         var q = RowSumNorm(x);
-        if (nilpotent is null && q >= 1) return LogByInverseScaling(a, digits);
+        if (nilpotent is null && q >= 1)
+        {
+            return LogByInverseScaling(a, digits);
+        }
+
         var result = new Matrix<Rational>(n, n);
         var power = Matrix<Rational>.Identity(n);
         var qPower = Rational.One;
@@ -144,7 +162,11 @@ public static class MatrixSeries
             }
             result = result.Add(power.ScalarMultiply(new Rational(k % 2 == 1 ? 1 : -1, k)));
             qPower *= q;
-            if (nilpotent is not null) continue;
+            if (nilpotent is not null)
+            {
+                continue;
+            }
+
             var bound = qPower * q / (k + 1) / (1 - q);
             if (bound < tolerance)
             {
@@ -165,24 +187,46 @@ public static class MatrixSeries
         int n = a.Rows;
         var ring = RationalPolynomials.Ring;
         var chi = a.CharacteristicPolynomial();
-        if (chi[0].IsZero) throw new ArgumentException("A is singular: it has no logarithm.", nameof(a));
+        if (chi[0].IsZero)
+        {
+            throw new ArgumentException("A is singular: it has no logarithm.", nameof(a));
+        }
+
         if (HasNonPositiveRealRoot(chi))
+        {
             throw new ArgumentException("A has a real eigenvalue ≤ 0: there is no real principal logarithm.", nameof(a));
+        }
+
         var identity = Matrix<Rational>.Identity(n);
         var powers = new Matrix<Rational>[n];
         powers[0] = identity;
-        for (int k = 1; k < n; k++) powers[k] = powers[k - 1].Multiply(a);
+        for (int k = 1; k < n; k++)
+        {
+            powers[k] = powers[k - 1].Multiply(a);
+        }
+
         Matrix<Rational> Eval(Polynomial<Rational> p)
         {
             var m = new Matrix<Rational>(n, n);
-            for (int k = 0; k <= p.Degree; k++) if (!p[k].IsZero) m = m.Add(powers[k].ScalarMultiply(p[k]));
+            for (int k = 0; k <= p.Degree; k++)
+            {
+                if (!p[k].IsZero)
+                {
+                    m = m.Add(powers[k].ScalarMultiply(p[k]));
+                }
+            }
+
             return m;
         }
         Polynomial<Rational> Mod(Polynomial<Rational> p) => ring.DivideWithRemainder(p, chi).Remainder;
         Polynomial<Rational> Inv(Polynomial<Rational> p)
         {
             var (g, s, _) = ring.ExtendedGcd(p, chi);
-            if (g.Degree != 0) throw new ArgumentException("A square-root iterate is singular.", nameof(a));
+            if (g.Degree != 0)
+            {
+                throw new ArgumentException("A square-root iterate is singular.", nameof(a));
+            }
+
             return Mod(ring.Scale(1 / g[0], s));
         }
         int work = digits + 10;
@@ -193,7 +237,10 @@ public static class MatrixSeries
         using var section = Steps.Section("Inverse scaling and squaring: log A = Σ 2^k log C_k + 2^s log B_s");
         while (RowSumNorm(Eval(b).Subtract(identity)) >= new Rational(1, 2))
         {
-            if (corrections.Count == 64) throw new ArgumentException("The square-root iteration did not approach I.", nameof(a));
+            if (corrections.Count == 64)
+            {
+                throw new ArgumentException("The square-root iteration did not approach I.", nameof(a));
+            }
             // Denman–Beavers: Y_{j+1} = (Y_j + Z_j^{-1})/2, Z_{j+1} = (Z_j + Y_j^{-1})/2 -> B^{1/2}, B^{-1/2}
             Polynomial<Rational> y = b, z = ring.One;
             for (int j = 0; j < 200; j++)
@@ -202,7 +249,10 @@ public static class MatrixSeries
                 var zNext = Round(ring.Scale(new Rational(1, 2), ring.Add(z, Inv(y))));
                 bool done = ring.Subtract(yNext, y).Coefficients.All(c => Rational.Abs(c) < tolerance);
                 (y, z) = (yNext, zNext);
-                if (done) break;
+                if (done)
+                {
+                    break;
+                }
             }
             var c = Mod(ring.Multiply(b, Inv(Mod(ring.Multiply(y, y)))));
             corrections.Add(Eval(c));
@@ -235,20 +285,40 @@ public static class MatrixSeries
     private static bool HasNonPositiveRealRoot(Polynomial<Rational> p)
     {
         var ring = RationalPolynomials.Ring;
-        if (p[0].IsZero) return true;
+        if (p[0].IsZero)
+        {
+            return true;
+        }
+
         var f = ring.DivideExact(p, ring.Gcd(p, p.Derivative()));
         var sturm = new List<Polynomial<Rational>> { f, f.Derivative() };
-        while (sturm[^1].Degree > 0) sturm.Add(ring.AdditiveInverse(ring.DivideWithRemainder(sturm[^2], sturm[^1]).Remainder));
+        while (sturm[^1].Degree > 0)
+        {
+            sturm.Add(ring.AdditiveInverse(ring.DivideWithRemainder(sturm[^2], sturm[^1]).Remainder));
+        }
+
         var bound = Rational.One + f.Coefficients.Take(f.Degree).Select(c => Rational.Abs(c / f.LeadingCoefficient)).DefaultIfEmpty(Rational.Zero).Max();
         int Variations(Rational x)
         {
             int count = 0, last = 0;
             foreach (var q in sturm)
             {
-                if (q.IsZero) continue;
+                if (q.IsZero)
+                {
+                    continue;
+                }
+
                 int sign = q.Evaluate(x).Numerator.Sign;
-                if (sign == 0) continue;
-                if (last != 0 && sign != last) count++;
+                if (sign == 0)
+                {
+                    continue;
+                }
+
+                if (last != 0 && sign != last)
+                {
+                    count++;
+                }
+
                 last = sign;
             }
             return count;
@@ -258,6 +328,9 @@ public static class MatrixSeries
 
     private static void RequireSquare(Matrix<Rational> a)
     {
-        if (a.Rows != a.Columns) throw new ArgumentException("The matrix must be square.", nameof(a));
+        if (a.Rows != a.Columns)
+        {
+            throw new ArgumentException("The matrix must be square.", nameof(a));
+        }
     }
 }

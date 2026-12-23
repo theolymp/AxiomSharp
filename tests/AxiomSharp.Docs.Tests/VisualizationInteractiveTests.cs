@@ -179,7 +179,11 @@ public class VisualizationInteractiveTests
         // impulse functions: H(-1) = 0, H(0) = 1, rect(1/2) = 1/2, rect(0.7) = 0, kronecker(0) = 1; delta(0) undefined
         script.AppendLine("console.log([AX.step(-1), AX.step(0), AX.rect(0.5), AX.rect(0.7), AX.kron(0), AX.num(() => AX.delta(0))].join(' '));");
         var output = RunNode(script.ToString());
-        if (output is null) return;   // Node.js not installed
+        if (output is null)
+        {
+            return;   // Node.js not installed
+        }
+
         Assert.Equal(cases.Length + 1, output.Length);
         Assert.Equal("0 1 0.5 0 1 ", output[^1] + " ");
         for (int i = 0; i < cases.Length; i++)
@@ -203,7 +207,11 @@ public class VisualizationInteractiveTests
                 RedirectStandardError = true,
                 UseShellExecute = false,
             });
-            if (p is null) return null;
+            if (p is null)
+            {
+                return null;
+            }
+
             var stdout = p.StandardOutput.ReadToEnd();
             p.WaitForExit(60_000);
             Assert.True(p.ExitCode == 0, p.StandardError.ReadToEnd());

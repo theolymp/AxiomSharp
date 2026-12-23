@@ -39,7 +39,11 @@ public static class NumberTheoryExtensions
         /// <summary>The residue of <c>n</c> modulo <paramref name="m"/> in $[0, m)$, also for negative <c>n</c> (<c>-1 % 5</c> is <c>-1</c>, <c>(-1).Mod(5)</c> is 4).</summary>
         public long Mod(long m)
         {
-            if (m <= 0) throw new ArgumentOutOfRangeException(nameof(m), "The modulus must be positive");
+            if (m <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(m), "The modulus must be positive");
+            }
+
             long r = n % m;
             return r < 0 ? r + m : r;
         }
@@ -111,7 +115,11 @@ public static class NumberTheoryExtensions
         /// <summary>The residue of <c>n</c> modulo <paramref name="m"/> in $[0, m)$.</summary>
         public BigInteger Mod(BigInteger m)
         {
-            if (m.Sign <= 0) throw new ArgumentOutOfRangeException(nameof(m), "The modulus must be positive");
+            if (m.Sign <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(m), "The modulus must be positive");
+            }
+
             var r = BigInteger.Remainder(n, m);
             return r.Sign < 0 ? r + m : r;
         }

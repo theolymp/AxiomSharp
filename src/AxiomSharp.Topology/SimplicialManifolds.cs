@@ -55,7 +55,9 @@ public sealed class GroupPresentation
         Generators = generators.ToImmutableArray();
         Relators = relators.Select(r => r.ToImmutableArray()).ToImmutableArray();
         if (Relators.SelectMany(r => r).Any(x => x == 0 || Math.Abs(x) > Generators.Length))
+        {
             throw new ArgumentException("A relator letter must be +-i for a generator index 1..n.");
+        }
     }
 
     /// <summary>Generator names.</summary>
@@ -75,7 +77,13 @@ public sealed class GroupPresentation
     {
         var m = new int[Relators.Length, Generators.Length];
         for (var i = 0; i < Relators.Length; i++)
-            foreach (var x in Relators[i]) m[i, Math.Abs(x) - 1] += Math.Sign(x);
+        {
+            foreach (var x in Relators[i])
+            {
+                m[i, Math.Abs(x) - 1] += Math.Sign(x);
+            }
+        }
+
         var factors = SimplicialComplex.InvariantFactors(m);
         return new HomologyGroup(Generators.Length - factors.Count, factors.Where(d => d > BigInteger.One).ToImmutableArray());
     }
@@ -99,16 +107,23 @@ public sealed partial class SimplicialComplex
     {
         static int L(int i, int j)
         {
-            if (i == 3) (i, j) = (0, (3 - j) % 3);
+            if (i == 3)
+            {
+                (i, j) = (0, (3 - j) % 3);
+            }
+
             return 3 * i + j % 3;
         }
         var c = new SimplicialComplex();
         for (var i = 0; i < 3; i++)
+        {
             for (var j = 0; j < 3; j++)
             {
                 c.Add(L(i, j), L(i + 1, j), L(i + 1, j + 1));
                 c.Add(L(i, j), L(i, j + 1), L(i + 1, j + 1));
             }
+        }
+
         return c;
     }
 
@@ -124,8 +139,16 @@ public sealed partial class SimplicialComplex
     {
         var result = new List<int[]>();
         foreach (var (dim, set) in _byDim)
+        {
             foreach (var s in set)
-                if (!_byDim.TryGetValue(dim + 1, out var up) || !up.Any(t => IsFace(s, t))) result.Add(s);
+            {
+                if (!_byDim.TryGetValue(dim + 1, out var up) || !up.Any(t => IsFace(s, t)))
+                {
+                    result.Add(s);
+                }
+            }
+        }
+
         return result;
     }
 
@@ -140,15 +163,25 @@ public sealed partial class SimplicialComplex
     /// </summary>
     public SimplicialComplex Link(params int[] simplex)
     {
-        if (!Contains(simplex)) throw new ArgumentException("The simplex is not in the complex.");
+        if (!Contains(simplex))
+        {
+            throw new ArgumentException("The simplex is not in the complex.");
+        }
+
         var s = simplex.OrderBy(x => x).ToArray();
         var link = new SimplicialComplex();
         foreach (var f in Facets())
+        {
             if (IsFace(s, f))
             {
                 var rest = f.Where(x => Array.BinarySearch(s, x) < 0).ToArray();
-                if (rest.Length > 0) link.AddSorted(rest);
+                if (rest.Length > 0)
+                {
+                    link.AddSorted(rest);
+                }
             }
+        }
+
         return link;
     }
 
@@ -159,9 +192,19 @@ public sealed partial class SimplicialComplex
     public SimplicialComplex BoundaryComplex()
     {
         var b = new SimplicialComplex();
-        if (Dimension < 1) return b;
+        if (Dimension < 1)
+        {
+            return b;
+        }
+
         foreach (var (ridge, count) in RidgeDegrees())
-            if (count == 1) b.AddSorted(ridge);
+        {
+            if (count == 1)
+            {
+                b.AddSorted(ridge);
+            }
+        }
+
         return b;
     }
 
@@ -178,8 +221,16 @@ public sealed partial class SimplicialComplex
     /// </summary>
     public bool IsPseudomanifold()
     {
-        if (Dimension < 1 || !IsPure()) return false;
-        if (RidgeDegrees().Any(r => r.Count > 2)) return false;
+        if (Dimension < 1 || !IsPure())
+        {
+            return false;
+        }
+
+        if (RidgeDegrees().Any(r => r.Count > 2))
+        {
+            return false;
+        }
+
         return FacetComponents().Count == 1;
     }
 
@@ -190,7 +241,11 @@ public sealed partial class SimplicialComplex
         var components = new List<List<int[]>>();
         for (var start = 0; start < facets.Count; start++)
         {
-            if (seen[start]) continue;
+            if (seen[start])
+            {
+                continue;
+            }
+
             var comp = new List<int[]>();
             var queue = new Queue<int>([start]);
             seen[start] = true;
@@ -199,7 +254,9 @@ public sealed partial class SimplicialComplex
                 var a = queue.Dequeue();
                 comp.Add(facets[a]);
                 for (var b = 0; b < facets.Count; b++)
+                {
                     if (!seen[b] && facets[a].Intersect(facets[b]).Count() == Dimension) { seen[b] = true; queue.Enqueue(b); }
+                }
             }
             components.Add(comp);
         }
@@ -215,23 +272,41 @@ public sealed partial class SimplicialComplex
     public bool IsOrientable()
     {
         var n = Dimension;
-        if (n < 1) return true;
+        if (n < 1)
+        {
+            return true;
+        }
+
         if (!IsPure() || RidgeDegrees().Any(r => r.Count > 2))
+        {
             throw new InvalidOperationException("Orientability is defined here for pure complexes whose (n-1)-faces lie in at most two n-simplices.");
+        }
+
         var facets = Simplices(n);
         var sign = new int[facets.Count];
         // ridge key -> (facet index, induced sign) of the facets containing it
         var byRidge = new Dictionary<string, List<(int Facet, int Sign)>>();
         for (var f = 0; f < facets.Count; f++)
+        {
             for (var i = 0; i <= n; i++)
             {
                 var key = Key(facets[f].Where((_, j) => j != i).ToArray());
-                if (!byRidge.TryGetValue(key, out var list)) byRidge[key] = list = [];
+                if (!byRidge.TryGetValue(key, out var list))
+                {
+                    byRidge[key] = list = [];
+                }
+
                 list.Add((f, i % 2 == 0 ? 1 : -1));
             }
+        }
+
         for (var start = 0; start < facets.Count; start++)
         {
-            if (sign[start] != 0) continue;
+            if (sign[start] != 0)
+            {
+                continue;
+            }
+
             sign[start] = 1;
             var queue = new Queue<int>([start]);
             while (queue.Count > 0)
@@ -240,7 +315,11 @@ public sealed partial class SimplicialComplex
                 for (var i = 0; i <= n; i++)
                 {
                     var list = byRidge[Key(facets[f].Where((_, j) => j != i).ToArray())];
-                    if (list.Count < 2) continue;
+                    if (list.Count < 2)
+                    {
+                        continue;
+                    }
+
                     var (mine, other) = list[0].Facet == f ? (list[0], list[1]) : (list[1], list[0]);
                     var required = -sign[f] * mine.Sign * other.Sign; // sign[f]*e_f = -sign[g]*e_g
                     if (sign[other.Facet] == 0) { sign[other.Facet] = required; queue.Enqueue(other.Facet); }
@@ -264,8 +343,13 @@ public sealed partial class SimplicialComplex
     public bool IsHomologyManifold()
     {
         var n = Dimension;
-        if (n < 0 || !IsPure()) return false;
+        if (n < 0 || !IsPure())
+        {
+            return false;
+        }
+
         for (var k = 0; k <= n; k++)
+        {
             foreach (var s in Simplices(k))
             {
                 var link = Link(s);
@@ -275,19 +359,36 @@ public sealed partial class SimplicialComplex
                     return false;
                 }
             }
+        }
+
         return true;
     }
 
     private static bool HasSphereHomology(SimplicialComplex k, int d)
     {
-        if (d < 0) return k.Dimension < 0;
-        if (k.Dimension != d) return false;
+        if (d < 0)
+        {
+            return k.Dimension < 0;
+        }
+
+        if (k.Dimension != d)
+        {
+            return false;
+        }
+
         var h = k.IntegerHomology();
         for (var i = 0; i <= d; i++)
         {
             var expected = i == 0 || i == d ? 1 : 0;
-            if (d == 0 && i == 0) expected = 2;
-            if (h[i].Rank != expected || !h[i].Torsion.IsEmpty) return false;
+            if (d == 0 && i == 0)
+            {
+                expected = 2;
+            }
+
+            if (h[i].Rank != expected || !h[i].Torsion.IsEmpty)
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -306,9 +407,21 @@ public sealed partial class SimplicialComplex
     public bool IsCombinatorialManifold()
     {
         var n = Dimension;
-        if (n < 0) return false;
-        if (n >= 4) throw new NotSupportedException("Recognising combinatorial 3-spheres as vertex links (dimension >= 4) is not implemented; use IsHomologyManifold.");
-        if (!IsPure()) return false;
+        if (n < 0)
+        {
+            return false;
+        }
+
+        if (n >= 4)
+        {
+            throw new NotSupportedException("Recognising combinatorial 3-spheres as vertex links (dimension >= 4) is not implemented; use IsHomologyManifold.");
+        }
+
+        if (!IsPure())
+        {
+            return false;
+        }
+
         foreach (var v in Simplices(0))
         {
             var link = Link(v);
@@ -343,7 +456,10 @@ public sealed partial class SimplicialComplex
     public SurfaceClassification ClassifySurface()
     {
         if (Dimension != 2 || !IsCombinatorialManifold() || !IsConnected())
+        {
             throw new InvalidOperationException("The complex is not a connected triangulated surface.");
+        }
+
         var chi = EulerCharacteristic();
         var boundary = BoundaryComplex();
         var b = boundary.Dimension < 0 ? 0 : boundary.BettiNumbers()[0];
@@ -382,7 +498,11 @@ public sealed partial class SimplicialComplex
     /// </summary>
     public GroupPresentation FundamentalGroup()
     {
-        if (!IsConnected()) throw new InvalidOperationException("The fundamental group needs a connected complex.");
+        if (!IsConnected())
+        {
+            throw new InvalidOperationException("The fundamental group needs a connected complex.");
+        }
+
         var vertices = Simplices(0).Select(v => v[0]).ToList();
         var edges = Simplices(1);
         var adjacency = vertices.ToDictionary(v => v, _ => new List<int>());
@@ -394,22 +514,27 @@ public sealed partial class SimplicialComplex
         {
             var a = queue.Dequeue();
             foreach (var b in adjacency[a].Order())
+            {
                 if (visited.Add(b)) { tree.Add(Key([Math.Min(a, b), Math.Max(a, b)])); queue.Enqueue(b); }
+            }
         }
         var generatorIndex = new Dictionary<string, int>();
         var names = new List<string>();
         foreach (var e in edges)
+        {
             if (!tree.Contains(Key(e)))
             {
                 names.Add($"g{e[0]}_{e[1]}");
                 generatorIndex[Key(e)] = names.Count;
             }
+        }
+
         Steps.Add($"Spanning tree with {tree.Count} edges; {names.Count} generators from the other edges", rule: "edge-path group");
         var relators = new List<List<int>>();
         foreach (var t in Simplices(2))
         {
             var word = new List<int>();
-            void Push(int a, int b, int s) { if (generatorIndex.TryGetValue(Key([a, b]), out var g)) word.Add(s * g); }
+            void Push(int a, int b, int s) { if (generatorIndex.TryGetValue(Key([a, b]), out var g)) { word.Add(s * g); } }
             Push(t[0], t[1], 1);
             Push(t[1], t[2], 1);
             Push(t[0], t[2], -1);
@@ -430,11 +555,19 @@ public sealed partial class SimplicialComplex
             var bestGen = 0;
             for (var i = 0; i < relators.Count; i++)
             {
-                if (best >= 0 && relators[i].Count >= relators[best].Count) continue;
+                if (best >= 0 && relators[i].Count >= relators[best].Count)
+                {
+                    continue;
+                }
+
                 var g = relators[i].GroupBy(Math.Abs).FirstOrDefault(grp => grp.Count() == 1)?.Key ?? 0;
                 if (g != 0) { best = i; bestGen = g; }
             }
-            if (best < 0) break;
+            if (best < 0)
+            {
+                break;
+            }
+
             var r = relators[best];
             var pos = r.FindIndex(x => Math.Abs(x) == bestGen);
             var e = Math.Sign(r[pos]);
@@ -451,12 +584,19 @@ public sealed partial class SimplicialComplex
         // renumber the surviving generators, drop duplicate relators
         var map = new int[names.Count + 1];
         var survivors = new List<string>();
-        for (var g = 1; g <= names.Count; g++) if (alive[g]) { survivors.Add(names[g - 1]); map[g] = survivors.Count; }
+        for (var g = 1; g <= names.Count; g++)
+        {
+            if (alive[g]) { survivors.Add(names[g - 1]); map[g] = survivors.Count; }
+        }
+
         var unique = new List<int[]>();
         foreach (var w in relators)
         {
             var mapped = w.Select(x => Math.Sign(x) * map[Math.Abs(x)]).ToArray();
-            if (!unique.Any(u => SameCyclicWord(u, mapped))) unique.Add(mapped);
+            if (!unique.Any(u => SameCyclicWord(u, mapped)))
+            {
+                unique.Add(mapped);
+            }
         }
         return new GroupPresentation(survivors, unique);
     }
@@ -467,8 +607,17 @@ public sealed partial class SimplicialComplex
     {
         var stack = new List<int>();
         foreach (var x in w)
-            if (stack.Count > 0 && stack[^1] == -x) stack.RemoveAt(stack.Count - 1);
-            else stack.Add(x);
+        {
+            if (stack.Count > 0 && stack[^1] == -x)
+            {
+                stack.RemoveAt(stack.Count - 1);
+            }
+            else
+            {
+                stack.Add(x);
+            }
+        }
+
         int lo = 0, hi = stack.Count - 1;
         while (lo < hi && stack[lo] == -stack[hi]) { lo++; hi--; }
         return stack.GetRange(lo, hi - lo + 1);
@@ -476,11 +625,21 @@ public sealed partial class SimplicialComplex
 
     private static bool SameCyclicWord(int[] a, int[] b)
     {
-        if (a.Length != b.Length) return false;
+        if (a.Length != b.Length)
+        {
+            return false;
+        }
+
         var inv = b.Reverse().Select(x => -x).ToArray();
         for (var s = 0; s < a.Length; s++)
+        {
             if (Enumerable.Range(0, a.Length).All(i => a[(i + s) % a.Length] == b[i]) ||
-                Enumerable.Range(0, a.Length).All(i => a[(i + s) % a.Length] == inv[i])) return true;
+                Enumerable.Range(0, a.Length).All(i => a[(i + s) % a.Length] == inv[i]))
+            {
+                return true;
+            }
+        }
+
         return a.Length == 0;
     }
 }

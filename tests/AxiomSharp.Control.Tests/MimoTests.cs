@@ -81,7 +81,11 @@ public class MimoTests
         var numeric = plant.ZeroOrderHold(new Rational(1, 3));
         for (int i = 0; i < 2; i++)
         {
-            for (int j = 0; j < 2; j++) Assert.Equal(Evaluate(numeric.A[i, j]), Evaluate(symbolic.Ad[i, j]), 12);
+            for (int j = 0; j < 2; j++)
+            {
+                Assert.Equal(Evaluate(numeric.A[i, j]), Evaluate(symbolic.Ad[i, j]), 12);
+            }
+
             Assert.Equal(Evaluate(numeric.B[i, 0]), Evaluate(symbolic.Bd[i, 0]), 12);
         }
     }
@@ -127,7 +131,10 @@ public class MimoTests
         Assert.Equal(25, data.Omega.Length);
         Assert.Equal(0.01, data.Omega[0], 12);
         Assert.Equal(100, data.Omega[^1], 9);
-        for (int k = 0; k < 25; k++) Assert.True(data.MaxSingularValue[k] >= data.MinSingularValue[k]);
+        for (int k = 0; k < 25; k++)
+        {
+            Assert.True(data.MaxSingularValue[k] >= data.MinSingularValue[k]);
+        }
         // The largest gain is at the lowest frequency, where |G11(0)| = 1 is the peak.
         Assert.Equal(1.0, data.MaxSingularValue[0], 3);
     }

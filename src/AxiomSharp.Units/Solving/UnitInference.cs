@@ -17,11 +17,26 @@ internal static class DeclaredUnits
     {
         var expressions = objective is null ? equations : [.. equations, objective];
         // without a declared unit there is nothing to check
-        if (!expressions.SelectMany(e => e.GetSymbols()).Concat(conditions.SelectMany(c => c.Symbols)).Any(s => Of(s) is not null)) return;
+        if (!expressions.SelectMany(e => e.GetSymbols()).Concat(conditions.SelectMany(c => c.Symbols)).Any(s => Of(s) is not null))
+        {
+            return;
+        }
+
         var inference = new UnitInference(new Dictionary<Symbol, Quantity>());
-        foreach (var e in equations) inference.Equation(e);
-        foreach (var c in conditions) inference.Condition(c);
-        if (objective is not null) inference.DimensionsOf(objective);
+        foreach (var e in equations)
+        {
+            inference.Equation(e);
+        }
+
+        foreach (var c in conditions)
+        {
+            inference.Condition(c);
+        }
+
+        if (objective is not null)
+        {
+            inference.DimensionsOf(objective);
+        }
     };
 
     public static void Declare(Symbol symbol, PhysicalUnit unit) => Units.AddOrUpdate(symbol, unit);
@@ -46,7 +61,14 @@ internal sealed class UnitInference
             foreach (var (s, k) in other.Open)
             {
                 var sum = open.GetValueOrDefault(s) + k * power;
-                if (sum.IsZero) open.Remove(s); else open[s] = sum;
+                if (sum.IsZero)
+                {
+                    open.Remove(s);
+                }
+                else
+                {
+                    open[s] = sum;
+                }
             }
             return new(Known * other.Known.Power(power), open);
         }
@@ -88,7 +110,10 @@ internal sealed class UnitInference
     {
         var result = new Form(form.Known, []);
         foreach (var (s, k) in form.Open)
+        {
             result = result.Times(_solved.TryGetValue(s, out var f) ? f : new(Dimensions.Dimensionless, new() { [s] = 1 }), k);
+        }
+
         return result;
     }
 
@@ -115,8 +140,16 @@ internal sealed class UnitInference
             case PowerExpression p:
                 {
                     RequireNumber(p.Exponent, "the exponent");
-                    if (Analyse(p.Base) is not { } b) return null;
-                    if (ExponentValue(p.Exponent) is { } k) return b.Power(k);
+                    if (Analyse(p.Base) is not { } b)
+                    {
+                        return null;
+                    }
+
+                    if (ExponentValue(p.Exponent) is { } k)
+                    {
+                        return b.Power(k);
+                    }
+
                     Join(b, Number, () => $"{p}: the exponent is no fixed number, so the base {p.Base} must be a number, not {Text(b)}.");
                     return Number;
                 }
@@ -125,7 +158,11 @@ internal sealed class UnitInference
             case FunctionExpression { FunctionName: "cbrt" } f: return Analyse(f.Argument)?.Power(new Rational(1, 3));
             case FunctionExpression { FunctionName: "sign" or "sgn" } f: Analyse(f.Argument); return Number;
             default:
-                foreach (var child in e.GetChildren()) RequireNumber(child, $"the argument of {e}");
+                foreach (var child in e.GetChildren())
+                {
+                    RequireNumber(child, $"the argument of {e}");
+                }
+
                 return Number;
         }
     }
@@ -134,7 +171,11 @@ internal sealed class UnitInference
     {
         foreach (var s in exponent.GetSymbols())
         {
-            if (!_values.TryGetValue(s, out var q)) return null;
+            if (!_values.TryGetValue(s, out var q))
+            {
+                return null;
+            }
+
             exponent = exponent.Substitute(new VariableExpression(s), Expression.Constant(q.SIValue));
         }
         return exponent.Simplify() is ConstantExpression c ? c.Value : null;
@@ -143,14 +184,21 @@ internal sealed class UnitInference
     private Form? Same(Expression left, Expression right, string verb)
     {
         var (l, r) = (Analyse(left), Analyse(right));
-        if (l is null || r is null) return l ?? r;
+        if (l is null || r is null)
+        {
+            return l ?? r;
+        }
+
         Join(l, r, () => $"Cannot {verb} {left} {Text(l)} and {right} {Text(r)}: the units do not fit together.");
         return l;
     }
 
     private void RequireNumber(Expression e, string role)
     {
-        if (Analyse(e) is { } f) Join(f, Number, () => $"{role}: {e} must be a number without a unit, not {Text(f)}.");
+        if (Analyse(e) is { } f)
+        {
+            Join(f, Number, () => $"{role}: {e} must be a number without a unit, not {Text(f)}.");
+        }
     }
 
     private void Join(Form a, Form b, Func<string> message)
@@ -158,7 +206,11 @@ internal sealed class UnitInference
         var rest = Resolve(a.Times(b, -1));
         if (rest.Open.Count == 0)
         {
-            if (!rest.Known.IsDimensionless) throw new DimensionalAnalysisException(message());
+            if (!rest.Known.IsDimensionless)
+            {
+                throw new DimensionalAnalysisException(message());
+            }
+
             return;
         }
         // solve for one symbol and put the result into the others
@@ -166,7 +218,13 @@ internal sealed class UnitInference
         rest.Open.Remove(symbol);
         var value = rest.Power(-1 / power);
         foreach (var s in _solved.Keys.ToList())
-            if (_solved[s].Open.Remove(symbol, out var k)) _solved[s] = _solved[s].Times(value, k);
+        {
+            if (_solved[s].Open.Remove(symbol, out var k))
+            {
+                _solved[s] = _solved[s].Times(value, k);
+            }
+        }
+
         _solved[symbol] = value;
     }
 

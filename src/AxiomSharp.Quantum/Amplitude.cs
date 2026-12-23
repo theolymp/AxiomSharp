@@ -15,14 +15,21 @@ internal static class Amplitude
     public static Rational ToRational(CyclotomicNumber z)
     {
         if (!z.IsRational)
+        {
             throw new InvalidOperationException("The value is not rational; use the exact (field-valued) variant of this member.");
+        }
+
         return z.ToRational();
     }
 
     /// <summary>$1/\sqrt{n}$ for a positive rational $n$.</summary>
     public static CyclotomicNumber InverseSqrt(Rational n)
     {
-        if (n.Numerator.Sign <= 0) throw new ArgumentOutOfRangeException(nameof(n), "Norm must be positive.");
+        if (n.Numerator.Sign <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "Norm must be positive.");
+        }
+
         return CyclotomicNumber.InverseSqrt(n);
     }
 
@@ -36,7 +43,14 @@ internal static class Amplitude
     public static CyclotomicNumber[,] Filled(int rows, int cols)
     {
         var a = new CyclotomicNumber[rows, cols];
-        for (var i = 0; i < rows; i++) for (var j = 0; j < cols; j++) a[i, j] = CyclotomicNumber.Zero;
+        for (var i = 0; i < rows; i++)
+        {
+            for (var j = 0; j < cols; j++)
+            {
+                a[i, j] = CyclotomicNumber.Zero;
+            }
+        }
+
         return a;
     }
 

@@ -33,18 +33,28 @@ public static partial class RootFinding
         int digits = (context ?? EvaluationContext.Empty).Digits;
         var tol2 = tolerance * tolerance;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Parabola through the last three iterates, zero nearest to $z_k$ (complex arithmetic)",
                 @"z_{k+1} = z_k - \frac{2 f(z_k)}{b \pm \sqrt{b^2 - 4 f(z_k)\, d}}", rule: "Müller's method");
+        }
 
         var f0 = function(z0);
         var f1 = function(z1);
         var f2 = function(z2);
         for (int k = 1; k <= maxIterations; k++)
         {
-            if (f2.IsZero) return new ComplexRootResult(z2, f2, k - 1, true);
+            if (f2.IsZero)
+            {
+                return new ComplexRootResult(z2, f2, k - 1, true);
+            }
+
             var h1 = z1 - z0;
             var h2 = z2 - z1;
-            if (h1.IsZero || h2.IsZero || (h1 + h2).IsZero) return new ComplexRootResult(z2, f2, k - 1, false);
+            if (h1.IsZero || h2.IsZero || (h1 + h2).IsZero)
+            {
+                return new ComplexRootResult(z2, f2, k - 1, false);
+            }
+
             var d1 = (f1 - f0) / h1;
             var d2 = (f2 - f1) / h2;
             var d = (d2 - d1) / (h1 + h2);
@@ -53,14 +63,27 @@ public static partial class RootFinding
             var plus = b + root;
             var minus = b - root;
             var denominator = Norm2(plus) >= Norm2(minus) ? plus : minus;
-            if (denominator.IsZero) return new ComplexRootResult(z2, f2, k - 1, false);
+            if (denominator.IsZero)
+            {
+                return new ComplexRootResult(z2, f2, k - 1, false);
+            }
+
             var z3 = Round(z2 - 2 * f2 / denominator, digits + 5);
             var f3 = function(z3);
             var step2 = Norm2(z3 - z2);
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Iteration {k}"))
+                {
                     Steps.AddFormula("Iterate", $@"z_{{{k}}} = {NumericHelpers.Decimal(z3.Re, 12)} {(z3.Im.IsNegative ? "-" : "+")} {NumericHelpers.Decimal(Rational.Abs(z3.Im), 12)}\,i", approximate: true);
-            if (step2 < tol2) return new ComplexRootResult(z3, f3, k, true);
+                }
+            }
+
+            if (step2 < tol2)
+            {
+                return new ComplexRootResult(z3, f3, k, true);
+            }
+
             (z0, f0, z1, f1, z2, f2) = (z1, f1, z2, f2, z3, f3);
         }
         return new ComplexRootResult(z2, f2, maxIterations, false);
@@ -77,11 +100,18 @@ public static partial class RootFinding
         ArgumentNullException.ThrowIfNull(function);
         var name = variable is VariableExpression v ? v.Name : throw new ArgumentException("The variable must be a variable expression.", nameof(variable));
         if (!global::AxiomSharp.Core.Algebra.Polynomial.TryFrom(function, name, out var p))
+        {
             throw new ArgumentException("MullerComplex(Expression) needs a polynomial with rational coefficients.", nameof(function));
+        }
+
         ComplexOf<Rational> Horner(ComplexOf<Rational> z)
         {
             var r = ComplexOf<Rational>.Zero;
-            for (int i = p.Degree; i >= 0; i--) r = r * z + new ComplexOf<Rational>(p[i]);
+            for (int i = p.Degree; i >= 0; i--)
+            {
+                r = r * z + new ComplexOf<Rational>(p[i]);
+            }
+
             return r;
         }
         return MullerComplex(Horner, z0, z1, z2, tolerance, maxIterations, context);
@@ -94,12 +124,24 @@ public static partial class RootFinding
     /// <summary>Principal square root $\sqrt{\frac{|w|+u}{2}} + i\operatorname{sgn}(v)\sqrt{\frac{|w|-u}{2}}$ of $w = u + iv$.</summary>
     private static ComplexOf<Rational> PrincipalSqrt(ComplexOf<Rational> w, int digits)
     {
-        if (w.IsZero) return ComplexOf<Rational>.Zero;
+        if (w.IsZero)
+        {
+            return ComplexOf<Rational>.Zero;
+        }
+
         var modulus = RationalMath.Sqrt(Norm2(w), digits + 5);
         var re = RationalMath.Sqrt(RationalMath.Round((modulus + w.Re) / 2, digits + 5), digits);
         var im = RationalMath.Sqrt(RationalMath.Round((modulus - w.Re) / 2, digits + 5), digits);
-        if (w.Re >= 0 && w.Im.IsZero) return new ComplexOf<Rational>(re);
-        if (w.Im.IsZero) return new ComplexOf<Rational>(Rational.Zero, im);           // negative real: i√|u|
+        if (w.Re >= 0 && w.Im.IsZero)
+        {
+            return new ComplexOf<Rational>(re);
+        }
+
+        if (w.Im.IsZero)
+        {
+            return new ComplexOf<Rational>(Rational.Zero, im);           // negative real: i√|u|
+        }
+
         return new ComplexOf<Rational>(re, w.Im.IsNegative ? -im : im);
     }
 }

@@ -37,9 +37,20 @@ public sealed record DerivationStep(
     {
         var sb = new StringBuilder();
         sb.Append(' ', 2 * Depth).Append(Description);
-        if (Rule is not null) sb.Append(" [").Append(Rule).Append(']');
-        if (Expression is not null) sb.Append(": ").Append(IsApproximate ? "≈ " : "").Append(Expression.ToString("G", null));
-        else if (Latex is not null) sb.Append(": ").Append(Latex);
+        if (Rule is not null)
+        {
+            sb.Append(" [").Append(Rule).Append(']');
+        }
+
+        if (Expression is not null)
+        {
+            sb.Append(": ").Append(IsApproximate ? "≈ " : "").Append(Expression.ToString("G", null));
+        }
+        else if (Latex is not null)
+        {
+            sb.Append(": ").Append(Latex);
+        }
+
         return sb.ToString();
     }
 }
@@ -70,7 +81,10 @@ public sealed class Derivation : IReadOnlyList<DerivationStep>
     {
         var sb = new StringBuilder();
         for (int i = 0; i < _steps.Count; i++)
+        {
             sb.Append(i + 1).Append(". ").AppendLine(_steps[i].ToString());
+        }
+
         return sb.ToString();
     }
 
@@ -93,8 +107,16 @@ public sealed class Derivation : IReadOnlyList<DerivationStep>
         foreach (var s in _steps)
         {
             sb.Append(' ', 3 * s.Depth).Append(++n).Append(". ").Append(s.Description);
-            if (s.Rule is not null) sb.Append(" (*").Append(s.Rule).Append("*)");
-            if (s.Formula is not null) sb.Append(": $").Append(s.IsApproximate ? "\\approx " : "").Append(s.Formula).Append('$');
+            if (s.Rule is not null)
+            {
+                sb.Append(" (*").Append(s.Rule).Append("*)");
+            }
+
+            if (s.Formula is not null)
+            {
+                sb.Append(": $").Append(s.IsApproximate ? "\\approx " : "").Append(s.Formula).Append('$');
+            }
+
             sb.AppendLine();
         }
         return sb.ToString();
@@ -110,8 +132,16 @@ public sealed class Derivation : IReadOnlyList<DerivationStep>
         foreach (var s in _steps)
         {
             sb.Append(' ', 2 * s.Depth).Append("+ ").Append(EscapeTypstMarkup(s.Description));
-            if (s.Rule is not null) sb.Append(" (_").Append(EscapeTypstMarkup(s.Rule)).Append("_)");
-            if (s.TypstFormula is { } f) sb.Append(": $").Append(s.IsApproximate ? "approx " : "").Append(f).Append('$');
+            if (s.Rule is not null)
+            {
+                sb.Append(" (_").Append(EscapeTypstMarkup(s.Rule)).Append("_)");
+            }
+
+            if (s.TypstFormula is { } f)
+            {
+                sb.Append(": $").Append(s.IsApproximate ? "approx " : "").Append(f).Append('$');
+            }
+
             sb.AppendLine();
         }
         return sb.ToString();
@@ -134,7 +164,11 @@ public sealed class Derivation : IReadOnlyList<DerivationStep>
         var sb = new StringBuilder(s.Length);
         foreach (char c in s)
         {
-            if (c is '\\' or '*' or '_' or '`' or '$' or '#' or '@' or '<' or '[' or ']' or '~') sb.Append('\\');
+            if (c is '\\' or '*' or '_' or '`' or '$' or '#' or '@' or '<' or '[' or ']' or '~')
+            {
+                sb.Append('\\');
+            }
+
             sb.Append(c);
         }
         return sb.ToString();
@@ -175,22 +209,58 @@ public ref struct StepTextHandler
     }
 
     /// <summary>Appends literal text.</summary>
-    public void AppendLiteral(string value) { if (_active) _inner.AppendLiteral(value); }
+    public void AppendLiteral(string value)
+    {
+        if (_active)
+        {
+            _inner.AppendLiteral(value);
+        }
+    }
 
     /// <summary>Appends a hole.</summary>
-    public void AppendFormatted<T>(T value) { if (_active) _inner.AppendFormatted(value); }
+    public void AppendFormatted<T>(T value)
+    {
+        if (_active)
+        {
+            _inner.AppendFormatted(value);
+        }
+    }
 
     /// <summary>Appends a hole with a format string.</summary>
-    public void AppendFormatted<T>(T value, string? format) { if (_active) _inner.AppendFormatted(value, format); }
+    public void AppendFormatted<T>(T value, string? format)
+    {
+        if (_active)
+        {
+            _inner.AppendFormatted(value, format);
+        }
+    }
 
     /// <summary>Appends a hole with an alignment.</summary>
-    public void AppendFormatted<T>(T value, int alignment) { if (_active) _inner.AppendFormatted(value, alignment); }
+    public void AppendFormatted<T>(T value, int alignment)
+    {
+        if (_active)
+        {
+            _inner.AppendFormatted(value, alignment);
+        }
+    }
 
     /// <summary>Appends a hole with alignment and format.</summary>
-    public void AppendFormatted<T>(T value, int alignment, string? format) { if (_active) _inner.AppendFormatted(value, alignment, format); }
+    public void AppendFormatted<T>(T value, int alignment, string? format)
+    {
+        if (_active)
+        {
+            _inner.AppendFormatted(value, alignment, format);
+        }
+    }
 
     /// <summary>Appends a string hole.</summary>
-    public void AppendFormatted(string? value) { if (_active) _inner.AppendFormatted(value); }
+    public void AppendFormatted(string? value)
+    {
+        if (_active)
+        {
+            _inner.AppendFormatted(value);
+        }
+    }
 
     /// <summary>Returns the text and releases the buffer; empty when nothing was recording.</summary>
     public string ToStringAndClear() => _active ? _inner.ToStringAndClear() : "";
@@ -255,14 +325,18 @@ public static class Steps
     public static void AddValue(StepTextHandler description, string symbolLatex, Rational value, bool approximate = false)
     {
         if (CurrentDerivation.Value is { } d)
+        {
             d.Add(new DerivationStep(description.ToStringAndClear(), null, null, $"{symbolLatex} = {LatexFormatter.Format(value)}", 0, approximate));
+        }
     }
 
     /// <summary>Records a numeric intermediate result as a step (<c>name = value</c>).</summary>
     public static void AddValue(string description, string symbolLatex, Rational value, bool approximate = false)
     {
         if (CurrentDerivation.Value is { } d)
+        {
             d.Add(new DerivationStep(description, null, null, $"{symbolLatex} = {LatexFormatter.Format(value)}", 0, approximate));
+        }
     }
 
     /// <summary>Records a prepared step.</summary>
@@ -275,7 +349,11 @@ public static class Steps
     public static IDisposable Section(string title)
     {
         var d = CurrentDerivation.Value;
-        if (d is null) return NoopScope.Instance;
+        if (d is null)
+        {
+            return NoopScope.Instance;
+        }
+
         d.Add(new DerivationStep(title));
         d.Depth++;
         return new SectionScope(d);
@@ -288,7 +366,11 @@ public static class Steps
     public static IDisposable Suppress()
     {
         var d = CurrentDerivation.Value;
-        if (d is null) return NoopScope.Instance;
+        if (d is null)
+        {
+            return NoopScope.Instance;
+        }
+
         CurrentDerivation.Value = null;
         return new SuppressScope(d);
     }
@@ -332,7 +414,11 @@ public static class Steps
         /// <inheritdoc/>
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
             CurrentDerivation.Value = _previous;
         }
@@ -344,7 +430,11 @@ public static class Steps
 
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
             derivation.Depth--;
         }
@@ -356,7 +446,11 @@ public static class Steps
 
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
             CurrentDerivation.Value = derivation;
         }

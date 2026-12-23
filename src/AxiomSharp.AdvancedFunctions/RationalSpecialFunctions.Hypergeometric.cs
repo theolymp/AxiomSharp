@@ -23,13 +23,27 @@ public static partial class RationalSpecialFunctions
     {
         bool polynomial = IsNonPositiveInteger(a);
         if (IsNonPositiveInteger(b) && !(polynomial && -a < -b))
+        {
             throw new ArgumentException("b must not be a non-positive integer.", nameof(b));
-        if (x.IsZero) return Rational.One;
-        if (polynomial) return Polynomial1F1(a, b, x);
+        }
+
+        if (x.IsZero)
+        {
+            return Rational.One;
+        }
+
+        if (polynomial)
+        {
+            return Polynomial1F1(a, b, x);
+        }
+
         if (x.IsNegative)
         {
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Kummer's transformation", @"{}_1F_1(a;b;x) = e^{x}\,{}_1F_1(b-a;b;-x)", rule: "Kummer transformation");
+            }
+
             var bma = b - a;
             var inner = IsNonPositiveInteger(bma) ? Polynomial1F1(bma, b, -x) : Series1F1(bma, b, -x, digits + 5);
             int magnitude = Math.Max(0, (int)Math.Ceiling(Log10Abs(inner)));
@@ -66,23 +80,48 @@ public static partial class RationalSpecialFunctions
         if (IsNonPositiveInteger(c))
         {
             bool endsFirst = (polyA && -a < -c) || (polyB && -b < -c);
-            if (!endsFirst) throw new ArgumentException("c must not be a non-positive integer.", nameof(c));
+            if (!endsFirst)
+            {
+                throw new ArgumentException("c must not be a non-positive integer.", nameof(c));
+            }
         }
-        if (polyA || polyB) return Polynomial2F1(a, b, c, x);
-        if (x.IsZero) return Rational.One;
+        if (polyA || polyB)
+        {
+            return Polynomial2F1(a, b, c, x);
+        }
+
+        if (x.IsZero)
+        {
+            return Rational.One;
+        }
+
         if (x.IsOne)
         {
             var s = c - a - b;
-            if (!s.IsPositive) throw new ArgumentException("2F1(a,b;c;1) diverges unless c - a - b > 0.");
-            if (IsNonPositiveInteger(c - a) || IsNonPositiveInteger(c - b)) return Rational.Zero;
+            if (!s.IsPositive)
+            {
+                throw new ArgumentException("2F1(a,b;c;1) diverges unless c - a - b > 0.");
+            }
+
+            if (IsNonPositiveInteger(c - a) || IsNonPositiveInteger(c - b))
+            {
+                return Rational.Zero;
+            }
+
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Gauss's theorem", @"{}_2F_1(a,b;c;1) = \frac{\Gamma(c)\Gamma(c-a-b)}{\Gamma(c-a)\Gamma(c-b)}", rule: "Gauss summation");
+            }
+
             int work = digits + 20;
             var value = Gamma(c, work) * Gamma(s, work) / (Gamma(c - a, work) * Gamma(c - b, work));
             return RationalMath.Round(value, digits + 5);
         }
         if (x > Rational.One)
+        {
             throw new ArgumentOutOfRangeException(nameof(x), "2F1 is complex for x > 1 (branch cut); use SpecialFunctions.GaussHypergeometric2F1.");
+        }
+
         return RationalMath.Round(Real2F1(a, b, c, x, digits + 5), digits + 5);
     }
 
@@ -90,11 +129,18 @@ public static partial class RationalSpecialFunctions
     private static Rational Real2F1(Rational a, Rational b, Rational c, Rational x, int digits)
     {
         var half = new Rational(1, 2);
-        if (Rational.Abs(x) <= half) return Series2F1(a, b, c, x, digits);
+        if (Rational.Abs(x) <= half)
+        {
+            return Series2F1(a, b, c, x, digits);
+        }
+
         if (x.IsNegative)
         {
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Pfaff's transformation", @"{}_2F_1(a,b;c;x) = (1-x)^{-a}\,{}_2F_1\!\left(a, c-b; c; \tfrac{x}{x-1}\right)", rule: "Pfaff transformation");
+            }
+
             var w = x / (x - 1);
             var cmb = c - b;
             // the factor (1-x)^{-a} scales the absolute error of the inner function
@@ -126,7 +172,11 @@ public static partial class RationalSpecialFunctions
         while (zeta < x)
         {
             var delta = x - zeta < (1 - zeta) / 2 ? x - zeta : (1 - zeta) / 2;
-            if (x - zeta <= (1 - zeta) * new Rational(3, 4)) delta = x - zeta;     // last step: ratio ≤ 3/4
+            if (x - zeta <= (1 - zeta) * new Rational(3, 4))
+            {
+                delta = x - zeta;     // last step: ratio ≤ 3/4
+            }
+
             var p0 = zeta * (1 - zeta);
             var p1 = 1 - 2 * zeta;
             var q0 = c - (a + b + 1) * zeta;
@@ -142,7 +192,11 @@ public static partial class RationalSpecialFunctions
                 value += dk2;
                 derivative += (k + 2) * dk2;
                 small = Rational.Abs(dk2) < eps ? small + 1 : 0;
-                if (small >= 3) break;
+                if (small >= 3)
+                {
+                    break;
+                }
+
                 (dk, dk1) = (dk1, dk2);
             }
             f = RationalMath.Round(value, work + 3);
@@ -151,8 +205,11 @@ public static partial class RationalSpecialFunctions
             count++;
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Continuation along the hypergeometric equation",
                 $@"x(1-x)F'' + [c-(a+b+1)x]F' - abF = 0\ \text{{from }} \tfrac12 \text{{ in {count} Taylor steps}}", rule: "analytic continuation", approximate: true);
+        }
+
         return f;
     }
 
@@ -167,7 +224,10 @@ public static partial class RationalSpecialFunctions
             double ratio = Math.Log10(Math.Abs((ad + n) * (bd + n) / ((cd + n) * (n + 1)))) + lx;
             logT += ratio;
             maxLog = Math.Max(maxLog, logT);
-            if (ratio < -0.2 && logT < maxLog - (digits + 10)) break;
+            if (ratio < -0.2 && logT < maxLog - (digits + 10))
+            {
+                break;
+            }
         }
         int work = digits + 8 + (int)Math.Ceiling(maxLog + 2 * Math.Log10(n + 2));
         var eps = Epsilon(digits + 5);
@@ -177,7 +237,10 @@ public static partial class RationalSpecialFunctions
             var factor = (a + k) * (b + k) / ((c + k) * (k + 1)) * x;
             term = RoundRelative(term * factor, work);
             sum += term;
-            if (Rational.Abs(factor) < new Rational(2, 3) && Rational.Abs(term) < eps) break;
+            if (Rational.Abs(factor) < new Rational(2, 3) && Rational.Abs(term) < eps)
+            {
+                break;
+            }
         }
         return RationalMath.Round(sum, digits + 3);
     }
@@ -192,7 +255,10 @@ public static partial class RationalSpecialFunctions
             double ratio = Math.Log10(Math.Abs((ad + n) / ((bd + n) * (n + 1)))) + lx;
             logT += ratio;
             maxLog = Math.Max(maxLog, logT);
-            if (ratio < -0.3 && logT < maxLog - (digits + 10)) break;
+            if (ratio < -0.3 && logT < maxLog - (digits + 10))
+            {
+                break;
+            }
         }
         int work = digits + 8 + (int)Math.Ceiling(maxLog + 2 * Math.Log10(n + 2));
         var eps = Epsilon(digits + 5);
@@ -202,7 +268,10 @@ public static partial class RationalSpecialFunctions
             var factor = (a + k) / ((b + k) * (k + 1)) * x;
             term = RoundRelative(term * factor, work);
             sum += term;
-            if (Rational.Abs(factor) <= new Rational(1, 2) && Rational.Abs(term) < eps) break;
+            if (Rational.Abs(factor) <= new Rational(1, 2) && Rational.Abs(term) < eps)
+            {
+                break;
+            }
         }
         return RationalMath.Round(sum, digits + 3);
     }

@@ -21,15 +21,26 @@ public static partial class SeriesAnalysis
     /// </remarks>
     private static Expression? RationalSum(Expression term, string n, int start)
     {
-        if (!RationalFunctions.TryParse(term, n, out var p, out var q) || p.IsZero || q.Degree < p.Degree + 2) return null;
+        if (!RationalFunctions.TryParse(term, n, out var p, out var q) || p.IsZero || q.Degree < p.Degree + 2)
+        {
+            return null;
+        }
+
         var (roots, rest) = q.RationalRootsWithMultiplicity();
-        if (roots.Any(r => r.Root.IsInteger && r.Root >= start)) return null;            // a pole inside the summation range
+        if (roots.Any(r => r.Root.IsInteger && r.Root >= start))
+        {
+            return null;            // a pole inside the summation range
+        }
+
         Expression? quadraticPart = null;
         Rational quadraticResidueSum = Rational.Zero;
         if (rest.Degree > 0)
         {
             quadraticPart = QuadraticFactorSum(p, q, rest, start, out quadraticResidueSum);
-            if (quadraticPart is null) return DigammaSum(p, q, start);
+            if (quadraticPart is null)
+            {
+                return DigammaSum(p, q, start);
+            }
         }
 
         Rational rational = Rational.Zero;
@@ -45,37 +56,74 @@ public static partial class SeriesAnalysis
             for (int m = 1; m <= multiplicity; m++)
             {
                 var c = coefficients[m - 1];
-                if (c.IsZero) continue;
+                if (c.IsZero)
+                {
+                    continue;
+                }
+
                 latex.Add($"\\frac{{{LatexFormatter.Format(c)}}}{{{(m == 1 ? "" : "(")}{(Expression.Variable(n) - C(root)).Tidy().ToLatex()}{(m == 1 ? "" : $")^{{{m}}}")}}}");
                 if (m == 1)
                 {
                     // -c ψ(a) = -c ψ(a') - c Σ_{i<L} 1/(a' + i)    (L < 0: + c Σ_{i=1}^{-L} 1/(a' - i))
                     digamma[reduced] = digamma.GetValueOrDefault(reduced, Rational.Zero) - c;
-                    for (int i = 0; i < shift; i++) rational -= c / (reduced + i);
-                    for (int i = 1; i <= -shift; i++) rational += c / (reduced - i);
+                    for (int i = 0; i < shift; i++)
+                    {
+                        rational -= c / (reduced + i);
+                    }
+
+                    for (int i = 1; i <= -shift; i++)
+                    {
+                        rational += c / (reduced - i);
+                    }
                 }
                 else
                 {
                     // c ζ(m, a) = c ζ(m, a') - c Σ_{i<L} (a' + i)^{-m}    (L < 0: + c Σ_{i=1}^{-L} (a' - i)^{-m})
                     zeta[(m, reduced)] = zeta.GetValueOrDefault((m, reduced), Rational.Zero) + c;
-                    for (int i = 0; i < shift; i++) rational -= c / Rational.Pow(reduced + i, m);
-                    for (int i = 1; i <= -shift; i++) rational += c / Rational.Pow(reduced - i, m);
+                    for (int i = 0; i < shift; i++)
+                    {
+                        rational -= c / Rational.Pow(reduced + i, m);
+                    }
+
+                    for (int i = 1; i <= -shift; i++)
+                    {
+                        rational += c / Rational.Pow(reduced - i, m);
+                    }
                 }
             }
         }
-        if (!(digamma.Values.Aggregate(Rational.Zero, (s, c) => s + c) - quadraticResidueSum).IsZero) return null;   // would diverge
+        if (!(digamma.Values.Aggregate(Rational.Zero, (s, c) => s + c) - quadraticResidueSum).IsZero)
+        {
+            return null;   // would diverge
+        }
 
         Expression total = C(rational);
-        if (quadraticPart is not null) total += quadraticPart;
+        if (quadraticPart is not null)
+        {
+            total += quadraticPart;
+        }
+
         foreach (var (a, c) in digamma)
         {
-            if (c.IsZero || a.IsOne) continue;                                            // ψ(1) + γ = 0
+            if (c.IsZero || a.IsOne)
+            {
+                continue;                                            // ψ(1) + γ = 0
+            }
+
             total += C(c) * DigammaPlusGamma(a);
         }
         foreach (var ((m, a), c) in zeta)
         {
-            if (c.IsZero) continue;
-            if (!a.IsOne && a != new Rational(1, 2)) return null;
+            if (c.IsZero)
+            {
+                continue;
+            }
+
+            if (!a.IsOne && a != new Rational(1, 2))
+            {
+                return null;
+            }
+
             var factor = a.IsOne ? Rational.One : BigInteger.Pow(2, m) - 1;
             total += C(c * factor) * RiemannZeta(m);
         }
@@ -103,10 +151,18 @@ public static partial class SeriesAnalysis
         Expression total = C(0);
         foreach (var f in factorization.Factors)
         {
-            if (f.Degree != 2 || f.Multiplicity != 1) return null;
+            if (f.Degree != 2 || f.Multiplicity != 1)
+            {
+                return null;
+            }
+
             Rational b = f.Factor.Coefficients[1] / f.Factor.Coefficients[2], c0 = f.Factor.Coefficients[0] / f.Factor.Coefficients[2];
             var d4 = 4 * c0 - b * b;
-            if (!d4.IsPositive || !b.IsInteger) return null;
+            if (!d4.IsPositive || !b.IsInteger)
+            {
+                return null;
+            }
+
             bool square = AxiomSharp.Core.Solving.PolynomialRoots.IsSquare(d4, out var s);
             var root = square
                 ? AlgebraicNumber.Gaussian(-b / 2, s / 2)
@@ -114,11 +170,19 @@ public static partial class SeriesAnalysis
             AlgebraicNumber Eval(Polynomial<Rational> poly)
             {
                 var acc = AlgebraicNumber.Zero;
-                for (int i = poly.Degree; i >= 0; i--) acc = acc * root + AlgebraicNumber.Of(poly[i]);
+                for (int i = poly.Degree; i >= 0; i--)
+                {
+                    acc = acc * root + AlgebraicNumber.Of(poly[i]);
+                }
+
                 return acc;
             }
             var residue = Eval(p) / Eval(dq);
-            if (!(residue.A.IsZero && residue.B.IsZero)) return null;                     // Re ψ at a complex point has no closed form
+            if (!(residue.A.IsZero && residue.B.IsZero))
+            {
+                return null;                     // Re ψ at a complex point has no closed form
+            }
+
             var gamma = AlgebraicNumber.Make(residue.C, residue.E, Rational.Zero, Rational.Zero, residue.D).RealExpression();
             var omega = square ? C(s / 2) : Expression.Sqrt(C(d4)) / C(2);
             var x = start + b / 2;
@@ -128,14 +192,28 @@ public static partial class SeriesAnalysis
                 ? 1 / (C(2) * omega) + pi / C(2) * Expression.Function("coth", pi * omega)
                 : pi / C(2) * Expression.Function("tanh", pi * omega);
             Rational shift = Rational.Zero;                                               // Σ 1/(j² + ω²), ω·shift is added
-            for (var j = x0; j < x; j += 1) shift -= 1 / (j * j + d4 / 4);
-            for (var j = x; j < x0; j += 1) shift += 1 / (j * j + d4 / 4);
-            if (!shift.IsZero) im += C(shift) * omega;
+            for (var j = x0; j < x; j += 1)
+            {
+                shift -= 1 / (j * j + d4 / 4);
+            }
+
+            for (var j = x; j < x0; j += 1)
+            {
+                shift += 1 / (j * j + d4 / 4);
+            }
+
+            if (!shift.IsZero)
+            {
+                im += C(shift) * omega;
+            }
+
             total += C(-2) * gamma * im;
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula("Irreducible quadratic factor: imaginary part of the digamma function (reflection formula)",
                     $"\\operatorname{{Res}}_{{r}} = {(gamma * Expression.Variable("i")).Tidy().ToLatex()},\\quad -2\\gamma\\,\\operatorname{{Im}}\\psi({LatexFormatter.Format(x)} + i\\omega) = {(C(-2) * gamma * im).Tidy().ToLatex()}",
                     "digamma function");
+            }
         }
         return total.Tidy();
     }
@@ -166,11 +244,19 @@ public static partial class SeriesAnalysis
         for (int i = 0; i < order; i++)
         {
             var s = a[i];
-            for (int l = 1; l <= i; l++) s -= b[l] * d[i - l];
+            for (int l = 1; l <= i; l++)
+            {
+                s -= b[l] * d[i - l];
+            }
+
             d[i] = s / b[0];
         }
         var c = new Rational[multiplicity];
-        for (int i = 0; i < order; i++) c[multiplicity - 1 - i] = d[i];
+        for (int i = 0; i < order; i++)
+        {
+            c[multiplicity - 1 - i] = d[i];
+        }
+
         return c;
     }
 
@@ -178,22 +264,36 @@ public static partial class SeriesAnalysis
     private static Expression DigammaPlusGamma(Rational x)
     {
         int p = (int)x.Numerator, q = (int)x.Denominator;
-        if (q == 2) return -2 * Expression.Function("ln", C(2));
+        if (q == 2)
+        {
+            return -2 * Expression.Function("ln", C(2));
+        }
+
         var pi = Expression.Pi;
         Expression r = -Expression.Function("ln", C(2 * q)) - pi / 2 * Expression.Function("cot", C(new Rational(p, q)) * pi);
         for (int l = 1; l <= (q - 1) / 2; l++)
+        {
             r += 2 * Expression.Cos(C(new Rational(2 * l * p, q)) * pi) * Expression.Function("ln", Expression.Sin(C(new Rational(l, q)) * pi));
+        }
+
         return r;
     }
 
     /// <summary>$\zeta(m)$: a rational multiple of $\pi^m$ for even $m$, otherwise the symbolic (evaluable) <c>zeta(m)</c>.</summary>
     private static Expression RiemannZeta(int m)
     {
-        if (m % 2 == 1) return Expression.Function("zeta", C(m));
+        if (m % 2 == 1)
+        {
+            return Expression.Function("zeta", C(m));
+        }
         // ζ(2l) = (-1)^{l+1} B_{2l} (2π)^{2l} / (2 (2l)!)
         var bernoulli = Bernoulli(m);
         var factorial = Rational.One;
-        for (int i = 2; i <= m; i++) factorial *= i;
+        for (int i = 2; i <= m; i++)
+        {
+            factorial *= i;
+        }
+
         var coefficient = ((m / 2) % 2 == 1 ? 1 : -1) * bernoulli * BigInteger.Pow(2, m) / (2 * factorial);
         return C(coefficient) * Expression.Pow(Expression.Pi, C(m));
     }
@@ -238,8 +338,16 @@ public static partial class SeriesAnalysis
         Polynomial<Rational> Taylor(Polynomial<Rational> f, int i)
         {
             Rational factorial = 1;
-            for (int k = 2; k <= i; k++) factorial *= k;
-            for (int k = 0; k < i; k++) f = f.Derivative();
+            for (int k = 2; k <= i; k++)
+            {
+                factorial *= k;
+            }
+
+            for (int k = 0; k < i; k++)
+            {
+                f = f.Derivative();
+            }
+
             return f.Scale(1 / factorial) % roots;
         }
         var inverse = Inverse(Taylor(q, m), roots);
@@ -247,12 +355,20 @@ public static partial class SeriesAnalysis
         for (int l = 0; l < m; l++)
         {
             var numerator = Taylor(p, l);
-            for (int i = 1; i <= l; i++) numerator -= Taylor(q, m + i) * d[l - i] % roots;
+            for (int i = 1; i <= l; i++)
+            {
+                numerator -= Taylor(q, m + i) * d[l - i] % roots;
+            }
+
             d[l] = numerator * inverse % roots;
         }
         var c = new Polynomial<Rational>[m + 1];
         c[0] = p - p;
-        for (int l = 0; l < m; l++) c[m - l] = d[l];
+        for (int l = 0; l < m; l++)
+        {
+            c[m - l] = d[l];
+        }
+
         return c;
     }
 
@@ -267,7 +383,11 @@ public static partial class SeriesAnalysis
             (a, b) = (b, remainder);
             (s0, s1) = (s1, s0 - quotient * s1);
         }
-        if (a.Degree != 0) throw new InvalidOperationException("The leading Laurent coefficient vanishes at a root.");
+        if (a.Degree != 0)
+        {
+            throw new InvalidOperationException("The leading Laurent coefficient vanishes at a root.");
+        }
+
         return s0.Scale(1 / a.LeadingCoefficient) % r;
     }
 

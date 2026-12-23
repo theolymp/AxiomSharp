@@ -119,7 +119,13 @@ public abstract record Condition : IMathFormattable
         ArgumentNullException.ThrowIfNull(values);
         var result = True;
         for (int i = 1; i < values.Length; i++)
-            for (int j = 0; j < i; j++) result &= values[j].NotEqualTo(values[i]);
+        {
+            for (int j = 0; j < i; j++)
+            {
+                result &= values[j].NotEqualTo(values[i]);
+            }
+        }
+
         return result;
     }
 
@@ -253,7 +259,10 @@ public abstract record Condition : IMathFormattable
                 {
                     var r = new EquationSolver().Solve(eq.Left - eq.Right, variable);
                     if (!r.IsComplete && !SystemDispatch.IsDecided(eq.Left - eq.Right, variable.Name) && Proved(eq.Left - eq.Right, variable) is { } found)
+                    {
                         return new InequalityResult(IntervalSet.Points(found.Roots.Select(p => p.ToExpression())), found.Roots.All(p => p.Exact is not null), "Interval Newton method", []);
+                    }
+
                     return new InequalityResult(IntervalSet.Points(r.Solutions), r.IsExact, r.Method, r.TransformationSteps);
                 }
             case Relation rel:
@@ -261,15 +270,27 @@ public abstract record Condition : IMathFormattable
             default:
                 // all conditions at once: one can bound the range in which the roots of another are searched
                 var all = new List<Inequality>();
-                if (Flatten(this)) return InequalitySolver.SolveSystem(all, variable);
+                if (Flatten(this))
+                {
+                    return InequalitySolver.SolveSystem(all, variable);
+                }
+
                 return new InequalityResult(
                     ToIntervals(variable) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}."),
                     true, "combination of conditions", []);
 
                 bool Flatten(Condition c)
                 {
-                    if (c is Conjunction both) return Flatten(both.Left) && Flatten(both.Right);
-                    if (c is not Relation { Kind: not RelationKind.Equal } r) return false;
+                    if (c is Conjunction both)
+                    {
+                        return Flatten(both.Left) && Flatten(both.Right);
+                    }
+
+                    if (c is not Relation { Kind: not RelationKind.Equal } r)
+                    {
+                        return false;
+                    }
+
                     all.Add(new(r.Left, r.Inequality, r.Right));
                     return true;
                 }
@@ -322,7 +343,13 @@ public abstract record Condition : IMathFormattable
 
         internal override void Collect(List<Symbol> into)
         {
-            foreach (var s in Left.GetSymbols().Concat(Right.GetSymbols())) if (!into.Contains(s)) into.Add(s);
+            foreach (var s in Left.GetSymbols().Concat(Right.GetSymbols()))
+            {
+                if (!into.Contains(s))
+                {
+                    into.Add(s);
+                }
+            }
         }
 
         /// <inheritdoc/>
@@ -349,20 +376,30 @@ public abstract record Condition : IMathFormattable
         {
             var symbols = new List<Symbol>();
             Collect(symbols);
-            if (symbols.Any(s => s != variable.Symbol)) return null;
+            if (symbols.Any(s => s != variable.Symbol))
+            {
+                return null;
+            }
+
             if (Kind == RelationKind.Equal)
             {
                 using (Steps.Suppress())
                 {
                     var sol = new EquationSolver().Solve(Left - Right, variable.Name);
                     if (!sol.IsComplete && !SystemDispatch.IsDecided(Left - Right, variable.Name))
+                    {
                         return Proved(Left - Right, variable) is { } found ? IntervalSet.Points(found.Roots.Select(p => p.ToExpression())) : null;
+                    }
+
                     return sol.Solutions.All(s => s.IsConstant) ? IntervalSet.Points(sol.Solutions) : null;
                 }
             }
             // By name: the symbol-based overload restricts the result to the domain of the variable, which is computed
             // from its guards through this method again (endless recursion while the guard cache is still empty).
-            using (Steps.Suppress()) return InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable)).Solution;
+            using (Steps.Suppress())
+            {
+                return InequalitySolver.Solve(Left, Inequality, Right, Binding.NameOf(variable)).Solution;
+            }
         }
     }
 
@@ -461,17 +498,36 @@ internal static class RelationDecision
 
     public static bool? Decide(Condition.Relation r)
     {
-        if (r.Left.GetSymbols().Count != 0 || r.Right.GetSymbols().Count != 0) return null;
+        if (r.Left.GetSymbols().Count != 0 || r.Right.GetSymbols().Count != 0)
+        {
+            return null;
+        }
+
         var exact = DecideReal(r);
-        if (exact is not null) return exact;
+        if (exact is not null)
+        {
+            return exact;
+        }
+
         try
         {
             var (l1, r1) = (r.Left.Evaluate(Digits), r.Right.Evaluate(Digits));
             var (l2, r2) = (r.Left.Evaluate(MoreDigits), r.Right.Evaluate(MoreDigits));
-            if (l1 == l2 && r1 == r2) return Compare(l1.CompareTo(r1), r.Kind);          // exact values
+            if (l1 == l2 && r1 == r2)
+            {
+                return Compare(l1.CompareTo(r1), r.Kind);          // exact values
+            }
+
             var (d1, d2) = (l1 - r1, l2 - r2);
-            if (Rational.Abs(d1 - d2) >= Agreement) return null;
-            if (Rational.Abs(d2) > Margin) return Compare(d2.Numerator.Sign, r.Kind);
+            if (Rational.Abs(d1 - d2) >= Agreement)
+            {
+                return null;
+            }
+
+            if (Rational.Abs(d2) > Margin)
+            {
+                return Compare(d2.Numerator.Sign, r.Kind);
+            }
             // too close to zero to tell from rounding: only a proof of equality decides
             return (r.Left - r.Right).Simplify().IsZero ? Compare(0, r.Kind) : null;
         }
@@ -491,7 +547,11 @@ internal static class RelationDecision
         try
         {
             var (a, b) = (r.Left.ToReal(), r.Right.ToReal());
-            if (a.IsExact && b.IsExact) return Compare(a.CompareTo(b), r.Kind);
+            if (a.IsExact && b.IsExact)
+            {
+                return Compare(a.CompareTo(b), r.Kind);
+            }
+
             return NumberSystems.Real.TryCompare(a, b, RealDigits, out int sign) ? Compare(sign, r.Kind) : null;
         }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException)

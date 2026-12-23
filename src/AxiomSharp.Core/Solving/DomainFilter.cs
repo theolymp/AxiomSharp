@@ -15,7 +15,10 @@ internal static class DomainFilter
 {
     public static EquationSolver.SolutionResult Apply(Expression equation, string name, Symbol? symbol, EquationSolver.SolutionResult result)
     {
-        if (result.Solutions.IsEmpty) return result;
+        if (result.Solutions.IsEmpty)
+        {
+            return result;
+        }
         // declared domain for the checks (guards carry their own reasons); the effective domain decides the real reading
         var domain = symbol is null ? Domain.Dynamic : symbol.Domain;
         bool real = symbol is not null && Assumptions.DomainOf(symbol).IsReal;
@@ -41,26 +44,45 @@ internal static class DomainFilter
             else
             {
                 if (variable is not null && !domain.IsDynamic)
+                {
                     own.Add(new(domain.ToCondition(s), $"{name} ∈ {domain}"));
+                }
+
                 foreach (var g in guards)
+                {
                     own.Add(new(g.Condition.ReplaceSymbols(new Dictionary<Symbol, Expression> { [symbol!] = s }), g.Reason.Length == 0 ? "guard" : g.Reason));
+                }
             }
 
             if (why is null)
             {
-                foreach (var r in s.DefinitionConditions(real)) own.Add(r);
+                foreach (var r in s.DefinitionConditions(real))
+                {
+                    own.Add(r);
+                }
+
                 var decided = new List<Requirement>();
                 foreach (var r in own)
                 {
                     var c = r.Condition.Simplify();
-                    if (c is Condition.Constant { Value: true }) continue;
+                    if (c is Condition.Constant { Value: true })
+                    {
+                        continue;
+                    }
+
                     if (c is Condition.Constant { Value: false }) { why = r.Reason.Length == 0 ? r.Condition.ToString() : $"{r.Condition} ({r.Reason})"; break; }
                     decided.Add(new(c, r.Reason));
                 }
-                if (why is null) requirements.AddRange(decided);
+                if (why is null)
+                {
+                    requirements.AddRange(decided);
+                }
             }
 
-            if (why is null) kept.Add(s);
+            if (why is null)
+            {
+                kept.Add(s);
+            }
             else
             {
                 discarded.Add(new(s, why));
@@ -69,11 +91,27 @@ internal static class DomainFilter
         }
 
         var pruned = Prune(requirements);
-        foreach (var r in pruned) Steps.Add($"Condition: {r}", rule: "domain check");
-        if (discarded.Count == 0 && pruned.Count == 0 && warnings.Count == 0) return result;
+        foreach (var r in pruned)
+        {
+            Steps.Add($"Condition: {r}", rule: "domain check");
+        }
+
+        if (discarded.Count == 0 && pruned.Count == 0 && warnings.Count == 0)
+        {
+            return result;
+        }
+
         var stepsList = result.TransformationSteps;
-        if (discarded.Count > 0) stepsList = stepsList.Add("Discarded solutions outside the domain or guards of the variable");
-        if (pruned.Count > 0) stepsList = stepsList.Add("Solutions are valid under: " + string.Join("; ", pruned.Select(p => p.ToString())));
+        if (discarded.Count > 0)
+        {
+            stepsList = stepsList.Add("Discarded solutions outside the domain or guards of the variable");
+        }
+
+        if (pruned.Count > 0)
+        {
+            stepsList = stepsList.Add("Solutions are valid under: " + string.Join("; ", pruned.Select(p => p.ToString())));
+        }
+
         return result with
         {
             Solutions = kept.ToImmutable(),
@@ -90,9 +128,16 @@ internal static class DomainFilter
     /// </summary>
     public static EquationSolver.SolutionResult ApplyToTuple(Expression[] equations, Symbol[] unknowns, EquationSolver.SolutionResult result)
     {
-        if (result.Solutions.Length != unknowns.Length) return result;
+        if (result.Solutions.Length != unknowns.Length)
+        {
+            return result;
+        }
+
         var values = new Dictionary<Symbol, Expression>();
-        for (int i = 0; i < unknowns.Length; i++) values[unknowns[i]] = result.Solutions[i];
+        for (int i = 0; i < unknowns.Length; i++)
+        {
+            values[unknowns[i]] = result.Solutions[i];
+        }
 
         var discarded = new List<EquationSolver.DiscardedSolution>();
         var requirements = new List<Requirement>();
@@ -113,15 +158,28 @@ internal static class DomainFilter
             foreach (var r in one.Requirements)
             {
                 var c = r.Condition.ReplaceSymbols(values).Simplify();
-                if (c is Condition.Constant { Value: true }) continue;
+                if (c is Condition.Constant { Value: true })
+                {
+                    continue;
+                }
+
                 if (c is Condition.Constant { Value: false })
+                {
                     discarded.Add(new(result.Solutions[i], r.Reason.Length == 0 ? r.Condition.ToString() : $"{r.Condition} ({r.Reason})"));
-                else requirements.Add(new(c, r.Reason));
+                }
+                else
+                {
+                    requirements.Add(new(c, r.Reason));
+                }
             }
         }
 
         var pruned = Prune(requirements);
-        if (discarded.Count == 0 && pruned.Count == 0 && warnings.Count == 0) return result;
+        if (discarded.Count == 0 && pruned.Count == 0 && warnings.Count == 0)
+        {
+            return result;
+        }
+
         return result with
         {
             Solutions = discarded.Count == 0 ? result.Solutions : [],
@@ -136,30 +194,54 @@ internal static class DomainFilter
     private static string? CheckNumeric(Expression s, string name, Symbol? symbol, Domain domain, List<Guard> guards, List<Guard> expects,
         List<Requirement> own, ImmutableArray<string>.Builder warnings)
     {
-        if (symbol is null || (domain.IsDynamic && guards.Count == 0 && expects.Count == 0)) return null;
+        if (symbol is null || (domain.IsDynamic && guards.Count == 0 && expects.Count == 0))
+        {
+            return null;
+        }
+
         Expression exact;
-        using (Steps.Suppress()) exact = s.Simplify();
+        using (Steps.Suppress())
+        {
+            exact = s.Simplify();
+        }
+
         Rational value;
-        if (exact is ConstantExpression c) value = c.Value;
+        if (exact is ConstantExpression c)
+        {
+            value = c.Value;
+        }
         else
         {
-            if (domain.Set <= NumberSet.Rational) return $"{name} ∈ {SetName(domain)} ({s} is irrational)";
+            if (domain.Set <= NumberSet.Rational)
+            {
+                return $"{name} ∈ {SetName(domain)} ({s} is irrational)";
+            }
+
             try { value = s.Evaluate(60); }
             catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException)
             {
                 return domain.IsReal ? $"{name} ∈ {domain} ({s} is not real)" : null;
             }
         }
-        if (!domain.IsDynamic && !domain.Contains(value)) return $"{name} ∈ {domain}";
+        if (!domain.IsDynamic && !domain.Contains(value))
+        {
+            return $"{name} ∈ {domain}";
+        }
+
         foreach (var g in guards)
         {
             var syms = g.Condition.Symbols;
             if (syms.Count == 1 && syms[0] == symbol)
             {
                 if (!g.Condition.Holds(new Binding(name, value, symbol)))
+                {
                     return g.Reason.Length == 0 ? g.Condition.ToString() : $"{g.Condition} ({g.Reason})";
+                }
             }
-            else own.Add(new(g.Condition.Substitute(name, exact), g.Reason.Length == 0 ? "guard" : g.Reason));
+            else
+            {
+                own.Add(new(g.Condition.Substitute(name, exact), g.Reason.Length == 0 ? "guard" : g.Reason));
+            }
         }
         foreach (var g in expects)
         {
@@ -180,7 +262,14 @@ internal static class DomainFilter
     private static List<Requirement> Prune(List<Requirement> all)
     {
         var distinct = new List<Requirement>();
-        foreach (var r in all) if (!distinct.Any(d => d.Condition.Equals(r.Condition))) distinct.Add(r);
+        foreach (var r in all)
+        {
+            if (!distinct.Any(d => d.Condition.Equals(r.Condition)))
+            {
+                distinct.Add(r);
+            }
+        }
+
         var result = new List<Requirement>();
         for (int i = 0; i < distinct.Count; i++)
         {
@@ -192,16 +281,26 @@ internal static class DomainFilter
                 var sa = a.Condition.ToIntervals(v);
                 for (int j = 0; j < distinct.Count && !implied && sa is not null; j++)
                 {
-                    if (i == j || OneSymbol(distinct[j].Condition) != sym) continue;
+                    if (i == j || OneSymbol(distinct[j].Condition) != sym)
+                    {
+                        continue;
+                    }
+
                     var sb = distinct[j].Condition.ToIntervals(v);
-                    if (sb is null) continue;
+                    if (sb is null)
+                    {
+                        continue;
+                    }
                     // b implies a (b is stronger); keep a only if they are equivalent and a comes first
                     bool bStronger = sa.Intersect(sb).Equals(sb);
                     bool equivalent = bStronger && sb.Intersect(sa).Equals(sa);
                     implied = bStronger && (!equivalent || j < i);
                 }
             }
-            if (!implied) result.Add(a);
+            if (!implied)
+            {
+                result.Add(a);
+            }
         }
         return result;
     }

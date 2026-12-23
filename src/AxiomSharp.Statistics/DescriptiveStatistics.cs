@@ -25,19 +25,28 @@ public static partial class DescriptiveStatistics
         var list = values.ToList();
         var mean = MeanCore(list);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Arithmetic mean",
                 $@"\bar{{x}} = \frac{{1}}{{n}}\sum_{{i=1}}^{{n}} x_i = \frac{{{StatSteps.Num(list.Aggregate(Rational.Zero, (a, x) => a + x))}}}{{{list.Count}}} = {StatSteps.Num(mean)}",
                 "arithmetic mean");
+        }
+
         return mean;
     }
 
     internal static Rational MeanCore(IReadOnlyList<Rational> list)
     {
         if (list.Count == 0)
+        {
             throw new ArgumentException("Cannot compute mean of empty dataset");
+        }
 
         var sum = Rational.Zero;
-        foreach (var x in list) sum += x;
+        foreach (var x in list)
+        {
+            sum += x;
+        }
+
         return sum / new Rational(list.Count);
     }
 
@@ -53,17 +62,23 @@ public static partial class DescriptiveStatistics
         var weightList = weights.ToList();
 
         if (valueList.Count != weightList.Count)
+        {
             throw new ArgumentException("Values and weights must have same count");
+        }
 
         if (valueList.Count == 0)
+        {
             throw new ArgumentException("Cannot compute weighted mean of empty dataset");
+        }
 
         var weightedSum = valueList.Zip(weightList, (v, w) => v * w)
             .Aggregate(Rational.Zero, (acc, x) => acc + x);
         var totalWeight = weightList.Aggregate(Rational.Zero, (acc, w) => acc + w);
 
         if (totalWeight.IsZero)
+        {
             throw new ArgumentException("Total weight cannot be zero");
+        }
 
         var result = weightedSum / totalWeight;
         Steps.AddFormula("Weighted mean",
@@ -83,10 +98,14 @@ public static partial class DescriptiveStatistics
     {
         var list = values.ToList();
         if (list.Count == 0)
+        {
             throw new ArgumentException("Cannot compute geometric mean of empty dataset");
+        }
 
         if (list.Any(x => x <= Rational.Zero))
+        {
             throw new ArgumentException("Geometric mean requires all positive values");
+        }
 
         var product = list.Aggregate(Rational.One, (acc, x) => acc * x);
         var result = RationalMath.Root(product, list.Count, (context ?? EvaluationContext.Empty).Digits);
@@ -106,10 +125,14 @@ public static partial class DescriptiveStatistics
     {
         var list = values.ToList();
         if (list.Count == 0)
+        {
             throw new ArgumentException("Cannot compute harmonic mean of empty dataset");
+        }
 
         if (list.Any(x => x.IsZero))
+        {
             throw new ArgumentException("Harmonic mean undefined for zero values");
+        }
 
         var reciprocalSum = list.Select(x => Rational.One / x)
             .Aggregate(Rational.Zero, (acc, x) => acc + x);
@@ -138,7 +161,9 @@ public static partial class DescriptiveStatistics
     {
         var sorted = SortedCopy(values);
         if (sorted.Count == 0)
+        {
             throw new ArgumentException("Cannot compute median of empty dataset");
+        }
 
         int n = sorted.Count;
         if (n % 2 == 1)
@@ -170,7 +195,9 @@ public static partial class DescriptiveStatistics
             .ToList();
 
         if (frequencies.Count == 0)
+        {
             return Array.Empty<Rational>();
+        }
 
         var maxCount = frequencies.Max(f => f.Count);
         return frequencies.Where(f => f.Count == maxCount)
@@ -187,14 +214,20 @@ public static partial class DescriptiveStatistics
     public static Rational Quantile(IEnumerable<Rational> values, Rational p)
     {
         if (p < Rational.Zero || p > Rational.One)
+        {
             throw new ArgumentException("Quantile parameter must be between 0 and 1");
+        }
 
         var sorted = SortedCopy(values);
         if (sorted.Count == 0)
+        {
             throw new ArgumentException("Cannot compute quantile of empty dataset");
+        }
 
         if (sorted.Count == 1)
+        {
             return sorted[0];
+        }
 
         // Linear interpolation method
         var index = p * new Rational(sorted.Count - 1);
@@ -268,14 +301,21 @@ public static partial class DescriptiveStatistics
     internal static (Rational Variance, Rational Mean, Rational SumOfSquares) VarianceCore(IReadOnlyList<Rational> list, bool sample)
     {
         if (list.Count == 0)
+        {
             throw new ArgumentException("Cannot compute variance of empty dataset");
+        }
 
         if (sample && list.Count == 1)
+        {
             throw new ArgumentException("Cannot compute sample variance of single value");
+        }
 
         var mean = MeanCore(list);
         var sum = Rational.Zero;
-        foreach (var x in list) sum += (x - mean) * (x - mean);
+        foreach (var x in list)
+        {
+            sum += (x - mean) * (x - mean);
+        }
 
         var divisor = sample ? new Rational(list.Count - 1) : new Rational(list.Count);
         return (sum / divisor, mean, sum);
@@ -294,10 +334,14 @@ public static partial class DescriptiveStatistics
         {
             var list = values.ToList();
             if (list.Count == 0)
+            {
                 throw new ArgumentException("Cannot compute variance of empty dataset");
+            }
 
             if (sample && list.Count == 1)
+            {
                 throw new ArgumentException("Cannot compute sample variance of single value");
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -340,9 +384,12 @@ public static partial class DescriptiveStatistics
         var (variance, _, _) = VarianceCore(values.ToList(), sample);
         var sd = RationalMath.Sqrt(variance, (context ?? EvaluationContext.Empty).Digits);
         if (Steps.IsRecording)
+        {
             Steps.AddFormula(sample ? "Sample standard deviation" : "Population standard deviation",
                 $@"{(sample ? "s" : "\\sigma")} = \sqrt{{{StatSteps.Num(variance)}}} = {StatSteps.Num(sd)}", "standard deviation",
                 approximate: sd * sd != variance);
+        }
+
         return sd;
     }
 
@@ -374,7 +421,9 @@ public static partial class DescriptiveStatistics
         var mean = Mean(list);
 
         if (mean.IsZero)
+        {
             throw new ArgumentException("Coefficient of variation undefined for zero mean");
+        }
 
         var stdDev = StandardDeviation(list, true, context);
         var v = stdDev / Rational.Abs(mean);
@@ -392,7 +441,9 @@ public static partial class DescriptiveStatistics
     {
         var list = values.ToList();
         if (list.Count == 0)
+        {
             throw new ArgumentException("Cannot compute range of empty dataset");
+        }
 
         return list.Max() - list.Min();
     }
@@ -407,7 +458,9 @@ public static partial class DescriptiveStatistics
     {
         var list = values.ToList();
         if (list.Count == 0)
+        {
             throw new ArgumentException("Cannot compute MAD of empty dataset");
+        }
 
         var mean = Mean(list);
         var absoluteDeviations = list.Select(x => Rational.Abs(x - mean));
@@ -424,7 +477,9 @@ public static partial class DescriptiveStatistics
     {
         var list = values.ToList();
         if (list.Count < 3)
+        {
             throw new ArgumentException("Need at least 3 values for skewness");
+        }
 
         var mean = Mean(list);
         var n = new Rational(list.Count);
@@ -442,7 +497,9 @@ public static partial class DescriptiveStatistics
         var stdDevCubed = RationalMath.Pow(variance, new Rational(3, 2), (context ?? EvaluationContext.Empty).Digits);
 
         if (stdDevCubed.IsZero)
+        {
             return Rational.Zero;
+        }
 
         var g1 = thirdMoment / stdDevCubed;
         Steps.AddFormula("Skewness", $@"g_1 = \frac{{m_3}}{{m_2^{{3/2}}}} = \frac{{{StatSteps.Num(thirdMoment)}}}{{{StatSteps.Num(stdDevCubed)}}} = {StatSteps.Num(g1)}", "moment skewness");
@@ -464,7 +521,9 @@ public static partial class DescriptiveStatistics
         {
             var list = values.ToList();
             if (list.Count < 3)
+            {
                 throw new ArgumentException("Need at least 3 values for skewness");
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -498,7 +557,9 @@ public static partial class DescriptiveStatistics
             var stdDevCubed = RationalMath.Pow(variance, new Rational(3, 2));
 
             if (stdDevCubed.IsZero)
+            {
                 return Rational.Zero;
+            }
 
             return thirdMoment / stdDevCubed;
         }, cancellationToken);
@@ -514,7 +575,9 @@ public static partial class DescriptiveStatistics
     {
         var list = values.ToList();
         if (list.Count < 4)
+        {
             throw new ArgumentException("Need at least 4 values for kurtosis");
+        }
 
         var mean = Mean(list);
         var n = new Rational(list.Count);
@@ -533,13 +596,17 @@ public static partial class DescriptiveStatistics
         var varianceSquared = variance * variance;
 
         if (varianceSquared.IsZero)
+        {
             return Rational.Zero;
+        }
 
         var kurtosis = fourthMoment / varianceSquared;
 
         // Excess kurtosis subtracts 3 (normal distribution kurtosis)
         if (excess)
+        {
             kurtosis = kurtosis - new Rational(3);
+        }
 
         Steps.AddFormula(excess ? "Excess kurtosis" : "Kurtosis", $@"g_2 = \frac{{m_4}}{{m_2^2}}{(excess ? " - 3" : "")} = {StatSteps.Num(kurtosis)}", "moment kurtosis");
         return kurtosis;
@@ -558,7 +625,9 @@ public static partial class DescriptiveStatistics
         {
             var list = values.ToList();
             if (list.Count < 4)
+            {
                 throw new ArgumentException("Need at least 4 values for kurtosis");
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -593,13 +662,17 @@ public static partial class DescriptiveStatistics
             var varianceSquared = variance * variance;
 
             if (varianceSquared.IsZero)
+            {
                 return Rational.Zero;
+            }
 
             var kurtosis = fourthMoment / varianceSquared;
 
             // Excess kurtosis subtracts 3 (normal distribution kurtosis)
             if (excess)
+            {
                 kurtosis = kurtosis - new Rational(3);
+            }
 
             return kurtosis;
         }, cancellationToken);
@@ -617,13 +690,19 @@ public static partial class DescriptiveStatistics
         var yList = y.ToList();
 
         if (xList.Count != yList.Count)
+        {
             throw new ArgumentException("X and Y must have same count");
+        }
 
         if (xList.Count == 0)
+        {
             throw new ArgumentException("Cannot compute covariance of empty datasets");
+        }
 
         if (sample && xList.Count == 1)
+        {
             throw new ArgumentException("Cannot compute sample covariance of single pair");
+        }
 
         var xMean = Mean(xList);
         var yMean = Mean(yList);
@@ -654,13 +733,19 @@ public static partial class DescriptiveStatistics
             var yList = y.ToList();
 
             if (xList.Count != yList.Count)
+            {
                 throw new ArgumentException("X and Y must have same count");
+            }
 
             if (xList.Count == 0)
+            {
                 throw new ArgumentException("Cannot compute covariance of empty datasets");
+            }
 
             if (sample && xList.Count == 1)
+            {
                 throw new ArgumentException("Cannot compute sample covariance of single pair");
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -704,9 +789,14 @@ public static partial class DescriptiveStatistics
         var xList = x.ToList();
         var yList = y.ToList();
         if (xList.Count != yList.Count)
+        {
             throw new ArgumentException("X and Y must have same count");
+        }
+
         if (xList.Count == 0)
+        {
             throw new ArgumentException("Cannot compute correlation of empty datasets");
+        }
 
         var xMean = MeanCore(xList);
         var yMean = MeanCore(yList);
@@ -722,14 +812,19 @@ public static partial class DescriptiveStatistics
 
         var denominatorSquared = sxx * syy;
         if (denominatorSquared.IsZero)
+        {
             return Rational.Zero;
+        }
 
         var root = RationalMath.Sqrt(denominatorSquared, (context ?? EvaluationContext.Empty).Digits);
         var r = sxy / root;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Pearson correlation",
                 $@"r = \frac{{S_{{xy}}}}{{\sqrt{{S_{{xx}}S_{{yy}}}}}} = \frac{{{StatSteps.Num(sxy)}}}{{\sqrt{{{StatSteps.Num(sxx)}\cdot {StatSteps.Num(syy)}}}}} = {StatSteps.Num(r)}",
                 "Pearson correlation", approximate: root * root != denominatorSquared);
+        }
+
         return r;
     }
 
@@ -783,7 +878,9 @@ public static partial class DescriptiveStatistics
             int j = i;
             // Find all ties
             while (j < sorted.Count && sorted[j].Value == sorted[i].Value)
+            {
                 j++;
+            }
 
             // Assign average rank to all ties
             var avgRank = new Rational(i + j + 1) / new Rational(2);
@@ -811,7 +908,9 @@ public static partial class DescriptiveStatistics
         var stdDev = RationalMath.Sqrt(VarianceCore(list, true).Variance, (context ?? EvaluationContext.Empty).Digits);
 
         if (stdDev.IsZero)
+        {
             throw new ArgumentException("Cannot compute z-scores for zero variance");
+        }
 
         return list.Select(x => (x - mean) / stdDev).ToList();
     }
@@ -826,7 +925,9 @@ public static partial class DescriptiveStatistics
     {
         var sorted = SortedCopy(values);
         if (sorted.Count == 0)
+        {
             return Rational.Zero;
+        }
 
         var countBelow = sorted.Count(x => x < value);
         var countEqual = sorted.Count(x => x == value);

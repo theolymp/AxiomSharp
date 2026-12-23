@@ -92,6 +92,7 @@ public class CyclotomicAmplitudeTests
         Assert.Equal(CyclotomicNumber.Zero, rx[0, 0]);
         Assert.Equal(QuantumState.Plus(), QuantumState.Zero(1).Apply(QuantumGate.Ry(new Rational(1, 2)), 0));
         for (var i = 0; i < 2; i++)
+        {
             for (var j = 0; j < 2; j++)
             {
                 Assert.Equal(QuantumGate.T[i, j], QuantumGate.Phase(new Rational(1, 4))[i, j]);
@@ -99,6 +100,7 @@ public class CyclotomicAmplitudeTests
                 Assert.Equal(CyclotomicNumber.ExpIPi(new Rational(-1, 6)) * QuantumGate.Phase(new Rational(1, 3))[i, j],
                     QuantumGate.Rz(new Rational(1, 3))[i, j]);
             }
+        }
         // angle as an expression
         var r = QuantumGate.Rotation('x', Expression.Pi / Expression.Constant(new Rational(3)));
         Assert.Equal(QuantumGate.Rx(new Rational(1, 3))[0, 1], r[0, 1]);
@@ -123,8 +125,12 @@ public class CyclotomicAmplitudeTests
         var f = QuantumGate.Qft(4);
         var product = QuantumGate.Compose(f, f.Adjoint());   // the constructor checks unitarity of F F^dagger = I exactly
         for (var i = 0; i < 16; i++)
+        {
             for (var j = 0; j < 16; j++)
+            {
                 Assert.Equal(i == j ? CyclotomicNumber.One : CyclotomicNumber.Zero, product[i, j]);
+            }
+        }
     }
 
     [Fact]
@@ -175,7 +181,11 @@ public class CyclotomicAmplitudeTests
         for (var x = 0; x < 4; x++)
         {
             var sum = CyclotomicNumber.Zero;
-            for (var y = 0; y < 4; y++) sum += CyclotomicNumber.ExpIPi(2 * y * (new Rational(1, 3) - new Rational(x, 4)));
+            for (var y = 0; y < 4; y++)
+            {
+                sum += CyclotomicNumber.ExpIPi(2 * y * (new Rational(1, 3) - new Rational(x, 4)));
+            }
+
             Assert.Equal(new Rational(1, 16) * sum.AbsSquared, spread[x]);
             total += spread[x];
         }

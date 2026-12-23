@@ -15,12 +15,20 @@ public static class QuickRunner
     {
         foreach (var type in typeof(QuickRunner).Assembly.GetTypes().Where(t => t.GetMethods().Any(m => m.GetCustomAttribute<BenchmarkAttribute>() != null)))
         {
-            if (!words.Any(w => type.Name.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!words.Any(w => type.Name.Contains(w, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
             var obj = Activator.CreateInstance(type)!;
             type.GetMethods().FirstOrDefault(m => m.GetCustomAttribute<GlobalSetupAttribute>() != null)?.Invoke(obj, null);
             foreach (var m in type.GetMethods().Where(m => m.GetCustomAttribute<BenchmarkAttribute>() != null))
             {
-                for (int i = 0; i < 3; i++) m.Invoke(obj, null);
+                for (int i = 0; i < 3; i++)
+                {
+                    m.Invoke(obj, null);
+                }
+
                 long a0 = GC.GetAllocatedBytesForCurrentThread();
                 m.Invoke(obj, null);
                 long alloc = GC.GetAllocatedBytesForCurrentThread() - a0;

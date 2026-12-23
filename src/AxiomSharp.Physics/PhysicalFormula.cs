@@ -75,22 +75,45 @@ public sealed class PhysicalFormula : IMathFormattable
         Expression Own(Expression e)
         {
             foreach (var v in Variables)
-                if (e.GetVariables().Contains(v.Name)) e = e.Substitute(Expression.Variable(v.Name), v.Variable);
+            {
+                if (e.GetVariables().Contains(v.Name))
+                {
+                    e = e.Substitute(Expression.Variable(v.Name), v.Variable);
+                }
+            }
+
             return e;
         }
         Left = left = Own(left);
         Right = right = Own(right);
-        if (solutions is not null) solutions = solutions.ToDictionary(s => s.Key, s => Own(s.Value), StringComparer.Ordinal);
+        if (solutions is not null)
+        {
+            solutions = solutions.ToDictionary(s => s.Key, s => Own(s.Value), StringComparer.Ordinal);
+        }
 
         var all = new Dictionary<string, Expression>(StringComparer.Ordinal);
-        if (left is VariableExpression lv) all[lv.Name] = right;
+        if (left is VariableExpression lv)
+        {
+            all[lv.Name] = right;
+        }
+
         if (solutions is not null)
-            foreach (var (k, v) in solutions) all[k] = v;
+        {
+            foreach (var (k, v) in solutions)
+            {
+                all[k] = v;
+            }
+        }
+
         _solutions = all;
 
         foreach (var used in left.GetVariables().Union(right.GetVariables()))
+        {
             if (!_variables.ContainsKey(used))
+            {
                 throw new ArgumentException($"Variable '{used}' of formula '{name}' has no PhysicalVariable description.");
+            }
+        }
     }
 
     /// <summary>Name of the law (<c>"Newton's second law"</c>).</summary>
@@ -139,7 +162,11 @@ public sealed class PhysicalFormula : IMathFormattable
     public Expression SolveFor(string unknown)
     {
         Variable(unknown);
-        if (_solutions.TryGetValue(unknown, out var e)) return e;
+        if (_solutions.TryGetValue(unknown, out var e))
+        {
+            return e;
+        }
+
         return EquationSolving.Isolate(Left, Right, unknown) is { } isolated
             ? EquationSolving.TrySimplify(isolated)
             : throw new ArgumentException($"'{Formatted(unknown)}' cannot be isolated in '{Name}' (it occurs more than once or inside an operation without inverse); listed: {string.Join(", ", _solutions.Keys)}. Use SolveAll for numerical values.", nameof(unknown));
@@ -174,12 +201,18 @@ public sealed class PhysicalFormula : IMathFormattable
         var rearranged = SolveFor(unknown);
         var ctx = context;
         foreach (var v in Variables)
+        {
             if (v.DefaultValue is { } d && !ctx.ContainsKey(v.Name) && v.Name != unknown)
+            {
                 ctx = ctx.With(v.Name, d);
+            }
+        }
 
         var missing = rearranged.GetVariables().Where(n => !ctx.ContainsKey(n)).OrderBy(n => n, StringComparer.Ordinal).ToList();
         if (missing.Count > 0)
+        {
             throw new ArgumentException($"To solve '{Name}' for {unknown} the value(s) of {string.Join(", ", missing)} are required.");
+        }
 
         if (Steps.IsRecording)
         {
@@ -237,13 +270,20 @@ public sealed class PhysicalFormula : IMathFormattable
         var target = Variable(unknown);
         var ctx = context;
         foreach (var v in Variables)
+        {
             if (v.DefaultValue is { } d && !ctx.ContainsKey(v.Name) && v.Name != unknown)
+            {
                 ctx = ctx.With(v.Name, d);
+            }
+        }
 
         var equation = Left - Right;
         var missing = equation.GetVariables().Where(n => n != unknown && !ctx.ContainsKey(n)).OrderBy(n => n, StringComparer.Ordinal).ToList();
         if (missing.Count > 0)
+        {
             throw new ArgumentException($"To solve '{Name}' for {unknown} the value(s) of {string.Join(", ", missing)} are required.");
+        }
+
         var bindings = equation.GetVariables().Where(n => n != unknown).OrderBy(n => n, StringComparer.Ordinal)
             .Select(n => new Binding(n, ctx[n])).ToArray();
         var substituted = equation.Substitute(bindings);
@@ -265,18 +305,25 @@ public sealed class PhysicalFormula : IMathFormattable
                 spuriousPossible = true;
             }
             else if (_solutions.ContainsKey(unknown))
+            {
                 return [Solve(unknown, context)];
+            }
             else if (EquationSolving.Isolate(sides.Left, sides.Right, unknown) is { } isolated)
             {
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula($"Isolate {target.Symbol} with inverse operations", $"{target.Symbol} = {isolated.ToLatex()}", rule: "inverse function");
+                }
+
                 Rational value;
                 try { value = isolated.Evaluate(ctx); }
                 catch (ArgumentOutOfRangeException) { return []; } // e.g. arcsin of a number outside [-1, 1]: no real solution
                 return Satisfies(sides, unknown, value, ctx) ? [value] : [];
             }
             else
+            {
                 throw new ArgumentException($"'{Name}' is not an algebraic equation in {unknown}, and {unknown} occurs more than once inside a function.", nameof(unknown));
+            }
         }
 
         ImmutableArray<Rational> coefficients;
@@ -288,7 +335,9 @@ public sealed class PhysicalFormula : IMathFormattable
             coefficients = [.. num];
             denominator = den;
             if (Steps.IsRecording)
+            {
                 Steps.Add($"{target.Symbol} occurs in a denominator: multiply by it and exclude its zeros", rule: "clear denominators");
+            }
         }
         else if (spuriousPossible && RationalFunction(substituted, unknown, ctx) is var (pn, pd))
         {
@@ -303,16 +352,26 @@ public sealed class PhysicalFormula : IMathFormattable
             }
             catch (ArgumentException)
             {
-                if (_solutions.ContainsKey(unknown)) return [Solve(unknown, context)];
+                if (_solutions.ContainsKey(unknown))
+                {
+                    return [Solve(unknown, context)];
+                }
+
                 throw new ArgumentException($"'{Name}' cannot be reduced to a polynomial equation in {unknown}.", nameof(unknown));
             }
         }
         int degree = coefficients.Length - 1;
-        while (degree > 0 && coefficients[degree].IsZero) degree--;
+        while (degree > 0 && coefficients[degree].IsZero)
+        {
+            degree--;
+        }
+
         if (degree == 0)
+        {
             throw new ArgumentException(coefficients[0].IsZero
                 ? $"'{Name}' holds for every {unknown} with these values."
                 : $"'{Name}' has no solution for {unknown} with these values.", nameof(unknown));
+        }
 
         if (Steps.IsRecording)
         {
@@ -337,16 +396,21 @@ public sealed class PhysicalFormula : IMathFormattable
             var spurious = roots.Where(r => !Satisfies(sides, unknown, r, ctx)).ToList();
             roots.RemoveAll(spurious.Contains);
             if (Steps.IsRecording)
+            {
                 Steps.Add(spurious.Count == 0
                     ? "Check in the original law: every candidate satisfies it"
                     : "Check in the original law: discard " + string.Join(", ", spurious.Select(r => $"{target.Symbol} = {LatexFormatter.Format(r)}"))
                       + " (introduced by raising to a power)", rule: "check for spurious solutions");
+            }
         }
 
         if (Steps.IsRecording)
+        {
             Steps.AddFormula(roots.Count == 0 ? "No real solution" : $"Real solution(s) in {UnitOrOne(target)}",
                 roots.Count == 0 ? @"\text{no real root}" : string.Join(@",\quad ", roots.Select(r => $"{target.Symbol} = {LatexFormatter.Format(r)}")),
                 rule: "roots of a polynomial");
+        }
+
         return roots;
     }
 
@@ -366,7 +430,11 @@ public sealed class PhysicalFormula : IMathFormattable
     public Quantity SolveQuantity(string unknown, EvaluationContext context, params ReadOnlySpan<(string Name, Quantity Value)> known)
     {
         var converted = new (string, IQuantityConvertible)[known.Length];
-        for (int i = 0; i < known.Length; i++) converted[i] = (known[i].Name, known[i].Value);
+        for (int i = 0; i < known.Length; i++)
+        {
+            converted[i] = (known[i].Name, known[i].Value);
+        }
+
         return SolveQuantity(unknown, context, converted);
     }
 
@@ -391,10 +459,16 @@ public sealed class PhysicalFormula : IMathFormattable
             var v = Variable(name);
             var q = value.ToQuantity();
             if (q.Dimensions != v.Dimensions)
+            {
                 throw new DimensionalAnalysisException(
                     $"{v.Quantity} '{name}' must have dimension [{v.Dimensions}] ({UnitOrOne(v)}), got {q} [{q.Dimensions}].");
+            }
+
             if (Steps.IsRecording && q.Unit.Factor != Rational.One)
+            {
                 Steps.AddFormula($"Convert {v.Quantity} to SI", $@"{v.Symbol} = {q.ToLatex()} = {q.ToSI().ToLatex()}", rule: "unit conversion");
+            }
+
             ctx = ctx.With(name, q.SIValue);
         }
         var value2 = Solve(unknown, ctx);
@@ -420,8 +494,11 @@ public sealed class PhysicalFormula : IMathFormattable
     {
         var target = Variable(unknown);
         if (TResult.QuantityDimensions != target.Dimensions)
+        {
             throw new DimensionalAnalysisException(
                 $"{target.Quantity} '{unknown}' has dimension [{target.Dimensions}] ({UnitOrOne(target)}); {typeof(TResult).Name} has [{TResult.QuantityDimensions}].");
+        }
+
         return TResult.FromQuantity(SolveQuantity(unknown, context, known));
     }
 
@@ -454,7 +531,11 @@ public sealed class PhysicalFormula : IMathFormattable
     private static Rational Horner(IReadOnlyList<Rational> c, Rational x)
     {
         var sum = Rational.Zero;
-        for (int k = c.Count - 1; k >= 0; k--) sum = sum * x + c[k];
+        for (int k = c.Count - 1; k >= 0; k--)
+        {
+            sum = sum * x + c[k];
+        }
+
         return sum;
     }
 
@@ -477,7 +558,11 @@ public sealed class PhysicalFormula : IMathFormattable
             case AddExpression or SubtractExpression:
                 {
                     var c = e.GetChildren();
-                    if (RationalFunction(c[0], u, ctx) is not var (a, b) || RationalFunction(c[1], u, ctx) is not var (p, q)) return null;
+                    if (RationalFunction(c[0], u, ctx) is not var (a, b) || RationalFunction(c[1], u, ctx) is not var (p, q))
+                    {
+                        return null;
+                    }
+
                     var right = Mul(p, b);
                     return (Add(Mul(a, q), e is AddExpression ? right : Scale(right, Rational.NegativeOne)), Mul(b, q));
                 }
@@ -494,7 +579,11 @@ public sealed class PhysicalFormula : IMathFormattable
                 }
             case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } k } } pw when BigInteger.Abs(k.Numerator) <= 16:
                 {
-                    if (RationalFunction(pw.Base, u, ctx) is not var (a, b)) return null;
+                    if (RationalFunction(pw.Base, u, ctx) is not var (a, b))
+                    {
+                        return null;
+                    }
+
                     Rational[] n = [Rational.One], d = [Rational.One];
                     for (int j = 0; j < (int)BigInteger.Abs(k.Numerator); j++) { n = Mul(n, a); d = Mul(d, b); }
                     return k.Numerator.Sign >= 0 ? (n, d) : (d, n);
@@ -508,7 +597,11 @@ public sealed class PhysicalFormula : IMathFormattable
     private static Rational[] Add(Rational[] a, Rational[] b)
     {
         var r = new Rational[Math.Max(a.Length, b.Length)];
-        for (int i = 0; i < r.Length; i++) r[i] = (i < a.Length ? a[i] : Rational.Zero) + (i < b.Length ? b[i] : Rational.Zero);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = (i < a.Length ? a[i] : Rational.Zero) + (i < b.Length ? b[i] : Rational.Zero);
+        }
+
         return r;
     }
 
@@ -517,8 +610,16 @@ public sealed class PhysicalFormula : IMathFormattable
         var r = new Rational[a.Length + b.Length - 1];
         Array.Fill(r, Rational.Zero);
         for (int i = 0; i < a.Length; i++)
+        {
             if (!a[i].IsZero)
-                for (int j = 0; j < b.Length; j++) r[i + j] += a[i] * b[j];
+            {
+                for (int j = 0; j < b.Length; j++)
+                {
+                    r[i + j] += a[i] * b[j];
+                }
+            }
+        }
+
         return r;
     }
 
@@ -527,9 +628,15 @@ public sealed class PhysicalFormula : IMathFormattable
     private static bool IsExact(Expression e)
     {
         if (e is FunctionExpression f && f.FunctionName is not ("abs"))
+        {
             return false;
+        }
+
         if (e is PowerExpression { Right: ConstantExpression { Value.IsInteger: false } })
+        {
             return false;
+        }
+
         return e.GetChildren().All(IsExact);
     }
 
@@ -569,15 +676,31 @@ public sealed class PhysicalFormula : IMathFormattable
             case PowerExpression p:
                 {
                     var b = DimensionOf(p.Left);
-                    if (b is null || p.Right is not ConstantExpression { Value: var k }) return b is { IsDimensionless: true } ? b : null;
-                    if (b.Value.IsDimensionless) return b;
+                    if (b is null || p.Right is not ConstantExpression { Value: var k })
+                    {
+                        return b is { IsDimensionless: true } ? b : null;
+                    }
+
+                    if (b.Value.IsDimensionless)
+                    {
+                        return b;
+                    }
+
                     return b.Value.Power(k); // rational exponents: sqrt(L) has dimension L^(1/2)
                 }
             case FunctionExpression f:
                 {
                     var a = DimensionOf(f.Argument);
-                    if (f.FunctionName == "pi") return Dimensions.Dimensionless;
-                    if (f.FunctionName == "abs") return a;
+                    if (f.FunctionName == "pi")
+                    {
+                        return Dimensions.Dimensionless;
+                    }
+
+                    if (f.FunctionName == "abs")
+                    {
+                        return a;
+                    }
+
                     return a is { IsDimensionless: true } ? a : null;
                 }
             default:
@@ -593,9 +716,19 @@ public sealed class PhysicalFormula : IMathFormattable
     {
         var l = DimensionOf(Left);
         var r = DimensionOf(Right);
-        if (l is null || r is null || l != r) return false;
+        if (l is null || r is null || l != r)
+        {
+            return false;
+        }
+
         foreach (var (name, expr) in _solutions)
-            if (DimensionOf(expr) != Variable(name).Dimensions) return false;
+        {
+            if (DimensionOf(expr) != Variable(name).Dimensions)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

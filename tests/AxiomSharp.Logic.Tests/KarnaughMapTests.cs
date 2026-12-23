@@ -9,7 +9,11 @@ public class KarnaughMapTests
     {
         int n = vars.Count;
         var a = new Dictionary<string, bool>();
-        for (int j = 0; j < n; j++) a[vars[j]] = ((row >> (n - 1 - j)) & 1) == 1;
+        for (int j = 0; j < n; j++)
+        {
+            a[vars[j]] = ((row >> (n - 1 - j)) & 1) == 1;
+        }
+
         return e.Evaluate(a);
     }
 
@@ -42,7 +46,13 @@ public class KarnaughMapTests
         Assert.Equal(map.MinimalDnf.ToString(), map.MinimalDnfs[0].ToString());
         Assert.NotEqual(map.MinimalDnfs[0].ToString(), map.MinimalDnfs[1].ToString());
         foreach (var f in map.MinimalDnfs)
-            for (int row = 0; row < 8; row++) Assert.Equal(row is not (3 or 4), Eval(f, map.Variables, row));
+        {
+            for (int row = 0; row < 8; row++)
+            {
+                Assert.Equal(row is not (3 or 4), Eval(f, map.Variables, row));
+            }
+        }
+
         Assert.Single(map.MinimalCnfs);                          // the zeros 3 and 4 are not adjacent
         // constants: one form each
         Assert.Single(KarnaughMap.From([0, 1, 2, 3]).MinimalDnfs);
@@ -56,11 +66,13 @@ public class KarnaughMapTests
     [Fact]
     public void GrayCodeNeighboursDifferInOneVariable()
     {
-        foreach (int n in new[] { 2, 3, 4, 5, 6 })
+        foreach (int n in new[] { 2, 3, 4, 5, 6, 7, 8 })
         {
             var map = KarnaughMap.From([0], variables: Enumerable.Range(0, n).Select(i => $"v{i}").ToList());
             for (int l = 0; l < map.Layers; l++)
+            {
                 for (int r = 0; r < map.Rows; r++)
+                {
                     for (int c = 0; c < map.Columns; c++)
                     {
                         int cell = map.CellNumber(l, r, c);
@@ -71,8 +83,12 @@ public class KarnaughMapTests
                             map.CellNumber((l + 1) % map.Layers, r, c),
                         ];
                         foreach (var nb in neighbours.Where(x => x != cell))
+                        {
                             Assert.Equal(1, int.PopCount(cell ^ nb)); // exactly one variable differs
+                        }
                     }
+                }
+            }
             // every cell number occurs exactly once
             var all = from l in Enumerable.Range(0, map.Layers)
                       from r in Enumerable.Range(0, map.Rows)
@@ -128,7 +144,7 @@ public class KarnaughMapTests
         Assert.Equal(BooleanExpression.True, KarnaughMap.From([0, 1, 2, 3]).MinimalDnf);
         Assert.Equal(BooleanExpression.True, KarnaughMap.From([0, 1, 2, 3]).MinimalCnf);
         Assert.Throws<ArgumentException>(() => KarnaughMap.From([0], variables: []));
-        Assert.Throws<ArgumentException>(() => KarnaughMap.From([0], variables: Enumerable.Range(0, 7).Select(i => $"v{i}").ToList()));
+        Assert.Throws<ArgumentException>(() => KarnaughMap.From([0], variables: Enumerable.Range(0, 9).Select(i => $"v{i}").ToList()));
         Assert.Throws<ArgumentOutOfRangeException>(() => KarnaughMap.From([8], variables: ["a", "b", "c"]));
     }
 
@@ -170,27 +186,71 @@ public class KarnaughMapTests
         Assert.Equal(4, spanning.Groups[0].Size);
     }
 
+    [Fact]
+    public void EightVariableMapSpansSixteenLayers()
+    {
+        string[] names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+        // f = a and h: cells with bit 7 and bit 0 set; the group fixes 2 variables, so it has 2^6 = 64 cells
+        var map = KarnaughMap.From(Enumerable.Range(0, 256).Where(m => (m & 0x81) == 0x81), variables: names);
+        Assert.Equal(16, map.Layers);
+        Assert.Equal(["a", "b", "c", "d"], map.LayerVariables);
+        var group = Assert.Single(map.Groups);
+        Assert.Equal("1------1", group.Pattern);
+        Assert.Equal(64, group.Size);
+        // the complement of a 7-variable function: f = not a (128 cells) has the single group 0-------
+        var half = KarnaughMap.From(Enumerable.Range(0, 128), variables: names);
+        Assert.Equal("0-------", Assert.Single(half.Groups).Pattern);
+        // the maxterms of "a and h" are covered by the clauses (not a) and (not h): two groups of zeros, 128 cells each
+        Assert.Equal(["-------0", "0-------"], map.ZeroGroups.Select(g => g.Pattern).Order(StringComparer.Ordinal));
+        // layers are Gray ordered, so the first and the last layer are neighbours (they differ in variable a only)
+        Assert.Equal(1, int.PopCount(map.CellNumber(0, 0, 0) ^ map.CellNumber(15, 0, 0)));
+        // seven variables: the parity function has 64 isolated ones, hence 64 groups
+        var parity = KarnaughMap.From(Enumerable.Range(0, 128).Where(m => int.PopCount(m) % 2 == 1), variables: names[..7]);
+        Assert.Equal(64, parity.Groups.Count);
+        Assert.All(parity.Groups, g => Assert.Equal(1, g.Size));
+    }
+
     /// <summary>Exact minimal number of terms by exhaustive search over all subcubes inside ones + don't cares.</summary>
     private static int BruteForceMinimalTerms(int n, HashSet<int> ones, HashSet<int> free)
     {
-        if (ones.Count == 0) return 0;
+        if (ones.Count == 0)
+        {
+            return 0;
+        }
+
         var allowed = ones.Union(free).ToHashSet();
         var cubes = new List<HashSet<int>>();
         for (int mask = 0; mask < (1 << n); mask++)       // mask = eliminated variables
+        {
             for (int value = 0; value < (1 << n); value++)
             {
-                if ((value & mask) != 0) continue;
+                if ((value & mask) != 0)
+                {
+                    continue;
+                }
+
                 var cells = Enumerable.Range(0, 1 << n).Where(m => (m & ~mask) == value).ToHashSet();
-                if (cells.IsSubsetOf(allowed) && cells.Overlaps(ones)) cubes.Add(cells);
+                if (cells.IsSubsetOf(allowed) && cells.Overlaps(ones))
+                {
+                    cubes.Add(cells);
+                }
             }
+        }
+
         int best = int.MaxValue;
         void Search(HashSet<int> uncovered, int used)
         {
-            if (used >= best) return;
+            if (used >= best)
+            {
+                return;
+            }
+
             if (uncovered.Count == 0) { best = used; return; }
             int first = uncovered.Min();
             foreach (var cube in cubes.Where(c => c.Contains(first)))
+            {
                 Search(uncovered.Except(cube).ToHashSet(), used + 1);
+            }
         }
         Search(ones.ToHashSet(), 0);
         return best;
@@ -211,8 +271,14 @@ public class KarnaughMapTests
             for (int m = 0; m < (1 << n); m++)
             {
                 int pick = n <= 3 ? ((s >> m) & 1) : rng.Next(3 + (s % 3));   // exhaustive for n <= 3
-                if (pick == 1) ones.Add(m);
-                else if (n == 4 && pick == 2) free.Add(m);
+                if (pick == 1)
+                {
+                    ones.Add(m);
+                }
+                else if (n == 4 && pick == 2)
+                {
+                    free.Add(m);
+                }
             }
             var map = KarnaughMap.From(ones, free, vars);
 

@@ -60,8 +60,16 @@ public static partial class SpecialFunctions
     /// ($\Gamma(-\tfrac12) = -2\sqrt\pi$). Throws <see cref="ArgumentException"/> at the poles $x = 0, -1, -2, \dots$.</summary>
     public static double Gamma(double x)
     {
-        if (double.IsNaN(x)) throw new ArgumentException("Gamma of NaN", nameof(x));
-        if (x <= 0 && x == Math.Floor(x)) throw new ArgumentException("Gamma has poles at 0, -1, -2, ...", nameof(x));
+        if (double.IsNaN(x))
+        {
+            throw new ArgumentException("Gamma of NaN", nameof(x));
+        }
+
+        if (x <= 0 && x == Math.Floor(x))
+        {
+            throw new ArgumentException("Gamma has poles at 0, -1, -2, ...", nameof(x));
+        }
+
         return Gamma(new ComplexNumber(x, 0)).Real;
     }
 
@@ -70,7 +78,11 @@ public static partial class SpecialFunctions
     /// otherwise the principal logarithm of <see cref="Gamma(ComplexNumber)"/>.</summary>
     public static ComplexNumber LogGamma(ComplexNumber z)
     {
-        if (z.Real < 10) return ComplexNumber.Log(Gamma(z));
+        if (z.Real < 10)
+        {
+            return ComplexNumber.Log(Gamma(z));
+        }
+
         var inv = ComplexNumber.One / z;
         var inv2 = inv * inv;
         // B2/(2·1), B4/(4·3), ... = 1/12, -1/360, 1/1260, -1/1680, 1/1188
@@ -86,7 +98,9 @@ public static partial class SpecialFunctions
     public static ComplexNumber Digamma(ComplexNumber z)
     {
         if (z.Real < 0.5)
+        {
             return Digamma(ComplexNumber.One - z) - Math.PI / ComplexNumber.Tan(Math.PI * z);
+        }
 
         var shift = ComplexNumber.Zero;
         while (z.Real < 20)
@@ -114,10 +128,25 @@ public static partial class SpecialFunctions
     /// </summary>
     public static double IncompleteBeta(double x, double a, double b)
     {
-        if (x < 0 || x > 1) throw new ArgumentException("x must be between 0 and 1");
-        if (x == 0) return 0;
-        if (x == 1) return 1;
-        if (x > (a + 1) / (a + b + 2)) return 1 - IncompleteBeta(1 - x, b, a);
+        if (x < 0 || x > 1)
+        {
+            throw new ArgumentException("x must be between 0 and 1");
+        }
+
+        if (x == 0)
+        {
+            return 0;
+        }
+
+        if (x == 1)
+        {
+            return 1;
+        }
+
+        if (x > (a + 1) / (a + b + 2))
+        {
+            return 1 - IncompleteBeta(1 - x, b, a);
+        }
 
         var lnFront = a * Math.Log(x) + b * Math.Log(1 - x)
                       - (LogGamma(a).Real + LogGamma(b).Real - LogGamma(a + b).Real);
@@ -135,7 +164,11 @@ public static partial class SpecialFunctions
         var c = 1.0;
         var d = 1 - qab * x / qap;
 
-        if (Math.Abs(d) < tolerance) d = tolerance;
+        if (Math.Abs(d) < tolerance)
+        {
+            d = tolerance;
+        }
+
         d = 1 / d;
         var h = d;
 
@@ -145,22 +178,41 @@ public static partial class SpecialFunctions
             var aa = m * (b - m) * x / ((qam + m2) * (a + m2));
 
             d = 1 + aa * d;
-            if (Math.Abs(d) < tolerance) d = tolerance;
+            if (Math.Abs(d) < tolerance)
+            {
+                d = tolerance;
+            }
+
             c = 1 + aa / c;
-            if (Math.Abs(c) < tolerance) c = tolerance;
+            if (Math.Abs(c) < tolerance)
+            {
+                c = tolerance;
+            }
+
             d = 1 / d;
             h *= d * c;
 
             aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
             d = 1 + aa * d;
-            if (Math.Abs(d) < tolerance) d = tolerance;
+            if (Math.Abs(d) < tolerance)
+            {
+                d = tolerance;
+            }
+
             c = 1 + aa / c;
-            if (Math.Abs(c) < tolerance) c = tolerance;
+            if (Math.Abs(c) < tolerance)
+            {
+                c = tolerance;
+            }
+
             d = 1 / d;
             var del = d * c;
             h *= del;
 
-            if (Math.Abs(del - 1) < tolerance) break;
+            if (Math.Abs(del - 1) < tolerance)
+            {
+                break;
+            }
         }
 
         return h;
@@ -182,7 +234,11 @@ public static partial class SpecialFunctions
     /// from its logarithmic series (see <see cref="RationalSpecialFunctions.BesselY(int, Rational, int)"/>); $Y_0(1) = 0.0882569642\ldots$.</summary>
     public static double BesselY(int n, double x)
     {
-        if (x <= 0) throw new ArgumentException("BesselY undefined for non-positive arguments");
+        if (x <= 0)
+        {
+            throw new ArgumentException("BesselY undefined for non-positive arguments");
+        }
+
         return Precise(x, r => RationalSpecialFunctions.BesselY(n, r, 18));
     }
 
@@ -194,7 +250,10 @@ public static partial class SpecialFunctions
     /// <see cref="RationalSpecialFunctions.BesselK(int, Rational, int)"/>); $K_0(1) = 0.4210244382\ldots$.</summary>
     public static double BesselK(int n, double x)
     {
-        if (x <= 0) throw new ArgumentException("BesselK undefined for non-positive arguments");
+        if (x <= 0)
+        {
+            throw new ArgumentException("BesselK undefined for non-positive arguments");
+        }
         // K_n(x) ~ e^{-x}: ask for enough digits to keep 16 significant ones
         return Precise(x, r => RationalSpecialFunctions.BesselK(n, r, 18 + (int)(x * 0.4343)));
     }
@@ -207,7 +266,11 @@ public static partial class SpecialFunctions
     /// <summary>Bessel function $Y_\nu(x)$ of real order for $x \gt 0$, see <see cref="RationalSpecialFunctions.BesselY(Rational, Rational, int)"/>.</summary>
     public static double BesselY(double nu, double x)
     {
-        if (x <= 0) throw new ArgumentException("BesselY undefined for non-positive arguments");
+        if (x <= 0)
+        {
+            throw new ArgumentException("BesselY undefined for non-positive arguments");
+        }
+
         return Precise(x, r => RationalSpecialFunctions.BesselY(Rational.FromDouble(nu), r, 18));
     }
 
@@ -218,13 +281,21 @@ public static partial class SpecialFunctions
     /// <summary>Modified Bessel function $K_\nu(x)$ of real order for $x \gt 0$, see <see cref="RationalSpecialFunctions.BesselK(Rational, Rational, int)"/>.</summary>
     public static double BesselK(double nu, double x)
     {
-        if (x <= 0) throw new ArgumentException("BesselK undefined for non-positive arguments");
+        if (x <= 0)
+        {
+            throw new ArgumentException("BesselK undefined for non-positive arguments");
+        }
+
         return Precise(x, r => RationalSpecialFunctions.BesselK(Rational.FromDouble(nu), r, 18 + (int)(x * 0.4343)));
     }
 
     private static double Precise(double x, Func<Rational, Rational> f)
     {
-        if (double.IsNaN(x) || double.IsInfinity(x)) throw new ArgumentException("Argument must be finite.", nameof(x));
+        if (double.IsNaN(x) || double.IsInfinity(x))
+        {
+            throw new ArgumentException("Argument must be finite.", nameof(x));
+        }
+
         return f(Rational.FromDouble(x, 0)).ToDouble();
     }
 
@@ -247,10 +318,20 @@ public static partial class SpecialFunctions
         CheckFinite(a, b, z);
         bool polynomial = IsNonPositiveInteger(a);
         if (IsNonPositiveInteger(b) && !(polynomial && -a.Real < -b.Real))
+        {
             throw new ArgumentException("b must not be a non-positive integer");
-        if (z == ComplexNumber.Zero) return ComplexNumber.One;
+        }
+
+        if (z == ComplexNumber.Zero)
+        {
+            return ComplexNumber.One;
+        }
+
         if (z.Real < 0 && !polynomial)
+        {
             return ComplexNumber.Exp(z) * Series1F1(b - a, b, -z);
+        }
+
         return Series1F1(a, b, z);
     }
 
@@ -263,8 +344,15 @@ public static partial class SpecialFunctions
             var factor = (a + n) * z / ((b + n) * (n + 1));
             term *= factor;
             sum += term;
-            if (term == ComplexNumber.Zero) return sum;
-            if (factor.Magnitude < 1 && term.Magnitude <= 1e-17 * sum.Magnitude) return sum;
+            if (term == ComplexNumber.Zero)
+            {
+                return sum;
+            }
+
+            if (factor.Magnitude < 1 && term.Magnitude <= 1e-17 * sum.Magnitude)
+            {
+                return sum;
+            }
         }
         throw new ArgumentException("The 1F1 series did not converge.");
     }
@@ -299,13 +387,28 @@ public static partial class SpecialFunctions
         bool polyA = IsNonPositiveInteger(a), polyB = IsNonPositiveInteger(b);
         double degree = Math.Min(polyA ? -a.Real : double.PositiveInfinity, polyB ? -b.Real : double.PositiveInfinity);
         if (IsNonPositiveInteger(c) && !(degree < -c.Real))
+        {
             throw new ArgumentException("c must not be a non-positive integer");
-        if (polyA || polyB) return Series2F1(a, b, c, z, terminating: true);
-        if (z == ComplexNumber.Zero) return ComplexNumber.One;
+        }
+
+        if (polyA || polyB)
+        {
+            return Series2F1(a, b, c, z, terminating: true);
+        }
+
+        if (z == ComplexNumber.Zero)
+        {
+            return ComplexNumber.One;
+        }
+
         if (z == ComplexNumber.One)
         {
             var s = c - a - b;
-            if (s.Real <= 0) throw new ArgumentException("2F1(a,b;c;1) diverges unless Re(c - a - b) > 0");
+            if (s.Real <= 0)
+            {
+                throw new ArgumentException("2F1(a,b;c;1) diverges unless Re(c - a - b) > 0");
+            }
+
             return Gamma(c) * Gamma(s) * ReciprocalGamma(c - a) * ReciprocalGamma(c - b);
         }
 
@@ -321,12 +424,30 @@ public static partial class SpecialFunctions
         {
             double m = w[t].Magnitude;
             double score = !degenerate[t] && m <= 0.95 ? m - 1 : m;
-            if (m < 1 && score < bestScore) (best, bestScore) = (t, score);
+            if (m < 1 && score < bestScore)
+            {
+                (best, bestScore) = (t, score);
+            }
         }
-        if (best >= 0 && !degenerate[best] && w[best].Magnitude <= 0.9) return Transform(best, a, b, c, z);
-        if (ContinueAlongPath(a, b, c, z) is { } continued) return continued;
-        if (best < 0) throw new ArgumentException("No convergent transformation for this z.");
-        if (!degenerate[best]) return Transform(best, a, b, c, z);
+        if (best >= 0 && !degenerate[best] && w[best].Magnitude <= 0.9)
+        {
+            return Transform(best, a, b, c, z);
+        }
+
+        if (ContinueAlongPath(a, b, c, z) is { } continued)
+        {
+            return continued;
+        }
+
+        if (best < 0)
+        {
+            throw new ArgumentException("No convergent transformation for this z.");
+        }
+
+        if (!degenerate[best])
+        {
+            return Transform(best, a, b, c, z);
+        }
 
         const double h = 5e-4;
         Func<double, ComplexNumber> shifted = best is 2 or 5
@@ -354,18 +475,29 @@ public static partial class SpecialFunctions
         var waypoints = new List<ComplexNumber>();
         // for Re z > 1 pass the singular point 1 at a distance: below for Im z <= 0 (real z > 1 from below), above otherwise
         if (z.Real > 1)
+        {
             waypoints.Add(new ComplexNumber((1 + z.Real) / 2, (z.Imaginary > 0 ? 1 : -1) * (z.Real - 1) / 2));
+        }
+
         waypoints.Add(z);
         int steps = 0;
         foreach (var target in waypoints)
         {
             while (zeta != target)
             {
-                if (++steps > 5000) return null;
+                if (++steps > 5000)
+                {
+                    return null;
+                }
+
                 double radius = Math.Min(zeta.Magnitude, (1 - zeta).Magnitude);
                 var delta = target - zeta;
                 bool last = delta.Magnitude <= 0.5 * radius;
-                if (!last) delta = delta / delta.Magnitude * (0.5 * radius);
+                if (!last)
+                {
+                    delta = delta / delta.Magnitude * (0.5 * radius);
+                }
+
                 (f, df) = TaylorStep(a, b, c, zeta, f, df, delta);
                 zeta = last ? target : zeta + delta;
             }
@@ -394,7 +526,11 @@ public static partial class SpecialFunctions
             value += term;
             derivative += derivativeTerm;
             small = term.Magnitude <= 1e-17 * value.Magnitude && derivativeTerm.Magnitude <= 1e-17 * derivative.Magnitude ? small + 1 : 0;
-            if (small >= 3) break;
+            if (small >= 3)
+            {
+                break;
+            }
+
             (ck, ck1) = (ck1, ck2);
         }
         return (value, derivative);
@@ -461,11 +597,18 @@ public static partial class SpecialFunctions
         {
             var an = a + n;
             var bn = b + n;
-            if (an == ComplexNumber.Zero || bn == ComplexNumber.Zero) return sum;   // polynomial: (a)_{n+1} = 0
+            if (an == ComplexNumber.Zero || bn == ComplexNumber.Zero)
+            {
+                return sum;   // polynomial: (a)_{n+1} = 0
+            }
+
             var factor = an * bn * z / ((c + n) * (n + 1));
             term *= factor;
             sum += term;
-            if (!terminating && factor.Magnitude < 1 && term.Magnitude <= 1e-17 * sum.Magnitude) return sum;
+            if (!terminating && factor.Magnitude < 1 && term.Magnitude <= 1e-17 * sum.Magnitude)
+            {
+                return sum;
+            }
         }
         throw new ArgumentException("The 2F1 series did not converge.");
     }
@@ -483,8 +626,12 @@ public static partial class SpecialFunctions
     private static void CheckFinite(params ReadOnlySpan<ComplexNumber> values)
     {
         foreach (var v in values)
+        {
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
+            {
                 throw new ArgumentException("Parameters and argument must be finite.");
+            }
+        }
     }
 
     #endregion
@@ -498,14 +645,25 @@ public static partial class SpecialFunctions
     /// Accurate to about $10^{-15}$; $\operatorname{erf}(1) = 0.8427007929\ldots$.</remarks>
     public static double ErrorFunction(double x)
     {
-        if (x < 0) return -ErrorFunction(-x);
-        if (x >= 3) return 1 - ComplementaryErrorFunction(x);
+        if (x < 0)
+        {
+            return -ErrorFunction(-x);
+        }
+
+        if (x >= 3)
+        {
+            return 1 - ComplementaryErrorFunction(x);
+        }
+
         double term = x, sum = x, twoX2 = 2 * x * x;
         for (int n = 1; n < 200; n++)
         {
             term *= twoX2 / (2 * n + 1);
             sum += term;
-            if (term < 1e-17 * sum) break;
+            if (term < 1e-17 * sum)
+            {
+                break;
+            }
         }
         return 2 / Math.Sqrt(Math.PI) * Math.Exp(-x * x) * sum;
     }
@@ -515,17 +673,32 @@ public static partial class SpecialFunctions
     /// keeps the relative accuracy.</summary>
     public static double ComplementaryErrorFunction(double x)
     {
-        if (x < 3) return 1.0 - ErrorFunction(x);
+        if (x < 3)
+        {
+            return 1.0 - ErrorFunction(x);
+        }
+
         double f = x;
-        for (int k = 60; k >= 1; k--) f = x + k / 2.0 / f;
+        for (int k = 60; k >= 1; k--)
+        {
+            f = x + k / 2.0 / f;
+        }
+
         return Math.Exp(-x * x) / Math.Sqrt(Math.PI) / f;
     }
 
     /// <summary>Inverse error function $\operatorname{erf}^{-1}(x)$ for $|x| \lt 1$ by Newton's iteration on <see cref="ErrorFunction(double)"/>.</summary>
     public static double InverseErrorFunction(double x)
     {
-        if (Math.Abs(x) >= 1) throw new ArgumentException("Inverse error function undefined for |x| >= 1");
-        if (x == 0) return 0;
+        if (Math.Abs(x) >= 1)
+        {
+            throw new ArgumentException("Inverse error function undefined for |x| >= 1");
+        }
+
+        if (x == 0)
+        {
+            return 0;
+        }
 
         // initial guess from the approximation erf(y) ≈ sign(y) √(1 - exp(-y² (4/π + a y²)/(1 + a y²)))
         const double a = 0.147;
@@ -552,7 +725,10 @@ public static partial class SpecialFunctions
     /// <summary>Complete elliptic integral of the first kind $K(k) = \int_0^{\pi/2} \dfrac{d\theta}{\sqrt{1 - k^{2}\sin^{2}\theta}} = \dfrac{\pi}{2\,\mathrm{AGM}(1, \sqrt{1-k^{2}})}$ with modulus $k$ ($|k| \lt 1$), by the arithmetic-geometric mean.</summary>
     public static double EllipticK(double k)
     {
-        if (Math.Abs(k) >= 1) throw new ArgumentException("Parameter k must satisfy |k| < 1");
+        if (Math.Abs(k) >= 1)
+        {
+            throw new ArgumentException("Parameter k must satisfy |k| < 1");
+        }
 
         // Use arithmetic-geometric mean
         var a = 1.0;
@@ -574,8 +750,15 @@ public static partial class SpecialFunctions
     /// $c_{n+1} = (a_n - b_n)/2$. $E(0) = \pi/2$, $E(1) = 1$.</summary>
     public static double EllipticE(double k)
     {
-        if (Math.Abs(k) > 1) throw new ArgumentException("Parameter k must satisfy |k| <= 1");
-        if (Math.Abs(k) == 1) return 1.0;
+        if (Math.Abs(k) > 1)
+        {
+            throw new ArgumentException("Parameter k must satisfy |k| <= 1");
+        }
+
+        if (Math.Abs(k) == 1)
+        {
+            return 1.0;
+        }
 
         double a = 1.0, b = Math.Sqrt(1 - k * k), c = k;
         double sum = c * c / 2, pow = 1;
@@ -610,8 +793,16 @@ public static partial class SpecialFunctions
     public static (double Sn, double Cn, double Dn) Jacobi(double u, double k)
     {
         k = Math.Abs(k);
-        if (k > 1) throw new ArgumentException("Modulus k must satisfy |k| <= 1");
-        if (k == 0) return (Math.Sin(u), Math.Cos(u), 1.0);
+        if (k > 1)
+        {
+            throw new ArgumentException("Modulus k must satisfy |k| <= 1");
+        }
+
+        if (k == 0)
+        {
+            return (Math.Sin(u), Math.Cos(u), 1.0);
+        }
+
         if (k == 1)
         {
             var sech = 1 / Math.Cosh(u);
@@ -657,7 +848,11 @@ public static partial class SpecialFunctions
     /// At the pole $s = 1$ the result is $+\infty$. $\zeta(2) = \pi^{2}/6$, $\zeta(0) = -\tfrac12$, $\zeta(-1) = -\tfrac1{12}$.</remarks>
     public static ComplexNumber RiemannZeta(ComplexNumber s)
     {
-        if (s == ComplexNumber.One) return new ComplexNumber(double.PositiveInfinity, 0);
+        if (s == ComplexNumber.One)
+        {
+            return new ComplexNumber(double.PositiveInfinity, 0);
+        }
+
         if (s.Real < 0.5)
         {
             var one = ComplexNumber.One;
@@ -685,7 +880,11 @@ public static partial class SpecialFunctions
         double acc = 0;
         for (int i = 0; i <= n; i++)
         {
-            if (i > 0) term *= 4.0 * (n + i - 1) * (n - i + 1) / ((2.0 * i - 1) * (2.0 * i));
+            if (i > 0)
+            {
+                term *= 4.0 * (n + i - 1) * (n - i + 1) / ((2.0 * i - 1) * (2.0 * i));
+            }
+
             acc += term;
             d[i] = n * acc;
         }
@@ -698,13 +897,21 @@ public static partial class SpecialFunctions
     /// $\zeta(s,1) = \zeta(s)$.</summary>
     public static ComplexNumber HurwitzZeta(ComplexNumber s, ComplexNumber a)
     {
-        if (s == ComplexNumber.One) return new ComplexNumber(double.PositiveInfinity, 0);
+        if (s == ComplexNumber.One)
+        {
+            return new ComplexNumber(double.PositiveInfinity, 0);
+        }
+
         const int N = 20;
         // B_2j / (2j)!
         double[] b = [1.0 / 6 / 2, -1.0 / 30 / 24, 1.0 / 42 / 720, -1.0 / 30 / 40320, 5.0 / 66 / 3628800,
                       -691.0 / 2730 / 479001600, 7.0 / 6 / 87178291200, -3617.0 / 510 / 20922789888000];
         var sum = ComplexNumber.Zero;
-        for (int k = 0; k < N; k++) sum += ComplexNumber.Pow(k + a, -s);
+        for (int k = 0; k < N; k++)
+        {
+            sum += ComplexNumber.Pow(k + a, -s);
+        }
+
         var w = N + a;
         sum += ComplexNumber.Pow(w, ComplexNumber.One - s) / (s - ComplexNumber.One) + ComplexNumber.Pow(w, -s) / 2;
         var rising = s;                       // s (s+1) ... (s+2j-2)
@@ -726,8 +933,15 @@ public static partial class SpecialFunctions
     /// <summary>Legendre polynomial $P_n(x)$ by the recurrence $kP_k = (2k-1)\,x\,P_{k-1} - (k-1)\,P_{k-2}$.</summary>
     public static double LegendreP(int n, double x)
     {
-        if (n == 0) return 1.0;
-        if (n == 1) return x;
+        if (n == 0)
+        {
+            return 1.0;
+        }
+
+        if (n == 1)
+        {
+            return x;
+        }
 
         // Use recurrence: (n+1)P_{n+1}(x) = (2n+1)xP_n(x) - nP_{n-1}(x)
         var p0 = 1.0;
@@ -746,9 +960,20 @@ public static partial class SpecialFunctions
     /// <summary>Associated Legendre function $P_n^m(x) = (-1)^{m}(1-x^{2})^{m/2}\dfrac{d^{m}}{dx^{m}}P_n(x)$.</summary>
     public static double AssociatedLegendreP(int n, int m, double x)
     {
-        if (m < 0) return Math.Pow(-1, -m) * Gamma(n + m + 1) / Gamma(n - m + 1) * AssociatedLegendreP(n, -m, x);
-        if (m > n) return 0.0;
-        if (m == 0) return LegendreP(n, x);
+        if (m < 0)
+        {
+            return Math.Pow(-1, -m) * Gamma(n + m + 1) / Gamma(n - m + 1) * AssociatedLegendreP(n, -m, x);
+        }
+
+        if (m > n)
+        {
+            return 0.0;
+        }
+
+        if (m == 0)
+        {
+            return LegendreP(n, x);
+        }
 
         // Use recursion and derivatives
         var factor = Math.Pow(-1, m) * Math.Pow(1 - x * x, m / 2.0);
@@ -772,8 +997,15 @@ public static partial class SpecialFunctions
     /// <summary>Hermite polynomial (physicists' convention) $H_n(x)$ by the recurrence $H_k = 2x\,H_{k-1} - 2(k-1)\,H_{k-2}$, so $H_3(x) = 8x^{3} - 12x$.</summary>
     public static double HermiteH(int n, double x)
     {
-        if (n == 0) return 1.0;
-        if (n == 1) return 2 * x;
+        if (n == 0)
+        {
+            return 1.0;
+        }
+
+        if (n == 1)
+        {
+            return 2 * x;
+        }
 
         // Use recurrence: H_{n+1}(x) = 2xH_n(x) - 2nH_{n-1}(x)
         var h0 = 1.0;
@@ -792,8 +1024,15 @@ public static partial class SpecialFunctions
     /// <summary>Laguerre polynomial $L_n(x)$ by the recurrence $kL_k = (2k-1-x)\,L_{k-1} - (k-1)\,L_{k-2}$.</summary>
     public static double LaguerreL(int n, double x)
     {
-        if (n == 0) return 1.0;
-        if (n == 1) return 1 - x;
+        if (n == 0)
+        {
+            return 1.0;
+        }
+
+        if (n == 1)
+        {
+            return 1 - x;
+        }
 
         // Use recurrence: (n+1)L_{n+1}(x) = (2n+1-x)L_n(x) - nL_{n-1}(x)
         var l0 = 1.0;
@@ -812,8 +1051,15 @@ public static partial class SpecialFunctions
     /// <summary>Chebyshev polynomial of the first kind $T_n(x) = \cos(n\arccos x)$ by the recurrence $T_k = 2x\,T_{k-1} - T_{k-2}$.</summary>
     public static double ChebyshevT(int n, double x)
     {
-        if (n == 0) return 1.0;
-        if (n == 1) return x;
+        if (n == 0)
+        {
+            return 1.0;
+        }
+
+        if (n == 1)
+        {
+            return x;
+        }
 
         // Use recurrence: T_{n+1}(x) = 2xT_n(x) - T_{n-1}(x)
         var t0 = 1.0;
@@ -832,8 +1078,15 @@ public static partial class SpecialFunctions
     /// <summary>Chebyshev polynomial of the second kind $U_n(x) = \sin((n+1)\arccos x)/\sqrt{1-x^{2}}$ by the recurrence $U_k = 2x\,U_{k-1} - U_{k-2}$.</summary>
     public static double ChebyshevU(int n, double x)
     {
-        if (n == 0) return 1.0;
-        if (n == 1) return 2 * x;
+        if (n == 0)
+        {
+            return 1.0;
+        }
+
+        if (n == 1)
+        {
+            return 2 * x;
+        }
 
         // Use recurrence: U_{n+1}(x) = 2xU_n(x) - U_{n-1}(x)
         var u0 = 1.0;
@@ -856,8 +1109,15 @@ public static partial class SpecialFunctions
     /// <summary>Pochhammer symbol (rising factorial) $(a)_n = a(a+1)\cdots(a+n-1)$ with $(a)_0 = 1$.</summary>
     public static ComplexNumber Pochhammer(ComplexNumber a, int n)
     {
-        if (n == 0) return ComplexNumber.One;
-        if (n < 0) throw new ArgumentException("n must be non-negative");
+        if (n == 0)
+        {
+            return ComplexNumber.One;
+        }
+
+        if (n < 0)
+        {
+            throw new ArgumentException("n must be non-negative");
+        }
 
         var result = ComplexNumber.One;
         for (int k = 0; k < n; k++)
@@ -871,8 +1131,15 @@ public static partial class SpecialFunctions
     /// <summary>Binomial coefficient $\binom{n}{k} = \dfrac{n!}{k!\,(n-k)!}$ as <c>double</c>; $0$ for $k \lt 0$ or $k \gt n$.</summary>
     public static double Binomial(int n, int k)
     {
-        if (k < 0 || k > n) return 0.0;
-        if (k == 0 || k == n) return 1.0;
+        if (k < 0 || k > n)
+        {
+            return 0.0;
+        }
+
+        if (k == 0 || k == n)
+        {
+            return 1.0;
+        }
 
         // Use multiplicative formula to avoid large factorials
         var result = 1.0;

@@ -14,7 +14,13 @@ public class DenestingTests
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
-            for (int j = 0; j < e.GetLength(1); j++) e[i, j] = Expression.Constant(new Rational(a[i, j]));
+        {
+            for (int j = 0; j < e.GetLength(1); j++)
+            {
+                e[i, j] = Expression.Constant(new Rational(a[i, j]));
+            }
+        }
+
         return new Matrix(e);
     }
 
@@ -56,7 +62,11 @@ public class DenestingTests
         // U Sigma V^T reproduces A
         var product = svd.U * svd.Sigma * svd.V.Transpose();
         for (int i = 0; i < 2; i++)
+        {
             for (int j = 0; j < 2; j++)
+            {
                 Assert.True(Rational.Abs(product[i, j].Evaluate(Ctx) - (i + j < 2 ? 1 : 0)) < Tol);
+            }
+        }
     }
 }

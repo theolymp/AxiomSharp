@@ -39,10 +39,21 @@ public static partial class AdvancedHypothesisTesting
     public static MonteCarloPValue ShapiroWilkMonteCarloPValue(
         Rational w, int n, int samples = 1_000_000, Rational alpha = default, bool exactCoefficients = false, ulong seed = 1)
     {
-        if (n < 3 || n > 5000) throw new ArgumentOutOfRangeException(nameof(n), "The Shapiro-Wilk test requires 3 to 5000 observations");
-        if (samples < 1000) throw new ArgumentOutOfRangeException(nameof(samples), "At least 1000 samples are needed");
+        if (n < 3 || n > 5000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "The Shapiro-Wilk test requires 3 to 5000 observations");
+        }
+
+        if (samples < 1000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(samples), "At least 1000 samples are needed");
+        }
+
         if (exactCoefficients && n > ShapiroWilkExactMaxN)
+        {
             throw new ArgumentException($"Exact coefficients are available for n <= {ShapiroWilkExactMaxN}", nameof(exactCoefficients));
+        }
+
         alpha = DefaultAlpha(alpha);
 
         double[] a = new double[n];
@@ -50,7 +61,10 @@ public static partial class AdvancedHypothesisTesting
         else
         {
             var r = exactCoefficients ? ShapiroWilkExactCoefficients(n) : ShapiroWilkCoefficients(n);
-            for (int i = 0; i < n; i++) a[i] = r[i].ToDouble();
+            for (int i = 0; i < n; i++)
+            {
+                a[i] = r[i].ToDouble();
+            }
         }
 
         var rng = new Xoshiro256(seed);
@@ -64,11 +78,18 @@ public static partial class AdvancedHypothesisTesting
             {
                 var (z1, z2) = rng.NextNormalPair();
                 x[i] = z1;
-                if (i + 1 < n) x[i + 1] = z2;
+                if (i + 1 < n)
+                {
+                    x[i + 1] = z2;
+                }
             }
             Array.Sort(x);
             double mean = 0;
-            for (int i = 0; i < n; i++) mean += x[i];
+            for (int i = 0; i < n; i++)
+            {
+                mean += x[i];
+            }
+
             mean /= n;
             double ss = 0, b = 0;
             for (int i = 0; i < n; i++)
@@ -79,7 +100,10 @@ public static partial class AdvancedHypothesisTesting
             }
             double ws_ = b * b / ss;
             ws[s] = ws_;
-            if (ws_ <= wObs) below++;
+            if (ws_ <= wObs)
+            {
+                below++;
+            }
         }
         Array.Sort(ws);
         int k = Math.Clamp((int)Math.Floor(alpha.ToDouble() * samples), 0, samples - 1);

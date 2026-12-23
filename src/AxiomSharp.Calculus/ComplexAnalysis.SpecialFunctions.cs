@@ -21,14 +21,22 @@ public static partial class ComplexAnalysis
         internal static ComplexOf<Rational> Exp(ComplexOf<Rational> z, int digits)
         {
             var e = RationalMath.Exp(z.Re, digits);
-            if (z.Im.IsZero) return new ComplexOf<Rational>(e);
+            if (z.Im.IsZero)
+            {
+                return new ComplexOf<Rational>(e);
+            }
+
             var (s, c) = RationalMath.SinCos(z.Im, digits);
             return Round(new ComplexOf<Rational>(e * c, e * s), digits);
         }
 
         internal static ComplexOf<Rational> Log(ComplexOf<Rational> z, int digits)
         {
-            if (z.IsZero) throw new ArgumentException("log 0 is undefined.");
+            if (z.IsZero)
+            {
+                throw new ArgumentException("log 0 is undefined.");
+            }
+
             return Round(new ComplexOf<Rational>(RationalMath.Ln(Abs2(z), digits) / 2, RationalMath.Atan2(z.Im, z.Re, digits)), digits);
         }
 
@@ -47,7 +55,11 @@ public static partial class ComplexAnalysis
         public static ComplexOf<Rational> Gamma(ComplexOf<Rational> z, EvaluationContext? context = null)
         {
             int d = Digits(context);
-            if (z.IsReal) return new ComplexOf<Rational>(RationalSpecialFunctions.Gamma(z.Re, d));
+            if (z.IsReal)
+            {
+                return new ComplexOf<Rational>(RationalSpecialFunctions.Gamma(z.Re, d));
+            }
+
             int w = d + 15;
             if (z.Re < new Rational(1, 2))
             {
@@ -67,12 +79,20 @@ public static partial class ComplexAnalysis
             {
                 var term = (RationalSpecialFunctions.Bernoulli(2 * k) / (2 * k * (2 * k - 1))) * power;
                 lnGamma += term;
-                if (Abs2(term) < tol * tol) break;
+                if (Abs2(term) < tol * tol)
+                {
+                    break;
+                }
+
                 power = Round(power * inv2, w);
             }
             var gamma = Exp(Round(lnGamma, w), w);
             var product = ComplexOf<Rational>.One;
-            for (int j = 0; j < n; j++) product = Round(product * (z + j), w);
+            for (int j = 0; j < n; j++)
+            {
+                product = Round(product * (z + j), w);
+            }
+
             return Round(gamma / product, d);
         }
 
@@ -85,7 +105,11 @@ public static partial class ComplexAnalysis
         public static ComplexOf<Rational> RiemannZeta(ComplexOf<Rational> s, EvaluationContext? context = null)
         {
             int d = Digits(context);
-            if (s.IsReal) return new ComplexOf<Rational>(RationalSpecialFunctions.Zeta(s.Re, d));
+            if (s.IsReal)
+            {
+                return new ComplexOf<Rational>(RationalSpecialFunctions.Zeta(s.Re, d));
+            }
+
             int w = d + 15;
             var wctx = EvaluationContext.Empty.WithDigits(w);
             if (s.Re < new Rational(1, 2))
@@ -127,7 +151,11 @@ public static partial class ComplexAnalysis
         public static ComplexOf<Rational> ErrorFunction(ComplexOf<Rational> z, EvaluationContext? context = null)
         {
             int d = Digits(context);
-            if (z.IsReal) return new ComplexOf<Rational>(RationalSpecialFunctions.Erf(z.Re, d));
+            if (z.IsReal)
+            {
+                return new ComplexOf<Rational>(RationalSpecialFunctions.Erf(z.Re, d));
+            }
+
             double a2 = Abs2(z).ToDouble();
             int w = d + 10 + (int)Math.Ceiling(0.87 * a2);
             var tol = Tolerance(w);
@@ -139,7 +167,10 @@ public static partial class ComplexAnalysis
                 term = Round(term * minusZ2 / n, w);
                 var add = term / (2 * n + 1);
                 sum += add;
-                if (n > a2 && Abs2(add) < tol * tol) break;
+                if (n > a2 && Abs2(add) < tol * tol)
+                {
+                    break;
+                }
             }
             var factor = 2 / RationalMath.Sqrt(RationalMath.Pi(w), w);
             return Round(new ComplexOf<Rational>(factor) * sum, d);
@@ -157,7 +188,11 @@ public static partial class ComplexAnalysis
             int w = d + 10;
             if (z.IsZero)
             {
-                if (branch == 0) return ComplexOf<Rational>.Zero;
+                if (branch == 0)
+                {
+                    return ComplexOf<Rational>.Zero;
+                }
+
                 throw new ArgumentException("W_k(0) is -∞ for k ≠ 0.");
             }
             var pi = RationalMath.Pi(w);
@@ -169,7 +204,10 @@ public static partial class ComplexAnalysis
                 var p = ComplexOf<Rational>.Sqrt(new ComplexOf<Rational>(2) * nearBranch);
                 x = new ComplexOf<Rational>(-1) + p - p * p / 3;
             }
-            else if (branch == 0 && Abs2(z) <= 9) x = (ComplexOf<Rational>.One + z).IsZero ? z / 2 : Log(ComplexOf<Rational>.One + z, w);
+            else if (branch == 0 && Abs2(z) <= 9)
+            {
+                x = (ComplexOf<Rational>.One + z).IsZero ? z / 2 : Log(ComplexOf<Rational>.One + z, w);
+            }
             else
             {
                 var L = Log(z, w) + new ComplexOf<Rational>(Rational.Zero, 2 * pi * branch);
@@ -181,10 +219,17 @@ public static partial class ComplexAnalysis
                 var ex = Exp(x, w);
                 var f = x * ex - z;
                 var x1 = x + ComplexOf<Rational>.One;
-                if (x1.IsZero) break;
+                if (x1.IsZero)
+                {
+                    break;
+                }
+
                 var step = f / (ex * x1 - (x + 2) * f / (2 * x1));
                 x = Round(x - step, w);
-                if (Abs2(step) < tol * tol) return Round(x, d);
+                if (Abs2(step) < tol * tol)
+                {
+                    return Round(x, d);
+                }
             }
             throw new ArithmeticException("Halley's iteration for the Lambert W function did not converge.");
         }
@@ -201,7 +246,11 @@ public static partial class ComplexAnalysis
         public static ComplexOf<Rational> WeierstrassP(ComplexOf<Rational> z, ComplexOf<Rational> g2, ComplexOf<Rational> g3, EvaluationContext? context = null)
         {
             int d = Digits(context);
-            if (z.IsZero) throw new ArithmeticException("℘ has a pole at 0.");
+            if (z.IsZero)
+            {
+                throw new ArithmeticException("℘ has a pole at 0.");
+            }
+
             if (!(g2 * g2 * g2 - 27 * g3 * g3).IsZero)
             {
                 (ComplexOf<Rational>, ComplexOf<Rational>)? basis = null;
@@ -210,7 +259,10 @@ public static partial class ComplexAnalysis
                 if (basis is var (w1, w2))
                 {
                     z = ReduceModLattice(z, w1, w2, d + 20);
-                    if (Abs2(z) < Tolerance(2 * (d + 10))) throw new ArithmeticException("z is a pole of ℘ (a lattice point).");
+                    if (Abs2(z) < Tolerance(2 * (d + 10)))
+                    {
+                        throw new ArithmeticException("z is a pole of ℘ (a lattice point).");
+                    }
                 }
             }
             return WeierstrassPSeries(z, g2, g3, d);
@@ -232,7 +284,11 @@ public static partial class ComplexAnalysis
         /// <exception cref="ArithmeticException">The candidates did not yield two independent periods.</exception>
         public static (ComplexOf<Rational> Omega1, ComplexOf<Rational> Omega2) WeierstrassPeriods(ComplexOf<Rational> g2, ComplexOf<Rational> g3, EvaluationContext? context = null)
         {
-            if ((g2 * g2 * g2 - 27 * g3 * g3).IsZero) throw new ArgumentException("g₂³ = 27g₃²: the cubic has a multiple root and there is no period lattice.");
+            if ((g2 * g2 * g2 - 27 * g3 * g3).IsZero)
+            {
+                throw new ArgumentException("g₂³ = 27g₃²: the cubic has a multiple root and there is no period lattice.");
+            }
+
             int d = Digits(context);
             int w = d + 20;
             var tol = Tolerance(w);
@@ -243,7 +299,11 @@ public static partial class ComplexAnalysis
             foreach (var o in orders)
             {
                 var m = Agm(Sqrt(e[o[0]] - e[o[2]], w), Sqrt(e[o[0]] - e[o[1]], w), w);
-                if (Abs2(m) < tol) continue;
+                if (Abs2(m) < tol)
+                {
+                    continue;
+                }
+
                 candidates.Add(Round(pi / m, w));
             }
             // check that a candidate is a period (generic test point, values compared to 12 digits)
@@ -254,21 +314,45 @@ public static partial class ComplexAnalysis
             var scale = Abs2(p0) + 1;
             bool IsPeriod(ComplexOf<Rational> omega) => Abs2(WeierstrassPSeries(z0 + omega, g2, g3, check) - p0) < scale * Tolerance(24);
             var periods = candidates.Where(c => Abs2(c) > tol).OrderBy(Abs2).Where(IsPeriod).ToList();
-            if (periods.Count == 0) throw new ArithmeticException("No period of ℘ found.");
+            if (periods.Count == 0)
+            {
+                throw new ArithmeticException("No period of ℘ found.");
+            }
+
             var w1 = periods[0];
             ComplexOf<Rational>? second = null;
             foreach (var c in periods.Skip(1))
+            {
                 if (Rational.Abs((c * Conj(w1)).Im) > tol * (Abs2(c) + Abs2(w1))) { second = c; break; }
-            if (second is not { } w2) throw new ArithmeticException("The period candidates of ℘ are linearly dependent.");
+            }
+
+            if (second is not { } w2)
+            {
+                throw new ArithmeticException("The period candidates of ℘ are linearly dependent.");
+            }
+
             for (int guard = 0; guard < 64; guard++)
             {
                 (w1, w2) = GaussReduce(w1, w2, w);
                 ComplexOf<Rational>? half = null;
                 foreach (var h in new[] { w1 / 2, w2 / 2, (w1 + w2) / 2, (w2 - w1) / 2 })
+                {
                     if (IsPeriod(h)) { half = h; break; }
-                if (half is not { } hv) break;
+                }
+
+                if (half is not { } hv)
+                {
+                    break;
+                }
                 // ω₁/2 replaces ω₁; ω₂/2, (ω₁ ± ω₂)/2 replace ω₂ (the new pair generates the finer lattice)
-                if (hv == w1 / 2) w1 = hv; else w2 = hv;
+                if (hv == w1 / 2)
+                {
+                    w1 = hv;
+                }
+                else
+                {
+                    w2 = hv;
+                }
             }
             Steps.Add($"Periods of ℘: ω₁ ≈ {w1.Re.ToDouble():G12} + {w1.Im.ToDouble():G12}i, ω₂ ≈ {w2.Re.ToDouble():G12} + {w2.Im.ToDouble():G12}i",
                 null, "arithmetic-geometric mean");
@@ -280,14 +364,28 @@ public static partial class ComplexAnalysis
         /// <summary>Lagrange–Gauss reduction of a lattice basis.</summary>
         private static (ComplexOf<Rational>, ComplexOf<Rational>) GaussReduce(ComplexOf<Rational> a, ComplexOf<Rational> b, int w)
         {
-            if (Abs2(b) < Abs2(a)) (a, b) = (b, a);
+            if (Abs2(b) < Abs2(a))
+            {
+                (a, b) = (b, a);
+            }
+
             for (int guard = 0; guard < 1000; guard++)
             {
                 var mu = Rational.Round((b * Conj(a)).Re / Abs2(a));
-                if (mu.IsZero) break;
+                if (mu.IsZero)
+                {
+                    break;
+                }
+
                 b = Round(b - new ComplexOf<Rational>(mu) * a, w);
-                if (Abs2(b) < Abs2(a)) (a, b) = (b, a);
-                else break;
+                if (Abs2(b) < Abs2(a))
+                {
+                    (a, b) = (b, a);
+                }
+                else
+                {
+                    break;
+                }
             }
             return (a, b);
         }
@@ -302,17 +400,27 @@ public static partial class ComplexAnalysis
             var best = Round(z - new ComplexOf<Rational>(s) * w1 - new ComplexOf<Rational>(t) * w2, w);
             var start = best;
             for (int i = -1; i <= 1; i++)
+            {
                 for (int k = -1; k <= 1; k++)
                 {
                     var c = start - new ComplexOf<Rational>(i) * w1 - new ComplexOf<Rational>(k) * w2;
-                    if (Abs2(c) < Abs2(best)) best = c;
+                    if (Abs2(c) < Abs2(best))
+                    {
+                        best = c;
+                    }
                 }
+            }
+
             return best;
         }
 
         private static ComplexOf<Rational> Sqrt(ComplexOf<Rational> z, int w)
         {
-            if (z.IsZero) return ComplexOf<Rational>.Zero;
+            if (z.IsZero)
+            {
+                return ComplexOf<Rational>.Zero;
+            }
+
             var m = RationalMath.Sqrt(Abs2(z), w);
             var re = RationalMath.Sqrt((m + z.Re) / 2, w);
             var im = RationalMath.Sqrt((m - z.Re) / 2, w);
@@ -325,10 +433,18 @@ public static partial class ComplexAnalysis
             var tol = Tolerance(w);
             for (int i = 0; i < 400; i++)
             {
-                if (Abs2(a - b) <= tol * tol * Abs2(a)) return a;
+                if (Abs2(a - b) <= tol * tol * Abs2(a))
+                {
+                    return a;
+                }
+
                 var a1 = Round((a + b) / 2, w);
                 var b1 = Sqrt(a * b, w);
-                if (Abs2(a1 - b1) > Abs2(a1 + b1)) b1 = -b1;
+                if (Abs2(a1 - b1) > Abs2(a1 + b1))
+                {
+                    b1 = -b1;
+                }
+
                 (a, b) = (a1, b1);
             }
             return a;
@@ -347,13 +463,27 @@ public static partial class ComplexAnalysis
                 for (int i = 0; i < 3; i++)
                 {
                     var den = ComplexOf<Rational>.One;
-                    for (int k = 0; k < 3; k++) if (k != i) den *= r[i] - r[k];
-                    if (den.IsZero) den = new ComplexOf<Rational>(tol);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        if (k != i)
+                        {
+                            den *= r[i] - r[k];
+                        }
+                    }
+
+                    if (den.IsZero)
+                    {
+                        den = new ComplexOf<Rational>(tol);
+                    }
+
                     var step = Round(F(r[i]) / den, w);
                     r[i] = Round(r[i] - step, w);
                     change = Rational.Max(change, Abs2(step));
                 }
-                if (change < tol * tol) break;
+                if (change < tol * tol)
+                {
+                    break;
+                }
             }
             return r;
         }
@@ -365,7 +495,11 @@ public static partial class ComplexAnalysis
             double limit = Math.Min(0.1, Math.Min(Math.Pow(0.01 / Math.Max(1e-300, Math.Sqrt(Abs2(g2).ToDouble())), 0.25),
                 Math.Pow(0.01 / Math.Max(1e-300, Math.Sqrt(Abs2(g3).ToDouble())), 1.0 / 6)));
             int j = 0;
-            while (a / Math.Pow(2, j) > limit && j < 200) j++;
+            while (a / Math.Pow(2, j) > limit && j < 200)
+            {
+                j++;
+            }
+
             int w = d + 10 + 2 * j;
             var tol = Tolerance(w);
             var u = Round(z / new ComplexOf<Rational>(new Rational(BigInteger.Pow(2, j))), w);
@@ -378,13 +512,20 @@ public static partial class ComplexAnalysis
                 if (k >= c.Count)
                 {
                     var s = ComplexOf<Rational>.Zero;
-                    for (int m = 2; m <= k - 2; m++) s += c[m] * c[k - m];
+                    for (int m = 2; m <= k - 2; m++)
+                    {
+                        s += c[m] * c[k - m];
+                    }
+
                     c.Add(Round(new ComplexOf<Rational>(new Rational(3, (2 * k + 1) * (k - 3))) * s, w));
                 }
                 power = Round(power * u2, w);
                 var term = c[k] * power;
                 p += term;
-                if (k > 4 && Abs2(term) < tol * tol) break;
+                if (k > 4 && Abs2(term) < tol * tol)
+                {
+                    break;
+                }
             }
             p = Round(p, w);
             for (int i = 0; i < j; i++)
@@ -392,7 +533,11 @@ public static partial class ComplexAnalysis
                 var p2 = p * p;
                 var num = 6 * p2 - g2 / 2;
                 var den = 4 * (4 * p2 * p - g2 * p - g3);
-                if (den.IsZero) throw new ArithmeticException("z is a pole of ℘ (a lattice point).");
+                if (den.IsZero)
+                {
+                    throw new ArithmeticException("z is a pole of ℘ (a lattice point).");
+                }
+
                 p = Round(num * num / den - 2 * p, w);
             }
             return Round(p, d);

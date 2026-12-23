@@ -14,7 +14,10 @@ public class RamanujanAndSymbolsTests
     public void RamanujanTau_KnownValues()
     {
         for (int n = 1; n <= KnownTau.Length; n++)
+        {
             Assert.Equal(KnownTau[n - 1], NumberTheoreticFunctions.RamanujanTau(n));
+        }
+
         Assert.Equal(0, NumberTheoreticFunctions.RamanujanTau(0));
         Assert.Equal(new BigInteger(-6048), NumberTheoreticFunctions.RamanujanTauBig(6));
     }
@@ -23,8 +26,10 @@ public class RamanujanAndSymbolsTests
     public void RamanujanTau_IsMultiplicative()
     {
         foreach (var (m, n) in new[] { (2, 3), (3, 5), (4, 9), (7, 8), (5, 11), (13, 4) })
+        {
             Assert.Equal(NumberTheoreticFunctions.RamanujanTau(m) * NumberTheoreticFunctions.RamanujanTau(n),
                 NumberTheoreticFunctions.RamanujanTauBig(m * n));
+        }
     }
 
     [Fact]
@@ -54,7 +59,13 @@ public class RamanujanAndSymbolsTests
         {
             BigInteger sigma = 0;
             for (int d = 1; d <= n; d++)
-                if (n % d == 0) sigma += BigInteger.Pow(d, 11);
+            {
+                if (n % d == 0)
+                {
+                    sigma += BigInteger.Pow(d, 11);
+                }
+            }
+
             var diff = NumberTheoreticFunctions.RamanujanTauBig(n) - sigma;
             Assert.True((diff % 691).IsZero, $"n = {n}");
         }
@@ -84,13 +95,22 @@ public class RamanujanAndSymbolsTests
     public void KroneckerSymbol_ExtendsJacobiAndIsMultiplicative()
     {
         for (long a = -20; a <= 20; a++)
+        {
             foreach (long n in new long[] { 1, 3, 5, 7, 9, 15, 21 })
+            {
                 Assert.Equal(ModularArithmetic.JacobiSymbol(a, n), ModularArithmetic.KroneckerSymbol(a, n));
+            }
+        }
 
         for (long a = -12; a <= 12; a++)
+        {
             foreach (var (m, n) in new[] { (2L, 3L), (4L, 5L), (6L, 7L), (2L, 15L), (8L, 9L), (-1L, 7L), (-2L, 3L) })
+            {
                 Assert.Equal(ModularArithmetic.KroneckerSymbol(a, m) * ModularArithmetic.KroneckerSymbol(a, n),
                     ModularArithmetic.KroneckerSymbol(a, m * n));
+            }
+        }
+
         Assert.Equal(1, ModularArithmetic.KroneckerSymbol(17, 0 + 8)); // 17 = 1 (mod 8)
         Assert.Equal(-1, ModularArithmetic.KroneckerSymbol(3, 2));
     }

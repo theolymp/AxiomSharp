@@ -65,28 +65,48 @@ public static class PolynomialRoots
     public static Factored<Polynomial<Rational>, Rational> Factor(IReadOnlyList<Rational> coefficients)
     {
         var p = Polynomial.Of(coefficients);
-        if (p.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(coefficients));
-        var factors = new List<FactorPower<Polynomial<Rational>>>();
-        if (p.IsConstant) return new Factored<Polynomial<Rational>, Rational>(p.LeadingCoefficient, [], true);
+        if (p.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(coefficients));
+        }
 
-        if (Steps.IsRecording) Steps.AddFormula("Polynomial", $"p(x) = {Latex(p)}");
+        var factors = new List<FactorPower<Polynomial<Rational>>>();
+        if (p.IsConstant)
+        {
+            return new Factored<Polynomial<Rational>, Rational>(p.LeadingCoefficient, [], true);
+        }
+
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Polynomial", $"p(x) = {Latex(p)}");
+        }
+
         var squarefree = p.SquarefreeFactorization();
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Square-free decomposition (Yun): $p = c\\prod_i a_i^{\\,i}$ with $\\gcd(p, p')$",
                 string.Join(@"\cdot ", squarefree.Select(f => f.Multiplicity == 1 ? $"({Latex(f.Factor)})" : $"({Latex(f.Factor)})^{{{f.Multiplicity}}}")),
                 "square-free decomposition");
+        }
 
         foreach (var (a, m) in squarefree)
+        {
             foreach (var (f, irreducible) in FactorSquarefree(a))
+            {
                 factors.Add(new FactorPower<Polynomial<Rational>>(f, m, irreducible));
+            }
+        }
 
         factors.Sort((x, y) => x.Degree != y.Degree ? x.Degree.CompareTo(y.Degree)
             : x.Multiplicity != y.Multiplicity ? x.Multiplicity.CompareTo(y.Multiplicity)
             : CompareCoefficients(x.Factor.Coefficients, y.Factor.Coefficients));
         var result = new Factored<Polynomial<Rational>, Rational>(p.LeadingCoefficient, [.. factors], factors.TrueForAll(f => f.IsIrreducible));
         if (Steps.IsRecording)
+        {
             Steps.AddFormula(result.IsComplete ? "Factorisation into irreducible factors over Q" : "Factorisation over Q (some factors not proven irreducible)",
                 $"p(x) = {LatexFormatter.Format(result.ToExpression(Expression.Variable("x")))}", "factorisation");
+        }
+
         return result;
     }
 
@@ -107,7 +127,11 @@ public static class PolynomialRoots
     public static ImmutableArray<PolynomialRoot> Roots(IReadOnlyList<Rational> coefficients, EvaluationContext? context = null)
     {
         var roots = new List<PolynomialRoot>();
-        foreach (var f in Factor(coefficients).Factors) roots.AddRange(RootsOfFactor(f, context));
+        foreach (var f in Factor(coefficients).Factors)
+        {
+            roots.AddRange(RootsOfFactor(f, context));
+        }
+
         roots.Sort((x, y) => x.Real != y.Real ? x.Real.CompareTo(y.Real) : x.Imaginary.CompareTo(y.Imaginary));
         return [.. roots];
     }
@@ -131,17 +155,26 @@ public static class PolynomialRoots
                 roots.Add(new PolynomialRoot(z.IsRational ? z.A : approx.Re, z.IsReal ? Rational.Zero : approx.Im, Rational.Zero, factor.Multiplicity, z));
             }
             if (Steps.IsRecording && factor.Degree >= 2)
+            {
                 Steps.AddFormula($"Exact roots of the factor {Latex(poly)}", string.Join(@",\; ", exact.Select(z => z.ToLatex())),
                     factor.Degree == 2 ? "quadratic formula" : "roots in Q(sqrt d, i)");
+            }
+
             return [.. roots];
         }
         var numeric = NumericRoots(poly, digits);
         foreach (var (center, radius) in numeric)
+        {
             roots.Add(new PolynomialRoot(center.Re, center.Im, radius, factor.Multiplicity, null));
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Roots of the factor {Latex(poly)} (Weierstrass iteration, Gerschgorin bound)",
                 string.Join(@",\; ", numeric.Select(r => $@"{ApproxLatex(r.Center)} \pm {LatexFormatter.Format(RoundUp(r.Radius))}")),
                 "Weierstrass iteration", approximate: true);
+        }
+
         return [.. roots];
     }
 
@@ -161,15 +194,26 @@ public static class PolynomialRoots
     {
         roots = [];
         var p = Polynomial.Of(coefficients);
-        if (p.IsZero) return false;
+        if (p.IsZero)
+        {
+            return false;
+        }
+
         var list = new List<(AlgebraicNumber, int)>();
         using (Steps.IsRecording ? Steps.Section("Exact roots") : null)
         {
             foreach (var f in Factor(coefficients).Factors)
             {
                 var exact = ExactRootsOfIrreducible(Polynomial.Of(f.Factor.Coefficients));
-                if (exact is null) return false;
-                foreach (var z in exact) list.Add((z, f.Multiplicity));
+                if (exact is null)
+                {
+                    return false;
+                }
+
+                foreach (var z in exact)
+                {
+                    list.Add((z, f.Multiplicity));
+                }
             }
         }
         roots = [.. list];
@@ -193,7 +237,10 @@ public static class PolynomialRoots
             if (!c.TryGetValue(k, out var e)) { result[k] = Rational.Zero; continue; }
             var s = e.Simplify();
             if (s is not ConstantExpression { Value: var v })
+            {
                 throw new ArgumentException($"The coefficient of {variable}^{k} is not a rational number.", nameof(polynomial));
+            }
+
             result[k] = v;
         }
         return [.. result];
@@ -208,7 +255,10 @@ public static class PolynomialRoots
         for (int k = 0; k < Math.Min(a.Length, b.Length); k++)
         {
             int c = a[k].CompareTo(b[k]);
-            if (c != 0) return c;
+            if (c != 0)
+            {
+                return c;
+            }
         }
         return a.Length.CompareTo(b.Length);
     }
@@ -233,9 +283,16 @@ public static class PolynomialRoots
             a /= Polynomial.Linear(r);
         }
         if (rational.Count > 0 && Steps.IsRecording)
+        {
             Steps.AddFormula("Rational roots (every root p/q in lowest terms has p | a_0, q | a_n)",
                 string.Join(@",\; ", rational.Select(r => $"x = {LatexFormatter.Format(r)}")), "rational root theorem");
-        if (a.Degree < 1) return result;
+        }
+
+        if (a.Degree < 1)
+        {
+            return result;
+        }
+
         if (a.Degree == 1) { result.Add((a.MakeMonic(), true)); return result; }
         if (a.Degree <= 3 && rationalComplete)
         {
@@ -246,7 +303,11 @@ public static class PolynomialRoots
 
         // integer form F = L x^n + ... (primitive)
         var lcm = BigInteger.One;
-        foreach (var c in a.Coefficients) lcm = lcm * c.Denominator / BigInteger.GreatestCommonDivisor(lcm, c.Denominator);
+        foreach (var c in a.Coefficients)
+        {
+            lcm = lcm * c.Denominator / BigInteger.GreatestCommonDivisor(lcm, c.Denominator);
+        }
+
         var ints = a.Coefficients.Select(c => (c * new Rational(lcm)).Numerator).ToArray();
         var content = ints.Aggregate(BigInteger.Zero, BigInteger.GreatestCommonDivisor);
         var F = Polynomial.Of(ints.Select(c => new Rational(c / content)));
@@ -265,7 +326,11 @@ public static class PolynomialRoots
         var used = new bool[roots.Count];
         for (int i = 0; i < roots.Count; i++)
         {
-            if (used[i]) continue;
+            if (used[i])
+            {
+                continue;
+            }
+
             var (z, r) = roots[i];
             used[i] = true;
             if (z.Im.IsZero) { units.Add((z, r, false)); continue; }
@@ -273,12 +338,20 @@ public static class PolynomialRoots
             var best = (Rational?)null;
             for (int j = 0; j < roots.Count; j++)
             {
-                if (used[j]) continue;
+                if (used[j])
+                {
+                    continue;
+                }
+
                 var w = roots[j].Center;
                 var dist = Rational.Abs(w.Re - z.Re) + Rational.Abs(w.Im + z.Im);
                 if (best is null || dist < best) { best = dist; partner = j; }
             }
-            if (partner < 0) throw new InvalidOperationException("Complex roots of a real polynomial must come in conjugate pairs.");
+            if (partner < 0)
+            {
+                throw new InvalidOperationException("Complex roots of a real polynomial must come in conjugate pairs.");
+            }
+
             used[partner] = true;
             var eps = r > roots[partner].Radius ? r : roots[partner].Radius;
             units.Add((z.Im.IsPositive ? z : roots[partner].Center, eps, true));
@@ -298,16 +371,20 @@ public static class PolynomialRoots
             current /= g;
             remaining = remaining.Except(subset).ToList();
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Factor of degree {g.Degree} found (rounded product of {g.Degree} approximate roots, confirmed by exact division)",
                     Latex(g.MakeMonic()), "factor search");
+            }
         }
         if (current.Degree >= 1)
         {
             bool proven = complete || current.Degree <= 2 * maxSize + 1;
             result.Add((current.MakeMonic(), proven));
             if (Steps.IsRecording)
+            {
                 Steps.Add(proven ? $"No factor of degree <= {current.Degree / 2} exists: the factor of degree {current.Degree} is irreducible"
                     : $"No factor with up to {maxSize} roots found; the factor of degree {current.Degree} is not proven irreducible", rule: "factor search");
+            }
         }
         return result;
     }
@@ -315,7 +392,11 @@ public static class PolynomialRoots
     private static Rational RationalPowSafe(Rational x, int n)
     {
         var r = Rational.One;
-        for (int i = 0; i < n; i++) r *= x;
+        for (int i = 0; i < n; i++)
+        {
+            r *= x;
+        }
+
         return r;
     }
 
@@ -341,12 +422,24 @@ public static class PolynomialRoots
                 {
                     var c = scaled[j];
                     var nearest = Rational.Round(c);
-                    if (Rational.Abs(c - nearest) > quarter) return false;
+                    if (Rational.Abs(c - nearest) > quarter)
+                    {
+                        return false;
+                    }
+
                     rounded[j] = nearest;
                 }
                 var g = Polynomial.Of(rounded);
-                if (g.Degree != k) return false;
-                if (!(f % g).IsZero) return false;
+                if (g.Degree != k)
+                {
+                    return false;
+                }
+
+                if (!(f % g).IsZero)
+                {
+                    return false;
+                }
+
                 result = (g, [.. chosen]);
                 return true;
             }
@@ -354,12 +447,20 @@ public static class PolynomialRoots
             {
                 var u = units[candidates[idx]];
                 int s = u.Pair ? 2 : 1;
-                if (size + s > k) continue;
+                if (size + s > k)
+                {
+                    continue;
+                }
+
                 var factor = u.Pair
                     ? Polynomial.Of([u.Z.Re * u.Z.Re + u.Z.Im * u.Z.Im, -2 * u.Z.Re, Rational.One])
                     : Polynomial.Linear(u.Z.Re);
                 chosen.Add(candidates[idx]);
-                if (Recurse(idx + 1, size + s, product * factor)) return true;
+                if (Recurse(idx + 1, size + s, product * factor))
+                {
+                    return true;
+                }
+
                 chosen.RemoveAt(chosen.Count - 1);
             }
             return false;
@@ -396,7 +497,10 @@ public static class PolynomialRoots
         if (disc.IsNegative)
         {
             if (d == Rational.One)
+            {
                 return [AlgebraicNumber.Make(re, 0, half, 0, 1), AlgebraicNumber.Make(re, 0, -half, 0, 1)];
+            }
+
             return [AlgebraicNumber.Make(re, 0, 0, half, d), AlgebraicNumber.Make(re, 0, 0, -half, d)];
         }
         return [AlgebraicNumber.Make(re, -half, 0, 0, d), AlgebraicNumber.Make(re, half, 0, 0, d)];
@@ -416,19 +520,47 @@ public static class PolynomialRoots
             var beta = numeric[j];
             var sum = (alpha + beta) / 2;
             var diff = (alpha - beta) / 2;
-            if (Rationalize(sum.Real) is not { } a || Rationalize(sum.Imaginary) is not { } c) continue;
-            if (Rationalize(diff.Real * diff.Real) is not { } r1 || Rationalize(diff.Imaginary * diff.Imaginary) is not { } r2) continue;
+            if (Rationalize(sum.Real) is not { } a || Rationalize(sum.Imaginary) is not { } c)
+            {
+                continue;
+            }
+
+            if (Rationalize(diff.Real * diff.Real) is not { } r1 || Rationalize(diff.Imaginary * diff.Imaginary) is not { } r2)
+            {
+                continue;
+            }
+
             var basis = !r1.IsZero ? r1 : r2;
-            if (basis.IsZero) continue;
+            if (basis.IsZero)
+            {
+                continue;
+            }
+
             var (_, d) = SqrtParts(basis);
-            if (d == Rational.One) continue;
-            if (!IsSquare(r1 / d, out var bAbs) || !IsSquare(r2 / d, out var eAbs)) continue;
+            if (d == Rational.One)
+            {
+                continue;
+            }
+
+            if (!IsSquare(r1 / d, out var bAbs) || !IsSquare(r2 / d, out var eAbs))
+            {
+                continue;
+            }
+
             var b = diff.Real < 0 ? -bAbs : bAbs;
             var e = diff.Imaginary < 0 ? -eAbs : eAbs;
             var root = AlgebraicNumber.Make(a, b, c, e, d);
-            if (!Evaluate(f, root).IsZero) continue;
+            if (!Evaluate(f, root).IsZero)
+            {
+                continue;
+            }
+
             var all = new List<AlgebraicNumber> { root, root.Conjugate(), root.FlipSurd(), root.FlipSurd().Conjugate() };
-            if (all.Distinct().Count() != 4) continue;
+            if (all.Distinct().Count() != 4)
+            {
+                continue;
+            }
+
             return all;
         }
         return null;
@@ -438,7 +570,11 @@ public static class PolynomialRoots
     public static AlgebraicNumber Evaluate(IReadOnlyList<Rational> coefficients, AlgebraicNumber z)
     {
         var r = AlgebraicNumber.Zero;
-        for (int k = coefficients.Count - 1; k >= 0; k--) r = r * z + AlgebraicNumber.Of(coefficients[k]);
+        for (int k = coefficients.Count - 1; k >= 0; k--)
+        {
+            r = r * z + AlgebraicNumber.Of(coefficients[k]);
+        }
+
         return r;
     }
 
@@ -447,12 +583,23 @@ public static class PolynomialRoots
     /// <summary>$\sqrt q = k\sqrt d$ for $q \ge 0$ with rational $k$ and an integer $d$ without square factors (as far as trial division up to $2\cdot 10^4$ finds them).</summary>
     public static (Rational K, Rational D) SqrtParts(Rational q)
     {
-        if (q.IsZero) return (Rational.Zero, Rational.One);
-        if (q.IsNegative) throw new ArgumentException("The radicand must not be negative.", nameof(q));
+        if (q.IsZero)
+        {
+            return (Rational.Zero, Rational.One);
+        }
+
+        if (q.IsNegative)
+        {
+            throw new ArgumentException("The radicand must not be negative.", nameof(q));
+        }
+
         var n = q.Numerator * q.Denominator;   // sqrt(n/m) = sqrt(n m)/m
         BigInteger square = 1, rest = n;
         for (BigInteger p = 2; p <= 20_000 && p * p <= rest; p++)
+        {
             while (rest % (p * p) == 0) { rest /= p * p; square *= p; }
+        }
+
         var s = RationalMath.IntegerSqrt(rest);
         if (s * s == rest) { square *= s; rest = 1; }
         return (new Rational(square, q.Denominator), new Rational(rest));
@@ -462,10 +609,18 @@ public static class PolynomialRoots
     public static bool IsSquare(Rational q, out Rational root)
     {
         root = Rational.Zero;
-        if (q.IsNegative) return false;
+        if (q.IsNegative)
+        {
+            return false;
+        }
+
         var a = RationalMath.IntegerSqrt(q.Numerator);
         var b = RationalMath.IntegerSqrt(q.Denominator);
-        if (a * a != q.Numerator || b * b != q.Denominator) return false;
+        if (a * a != q.Numerator || b * b != q.Denominator)
+        {
+            return false;
+        }
+
         root = new Rational(a, b);
         return true;
     }
@@ -473,21 +628,41 @@ public static class PolynomialRoots
     /// <summary>Best rational approximation with denominator up to $10^7$ within a relative error of $10^{-8}$, or <c>null</c>.</summary>
     private static Rational? Rationalize(double v)
     {
-        if (double.IsNaN(v) || double.IsInfinity(v)) return null;
+        if (double.IsNaN(v) || double.IsInfinity(v))
+        {
+            return null;
+        }
+
         double tol = 1e-8 * Math.Max(1, Math.Abs(v));
         BigInteger h0 = 0, h1 = 1, k0 = 1, k1 = 0;
         double x = v;
         for (int iter = 0; iter < 40; iter++)
         {
             var a = Math.Floor(x);
-            if (Math.Abs(a) > 1e15) return null;
+            if (Math.Abs(a) > 1e15)
+            {
+                return null;
+            }
+
             var ai = new BigInteger(a);
             (h0, h1) = (h1, ai * h1 + h0);
             (k0, k1) = (k1, ai * k1 + k0);
-            if (k1 > 10_000_000) return null;
-            if (Math.Abs((double)h1 / (double)k1 - v) <= tol) return new Rational(h1, k1);
+            if (k1 > 10_000_000)
+            {
+                return null;
+            }
+
+            if (Math.Abs((double)h1 / (double)k1 - v) <= tol)
+            {
+                return new Rational(h1, k1);
+            }
+
             var frac = x - a;
-            if (frac < 1e-15) return null;
+            if (frac < 1e-15)
+            {
+                return null;
+            }
+
             x = 1 / frac;
         }
         return null;
@@ -505,9 +680,16 @@ public static class PolynomialRoots
     {
         var m = p.MakeMonic();
         int n = m.Degree;
-        if (n < 1) return [];
+        if (n < 1)
+        {
+            return [];
+        }
+
         var target = new Rational(1, BigInteger.Pow(10, digits));
-        if (n == 1) return [(new ComplexOf<Rational>(-m[0]), Rational.Zero)];
+        if (n == 1)
+        {
+            return [(new ComplexOf<Rational>(-m[0]), Rational.Zero)];
+        }
 
         int realCount = Polynomial.CountRoots(m.SturmSequence(), -m.RootBound(), m.RootBound());
         var start = DoubleRoots(m);
@@ -524,9 +706,15 @@ public static class PolynomialRoots
                 if (w is null) { Perturb(z, unit); continue; }
                 var maxW = w.Max(c => Rational.Abs(c.Re) + Rational.Abs(c.Im));
                 for (int i = 0; i < n; i++)
+                {
                     z[i] = new ComplexOf<Rational>(RationalMath.Round(z[i].Re - w[i].Re, precision), RationalMath.Round(z[i].Im - w[i].Im, precision));
+                }
+
                 ForceReal(z, realCount);
-                if (maxW < unit) break;
+                if (maxW < unit)
+                {
+                    break;
+                }
             }
             var disks = Disks(m, z, target, precision, realCount);
             if (disks is not null)
@@ -545,10 +733,18 @@ public static class PolynomialRoots
     private static void ForceReal(ComplexOf<Rational>[] z, int realCount)
     {
         var order = Enumerable.Range(0, z.Length).OrderBy(i => Rational.Abs(z[i].Im)).ToArray();
-        for (int k = 0; k < realCount; k++) z[order[k]] = new ComplexOf<Rational>(z[order[k]].Re, Rational.Zero);
+        for (int k = 0; k < realCount; k++)
+        {
+            z[order[k]] = new ComplexOf<Rational>(z[order[k]].Re, Rational.Zero);
+        }
+
         var upper = order.Skip(realCount).Where(i => !z[i].Im.IsNegative).ToList();
         var lower = order.Skip(realCount).Where(i => z[i].Im.IsNegative).ToList();
-        if (upper.Count != lower.Count) return;
+        if (upper.Count != lower.Count)
+        {
+            return;
+        }
+
         foreach (var u in upper)
         {
             int best = -1;
@@ -561,7 +757,11 @@ public static class PolynomialRoots
             lower.Remove(best);
             var re = (z[u].Re + z[best].Re) / 2;
             var im = (z[u].Im - z[best].Im) / 2;
-            if (im.IsZero) im = new Rational(1, BigInteger.Pow(10, 30));
+            if (im.IsZero)
+            {
+                im = new Rational(1, BigInteger.Pow(10, 30));
+            }
+
             z[u] = new ComplexOf<Rational>(re, im);
             z[best] = new ComplexOf<Rational>(re, -im);
         }
@@ -569,7 +769,10 @@ public static class PolynomialRoots
 
     private static void Perturb(ComplexOf<Rational>[] z, Rational unit)
     {
-        for (int i = 0; i < z.Length; i++) z[i] = new ComplexOf<Rational>(z[i].Re + unit * (i + 1), z[i].Im);
+        for (int i = 0; i < z.Length; i++)
+        {
+            z[i] = new ComplexOf<Rational>(z[i].Re + unit * (i + 1), z[i].Im);
+        }
     }
 
     /// <summary>Weierstrass corrections $W_i = p(z_i)/\prod_{j\ne i}(z_i - z_j)$, or <c>null</c> if two approximations coincide.</summary>
@@ -598,23 +801,37 @@ public static class PolynomialRoots
         }
         var dPower = new BigInteger[n + 1];
         dPower[0] = BigInteger.One;
-        for (int k = 1; k <= n; k++) dPower[k] = dPower[k - 1] * d;
+        for (int k = 1; k <= n; k++)
+        {
+            dPower[k] = dPower[k - 1] * d;
+        }
 
         var w = new ComplexOf<Rational>[n];
         for (int i = 0; i < n; i++)
         {
             BigInteger hr = c[n], hi = BigInteger.Zero;
             for (int k = n - 1; k >= 0; k--)
+            {
                 (hr, hi) = (hr * x[i] - hi * y[i] + c[k] * dPower[n - k], hr * y[i] + hi * x[i]);
+            }
+
             BigInteger gr = BigInteger.One, gi = BigInteger.Zero;
             for (int j = 0; j < n; j++)
             {
-                if (j == i) continue;
+                if (j == i)
+                {
+                    continue;
+                }
+
                 var dr = x[i] - x[j];
                 var di = y[i] - y[j];
                 (gr, gi) = (gr * dr - gi * di, gr * di + gi * dr);
             }
-            if (gr.IsZero && gi.IsZero) return null;
+            if (gr.IsZero && gi.IsZero)
+            {
+                return null;
+            }
+
             var denominator = l * d * (gr * gr + gi * gi);
             w[i] = new ComplexOf<Rational>(new Rational(hr * gr + hi * gi, denominator), new Rational(hi * gr - hr * gi, denominator));
         }
@@ -629,7 +846,11 @@ public static class PolynomialRoots
     {
         int n = z.Length;
         var w = Corrections(m, z);
-        if (w is null) return null;
+        if (w is null)
+        {
+            return null;
+        }
+
         var centers = new ComplexOf<Rational>[n];
         var radii = new Rational[n];
         for (int i = 0; i < n; i++)
@@ -638,9 +859,20 @@ public static class PolynomialRoots
             radii[i] = (n - 1) * SqrtUpper(w[i].Re * w[i].Re + w[i].Im * w[i].Im, precision + 4);
         }
         for (int i = 0; i < n; i++)
+        {
             for (int j = i + 1; j < n; j++)
-                if (Overlap(centers[i], radii[i], centers[j], radii[j])) return null;
-        if (centers.Count(c => c.Im.IsZero) != realCount) return null;
+            {
+                if (Overlap(centers[i], radii[i], centers[j], radii[j]))
+                {
+                    return null;
+                }
+            }
+        }
+
+        if (centers.Count(c => c.Im.IsZero) != realCount)
+        {
+            return null;
+        }
 
         // round the centres; the rounding error is added to the radius
         int outDigits = Math.Max(1, (int)Math.Ceiling(BigInteger.Log10(target.Denominator)) + 4);
@@ -650,13 +882,25 @@ public static class PolynomialRoots
             var re = RationalMath.Round(centers[i].Re, outDigits);
             var im = RationalMath.Round(centers[i].Im, outDigits);
             var r = radii[i] + Rational.Abs(re - centers[i].Re) + Rational.Abs(im - centers[i].Im);
-            if (r > target) return null;
+            if (r > target)
+            {
+                return null;
+            }
+
             result.Add((new ComplexOf<Rational>(re, im), r));
         }
         // the enlarged disks must still be disjoint for "exactly one root per disk"
         for (int i = 0; i < n; i++)
+        {
             for (int j = i + 1; j < n; j++)
-                if (Overlap(result[i].Item1, result[i].Item2, result[j].Item1, result[j].Item2)) return null;
+            {
+                if (Overlap(result[i].Item1, result[i].Item2, result[j].Item1, result[j].Item2))
+                {
+                    return null;
+                }
+            }
+        }
+
         return result;
     }
 
@@ -677,7 +921,10 @@ public static class PolynomialRoots
         double dx = Lower(c1.Re, c2.Re), dy = Lower(c1.Im, c2.Im);
         double sum = (r1.ToDouble() + r2.ToDouble()) * (1 + 1e-12) + 1e-290;
         if (double.IsFinite(dx) && double.IsFinite(dy) && double.IsFinite(sum) && dx * dx + dy * dy > sum * sum * (1 + 1e-9))
+        {
             return false;
+        }
+
         var d = c1 - c2;
         var s = r1 + r2;
         return d.Re * d.Re + d.Im * d.Im <= s * s;
@@ -686,10 +933,18 @@ public static class PolynomialRoots
     /// <summary>A rational upper bound of $\sqrt x$ with about <paramref name="digits"/> correct decimals.</summary>
     private static Rational SqrtUpper(Rational x, int digits)
     {
-        if (x.IsZero) return Rational.Zero;
+        if (x.IsZero)
+        {
+            return Rational.Zero;
+        }
+
         var s = RationalMath.Sqrt(x, digits);
         var ulp = new Rational(1, BigInteger.Pow(10, digits));
-        while (s * s < x) s += ulp;
+        while (s * s < x)
+        {
+            s += ulp;
+        }
+
         return s;
     }
 
@@ -702,13 +957,21 @@ public static class PolynomialRoots
         SysComplex Eval(SysComplex z)
         {
             SysComplex r = 0;
-            for (int k = n; k >= 0; k--) r = r * z + c[k];
+            for (int k = n; k >= 0; k--)
+            {
+                r = r * z + c[k];
+            }
+
             return r;
         }
         SysComplex Deriv(SysComplex z)
         {
             SysComplex r = 0;
-            for (int k = n; k >= 1; k--) r = r * z + k * c[k];
+            for (int k = n; k >= 1; k--)
+            {
+                r = r * z + k * c[k];
+            }
+
             return r;
         }
         var bound = 1 + c.Take(n).Select(Math.Abs).DefaultIfEmpty(0).Max();
@@ -719,24 +982,53 @@ public static class PolynomialRoots
             for (int i = 0; i < n; i++)
             {
                 SysComplex den = 1;
-                for (int j = 0; j < n; j++) if (j != i) den *= zs[i] - zs[j];
-                if (den == SysComplex.Zero) den = 1e-12;
+                for (int j = 0; j < n; j++)
+                {
+                    if (j != i)
+                    {
+                        den *= zs[i] - zs[j];
+                    }
+                }
+
+                if (den == SysComplex.Zero)
+                {
+                    den = 1e-12;
+                }
+
                 var delta = Eval(zs[i]) / den;
-                if (double.IsNaN(delta.Real) || double.IsNaN(delta.Imaginary)) continue;
+                if (double.IsNaN(delta.Real) || double.IsNaN(delta.Imaginary))
+                {
+                    continue;
+                }
+
                 zs[i] -= delta;
                 change = Math.Max(change, delta.Magnitude);
             }
-            if (change < 1e-15) break;
+            if (change < 1e-15)
+            {
+                break;
+            }
         }
         for (int i = 0; i < n; i++)
+        {
             for (int k = 0; k < 4; k++)
             {
                 var d = Deriv(zs[i]);
-                if (d.Magnitude < 1e-300) break;
+                if (d.Magnitude < 1e-300)
+                {
+                    break;
+                }
+
                 var next = zs[i] - Eval(zs[i]) / d;
-                if (double.IsNaN(next.Real) || double.IsNaN(next.Imaginary)) break;
+                if (double.IsNaN(next.Real) || double.IsNaN(next.Imaginary))
+                {
+                    break;
+                }
+
                 zs[i] = next;
             }
+        }
+
         return zs;
     }
 
@@ -749,7 +1041,11 @@ public static class PolynomialRoots
     private static string ApproxLatex(ComplexOf<Rational> z)
     {
         var re = LatexFormatter.Format(RationalMath.Round(z.Re, 10));
-        if (z.Im.IsZero) return re;
+        if (z.Im.IsZero)
+        {
+            return re;
+        }
+
         var im = RationalMath.Round(z.Im, 10);
         var imText = LatexFormatter.Format(Rational.Abs(im));
         return $@"{re} {(im.IsNegative ? "-" : "+")} {imText}\,i";
@@ -757,7 +1053,10 @@ public static class PolynomialRoots
 
     private static Rational RoundUp(Rational r)
     {
-        if (r.IsZero) return r;
+        if (r.IsZero)
+        {
+            return r;
+        }
         // one significant digit, rounded up
         int exp = (int)Math.Floor(Math.Log10(r.ToDouble()));
         var unit = exp >= 0 ? new Rational(BigInteger.Pow(10, exp)) : new Rational(1, BigInteger.Pow(10, -exp));

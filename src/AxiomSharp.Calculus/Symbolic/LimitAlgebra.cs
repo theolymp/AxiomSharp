@@ -75,7 +75,9 @@ internal readonly record struct Approach(Rational? Point, int Sign)
     public IEnumerable<Rational> Samples()
     {
         foreach (var k in new[] { 30, 40, 50 })
+        {
             yield return Point is { } a ? a + Sign * new Rational(BigInteger.One, BigInteger.One << k) : Sign * new Rational(BigInteger.One << k);
+        }
     }
 }
 
@@ -133,16 +135,26 @@ internal static partial class LimitAlgebra
         public override Expression VisitFunction(FunctionExpression expression)
         {
             if (base.VisitFunction(expression) is not FunctionExpression f || f.GetType() != typeof(FunctionExpression) || !IsJump(f.FunctionName) || !f.Argument.GetVariables().Contains(x))
+            {
                 return base.VisitFunction(expression);
+            }
+
             if (f.FunctionName.Equals("abs", StringComparison.OrdinalIgnoreCase))
+            {
                 return SampleSign(f.Argument, x, ap) switch { > 0 => f.Argument, < 0 => -f.Argument, _ => f };
+            }
+
             Rational? value = null;
             foreach (var t in ap.Samples())
             {
                 Rational v;
                 try { v = f.Evaluate(Ctx.WithDigits(80).With(x, t)); }
                 catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException) { return f; }
-                if (value is { } first && first != v) return f;
+                if (value is { } first && first != v)
+                {
+                    return f;
+                }
+
                 value = v;
             }
             return value is { } constant ? C(constant) : f;
@@ -177,11 +189,31 @@ internal static partial class LimitAlgebra
     // a number for the sign of a constant: its value, or ±1 and 0 for an expression with letters whose sign is known
     private static Rational? Measure(Expression constant)
     {
-        if (constant.GetVariables().Count == 0) return Approximate(constant);
-        if (!_letters) return null;
-        if (Assumptions.IsPositive(constant)) return Rational.One;
-        if (Assumptions.IsNegative(constant)) return Rational.NegativeOne;
-        if (constant.Simplify() is var s && s.IsZero) return Rational.Zero;
+        if (constant.GetVariables().Count == 0)
+        {
+            return Approximate(constant);
+        }
+
+        if (!_letters)
+        {
+            return null;
+        }
+
+        if (Assumptions.IsPositive(constant))
+        {
+            return Rational.One;
+        }
+
+        if (Assumptions.IsNegative(constant))
+        {
+            return Rational.NegativeOne;
+        }
+
+        if (constant.Simplify() is var s && s.IsZero)
+        {
+            return Rational.Zero;
+        }
+
         return Assumptions.IsPositive(s) ? Rational.One : Assumptions.IsNegative(s) ? Rational.NegativeOne : null;
     }
 
@@ -190,12 +222,20 @@ internal static partial class LimitAlgebra
         var t = v.Tidy();
         if (t.GetVariables().Count > 0)
         {
-            if (!_letters) return Lim.Unknown;
+            if (!_letters)
+            {
+                return Lim.Unknown;
+            }
+
             t = Assumptions.Refine(t);
             return Measure(t) is { } m ? new Lim(LimitKind.Finite, m.IsZero ? C(m) : t, m, m.IsZero ? side : m.Numerator.Sign)
                 : new Lim(LimitKind.Finite, t, Rational.Zero, 0) { SignOpen = true };
         }
-        if (Approximate(t) is not { } a) return Lim.Unknown;
+        if (Approximate(t) is not { } a)
+        {
+            return Lim.Unknown;
+        }
+
         return new Lim(LimitKind.Finite, t, a, Rational.Abs(a) < ZeroTolerance ? side : a.Numerator.Sign);
     }
 
@@ -205,15 +245,39 @@ internal static partial class LimitAlgebra
 
     private static Lim Of(Expression e, string x, Approach ap, ref int budget)
     {
-        if (!e.GetVariables().Contains(x)) return Fin(e);
-        if (e is RootSumExpression sum) return LogarithmicSum(sum, x, ap);
-        if (ap.Point is null && Stirling(e, x) is { } growth) return growth;
-        if (e is not ConstantExpression && RationalFunctions.TryParse(e, x, out var p, out var q)) return RationalLimit(p, q, ap);
+        if (!e.GetVariables().Contains(x))
+        {
+            return Fin(e);
+        }
+
+        if (e is RootSumExpression sum)
+        {
+            return LogarithmicSum(sum, x, ap);
+        }
+
+        if (ap.Point is null && Stirling(e, x) is { } growth)
+        {
+            return growth;
+        }
+
+        if (e is not ConstantExpression && RationalFunctions.TryParse(e, x, out var p, out var q))
+        {
+            return RationalLimit(p, q, ap);
+        }
+
         if (ap.Point is null && Leading(e, x) is { } lead)
         {
             // e ~ c x^p for x -> +∞
-            if (lead.Power.IsPositive) return Lim.Infinity(lead.CoefficientSign);
-            if (lead.Power.IsZero) return Fin(lead.Coefficient);
+            if (lead.Power.IsPositive)
+            {
+                return Lim.Infinity(lead.CoefficientSign);
+            }
+
+            if (lead.Power.IsZero)
+            {
+                return Fin(lead.Coefficient);
+            }
+
             return Zero(lead.CoefficientSign);
         }
 
@@ -244,7 +308,11 @@ internal static partial class LimitAlgebra
     // behaves like (Σ c(α)) ln x, with the limit 0 if the coefficients add up to 0
     private static Lim LogarithmicSum(RootSumExpression sum, string x, Approach ap)
     {
-        if (sum.IsParametric) return Lim.Unknown;
+        if (sum.IsParametric)
+        {
+            return Lim.Unknown;
+        }
+
         var root = Expression.Variable("root__lim");
         var (factor, divisor) = sum.TermAt(root) is DivideExpression d ? (d.Left, d.Right) : (sum.TermAt(root), C(1));
         Expression coefficient = C(1);
@@ -253,17 +321,46 @@ internal static partial class LimitAlgebra
         {
             if (u is MultiplyExpression m) { Walk(m.Left); Walk(m.Right); }
             else if (!logarithm && u is FunctionExpression { FunctionName: "ln", Argument: var inner } && (inner + root).Simplify() is var rest
-                && (rest.Equals(Expression.Variable(x)) || rest.Equals((-Expression.Variable(x)).Simplify()))) (logarithm, mirrored) = (true, rest is not VariableExpression);
-            else coefficient *= u;
+                && (rest.Equals(Expression.Variable(x)) || rest.Equals((-Expression.Variable(x)).Simplify())))
+            {
+                (logarithm, mirrored) = (true, rest is not VariableExpression);
+            }
+            else
+            {
+                coefficient *= u;
+            }
         }
         Walk(factor);
-        if (!logarithm || !RationalFunctions.TryParse(coefficient / divisor, root.Name, out var p, out var q)) return Lim.Unknown;
-        if (ap.Point is { } a) return Fin(sum.Substitute(x, C(a)));
-        if (RootSumExpression.Sum(sum.Polynomial, p, q) is not { } total) return Lim.Unknown;
-        if (!total.IsZero) return Lim.Infinity(total.Numerator.Sign);
-        if (ap.Sign > 0 != mirrored) return Zero(0);
+        if (!logarithm || !RationalFunctions.TryParse(coefficient / divisor, root.Name, out var p, out var q))
+        {
+            return Lim.Unknown;
+        }
+
+        if (ap.Point is { } a)
+        {
+            return Fin(sum.Substitute(x, C(a)));
+        }
+
+        if (RootSumExpression.Sum(sum.Polynomial, p, q) is not { } total)
+        {
+            return Lim.Unknown;
+        }
+
+        if (!total.IsZero)
+        {
+            return Lim.Infinity(total.Numerator.Sign);
+        }
+
+        if (ap.Sign > 0 != mirrored)
+        {
+            return Zero(0);
+        }
         // x -> -∞ (also as ln(-x - α) for x -> ∞): ln(x - α) = ln|x| - iπ sgn(Im α) + o(1) for a non-real root
-        if (HalfPlaneSums.HasRealRoot(Polynomial.Of([.. sum.Polynomial]))) return Lim.Unknown;
+        if (HalfPlaneSums.HasRealRoot(Polynomial.Of([.. sum.Polynomial])))
+        {
+            return Lim.Unknown;
+        }
+
         var r = RootSumExpression.Placeholder;
         return Fin((Expression.Pi * sum.WithTerm((p.ToExpression(r) * Expression.Sqrt(-r * r) / (q.ToExpression(r) * r)).Tidy())).Tidy());
     }
@@ -294,7 +391,11 @@ internal static partial class LimitAlgebra
 
     private static Lim RationalLimit(Polynomial<Rational> p, Polynomial<Rational> q, Approach ap)
     {
-        if (p.IsZero) return Zero(0);
+        if (p.IsZero)
+        {
+            return Zero(0);
+        }
+
         Rational ratio;
         int d;
         if (ap.Point is { } a)
@@ -313,12 +414,28 @@ internal static partial class LimitAlgebra
         int sign = ratio.Numerator.Sign * (Math.Abs(d) % 2 == 1 ? ap.Sign : 1);
         if (ap.Point is not null)
         {
-            if (d > 0) return Zero(sign);
-            if (d == 0) return Fin(C(ratio));
+            if (d > 0)
+            {
+                return Zero(sign);
+            }
+
+            if (d == 0)
+            {
+                return Fin(C(ratio));
+            }
+
             return Lim.Infinity(sign);
         }
-        if (d > 0) return Lim.Infinity(sign);
-        if (d == 0) return Fin(C(ratio));
+        if (d > 0)
+        {
+            return Lim.Infinity(sign);
+        }
+
+        if (d == 0)
+        {
+            return Fin(C(ratio));
+        }
+
         return Zero(sign);
     }
 
@@ -334,10 +451,17 @@ internal static partial class LimitAlgebra
     internal static Lead? Leading(Expression e, string x)
     {
         if (!e.GetVariables().Contains(x))
+        {
             return Measure(e.Tidy()) is { } a && Rational.Abs(a) >= ZeroTolerance ? new Lead(e.Tidy(), a, Rational.Zero) : null;
+        }
+
         if (RationalFunctions.TryParse(e, x, out var p, out var q))
         {
-            if (p.IsZero) return null;
+            if (p.IsZero)
+            {
+                return null;
+            }
+
             var c = p.LeadingCoefficient / q.LeadingCoefficient;
             return new Lead(C(c), c, p.Degree - q.Degree);
         }
@@ -352,20 +476,48 @@ internal static partial class LimitAlgebra
             case AddExpression or SubtractExpression when e.GetType() == typeof(AddExpression) || e.GetType() == typeof(SubtractExpression):
                 {
                     var bin = (BinaryExpression)e;
-                    if (Leading(bin.Left, x) is not { } a || Leading(bin.Right, x) is not { } b) return null;
-                    if (e is SubtractExpression) b = new Lead((-b.Coefficient).Tidy(), -b.Approx, b.Power);
-                    if (a.Power > b.Power) return a;
-                    if (b.Power > a.Power) return b;
+                    if (Leading(bin.Left, x) is not { } a || Leading(bin.Right, x) is not { } b)
+                    {
+                        return null;
+                    }
+
+                    if (e is SubtractExpression)
+                    {
+                        b = new Lead((-b.Coefficient).Tidy(), -b.Approx, b.Power);
+                    }
+
+                    if (a.Power > b.Power)
+                    {
+                        return a;
+                    }
+
+                    if (b.Power > a.Power)
+                    {
+                        return b;
+                    }
+
                     var total = (a.Coefficient + b.Coefficient).Tidy();
                     var sum = total.GetVariables().Count == 0 ? a.Approx + b.Approx : Measure(total) ?? Rational.Zero;
-                    if (Rational.Abs(sum) < ZeroTolerance) return null;
+                    if (Rational.Abs(sum) < ZeroTolerance)
+                    {
+                        return null;
+                    }
+
                     return new Lead(total, sum, a.Power);
                 }
             case PowerExpression { Exponent: ConstantExpression { Value: var r } } pw when pw.GetType() == typeof(PowerExpression) && Leading(pw.Base, x) is { } b:
                 {
-                    if (!r.IsInteger && !b.Approx.IsPositive) return null;
+                    if (!r.IsInteger && !b.Approx.IsPositive)
+                    {
+                        return null;
+                    }
+
                     var c = Expression.Pow(b.Coefficient, C(r)).Tidy();
-                    if (Measure(c) is not { } ca) return null;
+                    if (Measure(c) is not { } ca)
+                    {
+                        return null;
+                    }
+
                     return new Lead(c, ca, b.Power * r);
                 }
             case FunctionExpression { FunctionName: "sqrt" } fn when Leading(fn.Argument, x) is { } b && b.Approx.IsPositive:
@@ -385,8 +537,15 @@ internal static partial class LimitAlgebra
     {
         var la = Of(a, x, ap, ref budget);
         var lb = Of(b, x, ap, ref budget);
-        if (subtract) lb = Negate(lb);
-        if (la.Kind == LimitKind.Unknown || lb.Kind == LimitKind.Unknown) return Lim.Unknown;
+        if (subtract)
+        {
+            lb = Negate(lb);
+        }
+
+        if (la.Kind == LimitKind.Unknown || lb.Kind == LimitKind.Unknown)
+        {
+            return Lim.Unknown;
+        }
 
         if (la.IsFinite && lb.IsFinite)
         {
@@ -401,28 +560,49 @@ internal static partial class LimitAlgebra
         }
         if (la.IsInfinite && lb.IsInfinite)
         {
-            if (la.Kind == lb.Kind) return la;
+            if (la.Kind == lb.Kind)
+            {
+                return la;
+            }
+
             return Indeterminate(a, subtract ? -b : b, x, ap, ref budget);
         }
-        if (la.IsInfinite) return lb.Kind is LimitKind.Finite or LimitKind.Bounded or LimitKind.Oscillates ? la : Lim.Unknown;
-        if (lb.IsInfinite) return la.Kind is LimitKind.Finite or LimitKind.Bounded or LimitKind.Oscillates ? lb : Lim.Unknown;
+        if (la.IsInfinite)
+        {
+            return lb.Kind is LimitKind.Finite or LimitKind.Bounded or LimitKind.Oscillates ? la : Lim.Unknown;
+        }
+
+        if (lb.IsInfinite)
+        {
+            return la.Kind is LimitKind.Finite or LimitKind.Bounded or LimitKind.Oscillates ? lb : Lim.Unknown;
+        }
         // finite + oscillating = oscillating; otherwise only boundedness is known
-        if ((la.IsFinite && lb.Kind == LimitKind.Oscillates) || (lb.IsFinite && la.Kind == LimitKind.Oscillates)) return Lim.Oscillating;
+        if ((la.IsFinite && lb.Kind == LimitKind.Oscillates) || (lb.IsFinite && la.Kind == LimitKind.Oscillates))
+        {
+            return Lim.Oscillating;
+        }
+
         return Lim.BoundedUnknown;
     }
 
     // ∞ - ∞
     private static Lim Indeterminate(Expression a, Expression b, string x, Approach ap, ref int budget)
     {
-        if (budget-- <= 0) return Lim.Unknown;
+        if (budget-- <= 0)
+        {
+            return Lim.Unknown;
+        }
+
         int entry = budget;
         // conjugate: sqrt(u) + v = (u - v²) / (sqrt(u) - v)
         foreach (var (s, v) in new[] { (a, b), (b, a) })
+        {
             if (SqrtArgument(s) is { } u)
             {
                 Steps.Add("Indeterminate form ∞ - ∞: multiply by the conjugate", ((u - v * v) / (s - v)).Tidy(), "conjugate");
                 return Of(((u - v * v).Tidy()) / (s - v).Tidy(), x, ap, ref budget);
             }
+        }
         // a + b = a (1 + b/a)
         var ratio = Of((b / a).Tidy(), x, ap, ref budget);
         var la = Of(a, x, ap, ref budget);
@@ -498,7 +678,13 @@ internal static partial class LimitAlgebra
         {
             Expression term = parts[i].Item1;
             for (int j = 0; j < parts.Count; j++)
-                if (j != i) term *= parts[j].Item2;
+            {
+                if (j != i)
+                {
+                    term *= parts[j].Item2;
+                }
+            }
+
             numerator += term;
             denominator *= parts[i].Item2;
         }
@@ -532,53 +718,101 @@ internal static partial class LimitAlgebra
 
     private static Lim Product(Expression a, Expression b, string x, Approach ap, ref int budget)
     {
-        if (ap.Point is null && ExponentialDominance(a * b, x) is { } dominated) return dominated;
+        if (ap.Point is null && ExponentialDominance(a * b, x) is { } dominated)
+        {
+            return dominated;
+        }
+
         var la = Of(a, x, ap, ref budget);
         var lb = Of(b, x, ap, ref budget);
-        if (la.Kind == LimitKind.Unknown || lb.Kind == LimitKind.Unknown) return Lim.Unknown;
+        if (la.Kind == LimitKind.Unknown || lb.Kind == LimitKind.Unknown)
+        {
+            return Lim.Unknown;
+        }
+
         if (la.IsFinite && lb.IsFinite)
         {
             var r = Fin(la.Value! * lb.Value!);
-            if (!r.SignOpen && r.IsZero) r = r with { Side = la.SideOrSign * lb.SideOrSign };
+            if (!r.SignOpen && r.IsZero)
+            {
+                r = r with { Side = la.SideOrSign * lb.SideOrSign };
+            }
+
             return r;
         }
-        if (la.IsInfinite && lb.IsInfinite) return Lim.Infinity(la.InfinitySign * lb.InfinitySign);
+        if (la.IsInfinite && lb.IsInfinite)
+        {
+            return Lim.Infinity(la.InfinitySign * lb.InfinitySign);
+        }
+
         foreach (var (inf, other, ie, oe) in new[] { (la, lb, a, b), (lb, la, b, a) })
         {
-            if (!inf.IsInfinite) continue;
-            if (other.IsFinite && !other.IsZero) return Lim.Infinity(inf.InfinitySign * other.Sign);
+            if (!inf.IsInfinite)
+            {
+                continue;
+            }
+
+            if (other.IsFinite && !other.IsZero)
+            {
+                return Lim.Infinity(inf.InfinitySign * other.Sign);
+            }
+
             if (other.IsZero)
             {
                 // 0 · ∞: write as a quotient and use L'Hôpital
-                if (budget-- <= 0) return Lim.Unknown;
+                if (budget-- <= 0)
+                {
+                    return Lim.Unknown;
+                }
                 // a factor that is already a quotient: a · (n/d) = (a n)/d
                 foreach (var (p, q) in new[] { (ie, oe), (oe, ie) })
+                {
                     if (q is DivideExpression d && d.GetType() == typeof(DivideExpression))
+                    {
                         return Quotient((p * d.Left).Tidy(), d.Right, x, ap, ref budget);
+                    }
+                }
+
                 Steps.Add("Indeterminate form 0 · ∞: write the product as a quotient", null, "rewriting");
                 // exponential factors go to the denominator (e^{-u} = 1/e^{u}), otherwise the algebraic factor does
                 static bool IsExp(Expression e) => e is FunctionExpression { FunctionName: "exp" } || e is NegateExpression { Operand: FunctionExpression { FunctionName: "exp" } };
                 var (num, den) = IsExp(ie) ? (oe, ie) : IsExp(oe) ? (ie, oe) : RationalFunctions.TryParse(ie, x, out _, out _) ? (oe, ie) : (ie, oe);
                 var first = Of(Divide(num, Reciprocal(den)), x, ap, ref budget);
-                if (first.Kind != LimitKind.Unknown) return first;
+                if (first.Kind != LimitKind.Unknown)
+                {
+                    return first;
+                }
+
                 return Of(Divide(den, Reciprocal(num)), x, ap, ref budget);
             }
             return Lim.Unknown;
         }
         // a finite factor whose sign is open leaves a bounded product bounded
         if ((la is { IsFinite: true, SignOpen: true } && lb.Kind is LimitKind.Bounded or LimitKind.Oscillates) || (lb is { IsFinite: true, SignOpen: true } && la.Kind is LimitKind.Bounded or LimitKind.Oscillates))
+        {
             return Lim.BoundedUnknown;
+        }
         // bounded · 0 = 0 (squeeze theorem)
-        if ((la is { IsFinite: true, SignOpen: true } && !lb.IsFinite) || (lb is { IsFinite: true, SignOpen: true } && !la.IsFinite)) return Lim.Unknown;
+        if ((la is { IsFinite: true, SignOpen: true } && !lb.IsFinite) || (lb is { IsFinite: true, SignOpen: true } && !la.IsFinite))
+        {
+            return Lim.Unknown;
+        }
+
         if ((la.IsZero && lb.Kind is LimitKind.Bounded or LimitKind.Oscillates) || (lb.IsZero && la.Kind is LimitKind.Bounded or LimitKind.Oscillates))
         {
             Steps.Add("Bounded factor times a factor tending to 0: the product tends to 0 (squeeze theorem)", null, "squeeze theorem");
             return Zero(0);
         }
         if ((la.IsFinite && !la.IsZero && lb.Kind == LimitKind.Oscillates) || (lb.IsFinite && !lb.IsZero && la.Kind == LimitKind.Oscillates))
+        {
             return Lim.Oscillating;
+        }
+
         if (la.Kind is LimitKind.Finite or LimitKind.Bounded or LimitKind.Oscillates && lb.Kind is LimitKind.Finite or LimitKind.Bounded or LimitKind.Oscillates)
+        {
             return Lim.BoundedUnknown;
+        }
+
         return Lim.Unknown;
     }
 
@@ -612,33 +846,79 @@ internal static partial class LimitAlgebra
             }
         }
         Walk(e, 1);
-        if (exps.Count == 0) return null;
+        if (exps.Count == 0)
+        {
+            return null;
+        }
+
         var w = exps.Aggregate((p, q) => p + q).Tidy();
-        if (Leading(w, x) is not { } lw || !lw.Power.IsPositive) return null;
+        if (Leading(w, x) is not { } lw || !lw.Power.IsPositive)
+        {
+            return null;
+        }
+
         Expression poly = Expression.Constant(Rational.One);
-        foreach (var (f, p) in rest) poly = p > 0 ? poly * f : poly / f;
-        if (Leading(poly.Tidy(), x) is not { } lp || lp.Approx.IsZero) return null;
+        foreach (var (f, p) in rest)
+        {
+            poly = p > 0 ? poly * f : poly / f;
+        }
+
+        if (Leading(poly.Tidy(), x) is not { } lp || lp.Approx.IsZero)
+        {
+            return null;
+        }
+
         Steps.Add("The exponential factor dominates every power of x", null, "growth of the exponential function");
         return lw.Approx.IsNegative ? Zero(lp.CoefficientSign) : Lim.Infinity(lp.CoefficientSign);
     }
 
     private static Lim Quotient(Expression a, Expression b, string x, Approach ap, ref int budget)
     {
-        if (ap.Point is null && ExponentialDominance(a / b, x) is { } dominated) return dominated;
+        if (ap.Point is null && ExponentialDominance(a / b, x) is { } dominated)
+        {
+            return dominated;
+        }
+
         var la = Of(a, x, ap, ref budget);
         var lb = Of(b, x, ap, ref budget);
-        if (la.Kind == LimitKind.Unknown || lb.Kind == LimitKind.Unknown) return Lim.Unknown;
+        if (la.Kind == LimitKind.Unknown || lb.Kind == LimitKind.Unknown)
+        {
+            return Lim.Unknown;
+        }
         // the quotient is only defined where a divisor without x does not vanish
-        if (la.IsFinite && lb is { IsFinite: true, SignOpen: true } && (!b.GetVariables().Contains(x) || Assumptions.IsNonZero(lb.Value!))) return Fin(la.Value! / lb.Value!);
-        if (la is { IsFinite: true, SignOpen: true } && lb is { IsFinite: true, SignOpen: false, IsZero: false }) return Fin(la.Value! / lb.Value!);
+        if (la.IsFinite && lb is { IsFinite: true, SignOpen: true } && (!b.GetVariables().Contains(x) || Assumptions.IsNonZero(lb.Value!)))
+        {
+            return Fin(la.Value! / lb.Value!);
+        }
+
+        if (la is { IsFinite: true, SignOpen: true } && lb is { IsFinite: true, SignOpen: false, IsZero: false })
+        {
+            return Fin(la.Value! / lb.Value!);
+        }
+
         if ((la.IsZero && lb.IsZero) || (la.IsInfinite && lb.IsInfinite))
+        {
             return LHopital(a, b, la.IsZero ? "0/0" : "∞/∞", x, ap, ref budget);
+        }
+
         if (lb.IsZero)
         {
             int side = lb.Side != 0 ? lb.Side : SampleSign(b, x, ap);
-            if (side == 0) return Lim.Unknown;
-            if (la.IsFinite) return Lim.Infinity(la.Sign * side);
-            if (la.IsInfinite) return Lim.Infinity(la.InfinitySign * side);
+            if (side == 0)
+            {
+                return Lim.Unknown;
+            }
+
+            if (la.IsFinite)
+            {
+                return Lim.Infinity(la.Sign * side);
+            }
+
+            if (la.IsInfinite)
+            {
+                return Lim.Infinity(la.InfinitySign * side);
+            }
+
             return Lim.Unknown;
         }
         if (lb.IsFinite)
@@ -646,15 +926,27 @@ internal static partial class LimitAlgebra
             if (la.IsFinite)
             {
                 var r = Fin(la.Value! / lb.Value!);
-                if (!r.SignOpen && r.IsZero) r = r with { Side = la.Side * lb.Sign };
+                if (!r.SignOpen && r.IsZero)
+                {
+                    r = r with { Side = la.Side * lb.Sign };
+                }
+
                 return r;
             }
-            if (la.IsInfinite) return Lim.Infinity(la.InfinitySign * lb.Sign);
+            if (la.IsInfinite)
+            {
+                return Lim.Infinity(la.InfinitySign * lb.Sign);
+            }
+
             return la; // bounded or oscillating divided by a non-zero constant
         }
         if (lb.IsInfinite)
         {
-            if (la.IsFinite) return Zero(la.SignOpen ? 0 : la.IsZero ? la.Side * lb.InfinitySign : la.Sign * lb.InfinitySign);
+            if (la.IsFinite)
+            {
+                return Zero(la.SignOpen ? 0 : la.IsZero ? la.Side * lb.InfinitySign : la.Sign * lb.InfinitySign);
+            }
+
             if (la.Kind is LimitKind.Bounded or LimitKind.Oscillates)
             {
                 Steps.Add("Bounded numerator over an unbounded denominator: the quotient tends to 0", null, "squeeze theorem");
@@ -666,12 +958,19 @@ internal static partial class LimitAlgebra
 
     private static Lim LHopital(Expression a, Expression b, string form, string x, Approach ap, ref int budget)
     {
-        if (budget-- <= 0) return Lim.Unknown;
+        if (budget-- <= 0)
+        {
+            return Lim.Unknown;
+        }
+
         var da = Antiderivatives.Quiet(() => a.Differentiate(x)).Tidy();
         var db = Antiderivatives.Quiet(() => b.Differentiate(x)).Tidy();
         if (Steps.IsRecording)
+        {
             Steps.AddFormula($"Indeterminate form {form}: L'Hôpital's rule",
                 $"\\lim \\frac{{{a.ToLatex()}}}{{{b.ToLatex()}}} = \\lim \\frac{{{da.ToLatex()}}}{{{db.ToLatex()}}}", "L'Hôpital's rule");
+        }
+
         return Of(Divide(da, db), x, ap, ref budget);
     }
 
@@ -680,13 +979,20 @@ internal static partial class LimitAlgebra
     private static Lim Power(Expression b, Expression e, string x, Approach ap, ref int budget)
     {
         if (e is not ConstantExpression { Value: var r })
+        {
             return Of(Expression.Exp((e * Expression.Function("ln", b)).Tidy()), x, ap, ref budget);
+        }
+
         var lb = Of(b, x, ap, ref budget);
         if (r.IsInteger)
         {
             var n = (int)r.Numerator;
             int parity = Math.Abs(n) % 2 == 1 ? 1 : 0;
-            if (n == 0) return Fin(C(Rational.One));
+            if (n == 0)
+            {
+                return Fin(C(Rational.One));
+            }
+
             switch (lb.Kind)
             {
                 case LimitKind.Finite when lb.SignOpen && n > 0:
@@ -697,7 +1003,11 @@ internal static partial class LimitAlgebra
                     {
                         int side = lb.Side != 0 ? lb.Side : SampleSign(b, x, ap);
                         int sign = parity == 1 ? side : 1;
-                        if (n > 0) return Zero(side == 0 && parity == 1 ? 0 : sign);
+                        if (n > 0)
+                        {
+                            return Zero(side == 0 && parity == 1 ? 0 : sign);
+                        }
+
                         return side == 0 && parity == 1 ? Lim.Unknown : Lim.Infinity(sign);
                     }
                 case LimitKind.PlusInfinity or LimitKind.MinusInfinity:
@@ -729,9 +1039,17 @@ internal static partial class LimitAlgebra
 
     private static Lim Function(string name, Expression arg, string x, Approach ap, ref int budget)
     {
-        if (name == "sqrt") return Power(arg, C(new Rational(1, 2)), x, ap, ref budget);
+        if (name == "sqrt")
+        {
+            return Power(arg, C(new Rational(1, 2)), x, ap, ref budget);
+        }
+
         var u = Of(arg, x, ap, ref budget);
-        if (u.Kind == LimitKind.Unknown) return Lim.Unknown;
+        if (u.Kind == LimitKind.Unknown)
+        {
+            return Lim.Unknown;
+        }
+
         var pi = Expression.Pi;
         switch (name)
         {
@@ -759,32 +1077,83 @@ internal static partial class LimitAlgebra
                     _ => Lim.BoundedUnknown,
                 };
             case "sin" or "cos":
-                if (u.IsFinite) return Fin(Expression.Function(name, u.Value!), ProbeSide(name, arg, x, ap));
-                if (u.IsInfinite) return Lim.Oscillating;
+                if (u.IsFinite)
+                {
+                    return Fin(Expression.Function(name, u.Value!), ProbeSide(name, arg, x, ap));
+                }
+
+                if (u.IsInfinite)
+                {
+                    return Lim.Oscillating;
+                }
+
                 return Lim.BoundedUnknown;
             case "arctan" or "atan":
-                if (u.IsFinite) return Fin(Expression.Function("arctan", u.Value!), u.Side);
-                if (u.IsInfinite) return Fin(u.InfinitySign * pi / 2);
+                if (u.IsFinite)
+                {
+                    return Fin(Expression.Function("arctan", u.Value!), u.Side);
+                }
+
+                if (u.IsInfinite)
+                {
+                    return Fin(u.InfinitySign * pi / 2);
+                }
+
                 return u;
             case "tanh":
-                if (u.IsFinite) return Fin(Expression.Function(name, u.Value!), u.Side);
-                if (u.IsInfinite) return Fin(C(u.InfinitySign));
+                if (u.IsFinite)
+                {
+                    return Fin(Expression.Function(name, u.Value!), u.Side);
+                }
+
+                if (u.IsInfinite)
+                {
+                    return Fin(C(u.InfinitySign));
+                }
+
                 return u;
             case "erf":
-                if (u.IsFinite) return Fin(Expression.Function(name, u.Value!), u.Side);
-                if (u.IsInfinite) return Fin(C(u.InfinitySign));
+                if (u.IsFinite)
+                {
+                    return Fin(Expression.Function(name, u.Value!), u.Side);
+                }
+
+                if (u.IsInfinite)
+                {
+                    return Fin(C(u.InfinitySign));
+                }
+
                 return u;
             case "sinh":
-                if (u.IsFinite) return Fin(Expression.Function(name, u.Value!), u.Side);
-                if (u.IsInfinite) return u;
+                if (u.IsFinite)
+                {
+                    return Fin(Expression.Function(name, u.Value!), u.Side);
+                }
+
+                if (u.IsInfinite)
+                {
+                    return u;
+                }
+
                 return Lim.BoundedUnknown;
             case "cosh":
-                if (u.IsFinite) return Fin(Expression.Function(name, u.Value!));
-                if (u.IsInfinite) return Lim.Infinity(1);
+                if (u.IsFinite)
+                {
+                    return Fin(Expression.Function(name, u.Value!));
+                }
+
+                if (u.IsInfinite)
+                {
+                    return Lim.Infinity(1);
+                }
+
                 return Lim.BoundedUnknown;
             case "tan" or "cot" or "sec" or "csc":
                 {
-                    if (!u.IsFinite) return Lim.Unknown;
+                    if (!u.IsFinite)
+                    {
+                        return Lim.Unknown;
+                    }
                     // pole where the cosine (tan, sec) or the sine (cot, csc) vanishes: the sign near the point decides
                     var den = name is "tan" or "sec" ? Expression.Cos(u.Value!) : Expression.Sin(u.Value!);
                     if (Approximate(den) is { } dv && Rational.Abs(dv) < ZeroTolerance)
@@ -795,7 +1164,11 @@ internal static partial class LimitAlgebra
                     return Fin(Expression.Function(name, u.Value!), ProbeSide(name, arg, x, ap));
                 }
             default:
-                if (u.IsFinite) return Fin(Expression.Function(name, u.Value!), ProbeSide(name, arg, x, ap));
+                if (u.IsFinite)
+                {
+                    return Fin(Expression.Function(name, u.Value!), ProbeSide(name, arg, x, ap));
+                }
+
                 return Lim.Unknown;
         }
     }
@@ -812,8 +1185,14 @@ internal static partial class LimitAlgebra
             try { v = e.Evaluate(Ctx.WithDigits(80).With(x, t)); }
             catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException) { return 0; }
             int s = v.Numerator.Sign;
-            if (sign == 2) sign = s;
-            else if (s != sign) return 0;
+            if (sign == 2)
+            {
+                sign = s;
+            }
+            else if (s != sign)
+            {
+                return 0;
+            }
         }
         return sign == 2 ? 0 : sign;
     }

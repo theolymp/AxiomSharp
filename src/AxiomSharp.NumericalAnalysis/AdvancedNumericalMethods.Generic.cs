@@ -95,7 +95,11 @@ public static partial class AdvancedNumericalMethods
             where T : INumber<T>, IRootFunctions<T>
         {
             var tol = T.IsZero(tolerance) ? T.CreateChecked(1e-12) : T.Abs(tolerance);
-            if (T.IsZero(step)) step = T.One;
+            if (T.IsZero(step))
+            {
+                step = T.One;
+            }
+
             int n = start.Length;
             T half = T.One / T.CreateChecked(2), two = T.CreateChecked(2);
             var x = new T[n + 1][];
@@ -103,10 +107,14 @@ public static partial class AdvancedNumericalMethods
             for (int i = 0; i <= n; i++)
             {
                 x[i] = (T[])start.Clone();
-                if (i > 0) x[i][i - 1] += step;
+                if (i > 0)
+                {
+                    x[i][i - 1] += step;
+                }
+
                 fx[i] = f(x[i]);
             }
-            T[] Along(T[] from, T[] to, T t) { var r = new T[n]; for (int j = 0; j < n; j++) r[j] = from[j] + t * (to[j] - from[j]); return r; }
+            T[] Along(T[] from, T[] to, T t) { var r = new T[n]; for (int j = 0; j < n; j++) { r[j] = from[j] + t * (to[j] - from[j]); } return r; }
             for (int k = 0; k < maxIterations; k++)
             {
                 var order = Enumerable.Range(0, n + 1).OrderBy(i => fx[i]).ToArray();
@@ -114,11 +122,27 @@ public static partial class AdvancedNumericalMethods
                 fx = [.. order.Select(i => fx[i])];
                 var diameter = T.Zero;
                 for (int i = 1; i <= n; i++)
-                    for (int j = 0; j < n; j++) diameter = T.Max(diameter, T.Abs(x[i][j] - x[0][j]));
-                if (T.Abs(fx[n] - fx[0]) < tol && diameter < tol) break;
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        diameter = T.Max(diameter, T.Abs(x[i][j] - x[0][j]));
+                    }
+                }
+
+                if (T.Abs(fx[n] - fx[0]) < tol && diameter < tol)
+                {
+                    break;
+                }
+
                 var centroid = new T[n];
                 for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++) centroid[j] += x[i][j] / T.CreateChecked(n);
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        centroid[j] += x[i][j] / T.CreateChecked(n);
+                    }
+                }
+
                 var reflected = Along(centroid, x[n], -T.One);
                 var fr = f(reflected);
                 if (fr < fx[0])
@@ -127,14 +151,22 @@ public static partial class AdvancedNumericalMethods
                     var fe = f(expanded);
                     (x[n], fx[n]) = fe < fr ? (expanded, fe) : (reflected, fr);
                 }
-                else if (fr < fx[n - 1]) (x[n], fx[n]) = (reflected, fr);
+                else if (fr < fx[n - 1])
+                {
+                    (x[n], fx[n]) = (reflected, fr);
+                }
                 else
                 {
                     var contracted = fr < fx[n] ? Along(centroid, reflected, half) : Along(centroid, x[n], half);
                     var fc = f(contracted);
-                    if (fc < T.Min(fr, fx[n])) (x[n], fx[n]) = (contracted, fc);
+                    if (fc < T.Min(fr, fx[n]))
+                    {
+                        (x[n], fx[n]) = (contracted, fc);
+                    }
                     else
+                    {
                         for (int i = 1; i <= n; i++) { x[i] = Along(x[0], x[i], half); fx[i] = f(x[i]); }
+                    }
                 }
             }
             return x[Enumerable.Range(0, n + 1).MinBy(i => fx[i])];

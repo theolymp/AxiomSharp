@@ -263,7 +263,10 @@ public class OperatorCachingTests
                 sum += OperatorCaching.CachedMultiply(length1, length2).SquareMeters;
             }
             sw.Stop();
-            if (sw.Elapsed < best) best = sw.Elapsed;
+            if (sw.Elapsed < best)
+            {
+                best = sw.Elapsed;
+            }
         }
 
         Assert.Equal(15.0 * batches * batchSize, sum, 6);

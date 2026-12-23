@@ -135,7 +135,9 @@ public record Rectangle(Point BottomLeft, Expression Width, Expression Height) :
     public override Expression Contains(Point point)
     {
         if (point.Is3D != BottomLeft.Is3D)
+        {
             throw new ArgumentException("Point dimensionality must match rectangle");
+        }
 
         var topRight = new Point(BottomLeft.X + Width, BottomLeft.Y + Height, BottomLeft.Z);
         return Ge(point.X, BottomLeft.X) & Le(point.X, topRight.X) &
@@ -408,7 +410,9 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
         get
         {
             if (Vertices.Count < 3)
+            {
                 return ZeroExpr;
+            }
 
             // Shoelace formula: A = (1/2)|Σ(x_i * y_{i+1} - x_{i+1} * y_i)|
             Expression sum = ZeroExpr;
@@ -432,7 +436,9 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
         get
         {
             if (Vertices.Count < 2)
+            {
                 return ZeroExpr;
+            }
 
             Expression perimeter = ZeroExpr;
 
@@ -454,7 +460,9 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
         get
         {
             if (Vertices.Count == 0)
+            {
                 return Point.Origin2D;
+            }
 
             var n = Num(Vertices.Count);
             Expression sumX = ZeroExpr;
@@ -577,7 +585,11 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
     /// </summary>
     public IReadOnlyList<Point> PlaneCoordinates()
     {
-        if (!Vertices.Any(v => v.Is3D) || Vertices.Count < 3) return Vertices;
+        if (!Vertices.Any(v => v.Is3D) || Vertices.Count < 3)
+        {
+            return Vertices;
+        }
+
         var (u, w, _) = PlaneFrame();
         return Vertices.Select(v => Project(v, Vertices[0], u, w)).ToList();
     }
@@ -589,10 +601,18 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
     {
         get
         {
-            if (!Vertices.Any(v => v.Is3D) || Vertices.Count < 4) return True;
+            if (!Vertices.Any(v => v.Is3D) || Vertices.Count < 4)
+            {
+                return True;
+            }
+
             var (_, _, n) = PlaneFrame();
             PredicateExpression all = True;
-            foreach (var v in Vertices.Skip(1)) all = all & Eq(Dot(Sub(v, Vertices[0]), n), ZeroExpr);
+            foreach (var v in Vertices.Skip(1))
+            {
+                all = all & Eq(Dot(Sub(v, Vertices[0]), n), ZeroExpr);
+            }
+
             return all;
         }
     }
@@ -611,11 +631,18 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
             int n = v.Count;
             PredicateExpression all = Vertices.Count >= 3 && Vertices.Any(p => p.Is3D) ? ValidInSpace() : True;
             for (int i = 0; i < n; i++)
+            {
                 for (int j = i + 2; j < n; j++)
                 {
-                    if (i == 0 && j == n - 1) continue;          // adjacent through the closing edge
+                    if (i == 0 && j == n - 1)
+                    {
+                        continue;          // adjacent through the closing edge
+                    }
+
                     all = all & Disjoint(v[i], v[(i + 1) % n], v[j], v[(j + 1) % n]);
                 }
+            }
+
             return all;
         }
     }
@@ -641,7 +668,9 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
         get
         {
             if (Vertices.Count == 0)
+            {
                 return new BoundingBox(Point.Origin2D, Point.Origin2D);
+            }
 
             var first = Vertices[0];
             Expression minX = first.X, maxX = first.X;
@@ -697,7 +726,10 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
         get
         {
             if (Vertices.Count < 3)
+            {
                 return True;
+            }
+
             if (Vertices.Any(v => v.Is3D))
             {
                 var (_, _, normal) = PlaneFrame();

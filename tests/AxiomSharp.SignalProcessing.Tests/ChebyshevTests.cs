@@ -80,7 +80,11 @@ public class ChebyshevTests
         Assert.Equal(1, Mag(f, 0), 12);
         Assert.Equal(0.01, Mag(f, Edge(0.5)), 10);
         // every frequency from the edge to Nyquist stays within the stopband ripple
-        for (int i = 0; i <= 100; i++) Assert.True(Mag(f, Edge(0.5) + (Math.PI - Edge(0.5)) * i / 100) <= 0.01 + 1e-9);
+        for (int i = 0; i <= 100; i++)
+        {
+            Assert.True(Mag(f, Edge(0.5) + (Math.PI - Edge(0.5)) * i / 100) <= 0.01 + 1e-9);
+        }
+
         Assert.True(f.IsStable);
     }
 

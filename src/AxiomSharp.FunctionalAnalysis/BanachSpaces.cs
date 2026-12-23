@@ -31,21 +31,33 @@ public abstract class Norm<T>
         var normZero = Compute(zero);
 
         // Axiom 1: ||x|| ≥ 0
-        if (normX < Rational.Zero || normY < Rational.Zero) return false;
+        if (normX < Rational.Zero || normY < Rational.Zero)
+        {
+            return false;
+        }
 
         // Axiom 2: ||0|| = 0
-        if (normZero != Rational.Zero) return false;
+        if (normZero != Rational.Zero)
+        {
+            return false;
+        }
 
         // Axiom 3: ||λx|| = |λ|||x||
         var scaledX = scale(lambda, x);
         var normScaledX = Compute(scaledX);
         var expectedNorm = Rational.Abs(lambda) * normX;
-        if (Rational.Abs(normScaledX - expectedNorm) > tol) return false;
+        if (Rational.Abs(normScaledX - expectedNorm) > tol)
+        {
+            return false;
+        }
 
         // Axiom 4: Triangle inequality ||x + y|| ≤ ||x|| + ||y||
         var sum = add(x, y);
         var normSum = Compute(sum);
-        if (normSum > normX + normY + tol) return false;
+        if (normSum > normX + normY + tol)
+        {
+            return false;
+        }
 
         return true;
     }
@@ -92,7 +104,10 @@ public class PNorm : Norm<ImmutableArray<Rational>>
     public PNorm(Rational p)
     {
         if (p <= Rational.Zero)
+        {
             throw new ArgumentException("p must be positive");
+        }
+
         P = p;
     }
 
@@ -121,7 +136,9 @@ public class PNorm : Norm<ImmutableArray<Rational>>
         // General p-norm (exact when all powers are rational)
         var sumOfPowers = Rational.Zero;
         foreach (var component in vector)
+        {
             sumOfPowers += RationalMath.Pow(Rational.Abs(component), P);
+        }
 
         return RationalMath.Pow(sumOfPowers, Rational.One / P);
     }
@@ -138,13 +155,19 @@ public class MaximumNorm : Norm<ImmutableArray<Rational>>
     /// </summary>
     public override Rational Compute(ImmutableArray<Rational> vector)
     {
-        if (vector.IsEmpty) return Rational.Zero;
+        if (vector.IsEmpty)
+        {
+            return Rational.Zero;
+        }
 
         var max = Rational.Zero;
         foreach (var component in vector)
         {
             var abs = Rational.Abs(component);
-            if (abs > max) max = abs;
+            if (abs > max)
+            {
+                max = abs;
+            }
         }
         return max;
     }
@@ -201,12 +224,17 @@ public abstract class BanachSpace<T>
         // scan from the end: N is the first index after the last pair (i, j) that is too far apart
         int n = sequence.Count;
         for (int i = n - 2; i >= 0; i--)
+        {
             for (int j = i + 1; j < n; j++)
+            {
                 if (!IsCloserThan(sequence[i], sequence[j], epsilon))
                 {
                     Steps.Add($"Terms {i} and {j} are at distance >= epsilon, so the Cauchy index is {i + 1}");
                     return i + 1;
                 }
+            }
+        }
+
         return 0;
     }
 
@@ -250,7 +278,9 @@ public class FiniteRealBanachSpace : BanachSpace<ImmutableArray<Rational>>
     public override ImmutableArray<Rational> Add(ImmutableArray<Rational> x, ImmutableArray<Rational> y)
     {
         if (x.Length != y.Length || x.Length != Dimension)
+        {
             throw new ArgumentException("Vector dimensions must match");
+        }
 
         var result = new Rational[Dimension];
         for (int i = 0; i < Dimension; i++)
@@ -267,7 +297,9 @@ public class FiniteRealBanachSpace : BanachSpace<ImmutableArray<Rational>>
     public override ImmutableArray<Rational> Scale(Rational scalar, ImmutableArray<Rational> vector)
     {
         if (vector.Length != Dimension)
+        {
             throw new ArgumentException("Vector dimension must match space dimension");
+        }
 
         var result = new Rational[Dimension];
         for (int i = 0; i < Dimension; i++)
@@ -283,7 +315,9 @@ public class FiniteRealBanachSpace : BanachSpace<ImmutableArray<Rational>>
     public ImmutableArray<Rational> StandardBasisVector(int index)
     {
         if (index < 0 || index >= Dimension)
+        {
             throw new ArgumentOutOfRangeException(nameof(index));
+        }
 
         var result = new Rational[Dimension];
         Array.Fill(result, Rational.Zero);
@@ -311,7 +345,9 @@ public abstract class InnerProduct<T>
     {
         var innerProduct = Compute(x, x);
         if (innerProduct < Rational.Zero)
+        {
             throw new InvalidOperationException("Inner product must be non-negative");
+        }
 
         return RationalMath.Sqrt(innerProduct);
     }
@@ -330,7 +366,9 @@ public class EuclideanInnerProduct : InnerProduct<ImmutableArray<Rational>>
     public override Rational Compute(ImmutableArray<Rational> x, ImmutableArray<Rational> y)
     {
         if (x.Length != y.Length)
+        {
             throw new ArgumentException("Vectors must have same dimension");
+        }
 
         var sum = Rational.Zero;
         for (int i = 0; i < x.Length; i++)
@@ -402,7 +440,10 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
     {
         var denominator = RatioInner(v, v);
         if (denominator.IsZero)
+        {
             throw new ArgumentException("Cannot project onto zero vector");
+        }
+
         return Scale(RatioInner(u, v) / denominator, v);
     }
 
@@ -417,14 +458,19 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
         {
             var u = vector;
             foreach (var basis in orthogonal)
+            {
                 u = Add(u, Scale(Rational.NegativeOne, Project(vector, basis)));
+            }
+
             if (RatioInner(u, u) > Rational.Zero)
             {
                 orthogonal.Add(u);
                 Steps.Add($"Gram-Schmidt: u{orthogonal.Count} = {u}", rule: "Gram-Schmidt");
             }
             else
+            {
                 Steps.Add($"Gram-Schmidt: {vector} depends linearly on the previous vectors and is skipped");
+            }
         }
         return [.. orthogonal];
     }
@@ -437,7 +483,10 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
     {
         var result = ImmutableArray.CreateBuilder<T>();
         foreach (var u in GramSchmidtOrthogonal(vectors))
+        {
             result.Add(Scale(Rational.One / Norm.Compute(u), u));
+        }
+
         return result.ToImmutable();
     }
 
@@ -449,7 +498,10 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
     {
         var rows = ImmutableArray.CreateBuilder<ImmutableArray<Rational>>(vectors.Count);
         for (int i = 0; i < vectors.Count; i++)
+        {
             rows.Add([.. Enumerable.Range(0, vectors.Count).Select(j => RatioInner(vectors[i], vectors[j]))]);
+        }
+
         return rows.MoveToImmutable();
     }
 
@@ -467,14 +519,21 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
         for (int i = 0; i < m; i++)
         {
             b[i] = RatioInner(u, basis[i]);
-            for (int j = 0; j < m; j++) g[i, j] = RatioInner(basis[j], basis[i]);
+            for (int j = 0; j < m; j++)
+            {
+                g[i, j] = RatioInner(basis[j], basis[i]);
+            }
         }
         Steps.AddFormula($"Normal equations with the Gram matrix (m = {m})",
             @"\sum_j \langle v_j, v_i\rangle\,c_j = \langle u, v_i\rangle", "normal equations");
         var c = ExactLinearSolver.Solve(g, b)
             ?? throw new ArgumentException("The vectors are linearly dependent (singular Gram matrix).", nameof(basis));
         var p = Zero;
-        for (int j = 0; j < m; j++) p = Add(p, Scale(c[j], basis[j]));
+        for (int j = 0; j < m; j++)
+        {
+            p = Add(p, Scale(c[j], basis[j]));
+        }
+
         var residual = Add(u, Scale(Rational.NegativeOne, p));
         var residualSquared = InnerProduct.Compute(residual, residual);
         if (Steps.IsRecording)
@@ -496,7 +555,11 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
         for (int k = 0; k < orthogonalSystem.Count; k++)
         {
             var ee = RatioInner(orthogonalSystem[k], orthogonalSystem[k]);
-            if (ee.IsZero) throw new ArgumentException("An orthogonal system cannot contain the zero vector.", nameof(orthogonalSystem));
+            if (ee.IsZero)
+            {
+                throw new ArgumentException("An orthogonal system cannot contain the zero vector.", nameof(orthogonalSystem));
+            }
+
             var c = RatioInner(u, orthogonalSystem[k]) / ee;
             Steps.AddValue($"Fourier coefficient {k + 1}", $"c_{{{k + 1}}}", c);
             result.Add(c);
@@ -513,7 +576,11 @@ public abstract class HilbertSpace<T> : BanachSpace<T>
     {
         var c = FourierCoefficients(u, orthogonalSystem);
         var sum = Rational.Zero;
-        for (int k = 0; k < c.Length; k++) sum += c[k] * c[k] * RatioInner(orthogonalSystem[k], orthogonalSystem[k]);
+        for (int k = 0; k < c.Length; k++)
+        {
+            sum += c[k] * c[k] * RatioInner(orthogonalSystem[k], orthogonalSystem[k]);
+        }
+
         return RatioInner(u, u) - sum;
     }
 }
@@ -540,23 +607,47 @@ internal static class ExactLinearSolver
         for (int col = 0; col < n; col++)
         {
             int pivot = -1;
-            for (int i = col; i < n; i++) if (!m[i, col].IsZero) { pivot = i; break; }
-            if (pivot < 0) return null;
+            for (int i = col; i < n; i++)
+            {
+                if (!m[i, col].IsZero) { pivot = i; break; }
+            }
+
+            if (pivot < 0)
+            {
+                return null;
+            }
+
             if (pivot != col)
             {
-                for (int j = 0; j < n; j++) (m[col, j], m[pivot, j]) = (m[pivot, j], m[col, j]);
+                for (int j = 0; j < n; j++)
+                {
+                    (m[col, j], m[pivot, j]) = (m[pivot, j], m[col, j]);
+                }
+
                 (r[col], r[pivot]) = (r[pivot], r[col]);
             }
             for (int i = 0; i < n; i++)
             {
-                if (i == col || m[i, col].IsZero) continue;
+                if (i == col || m[i, col].IsZero)
+                {
+                    continue;
+                }
+
                 var f = m[i, col] / m[col, col];
-                for (int j = col; j < n; j++) m[i, j] -= f * m[col, j];
+                for (int j = col; j < n; j++)
+                {
+                    m[i, j] -= f * m[col, j];
+                }
+
                 r[i] -= f * r[col];
             }
         }
         var x = new Rational[n];
-        for (int i = 0; i < n; i++) x[i] = r[i] / m[i, i];
+        for (int i = 0; i < n; i++)
+        {
+            x[i] = r[i] / m[i, i];
+        }
+
         return x;
     }
 }
@@ -621,7 +712,9 @@ public class FiniteRealHilbertSpace : HilbertSpace<ImmutableArray<Rational>>
     public override ImmutableArray<Rational> Add(ImmutableArray<Rational> x, ImmutableArray<Rational> y)
     {
         if (x.Length != y.Length || x.Length != Dimension)
+        {
             throw new ArgumentException("Vector dimensions must match");
+        }
 
         var result = new Rational[Dimension];
         for (int i = 0; i < Dimension; i++)
@@ -638,7 +731,9 @@ public class FiniteRealHilbertSpace : HilbertSpace<ImmutableArray<Rational>>
     public override ImmutableArray<Rational> Scale(Rational scalar, ImmutableArray<Rational> vector)
     {
         if (vector.Length != Dimension)
+        {
             throw new ArgumentException("Vector dimension must match space dimension");
+        }
 
         var result = new Rational[Dimension];
         for (int i = 0; i < Dimension; i++)
@@ -705,7 +800,9 @@ public class CoordinateFunctional : LinearFunctional<ImmutableArray<Rational>>
     public override Rational Apply(ImmutableArray<Rational> element)
     {
         if (Index < 0 || Index >= element.Length)
+        {
             throw new ArgumentOutOfRangeException(nameof(Index));
+        }
 
         return element[Index];
     }

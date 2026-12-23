@@ -31,12 +31,36 @@ public sealed class KalmanFilter
         ArgumentNullException.ThrowIfNull(f); ArgumentNullException.ThrowIfNull(h); ArgumentNullException.ThrowIfNull(q);
         ArgumentNullException.ThrowIfNull(r); ArgumentNullException.ThrowIfNull(x0); ArgumentNullException.ThrowIfNull(p0);
         _n = f.GetLength(0); _m = h.GetLength(0);
-        if (_n < 1 || _n > DMat.Limit || f.GetLength(1) != _n) throw new ArgumentException("F must be square with 1 to 16 rows.", nameof(f));
-        if (h.GetLength(1) != _n || _m < 1) throw new ArgumentException("H must be (outputs x states).", nameof(h));
-        if (q.GetLength(0) != _n || q.GetLength(1) != _n) throw new ArgumentException("Q must be n x n.", nameof(q));
-        if (r.GetLength(0) != _m || r.GetLength(1) != _m) throw new ArgumentException("R must be m x m.", nameof(r));
-        if (x0.Length != _n) throw new ArgumentException("x0 needs n entries.", nameof(x0));
-        if (p0.GetLength(0) != _n || p0.GetLength(1) != _n) throw new ArgumentException("P0 must be n x n.", nameof(p0));
+        if (_n < 1 || _n > DMat.Limit || f.GetLength(1) != _n)
+        {
+            throw new ArgumentException("F must be square with 1 to 16 rows.", nameof(f));
+        }
+
+        if (h.GetLength(1) != _n || _m < 1)
+        {
+            throw new ArgumentException("H must be (outputs x states).", nameof(h));
+        }
+
+        if (q.GetLength(0) != _n || q.GetLength(1) != _n)
+        {
+            throw new ArgumentException("Q must be n x n.", nameof(q));
+        }
+
+        if (r.GetLength(0) != _m || r.GetLength(1) != _m)
+        {
+            throw new ArgumentException("R must be m x m.", nameof(r));
+        }
+
+        if (x0.Length != _n)
+        {
+            throw new ArgumentException("x0 needs n entries.", nameof(x0));
+        }
+
+        if (p0.GetLength(0) != _n || p0.GetLength(1) != _n)
+        {
+            throw new ArgumentException("P0 must be n x n.", nameof(p0));
+        }
+
         (_f, _h, _q, _r) = ((double[,])f.Clone(), (double[,])h.Clone(), (double[,])q.Clone(), (double[,])r.Clone());
         _ft = DMat.T(_f); _ht = DMat.T(_h);
         State = (double[])x0.Clone();
@@ -50,7 +74,11 @@ public sealed class KalmanFilter
         for (int i = 0; i < _n; i++)
         {
             double s = 0;
-            for (int j = 0; j < _n; j++) s += _f[i, j] * State[j];
+            for (int j = 0; j < _n; j++)
+            {
+                s += _f[i, j] * State[j];
+            }
+
             x[i] = s;
         }
         x.CopyTo(State, 0);
@@ -61,7 +89,11 @@ public sealed class KalmanFilter
     public double[,] Update(double[] z)
     {
         ArgumentNullException.ThrowIfNull(z);
-        if (z.Length != _m) throw new ArgumentException("z needs one entry per output.", nameof(z));
+        if (z.Length != _m)
+        {
+            throw new ArgumentException("z needs one entry per output.", nameof(z));
+        }
+
         var pht = DMat.Mul(Covariance, _ht);
         var s = DMat.Add(DMat.Mul(_h, pht), _r);
         var gain = DMat.Mul(pht, DMat.Inv(s));
@@ -69,11 +101,21 @@ public sealed class KalmanFilter
         for (int i = 0; i < _m; i++)
         {
             double v = z[i];
-            for (int j = 0; j < _n; j++) v -= _h[i, j] * State[j];
+            for (int j = 0; j < _n; j++)
+            {
+                v -= _h[i, j] * State[j];
+            }
+
             innovation[i] = v;
         }
         for (int i = 0; i < _n; i++)
-            for (int j = 0; j < _m; j++) State[i] += gain[i, j] * innovation[j];
+        {
+            for (int j = 0; j < _m; j++)
+            {
+                State[i] += gain[i, j] * innovation[j];
+            }
+        }
+
         var ikh = DMat.Add(DMat.Identity(_n), DMat.Mul(gain, _h), -1);
         Covariance = DMat.Mul(ikh, Covariance);
         return gain;
@@ -90,7 +132,10 @@ public sealed class KalmanFilter
         int n = f.GetLength(0), m = h.GetLength(0);
         if (n < 1 || n > DMat.Limit || f.GetLength(1) != n || h.GetLength(1) != n || m < 1 || m > DMat.Limit
             || q.GetLength(0) != n || q.GetLength(1) != n || r.GetLength(0) != m || r.GetLength(1) != m)
+        {
             throw new ArgumentException("The shapes of F, H, Q, R do not fit (1 to 16 states).");
+        }
+
         var p = Lqr.SolveDare(DMat.T(f), DMat.T(h), q, r, 1e-12, 200);
         var pht = DMat.Mul(p, DMat.T(h));
         var gain = DMat.Mul(pht, DMat.Inv(DMat.Add(DMat.Mul(h, pht), r)));
@@ -106,8 +151,16 @@ public sealed class KalmanFilter
     /// <exception cref="ArgumentException">$h = 0$, $q &lt; 0$ or $r \le 0$.</exception>
     public static (Expression PriorVariance, Expression Gain) ScalarSteadyState(Rational f, Rational h, Rational q, Rational r)
     {
-        if (h.IsZero) throw new ArgumentException("h must not be zero.", nameof(h));
-        if (q.IsNegative || !(r > Rational.Zero)) throw new ArgumentException("q must not be negative and r must be positive.", nameof(q));
+        if (h.IsZero)
+        {
+            throw new ArgumentException("h must not be zero.", nameof(h));
+        }
+
+        if (q.IsNegative || !(r > Rational.Zero))
+        {
+            throw new ArgumentException("q must not be negative and r must be positive.", nameof(q));
+        }
+
         var b = r * (Rational.One - f * f) - q * h * h;
         var root = Expression.Sqrt(Expression.Constant(b * b + 4 * h * h * q * r));
         var p = ((Expression.Constant(-b) + root) / Expression.Constant(2 * h * h)).Tidy();

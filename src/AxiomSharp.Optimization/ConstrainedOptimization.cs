@@ -84,13 +84,28 @@ public static class ConstrainedOptimization
         Rational[] multipliers, EvaluationContext? context = null)
     {
         int n = variables.Length;
-        if (point.Length != n) throw new ArgumentException("The point must have one coordinate per variable.", nameof(point));
-        if (multipliers.Length != constraints.Count) throw new ArgumentException("There must be one multiplier per constraint.", nameof(multipliers));
+        if (point.Length != n)
+        {
+            throw new ArgumentException("The point must have one coordinate per variable.", nameof(point));
+        }
+
+        if (multipliers.Length != constraints.Count)
+        {
+            throw new ArgumentException("There must be one multiplier per constraint.", nameof(multipliers));
+        }
+
         if (constraints.Any(c => c.Type != ConstraintType.Equality))
+        {
             throw new ArgumentException("The second-order test handles equality constraints only.", nameof(constraints));
+        }
+
         var f = Smooth.FromExpression(objective, variables, context, true);
         var cs = ConSet.Build(constraints, variables, context, true);
-        if (cs.Values(point).Any(v => !v.IsZero)) return false;
+        if (cs.Values(point).Any(v => !v.IsZero))
+        {
+            return false;
+        }
+
         int m = cs.M;
         var jac = Zeros(m, n);
         var h = f.H!(point);
@@ -101,7 +116,10 @@ public static class ConstrainedOptimization
             for (int j = 0; j < n; j++)
             {
                 jac[i, j] = g[j];
-                for (int l = 0; l < n; l++) h[j, l] += multipliers[i] * hi[j, l];
+                for (int l = 0; l < n; l++)
+                {
+                    h[j, l] += multipliers[i] * hi[j, l];
+                }
             }
         }
         var basis = TangentBasis(jac, n);
@@ -111,8 +129,17 @@ public static class ConstrainedOptimization
         {
             var hz = new Rational[n];
             for (int j = 0; j < n; j++)
-                for (int l = 0; l < n; l++) hz[j] += h[j, l] * basis[a][l];
-            for (int b = 0; b < k; b++) reduced[a, b] = Dot(basis[b], hz);
+            {
+                for (int l = 0; l < n; l++)
+                {
+                    hz[j] += h[j, l] * basis[a][l];
+                }
+            }
+
+            for (int b = 0; b < k; b++)
+            {
+                reduced[a, b] = Dot(basis[b], hz);
+            }
         }
         return IsPositiveDefinite(reduced, k);
     }
@@ -131,28 +158,59 @@ public static class ConstrainedOptimization
             {
                 if (!r[i, c].IsZero) { p = i; break; }
             }
-            if (p < 0) continue;
-            for (int j = 0; j < n; j++) (r[row, j], r[p, j]) = (r[p, j], r[row, j]);
+            if (p < 0)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                (r[row, j], r[p, j]) = (r[p, j], r[row, j]);
+            }
+
             var pivot = r[row, c];
-            for (int j = 0; j < n; j++) r[row, j] /= pivot;
+            for (int j = 0; j < n; j++)
+            {
+                r[row, j] /= pivot;
+            }
+
             for (int i = 0; i < m; i++)
             {
-                if (i == row || r[i, c].IsZero) continue;
+                if (i == row || r[i, c].IsZero)
+                {
+                    continue;
+                }
+
                 var factor = r[i, c];
-                for (int j = 0; j < n; j++) r[i, j] -= factor * r[row, j];
+                for (int j = 0; j < n; j++)
+                {
+                    r[i, j] -= factor * r[row, j];
+                }
             }
             pivots.Add(c);
             row++;
         }
         var isPivot = new bool[n];
-        foreach (int c in pivots) isPivot[c] = true;
+        foreach (int c in pivots)
+        {
+            isPivot[c] = true;
+        }
+
         var basis = new List<Rational[]>();
         for (int free = 0; free < n; free++)
         {
-            if (isPivot[free]) continue;
+            if (isPivot[free])
+            {
+                continue;
+            }
+
             var z = Zeros(n);
             z[free] = Rational.One;
-            for (int i = 0; i < pivots.Count; i++) z[pivots[i]] = -r[i, free];
+            for (int i = 0; i < pivots.Count; i++)
+            {
+                z[pivots[i]] = -r[i, free];
+            }
+
             basis.Add(z);
         }
         return basis;
@@ -164,12 +222,23 @@ public static class ConstrainedOptimization
         for (int i = 0; i < k; i++)
         {
             var d = s[i, i];
-            if (!d.IsPositive) return false;
+            if (!d.IsPositive)
+            {
+                return false;
+            }
+
             for (int j = i + 1; j < k; j++)
             {
-                if (s[j, i].IsZero) continue;
+                if (s[j, i].IsZero)
+                {
+                    continue;
+                }
+
                 var factor = s[j, i] / d;
-                for (int l = i + 1; l < k; l++) s[j, l] -= factor * s[i, l];
+                for (int l = i + 1; l < k; l++)
+                {
+                    s[j, l] -= factor * s[i, l];
+                }
             }
         }
         return true;
@@ -196,7 +265,10 @@ public static class ConstrainedOptimization
             {
                 var val = C[i].F(x);
                 var viol = T[i] == ConstraintType.Equality ? Rational.Abs(val) : (val > Rational.Zero ? val : Rational.Zero);
-                if (viol > v) v = viol;
+                if (viol > v)
+                {
+                    v = viol;
+                }
             }
             return v;
         }
@@ -205,7 +277,13 @@ public static class ConstrainedOptimization
         {
             var s = new List<Rational>();
             for (int i = 0; i < M; i++)
-                if (T[i] == ConstraintType.Inequality) s.Add(-C[i].F(x));
+            {
+                if (T[i] == ConstraintType.Inequality)
+                {
+                    s.Add(-C[i].F(x));
+                }
+            }
+
             return ToVectorOrNull(s.ToArray());
         }
     }
@@ -237,7 +315,10 @@ public static class ConstrainedOptimization
         Expression[] variables, Rational[] start, int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null)
     {
         if (constraints.Any(c => c.Type != ConstraintType.Equality))
+        {
             throw new ArgumentException("The Lagrange multiplier method handles equality constraints only; use SQP, AugmentedLagrangian or BarrierMethod for inequalities.", nameof(constraints));
+        }
+
         var tol = Tol(tolerance);
         var f = Smooth.FromExpression(objective, variables, context, true);
         var cs = ConSet.Build(constraints, variables, context, true);
@@ -259,12 +340,18 @@ public static class ConstrainedOptimization
             for (int i = 0; i < m; i++)
             {
                 rhs0[i] = -Dot(rows[i], g0);
-                for (int j = 0; j < m; j++) AAt[i, j] = Dot(rows[i], rows[j]);
+                for (int j = 0; j < m; j++)
+                {
+                    AAt[i, j] = Dot(rows[i], rows[j]);
+                }
             }
             lam = Solve(AAt, rhs0) ?? lam;
         }
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Solve $\\nabla_x L = 0,\\ h = 0$ for $(x,\\lambda)$ by Newton's method", @"L(x,\lambda) = f(x) + \sum_i \lambda_i h_i(x)", rule: "Lagrange multipliers");
+        }
+
         int k = 0;
         bool converged = false;
         for (; ; k++)
@@ -279,19 +366,32 @@ public static class ConstrainedOptimization
             {
                 F[j] = gf[j];
                 for (int i = 0; i < m; i++) { F[j] += lam[i] * grads[i][j]; Jm[j, n + i] = grads[i][j]; Jm[n + i, j] = grads[i][j]; }
-                for (int l = 0; l < n; l++) Jm[j, l] = Hf[j, l];
+                for (int l = 0; l < n; l++)
+                {
+                    Jm[j, l] = Hf[j, l];
+                }
             }
             for (int i = 0; i < m; i++)
             {
                 var Hi = cs.C[i].H!(x);
                 for (int j = 0; j < n; j++)
-                    for (int l = 0; l < n; l++) Jm[j, l] += lam[i] * Hi[j, l];
+                {
+                    for (int l = 0; l < n; l++)
+                    {
+                        Jm[j, l] += lam[i] * Hi[j, l];
+                    }
+                }
+
                 F[n + i] = h[i];
             }
             var norm2 = NormSquared(F);
             Iteration(k, x, f.F(x), norm2, tol);
             if (norm2 < tol * tol) { converged = true; break; }
-            if (k >= maxIterations) break;
+            if (k >= maxIterations)
+            {
+                break;
+            }
+
             var dz = Solve(Jm, Negate(F));
             if (dz is null) { Steps.Add("The KKT matrix is singular: Newton's method cannot continue"); break; }
             x = Limit(Add(x, dz[..n], Rational.One), bits);
@@ -330,7 +430,9 @@ public static class ConstrainedOptimization
         int total = 0;
         bool converged = false;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Minimise the penalised function for growing $\\mu$", @"P_\mu(x) = f + \frac{\mu}{2}\Bigl(\sum h_i^2 + \sum \max(0,g_j)^2\Bigr)", rule: "penalty method");
+        }
 
         Rational[] lam = Zeros(cs.M);
         for (int outer = 0; outer < 10; outer++)
@@ -345,7 +447,11 @@ public static class ConstrainedOptimization
                     for (int i = 0; i < cs.M; i++)
                     {
                         var c = cs.C[i].F(z);
-                        if (cs.T[i] == ConstraintType.Inequality && c < Rational.Zero) continue;
+                        if (cs.T[i] == ConstraintType.Inequality && c < Rational.Zero)
+                        {
+                            continue;
+                        }
+
                         val += muLocal / 2 * c * c;
                     }
                     return val;
@@ -356,7 +462,11 @@ public static class ConstrainedOptimization
                     for (int i = 0; i < cs.M; i++)
                     {
                         var c = cs.C[i].F(z);
-                        if (cs.T[i] == ConstraintType.Inequality && c < Rational.Zero) continue;
+                        if (cs.T[i] == ConstraintType.Inequality && c < Rational.Zero)
+                        {
+                            continue;
+                        }
+
                         g = Add(g, cs.C[i].G(z), muLocal * c);
                     }
                     return g;
@@ -372,12 +482,15 @@ public static class ConstrainedOptimization
                 lam[i] = cs.T[i] == ConstraintType.Equality ? mu * c : mu * (c > Rational.Zero ? c : Rational.Zero);
             }
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Penalty round {outer + 1}"))
                 {
                     Value("Penalty parameter", @"\mu", mu);
                     Values("Minimiser of $P_\\mu$", @"\mathbf{x}", x);
                     Value("Largest constraint violation", @"\max\text{viol}", viol);
                 }
+            }
+
             if (viol < tol) { converged = true; break; }
             mu *= 10;
         }
@@ -412,10 +525,16 @@ public static class ConstrainedOptimization
         Rational tolerance = default, EvaluationContext? context = null)
     {
         if (inequalityConstraints.Any(c => c.Type != ConstraintType.Inequality))
+        {
             throw new ArgumentException("The barrier method handles inequality constraints only.", nameof(inequalityConstraints));
+        }
+
         var cs = ConSet.Build(inequalityConstraints, variables, context, false);
         if (cs.Values(start).Any(g => g >= Rational.Zero))
+        {
             start = StrictlyFeasiblePoint(inequalityConstraints, variables, start, maxIterations, tolerance, context);
+        }
+
         return BarrierCore(objective, inequalityConstraints, variables, start, initialBarrier, maxIterations, tolerance, context, null).Result;
     }
 
@@ -428,7 +547,11 @@ public static class ConstrainedOptimization
         var cs = ConSet.Build(constraints, variables, context, false);
         var names = variables.OfType<VariableExpression>().Select(v => v.Symbol.Name).ToHashSet();
         string slackName = "s";
-        while (names.Contains(slackName)) slackName += "'";
+        while (names.Contains(slackName))
+        {
+            slackName += "'";
+        }
+
         var slack = Expression.Variable(slackName);
         var aux = new Expression[n + 1];
         variables.CopyTo(aux, 0);
@@ -439,7 +562,11 @@ public static class ConstrainedOptimization
         x0[n] = cs.Values(start).Max() + Rational.One;
         var (_, x, stopped) = BarrierCore(slack, auxConstraints, aux, x0, default, maxIterations, tolerance, context,
             y => cs.Values(y[..n]).All(g => g < Rational.Zero));
-        if (stopped) return x[..n];
+        if (stopped)
+        {
+            return x[..n];
+        }
+
         throw new ArgumentException("The inequality constraints have no strictly feasible point, so the barrier method cannot start.", nameof(constraints));
     }
 
@@ -456,12 +583,18 @@ public static class ConstrainedOptimization
         int n = variables.Length, m = cs.M;
         var x = start;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Minimise the barrier function for decreasing $\\mu$", @"B_\mu(x) = f(x) - \mu\sum_j \ln(-g_j(x))", rule: "barrier method");
+        }
 
         Rational B(Rational[] z, Rational muV)
         {
             var val = f.F(z);
-            foreach (var c in cs.C) val -= muV * RationalMath.Ln(-c.F(z), digits);
+            foreach (var c in cs.C)
+            {
+                val -= muV * RationalMath.Ln(-c.F(z), digits);
+            }
+
             return val;
         }
 
@@ -484,10 +617,18 @@ public static class ConstrainedOptimization
                     var Hj = cs.C[j].H!(x);
                     g = Add(g, dgj, -mu / gj);
                     for (int a = 0; a < n; a++)
+                    {
                         for (int b = 0; b < n; b++)
+                        {
                             H[a, b] += -mu * (Hj[a, b] / gj - dgj[a] * dgj[b] / (gj * gj));
+                        }
+                    }
                 }
-                if (NormSquared(g) < tol * tol) break;
+                if (NormSquared(g) < tol * tol)
+                {
+                    break;
+                }
+
                 var step = Solve(H, g);
                 var d = step is null ? Negate(g) : Negate(step);
                 var slope = Dot(g, d);
@@ -501,20 +642,35 @@ public static class ConstrainedOptimization
                     if (cs.Values(cand).All(gv => gv < Rational.Zero) && B(cand, mu) <= b0 + new Rational(1, 10_000) * alpha * slope) { xn = cand; break; }
                     alpha /= 2;
                 }
-                if (xn is null) break;
+                if (xn is null)
+                {
+                    break;
+                }
+
                 x = xn;
             }
             total += inner;
-            if (stopped) break;
-            for (int j = 0; j < m; j++) lam[j] = -mu / cs.C[j].F(x);
+            if (stopped)
+            {
+                break;
+            }
+
+            for (int j = 0; j < m; j++)
+            {
+                lam[j] = -mu / cs.C[j].F(x);
+            }
+
             var gap = mu * m;
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Barrier round {outer + 1}"))
                 {
                     Value("Barrier parameter", @"\mu", mu);
                     Values("Minimiser of $B_\\mu$", @"\mathbf{x}", x);
                     Steps.AddFormula(gap < tol ? "Stopping criterion met" : "Stopping criterion not met", $"m\\mu = {Fmt(gap)} {(gap < tol ? "<" : @"\ge")} \\text{{tol}}");
                 }
+            }
+
             if (gap < tol) { converged = true; break; }
             mu /= 10;
         }
@@ -554,7 +710,9 @@ public static class ConstrainedOptimization
         int total = 0;
         bool converged = false;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Minimise the augmented Lagrangian, then update the multipliers", @"\lambda_i \leftarrow \lambda_i + \rho h_i,\quad \nu_j \leftarrow \max(0,\nu_j + \rho g_j)", rule: "augmented Lagrangian method");
+        }
 
         for (int outer = 0; outer < Math.Max(maxIterations / 10, 5); outer++)
         {
@@ -569,8 +727,21 @@ public static class ConstrainedOptimization
                     for (int i = 0; i < m; i++)
                     {
                         var c = cs.C[i].F(z);
-                        if (cs.T[i] == ConstraintType.Equality) val += lamL[i] * c + rhoL / 2 * c * c;
-                        else { var t = lamL[i] + rhoL * c; if (t > Rational.Zero) val += (t * t - lamL[i] * lamL[i]) / (2 * rhoL); else val -= lamL[i] * lamL[i] / (2 * rhoL); }
+                        if (cs.T[i] == ConstraintType.Equality)
+                        {
+                            val += lamL[i] * c + rhoL / 2 * c * c;
+                        }
+                        else
+                        {
+                            var t = lamL[i] + rhoL * c; if (t > Rational.Zero)
+                            {
+                                val += (t * t - lamL[i] * lamL[i]) / (2 * rhoL);
+                            }
+                            else
+                            {
+                                val -= lamL[i] * lamL[i] / (2 * rhoL);
+                            }
+                        }
                     }
                     return val;
                 },
@@ -581,7 +752,10 @@ public static class ConstrainedOptimization
                     {
                         var c = cs.C[i].F(z);
                         var w = cs.T[i] == ConstraintType.Equality ? lamL[i] + rhoL * c : Max(Rational.Zero, lamL[i] + rhoL * c);
-                        if (!w.IsZero) g = Add(g, cs.C[i].G(z), w);
+                        if (!w.IsZero)
+                        {
+                            g = Add(g, cs.C[i].G(z), w);
+                        }
                     }
                     return g;
                 },
@@ -595,11 +769,18 @@ public static class ConstrainedOptimization
             {
                 var c = cs.C[i].F(x);
                 newLam[i] = Limit(cs.T[i] == ConstraintType.Equality ? lam[i] + rho * c : Max(Rational.Zero, lam[i] + rho * c), bits);
-                if (cs.T[i] == ConstraintType.Inequality) { var q = Rational.Abs(newLam[i] * c); if (q > compl) compl = q; }
+                if (cs.T[i] == ConstraintType.Inequality)
+                {
+                    var q = Rational.Abs(newLam[i] * c); if (q > compl)
+                    {
+                        compl = q;
+                    }
+                }
             }
             lam = newLam;
             var viol = cs.Violation(x);
             if (Steps.IsRecording)
+            {
                 using (Steps.Section($"Outer iteration {outer + 1}"))
                 {
                     Value("Penalty weight", @"\rho", rho);
@@ -607,8 +788,14 @@ public static class ConstrainedOptimization
                     Values("Multipliers", @"\lambda", lam);
                     Value("Largest constraint violation", @"\max\text{viol}", viol);
                 }
+            }
+
             if (viol < tol && compl < tol) { converged = true; break; }
-            if (viol > previousViolation / 4) rho *= 10;
+            if (viol > previousViolation / 4)
+            {
+                rho *= 10;
+            }
+
             previousViolation = viol;
         }
         return Result(f, cs, x, lam, total, converged, "Augmented Lagrangian");
@@ -647,7 +834,9 @@ public static class ConstrainedOptimization
         bool converged = false;
         int k = 0;
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Solve the quadratic subproblem for the step $d$ and the multipliers", @"\min_d\ \tfrac12 d^{\top}H_L d + \nabla f^{\top}d\quad\text{s.t.}\quad h + \nabla h^{\top}d = 0,\ g + \nabla g^{\top}d \le 0", rule: "SQP");
+        }
 
         Rational Merit(Rational[] z)
         {
@@ -668,16 +857,27 @@ public static class ConstrainedOptimization
             var cg = cs.C.Select(c => c.G(x)).ToArray();
             for (int i = 0; i < m; i++)
             {
-                if (lam[i].IsZero) continue;
+                if (lam[i].IsZero)
+                {
+                    continue;
+                }
+
                 var Hi = cs.C[i].H!(x);
                 for (int a = 0; a < n; a++)
-                    for (int b = 0; b < n; b++) Hl[a, b] += lam[i] * Hi[a, b];
+                {
+                    for (int b = 0; b < n; b++)
+                    {
+                        Hl[a, b] += lam[i] * Hi[a, b];
+                    }
+                }
             }
             var viol = cs.Violation(x);
 
             var active = new bool[m];
             for (int i = 0; i < m; i++)
+            {
                 active[i] = cs.T[i] == ConstraintType.Equality || cv[i] > -tol || lam[i] > Rational.Zero;
+            }
 
             Rational[] d = Zeros(n);
             Rational[] newLam = Zeros(m);
@@ -694,7 +894,11 @@ public static class ConstrainedOptimization
                     var rhs = Zeros(n + na);
                     for (int a = 0; a < n; a++)
                     {
-                        for (int b = 0; b < n; b++) K[a, b] = Hl[a, b];
+                        for (int b = 0; b < n; b++)
+                        {
+                            K[a, b] = Hl[a, b];
+                        }
+
                         K[a, a] += tau;
                         rhs[a] = -gf[a];
                     }
@@ -704,12 +908,22 @@ public static class ConstrainedOptimization
                         rhs[n + r] = -cv[idx[r]];
                     }
                     sol = Solve(K, rhs);
-                    if (sol is null) tau = tau.IsZero ? Rational.One : tau * 10;
+                    if (sol is null)
+                    {
+                        tau = tau.IsZero ? Rational.One : tau * 10;
+                    }
                 }
-                if (sol is null) break;
+                if (sol is null)
+                {
+                    break;
+                }
+
                 d = sol[..n];
                 newLam = Zeros(m);
-                for (int r = 0; r < na; r++) newLam[idx[r]] = sol[n + r];
+                for (int r = 0; r < na; r++)
+                {
+                    newLam[idx[r]] = sol[n + r];
+                }
                 // multipliers of the QP are those of the Lagrangian f + sum lam c: for g <= 0 they must be >= 0 with this sign convention
                 // KKT system above gives  H d + grad f + A^T y = 0, i.e. y = lambda (non-negative for active inequalities)
                 bool changed = false;
@@ -733,7 +947,11 @@ public static class ConstrainedOptimization
             if (d2 < tol * tol && viol < tol) { converged = true; lam = newLam; break; }
 
             var maxLam = MaxAbs(newLam);
-            if (rho <= maxLam) rho = maxLam + 1;
+            if (rho <= maxLam)
+            {
+                rho = maxLam + 1;
+            }
+
             var phi0 = Merit(x);
             var D = Dot(gf, d) - rho * viol;
             var alpha = Rational.One;
@@ -744,7 +962,11 @@ public static class ConstrainedOptimization
                 if (D >= Rational.Zero || Merit(cand) <= phi0 + new Rational(1, 10_000) * alpha * D) { xn = cand; break; }
                 alpha /= 2;
             }
-            if (xn is null) break;
+            if (xn is null)
+            {
+                break;
+            }
+
             if (Steps.IsRecording) { Value("Step length", @"\alpha", alpha); Values("Multipliers", @"\lambda", newLam); }
             x = xn;
             lam = newLam;

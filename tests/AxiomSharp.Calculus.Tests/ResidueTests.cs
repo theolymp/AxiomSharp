@@ -238,7 +238,9 @@ public class ResidueTests
         var roots = ComplexAnalysis.ResidueCalculus.Residues(1 / (Expression.Pow(z, 4) + 2), "z");
         Assert.Equal(4, roots.Count);
         foreach (var p in roots)
+        {
             Close(new ComplexOf<Rational>(-Value(p.Location).Re / 8, -Value(p.Location).Im / 8), Value(p.Residue));
+        }
         // functions that are not R(z) e^{λz} are reported
         Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.Residues(Expression.Sin(z) / z, "z"));
     }

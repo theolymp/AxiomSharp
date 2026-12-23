@@ -29,7 +29,11 @@ public class EllipticIntegralTests(ITestOutputHelper output)
     private static Rational Eval(Expression e, Rational at, Rational? kv = null)
     {
         var ctx = EvaluationContext.Of(("x", at)).WithDigits(30);
-        if (kv is { } kk) ctx = ctx.With("k", kk);
+        if (kv is { } kk)
+        {
+            ctx = ctx.With("k", kk);
+        }
+
         return e.Evaluate(ctx);
     }
 
@@ -38,7 +42,9 @@ public class EllipticIntegralTests(ITestOutputHelper output)
     {
         var dF = F.Differentiate("x");
         foreach (var p in points)
+        {
             Assert.True(Rational.Abs(Eval(dF, p, kv) - Eval(f, p, kv)) < Tol, $"F' != f at {p} for F = {F}");
+        }
     }
 
     private static readonly Rational[] Inside = [new(1, 5), new(1, 3), new(1, 2), new(7, 10)];
@@ -147,7 +153,11 @@ public class EllipticIntegralTests(ITestOutputHelper output)
     private static Rational EvalWith(Expression e, Rational at, params (string Name, Rational Value)[] letters)
     {
         var ctx = EvaluationContext.Of(("x", at)).WithDigits(30);
-        foreach (var (n, v) in letters) ctx = ctx.With(n, v);
+        foreach (var (n, v) in letters)
+        {
+            ctx = ctx.With(n, v);
+        }
+
         return e.Evaluate(ctx);
     }
 
@@ -173,7 +183,9 @@ public class EllipticIntegralTests(ITestOutputHelper output)
         var F = Integral(f);
         var dF = F.Differentiate("x");
         foreach (var p in Inside)
+        {
             Close(EvalWith(dF, p, ("a", new(3, 1)), ("b", new(2, 1))), EvalWith(f, p, ("a", new(3, 1)), ("b", new(2, 1))));
+        }
     }
 
     [Fact]
@@ -186,7 +198,9 @@ public class EllipticIntegralTests(ITestOutputHelper output)
         var F = Integral(f);
         var dF = F.Differentiate("x");
         foreach (var p in new Rational[] { new(1, 5), new(1, 2), new(1, 1), new(3, 2) })
+        {
             Close(EvalWith(dF, p, ("a", new(3, 1)), ("b", new(2, 1))), EvalWith(f, p, ("a", new(3, 1)), ("b", new(2, 1))));
+        }
     }
 
     [Fact]
@@ -206,7 +220,11 @@ public class EllipticIntegralTests(ITestOutputHelper output)
         const int N = 4000;
         double f(double t) { var s2 = Math.Sin(t) * Math.Sin(t); return 1 / ((1 - n * s2) * Math.Sqrt(1 - kk * kk * s2)); }
         double h = phi / N, sum = f(0) + f(phi);
-        for (int i = 1; i < N; i++) sum += f(i * h) * (i % 2 == 1 ? 4 : 2);
+        for (int i = 1; i < N; i++)
+        {
+            sum += f(i * h) * (i % 2 == 1 ? 4 : 2);
+        }
+
         return sum * h / 3;
     }
 

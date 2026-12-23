@@ -16,7 +16,10 @@ public static class Euclid
     public static T Gcd<T, TOps>(T a, T b) where TOps : IEuclideanOps<T>
     {
         while (!TOps.IsZero(b))
+        {
             (a, b) = (b, TOps.DivRem(a, b).Remainder);
+        }
+
         return TOps.Multiply(TOps.NormalizingUnit(a), a);
     }
 
@@ -27,14 +30,22 @@ public static class Euclid
     /// <exception cref="ArgumentException">A leading coefficient is not a unit (the coefficients are not a field).</exception>
     public static Polynomial<T> Gcd<T>(Polynomial<T> a, Polynomial<T> b)
     {
-        while (!b.IsZero) (a, b) = (b, a.DivRem(b).Remainder is { IsZero: false } r ? r.MakeMonic() : b.Zero);
+        while (!b.IsZero)
+        {
+            (a, b) = (b, a.DivRem(b).Remainder is { IsZero: false } r ? r.MakeMonic() : b.Zero);
+        }
+
         return a.IsZero ? a : a.MakeMonic();
     }
 
     /// <summary>Least common multiple in normal form ($0$ if one argument is $0$).</summary>
     public static T Lcm<T, TOps>(T a, T b) where TOps : IEuclideanOps<T>
     {
-        if (TOps.IsZero(a) || TOps.IsZero(b)) return TOps.Zero;
+        if (TOps.IsZero(a) || TOps.IsZero(b))
+        {
+            return TOps.Zero;
+        }
+
         T g = Gcd<T, TOps>(a, b);
         T l = TOps.Multiply(TOps.DivRem(a, g).Quotient, b);
         return TOps.Multiply(TOps.NormalizingUnit(l), l);
@@ -76,7 +87,11 @@ public static class Euclid
     public static T ModInverse<T>(T a, T m) where T : IBinaryInteger<T>, ISignedNumber<T>
     {
         var (g, x, _) = ExtendedGcd<T, IntegerEuclid<T>>(a, m);
-        if (g != T.One) throw new ArithmeticException($"{a} has no inverse modulo {m} (gcd is {g}).");
+        if (g != T.One)
+        {
+            throw new ArithmeticException($"{a} has no inverse modulo {m} (gcd is {g}).");
+        }
+
         T r = x % m;
         return T.IsNegative(r) ? r + m : r;
     }
@@ -85,19 +100,37 @@ public static class Euclid
     /// the type: if $m^2$ does not fit a built-in fixed-width type, the products are formed in <see cref="BigInteger"/>.</summary>
     public static T ModPow<T>(T a, T e, T m) where T : IBinaryInteger<T>, ISignedNumber<T>
     {
-        if (T.IsNegative(e)) throw new ArgumentOutOfRangeException(nameof(e), "Exponent must be non-negative.");
+        if (T.IsNegative(e))
+        {
+            throw new ArgumentOutOfRangeException(nameof(e), "Exponent must be non-negative.");
+        }
+
         T result = T.One % m;
         a %= m;
-        if (T.IsNegative(a)) a += m;
+        if (T.IsNegative(a))
+        {
+            a += m;
+        }
+
         if (T.IsPositive(m) && m is sbyte or short or int or long or nint or Int128
             && 2 * m.GetShortestBitLength() >= 8 * m.GetByteCount())
+        {
             return T.CreateChecked(BigInteger.ModPow(
                 BigInteger.CreateChecked(a), BigInteger.CreateChecked(e), BigInteger.CreateChecked(m)));
+        }
+
         while (!T.IsZero(e))
         {
-            if (!T.IsEvenInteger(e)) result = checked(result * a) % m;
+            if (!T.IsEvenInteger(e))
+            {
+                result = checked(result * a) % m;
+            }
+
             e >>= 1;
-            if (!T.IsZero(e)) a = checked(a * a) % m;
+            if (!T.IsZero(e))
+            {
+                a = checked(a * a) % m;
+            }
         }
         return result;
     }

@@ -33,7 +33,14 @@ public static partial class ComplexAnalysis
                 foreach (var p in b.Poles)
                 {
                     int i = all.ToList().FindIndex(o => o.Location.Equals(p.Location));
-                    if (i < 0) all.Add(p); else all[i] = all[i] with { Residue = (all[i].Residue + p.Residue).Tidy() };
+                    if (i < 0)
+                    {
+                        all.Add(p);
+                    }
+                    else
+                    {
+                        all[i] = all[i] with { Residue = (all[i].Residue + p.Residue).Tidy() };
+                    }
                 }
                 return new(all.ToImmutable());
             }
@@ -45,7 +52,11 @@ public static partial class ComplexAnalysis
                 var (half, width, sign, b, c) = (p.Half, p.Width, p.Sign, p.A.Length > 1 ? p.A[1] : Zero, p.Degree == 2 ? p.Centered : p.A[0]);
                 if (p.Factor is { } q)
                 {
-                    if (q.Degree > 2) throw new NotSupportedException("Residues with a letter in the exponent need denominators with factors of degree 1 or 2.");
+                    if (q.Degree > 2)
+                    {
+                        throw new NotSupportedException("Residues with a letter in the exponent need denominators with factors of degree 1 or 2.");
+                    }
+
                     half = Expression.Constant(q.Degree == 1 ? -q[0] : -q[1] / 2);
                     if (q.Degree == 2)
                     {
@@ -59,7 +70,11 @@ public static partial class ComplexAnalysis
                     Expression power = Expression.Constant(Rational.One);
                     for (int j = 1; j <= order; j++)
                     {
-                        if (j > 1) power = (power * lambda / Expression.Constant(j - 1)).Tidy();
+                        if (j > 1)
+                        {
+                            power = (power * lambda / Expression.Constant(j - 1)).Tidy();
+                        }
+
                         sum = sum + principal(j) * Real(power);
                     }
                     var size = Expression.Exp((lambda * at.Real + shift).Tidy());
@@ -67,8 +82,16 @@ public static partial class ComplexAnalysis
                     return (sum * new ComplexExpression(size * Expression.Cos(angle), size * Expression.Sin(angle))).Tidy();
                 }
                 int l = p.Power;
-                if (p.Degree == 1) return new([new(Real(half), p.Multiplicity, Pole(Real(half), j => Real(j == l ? p.A[0] : Zero), l))]);
-                if (sign == 0) return new([new(Real(half), 2 * p.Multiplicity, Pole(Real(half), j => Real(j == 2 * l ? c : j == 2 * l - 1 ? b : Zero), 2 * l))]);
+                if (p.Degree == 1)
+                {
+                    return new([new(Real(half), p.Multiplicity, Pole(Real(half), j => Real(j == l ? p.A[0] : Zero), l))]);
+                }
+
+                if (sign == 0)
+                {
+                    return new([new(Real(half), 2 * p.Multiplicity, Pole(Real(half), j => Real(j == 2 * l ? c : j == 2 * l - 1 ? b : Zero), 2 * l))]);
+                }
+
                 var poles = new List<PoleResidue>();
                 foreach (int side in new[] { 1, -1 })
                 {
@@ -76,11 +99,23 @@ public static partial class ComplexAnalysis
                     var inverse = sign > 0 ? Real(1 / (2 * side * width)) : new ComplexExpression(Zero, (-1 / (2 * side * width)).Tidy());
                     ComplexExpression Binomials(int i)              // (-l choose i)(2w)^{-l-i}
                     {
-                        if (i < 0) return Real(Zero);
+                        if (i < 0)
+                        {
+                            return Real(Zero);
+                        }
+
                         var r = Rational.One;
-                        for (int k = 0; k < i; k++) r *= new Rational(-l - k, k + 1);
+                        for (int k = 0; k < i; k++)
+                        {
+                            r *= new Rational(-l - k, k + 1);
+                        }
+
                         var t = Real(Expression.Constant(r));
-                        for (int k = 0; k < l + i; k++) t = (t * inverse).Tidy();
+                        for (int k = 0; k < l + i; k++)
+                        {
+                            t = (t * inverse).Tidy();
+                        }
+
                         return t;
                     }
                     var at = (Real(half) + w).Tidy();
@@ -91,26 +126,45 @@ public static partial class ComplexAnalysis
 
             PoleList Term(ParametricFractions.Term p)
             {
-                if (!lambda.IsZero) return Exponential(p);
+                if (!lambda.IsZero)
+                {
+                    return Exponential(p);
+                }
+
                 var zero = Expression.Constant(Rational.Zero);
                 if (p.Factor is { } q)
                 {
                     var sum = new PoleList([]);
                     for (int k = 0; k < p.A.Length; k++)
                     {
-                        if (p.A[k].IsZero) continue;
+                        if (p.A[k].IsZero)
+                        {
+                            continue;
+                        }
+
                         var x = Expression.Variable(z);
                         var part = Residues(Polynomial.X.Pow(k).ToExpression(x) / q.Pow(p.Power).ToExpression(x), z);
                         sum = Add(sum, new([.. part.Select(r => new PoleResidue(r.Location, p.Multiplicity, (p.A[k] * r.Residue).Tidy()))]));
                     }
                     return sum;
                 }
-                if (p.Degree == 1) return new([new(Real(p.Half), p.Multiplicity, Real(p.Power == 1 ? p.A[0] : zero))]);
+                if (p.Degree == 1)
+                {
+                    return new([new(Real(p.Half), p.Multiplicity, Real(p.Power == 1 ? p.A[0] : zero))]);
+                }
+
                 var first = p.Power == 1 ? p.A[1] : zero;
-                if (p.Sign == 0) return new([new(Real(p.Half), 2 * p.Multiplicity, Real(first))]);
+                if (p.Sign == 0)
+                {
+                    return new([new(Real(p.Half), 2 * p.Multiplicity, Real(first))]);
+                }
                 // 1/(2w)^{2l-1} for w = iω is -i (-1)^{l-1}/(2ω)^{2l-1}
                 var size = Expression.Constant(Binomial(p.Power)) * p.Centered / Expression.Pow(2 * p.Width, 2 * p.Power - 1);
-                if (p.Sign > 0 && p.Power % 2 == 0) size = -size;
+                if (p.Sign > 0 && p.Power % 2 == 0)
+                {
+                    size = -size;
+                }
+
                 return new([.. new[] { 1, -1 }.Select(side => p.Sign > 0
                     ? new PoleResidue(Real(p.Half + side * p.Width), p.Multiplicity, Real(first / 2 + side * size))
                     : new PoleResidue(new ComplexExpression(p.Half, side * p.Width).Tidy(), p.Multiplicity, new ComplexExpression(first / 2, -side * size).Tidy()))]);
@@ -139,9 +193,17 @@ public static partial class ComplexAnalysis
                 }
             }
             Walk(f, false);
-            if (exponent.IsZero) return (f, Zero, Zero);
+            if (exponent.IsZero)
+            {
+                return (f, Zero, Zero);
+            }
+
             var lambda = exponent.Differentiate(z).Simplify();
-            if (lambda.DependsOn(z)) throw new NotSupportedException("The exponent must be linear in the variable.");
+            if (lambda.DependsOn(z))
+            {
+                throw new NotSupportedException("The exponent must be linear in the variable.");
+            }
+
             return (rest.Tidy(), lambda, exponent.Substitute(z, Zero).Simplify());
         }
 

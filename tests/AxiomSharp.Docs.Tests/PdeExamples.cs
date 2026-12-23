@@ -8,7 +8,11 @@ public class PdeExamples
     private static Rational Value(Expression e, params (string, Rational)[] values)
     {
         var ctx = EvaluationContext.Empty.WithDigits(40);
-        foreach (var (k, v) in values) ctx = ctx.With(k, v);
+        foreach (var (k, v) in values)
+        {
+            ctx = ctx.With(k, v);
+        }
+
         return e.Evaluate(ctx);
     }
 
@@ -110,7 +114,10 @@ public class PdeExamples
         #endregion
 
         // Hermite functions: λ_n = 2n - 1
-        for (int n = 1; n <= 3; n++) Assert.Equal(2 * n - 1, oscillator[n - 1].Eigenvalue.ToDouble(), 1e-7);
+        for (int n = 1; n <= 3; n++)
+        {
+            Assert.Equal(2 * n - 1, oscillator[n - 1].Eigenvalue.ToDouble(), 1e-7);
+        }
     }
 
     [Fact]

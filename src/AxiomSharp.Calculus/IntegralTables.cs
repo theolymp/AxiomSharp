@@ -49,10 +49,14 @@ public static class IntegralTables
     public static IntegralResult LookupIntegral(Expression integrand, string variable)
     {
         if (integrand == null)
+        {
             throw new ArgumentNullException(nameof(integrand));
+        }
 
         if (string.IsNullOrWhiteSpace(variable))
+        {
             throw new ArgumentException("Variable name cannot be null or empty", nameof(variable));
+        }
 
         // Try patterns in priority order
         foreach (var pattern in _integralPatterns.OrderByDescending(p => p.Priority))
@@ -63,7 +67,9 @@ public static class IntegralTables
                 {
                     var result = pattern.Integrator(integrand, variable);
                     if (result != null && (result.Integral is null || !Contradicts(result.Integral, integrand, variable)))
+                    {
                         return result;
+                    }
                 }
                 catch
                 {
@@ -76,8 +82,10 @@ public static class IntegralTables
         // no table pattern: combine the rules (linearity, substitution, partial fractions, by parts)
         var combined = Antiderivatives.TryIntegrate(integrand, variable);
         if (combined is not null)
+        {
             return new IntegralResult(combined, $"∫{integrand} d{variable} = {combined}",
                 "Combination of integration rules (linearity, substitution, partial fractions, by parts)", true);
+        }
 
         return new IntegralResult(
             null,
@@ -97,8 +105,18 @@ public static class IntegralTables
         foreach (var point in new Rational[] { new(1, 3), new(7, 5), new(-3, 7), new(16, 5) })
         {
             var values = new Dictionary<string, Rational> { [variable] = point };
-            for (int i = 0; i < others.Length; i++) values[others[i]] = new Rational(13 + 4 * i, 7);
-            try { if (Rational.Abs(difference.Evaluate(values)) > new Rational(1, 1_000_000)) return true; }
+            for (int i = 0; i < others.Length; i++)
+            {
+                values[others[i]] = new Rational(13 + 4 * i, 7);
+            }
+
+            try
+            {
+                if (Rational.Abs(difference.Evaluate(values)) > new Rational(1, 1_000_000))
+                {
+                    return true;
+                }
+            }
             catch (Exception e) when (e is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException) { }
         }
         return false;
@@ -1354,7 +1372,9 @@ public static class IntegralTables
     private static ConstantExpression? ExtractCoefficient(Expression expr, string variable)
     {
         if (expr is VariableExpression v && v.Name == variable)
+        {
             return new ConstantExpression(Rational.One);
+        }
 
         if (expr is MultiplyExpression mult && mult.Operands.Count == 2)
         {
@@ -1362,7 +1382,9 @@ public static class IntegralTables
             var varPart = mult.Operands.FirstOrDefault(op => op is VariableExpression vr && vr.Name == variable);
 
             if (constant != null && varPart != null)
+            {
                 return constant;
+            }
         }
 
         return null;
@@ -1491,14 +1513,18 @@ public static class IntegralTables
     private static ConstantExpression? FindConstantFactor(Expression expr, string variable)
     {
         if (!expr.ContainsVariable(variable))
+        {
             return expr as ConstantExpression;
+        }
 
         if (expr is MultiplyExpression mult)
         {
             foreach (var operand in mult.Operands)
             {
                 if (!operand.ContainsVariable(variable) && operand is ConstantExpression c)
+                {
                     return c;
+                }
             }
         }
 

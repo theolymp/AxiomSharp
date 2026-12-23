@@ -55,12 +55,20 @@ internal sealed class ParametricFractions : ParameterField
         using (Steps.Suppress())
         {
             var g = f.Substitute(s, Expression.Variable(Lambda));
-            if (divided) g = g / Expression.Variable(Lambda);
+            if (divided)
+            {
+                g = g / Expression.Variable(Lambda);
+            }
+
             try { found = new ParametricFractions(g, s).Run(g, s, polynomial, term, add, zero, divided, log); }
             catch (Exception e) when (e is NotSupportedException or ArithmeticException) { found = null; }
         }
         if (found is null && (Cubes(f, s, polynomial, term, add, zero, map, divided) ?? Quartics(f, s, polynomial, term, add, zero, map, divided)
-            ?? Binomials(f, s, polynomial, term, add, zero, map, divided) ?? Trinomials(f, s, polynomial, term, add, zero, map, divided)) is { } split) return split;
+            ?? Binomials(f, s, polynomial, term, add, zero, map, divided) ?? Trinomials(f, s, polynomial, term, add, zero, map, divided)) is { } split)
+        {
+            return split;
+        }
+
         if (found is null)
         {
             // last resort: factors of degree 5 and above as sums over their roots, while their roots are simple
@@ -68,13 +76,24 @@ internal sealed class ParametricFractions : ParameterField
             using (Steps.Suppress())
             {
                 var g = f.Substitute(s, Expression.Variable(Lambda));
-                if (divided) g = g / Expression.Variable(Lambda);
+                if (divided)
+                {
+                    g = g / Expression.Variable(Lambda);
+                }
+
                 try { found = new ParametricFractions(g, s).Run(g, s, polynomial, term, add, zero, divided, log, rootSums: true); }
                 catch (Exception e) when (e is NotSupportedException or ArithmeticException) { found = null; }
             }
-            if (found is null) return null;
+            if (found is null)
+            {
+                return null;
+            }
         }
-        foreach (var (title, e) in log) Steps.Add(title, e, "partial fractions");
+        foreach (var (title, e) in log)
+        {
+            Steps.Add(title, e, "partial fractions");
+        }
+
         return new(found, map);
     }
 
@@ -93,7 +112,11 @@ internal sealed class ParametricFractions : ParameterField
         var g = f.Substitute(s, Expression.Variable(Lambda));
         try { cubic = new ParametricFractions(g, s).CubicFactor(g); }
         catch (Exception e) when (e is NotSupportedException or ArithmeticException) { return null; }
-        if (cubic is not var (factor, b, c, d, m)) return null;
+        if (cubic is not var (factor, b, c, d, m))
+        {
+            return null;
+        }
+
         var x = Expression.Variable(s);
         var scope = new SymbolScope();
         var cases = new List<ParameterCase<T>>();
@@ -102,11 +125,18 @@ internal sealed class ParametricFractions : ParameterField
         bool Add(Expression split, Requirement[] own, params (VariableExpression Symbol, Expression Value)[] roots)
         {
             var replaced = (f * Expression.Pow(factor.Substitute(Lambda, x) / (Lead(factor) * split), m)).Tidy();
-            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub) return false;
+            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub)
+            {
+                return false;
+            }
+
             var names = roots.Select(r => r.Symbol.Name).ToHashSet();
             Expression Back(Expression e) => roots.Aggregate(e, (h, r) => h.Substitute(r.Symbol.Name, r.Value)).Tidy();
             foreach (var k in sub.Map(Back))
+            {
                 cases.Add(k with { Requirements = [.. k.Requirements.Where(q => q.Condition.Simplify() is not Condition.Constant { Value: true }), .. own] });
+            }
+
             return true;
         }
 
@@ -117,7 +147,10 @@ internal sealed class ParametricFractions : ParameterField
             {
                 Expression r = sigma * rho;
                 var root = Expression.Pow((sigma * d).Tidy(), Expression.Constant(new Rational(1, 3)));
-                if (!Add((x + r) * (x * x - r * x + rho * rho), [Sign(d, sigma > 0 ? RelationKind.Greater : RelationKind.Less, "sign of the cubic factor")], (rho, root))) return null;
+                if (!Add((x + r) * (x * x - r * x + rho * rho), [Sign(d, sigma > 0 ? RelationKind.Greater : RelationKind.Less, "sign of the cubic factor")], (rho, root)))
+                {
+                    return null;
+                }
             }
             return new(cases, map);
         }
@@ -131,7 +164,10 @@ internal sealed class ParametricFractions : ParameterField
             var (r1, r2, r3) = (scope.Variable(Fresh("ϱ₁"), Domain.Reals), scope.Variable(Fresh("ϱ₂"), Domain.Reals), scope.Variable(Fresh("ϱ₃"), Domain.Reals));
             var angle = Expression.Acos(3 * Q / (2 * P) * Expression.Sqrt(-3 / P)) / 3;
             Expression Root(int k) => (2 * Expression.Sqrt(-P / 3) * Expression.Cos(angle - Expression.Constant(new Rational(2 * k, 3)) * Expression.Pi) - shift).Tidy();
-            if (!Add((x - r1) * (x - r2) * (x - r3), [Sign(delta, RelationKind.Greater, "discriminant of the cubic factor")], (r1, Root(0)), (r2, Root(1)), (r3, Root(2)))) return null;
+            if (!Add((x - r1) * (x - r2) * (x - r3), [Sign(delta, RelationKind.Greater, "discriminant of the cubic factor")], (r1, Root(0)), (r2, Root(1)), (r3, Root(2))))
+            {
+                return null;
+            }
         }
         // one real root and a complex pair
         var (rho1, alpha, beta) = (scope.Variable(Fresh("ϱ"), Domain.Reals), scope.Variable(Fresh("α"), Domain.Reals), scope.Variable(Fresh("β"), Domain.PositiveReals));
@@ -149,7 +185,10 @@ internal sealed class ParametricFractions : ParameterField
             var rho = (t - shift).Tidy();
             var a = (-(b + rho) / 2).Tidy();
             var w = Expression.Sqrt((c + b * rho + rho * rho - a * a).Tidy());
-            if (!Add(split1, [Sign(delta, RelationKind.Less, "discriminant of the cubic factor"), .. own], (rho1, rho), (alpha, a), (beta, w))) return null;
+            if (!Add(split1, [Sign(delta, RelationKind.Less, "discriminant of the cubic factor"), .. own], (rho1, rho), (alpha, a), (beta, w)))
+            {
+                return null;
+            }
         }
         return new(cases, map);
     }
@@ -172,11 +211,19 @@ internal sealed class ParametricFractions : ParameterField
         var g = f.Substitute(s, Expression.Variable(Lambda));
         try { binomial = new ParametricFractions(g, s).BinomialFactor(g); }
         catch (Exception e) when (e is NotSupportedException or ArithmeticException) { return null; }
-        if (binomial is not var (factor, c, n, m)) return null;
+        if (binomial is not var (factor, c, n, m))
+        {
+            return null;
+        }
+
         var x = Expression.Variable(s);
         var cases = new List<ParameterCase<T>>();
         var lead = factor;
-        for (int i = 0; i < n; i++) lead = lead.Differentiate(Lambda);
+        for (int i = 0; i < n; i++)
+        {
+            lead = lead.Differentiate(Lambda);
+        }
+
         lead = (lead.Simplify() / Enumerable.Range(1, n).Aggregate(Expression.Constant(1), (p, i) => p * i)).Tidy();
         foreach (int sigma in new[] { 1, -1 })
         {
@@ -188,7 +235,11 @@ internal sealed class ParametricFractions : ParameterField
             for (int k = 0; k < n; k++)
             {
                 var theta = sigma > 0 ? new Rational(2 * k + 1, n) : new Rational(2 * k, n);
-                if (theta > 1) break;
+                if (theta > 1)
+                {
+                    break;
+                }
+
                 if (theta == 0) { split *= x - rho; continue; }
                 if (theta == 1) { split *= x + rho; continue; }
                 var (cos, sin) = (scope.Variable(Fresh("κ" + k), Domain.Reals), scope.Variable(Fresh("ω" + k), Domain.PositiveReals));
@@ -198,11 +249,17 @@ internal sealed class ParametricFractions : ParameterField
                 roots.Add((sin, Expression.Pow(rootValue * Expression.Sin(angle), 2)));
             }
             var replaced = (f * Expression.Pow(factor.Substitute(Lambda, x) / (lead * split), m)).Tidy();
-            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub) return null;
+            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub)
+            {
+                return null;
+            }
+
             Expression Back(Expression e) => roots.Aggregate(e, (h, r) => h.Substitute(r.Symbol.Name, r.Value)).Tidy();
             var own = new Requirement(new Condition.Relation(c.Tidy(), sigma > 0 ? RelationKind.Greater : RelationKind.Less, Zero), "sign of the binomial factor");
             foreach (var k in sub.Map(Back))
+            {
                 cases.Add(k with { Requirements = [.. k.Requirements.Where(q => q.Condition.Simplify() is not Condition.Constant { Value: true }), own] });
+            }
         }
         return new(cases, map);
     }
@@ -220,11 +277,19 @@ internal sealed class ParametricFractions : ParameterField
         var g = f.Substitute(s, Expression.Variable(Lambda));
         try { trinomial = new ParametricFractions(g, s).TrinomialFactor(g); }
         catch (Exception e) when (e is NotSupportedException or ArithmeticException) { return null; }
-        if (trinomial is not var (factor, p, q, m, mult)) return null;
+        if (trinomial is not var (factor, p, q, m, mult))
+        {
+            return null;
+        }
+
         var x = Expression.Variable(s);
         var cases = new List<ParameterCase<T>>();
         var lead = factor;
-        for (int i = 0; i < 2 * m; i++) lead = lead.Differentiate(Lambda);
+        for (int i = 0; i < 2 * m; i++)
+        {
+            lead = lead.Differentiate(Lambda);
+        }
+
         lead = (lead.Simplify() / Enumerable.Range(1, 2 * m).Aggregate(Expression.Constant(1), (e, i) => e * i)).Tidy();
         var delta = (p * p - 4 * q).Tidy();
         Expression Root(Expression e, int n) => Expression.Pow(e, Expression.Constant(new Rational(1, n)));
@@ -256,11 +321,17 @@ internal sealed class ParametricFractions : ParameterField
                 }
             }
             var replaced = (f * Expression.Pow(factor.Substitute(Lambda, x) / (lead * split), mult)).Tidy();
-            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub) return null;
+            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub)
+            {
+                return null;
+            }
+
             Expression Back(Expression e) => roots.Aggregate(e, (h, r) => h.Substitute(r.Symbol.Name, r.Value)).Tidy();
             var own = new Requirement(new Condition.Relation(delta, sigma > 0 ? RelationKind.Greater : RelationKind.Less, Zero), "discriminant of the trinomial factor");
             foreach (var k in sub.Map(Back))
+            {
                 cases.Add(k with { Requirements = [.. k.Requirements.Where(c => c.Condition.Simplify() is not Condition.Constant { Value: true }), own] });
+            }
         }
         return new(cases, map);
     }
@@ -272,7 +343,11 @@ internal sealed class ParametricFractions : ParameterField
         var g = f.Substitute(s, Expression.Variable(Lambda));
         try { quartic = new ParametricFractions(g, s).QuarticFactor(g); }
         catch (Exception e) when (e is NotSupportedException or ArithmeticException) { return null; }
-        if (quartic is not var (factor, K, m)) return null;
+        if (quartic is not var (factor, K, m))
+        {
+            return null;
+        }
+
         var (P, Q) = (K[2], K[0]);
         var x = Expression.Variable(s);
         var scope = new SymbolScope();
@@ -283,7 +358,11 @@ internal sealed class ParametricFractions : ParameterField
         bool Add(Expression split, Requirement[] own, Rational[]? sample, params (VariableExpression Symbol, Expression Value)[] roots)
         {
             var replaced = (f * Expression.Pow(factor.Substitute(Lambda, x) / (lead * split), m)).Tidy();
-            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub) return false;
+            if (Translate(replaced, s, polynomial, term, add, zero, map, divided) is not { } sub)
+            {
+                return false;
+            }
+
             Expression Back(Expression e) => roots.Aggregate(e, (h, r) => h.Substitute(r.Symbol.Name, r.Value)).Tidy();
             var names = roots.Select(r => r.Symbol.Name).ToHashSet();
             // conditions on the new symbols alone (signs, distinct roots, complex roots of s^2 ± ks + r) follow from the construction
@@ -294,11 +373,18 @@ internal sealed class ParametricFractions : ParameterField
             var kept = sample is null ? sub : new ParameterCases<T>([.. sub.Where(c => c.Requirements.Where(Implied).All(Holds))
                 .Select(c => c with { Requirements = [.. c.Requirements.Where(q => !Implied(q))] })], map);
             foreach (var k in kept.Map(Back))
+            {
                 cases.Add(k with { Requirements = [.. k.Requirements.Where(q => q.Condition.Simplify() is not Condition.Constant { Value: true }), .. own] });
+            }
+
             return true;
         }
 
-        if (!K[3].IsZero || !K[1].IsZero) return Ferrari(K) ? new(cases, map) : null;
+        if (!K[3].IsZero || !K[1].IsZero)
+        {
+            return Ferrari(K) ? new(cases, map) : null;
+        }
+
         var delta = (P * P - 4 * Q).Tidy();
         // Δ > 0: s^2 = u_{1,2}; with v_{1,2} = |u_{1,2}| the signs follow from those of q (product) and p (minus the sum)
         var (v1, v2) = (scope.Variable(Fresh("v₁"), Domain.PositiveReals), scope.Variable(Fresh("v₂"), Domain.PositiveReals));
@@ -307,15 +393,31 @@ internal sealed class ParametricFractions : ParameterField
         var positive = Sign(delta, RelationKind.Greater, "discriminant of the biquadratic factor");
         Rational[] distinct = [2, 1];
         if (!Add((x * x + v1) * (x * x + v2), [positive, Sign(Q, RelationKind.Greater, "sign of q"), Sign(P, RelationKind.Greater, "sign of p")], distinct,
-                (v1, ((P + root) / 2).Tidy()), (v2, ((P - root) / 2).Tidy()))) return null;
+                (v1, ((P + root) / 2).Tidy()), (v2, ((P - root) / 2).Tidy())))
+        {
+            return null;
+        }
+
         if (!Add((x * x - v1) * (x * x - v2), [positive, Sign(Q, RelationKind.Greater, "sign of q"), Sign(P, RelationKind.Less, "sign of p")], distinct,
-                (v1, big), (v2, ((-P - root) / 2).Tidy()))) return null;
-        if (!Add((x * x - v1) * (x * x + v2), [positive, Sign(Q, RelationKind.Less, "sign of q")], distinct, (v1, big), (v2, small))) return null;
+                (v1, big), (v2, ((-P - root) / 2).Tidy())))
+        {
+            return null;
+        }
+
+        if (!Add((x * x - v1) * (x * x + v2), [positive, Sign(Q, RelationKind.Less, "sign of q")], distinct, (v1, big), (v2, small)))
+        {
+            return null;
+        }
+
         var (r, k) = (scope.Variable(Fresh("r"), Domain.PositiveReals), scope.Variable(Fresh("k"), Domain.PositiveReals));
         var rq = Expression.Sqrt(Q);
         // r = 1, k = 1: k^2 < 4r, as 2r - p < 4r follows from 2r = 2\sqrt q > |p|
         if (!Add((x * x - k * x + r) * (x * x + k * x + r), [Sign(delta, RelationKind.Less, "discriminant of the biquadratic factor")], [1, 1],
-                (r, rq), (k, Expression.Sqrt((2 * rq - P).Tidy())))) return null;
+                (r, rq), (k, Expression.Sqrt((2 * rq - P).Tidy()))))
+        {
+            return null;
+        }
+
         return new(cases, map);
 
         // s = t - b/4 gives t^4 + pt^2 + qt + r = (t^2 + y)^2 - (wt - q/(2w))^2 with w = \sqrt{2y - p}, y the largest root of the resolvent
@@ -351,7 +453,10 @@ internal sealed class ParametricFractions : ParameterField
             {
                 var y = (z + p / 6).Tidy();
                 var wy = Expression.Sqrt((2 * y - p).Tidy());
-                if (!Add(split, own, null, (w, wy), (g1, (y + q / (2 * wy)).Tidy()), (g2, (y - q / (2 * wy)).Tidy()))) return false;
+                if (!Add(split, own, null, (w, wy), (g1, (y + q / (2 * wy)).Tidy()), (g2, (y - q / (2 * wy)).Tidy())))
+                {
+                    return false;
+                }
             }
             return true;
         }
@@ -367,9 +472,17 @@ internal sealed class ParametricFractions : ParameterField
         foreach (var p in Factors(Parse(g).D))
         {
             int n = p.Factor.DegreeIn(0);
-            if (n < 5) continue;
+            if (n < 5)
+            {
+                continue;
+            }
+
             var k = Enumerable.Range(0, n + 1).Select(i => Coefficient(p.Factor, i)).ToArray();
-            if (k[0].IsConstant || Enumerable.Range(1, n - 1).Any(i => !k[i].IsZero)) continue;
+            if (k[0].IsConstant || Enumerable.Range(1, n - 1).Any(i => !k[i].IsZero))
+            {
+                continue;
+            }
+
             return (Back(p.Factor), (Back(k[0]) / Back(k[n])).Tidy(), n, p.Multiplicity);
         }
         return null;
@@ -381,9 +494,17 @@ internal sealed class ParametricFractions : ParameterField
         foreach (var p in Factors(Parse(g).D))
         {
             int n = p.Factor.DegreeIn(0), m = n / 2;
-            if (n < 6 || n % 2 != 0) continue;
+            if (n < 6 || n % 2 != 0)
+            {
+                continue;
+            }
+
             var k = Enumerable.Range(0, n + 1).Select(i => Coefficient(p.Factor, i)).ToArray();
-            if (k.All(e => e.IsConstant) || k[m].IsZero || Enumerable.Range(1, n - 1).Any(i => i != m && !k[i].IsZero)) continue;
+            if (k.All(e => e.IsConstant) || k[m].IsZero || Enumerable.Range(1, n - 1).Any(i => i != m && !k[i].IsZero))
+            {
+                continue;
+            }
+
             return (Back(p.Factor), (Back(k[m]) / Back(k[n])).Tidy(), (Back(k[0]) / Back(k[n])).Tidy(), m, p.Multiplicity);
         }
         return null;
@@ -395,11 +516,23 @@ internal sealed class ParametricFractions : ParameterField
         (Expression, Expression[], int)? general = null;
         foreach (var p in Factors(Parse(g).D))
         {
-            if (p.Factor.DegreeIn(0) != 4) continue;
+            if (p.Factor.DegreeIn(0) != 4)
+            {
+                continue;
+            }
+
             var k = Enumerable.Range(0, 5).Select(i => Coefficient(p.Factor, i)).ToArray();
-            if (k.All(e => e.IsConstant)) continue;
+            if (k.All(e => e.IsConstant))
+            {
+                continue;
+            }
+
             Expression[] monic = [.. Enumerable.Range(0, 5).Select(i => (Back(k[i]) / Back(k[4])).Tidy())];
-            if (k[3].IsZero && k[1].IsZero) return (Back(p.Factor), monic, p.Multiplicity);
+            if (k[3].IsZero && k[1].IsZero)
+            {
+                return (Back(p.Factor), monic, p.Multiplicity);
+            }
+
             general ??= (Back(p.Factor), monic, p.Multiplicity);
         }
         return general;
@@ -410,9 +543,17 @@ internal sealed class ParametricFractions : ParameterField
     {
         foreach (var p in Factors(Parse(g).D))
         {
-            if (p.Factor.DegreeIn(0) != 3) continue;
+            if (p.Factor.DegreeIn(0) != 3)
+            {
+                continue;
+            }
+
             var k = Enumerable.Range(0, 4).Select(i => Coefficient(p.Factor, i)).ToArray();
-            if (k.All(e => e.IsConstant)) continue;
+            if (k.All(e => e.IsConstant))
+            {
+                continue;
+            }
+
             Expression Monic(int i) => (Back(k[i]) / Back(k[3])).Tidy();
             return (Back(p.Factor), Monic(2), Monic(1), Monic(0), p.Multiplicity);
         }
@@ -435,17 +576,33 @@ internal sealed class ParametricFractions : ParameterField
         var monic = factors.Select(p => Monic(Array(p.Factor))).ToList();
         var denominator = factors.Select((p, i) => Power(monic[i], p.Multiplicity)).Aggregate(Constant(1), Times);
         var (quotient, rest) = Divide(numerator, denominator);
-        if (quotient.Length > 0 && polynomial is null) return null;
+        if (quotient.Length > 0 && polynomial is null)
+        {
+            return null;
+        }
+
         var start = zero;
-        for (int k = 0; k < quotient.Length; k++) if (!quotient[k].IsZero) start = add(start, polynomial!(Back(quotient[k]), k));
+        for (int k = 0; k < quotient.Length; k++)
+        {
+            if (!quotient[k].IsZero)
+            {
+                start = add(start, polynomial!(Back(quotient[k]), k));
+            }
+        }
 
         for (int i = 0; i < factors.Count; i++)
+        {
             for (int j = 0; j < i; j++)
             {
                 var common = Resultant(Array(factors[i].Factor), Array(factors[j].Factor)).N;
-                if (Sign(common) == 0) return null;
+                if (Sign(common) == 0)
+                {
+                    return null;
+                }
+
                 Need(needs, common, "different poles");
             }
+        }
 
         var parts = new List<Part>();
         for (int i = 0; i < factors.Count; i++)
@@ -454,7 +611,11 @@ internal sealed class ParametricFractions : ParameterField
             var others = Divide(denominator, power).Quotient;
             var a = Divide(Times(rest, Inverse(others, power)), power).Remainder;
             var digits = new Ratio[factors[i].Multiplicity][];
-            for (int l = factors[i].Multiplicity; l >= 1; l--) (a, digits[l - 1]) = Divide(a, monic[i]);
+            for (int l = factors[i].Multiplicity; l >= 1; l--)
+            {
+                (a, digits[l - 1]) = Divide(a, monic[i]);
+            }
+
             parts.Add(new(factors[i].Factor, factors[i].Multiplicity, monic[i], digits));
         }
 
@@ -464,17 +625,29 @@ internal sealed class ParametricFractions : ParameterField
             int degree = part.Monic.Length - 1;
             var rational = part.Monic.All(c => c.N.IsConstant && c.D.IsConstant) ? Polynomial.Of([.. part.Monic.Select(Value)]) : null;
             bool summed = rational is null && degree >= 5 && rootSums;
-            if (rational is null && degree > 2 && !summed) return null;
+            if (rational is null && degree > 2 && !summed)
+            {
+                return null;
+            }
+
             if (summed)
             {
                 var slope = Trim([.. part.Monic.Skip(1).Select((c, k) => c * new Ratio(_ring.Constant(k + 1), _ring.One))]);
                 var simple = Resultant(part.Monic, slope).N;
-                if (Sign(simple) == 0) return null;
+                if (Sign(simple) == 0)
+                {
+                    return null;
+                }
+
                 Need(needs, simple, "simple roots");
             }
             var split = rational is null && degree == 2 ? Discriminant(Coefficient(part.Factor, 2), Coefficient(part.Factor, 1), Coefficient(part.Factor, 0)) : null;
             var half = split?.Half ?? (degree == 1 ? Back(-part.Monic[0]) : Zero);
-            if (divided && rational is null && (degree == 2 || part.Multiplicity > 1)) Need(needs, Coefficient(part.Factor, 0), "pole at 0");
+            if (divided && rational is null && (degree == 2 || part.Multiplicity > 1))
+            {
+                Need(needs, Coefficient(part.Factor, 0), "pole at 0");
+            }
+
             var next = new List<(List<Requirement>, T)>();
             foreach (int sign in split?.Signs ?? [0])
             {
@@ -483,19 +656,38 @@ internal sealed class ParametricFractions : ParameterField
                 for (int l = 1; l <= part.Multiplicity; l++)
                 {
                     var a = part.Digits[l - 1];
-                    if (a.Length == 0) continue;
+                    if (a.Length == 0)
+                    {
+                        continue;
+                    }
+
                     var one = new Term(l, [.. Enumerable.Range(0, degree).Select(k => k < a.Length ? Back(a[k]) : Zero)], rational, half, sign, width, Back(part.Monic[0]))
                     { Degree = degree, Multiplicity = part.Multiplicity, Monic = summed ? [.. part.Monic.Select(Back)] : null };
-                    if (translate(one) is not { } value) return null;
+                    if (translate(one) is not { } value)
+                    {
+                        return null;
+                    }
+
                     sum = add(sum, value);
                 }
                 var own = new List<Requirement>();
                 if (split is not null && !split.Open.IsConstant)
+                {
                     Add(own, split.Open, sign == 0 ? RelationKind.Equal : sign == split.Sign ? RelationKind.Greater : RelationKind.Less, "discriminant");
-                if (split is not null && sign != 0) own.AddRange(split.Distinct);
+                }
+
+                if (split is not null && sign != 0)
+                {
+                    own.AddRange(split.Distinct);
+                }
+
                 next.AddRange(cases.Where(c => ParameterRules.Merge(c.Needs, own) is not null).Select(c => (ParameterRules.Merge(c.Needs, own)!, add(c.Sum, sum))));
             }
-            if (next.Count > 9) return null;
+            if (next.Count > 9)
+            {
+                return null;
+            }
+
             cases = next;
         }
         return [.. cases.Select(c => new ParameterCase<T>(c.Sum, [.. ParameterRules.Merge(c.Needs, needs) ?? c.Needs]))];
@@ -512,7 +704,11 @@ internal sealed class ParametricFractions : ParameterField
     private static Ratio[] Trim(Ratio[] p)
     {
         int n = p.Length;
-        while (n > 0 && p[n - 1].IsZero) n--;
+        while (n > 0 && p[n - 1].IsZero)
+        {
+            n--;
+        }
+
         return p[..n];
     }
 
@@ -520,10 +716,20 @@ internal sealed class ParametricFractions : ParameterField
 
     private Ratio[] Times(Ratio[] a, Ratio[] b)
     {
-        if (a.Length == 0 || b.Length == 0) return [];
+        if (a.Length == 0 || b.Length == 0)
+        {
+            return [];
+        }
+
         var r = Enumerable.Repeat(new Ratio(_ring.Zero, _ring.One), a.Length + b.Length - 1).ToArray();
         for (int i = 0; i < a.Length; i++)
-            for (int j = 0; j < b.Length; j++) r[i + j] += a[i] * b[j];
+        {
+            for (int j = 0; j < b.Length; j++)
+            {
+                r[i + j] += a[i] * b[j];
+            }
+        }
+
         return Trim(r);
     }
 
@@ -531,13 +737,20 @@ internal sealed class ParametricFractions : ParameterField
 
     private (Ratio[] Quotient, Ratio[] Remainder) Divide(Ratio[] a, Ratio[] b)
     {
-        if (a.Length < b.Length) return ([], a);
+        if (a.Length < b.Length)
+        {
+            return ([], a);
+        }
+
         var rest = (Ratio[])a.Clone();
         var q = new Ratio[a.Length - b.Length + 1];
         for (int k = q.Length - 1; k >= 0; k--)
         {
             q[k] = rest[k + b.Length - 1] / b[^1];
-            for (int j = 0; j < b.Length; j++) rest[k + j] -= q[k] * b[j];
+            for (int j = 0; j < b.Length; j++)
+            {
+                rest[k + j] -= q[k] * b[j];
+            }
         }
         return (Trim(q), Trim(rest));
     }
@@ -560,16 +773,32 @@ internal sealed class ParametricFractions : ParameterField
     // the resultant up to its sign
     private Ratio Resultant(Ratio[] a, Ratio[] b)
     {
-        if (a.Length < b.Length) (a, b) = (b, a);
+        if (a.Length < b.Length)
+        {
+            (a, b) = (b, a);
+        }
+
         var result = Constant(1)[0];
         while (b.Length > 1)
         {
             var r = Divide(a, b).Remainder;
-            for (int k = 0; k < a.Length - Math.Max(r.Length, 1); k++) result *= b[^1];
+            for (int k = 0; k < a.Length - Math.Max(r.Length, 1); k++)
+            {
+                result *= b[^1];
+            }
+
             (a, b) = (b, r);
         }
-        if (b.Length == 0) return new(_ring.Zero, _ring.One);
-        for (int k = 1; k < a.Length; k++) result *= b[0];
+        if (b.Length == 0)
+        {
+            return new(_ring.Zero, _ring.One);
+        }
+
+        for (int k = 1; k < a.Length; k++)
+        {
+            result *= b[0];
+        }
+
         return result;
     }
 }
@@ -583,7 +812,11 @@ internal static class ParameterRules
         var all = new List<Requirement>();
         foreach (var r in a.Concat(b))
         {
-            if (all.Any(o => o.Condition.Equals(r.Condition))) continue;
+            if (all.Any(o => o.Condition.Equals(r.Condition)))
+            {
+                continue;
+            }
+
             if (r.Condition is Condition.Relation q)
             {
                 int i = all.FindIndex(o => o.Condition is Condition.Relation p && p.Left.Equals(q.Left) && p.Right.Equals(q.Right));
@@ -591,7 +824,11 @@ internal static class ParameterRules
                 {
                     var kind = ((Condition.Relation)all[i].Condition).Kind;
                     bool Strict(RelationKind k) => k is RelationKind.Less or RelationKind.Greater;
-                    if (q.Kind == RelationKind.NotEqual && Strict(kind)) continue;
+                    if (q.Kind == RelationKind.NotEqual && Strict(kind))
+                    {
+                        continue;
+                    }
+
                     if (kind == RelationKind.NotEqual && Strict(q.Kind)) { all[i] = r; continue; }
                     return null;
                 }

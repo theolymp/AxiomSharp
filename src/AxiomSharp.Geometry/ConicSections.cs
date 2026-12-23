@@ -43,15 +43,31 @@ public abstract class ConicSection
         {
             if (delta.IsPositive)
             {
-                if (!(det * (A + C)).IsNegative) return ConicType.Empty;
+                if (!(det * (A + C)).IsNegative)
+                {
+                    return ConicType.Empty;
+                }
+
                 return A == C && B.IsZero ? ConicType.Circle : ConicType.Ellipse;
             }
             return delta.IsZero ? ConicType.Parabola : ConicType.Hyperbola;
         }
-        if (delta.IsPositive) return ConicType.Point;
-        if (delta.IsNegative) return ConicType.LinePair;
+        if (delta.IsPositive)
+        {
+            return ConicType.Point;
+        }
+
+        if (delta.IsNegative)
+        {
+            return ConicType.LinePair;
+        }
+
         var k = D * D - A * F + E * E - C * F;
-        if (k.IsPositive) return ConicType.ParallelLines;
+        if (k.IsPositive)
+        {
+            return ConicType.ParallelLines;
+        }
+
         return k.IsZero ? ConicType.DoubleLine : ConicType.Empty;
     }
 
@@ -268,7 +284,11 @@ public class Ellipse2D : ConicSection
     public override Expression Perimeter()
     {
         Expression big = SemiMajorAxis, small = SemiMinorAxis;
-        if (big is ConstantExpression ca && small is ConstantExpression cb && ca.Value < cb.Value) (big, small) = (small, big);
+        if (big is ConstantExpression ca && small is ConstantExpression cb && ca.Value < cb.Value)
+        {
+            (big, small) = (small, big);
+        }
+
         var one = Expression.Constant(Rational.One);
         var e = Expression.Sqrt(one - small * small / (big * big));
         return Expression.Constant(new Rational(4)) * big * new FunctionExpression("elliptice", e.Simplify());
@@ -294,8 +314,16 @@ public class Ellipse2D : ConicSection
     internal static Rational EllipticE(Rational k, int accuracy)
     {
         k = Rational.Abs(k);
-        if (k > Rational.One) throw new ArgumentException("E(k) needs |k| <= 1.");
-        if (k == Rational.One) return Rational.One;
+        if (k > Rational.One)
+        {
+            throw new ArgumentException("E(k) needs |k| <= 1.");
+        }
+
+        if (k == Rational.One)
+        {
+            return Rational.One;
+        }
+
         var b = RationalMath.Sqrt(1 - k * k, accuracy + 10);
         var ellipse = new Ellipse2D(Expression.Constant(Rational.One), Expression.Constant(b), Expression.Constant(Rational.Zero), Expression.Constant(Rational.Zero));
         return RationalMath.Round(ellipse.PerimeterValue(EvaluationContext.Empty.WithDigits(accuracy + 5)) / 4, accuracy);
@@ -306,7 +334,9 @@ public class Ellipse2D : ConicSection
     internal static void RegisterEllipticE()
     {
         if (!FunctionRegistry.Contains("elliptice"))
+        {
             FunctionRegistry.Register("elliptice", (k, c) => EllipticE(k, c.Digits));
+        }
     }
 
     /// <summary>
@@ -323,8 +353,16 @@ public class Ellipse2D : ConicSection
         int work = ctx.Digits + 10;
         var a = SemiMajorAxis.Evaluate(ctx);
         var b = SemiMinorAxis.Evaluate(ctx);
-        if (!a.IsPositive || !b.IsPositive) throw new ArgumentException("The semi-axes must be positive.");
-        if (a < b) (a, b) = (b, a);
+        if (!a.IsPositive || !b.IsPositive)
+        {
+            throw new ArgumentException("The semi-axes must be positive.");
+        }
+
+        if (a < b)
+        {
+            (a, b) = (b, a);
+        }
+
         var tol = new Rational(1, System.Numerics.BigInteger.Pow(10, work));
         var an = a;
         var bn = b;
@@ -337,7 +375,10 @@ public class Ellipse2D : ConicSection
             var term = weight * c * c;
             sum += term;
             weight *= 2;
-            if (Rational.Abs(term) < tol && Rational.Abs(an - bn) < tol) break;
+            if (Rational.Abs(term) < tol && Rational.Abs(an - bn) < tol)
+            {
+                break;
+            }
         }
         var perimeter = 2 * RationalMath.Pi(work) / an * (a * a - sum);
         Steps.Add($"Ellipse perimeter by the arithmetic-geometric mean: U = {perimeter.ToDouble():G15}", rule: "AGM");
@@ -409,7 +450,11 @@ public class Ellipse2D : ConicSection
     public ImmutableArray<ImplicitLine2D> Directrices(EvaluationContext? context = null)
     {
         var c = LinearEccentricity();
-        if (ExactTests.IsZero(c, context)) return [];
+        if (ExactTests.IsZero(c, context))
+        {
+            return [];
+        }
+
         bool horizontal = IsMajorAxisHorizontal(context);
         var major = horizontal ? SemiMajorAxis : SemiMinorAxis;
         var centre = horizontal ? CenterX : CenterY;
@@ -426,7 +471,11 @@ public class Ellipse2D : ConicSection
     /// </summary>
     public ImplicitLine2D TangentAt(Expression x0, Expression y0, EvaluationContext? context = null)
     {
-        if (!IsOnCurve(x0, y0, context)) throw new ArgumentException("The point does not lie on the ellipse.");
+        if (!IsOnCurve(x0, y0, context))
+        {
+            throw new ArgumentException("The point does not lie on the ellipse.");
+        }
+
         var a = ((x0 - CenterX) / (SemiMajorAxis * SemiMajorAxis)).Simplify();
         var b = ((y0 - CenterY) / (SemiMinorAxis * SemiMinorAxis)).Simplify();
         return new ImplicitLine2D(a, b, (-(a * CenterX) - b * CenterY - Expression.Constant(Rational.One)).Simplify());
@@ -573,7 +622,11 @@ public class Parabola2D : ConicSection
     /// </summary>
     public ImplicitLine2D TangentAt(Expression x0, Expression y0, EvaluationContext? context = null)
     {
-        if (!IsOnCurve(x0, y0, context)) throw new ArgumentException("The point does not lie on the parabola.");
+        if (!IsOnCurve(x0, y0, context))
+        {
+            throw new ArgumentException("The point does not lie on the parabola.");
+        }
+
         if (IsVertical)
         {
             var a = (x0 - VertexX).Simplify();
@@ -735,7 +788,11 @@ public class Hyperbola2D : ConicSection
     /// </summary>
     public ImplicitLine2D TangentAt(Expression x0, Expression y0, EvaluationContext? context = null)
     {
-        if (!IsOnCurve(x0, y0, context)) throw new ArgumentException("The point does not lie on the hyperbola.");
+        if (!IsOnCurve(x0, y0, context))
+        {
+            throw new ArgumentException("The point does not lie on the hyperbola.");
+        }
+
         var a = ((x0 - CenterX) / (A * A)).Simplify();
         var b = (-(y0 - CenterY) / (B * B)).Simplify();
         return new ImplicitLine2D(a, b, (-(a * CenterX) - b * CenterY - Expression.Constant(Rational.One)).Simplify());

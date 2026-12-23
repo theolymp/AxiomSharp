@@ -26,7 +26,9 @@ public static class SetNormalizationEngine
             var normalized = ApplyNormalizationPass(current, options);
 
             if (normalized.Equals(current))
+            {
                 break; // No more changes
+            }
 
             current = normalized;
             iterations++;
@@ -198,7 +200,9 @@ public static class SetNormalizationEngine
 
         // Convert empty finite set to EmptySetExpression
         if (normalizedElements.Count == 0)
+        {
             return EmptySetExpression.Instance;
+        }
 
         return normalizedElements.SetEquals(finite.Elements) ? finite : new FiniteSetExpression(normalizedElements);
     }
@@ -209,10 +213,14 @@ public static class SetNormalizationEngine
 
         // Handle always true/false predicates
         if (IsAlwaysTruePredicate(simplifiedPredicate))
+        {
             return SetExpression.Universal(Expression.Variable("Universe"));
+        }
 
         if (IsAlwaysFalsePredicate(simplifiedPredicate))
+        {
             return EmptySetExpression.Instance;
+        }
 
         return simplifiedPredicate == symbolic.Predicate ? symbolic : new SymbolicSetExpression(symbolic.VariableExpr, simplifiedPredicate);
     }
@@ -220,7 +228,9 @@ public static class SetNormalizationEngine
     private static SetExpression ApplyCanonicalOrdering(SetExpression expression, NormalizationOptions options)
     {
         if (!options.ApplyCanonicalOrdering)
+        {
             return expression;
+        }
 
         return expression switch
         {
@@ -246,7 +256,9 @@ public static class SetNormalizationEngine
         var rightComplexity = GetSetComplexity(right);
 
         if (rightComplexity < leftComplexity)
+        {
             return constructor(right, left);
+        }
 
         // If same complexity, order lexicographically
         if (leftComplexity == rightComplexity)
@@ -254,7 +266,9 @@ public static class SetNormalizationEngine
             var leftStr = left.ToString();
             var rightStr = right.ToString();
             if (string.Compare(leftStr, rightStr, StringComparison.Ordinal) > 0)
+            {
                 return constructor(right, left);
+            }
         }
 
         return constructor(left, right);
@@ -415,9 +429,13 @@ public static class SetNormalizationUtilities
 
         // Choose the form with lowest complexity
         if (aggressiveAnalysis.Complexity <= conservativeAnalysis.Complexity)
+        {
             return aggressive;
+        }
         else
+        {
             return conservative;
+        }
     }
 
     /// <summary>

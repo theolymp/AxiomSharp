@@ -59,7 +59,11 @@ public static partial class SeriesAnalysis
     // sign for large n; with factorials only at n = 30 (evaluating n! far out is expensive)
     private static int SampleSign(Expression e, string n)
     {
-        if (!HasFactorial(e)) return LimitAlgebra.SampleSign(e, n, Approach.Infinity(1));
+        if (!HasFactorial(e))
+        {
+            return LimitAlgebra.SampleSign(e, n, Approach.Infinity(1));
+        }
+
         try { return e.Evaluate(EvaluationContext.Empty.WithDigits(20).With(n, 30)).Numerator.Sign; }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException) { return 0; }
     }
@@ -163,9 +167,17 @@ public static partial class SeriesAnalysis
     private static bool Decreasing(Expression b, string n)
     {
         var d = Antiderivatives.Quiet(() => b.Differentiate(n)).Tidy();
-        if (LimitAlgebra.Leading(d, n) is { } lead) return lead.Approx.IsNegative;
+        if (LimitAlgebra.Leading(d, n) is { } lead)
+        {
+            return lead.Approx.IsNegative;
+        }
+
         var l = Limit(d, n);
-        if (l.IsFinite && l.IsZero) return l.Side < 0;
+        if (l.IsFinite && l.IsZero)
+        {
+            return l.Side < 0;
+        }
+
         return l.Sign < 0;
     }
 
@@ -183,9 +195,21 @@ public static partial class SeriesAnalysis
                 && IsIntegerLinear(pw.Exponent, n, out var a, out var b0))
             {
                 // c^{a n + b} = (-1)^{a n + b} |c|^{a n + b}
-                if (a % 2 != 0) flips++;
-                if (b0 % 2 != 0) constSign = -constSign;
-                if (c != Rational.NegativeOne) rest.Add(Expression.Pow(C(-c), pw.Exponent));
+                if (a % 2 != 0)
+                {
+                    flips++;
+                }
+
+                if (b0 % 2 != 0)
+                {
+                    constSign = -constSign;
+                }
+
+                if (c != Rational.NegativeOne)
+                {
+                    rest.Add(Expression.Pow(C(-c), pw.Exponent));
+                }
+
                 continue;
             }
             if (f is ConstantExpression { Value: var k } && k.IsNegative) { constSign = -constSign; rest.Add(C(-k)); continue; }
@@ -194,9 +218,17 @@ public static partial class SeriesAnalysis
         var bExpr = rest.Count == 0 ? C(Rational.One) : rest.Aggregate((p, q) => p * q);
         var lim = Limit(bExpr, n);
         int sign = lim.Sign != 0 ? lim.Sign : SampleSign(bExpr, n);
-        if (sign < 0) bExpr = (-bExpr).Tidy();
+        if (sign < 0)
+        {
+            bExpr = (-bExpr).Tidy();
+        }
+
         bool alternating = flips % 2 == 1;
-        if (!alternating && sign == 0) bExpr = Expression.Abs(bExpr);
+        if (!alternating && sign == 0)
+        {
+            bExpr = Expression.Abs(bExpr);
+        }
+
         return (alternating, PolynomialSystems.Normal(bExpr));
     }
 
@@ -214,8 +246,16 @@ public static partial class SeriesAnalysis
     private static bool IsIntegerLinear(Expression e, string n, out BigInteger a, out BigInteger b)
     {
         a = b = 0;
-        if (!Polynomial.TryFrom(e, n, out var p) || p.Degree > 1) return false;
-        if (!p[0].IsInteger || !p[1].IsInteger) return false;
+        if (!Polynomial.TryFrom(e, n, out var p) || p.Degree > 1)
+        {
+            return false;
+        }
+
+        if (!p[0].IsInteger || !p[1].IsInteger)
+        {
+            return false;
+        }
+
         a = p[1].Numerator;
         b = p[0].Numerator;
         return true;
@@ -265,7 +305,11 @@ public static partial class SeriesAnalysis
                 {
                     // (u + α)! = (u + 1)(u + 2)…(u + α) u!
                     Expression product = f;
-                    for (int j = 1; j <= (int)a; j++) product = (f.Argument + j) * product;
+                    for (int j = 1; j <= (int)a; j++)
+                    {
+                        product = (f.Argument + j) * product;
+                    }
+
                     return product;
                 }
             case PowerExpression { Exponent: var ex } p when !p.Base.GetVariables().Contains(n) && IsIntegerLinear(ex, n, out var a2, out _):
@@ -274,7 +318,11 @@ public static partial class SeriesAnalysis
                 return nv + 1;
         }
         var children = e.GetChildren();
-        if (children.Count == 0) return e;
+        if (children.Count == 0)
+        {
+            return e;
+        }
+
         return e.WithChildren([.. children.Select(c => Shift(c, n))]);
     }
 
@@ -291,15 +339,30 @@ public static partial class SeriesAnalysis
         term = term.Tidy();
         Steps.AddFormula("Series", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()}");
         var s = Geometric(term, v, start) ?? Telescoping(term, v, start) ?? Known(term, v, start) ?? RationalSum(term, v, start);
-        if (s is not null) Steps.AddFormula("Sum", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()} = {s.ToLatex()}");
-        else Steps.Add("No closed form known for this series", null);
+        if (s is not null)
+        {
+            Steps.AddFormula("Sum", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()} = {s.ToLatex()}");
+        }
+        else
+        {
+            Steps.Add("No closed form known for this series", null);
+        }
+
         return s;
     }
 
     private static Expression? Geometric(Expression term, string n, int start)
     {
-        if (Ratio(term, n) is not ConstantExpression { Value: var q }) return null;
-        if (Rational.Abs(q) >= 1) return null;
+        if (Ratio(term, n) is not ConstantExpression { Value: var q })
+        {
+            return null;
+        }
+
+        if (Rational.Abs(q) >= 1)
+        {
+            return null;
+        }
+
         var first = PolynomialSystems.Normal(term.Substitute(n, C(start)));
         var s = PolynomialSystems.Normal(first / (1 - q));
         Steps.AddFormula("Geometric series", $"q = \\frac{{a_{{n+1}}}}{{a_n}} = {LatexFormatter.Format(q)}, \\quad \\sum = \\frac{{a_{{{start}}}}}{{1 - q}}", "geometric series");
@@ -308,9 +371,16 @@ public static partial class SeriesAnalysis
 
     private static Expression? Telescoping(Expression term, string n, int start)
     {
-        if (!RationalFunctions.TryParse(term, n, out var p, out var q) || q.Degree < 2 || p.Degree >= q.Degree - 1) return null;
+        if (!RationalFunctions.TryParse(term, n, out var p, out var q) || q.Degree < 2 || p.Degree >= q.Degree - 1)
+        {
+            return null;
+        }
+
         var (roots, rest) = q.RationalRootsWithMultiplicity();
-        if (rest.Degree > 0 || roots.Any(r => r.Multiplicity > 1)) return null;
+        if (rest.Degree > 0 || roots.Any(r => r.Multiplicity > 1))
+        {
+            return null;
+        }
         // P/Q = Σ c_j/(n - r_j), c_j = P(r_j)/Q'(r_j)
         var dq = q.Derivative();
         var parts = roots.Select(r => (Root: r.Root, Coefficient: p.Evaluate(r.Root) / dq.Evaluate(r.Root))).ToList();
@@ -318,7 +388,10 @@ public static partial class SeriesAnalysis
         Expression total = C(Rational.Zero);
         foreach (var group in parts.GroupBy(t => -t.Root - Rational.Floor(-t.Root)))
         {
-            if (!group.Aggregate(Rational.Zero, (acc, t) => acc + t.Coefficient).IsZero) return null;
+            if (!group.Aggregate(Rational.Zero, (acc, t) => acc + t.Coefficient).IsZero)
+            {
+                return null;
+            }
             // 1/(n - r) = 1/(n + a + m) with a = frac(-r), m = -r - a
             var a = group.Key;
             var minM = group.Min(t => -t.Root - a);
@@ -329,12 +402,20 @@ public static partial class SeriesAnalysis
                 for (var i = Rational.Zero; i < m; i += 1)
                 {
                     var t = start + minM + i + a;
-                    if (t.IsZero) return null;
+                    if (t.IsZero)
+                    {
+                        return null;
+                    }
+
                     total -= C(c / t);
                 }
             }
         }
-        if (roots.Any(r => r.Root >= start && r.Root.IsInteger)) return null; // a pole inside the summation range
+        if (roots.Any(r => r.Root >= start && r.Root.IsInteger))
+        {
+            return null; // a pole inside the summation range
+        }
+
         Steps.AddFormula("Telescoping series (partial fractions)",
             string.Join(" + ", parts.Select(t => $"\\frac{{{LatexFormatter.Format(t.Coefficient)}}}{{{(Expression.Variable(n) - C(t.Root)).Tidy().ToLatex()}}}")), "telescoping sum");
         return total.Tidy();
@@ -366,7 +447,11 @@ public static partial class SeriesAnalysis
                 var zeta = Zeta(q.Degree);
                 Expression s = C(p[0] * zeta) * Expression.Pow(Expression.Pi, C(q.Degree));
                 Rational partial = Rational.Zero;
-                for (int k = 1; k < start; k++) partial += p[0] / BigInteger.Pow(k, q.Degree);
+                for (int k = 1; k < start; k++)
+                {
+                    partial += p[0] / BigInteger.Pow(k, q.Degree);
+                }
+
                 Steps.AddFormula($"Value of the zeta function at {q.Degree}", $"\\sum_{{n\\ge1}} \\frac{{1}}{{n^{{{q.Degree}}}}} = {LatexFormatter.Format(zeta)}\\,\\pi^{{{q.Degree}}}", "zeta function");
                 return (s - partial).Tidy();
             }
@@ -418,13 +503,28 @@ public static partial class SeriesAnalysis
     public static ConvergenceRegion PowerSeries(Expression coefficient, Expression n, Expression center, int start, int power)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(power, 1);
-        if (power == 1) return PowerSeries(coefficient, n, center, start);
+        if (power == 1)
+        {
+            return PowerSeries(coefficient, n, center, start);
+        }
+
         ConvergenceRegion w;
         using (Steps.Section($"Substitute w = (x - x_0)^{power}"))
+        {
             w = PowerSeries(coefficient, n, C(0), start);
+        }
+
         var c = RealValue.Of(center);
-        if (w.Radius is null) return new ConvergenceRegion(null, IntervalSet.All, null, null);
-        if (w.Radius.Value.IsZero) return new ConvergenceRegion(w.Radius, IntervalSet.Points(c.Value), null, null);
+        if (w.Radius is null)
+        {
+            return new ConvergenceRegion(null, IntervalSet.All, null, null);
+        }
+
+        if (w.Radius.Value.IsZero)
+        {
+            return new ConvergenceRegion(w.Radius, IntervalSet.Points(c.Value), null, null);
+        }
+
         var radius = RealValue.Of(PolynomialSystems.Normal(Expression.Pow(w.Radius.Value, C(new Rational(1, power)))));
         var left = power % 2 == 0 ? w.AtRight : w.AtLeft;
         var right = w.AtRight;
@@ -462,15 +562,35 @@ public static partial class SeriesAnalysis
         if (radius is null && !infinite && !zero)
         {
             var root = Limit(Expression.Pow(Abs(a, v), C(Rational.One) / Expression.Variable(v)), v);
-            if (root.IsFinite && root.IsZero) infinite = true;
-            else if (root.IsFinite) radius = RealValue.Of(PolynomialSystems.Normal(1 / root.Value!));
-            else if (root.IsInfinite) zero = true;
-            else throw new NotSupportedException("Neither the ratio nor the root formula gives the radius of convergence.");
+            if (root.IsFinite && root.IsZero)
+            {
+                infinite = true;
+            }
+            else if (root.IsFinite)
+            {
+                radius = RealValue.Of(PolynomialSystems.Normal(1 / root.Value!));
+            }
+            else if (root.IsInfinite)
+            {
+                zero = true;
+            }
+            else
+            {
+                throw new NotSupportedException("Neither the ratio nor the root formula gives the radius of convergence.");
+            }
+
             Steps.AddFormula("Root formula (Cauchy–Hadamard)", $"R = \\frac{{1}}{{\\lim \\sqrt[n]{{|a_n|}}}} = {(infinite ? "\\infty" : zero ? "0" : radius!.ToLatex())}", "root formula");
         }
         var c = RealValue.Of(center);
-        if (infinite) return new ConvergenceRegion(null, IntervalSet.All, null, null);
-        if (zero) return new ConvergenceRegion(RealValue.Of(0), IntervalSet.Points(c.Value), null, null);
+        if (infinite)
+        {
+            return new ConvergenceRegion(null, IntervalSet.All, null, null);
+        }
+
+        if (zero)
+        {
+            return new ConvergenceRegion(RealValue.Of(0), IntervalSet.Points(c.Value), null, null);
+        }
         // end points x0 ± R: Σ a_n (±R)^n
         SeriesTestResult End(int sign)
         {

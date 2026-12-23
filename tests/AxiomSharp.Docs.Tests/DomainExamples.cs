@@ -172,7 +172,9 @@ public class DomainExamples
         Expression plain = f.Simplify();                       // sqrt(x²): x may be negative or complex
         Expression assumed;
         using (Assumptions.That(x >= 0, "given"))              // nestable, ends with the block
+        {
             assumed = f.Simplify();                            // x
+        }
         #endregion
 
         Assert.Equal("sqrt", Assert.IsType<FunctionExpression>(plain).FunctionName);   // stays a root (x*x may read x^2)

@@ -342,7 +342,10 @@ public class CoreExamples
         Assert.Contains("k", trig.Conditions!.Keys);
         var trigValues = trig.Solutions.Select(s => s.Evaluate(ctx.With("k", Rational.Zero))).ToList();
         foreach (var expected in new[] { pi / 2, -pi / 6, 7 * pi / 6 })
+        {
             Assert.Contains(trigValues, v => Rational.Abs(v - expected) < tol);
+        }
+
         var expValues = exponential.Solutions.Select(s => s.Evaluate(ctx)).OrderBy(v => v).ToList();
         Assert.Equal(Rational.Zero, expValues[0]);
         Assert.True(Rational.Abs(expValues[1] - RationalMath.Ln(new Rational(2), 30)) < tol);
@@ -574,7 +577,9 @@ public class CoreExamples
         Assert.IsNotType<DivideExpression>(a);
         Assert.Equal("((x + 2) / (x - 1))", d.ToString("G"));
         foreach (var (xv, yv) in new (Rational, Rational)[] { (3, 1), (new(1, 2), -5) })
+        {
             Assert.Equal((xv - yv) / (xv + yv), e.Evaluate(ctx.With("x", xv).With("y", yv)));
+        }
     }
 
     [Fact]

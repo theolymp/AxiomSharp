@@ -19,7 +19,9 @@ public static class VectorLaws
     {
         var d = q.GetDimensions();
         if (d != expected)
+        {
             throw new DimensionalAnalysisException($"{name} must have dimension [{expected}], got [{d}].");
+        }
     }
 
     private static VectorQuantity Report(string law, string formula, VectorQuantity result)
@@ -53,8 +55,16 @@ public static class VectorLaws
     /// <summary>Resultant (net) force $\vec F = \sum_k \vec F_k$ of forces acting on one body.</summary>
     public static VectorQuantity Resultant(params VectorQuantity[] forces)
     {
-        if (forces.Length == 0) throw new ArgumentException("At least one force is required.", nameof(forces));
-        foreach (var f in forces) Require(f, Dimensions.ForceDimension, "force");
+        if (forces.Length == 0)
+        {
+            throw new ArgumentException("At least one force is required.", nameof(forces));
+        }
+
+        foreach (var f in forces)
+        {
+            Require(f, Dimensions.ForceDimension, "force");
+        }
+
         var sum = forces.Skip(1).Aggregate(forces[0], (a, b) => a + b);
         return Report("Superposition of forces", @"\vec F = \sum_k \vec F_k", sum);
     }
@@ -120,7 +130,10 @@ public static class VectorLaws
         Require(velocity, Dimensions.SpeedDimension, "velocity");
         Require(magneticField, Dimensions.MagneticFluxDensityDimension, "magnetic flux density");
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Velocity cross magnetic flux density", $@"\vec v\times\vec B = {velocity.Cross(magneticField).ToLatex()}", rule: "vector product");
+        }
+
         return Report("Lorentz force", @"\vec F = q\,(\vec E + \vec v\times\vec B)", charge * (electricField + velocity.Cross(magneticField)));
     }
 
@@ -164,14 +177,21 @@ public static class VectorLaws
     /// <summary>Superposition of the fields of several point charges $(q_k, \vec r_k)$ at the point $\vec x$: $\vec E = \sum_k k\,q_k\,\dfrac{\vec x - \vec r_k}{|\vec x - \vec r_k|^3}$.</summary>
     public static VectorQuantity FieldOfCharges(VectorQuantity point, Quantity coulombConstant, EvaluationContext? context, params (Quantity Charge, VectorQuantity Position)[] charges)
     {
-        if (charges.Length == 0) throw new ArgumentException("At least one charge is required.", nameof(charges));
+        if (charges.Length == 0)
+        {
+            throw new ArgumentException("At least one charge is required.", nameof(charges));
+        }
+
         VectorQuantity? sum = null;
         using (Steps.Section("Fields of the single charges"))
+        {
             foreach (var (q, r) in charges)
             {
                 var e = PointChargeField(q, point - r, coulombConstant, context);
                 sum = sum is null ? e : sum + e;
             }
+        }
+
         return Report("Superposition of electric fields", @"\vec E = \sum_k \vec E_k", sum!);
     }
 }

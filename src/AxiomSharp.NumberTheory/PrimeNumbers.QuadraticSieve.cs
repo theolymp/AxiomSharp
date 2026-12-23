@@ -53,20 +53,44 @@ public static partial class PrimeNumbers
     /// </remarks>
     public static BigInteger QuadraticSieveFactor(BigInteger n)
     {
-        if (n <= 3) return n;
-        if (n.IsEven) return 2;
+        if (n <= 3)
+        {
+            return n;
+        }
+
+        if (n.IsEven)
+        {
+            return 2;
+        }
+
         foreach (int p in SmallPrimes)
-            if ((n % p).IsZero) return n == p ? n : p;
-        if (IsPrimeQuiet(n)) return n;
+        {
+            if ((n % p).IsZero)
+            {
+                return n == p ? n : p;
+            }
+        }
+
+        if (IsPrimeQuiet(n))
+        {
+            return n;
+        }
+
         var power = PerfectPowerRoot(n);
-        if (power is { } r) return r;
+        if (power is { } r)
+        {
+            return r;
+        }
 
         var siqs = new Siqs(n);
         var d = siqs.Run();
         if (d != n && Steps.IsRecording)
+        {
             Steps.AddFormula("Split by the self-initialising quadratic sieve",
                 $@"{n} = {d} \cdot {n / d}\quad(k = {siqs.Multiplier},\ {siqs.FactorBaseSize} \text{{ primes}},\ {siqs.RelationsUsed} \text{{ relations}})",
                 rule: "quadratic sieve");
+        }
+
         return d;
     }
 
@@ -76,10 +100,21 @@ public static partial class PrimeNumbers
         int bits = (int)n.GetBitLength();
         for (int k = 2; k <= bits; k++)
         {
-            if (k > 2 && !IsPrime((long)k)) continue;
+            if (k > 2 && !IsPrime((long)k))
+            {
+                continue;
+            }
+
             var r = RationalMath.IntegerRoot(n, k);
-            if (r < 2) break;
-            if (BigInteger.Pow(r, k) == n) return PerfectPowerRoot(r) ?? r;
+            if (r < 2)
+            {
+                break;
+            }
+
+            if (BigInteger.Pow(r, k) == n)
+            {
+                return PerfectPowerRoot(r) ?? r;
+            }
         }
         return null;
     }
@@ -102,7 +137,11 @@ public static partial class PrimeNumbers
         b %= m;
         while (e > 0)
         {
-            if ((e & 1) == 1) r = r * b % m;
+            if ((e & 1) == 1)
+            {
+                r = r * b % m;
+            }
+
             b = b * b % m;
             e >>= 1;
         }
@@ -112,13 +151,25 @@ public static partial class PrimeNumbers
     /// <summary>Tonelli–Shanks for a quadratic residue a modulo an odd prime p &lt; 2^31.</summary>
     private static int SqrtModInt(int a, int p)
     {
-        if (a == 0) return 0;
-        if (p % 4 == 3) return (int)PowMod(a, (p + 1) / 4, p);
+        if (a == 0)
+        {
+            return 0;
+        }
+
+        if (p % 4 == 3)
+        {
+            return (int)PowMod(a, (p + 1) / 4, p);
+        }
+
         long q = p - 1;
         int s = 0;
         while ((q & 1) == 0) { q >>= 1; s++; }
         long z = 2;
-        while (PowMod(z, (p - 1) / 2, p) == 1) z++;
+        while (PowMod(z, (p - 1) / 2, p) == 1)
+        {
+            z++;
+        }
+
         long c = PowMod(z, q, p), t = PowMod(a, q, p), r = PowMod(a, (q + 1) / 2, p);
         int m = s;
         while (t != 1)
@@ -127,7 +178,11 @@ public static partial class PrimeNumbers
             long t2 = t;
             while (t2 != 1) { t2 = t2 * t2 % p; i++; }
             long b = c;
-            for (int j = 0; j < m - i - 1; j++) b = b * b % p;
+            for (int j = 0; j < m - i - 1; j++)
+            {
+                b = b * b % p;
+            }
+
             m = i;
             c = b * b % p;
             t = t * c % p;
@@ -164,7 +219,10 @@ public static partial class PrimeNumbers
             int digits = _kn.ToString().Length;
             var row = SiqsTable[^1];
             foreach (var e in SiqsTable)
+            {
                 if (e.Digits >= digits) { row = e; break; }
+            }
+
             _m = row.M;
 
             var p = new List<int>();
@@ -172,19 +230,31 @@ public static partial class PrimeNumbers
             p.Add(2); t.Add(1);
             for (int q = 3; p.Count < row.FactorBase; q += 2)
             {
-                if (!IsPrime((long)q)) continue;
+                if (!IsPrime((long)q))
+                {
+                    continue;
+                }
+
                 int r = (int)(n % q);
                 if (r == 0) { _found = q; break; }
                 int knq = (int)(_kn % q);
                 if (knq == 0) { p.Add(q); t.Add(0); continue; }
-                if (PowMod(knq, (q - 1) / 2, q) != 1) continue;
+                if (PowMod(knq, (q - 1) / 2, q) != 1)
+                {
+                    continue;
+                }
+
                 p.Add(q); t.Add(SqrtModInt(knq, q));
             }
             _p = [.. p];
             _t = [.. t];
             _fb = _p.Length;
             _log = new byte[_fb];
-            for (int i = 0; i < _fb; i++) _log[i] = (byte)Math.Round(Math.Log2(_p[i]));
+            for (int i = 0; i < _fb; i++)
+            {
+                _log[i] = (byte)Math.Round(Math.Log2(_p[i]));
+            }
+
             _largeBound = (long)_p[^1] * row.LargePrime;
         }
 
@@ -201,10 +271,20 @@ public static partial class PrimeNumbers
                 score += m8 switch { 1 => 2 * Math.Log(2), 5 => Math.Log(2), 3 or 7 => 0.5 * Math.Log(2), _ => 0 };
                 for (int q = 3; q < 1000; q += 2)
                 {
-                    if (!IsPrime((long)q)) continue;
+                    if (!IsPrime((long)q))
+                    {
+                        continue;
+                    }
+
                     int r = (int)(kn % q);
-                    if (r == 0) score += Math.Log(q) / q;
-                    else if (PowMod(r, (q - 1) / 2, q) == 1) score += 2 * Math.Log(q) / (q - 1);
+                    if (r == 0)
+                    {
+                        score += Math.Log(q) / q;
+                    }
+                    else if (PowMod(r, (q - 1) / 2, q) == 1)
+                    {
+                        score += 2 * Math.Log(q) / (q - 1);
+                    }
                 }
                 if (score > bestScore) { bestScore = score; best = k; }
             }
@@ -213,7 +293,11 @@ public static partial class PrimeNumbers
 
         public BigInteger Run()
         {
-            if (!_found.IsZero) return _found;
+            if (!_found.IsZero)
+            {
+                return _found;
+            }
+
             int needed = _fb + 1 + 24;
             var usedA = new HashSet<BigInteger>();
             int attempts = 0;
@@ -222,13 +306,28 @@ public static partial class PrimeNumbers
                 while (_relations.Count < needed)
                 {
                     var a = ChooseA(usedA);
-                    if (a is null) return _n;
+                    if (a is null)
+                    {
+                        return _n;
+                    }
+
                     SievePolynomials(a.Value.A, a.Value.Q);
-                    if (!_found.IsZero) return _found;
+                    if (!_found.IsZero)
+                    {
+                        return _found;
+                    }
                 }
                 var d = Solve();
-                if (d != _n) return d;
-                if (++attempts > 4) return _n;
+                if (d != _n)
+                {
+                    return d;
+                }
+
+                if (++attempts > 4)
+                {
+                    return _n;
+                }
+
                 needed += 40;
             }
         }
@@ -237,14 +336,29 @@ public static partial class PrimeNumbers
         {
             double logTarget = (BigInteger.Log(_kn * 2) / 2) - Math.Log(_m);
             int s = 2;
-            while (Math.Exp(logTarget / s) > 2_000 && s < 20) s++;
+            while (Math.Exp(logTarget / s) > 2_000 && s < 20)
+            {
+                s++;
+            }
+
             double mid = Math.Exp(logTarget / s);
             int lo = 0;
-            while (lo < _fb - 1 && (_p[lo] < mid / 2 || _p[lo] < SiqsSmallPrimeLimit)) lo++;
+            while (lo < _fb - 1 && (_p[lo] < mid / 2 || _p[lo] < SiqsSmallPrimeLimit))
+            {
+                lo++;
+            }
+
             int hi = lo;
-            while (hi < _fb - 1 && _p[hi] < mid * 2) hi++;
+            while (hi < _fb - 1 && _p[hi] < mid * 2)
+            {
+                hi++;
+            }
+
             if (hi - lo < s + 2) { lo = Math.Max(1, lo - s - 2); hi = Math.Min(_fb - 1, hi + 2 * s + 4); }
-            if (hi - lo < s + 1) return null;
+            if (hi - lo < s + 1)
+            {
+                return null;
+            }
 
             for (int tries = 0; tries < 10_000; tries++)
             {
@@ -253,27 +367,51 @@ public static partial class PrimeNumbers
                 for (int g = 0; g < 3 * s && chosen.Count < s - 1; g++)
                 {
                     int idx = _random.Next(lo, hi + 1);
-                    if (chosen.Contains(idx) || _t[idx] == 0) continue;
+                    if (chosen.Contains(idx) || _t[idx] == 0)
+                    {
+                        continue;
+                    }
+
                     chosen.Add(idx);
                     logA += Math.Log(_p[idx]);
                 }
-                if (chosen.Count < s - 1) continue;
+                if (chosen.Count < s - 1)
+                {
+                    continue;
+                }
+
                 double want = Math.Exp(logTarget - logA);
                 // nearest factor-base prime to the remaining part
                 int best = -1;
                 double bestDiff = double.MaxValue;
                 for (int i = 1; i < _fb; i++)
                 {
-                    if (_p[i] < SiqsSmallPrimeLimit || _t[i] == 0 || chosen.Contains(i)) continue;
+                    if (_p[i] < SiqsSmallPrimeLimit || _t[i] == 0 || chosen.Contains(i))
+                    {
+                        continue;
+                    }
+
                     double diff = Math.Abs(Math.Log(_p[i] / want));
                     if (diff < bestDiff) { bestDiff = diff; best = i; }
                 }
-                if (best < 0 || bestDiff > Math.Log(4)) continue;
+                if (best < 0 || bestDiff > Math.Log(4))
+                {
+                    continue;
+                }
+
                 chosen.Add(best);
                 chosen.Sort();
                 BigInteger a = BigInteger.One;
-                foreach (int i in chosen) a *= _p[i];
-                if (!used.Add(a)) continue;
+                foreach (int i in chosen)
+                {
+                    a *= _p[i];
+                }
+
+                if (!used.Add(a))
+                {
+                    continue;
+                }
+
                 return (a, [.. chosen]);
             }
             return null;
@@ -288,26 +426,48 @@ public static partial class PrimeNumbers
                 int ql = _p[q[l]];
                 BigInteger aq = a / ql;
                 long gamma = (long)_t[q[l]] * ModInverseInt((long)(aq % ql), ql) % ql;
-                if (gamma > ql / 2) gamma = ql - gamma;
+                if (gamma > ql / 2)
+                {
+                    gamma = ql - gamma;
+                }
+
                 bl[l] = aq * gamma;
             }
             BigInteger b = BigInteger.Zero;
-            foreach (var x in bl) b += x;
+            foreach (var x in bl)
+            {
+                b += x;
+            }
 
             var inA = new bool[_fb];
-            foreach (int i in q) inA[i] = true;
+            foreach (int i in q)
+            {
+                inA[i] = true;
+            }
+
             var ainv = new int[_fb];
             var bainv = new int[s][];
-            for (int l = 0; l < s; l++) bainv[l] = new int[_fb];
+            for (int l = 0; l < s; l++)
+            {
+                bainv[l] = new int[_fb];
+            }
+
             var r1 = new int[_fb];
             var r2 = new int[_fb];
             for (int i = 1; i < _fb; i++)
             {
-                if (inA[i]) continue;
+                if (inA[i])
+                {
+                    continue;
+                }
+
                 int p = _p[i];
                 ainv[i] = ModInverseInt((long)(a % p), p);
                 for (int l = 0; l < s; l++)
+                {
                     bainv[l][i] = (int)(2L * (long)(bl[l] % p) * ainv[i] % p);
+                }
+
                 long bm = (long)(b % p);
                 r1[i] = (int)((((_t[i] - bm) % p + p) % p * ainv[i] + _m) % p);
                 r2[i] = (int)((((-_t[i] - bm) % p + 2L * p) % p * ainv[i] + _m) % p);
@@ -328,15 +488,32 @@ public static partial class PrimeNumbers
                     sign[v] = -sv;
                     for (int i = 1; i < _fb; i++)
                     {
-                        if (inA[i]) continue;
+                        if (inA[i])
+                        {
+                            continue;
+                        }
+
                         int p = _p[i];
                         int delta = sv > 0 ? bainv[v][i] : p - bainv[v][i];
-                        int x1 = r1[i] + delta; if (x1 >= p) x1 -= p; r1[i] = x1;
-                        int x2 = r2[i] + delta; if (x2 >= p) x2 -= p; r2[i] = x2;
+                        int x1 = r1[i] + delta; if (x1 >= p)
+                        {
+                            x1 -= p;
+                        }
+
+                        r1[i] = x1;
+                        int x2 = r2[i] + delta; if (x2 >= p)
+                        {
+                            x2 -= p;
+                        }
+
+                        r2[i] = x2;
                     }
                 }
                 SieveOne(a, b, inA, r1, r2, sieve);
-                if (!_found.IsZero || _relations.Count > _fb + 1 + 24 + 200) return;
+                if (!_found.IsZero || _relations.Count > _fb + 1 + 24 + 200)
+                {
+                    return;
+                }
             }
         }
 
@@ -347,17 +524,34 @@ public static partial class PrimeNumbers
             for (int i = 1; i < _fb; i++)
             {
                 int p = _p[i];
-                if (p < SiqsSmallPrimeLimit || inA[i]) continue;
+                if (p < SiqsSmallPrimeLimit || inA[i])
+                {
+                    continue;
+                }
+
                 byte lg = _log[i];
-                for (int j = r1[i]; j < len; j += p) sieve[j] += lg;
+                for (int j = r1[i]; j < len; j += p)
+                {
+                    sieve[j] += lg;
+                }
+
                 if (r2[i] != r1[i])
-                    for (int j = r2[i]; j < len; j += p) sieve[j] += lg;
+                {
+                    for (int j = r2[i]; j < len; j += p)
+                    {
+                        sieve[j] += lg;
+                    }
+                }
             }
 
             // log2 of max |g(x)| ≈ log2(M sqrt(kn/2)), minus the large-prime allowance and the unsieved small primes
             double logMax = Math.Log2(_m) + BigInteger.Log(_kn, 2) / 2 - 0.5;
             int threshold = (int)(logMax - Math.Log2(_largeBound) - 2);
-            if (threshold < 1) threshold = 1;
+            if (threshold < 1)
+            {
+                threshold = 1;
+            }
+
             BigInteger c = (b * b - _kn) / a;
 
             var span = sieve.AsSpan();
@@ -365,11 +559,18 @@ public static partial class PrimeNumbers
             while (true)
             {
                 int k = span[pos..].IndexOfAnyInRange((byte)threshold, (byte)255);
-                if (k < 0) break;
+                if (k < 0)
+                {
+                    break;
+                }
+
                 pos += k;
                 TrialDivide(a, b, c, inA, r1, r2, pos);
                 pos++;
-                if (pos >= len || !_found.IsZero) break;
+                if (pos >= len || !_found.IsZero)
+                {
+                    break;
+                }
             }
         }
 
@@ -377,22 +578,36 @@ public static partial class PrimeNumbers
         {
             long x = pos - _m;
             BigInteger g = (a * x + 2 * b) * x + c;
-            if (g.IsZero) return;
+            if (g.IsZero)
+            {
+                return;
+            }
+
             var factors = new List<int>();
             if (g.Sign < 0) { factors.Add(0); g = -g; }
             for (int i = 0; i < _fb; i++)
             {
                 int p = _p[i];
-                if (inA[i]) factors.Add(i + 1);   // the factor A of Q(x) = A g(x)
+                if (inA[i])
+                {
+                    factors.Add(i + 1);   // the factor A of Q(x) = A g(x)
+                }
                 else if (i > 0)
                 {
                     int rr = pos % p;
-                    if (rr != r1[i] && rr != r2[i]) continue;
+                    if (rr != r1[i] && rr != r2[i])
+                    {
+                        continue;
+                    }
                 }
                 while (true)
                 {
                     var quot = BigInteger.DivRem(g, p, out var rem);
-                    if (!rem.IsZero) break;
+                    if (!rem.IsZero)
+                    {
+                        break;
+                    }
+
                     g = quot;
                     factors.Add(i + 1);
                 }
@@ -403,7 +618,11 @@ public static partial class PrimeNumbers
                 _relations.Add(new Relation(y, [.. factors], BigInteger.One));
                 return;
             }
-            if (g >= _largeBound) return;
+            if (g >= _largeBound)
+            {
+                return;
+            }
+
             long large = (long)g;
             var gcd = BigInteger.GreatestCommonDivisor(g, _n);
             if (!gcd.IsOne && gcd != _n) { _found = gcd; return; }
@@ -413,7 +632,10 @@ public static partial class PrimeNumbers
                 int[] combined = [.. other.Factors, .. rel.Factors];
                 _relations.Add(new Relation(other.Y * rel.Y % _n, combined, g));
             }
-            else _partials[large] = rel;
+            else
+            {
+                _partials[large] = rel;
+            }
         }
 
         private BigInteger Solve()
@@ -428,7 +650,10 @@ public static partial class PrimeNumbers
                 vec[j] = new ulong[rowWords];
                 hist[j] = new ulong[histWords];
                 hist[j][j >> 6] |= 1UL << (j & 63);
-                foreach (int f in _relations[j].Factors) vec[j][f >> 6] ^= 1UL << (f & 63);
+                foreach (int f in _relations[j].Factors)
+                {
+                    vec[j][f >> 6] ^= 1UL << (f & 63);
+                }
             }
             var pivotUsed = new bool[count];
             for (int r = 0; r < rows; r++)
@@ -437,42 +662,89 @@ public static partial class PrimeNumbers
                 ulong bit = 1UL << (r & 63);
                 int piv = -1;
                 for (int j = 0; j < count; j++)
+                {
                     if (!pivotUsed[j] && (vec[j][w] & bit) != 0) { piv = j; break; }
-                if (piv < 0) continue;
+                }
+
+                if (piv < 0)
+                {
+                    continue;
+                }
+
                 pivotUsed[piv] = true;
                 var pv = vec[piv];
                 var ph = hist[piv];
                 for (int j = 0; j < count; j++)
                 {
-                    if (j == piv || (vec[j][w] & bit) == 0) continue;
+                    if (j == piv || (vec[j][w] & bit) == 0)
+                    {
+                        continue;
+                    }
+
                     var vj = vec[j];
-                    for (int k = w; k < rowWords; k++) vj[k] ^= pv[k];
+                    for (int k = w; k < rowWords; k++)
+                    {
+                        vj[k] ^= pv[k];
+                    }
+
                     var hj = hist[j];
-                    for (int k = 0; k < histWords; k++) hj[k] ^= ph[k];
+                    for (int k = 0; k < histWords; k++)
+                    {
+                        hj[k] ^= ph[k];
+                    }
                 }
             }
 
             var exps = new int[rows];
             for (int j = 0; j < count; j++)
             {
-                if (pivotUsed[j]) continue;
+                if (pivotUsed[j])
+                {
+                    continue;
+                }
+
                 bool zero = true;
-                foreach (ulong word in vec[j]) if (word != 0) { zero = false; break; }
-                if (!zero) continue;
+                foreach (ulong word in vec[j])
+                {
+                    if (word != 0) { zero = false; break; }
+                }
+
+                if (!zero)
+                {
+                    continue;
+                }
+
                 Array.Clear(exps);
                 BigInteger xProd = BigInteger.One, yProd = BigInteger.One;
                 int used = 0;
                 for (int i = 0; i < count; i++)
                 {
-                    if ((hist[j][i >> 6] & (1UL << (i & 63))) == 0) continue;
+                    if ((hist[j][i >> 6] & (1UL << (i & 63))) == 0)
+                    {
+                        continue;
+                    }
+
                     var rel = _relations[i];
                     used++;
                     xProd = xProd * rel.Y % _n;
-                    if (!rel.Large.IsOne) yProd = yProd * rel.Large % _n;
-                    foreach (int f in rel.Factors) exps[f]++;
+                    if (!rel.Large.IsOne)
+                    {
+                        yProd = yProd * rel.Large % _n;
+                    }
+
+                    foreach (int f in rel.Factors)
+                    {
+                        exps[f]++;
+                    }
                 }
                 for (int f = 1; f < rows; f++)
-                    if (exps[f] > 0) yProd = yProd * BigInteger.ModPow(_p[f - 1], exps[f] / 2, _n) % _n;
+                {
+                    if (exps[f] > 0)
+                    {
+                        yProd = yProd * BigInteger.ModPow(_p[f - 1], exps[f] / 2, _n) % _n;
+                    }
+                }
+
                 var d = BigInteger.GreatestCommonDivisor(BigInteger.Abs(xProd - yProd), _n);
                 if (!d.IsOne && d != _n)
                 {

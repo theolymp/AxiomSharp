@@ -37,16 +37,30 @@ public class TypstFormulaSync
         foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories))
         {
             string text = File.ReadAllText(path).Replace("\r\n", "\n");
-            if (!text.Contains("<!--typ ", StringComparison.Ordinal)) continue;
+            if (!text.Contains("<!--typ ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             string synced = Formula.Replace(text, m =>
             {
                 string expected = Generated(m.Groups["typst"].Value);
-                if (m.Groups["latex"].Value != expected) stale.Add($"{Path.GetRelativePath(root, path)}: {m.Groups["typst"].Value.Trim()}");
+                if (m.Groups["latex"].Value != expected)
+                {
+                    stale.Add($"{Path.GetRelativePath(root, path)}: {m.Groups["typst"].Value.Trim()}");
+                }
+
                 return $"<!--typ ${m.Groups["typst"].Value}$-->" + expected;
             });
-            if (update && synced != text) File.WriteAllText(path, synced);
+            if (update && synced != text)
+            {
+                File.WriteAllText(path, synced);
+            }
         }
-        if (!update) Assert.True(stale.Count == 0, "LaTeX out of date (run with AXIOM_UPDATE_DOCS=1):\n" + string.Join("\n", stale));
+        if (!update)
+        {
+            Assert.True(stale.Count == 0, "LaTeX out of date (run with AXIOM_UPDATE_DOCS=1):\n" + string.Join("\n", stale));
+        }
     }
 
     [Fact]
@@ -61,12 +75,17 @@ public class TypstFormulaSync
         // Start at this source file (the build output may live outside the checkout, e.g. with AxiomArtifacts in a worktree).
         var dir = new DirectoryInfo(Path.GetDirectoryName(sourceFile) ?? AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AxiomSharp.slnx")))
+        {
             dir = dir.Parent;
+        }
+
         if (dir is null)
         {
             dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AxiomSharp.slnx")))
+            {
                 dir = dir.Parent;
+            }
         }
         return dir?.FullName ?? throw new InvalidOperationException("repository root not found");
     }

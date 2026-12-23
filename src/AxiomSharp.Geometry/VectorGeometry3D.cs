@@ -427,7 +427,9 @@ public class Plane3D
 
         // Planes are parallel
         if (ExactTests.IsZero(direction.MagnitudeSquared(), context))
+        {
             return null;
+        }
 
         // Base point: the point of the line closest to the origin, p = a n1 + b n2 with n_i . p = n_i . p_i
         // (Gram system with determinant |n1 x n2|^2 != 0; only rational operations).

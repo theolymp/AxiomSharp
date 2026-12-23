@@ -51,7 +51,11 @@ public static class PolynomialFactoredExtensions
         public Polynomial<T> Expand(ICoefficientRing<T> domain)
         {
             var result = Polynomial<T>.ConstantOver(domain, factorization.Unit);
-            foreach (var f in factorization.Factors) result *= f.Factor.Pow(f.Multiplicity);
+            foreach (var f in factorization.Factors)
+            {
+                result *= f.Factor.Pow(f.Multiplicity);
+            }
+
             return result;
         }
     }

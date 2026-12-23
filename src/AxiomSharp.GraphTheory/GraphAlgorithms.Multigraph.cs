@@ -15,7 +15,11 @@ public static partial class GraphAlgorithms
     /// </summary>
     public static bool HasEulerianPath<TVertex>(Multigraph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
-        if (!EdgesInOneComponent(graph)) return false;
+        if (!EdgesInOneComponent(graph))
+        {
+            return false;
+        }
+
         if (!graph.IsDirected)
         {
             var odd = graph.Vertices.Count(v => graph.GetDegree(v) % 2 == 1);
@@ -26,9 +30,18 @@ public static partial class GraphAlgorithms
         foreach (var v in graph.Vertices)
         {
             var diff = graph.GetOutDegree(v) - graph.GetInDegree(v);
-            if (diff == 1) starts++;
-            else if (diff == -1) ends++;
-            else if (diff != 0) return false;
+            if (diff == 1)
+            {
+                starts++;
+            }
+            else if (diff == -1)
+            {
+                ends++;
+            }
+            else if (diff != 0)
+            {
+                return false;
+            }
         }
         return (starts == 0 && ends == 0) || (starts == 1 && ends == 1);
     }
@@ -39,7 +52,11 @@ public static partial class GraphAlgorithms
     /// </summary>
     public static bool HasEulerianCircuit<TVertex>(Multigraph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
-        if (!EdgesInOneComponent(graph)) return false;
+        if (!EdgesInOneComponent(graph))
+        {
+            return false;
+        }
+
         return graph.IsDirected
             ? graph.Vertices.All(v => graph.GetOutDegree(v) == graph.GetInDegree(v))
             : graph.Vertices.All(v => graph.GetDegree(v) % 2 == 0);
@@ -54,7 +71,11 @@ public static partial class GraphAlgorithms
     public static List<Multigraph<TVertex>.MultiEdge>? FindEulerianCircuit<TVertex>(Multigraph<TVertex> graph)
         where TVertex : IEquatable<TVertex>
     {
-        if (!HasEulerianCircuit(graph)) return null;
+        if (!HasEulerianCircuit(graph))
+        {
+            return null;
+        }
+
         var start = graph.Edges.Select(e => e.Source).Take(1).ToList();
         return start.Count == 0 ? [] : Hierholzer(graph, start[0]);
     }
@@ -67,9 +88,17 @@ public static partial class GraphAlgorithms
     public static List<Multigraph<TVertex>.MultiEdge>? FindEulerianPath<TVertex>(Multigraph<TVertex> graph)
         where TVertex : IEquatable<TVertex>
     {
-        if (!HasEulerianPath(graph)) return null;
+        if (!HasEulerianPath(graph))
+        {
+            return null;
+        }
+
         var withEdges = graph.Edges.Select(e => e.Source).Take(1).ToList();
-        if (withEdges.Count == 0) return [];
+        if (withEdges.Count == 0)
+        {
+            return [];
+        }
+
         var start = graph.IsDirected
             ? graph.Vertices.Where(v => graph.GetOutDegree(v) == graph.GetInDegree(v) + 1).DefaultIfEmpty(withEdges[0]).First()
             : graph.Vertices.Where(v => graph.GetDegree(v) % 2 == 1).DefaultIfEmpty(withEdges[0]).First();
@@ -80,10 +109,17 @@ public static partial class GraphAlgorithms
         where TVertex : IEquatable<TVertex>
     {
         var incident = new Dictionary<TVertex, List<Multigraph<TVertex>.MultiEdge>>();
-        foreach (var v in graph.Vertices) incident[v] = graph.GetEdges(v).ToList();
+        foreach (var v in graph.Vertices)
+        {
+            incident[v] = graph.GetEdges(v).ToList();
+        }
+
         var used = new HashSet<int>();
         var pointer = new Dictionary<TVertex, int>();
-        foreach (var v in graph.Vertices) pointer[v] = 0;
+        foreach (var v in graph.Vertices)
+        {
+            pointer[v] = 0;
+        }
 
         // Stack frames: the current vertex and the edge by which it was reached (null for the start)
         var stack = new Stack<(TVertex Vertex, Multigraph<TVertex>.MultiEdge? Via)>();
@@ -93,11 +129,19 @@ public static partial class GraphAlgorithms
         {
             var (v, via) = stack.Peek();
             var list = incident[v];
-            while (pointer[v] < list.Count && used.Contains(list[pointer[v]].Id)) pointer[v]++;
+            while (pointer[v] < list.Count && used.Contains(list[pointer[v]].Id))
+            {
+                pointer[v]++;
+            }
+
             if (pointer[v] == list.Count)
             {
                 stack.Pop();
-                if (via is not null) tour.Add(via);
+                if (via is not null)
+                {
+                    tour.Add(via);
+                }
+
                 continue;
             }
             var edge = list[pointer[v]];
@@ -106,7 +150,10 @@ public static partial class GraphAlgorithms
         }
         tour.Reverse();
         if (Steps.IsRecording)
+        {
             Steps.Add($"Euler tour by Hierholzer's algorithm, edges {string.Join(", ", tour.Select(e => e.Id))}", rule: "Hierholzer");
+        }
+
         return tour;
     }
 
@@ -114,20 +161,36 @@ public static partial class GraphAlgorithms
     private static bool EdgesInOneComponent<TVertex>(Multigraph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         var adjacency = new Dictionary<TVertex, List<TVertex>>();
-        foreach (var v in graph.Vertices) adjacency[v] = [];
+        foreach (var v in graph.Vertices)
+        {
+            adjacency[v] = [];
+        }
+
         foreach (var e in graph.Edges)
         {
             adjacency[e.Source].Add(e.Target);
             adjacency[e.Target].Add(e.Source);
         }
         var active = graph.Vertices.Where(v => adjacency[v].Count > 0).ToList();
-        if (active.Count == 0) return true;
+        if (active.Count == 0)
+        {
+            return true;
+        }
+
         var seen = new HashSet<TVertex> { active[0] };
         var stack = new Stack<TVertex>();
         stack.Push(active[0]);
         while (stack.Count > 0)
+        {
             foreach (var w in adjacency[stack.Pop()])
-                if (seen.Add(w)) stack.Push(w);
+            {
+                if (seen.Add(w))
+                {
+                    stack.Push(w);
+                }
+            }
+        }
+
         return active.All(seen.Contains);
     }
 
@@ -162,10 +225,17 @@ public static partial class GraphAlgorithms
         Multigraph<TVertex> graph, PathResult<TVertex> result, TVertex target) where TVertex : IEquatable<TVertex>
     {
         var path = result.PathTo(target);
-        if (path is null) return null;
+        if (path is null)
+        {
+            return null;
+        }
+
         var edges = new List<Multigraph<TVertex>.MultiEdge>(path.Count - 1);
         for (int i = 0; i + 1 < path.Count; i++)
+        {
             edges.Add(graph.CheapestEdge(path[i], path[i + 1])!);
+        }
+
         return edges;
     }
 
@@ -190,19 +260,34 @@ public static partial class GraphAlgorithms
     public static MultigraphFlowResult<TVertex> MaxFlow<TVertex>(Multigraph<TVertex> graph, TVertex source, TVertex sink)
         where TVertex : IEquatable<TVertex>
     {
-        if (graph.Edges.Any(e => e.Weight.IsNegative)) throw new ArgumentException("Capacities must not be negative");
+        if (graph.Edges.Any(e => e.Weight.IsNegative))
+        {
+            throw new ArgumentException("Capacities must not be negative");
+        }
+
         var collapsed = MaxFlow(graph.ToGraph(Multigraph<TVertex>.SumWeights), source, sink);
 
         var edgeFlow = new Dictionary<int, Rational>();
         foreach (var ((from, to), amount) in collapsed.Flow)
         {
-            if (from.Equals(to)) continue;
+            if (from.Equals(to))
+            {
+                continue;
+            }
+
             var remaining = amount;
             foreach (var e in graph.EdgesBetween(from, to).OrderBy(e => e.Id))
             {
-                if (!remaining.IsPositive) break;
+                if (!remaining.IsPositive)
+                {
+                    break;
+                }
+
                 var f = remaining < e.Weight ? remaining : e.Weight;
-                if (f.IsZero) continue;
+                if (f.IsZero)
+                {
+                    continue;
+                }
                 // EdgesBetween orients the edge from 'from'; the stored orientation decides the sign
                 edgeFlow[e.Id] = graph.GetEdge(e.Id).Source.Equals(from) ? f : -f;
                 remaining -= f;
@@ -228,13 +313,24 @@ public static partial class GraphAlgorithms
     public static List<Multigraph<TVertex>.MultiEdge> FindBridges<TVertex>(Multigraph<TVertex> graph)
         where TVertex : IEquatable<TVertex>
     {
-        if (graph.IsDirected) throw new ArgumentException("Bridges are defined for undirected multigraphs");
+        if (graph.IsDirected)
+        {
+            throw new ArgumentException("Bridges are defined for undirected multigraphs");
+        }
+
         var result = new List<Multigraph<TVertex>.MultiEdge>();
         foreach (var b in FindBridges(graph.ToGraph()))
         {
-            if (b.Source.Equals(b.Target)) continue;
+            if (b.Source.Equals(b.Target))
+            {
+                continue;
+            }
+
             var parallel = graph.EdgesBetween(b.Source, b.Target).ToList();
-            if (parallel.Count == 1) result.Add(graph.GetEdge(parallel[0].Id));
+            if (parallel.Count == 1)
+            {
+                result.Add(graph.GetEdge(parallel[0].Id));
+            }
         }
         return result;
     }

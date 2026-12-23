@@ -53,9 +53,16 @@ public static partial class ModularArithmetic
             var list = new List<int>();
             for (int i = 2; i <= bound; i++)
             {
-                if (composite[i]) continue;
+                if (composite[i])
+                {
+                    continue;
+                }
+
                 list.Add(i);
-                for (long j = (long)i * i; j <= bound; j += i) composite[j] = true;
+                for (long j = (long)i * i; j <= bound; j += i)
+                {
+                    composite[j] = true;
+                }
             }
             return [.. list];
         }
@@ -76,8 +83,16 @@ public static partial class ModularArithmetic
             }
             // a t1 ≡ r1 (mod p), so a ≡ r1 / t1
             var exponents = new Dictionary<int, long>();
-            if (!Factor((ulong)r1, +1, exponents)) return null;
-            if (!Factor((ulong)BigInteger.Abs(t1), -1, exponents)) return null;
+            if (!Factor((ulong)r1, +1, exponents))
+            {
+                return null;
+            }
+
+            if (!Factor((ulong)BigInteger.Abs(t1), -1, exponents))
+            {
+                return null;
+            }
+
             return exponents;
         }
 
@@ -86,7 +101,11 @@ public static partial class ModularArithmetic
             for (int i = 0; i < _primes.Length && value > 1; i++)
             {
                 ulong l = (ulong)_primes[i];
-                if (value % l != 0) continue;
+                if (value % l != 0)
+                {
+                    continue;
+                }
+
                 int e = 0;
                 do { value /= l; e++; } while (value % l == 0);
                 exponents[i] = exponents.GetValueOrDefault(i) + sign * e;
@@ -117,19 +136,37 @@ public static partial class ModularArithmetic
             while (missing > 0)
             {
                 if (++trials > maxTrials)
+                {
                     throw new InvalidOperationException("Index calculus found too few smooth relations.");
+                }
                 // aim the relation at a factor-base prime that has no pivot yet, so that every column is covered
-                while (pivots[target] is not null) target = (target + 1) % f;
+                while (pivots[target] is not null)
+                {
+                    target = (target + 1) % f;
+                }
+
                 k++;
                 gk = gk * _g % _p;
                 var exps = SmoothQuotient(gk * _primes[target] % _p);
-                if (exps is null) continue;
+                if (exps is null)
+                {
+                    continue;
+                }
+
                 exps[target] = exps.GetValueOrDefault(target) - 1;
                 var row = new ulong[f + 1];
-                foreach (var (i, e) in exps) row[i] = ModQ(e);
+                foreach (var (i, e) in exps)
+                {
+                    row[i] = ModQ(e);
+                }
+
                 row[f] = ModQ(k);
                 Relations++;
-                if (Insert(row, pivots)) missing--;
+                if (Insert(row, pivots))
+                {
+                    missing--;
+                }
+
                 target = (target + 1) % f;
             }
 
@@ -138,7 +175,13 @@ public static partial class ModularArithmetic
             {
                 ulong v = pivots[c][f];
                 for (int j = c + 1; j < f; j++)
-                    if (pivots[c][j] != 0) v = Sub(v, Mul(pivots[c][j], logs[j]));
+                {
+                    if (pivots[c][j] != 0)
+                    {
+                        v = Sub(v, Mul(pivots[c][j], logs[j]));
+                    }
+                }
+
                 logs[c] = v;
             }
             return logs;
@@ -150,16 +193,30 @@ public static partial class ModularArithmetic
             int f = pivots.Length;
             for (int c = 0; c < f; c++)
             {
-                if (row[c] == 0) continue;
+                if (row[c] == 0)
+                {
+                    continue;
+                }
+
                 if (pivots[c] is { } pivot)
                 {
                     ulong factor = row[c];
                     for (int j = c; j <= f; j++)
-                        if (pivot[j] != 0) row[j] = Sub(row[j], Mul(factor, pivot[j]));
+                    {
+                        if (pivot[j] != 0)
+                        {
+                            row[j] = Sub(row[j], Mul(factor, pivot[j]));
+                        }
+                    }
+
                     continue;
                 }
                 ulong inv = Inverse(row[c]);
-                for (int j = c; j <= f; j++) row[j] = Mul(row[j], inv);
+                for (int j = c; j <= f; j++)
+                {
+                    row[j] = Mul(row[j], inv);
+                }
+
                 pivots[c] = row;
                 return true;
             }
@@ -172,9 +229,17 @@ public static partial class ModularArithmetic
             BigInteger a = h % _p;
             for (long j = 0; j < 400_000_000; j++, a = a * _g % _p)
             {
-                if (SmoothQuotient(a) is not { } exps) continue;
+                if (SmoothQuotient(a) is not { } exps)
+                {
+                    continue;
+                }
+
                 ulong v = Sub(0, ModQ(j));
-                foreach (var (i, e) in exps) v = (ulong)(((UInt128)v + Mul(ModQ(e), _logs[i])) % _q);
+                foreach (var (i, e) in exps)
+                {
+                    v = (ulong)(((UInt128)v + Mul(ModQ(e), _logs[i])) % _q);
+                }
+
                 return v;
             }
             throw new InvalidOperationException("Index calculus found no smooth representation.");
@@ -187,7 +252,11 @@ public static partial class ModularArithmetic
     /// </summary>
     private static BigInteger? IndexCalculusDigit(IndexCalculus table, BigInteger target, BigInteger m, BigInteger q)
     {
-        if (target.IsOne) return BigInteger.Zero;
+        if (target.IsOne)
+        {
+            return BigInteger.Zero;
+        }
+
         BigInteger lt = table.Log(target);
         BigInteger lgamma = Mod(m / q, q);
         return Mod(lt * ModInverse(lgamma, q)!.Value, q);

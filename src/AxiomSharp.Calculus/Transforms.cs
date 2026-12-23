@@ -50,8 +50,11 @@ public static partial class Transforms
         FunctionRegistry.Register("delta", (x, _) => x.IsZero
             ? throw new ArithmeticException("The Dirac impulse has no value at 0.") : Rational.Zero);
         for (int k = 1; k <= 8; k++)
+        {
             FunctionRegistry.Register("delta" + new string('\'', k), (x, _) => x.IsZero
                 ? throw new ArithmeticException("A derivative of the Dirac impulse has no value at 0.") : Rational.Zero);
+        }
+
         FunctionRegistry.Register("kronecker", (x, _) => x.IsZero ? Rational.One : Rational.Zero);
         FunctionRegistry.Register("rect", (x, _) =>
         {
@@ -83,7 +86,11 @@ public static partial class Transforms
         b = Zero;
         if (Polynomial.TryFrom(u, t, out var p))
         {
-            if (p.Degree > 1) return false;
+            if (p.Degree > 1)
+            {
+                return false;
+            }
+
             a = C(p[1]);
             b = C(p[0]);
             return true;
@@ -91,7 +98,11 @@ public static partial class Transforms
         Expression da;
         try { da = Antiderivatives.Quiet(() => u.Differentiate(t)).Tidy(); }
         catch (Exception ex) when (ex is NotSupportedException or ArgumentException or InvalidOperationException) { return false; }
-        if (da.DependsOn(t)) return false;
+        if (da.DependsOn(t))
+        {
+            return false;
+        }
+
         a = da;
         b = u.Substitute(t, Zero).Tidy();
         return true;
@@ -126,21 +137,33 @@ public static partial class Transforms
     private static Expression Product(IEnumerable<Expression> factors)
     {
         Expression? r = null;
-        foreach (var f in factors) r = r is null ? f : r * f;
+        foreach (var f in factors)
+        {
+            r = r is null ? f : r * f;
+        }
+
         return r ?? One;
     }
 
     private static Rational Factorial(int n)
     {
         Rational r = Rational.One;
-        for (int i = 2; i <= n; i++) r *= i;
+        for (int i = 2; i <= n; i++)
+        {
+            r *= i;
+        }
+
         return r;
     }
 
     /// <summary>$\Gamma(\nu)$ for integers and half-integers exactly ($\Gamma(k+\frac12) = \frac{(2k)!}{4^k k!}\sqrt\pi$), otherwise symbolic.</summary>
     private static Expression Gamma(Rational nu)
     {
-        if (nu.IsInteger && nu.IsPositive) return C(Factorial((int)nu.Numerator - 1));
+        if (nu.IsInteger && nu.IsPositive)
+        {
+            return C(Factorial((int)nu.Numerator - 1));
+        }
+
         if ((nu - new Rational(1, 2)).IsInteger && nu.IsPositive)
         {
             int k = (int)(nu - new Rational(1, 2)).Numerator;
@@ -181,13 +204,23 @@ public static partial class Transforms
             {
                 var kt = k.Tidy();
                 int idx = list.FindIndex(i => i.K.Equals(kt));
-                if (idx < 0) list.Add((kt, p));
-                else list[idx] = (kt, list[idx].P + p);
+                if (idx < 0)
+                {
+                    list.Add((kt, p));
+                }
+                else
+                {
+                    list[idx] = (kt, list[idx].P + p);
+                }
             }
             return list;
         }
 
-        if (!e.DependsOn(x)) return [(Zero, e)];
+        if (!e.DependsOn(x))
+        {
+            return [(Zero, e)];
+        }
+
         switch (e)
         {
             case AddExpression a: return Merge(SplitByExponential(a.Left, x).Concat(SplitByExponential(a.Right, x)));
@@ -203,19 +236,30 @@ public static partial class Transforms
             case DivideExpression d:
                 {
                     var r = SplitByExponential(d.Right, x);
-                    if (r.Count != 1) return [(Zero, e)];
+                    if (r.Count != 1)
+                    {
+                        return [(Zero, e)];
+                    }
+
                     var (kr, pr) = r[0];
                     return Merge(SplitByExponential(d.Left, x).Select(p => ((Expression)(p.Kappa - kr), p.Part / pr)));
                 }
             case PowerExpression { Right: ConstantExpression { Value: var n } } p when n.IsInteger:
                 {
                     var b = SplitByExponential(p.Left, x);
-                    if (b.Count != 1) return [(Zero, e)];
+                    if (b.Count != 1)
+                    {
+                        return [(Zero, e)];
+                    }
+
                     return [((C(n) * b[0].Kappa).Tidy(), Expression.Pow(b[0].Part, C(n)))];
                 }
         }
         if (IsFunction(e, out var name, out var arg) && name == "exp" && TryLinear(arg, x, out var ka, out var kb))
+        {
             return [(ka, Expression.Exp(kb).Tidy())];
+        }
+
         return [(Zero, e)];
     }
 
@@ -231,8 +275,16 @@ public static partial class Transforms
         var X = Expression.Variable(x);
         foreach (var (kappa, part) in groups)
         {
-            if (!RationalFunctions.TryParse(part, x, out var num, out var den)) return e;
-            if (num.IsZero) continue;
+            if (!RationalFunctions.TryParse(part, x, out var num, out var den))
+            {
+                return e;
+            }
+
+            if (num.IsZero)
+            {
+                continue;
+            }
+
             var r = RationalFunctions.ToExpression(num, den, X);
             var term = kappa.IsZero ? r : Expression.Exp((kappa * X).Tidy()) * r;
             acc = acc is null ? term : acc + term;
@@ -268,13 +320,24 @@ public static partial class Transforms
                 string.Join(",\\quad ", poles.Select(p => $"{x} = {p.Pole.ToLatex()}" + (p.Order > 1 ? $"\\ (\\text{{order }} {p.Order})" : ""))), "poles");
             var parts = new List<string>();
             foreach (var p in poles)
+            {
                 for (int j = p.Order; j >= 1; j--)
                 {
                     var A = p.Taylor[p.Order - j];
-                    if (A.IsZero) continue;
+                    if (A.IsZero)
+                    {
+                        continue;
+                    }
+
                     string lin;
-                    if (p.Pole.IsZero) lin = x;
-                    else if (p.Pole.IsRational) lin = (X - C(p.Pole.A)).Tidy().ToLatex();
+                    if (p.Pole.IsZero)
+                    {
+                        lin = x;
+                    }
+                    else if (p.Pole.IsRational)
+                    {
+                        lin = (X - C(p.Pole.A)).Tidy().ToLatex();
+                    }
                     else
                     {
                         var pl = p.Pole.ToLatex();
@@ -288,8 +351,13 @@ public static partial class Transforms
                         var dd = abs.Denominator.IsOne ? den : $"{abs.Denominator}\\left({lin}\\right)" + (j == 1 ? "" : $"^{{{j}}}");
                         parts.Add((A.A.IsNegative ? "-" : "+") + $"\\frac{{{num}}}{{{dd}}}");
                     }
-                    else parts.Add($"+\\frac{{{A.ToLatex()}}}{{{den}}}");
+                    else
+                    {
+                        parts.Add($"+\\frac{{{A.ToLatex()}}}{{{den}}}");
+                    }
                 }
+            }
+
             var joined = string.Concat(parts.Select((t, i) => i == 0 ? (t[0] == '+' ? t[1..] : t) : " " + t[0] + " " + t[1..]));
             var left = latexLeft ?? $"\\frac{{{r.ToExpression(X).ToLatex()}}}{{{q.ToExpression(X).ToLatex()}}}";
             Steps.AddFormula("Partial fraction decomposition (coefficients from the Taylor expansion at each pole)",
@@ -307,7 +375,11 @@ public static partial class Transforms
         Expression? acc = null;
         foreach (var (x, y, d, basis) in terms)
         {
-            if (x.IsZero && y.IsZero) continue;
+            if (x.IsZero && y.IsZero)
+            {
+                continue;
+            }
+
             var (negative, magnitude) = Term(x, y, d, basis);
             acc = acc is null ? (negative ? -magnitude : magnitude) : negative ? acc - magnitude : acc + magnitude;
         }
@@ -317,7 +389,11 @@ public static partial class Transforms
     /// <summary>The expression $(x + y\sqrt d)\,b$ (see <see cref="Combination"/>).</summary>
     internal static Expression SurdTimes(Rational x, Rational y, Rational d, Expression? basis)
     {
-        if (x.IsZero && y.IsZero) return Zero;
+        if (x.IsZero && y.IsZero)
+        {
+            return Zero;
+        }
+
         var (negative, magnitude) = Term(x, y, d, basis);
         return negative ? -magnitude : magnitude;
     }
@@ -326,15 +402,39 @@ public static partial class Transforms
     {
         static Expression Scale(Rational c, Expression? b)
         {
-            if (b is null) return C(c);
-            if (c.IsOne) return b;
-            if (c.Numerator.IsOne) return b / C(new Rational(c.Denominator));
-            if (!c.Denominator.IsOne) return C(new Rational(c.Numerator)) * b / C(new Rational(c.Denominator));
+            if (b is null)
+            {
+                return C(c);
+            }
+
+            if (c.IsOne)
+            {
+                return b;
+            }
+
+            if (c.Numerator.IsOne)
+            {
+                return b / C(new Rational(c.Denominator));
+            }
+
+            if (!c.Denominator.IsOne)
+            {
+                return C(new Rational(c.Numerator)) * b / C(new Rational(c.Denominator));
+            }
+
             return C(c) * b;
         }
-        if (y.IsZero) return (x.IsNegative, Scale(Rational.Abs(x), basis));
+        if (y.IsZero)
+        {
+            return (x.IsNegative, Scale(Rational.Abs(x), basis));
+        }
+
         var root = Expression.Sqrt(C(d));
-        if (x.IsZero) return (y.IsNegative, Scale(Rational.Abs(y), basis is null ? root : root * basis));
+        if (x.IsZero)
+        {
+            return (y.IsNegative, Scale(Rational.Abs(y), basis is null ? root : root * basis));
+        }
+
         var coefficient = AlgebraicNumber.SurdExpression(x, y, d);
         return (false, basis is null ? coefficient : coefficient * basis);
     }
@@ -344,7 +444,13 @@ public static partial class Transforms
     {
         Expression? r = null;
         foreach (var f in factors)
-            if (f is not null && !f.IsOne) r = r is null ? f : r * f;
+        {
+            if (f is not null && !f.IsOne)
+            {
+                r = r is null ? f : r * f;
+            }
+        }
+
         return r;
     }
 
@@ -396,7 +502,11 @@ public sealed record ComplexExpression(Expression Real, Expression Imaginary) : 
     {
         var re = Real.Tidy();
         var im = Imaginary.Tidy();
-        if (im.IsZero) return re.ToLatex();
+        if (im.IsZero)
+        {
+            return re.ToLatex();
+        }
+
         var imPart = im.IsOne ? "i" : $"i\\left({im.ToLatex()}\\right)";
         return re.IsZero ? imPart : $"{re.ToLatex()} + {imPart}";
     }

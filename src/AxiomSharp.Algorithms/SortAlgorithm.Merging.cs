@@ -17,7 +17,10 @@ public abstract partial class SortAlgorithm
     // Merges the sorted parts before and after mid; the shorter one goes to the buffer. Equal elements: the left one first
     private static void MergeRuns<T, C>(Span<T> x, int mid, Span<T> buffer, C c) where C : struct, IOrder<T>
     {
-        if (mid == 0 || mid == x.Length || !c.Less(x[mid], x[mid - 1])) return;
+        if (mid == 0 || mid == x.Length || !c.Less(x[mid], x[mid - 1]))
+        {
+            return;
+        }
         // what is already in place at both ends
         int skip = Upper<T, C>(x[..mid], x[mid], c);
         int end = mid + Lower<T, C>(x[mid..], x[mid - 1], c);
@@ -34,7 +37,11 @@ public abstract partial class SortAlgorithm
                 {
                     x[k++] = x[j++];
                     streak = streak > 0 ? streak + 1 : 1;
-                    if (streak < 8 || j == x.Length) continue;
+                    if (streak < 8 || j == x.Length)
+                    {
+                        continue;
+                    }
+
                     int count = Gallop(x[j..], left[i], c, false);
                     x.Slice(j, count).CopyTo(x[k..]);
                     (j, k, streak) = (j + count, k + count, 0);
@@ -43,7 +50,11 @@ public abstract partial class SortAlgorithm
                 {
                     x[k++] = left[i++];
                     streak = streak < 0 ? streak - 1 : -1;
-                    if (streak > -8 || i == left.Length) continue;
+                    if (streak > -8 || i == left.Length)
+                    {
+                        continue;
+                    }
+
                     int count = Gallop(left[i..], x[j], c, true);
                     left.Slice(i, count).CopyTo(x[k..]);
                     (i, k, streak) = (i + count, k + count, 0);
@@ -56,7 +67,11 @@ public abstract partial class SortAlgorithm
             var right = buffer[..(x.Length - mid)];
             x[mid..].CopyTo(right);
             int i = mid - 1, j = right.Length - 1, k = x.Length - 1;
-            while (i >= 0 && j >= 0) x[k--] = c.Less(right[j], x[i]) ? x[i--] : right[j--];
+            while (i >= 0 && j >= 0)
+            {
+                x[k--] = c.Less(right[j], x[i]) ? x[i--] : right[j--];
+            }
+
             right[..(j + 1)].CopyTo(x);
         }
     }
@@ -73,16 +88,27 @@ public abstract partial class SortAlgorithm
     // the length of the run at the start; a strictly descending one is reversed, which keeps the order of equal elements
     private static int RunLength<T, C>(Span<T> x, C c) where C : struct, IOrder<T>
     {
-        if (x.Length < 2) return x.Length;
+        if (x.Length < 2)
+        {
+            return x.Length;
+        }
+
         int i = 2;
         if (c.Less(x[1], x[0]))
         {
-            while (i < x.Length && c.Less(x[i], x[i - 1])) i++;
+            while (i < x.Length && c.Less(x[i], x[i - 1]))
+            {
+                i++;
+            }
+
             x[..i].Reverse();
         }
         else
         {
-            while (i < x.Length && !c.Less(x[i], x[i - 1])) i++;
+            while (i < x.Length && !c.Less(x[i], x[i - 1]))
+            {
+                i++;
+            }
         }
         return i;
     }
@@ -112,8 +138,13 @@ public abstract partial class SortAlgorithm
         {
             var buffer = Rent<T>(x.Length);
             for (long width = 1; width < x.Length; width *= 2)
+            {
                 for (long i = 0; i + width < x.Length; i += 2 * width)
+                {
                     MergeRuns(x[(int)i..(int)Math.Min(i + 2 * width, x.Length)], (int)width, buffer, c);
+                }
+            }
+
             Return(buffer);
         }
     }
@@ -123,8 +154,16 @@ public abstract partial class SortAlgorithm
         private protected override void Run<T, C>(Span<T> x, C c)
         {
             var ends = new List<int>();
-            for (int i = 0; i < x.Length;) ends.Add(i += RunLength(x[i..], c));
-            if (ends.Count == 1) return;
+            for (int i = 0; i < x.Length;)
+            {
+                ends.Add(i += RunLength(x[i..], c));
+            }
+
+            if (ends.Count == 1)
+            {
+                return;
+            }
+
             var buffer = Rent<T>(x.Length);
             while (ends.Count > 1)
             {
@@ -133,7 +172,11 @@ public abstract partial class SortAlgorithm
                 for (int k = 0; k < ends.Count; k += 2)
                 {
                     int end = ends[Math.Min(k + 1, ends.Count - 1)];
-                    if (k + 1 < ends.Count) MergeRuns(x[start..end], ends[k] - start, buffer, c);
+                    if (k + 1 < ends.Count)
+                    {
+                        MergeRuns(x[start..end], ends[k] - start, buffer, c);
+                    }
+
                     next.Add(start = end);
                 }
                 ends = next;
@@ -156,7 +199,11 @@ public abstract partial class SortAlgorithm
         // SymMerge: exchange the larger elements of the left part with the smaller ones of the right part by a rotation, then both halves
         private static void SymMerge<T, C>(Span<T> x, int mid, C c) where C : struct, IOrder<T>
         {
-            if (mid == 0 || mid == x.Length || !c.Less(x[mid], x[mid - 1])) return;
+            if (mid == 0 || mid == x.Length || !c.Less(x[mid], x[mid - 1]))
+            {
+                return;
+            }
+
             if (x.Length == 2) { Swap(x, 0, 1); return; }
             int left, right;
             if (mid >= x.Length - mid)
@@ -219,9 +266,17 @@ public abstract partial class SortAlgorithm
                     int k = runs.Count - 2;
                     if (k > 0 && runs[k - 1].Length <= runs[k].Length + runs[k + 1].Length
                         || k > 1 && runs[k - 2].Length <= runs[k - 1].Length + runs[k].Length)
+                    {
                         Join(x, runs[k - 1].Length < runs[k + 1].Length ? k - 1 : k);
-                    else if (runs[k].Length <= runs[k + 1].Length) Join(x, k);
-                    else break;
+                    }
+                    else if (runs[k].Length <= runs[k + 1].Length)
+                    {
+                        Join(x, k);
+                    }
+                    else
+                    {
+                        break;
+                    }
                 }
             }
             while (runs.Count > 1)
@@ -278,7 +333,11 @@ public abstract partial class SortAlgorithm
             int Next(Span<T> y)
             {
                 int run = RunLength(y, c);
-                if (run >= Small) return run;
+                if (run >= Small)
+                {
+                    return run;
+                }
+
                 int forced = Math.Min(Small, y.Length);
                 InsertBinary(y[..forced], c, run);
                 return forced;
@@ -301,12 +360,24 @@ public abstract partial class SortAlgorithm
             {
                 var (next, nextSorted) = Next(x[(start + length)..]);
                 int power = PowerOf(start, length, next, n), after = start + length;
-                while (stack.Count > 0 && stack.Peek().Power > power) Join(x, stack.Pop());
+                while (stack.Count > 0 && stack.Peek().Power > power)
+                {
+                    Join(x, stack.Pop());
+                }
+
                 stack.Push((start, length, sorted, power));
                 (start, length, sorted) = (after, next, nextSorted);
             }
-            while (stack.TryPop(out var left)) Join(x, left);
-            if (!sorted) StableQuick(x, buffer, c, Depth(n));
+            while (stack.TryPop(out var left))
+            {
+                Join(x, left);
+            }
+
+            if (!sorted)
+            {
+                StableQuick(x, buffer, c, Depth(n));
+            }
+
             Return(buffer);
 
             (int, bool) Next(Span<T> y)
@@ -321,8 +392,16 @@ public abstract partial class SortAlgorithm
                 var both = y.Slice(left.Start, left.Length + length);
                 if (left.Sorted || sorted)
                 {
-                    if (!left.Sorted) StableQuick(both[..left.Length], buffer, c, Depth(left.Length));
-                    if (!sorted) StableQuick(both[left.Length..], buffer, c, Depth(length));
+                    if (!left.Sorted)
+                    {
+                        StableQuick(both[..left.Length], buffer, c, Depth(left.Length));
+                    }
+
+                    if (!sorted)
+                    {
+                        StableQuick(both[left.Length..], buffer, c, Depth(length));
+                    }
+
                     MergeRuns(both, left.Length, buffer, c);
                     sorted = true;
                 }
@@ -381,8 +460,14 @@ public abstract partial class SortAlgorithm
                 int rest = 0;
                 for (int i = done + 1; i < n; i++)
                 {
-                    if (c.Less(x[i], strand[^1])) buffer[rest++] = x[i];
-                    else strand.Add(x[i]);
+                    if (c.Less(x[i], strand[^1]))
+                    {
+                        buffer[rest++] = x[i];
+                    }
+                    else
+                    {
+                        strand.Add(x[i]);
+                    }
                 }
                 System.Runtime.InteropServices.CollectionsMarshal.AsSpan(strand).CopyTo(x[done..]);
                 buffer.AsSpan(0, rest).CopyTo(x[(done + strand.Count)..]);
@@ -402,13 +487,28 @@ public abstract partial class SortAlgorithm
             foreach (T v in x)
             {
                 int lo = 0, hi = piles.Count;
-                if (hi > 0 && c.Less(piles[^1][^1], v)) lo = hi;
+                if (hi > 0 && c.Less(piles[^1][^1], v))
+                {
+                    lo = hi;
+                }
+
                 while (lo < hi)
                 {
                     int m = (lo + hi) >>> 1;
-                    if (c.Less(piles[m][^1], v)) lo = m + 1; else hi = m;
+                    if (c.Less(piles[m][^1], v))
+                    {
+                        lo = m + 1;
+                    }
+                    else
+                    {
+                        hi = m;
+                    }
                 }
-                if (lo == piles.Count) piles.Add([]);
+                if (lo == piles.Count)
+                {
+                    piles.Add([]);
+                }
+
                 piles[lo].Add(v);
             }
             // the piles in a heap by their top card; in the beginning they are sorted, which is a heap
@@ -418,12 +518,26 @@ public abstract partial class SortAlgorithm
                 var first = piles[0];
                 x[k] = first[^1];
                 first.RemoveAt(first.Count - 1);
-                if (first.Count == 0) { first = piles[--count]; if (count == 0) break; }
+                if (first.Count == 0)
+                {
+                    first = piles[--count]; if (count == 0)
+                    {
+                        break;
+                    }
+                }
                 int i = 0;
                 for (int child; (child = 2 * i + 1) < count; i = child)
                 {
-                    if (child + 1 < count && c.Less(piles[child + 1][^1], piles[child][^1])) child++;
-                    if (!c.Less(piles[child][^1], first[^1])) break;
+                    if (child + 1 < count && c.Less(piles[child + 1][^1], piles[child][^1]))
+                    {
+                        child++;
+                    }
+
+                    if (!c.Less(piles[child][^1], first[^1]))
+                    {
+                        break;
+                    }
+
                     piles[i] = piles[child];
                 }
                 piles[i] = first;
@@ -454,7 +568,11 @@ public abstract partial class SortAlgorithm
                 int n = i1 - i0, m = j1 - j0;
                 if (n + m <= 8192)
                 {
-                    while (i0 < i1 && j0 < j1) b[k++] = c.Less(a[j0], a[i0]) ? a[j0++] : a[i0++];
+                    while (i0 < i1 && j0 < j1)
+                    {
+                        b[k++] = c.Less(a[j0], a[i0]) ? a[j0++] : a[i0++];
+                    }
+
                     Array.Copy(a, i0, b, k, i1 - i0);
                     Array.Copy(a, j0, b, k + i1 - i0, j1 - j0);
                     return;

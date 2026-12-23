@@ -150,8 +150,12 @@ public class ProblemSystemTests
         Assert.Equal(2, free.Length);
         var sum = plane.Point.Substitute(2 * i + 3 * j + 5 * k);
         for (int u = -2; u <= 2; u++)
+        {
             for (int v = -2; v <= 2; v++)
+            {
                 Assert.Equal(4, sum.Evaluate(free[0].Is(u), free[1].Is(v)));
+            }
+        }
         // redundant and contradicting equations
         Assert.Single(Solver.Solve([(i + j, 3), (2 * i + 2 * j, 6), (i - j, 1)], [i, j]).Points);
         Assert.True(Solver.Solve([(i + j, 3), (2 * i + 2 * j, 8)], [i, j]).HasNoSolution);

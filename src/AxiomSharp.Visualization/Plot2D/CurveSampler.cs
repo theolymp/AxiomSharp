@@ -131,7 +131,11 @@ public static class CurveSampler
     public static (double Min, double Max) AutoRange(IEnumerable<double> values, double quantile = 0.05)
     {
         var v = values.Where(double.IsFinite).Order().ToArray();
-        if (v.Length == 0) return (-1, 1);
+        if (v.Length == 0)
+        {
+            return (-1, 1);
+        }
+
         double lo = v[0], hi = v[^1];
         double ql = v[(int)Math.Floor(quantile * (v.Length - 1))];
         double qh = v[(int)Math.Ceiling((1 - quantile) * (v.Length - 1))];
@@ -162,8 +166,16 @@ public static class CurveSampler
 
     private static SampledCurve Sample(Func<double, PlotPoint> curve, double t0, double t1, SamplingOptions o)
     {
-        if (o.Points < 2) throw new ArgumentOutOfRangeException(nameof(o), "At least two samples are needed.");
-        if (!(t1 > t0)) throw new ArgumentException("The parameter interval must satisfy min < max.");
+        if (o.Points < 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(o), "At least two samples are needed.");
+        }
+
+        if (!(t1 > t0))
+        {
+            throw new ArgumentException("The parameter interval must satisfy min < max.");
+        }
+
         int n = o.Points;
         var ts = new double[n];
         var pts = new PlotPoint[n];
@@ -188,18 +200,37 @@ public static class CurveSampler
         var forced = new Dictionary<int, Discontinuity>();   // break between sample k-1 and k
         for (int i = 1; i < n - 1; i++)
         {
-            if (!pts[i - 1].IsFinite || !pts[i].IsFinite || !pts[i + 1].IsFinite) continue;
+            if (!pts[i - 1].IsFinite || !pts[i].IsFinite || !pts[i + 1].IsFinite)
+            {
+                continue;
+            }
+
             double oi = Outside(pts[i]);
-            if (oi <= 2 || oi < Outside(pts[i - 1]) || oi < Outside(pts[i + 1])) continue;
+            if (oi <= 2 || oi < Outside(pts[i - 1]) || oi < Outside(pts[i + 1]))
+            {
+                continue;
+            }
+
             double a = ts[i - 1], b = ts[i + 1];
             for (int k = 0; k < 200 && b - a > 0; k++)
             {
                 double m1 = a + (b - a) / 3, m2 = b - (b - a) / 3;
-                if (m1 <= a || m2 >= b || m1 >= m2) break;
+                if (m1 <= a || m2 >= b || m1 >= m2)
+                {
+                    break;
+                }
+
                 var p1 = curve(m1); var p2 = curve(m2);
                 double o1 = p1.IsFinite ? Outside(p1) : double.PositiveInfinity;
                 double o2 = p2.IsFinite ? Outside(p2) : double.PositiveInfinity;
-                if (o1 < o2) a = m1; else b = m2;
+                if (o1 < o2)
+                {
+                    a = m1;
+                }
+                else
+                {
+                    b = m2;
+                }
             }
             var pl = curve(a); var pr = curve(b);
             double peak = Math.Max(pl.IsFinite ? Outside(pl) : double.PositiveInfinity, pr.IsFinite ? Outside(pr) : double.PositiveInfinity);
@@ -215,14 +246,26 @@ public static class CurveSampler
         var current = new List<PlotPoint>();
         void Flush()
         {
-            if (current.Count > 0) branches.Add(new Polyline([.. current]));
+            if (current.Count > 0)
+            {
+                branches.Add(new Polyline([.. current]));
+            }
+
             current.Clear();
         }
         void Break(Discontinuity d)
         {
-            if (d.Left.IsFinite && current.Count > 0) current.Add(d.Left);
+            if (d.Left.IsFinite && current.Count > 0)
+            {
+                current.Add(d.Left);
+            }
+
             Flush();
-            if (d.Right.IsFinite && d.Kind is DiscontinuityKind.Pole or DiscontinuityKind.Jump) current.Add(d.Right);
+            if (d.Right.IsFinite && d.Kind is DiscontinuityKind.Pole or DiscontinuityKind.Jump)
+            {
+                current.Add(d.Right);
+            }
+
             disc.Add(d);
             Report(d);
         }
@@ -245,9 +288,14 @@ public static class CurveSampler
                 }
                 bool pole = (left.IsFinite && Outside(left) > o.PoleRatio) || (right.IsFinite && Outside(right) > o.PoleRatio);
                 if (i > 0 && i < n - 1 && pts[i - 1].IsFinite)   // report a run of undefined samples once
+                {
                     Break(new Discontinuity(ts[i], pole ? DiscontinuityKind.Pole : DiscontinuityKind.Undefined, left, right));
+                }
                 else
+                {
                     Flush();
+                }
+
                 continue;
             }
 
@@ -255,9 +303,13 @@ public static class CurveSampler
             if (current.Count > 0 && i > 0 && pts[i - 1].IsFinite)
             {
                 if (forced.TryGetValue(i, out var f))
+                {
                     Break(f);
+                }
                 else if (Dist(pts[i - 1], p) > J && Refine(curve, ts[i - 1], ts[i], pts[i - 1], p, Dist, Outside, o) is { } found)
+                {
                     Break(found);
+                }
             }
             current.Add(p);
         }
@@ -274,21 +326,39 @@ public static class CurveSampler
         for (int k = 0; k < o.MaxRefinements; k++)
         {
             var m = a + (b - a) / 2;
-            if (m <= a || m >= b) break;                 // floating-point resolution reached
+            if (m <= a || m >= b)
+            {
+                break;                 // floating-point resolution reached
+            }
+
             var pm = curve(m);
             if (!pm.IsFinite)
+            {
                 return new Discontinuity(m, Math.Max(outside(pa), outside(pb)) > o.PoleRatio ? DiscontinuityKind.Pole : DiscontinuityKind.Undefined, pa, pb);
+            }
+
             if (dist(pa, pm) >= dist(pm, pb)) { b = m; pb = pm; } else { a = m; pa = pm; }
-            if (dist(pa, pb) < o.JumpFraction / 2) return null;    // continuous, only steep
+            if (dist(pa, pb) < o.JumpFraction / 2)
+            {
+                return null;    // continuous, only steep
+            }
         }
         var gap = dist(pa, pb);
-        if (gap < o.JumpFraction / 2) return null;
+        if (gap < o.JumpFraction / 2)
+        {
+            return null;
+        }
+
         return new Discontinuity(a + (b - a) / 2, gap > o.PoleRatio ? DiscontinuityKind.Pole : DiscontinuityKind.Jump, pa, pb);
     }
 
     private static void Report(Discontinuity d)
     {
-        if (!Steps.IsRecording) return;
+        if (!Steps.IsRecording)
+        {
+            return;
+        }
+
         Steps.Add(d.Kind switch
         {
             DiscontinuityKind.Pole => $"Pole (vertical asymptote) near {d.Position:G10}: split the curve",

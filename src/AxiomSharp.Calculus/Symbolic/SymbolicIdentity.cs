@@ -23,16 +23,31 @@ internal static class SymbolicIdentity
     public static bool IsZero(Expression e)
     {
         var t = e.Tidy();
-        if (t is ConstantExpression c) return c.Value.IsZero;
+        if (t is ConstantExpression c)
+        {
+            return c.Value.IsZero;
+        }
+
         var vars = t.GetVariables().OrderBy(v => v, StringComparer.Ordinal).ToList();
-        if (vars.Count == 1 && Polynomial.TryFrom(t, vars[0], out var p)) return p.IsZero;
+        if (vars.Count == 1 && Polynomial.TryFrom(t, vars[0], out var p))
+        {
+            return p.IsZero;
+        }
         // normal form (rational in the variables and in sin, cos, roots and other atoms): 0 proves the identity; for a rational
         // function of the variables alone the normal form N/D is canonical, so a non-zero N proves the opposite
         Expression? normal = null;
         try { normal = PolynomialSystems.Normal(t); }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException) { }
-        if (normal is ConstantExpression nc) return nc.Value.IsZero;
-        if (normal is not null && IsRationalInVariables(t)) return false;
+        if (normal is ConstantExpression nc)
+        {
+            return nc.Value.IsZero;
+        }
+
+        if (normal is not null && IsRationalInVariables(t))
+        {
+            return false;
+        }
+
         var tol = new Rational(1, BigInteger.Pow(10, 20));
         int ok = 0;
         foreach (var pt in Points)
@@ -45,7 +60,11 @@ internal static class SymbolicIdentity
                     int shift = i / 4;                              // integer offset so repeated points differ
                     ctx = ctx.With(vars[i], pt[i % pt.Length] + shift);
                 }
-                if (Rational.Abs(t.Evaluate(ctx)) > tol) return false;
+                if (Rational.Abs(t.Evaluate(ctx)) > tol)
+                {
+                    return false;
+                }
+
                 ok++;
             }
             catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException)

@@ -20,13 +20,22 @@ public class PellTests
     {
         var found = new List<(int, int)>();
         foreach (var p in s.Points)
+        {
             foreach (int k in p.Parameters.IsEmpty ? [0] : Enumerable.Range(-12, 25))
             {
-                if (!p.Parameters.IsEmpty && !p.Parameters[0].Domain.Contains(k)) continue;
+                if (!p.Parameters.IsEmpty && !p.Parameters[0].Domain.Contains(k))
+                {
+                    continue;
+                }
+
                 var (x, y) = p.Parameters.IsEmpty ? p : p.At(k);
                 if (Math.Abs(x.Evaluate().ToDouble()) <= limit && Math.Abs(y.Evaluate().ToDouble()) <= limit)
+                {
                     found.Add(((int)x.Evaluate().ToDouble(), (int)y.Evaluate().ToDouble()));
+                }
             }
+        }
+
         found.Sort();
         return found;
     }
@@ -114,7 +123,11 @@ public class PellTests
         foreach (var (conditions, allowed) in cases)
         {
             var s = Solver.Solve(a * x * x + b * x * y + c * y * y + d * x + e * y + f, [x, y]);
-            if (conditions.Length > 0) s = Solver.Solve([(a * x * x + b * x * y + c * y * y + d * x + e * y + f, 0)], [x, y], conditions);
+            if (conditions.Length > 0)
+            {
+                s = Solver.Solve([(a * x * x + b * x * y + c * y * y + d * x + e * y + f, 0)], [x, y], conditions);
+            }
+
             Assert.Equal(SolutionStatus.Complete, s.Status);
             var expected = from u in Enumerable.Range(-limit, 2 * limit + 1)
                            from v in Enumerable.Range(-limit, 2 * limit + 1)
@@ -122,7 +135,9 @@ public class PellTests
                            select (u, v);
             Assert.Equal(expected, Members(s, limit));
             foreach (var p in s.Points.Where(p => p.Parameters.Length == 1))       // formula against exact member
+            {
                 Assert.Equal(p.At(1)[x].Evaluate().ToDouble(), p[x].Substitute(p.Parameters[0], 1).Evaluate().ToDouble(), 6);
+            }
         }
     }
 

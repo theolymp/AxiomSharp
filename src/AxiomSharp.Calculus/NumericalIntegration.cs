@@ -85,7 +85,9 @@ public static class NumericalIntegration
                     {
                         // Check cancellation periodically within chunk
                         if (i % 1000 == 0)
+                        {
                             cancellationToken.ThrowIfCancellationRequested();
+                        }
 
                         var x = a + new Rational(i) * h;
                         localSum += new Rational(2) * EvaluateAt(f, variable, x);
@@ -118,7 +120,10 @@ public static class NumericalIntegration
     public static CalculusIntegrationResult AdaptiveTrapezoidalRule(Expression f, string variable, Rational a, Rational b,
         Rational tolerance = default, int maxIterations = 20)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000); // 1e-6
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000); // 1e-6
+        }
 
         var n = 2;
         var previousResult = TrapezoidalRule(f, variable, a, b, n);
@@ -170,7 +175,10 @@ public static class NumericalIntegration
     public static async Task<CalculusIntegrationResult> SimpsonsRuleAsync(Expression f, string variable, Rational a, Rational b, int n = 100, CancellationToken cancellationToken = default)
     {
         // Ensure n is even for Simpson's rule
-        if (n % 2 == 1) n++;
+        if (n % 2 == 1)
+        {
+            n++;
+        }
 
         var h = (b - a) / new Rational(n);
         var sum = EvaluateAt(f, variable, a) + EvaluateAt(f, variable, b);
@@ -214,7 +222,9 @@ public static class NumericalIntegration
                     for (int i = chunk; i < endChunk; i += 2)
                     {
                         if (i % 1000 == 1) // Check cancellation periodically
+                        {
                             cancellationToken.ThrowIfCancellationRequested();
+                        }
 
                         var x = a + new Rational(i) * h;
                         localSum += new Rational(4) * EvaluateAt(f, variable, x);
@@ -255,7 +265,10 @@ public static class NumericalIntegration
     public static CalculusIntegrationResult AdaptiveSimpsonsRule(Expression f, string variable, Rational a, Rational b,
         Rational tolerance = default, int maxIterations = 20)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
 
         var n = 4;
         var previousResult = SimpsonsRule(f, variable, a, b, n);
@@ -303,7 +316,11 @@ public static class NumericalIntegration
     public static CalculusIntegrationResult GaussianQuadrature(Expression f, string variable, Rational a, Rational b, int n = 5,
         EvaluationContext? context = null)
     {
-        if (n < 1) throw new ArgumentOutOfRangeException(nameof(n), "At least one node is needed.");
+        if (n < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "At least one node is needed.");
+        }
+
         int digits = (context ?? EvaluationContext.Empty).Digits;
         var g = f.Compile(EvaluationContext.Empty.WithDigits(digits + 5), variable);
         Rational Rule(int points)
@@ -312,7 +329,11 @@ public static class NumericalIntegration
             var mid = (a + b) / 2;
             var half = (b - a) / 2;
             var sum = Rational.Zero;
-            for (int i = 0; i < points; i++) sum += weights[i] * g.Invoke(mid + half * nodes[i]);
+            for (int i = 0; i < points; i++)
+            {
+                sum += weights[i] * g.Invoke(mid + half * nodes[i]);
+            }
+
             return RationalMath.Round(half * sum, digits + 5);
         }
         var value = Rule(n);
@@ -338,8 +359,15 @@ public static class NumericalIntegration
     {
         Rational p0 = Rational.One, p1 = x;
         for (int k = 2; k <= n; k++)
+        {
             (p0, p1) = (p1, RationalMath.Round(((2 * k - 1) * x * p1 - (k - 1) * p0) / k, digits));
-        if (n == 0) p1 = Rational.One;
+        }
+
+        if (n == 0)
+        {
+            p1 = Rational.One;
+        }
+
         var dp = n == 0 ? Rational.Zero : RationalMath.Round(n * (x * p1 - p0) / (x * x - 1), digits);
         return (p1, dp);
     }
@@ -353,7 +381,10 @@ public static class NumericalIntegration
         for (int i = 0; i < (n + 1) / 2; i++)
         {
             Rational x;
-            if (n % 2 == 1 && i == n / 2) x = Rational.Zero;
+            if (n % 2 == 1 && i == n / 2)
+            {
+                x = Rational.Zero;
+            }
             else
             {
                 x = Rational.FromDouble(Math.Cos(Math.PI * (i + 0.75) / (n + 0.5)), 1e-17);
@@ -362,7 +393,10 @@ public static class NumericalIntegration
                     var (p, dp) = Legendre(n, x, work);
                     var dx = p / dp;
                     x = RationalMath.Round(x - dx, work);
-                    if (Rational.Abs(dx) < eps) break;
+                    if (Rational.Abs(dx) < eps)
+                    {
+                        break;
+                    }
                 }
             }
             var (_, d) = Legendre(n, x, work);
@@ -426,7 +460,10 @@ public static class NumericalIntegration
     public static CalculusIntegrationResult RombergIntegration(Expression f, string variable, Rational a, Rational b,
         int maxRows = 10, Rational tolerance = default)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
 
         var R = new Rational[maxRows, maxRows];
         var h = b - a;
@@ -557,14 +594,21 @@ public static partial class ImproperIntegrals
     // the integral between the bound and infinity (direction 1) or minus infinity (direction -1)
     private static CalculusIntegrationResult Tail(Expression f, string variable, Rational bound, int direction, string method, Rational tolerance, int maxIterations)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
+
         CalculusIntegrationResult NotConvergent(Rational value) => new() { Value = value, Method = method + " (non-convergent)", Converged = false, ErrorEstimate = new Rational(1, 10) };
         // a divergent integral is recognised first: the numbers of an integrand such as x e^(2x) would grow without end
         try
         {
             var x = new VariableExpression(variable);
             var decision = Antiderivatives.Quiet(() => direction > 0 ? Evaluate(f, x, bound, null) : Evaluate(f, x, null, bound));
-            if (decision.Convergence == Convergence.Divergent) return NotConvergent(Rational.Zero);
+            if (decision.Convergence == Convergence.Divergent)
+            {
+                return NotConvergent(Rational.Zero);
+            }
         }
         catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException) { }
 
@@ -576,7 +620,10 @@ public static partial class ImproperIntegrals
                 : NumericalIntegration.AdaptiveSimpsonsRule(f, variable, bound - length, bound);
             var change = Rational.Abs(result.Value - previous);
             if (i > 0 && change < tolerance)
+            {
                 return new CalculusIntegrationResult { Value = result.Value, Evaluations = result.Evaluations, Method = method, ErrorEstimate = change };
+            }
+
             previous = result.Value;
         }
         return NotConvergent(previous);
@@ -613,7 +660,10 @@ public static partial class ImproperIntegrals
     public static CalculusIntegrationResult IntegrateWithSingularity(Expression f, string variable, Rational a, Rational b,
         Rational singularity, Rational tolerance = default)
     {
-        if (tolerance == default) tolerance = new Rational(1, 1000000);
+        if (tolerance == default)
+        {
+            tolerance = new Rational(1, 1000000);
+        }
 
         var epsilon = new Rational(1, 100);
         var leftResult = Rational.Zero;

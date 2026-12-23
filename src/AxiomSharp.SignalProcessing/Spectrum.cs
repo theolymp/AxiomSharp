@@ -40,10 +40,26 @@ public static class SpectralEstimation
     public static PowerSpectrum Welch(ReadOnlySpan<double> x, int segmentLength, double overlap = 0.5, double sampleRate = 1, WindowType window = WindowType.Hann)
     {
         CheckRate(sampleRate);
-        if (!(overlap >= 0 && overlap < 1)) throw new ArgumentOutOfRangeException(nameof(overlap), overlap, "The overlap must be in [0, 1).");
-        if (segmentLength < 1 || segmentLength > MaxLength) throw new ArgumentException("The segment length must be between 1 and 2^20.", nameof(segmentLength));
-        if (x.Length > MaxLength) throw new ArgumentException("The signal length is limited to 2^20.", nameof(x));
-        if (x.Length < segmentLength) throw new ArgumentException("The signal must contain at least one segment.", nameof(x));
+        if (!(overlap >= 0 && overlap < 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(overlap), overlap, "The overlap must be in [0, 1).");
+        }
+
+        if (segmentLength < 1 || segmentLength > MaxLength)
+        {
+            throw new ArgumentException("The segment length must be between 1 and 2^20.", nameof(segmentLength));
+        }
+
+        if (x.Length > MaxLength)
+        {
+            throw new ArgumentException("The signal length is limited to 2^20.", nameof(x));
+        }
+
+        if (x.Length < segmentLength)
+        {
+            throw new ArgumentException("The signal must contain at least one segment.", nameof(x));
+        }
+
         int hop = Math.Max(1, segmentLength - (int)(overlap * segmentLength));
         var w = WindowFunctions.Create(window, segmentLength);
         var sum = new double[segmentLength / 2 + 1];
@@ -51,9 +67,16 @@ public static class SpectralEstimation
         for (int start = 0; start + segmentLength <= x.Length; start += hop, count++)
         {
             var p = Estimate(x.Slice(start, segmentLength), w, sampleRate).Power;
-            for (int k = 0; k < sum.Length; k++) sum[k] += p[k];
+            for (int k = 0; k < sum.Length; k++)
+            {
+                sum[k] += p[k];
+            }
         }
-        for (int k = 0; k < sum.Length; k++) sum[k] /= count;
+        for (int k = 0; k < sum.Length; k++)
+        {
+            sum[k] /= count;
+        }
+
         return new PowerSpectrum(Frequencies(segmentLength, sampleRate), sum);
     }
 
@@ -67,14 +90,21 @@ public static class SpectralEstimation
             windowed[i] = x[i] * w[i];
             u += w[i] * w[i];
         }
-        if (u == 0) throw new ArgumentException("The window must have a nonzero energy.");
+        if (u == 0)
+        {
+            throw new ArgumentException("The window must have a nonzero energy.");
+        }
+
         var spectrum = Fft.Transform(windowed);
         var power = new double[n / 2 + 1];
         for (int k = 0; k < power.Length; k++)
         {
             double p = spectrum[k].Real * spectrum[k].Real + spectrum[k].Imaginary * spectrum[k].Imaginary;
             power[k] = p / (sampleRate * u);
-            if (k > 0 && k < n / 2) power[k] *= 2;
+            if (k > 0 && k < n / 2)
+            {
+                power[k] *= 2;
+            }
         }
         return new PowerSpectrum(Frequencies(n, sampleRate), power);
     }
@@ -83,6 +113,9 @@ public static class SpectralEstimation
 
     private static void CheckRate(double sampleRate)
     {
-        if (!(sampleRate > 0 && double.IsFinite(sampleRate))) throw new ArgumentOutOfRangeException(nameof(sampleRate), sampleRate, "The sample rate must be positive and finite.");
+        if (!(sampleRate > 0 && double.IsFinite(sampleRate)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(sampleRate), sampleRate, "The sample rate must be positive and finite.");
+        }
     }
 }

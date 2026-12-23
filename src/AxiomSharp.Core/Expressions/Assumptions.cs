@@ -123,7 +123,11 @@ public static class Assumptions
     /// <summary>Runs the action while shared symbols stand in for others: what is known about the original holds for its stand-in.</summary>
     internal static T WithStandIns<T>(IReadOnlyDictionary<Symbol, Symbol> originals, Func<T> action)
     {
-        if (!originals.Values.Any(s => !s.Domain.IsDynamic || s.Guards.Length > 0) && Ambient.Value is null) return action();
+        if (!originals.Values.Any(s => !s.Domain.IsDynamic || s.Guards.Length > 0) && Ambient.Value is null)
+        {
+            return action();
+        }
+
         var before = StandIns.Value;
         StandIns.Value = originals;
         try { return action(); }
@@ -148,14 +152,36 @@ public static class Assumptions
     /// </summary>
     public static Domain DomainOf(Symbol symbol)
     {
-        if (symbol.IsShared && StandIns.Value is { } standIns && standIns.TryGetValue(symbol, out var original)) symbol = original;
+        if (symbol.IsShared && StandIns.Value is { } standIns && standIns.TryGetValue(symbol, out var original))
+        {
+            symbol = original;
+        }
+
         var d = symbol.Domain;
-        if (!_active) return d;
+        if (!_active)
+        {
+            return d;
+        }
+
         foreach (var g in symbol.Guards)
-            if (g.Strength != GuardStrength.Expect && g.IntervalsFor(symbol) is { } s) d = d.Restrict(s);
+        {
+            if (g.Strength != GuardStrength.Expect && g.IntervalsFor(symbol) is { } s)
+            {
+                d = d.Restrict(s);
+            }
+        }
+
         if (Ambient.Value is { } amb)
+        {
             foreach (var g in amb)
-                if (g.Strength != GuardStrength.Expect && g.IntervalsFor(symbol) is { } s) d = d.Restrict(s);
+            {
+                if (g.Strength != GuardStrength.Expect && g.IntervalsFor(symbol) is { } s)
+                {
+                    d = d.Restrict(s);
+                }
+            }
+        }
+
         return d;
     }
 
@@ -165,14 +191,28 @@ public static class Assumptions
     /// </summary>
     internal static string? Violation(Symbol symbol, Rational value)
     {
-        if (!_active) return null;
-        if (!symbol.Domain.Contains(value)) return $"{symbol} ∈ {symbol.Domain}";
+        if (!_active)
+        {
+            return null;
+        }
+
+        if (!symbol.Domain.Contains(value))
+        {
+            return $"{symbol} ∈ {symbol.Domain}";
+        }
+
         foreach (var g in symbol.Guards)
         {
-            if (g.Strength != GuardStrength.Require) continue;
+            if (g.Strength != GuardStrength.Require)
+            {
+                continue;
+            }
+
             var syms = g.Condition.Symbols;
             if (syms.Count == 1 && syms[0] == symbol && !g.Condition.Holds(new Binding(symbol.ToString(), value, symbol)))
+            {
                 return g.Reason.Length == 0 ? g.Condition.ToString() : $"{g.Condition} ({g.Reason})";
+            }
         }
         return null;
     }
@@ -216,7 +256,11 @@ public static class Assumptions
 
     private static bool Sign(Expression e, bool positive, bool strict)
     {
-        if (RangeAnalysis.Of(e) is not { } l) return false;
+        if (RangeAnalysis.Of(e) is not { } l)
+        {
+            return false;
+        }
+
         var kind = positive ? (strict ? RelationKind.Greater : RelationKind.GreaterOrEqual) : (strict ? RelationKind.Less : RelationKind.LessOrEqual);
         return l.All(i => ConditionAnalysis.Holds(i, kind));
     }
@@ -237,9 +281,9 @@ internal static class ConditionAnalysis
                 if (l is AddExpression { Right: ConstantExpression c1 } a1) { l = a1.Left; rt = Constant(rc.Value - c1.Value); continue; }
                 if (l is AddExpression { Left: ConstantExpression c2 } a2) { l = a2.Right; rt = Constant(rc.Value - c2.Value); continue; }
                 if (l is SubtractExpression { Right: ConstantExpression c3 } s1) { l = s1.Left; rt = Constant(rc.Value + c3.Value); continue; }
-                if (l is MultiplyExpression { Left: ConstantExpression m1 } mm && !m1.Value.IsZero) { l = mm.Right; rt = Constant(rc.Value / m1.Value); if (m1.Value.IsNegative) k = Mirror(k); continue; }
-                if (l is MultiplyExpression { Right: ConstantExpression m2 } mm2 && !m2.Value.IsZero) { l = mm2.Left; rt = Constant(rc.Value / m2.Value); if (m2.Value.IsNegative) k = Mirror(k); continue; }
-                if (l is DivideExpression { Right: ConstantExpression d1 } dd && !d1.Value.IsZero) { l = dd.Left; rt = Constant(rc.Value * d1.Value); if (d1.Value.IsNegative) k = Mirror(k); continue; }
+                if (l is MultiplyExpression { Left: ConstantExpression m1 } mm && !m1.Value.IsZero) { l = mm.Right; rt = Constant(rc.Value / m1.Value); if (m1.Value.IsNegative) { k = Mirror(k); } continue; }
+                if (l is MultiplyExpression { Right: ConstantExpression m2 } mm2 && !m2.Value.IsZero) { l = mm2.Left; rt = Constant(rc.Value / m2.Value); if (m2.Value.IsNegative) { k = Mirror(k); } continue; }
+                if (l is DivideExpression { Right: ConstantExpression d1 } dd && !d1.Value.IsZero) { l = dd.Left; rt = Constant(rc.Value * d1.Value); if (d1.Value.IsNegative) { k = Mirror(k); } continue; }
                 if (rc.Value.IsZero && l is DivideExpression { Left: ConstantExpression num } rec && !num.Value.IsZero)
                 {
                     // c/g never vanishes: sign(c/g) = sign(c) * sign(g)
@@ -249,7 +293,11 @@ internal static class ConditionAnalysis
                         case RelationKind.NotEqual: return Condition.True;
                     }
                     bool wantNegative = k is RelationKind.Less or RelationKind.LessOrEqual;
-                    if (num.Value.IsNegative) wantNegative = !wantNegative;
+                    if (num.Value.IsNegative)
+                    {
+                        wantNegative = !wantNegative;
+                    }
+
                     l = rec.Right;
                     k = wantNegative ? RelationKind.Less : RelationKind.Greater;
                     continue;
@@ -258,7 +306,11 @@ internal static class ConditionAnalysis
             break;
         }
 
-        if (Decide(l, k, rt) is { } b) return b ? Condition.True : Condition.False;
+        if (Decide(l, k, rt) is { } b)
+        {
+            return b ? Condition.True : Condition.False;
+        }
+
         return new Condition.Relation(l, k, rt);
     }
 
@@ -281,9 +333,17 @@ internal static class ConditionAnalysis
         List<Iv>? range;
         try { range = RangeAnalysis.Of(r.IsZero ? l : l - r); }
         catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException) { return null; }
-        if (range is null) return null;
+        if (range is null)
+        {
+            return null;
+        }
+
         bool all = range.All(i => Holds(i, k));
-        if (all) return true;
+        if (all)
+        {
+            return true;
+        }
+
         return range.All(i => Holds(i, Condition.Flip(k))) ? false : null;
     }
 

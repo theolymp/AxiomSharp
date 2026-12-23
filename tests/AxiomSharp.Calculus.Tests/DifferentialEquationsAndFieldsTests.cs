@@ -51,7 +51,11 @@ public class DifferentialEquationsAndFieldsTests
                 d = d.Differentiate("x");
             }
             var ctx = EvaluationContext.Of(("x", new Rational(1, 3))).WithDigits(40);
-            foreach (var v in general.GetVariables().Where(v => v != "x")) ctx = ctx.With(v, 1);
+            foreach (var v in general.GetVariables().Where(v => v != "x"))
+            {
+                ctx = ctx.With(v, 1);
+            }
+
             Assert.True(Rational.Abs(residual.Evaluate(ctx)) < new Rational(1, 1_000_000_000_000), $"{coefficients.Length}");
         }
         // λ⁵ - λ - 1 is irreducible and not solvable by radicals: approximations with |p(λ)| tiny

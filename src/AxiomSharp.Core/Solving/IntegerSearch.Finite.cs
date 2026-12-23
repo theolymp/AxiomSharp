@@ -24,7 +24,11 @@ internal sealed partial class IntegerSearch
     /// </summary>
     public static FiniteResult? Finite(Expression? objective, IReadOnlyList<Expression> equations, IReadOnlyList<VariableExpression> unknowns, IReadOnlyList<Condition> conditions)
     {
-        if (unknowns.Count < 2 || Create(equations, unknowns, conditions) is not { } search || !search._others.Any(c => c is Condition.Relation)) return null;
+        if (unknowns.Count < 2 || Create(equations, unknowns, conditions) is not { } search || !search._others.Any(c => c is Condition.Relation))
+        {
+            return null;
+        }
+
         return search.FiniteSearch(objective);
     }
 
@@ -34,11 +38,22 @@ internal sealed partial class IntegerSearch
     private FiniteResult? FiniteSearch(Expression? objective)
     {
         var start = Free();
-        if (!Propagate(start)) return new([], true, _unknowns);
-        if (start.Any(r => IsInfinite(r.Min) || IsInfinite(r.Max))) return null;
+        if (!Propagate(start))
+        {
+            return new([], true, _unknowns);
+        }
+
+        if (start.Any(r => IsInfinite(r.Min) || IsInfinite(r.Max)))
+        {
+            return null;
+        }
+
         var low = start.Min(r => r.Min);
         var width = start.Max(r => r.Max) - low + 1;
-        if (width > MaxValues) return null;
+        if (width > MaxValues)
+        {
+            return null;
+        }
 
         var ring = new MultivariatePolynomialRing(VariableList.Of([.. _unknowns]));
         var differences = new List<Difference>();
@@ -56,14 +71,22 @@ internal sealed partial class IntegerSearch
                 tests.Add((c, [.. Enumerable.Range(0, _n).Where(i => symbols.Contains(_unknowns[i].Symbol))]));
             }
         }
-        if (differences.Any(d => d.Terms.Length == 0 && d.C.IsZero)) return new([], true, _unknowns);
+        if (differences.Any(d => d.Terms.Length == 0 && d.C.IsZero))
+        {
+            return new([], true, _unknowns);
+        }
+
         var groups = Groups(differences);
 
         int goal = -1;
         if (objective is not null)
         {
             goal = _constraints.Count;
-            if (!Add(ring, objective, RelationKind.LessOrEqual)) return null;
+            if (!Add(ring, objective, RelationKind.LessOrEqual))
+            {
+                return null;
+            }
+
             _constraints[goal] = _constraints[goal] with { Max = Infinity };
         }
 
@@ -75,33 +98,63 @@ internal sealed partial class IntegerSearch
         try { Branch(sets); }
         catch (LimitException)
         {
-            if (objective is not null || found.Count == 0) return null;
+            if (objective is not null || found.Count == 0)
+            {
+                return null;
+            }
+
             complete = false;
             found.RemoveRange(1, found.Count - 1);
         }
-        if (differences.Count > 0) Steps.Add($"{differences.Count} pairs must differ" + (groups.Count > 0 ? $"; {groups.Count} groups with {string.Join(", ", groups.Select(g => g.Length).Distinct().Order())} unknowns are different from each other" : ""), rule: "all different");
+        if (differences.Count > 0)
+        {
+            Steps.Add($"{differences.Count} pairs must differ" + (groups.Count > 0 ? $"; {groups.Count} groups with {string.Join(", ", groups.Select(g => g.Length).Distinct().Order())} unknowns are different from each other" : ""), rule: "all different");
+        }
+
         Steps.Add($"{_cases} cases checked; every choice removes impossible values of the other unknowns", rule: "constraint propagation");
         return new(found, complete, _unknowns);
 
         void Branch(BigInteger[] x)
         {
-            if (++_cases > MaxCases) throw new LimitException();
-            if (!Narrow(x)) return;
+            if (++_cases > MaxCases)
+            {
+                throw new LimitException();
+            }
+
+            if (!Narrow(x))
+            {
+                return;
+            }
+
             int at = -1;
             long fewest = long.MaxValue;
             for (int i = 0; i < _n; i++)
-                if (Count(x[i]) is > 1 and var size && size < fewest) (at, fewest) = (i, size);
+            {
+                if (Count(x[i]) is > 1 and var size && size < fewest)
+                {
+                    (at, fewest) = (i, size);
+                }
+            }
+
             if (at < 0)
             {
                 BigInteger[] point = [.. x.Select(Only)];
-                if (!IsSolution(point)) return;
+                if (!IsSolution(point))
+                {
+                    return;
+                }
+
                 if (goal >= 0)
                 {
                     // the next solution must be better
                     found.Clear();
                     _constraints[goal] = _constraints[goal] with { Max = Sum(_constraints[goal], point) - 1 };
                 }
-                else if (found.Count >= MaxListed) throw new LimitException();
+                else if (found.Count >= MaxListed)
+                {
+                    throw new LimitException();
+                }
+
                 found.Add(point);
                 return;
             }
@@ -121,9 +174,18 @@ internal sealed partial class IntegerSearch
                 if (_constraints.Count > 0)
                 {
                     (BigInteger Min, BigInteger Max)[] hull = [.. x.Select(s => (low + (int)BigInteger.TrailingZeroCount(s), low + s.GetBitLength() - 1))];
-                    if (!Propagate(hull)) return false;
+                    if (!Propagate(hull))
+                    {
+                        return false;
+                    }
+
                     for (int i = 0; i < _n; i++)
-                        if (!Keep(x, i, ((BigInteger.One << (int)(hull[i].Max - low + 1)) - 1) & ~((BigInteger.One << (int)(hull[i].Min - low)) - 1), ref changed)) return false;
+                    {
+                        if (!Keep(x, i, ((BigInteger.One << (int)(hull[i].Max - low + 1)) - 1) & ~((BigInteger.One << (int)(hull[i].Min - low)) - 1), ref changed))
+                        {
+                            return false;
+                        }
+                    }
                 }
                 foreach (var d in differences)
                 {
@@ -132,50 +194,105 @@ internal sealed partial class IntegerSearch
                     bool several = false;
                     foreach (var (i, a) in d.Terms)
                     {
-                        if (x[i].IsPowerOfTwo) rest -= a * Only(x[i]);
+                        if (x[i].IsPowerOfTwo)
+                        {
+                            rest -= a * Only(x[i]);
+                        }
                         else if (open >= 0) { several = true; break; }
-                        else (open, factor) = (i, a);
+                        else
+                        {
+                            (open, factor) = (i, a);
+                        }
                     }
-                    if (several) continue;
-                    if (open < 0)
+                    if (several)
                     {
-                        if (rest.IsZero) return false;
                         continue;
                     }
-                    if (!(rest % factor).IsZero) continue;
+
+                    if (open < 0)
+                    {
+                        if (rest.IsZero)
+                        {
+                            return false;
+                        }
+
+                        continue;
+                    }
+                    if (!(rest % factor).IsZero)
+                    {
+                        continue;
+                    }
+
                     var forbidden = rest / factor - low;
-                    if (forbidden.Sign >= 0 && forbidden < width && !Keep(x, open, ~(BigInteger.One << (int)forbidden), ref changed)) return false;
+                    if (forbidden.Sign >= 0 && forbidden < width && !Keep(x, open, ~(BigInteger.One << (int)forbidden), ref changed))
+                    {
+                        return false;
+                    }
                 }
                 foreach (int[] group in groups)
                 {
                     BigInteger once = none, twice = none;
-                    foreach (int i in group) (twice, once) = (twice | (once & x[i]), once | x[i]);
+                    foreach (int i in group)
+                    {
+                        (twice, once) = (twice | (once & x[i]), once | x[i]);
+                    }
+
                     long values = Count(once);
-                    if (values < group.Length) return false;
-                    if (values > group.Length) continue;
+                    if (values < group.Length)
+                    {
+                        return false;
+                    }
+
+                    if (values > group.Length)
+                    {
+                        continue;
+                    }
                     // as many values as unknowns: each value is taken, so a value with one possible place belongs there
                     var sole = once & ~twice;
-                    if (sole.IsZero) continue;
+                    if (sole.IsZero)
+                    {
+                        continue;
+                    }
+
                     foreach (int i in group)
-                        if ((x[i] & sole) is { IsZero: false } own && (!own.IsPowerOfTwo || !Keep(x, i, own, ref changed))) return false;
+                    {
+                        if ((x[i] & sole) is { IsZero: false } own && (!own.IsPowerOfTwo || !Keep(x, i, own, ref changed)))
+                        {
+                            return false;
+                        }
+                    }
                 }
                 foreach (var (condition, scope) in tests)
                 {
                     int[] open = [.. scope.Where(i => !x[i].IsPowerOfTwo).Take(2)];
-                    if (open.Length > 1) continue;
+                    if (open.Length > 1)
+                    {
+                        continue;
+                    }
+
                     var values = scope.Except(open).ToDictionary(i => _unknowns[i].Name, i => new Rational(Only(x[i])));
                     if (open.Length == 0)
                     {
-                        if (!Holds(condition, values)) return false;
+                        if (!Holds(condition, values))
+                        {
+                            return false;
+                        }
+
                         continue;
                     }
                     var allowed = none;
                     foreach (int v in Values(x[open[0]]))
                     {
                         values[_unknowns[open[0]].Name] = new Rational(low + v);
-                        if (Holds(condition, values)) allowed |= BigInteger.One << v;
+                        if (Holds(condition, values))
+                        {
+                            allowed |= BigInteger.One << v;
+                        }
                     }
-                    if (!Keep(x, open[0], allowed, ref changed)) return false;
+                    if (!Keep(x, open[0], allowed, ref changed))
+                    {
+                        return false;
+                    }
                 }
             }
             return true;
@@ -184,7 +301,11 @@ internal sealed partial class IntegerSearch
         static bool Keep(BigInteger[] x, int i, BigInteger allowed, ref bool changed)
         {
             var rest = x[i] & allowed;
-            if (rest == x[i]) return true;
+            if (rest == x[i])
+            {
+                return true;
+            }
+
             x[i] = rest;
             changed = true;
             return !rest.IsZero;
@@ -197,7 +318,12 @@ internal sealed partial class IntegerSearch
         static IEnumerable<int> Values(BigInteger set)
         {
             for (int v = 0; !(set >> v).IsZero; v++)
-                if (!((set >> v) & 1).IsZero) yield return v;
+            {
+                if (!((set >> v) & 1).IsZero)
+                {
+                    yield return v;
+                }
+            }
         }
     }
 
@@ -216,19 +342,46 @@ internal sealed partial class IntegerSearch
     {
         var edges = new HashSet<(int, int)>();
         foreach (var d in differences)
-            if (d.C.IsZero && d.Terms is [var (i, a), var (j, b)] && (a + b).IsZero) edges.Add((Math.Min(i, j), Math.Max(i, j)));
+        {
+            if (d.C.IsZero && d.Terms is [var (i, a), var (j, b)] && (a + b).IsZero)
+            {
+                edges.Add((Math.Min(i, j), Math.Max(i, j)));
+            }
+        }
+
         var groups = new List<int[]>();
         var covered = new HashSet<(int, int)>();
         foreach (var (i, j) in edges.Order())
         {
-            if (covered.Contains((i, j))) continue;
+            if (covered.Contains((i, j)))
+            {
+                continue;
+            }
+
             var group = new List<int> { i, j };
             for (int k = 0; k < _n; k++)
-                if (!group.Contains(k) && group.All(g => edges.Contains((Math.Min(g, k), Math.Max(g, k))))) group.Add(k);
+            {
+                if (!group.Contains(k) && group.All(g => edges.Contains((Math.Min(g, k), Math.Max(g, k)))))
+                {
+                    group.Add(k);
+                }
+            }
+
             foreach (int g in group)
+            {
                 foreach (int h in group)
-                    if (g < h) covered.Add((g, h));
-            if (group.Count > 2) groups.Add([.. group]);
+                {
+                    if (g < h)
+                    {
+                        covered.Add((g, h));
+                    }
+                }
+            }
+
+            if (group.Count > 2)
+            {
+                groups.Add([.. group]);
+            }
         }
         return groups;
     }
@@ -245,8 +398,16 @@ internal sealed class FiniteOptimizer : IProblemOptimizer
         IReadOnlyList<VariableExpression> unknowns)
     {
         bool anyPoint = objective is ConstantExpression;
-        if (IntegerSearch.Finite(anyPoint ? null : objective, equations, unknowns, conditions) is not { } found) return null;
-        if (found.Points.Count == 0) return new(OptimumKind.Infeasible, [], null);
+        if (IntegerSearch.Finite(anyPoint ? null : objective, equations, unknowns, conditions) is not { } found)
+        {
+            return null;
+        }
+
+        if (found.Points.Count == 0)
+        {
+            return new(OptimumKind.Infeasible, [], null);
+        }
+
         var points = found.Solutions.ToList();
         return new(OptimumKind.Attained, [.. points], points[0].Substitute(objective)) { HasAllPoints = anyPoint && found.IsComplete };
     }

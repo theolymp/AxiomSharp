@@ -265,7 +265,10 @@ public class Program
             Console.WriteLine($"    Step {i + 1}: x = {x:F3}, f(x) = {fx:F3}, f'(x) = {gradient:F3}");
             x = x - learningRate * gradient;
 
-            if (Math.Abs(gradient) < 0.001) break;
+            if (Math.Abs(gradient) < 0.001)
+            {
+                break;
+            }
         }
 
         Console.WriteLine($"    Minimum at x = 2, f(2) = 3");
@@ -418,8 +421,14 @@ public class Program
             var fc = Math.Pow(c, 3) - 2 * c - 5;
             Console.WriteLine($"    Iteration {i + 1}: [a,b] = [{a:F4}, {b:F4}], c = {c:F4}, f(c) = {fc:F4}");
 
-            if (fc > 0) b = c;
-            else a = c;
+            if (fc > 0)
+            {
+                b = c;
+            }
+            else
+            {
+                a = c;
+            }
         }
 
         // Numerical integration
@@ -902,7 +911,11 @@ public class Program
         var upper = (int)Math.Ceiling(index);
         var weight = index - lower;
 
-        if (lower == upper) return sortedData[lower];
+        if (lower == upper)
+        {
+            return sortedData[lower];
+        }
+
         return sortedData[lower] * (1 - weight) + sortedData[upper] * weight;
     }
 

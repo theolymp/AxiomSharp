@@ -33,14 +33,30 @@ public sealed record RootOfExpression : FunctionExpression
     {
         ArgumentNullException.ThrowIfNull(coefficients);
         int n = coefficients.Count;
-        while (n > 0 && coefficients[n - 1].IsZero) n--;
-        if (n < 2) throw new ArgumentException("The polynomial must have degree at least 1.", nameof(coefficients));
+        while (n > 0 && coefficients[n - 1].IsZero)
+        {
+            n--;
+        }
+
+        if (n < 2)
+        {
+            throw new ArgumentException("The polynomial must have degree at least 1.", nameof(coefficients));
+        }
+
         var lead = coefficients[n - 1];
         Polynomial = [.. coefficients.Take(n).Select(c => c / lead)];
-        if (index < 0 || index >= n - 1) throw new ArgumentOutOfRangeException(nameof(index));
+        if (index < 0 || index >= n - 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         Index = index;
         _isolation = Isolate(20);
-        if (_isolation.Length != Degree) throw new ArgumentException("The polynomial must be square-free.", nameof(coefficients));
+        if (_isolation.Length != Degree)
+        {
+            throw new ArgumentException("The polynomial must be square-free.", nameof(coefficients));
+        }
+
         IsReal = _isolation[index].Im.IsZero;
     }
 
@@ -81,7 +97,11 @@ public sealed record RootOfExpression : FunctionExpression
     /// <summary>A real root to <c>context.Digits</c> digits; a non-real root throws <see cref="NotSupportedException"/>.</summary>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
-        if (!IsReal) throw new NotSupportedException($"{this} is not real: use Approximate for its complex value.");
+        if (!IsReal)
+        {
+            throw new NotSupportedException($"{this} is not real: use Approximate for its complex value.");
+        }
+
         return Approximate(EvaluationContext.For(variables).Digits + 2).Value.Re;
     }
 
@@ -115,10 +135,21 @@ public sealed record RootOfExpression : FunctionExpression
         for (int k = Degree; k >= 0; k--)
         {
             var c = Polynomial[k];
-            if (c.IsZero) continue;
+            if (c.IsZero)
+            {
+                continue;
+            }
+
             var mag = Rational.Abs(c);
-            if (sb.Length > 0) sb.Append(c.IsNegative ? " - " : " + ");
-            else if (c.IsNegative) sb.Append('-');
+            if (sb.Length > 0)
+            {
+                sb.Append(c.IsNegative ? " - " : " + ");
+            }
+            else if (c.IsNegative)
+            {
+                sb.Append('-');
+            }
+
             var power = k == 0 ? "" : k == 1 ? "x" : $"x^{k}";
             sb.Append(k == 0 ? mag.ToString() : mag == Rational.One ? power : $"{mag}*{power}");
         }

@@ -27,7 +27,10 @@ public sealed class AxiomCodeFixProvider : CodeFixProvider
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null) return;
+        if (root is null)
+        {
+            return;
+        }
 
         foreach (var diagnostic in context.Diagnostics)
         {
@@ -45,7 +48,11 @@ public sealed class AxiomCodeFixProvider : CodeFixProvider
                 case Descriptors.InexactDoubleLiteral:
                     {
                         var literal = node as ExpressionSyntax ?? node.FirstAncestorOrSelf<ExpressionSyntax>();
-                        if (literal is null) break;
+                        if (literal is null)
+                        {
+                            break;
+                        }
+
                         var text = AxiomUsageAnalyzer.LiteralText(literal);
                         var title = "Use the exact decimal literal " + text + "m";
                         context.RegisterCodeFix(CodeAction.Create(title,
@@ -55,7 +62,11 @@ public sealed class AxiomCodeFixProvider : CodeFixProvider
                 case Descriptors.ExpressionEquality when node.FirstAncestorOrSelf<BinaryExpressionSyntax>() is { } eq:
                     {
                         var fixedNode = EqualToFix.Build(eq);
-                        if (fixedNode is null) break;
+                        if (fixedNode is null)
+                        {
+                            break;
+                        }
+
                         const string title = "Use .EqualTo (equation instead of structural equality)";
                         context.RegisterCodeFix(CodeAction.Create(title,
                             ct => ReplaceAsync(context.Document, eq, fixedNode, ct), title), diagnostic);
@@ -86,7 +97,11 @@ internal static class IntegerDivisionFix
     /// <summary>Display text for the diagnostic message: <c>(Rational)1 / 2</c>.</summary>
     public static string Suggest(SyntaxNode division, string castType)
     {
-        if (division is not BinaryExpressionSyntax b) return division.ToString();
+        if (division is not BinaryExpressionSyntax b)
+        {
+            return division.ToString();
+        }
+
         return "(" + castType + ")" + Operand(b.Left) + " / " + b.Right.ToString().Trim();
     }
 
@@ -115,7 +130,11 @@ internal static class EqualToFix
         var right = eq.Right;
         if (IsLiteral(left))
         {
-            if (IsLiteral(right)) return null;
+            if (IsLiteral(right))
+            {
+                return null;
+            }
+
             (left, right) = (right, left);
         }
         var receiver = left is IdentifierNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax or ElementAccessExpressionSyntax or ParenthesizedExpressionSyntax

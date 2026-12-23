@@ -79,7 +79,10 @@ public abstract partial class Real :
         set
         {
             if (value < 10 || value > RationalMath.MaxDigits)
+            {
                 throw new ArgumentOutOfRangeException(nameof(value), value, $"Digits must be between 10 and {RationalMath.MaxDigits}.");
+            }
+
             s_comparisonDigits = value;
         }
     }
@@ -129,7 +132,11 @@ public abstract partial class Real :
     public bool TryGetRational(out Rational value)
     {
         if (this is RationalReal r) { value = r.Q; return true; }
-        if (this is LazyReal) return TryProveRational(out value);
+        if (this is LazyReal)
+        {
+            return TryProveRational(out value);
+        }
+
         value = Rational.Zero;
         return false;
     }
@@ -165,7 +172,11 @@ public abstract partial class Real :
 
     private static int? TrySignCore(Real x)
     {
-        if (x is RationalReal r) return r.Q.Numerator.Sign;
+        if (x is RationalReal r)
+        {
+            return r.Q.Numerator.Sign;
+        }
+
         return SignWithin(x, x is SurdReal ? 1 << 24 : CutoffBits);
     }
 
@@ -174,15 +185,31 @@ public abstract partial class Real :
 
     private static int? SignWithin(Real x, int maxBits)
     {
-        if (x is RationalReal r) return r.Q.Numerator.Sign;
+        if (x is RationalReal r)
+        {
+            return r.Q.Numerator.Sign;
+        }
+
         return Separate(x, null, maxBits);
     }
 
     private static int? TryCompareWithin(Real a, Real b, int maxBits)
     {
-        if (ReferenceEquals(a, b)) return 0;
-        if (a is RationalReal x && b is RationalReal y) return x.Q.CompareTo(y.Q);
-        if (a is not LazyReal && b is not LazyReal) return (a - b).Sign;
+        if (ReferenceEquals(a, b))
+        {
+            return 0;
+        }
+
+        if (a is RationalReal x && b is RationalReal y)
+        {
+            return x.Q.CompareTo(y.Q);
+        }
+
+        if (a is not LazyReal && b is not LazyReal)
+        {
+            return (a - b).Sign;
+        }
+
         return Separate(a, b, maxBits);
     }
 
@@ -195,18 +222,40 @@ public abstract partial class Real :
         {
             var x = a.Enclose(bits);
             var y = b?.Enclose(bits) ?? new Iv(Rational.Zero, Rational.Zero);
-            if (x.Lo > y.Hi) return 1;
-            if (x.Hi < y.Lo) return -1;
-            if (x.Width.IsZero && y.Width.IsZero) return 0;
+            if (x.Lo > y.Hi)
+            {
+                return 1;
+            }
+
+            if (x.Hi < y.Lo)
+            {
+                return -1;
+            }
+
+            if (x.Width.IsZero && y.Width.IsZero)
+            {
+                return 0;
+            }
+
             if (!asked && bits >= Math.Min(ProofStart, maxBits))
             {
                 asked = true;
                 zero = ZeroBound(a, b);
-                if (zero is { } z) maxBits = z + 16;
+                if (zero is { } z)
+                {
+                    maxBits = z + 16;
+                }
             }
             // both values lie in overlapping intervals, so they differ by at most both widths
-            if (zero is { } limit && x.Width + y.Width < Rational.Pow(Rational.Half, limit)) return 0;
-            if (bits >= maxBits) return null;
+            if (zero is { } limit && x.Width + y.Width < Rational.Pow(Rational.Half, limit))
+            {
+                return 0;
+            }
+
+            if (bits >= maxBits)
+            {
+                return null;
+            }
         }
     }
 
@@ -362,7 +411,11 @@ public abstract partial class Real :
     /// <summary>The nearest <see cref="double"/> value.</summary>
     public double ToDouble()
     {
-        if (this is RationalReal r) return RationalToDouble(r.Q);
+        if (this is RationalReal r)
+        {
+            return RationalToDouble(r.Q);
+        }
+
         var iv = Enclose(100);
         return RationalToDouble((iv.Lo + iv.Hi) / 2);
     }
@@ -370,33 +423,68 @@ public abstract partial class Real :
     // correctly rounded (half to even) conversion; ignores subnormal double rounding
     private static double RationalToDouble(Rational r)
     {
-        if (r.IsZero) return 0.0;
+        if (r.IsZero)
+        {
+            return 0.0;
+        }
+
         bool neg = r.Numerator.Sign < 0;
         var n = BigInteger.Abs(r.Numerator);
         var d = r.Denominator;
         int shift = 66 - (int)(n.GetBitLength() - d.GetBitLength());
         BigInteger q, rem;
-        if (shift >= 0) q = BigInteger.DivRem(n << shift, d, out rem);
-        else q = BigInteger.DivRem(n, d << -shift, out rem);
-        if (!rem.IsZero) q |= BigInteger.One; // sticky bit
+        if (shift >= 0)
+        {
+            q = BigInteger.DivRem(n << shift, d, out rem);
+        }
+        else
+        {
+            q = BigInteger.DivRem(n, d << -shift, out rem);
+        }
+
+        if (!rem.IsZero)
+        {
+            q |= BigInteger.One; // sticky bit
+        }
+
         int drop = (int)q.GetBitLength() - 53;
         var mant = (ulong)(q >> drop);
         var rest = q & ((BigInteger.One << drop) - 1);
         var half = BigInteger.One << (drop - 1);
-        if (rest > half || (rest == half && (mant & 1) == 1)) mant++;
+        if (rest > half || (rest == half && (mant & 1) == 1))
+        {
+            mant++;
+        }
+
         double v = Math.ScaleB((double)mant, drop - shift);
         return neg ? -v : v;
     }
 
     private static Real FromDoubleExact(double d)
     {
-        if (!double.IsFinite(d)) throw new ArgumentException("NaN and infinity have no real value.", nameof(d));
-        if (d == 0) return Zero;
+        if (!double.IsFinite(d))
+        {
+            throw new ArgumentException("NaN and infinity have no real value.", nameof(d));
+        }
+
+        if (d == 0)
+        {
+            return Zero;
+        }
+
         long bits = BitConverter.DoubleToInt64Bits(d);
         bool neg = bits < 0;
         int exp = (int)((bits >> 52) & 0x7FF);
         long mant = bits & 0xFFFFFFFFFFFFFL;
-        if (exp == 0) exp++; else mant |= 1L << 52;
+        if (exp == 0)
+        {
+            exp++;
+        }
+        else
+        {
+            mant |= 1L << 52;
+        }
+
         exp -= 1075;
         var m = new BigInteger(neg ? -mant : mant);
         return Of(exp >= 0 ? new Rational(m << exp) : new Rational(m, BigInteger.One << -exp));
@@ -410,15 +498,25 @@ public abstract partial class Real :
     public static Real Floor(Real x)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (x is RationalReal r) return Of(Rational.Floor(r.Q));
+        if (x is RationalReal r)
+        {
+            return Of(Rational.Floor(r.Q));
+        }
+
         for (int bits = 32; ; bits = Math.Min(bits * 2, CutoffBits))
         {
             var iv = x.Enclose(bits);
             var lo = Rational.Floor(iv.Lo);
             var hi = Rational.Floor(iv.Hi);
-            if (lo == hi) return Of(lo);
+            if (lo == hi)
+            {
+                return Of(lo);
+            }
+
             if (hi - lo == Rational.One || bits >= CutoffBits)
+            {
                 return Of(CompareCore(x, Of(hi)) >= 0 ? hi : lo);
+            }
         }
     }
 
@@ -445,9 +543,16 @@ public abstract partial class Real :
     /// </summary>
     public string ToString(int digits)
     {
-        if (digits < 0 || digits > RationalMath.MaxDigits - 20) throw new ArgumentOutOfRangeException(nameof(digits));
+        if (digits < 0 || digits > RationalMath.MaxDigits - 20)
+        {
+            throw new ArgumentOutOfRangeException(nameof(digits));
+        }
+
         Rational mid;
-        if (this is RationalReal r) mid = r.Q;
+        if (this is RationalReal r)
+        {
+            mid = r.Q;
+        }
         else
         {
             var iv = Enclose(BitsFor(digits + 12));
@@ -469,8 +574,16 @@ public abstract partial class Real :
     /// </summary>
     public string ToString(string? format, IFormatProvider? formatProvider)
     {
-        if (string.IsNullOrEmpty(format) || format is "G" or "g") return ToString();
-        if ((format[0] is 'F' or 'f') && int.TryParse(format.AsSpan(1), out var d)) return ToString(d);
+        if (string.IsNullOrEmpty(format) || format is "G" or "g")
+        {
+            return ToString();
+        }
+
+        if ((format[0] is 'F' or 'f') && int.TryParse(format.AsSpan(1), out var d))
+        {
+            return ToString(d);
+        }
+
         throw new FormatException($"Unknown format '{format}'. Use \"G\" or \"F<digits>\".");
     }
 

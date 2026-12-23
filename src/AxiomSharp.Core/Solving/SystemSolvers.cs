@@ -76,7 +76,10 @@ public static class SystemSolvers
 
         static void Run(Type? type)
         {
-            if (type is not null) RuntimeHelpers.RunModuleConstructor(type.Module.ModuleHandle);
+            if (type is not null)
+            {
+                RuntimeHelpers.RunModuleConstructor(type.Module.ModuleHandle);
+            }
         }
     }
 }

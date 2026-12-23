@@ -20,28 +20,47 @@ internal sealed class InvariantOptimizer : IProblemOptimizer
     public OptimizationOutcome? TryMinimize(Expression objective, IReadOnlyList<Expression> equations, IReadOnlyList<Condition> conditions,
         IReadOnlyList<VariableExpression> unknowns)
     {
-        if (unknowns.Count < 2 || objective.IsConstant || unknowns.Any(x => Assumptions.DomainOf(x).IsInteger)) return null;
+        if (unknowns.Count < 2 || objective.IsConstant || unknowns.Any(x => Assumptions.DomainOf(x).IsInteger))
+        {
+            return null;
+        }
+
         var all = new List<Condition.Relation>();
         foreach (var c in conditions.Concat(unknowns.Where(x => !x.Domain.Range.IsAll).Select(x => x.Domain.ToCondition(x))))
-            if (!Relations(c, all)) return null;
+        {
+            if (!Relations(c, all))
+            {
+                return null;
+            }
+        }
+
         var ring = new MultivariatePolynomialRing(VariableList.Of([.. unknowns]));
         var sides = new List<MultivariatePolynomial<Rational>>();
         foreach (var e in equations.Concat(all.Select(r => r.Left - r.Right)))
         {
-            if (ring.TryFromExpression(e) is not { } p) return null;
+            if (ring.TryFromExpression(e) is not { } p)
+            {
+                return null;
+            }
+
             sides.Add(p);
         }
 
         var names = unknowns.Select(x => x.Name).ToHashSet();
         if (Degree(objective, names) is { IsZero: true } && sides.All(p => p.Terms.Select(t => t.Monomial.TotalDegree).Distinct().Count() <= 1)
             && unknowns.LastOrDefault(x => all.Any(r => IsPositive(r, x))) is { } scale)
+        {
             return Reduce(scale, Rational.One, $"The problem does not change if all unknowns are multiplied by the same positive number, so {scale} = 1 can be chosen",
                 "Every positive multiple of a solution is a solution, too");
+        }
 
         if (ring.TryFromExpression(objective) is { } f && Direction([f, .. sides], unknowns, ring) is { } d)
+        {
             return Reduce(unknowns[Array.FindLastIndex(d, v => !v.IsZero)], Rational.Zero,
                 $"The problem does not change along the direction ({string.Join(", ", d)}), so {unknowns[Array.FindLastIndex(d, v => !v.IsZero)]} = 0 can be chosen",
                 $"Every point that follows by adding a multiple of ({string.Join(", ", d)}) is a solution, too");
+        }
+
         return null;
 
         OptimizationOutcome? Reduce(VariableExpression fixedUnknown, Rational value, string reason, string others)
@@ -56,19 +75,38 @@ internal sealed class InvariantOptimizer : IProblemOptimizer
                 var left = equations.Select(Put).Where(e => !e.IsZero).ToList();
                 var kept = all.Select(r => (Condition)new Condition.Relation(Put(r.Left), r.Kind, Put(r.Right))).Select(c => c.Simplify())
                     .Where(c => c is not Condition.Constant { Value: true }).ToList();
-                if (goal.IsConstant || left.Any(e => e.IsConstant) || kept.Any(c => c is Condition.Constant)) return false;
+                if (goal.IsConstant || left.Any(e => e.IsConstant) || kept.Any(c => c is Condition.Constant))
+                {
+                    return false;
+                }
+
                 foreach (var method in SystemSolvers.Optimizers)
+                {
                     if (SystemDispatch.Attempt(() => method.TryMinimize(goal, left, kept, rest)) is { } outcome)
                     {
                         found = outcome;
                         return true;
                     }
+                }
+
                 return false;
             });
-            if (found is null) return null;
+            if (found is null)
+            {
+                return null;
+            }
+
             Steps.Add(reason, Put(objective), "symmetry");
-            foreach (var s in steps.Steps) Steps.Add(s);
-            if (!found.Points.IsEmpty) Steps.Add(others, rule: "symmetry");
+            foreach (var s in steps.Steps)
+            {
+                Steps.Add(s);
+            }
+
+            if (!found.Points.IsEmpty)
+            {
+                Steps.Add(others, rule: "symmetry");
+            }
+
             var list = VariableList.Of([.. unknowns]);
             return found with
             {
@@ -132,16 +170,32 @@ internal sealed class InvariantOptimizer : IProblemOptimizer
                 // free column: d = 1 there, the pivot columns follow
                 var d = new Rational[n];
                 d[column] = Rational.One;
-                for (int i = 0; i < pivots.Count; i++) d[pivots[i]] = -rows[i][column];
+                for (int i = 0; i < pivots.Count; i++)
+                {
+                    d[pivots[i]] = -rows[i][column];
+                }
+
                 return d;
             }
             (rows[pivots.Count], rows[r]) = (rows[r], rows[pivots.Count]);
             var pivot = rows[pivots.Count];
             var lead = pivot[column];
-            for (int k = 0; k < n; k++) pivot[k] /= lead;
+            for (int k = 0; k < n; k++)
+            {
+                pivot[k] /= lead;
+            }
+
             foreach (var row in rows)
+            {
                 if (!ReferenceEquals(row, pivot) && row[column] is var factor && !factor.IsZero)
-                    for (int k = 0; k < n; k++) row[k] -= factor * pivot[k];
+                {
+                    for (int k = 0; k < n; k++)
+                    {
+                        row[k] -= factor * pivot[k];
+                    }
+                }
+            }
+
             pivots.Add(column);
         }
         return null;

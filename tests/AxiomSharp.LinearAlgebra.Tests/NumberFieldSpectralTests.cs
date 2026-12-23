@@ -18,7 +18,13 @@ public class NumberFieldSpectralTests
     {
         var e = new Expression[a.GetLength(0), a.GetLength(1)];
         for (int i = 0; i < e.GetLength(0); i++)
-            for (int j = 0; j < e.GetLength(1); j++) e[i, j] = Expression.Constant(new Rational(a[i, j]));
+        {
+            for (int j = 0; j < e.GetLength(1); j++)
+            {
+                e[i, j] = Expression.Constant(new Rational(a[i, j]));
+            }
+        }
+
         return new Matrix(e);
     }
 
@@ -27,8 +33,16 @@ public class NumberFieldSpectralTests
     {
         int n = c.Length;
         var a = new int[n, n];
-        for (int i = 1; i < n; i++) a[i, i - 1] = 1;
-        for (int i = 0; i < n; i++) a[i, n - 1] = -c[i];
+        for (int i = 1; i < n; i++)
+        {
+            a[i, i - 1] = 1;
+        }
+
+        for (int i = 0; i < n; i++)
+        {
+            a[i, n - 1] = -c[i];
+        }
+
         return a;
     }
 
@@ -37,15 +51,27 @@ public class NumberFieldSpectralTests
         int k = b.GetLength(0);
         var a = new int[k * copies, k * copies];
         for (int c = 0; c < copies; c++)
+        {
             for (int i = 0; i < k; i++)
-                for (int j = 0; j < k; j++) a[c * k + i, c * k + j] = b[i, j];
+            {
+                for (int j = 0; j < k; j++)
+                {
+                    a[c * k + i, c * k + j] = b[i, j];
+                }
+            }
+        }
+
         return a;
     }
 
     /// <summary>An entry $x$ or $x + y\,i$ (linear in the variable <c>i</c>) as a rational complex number.</summary>
     private static ComplexOf<Rational> ToComplex(Expression e)
     {
-        if (e.GetVariables().Count == 0) return new ComplexOf<Rational>(e.Evaluate(Ctx));
+        if (e.GetVariables().Count == 0)
+        {
+            return new ComplexOf<Rational>(e.Evaluate(Ctx));
+        }
+
         var re = e.Evaluate(Ctx.With("i", Rational.Zero));
         var im = e.Evaluate(Ctx.With("i", Rational.One)) - re;
         return new ComplexOf<Rational>(re, im);
@@ -78,7 +104,11 @@ public class NumberFieldSpectralTests
             for (int i = 0; i < 3; i++)
             {
                 var av = k.Zero;
-                for (int j = 0; j < 3; j++) av += new Rational(a[i, j]) * v[j];
+                for (int j = 0; j < 3; j++)
+                {
+                    av += new Rational(a[i, j]) * v[j];
+                }
+
                 Assert.Equal(k.Generator * v[i], av);
             }
             // the closed-form eigenvector satisfies A v = lambda v at the closed-form lambda
@@ -86,7 +116,11 @@ public class NumberFieldSpectralTests
             for (int i = 0; i < 3; i++)
             {
                 var aw = ComplexOf<Rational>.Zero;
-                for (int j = 0; j < 3; j++) aw += new ComplexOf<Rational>(new Rational(a[i, j])) * w[j];
+                for (int j = 0; j < 3; j++)
+                {
+                    aw += new ComplexOf<Rational>(new Rational(a[i, j])) * w[j];
+                }
+
                 Assert.True(Size(aw - value * w[i]) < Tol);
             }
         }
@@ -113,7 +147,11 @@ public class NumberFieldSpectralTests
             for (int i = 0; i < 3; i++)
             {
                 var aw = Rational.Zero;
-                for (int j = 0; j < 3; j++) aw += new Rational(a[i, j]) * w[j];
+                for (int j = 0; j < 3; j++)
+                {
+                    aw += new Rational(a[i, j]) * w[j];
+                }
+
                 Assert.True(Rational.Abs(aw - expected[r] * w[i]) < Tol);
             }
         }
@@ -136,7 +174,11 @@ public class NumberFieldSpectralTests
             for (int i = 0; i < 5; i++)
             {
                 var av = k.Zero;
-                for (int j = 0; j < 5; j++) av += new Rational(a[i, j]) * v[j];
+                for (int j = 0; j < 5; j++)
+                {
+                    av += new Rational(a[i, j]) * v[j];
+                }
+
                 Assert.Equal(k.Generator * v[i], av);
             }
         }
@@ -157,12 +199,18 @@ public class NumberFieldSpectralTests
             Assert.Equal(2, e.Eigenvectors.Length);
             var vs = e.Eigenvectors.Select(v => v.Elements.Select(ToComplex).ToArray()).ToArray();
             foreach (var v in vs)
+            {
                 for (int i = 0; i < 6; i++)
                 {
                     var av = ComplexOf<Rational>.Zero;
-                    for (int j = 0; j < 6; j++) av += new ComplexOf<Rational>(new Rational(a[i, j])) * v[j];
+                    for (int j = 0; j < 6; j++)
+                    {
+                        av += new ComplexOf<Rational>(new Rational(a[i, j])) * v[j];
+                    }
+
                     Assert.True(Size(av - e.Approximation * v[i]) < Tol);
                 }
+            }
             // independent: the first block carries one vector, the second block the other (supports are disjoint)
             Assert.True(vs.Any(v => v.Take(3).Any(x => !x.IsZero)) && vs.Any(v => v.Skip(3).Any(x => !x.IsZero)));
         }
@@ -181,12 +229,16 @@ public class NumberFieldSpectralTests
         var p = new ComplexOf<Rational>[6, 6];
         var jj = new ComplexOf<Rational>[6, 6];
         for (int r = 0; r < 6; r++)
+        {
             for (int c = 0; c < 6; c++)
             {
                 p[r, c] = ToComplex(j.P[r, c]);
                 jj[r, c] = ToComplex(j.J[r, c]);
             }
+        }
+
         for (int r = 0; r < 6; r++)
+        {
             for (int c = 0; c < 6; c++)
             {
                 ComplexOf<Rational> ap = ComplexOf<Rational>.Zero, pj = ComplexOf<Rational>.Zero;
@@ -197,10 +249,13 @@ public class NumberFieldSpectralTests
                 }
                 Assert.True(Size(ap - pj) < Tol, $"({r},{c})");
             }
+        }
         // the decomposition's column matrix is now complete (no zero columns)
         var dec = Decompositions.Eigenvalues(M(a));
         for (int c = 0; c < 6; c++)
+        {
             Assert.Contains(Enumerable.Range(0, 6), r => !ToComplex(dec.Eigenvectors[r, c]).IsZero);
+        }
     }
 
     [Fact]
@@ -216,21 +271,30 @@ public class NumberFieldSpectralTests
         var d = new Rational[6];
         for (int r = 0; r < 6; r++)
         {
-            for (int c = 0; c < 6; c++) q[r, c] = od.Q[r, c].Evaluate(Ctx);
+            for (int c = 0; c < 6; c++)
+            {
+                q[r, c] = od.Q[r, c].Evaluate(Ctx);
+            }
+
             d[r] = od.D[r, r].Evaluate(Ctx);
         }
         for (int r = 0; r < 6; r++)
+        {
             for (int c = 0; c < 6; c++)
             {
                 Rational qtq = Rational.Zero, qtaq = Rational.Zero;
                 for (int k = 0; k < 6; k++)
                 {
                     qtq += q[k, r] * q[k, c];
-                    for (int l = 0; l < 6; l++) qtaq += q[k, r] * a[k, l] * q[l, c];
+                    for (int l = 0; l < 6; l++)
+                    {
+                        qtaq += q[k, r] * a[k, l] * q[l, c];
+                    }
                 }
                 Assert.True(Rational.Abs(qtq - (r == c ? 1 : 0)) < Tol);
                 Assert.True(Rational.Abs(qtaq - (r == c ? d[r] : Rational.Zero)) < Tol);
             }
+        }
     }
 
     [Fact]

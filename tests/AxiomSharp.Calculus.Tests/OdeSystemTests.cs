@@ -11,7 +11,10 @@ public class OdeSystemTests
     private static void Same(DifferentialSystemSolution s, double t, params double[] expected)
     {
         var v = s.ValueAt(Rational.FromDouble(t));
-        for (int i = 0; i < expected.Length; i++) Assert.Equal(expected[i], v[i], 1e-8 * (1 + Math.Abs(expected[i])));
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i], v[i], 1e-8 * (1 + Math.Abs(expected[i])));
+        }
     }
 
     [Fact]

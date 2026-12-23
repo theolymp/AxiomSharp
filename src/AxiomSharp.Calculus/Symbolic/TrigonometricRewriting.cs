@@ -105,7 +105,11 @@ public static class TrigonometricRewriting
 
     private static Expression ExpandFunction(FunctionExpression f)
     {
-        if (f.FunctionName is not ("sin" or "cos" or "tan" or "cot" or "sec" or "csc")) return f;
+        if (f.FunctionName is not ("sin" or "cos" or "tan" or "cot" or "sec" or "csc"))
+        {
+            return f;
+        }
+
         var (s, c) = SinCos(f.Argument);
         return f.FunctionName switch
         {
@@ -123,7 +127,11 @@ public static class TrigonometricRewriting
     {
         var parts = new List<Expression>();
         Terms(angle, false, parts);
-        if (parts.Count == 0) return (Expression.Constant(Rational.Zero), One);
+        if (parts.Count == 0)
+        {
+            return (Expression.Constant(Rational.Zero), One);
+        }
+
         (Expression S, Expression C)? total = null;
         foreach (var part in parts)
         {
@@ -136,11 +144,19 @@ public static class TrigonometricRewriting
     private static (Expression Sin, Expression Cos) SinCosOfTerm(Expression term)
     {
         var (k, rest) = IntegerFactor(term);
-        if (rest is null) return (Expression.Sin(term), Expression.Cos(term));   // a constant angle stays as it is
+        if (rest is null)
+        {
+            return (Expression.Sin(term), Expression.Cos(term));   // a constant angle stays as it is
+        }
+
         var (s1, c1) = (Expression.Sin(rest), Expression.Cos(rest));
         var n = (int)BigInteger.Abs(k);
         Expression s = s1, c = c1;
-        for (var i = 1; i < n; i++) (s, c) = (s * c1 + c * s1, c * c1 - s * s1);
+        for (var i = 1; i < n; i++)
+        {
+            (s, c) = (s * c1 + c * s1, c * c1 - s * s1);
+        }
+
         return k.Sign < 0 ? (-s, c) : (s, c);
     }
 
@@ -186,7 +202,11 @@ public static class TrigonometricRewriting
         {
             // nothing to combine, or the term holds sin/cos together with something else (a quotient, say)
             var trig = factors.Where(f => f is FunctionExpression { FunctionName: "sin" or "cos" }).ToList();
-            if (trig.Count < 2) return term;
+            if (trig.Count < 2)
+            {
+                return term;
+            }
+
             var other = factors.Where(f => f is not FunctionExpression { FunctionName: "sin" or "cos" }).Aggregate(coefficient, (a, b) => a * b);
             return other * Combine(trig);
         }
@@ -204,7 +224,10 @@ public static class TrigonometricRewriting
             foreach (var (c, g) in sum)
             {
                 if (g is null) { next.Add((c, f)); continue; }
-                foreach (var (c2, h) in Product((FunctionExpression)g, f)) next.Add((c * c2, h));
+                foreach (var (c2, h) in Product((FunctionExpression)g, f))
+                {
+                    next.Add((c * c2, h));
+                }
             }
             sum = next;
         }
@@ -242,11 +265,17 @@ public static class TrigonometricRewriting
     private static (Expression, Expression?) Signed(Expression c, string fn, Expression angle)
     {
         if (angle is ConstantExpression { Value.IsZero: true })
+        {
             return fn == "cos" ? (c, null) : (Expression.Constant(Rational.Zero), null);
+        }
+
         if (IsNegative(angle))
         {
             angle = (-angle).Expand().Tidy();
-            if (fn == "sin") c = -c;
+            if (fn == "sin")
+            {
+                c = -c;
+            }
         }
         return (c, new FunctionExpression(fn, angle));
     }
@@ -270,7 +299,11 @@ public static class TrigonometricRewriting
             case ConstantExpression: coefficient = coefficient * e; break;
             case PowerExpression { Base: FunctionExpression { FunctionName: "sin" or "cos" } b, Exponent: ConstantExpression { Value: var k } }
                 when k.Denominator.IsOne && k.Numerator >= 1 && k.Numerator <= 32:
-                for (var i = 0; i < (int)k.Numerator; i++) into.Add(b);
+                for (var i = 0; i < (int)k.Numerator; i++)
+                {
+                    into.Add(b);
+                }
+
                 break;
             default: into.Add(e); break;
         }

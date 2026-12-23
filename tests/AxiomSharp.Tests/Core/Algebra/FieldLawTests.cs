@@ -19,7 +19,9 @@ public class FieldLawTests
             : TF.IsNegligible(TF.Subtract(a, b), 64 * Math.Max(1, Math.Max(TF.Magnitude(a), TF.Magnitude(b))));   // a few ulps
         void Holds(bool law, string name, T a, T b, T c) => Assert.True(law, $"{name} fails for {a}, {b}, {c} ({typeof(TF).Name})");
         foreach (var a in xs)
+        {
             foreach (var b in xs)
+            {
                 foreach (var c in xs)
                 {
                     Holds(Eq(TF.Add(TF.Add(a, b), c), TF.Add(a, TF.Add(b, c))), "(a+b)+c = a+(b+c)", a, b, c);
@@ -28,12 +30,18 @@ public class FieldLawTests
                     Holds(Eq(TF.Multiply(a, b), TF.Multiply(b, a)), "ab = ba", a, b, c);
                     Holds(Eq(TF.Multiply(a, TF.Add(b, c)), TF.Add(TF.Multiply(a, b), TF.Multiply(a, c))), "a(b+c) = ab+ac", a, b, c);
                 }
+            }
+        }
+
         foreach (var a in xs)
         {
             Holds(Eq(TF.Add(a, TF.Zero), a), "a+0 = a", a, a, a);
             Holds(Eq(TF.Multiply(a, TF.One), a), "a·1 = a", a, a, a);
             Holds(TF.IsZero(TF.Subtract(a, a)), "a-a = 0", a, a, a);
-            if (!TF.IsZero(a)) Holds(Eq(TF.Multiply(a, TF.Divide(TF.One, a)), TF.One), "a·(1/a) = 1", a, a, a);
+            if (!TF.IsZero(a))
+            {
+                Holds(Eq(TF.Multiply(a, TF.Divide(TF.One, a)), TF.One), "a·(1/a) = 1", a, a, a);
+            }
         }
         Assert.False(TF.IsZero(TF.One));
     }

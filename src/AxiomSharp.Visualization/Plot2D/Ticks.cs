@@ -38,9 +38,21 @@ public static class Ticks
     /// </summary>
     public static TickSet Nice(double min, double max, int maxTicks = 8)
     {
-        if (!double.IsFinite(min) || !double.IsFinite(max)) throw new ArgumentException("The range must be finite.");
-        if (maxTicks < 2) throw new ArgumentOutOfRangeException(nameof(maxTicks), "At least two ticks are needed.");
-        if (max < min) (min, max) = (max, min);
+        if (!double.IsFinite(min) || !double.IsFinite(max))
+        {
+            throw new ArgumentException("The range must be finite.");
+        }
+
+        if (maxTicks < 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxTicks), "At least two ticks are needed.");
+        }
+
+        if (max < min)
+        {
+            (min, max) = (max, min);
+        }
+
         if (max == min) { min -= 1; max += 1; }
 
         var raw = (max - min) / (maxTicks - 1);
@@ -56,7 +68,10 @@ public static class Ticks
         var kMin = new BigInteger(Math.Ceiling(min / stepD - 1e-9));
         var kMax = new BigInteger(Math.Floor(max / stepD + 1e-9));
         var values = ImmutableArray.CreateBuilder<Rational>();
-        for (var k = kMin; k <= kMax; k++) values.Add(new Rational(k) * step);
+        for (var k = kMin; k <= kMax; k++)
+        {
+            values.Add(new Rational(k) * step);
+        }
 
         Steps.AddFormula("Nice tick step", $@"s = {m} \cdot 10^{{{e}}}", rule: "1-2-5 rule");
         return new TickSet(step, values.ToImmutable(), Math.Max(0, -e));
@@ -68,7 +83,11 @@ public static class Ticks
         var step = Nice(min, max, maxTicks).Step;
         var lo = Rational.Floor(PlotGeometry.ExactRational(Math.Min(min, max)) / step) * step;
         var hi = Rational.Ceiling(PlotGeometry.ExactRational(Math.Max(min, max)) / step) * step;
-        if (lo == hi) hi += step;
+        if (lo == hi)
+        {
+            hi += step;
+        }
+
         return (lo.ToDouble(), hi.ToDouble());
     }
 }

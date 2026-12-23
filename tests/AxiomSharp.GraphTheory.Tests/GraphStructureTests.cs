@@ -13,8 +13,13 @@ public class GraphStructureTests
     {
         var g = new Graph<int>();
         for (int i = 0; i < n; i++)
+        {
             for (int j = i + 1; j < n; j++)
+            {
                 g.AddEdge(i, j);
+            }
+        }
+
         return g;
     }
 
@@ -22,15 +27,24 @@ public class GraphStructureTests
     {
         var g = new Graph<int>();
         for (int i = 0; i < a; i++)
+        {
             for (int j = 0; j < b; j++)
+            {
                 g.AddEdge(i, a + j);
+            }
+        }
+
         return g;
     }
 
     private static Graph<int> Cycle(int n)
     {
         var g = new Graph<int>();
-        for (int i = 0; i < n; i++) g.AddEdge(i, (i + 1) % n);
+        for (int i = 0; i < n; i++)
+        {
+            g.AddEdge(i, (i + 1) % n);
+        }
+
         return g;
     }
 
@@ -52,8 +66,16 @@ public class GraphStructureTests
     {
         var g = new Graph<int>();
         for (int v = 0; v < 8; v++)
+        {
             for (int bit = 1; bit < 8; bit <<= 1)
-                if ((v ^ bit) > v) g.AddEdge(v, v ^ bit);
+            {
+                if ((v ^ bit) > v)
+                {
+                    g.AddEdge(v, v ^ bit);
+                }
+            }
+        }
+
         return g;
     }
 
@@ -61,7 +83,12 @@ public class GraphStructureTests
     {
         Assert.Equal(g.VertexCount, colouring.Count);
         foreach (var e in g.Edges)
-            if (e.Source != e.Target) Assert.NotEqual(colouring[e.Source], colouring[e.Target]);
+        {
+            if (e.Source != e.Target)
+            {
+                Assert.NotEqual(colouring[e.Source], colouring[e.Target]);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- planarity
@@ -123,11 +150,21 @@ public class GraphStructureTests
         // 5 x 5 grid
         var grid = new Graph<int>();
         for (int r = 0; r < 5; r++)
+        {
             for (int c = 0; c < 5; c++)
             {
-                if (c < 4) grid.AddEdge(5 * r + c, 5 * r + c + 1);
-                if (r < 4) grid.AddEdge(5 * r + c, 5 * (r + 1) + c);
+                if (c < 4)
+                {
+                    grid.AddEdge(5 * r + c, 5 * r + c + 1);
+                }
+
+                if (r < 4)
+                {
+                    grid.AddEdge(5 * r + c, 5 * (r + 1) + c);
+                }
             }
+        }
+
         Assert.True(grid.IsPlanar());
     }
 
@@ -157,13 +194,22 @@ public class GraphStructureTests
         // Two K4 sharing a cut vertex: planar
         var g = Complete(4);
         for (int i = 3; i < 7; i++)
+        {
             for (int j = i + 1; j < 7; j++)
+            {
                 g.AddEdge(i, j);
+            }
+        }
+
         Assert.True(g.IsPlanar());
 
         // A Petersen graph hanging at a cut vertex off a long path: not planar
         var h = Petersen();
-        for (int i = 0; i < 20; i++) h.AddEdge(100 + i, i == 0 ? 0 : 100 + i - 1);
+        for (int i = 0; i < 20; i++)
+        {
+            h.AddEdge(100 + i, i == 0 ? 0 : 100 + i - 1);
+        }
+
         Assert.False(h.IsPlanar());
     }
 
@@ -189,7 +235,13 @@ public class GraphStructureTests
             var label = Enumerable.Range(0, n).OrderBy(_ => rng.Next()).ToArray();
             var g = new Graph<int>();
             foreach (var (a, b) in edges)
-                if (rng.Next(4) > 0 || t % 3 == 0) g.AddEdge(label[a], label[b]);
+            {
+                if (rng.Next(4) > 0 || t % 3 == 0)
+                {
+                    g.AddEdge(label[a], label[b]);
+                }
+            }
+
             Assert.True(g.IsPlanar());
             if (t % 3 == 0)
             {
@@ -228,8 +280,16 @@ public class GraphStructureTests
     {
         var g = new Graph<int>(isDirected: true);
         for (int i = 0; i < 4; i++)
+        {
             for (int j = 0; j < 4; j++)
-                if (i != j) g.AddEdge(i, j);   // 12 arcs, underlying K4
+            {
+                if (i != j)
+                {
+                    g.AddEdge(i, j);   // 12 arcs, underlying K4
+                }
+            }
+        }
+
         Assert.True(g.IsPlanar());
     }
 
@@ -266,7 +326,9 @@ public class GraphStructureTests
         Assert.NotEqual(path[0], path[^1]);
         var used = new HashSet<(int, int)>();
         for (int i = 0; i + 1 < path.Count; i++)
+        {
             Assert.True(used.Add((Math.Min(path[i], path[i + 1]), Math.Max(path[i], path[i + 1]))));
+        }
     }
 
     [Fact]
@@ -287,7 +349,11 @@ public class GraphStructureTests
         var g = Petersen();
         var path = GraphAlgorithms.FindHamiltonianPath(g)!;
         Assert.Equal(10, path.Distinct().Count());
-        for (int i = 0; i + 1 < path.Count; i++) Assert.True(g.HasEdge(path[i], path[i + 1]));
+        for (int i = 0; i + 1 < path.Count; i++)
+        {
+            Assert.True(g.HasEdge(path[i], path[i + 1]));
+        }
+
         Assert.False(GraphAlgorithms.HasHamiltonianCycle(g));
     }
 
@@ -299,7 +365,10 @@ public class GraphStructureTests
         Assert.Equal(9, cycle.Count);
         Assert.Equal(cycle[0], cycle[^1]);
         Assert.Equal(8, cycle.Take(8).Distinct().Count());
-        for (int i = 0; i + 1 < cycle.Count; i++) Assert.True(g.HasEdge(cycle[i], cycle[i + 1]));
+        for (int i = 0; i + 1 < cycle.Count; i++)
+        {
+            Assert.True(g.HasEdge(cycle[i], cycle[i + 1]));
+        }
     }
 
     [Fact]
@@ -347,8 +416,16 @@ public class GraphStructureTests
         // the pair (u_i, v_i) with colour i, so it needs 4 colours although the graph is bipartite (chi = 2).
         var g = new Graph<int>();
         for (int i = 0; i < 4; i++)
+        {
             for (int j = 0; j < 4; j++)
-                if (i != j) g.AddEdge(i, 10 + j);
+            {
+                if (i != j)
+                {
+                    g.AddEdge(i, 10 + j);
+                }
+            }
+        }
+
         var order = new[] { 0, 10, 1, 11, 2, 12, 3, 13 };
         var greedy = GraphAlgorithms.GreedyColoring(g, order);
         AssertProperColouring(g, greedy);
@@ -380,9 +457,16 @@ public class GraphStructureTests
         g.AddEdge("a", "x"); g.AddEdge("b", "x"); g.AddEdge("c", "x"); g.AddEdge("c", "y");
         var m = GraphAlgorithms.MaximumBipartiteMatching(g, ["a", "b", "c"]);
         Assert.Equal(2, m.Size);
-        foreach (var (l, r) in m.Pairs) Assert.True(g.HasEdge(l, r));
+        foreach (var (l, r) in m.Pairs)
+        {
+            Assert.True(g.HasEdge(l, r));
+        }
+
         Assert.Equal(new HashSet<string> { "x", "c" }, m.VertexCover);
-        foreach (var e in g.Edges) Assert.True(m.VertexCover.Contains(e.Source) || m.VertexCover.Contains(e.Target));
+        foreach (var e in g.Edges)
+        {
+            Assert.True(m.VertexCover.Contains(e.Source) || m.VertexCover.Contains(e.Target));
+        }
     }
 
     [Fact]
@@ -483,7 +567,11 @@ public class GraphStructureTests
         // A path with 200 000 vertices: recursive DFS would need 200 000 nested calls
         const int n = 200_000;
         var path = new Graph<int>();
-        for (int i = 0; i + 1 < n; i++) path.AddEdge(i, i + 1);
+        for (int i = 0; i + 1 < n; i++)
+        {
+            path.AddEdge(i, i + 1);
+        }
+
         Assert.Equal(n, GraphAlgorithms.DepthFirstSearch(path, 0).Count);
         Assert.True(path.IsConnected());
         Assert.False(path.HasCycle());
@@ -491,7 +579,11 @@ public class GraphStructureTests
         Assert.Equal(n - 1, GraphAlgorithms.FindBridges(path).Count);          // every edge
 
         var ring = new Graph<int>(isDirected: true);
-        for (int i = 0; i < n; i++) ring.AddEdge(i, (i + 1) % n);
+        for (int i = 0; i < n; i++)
+        {
+            ring.AddEdge(i, (i + 1) % n);
+        }
+
         Assert.Single(GraphAlgorithms.StronglyConnectedComponents(ring));
     }
 }

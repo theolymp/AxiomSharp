@@ -24,7 +24,10 @@ public class ParameterTransformTests
         {
             var f = cases.For(a.Is(u), b.Is(v));
             var expected = inverse(F.Substitute(a, Expression.Constant(u)).Substitute(b, Expression.Constant(v)));
-            foreach (var p in at) Near(expected.Evaluate(variable.Is(p)), f.Evaluate(variable.Is(p)), $"{F} with a = {u}, b = {v} at {p}: {f}");
+            foreach (var p in at)
+            {
+                Near(expected.Evaluate(variable.Is(p)), f.Evaluate(variable.Is(p)), $"{F} with a = {u}, b = {v} at {p}: {f}");
+            }
         }
     }
 
@@ -37,7 +40,9 @@ public class ParameterTransformTests
             1 / P(s * s + a, 2), (s + 1) / P(s * s + 2 * a * s + b, 3), (a * s + b) / (P(s, 3) + s + 1), 1 / ((s + a) * (P(s, 4) + s + 1)), 1 / ((s * s + a) * (s * s + b)),
             (P(s, 2) + a) / (s * (s * s + b)), Expression.Exp(-2 * s) / (s + a),
         })
+        {
             Check(F, Transforms.Laplace.InverseCases(F, s, t), f => Transforms.Laplace.InverseTransform(f, s, t), t, new(1, 2), 3);
+        }
     }
 
     [Fact]
@@ -48,7 +53,9 @@ public class ParameterTransformTests
             z / (z - a), 1 / (z - a), z / ((z - a) * (z - b)), z / P(z - a, 3), z / (z * z + a), (z + b) / (z * z + a), z / (z * z + 2 * a * z + b), z / P(z * z + a, 2),
             z * (z + 1) / P(z * z + 2 * a * z + b, 3), a * z / (P(z, 4) - z - 1), z * z / ((z - a) * (z * z + 1)), z / (P(z, 5) + a * z + 1),
         })
+        {
             Check(F, Transforms.ZTransform.InverseCases(F, z, n), f => Transforms.ZTransform.InverseTransform(f, z, n), n, 1, 2, 7);
+        }
     }
 
     [Fact]
@@ -125,12 +132,14 @@ public class ParameterTransformTests
         // general complex coefficients: T(z) = z at every point of every case
         var general = new SymbolicMobiusTransformation(C(a, one), C(b, zero), C(one, zero), C(zero, b)).FixedPointCases();
         foreach (var (u, v) in Values.Append((1, 1)))
+        {
             foreach (var p in general.For(a.Is(u), b.Is(v)))
             {
                 var x = p.Point!.Evaluate();
                 var difference = (new ComplexOf<Rational>(u, 1) * x + new ComplexOf<Rational>(v, 0)) - x * (x + new ComplexOf<Rational>(0, v));
                 Near(0, difference.Re, $"a = {u}, b = {v}"); Near(0, difference.Im, $"a = {u}, b = {v}");
             }
+        }
     }
 
     [Fact]
@@ -143,7 +152,9 @@ public class ParameterTransformTests
             var expected = Transforms.Laplace.InverseTransform(1 / (P(s, 3) + value * s + 1), s, t);
             var found = cases.For(a.Is(value));
             foreach (var at in new[] { new Rational(1, 2), new Rational(2) })
+            {
                 Assert.Equal(expected.Substitute(t, at).Evaluate().ToDouble(), found.Substitute(t, at).Evaluate().ToDouble(), 1e-9);
+            }
         }
         // binomials s^n + a split by the sign of a into real quadratics with the n-th root of |a|
         foreach (var (degree, value) in new[] { (5, 2), (5, -3), (6, -3) })
@@ -153,7 +164,9 @@ public class ParameterTransformTests
                 var expected = Transforms.Laplace.InverseTransform(1 / (P(s, degree) + value), s, t);
                 var found = binomial.For(a.Is(value));
                 foreach (var at in new[] { new Rational(1, 2), new Rational(2) })
+                {
                     Assert.Equal(expected.Substitute(t, at).Evaluate().ToDouble(), found.Substitute(t, at).Evaluate().ToDouble(), 1e-8);
+                }
             }
         }
         // s^6 + a s^3 + 1 is quadratic in s^3: a = 3 gives two real s^3 = r (Δ = 5), a = 1 three real quadratics (Δ = -3)
@@ -187,7 +200,9 @@ public class ParameterTransformTests
             var expected = Transforms.Laplace.InverseTransform(1 / (P(s, 4) + value * P(s, 2) + 1), s, t);
             var found = cases.For(a.Is(value));
             foreach (var at in new[] { new Rational(1, 2), new Rational(2) })
+            {
                 Assert.Equal(expected.Substitute(t, at).Evaluate().ToDouble(), found.Substitute(t, at).Evaluate().ToDouble(), 1e-9);
+            }
         }
     }
 
@@ -202,7 +217,9 @@ public class ParameterTransformTests
             var expected = Transforms.Laplace.InverseTransform(1 / (P(s, 4) + value * s + 1), s, t);
             var found = cases.For(a.Is(value));
             foreach (var at in new[] { new Rational(1, 2), new Rational(2) })
+            {
                 Assert.Equal(expected.Substitute(t, at).Evaluate().ToDouble(), found.Substitute(t, at).Evaluate().ToDouble(), 1e-8);
+            }
         }
         // with an s^3 term the factor is shifted by s = t - b/4 first
         var shifted = Transforms.Laplace.InverseCases(s / (P(s, 4) + P(s, 3) + a), s, t);

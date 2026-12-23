@@ -32,18 +32,32 @@ public sealed class CayleyTableGroup<T> : Group<T> where T : IEquatable<T>
     {
         _elements = elements.Distinct().ToList();
         int n = _elements.Count;
-        if (n == 0) throw new ArgumentException("A group is not empty.", nameof(elements));
-        if (n > MaxOrder) throw new ArgumentException($"Cayley-table groups are limited to {MaxOrder} elements.", nameof(elements));
+        if (n == 0)
+        {
+            throw new ArgumentException("A group is not empty.", nameof(elements));
+        }
+
+        if (n > MaxOrder)
+        {
+            throw new ArgumentException($"Cayley-table groups are limited to {MaxOrder} elements.", nameof(elements));
+        }
+
         _index = _elements.Select((e, i) => (e, i)).ToDictionary(x => x.e, x => x.i);
         _table = new int[n, n];
         for (int i = 0; i < n; i++)
+        {
             for (int j = 0; j < n; j++)
             {
                 var product = operation(_elements[i], _elements[j]);
                 if (!_index.TryGetValue(product, out int k))
+                {
                     throw new ArgumentException($"Not closed: {_elements[i]} {symbol} {_elements[j]} = {product} is not an element.", nameof(operation));
+                }
+
                 _table[i, j] = k;
             }
+        }
+
         _symbol = symbol;
         (_identity, _inverse) = CheckAxioms(_table, i => _elements[i]!.ToString()!);
     }
@@ -54,7 +68,11 @@ public sealed class CayleyTableGroup<T> : Group<T> where T : IEquatable<T>
     public static CayleyTableGroup<int> FromTable(int[,] table)
     {
         int n = table.GetLength(0);
-        if (table.GetLength(1) != n) throw new ArgumentException("The Cayley table must be square.", nameof(table));
+        if (table.GetLength(1) != n)
+        {
+            throw new ArgumentException("The Cayley table must be square.", nameof(table));
+        }
+
         var copy = (int[,])table.Clone();
         return new CayleyTableGroup<int>(Enumerable.Range(0, n), (a, b) => copy[a, b]);
     }
@@ -89,26 +107,50 @@ public sealed class CayleyTableGroup<T> : Group<T> where T : IEquatable<T>
         for (int e = 0; e < n && identity < 0; e++)
         {
             bool ok = true;
-            for (int a = 0; a < n && ok; a++) ok = table[e, a] == a && table[a, e] == a;
-            if (ok) identity = e;
+            for (int a = 0; a < n && ok; a++)
+            {
+                ok = table[e, a] == a && table[a, e] == a;
+            }
+
+            if (ok)
+            {
+                identity = e;
+            }
         }
-        if (identity < 0) throw new ArgumentException("There is no identity element.");
+        if (identity < 0)
+        {
+            throw new ArgumentException("There is no identity element.");
+        }
+
         var inverse = new int[n];
         for (int a = 0; a < n; a++)
         {
             inverse[a] = -1;
             for (int b = 0; b < n; b++)
+            {
                 if (table[a, b] == identity && table[b, a] == identity) { inverse[a] = b; break; }
-            if (inverse[a] < 0) throw new ArgumentException($"{name(a)} has no inverse.");
+            }
+
+            if (inverse[a] < 0)
+            {
+                throw new ArgumentException($"{name(a)} has no inverse.");
+            }
         }
         foreach (var g in GreedyGenerators(n, identity, (a, b) => table[a, b]))   // Light's associativity test
+        {
             for (int a = 0; a < n; a++)
             {
                 int ag = table[a, g];
                 for (int c = 0; c < n; c++)
+                {
                     if (table[ag, c] != table[a, table[g, c]])
+                    {
                         throw new ArgumentException($"Not associative: ({name(a)} {name(g)}) {name(c)} ≠ {name(a)} ({name(g)} {name(c)}).");
+                    }
+                }
             }
+        }
+
         return (identity, inverse);
     }
 
@@ -124,14 +166,20 @@ public sealed class CayleyTableGroup<T> : Group<T> where T : IEquatable<T>
         var generators = new List<int>();
         for (int g = 0; g < n; g++)
         {
-            if (reached[g]) continue;
+            if (reached[g])
+            {
+                continue;
+            }
+
             generators.Add(g);
             for (int i = 0; i < span.Count; i++)
+            {
                 foreach (var s in generators)
                 {
                     int p = op(span[i], s);
                     if (!reached[p]) { reached[p] = true; span.Add(p); }
                 }
+            }
         }
         return generators;
     }
@@ -217,7 +265,12 @@ public sealed class QuotientGroup<T> : Group<Coset<T>> where T : IEquatable<T>
         Normal = normal;
         _cosets = cosets;
         foreach (var c in cosets)
-            foreach (var e in c.Elements) _cosetOf[e] = c;
+        {
+            foreach (var e in c.Elements)
+            {
+                _cosetOf[e] = c;
+            }
+        }
     }
 
     /// <summary>The normal subgroup $N$.</summary>
@@ -274,14 +327,23 @@ public static class GroupTheory
         var generators = new List<T>();
         foreach (var g in elements)
         {
-            if (reached.Contains(g)) continue;
+            if (reached.Contains(g))
+            {
+                continue;
+            }
+
             generators.Add(g);
             for (int i = 0; i < span.Count; i++)
+            {
                 foreach (var s in generators)
                 {
                     var p = op(span[i], s);
-                    if (reached.Add(p)) span.Add(p);
+                    if (reached.Add(p))
+                    {
+                        span.Add(p);
+                    }
                 }
+            }
         }
         return generators;
     }
@@ -293,7 +355,11 @@ public static class GroupTheory
         var power = a;
         for (int k = 1; k <= limit; k++)
         {
-            if (power.Equals(group.Identity)) return k;
+            if (power.Equals(group.Identity))
+            {
+                return k;
+            }
+
             power = group.Operation(power, a);
         }
         throw new InvalidOperationException($"{a} has no finite order ≤ |G|; the group operation is inconsistent.");
@@ -309,11 +375,17 @@ public static class GroupTheory
         var elements = new List<T> { group.Identity };
         var seen = new HashSet<T> { group.Identity };
         for (int i = 0; i < elements.Count; i++)
+        {
             foreach (var g in generators)
             {
                 var product = group.Operation(elements[i], g);
-                if (seen.Add(product)) elements.Add(product);
+                if (seen.Add(product))
+                {
+                    elements.Add(product);
+                }
             }
+        }
+
         Steps.Add($"Subgroup generated by {string.Join(", ", generators)}: order {elements.Count}", rule: "generated subgroup");
         return new Subgroup<T>(group, elements);
     }
@@ -322,7 +394,11 @@ public static class GroupTheory
     public static Subgroup<T> AsSubgroup<T>(this IGroup<T> group, IEnumerable<T> elements) where T : IEquatable<T>
     {
         var list = elements.Distinct().ToList();
-        if (!group.IsSubgroup(list)) throw new ArgumentException("The elements do not form a subgroup.", nameof(elements));
+        if (!group.IsSubgroup(list))
+        {
+            throw new ArgumentException("The elements do not form a subgroup.", nameof(elements));
+        }
+
         return new Subgroup<T>(group, list);
     }
 
@@ -330,10 +406,22 @@ public static class GroupTheory
     public static bool IsSubgroup<T>(this IGroup<T> group, IEnumerable<T> subset) where T : IEquatable<T>
     {
         var h = subset.ToHashSet();
-        if (h.Count == 0 || !h.All(group.Contains)) return false;
+        if (h.Count == 0 || !h.All(group.Contains))
+        {
+            return false;
+        }
+
         foreach (var a in h)
+        {
             foreach (var b in h)
-                if (!h.Contains(group.Operation(a, group.Inverse(b)))) return false;
+            {
+                if (!h.Contains(group.Operation(a, group.Inverse(b))))
+                {
+                    return false;
+                }
+            }
+        }
+
         return true;
     }
 
@@ -360,7 +448,11 @@ public static class GroupTheory
         var result = new List<Coset<T>>();
         foreach (var a in group.Elements)
         {
-            if (covered.Contains(a)) continue;
+            if (covered.Contains(a))
+            {
+                continue;
+            }
+
             var coset = left ? group.LeftCoset(a, subgroup) : group.RightCoset(a, subgroup);
             result.Add(coset);
             covered.UnionWith(coset.Elements);
@@ -385,7 +477,10 @@ public static class GroupTheory
         foreach (var c in cosets)
         {
             partition &= c.Set.Count == h;
-            foreach (var e in c.Set) partition &= union.Add(e);
+            foreach (var e in c.Set)
+            {
+                partition &= union.Add(e);
+            }
         }
         partition &= union.Count == n;
         var result = new LagrangeCheck(n, h, cosets.Count, partition);
@@ -401,11 +496,13 @@ public static class GroupTheory
         {
             var gInverse = group.Inverse(g);
             foreach (var n in subgroup.Elements)
+            {
                 if (!subgroup.Contains(group.Operation(group.Operation(g, n), gInverse)))
                 {
                     Steps.Add($"{g} {n} {g}⁻¹ is not in the subgroup: not normal", rule: "normal subgroup test");
                     return false;
                 }
+            }
         }
         return true;
     }
@@ -413,7 +510,11 @@ public static class GroupTheory
     /// <summary>The quotient group $G/N$; throws <see cref="ArgumentException"/> if $N$ is not normal.</summary>
     public static QuotientGroup<T> Quotient<T>(this IGroup<T> group, Subgroup<T> normal) where T : IEquatable<T>
     {
-        if (!group.IsNormalSubgroup(normal)) throw new ArgumentException("The subgroup is not normal.", nameof(normal));
+        if (!group.IsNormalSubgroup(normal))
+        {
+            throw new ArgumentException("The subgroup is not normal.", nameof(normal));
+        }
+
         var cosets = Cosets(group, normal, left: true);
         Steps.Add($"Quotient group G/N of order {cosets.Count} = |G|/|N|", rule: "quotient group");
         return new QuotientGroup<T>(group, normal, cosets);
@@ -437,7 +538,11 @@ public static class GroupTheory
         var result = new List<IReadOnlyList<T>>();
         foreach (var a in all)
         {
-            if (covered.Contains(a)) continue;
+            if (covered.Contains(a))
+            {
+                continue;
+            }
+
             var cls = all.Select(g => group.Operation(group.Operation(g, a), group.Inverse(g))).Distinct().ToList();
             covered.UnionWith(cls);
             result.Add(cls);
@@ -477,7 +582,10 @@ public sealed class Permutation : IEquatable<Permutation>
     {
         var a = images.Select(x => x - 1).ToArray();
         if (a.Any(x => x < 0 || x >= a.Length) || a.Distinct().Count() != a.Length)
+        {
             throw new ArgumentException("The images must be a rearrangement of 1..n.", nameof(images));
+        }
+
         return new(a);
     }
 
@@ -490,8 +598,15 @@ public sealed class Permutation : IEquatable<Permutation>
             var cycle = cycles[c];
             var a = Enumerable.Range(0, n).ToArray();
             if (cycle.Any(x => x < 1 || x > n) || cycle.Distinct().Count() != cycle.Length)
+            {
                 throw new ArgumentException($"Invalid cycle ({string.Join(" ", cycle)}) for degree {n}.", nameof(cycles));
-            for (int i = 0; i < cycle.Length; i++) a[cycle[i] - 1] = cycle[(i + 1) % cycle.Length] - 1;
+            }
+
+            for (int i = 0; i < cycle.Length; i++)
+            {
+                a[cycle[i] - 1] = cycle[(i + 1) % cycle.Length] - 1;
+            }
+
             result = new Permutation(a).Compose(result);
         }
         return result;
@@ -504,7 +619,11 @@ public sealed class Permutation : IEquatable<Permutation>
         foreach (var part in cycleNotation.Split(')', StringSplitOptions.RemoveEmptyEntries))
         {
             var body = part.Trim().TrimStart('(');
-            if (body.Length == 0) continue;
+            if (body.Length == 0)
+            {
+                continue;
+            }
+
             cycles.Add(body.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray());
         }
         return FromCycles(n, [.. cycles]);
@@ -521,7 +640,14 @@ public sealed class Permutation : IEquatable<Permutation>
     {
         get
         {
-            for (int i = 0; i < _images.Length; i++) if (_images[i] != i) return false;
+            for (int i = 0; i < _images.Length; i++)
+            {
+                if (_images[i] != i)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
     }
@@ -532,7 +658,11 @@ public sealed class Permutation : IEquatable<Permutation>
     /// <summary>The composition $\sigma \circ \tau$ ($\tau$ first).</summary>
     public Permutation Compose(Permutation other)
     {
-        if (other.Degree != Degree) throw new ArgumentException("Permutations of different degree.", nameof(other));
+        if (other.Degree != Degree)
+        {
+            throw new ArgumentException("Permutations of different degree.", nameof(other));
+        }
+
         return new(other._images.Select(i => _images[i]).ToArray());
     }
 
@@ -543,7 +673,11 @@ public sealed class Permutation : IEquatable<Permutation>
     public Permutation Inverse()
     {
         var a = new int[Degree];
-        for (int i = 0; i < Degree; i++) a[_images[i]] = i;
+        for (int i = 0; i < Degree; i++)
+        {
+            a[_images[i]] = i;
+        }
+
         return new(a);
     }
 
@@ -556,10 +690,17 @@ public sealed class Permutation : IEquatable<Permutation>
             var result = new List<IReadOnlyList<int>>();
             for (int i = 0; i < Degree; i++)
             {
-                if (seen[i]) continue;
+                if (seen[i])
+                {
+                    continue;
+                }
+
                 var cycle = new List<int>();
                 for (int j = i; !seen[j]; j = _images[j]) { seen[j] = true; cycle.Add(j + 1); }
-                if (cycle.Count > 1) result.Add(cycle);
+                if (cycle.Count > 1)
+                {
+                    result.Add(cycle);
+                }
             }
             return result;
         }
@@ -585,7 +726,11 @@ public sealed class Permutation : IEquatable<Permutation>
     public override int GetHashCode()
     {
         var h = new HashCode();
-        foreach (var x in _images) h.Add(x);
+        foreach (var x in _images)
+        {
+            h.Add(x);
+        }
+
         return h.ToHashCode();
     }
 
@@ -627,8 +772,16 @@ public sealed class PermutationGroup : Group<Permutation>
     /// <summary>The group $\langle g_1, \dots, g_k \rangle \le S_n$.</summary>
     public PermutationGroup(int degree, params Permutation[] generators)
     {
-        if (degree < 1) throw new ArgumentOutOfRangeException(nameof(degree));
-        if (generators.Any(g => g.Degree != degree)) throw new ArgumentException("All generators must have the given degree.", nameof(generators));
+        if (degree < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(degree));
+        }
+
+        if (generators.Any(g => g.Degree != degree))
+        {
+            throw new ArgumentException("All generators must have the given degree.", nameof(generators));
+        }
+
         Degree = degree;
         Generators = generators;
         _identity = Permutation.Identity(degree);
@@ -639,7 +792,13 @@ public sealed class PermutationGroup : Group<Permutation>
     private void SchreierSims(List<Permutation> generators)
     {
         foreach (var g in generators)
-            if (_base.All(b => g.Map(b) == b)) _base.Add(FirstMoved(g));
+        {
+            if (_base.All(b => g.Map(b) == b))
+            {
+                _base.Add(FirstMoved(g));
+            }
+        }
+
         for (int i = 0; i < _base.Count; i++)
         {
             int level = i;
@@ -655,9 +814,17 @@ public sealed class PermutationGroup : Group<Permutation>
                 foreach (var s in _strong[current].ToList())
                 {
                     var schreier = _transversal[current][s.Map(beta)].Inverse() * s * u;
-                    if (schreier.IsIdentity) continue;
+                    if (schreier.IsIdentity)
+                    {
+                        continue;
+                    }
+
                     var (residue, drop) = Sift(schreier, current + 1);
-                    if (drop == _base.Count && residue.IsIdentity) continue;
+                    if (drop == _base.Count && residue.IsIdentity)
+                    {
+                        continue;
+                    }
+
                     if (drop == _base.Count)
                     {
                         _base.Add(FirstMoved(residue));
@@ -672,7 +839,10 @@ public sealed class PermutationGroup : Group<Permutation>
                     next = drop;
                     break;
                 }
-                if (next != current - 1) break;
+                if (next != current - 1)
+                {
+                    break;
+                }
             }
             current = next;
         }
@@ -680,7 +850,14 @@ public sealed class PermutationGroup : Group<Permutation>
 
     private static int FirstMoved(Permutation g)
     {
-        for (int i = 0; i < g.Degree; i++) if (g.Map(i) != i) return i;
+        for (int i = 0; i < g.Degree; i++)
+        {
+            if (g.Map(i) != i)
+            {
+                return i;
+            }
+        }
+
         throw new InvalidOperationException("The identity moves no point.");
     }
 
@@ -695,7 +872,11 @@ public sealed class PermutationGroup : Group<Permutation>
             foreach (var s in _strong[level])
             {
                 int gamma = s.Map(beta);
-                if (t.ContainsKey(gamma)) continue;
+                if (t.ContainsKey(gamma))
+                {
+                    continue;
+                }
+
                 t[gamma] = s * t[beta];
                 queue.Enqueue(gamma);
             }
@@ -708,7 +889,11 @@ public sealed class PermutationGroup : Group<Permutation>
     {
         for (int l = from; l < _base.Count; l++)
         {
-            if (!_transversal[l].TryGetValue(g.Map(_base[l]), out var u)) return (g, l);
+            if (!_transversal[l].TryGetValue(g.Map(_base[l]), out var u))
+            {
+                return (g, l);
+            }
+
             g = u.Inverse() * g;
         }
         return (g, _base.Count);
@@ -732,7 +917,11 @@ public sealed class PermutationGroup : Group<Permutation>
     /// </summary>
     public static PermutationGroup Dihedral(int n)
     {
-        if (n < 3) throw new ArgumentOutOfRangeException(nameof(n), "D_n needs n >= 3.");
+        if (n < 3)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n), "D_n needs n >= 3.");
+        }
+
         var rotation = Permutation.FromCycles(n, [.. Enumerable.Range(1, n)]);
         var reflection = Permutation.FromImages([.. Enumerable.Range(1, n).Select(i => i == 1 ? 1 : n + 2 - i)]);
         return new(n, rotation, reflection);
@@ -771,11 +960,22 @@ public sealed class PermutationGroup : Group<Permutation>
         while (true)
         {
             var g = _identity;
-            for (int l = levels.Length - 1; l >= 0; l--) g = levels[l][index[l]] * g;
+            for (int l = levels.Length - 1; l >= 0; l--)
+            {
+                g = levels[l][index[l]] * g;
+            }
+
             yield return g;
             int k = levels.Length - 1;
-            while (k >= 0 && ++index[k] == levels[k].Length) index[k--] = 0;
-            if (k < 0) yield break;
+            while (k >= 0 && ++index[k] == levels[k].Length)
+            {
+                index[k--] = 0;
+            }
+
+            if (k < 0)
+            {
+                yield break;
+            }
         }
     }
 
@@ -789,7 +989,11 @@ public sealed class PermutationGroup : Group<Permutation>
     public override bool Contains(Permutation element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (element.Degree != Degree) return false;
+        if (element.Degree != Degree)
+        {
+            return false;
+        }
+
         var (residue, level) = Sift(element, 0);
         return level == _base.Count && residue.IsIdentity;
     }

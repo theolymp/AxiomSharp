@@ -15,6 +15,7 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - `AxiomSharp.Calculus`: `BoundaryValueProblems.HeatEquation` and `WaveEquation` with Robin ends accept a time-independent source
   term `q(x)`.
 - `AxiomSharp.Control`: `Lqr.TwoByTwo` also returns the exact Riccati solution as `ExactLqrResult.RiccatiMatrix`.
+- `AxiomSharp.Logic`: `KarnaughMap` draws maps of 7 and 8 variables (8 or 16 Gray-ordered layers; `MaxVariables` is 8).
 
 ### Fixed
 

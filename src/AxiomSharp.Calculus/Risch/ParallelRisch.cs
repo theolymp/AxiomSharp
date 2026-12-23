@@ -62,7 +62,14 @@ internal sealed class ParallelRisch
         foreach (var a in arguments.Distinct())
         {
             var home = groups.FirstOrDefault(g => Rationalization.CommonArgument([.. g, a], _x) is not null);
-            if (home is null) groups.Add([a]); else home.Add(a);
+            if (home is null)
+            {
+                groups.Add([a]);
+            }
+            else
+            {
+                home.Add(a);
+            }
         }
         return [.. groups.Select(g => Rationalization.CommonArgument(g, _x) is var (b, m) ? (b, m, g.ToHashSet()) : throw No(g[0]))];
     }
@@ -81,8 +88,16 @@ internal sealed class ParallelRisch
             {
                 int k = a.Equals(angle) ? 1 : multiple(a);
                 Expression sn = Expression.Constant(0), cs = Expression.Constant(1);
-                for (int i = 0; i < Math.Abs(k); i++) (sn, cs) = (sn * Variable(c) + cs * Variable(s), cs * Variable(c) - sn * Variable(s));
-                if (k < 0) sn = -sn;
+                for (int i = 0; i < Math.Abs(k); i++)
+                {
+                    (sn, cs) = (sn * Variable(c) + cs * Variable(s), cs * Variable(c) - sn * Variable(s));
+                }
+
+                if (k < 0)
+                {
+                    sn = -sn;
+                }
+
                 (_written[Expression.Sin(a)], _written[Expression.Cos(a)]) = (sn, cs);
                 (_written[Expression.Function("tan", a)], _written[Expression.Function("cot", a)]) = (sn / cs, cs / sn);
                 (_written[Expression.Function("sec", a)], _written[Expression.Function("csc", a)]) = (1 / cs, 1 / sn);
@@ -104,12 +119,23 @@ internal sealed class ParallelRisch
         // writing the integrand and the derivatives may add logarithms, inverse functions and roots
         var integrand = Write(f);
         var derivatives = new List<Expression>();
-        for (int i = 0; i < _generators.Count; i++) derivatives.Add(Write(_generators[i].Derivative));
-        if (_generators.Count > 7) return null;
+        for (int i = 0; i < _generators.Count; i++)
+        {
+            derivatives.Add(Write(_generators[i].Derivative));
+        }
+
+        if (_generators.Count > 7)
+        {
+            return null;
+        }
 
         _ring = new MultivariatePolynomialRing([.. _generators.Select(g => g.Name)]);
         _relations = [];
-        foreach (var (s, c, _) in _angles) _relations[s] = _ring.One - _ring.Variable(c) * _ring.Variable(c);
+        foreach (var (s, c, _) in _angles)
+        {
+            _relations[s] = _ring.One - _ring.Variable(c) * _ring.Variable(c);
+        }
+
         foreach (var (y, square) in _squares)
         {
             var q = Parse(square);
@@ -121,15 +147,31 @@ internal sealed class ParallelRisch
 
     private Expression Write(Expression e)
     {
-        if (!e.DependsOn(_x)) return e is ConstantExpression || Nodes(e).All(n => n is ConstantExpression or BinaryExpression or NegateExpression) && e.Tidy() is ConstantExpression ? e.Tidy() : throw No(e);
-        if (_written.TryGetValue(e, out var known)) return known;
+        if (!e.DependsOn(_x))
+        {
+            return e is ConstantExpression || Nodes(e).All(n => n is ConstantExpression or BinaryExpression or NegateExpression) && e.Tidy() is ConstantExpression ? e.Tidy() : throw No(e);
+        }
+
+        if (_written.TryGetValue(e, out var known))
+        {
+            return known;
+        }
+
         switch (e)
         {
             case AddExpression or SubtractExpression or MultiplyExpression or DivideExpression or NegateExpression:
                 return e.WithChildren([.. e.GetChildren().Select(Write)]);
             case PowerExpression { Exponent: ConstantExpression { Value: var k } } p:
-                if (k.IsInteger) return BigInteger.Abs(k.Numerator) <= 24 ? Expression.Pow(Write(p.Base), p.Exponent) : throw No(e);
-                if (k.Denominator != 2 || BigInteger.Abs(k.Numerator) > 9) throw No(e);
+                if (k.IsInteger)
+                {
+                    return BigInteger.Abs(k.Numerator) <= 24 ? Expression.Pow(Write(p.Base), p.Exponent) : throw No(e);
+                }
+
+                if (k.Denominator != 2 || BigInteger.Abs(k.Numerator) > 9)
+                {
+                    throw No(e);
+                }
+
                 int m = (int)BigInteger.Divide(k.Numerator - (k.IsNegative ? -1 : 1), 2);                      // y^(2m ± 1)
                 var root = Expression.Sqrt(p.Base);
                 if (!_written.TryGetValue(root, out var y))
@@ -154,27 +196,40 @@ internal sealed class ParallelRisch
     private Poly Reduce(Poly p)
     {
         foreach (var (g, square) in _relations.Reverse())                                                       // later roots may contain earlier generators
+        {
             while (p.DegreeIn(g) >= 2)
             {
                 var low = _ring.Create(p.Terms.Where(t => t.Monomial[g] < 2));
                 var high = _ring.Create(p.Terms.Where(t => t.Monomial[g] >= 2).Select(t => (new Monomial([.. Enumerable.Range(0, _generators.Count).Select(i => t.Monomial[i] - (i == g ? 2 : 0))]), t.Coefficient)));
                 p = low + high * square;
             }
+        }
+
         return p;
     }
 
     private Fraction Of(Poly n, Poly d)
     {
         (n, d) = (Reduce(n), Reduce(d));
-        if (d.IsZero) throw new DivideByZeroException();
+        if (d.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
         // a root in the denominator: multiply with the conjugate
         foreach (int y in _squares.Keys.Reverse())
+        {
             if (d.DegreeIn(y) == 1)
             {
                 var conjugate = _ring.Create(d.Terms.Select(t => (t.Monomial, t.Monomial[y] == 1 ? -t.Coefficient : t.Coefficient)));
                 (n, d) = (Reduce(n * conjugate), Reduce(d * conjugate));
             }
-        if (n.IsZero) return new(n, _ring.One);
+        }
+
+        if (n.IsZero)
+        {
+            return new(n, _ring.One);
+        }
+
         var g = MultivariatePolynomials.Gcd(n, d);
         return g.IsConstant ? new(n, d) : new(MultivariatePolynomials.DivideExact(n, g), MultivariatePolynomials.DivideExact(d, g));
     }
@@ -215,19 +270,34 @@ internal sealed class ParallelRisch
             var mean = _ring.Zero;
             foreach (var (monomial, coefficient) in f.N.Terms)
             {
-                if (monomial[1] % 2 == 1 || monomial[2] % 2 == 1) continue;
+                if (monomial[1] % 2 == 1 || monomial[2] % 2 == 1)
+                {
+                    continue;
+                }
+
                 var value = coefficient;
-                for (int k = 1; k <= monomial[2] / 2; k++) value *= new Rational(2 * k - 1, 2 * k);
+                for (int k = 1; k <= monomial[2] / 2; k++)
+                {
+                    value *= new Rational(2 * k - 1, 2 * k);
+                }
+
                 mean += _ring.Create([(new Monomial([monomial[0], 0, 0]), value)]);
             }
             if (!mean.IsZero)
             {
                 var part = (Back(mean) / Back(f.D)).Tidy();
-                if (Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(part, _x)) is not { } F) return null;
+                if (Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(part, _x)) is not { } F)
+                {
+                    return null;
+                }
+
                 rest = F;
                 f = Of(f.N - mean, f.D);
             }
-            if (f.N.IsZero) return null;
+            if (f.N.IsZero)
+            {
+                return null;
+            }
         }
 
         var q = _derivatives.Aggregate(_ring.One, (l, d) => MultivariatePolynomials.Lcm(l, d.D));
@@ -251,7 +321,11 @@ internal sealed class ParallelRisch
             logs.AddRange(trig.Select(g => _ring.Variable(g)));
             logs.AddRange(_angles.SelectMany(a => new[] { _ring.One + _ring.Variable(a.Cosine), _ring.One + _ring.Variable(a.Sine) }));
         }
-        else logs.Clear();
+        else
+        {
+            logs.Clear();
+        }
+
         logs = [.. logs.Where(p => !_exponentials.Any(g => p.Equals(_ring.Variable(g)))).DistinctBy(p => p.ToString())];
 
         // degrees of the numerator
@@ -265,7 +339,10 @@ internal sealed class ParallelRisch
         for (int g = 0; g < bounds.Length; g++)
         {
             monomials = [.. monomials.SelectMany(m => Enumerable.Range(0, bounds[g] + 1).Select(k => { var c = (int[])m.Clone(); c[g] = k; return c; })).Where(m => trig.Sum(t => m[t]) <= angleDegree)];
-            if (monomials.Count > MaxUnknowns) return null;
+            if (monomials.Count > MaxUnknowns)
+            {
+                return null;
+            }
         }
 
         // everything over q · K with K = lcm(W², denominator of f, the arguments of the logarithms)
@@ -280,7 +357,11 @@ internal sealed class ParallelRisch
         Rational[] Row(Monomial m)
         {
             var key = string.Join(",", Enumerable.Range(0, bounds.Length).Select(i => m[i]));
-            if (rows.TryGetValue(key, out var r)) return r.Row;
+            if (rows.TryGetValue(key, out var r))
+            {
+                return r.Row;
+            }
+
             var row = new Rational[columns.Count];
             Array.Fill(row, Rational.Zero);
             rows[key] = (row, matrix.Count);
@@ -288,22 +369,41 @@ internal sealed class ParallelRisch
             right.Add(Rational.Zero);
             return row;
         }
-        for (int j = 0; j < columns.Count; j++) foreach (var (m, c) in columns[j].Terms) Row(m)[j] = c;
+        for (int j = 0; j < columns.Count; j++)
+        {
+            foreach (var (m, c) in columns[j].Terms)
+            {
+                Row(m)[j] = c;
+            }
+        }
+
         foreach (var (m, c) in target.Terms)
         {
             Row(m);
             right[rows[string.Join(",", Enumerable.Range(0, bounds.Length).Select(i => m[i]))].Index] = c;
         }
         if (RischLinear.Solve(matrix, right, columns.Count) is not { } a)
+        {
             return complete ? new(RischOutcome.NotElementary, null, "z' + ikθ'z = R has no rational solution z (Liouville's theorem).") : null;
+        }
 
         var numerator = basis.Select((m, i) => m * a[i]).Aggregate(_ring.Zero, (s, m) => s + m);
         var algebraic = Of(numerator, W);
         var result = rest + Terms(algebraic);
         for (int j = 0; j < logs.Count; j++)
-            if (!a[basis.Count + j].IsZero) result += a[basis.Count + j] * Expression.Ln(Expression.Abs(Back(logs[j])));
+        {
+            if (!a[basis.Count + j].IsZero)
+            {
+                result += a[basis.Count + j] * Expression.Ln(Expression.Abs(Back(logs[j])));
+            }
+        }
+
         result = result.Tidy();
-        if (!Antiderivatives.Verify(result, original, _x)) return null;
+        if (!Antiderivatives.Verify(result, original, _x))
+        {
+            return null;
+        }
+
         Steps.AddFormula("Elementary antiderivative (parallel Risch method)", $"\\int {original.ToLatex()}\\,d{_x} = {result.ToLatex()} + C", "linear system");
         return new(RischOutcome.Elementary, result, "Elementary.");
     }
@@ -312,7 +412,11 @@ internal sealed class ParallelRisch
 
     private Expression Terms(Fraction f)
     {
-        if (f.N.IsZero) return Expression.Constant(0);
+        if (f.N.IsZero)
+        {
+            return Expression.Constant(0);
+        }
+
         return f.D.IsConstant ? Back(f.N * f.D.LeadingCoefficient.Reciprocal()) : Back(f.N) / Back(f.D);
     }
 

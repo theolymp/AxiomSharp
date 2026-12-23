@@ -31,7 +31,10 @@ public static class Dft
         {
             var sum = CyclotomicNumber.Zero;
             for (int m = 0; m < n; m++)
+            {
                 sum += x[m] * CyclotomicNumber.RootOfUnity(((-k * m) % n + n) % n, n);
+            }
+
             result[k] = sum;
         }
         return result;
@@ -46,7 +49,11 @@ public static class Dft
         for (int m = 0; m < n; m++)
         {
             var sum = CyclotomicNumber.Zero;
-            for (int k = 0; k < n; k++) sum += spectrum[k] * CyclotomicNumber.RootOfUnity((k * m) % n, n);
+            for (int k = 0; k < n; k++)
+            {
+                sum += spectrum[k] * CyclotomicNumber.RootOfUnity((k * m) % n, n);
+            }
+
             result[m] = new Rational(1, n) * sum;
         }
         return result;
@@ -54,7 +61,10 @@ public static class Dft
 
     private static void CheckExact(int length)
     {
-        if (length < 1 || length > MaxExactLength) throw new ArgumentException($"The exact DFT is limited to lengths 1 to {MaxExactLength}; use Transform for longer sequences.");
+        if (length < 1 || length > MaxExactLength)
+        {
+            throw new ArgumentException($"The exact DFT is limited to lengths 1 to {MaxExactLength}; use Transform for longer sequences.");
+        }
     }
 
     /// <summary>The floating-point DFT by the direct sum ($O(N^2)$, length up to 8192).</summary>
@@ -64,7 +74,11 @@ public static class Dft
     public static Complex[] Transform(ReadOnlySpan<double> x)
     {
         var c = new Complex[x.Length];
-        for (int i = 0; i < c.Length; i++) c[i] = x[i];
+        for (int i = 0; i < c.Length; i++)
+        {
+            c[i] = x[i];
+        }
+
         return Direct(c, -1);
     }
 
@@ -72,19 +86,34 @@ public static class Dft
     public static Complex[] Inverse(ReadOnlySpan<Complex> spectrum)
     {
         var r = Direct(spectrum, 1);
-        for (int i = 0; i < r.Length; i++) r[i] /= r.Length;
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] /= r.Length;
+        }
+
         return r;
     }
 
     private static Complex[] Direct(ReadOnlySpan<Complex> x, int sign)
     {
-        if (x.Length > MaxDirectLength) throw new ArgumentException($"The direct DFT is limited to {MaxDirectLength} samples; use Fft.");
+        if (x.Length > MaxDirectLength)
+        {
+            throw new ArgumentException($"The direct DFT is limited to {MaxDirectLength} samples; use Fft.");
+        }
+
         int n = x.Length;
         var r = new Complex[n];
-        if (n == 0) return r;
+        if (n == 0)
+        {
+            return r;
+        }
         // one trig evaluation per distinct root of unity; the angle expression is unchanged, so the values are bit-identical
         var w = new Complex[n];
-        for (int i = 0; i < n; i++) w[i] = Complex.FromPolarCoordinates(1, sign * 2 * Math.PI * i / n);
+        for (int i = 0; i < n; i++)
+        {
+            w[i] = Complex.FromPolarCoordinates(1, sign * 2 * Math.PI * i / n);
+        }
+
         for (int k = 0; k < n; k++)
         {
             Complex sum = Complex.Zero;
@@ -93,7 +122,10 @@ public static class Dft
             {
                 sum += x[m] * w[idx];
                 idx += k;
-                if (idx >= n) idx %= n;
+                if (idx >= n)
+                {
+                    idx %= n;
+                }
             }
             r[k] = sum;
         }
@@ -115,7 +147,11 @@ public static class Fft
     public static Complex[] Transform(ReadOnlySpan<double> x)
     {
         var c = new Complex[x.Length];
-        for (int i = 0; i < c.Length; i++) c[i] = x[i];
+        for (int i = 0; i < c.Length; i++)
+        {
+            c[i] = x[i];
+        }
+
         return Run(c, -1, false);
     }
 
@@ -129,18 +165,36 @@ public static class Fft
     {
         int n = x.Length;
         if (n < 1 || n > Sequence.MaxLength || (!IsPowerOfTwo(n) && n > MaxArbitraryLength))
+        {
             throw new ArgumentException("The FFT length must be between 1 and 2^20 (a power of two) or between 1 and 2^18 (any other length).");
-        if (!IsPowerOfTwo(n)) return Bluestein(x, sign, scale);
+        }
+
+        if (!IsPowerOfTwo(n))
+        {
+            return Bluestein(x, sign, scale);
+        }
+
         var a = x.ToArray();
         // twiddle table w[t] = e^{sign*2*pi*j*t/n}; stage len uses t = k*(n/len): the same angle bit for bit (power-of-two scaling is exact)
         var w = new Complex[n / 2 + 1];
-        for (int t = 0; t < w.Length; t++) w[t] = Complex.FromPolarCoordinates(1, sign * 2 * Math.PI * t / n);
+        for (int t = 0; t < w.Length; t++)
+        {
+            w[t] = Complex.FromPolarCoordinates(1, sign * 2 * Math.PI * t / n);
+        }
+
         for (int i = 1, j = 0; i < n; i++)
         {
             int bit = n >> 1;
-            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+            for (; (j & bit) != 0; bit >>= 1)
+            {
+                j ^= bit;
+            }
+
             j ^= bit;
-            if (i < j) (a[i], a[j]) = (a[j], a[i]);
+            if (i < j)
+            {
+                (a[i], a[j]) = (a[j], a[i]);
+            }
         }
         for (int len = 2; len <= n; len <<= 1)
         {
@@ -157,7 +211,14 @@ public static class Fft
                 }
             }
         }
-        if (scale) for (int i = 0; i < n; i++) a[i] /= n;
+        if (scale)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                a[i] /= n;
+            }
+        }
+
         return a;
     }
 
@@ -166,7 +227,11 @@ public static class Fft
     private static Complex[] Bluestein(ReadOnlySpan<Complex> x, int sign, bool scale)
     {
         int n = x.Length, m = 1;
-        while (m < 2 * n - 1) m <<= 1;
+        while (m < 2 * n - 1)
+        {
+            m <<= 1;
+        }
+
         var chirp = new Complex[n];
         for (int t = 0; t < n; t++)
         {
@@ -175,19 +240,34 @@ public static class Fft
             chirp[t] = Complex.FromPolarCoordinates(1, sign * Math.PI * q / n);
         }
         var a = new Complex[m];
-        for (int t = 0; t < n; t++) a[t] = x[t] * chirp[t];
+        for (int t = 0; t < n; t++)
+        {
+            a[t] = x[t] * chirp[t];
+        }
+
         var b = new Complex[m];
         b[0] = Complex.Conjugate(chirp[0]);
-        for (int t = 1; t < n; t++) b[t] = b[m - t] = Complex.Conjugate(chirp[t]);
+        for (int t = 1; t < n; t++)
+        {
+            b[t] = b[m - t] = Complex.Conjugate(chirp[t]);
+        }
+
         var fa = Run(a, -1, false);
         var fb = Run(b, -1, false);
-        for (int i = 0; i < m; i++) fa[i] *= fb[i];
+        for (int i = 0; i < m; i++)
+        {
+            fa[i] *= fb[i];
+        }
+
         var conv = Run(fa, 1, true);
         var result = new Complex[n];
         for (int k = 0; k < n; k++)
         {
             result[k] = conv[k] * chirp[k];
-            if (scale) result[k] /= n;
+            if (scale)
+            {
+                result[k] /= n;
+            }
         }
         return result;
     }
@@ -204,10 +284,22 @@ public static class Hilbert
     public static Complex[] AnalyticSignal(ReadOnlySpan<double> x)
     {
         int n = x.Length;
-        if (n < 2) throw new ArgumentException("The length must be at least 2.");
+        if (n < 2)
+        {
+            throw new ArgumentException("The length must be at least 2.");
+        }
+
         var spectrum = Fft.Transform(x);
-        for (int k = 1; k < n / 2; k++) spectrum[k] *= 2;
-        for (int k = n / 2 + 1; k < n; k++) spectrum[k] = Complex.Zero;
+        for (int k = 1; k < n / 2; k++)
+        {
+            spectrum[k] *= 2;
+        }
+
+        for (int k = n / 2 + 1; k < n; k++)
+        {
+            spectrum[k] = Complex.Zero;
+        }
+
         return Fft.Inverse(spectrum);
     }
 

@@ -66,7 +66,10 @@ public class HypergeometricContinuationTests
         var oneMinusZ = im == 0 ? new Complex(1 - re, 0) : 1 - z;
         Close(-Complex.Log(oneMinusZ) / z, AF.GaussHypergeometric2F1(1, 1, 2, z), 1e-12);
         // and the arcsine identity, c - a - b = 1/2, a - b = 0 (degenerate in the 1/z maps)
-        if (im != 0) Close(Complex.Asin(Complex.Sqrt(z)) / Complex.Sqrt(z), AF.GaussHypergeometric2F1(0.5, 0.5, 1.5, z), 1e-12);
+        if (im != 0)
+        {
+            Close(Complex.Asin(Complex.Sqrt(z)) / Complex.Sqrt(z), AF.GaussHypergeometric2F1(0.5, 0.5, 1.5, z), 1e-12);
+        }
     }
 
     [Fact]
@@ -112,7 +115,9 @@ public class HypergeometricContinuationTests
     {
         // K(k) = (pi/2) 2F1(1/2, 1/2; 1; k^2) (c - a - b = 0: degenerate in 1 - z); independent: arithmetic-geometric mean
         foreach (var k in new[] { 0.9, 0.99, 0.999 })
+        {
             Close(AF.EllipticK(k), Math.PI / 2 * AF.GaussHypergeometric2F1(0.5, 0.5, 1, k * k).Real, 1e-9);
+        }
     }
 
     [Fact]

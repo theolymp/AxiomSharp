@@ -30,11 +30,17 @@ internal static class LatexMacros
         if (latex.IndexOf("\\newcommand", StringComparison.Ordinal) < 0 && latex.IndexOf("\\renewcommand", StringComparison.Ordinal) < 0
             && latex.IndexOf("\\providecommand", StringComparison.Ordinal) < 0 && latex.IndexOf("\\def", StringComparison.Ordinal) < 0
             && latex.IndexOf("\\DeclareMathOperator", StringComparison.Ordinal) < 0 && latex.IndexOf("\\let", StringComparison.Ordinal) < 0)
+        {
             return latex;
+        }
 
         var macros = new Dictionary<string, Macro>();
         string rest = ExtractDefinitions(latex, macros);
-        if (macros.Count == 0) return rest;
+        if (macros.Count == 0)
+        {
+            return rest;
+        }
+
         int budget = MaxExpansions;
         return Substitute(rest, macros, ref budget);
     }
@@ -49,7 +55,11 @@ internal static class LatexMacros
             {
                 if (!char.IsLetter(s[i + 1])) { sb.Append(s, i, 2); i += 2; continue; }
                 int j = i + 1;
-                while (j < s.Length && char.IsLetter(s[j])) j++;
+                while (j < s.Length && char.IsLetter(s[j]))
+                {
+                    j++;
+                }
+
                 string name = s[(i + 1)..j];
                 int end = -1;
                 switch (name)
@@ -63,14 +73,21 @@ internal static class LatexMacros
                 sb.Append(s, i, j - i);
                 i = j;
             }
-            else sb.Append(s[i++]);
+            else
+            {
+                sb.Append(s[i++]);
+            }
         }
         return sb.ToString();
     }
 
     private static int SkipSpaces(string s, int i)
     {
-        while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+        while (i < s.Length && char.IsWhiteSpace(s[i]))
+        {
+            i++;
+        }
+
         return i;
     }
 
@@ -79,16 +96,38 @@ internal static class LatexMacros
     {
         i = SkipSpaces(s, i);
         bool braced = i < s.Length && s[i] == '{';
-        if (braced) i = SkipSpaces(s, i + 1);
-        if (i >= s.Length || s[i] != '\\') return (null, i);
+        if (braced)
+        {
+            i = SkipSpaces(s, i + 1);
+        }
+
+        if (i >= s.Length || s[i] != '\\')
+        {
+            return (null, i);
+        }
+
         int j = i + 1;
-        if (j < s.Length && char.IsLetter(s[j])) { while (j < s.Length && char.IsLetter(s[j])) j++; }
-        else j = Math.Min(j + 1, s.Length);
+        if (j < s.Length && char.IsLetter(s[j]))
+        {
+            while (j < s.Length && char.IsLetter(s[j]))
+            {
+                j++;
+            }
+        }
+        else
+        {
+            j = Math.Min(j + 1, s.Length);
+        }
+
         string name = s[(i + 1)..j];
         if (braced)
         {
             j = SkipSpaces(s, j);
-            if (j >= s.Length || s[j] != '}') return (null, i);
+            if (j >= s.Length || s[j] != '}')
+            {
+                return (null, i);
+            }
+
             j++;
         }
         return (name, j);
@@ -98,46 +137,84 @@ internal static class LatexMacros
     private static (string? Content, int End) ReadGroup(string s, int i, char open = '{', char close = '}')
     {
         i = SkipSpaces(s, i);
-        if (i >= s.Length || s[i] != open) return (null, i);
+        if (i >= s.Length || s[i] != open)
+        {
+            return (null, i);
+        }
+
         int depth = 0;
         for (int j = i; j < s.Length; j++)
         {
             if (s[j] == '\\') { j++; continue; }
-            if (s[j] == open) depth++;
-            else if (s[j] == close && --depth == 0) return (s[(i + 1)..j], j + 1);
+            if (s[j] == open)
+            {
+                depth++;
+            }
+            else if (s[j] == close && --depth == 0)
+            {
+                return (s[(i + 1)..j], j + 1);
+            }
         }
         return (null, i);
     }
 
     private static int ReadNewCommand(string s, int i, Dictionary<string, Macro> macros, bool provide)
     {
-        if (i < s.Length && s[i] == '*') i++;
+        if (i < s.Length && s[i] == '*')
+        {
+            i++;
+        }
+
         var (name, p) = ReadName(s, i);
-        if (name == null) return -1;
+        if (name == null)
+        {
+            return -1;
+        }
+
         int parameters = 0;
         string? def = null;
         var (count, q) = ReadGroup(s, p, '[', ']');
         if (count != null)
         {
-            if (!int.TryParse(count.Trim(), out parameters) || parameters is < 0 or > 9) return -1;
+            if (!int.TryParse(count.Trim(), out parameters) || parameters is < 0 or > 9)
+            {
+                return -1;
+            }
+
             p = q;
             var (d, q2) = ReadGroup(s, p, '[', ']');
             if (d != null) { def = d; p = q2; }
         }
         var (body, end) = ReadGroup(s, p);
-        if (body == null) return -1;
-        if (!(provide && macros.ContainsKey(name))) macros[name] = new Macro(parameters, def, body);
+        if (body == null)
+        {
+            return -1;
+        }
+
+        if (!(provide && macros.ContainsKey(name)))
+        {
+            macros[name] = new Macro(parameters, def, body);
+        }
+
         return end;
     }
 
     private static int ReadDef(string s, int i, Dictionary<string, Macro> macros)
     {
         var (name, p) = ReadName(s, i);
-        if (name == null) return -1;
+        if (name == null)
+        {
+            return -1;
+        }
+
         int parameters = 0;
         while (p + 1 < s.Length && s[p] == '#' && s[p + 1] == (char)('1' + parameters)) { parameters++; p += 2; }
         var (body, end) = ReadGroup(s, p);
-        if (body == null) return -1;
+        if (body == null)
+        {
+            return -1;
+        }
+
         macros[name] = new Macro(parameters, null, body);
         return end;
     }
@@ -145,23 +222,51 @@ internal static class LatexMacros
     private static int ReadLet(string s, int i, Dictionary<string, Macro> macros)
     {
         var (name, p) = ReadName(s, i);
-        if (name == null) return -1;
+        if (name == null)
+        {
+            return -1;
+        }
+
         p = SkipSpaces(s, p);
-        if (p < s.Length && s[p] == '=') p = SkipSpaces(s, p + 1);
-        if (p >= s.Length || s[p] is '{' or '}') return -1;
+        if (p < s.Length && s[p] == '=')
+        {
+            p = SkipSpaces(s, p + 1);
+        }
+
+        if (p >= s.Length || s[p] is '{' or '}')
+        {
+            return -1;
+        }
+
         var (target, end) = ReadArgument(s, p);
-        if (target == null) return -1;
+        if (target == null)
+        {
+            return -1;
+        }
+
         macros[name] = target.Length > 1 && macros.TryGetValue(target[1..], out var known) ? known : new Macro(0, null, target, true);
         return end;
     }
 
     private static int ReadOperator(string s, int i, Dictionary<string, Macro> macros)
     {
-        if (i < s.Length && s[i] == '*') i++;
+        if (i < s.Length && s[i] == '*')
+        {
+            i++;
+        }
+
         var (name, p) = ReadName(s, i);
-        if (name == null) return -1;
+        if (name == null)
+        {
+            return -1;
+        }
+
         var (text, end) = ReadGroup(s, p);
-        if (text == null) return -1;
+        if (text == null)
+        {
+            return -1;
+        }
+
         macros[name] = new Macro(0, null, "\\operatorname{" + text + "}");
         return end;
     }
@@ -175,7 +280,11 @@ internal static class LatexMacros
             if (s[i] != '\\' || i + 1 >= s.Length) { sb.Append(s[i++]); continue; }
             if (!char.IsLetter(s[i + 1])) { sb.Append(s, i, 2); i += 2; continue; }
             int j = i + 1;
-            while (j < s.Length && char.IsLetter(s[j])) j++;
+            while (j < s.Length && char.IsLetter(s[j]))
+            {
+                j++;
+            }
+
             string name = s[(i + 1)..j];
             if (!macros.TryGetValue(name, out var m) || budget <= 0) { sb.Append(s, i, j - i); i = j; continue; }
             var args = new List<string>();
@@ -185,7 +294,10 @@ internal static class LatexMacros
             {
                 var (opt, q) = ReadGroup(s, p, '[', ']');
                 args.Add(opt ?? m.Default);
-                if (opt != null) p = q;
+                if (opt != null)
+                {
+                    p = q;
+                }
             }
             while (args.Count < m.Parameters)
             {
@@ -201,7 +313,10 @@ internal static class LatexMacros
             sb.Append(expanded);
             // a macro without parameters keeps a following letter apart, as TeX does
             i = m.Parameters == 0 ? SkipSpacesAfterWord(s, j) : p;
-            if (i < s.Length && char.IsLetter(s[i]) && EndsWithCommand(expanded)) sb.Append(' ');
+            if (i < s.Length && char.IsLetter(s[i]) && EndsWithCommand(expanded))
+            {
+                sb.Append(' ');
+            }
         }
         return sb.ToString();
     }
@@ -211,20 +326,42 @@ internal static class LatexMacros
     private static bool EndsWithCommand(string s)
     {
         int i = s.Length;
-        while (i > 0 && char.IsLetter(s[i - 1])) i--;
+        while (i > 0 && char.IsLetter(s[i - 1]))
+        {
+            i--;
+        }
+
         return i > 0 && i < s.Length && s[i - 1] == '\\';
     }
 
     private static (string? Arg, int End) ReadArgument(string s, int i)
     {
         i = SkipSpaces(s, i);
-        if (i >= s.Length) return (null, i);
-        if (s[i] == '{') return ReadGroup(s, i);
+        if (i >= s.Length)
+        {
+            return (null, i);
+        }
+
+        if (s[i] == '{')
+        {
+            return ReadGroup(s, i);
+        }
+
         if (s[i] == '\\')
         {
             int j = i + 1;
-            if (j < s.Length && char.IsLetter(s[j])) { while (j < s.Length && char.IsLetter(s[j])) j++; }
-            else j = Math.Min(j + 1, s.Length);
+            if (j < s.Length && char.IsLetter(s[j]))
+            {
+                while (j < s.Length && char.IsLetter(s[j]))
+                {
+                    j++;
+                }
+            }
+            else
+            {
+                j = Math.Min(j + 1, s.Length);
+            }
+
             return (s[i..j], j);
         }
         return (s[i].ToString(), i + 1);
@@ -232,7 +369,11 @@ internal static class LatexMacros
 
     private static string ReplaceParameters(string body, List<string> args)
     {
-        if (args.Count == 0) return body;
+        if (args.Count == 0)
+        {
+            return body;
+        }
+
         var sb = new StringBuilder();
         for (int i = 0; i < body.Length; i++)
         {
@@ -242,7 +383,10 @@ internal static class LatexMacros
                 sb.Append(args[body[i + 1] - '1']);
                 i++;
             }
-            else sb.Append(body[i]);
+            else
+            {
+                sb.Append(body[i]);
+            }
         }
         return sb.ToString();
     }

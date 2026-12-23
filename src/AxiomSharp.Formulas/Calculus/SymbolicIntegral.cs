@@ -62,7 +62,9 @@ public sealed class SymbolicIntegral : IIntegral
         var removable = RemovablePoints(expression, variable, a, b);
         var antiderivative = IntegrateCore(expression, variable);
         if (removable.Count == 0)
+        {
             return EvaluateAt(antiderivative, variable, upperBound) - EvaluateAt(antiderivative, variable, lowerBound);
+        }
 
         Steps.Add($"Removable singularities at {variable} = {string.Join(", ", removable)}: integrate piecewise", antiderivative, "removable singularity");
         var points = new List<Rational> { a };
@@ -70,8 +72,11 @@ public sealed class SymbolicIntegral : IIntegral
         points.Add(b);
         var total = Rational.Zero;
         for (int i = 0; i + 1 < points.Count; i++)
+        {
             total += OneSided(antiderivative, variable, points[i + 1], fromLeft: true, removable)
                      - OneSided(antiderivative, variable, points[i], fromLeft: false, removable);
+        }
+
         return reversed ? -total : total;
     }
 
@@ -96,14 +101,20 @@ public sealed class SymbolicIntegral : IIntegral
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(integrationSpec);
         if (integrationSpec.Count == 0)
+        {
             throw new ArgumentException("Integration specification cannot be empty", nameof(integrationSpec));
+        }
 
         for (int i = 0; i < integrationSpec.Count; i++)
         {
             var used = integrationSpec[i].Lower.GetVariables().Union(integrationSpec[i].Upper.GetVariables());
             for (int j = 0; j <= i; j++)
+            {
                 if (used.Contains(integrationSpec[j].Variable))
+                {
                     throw new ArgumentException($"The bounds of {integrationSpec[i].Variable} depend on {integrationSpec[j].Variable}, which is integrated before (inner integral or the variable itself).", nameof(integrationSpec));
+                }
+            }
         }
 
         var result = expression;
@@ -126,7 +137,10 @@ public sealed class SymbolicIntegral : IIntegral
         }
 
         if (!result.GetVariables().IsEmpty)
+        {
             throw new InvalidOperationException($"The integral still depends on {string.Join(", ", result.GetVariables())}; add bounds for these variables.");
+        }
+
         return (result.Evaluate(EvaluationContext.Empty), null);
     }
 
@@ -152,33 +166,53 @@ public sealed class SymbolicIntegral : IIntegral
 
         foreach (var den in Denominators(f))
         {
-            if (!global::AxiomSharp.Core.Algebra.Polynomial.TryFrom(den, x, out var p) || p.Degree < 1) continue;
+            if (!global::AxiomSharp.Core.Algebra.Polynomial.TryFrom(den, x, out var p) || p.Degree < 1)
+            {
+                continue;
+            }
+
             var (roots, _) = p.RationalRootsWithMultiplicity();
             foreach (var (r, _) in roots)
+            {
                 if (r >= a && r <= b)
                 {
                     if (!IsRemovable(r))
+                    {
                         throw new ArgumentException($"The integrand has a pole at {x} = {r} inside [{a}, {b}]; the integral is improper.");
+                    }
+
                     removable.Add(r);
                 }
+            }
             // irrational real roots: sign change of the denominator
             // (a root that cancels against the numerator is a removable singularity at an irrational point: F stays continuous there)
             var n = 200;
             var h = (b - a) / n;
             for (int i = 0; i < n && !h.IsZero; i++)
+            {
                 if (SignChange(p, a + i * h, a + (i + 1) * h)
                     && !(CancelledPolynomialDenominator(f, x) is { } reduced && !SignChange(reduced, a + i * h, a + (i + 1) * h)))
+                {
                     throw new ArgumentException($"The integrand has a pole in [{a + i * h}, {a + (i + 1) * h}]; the integral is improper.");
+                }
+            }
         }
         // all other restrictions (logarithms, roots, tan/cot/sec/csc, transcendental denominators): [a, b] minus the domain
         // may only consist of removable points
-        if (a == b) return [.. removable];
+        if (a == b)
+        {
+            return [.. removable];
+        }
+
         var domain = global::AxiomSharp.Calculus.CurveAnalysis.Domain(f, Expression.Variable(x), a, b);
         var window = IntervalSet.Of(new RealInterval(Expression.Constant(a), true, Expression.Constant(b), true));
         foreach (var gap in window.Except(domain).Intervals)
         {
             if (gap.IsPoint && gap.Lower is { } irrational and not ConstantExpression && IrrationalRemovable(f, x, irrational))
+            {
                 continue;
+            }
+
             if (gap.IsPoint && gap.Lower is ConstantExpression { Value: var p } && (removable.Contains(p) || IsRemovable(p)))
             {
                 removable.Add(p);
@@ -198,7 +232,10 @@ public sealed class SymbolicIntegral : IIntegral
             || !global::AxiomSharp.Core.Algebra.Polynomial.TryFrom(d.Left, x, out var num)
             || !global::AxiomSharp.Core.Algebra.Polynomial.TryFrom(d.Right, x, out var den)
             || num.IsZero)
+        {
             return null;
+        }
+
         var g = global::AxiomSharp.Core.Algebra.Euclid.Gcd(num, den);
         return g.Degree < 1 ? den : den / g;
     }
@@ -243,8 +280,12 @@ public sealed class SymbolicIntegral : IIntegral
                 break;
         }
         foreach (var c in e.GetChildren())
+        {
             foreach (var d in Denominators(c))
+            {
                 yield return d;
+            }
+        }
     }
 
     private static Rational EvaluateAt(Expression expression, string variable, Rational value)

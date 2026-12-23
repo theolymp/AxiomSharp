@@ -68,7 +68,11 @@ public class SortAlgorithmTests
     public void StableAlgorithmsKeepTheOrderOfEqualElements(string name)
     {
         var algorithm = Get(name);
-        if (!algorithm.IsStable) return;
+        if (!algorithm.IsStable)
+        {
+            return;
+        }
+
         var byKey = Comparer<(int Key, int Index)>.Create((a, b) => a.Key.CompareTo(b.Key));
         foreach (int n in (int[])[2, 5, 20, 100, 700, 1500])
         {
@@ -130,7 +134,10 @@ public class SortAlgorithmTests
 
         int[] sorted = [.. Enumerable.Range(0, n)];
         foreach (var a in (SortAlgorithm[])[SortAlgorithm.Tim, SortAlgorithm.Power, SortAlgorithm.Drift, SortAlgorithm.NaturalMerge, SortAlgorithm.Insertion])
+        {
             Assert.Equal(n - 1, Count(a, [.. sorted]));
+        }
+
         Assert.InRange(Count(SortAlgorithm.Smooth, [.. sorted]), n, 8 * n);
         Assert.InRange(Count(SortAlgorithm.PatternDefeatingQuick, [.. sorted]), n, 8 * n);
 
@@ -138,7 +145,10 @@ public class SortAlgorithmTests
         int[] mixed = [.. sorted.Select(_ => random.Next())];
         double bound = n * Math.Log2(n);
         foreach (var a in (SortAlgorithm[])[SortAlgorithm.Merge, SortAlgorithm.Tim, SortAlgorithm.Power, SortAlgorithm.Tournament, SortAlgorithm.BottomUpHeap, SortAlgorithm.BinaryInsertion])
+        {
             Assert.InRange(Count(a, [.. mixed]), 0.85 * bound, 1.15 * bound);
+        }
+
         Assert.True(Count(SortAlgorithm.BottomUpHeap, [.. mixed]) < 0.7 * Count(SortAlgorithm.Heap, [.. mixed]));
     }
 
@@ -150,8 +160,19 @@ public class SortAlgorithmTests
             foreach (int kind in (int[])[0, 1, 2])
             {
                 T[] x = [.. Enumerable.Range(0, n).Select(_ => next(random))];
-                if (kind == 1) for (int i = 0; i < n; i++) x[i] = x[i % 5];
-                if (kind == 2) NetworkSort.SortDescending(x.AsSpan());
+                if (kind == 1)
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        x[i] = x[i % 5];
+                    }
+                }
+
+                if (kind == 2)
+                {
+                    NetworkSort.SortDescending(x.AsSpan());
+                }
+
                 T[] expected = [.. x];
                 NetworkSort.Sort(expected.AsSpan());        // tested on its own; the same total order
                 foreach (Sorter<T> sort in (Sorter<T>[])[DistributionSort.Radix, DistributionSort.AmericanFlag, DistributionSort.Bucket,

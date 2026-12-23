@@ -13,8 +13,16 @@ internal static class Exact
     /// <summary>Returns the factor $n/d$ as a <typeparamref name="TNumber"/>.</summary>
     public static TNumber Of<TNumber>(long numerator, long denominator) where TNumber : INumber<TNumber>
     {
-        if (typeof(TNumber) == typeof(double)) return (TNumber)(object)((double)numerator / denominator);
-        if (typeof(TNumber) == typeof(float)) return (TNumber)(object)(float)((double)numerator / denominator);
+        if (typeof(TNumber) == typeof(double))
+        {
+            return (TNumber)(object)((double)numerator / denominator);
+        }
+
+        if (typeof(TNumber) == typeof(float))
+        {
+            return (TNumber)(object)(float)((double)numerator / denominator);
+        }
+
         return TNumber.CreateChecked(numerator) / TNumber.CreateChecked(denominator);
     }
 }

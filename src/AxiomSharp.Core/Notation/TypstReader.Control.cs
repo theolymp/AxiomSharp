@@ -20,7 +20,11 @@ public sealed partial class TypstReader
     {
         budget ??= new Budget();
         int at = FindControl(s, 0);
-        if (at < 0) return s;
+        if (at < 0)
+        {
+            return s;
+        }
+
         var sb = new StringBuilder();
         int pos = 0;
         while (at >= 0)
@@ -37,28 +41,57 @@ public sealed partial class TypstReader
     private static int FindControl(string s, int from)
     {
         for (int i = s.IndexOf('#', from); i >= 0; i = s.IndexOf('#', i + 1))
+        {
             foreach (var word in new[] { "#for", "#if" })
+            {
                 if (string.CompareOrdinal(s, i, word, 0, word.Length) == 0 && (i + word.Length >= s.Length || !char.IsLetterOrDigit(s[i + word.Length]) && s[i + word.Length] != '_'))
+                {
                     return i;
+                }
+            }
+        }
+
         return -1;
     }
 
     // The index after the closing bracket (or $) of the group that starts at i, or -1.
     private static int GroupEnd(string s, int i)
     {
-        if (i >= s.Length) return -1;
+        if (i >= s.Length)
+        {
+            return -1;
+        }
+
         if (s[i] == '$') { int e = s.IndexOf('$', i + 1); return e < 0 ? -1 : e + 1; }
         char open = s[i], close = open == '[' ? ']' : open == '{' ? '}' : '\0';
-        if (close == '\0') return -1;
+        if (close == '\0')
+        {
+            return -1;
+        }
+
         int depth = 0;
         bool inString = false;
         for (int k = i; k < s.Length; k++)
         {
             if (s[k] == '\\') { k++; continue; }
-            if (s[k] == '"') inString = !inString;
-            if (inString) continue;
-            if (s[k] == open) depth++;
-            else if (s[k] == close && --depth == 0) return k + 1;
+            if (s[k] == '"')
+            {
+                inString = !inString;
+            }
+
+            if (inString)
+            {
+                continue;
+            }
+
+            if (s[k] == open)
+            {
+                depth++;
+            }
+            else if (s[k] == close && --depth == 0)
+            {
+                return k + 1;
+            }
         }
         return -1;
     }
@@ -67,7 +100,11 @@ public sealed partial class TypstReader
 
     private static int SkipWhite(string s, int i)
     {
-        while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+        while (i < s.Length && char.IsWhiteSpace(s[i]))
+        {
+            i++;
+        }
+
         return i;
     }
 
@@ -75,12 +112,24 @@ public sealed partial class TypstReader
     private static int IfEnd(string s, int at, out int condEnd, out int thenEnd, out int elseStart)
     {
         condEnd = at + 3;
-        while (condEnd < s.Length && s[condEnd] is not ('[' or '{' or '$')) condEnd++;
+        while (condEnd < s.Length && s[condEnd] is not ('[' or '{' or '$'))
+        {
+            condEnd++;
+        }
+
         thenEnd = GroupEnd(s, condEnd);
         elseStart = -1;
-        if (thenEnd < 0) return -1;
+        if (thenEnd < 0)
+        {
+            return -1;
+        }
+
         int w = SkipWhite(s, thenEnd);
-        if (string.CompareOrdinal(s, w, "else", 0, 4) != 0) return thenEnd;
+        if (string.CompareOrdinal(s, w, "else", 0, 4) != 0)
+        {
+            return thenEnd;
+        }
+
         int g = SkipWhite(s, w + 4);
         elseStart = g;
         return g < s.Length && string.CompareOrdinal(s, g, "#if", 0, 3) == 0 ? IfEnd(s, g, out _, out _, out _) : GroupEnd(s, g);
@@ -130,7 +179,10 @@ public sealed partial class TypstReader
             if (++budget.Iterations > MaxIterations) { unknown.Add("#for (too many iterations)"); break; }
             var text = pattern.Replace(body, k.ToString(CultureInfo.InvariantCulture));
             sb.Append(ExpandControl(text, defs, unknown, nesting + 1, budget));
-            if (sb.Length > MaxLength) break;
+            if (sb.Length > MaxLength)
+            {
+                break;
+            }
         }
         return consumed;
     }
@@ -141,7 +193,11 @@ public sealed partial class TypstReader
     private static long? ToInteger(string text, Dictionary<string, Definition> defs)
     {
         text = text.Trim().TrimStart('#');
-        if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long n)) return n;
+        if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long n))
+        {
+            return n;
+        }
+
         return defs.TryGetValue(text, out var d) && d.Parameters is null
                && long.TryParse(d.Body, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n) ? n : null;
     }
@@ -150,7 +206,11 @@ public sealed partial class TypstReader
     private static bool? EvaluateCondition(string cond, Dictionary<string, Definition> defs)
     {
         var m = Comparison().Match(cond.Trim());
-        if (!m.Success || ToInteger(m.Groups[1].Value, defs) is not { } a || ToInteger(m.Groups[3].Value, defs) is not { } b) return null;
+        if (!m.Success || ToInteger(m.Groups[1].Value, defs) is not { } a || ToInteger(m.Groups[3].Value, defs) is not { } b)
+        {
+            return null;
+        }
+
         return m.Groups[2].Value switch
         {
             "==" => a == b,

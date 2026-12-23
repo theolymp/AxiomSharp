@@ -218,7 +218,9 @@ public sealed record OddParity(IReadOnlyList<PredicateExpression> Conditions) : 
         foreach (var condition in Conditions)
         {
             if (condition.Holds(variables))
+            {
                 count++;
+            }
         }
         return (count & 1) == 1;
     }

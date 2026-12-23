@@ -25,7 +25,10 @@ internal static class AssumptionRules
     /// <summary>The rule for a power whose parts are already simplified, or <c>null</c>.</summary>
     public static Expression? Power(Expression @base, Expression exponent)
     {
-        if (exponent is ConstantExpression { Value: var r } && !r.IsInteger && Root(@base, r, asFunction: false) is { } root) return root;
+        if (exponent is ConstantExpression { Value: var r } && !r.IsInteger && Root(@base, r, asFunction: false) is { } root)
+        {
+            return root;
+        }
         // (a^u)^v = a^(uv) for a > 0 and real u
         if (@base is PowerExpression inner && inner.GetType() == typeof(PowerExpression) && !(inner.Exponent is ConstantExpression && exponent is ConstantExpression)
             && Assumptions.IsPositive(inner.Base) && Assumptions.IsReal(inner.Exponent))
@@ -41,17 +44,37 @@ internal static class AssumptionRules
     private static (Rational Factor, Expression Root)? SquareOf(Expression u)
     {
         var names = u.GetVariables().Order(StringComparer.Ordinal).ToArray();
-        if (names.Length is 0 or > 6) return null;
+        if (names.Length is 0 or > 6)
+        {
+            return null;
+        }
+
         var ring = new MultivariatePolynomialRing(names);
-        if (MultivariateGcd.FromExpression(ring, u) is not { IsZero: false } p) return null;
+        if (MultivariateGcd.FromExpression(ring, u) is not { IsZero: false } p)
+        {
+            return null;
+        }
+
         var (lead, k) = p.Terms[0];
-        if (!k.IsPositive || Enumerable.Range(0, names.Length).Any(i => lead[i] % 2 != 0)) return null;
+        if (!k.IsPositive || Enumerable.Range(0, names.Length).Any(i => lead[i] % 2 != 0))
+        {
+            return null;
+        }
+
         MultivariatePolynomial<Rational> Derivative(int v) => ring.Create(p.Terms.Where(t => t.Monomial[v] > 0).Select(t =>
             (new Monomial([.. Enumerable.Range(0, names.Length).Select(i => t.Monomial[i] - (i == v ? 1 : 0))]), t.Coefficient * t.Monomial[v])));
         for (int v = 0; v < names.Length; v++)
         {
-            if (p.DegreeIn(v) == 0) continue;
-            if (MultivariateGcd.Gcd(p, Derivative(v)) is not { } s || s.IsConstant || !(s * s * k).Equals(p)) continue;
+            if (p.DegreeIn(v) == 0)
+            {
+                continue;
+            }
+
+            if (MultivariateGcd.Gcd(p, Derivative(v)) is not { } s || s.IsConstant || !(s * s * k).Equals(p))
+            {
+                continue;
+            }
+
             var symbols = u.GetSymbols().Select(y => new VariableExpression(y)).DistinctBy(y => y.Name);
             return (k, symbols.Aggregate(s.ToExpression(), (e, y) => e.Substitute(y.Name, y)));
         }
@@ -72,18 +95,30 @@ internal static class AssumptionRules
             switch (u)
             {
                 case ConstantExpression c:
-                    if (c.Value.IsZero) return false;
+                    if (c.Value.IsZero)
+                    {
+                        return false;
+                    }
+
                     coefficient *= Rational.Power(c.Value, power);
                     return true;
                 case NegateExpression n:
-                    if (power % 2 != 0) coefficient = -coefficient;
+                    if (power % 2 != 0)
+                    {
+                        coefficient = -coefficient;
+                    }
+
                     return Collect(n.Operand, power);
                 case MultiplyExpression m when m.GetType() == typeof(MultiplyExpression):
                     return Collect(m.Left, power) && Collect(m.Right, power);
                 case DivideExpression d when d.GetType() == typeof(DivideExpression):
                     return Collect(d.Left, power) && Collect(d.Right, -power);
                 case PowerExpression { Exponent: ConstantExpression { Value: var k } } p when p.GetType() == typeof(PowerExpression):
-                    if (k.IsInteger && BigInteger.Abs(k.Numerator * power) <= 64) return Collect(p.Base, (int)k.Numerator * power);
+                    if (k.IsInteger && BigInteger.Abs(k.Numerator * power) <= 64)
+                    {
+                        return Collect(p.Base, (int)k.Numerator * power);
+                    }
+
                     Put(p.Base, k * power);
                     return true;
                 default:
@@ -95,9 +130,18 @@ internal static class AssumptionRules
         void Put(Expression b, Rational exponent)
         {
             int i = factors.FindIndex(f => f.Base.Equals(b));
-            if (i < 0) factors.Add((b, exponent));
-            else if (exponent.IsInteger && factors[i].Exponent.IsInteger) factors[i] = (b, factors[i].Exponent + exponent);
-            else factors.Add((b, exponent));
+            if (i < 0)
+            {
+                factors.Add((b, exponent));
+            }
+            else if (exponent.IsInteger && factors[i].Exponent.IsInteger)
+            {
+                factors[i] = (b, factors[i].Exponent + exponent);
+            }
+            else
+            {
+                factors.Add((b, exponent));
+            }
         }
     }
 
@@ -107,26 +151,44 @@ internal static class AssumptionRules
     /// </summary>
     private static Expression? Root(Expression argument, Rational r, bool asFunction)
     {
-        if (r.Denominator > 64 || BigInteger.Abs(r.Numerator) > 64 || Factor(argument) is not var (coefficient, factors)) return null;
+        if (r.Denominator > 64 || BigInteger.Abs(r.Numerator) > 64 || Factor(argument) is not var (coefficient, factors))
+        {
+            return null;
+        }
+
         int p = (int)r.Numerator, q = (int)r.Denominator;
         Expression? over = null, under = null, inside = null, insideUnder = null;
         var reasons = new List<string>();
 
         static void Append(ref Expression? numerator, ref Expression? denominator, Expression b, Rational e)
         {
-            if (e.IsZero) return;
+            if (e.IsZero)
+            {
+                return;
+            }
+
             var factor = PowerOf(b, Rational.Abs(e));
-            if (e.IsPositive) numerator = numerator is null ? factor : numerator * factor;
-            else denominator = denominator is null ? factor : denominator * factor;
+            if (e.IsPositive)
+            {
+                numerator = numerator is null ? factor : numerator * factor;
+            }
+            else
+            {
+                denominator = denominator is null ? factor : denominator * factor;
+            }
         }
 
         if (q % 2 == 0)
+        {
             for (int i = 0; i < factors.Count; i++)
+            {
                 if (factors[i] is { Base: AddExpression or SubtractExpression } f && f.Exponent.IsInteger && SquareOf(f.Base) is var (k, s) && Assumptions.IsReal(s))
                 {
                     factors[i] = (s, 2 * f.Exponent);
                     coefficient *= Rational.Power(k, (int)f.Exponent.Numerator);
                 }
+            }
+        }
 
         foreach (var (b, e) in factors)
         {
@@ -134,11 +196,18 @@ internal static class AssumptionRules
             if (t == 0) { Append(ref inside, ref insideUnder, b, e); continue; }
             bool even = n % 2 == 0, modulus = false;
             var u = b;
-            if (Assumptions.IsNonNegative(b)) reasons.Add($"{b} ≥ 0");
+            if (Assumptions.IsNonNegative(b))
+            {
+                reasons.Add($"{b} ≥ 0");
+            }
             else if (even && Assumptions.IsNonPositive(b)) { u = -b; reasons.Add($"{b} ≤ 0"); }
             else if (even && Assumptions.IsReal(b)) { modulus = true; reasons.Add($"{b} is real"); }
             else { Append(ref inside, ref insideUnder, b, e); continue; }
-            if (modulus && (n - q * t) % 2 != 0) t -= Math.Sign(t);   // an even power has to stay inside
+            if (modulus && (n - q * t) % 2 != 0)
+            {
+                t -= Math.Sign(t);   // an even power has to stay inside
+            }
+
             Append(ref over, ref under, modulus && p * t % 2 != 0 ? new FunctionExpression("abs", b) : u, p * t);
             int rest = n - q * t;
             Append(ref inside, ref insideUnder, rest % 2 == 0 ? b : u, rest);
@@ -148,7 +217,11 @@ internal static class AssumptionRules
         if (over is null && under is null)
         {
             // (b^e)^r = b^(e r) for b ≥ 0
-            if (asFunction || !coefficient.IsOne || factors is not [var (single, exponent)] || exponent.IsOne || !Assumptions.IsNonNegative(single)) return null;
+            if (asFunction || !coefficient.IsOne || factors is not [var (single, exponent)] || exponent.IsOne || !Assumptions.IsNonNegative(single))
+            {
+                return null;
+            }
+
             reasons.Add($"{single} ≥ 0");
             result = PowerOf(single, exponent * r);
         }
@@ -157,13 +230,24 @@ internal static class AssumptionRules
             Expression outer = over ?? new ConstantExpression(Rational.One);
             if (coefficient.IsPositive && (coefficient.IsOne ? Rational.One : Simplification.LikeTerms.ExactPower(coefficient, r)) is { } c)
             {
-                if (!c.IsOne) outer = new ConstantExpression(c) * outer;
+                if (!c.IsOne)
+                {
+                    outer = new ConstantExpression(c) * outer;
+                }
             }
-            else inside = inside is null ? new ConstantExpression(coefficient) : new ConstantExpression(coefficient) * inside;
+            else
+            {
+                inside = inside is null ? new ConstantExpression(coefficient) : new ConstantExpression(coefficient) * inside;
+            }
+
             if (inside is not null || insideUnder is not null)
             {
                 var rest = inside ?? new ConstantExpression(Rational.One);
-                if (insideUnder is not null) rest /= insideUnder;
+                if (insideUnder is not null)
+                {
+                    rest /= insideUnder;
+                }
+
                 outer *= asFunction ? new FunctionExpression("sqrt", rest) : PowerOf(rest, r);
             }
             result = (under is null ? outer : outer / under).Simplify();
@@ -185,7 +269,11 @@ internal static class AssumptionRules
             Steps.Add($"|{argument}| = {-argument}: {argument} ≤ 0", rule: "assumption");
             return -argument;
         }
-        if (argument is not (MultiplyExpression or DivideExpression or NegateExpression) || Factor(argument) is not var (coefficient, factors)) return null;
+        if (argument is not (MultiplyExpression or DivideExpression or NegateExpression) || Factor(argument) is not var (coefficient, factors))
+        {
+            return null;
+        }
+
         Expression? known = null, knownUnder = null, open = null, openUnder = null;
         foreach (var (b, e) in factors)
         {
@@ -193,18 +281,46 @@ internal static class AssumptionRules
             bool negative = false;
             if (Assumptions.IsNonNegative(factor) || (negative = Assumptions.IsNonPositive(factor)))
             {
-                if (negative) factor = -factor;
-                if (e.IsPositive) known = known is null ? factor : known * factor;
-                else knownUnder = knownUnder is null ? factor : knownUnder * factor;
+                if (negative)
+                {
+                    factor = -factor;
+                }
+
+                if (e.IsPositive)
+                {
+                    known = known is null ? factor : known * factor;
+                }
+                else
+                {
+                    knownUnder = knownUnder is null ? factor : knownUnder * factor;
+                }
             }
-            else if (e.IsPositive) open = open is null ? factor : open * factor;
-            else openUnder = openUnder is null ? factor : openUnder * factor;
+            else if (e.IsPositive)
+            {
+                open = open is null ? factor : open * factor;
+            }
+            else
+            {
+                openUnder = openUnder is null ? factor : openUnder * factor;
+            }
         }
-        if (known is null && knownUnder is null) return null;
+        if (known is null && knownUnder is null)
+        {
+            return null;
+        }
+
         Expression one = new ConstantExpression(Rational.One), rest = open ?? one;
-        if (openUnder is not null) rest /= openUnder;
+        if (openUnder is not null)
+        {
+            rest /= openUnder;
+        }
+
         var result = new ConstantExpression(Rational.Abs(coefficient)) * (known ?? one) * new FunctionExpression("abs", rest);
-        if (knownUnder is not null) result /= knownUnder;
+        if (knownUnder is not null)
+        {
+            result /= knownUnder;
+        }
+
         result = result.Simplify();
         Steps.Add($"|{argument}| = {result}: factors of known sign", rule: "assumption");
         return result;
@@ -244,7 +360,11 @@ internal static class AssumptionRules
             NegateExpression { Operand: FunctionExpression { FunctionName: "ln" } l } => ((Expression?)new ConstantExpression(Rational.NegativeOne), l),
             _ => (null, null),
         };
-        if (ln is null || !Assumptions.IsPositive(ln.Argument)) return null;
+        if (ln is null || !Assumptions.IsPositive(ln.Argument))
+        {
+            return null;
+        }
+
         var result = k is null ? ln.Argument : new PowerExpression(ln.Argument, k);
         Steps.Add($"exp({argument}) = {result}: {ln.Argument} > 0", rule: "assumption");
         return result;

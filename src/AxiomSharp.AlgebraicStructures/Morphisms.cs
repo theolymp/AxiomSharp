@@ -66,14 +66,18 @@ public class GroupHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
         _mapping = mapping;
 
         if (!VerifyHomomorphism())
+        {
             throw new ArgumentException("Mapping does not preserve group structure");
+        }
     }
 
     /// <inheritdoc/>
     public TTarget Map(TSource element)
     {
         if (!_source.Contains(element))
+        {
             throw new ArgumentException("Element not in source group");
+        }
 
         return _mapping(element);
     }
@@ -91,7 +95,9 @@ public class GroupHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
         var targetIdentity = _target.Identity;
 
         if (!_mapping(sourceIdentity).Equals(targetIdentity))
+        {
             return false;
+        }
 
         // Finite sources up to 10^6 elements: phi(x g) = phi(x) phi(g) for all x and the generators g suffices, because then
         // phi(x g_1 ... g_k) = phi(x) phi(g_1) ... phi(g_k) = phi(x) phi(g_1 ... g_k) by induction (with phi(e) = e).
@@ -106,8 +112,12 @@ public class GroupHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
             {
                 var image = _mapping(g);
                 for (int i = 0; i < elements.Count; i++)
+                {
                     if (!_mapping(_source.Operation(elements[i], g)).Equals(_target.Operation(images[i], image)))
+                    {
                         return false;
+                    }
+                }
             }
         }
         return true;
@@ -129,7 +139,11 @@ public class GroupHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
     /// </summary>
     public IEnumerable<TSource> Kernel()
     {
-        if (!_source.IsFinite) throw new NotSupportedException("Kernel enumeration requires a finite source group.");
+        if (!_source.IsFinite)
+        {
+            throw new NotSupportedException("Kernel enumeration requires a finite source group.");
+        }
+
         var targetIdentity = _target.Identity;
         return _source.Elements.Where(e => _mapping(e).Equals(targetIdentity));
     }
@@ -139,7 +153,11 @@ public class GroupHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
     /// </summary>
     public IEnumerable<TTarget> Image()
     {
-        if (!_source.IsFinite) throw new NotSupportedException("Image enumeration requires a finite source group.");
+        if (!_source.IsFinite)
+        {
+            throw new NotSupportedException("Image enumeration requires a finite source group.");
+        }
+
         return _source.Elements.Select(_mapping);
     }
 
@@ -153,7 +171,9 @@ public class GroupHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
     {
         // Homomorphism is surjective iff im(φ) = H
         if (!_source.IsFinite || !_target.IsFinite)
+        {
             return false;
+        }
 
         return Image().Distinct().Count() == _target.Order;
     }
@@ -205,14 +225,18 @@ public class RingHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
         _mapping = mapping;
 
         if (!VerifyRingHomomorphism())
+        {
             throw new ArgumentException("Mapping does not preserve ring structure");
+        }
     }
 
     /// <inheritdoc/>
     public TTarget Map(TSource element)
     {
         if (!_source.Contains(element))
+        {
             throw new ArgumentException("Element not in source ring");
+        }
 
         return _mapping(element);
     }
@@ -227,13 +251,17 @@ public class RingHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
     {
         // Verify φ(0) = 0
         if (!_mapping(_source.AdditiveIdentity).Equals(_target.AdditiveIdentity))
+        {
             return false;
+        }
 
         // If rings have unity, verify φ(1) = 1
         if (_source.HasUnity && _target.HasUnity)
         {
             if (!_mapping(_source.MultiplicativeIdentity).Equals(_target.MultiplicativeIdentity))
+            {
                 return false;
+            }
         }
 
         // Finite sources up to 10^6 elements. Additivity: phi(x + g) = phi(x) + phi(g) for all x and additive generators g
@@ -248,11 +276,23 @@ public class RingHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
             {
                 var image = _mapping(g);
                 for (int i = 0; i < elements.Count; i++)
-                    if (!_mapping(_source.Add(elements[i], g)).Equals(_target.Add(images[i], image))) return false;
+                {
+                    if (!_mapping(_source.Add(elements[i], g)).Equals(_target.Add(images[i], image)))
+                    {
+                        return false;
+                    }
+                }
             }
             foreach (var a in generators)
+            {
                 foreach (var b in generators)
-                    if (!_mapping(_source.Multiply(a, b)).Equals(_target.Multiply(_mapping(a), _mapping(b)))) return false;
+                {
+                    if (!_mapping(_source.Multiply(a, b)).Equals(_target.Multiply(_mapping(a), _mapping(b))))
+                    {
+                        return false;
+                    }
+                }
+            }
         }
         return true;
     }
@@ -262,7 +302,11 @@ public class RingHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
     /// </summary>
     public IEnumerable<TSource> Kernel()
     {
-        if (!_source.IsFinite) throw new NotSupportedException("Kernel enumeration requires a finite source ring.");
+        if (!_source.IsFinite)
+        {
+            throw new NotSupportedException("Kernel enumeration requires a finite source ring.");
+        }
+
         var zero = _target.AdditiveIdentity;
         return _source.Elements.Where(e => _mapping(e).Equals(zero));
     }
@@ -273,7 +317,9 @@ public class RingHomomorphism<TSource, TTarget> : IMorphism<TSource, TTarget>
     public IEnumerable<TTarget> Image()
     {
         if (!_source.IsFinite)
+        {
             throw new NotSupportedException("Image enumeration requires a finite source ring");
+        }
 
         return _source.Elements.Select(e => _mapping(e)).ToList();
     }
@@ -340,14 +386,18 @@ public class LinearMap<TVector, TScalar> : IMorphism<TVector, TVector>
         _targetCoordinates = targetCoordinates;
 
         if (!VerifyLinearity())
+        {
             throw new ArgumentException("Mapping is not linear");
+        }
     }
 
     /// <inheritdoc/>
     public TVector Map(TVector element)
     {
         if (!_source.Contains(element))
+        {
             throw new ArgumentException("Element not in source vector space");
+        }
 
         return _mapping(element);
     }
@@ -361,26 +411,57 @@ public class LinearMap<TVector, TScalar> : IMorphism<TVector, TVector>
     private bool VerifyLinearity()
     {
         var field = _source.ScalarField;
-        if (!_mapping(_source.Zero).Equals(_target.Zero)) return false;
-        if (_source.Basis is not { } basis) return true;
+        if (!_mapping(_source.Zero).Equals(_target.Zero))
+        {
+            return false;
+        }
+
+        if (_source.Basis is not { } basis)
+        {
+            return true;
+        }
+
         var one = field.One!;
         var scalars = new List<TScalar> { one, field.AdditiveInverse(one), field.Add(one, one) };
-        if (field.Order is { } q && q <= 16) scalars = [.. field.Elements];
+        if (field.Order is { } q && q <= 16)
+        {
+            scalars = [.. field.Elements];
+        }
+
         foreach (var u in basis)
         {
             var tu = _mapping(u);
-            if (!_target.Contains(tu)) return false;
+            if (!_target.Contains(tu))
+            {
+                return false;
+            }
+
             foreach (var c in scalars)
-                if (!_mapping(_source.ScalarMultiply(c, u)).Equals(_target.ScalarMultiply(c, tu))) return false;
+            {
+                if (!_mapping(_source.ScalarMultiply(c, u)).Equals(_target.ScalarMultiply(c, tu)))
+                {
+                    return false;
+                }
+            }
+
             foreach (var v in basis)
-                if (!_mapping(_source.Add(u, v)).Equals(_target.Add(tu, _mapping(v)))) return false;
+            {
+                if (!_mapping(_source.Add(u, v)).Equals(_target.Add(tu, _mapping(v))))
+                {
+                    return false;
+                }
+            }
         }
         return true;
     }
 
     private IReadOnlyList<TScalar> TargetCoordinates(TVector w)
     {
-        if (_targetCoordinates is not null) return _targetCoordinates(w);
+        if (_targetCoordinates is not null)
+        {
+            return _targetCoordinates(w);
+        }
+
         return _target switch
         {
             ICoordinateSpace<TVector, TScalar> space => space.Coordinates(w),
@@ -402,7 +483,10 @@ public class LinearMap<TVector, TScalar> : IMorphism<TVector, TVector>
         for (int i = 0; i < m; i++)
         {
             a[i] = new TScalar[columns.Count];
-            for (int j = 0; j < columns.Count; j++) a[i][j] = columns[j][i];
+            for (int j = 0; j < columns.Count; j++)
+            {
+                a[i][j] = columns[j][i];
+            }
         }
         return a;
     }
@@ -420,7 +504,9 @@ public class LinearMap<TVector, TScalar> : IMorphism<TVector, TVector>
             foreach (var element in _source.Elements)
             {
                 if (_mapping(element).Equals(zero))
+                {
                     yield return element;
+                }
             }
         }
     }
@@ -469,15 +555,31 @@ public class LinearMap<TVector, TScalar> : IMorphism<TVector, TVector>
     /// </summary>
     public bool VerifyRankNullityTheorem()
     {
-        if (_source.Dimension is not { } n) return true; // infinite-dimensional: nothing to verify
+        if (_source.Dimension is not { } n)
+        {
+            return true; // infinite-dimensional: nothing to verify
+        }
+
         var rank = Rank();
         var kernel = KernelBasis();
-        if (kernel.Any(k => !_mapping(k).Equals(_target.Zero))) return false;
-        if (!_source.AreLinearlyIndependent(kernel)) return false;
+        if (kernel.Any(k => !_mapping(k).Equals(_target.Zero)))
+        {
+            return false;
+        }
+
+        if (!_source.AreLinearlyIndependent(kernel))
+        {
+            return false;
+        }
+
         if (_source.ScalarField.Order is { } q && Math.Pow(q, n) <= 1e5)
         {
             var count = Kernel().Count();
-            if (count != (int)Math.Pow(q, kernel.Count)) return false;
+            if (count != (int)Math.Pow(q, kernel.Count))
+            {
+                return false;
+            }
+
             Steps.Add($"|ker T| = {count} = {q}^{kernel.Count}", rule: "rank-nullity");
         }
         Steps.Add($"rank T + dim ker T = {rank} + {kernel.Count} = {rank + kernel.Count}, dim V = {n}", rule: "rank-nullity");
@@ -535,7 +637,9 @@ public class FieldHomomorphism<TSource, TTarget> : RingHomomorphism<TSource, TTa
         _targetField = target;
 
         if (!VerifyFieldHomomorphism())
+        {
             throw new ArgumentException("Mapping does not preserve field structure");
+        }
     }
 
     private bool VerifyFieldHomomorphism()
@@ -557,7 +661,9 @@ public class FieldHomomorphism<TSource, TTarget> : RingHomomorphism<TSource, TTa
     {
         // Need to check surjectivity
         if (!_sourceField.IsFinite || !_targetField.IsFinite)
+        {
             return false;
+        }
 
         return base.Image().Distinct().Count() == _targetField.Order;
     }
@@ -591,14 +697,18 @@ public class ModuleHomomorphism<TModule, TRing> : IMorphism<TModule, TModule>
         _mapping = mapping;
 
         if (!VerifyModuleHomomorphism())
+        {
             throw new ArgumentException("Mapping does not preserve module structure");
+        }
     }
 
     /// <inheritdoc/>
     public TModule Map(TModule element)
     {
         if (!_source.Contains(element))
+        {
             throw new ArgumentException("Element not in source module");
+        }
 
         return _mapping(element);
     }
@@ -613,7 +723,9 @@ public class ModuleHomomorphism<TModule, TRing> : IMorphism<TModule, TModule>
     {
         // Verify φ(0) = 0
         if (!_mapping(_source.Zero).Equals(_target.Zero))
+        {
             return false;
+        }
 
         // Additional verification for additivity and scalar multiplication
         return true;
@@ -668,7 +780,9 @@ public class Endomorphism<T> : IMorphism<T, T>
     public T Map(T element)
     {
         if (!_structure.Contains(element))
+        {
             throw new ArgumentException("Element not in structure");
+        }
 
         return _mapping(element);
     }
@@ -686,7 +800,9 @@ public class Endomorphism<T> : IMorphism<T, T>
     public bool IsAutomorphism()
     {
         if (!_structure.IsFinite)
+        {
             return false;
+        }
 
         // Check if mapping is bijective
         var mapped = new HashSet<T>();
@@ -694,7 +810,9 @@ public class Endomorphism<T> : IMorphism<T, T>
         {
             var image = _mapping(element);
             if (!mapped.Add(image))
+            {
                 return false; // Not injective
+            }
         }
 
         return mapped.Count == _structure.Order; // Surjective
@@ -706,7 +824,9 @@ public class Endomorphism<T> : IMorphism<T, T>
     public int? Order()
     {
         if (!_structure.IsFinite)
+        {
             return null;
+        }
 
         const int maxOrder = 1000;
 
@@ -729,7 +849,9 @@ public class Endomorphism<T> : IMorphism<T, T>
             }
 
             if (isIdentity)
+            {
                 return n;
+            }
         }
 
         return null; // Order > maxOrder or infinite
@@ -772,7 +894,9 @@ public class ComposedMorphism<TSource, TMiddle, TTarget> : IMorphism<TSource, TT
     public ComposedMorphism(IMorphism<TSource, TMiddle> first, IMorphism<TMiddle, TTarget> second)
     {
         if (!first.Target.Equals(second.Source))
+        {
             throw new ArgumentException("Target of first morphism must match source of second");
+        }
 
         _first = first;
         _second = second;
@@ -884,7 +1008,9 @@ internal class ProjectionMorphism<T1, T2> : IMorphism<(T1, T2), T1>
     public T1 Map((T1, T2) element)
     {
         if (!_source.Contains(element))
+        {
             throw new ArgumentException("Element not in source");
+        }
 
         return element.Item1;
     }
@@ -923,8 +1049,16 @@ internal static class MorphismChecks
     {
         try
         {
-            if (source is IRing<TS> rs && target is IRing<TT> rt) return new RingHomomorphism<TS, TT>(rs, rt, map).PreservesStructure();
-            if (source is IGroup<TS> gs && target is IGroup<TT> gt) return new GroupHomomorphism<TS, TT>(gs, gt, map).PreservesStructure();
+            if (source is IRing<TS> rs && target is IRing<TT> rt)
+            {
+                return new RingHomomorphism<TS, TT>(rs, rt, map).PreservesStructure();
+            }
+
+            if (source is IGroup<TS> gs && target is IGroup<TT> gt)
+            {
+                return new GroupHomomorphism<TS, TT>(gs, gt, map).PreservesStructure();
+            }
+
             return true;
         }
         catch (ArgumentException)

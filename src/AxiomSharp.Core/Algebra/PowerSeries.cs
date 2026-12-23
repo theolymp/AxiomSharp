@@ -95,7 +95,10 @@ public sealed class PowerSeries<T> : IMathFormattable
             for (int k = 0; k <= n; k++)
             {
                 var a = f[k];   // zero factors skip g: x·f needs only f_0 … f_(n-1), which makes Fix work
-                if (!d.IsZero(a)) sum = d.Add(sum, d.Multiply(a, g[n - k]));
+                if (!d.IsZero(a))
+                {
+                    sum = d.Add(sum, d.Multiply(a, g[n - k]));
+                }
             }
             return sum;
         });
@@ -123,12 +126,23 @@ public sealed class PowerSeries<T> : IMathFormattable
     /// <summary>$f^k$ for $k \ge 0$ (by squaring); negative $k$ uses the reciprocal.</summary>
     public PowerSeries<T> Pow(int k)
     {
-        if (k < 0) return Reciprocal().Pow(-k);
+        if (k < 0)
+        {
+            return Reciprocal().Pow(-k);
+        }
+
         PowerSeries<T> result = Constant(Domain.One), b = this;
         for (; k > 0; k >>= 1)
         {
-            if ((k & 1) != 0) result *= b;
-            if (k > 1) b *= b;
+            if ((k & 1) != 0)
+            {
+                result *= b;
+            }
+
+            if (k > 1)
+            {
+                b *= b;
+            }
         }
         return result;
     }
@@ -139,13 +153,24 @@ public sealed class PowerSeries<T> : IMathFormattable
     {
         var d = Domain;
         if (!d.TryInverse(this[0], out var inv0))
+        {
             throw new ArgumentException($"The constant term {this[0]} is not a unit, so 1/f is no power series.");
+        }
+
         var f = this;
         return Create(d, (n, g) =>
         {
-            if (n == 0) return inv0;
+            if (n == 0)
+            {
+                return inv0;
+            }
+
             T sum = d.Zero;
-            for (int k = 1; k <= n; k++) sum = d.Add(sum, d.Multiply(f[k], g[n - k]));
+            for (int k = 1; k <= n; k++)
+            {
+                sum = d.Add(sum, d.Multiply(f[k], g[n - k]));
+            }
+
             return d.Negate(d.Multiply(inv0, sum));
         });
     }
@@ -171,9 +196,17 @@ public sealed class PowerSeries<T> : IMathFormattable
         var (d, f) = (Domain, this);
         return Create(d, (n, g) =>
         {
-            if (n == 0) return d.One;
+            if (n == 0)
+            {
+                return d.One;
+            }
+
             T sum = d.Zero;
-            for (int k = 1; k <= n; k++) sum = d.Add(sum, d.Multiply(d.Multiply(f.FromInt(k), f[k]), g[n - k]));
+            for (int k = 1; k <= n; k++)
+            {
+                sum = d.Add(sum, d.Multiply(d.Multiply(f.FromInt(k), f[k]), g[n - k]));
+            }
+
             return d.Multiply(f.InverseOf(n), sum);
         });
     }
@@ -192,9 +225,17 @@ public sealed class PowerSeries<T> : IMathFormattable
         var (d, f) = (Domain, this);
         return Create(d, (n, g) =>
         {
-            if (n == 0) return d.One;
+            if (n == 0)
+            {
+                return d.One;
+            }
+
             T sum = f[n];
-            for (int k = 1; k < n; k++) sum = d.Subtract(sum, d.Multiply(g[k], g[n - k]));
+            for (int k = 1; k < n; k++)
+            {
+                sum = d.Subtract(sum, d.Multiply(g[k], g[n - k]));
+            }
+
             return d.Multiply(f.InverseOf(2), sum);
         });
     }
@@ -211,7 +252,11 @@ public sealed class PowerSeries<T> : IMathFormattable
         var text = new System.Text.StringBuilder();
         for (int n = 0; n < DisplayTerms; n++)
         {
-            if (Domain.IsZero(this[n])) continue;
+            if (Domain.IsZero(this[n]))
+            {
+                continue;
+            }
+
             var monomial = Polynomial<T>.MonomialOver(Domain, this[n], n);
             string term = latex ? monomial.ToLatex() : monomial.ToString();
             text.Append(text.Length == 0 ? term : term.StartsWith('-') ? $" - {term[1..]}" : $" + {term}");
@@ -223,7 +268,9 @@ public sealed class PowerSeries<T> : IMathFormattable
     private void RequireConstant(T expected, string function)
     {
         if (!Domain.AreEqual(this[0], expected))
+        {
             throw new ArgumentException($"{function} of a power series needs the constant term {expected}, not {this[0]}.");
+        }
     }
 
     // n·1 by doubling, and its inverse (fails in characteristic dividing n)
@@ -233,7 +280,11 @@ public sealed class PowerSeries<T> : IMathFormattable
         T result = d.Zero, b = d.One;
         for (; n > 0; n >>= 1)
         {
-            if ((n & 1) != 0) result = d.Add(result, b);
+            if ((n & 1) != 0)
+            {
+                result = d.Add(result, b);
+            }
+
             b = d.Add(b, b);
         }
         return result;

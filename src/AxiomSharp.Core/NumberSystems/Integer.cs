@@ -168,7 +168,11 @@ public readonly struct Integer :
         if (!left.IsBig && !right.IsBig)
         {
             long a = left._small, b = right._small, r = unchecked(a + b);
-            if (((a ^ r) & (b ^ r)) >= 0) return new Integer(r);
+            if (((a ^ r) & (b ^ r)) >= 0)
+            {
+                return new Integer(r);
+            }
+
             return new Integer((BigInteger)a + b);
         }
         return From(left.ToBigInteger() + right.ToBigInteger());
@@ -180,7 +184,11 @@ public readonly struct Integer :
         if (!left.IsBig && !right.IsBig)
         {
             long a = left._small, b = right._small, r = unchecked(a - b);
-            if (((a ^ b) & (a ^ r)) >= 0) return new Integer(r);
+            if (((a ^ b) & (a ^ r)) >= 0)
+            {
+                return new Integer(r);
+            }
+
             return new Integer((BigInteger)a - b);
         }
         return From(left.ToBigInteger() - right.ToBigInteger());
@@ -192,7 +200,11 @@ public readonly struct Integer :
         if (!left.IsBig && !right.IsBig)
         {
             long high = Math.BigMul(left._small, right._small, out long low);
-            if (high == (low >> 63)) return new Integer(low);
+            if (high == (low >> 63))
+            {
+                return new Integer(low);
+            }
+
             return new Integer((BigInteger)left._small * right._small);
         }
         return From(left.ToBigInteger() * right.ToBigInteger());
@@ -201,10 +213,18 @@ public readonly struct Integer :
     /// <summary>Truncated quotient (toward zero).</summary>
     public static Integer operator /(Integer left, Integer right)
     {
-        if (right.IsZero) throw new DivideByZeroException();
+        if (right.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
         if (!left.IsBig && !right.IsBig)
         {
-            if (right._small == -1) return -left;
+            if (right._small == -1)
+            {
+                return -left;
+            }
+
             return new Integer(left._small / right._small);
         }
         return From(left.ToBigInteger() / right.ToBigInteger());
@@ -213,9 +233,16 @@ public readonly struct Integer :
     /// <summary>Remainder with the sign of the dividend.</summary>
     public static Integer operator %(Integer left, Integer right)
     {
-        if (right.IsZero) throw new DivideByZeroException();
+        if (right.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
         if (!left.IsBig && !right.IsBig)
+        {
             return right._small == -1 ? Zero : new Integer(left._small % right._small);
+        }
+
         return From(left.ToBigInteger() % right.ToBigInteger());
     }
 
@@ -223,7 +250,10 @@ public readonly struct Integer :
     public static Integer operator -(Integer value)
     {
         if (!value.IsBig)
+        {
             return value._small == long.MinValue ? new Integer(-(BigInteger)long.MinValue) : new Integer(-value._small);
+        }
+
         return From(-value._big);
     }
 
@@ -247,8 +277,16 @@ public readonly struct Integer :
     /// <summary>Quotient and remainder (truncating) in one step.</summary>
     public static (Integer Quotient, Integer Remainder) DivRem(Integer left, Integer right)
     {
-        if (right.IsZero) throw new DivideByZeroException();
-        if (!right.IsBig && right._small == -1) return (-left, Zero);
+        if (right.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
+        if (!right.IsBig && right._small == -1)
+        {
+            return (-left, Zero);
+        }
+
         if (!left.IsBig && !right.IsBig)
         {
             long q = Math.DivRem(left._small, right._small, out long r);
@@ -264,14 +302,26 @@ public readonly struct Integer :
         if (!a.IsBig && !b.IsBig && a._small != long.MinValue && b._small != long.MinValue)
         {
             ulong x = (ulong)Math.Abs(a._small), y = (ulong)Math.Abs(b._small);
-            if (x == 0) return new Integer((long)y);
-            if (y == 0) return new Integer((long)x);
+            if (x == 0)
+            {
+                return new Integer((long)y);
+            }
+
+            if (y == 0)
+            {
+                return new Integer((long)x);
+            }
+
             int shift = BitOperations.TrailingZeroCount(x | y);
             x >>= BitOperations.TrailingZeroCount(x);
             while (y != 0)
             {
                 y >>= BitOperations.TrailingZeroCount(y);
-                if (x > y) (x, y) = (y, x);
+                if (x > y)
+                {
+                    (x, y) = (y, x);
+                }
+
                 y -= x;
             }
             return new Integer((long)(x << shift));
@@ -282,7 +332,11 @@ public readonly struct Integer :
     /// <summary>Raises to a non-negative power by repeated squaring.</summary>
     public static Integer Pow(Integer value, int exponent)
     {
-        if (exponent < 0) throw new ArgumentOutOfRangeException(nameof(exponent));
+        if (exponent < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(exponent));
+        }
+
         return From(BigInteger.Pow(value.ToBigInteger(), exponent));
     }
 
@@ -291,8 +345,15 @@ public readonly struct Integer :
     /// <inheritdoc/>
     public int CompareTo(Integer other)
     {
-        if (!IsBig && !other.IsBig) return _small.CompareTo(other._small);
-        if (IsBig && other.IsBig) return _big.CompareTo(other._big);
+        if (!IsBig && !other.IsBig)
+        {
+            return _small.CompareTo(other._small);
+        }
+
+        if (IsBig && other.IsBig)
+        {
+            return _big.CompareTo(other._big);
+        }
         // exactly one is big: its sign decides
         return IsBig ? _big.Sign : -other._big.Sign;
     }
@@ -336,16 +397,31 @@ public readonly struct Integer :
     /// <summary>Left shift; never overflows.</summary>
     public static Integer operator <<(Integer value, int shift)
     {
-        if (shift < 0) return value >> -shift;
+        if (shift < 0)
+        {
+            return value >> -shift;
+        }
+
         if (!value.IsBig && shift < 62 && Math.Abs(value._small) < (1L << (62 - shift)))
+        {
             return new Integer(value._small << shift);
+        }
+
         return From(value.ToBigInteger() << shift);
     }
     /// <summary>Arithmetic right shift (rounds toward negative infinity).</summary>
     public static Integer operator >>(Integer value, int shift)
     {
-        if (shift < 0) return value << -shift;
-        if (!value.IsBig) return new Integer(shift >= 64 ? (value._small < 0 ? -1 : 0) : value._small >> shift);
+        if (shift < 0)
+        {
+            return value << -shift;
+        }
+
+        if (!value.IsBig)
+        {
+            return new Integer(shift >= 64 ? (value._small < 0 ? -1 : 0) : value._small >> shift);
+        }
+
         return From(value._big >> shift);
     }
     /// <summary>Same as <c>&gt;&gt;</c> (the value has no fixed width).</summary>
@@ -460,9 +536,14 @@ public readonly struct Integer :
         try
         {
             if (value.IsBig)
+            {
                 result = mode == 0 ? TOther.CreateChecked(value._big) : mode == 1 ? TOther.CreateSaturating(value._big) : TOther.CreateTruncating(value._big);
+            }
             else
+            {
                 result = mode == 0 ? TOther.CreateChecked(value._small) : mode == 1 ? TOther.CreateSaturating(value._small) : TOther.CreateTruncating(value._small);
+            }
+
             return true;
         }
         catch (NotSupportedException)

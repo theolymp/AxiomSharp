@@ -143,21 +143,32 @@ public class ZTransformTests
         var f = Inv(Expression.Pow(z, 2) / (Expression.Pow(z, 3) - 2));
         Assert.IsNotType<FunctionExpression>(f);
         Rational[] expected = [0, 1, 0, 0, 2, 0, 0, 4, 0];
-        for (int k = 0; k < expected.Length; k++) Close(expected[k], At(f, "n", k));
+        for (int k = 0; k < expected.Length; k++)
+        {
+            Close(expected[k], At(f, "n", k));
+        }
         // three real roots: z/(z³ - 3z + 1); f[n] - 3f[n-2] + f[n-3] = δ[n-2] gives 0, 0, 1, 0, 3, -1, 9, -6
         var g = Inv(z / (Expression.Pow(z, 3) - 3 * z + 1));
         Rational[] expectedG = [0, 0, 1, 0, 3, -1, 9, -6];
-        for (int k = 0; k < expectedG.Length; k++) Close(expectedG[k], At(g, "n", k));
+        for (int k = 0; k < expectedG.Length; k++)
+        {
+            Close(expectedG[k], At(g, "n", k));
+        }
         // mixed with a rational pole: z/((z - 1)(z³ - 2)) = z⁻³/(1 - z⁻¹ - 2z⁻³ + 2z⁻⁴), so
         // f[n] = f[n-1] + 2f[n-3] - 2f[n-4] + δ[n-3]: 0, 0, 0, 1, 1, 1, 3, 3, 3, 7
         var h = Inv(z / ((z - 1) * (Expression.Pow(z, 3) - 2)));
         Rational[] expectedH = [0, 0, 0, 1, 1, 1, 3, 3, 3, 7];
-        for (int k = 0; k < expectedH.Length; k++) Close(expectedH[k], At(h, "n", k));
+        for (int k = 0; k < expectedH.Length; k++)
+        {
+            Close(expectedH[k], At(h, "n", k));
+        }
         // repeated cubic factor: z/(z³ - 2)² = z⁻⁵(1 - 2z⁻³)⁻² = Σ_k (k + 1)2^k z^{-5-3k}: f[5] = 1, f[8] = 4, f[11] = 12
         var r = Inv(z / Expression.Pow(Expression.Pow(z, 3) - 2, 2));
         Assert.IsNotType<FunctionExpression>(r);
         for (int k = 0; k <= 11; k++)
+        {
             Close(k == 5 ? 1 : k == 8 ? 4 : k == 11 ? 12 : 0, At(r, "n", k));
+        }
     }
 
     [Fact]

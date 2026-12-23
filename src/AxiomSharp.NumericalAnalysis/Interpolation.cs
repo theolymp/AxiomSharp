@@ -32,16 +32,30 @@ public static partial class Interpolation
     private static void CheckNodes(Rational[] x, Rational[] y)
     {
         if (x.Length != y.Length)
+        {
             throw new ArgumentException("X and Y arrays must have same length");
+        }
+
         for (int i = 0; i < x.Length; i++)
+        {
             for (int j = i + 1; j < x.Length; j++)
-                if (x[i] == x[j]) throw new ArgumentException("The nodes must be distinct", nameof(x));
+            {
+                if (x[i] == x[j])
+                {
+                    throw new ArgumentException("The nodes must be distinct", nameof(x));
+                }
+            }
+        }
     }
 
     private static Expression FromMonomials(Rational[] a, Expression x)
     {
         Expression result = C(a[^1]);
-        for (int i = a.Length - 2; i >= 0; i--) result = result * x + C(a[i]);
+        for (int i = a.Length - 2; i >= 0; i--)
+        {
+            result = result * x + C(a[i]);
+        }
+
         return result;
     }
 
@@ -49,7 +63,13 @@ public static partial class Interpolation
     {
         var terms = new List<string>();
         for (int i = a.Length - 1; i >= 0; i--)
-            if (!a[i].IsZero) terms.Add($"{NumericHelpers.Fmt(a[i])}{(i == 0 ? "" : i == 1 ? v : $"{v}^{{{i}}}")}");
+        {
+            if (!a[i].IsZero)
+            {
+                terms.Add($"{NumericHelpers.Fmt(a[i])}{(i == 0 ? "" : i == 1 ? v : $"{v}^{{{i}}}")}");
+            }
+        }
+
         return terms.Count == 0 ? "0" : string.Join(" + ", terms);
     }
 
@@ -83,7 +103,11 @@ public static partial class Interpolation
             var denominator = Rational.One;
             for (int j = 0; j < n; j++)
             {
-                if (i == j) continue;
+                if (i == j)
+                {
+                    continue;
+                }
+
                 li = li * ((x - C(xValues[j])) / C(xValues[i] - xValues[j]));
                 basis *= AxiomSharp.Core.Algebra.Polynomial.Of(-xValues[j], 1);
                 denominator *= xValues[i] - xValues[j];
@@ -92,10 +116,15 @@ public static partial class Interpolation
             var scale = yValues[i] / denominator;
             monomial += scale * basis;
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Basis polynomial $\\ell_{{{i}}}$ (equal to $1$ at $x_{{{i}}}$ and $0$ at the other nodes), weight $y_{{{i}}}$",
                     $"y_{{{i}}}\\,\\ell_{{{i}}}(x) = {Poly(Padded(scale * basis, basis.Coefficients.Length))}", rule: "Lagrange form");
+            }
         }
-        if (Steps.IsRecording) Steps.AddFormula("Sum of all terms", $"P(x) = {Poly(Padded(monomial, Math.Max(n, 1)))}");
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Sum of all terms", $"P(x) = {Poly(Padded(monomial, Math.Max(n, 1)))}");
+        }
 
         return new InterpolationResult(polynomial, Padded(monomial, n)[..n], "Lagrange");
     }
@@ -116,15 +145,27 @@ public static partial class Interpolation
         CheckNodes(xValues, yValues);
         int n = xValues.Length;
         var table = Zeros(n, n);
-        for (int i = 0; i < n; i++) table[i, 0] = yValues[i];
+        for (int i = 0; i < n; i++)
+        {
+            table[i, 0] = yValues[i];
+        }
 
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Divided differences", @"f[x_i,\dots,x_{i+k}] = \frac{f[x_{i+1},\dots,x_{i+k}] - f[x_i,\dots,x_{i+k-1}]}{x_{i+k}-x_i}", rule: "Newton's divided differences");
+        }
+
         for (int j = 1; j < n; j++)
         {
             for (int i = 0; i < n - j; i++)
+            {
                 table[i, j] = (table[i + 1, j - 1] - table[i, j - 1]) / (xValues[i + j] - xValues[i]);
-            if (Steps.IsRecording) NumericHelpers.Value($"Divided difference of order {j}", $"f[x_0,\\dots,x_{{{j}}}]", table[0, j]);
+            }
+
+            if (Steps.IsRecording)
+            {
+                NumericHelpers.Value($"Divided difference of order {j}", $"f[x_0,\\dots,x_{{{j}}}]", table[0, j]);
+            }
         }
 
         var x = variable ?? new VariableExpression("x");
@@ -137,7 +178,11 @@ public static partial class Interpolation
         }
 
         var coefficients = new Rational[n];
-        for (int i = 0; i < n; i++) coefficients[i] = table[0, i];
+        for (int i = 0; i < n; i++)
+        {
+            coefficients[i] = table[0, i];
+        }
+
         return new InterpolationResult(polynomial, coefficients, "Newton");
     }
 
@@ -157,7 +202,10 @@ public static partial class Interpolation
         Expression? variable = null)
     {
         if (xValues.Length != yValues.Length || xValues.Length != derivatives.Length)
+        {
             throw new ArgumentException("All arrays must have same length");
+        }
+
         CheckNodes(xValues, yValues);
         int n = xValues.Length;
         int m = 2 * n;
@@ -168,13 +216,23 @@ public static partial class Interpolation
             z[2 * i] = z[2 * i + 1] = xValues[i];
             q[2 * i, 0] = q[2 * i + 1, 0] = yValues[i];
             q[2 * i + 1, 1] = derivatives[i];
-            if (i > 0) q[2 * i, 1] = (q[2 * i, 0] - q[2 * i - 1, 0]) / (z[2 * i] - z[2 * i - 1]);
+            if (i > 0)
+            {
+                q[2 * i, 1] = (q[2 * i, 0] - q[2 * i - 1, 0]) / (z[2 * i] - z[2 * i - 1]);
+            }
         }
         for (int j = 2; j < m; j++)
+        {
             for (int i = j; i < m; i++)
+            {
                 q[i, j] = (q[i, j - 1] - q[i - 1, j - 1]) / (z[i] - z[i - j]);
+            }
+        }
+
         if (Steps.IsRecording)
+        {
             Steps.AddFormula("Divided differences on the doubled nodes; for equal nodes $f[x_i,x_i]=y_i'$", @"z = (x_0,x_0,x_1,x_1,\dots)", rule: "Hermite interpolation");
+        }
 
         var x = variable ?? new VariableExpression("x");
         Expression polynomial = C(q[0, 0]);
@@ -188,7 +246,11 @@ public static partial class Interpolation
             polynomial = polynomial + C(q[i, i]) * product;
             monomial += q[i, i] * basis;
         }
-        if (Steps.IsRecording) Steps.AddFormula("Hermite polynomial", $"H(x) = {Poly(Padded(monomial, m))}");
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Hermite polynomial", $"H(x) = {Poly(Padded(monomial, m))}");
+        }
+
         return new InterpolationResult(polynomial, Padded(monomial, m), "Hermite");
     }
 
@@ -229,11 +291,22 @@ public static partial class Interpolation
         private static void Check(Rational[] x, Rational[] y)
         {
             if (x.Length != y.Length)
+            {
                 throw new ArgumentException("X and Y arrays must have same length");
+            }
+
             if (x.Length < 2)
+            {
                 throw new ArgumentException("At least two nodes are required");
+            }
+
             for (int i = 1; i < x.Length; i++)
-                if (x[i] <= x[i - 1]) throw new ArgumentException("The nodes must be strictly increasing", nameof(x));
+            {
+                if (x[i] <= x[i - 1])
+                {
+                    throw new ArgumentException("The nodes must be strictly increasing", nameof(x));
+                }
+            }
         }
 
         private static SplineResult Build(Rational[] x, Rational[] y, Rational? slopeStart, Rational? slopeEnd)
@@ -257,12 +330,20 @@ public static partial class Interpolation
             {
                 diag[0] = 2 * h[0]; upper[0] = h[0]; rhs[0] = 3 * (delta[0] - s0);
             }
-            else diag[0] = Rational.One;
+            else
+            {
+                diag[0] = Rational.One;
+            }
+
             if (slopeEnd is { } s1)
             {
                 lower[n] = h[n - 1]; diag[n] = 2 * h[n - 1]; rhs[n] = 3 * (s1 - delta[n - 1]);
             }
-            else diag[n] = Rational.One;
+            else
+            {
+                diag[n] = Rational.One;
+            }
+
             for (int i = 1; i < n; i++)
             {
                 lower[i] = h[i - 1];
@@ -290,7 +371,10 @@ public static partial class Interpolation
             }
             var c = Zeros(n + 1);
             c[n] = dp[n];
-            for (int i = n - 1; i >= 0; i--) c[i] = dp[i] - cp[i] * c[i + 1];
+            for (int i = n - 1; i >= 0; i--)
+            {
+                c[i] = dp[i] - cp[i] * c[i + 1];
+            }
 
             var segments = new SplineSegment[n];
             for (int i = 0; i < n; i++)
@@ -299,8 +383,12 @@ public static partial class Interpolation
                 var d = (c[i + 1] - c[i]) / (3 * h[i]);
                 segments[i] = new SplineSegment(y[i], b, c[i], d, x[i], x[i + 1]);
                 if (Steps.IsRecording)
+                {
                     using (Steps.Section($"Piece {i + 1} on [{NumericHelpers.Fmt(x[i])}, {NumericHelpers.Fmt(x[i + 1])}]"))
+                    {
                         Steps.AddFormula("Coefficients", $"a={NumericHelpers.Fmt(y[i])},\\ b={NumericHelpers.Fmt(b)},\\ c={NumericHelpers.Fmt(c[i])},\\ d={NumericHelpers.Fmt(d)}");
+                    }
+                }
             }
             return new SplineResult(segments, slopeStart is null ? "Natural" : "Clamped");
         }
@@ -328,9 +416,19 @@ public static partial class Interpolation
         private static SplineSegment Find(SplineResult spline, Rational x)
         {
             var segs = spline.Segments;
-            if (x <= segs[0].XStart) return segs[0];
+            if (x <= segs[0].XStart)
+            {
+                return segs[0];
+            }
+
             foreach (var s in segs)
-                if (x <= s.XEnd) return s;
+            {
+                if (x <= s.XEnd)
+                {
+                    return s;
+                }
+            }
+
             return segs[^1];
         }
 
@@ -344,7 +442,11 @@ public static partial class Interpolation
         {
             var first = spline.Segments[0];
             var last = spline.Segments[^1];
-            if (x < first.XStart) return first.A + first.B * (x - first.XStart);
+            if (x < first.XStart)
+            {
+                return first.A + first.B * (x - first.XStart);
+            }
+
             if (x > last.XEnd)
             {
                 var h = last.XEnd - last.XStart;
@@ -359,10 +461,18 @@ public static partial class Interpolation
         /// <summary>First or second derivative of the spline at $x$ ($S'$ or $S''$; zero second derivative outside the range).</summary>
         public static Rational EvaluateDerivative(SplineResult spline, Rational x, int order = 1)
         {
-            if (order is < 1 or > 2) throw new ArgumentOutOfRangeException(nameof(order));
+            if (order is < 1 or > 2)
+            {
+                throw new ArgumentOutOfRangeException(nameof(order));
+            }
+
             var first = spline.Segments[0];
             var last = spline.Segments[^1];
-            if (order == 2 && (x < first.XStart || x > last.XEnd)) return Rational.Zero;
+            if (order == 2 && (x < first.XStart || x > last.XEnd))
+            {
+                return Rational.Zero;
+            }
+
             var s = x < first.XStart ? first : x > last.XEnd ? last : Find(spline, x);
             var t = x < first.XStart ? Rational.Zero : x > last.XEnd ? last.XEnd - last.XStart : x - s.XStart;
             return order == 1 ? s.B + t * (2 * s.C + 3 * s.D * t) : 2 * s.C + 6 * s.D * t;
@@ -371,13 +481,21 @@ public static partial class Interpolation
         /// <summary>Exact integral of the spline over $[a,b]$ within its range.</summary>
         public static Rational Integrate(SplineResult spline, Rational a, Rational b)
         {
-            if (b < a) return -Integrate(spline, b, a);
+            if (b < a)
+            {
+                return -Integrate(spline, b, a);
+            }
+
             var total = Rational.Zero;
             foreach (var s in spline.Segments)
             {
                 var lo = a > s.XStart ? a : s.XStart;
                 var hi = b < s.XEnd ? b : s.XEnd;
-                if (hi <= lo) continue;
+                if (hi <= lo)
+                {
+                    continue;
+                }
+
                 Rational F(Rational x)
                 {
                     var t = x - s.XStart;
@@ -395,12 +513,24 @@ public static partial class Interpolation
     /// <remarks>Evaluate and integrate it with <see cref="CubicSpline.Evaluate"/> and <see cref="CubicSpline.Integrate"/> (outside the range it continues along the end segments).</remarks>
     public static CubicSpline.SplineResult LinearSplineInterpolation(Rational[] xValues, Rational[] yValues)
     {
-        if (xValues.Length != yValues.Length) throw new ArgumentException("X and Y arrays must have same length");
-        if (xValues.Length < 2) throw new ArgumentException("At least two nodes are required");
+        if (xValues.Length != yValues.Length)
+        {
+            throw new ArgumentException("X and Y arrays must have same length");
+        }
+
+        if (xValues.Length < 2)
+        {
+            throw new ArgumentException("At least two nodes are required");
+        }
+
         var segments = new CubicSpline.SplineSegment[xValues.Length - 1];
         for (int i = 0; i < segments.Length; i++)
         {
-            if (xValues[i + 1] <= xValues[i]) throw new ArgumentException("The nodes must be strictly increasing", nameof(xValues));
+            if (xValues[i + 1] <= xValues[i])
+            {
+                throw new ArgumentException("The nodes must be strictly increasing", nameof(xValues));
+            }
+
             segments[i] = new CubicSpline.SplineSegment(yValues[i], (yValues[i + 1] - yValues[i]) / (xValues[i + 1] - xValues[i]),
                 Rational.Zero, Rational.Zero, xValues[i], xValues[i + 1]);
         }
@@ -422,7 +552,11 @@ public static partial class Interpolation
             for (int j = 0; j < Nodes.Length; j++)
             {
                 var d = x - Nodes[j];
-                if (d.IsZero) return Values[j];
+                if (d.IsZero)
+                {
+                    return Values[j];
+                }
+
                 var t = Weights[j] / d;
                 num += t * Values[j];
                 den += t;
@@ -442,10 +576,20 @@ public static partial class Interpolation
         {
             var p = Rational.One;
             for (int k = 0; k < w.Length; k++)
-                if (k != j) p *= xValues[j] - xValues[k];
+            {
+                if (k != j)
+                {
+                    p *= xValues[j] - xValues[k];
+                }
+            }
+
             w[j] = Rational.One / p;
         }
-        if (Steps.IsRecording) Steps.AddFormula("Barycentric weights", @"w_j = \prod_{k\ne j}\frac{1}{x_j-x_k}", rule: "barycentric formula");
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Barycentric weights", @"w_j = \prod_{k\ne j}\frac{1}{x_j-x_k}", rule: "barycentric formula");
+        }
+
         return new BarycentricInterpolant((Rational[])xValues.Clone(), (Rational[])yValues.Clone(), w);
     }
 
@@ -457,7 +601,11 @@ public static partial class Interpolation
     /// <remarks>The cosines are evaluated with <see cref="RationalMath"/> to <paramref name="context"/> accuracy (default 30 digits).</remarks>
     public static Rational[] ChebyshevNodes(Rational a, Rational b, int n, EvaluationContext? context = null)
     {
-        if (n < 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(n));
+        }
+
         int digits = (context ?? EvaluationContext.Empty).Digits;
         int bits = NumericHelpers.Bits(context);
         var pi = RationalMath.Pi(digits + 5);
@@ -515,9 +663,16 @@ public static partial class Interpolation
         Rational[] taylorCoefficients, int numeratorDegree, int denominatorDegree)
     {
         int m = numeratorDegree, n = denominatorDegree;
-        if (m < 0 || n < 0) throw new ArgumentOutOfRangeException(nameof(numeratorDegree));
+        if (m < 0 || n < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(numeratorDegree));
+        }
+
         if (taylorCoefficients.Length < m + n + 1)
+        {
             throw new ArgumentException("Not enough Taylor coefficients");
+        }
+
         Rational Coef(int k) => k < 0 ? Rational.Zero : taylorCoefficients[k];
 
         // q_0 = 1; for k = m+1..m+n:  sum_{j=1}^{n} q_j c_{k-j} = -c_k
@@ -530,16 +685,28 @@ public static partial class Interpolation
             for (int r = 0; r < n; r++)
             {
                 int k = m + 1 + r;
-                for (int j = 1; j <= n; j++) A[r, j - 1] = Coef(k - j);
+                for (int j = 1; j <= n; j++)
+                {
+                    A[r, j - 1] = Coef(k - j);
+                }
+
                 rhs[r] = -Coef(k);
             }
             var sol = Solve(A, rhs) ?? throw new InvalidOperationException("The Padé system is singular: no [m/n] approximant exists for these coefficients.");
-            for (int j = 1; j <= n; j++) q[j] = sol[j - 1];
+            for (int j = 1; j <= n; j++)
+            {
+                q[j] = sol[j - 1];
+            }
         }
         var p = Zeros(m + 1);
         for (int k = 0; k <= m; k++)
+        {
             for (int j = 0; j <= Math.Min(k, n); j++)
+            {
                 p[k] += q[j] * Coef(k - j);
+            }
+        }
+
         if (Steps.IsRecording)
         {
             Steps.AddFormula("Denominator from $\\sum_{j=0}^{n} q_j c_{k-j}=0$ for $k=m+1,\\dots,m+n$", $"q(x) = {Poly(q)}", rule: "Padé approximation");
@@ -576,15 +743,26 @@ public static partial class Interpolation
         CheckNodes(xValues, yValues);
         int m = numeratorDegree, n = denominatorDegree;
         if (xValues.Length != m + n + 1)
+        {
             throw new ArgumentException("Exactly m + n + 1 points are required.");
+        }
+
         var A = Zeros(m + n + 1, m + n + 2);
         for (int i = 0; i < xValues.Length; i++)
         {
             var pow = Rational.One;
             for (int k = 0; k <= Math.Max(m, n); k++)
             {
-                if (k <= m) A[i, k] = pow;
-                if (k <= n) A[i, m + 1 + k] = -yValues[i] * pow;
+                if (k <= m)
+                {
+                    A[i, k] = pow;
+                }
+
+                if (k <= n)
+                {
+                    A[i, m + 1 + k] = -yValues[i] * pow;
+                }
+
                 pow *= xValues[i];
             }
         }

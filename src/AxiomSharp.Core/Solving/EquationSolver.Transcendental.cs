@@ -13,17 +13,33 @@ public partial class EquationSolver
     /// if numerical roots are allowed. <c>null</c>: not a mixed equation, or no interval arithmetic for one of its functions.</remarks>
     private static SolutionResult? SolveMixedTranscendental(Expression f, string variable, bool allowNumerical)
     {
-        if (!ContainsFunctionOf(f, variable) || PolynomialSolver.Coefficients(f, variable) is not null) return null;
-        if (FunctionInversion.KernelKind(f, variable) is not null) return null;
+        if (!ContainsFunctionOf(f, variable) || PolynomialSolver.Coefficients(f, variable) is not null)
+        {
+            return null;
+        }
+
+        if (FunctionInversion.KernelKind(f, variable) is not null)
+        {
+            return null;
+        }
+
         RealRootSet found;
         try { found = CertifiedRoots.Find(f, variable); }
         catch (Exception e) when (e is NotSupportedException or ArgumentException) { return null; }
 
         bool exact = found.IsComplete && found.Roots.All(r => r.Exact is not null);
-        if (!exact && (!allowNumerical || found.Roots.IsEmpty && !found.IsComplete)) return null;
+        if (!exact && (!allowNumerical || found.Roots.IsEmpty && !found.IsComplete))
+        {
+            return null;
+        }
+
         var steps = found.Roots.Select(r => $"{variable} = {r}: the only root in [{Show(r.Lower)}, {Show(r.Upper)}]").ToList();
         steps.Add(found.IsComplete ? "Interval arithmetic excludes every other real root" : "Other real roots are possible in " + string.Join(", ", found.Undecided.Select(u => $"[{Show(u.Lower, "-∞")}, {Show(u.Upper, "∞")}]")));
-        foreach (var s in steps) Steps.Add(s, rule: "interval Newton method");
+        foreach (var s in steps)
+        {
+            Steps.Add(s, rule: "interval Newton method");
+        }
+
         return new SolutionResult([.. found.Roots.Select(r => r.ToExpression())], "Interval Newton method", exact, [.. steps]) { IsComplete = found.IsComplete };
     }
 
@@ -40,7 +56,11 @@ public partial class EquationSolver
     /// <summary>Symbolic derivative for the elementary functions of mixed equations, or <c>null</c>.</summary>
     internal static Expression? Derivative(Expression e, string x)
     {
-        if (!e.GetVariables().Contains(x)) return Expression.Constant(Rational.Zero);
+        if (!e.GetVariables().Contains(x))
+        {
+            return Expression.Constant(Rational.Zero);
+        }
+
         switch (e)
         {
             case VariableExpression: return Expression.Constant(Rational.One);
@@ -58,7 +78,11 @@ public partial class EquationSolver
                     : null;
             case FunctionExpression fn:
                 {
-                    if (Derivative(fn.Argument, x) is not { } du) return null;
+                    if (Derivative(fn.Argument, x) is not { } du)
+                    {
+                        return null;
+                    }
+
                     var u = fn.Argument;
                     Expression? outer = fn.FunctionName switch
                     {

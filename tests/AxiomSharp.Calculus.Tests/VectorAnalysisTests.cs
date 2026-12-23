@@ -127,7 +127,10 @@ public class VectorAnalysisTests
         AssertExactConstant(3, s.Divergence(new Vector(r, C(0), C(0))));
         // curl grad f = 0 for f = r² sinθ cos φ
         var grad = s.Gradient(r * r * Expression.Sin(theta) * Expression.Cos(phi));
-        foreach (var component in s.Curl(grad).Elements) AssertExactConstant(0, component);
+        foreach (var component in s.Curl(grad).Elements)
+        {
+            AssertExactConstant(0, component);
+        }
         // rotation field ω ẑ × r = (-y, x, 0) has local components (0, 0, r sinθ) and curl 2ẑ = (2cosθ, -2sinθ, 0)
         var curl = s.Curl(new Vector(C(0), C(0), r * Expression.Sin(theta)));
         AssertEquivalent(2 * Expression.Cos(theta), curl[0]);

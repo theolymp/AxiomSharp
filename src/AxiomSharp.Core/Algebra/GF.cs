@@ -74,9 +74,19 @@ public readonly struct GF<TModulus> :
 
     private static int Validate(int p)
     {
-        if (p < 2) throw new ArgumentException($"{p} is not prime.");
+        if (p < 2)
+        {
+            throw new ArgumentException($"{p} is not prime.");
+        }
+
         for (long d = 2; d * d <= p; d++)
-            if (p % d == 0) throw new ArgumentException($"{p} is not prime.");
+        {
+            if (p % d == 0)
+            {
+                throw new ArgumentException($"{p} is not prime.");
+            }
+        }
+
         return p;
     }
 
@@ -113,7 +123,11 @@ public readonly struct GF<TModulus> :
     /// <exception cref="DivideByZeroException">For $0$.</exception>
     public GF<TModulus> Inverse()
     {
-        if (_v == 0) throw new DivideByZeroException("0 has no inverse in a field.");
+        if (_v == 0)
+        {
+            throw new DivideByZeroException("0 has no inverse in a field.");
+        }
+
         return new((int)Euclid.ModInverse<long>(_v, P));
     }
 
@@ -125,7 +139,11 @@ public readonly struct GF<TModulus> :
         GF<TModulus> result = One;
         while (e > 0)
         {
-            if ((e & 1) != 0) result *= b;
+            if ((e & 1) != 0)
+            {
+                result *= b;
+            }
+
             b *= b;
             e >>= 1;
         }

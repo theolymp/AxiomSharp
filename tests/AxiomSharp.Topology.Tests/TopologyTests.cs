@@ -309,8 +309,17 @@ public class RiemannianMetricTests
         var e = RiemannianMetric.Euclidean(3);
         var at = new Dictionary<string, Rational> { ["x1"] = new Rational(1), ["x2"] = new Rational(2), ["x3"] = new Rational(3) };
         var gm = e.Christoffel();
-        for (var k = 0; k < 3; k++) for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++)
-            Assert.Equal(Rational.Zero, gm[k, i, j].Evaluate(at));
+        for (var k = 0; k < 3; k++)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                for (var j = 0; j < 3; j++)
+                {
+                    Assert.Equal(Rational.Zero, gm[k, i, j].Evaluate(at));
+                }
+            }
+        }
+
         Assert.Equal(Rational.Zero, e.ScalarCurvature().Evaluate(at));
     }
 

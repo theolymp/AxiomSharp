@@ -78,7 +78,11 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     {
         ArgumentNullException.ThrowIfNull(domain);
         int n = coefficients.Length;
-        while (n > 0 && domain.IsZero(coefficients[n - 1])) n--;
+        while (n > 0 && domain.IsZero(coefficients[n - 1]))
+        {
+            n--;
+        }
+
         return new(domain, ImmutableArray.Create(coefficients[..n]));
     }
 
@@ -90,8 +94,16 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     internal static Polynomial<T> Own(ICoefficientRing<T> domain, T[] coefficients)
     {
         int n = coefficients.Length;
-        while (n > 0 && domain.IsZero(coefficients[n - 1])) n--;
-        if (n < coefficients.Length) Array.Resize(ref coefficients, n);
+        while (n > 0 && domain.IsZero(coefficients[n - 1]))
+        {
+            n--;
+        }
+
+        if (n < coefficients.Length)
+        {
+            Array.Resize(ref coefficients, n);
+        }
+
         return new(domain, ImmutableCollectionsMarshal.AsImmutableArray(coefficients));
     }
 
@@ -105,7 +117,11 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     public static Polynomial<T> MonomialOver(ICoefficientRing<T> domain, T c, int k)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(k);
-        if (domain.IsZero(c)) return ZeroOver(domain);
+        if (domain.IsZero(c))
+        {
+            return ZeroOver(domain);
+        }
+
         var a = new T[k + 1];
         Array.Fill(a, domain.Zero);
         a[k] = c;
@@ -126,16 +142,28 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     {
         var d = Domain;
         var result = d.Zero;
-        for (int k = Degree; k >= 0; k--) result = d.Add(d.Multiply(result, value), Coefficients[k]);
+        for (int k = Degree; k >= 0; k--)
+        {
+            result = d.Add(d.Multiply(result, value), Coefficients[k]);
+        }
+
         return result;
     }
 
     /// <summary>The formal derivative $p' = \sum_k k\,p_k x^{k-1}$ ($k\,p_k$ is the $k$-fold sum, so it is valid in every characteristic).</summary>
     public Polynomial<T> Derivative()
     {
-        if (Degree < 1) return Zero;
+        if (Degree < 1)
+        {
+            return Zero;
+        }
+
         var c = new T[Degree];
-        for (int k = 1; k <= Degree; k++) c[k - 1] = PolyMath.Times(Domain, k, Coefficients[k]);
+        for (int k = 1; k <= Degree; k++)
+        {
+            c[k - 1] = PolyMath.Times(Domain, k, Coefficients[k]);
+        }
+
         return Own(Domain, c);
     }
 
@@ -144,7 +172,11 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     {
         RequireSameDomain(this, q);
         var result = Zero;
-        for (int k = Degree; k >= 0; k--) result = result * q + Constant(Coefficients[k]);
+        for (int k = Degree; k >= 0; k--)
+        {
+            result = result * q + Constant(Coefficients[k]);
+        }
+
         return result;
     }
 
@@ -153,16 +185,27 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     {
         var d = Domain;
         var r = new T[Coefficients.Length];
-        for (int i = 0; i < r.Length; i++) r[i] = d.Multiply(c, Coefficients[i]);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = d.Multiply(c, Coefficients[i]);
+        }
+
         return Own(d, r);
     }
 
     /// <summary>$p / \operatorname{lc}(p)$; the zero polynomial stays zero. Throws if the leading coefficient is not a unit.</summary>
     public Polynomial<T> MakeMonic()
     {
-        if (IsZero || IsMonic) return this;
+        if (IsZero || IsMonic)
+        {
+            return this;
+        }
+
         if (!Domain.TryInverse(LeadingCoefficient, out var inv))
+        {
             throw new ArgumentException($"The leading coefficient {LeadingCoefficient} is not a unit.");
+        }
+
         return Scale(inv);
     }
 
@@ -174,9 +217,16 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
         var b = this;
         while (k > 0)
         {
-            if ((k & 1) == 1) result *= b;
+            if ((k & 1) == 1)
+            {
+                result *= b;
+            }
+
             k >>= 1;
-            if (k > 0) b *= b;
+            if (k > 0)
+            {
+                b *= b;
+            }
         }
         return result;
     }
@@ -188,9 +238,16 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     public (Polynomial<T> Quotient, Polynomial<T> Remainder) DivRem(Polynomial<T> divisor)
     {
         RequireSameDomain(this, divisor);
-        if (divisor.IsZero) throw new DivideByZeroException("Division by the zero polynomial.");
+        if (divisor.IsZero)
+        {
+            throw new DivideByZeroException("Division by the zero polynomial.");
+        }
+
         if (!Domain.TryInverse(divisor.LeadingCoefficient, out var inv))
+        {
             throw new ArgumentException($"The leading coefficient {divisor.LeadingCoefficient} of the divisor is not a unit.", nameof(divisor));
+        }
+
         var (q, r) = Domain is IPolynomialKernels<T> kernels
             ? kernels.DivRemByUnit(Coefficients.AsSpan(), divisor.Coefficients.AsSpan(), inv)
             : PolyMath.DivRemByUnit(Coefficients.AsSpan(), divisor.Coefficients.AsSpan(), inv, Domain);
@@ -201,7 +258,11 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     public Polynomial<TOut> Map<TOut>(Func<T, TOut> map, ICoefficientRing<TOut> domain)
     {
         var r = new TOut[Coefficients.Length];
-        for (int i = 0; i < r.Length; i++) r[i] = map(Coefficients[i]);
+        for (int i = 0; i < r.Length; i++)
+        {
+            r[i] = map(Coefficients[i]);
+        }
+
         return Polynomial<TOut>.Own(domain, r);
     }
 
@@ -213,7 +274,10 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
         int n = Math.Max(p.Coefficients.Length, q.Coefficients.Length);
         var c = new T[n];
         for (int i = 0; i < n; i++)
+        {
             c[i] = i >= p.Coefficients.Length ? q.Coefficients[i] : i >= q.Coefficients.Length ? p.Coefficients[i] : d.Add(p.Coefficients[i], q.Coefficients[i]);
+        }
+
         return Own(d, c);
     }
 
@@ -225,7 +289,10 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
         int n = Math.Max(p.Coefficients.Length, q.Coefficients.Length);
         var c = new T[n];
         for (int i = 0; i < n; i++)
+        {
             c[i] = i >= p.Coefficients.Length ? d.Negate(q.Coefficients[i]) : i >= q.Coefficients.Length ? p.Coefficients[i] : d.Subtract(p.Coefficients[i], q.Coefficients[i]);
+        }
+
         return Own(d, c);
     }
 
@@ -233,7 +300,11 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     public static Polynomial<T> operator -(Polynomial<T> p)
     {
         var c = new T[p.Coefficients.Length];
-        for (int i = 0; i < c.Length; i++) c[i] = p.Domain.Negate(p.Coefficients[i]);
+        for (int i = 0; i < c.Length; i++)
+        {
+            c[i] = p.Domain.Negate(p.Coefficients[i]);
+        }
+
         return Own(p.Domain, c);
     }
 
@@ -241,7 +312,11 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     public static Polynomial<T> operator *(Polynomial<T> p, Polynomial<T> q)
     {
         RequireSameDomain(p, q);
-        if (p.IsZero || q.IsZero) return p.Zero;
+        if (p.IsZero || q.IsZero)
+        {
+            return p.Zero;
+        }
+
         return Own(p.Domain, p.Domain is IPolynomialKernels<T> kernels
             ? kernels.Multiply(p.Coefficients.AsSpan(), q.Coefficients.AsSpan())
             : PolyMath.Multiply(p.Coefficients.AsSpan(), q.Coefficients.AsSpan(), p.Domain));
@@ -274,11 +349,29 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     /// <summary>True if the domains agree and the coefficients are equal in the domain.</summary>
     public bool Equals(Polynomial<T>? other)
     {
-        if (other is null) return false;
-        if (ReferenceEquals(this, other)) return true;
-        if (!SameDomain(Domain, other.Domain) || Coefficients.Length != other.Coefficients.Length) return false;
+        if (other is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (!SameDomain(Domain, other.Domain) || Coefficients.Length != other.Coefficients.Length)
+        {
+            return false;
+        }
+
         for (int i = 0; i < Coefficients.Length; i++)
-            if (!Domain.AreEqual(Coefficients[i], other.Coefficients[i])) return false;
+        {
+            if (!Domain.AreEqual(Coefficients[i], other.Coefficients[i]))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -291,7 +384,13 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
         var hash = new HashCode();
         hash.Add(Degree);
         if (Domain.IsCanonical)
-            foreach (var c in Coefficients) hash.Add(c);
+        {
+            foreach (var c in Coefficients)
+            {
+                hash.Add(c);
+            }
+        }
+
         return hash.ToHashCode();
     }
 
@@ -315,25 +414,47 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
 
     private string Format(string variable, bool latex)
     {
-        if (IsZero) return "0";
+        if (IsZero)
+        {
+            return "0";
+        }
+
         var d = Domain;
         var formatter = d as ICoefficientFormatter<T>;
         var sb = new StringBuilder();
         for (int k = Degree; k >= 0; k--)
         {
             var c = Coefficients[k];
-            if (d.IsZero(c)) continue;
+            if (d.IsZero(c))
+            {
+                continue;
+            }
+
             bool negative = formatter?.IsNegative(c) ?? IsNegative(c);
             var magnitude = negative ? d.Negate(c) : c;
-            if (sb.Length == 0) sb.Append(negative ? "-" : "");
-            else sb.Append(negative ? " - " : " + ");
+            if (sb.Length == 0)
+            {
+                sb.Append(negative ? "-" : "");
+            }
+            else
+            {
+                sb.Append(negative ? " - " : " + ");
+            }
+
             string power = k == 0 ? "" : k == 1 ? variable : latex ? $"{variable}^{{{k}}}" : $"{variable}^{k}";
             if (k > 0 && d.AreEqual(magnitude, d.One)) { sb.Append(power); continue; }
             bool compound;
             string text = formatter is not null ? formatter.Format(magnitude, latex, out compound) : FormatCoefficient(magnitude, latex, out compound);
-            if (k > 0 && compound) text = latex ? $@"\left({text}\right)" : $"({text})";
+            if (k > 0 && compound)
+            {
+                text = latex ? $@"\left({text}\right)" : $"({text})";
+            }
+
             sb.Append(text);
-            if (k > 0) sb.Append(latex ? " " : "").Append(power);
+            if (k > 0)
+            {
+                sb.Append(latex ? " " : "").Append(power);
+            }
         }
         return sb.ToString();
     }
@@ -374,7 +495,9 @@ public sealed class Polynomial<T> : IEquatable<Polynomial<T>>, IMathFormattable
     internal static void RequireSameDomain(Polynomial<T> p, Polynomial<T> q)
     {
         if (!SameDomain(p.Domain, q.Domain))
+        {
             throw new ArgumentException($"The polynomials are over different coefficient domains ({p.Domain} and {q.Domain}).");
+        }
     }
 }
 

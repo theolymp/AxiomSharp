@@ -61,8 +61,16 @@ public class PolynomialRootsBenchmarks
         // deg 12: deg 8 * (x^4 - 10x^2 + 1)
         var x = Expression.Variable("x");
         var p = (x - 1) * (2 * x + 3) * (x * x + 1) * (x - new Rational(1, 2));
-        if (Degree >= 8) p *= Expression.Pow(x, 3) - 2;
-        if (Degree >= 12) p *= Expression.Pow(x, 4) - 10 * x * x + 1;
+        if (Degree >= 8)
+        {
+            p *= Expression.Pow(x, 3) - 2;
+        }
+
+        if (Degree >= 12)
+        {
+            p *= Expression.Pow(x, 4) - 10 * x * x + 1;
+        }
+
         _coefficients = PolynomialRoots.CoefficientsOf(p, "x");
     }
 
@@ -126,7 +134,10 @@ public class ExpressionPipelineBenchmarks
         _x = Expression.Variable("x");
         Expression p = Expression.Constant(new Rational(1, 9));
         for (int k = 1; k <= 8; k++)
+        {
             p = p + Expression.Constant(new Rational(k, k + 1)) * Expression.Pow(_x, Expression.Constant(new Rational(k)));
+        }
+
         _polynomial = p;
         _messy = (_x + _x + 3) * (2 * _x - _x) + Expression.Sin(_x) * 0 + Expression.Pow(_x, 1) * 1 - (_x - _x);
         _compiled = _polynomial.Compile(_x);
@@ -151,7 +162,10 @@ public class ExpressionPipelineBenchmarks
         var x = _x;
         Expression p = Expression.Constant(new Rational(1, 9));
         for (int k = 1; k <= 8; k++)
+        {
             p = p + Expression.Constant(new Rational(k, k + 1)) * Expression.Pow(x, Expression.Constant(new Rational(k)));
+        }
+
         return p.Simplify();
     }
     [Benchmark] public Rational Evaluate() => _polynomial.Evaluate(_variables);
@@ -167,7 +181,10 @@ public class ExpressionPipelineBenchmarks
         for (int i = 0; i < 100; i++)
         {
             Steps.Add("step", _x);
-            using (Steps.Section("section")) n += Steps.IsRecording ? 1 : 0;
+            using (Steps.Section("section"))
+            {
+                n += Steps.IsRecording ? 1 : 0;
+            }
         }
         return n;
     }

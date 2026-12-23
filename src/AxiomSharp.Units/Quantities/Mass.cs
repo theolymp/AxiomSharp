@@ -68,10 +68,17 @@ public readonly struct Mass<TNumber> :
     /// <summary>Returns this mass re-expressed in <paramref name="unit"/>; the physical quantity is unchanged.</summary>
     public Mass<TNumber> ToUnit(MassUnit unit)
     {
-        if (unit == _unit) return this;
+        if (unit == _unit)
+        {
+            return this;
+        }
+
         if (Steps.IsRecording)
+        {
             UnitSteps.Report(Value, GetUnitAbbreviation(_unit), new Mass<TNumber>(TNumber.One, _unit).AsBaseUnit(), GetUnitAbbreviation(BaseUnit),
                 AsBaseUnit(), new Mass<TNumber>(TNumber.One, unit).AsBaseUnit(), GetUnitAbbreviation(unit), As(unit));
+        }
+
         return new Mass<TNumber>(As(unit), unit);
     }
 

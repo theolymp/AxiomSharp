@@ -26,7 +26,10 @@ public class RootSumTests
         Assert.NotNull(F);
         var d = F.Differentiate("x");
         foreach (var p in new Rational[] { new(-5, 2), new(1, 3), 2 })
+        {
             Near(f.Evaluate(("x", p)), d.Evaluate(("x", p)));
+        }
+
         return F;
     }
 
@@ -34,7 +37,10 @@ public class RootSumTests
     {
         double h = (b - a) / steps, sum = 0;
         for (int k = 0; k <= steps; k++)
+        {
             sum += (k == 0 || k == steps ? 1 : k % 2 == 1 ? 4 : 2) * f.Evaluate(("x", Rational.FromDouble(a + k * h))).ToDouble();
+        }
+
         return sum * h / 3;
     }
 
@@ -96,7 +102,11 @@ public class RootSumTests
         // coefficients c_k of s^-k from (s⁴ + s + 1) F = 1: c_{k+4} = -c_{k+1} - c_k; f(t) = Σ c_k t^{k-1}/(k-1)!
         var c = new Rational[60];
         c[4] = 1;
-        for (int k = 5; k < 60; k++) c[k] = -c[k - 3] - c[k - 4];
+        for (int k = 5; k < 60; k++)
+        {
+            c[k] = -c[k - 3] - c[k - 4];
+        }
+
         Rational series = 0, power = 1, factorial = 1, at = new(3, 2);
         for (int k = 1; k < 60; k++)
         {
@@ -125,7 +135,13 @@ public class RootSumTests
         var c = new Rational[80];
         c[9] = 1;
         for (int k = 10; k < 80; k++)
-            for (int j = 1; j < q.Length; j++) c[k] -= q[j] * c[k - j];
+        {
+            for (int j = 1; j < q.Length; j++)
+            {
+                c[k] -= q[j] * c[k - j];
+            }
+        }
+
         Rational series = 0, power = 1, factorial = 1, at = 2;
         for (int k = 1; k < 80; k++)
         {

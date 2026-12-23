@@ -16,7 +16,11 @@ public static partial class DescriptiveStatistics
     public static T Median<T>(IEnumerable<T> values) where T : INumber<T>, IRootFunctions<T>
     {
         T[] sorted = [.. values];
-        if (sorted.Length == 0) throw new ArgumentException("Cannot compute median of empty dataset");
+        if (sorted.Length == 0)
+        {
+            throw new ArgumentException("Cannot compute median of empty dataset");
+        }
+
         Array.Sort(sorted);
         int n = sorted.Length;
         return n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / T.CreateChecked(2);
@@ -42,13 +46,25 @@ public static partial class DescriptiveStatistics
     /// <exception cref="ArgumentException">$p\notin[0,1]$ or the data set is empty.</exception>
     public static T Quantile<T>(IEnumerable<T> values, T p) where T : INumber<T>, IRootFunctions<T>
     {
-        if (p < T.Zero || p > T.One) throw new ArgumentException("Quantile parameter must be between 0 and 1");
+        if (p < T.Zero || p > T.One)
+        {
+            throw new ArgumentException("Quantile parameter must be between 0 and 1");
+        }
+
         T[] sorted = [.. values];
-        if (sorted.Length == 0) throw new ArgumentException("Cannot compute quantile of empty dataset");
+        if (sorted.Length == 0)
+        {
+            throw new ArgumentException("Cannot compute quantile of empty dataset");
+        }
+
         Array.Sort(sorted);
         var h = p * T.CreateChecked(sorted.Length - 1);
         int j = int.CreateTruncating(h);   // h >= 0: truncation is the floor
-        if (j >= sorted.Length - 1) return sorted[^1];
+        if (j >= sorted.Length - 1)
+        {
+            return sorted[^1];
+        }
+
         var g = h - T.CreateChecked(j);
         return sorted[j] + g * (sorted[j + 1] - sorted[j]);
     }
@@ -93,7 +109,11 @@ public static partial class DescriptiveStatistics
     {
         var (xs, ys) = PairsOf(x, y, sample ? 2 : 1);
         T mx = MeanOf(xs), my = MeanOf(ys), sum = T.Zero;
-        for (int i = 0; i < xs.Count; i++) sum += (xs[i] - mx) * (ys[i] - my);
+        for (int i = 0; i < xs.Count; i++)
+        {
+            sum += (xs[i] - mx) * (ys[i] - my);
+        }
+
         return sum / T.CreateChecked(sample ? xs.Count - 1 : xs.Count);
     }
 
@@ -108,15 +128,27 @@ public static partial class DescriptiveStatistics
             T dx = xs[i] - mx, dy = ys[i] - my;
             sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
         }
-        if (T.IsZero(sxx) || T.IsZero(syy)) throw new ArgumentException("Correlation is undefined for a constant sample");
+        if (T.IsZero(sxx) || T.IsZero(syy))
+        {
+            throw new ArgumentException("Correlation is undefined for a constant sample");
+        }
+
         return sxy / T.Sqrt(sxx * syy);
     }
 
     private static (IReadOnlyList<T> X, IReadOnlyList<T> Y) PairsOf<T>(IEnumerable<T> x, IEnumerable<T> y, int min)
     {
         IReadOnlyList<T> xs = x as IReadOnlyList<T> ?? [.. x], ys = y as IReadOnlyList<T> ?? [.. y];
-        if (xs.Count != ys.Count) throw new ArgumentException("Datasets must have the same length");
-        if (xs.Count < min) throw new ArgumentException($"Need at least {min} pairs");
+        if (xs.Count != ys.Count)
+        {
+            throw new ArgumentException("Datasets must have the same length");
+        }
+
+        if (xs.Count < min)
+        {
+            throw new ArgumentException($"Need at least {min} pairs");
+        }
+
         return (xs, ys);
     }
 
@@ -129,26 +161,50 @@ public static partial class DescriptiveStatistics
             T d = x - mean, d2 = d * d;
             m2 += d2; m3 += d2 * d; m4 += d2 * d2;
         }
-        if (T.IsZero(m2)) throw new ArgumentException("The moments are undefined for a constant sample");
+        if (T.IsZero(m2))
+        {
+            throw new ArgumentException("The moments are undefined for a constant sample");
+        }
+
         var n = T.CreateChecked(list.Count);
         return (m2 / n, m3 / n, m4 / n);
     }
 
     private static T MeanOf<T>(IReadOnlyList<T> list) where T : INumber<T>
     {
-        if (list.Count == 0) throw new ArgumentException("Cannot compute mean of empty dataset");
+        if (list.Count == 0)
+        {
+            throw new ArgumentException("Cannot compute mean of empty dataset");
+        }
+
         var sum = T.Zero;
-        foreach (var x in list) sum += x;
+        foreach (var x in list)
+        {
+            sum += x;
+        }
+
         return sum / T.CreateChecked(list.Count);
     }
 
     private static T VarianceOf<T>(IReadOnlyList<T> list, bool sample) where T : INumber<T>
     {
-        if (list.Count == 0) throw new ArgumentException("Cannot compute variance of empty dataset");
-        if (sample && list.Count == 1) throw new ArgumentException("Cannot compute sample variance of single value");
+        if (list.Count == 0)
+        {
+            throw new ArgumentException("Cannot compute variance of empty dataset");
+        }
+
+        if (sample && list.Count == 1)
+        {
+            throw new ArgumentException("Cannot compute sample variance of single value");
+        }
+
         var mean = MeanOf(list);
         var sum = T.Zero;
-        foreach (var x in list) sum += (x - mean) * (x - mean);
+        foreach (var x in list)
+        {
+            sum += (x - mean) * (x - mean);
+        }
+
         return sum / T.CreateChecked(sample ? list.Count - 1 : list.Count);
     }
 }

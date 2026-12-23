@@ -45,8 +45,13 @@ public sealed record GeneralQuadric(
             Mixed(Q(one, one, o), 0, 1), Mixed(Q(one, o, one), 0, 2), Mixed(Q(o, one, one), 1, 2),
             lin[0], lin[1], lin[2], c0);
         foreach (var (a, b, c) in new[] { (new Rational(2), new Rational(3), new Rational(5)), (new Rational(-3), new Rational(7), new Rational(1, 2)), (new Rational(5, 3), new Rational(-2), new Rational(11)) })
+        {
             if (Q(a, b, c) != result.Evaluate(a, b, c))
+            {
                 throw new ArgumentException("The expression is not a polynomial of degree at most two in the given variables.", nameof(polynomial));
+            }
+        }
+
         return result;
     }
 
@@ -99,11 +104,19 @@ public sealed record GeneralQuadric(
     /// </summary>
     public ImplicitPlane3D TangentPlane(Rational px, Rational py, Rational pz)
     {
-        if (!Contains(px, py, pz)) throw new ArgumentException("The point does not lie on the quadric.");
+        if (!Contains(px, py, pz))
+        {
+            throw new ArgumentException("The point does not lie on the quadric.");
+        }
+
         Rational[] p = [px, py, pz];
         var b = HalfLinear();
         var n = RationalLinear.MulVec(QuadraticMatrix(), p).Select((v, i) => v + b[i]).ToArray();
-        if (RationalLinear.IsZero(n)) throw new ArgumentException("The point is a singular point of the quadric; there is no tangent plane.");
+        if (RationalLinear.IsZero(n))
+        {
+            throw new ArgumentException("The point is a singular point of the quadric; there is no tangent plane.");
+        }
+
         var d = RationalLinear.Dot(b, p) + Constant;
         Steps.AddFormula("Tangent plane (polar plane of the point)",
             $@"{LatexFormatter.Format(n[0])}x + {LatexFormatter.Format(n[1])}y + {LatexFormatter.Format(n[2])}z + {LatexFormatter.Format(d)} = 0", "polar plane");
@@ -201,7 +214,13 @@ public sealed class QuadricAnalysis
     {
         var r = new Expression[3, 3];
         for (int i = 0; i < 3; i++)
-            for (int j = 0; j < 3; j++) r[i, j] = Axes[j][i];
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                r[i, j] = Axes[j][i];
+            }
+        }
+
         return r;
     }
 
@@ -219,10 +238,22 @@ public sealed class QuadricAnalysis
     /// </summary>
     public QuadricSurface? ToPrincipalAxisForm()
     {
-        if (!HasRationalEigenvalues) return null;
+        if (!HasRationalEigenvalues)
+        {
+            return null;
+        }
+
         Rational L(int i) => ((ConstantExpression)Eigenvalues[i]).Value;
-        if (ConstantTerm is { } k) return new QuadricSurface(L(0), L(1), L(2), k);
-        if (Parameter?.Simplify() is ConstantExpression p) return QuadricSurface.Paraboloid(L(0) / (2 * p.Value), L(1) / (2 * p.Value));
+        if (ConstantTerm is { } k)
+        {
+            return new QuadricSurface(L(0), L(1), L(2), k);
+        }
+
+        if (Parameter?.Simplify() is ConstantExpression p)
+        {
+            return QuadricSurface.Paraboloid(L(0) / (2 * p.Value), L(1) / (2 * p.Value));
+        }
+
         return null;
     }
 
@@ -233,11 +264,18 @@ public sealed class QuadricAnalysis
         // number of positive coefficients of sum alpha_i X^2 = 1 with alpha = -lambda/k
         int alphaPos = k.IsNegative ? pos : neg;
         if (!core.HasCenter)
+        {
             return r == 2 ? (neg == 0 ? QuadricType.EllipticParaboloid : QuadricType.HyperbolicParaboloid) : QuadricType.ParabolicCylinder;
+        }
+
         switch (r)
         {
             case 3:
-                if (k.IsZero) return neg == 0 ? QuadricType.Point : QuadricType.EllipticCone;
+                if (k.IsZero)
+                {
+                    return neg == 0 ? QuadricType.Point : QuadricType.EllipticCone;
+                }
+
                 return alphaPos switch
                 {
                     3 => core.IsScalarMatrix() ? QuadricType.Sphere : QuadricType.Ellipsoid,
@@ -246,10 +284,18 @@ public sealed class QuadricAnalysis
                     _ => QuadricType.Empty,
                 };
             case 2:
-                if (k.IsZero) return neg == 0 ? QuadricType.Line : QuadricType.IntersectingPlanes;
+                if (k.IsZero)
+                {
+                    return neg == 0 ? QuadricType.Line : QuadricType.IntersectingPlanes;
+                }
+
                 return alphaPos switch { 2 => QuadricType.EllipticCylinder, 1 => QuadricType.HyperbolicCylinder, _ => QuadricType.Empty };
             default:
-                if (k.IsZero) return QuadricType.CoincidentPlanes;
+                if (k.IsZero)
+                {
+                    return QuadricType.CoincidentPlanes;
+                }
+
                 return alphaPos == 1 ? QuadricType.ParallelPlanes : QuadricType.Empty;
         }
     }
@@ -266,7 +312,13 @@ public sealed class QuadricAnalysis
 
         Expression normal = Expression.Constant(Rational.Zero);
         for (int i = 0; i < 3; i++)
-            if (!(axes[i].IsRational && axes[i].Approx.IsZero)) normal = normal + eig[i] * X[i] * X[i];
+        {
+            if (!(axes[i].IsRational && axes[i].Approx.IsZero))
+            {
+                normal = normal + eig[i] * X[i] * X[i];
+            }
+        }
+
         Rational? constant = null;
         Expression? p = null;
         var semi = ImmutableArray.CreateBuilder<Expression>();
@@ -275,6 +327,7 @@ public sealed class QuadricAnalysis
             constant = core.CenterConstant;
             normal = normal + Expression.Constant(core.CenterConstant);
             if (!core.CenterConstant.IsZero && type is not QuadricType.Empty)
+            {
                 for (int i = 0; i < core.Rank; i++)
                 {
                     if (axes[i].Embedding is { } field)
@@ -286,6 +339,7 @@ public sealed class QuadricAnalysis
                     var ratio = Expression.Constant(core.CenterConstant) / eig[i];
                     semi.Add(RationalLinear.SqrtOf(axes[i].Approx * core.CenterConstant < 0 ? -ratio : ratio));
                 }
+            }
         }
         else
         {

@@ -28,9 +28,15 @@ public static class BiorthogonalWavelets
         var half = new Rational(1, 2);
         var quarter = new Rational(1, 4);
         for (int k = 0; k < n; k++)
+        {
             d[k] = x[2 * k + 1] - half * (x[2 * k] + x[(2 * k + 2) % x.Length]);
+        }
+
         for (int k = 0; k < n; k++)
+        {
             s[k] = x[2 * k] + quarter * (d[(k + n - 1) % n] + d[k]);
+        }
+
         return (s, d);
     }
 
@@ -38,22 +44,39 @@ public static class BiorthogonalWavelets
     /// <exception cref="ArgumentException">The coefficient lengths differ, are zero, or the result exceeds <see cref="MaxLength"/>.</exception>
     public static Rational[] Cdf53Inverse(ReadOnlySpan<Rational> approximation, ReadOnlySpan<Rational> detail)
     {
-        if (approximation.Length != detail.Length) throw new ArgumentException("The approximation and detail lengths must be equal.", nameof(detail));
+        if (approximation.Length != detail.Length)
+        {
+            throw new ArgumentException("The approximation and detail lengths must be equal.", nameof(detail));
+        }
+
         int n = approximation.Length;
         CheckLength(2 * n);
         var half = new Rational(1, 2);
         var quarter = new Rational(1, 4);
         var x = new Rational[2 * n];
         for (int k = 0; k < n; k++)
+        {
             x[2 * k] = approximation[k] - quarter * (detail[(k + n - 1) % n] + detail[k]);
+        }
+
         for (int k = 0; k < n; k++)
+        {
             x[2 * k + 1] = detail[k] + half * (x[2 * k] + x[(2 * k + 2) % (2 * n)]);
+        }
+
         return x;
     }
 
     private static void CheckLength(int length)
     {
-        if (length == 0 || length % 2 != 0) throw new ArgumentException("The length must be even and positive.", nameof(length));
-        if (length > MaxLength) throw new ArgumentException($"The length is limited to {MaxLength}.", nameof(length));
+        if (length == 0 || length % 2 != 0)
+        {
+            throw new ArgumentException("The length must be even and positive.", nameof(length));
+        }
+
+        if (length > MaxLength)
+        {
+            throw new ArgumentException($"The length is limited to {MaxLength}.", nameof(length));
+        }
     }
 }

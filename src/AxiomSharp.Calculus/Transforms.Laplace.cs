@@ -49,12 +49,19 @@ public static partial class Transforms
 
         private static void Rule(string rule, Expression f, Expression F, string t)
         {
-            if (Steps.IsRecording) Steps.AddFormula(rule, $"\\mathcal{{L}}\\{{{f.ToLatex()}\\}} = {F.Tidy().ToLatex()}", rule);
+            if (Steps.IsRecording)
+            {
+                Steps.AddFormula(rule, $"\\mathcal{{L}}\\{{{f.ToLatex()}\\}} = {F.Tidy().ToLatex()}", rule);
+            }
         }
 
         private static Expression? Forward(Expression f, string t, VariableExpression s, int depth)
         {
-            if (depth > 16) return null;
+            if (depth > 16)
+            {
+                return null;
+            }
+
             if (!f.DependsOn(t))
             {
                 var r0 = f / s;
@@ -85,7 +92,11 @@ public static partial class Transforms
             {
                 var k = Product(constants).Tidy();
                 var inner = Forward(Product(others), t, s, depth + 1);
-                if (inner is null) return null;
+                if (inner is null)
+                {
+                    return null;
+                }
+
                 var r = k * inner;
                 Rule("Linearity (constant factor)", f, r, t);
                 return r;
@@ -94,7 +105,11 @@ public static partial class Transforms
             // second shifting theorem and impulses
             for (int i = 0; i < others.Count; i++)
             {
-                if (!IsFunction(others[i], out var name, out var arg) || !TryLinear(arg, t, out var a, out var b)) continue;
+                if (!IsFunction(others[i], out var name, out var arg) || !TryLinear(arg, t, out var a, out var b))
+                {
+                    continue;
+                }
+
                 var rest = Product(others.Where((_, j) => j != i));
                 if (name is "heaviside" or "step")
                 {
@@ -107,12 +122,20 @@ public static partial class Transforms
                     if (IsRational(tau, out var tv) && !tv.IsPositive)
                     {
                         var r = Forward(rest, t, s, depth + 1);
-                        if (r is not null) Rule("u(t - a) = 1 for t ≥ 0 when a ≤ 0", f, r, t);
+                        if (r is not null)
+                        {
+                            Rule("u(t - a) = 1 for t ≥ 0 when a ≤ 0", f, r, t);
+                        }
+
                         return r;
                     }
                     var shifted = rest.Substitute(t, Expression.Variable(t) + tau).Tidy();
                     var g = Forward(shifted, t, s, depth + 1);
-                    if (g is null) return null;
+                    if (g is null)
+                    {
+                        return null;
+                    }
+
                     var res = Expression.Exp((-tau * s).Tidy()) * g;
                     Rule("Second shifting theorem: L{u(t-a) f(t)} = e^{-as} L{f(t+a)}", f, res, t);
                     return res;
@@ -120,7 +143,11 @@ public static partial class Transforms
                 if (name == "delta")
                 {
                     var tau = (-b / a).Tidy();
-                    if (IsRational(tau, out var tv) && tv.IsNegative) return Zero;
+                    if (IsRational(tau, out var tv) && tv.IsNegative)
+                    {
+                        return Zero;
+                    }
+
                     var scale = IsRational(a, out var av2) ? C(1 / Rational.Abs(av2)) : One / a;
                     var res = scale * rest.Substitute(t, tau).Tidy() * Expression.Exp((-tau * s).Tidy());
                     Rule("Impulse: L{δ(t-a) f(t)} = f(a) e^{-as}", f, res, t);
@@ -129,11 +156,23 @@ public static partial class Transforms
                 if (DeltaDerivativeOrder(name) is int order and > 0)
                 {
                     // ∫ δ^{(k)}(t - τ) g(t) dt = (-1)^k g^{(k)}(τ) with g = f e^{-st}; δ^{(k)}(a u) = δ^{(k)}(u)/(|a| a^k)
-                    if (!IsRational(a, out var av3)) return null;
+                    if (!IsRational(a, out var av3))
+                    {
+                        return null;
+                    }
+
                     var tau = (-b / a).Tidy();
-                    if (IsRational(tau, out var tv) && tv.IsNegative) return Zero;
+                    if (IsRational(tau, out var tv) && tv.IsNegative)
+                    {
+                        return Zero;
+                    }
+
                     var g = rest * Expression.Exp((-s * Expression.Variable(t)).Tidy());
-                    for (int k = 0; k < order; k++) g = g.Differentiate(t);
+                    for (int k = 0; k < order; k++)
+                    {
+                        g = g.Differentiate(t);
+                    }
+
                     var scale = (order % 2 == 0 ? 1 : -1) / (Rational.Abs(av3) * Rational.Pow(av3, order));
                     var res = (C(scale) * g.Substitute(t, tau)).Tidy();
                     Rule("Derivative of the impulse: L{δ^{(k)}(t-a) f(t)} = (-1)^k (d/dt)^k [f(t) e^{-st}] at t = a", f, res, t);
@@ -146,15 +185,25 @@ public static partial class Transforms
             var nonExp = new List<Expression>();
             foreach (var x in others)
             {
-                if (IsFunction(x, out var name, out var arg) && name == "exp" && TryLinear(arg, t, out var a, out var b)) exps.Add((a, b));
-                else nonExp.Add(x);
+                if (IsFunction(x, out var name, out var arg) && name == "exp" && TryLinear(arg, t, out var a, out var b))
+                {
+                    exps.Add((a, b));
+                }
+                else
+                {
+                    nonExp.Add(x);
+                }
             }
             if (exps.Count > 0)
             {
                 var a = exps.Select(e => e.A).Aggregate((p, q) => p + q).Tidy();
                 var b = exps.Select(e => e.B).Aggregate((p, q) => p + q).Tidy();
                 var inner = Forward(Product(nonExp), t, s, depth + 1);
-                if (inner is null) return null;
+                if (inner is null)
+                {
+                    return null;
+                }
+
                 var shifted = inner.Substitute(s.Name, s - a).Tidy();
                 var res = b.IsZero ? shifted : Expression.Exp(b) * shifted;
                 Rule("First shifting theorem: L{e^{at} f(t)} = F(s - a)", f, res, t);
@@ -164,7 +213,11 @@ public static partial class Transforms
             // powers of t
             for (int i = 0; i < others.Count; i++)
             {
-                if (!IsPowerOfT(others[i], t, out var n)) continue;
+                if (!IsPowerOfT(others[i], t, out var n))
+                {
+                    continue;
+                }
+
                 if (others.Count == 1)
                 {
                     if (n.IsInteger && !n.IsNegative)
@@ -182,13 +235,28 @@ public static partial class Transforms
                     return null;
                 }
                 if (n == Rational.NegativeOne)
+                {
                     return DivisionByT(Product(others.Where((_, j) => j != i)), t, s, depth);
-                if (!n.IsInteger || !n.IsPositive || n > 20) continue;
+                }
+
+                if (!n.IsInteger || !n.IsPositive || n > 20)
+                {
+                    continue;
+                }
+
                 var rest = Product(others.Where((_, j) => j != i));
                 var F = Forward(rest, t, s, depth + 1);
-                if (F is null) return null;
+                if (F is null)
+                {
+                    return null;
+                }
+
                 var d = F;
-                for (int k = 0; k < (int)n.Numerator; k++) d = Antiderivatives.Quiet(() => d.Differentiate(s.Name)).Tidy();
+                for (int k = 0; k < (int)n.Numerator; k++)
+                {
+                    d = Antiderivatives.Quiet(() => d.Differentiate(s.Name)).Tidy();
+                }
+
                 var r = (int)n.Numerator % 2 == 0 ? d : -d;
                 Rule("Multiplication by t^n: L{t^n f(t)} = (-1)^n F^{(n)}(s)", f, r, t);
                 return r;
@@ -222,7 +290,11 @@ public static partial class Transforms
             {
                 for (int i = 0; i < others.Count; i++)
                 {
-                    if (!IsFunction(others[i], out var n1, out var a1)) continue;
+                    if (!IsFunction(others[i], out var n1, out var a1))
+                    {
+                        continue;
+                    }
+
                     if (HyperbolicAsExp(n1, a1) is { } asExp)
                     {
                         var rest = Product(others.Where((_, j) => j != i));
@@ -230,8 +302,16 @@ public static partial class Transforms
                     }
                     for (int j = i + 1; j < others.Count; j++)
                     {
-                        if (!IsFunction(others[j], out var n2, out var a2)) continue;
-                        if (ProductToSum(n1, a1, n2, a2) is not { } sum) continue;
+                        if (!IsFunction(others[j], out var n2, out var a2))
+                        {
+                            continue;
+                        }
+
+                        if (ProductToSum(n1, a1, n2, a2) is not { } sum)
+                        {
+                            continue;
+                        }
+
                         var rest = Product(others.Where((_, k) => k != i && k != j));
                         Steps.AddFormula("Product-to-sum identity", $"{(others[i] * others[j]).ToLatex()} = {sum.Tidy().ToLatex()}");
                         return Forward(Distribute(sum, rest), t, s, depth + 1);
@@ -291,7 +371,11 @@ public static partial class Transforms
                     "cosh" => s / (s * s - a2),
                     _ => null
                 };
-                if (res is null) return null;
+                if (res is null)
+                {
+                    return null;
+                }
+
                 Rule(fn switch
                 {
                     "sin" => "Table: L{sin at} = a/(s^2+a^2)",
@@ -314,11 +398,31 @@ public static partial class Transforms
         /// </summary>
         private static Expression? LogTimesTrig(Expression f1, Expression f2, string t, VariableExpression s)
         {
-            if (IsFunction(f2, out var n2, out _) && n2 is "ln" or "log") (f1, f2) = (f2, f1);
-            if (!IsFunction(f1, out var n1, out var u1) || n1 is not ("ln" or "log")) return null;
-            if (!IsFunction(f2, out var trig, out var u2) || trig is not ("sin" or "cos")) return null;
-            if (!TryLinear(u1, t, out var ca, out var cb) || !cb.IsZero || !IsRational(ca, out var a) || !a.IsPositive) return null;
-            if (!TryLinear(u2, t, out var cbb, out var cb2) || !cb2.IsZero || !IsRational(cbb, out var b) || b.IsZero) return null;
+            if (IsFunction(f2, out var n2, out _) && n2 is "ln" or "log")
+            {
+                (f1, f2) = (f2, f1);
+            }
+
+            if (!IsFunction(f1, out var n1, out var u1) || n1 is not ("ln" or "log"))
+            {
+                return null;
+            }
+
+            if (!IsFunction(f2, out var trig, out var u2) || trig is not ("sin" or "cos"))
+            {
+                return null;
+            }
+
+            if (!TryLinear(u1, t, out var ca, out var cb) || !cb.IsZero || !IsRational(ca, out var a) || !a.IsPositive)
+            {
+                return null;
+            }
+
+            if (!TryLinear(u2, t, out var cbb, out var cb2) || !cb2.IsZero || !IsRational(cbb, out var b) || b.IsZero)
+            {
+                return null;
+            }
+
             var B = C(b);
             var den = s * s + C(b * b);
             var gammaPlusHalfLog = -EulerGammaNegated() + C(new Rational(1, 2)) * Expression.Function("ln", den);
@@ -327,7 +431,10 @@ public static partial class Transforms
                 ? (s * atan - B * gammaPlusHalfLog) / den
                 : -(s * gammaPlusHalfLog + B * atan) / den;
             if (!a.IsOne)
+            {
                 res = res + Expression.Function("ln", C(a)) * (trig == "sin" ? B / den : s / den);
+            }
+
             return res.Tidy();
         }
 
@@ -342,15 +449,31 @@ public static partial class Transforms
         {
             var quotient = (g / Expression.Variable(t)).Tidy();
             var atZero = Antiderivatives.Quiet(() => LimitAlgebra.Compute(quotient, t, Approach.Right(Rational.Zero)));
-            if (!atZero.IsFinite) return null;                    // e.g. cos(t)/t: the integral diverges at 0
+            if (!atZero.IsFinite)
+            {
+                return null;                    // e.g. cos(t)/t: the integral diverges at 0
+            }
+
             var F = Forward(g.Tidy(), t, s, depth + 1);
-            if (F is null) return null;
+            if (F is null)
+            {
+                return null;
+            }
+
             F = Normalize(F.Tidy(), s.Name);
             var G = Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(F, s));
-            if (G is null) return null;
+            if (G is null)
+            {
+                return null;
+            }
+
             G = CombineLogarithms(G.Tidy());
             var limit = Antiderivatives.Quiet(() => LimitAlgebra.Compute(G, s.Name, Approach.Infinity(1)));
-            if (!limit.IsFinite) return null;
+            if (!limit.IsFinite)
+            {
+                return null;
+            }
+
             var res = (limit.Value! - G).Tidy();
             Rule("Division by t: L{f(t)/t} = ∫_s^∞ F(σ) dσ", (g / Expression.Variable(t)).Tidy(), res, t);
             return res;
@@ -380,7 +503,11 @@ public static partial class Transforms
                 }
             }
             Walk(e, Rational.One);
-            if (logs.Count < 2) return e;
+            if (logs.Count < 2)
+            {
+                return e;
+            }
+
             Expression product = One;
             foreach (var (c, u) in logs)
             {
@@ -407,7 +534,10 @@ public static partial class Transforms
             ArgumentNullException.ThrowIfNull(onePeriod);
             ArgumentNullException.ThrowIfNull(period);
             if (period.DependsOn(t.Name) || LimitAlgebra.Approximate(period) is not { IsPositive: true })
+            {
                 throw new ArgumentException("The period must be a positive constant.", nameof(period));
+            }
+
             var window = (onePeriod - onePeriod * Heaviside((t - period).Tidy())).Tidy();
             Steps.AddFormula("Periodic function", $"\\mathcal{{L}}\\{{f\\}} = \\frac{{1}}{{1 - e^{{-{s.Name}T}}}}\\int_0^{{T}} e^{{-{s.Name}{t.Name}}} f({t.Name})\\,d{t.Name},\\quad T = {period.ToLatex()}", "periodic function");
             var F = Forward(window, t.Name, s, 0);
@@ -423,7 +553,11 @@ public static partial class Transforms
 
         private static Expression Distribute(Expression sum, Expression factor)
         {
-            if (factor.IsOne) return sum.Tidy();
+            if (factor.IsOne)
+            {
+                return sum.Tidy();
+            }
+
             return sum switch
             {
                 AddExpression a => Distribute(a.Left, factor) + Distribute(a.Right, factor),
@@ -476,9 +610,21 @@ public static partial class Transforms
         internal static Expression? Inverse(Expression F, string s, VariableExpression t)
         {
             var cases = InverseAll(F, s, t);
-            if (cases is { Count: > 1 }) Steps.Add($"The form depends on the signs of the parameters ({cases.Count} cases): use InverseCases or give the letters a domain");
-            if (cases is not [var only]) return null;
-            if (!only.Requirements.IsEmpty) Steps.Add($"Valid for {string.Join(", ", only.Requirements.Select(r => r.Condition))}");
+            if (cases is { Count: > 1 })
+            {
+                Steps.Add($"The form depends on the signs of the parameters ({cases.Count} cases): use InverseCases or give the letters a domain");
+            }
+
+            if (cases is not [var only])
+            {
+                return null;
+            }
+
+            if (!only.Requirements.IsEmpty)
+            {
+                Steps.Add($"Valid for {string.Join(", ", only.Requirements.Select(r => r.Condition))}");
+            }
+
             return only.Value;
         }
 
@@ -489,11 +635,18 @@ public static partial class Transforms
             foreach (var (kappa, part) in groups)
             {
                 var delay = (-kappa).Tidy();
-                if (IsRational(delay, out var dv) ? dv.IsNegative : Assumptions.IsNegative(delay)) return null;   // e^{+as}: not a transform of a causal function
+                if (IsRational(delay, out var dv) ? dv.IsNegative : Assumptions.IsNegative(delay))
+                {
+                    return null;   // e^{+as}: not a transform of a causal function
+                }
+
                 IReadOnlyList<ParameterCase<Expression>>? g;
                 using (Steps.Section(delay.IsZero ? "Invert the rational part" : $"Invert the part with the factor e^{{-{delay.ToLatex()} s}}"))
                 {
-                    if (RationalFunctions.TryParse(part, s, out var num, out var den)) g = Single(InverseRational(num, den, s, t));
+                    if (RationalFunctions.TryParse(part, s, out var num, out var den))
+                    {
+                        g = Single(InverseRational(num, den, s, t));
+                    }
                     else if (QuadraticFieldFunctions.TrySplit(part, s, out var n1, out var n2, out var nd, out var radical))
                     {
                         // F = R₁ + √d R₂ with rational R₁, R₂: invert both (linearity)
@@ -501,9 +654,16 @@ public static partial class Transforms
                         var g2 = n2.IsZero ? Zero : InverseRational(n2, nd, s, t);
                         g = g1 is null || g2 is null ? null : Single((g1 + radical * g2).Tidy());
                     }
-                    else g = InverseParametric(part, s, t);
+                    else
+                    {
+                        g = InverseParametric(part, s, t);
+                    }
                 }
-                if (g is null) return null;
+                if (g is null)
+                {
+                    return null;
+                }
+
                 if (!delay.IsZero)
                 {
                     g = [.. g.Select(c => c with { Value = Heaviside(t - delay) * c.Value.Substitute(t.Name, t - delay) })];
@@ -520,17 +680,38 @@ public static partial class Transforms
         internal static Expression? InverseRational(Polynomial<Rational> num, Polynomial<Rational> den, string s, Expression t)
         {
             (num, den) = RationalFunctions.Reduce(num, den);
-            if (num.IsZero) return Zero;
+            if (num.IsZero)
+            {
+                return Zero;
+            }
+
             var (q, r) = num.DivRem(den);
             var all = new List<(Rational, Rational, Rational, Expression?)>();
             // polynomial part Σ c_k s^k ↦ Σ c_k δ^{(k)}(t), since L{δ^{(k)}} = s^k
             for (int k = 0; k <= q.Degree; k++)
-                if (!q[k].IsZero) all.Add((q[k], Rational.Zero, Rational.One, DeltaDerivative(t, k)));
+            {
+                if (!q[k].IsZero)
+                {
+                    all.Add((q[k], Rational.Zero, Rational.One, DeltaDerivative(t, k)));
+                }
+            }
+
             if (!q.IsZero && Steps.IsRecording)
+            {
                 Steps.AddFormula("Polynomial part: s^k ↦ δ^{(k)}(t)",
                     $"{q.ToExpression(Expression.Variable(s)).ToLatex()} \\;\\longmapsto\\; {Combination(all).ToLatex()}");
-            if (r.IsZero) return Combination(all);
-            if (SplitCubicFactors(r, den, higher: true) is not { } split) return null;
+            }
+
+            if (r.IsZero)
+            {
+                return Combination(all);
+            }
+
+            if (SplitCubicFactors(r, den, higher: true) is not { } split)
+            {
+                return null;
+            }
+
             Expression? cubicTerms = null;
             foreach (var part in split.Cubics)
             {
@@ -547,7 +728,11 @@ public static partial class Transforms
                 for (int l = 1; l <= part.Multiplicity; l++)
                 {
                     var a = part.PrincipalPart[l - 1];
-                    if (a.IsZero) continue;
+                    if (a.IsZero)
+                    {
+                        continue;
+                    }
+
                     Expression tk = l == 1 ? C(1) : l == 2 ? t : Expression.Pow(t, C(l - 1)) / C(Factorial(l - 1));
                     var piece = CubicResidueSum(part.WithResidue(a), rho => (tk * Expression.Exp((rho * t).Tidy())).Tidy(),
                         (sigma, omega) => ((tk * Expression.Exp((sigma * t).Tidy()) * Expression.Cos((omega * t).Tidy())).Tidy(),
@@ -555,16 +740,31 @@ public static partial class Transforms
                     term = term.IsZero ? piece : term + piece;
                 }
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula("Roots of the irreducible cubic factor: residues of F(s)e^{st}", term.ToLatex(), "residue");
+                }
+
                 cubicTerms = cubicTerms is null ? term : cubicTerms + term;
             }
             (r, den) = (split.Num, split.Den);
-            if (r.IsZero) return WithCubic(Combination(all), cubicTerms);
+            if (r.IsZero)
+            {
+                return WithCubic(Combination(all), cubicTerms);
+            }
+
             var poles = Poles(r, den, s);
-            if (poles is null) return null;
+            if (poles is null)
+            {
+                return null;
+            }
+
             foreach (var p in poles)
             {
-                if (p.Pole.ImaginarySign < 0) continue;
+                if (p.Pole.ImaginarySign < 0)
+                {
+                    continue;
+                }
+
                 int m = p.Order;
                 // residue of R(s) e^{st}: e^{s0 t} Σ_k g_{m-1-k} t^k / k!
                 var T = (Expression)t;
@@ -576,7 +776,9 @@ public static partial class Transforms
                     var f = 1 / Factorial(k);
                     var tk = k == 0 ? null : k == 1 ? T : Expression.Pow(T, C(k));
                     if (p.Pole.IsReal)
+                    {
                         terms.Add((f * g.A, f * g.B, g.D, Basis(tk, growth)));
+                    }
                     else
                     {
                         var beta = SurdTimes(p.Pole.C, p.Pole.E, p.Pole.D, T);
@@ -586,9 +788,12 @@ public static partial class Transforms
                 }
                 Expression term = Combination(terms);
                 if (Steps.IsRecording)
+                {
                     Steps.AddFormula(p.Pole.IsReal ? $"Pole s = {p.Pole.ToLatex()}: residue of F(s)e^{{st}}"
                             : $"Conjugate poles s = {p.Pole.ToLatex()} and its conjugate: 2 Re of the residue of F(s)e^{{st}}",
                         term.ToLatex(), "residue");
+                }
+
                 all.AddRange(terms);
             }
             return WithCubic(Combination(all), cubicTerms);
@@ -607,7 +812,11 @@ public static partial class Transforms
             for (int k = 0; k < order; k++)
             {
                 var v = k < initialValues.Length ? initialValues[k] : Zero;
-                if (v.IsZero) continue;
+                if (v.IsZero)
+                {
+                    continue;
+                }
+
                 int p = order - 1 - k;
                 r = r - (p == 0 ? v : v * Expression.Pow(s, C(p)));
             }
@@ -672,16 +881,28 @@ public static partial class Transforms
             ArgumentNullException.ThrowIfNull(rightHandSide);
             ArgumentNullException.ThrowIfNull(initialValues);
             int n = coefficients.Count - 1;
-            if (n < 1 || coefficients[n].IsZero) throw new ArgumentException("The highest coefficient must be non-zero and the order at least 1.", nameof(coefficients));
-            if (initialValues.Count != n) throw new ArgumentException($"An equation of order {n} needs {n} initial values.", nameof(initialValues));
+            if (n < 1 || coefficients[n].IsZero)
+            {
+                throw new ArgumentException("The highest coefficient must be non-zero and the order at least 1.", nameof(coefficients));
+            }
+
+            if (initialValues.Count != n)
+            {
+                throw new ArgumentException($"An equation of order {n} needs {n} initial values.", nameof(initialValues));
+            }
+
             s ??= new VariableExpression("s");
             var S = Expression.Variable(s.Name);
 
             var P = Polynomial.Of(coefficients);
             var initial = Polynomial.Of();
             for (int k = 1; k <= n; k++)
+            {
                 for (int j = 0; j < k; j++)
+                {
                     initial += coefficients[k] * Polynomial.Monomial(initialValues[j], k - 1 - j);
+                }
+            }
 
             if (Steps.IsRecording)
             {
@@ -694,8 +915,14 @@ public static partial class Transforms
 
             Expression F;
             using (Steps.Section("Transform the right-hand side"))
+            {
                 F = Transform(rightHandSide, t, s);
-            if (F is ImproperIntegralExpression) throw new NotSupportedException("The right-hand side has no tabulated Laplace transform.");
+            }
+
+            if (F is ImproperIntegralExpression)
+            {
+                throw new NotSupportedException("The right-hand side has no tabulated Laplace transform.");
+            }
 
             var Pexpr = P.ToExpression(S);
             var Iexpr = initial.ToExpression(S);
@@ -710,9 +937,14 @@ public static partial class Transforms
 
             Expression? y;
             using (Steps.Section("Invert Y(s)"))
+            {
                 y = Inverse(Y, s.Name, t);
-            if (y is null) throw new NotSupportedException("Y(s) could not be inverted exactly (unsupported poles or right-hand side).");
+            }
 
+            if (y is null)
+            {
+                throw new NotSupportedException("Y(s) could not be inverted exactly (unsupported poles or right-hand side).");
+            }
 
             var verified = Antiderivatives.Quiet(() => Verify(coefficients, rightHandSide, initialValues, y, t.Name));
             Steps.AddFormula(verified ? "Solution (check: it satisfies the equation and the initial values)" : "Solution (the numerical check failed)",
@@ -725,18 +957,32 @@ public static partial class Transforms
         {
             var tol = new Rational(1, System.Numerics.BigInteger.Pow(10, 15));
             var derivs = new List<Expression> { y };
-            for (int k = 1; k < a.Count; k++) derivs.Add(derivs[^1].Differentiate(t));
+            for (int k = 1; k < a.Count; k++)
+            {
+                derivs.Add(derivs[^1].Differentiate(t));
+            }
+
             var ctx0 = EvaluationContext.Empty.WithDigits(30).With(t, Rational.Zero);
             for (int j = 0; j < init.Count; j++)
             {
                 try
                 {
-                    if (Rational.Abs(derivs[j].Evaluate(ctx0) - init[j]) > tol) return false;
+                    if (Rational.Abs(derivs[j].Evaluate(ctx0) - init[j]) > tol)
+                    {
+                        return false;
+                    }
                 }
                 catch (ArithmeticException) { return false; }
             }
             Expression residual = Zero;
-            for (int k = 0; k < a.Count; k++) if (!a[k].IsZero) residual = residual + C(a[k]) * derivs[k];
+            for (int k = 0; k < a.Count; k++)
+            {
+                if (!a[k].IsZero)
+                {
+                    residual = residual + C(a[k]) * derivs[k];
+                }
+            }
+
             residual = residual - f;
             int ok = 0;
             foreach (var p in new[] { new Rational(3, 10), new Rational(7, 10), new Rational(13, 10), new Rational(21, 10), new Rational(29, 10), new Rational(41, 10) })
@@ -745,7 +991,11 @@ public static partial class Transforms
                 {
                     var ctx = EvaluationContext.Empty.WithDigits(30).With(t, p);
                     var scale = 1 + Rational.Abs(f.Evaluate(ctx)) + Rational.Abs(y.Evaluate(ctx));
-                    if (Rational.Abs(residual.Evaluate(ctx)) > tol * scale) return false;
+                    if (Rational.Abs(residual.Evaluate(ctx)) > tol * scale)
+                    {
+                        return false;
+                    }
+
                     ok++;
                 }
                 catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException) { }

@@ -31,12 +31,14 @@ public class NumberTheoryLargeValueTests
     {
         long[] values = [0, 1, 2, m - 1, m / 2, m / 3 + 12345, -1, -m + 1, long.MaxValue, long.MinValue + 1, 6_074_000_999L];
         foreach (long a in values)
+        {
             foreach (long b in values)
             {
                 BigInteger bm = m;
                 var expected = (long)(((a % bm + bm) % bm) * ((b % bm + bm) % bm) % bm);
                 Assert.Equal(expected, ModularArithmetic.ModMul(a, b, m));
             }
+        }
     }
 
     [Fact]
@@ -55,20 +57,28 @@ public class NumberTheoryLargeValueTests
         long[] bases = [0, 1, 2, 3, m - 1, m / 2 + 1, 123_456_789_012_345L % m, -7];
         long[] exps = [0, 1, 2, 3, 65537, m - 1, m - 2, long.MaxValue];
         foreach (long b in bases)
+        {
             foreach (long e in exps)
             {
                 var bb = BigInteger.Remainder(b, m);
-                if (bb.Sign < 0) bb += m;
+                if (bb.Sign < 0)
+                {
+                    bb += m;
+                }
+
                 var expected = (long)BigInteger.ModPow(bb, e, m);
                 Assert.Equal(expected, ModularArithmetic.ModPow(b, e, m));
             }
+        }
     }
 
     [Fact]
     public void ModPow_FermatLittleTheorem_HoldsForLargePrimes()
     {
         foreach (long p in new[] { TwoPow61Minus1, TwoPow62Minus57, TwoPow63Minus25 })
+        {
             Assert.Equal(1, ModularArithmetic.ModPow(2, p - 1, p));
+        }
     }
 
     [Fact]
@@ -108,7 +118,9 @@ public class NumberTheoryLargeValueTests
         long[] rem = [123_456_789, 987_654_321, 2];
         long x = ModularArithmetic.ChineseRemainderTheorem(rem, moduli)!.Value;
         for (int i = 0; i < moduli.Length; i++)
+        {
             Assert.Equal(rem[i] % moduli[i], x % moduli[i]);
+        }
     }
 
     [Fact]
@@ -164,6 +176,7 @@ public class NumberTheoryLargeValueTests
     public void MultiplicativeOrder_MatchesBruteForce_AndLargeModulus()
     {
         for (long n = 2; n < 200; n++)
+        {
             for (long a = 1; a < n; a++)
             {
                 if (NumberTheoreticFunctions.GCD(a, n) != 1) { Assert.Null(ModularArithmetic.MultiplicativeOrder(a, n)); continue; }
@@ -171,6 +184,7 @@ public class NumberTheoryLargeValueTests
                 while (v != 1) { v = v * a % n; k++; }
                 Assert.Equal(k, ModularArithmetic.MultiplicativeOrder(a, n));
             }
+        }
 
         long p = TwoPow61Minus1;
         long ord = ModularArithmetic.MultiplicativeOrder(2, p)!.Value;
@@ -247,14 +261,26 @@ public class NumberTheoryLargeValueTests
         Assert.True(PrimeNumbers.MillerRabin(3));
         Assert.False(PrimeNumbers.MillerRabin(4));
         for (long n = 0; n < 5000; n++)
+        {
             Assert.Equal(TrialDivisionIsPrime(n), PrimeNumbers.MillerRabin(n));
+        }
     }
 
     private static bool TrialDivisionIsPrime(long n)
     {
-        if (n < 2) return false;
+        if (n < 2)
+        {
+            return false;
+        }
+
         for (long i = 2; i * i <= n; i++)
-            if (n % i == 0) return false;
+        {
+            if (n % i == 0)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -265,7 +291,10 @@ public class NumberTheoryLargeValueTests
         var set = new HashSet<long>(primes);
         Assert.Equal(9592, primes.Count);
         for (long n = 0; n <= 100_000; n++)
+        {
             Assert.Equal(set.Contains(n), PrimeNumbers.IsPrime(n));
+        }
+
         Assert.Equal(primes.OrderBy(x => x), primes);
     }
 
@@ -289,7 +318,9 @@ public class NumberTheoryLargeValueTests
     public void PrimePi_MatchesSieveCount_AcrossSegmentBoundaries()
     {
         foreach (long n in new long[] { 262_143, 262_144, 262_145, 262_146, 262_147, 524_287, 524_289, 777_777 })
+        {
             Assert.Equal(PrimeNumbers.SieveOfEratosthenes(n).Count, PrimeNumbers.PrimePi(n));
+        }
     }
 
     [Theory]
@@ -312,7 +343,9 @@ public class NumberTheoryLargeValueTests
     {
         var primes = PrimeNumbers.SieveOfEratosthenes(20_000);
         for (int n = 1; n <= primes.Count; n++)
+        {
             Assert.Equal(primes[n - 1], PrimeNumbers.NthPrime(n));
+        }
     }
 
     [Fact]
@@ -369,8 +402,15 @@ public class NumberTheoryLargeValueTests
             var expected = new Dictionary<long, int>();
             long m = n;
             for (long d = 2; d * d <= m; d++)
+            {
                 while (m % d == 0) { expected[d] = expected.GetValueOrDefault(d) + 1; m /= d; }
-            if (m > 1) expected[m] = expected.GetValueOrDefault(m) + 1;
+            }
+
+            if (m > 1)
+            {
+                expected[m] = expected.GetValueOrDefault(m) + 1;
+            }
+
             Assert.Equal(expected, PrimeNumbers.PrimeFactorization(n));
         }
     }
@@ -395,7 +435,9 @@ public class NumberTheoryLargeValueTests
     {
         int[] mersenneExponents = [2, 3, 5, 7, 13, 17, 19, 31, 61, 89, 107, 127];
         for (int p = 2; p <= 130; p++)
+        {
             Assert.Equal(mersenneExponents.Contains(p), PrimeNumbers.LucasLehmerTest(p));
+        }
     }
 
     [Fact]
@@ -453,9 +495,14 @@ public class NumberTheoryLargeValueTests
     public void DivisorSumPower_MatchesDivisorEnumeration()
     {
         for (long n = 1; n <= 500; n++)
+        {
             for (int k = 0; k <= 3; k++)
+            {
                 Assert.Equal(NumberTheoreticFunctions.GetDivisors(n).Sum(d => (long)Math.Pow(d, k)),
                     NumberTheoreticFunctions.DivisorSumPower(n, k));
+            }
+        }
+
         Assert.Throws<OverflowException>(() => NumberTheoreticFunctions.DivisorSumPower(1L << 40, 3));
     }
 
@@ -498,7 +545,10 @@ public class NumberTheoryLargeValueTests
     {
         long[] expected = [1, 1, 2, 3, 5, 7, 11, 15, 22, 30, 42];
         for (int n = 0; n < expected.Length; n++)
+        {
             Assert.Equal(expected[n], NumberTheoreticFunctions.PartitionFunction(n));
+        }
+
         Assert.Equal(190_569_292L, NumberTheoreticFunctions.PartitionFunction(100));
         Assert.Throws<OverflowException>(() => NumberTheoreticFunctions.PartitionFunction(1000));
     }

@@ -75,10 +75,26 @@ public static partial class MultivariatePolynomials
     /// <exception cref="InvalidOperationException">A coefficient that must be inverted is not invertible ($K$ is not a field).</exception>
     public static MultivariatePolynomial<T> Gcd<T>(MultivariatePolynomial<T> a, MultivariatePolynomial<T> b)
     {
-        if (!a.Ring.Equals(b.Ring)) throw new ArgumentException("The polynomials belong to different rings.");
-        if (a.IsZero) return b.MakeMonic();
-        if (b.IsZero) return a.MakeMonic();
-        if (a.IsConstant || b.IsConstant) return a.Ring.One;
+        if (!a.Ring.Equals(b.Ring))
+        {
+            throw new ArgumentException("The polynomials belong to different rings.");
+        }
+
+        if (a.IsZero)
+        {
+            return b.MakeMonic();
+        }
+
+        if (b.IsZero)
+        {
+            return a.MakeMonic();
+        }
+
+        if (a.IsConstant || b.IsConstant)
+        {
+            return a.Ring.One;
+        }
+
         var lcm = Lcm(a, b);
         return Groebner.Divide(a * b, [lcm]).Quotients[0].MakeMonic();
     }
@@ -89,8 +105,16 @@ public static partial class MultivariatePolynomials
     /// </summary>
     public static MultivariatePolynomial<T> Lcm<T>(MultivariatePolynomial<T> a, MultivariatePolynomial<T> b)
     {
-        if (!a.Ring.Equals(b.Ring)) throw new ArgumentException("The polynomials belong to different rings.");
-        if (a.IsZero || b.IsZero) return a.Ring.Zero;
+        if (!a.Ring.Equals(b.Ring))
+        {
+            throw new ArgumentException("The polynomials belong to different rings.");
+        }
+
+        if (a.IsZero || b.IsZero)
+        {
+            return a.Ring.Zero;
+        }
+
         var meet = new PolynomialIdeal<T>(a).Intersect(new PolynomialIdeal<T>(b));
         return meet.GroebnerBasis.Single().MakeMonic();
     }
@@ -123,9 +147,21 @@ public static partial class MultivariatePolynomials
     public static MultivariatePolynomial<Rational>? ModularGcd(MultivariatePolynomial<Rational> a, MultivariatePolynomial<Rational> b)
     {
         Same(a, b);
-        if (a.IsZero) return b.MakeMonic();
-        if (b.IsZero) return a.MakeMonic();
-        if (a.IsConstant || b.IsConstant) return a.Ring.One;
+        if (a.IsZero)
+        {
+            return b.MakeMonic();
+        }
+
+        if (b.IsZero)
+        {
+            return a.MakeMonic();
+        }
+
+        if (a.IsConstant || b.IsConstant)
+        {
+            return a.Ring.One;
+        }
+
         return MultivariateModularGcd.TryGcd(a, b);
     }
 
@@ -133,7 +169,11 @@ public static partial class MultivariatePolynomials
     public static MultivariatePolynomial<Rational> Lcm(MultivariatePolynomial<Rational> a, MultivariatePolynomial<Rational> b)
     {
         Same(a, b);
-        if (a.IsZero || b.IsZero) return a.Ring.Zero;
+        if (a.IsZero || b.IsZero)
+        {
+            return a.Ring.Zero;
+        }
+
         return DivideExact(a * b, GcdCore(a, b)).MakeMonic();
     }
 
@@ -155,10 +195,22 @@ public static partial class MultivariatePolynomials
     /// <exception cref="NotSupportedException">The recombination reached its search limit, so irreducibility is not proven.</exception>
     public static bool IsIrreducible(MultivariatePolynomial<Rational> f)
     {
-        if (f.IsConstant) return false;
+        if (f.IsConstant)
+        {
+            return false;
+        }
+
         var r = Factor(f);
-        if (r.Factors is [{ Multiplicity: 1 }]) return true;
-        if (!r.IsComplete && r.Factors.Count == 1) throw new NotSupportedException("The recombination reached its search limit; irreducibility is not proven.");
+        if (r.Factors is [{ Multiplicity: 1 }])
+        {
+            return true;
+        }
+
+        if (!r.IsComplete && r.Factors.Count == 1)
+        {
+            throw new NotSupportedException("The recombination reached its search limit; irreducibility is not proven.");
+        }
+
         return false;
     }
 
@@ -177,23 +229,42 @@ public static partial class MultivariatePolynomials
     public static Factored<MultivariatePolynomial<Rational>, Rational> Factor(MultivariatePolynomial<Rational> f, int maxCandidates = 200_000)
     {
         ArgumentNullException.ThrowIfNull(f);
-        if (f.IsZero) throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        if (f.IsZero)
+        {
+            throw new ArgumentException("The zero polynomial has no factorisation.", nameof(f));
+        }
+
         var found = new List<(MultivariatePolynomial<Rational>, int)>();
         bool complete = true;
         using (Steps.Section($"Factor {f} over Q"))
+        {
             Collect(f, 1, found, maxCandidates, ref complete);
+        }
+
         var merged = found.GroupBy(p => p.Item1).Select(g => new FactorPower<MultivariatePolynomial<Rational>>(g.Key, g.Sum(p => p.Item2), complete))
             .OrderBy(p => p.Factor.TotalDegree).ThenBy(p => p.Factor.ToString(), StringComparer.Ordinal).ToList();
         var unit = f.LeadingCoefficient;   // the factors are monic, so the leading coefficients multiply to LC(f) / c = 1
-        foreach (var p in merged) unit /= Rational.Pow(p.Factor.LeadingCoefficient, p.Multiplicity);
+        foreach (var p in merged)
+        {
+            unit /= Rational.Pow(p.Factor.LeadingCoefficient, p.Multiplicity);
+        }
+
         var result = new Factored<MultivariatePolynomial<Rational>, Rational>(unit, merged, complete);
-        if (Steps.IsRecording) Steps.Add($"{f} = {result}", rule: "factorisation over Q");
+        if (Steps.IsRecording)
+        {
+            Steps.Add($"{f} = {result}", rule: "factorisation over Q");
+        }
+
         return result;
     }
 
     private static void Collect(MultivariatePolynomial<Rational> f, int multiplicity, List<(MultivariatePolynomial<Rational>, int)> found, int maxCandidates, ref bool complete)
     {
-        if (f.IsConstant) return;
+        if (f.IsConstant)
+        {
+            return;
+        }
+
         int n = f.Ring.Variables.Count;
         int x = Enumerable.Range(0, n).Where(i => f.DegreeIn(i) > 0).MinBy(f.DegreeIn);
         var content = Content(f, x);
@@ -207,8 +278,12 @@ public static partial class MultivariatePolynomials
         // gcd-based decomposition is needed only when no such image is found
         var parts = HasSquareFreeImage(primitive, x) ? [(primitive, 1)] : Yun(primitive, x);
         foreach (var (part, k) in parts)
+        {
             foreach (var h in FactorSquareFree(part, x, maxCandidates, ref complete))
+            {
                 found.Add((h.MakeMonic(), multiplicity * k));
+            }
+        }
     }
 
     private static bool HasSquareFreeImage(MultivariatePolynomial<Rational> f, int x)
@@ -217,9 +292,16 @@ public static partial class MultivariatePolynomials
         for (int t = 0; t < 24; t++)
         {
             var image = f;
-            for (int i = 0; i < others.Length; i++) image = image.Substitute(f.Ring.Variables[others[i]], PointCoordinate(t, i));
+            for (int i = 0; i < others.Length; i++)
+            {
+                image = image.Substitute(f.Ring.Variables[others[i]], PointCoordinate(t, i));
+            }
+
             var u = image.ToUnivariate(x);
-            if (u.Degree == f.DegreeIn(x) && RationalPolynomials.Ring.IsSquareFree(u)) return true;
+            if (u.Degree == f.DegreeIn(x) && RationalPolynomials.Ring.IsSquareFree(u))
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -227,7 +309,11 @@ public static partial class MultivariatePolynomials
     /// <summary>Deterministic small integer coordinates: 0 for <paramref name="t"/> = 0, then a scattered sequence with growing range.</summary>
     private static Rational PointCoordinate(int t, int i)
     {
-        if (t == 0) return Rational.Zero;
+        if (t == 0)
+        {
+            return Rational.Zero;
+        }
+
         int range = 1 + t / 8;
         return new Rational((int)(((uint)t * 2654435761u + (uint)i * 40503u) >> 7) % (2 * range + 1) - range);
     }
@@ -244,13 +330,20 @@ public static partial class MultivariatePolynomials
         for (int k = 1; w.DegreeIn(x) > 0; k++)
         {
             var g = GcdCore(w, z);
-            if (g.DegreeIn(x) > 0) result.Add((g, k));
+            if (g.DegreeIn(x) > 0)
+            {
+                result.Add((g, k));
+            }
+
             w = DivideExact(w, g);
             y = DivideExact(z, g);
             z = y - Derivative(w, x);
         }
         if (result.Count > 1 || (result.Count == 1 && result[0].Item2 > 1))
+        {
             Steps.Add($"Square-free decomposition: {string.Join(" · ", result.Select(r => $"({r.Item1.MakeMonic()})^{r.Item2}"))}", rule: "Yun's algorithm");
+        }
+
         return result;
     }
 
@@ -264,17 +357,30 @@ public static partial class MultivariatePolynomials
             complete &= uf.IsComplete;
             return uf.Factors.Select(p => FromUnivariate(ring, x, p.Factor)).ToList();
         }
-        if (f.DegreeIn(x) == 1) return [f];
+        if (f.DegreeIn(x) == 1)
+        {
+            return [f];
+        }
 
         var (point, image) = ChoosePoint(f, x, others, maxCandidates, ref complete);
         if (Steps.IsRecording)
+        {
             Steps.Add($"Evaluate at {string.Join(", ", others.Select((v, i) => $"{ring.Variables[v]} = {point[i]}"))}: " +
                       $"{(image.Count == 1 ? "irreducible image" : $"{image.Count} univariate factors " + string.Join(" · ", image.Select(u => $"({u})")))}",
                       rule: "evaluation");
-        if (image.Count == 1) return [f];
+        }
+
+        if (image.Count == 1)
+        {
+            return [f];
+        }
 
         var shifted = f;
-        for (int i = 0; i < others.Length; i++) shifted = Shift(shifted, others[i], point[i]);
+        for (int i = 0; i < others.Length; i++)
+        {
+            shifted = Shift(shifted, others[i], point[i]);
+        }
+
         var lc = CoefficientIn(shifted, x, shifted.DegreeIn(x));
         int bound = YDegree(lc, x) + YDegree(shifted, x);
         var lifted = HenselLift(shifted, x, image, bound);
@@ -284,7 +390,11 @@ public static partial class MultivariatePolynomials
         foreach (var h in factors)
         {
             var back = h;
-            for (int i = 0; i < others.Length; i++) back = Shift(back, others[i], -point[i]);
+            for (int i = 0; i < others.Length; i++)
+            {
+                back = Shift(back, others[i], -point[i]);
+            }
+
             result.Add(back);
         }
         return result;
@@ -305,18 +415,37 @@ public static partial class MultivariatePolynomials
         for (int t = 0; t < 2000 && admissible < 3; t++)
         {
             var point = new Rational[others.Length];
-            for (int i = 0; i < others.Length; i++) point[i] = PointCoordinate(t, i);
+            for (int i = 0; i < others.Length; i++)
+            {
+                point[i] = PointCoordinate(t, i);
+            }
+
             var image = f;
-            for (int i = 0; i < others.Length; i++) image = image.Substitute(f.Ring.Variables[others[i]], point[i]);
+            for (int i = 0; i < others.Length; i++)
+            {
+                image = image.Substitute(f.Ring.Variables[others[i]], point[i]);
+            }
+
             var u = image.ToUnivariate(x);
-            if (u.Degree != degree || !q.IsSquareFree(u)) continue;
+            if (u.Degree != degree || !q.IsSquareFree(u))
+            {
+                continue;
+            }
+
             admissible++;
             var uf = RationalPolynomials.Factor(u, maxCandidates);
             var factors = uf.Factors.Select(p => p.Factor).ToList();
             if (best is null || factors.Count < best.Value.Factors.Count) { best = (point, factors); bestComplete = uf.IsComplete; }
-            if (factors.Count == 1) break;
+            if (factors.Count == 1)
+            {
+                break;
+            }
         }
-        if (best is null) throw new InvalidOperationException($"No admissible evaluation point found for {f}.");
+        if (best is null)
+        {
+            throw new InvalidOperationException($"No admissible evaluation point found for {f}.");
+        }
+
         complete &= bestComplete;
         return best.Value;
     }
@@ -335,7 +464,11 @@ public static partial class MultivariatePolynomials
         {
             var cofactor = q.DivideExact(product, ui);
             var (g, s, _) = q.ExtendedGcd(cofactor % ui, ui);
-            if (g.Degree != 0) throw new InvalidOperationException("The image factors are not coprime.");
+            if (g.Degree != 0)
+            {
+                throw new InvalidOperationException("The image factors are not coprime.");
+            }
+
             sigma.Add(q.Scale(1 / g.LeadingCoefficient, s) % ui);
         }
         for (int k = 1; k <= bound; k++)
@@ -345,7 +478,11 @@ public static partial class MultivariatePolynomials
             foreach (var (mono, c) in Homogeneous(m, x, k).Terms.Concat(Homogeneous(approx, x, k).Terms.Select(t => (t.Monomial, -t.Coefficient))))
             {
                 var beta = WithExponent(mono, x, 0);
-                if (!error.TryGetValue(beta, out var e)) error[beta] = e = [];
+                if (!error.TryGetValue(beta, out var e))
+                {
+                    error[beta] = e = [];
+                }
+
                 e[mono[x]] = e.TryGetValue(mono[x], out var old) ? old + c : c;
             }
             foreach (var (beta, e) in error)
@@ -353,13 +490,25 @@ public static partial class MultivariatePolynomials
                 var deg = e.Count == 0 ? 0 : e.Keys.Max();
                 var coefficients = new Rational[deg + 1];
                 Array.Fill(coefficients, Rational.Zero);
-                foreach (var (d, c) in e) coefficients[d] = c;
+                foreach (var (d, c) in e)
+                {
+                    coefficients[d] = c;
+                }
+
                 var eb = q.Create(coefficients);
-                if (eb.IsZero) continue;
+                if (eb.IsZero)
+                {
+                    continue;
+                }
+
                 for (int i = 0; i < lifts.Count; i++)
                 {
                     var s = (eb * sigma[i]) % u[i];
-                    if (s.IsZero) continue;
+                    if (s.IsZero)
+                    {
+                        continue;
+                    }
+
                     lifts[i] += Multiply(FromUnivariate(ring, x, s), ring.Term(Rational.One, beta), x, bound);
                 }
             }
@@ -383,15 +532,30 @@ public static partial class MultivariatePolynomials
                 var lc = CoefficientIn(current, x, current.DegreeIn(x));
                 var candidate = subset.Aggregate(lc, (p, i) => Multiply(p, lifts[remaining[i]], x, bound));
                 candidate = PrimitivePart(candidate, x);
-                if (candidate.DegreeIn(x) < 1 || !TryDivide(current, candidate, out var quotient)) continue;
-                if (Steps.IsRecording) Steps.Add($"True factor {candidate.MakeMonic()} from {size} lifted factor(s)", rule: "recombination");
+                if (candidate.DegreeIn(x) < 1 || !TryDivide(current, candidate, out var quotient))
+                {
+                    continue;
+                }
+
+                if (Steps.IsRecording)
+                {
+                    Steps.Add($"True factor {candidate.MakeMonic()} from {size} lifted factor(s)", rule: "recombination");
+                }
+
                 result.Add(candidate);
                 current = quotient;
-                foreach (var i in subset.OrderByDescending(i => i)) remaining.RemoveAt(i);
+                foreach (var i in subset.OrderByDescending(i => i))
+                {
+                    remaining.RemoveAt(i);
+                }
+
                 split = true;
                 break;
             }
-            if (!split) size++;
+            if (!split)
+            {
+                size++;
+            }
         }
         result.Add(current);
         return result;
@@ -404,10 +568,21 @@ public static partial class MultivariatePolynomials
         {
             yield return (int[])c.Clone();
             int i = k - 1;
-            while (i >= 0 && c[i] == n - k + i) i--;
-            if (i < 0) yield break;
+            while (i >= 0 && c[i] == n - k + i)
+            {
+                i--;
+            }
+
+            if (i < 0)
+            {
+                yield break;
+            }
+
             c[i]++;
-            for (int j = i + 1; j < k; j++) c[j] = c[j - 1] + 1;
+            for (int j = i + 1; j < k; j++)
+            {
+                c[j] = c[j - 1] + 1;
+            }
         }
     }
 
@@ -415,19 +590,43 @@ public static partial class MultivariatePolynomials
 
     private static MultivariatePolynomial<Rational> GcdCore(MultivariatePolynomial<Rational> a, MultivariatePolynomial<Rational> b)
     {
-        if (a.IsZero) return b;
-        if (b.IsZero) return a;
-        if (a.IsConstant || b.IsConstant) return a.Ring.One;
+        if (a.IsZero)
+        {
+            return b;
+        }
+
+        if (b.IsZero)
+        {
+            return a;
+        }
+
+        if (a.IsConstant || b.IsConstant)
+        {
+            return a.Ring.One;
+        }
+
         int n = a.Ring.Variables.Count;
         int v = Enumerable.Range(0, n).Where(i => a.DegreeIn(i) > 0 && b.DegreeIn(i) > 0).DefaultIfEmpty(-1).First();
-        if (v < 0) return a.Ring.One;   // a common divisor involves only variables of both, i.e. none: it is constant
-        if (a.Terms.Count + b.Terms.Count > 4 && MultivariateModularGcd.TryGcd(a, b) is { } modular) return modular;
+        if (v < 0)
+        {
+            return a.Ring.One;   // a common divisor involves only variables of both, i.e. none: it is constant
+        }
+
+        if (a.Terms.Count + b.Terms.Count > 4 && MultivariateModularGcd.TryGcd(a, b) is { } modular)
+        {
+            return modular;
+        }
+
         var ca = Content(a, v);
         var cb = Content(b, v);
         var c = GcdCore(ca, cb);
         var pa = DivideExact(a, ca);
         var pb = DivideExact(b, cb);
-        if (pa.DegreeIn(v) < pb.DegreeIn(v)) (pa, pb) = (pb, pa);
+        if (pa.DegreeIn(v) < pb.DegreeIn(v))
+        {
+            (pa, pb) = (pb, pa);
+        }
+
         while (!pb.IsZero && pb.DegreeIn(v) > 0)
         {
             var r = PseudoRemainder(pa, pb, v);
@@ -439,13 +638,24 @@ public static partial class MultivariatePolynomials
 
     private static MultivariatePolynomial<Rational> Content(MultivariatePolynomial<Rational> f, int v)
     {
-        if (f.IsZero) return f;
-        if (f.DegreeIn(v) == 0) return f.MakeMonic();
+        if (f.IsZero)
+        {
+            return f;
+        }
+
+        if (f.DegreeIn(v) == 0)
+        {
+            return f.MakeMonic();
+        }
+
         MultivariatePolynomial<Rational>? g = null;
         foreach (var c in Coefficients(f, v).Values.OrderBy(c => c.Terms.Count))
         {
             g = g is null ? c : GcdCore(g, c);
-            if (g.IsConstant) return f.Ring.One;
+            if (g.IsConstant)
+            {
+                return f.Ring.One;
+            }
         }
         return g!.MakeMonic();
     }
@@ -469,10 +679,17 @@ public static partial class MultivariatePolynomials
 
     private static bool TryDivide(MultivariatePolynomial<Rational> a, MultivariatePolynomial<Rational> b, out MultivariatePolynomial<Rational> quotient)
     {
-        if (b.IsZero) throw new DivideByZeroException();
+        if (b.IsZero)
+        {
+            throw new DivideByZeroException();
+        }
+
         if (b.IsConstant) { quotient = a * (1 / b.LeadingCoefficient); return true; }
         for (int i = 0; i < a.Ring.Variables.Count; i++)
+        {
             if (b.DegreeIn(i) > a.DegreeIn(i) && !a.IsZero) { quotient = a.Ring.Zero; return false; }
+        }
+
         var (q, r) = Groebner.Divide(a, [b]);
         quotient = q[0];
         return r.IsZero;
@@ -482,7 +699,10 @@ public static partial class MultivariatePolynomials
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        if (!a.Ring.Equals(b.Ring)) throw new ArgumentException("Both polynomials must belong to the same ring.");
+        if (!a.Ring.Equals(b.Ring))
+        {
+            throw new ArgumentException("Both polynomials must belong to the same ring.");
+        }
     }
 
     // ---- term-level helpers ----
@@ -492,7 +712,11 @@ public static partial class MultivariatePolynomials
         var parts = new Dictionary<int, List<(Monomial, Rational)>>();
         foreach (var (m, c) in f.Terms)
         {
-            if (!parts.TryGetValue(m[v], out var list)) parts[m[v]] = list = [];
+            if (!parts.TryGetValue(m[v], out var list))
+            {
+                parts[m[v]] = list = [];
+            }
+
             list.Add((WithExponent(m, v, 0), c));
         }
         return parts.ToDictionary(p => p.Key, p => f.Ring.Create(p.Value));
@@ -524,7 +748,11 @@ public static partial class MultivariatePolynomials
     /// <summary>$f(\dots, y_v + a, \dots)$ by the binomial theorem.</summary>
     private static MultivariatePolynomial<Rational> Shift(MultivariatePolynomial<Rational> f, int v, Rational a)
     {
-        if (a.IsZero) return f;
+        if (a.IsZero)
+        {
+            return f;
+        }
+
         var terms = new List<(Monomial, Rational)>();
         foreach (var (m, c) in f.Terms)
         {
@@ -556,10 +784,18 @@ public static partial class MultivariatePolynomials
         foreach (var (ma, ca) in a.Terms)
         {
             int da = ma.TotalDegree - ma[x];
-            if (da > bound) continue;
+            if (da > bound)
+            {
+                continue;
+            }
+
             foreach (var (mb, cb) in b.Terms)
             {
-                if (da + mb.TotalDegree - mb[x] > bound) continue;
+                if (da + mb.TotalDegree - mb[x] > bound)
+                {
+                    continue;
+                }
+
                 var m = ma.Multiply(mb);
                 sum[m] = sum.TryGetValue(m, out var old) ? old + ca * cb : ca * cb;
             }
@@ -571,12 +807,19 @@ public static partial class MultivariatePolynomials
     private static MultivariatePolynomial<Rational> SeriesInverse(MultivariatePolynomial<Rational> lc, int x, int bound)
     {
         var l0 = lc.Terms.Where(t => t.Monomial.IsOne).Select(t => t.Coefficient).DefaultIfEmpty(Rational.Zero).First();
-        if (l0.IsZero) throw new InvalidOperationException("The leading coefficient vanishes at the evaluation point.");
+        if (l0.IsZero)
+        {
+            throw new InvalidOperationException("The leading coefficient vanishes at the evaluation point.");
+        }
+
         var rest = lc - l0;
         var inverse = lc.Ring.Constant(1 / l0);
         // 1/L = (1 - rest/L) / l0: each iteration fixes one more degree
         for (int k = 1; k <= bound; k++)
+        {
             inverse = (lc.Ring.One - Multiply(rest, inverse, x, bound)) * (1 / l0);
+        }
+
         return inverse;
     }
 }

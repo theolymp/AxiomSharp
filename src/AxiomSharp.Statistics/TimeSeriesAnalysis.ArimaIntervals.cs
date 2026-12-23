@@ -36,7 +36,11 @@ public static partial class TimeSeriesAnalysis
     {
         ArgumentNullException.ThrowIfNull(model);
         var level = confidence ?? new Rational(95, 100);
-        if (level <= 0 || level >= 1) throw new ArgumentOutOfRangeException(nameof(confidence), "The confidence level must lie in (0, 1)");
+        if (level <= 0 || level >= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(confidence), "The confidence level must lie in (0, 1)");
+        }
+
         var points = ForecastARIMA(model, timeSeries, horizon);
         int digits = ProbabilityDistribution.DigitsOf(context);
 
@@ -54,9 +58,11 @@ public static partial class TimeSeriesAnalysis
             var half = RationalMath.Round(z * se, digits);
             result.Add(new ARIMAForecast(h, points[h - 1], variance, se, points[h - 1] - half, points[h - 1] + half));
             if (Steps.IsRecording)
+            {
                 Steps.AddFormula($"Interval h = {h}",
                     $@"\psi_{{{h - 1}}} = {StatSteps.Num(psi[h - 1])},\ \operatorname{{Var}} = \hat\sigma^2\sum_{{j<{h}}}\psi_j^2 = {StatSteps.Num(variance)},\ \hat x \pm z\,\mathrm{{SE}} = {StatSteps.Decimal(points[h - 1], 6)} \pm {StatSteps.Decimal(half, 6)}",
                     "forecast error variance", approximate: true);
+            }
         }
         return result;
     }
@@ -65,15 +71,25 @@ public static partial class TimeSeriesAnalysis
     public static IReadOnlyList<Rational> PsiWeights(ARIMAModel model, int count)
     {
         ArgumentNullException.ThrowIfNull(model);
-        if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
+        if (count < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count));
+        }
         // phi*(L) = phi(L) (1 - L)^d as coefficients of 1, L, L^2, ... (phi*(L) = 1 - sum phiStar_i L^i)
         var poly = new List<Rational> { Rational.One };
-        foreach (var c in model.ARCoefficients) poly.Add(-c);
+        foreach (var c in model.ARCoefficients)
+        {
+            poly.Add(-c);
+        }
+
         for (int k = 0; k < model.DifferencingOrder; k++)
         {
             var next = new List<Rational>(poly.Count + 1);
             for (int i = 0; i <= poly.Count; i++)
+            {
                 next.Add((i < poly.Count ? poly[i] : Rational.Zero) - (i > 0 ? poly[i - 1] : Rational.Zero));
+            }
+
             poly = next;
         }
         var phiStar = poly.Skip(1).Select(c => -c).ToArray();
@@ -83,7 +99,11 @@ public static partial class TimeSeriesAnalysis
         for (int j = 0; j < count; j++)
         {
             var v = j == 0 ? Rational.One : (j <= theta.Count ? theta[j - 1] : Rational.Zero);
-            for (int i = 1; i <= Math.Min(j, phiStar.Length); i++) v += phiStar[i - 1] * psi[j - i];
+            for (int i = 1; i <= Math.Min(j, phiStar.Length); i++)
+            {
+                v += phiStar[i - 1] * psi[j - i];
+            }
+
             psi[j] = v;
         }
         return psi;
@@ -106,14 +126,26 @@ public static partial class TimeSeriesAnalysis
         ArgumentNullException.ThrowIfNull(arCoefficients);
         var a = arCoefficients.ToArray();
         int p = a.Length;
-        while (p > 0 && a[p - 1].IsZero) p--;               // trailing zero coefficients do not change the roots
+        while (p > 0 && a[p - 1].IsZero)
+        {
+            p--;               // trailing zero coefficients do not change the roots
+        }
+
         for (int k = p; k >= 1; k--)
         {
             var kappa = a[k - 1];
-            if (Rational.Abs(kappa) >= 1) return false;
+            if (Rational.Abs(kappa) >= 1)
+            {
+                return false;
+            }
+
             var denominator = 1 - kappa * kappa;
             var next = new Rational[k - 1];
-            for (int i = 1; i < k; i++) next[i - 1] = (a[i - 1] + kappa * a[k - i - 1]) / denominator;
+            for (int i = 1; i < k; i++)
+            {
+                next[i - 1] = (a[i - 1] + kappa * a[k - i - 1]) / denominator;
+            }
+
             a = next;
         }
         return true;
