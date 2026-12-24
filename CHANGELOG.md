@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.15] - 2026-12-24
+
 ### Added
 
 - Calculus: `SeriesAnalysis.Sum` sums arithmetic-geometric series $\sum P(n)r^n$ (rational $|r|<1$), $\sum r^n/n$ and
@@ -37,6 +39,20 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- `AxiomSharp.Core`: `Rational.FromDecimal` (and the implicit conversion from `decimal`) no longer returns a wrong value
+  when a 32-bit word of the decimal's mantissa has its top bit set (for example `0.123456789012345m` or `-2147483648m`).
+- `AxiomSharp.Calculus`: `ImproperIntegrals.Evaluate` no longer reports convergence with a finite value when a pole at an
+  irrational point lies inside the interval (for example `tan(x)` over `[1/10, 4]`); the result is undecided.
+- `AxiomSharp.Formulas`: `SymbolicIntegral.MultipleIntegral` no longer returns a finite number for divergent integrals such
+  as $\int_{-1}^{1}x^{-2}\,dx$; convergent improper integrals are evaluated by `ImproperIntegrals`.
+- `AxiomSharp.Calculus`: `ImproperIntegrals.Evaluate` and limits answer quickly instead of running practically forever for
+  integrands such as $e^x/x$ or $e^{-x^2}/x^2$ near $0$: `exp`, `cos`, `cosh`, `sin`, `sinh` and `tan` of an argument
+  tending to $0$ have leading terms, and L'Hôpital's rule gives up when the derivatives grow too large.
+- `AxiomSharp.Formulas`: `SymbolicIntegral.MultipleIntegral` throws `ArgumentException` for divergent integrands without an
+  antiderivative (such as $e^x/x$ over $[-1,1]$) instead of a `DivideByZeroException` or a meaningless number; a quadrature
+  whose error estimate stays large throws as well.
+- `AxiomSharp.Calculus`: the quadrature of `IteratedIntegrals` no longer rounds nodes close to an end-point singularity at
+  $0$ onto it.
 - `AxiomSharp.Core`: `PolynomialRoots.Factor` no longer reports a reducible factor as irreducible when a factor found before
   has a smaller leading coefficient than the polynomial (the cofactor then had non-integer coefficients).
 - `AxiomSharp.NumericalAnalysis`: `MullerComplex`, `MullerMethod` and `SecantMethod` no longer report convergence at a
@@ -382,7 +398,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.14...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.15...HEAD
+[0.1.0-alpha.15]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.14...v0.1.0-alpha.15
 [0.1.0-alpha.14]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.13...v0.1.0-alpha.14
 [0.1.0-alpha.13]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.12...v0.1.0-alpha.13
 [0.1.0-alpha.12]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.11...v0.1.0-alpha.12

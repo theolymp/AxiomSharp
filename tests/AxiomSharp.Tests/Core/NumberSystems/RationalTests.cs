@@ -518,4 +518,20 @@ public class RationalTests
         (r1 == r2).Should().BeFalse();
         (r1 != r2).Should().BeTrue();
     }
+
+    // decimals whose 96-bit mantissa has the top bit of a 32-bit word set
+    [Theory]
+    [InlineData("0.123456789012345", "24691357802469/200000000000000")]
+    [InlineData("-2147483648", "-2147483648")]
+    [InlineData("4294967295.5", "8589934591/2")]
+    [InlineData("79228162514264337593543950335", "79228162514264337593543950335")]
+    [InlineData("-7.9228162514264337593543950335", "-15845632502852867518708790067/2000000000000000000000000000")]
+    public void FromDecimal_ReadsMantissaWordsAsUnsigned(string text, string expected)
+    {
+        var value = decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+
+        var r = Rational.FromDecimal(value);
+
+        r.Should().Be(Rational.Parse(expected));
+    }
 }

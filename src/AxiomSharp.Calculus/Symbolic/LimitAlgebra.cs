@@ -449,8 +449,8 @@ internal static partial class LimitAlgebra
         public int CoefficientSign => Approx.Numerator.Sign;
     }
 
-    /// <summary>The leading term $c\,x^p$ of <paramref name="e"/> for $x	o+\infty$ (sums, products, quotients, rational powers
-    /// and absolute values of polynomials), or <c>null</c> if it cannot be found without cancellation.</summary>
+    /// <summary>The leading term $c\,x^p$ of <paramref name="e"/> for $x	o+\infty$ (sums, products, quotients, rational powers,
+    /// absolute values, and exponential, trigonometric and hyperbolic functions of an argument tending to 0), or <c>null</c> if it cannot be found without cancellation.</summary>
     internal static Lead? Leading(Expression e, string x)
     {
         if (!e.GetVariables().Contains(x))
@@ -530,6 +530,10 @@ internal static partial class LimitAlgebra
                 }
             case FunctionExpression { FunctionName: "abs" } fn when Leading(fn.Argument, x) is { } b:
                 return new Lead(Expression.Abs(b.Coefficient).Tidy(), Rational.Abs(b.Approx), b.Power);
+            // u -> 0: e^u, cos u, cosh u -> 1 and sin u, sinh u, tan u ~ u
+            case FunctionExpression { FunctionName: "exp" or "cos" or "cosh" or "sin" or "sinh" or "tan" } fn
+                when fn.GetType() == typeof(FunctionExpression) && Leading(fn.Argument, x) is { } u && u.Power.IsNegative:
+                return fn.FunctionName is "exp" or "cos" or "cosh" ? new Lead(C(Rational.One), Rational.One, Rational.Zero) : u;
         }
         return null;
     }
@@ -959,6 +963,26 @@ internal static partial class LimitAlgebra
         return Lim.Unknown;
     }
 
+    private const int LHopitalMaxNodes = 200;
+
+    private static bool FitsIn(Expression e, ref int nodes)
+    {
+        if (--nodes < 0)
+        {
+            return false;
+        }
+
+        foreach (var child in e.GetChildren())
+        {
+            if (!FitsIn(child, ref nodes))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static Lim LHopital(Expression a, Expression b, string form, string x, Approach ap, ref int budget)
     {
         if (budget-- <= 0)
@@ -968,6 +992,13 @@ internal static partial class LimitAlgebra
 
         var da = Antiderivatives.Quiet(() => a.Differentiate(x)).Tidy();
         var db = Antiderivatives.Quiet(() => b.Differentiate(x)).Tidy();
+        // repeated differentiation can double the size each time; such a chain practically never ends in a limit
+        var size = LHopitalMaxNodes;
+        if (!FitsIn(da, ref size) || !FitsIn(db, ref size))
+        {
+            return Lim.Unknown;
+        }
+
         if (Steps.IsRecording)
         {
             Steps.AddFormula($"Indeterminate form {form}: L'Hôpital's rule",

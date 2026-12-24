@@ -87,7 +87,12 @@ public sealed class SymbolicIntegral : IIntegral
     /// on the variables of the outer ones (<see cref="IntegrationBounds.Region"/>, for example
     /// $\int_0^1\!\int_0^{x} y\,dy\,dx = \int_0^1 \frac{x^2}{2}\,dx = \frac16$).
     /// </summary>
-    /// <exception cref="ArgumentException">A bound depends on its own variable or on the variable of an inner integral.</exception>
+    /// <remarks>An integrand with a singularity on the interval of one variable is treated as an improper integral
+    /// (<c>ImproperIntegrals</c>): $\int_0^1 x^{-1/2}\,dx = 2$, while $\int_{-1}^{1} x^{-2}\,dx$ throws. Inner integrals that
+    /// depend on outer variables are checked at sample points of those. This also holds for integrands without an antiderivative;
+    /// the quadrature of the remaining integrals throws if the integrand has no finite value or the error estimate stays large.</remarks>
+    /// <exception cref="ArgumentException">A bound depends on its own variable or on the variable of an inner integral; the
+    /// integral is improper and diverges or cannot be decided; or the quadrature does not converge.</exception>
     public Rational MultipleIntegral(Expression expression, List<IntegrationBounds> integrationSpec)
         => MultipleIntegralWithError(expression, integrationSpec).Value;
 
@@ -118,9 +123,19 @@ public sealed class SymbolicIntegral : IIntegral
         }
 
         var result = expression;
+        var approximated = false;
         for (int k = 0; k < integrationSpec.Count; k++)
         {
             var bounds = integrationSpec[k];
+            // the fundamental theorem and the quadrature both need a continuous integrand: decide improper integrals first
+            if (Improper(result, bounds) is { } improper)
+            {
+                result = Expression.Constant(improper.Value);
+                approximated |= !improper.Exact;
+                continue;
+            }
+
+            CheckInnerIntegralAtSamples(result, integrationSpec, k);
             var antiderivative = Engine.TryIntegrate(result, bounds.Variable);
             if (antiderivative is null)
             {
@@ -129,7 +144,7 @@ public sealed class SymbolicIntegral : IIntegral
                     .Select(l => new global::AxiomSharp.Calculus.IntegrationLimits(Expression.Variable(l.Variable), l.Lower, l.Upper))
                     .ToArray();
                 Steps.Add($"No antiderivative with respect to {bounds.Variable}: numerical quadrature of the remaining integral", result, "Gauss–Kronrod quadrature");
-                var numeric = global::AxiomSharp.Calculus.IteratedIntegrals.Integrate(result, limits);
+                var numeric = Quadrature(result, integrationSpec, k, limits);
                 return (numeric.Value, numeric.ErrorEstimate);
             }
             result = antiderivative.Substitute(bounds.Variable, bounds.Upper) - antiderivative.Substitute(bounds.Variable, bounds.Lower);
@@ -141,7 +156,187 @@ public sealed class SymbolicIntegral : IIntegral
             throw new InvalidOperationException($"The integral still depends on {string.Join(", ", result.GetVariables())}; add bounds for these variables.");
         }
 
-        return (result.Evaluate(EvaluationContext.Empty), null);
+        var total = result.Evaluate(EvaluationContext.Empty);
+        // a numerically evaluated improper integral is accurate to about 12 digits
+        return (total, approximated ? Rational.Abs(total) * new Rational(1, 10_000_000_000) + new Rational(1, 1_000_000_000_000) : null);
+    }
+
+    /// <summary>
+    /// Nested quadrature of the integrations from <paramref name="k"/> on; it throws instead of returning a number if the
+    /// integrand cannot be evaluated or the estimated error stays large, as it does for divergent integrals.
+    /// </summary>
+    private static global::AxiomSharp.Calculus.MultipleIntegralResult Quadrature(Expression f, List<IntegrationBounds> spec, int k,
+        global::AxiomSharp.Calculus.IntegrationLimits[] limits)
+    {
+        CheckOuterVariablesAtSamples(f, spec, k);
+        global::AxiomSharp.Calculus.MultipleIntegralResult result;
+        try
+        {
+            result = global::AxiomSharp.Calculus.IteratedIntegrals.Integrate(f, limits);
+        }
+        catch (ArithmeticException e)
+        {
+            throw new ArgumentException($"The integral of {f} could not be computed: the integrand has no finite value at a point of the region, so the integral is improper and may diverge.", e);
+        }
+
+        if (result.ErrorEstimate is { } error && error > (Rational.Abs(result.Value) + Rational.One) * new Rational(1, 1000))
+        {
+            throw new ArgumentException($"The quadrature of the integral of {f} did not converge (estimated error {error.ToDouble():G3}); the integral is probably divergent.");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// For a box: the integrand as a function of one outer variable, the other ones fixed at sample points, must have an
+    /// integral; otherwise the quadrature would return a meaningless number.
+    /// </summary>
+    private static void CheckOuterVariablesAtSamples(Expression f, List<IntegrationBounds> spec, int k)
+    {
+        if (spec.Skip(k).Any(b => b.Lower is not ConstantExpression || b.Upper is not ConstantExpression))
+        {
+            return;
+        }
+
+        for (int j = k + 1; j < spec.Count; j++)
+        {
+            foreach (var t in Samples)
+            {
+                var g = f;
+                for (int i = k; i < spec.Count; i++)
+                {
+                    if (i != j)
+                    {
+                        var from = ((ConstantExpression)spec[i].Lower).Value;
+                        var to = ((ConstantExpression)spec[i].Upper).Value;
+                        g = g.Substitute(spec[i].Variable, Expression.Constant(from + t * (to - from)));
+                    }
+                }
+
+                CheckAtSample(g, spec[j]);
+            }
+        }
+    }
+
+    // unusual fractions, so that a sample hardly ever hits a singularity that only occurs on a null set
+    private static readonly Rational[] Samples = [new(237, 1000), new(511, 1000), new(791, 1000)];
+
+    private static void CheckAtSample(Expression g, IntegrationBounds bounds)
+    {
+        try
+        {
+            using (Steps.Suppress())
+            {
+                Improper(global::AxiomSharp.Calculus.ExpressionTidy.Tidy(g), bounds);
+            }
+        }
+        catch (Exception e) when (e is ArithmeticException or NotSupportedException)
+        {
+            // the sample could not be evaluated: nothing is proved
+        }
+    }
+
+    /// <summary>
+    /// For constant bounds and an integrand in the integration variable alone that is not continuous on the interval: the
+    /// value of the improper (or removable) integral and whether it is exact; <c>null</c> if the integrand is not shown to be
+    /// discontinuous.
+    /// </summary>
+    private static (Rational Value, bool Exact)? Improper(Expression f, IntegrationBounds bounds)
+    {
+        var x = bounds.Variable;
+        var (lower, upper) = (bounds.Lower, bounds.Upper);
+        if (f.GetVariables().Remove(x).Count > 0 || !lower.GetVariables().IsEmpty || !upper.GetVariables().IsEmpty)
+        {
+            return null;
+        }
+
+        if (lower is not ConstantExpression { Value: var from } || upper is not ConstantExpression { Value: var to })
+        {
+            // limits such as pi: throws for an integrand with a pole between or at them
+            var definite = new global::AxiomSharp.Calculus.DefiniteIntegral(f, Expression.Variable(x), lower, upper);
+            _ = Steps.IsRecording ? Steps.Capture(definite.Compute).Value : definite.Compute();
+            return null;
+        }
+
+        if (from == to)
+        {
+            return null;
+        }
+
+        var (a, b) = from < to ? (from, to) : (to, from);
+        if (IsContinuous(f, x, a, b))
+        {
+            return null;
+        }
+
+        var result = global::AxiomSharp.Calculus.ImproperIntegrals.Evaluate(f, Expression.Variable(x), a, b);
+        return result is { Converges: true, Value: { } value }
+            ? (from < to ? value : -value, result.IsExact)
+            : throw new ArgumentException($"The integral of {f} over [{a}, {b}] with respect to {x} is improper and {(result.Convergence == global::AxiomSharp.Calculus.Convergence.Divergent ? "diverges" : "could not be decided")}: {result.Reason}");
+    }
+
+    /// <summary>False if <paramref name="f"/> has a gap or a pole in $[a, b]$ (removable or not).</summary>
+    private static bool IsContinuous(Expression f, string x, Rational a, Rational b)
+    {
+        if (CertifiedRoots.IsContinuousOn(f, Expression.Variable(x), a, b, out _) is { } proved)
+        {
+            return proved;
+        }
+
+        try
+        {
+            using (Steps.Suppress())
+            {
+                return RemovablePoints(f, x, a, b).Count == 0;
+            }
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (Exception e) when (e is ArithmeticException or NotSupportedException or InvalidOperationException)
+        {
+            return true; // nothing is shown either way
+        }
+    }
+
+    /// <summary>
+    /// An inner integral with parameters is only checked at sample points of the outer variables: if it diverges there, the
+    /// iterated integral has no value.
+    /// </summary>
+    private static void CheckInnerIntegralAtSamples(Expression f, List<IntegrationBounds> spec, int k)
+    {
+        if (k == spec.Count - 1)
+        {
+            return;
+        }
+
+        foreach (var t in Samples)
+        {
+            var sample = EvaluationContext.Empty;
+            var (g, lower, upper) = (f, spec[k].Lower, spec[k].Upper);
+            try
+            {
+                for (int j = spec.Count - 1; j > k; j--)
+                {
+                    var from = spec[j].Lower.Evaluate(sample);
+                    var value = from + t * (spec[j].Upper.Evaluate(sample) - from);
+                    sample = sample.With(spec[j].Variable, value);
+                    var constant = Expression.Constant(value);
+                    g = g.Substitute(spec[j].Variable, constant);
+                    lower = lower.Substitute(spec[j].Variable, constant);
+                    upper = upper.Substitute(spec[j].Variable, constant);
+                }
+
+                var at = IntegrationBounds.Region(spec[k].Variable,
+                    Expression.Constant(lower.Evaluate(EvaluationContext.Empty)), Expression.Constant(upper.Evaluate(EvaluationContext.Empty)));
+                CheckAtSample(g, at);
+            }
+            catch (Exception e) when (e is ArithmeticException or NotSupportedException)
+            {
+                // the sample could not be evaluated: nothing is proved
+            }
+        }
     }
 
     private static Expression IntegrateCore(Expression expression, string variable)

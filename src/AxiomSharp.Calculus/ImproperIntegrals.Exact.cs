@@ -81,7 +81,7 @@ public static partial class ImproperIntegrals
             foreach (var e in new[] { i.Lower, i.Upper })
             {
                 if (e is not null && LimitAlgebra.Approximate(e) is { } v && (lower is null || v > lower) && (upper is null || v < upper)
-                    && !domain.Contains(v) && !inner.Contains(v))
+                    && (e is ConstantExpression ? !domain.Contains(v) : Excluded(domain, v)) && !inner.Contains(v))
                 {
                     if (e is not ConstantExpression)
                     {
@@ -170,6 +170,15 @@ public static partial class ImproperIntegrals
         }
         Steps.AddValue("Value (numerical)", "I", approx, approximate: true);
         return new(Convergence.Convergent, null, approx, string.Join("; ", reasons.Distinct()));
+    }
+
+    // an irrational end point such as pi/2 cannot be tested with domain.Contains (only its approximation is known): it is
+    // excluded unless some interval of the domain is closed there
+    private static bool Excluded(IntervalSet domain, Rational point)
+    {
+        bool At(Expression? end) => end is not null && LimitAlgebra.Approximate(end) is { } w
+            && Rational.Abs(w - point) < new Rational(1, BigInteger.Pow(10, 25));
+        return !domain.Intervals.Any(i => i.LowerClosed && At(i.Lower) || i.UpperClosed && At(i.Upper));
     }
 
     // ∫_a^b f = lim_{x→b^-} F - lim_{x→a^+} F when f is continuous on (a, b); null if a limit is not decided

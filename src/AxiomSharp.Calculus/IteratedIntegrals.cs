@@ -240,7 +240,8 @@ public static class IteratedIntegrals
             double a = lower[k].Invoke(point).ToDouble(), b = upper[k].Invoke(point).ToDouble();
             return AdaptiveKronrod(x =>
             {
-                point[k] = Rational.FromDouble(x, 1e-17);
+                // relative tolerance: a node close to an end-point singularity at 0 must not be rounded onto it
+                point[k] = Rational.FromDouble(x, Math.Max(Math.Abs(x) * 1e-17, 1e-300));
                 return k == 0 ? (integrand.Invoke(point).ToDouble(), 0.0) : Level(k - 1);
             }, a, b, MaxIntervals(k));
         }

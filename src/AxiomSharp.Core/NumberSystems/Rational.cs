@@ -243,9 +243,9 @@ public readonly record struct Rational :
         var scale = (byte)((bits[3] >> 16) & 0x7F);
 
         // Combine the mantissa
-        var mantissa = new BigInteger(bits[0]) |
-                      (new BigInteger(bits[1]) << 32) |
-                      (new BigInteger(bits[2]) << 64);
+        var mantissa = new BigInteger((uint)bits[0]) |
+                      (new BigInteger((uint)bits[1]) << 32) |
+                      (new BigInteger((uint)bits[2]) << 64);
 
         mantissa *= sign;
 
