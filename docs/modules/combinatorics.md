@@ -23,6 +23,7 @@ using AxiomSharp.Combinatorics;
 | <xref:AxiomSharp.Combinatorics.Permutations>, <xref:AxiomSharp.Combinatorics.Variations>, <xref:AxiomSharp.Combinatorics.Combinations> | counts and lazy enumeration for the three basic arrangement types |
 | <xref:AxiomSharp.Combinatorics.PascalsTriangle> | rows of binomial coefficients |
 | <xref:AxiomSharp.Combinatorics.FiniteSums>, <xref:AxiomSharp.Combinatorics.Means>, <xref:AxiomSharp.Combinatorics.Inequalities> | finite sums, Bernoulli numbers, $H \le G \le A \le Q$, Cauchy–Schwarz, Bernoulli |
+| <xref:AxiomSharp.Combinatorics.FiniteProducts>, <xref:AxiomSharp.Combinatorics.InfiniteProducts> | closed forms of finite products, convergence and values of infinite products |
 | <xref:AxiomSharp.Combinatorics.DiscreteStructures> | partitions, compositions, derangements, inclusion–exclusion, recurrences, lattice paths, Lucas numbers |
 | <xref:AxiomSharp.Combinatorics.Probability> | Laplace probability, complement/addition/multiplication rules, conditional probability, independence, total probability, Bayes, urn models, birthday problem |
 | <xref:AxiomSharp.Combinatorics.FiniteProbabilitySpace`1> | a finite sample space with exact outcome probabilities: events, conditional probability, (mutual) independence, expectation, variance, product spaces |
@@ -178,6 +179,26 @@ with a pole at an integer $k \ge$ `from` throws an `ArgumentException`. Values w
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#ClosedForms)]
 
+### Finite and infinite products
+
+`FiniteProducts.ClosedForm(f, k, from, n)` returns a `ClosedProduct` with $\prod_{k=\text{from}}^{n} f(k) = \text{Value}$
+for every integer $n \ge$ `ValidFrom`. The factor is a product of a rational function with rational zeros and poles,
+constants free of $k$ and powers $q^{p(k)}$ with an integer-valued polynomial $p$. It uses
+$\prod_{k=m}^{n}(k-r) = \Gamma(n+1-r)/\Gamma(m-r)$; gamma values whose arguments differ by integers cancel to a rational
+function (telescoping), integer and half-integer $r$ are written with `factorial`, other $r$ with `gamma` (reference
+`AxiomSharp.AdvancedFunctions` to evaluate it). `ValidFrom` is `from - 1`, the empty product, unless a factor vanishes at
+$k = z \ge$ `from`: then `Value` is $0$ and `ValidFrom` is $z$. A pole at an integer $k \ge$ `from` throws an
+`ArgumentException`. For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values.
+
+`InfiniteProducts.Evaluate(f, k, from)` treats rational factors $R(k)$. Without a zero factor the product converges to a
+limit other than $0$ exactly if $R(k) = 1 + O(k^{-2})$; otherwise `Behaviour` says whether the partial products tend to
+$0$, grow without bound or have no limit. A convergent product with rational zeros $a_i$ and poles $b_i$ has the value
+$$\prod_{k=m}^{\infty}\prod_i\frac{k-a_i}{k-b_i} = \prod_i\frac{\Gamma(m-b_i)}{\Gamma(m-a_i)},$$
+simplified by $\Gamma(x+1) = x\,\Gamma(x)$, $\Gamma(\tfrac12) = \sqrt\pi$ and $\Gamma(x)\Gamma(1-x) = \pi/\sin\pi x$; remaining
+gamma values stay in the expression. With irrational or complex zeros or poles, such as $1 + 1/k^2$, `Value` is `null`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Products)]
+
 ## Combinatorial probability
 
 A *random experiment* has a finite sample space $\Omega$ of outcomes; an *event* is a subset $A \subseteq \Omega$.
@@ -275,6 +296,12 @@ The module is exact throughout; its size limits and the overlap of the two class
   $q = 0$ (substitute $0$ into the summand instead), and $0^{k-1}$ gives `null`.
 * `ValidFrom` concerns the index only: a factor free of $k$ that is undefined at some $n$, as in $\sum k/n$ at $n = 0$,
   stays undefined there.
+
+* `FiniteProducts.ClosedForm` returns `null` for factors with irrational or complex zeros ($k^2+1$), for sums involving
+  parameters or powers ($k + x$, $2^k + 1$), factorials in the factor and non-integer exponents; shifts between zeros
+  and poles are limited to $400$.
+* `InfiniteProducts.Evaluate` returns `null` for anything but a rational function with rational coefficients, and does not
+  apply the Gauss multiplication formula to the remaining gamma values.
 
 ## See also
 

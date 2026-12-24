@@ -354,6 +354,50 @@ public class PdeBoundaryValueTests
     }
 
     [Fact]
+    public void Frobenius_accepts_rational_coefficients()
+    {
+        // Legendre ℓ = 2, (1 - x²)y'' - 2xy' + 6y = 0, times x²/(1 - x²): p = -2x²/(1 - x²), q = 6x²/(1 - x²), roots 1 and 0.
+        // r = 0 is the terminating even solution 1 - 3x²; r = 1 follows a_{m+2} = (m(m+1) - 6)/((m+1)(m+2)) a_m:
+        // a₃ = -4/6 = -2/3, a₅ = (6/20)(-2/3) = -1/5 (coefficients of y = x·Σ are shifted by one).
+        var d = 1 - x * x;
+        var list = BoundaryValueProblems.Frobenius(-2 * x * x / d, 6 * x * x / d, x, 5);
+        Assert.Equal(2, list.Count);
+        Assert.Equal([1, 0, new Rational(-2, 3), 0, new Rational(-1, 5)], list[0].Coefficients);
+        Assert.Equal([1, 0, -3, 0, 0], list[1].Coefficients);
+
+        // x(1 - x)y'' + (1 - 3x)y' - y = 0 (p = (1 - 3x)/(1 - x), q = -x/(1 - x)) has y₁ = 1/(1 - x) and y₂ = ln x/(1 - x):
+        // all a_k = 1, c = 1 and every b_k = 0.
+        var log = BoundaryValueProblems.FrobeniusSecondSolution((1 - 3 * x) / (1 - x), -x / (1 - x), x, 5);
+        Assert.Equal(Rational.One, log.LogCoefficient);
+        Assert.Equal([1, 1, 1, 1, 1], log.First.Coefficients);
+        Assert.All(log.Coefficients, b => Assert.True(b.IsZero));
+    }
+
+    [Fact]
+    public void FrobeniusRadical_accepts_rational_coefficients()
+    {
+        // x²y'' + y/(1 - x) = 0: r(r - 1) = -1, so ω² = -3/4. Times 1 - x: F₁(r) = -r(r - 1) = 1 and F₀(r + 1) = 1 + 2ω, so
+        // c₁ = -1/(1 + 2ω) = -(1 - 2ω)/(1 - 4ω²) = -1/4 + ω/2.
+        var q = 1 / (1 - x);
+        var s = BoundaryValueProblems.FrobeniusRadical(0, q, x, 8);
+        Assert.Equal(new Rational(-3, 4), s.Radicand);
+        Assert.Equal(new Rational(-1, 4), s.RationalParts[1]);
+        Assert.Equal(new Rational(1, 2), s.RadicalParts[1]);
+        foreach (var y in new[] { s.First, s.Second })
+        {
+            var residual = x * x * y.Differentiate("x").Differentiate("x") + q * y;
+            Assert.True(Rational.Abs(At(residual, ("x", new Rational(1, 100)))) < Rational.Pow(10, -13));
+        }
+    }
+
+    [Fact]
+    public void Frobenius_rejects_coefficients_that_are_not_rational_or_not_finite_at_zero()
+    {
+        Assert.Throws<NotSupportedException>(() => BoundaryValueProblems.Frobenius(1 / x, 0, x));
+        Assert.Throws<NotSupportedException>(() => BoundaryValueProblems.Frobenius(0, Expression.Sin(x), x));
+    }
+
+    [Fact]
     public void Frobenius_returns_the_smaller_root_when_no_logarithm_is_needed()
     {
         // x²y'' + x y' ... Euler-type with an integer difference and no logarithm: x²y'' - 2y = 0 has p = 0, q = -2,

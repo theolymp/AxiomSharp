@@ -7,6 +7,19 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- `AxiomSharp.Calculus`: `BoundaryValueProblems.Frobenius`, `FrobeniusSecondSolution` and `FrobeniusRadical` accept rational
+  functions $p$, $q$ that are finite at $0$ (before: polynomials only).
+- `AxiomSharp.Combinatorics`: `FiniteProducts.ClosedForm` finds closed forms of finite products (rational factors with
+  rational zeros and poles, constant^polynomial factors), and `InfiniteProducts.Evaluate` decides the convergence of
+  infinite products of rational functions with exact values through gamma quotients.
+
+### Changed
+
+- `FiniteSums.ClosedForm` (Gosper cases) and `SeriesAnalysis.Sum` (rational series with denominators of high degree) are
+  faster by orders of magnitude on large inputs, with the same results.
+
 ## [0.1.0-alpha.12] - 2026-12-24
 
 ### Added

@@ -28,16 +28,12 @@ public static partial class BoundaryValueProblems
     /// For $N \gt 0$, $F(r_2 + N) = F(r_1) = 0$ and $d_0 = F'(r_1) = N$ determine $c = -S_N/N$ ($S_N$ the sum at $k = N$) and
     /// leave $b_N$ free ($b_N = 0$ is chosen); for $N = 0$, $c = 1$ and $b_0 = 0$.
     /// </remarks>
-    /// <exception cref="NotSupportedException">The roots are not rational or do not differ by an integer.</exception>
+    /// <exception cref="NotSupportedException">$p$ or $q$ is not a rational function finite at $0$, or the roots are not rational or do not differ by an integer.</exception>
     public static LogarithmicSeriesSolution FrobeniusSecondSolution(Expression p, Expression q, Expression x, int terms = 8)
     {
-        var xv = VariableNames.Of(x);
-        if (!Polynomial.TryFrom(p.Tidy(), xv, out var pp) || !Polynomial.TryFrom(q.Tidy(), xv, out var qp))
-        {
-            throw new NotSupportedException("p and q must be polynomials with rational coefficients.");
-        }
+        var eq = FrobeniusEquation.Read(p, q, x);
 
-        var indicial = Polynomial.Of([qp[0], pp[0] - 1, Rational.One]);
+        var indicial = eq.Indicial;
         var (roots, rest) = indicial.RationalRootsWithMultiplicity();
         if (rest.Degree > 0)
         {
@@ -53,15 +49,12 @@ public static partial class BoundaryValueProblems
 
         int n = (int)(r1 - r2).Numerator;
         int count = Math.Max(terms, n + 1);
-        return SecondSolution(pp, qp, indicial, r1, r2, n, count, x);
+        return SecondSolution(eq, r1, r2, n, count, x);
     }
 
-    private static LogarithmicSeriesSolution SecondSolution(Polynomial<Rational> pp, Polynomial<Rational> qp, Polynomial<Rational> indicial,
-        Rational r1, Rational r2, int n, int count, Expression x)
+    private static LogarithmicSeriesSolution SecondSolution(FrobeniusEquation eq, Rational r1, Rational r2, int n, int count, Expression x)
     {
-        Rational P(int j) => j <= pp.Degree ? pp[j] : Rational.Zero;
-        Rational Q(int j) => j <= qp.Degree ? qp[j] : Rational.Zero;
-        Rational Fp(Rational s) => 2 * s - 1 + P(0);
+        var indicial = eq.Indicial;
         // first solution a_k
         var a = new List<Rational> { Rational.One };
         for (int k = 1; k < count; k++)
@@ -69,7 +62,7 @@ public static partial class BoundaryValueProblems
             var sum = Rational.Zero;
             for (int j = 1; j <= k; j++)
             {
-                sum += a[k - j] * ((r1 + k - j) * P(j) + Q(j));
+                sum += a[k - j] * eq.F(j, r1 + k - j);
             }
 
             a.Add(-sum / indicial.Evaluate(r1 + k));
@@ -91,10 +84,10 @@ public static partial class BoundaryValueProblems
                 return Rational.Zero;
             }
 
-            var d = a[m] * Fp(r1 + m);
-            for (int j = 1; j <= m; j++)
+            var d = Rational.Zero;
+            for (int j = 0; j <= m; j++)
             {
-                d += P(j) * a[m - j];
+                d += a[m - j] * eq.DerivativeF(j, r1 + m - j);
             }
 
             return d;
@@ -118,7 +111,7 @@ public static partial class BoundaryValueProblems
             var sum = Rational.Zero;
             for (int j = 1; j <= k; j++)
             {
-                sum += b[k - j] * ((r2 + k - j) * P(j) + Q(j));
+                sum += b[k - j] * eq.F(j, r2 + k - j);
             }
 
             if (k == n)
@@ -173,21 +166,14 @@ public static partial class BoundaryValueProblems
     /// with $F(r + k) = k^2 + 2k\omega$ is evaluated exactly in $\mathbb{Q}(\omega)$ (division by $u + v\omega$ through the conjugate,
     /// $\frac{1}{u + v\omega} = \frac{u - v\omega}{u^2 - mv^2}$). The roots never differ by an integer, so both solutions are
     /// series; for complex roots $x^{i\beta} = \cos(\beta\ln x) + i\sin(\beta\ln x)$ turns the complex solution into two real ones
-    /// (its real and imaginary part).
+    /// (its real and imaginary part). Rational $p$, $q$ are treated as in <see cref="Frobenius"/>.
     /// </summary>
-    /// <exception cref="NotSupportedException">$p$ or $q$ is not a polynomial with rational coefficients, or the indicial roots are rational.</exception>
+    /// <exception cref="NotSupportedException">$p$ or $q$ is not a rational function with rational coefficients that is finite at $0$, or the indicial roots are rational.</exception>
     public static RadicalSeriesSolution FrobeniusRadical(Expression p, Expression q, Expression x, int terms = 8)
     {
-        var xv = VariableNames.Of(x);
-        if (!Polynomial.TryFrom(p.Tidy(), xv, out var pp) || !Polynomial.TryFrom(q.Tidy(), xv, out var qp))
-        {
-            throw new NotSupportedException("p and q must be polynomials with rational coefficients.");
-        }
-
-        Rational P(int j) => j <= pp.Degree ? pp[j] : Rational.Zero;
-        Rational Q(int j) => j <= qp.Degree ? qp[j] : Rational.Zero;
-        var a = (1 - P(0)) / 2;
-        var m = a * a - Q(0);
+        var eq = FrobeniusEquation.Read(p, q, x);
+        var a = (1 - eq.P(0)) / 2;
+        var m = a * a - eq.Q(0);
         if (m.IsZero || (m.IsPositive && PolynomialRoots.IsSquare(m, out _)))
         {
             throw new NotSupportedException("The indicial roots are rational; use Frobenius.");
@@ -198,12 +184,13 @@ public static partial class BoundaryValueProblems
         var v = new List<Rational> { Rational.Zero };
         for (int k = 1; k < terms; k++)
         {
-            // S = Σ c_{k-j} ((a + k - j) p_j + q_j + ω p_j)
+            // S = Σ c_{k-j} F_j(a + ω + k - j), with F_j(s) = d_j s(s - 1) + p_j s + q_j
             Rational su = Rational.Zero, sv = Rational.Zero;
             for (int j = 1; j <= k; j++)
             {
                 var (cu, cv) = (u[k - j], v[k - j]);
-                var (fu, fv) = ((a + k - j) * P(j) + Q(j), P(j));
+                var s = a + k - j;
+                var (fu, fv) = (eq.F(j, s) + eq.D(j) * m, eq.DerivativeF(j, s));
                 su += cu * fu + m * cv * fv;
                 sv += cu * fv + cv * fu;
             }
@@ -249,5 +236,63 @@ public static partial class BoundaryValueProblems
         Steps.AddFormula(m.IsNegative ? "Real solutions (real and imaginary part)" : "Series solutions for r = a ± √m",
             $"y_1 = {result.First.ToLatex()} + \\dots,\\quad y_2 = {result.Second.ToLatex()} + \\dots", "Frobenius method");
         return result;
+    }
+}
+
+/// <summary>
+/// $x^2Dy'' + xPy' + Qy = 0$ with polynomials and $D(0) = 1$: the equation $x^2y'' + x\,p\,y' + q\,y = 0$ with rational
+/// $p$, $q$ multiplied by their common denominator $D$.
+/// </summary>
+internal sealed record FrobeniusEquation(Polynomial<Rational> Leading, Polynomial<Rational> First, Polynomial<Rational> Zeroth)
+{
+    public Rational D(int j) => j <= Leading.Degree ? Leading[j] : Rational.Zero;
+
+    public Rational P(int j) => j <= First.Degree ? First[j] : Rational.Zero;
+
+    public Rational Q(int j) => j <= Zeroth.Degree ? Zeroth[j] : Rational.Zero;
+
+    /// <summary>$F_j(s) = d_js(s - 1) + p_js + q_j$, the factor of $a_k$ in the coefficient of $x^{r+k+j}$ ($s = r + k$).</summary>
+    public Rational F(int j, Rational s) => D(j) * s * (s - 1) + P(j) * s + Q(j);
+
+    /// <summary>$F_j'(s)$.</summary>
+    public Rational DerivativeF(int j, Rational s) => D(j) * (2 * s - 1) + P(j);
+
+    /// <summary>$F_0(r) = r^2 + (p(0) - 1)r + q(0)$.</summary>
+    public Polynomial<Rational> Indicial => Polynomial.Of([Q(0), P(0) - 1, Rational.One]);
+
+    public static FrobeniusEquation Read(Expression p, Expression q, Expression x)
+    {
+        var xv = VariableNames.Of(x);
+        var (pn, pd) = Quotient(p, xv);
+        var (qn, qd) = Quotient(q, xv);
+        Polynomial<Rational> common;
+        using (Steps.Suppress())
+        {
+            common = PolyMath.Gcd(pd, qd);
+        }
+
+        var cofactor = qd.DivRem(common).Quotient;
+        var d = pd * cofactor;
+        var d0 = d.Evaluate(Rational.Zero);
+        if (d0.IsZero)
+        {
+            throw new NotSupportedException("p and q must be finite at 0 (otherwise 0 is not a regular singular point).");
+        }
+
+        var scale = 1 / d0;
+        return new FrobeniusEquation(scale * d, scale * (pn * cofactor), scale * (qn * pd.DivRem(common).Quotient));
+    }
+
+    private static (Polynomial<Rational> Numerator, Polynomial<Rational> Denominator) Quotient(Expression e, string x)
+    {
+        var tidy = e.Tidy();
+        if (Polynomial.TryFrom(tidy, x, out var polynomial))
+        {
+            return (polynomial, Polynomial.Of(1));
+        }
+
+        return RationalFunctions.TryParse(tidy, x, out var n, out var d)
+            ? (n, d)
+            : throw new NotSupportedException("p and q must be rational functions with rational coefficients.");
     }
 }

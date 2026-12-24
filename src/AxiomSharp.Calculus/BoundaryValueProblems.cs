@@ -33,7 +33,7 @@ public sealed record SeriesSolution(Rational Exponent, IReadOnlyList<Rational> C
 /// <remarks>
 /// <para><b>Systems</b> $\mathbf x' = A\mathbf x + \mathbf b(t)$ with a constant rational matrix: $\mathbf x(t) = e^{At}\mathbf x_0 +
 /// \int_0^t e^{A(t-s)}\mathbf b(s)\,ds$ (variation of constants), with the exact matrix exponential of LinearAlgebra.</para>
-/// <para><b>Frobenius method</b> for $x^2y'' + x\,p(x)\,y' + q(x)\,y = 0$ with polynomials $p = \sum p_k x^k$, $q = \sum q_k x^k$
+/// <para><b>Frobenius method</b> for $x^2y'' + x\,p(x)\,y' + q(x)\,y = 0$ with polynomials $p = \sum p_k x^k$, $q = \sum q_k x^k$ (rational functions after clearing the denominator)
 /// (regular singular point $0$): $y = x^r\sum a_k x^k$ leads to the indicial equation $F(r) = r(r-1) + p_0 r + q_0 = 0$ and
 /// the recurrence $a_k F(r + k) = -\sum_{j=1}^{k} a_{k-j}\bigl((r + k - j)\,p_j + q_j\bigr)$. The larger root always gives a
 /// solution; the smaller one too unless the roots differ by an integer, where a logarithmic term can be necessary
@@ -103,18 +103,16 @@ public static partial class BoundaryValueProblems
     /// Irrational or complex roots $a \pm \omega$ give two solutions from <see cref="FrobeniusRadical"/> (for complex roots the
     /// real solutions $x^a(\dots\cos(\beta\ln x) + \dots\sin(\beta\ln x))$); their <see cref="SeriesSolution.Exponent"/> is $a$ and
     /// <see cref="SeriesSolution.Coefficients"/> are the parts $u_k$ and $v_k$ of $c_k = u_k + v_k\omega$.
+    /// Rational $p$, $q$ are allowed: the equation is multiplied by their common denominator, and the series converge at least up
+    /// to the nearest (complex) pole of $p$ and $q$.
     /// </summary>
-    /// <exception cref="NotSupportedException">$p$ or $q$ is not a polynomial with rational coefficients.</exception>
+    /// <exception cref="NotSupportedException">$p$ or $q$ is not a rational function with rational coefficients that is finite at $0$.</exception>
     public static IReadOnlyList<SeriesSolution> Frobenius(Expression p, Expression q, Expression x, int terms = 8)
     {
-        var xv = VariableNames.Of(x);
-        if (!Polynomial.TryFrom(p.Tidy(), xv, out var pp) || !Polynomial.TryFrom(q.Tidy(), xv, out var qp))
-        {
-            throw new NotSupportedException("p and q must be polynomials with rational coefficients.");
-        }
+        var eq = FrobeniusEquation.Read(p, q, x);
         // F(r) = r² + (p0 - 1) r + q0
-        var indicial = Polynomial.Of([qp[0], pp[0] - 1, Rational.One]);
-        Steps.AddFormula("Indicial equation", $"r(r-1) + {LatexFormatter.Format(pp[0])} r + {LatexFormatter.Format(qp[0])} = 0", "Frobenius method");
+        var indicial = eq.Indicial;
+        Steps.AddFormula("Indicial equation", $"r(r-1) + {LatexFormatter.Format(eq.P(0))} r + {LatexFormatter.Format(eq.Q(0))} = 0", "Frobenius method");
         var (roots, rest) = indicial.RationalRootsWithMultiplicity();
         if (rest.Degree > 0)
         {
@@ -128,7 +126,7 @@ public static partial class BoundaryValueProblems
         {
             if (result.Count > 0 && (rs[0] - r).IsInteger)
             {
-                var second = SecondSolution(pp, qp, indicial, rs[0], r, (int)(rs[0] - r).Numerator, Math.Max(terms, (int)(rs[0] - r).Numerator + 1), x);
+                var second = SecondSolution(eq, rs[0], r, (int)(rs[0] - r).Numerator, Math.Max(terms, (int)(rs[0] - r).Numerator + 1), x);
                 if (second.LogCoefficient.IsZero)
                 {
                     result.Add(new SeriesSolution(r, second.Coefficients, second.Partial));
@@ -147,7 +145,7 @@ public static partial class BoundaryValueProblems
                 var sum = Rational.Zero;
                 for (int j = 1; j <= k; j++)
                 {
-                    sum += a[k - j] * ((r + k - j) * pp[j] + qp[j]);
+                    sum += a[k - j] * eq.F(j, r + k - j);
                 }
 
                 var f = indicial.Evaluate(r + k);

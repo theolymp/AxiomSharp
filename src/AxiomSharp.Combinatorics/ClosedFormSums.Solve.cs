@@ -297,7 +297,8 @@ public static partial class FiniteSums
 
             // t(k+1)/t(k) = a(k) c(k+1) / (b(k) c(k)) with gcd(a(k), b(k+h)) = 1 for all integers h >= 0
             var (pa, pb, c) = (top, bottom, Polynomial.Of(Rational.One));
-            foreach (int h in Quietly(() => Dispersion(top, bottom)))
+            var factorsOfC = new List<(Poly Factor, int Shift)>();
+            foreach (int h in Dispersion(top, bottom))
             {
                 var g = Gcd(pa, pb.Compose(Polynomial.Of(h, 1)));
                 if (g.Degree < 1)
@@ -313,6 +314,7 @@ public static partial class FiniteSums
 
                 pa /= g;
                 pb /= g.Compose(Polynomial.Of(-h, 1));
+                factorsOfC.Add((g, h));
                 for (int i = 1; i <= h; i++)
                 {
                     c *= g.Compose(Polynomial.Of(-i, 1));
@@ -349,7 +351,13 @@ public static partial class FiniteSums
 
             // T is valid from the first integer on which it has no pole
             int start = from;
-            foreach (var root in Quietly(() => gd.RationalRoots()))
+            // gd divides Den c with c = prod g(k-1) ... g(k-h): its roots are among those of Den and the shifted ones of g,
+            // which is far cheaper than searching the roots of gd itself
+            var candidates = Quietly(() => term.Den.RationalRoots()
+                .Concat(factorsOfC.SelectMany(f => f.Factor.RationalRoots()
+                    .SelectMany(r => Enumerable.Range(1, f.Shift).Select(i => r + i))))
+                .ToList());
+            foreach (var root in candidates.Where(r => r.IsInteger && gd.Evaluate(r).IsZero))
             {
                 if (root.IsInteger && root >= start)
                 {
@@ -415,36 +423,119 @@ public static partial class FiniteSums
         private static Rational TermAt(SummandTerm term, int k)
             => term.Num.Evaluate(k) / term.Den.Evaluate(k) * PowerAndFactorials(term, k);
 
-        // the integers h >= 0 for which a(k) and b(k+h) can have a common factor
-        private static SortedSet<int> Dispersion(Poly a, Poly b)
+        // The integers 0 <= h <= MaxDegree for which a(k) and b(k+h) can have a common factor: those for which they have one
+        // modulo a prime p that divides neither leading coefficient (a common factor over Q survives the reduction). The
+        // caller takes the exact gcd, so an unlucky prime costs nothing but that gcd. No factorisation is needed.
+        private static IEnumerable<int> Dispersion(Poly a, Poly b)
         {
             if (a.Degree < 1 || b.Degree < 1)
             {
                 return [];
             }
 
-            var shifts = new SortedSet<int>();
-            var right = PolynomialRoots.Factor(b.Coefficients).Factors;
-            foreach (var p in PolynomialRoots.Factor(a.Coefficients).Factors)
+            var left = Residues(a);
+            var right = Residues(b);
+            if (left[^1] == 0 || right[^1] == 0)
             {
-                var monic = p.Factor.MakeMonic();
-                foreach (var q in right)
-                {
-                    int d = monic.Degree;
-                    if (q.Factor.Degree != d)
-                    {
-                        continue;
-                    }
+                return Enumerable.Range(0, MaxDegree + 1);
+            }
 
-                    var h = (monic[d - 1] - q.Factor.MakeMonic()[d - 1]) / d;
-                    if (h.IsInteger && h >= 0 && h <= MaxDegree)
+            var shifts = new List<int>();
+            var u = new long[left.Length];
+            var v = new long[right.Length];
+            for (int h = 0; h <= MaxDegree; h++)
+            {
+                left.CopyTo(u, 0);
+                right.CopyTo(v, 0);
+                if (!Coprime(u, v))
+                {
+                    shifts.Add(h);
+                }
+
+                // Taylor shift by one: b(k + h) -> b(k + h + 1)
+                for (int i = 0; i < right.Length - 1; i++)
+                {
+                    for (int j = right.Length - 2; j >= i; j--)
                     {
-                        shifts.Add((int)h.Numerator);
+                        right[j] = (right[j] + right[j + 1]) % Prime;
                     }
                 }
             }
 
             return shifts;
+        }
+
+        private const long Prime = int.MaxValue;    // 2^31 - 1, so products of residues fit in a long
+
+        // the coefficients modulo Prime; a coefficient whose denominator Prime divides becomes 0 and so does the leading one,
+        // which makes the caller try every shift
+        private static long[] Residues(Poly p)
+        {
+            var result = new long[p.Degree + 1];
+            for (int i = 0; i <= p.Degree; i++)
+            {
+                long denominator = (long)(p[i].Denominator % Prime);
+                if (denominator == 0)
+                {
+                    return new long[p.Degree + 1];
+                }
+
+                long numerator = ((long)(p[i].Numerator % Prime) + Prime) % Prime;
+                result[i] = numerator * Inverse(denominator) % Prime;
+            }
+
+            return result;
+        }
+
+        // Fermat: x^(Prime - 2)
+        private static long Inverse(long x)
+        {
+            long inverse = 1;
+            for (long e = Prime - 2; e > 0; e >>= 1, x = x * x % Prime)
+            {
+                if ((e & 1) != 0)
+                {
+                    inverse = inverse * x % Prime;
+                }
+            }
+
+            return inverse;
+        }
+
+        // Euclid modulo Prime on non-zero leading coefficients; overwrites both arrays
+        private static bool Coprime(long[] u, long[] v)
+        {
+            int m = u.Length - 1, n = v.Length - 1;
+            while (n > 0)
+            {
+                long inverse = Inverse(v[n]);
+
+                for (; m >= n; m--)
+                {
+                    long factor = u[m] * inverse % Prime;
+                    if (factor != 0)
+                    {
+                        for (int j = 0; j <= n; j++)
+                        {
+                            u[m - n + j] = (u[m - n + j] + (Prime - factor) * v[j]) % Prime;
+                        }
+                    }
+                }
+
+                while (m >= 0 && u[m] == 0)
+                {
+                    m--;
+                }
+
+                if (m < 0)
+                {
+                    return false;    // v divides u
+                }
+
+                (u, v, m, n) = (v, u, n, m);
+            }
+
+            return true;
         }
 
         // polynomial solution of a(k) x(k+1) - b(k) x(k) = c(k)
@@ -540,7 +631,7 @@ public static partial class FiniteSums
         }
     }
 
-    private static void RegisterFactorial()
+    internal static void RegisterFactorial()
     {
         if (!FunctionRegistry.Contains("factorial"))
         {

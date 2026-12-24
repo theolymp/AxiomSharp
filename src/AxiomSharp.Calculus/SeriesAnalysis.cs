@@ -332,13 +332,21 @@ public static partial class SeriesAnalysis
     /// The exact sum of $\sum_{n\ge k} a_n$ for geometric, telescoping (rational) and known series, or <c>null</c>
     /// (see <see cref="SeriesAnalysis"/>).
     /// </summary>
+    /// <remarks>
+    /// The term is simplified first, so common factors cancel: a removable singularity such as $(n-1)/((n-1)n^2)$
+    /// at $n=1$ takes its limit instead of being reported as a pole.
+    /// </remarks>
     public static Expression? Sum(Expression term, Expression n, int start = 1)
     {
         ArgumentNullException.ThrowIfNull(term);
         var v = VariableNames.Of(n);
         term = term.Tidy();
         Steps.AddFormula("Series", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()}");
-        var s = Geometric(term, v, start) ?? Telescoping(term, v, start) ?? Known(term, v, start) ?? RationalSum(term, v, start);
+        // a rational function has a term ratio that tends to 1: it is neither geometric nor exponential, and normalising the
+        // ratio of a high degree denominator is by far the most expensive step
+        bool rational = RationalFunctions.TryParse(term, v, out var numerator, out _) && !numerator.IsZero;
+        var s = (rational ? null : Geometric(term, v, start)) ?? Telescoping(term, v, start) ?? Known(term, v, start, rational)
+            ?? RationalSum(term, v, start);
         if (s is not null)
         {
             Steps.AddFormula("Sum", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()} = {s.ToLatex()}");
@@ -421,11 +429,11 @@ public static partial class SeriesAnalysis
         return total.Tidy();
     }
 
-    private static Expression? Known(Expression term, string n, int start)
+    private static Expression? Known(Expression term, string n, int start, bool rational)
     {
         var nv = Expression.Variable(n);
         // c^n / n!  →  e^c - Σ_{n<k} c^n/n!
-        if (Ratio(term, n) is { } r && Polynomial.TryFrom(PolynomialSystems.Normal(1 / r), n, out var inv) && inv.Degree == 1
+        if (!rational && Ratio(term, n) is { } r && Polynomial.TryFrom(PolynomialSystems.Normal(1 / r), n, out var inv) && inv.Degree == 1
             && inv[1] != Rational.Zero)
         {
             // a_{n+1}/a_n = c/(n + 1) ⇔ 1/r = (n + 1)/c

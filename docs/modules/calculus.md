@@ -1155,8 +1155,10 @@ The exact series solutions are in <xref:AxiomSharp.Calculus.BoundaryValueProblem
 * linear systems $\mathbf x' = A\mathbf x + \mathbf b(t)$ with a constant matrix:
   $\mathbf x = e^{At}\mathbf x_0 + \int_0^t e^{A(t-s)}\mathbf b(s)\,ds$ with the matrix exponential of
   [LinearAlgebra](linear-algebra.md) (`MatrixFunctions.Exp`);
-* the Frobenius method for $x^{2}y'' + x\,p(x)\,y' + q(x)\,y = 0$ with polynomials $p$, $q$: $y = x^{r}\sum a_k x^{k}$,
-  the indicial equation $r(r-1) + p_0 r + q_0 = 0$ and the recurrence
+* the Frobenius method for $x^{2}y'' + x\,p(x)\,y' + q(x)\,y = 0$ with polynomials or rational functions $p$, $q$ finite at $0$
+  (the equation is multiplied by the common denominator, and the series converge at least up to the nearest complex pole
+  of $p$ and $q$): $y = x^{r}\sum a_k x^{k}$,
+  the indicial equation $r(r-1) + p_0 r + q_0 = 0$ ($p_0 = p(0)$, $q_0 = q(0)$) and, for polynomials, the recurrence
   $a_k F(r+k) = -\sum_{j=1}^{k} a_{k-j}\bigl((r+k-j)p_j + q_j\bigr)$; when the roots differ by an integer the smaller
   one is returned only if its series needs no logarithm (`FrobeniusSecondSolution` below). `LegendreSeries` and
   `BesselSeries` are the special cases
@@ -2081,8 +2083,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   constant coefficients $p$, $q$, $r$. `SturmLiouvilleCertified` takes variable ones that are smooth inside the interval. A singular end must be a regular singular point of
   rational coefficients with a rational exponent $s$ (`CertifiedEigenvaluesTests.Singular_or_rough_coefficients_are_rejected`), and only the bounded solution is possible there; at an infinite
   end the coefficients must be polynomials and $-q$ must grow beyond the eigenvalues (no continuous spectrum). Its bounds are limited by double precision; the eigenfunction bounds hold at the nodes only and need a regular left end. Periodic conditions with variable coefficients (`SturmLiouvillePeriodicCertified`) give double eigenvalues only to about $10^{-8}$, since $\Delta - 2$ is of second order there.
-* `Frobenius` and `FrobeniusRadical` need polynomial $p$, $q$ with rational coefficients (the indicial roots may be rational,
-  irrational or complex).
+* `Frobenius` and `FrobeniusRadical` need $p$, $q$ that are rational functions with rational coefficients and finite at
+  $0$ (the indicial roots may be rational, irrational or complex); transcendental coefficients are not expanded.
 * Separation of variables covers constant boundary values (Dirichlet/Neumann in any combination, Robin ends with a rational
   $L$), the rectangle and the disk; time-dependent boundary values and time-dependent sources are not supported, and a source $q(x)$ only for the heat and
   wave equation on an interval (not on the rectangle or the disk). With Robin ends a source needs a letter-free $q$ and speed and

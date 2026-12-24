@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AxiomSharp.Combinatorics\AxiomSharp.Combinatorics.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.AdvancedFunctions\AxiomSharp.AdvancedFunctions.csproj" />
   </ItemGroup>
 
 </Project>

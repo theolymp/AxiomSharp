@@ -235,4 +235,30 @@ public class CombinatoricsExamples
         Assert.Equal(719, factorials.Value.Evaluate(n.Is(5)));              // 6! - 1
         Assert.Null(harmonic);
     }
+
+    [Fact]
+    public void Products()
+    {
+        #region Products
+        var k = Expression.Variable("k");
+        var n = Expression.Variable("n");
+
+        // telescoping: (n + 1)/(2n)
+        ClosedProduct telescoping = FiniteProducts.ClosedForm(1 - 1 / (k * k), k, 2, n)!;
+
+        // factorials and powers: 2^(n(n+1)/2) n!
+        ClosedProduct mixed = FiniteProducts.ClosedForm(Expression.Pow(Expression.Constant(2), k) * k, k, 1, n)!;
+
+        // infinite products: the value 2/pi (Wallis) and a divergent one
+        InfiniteProduct wallis = InfiniteProducts.Evaluate(1 - 1 / (4 * k * k), k, 1)!;
+        InfiniteProduct divergent = InfiniteProducts.Evaluate(1 + 1 / k, k, 1)!;       // DivergesToInfinity, no value
+        #endregion
+
+        Assert.Equal(new Rational(11, 20), telescoping.Value.Evaluate(n.Is(10)));
+        Assert.Equal(1024 * 24, mixed.Value.Evaluate(n.Is(4)));
+        Assert.Equal(ProductBehaviour.Converges, wallis.Behaviour);
+        Assert.Equal(2 / Math.PI, wallis.Value!.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(ProductBehaviour.DivergesToInfinity, divergent.Behaviour);
+        Assert.Null(divergent.Value);
+    }
 }
