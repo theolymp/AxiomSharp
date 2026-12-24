@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.14] - 2026-12-24
+
 ### Added
 
 - `AxiomSharp.Combinatorics`: `FiniteSums.ClosedForm` sums rational functions with integer or half-integer poles through
@@ -327,7 +329,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.13...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.14...HEAD
+[0.1.0-alpha.14]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.13...v0.1.0-alpha.14
 [0.1.0-alpha.13]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.12...v0.1.0-alpha.13
 [0.1.0-alpha.12]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.11...v0.1.0-alpha.12
 [0.1.0-alpha.11]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
