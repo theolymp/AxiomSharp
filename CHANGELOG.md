@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.12] - 2026-12-24
+
 ### Added
 
 - `AxiomSharp.Combinatorics`: `FiniteSums.ClosedForm` finds closed forms of finite sums with a symbolic upper bound
@@ -282,7 +284,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.11...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.12...HEAD
+[0.1.0-alpha.12]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.11...v0.1.0-alpha.12
 [0.1.0-alpha.11]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
 [0.1.0-alpha.10]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
 [0.1.0-alpha.9]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
