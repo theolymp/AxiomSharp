@@ -50,6 +50,25 @@ public class ExpressionMatrixParityTests
     }
 
     [Fact]
+    public void MemberShortForms_RankPolynomialEigenvalues()
+    {
+        // [[1,2],[2,4]]: the second row is twice the first, so rank 1
+        Matrix singular = [[1, 2], [2, 4]];
+        Assert.Equal(1, singular.ComputeRank());
+        Assert.Equal(1, ((Matrix<Expression>)singular).ComputeRank());
+
+        // [[4,1],[2,3]]: trace 7, det 10, so l^2 - 7 l + 10 = (l - 2)(l - 5); at l = 3 that is -2
+        Matrix a = [[4, 1], [2, 3]];
+        Assert.Equal(-2, a.CharacteristicPolynomial("t").Evaluate(Expression.Variable("t").Is(3)));
+        Assert.Equal([2, 5], a.Eigenvalues().Elements.Select(e => e.Evaluate()).Order());
+        Assert.Equal([2, 5], ((Matrix<Expression>)a).Eigenvalues().Elements.Select(e => e.Evaluate()).Order());
+
+        // a double eigenvalue is listed twice
+        Matrix jordan = [[3, 1], [0, 3]];
+        Assert.Equal([3, 3], jordan.Eigenvalues().Elements.Select(e => e.Evaluate()));
+    }
+
+    [Fact]
     public void Decompositions_ReproduceTheMatrix()
     {
         var m = Gen();

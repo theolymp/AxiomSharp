@@ -151,7 +151,7 @@ public class LinearAlgebraExamples
         var lu = Decompositions.LU(a);                 // A = L U (no pivoting is performed)
         Matrix back = lu.L * lu.U;
 
-        int rank = Decompositions.Rank(M(new[,] { { 1, 2 }, { 3, 4 } }));  // full rank: 2
+        int rank = M(new[,] { { 1, 2 }, { 3, 4 } }).ComputeRank();         // full rank: 2
         #endregion
 
         Assert.Equal(Flat(a), Flat(back));
@@ -168,7 +168,7 @@ public class LinearAlgebraExamples
 
         bool parallel = VectorGeometry.IsParallel(u, w);                         // true: u x w = 0, no square root needed
         Expression rankBound = M(new[,] { { 1, 2 }, { 2, 4 } }).Rank;          // 1: the second row is twice the first
-        int rankElim = Decompositions.Rank(M(new[,] { { 1, 2 }, { 2, 4 } }));  // 1
+        int rankElim = M(new[,] { { 1, 2 }, { 2, 4 } }).ComputeRank();         // 1, as an int
 
         var plane1 = new VectorGeometry.Plane(new Vector(C(0), C(0), C(0)), new Vector(C(0), C(0), C(1)));   // z = 0
         var plane2 = new VectorGeometry.Plane(new Vector(C(0), C(0), C(0)), new Vector(C(1), C(0), C(0)));   // x = 0

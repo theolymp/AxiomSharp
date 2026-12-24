@@ -123,6 +123,12 @@ public static class ExpressionMatrixParity
         /// <summary>The exact spectrum: characteristic polynomial, eigenvalues, eigenspaces (see <see cref="Spectral.Eigen"/>).</summary>
         public EigenSystem Eigen(EvaluationContext? context = null) => Spectral.Eigen(m, context);
 
+        /// <summary>The rank as an <c>int</c> (the same as <c>Rank</c>), with variable values from <paramref name="context"/>.</summary>
+        public int ComputeRank(EvaluationContext? context = null) => LinearSystems.Rank((Matrix)m, context);
+
+        /// <summary>The eigenvalues with their algebraic multiplicities (see <see cref="Matrix.Eigenvalues"/>).</summary>
+        public Vector Eigenvalues(EvaluationContext? context = null) => ((Matrix)m).Eigenvalues(context);
+
         /// <summary>The LU decomposition with partial pivoting (worked steps are recorded).</summary>
         public Decompositions.LUDecomposition LUDecomposition(EvaluationContext? context = null)
         {

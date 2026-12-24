@@ -9,6 +9,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- `AxiomSharp.LinearAlgebra`: `Matrix.ComputeRank()` (the rank as `int`), `Matrix.Eigenvalues()` and
+  `Matrix.CharacteristicPolynomial()`; `Matrix<Expression>` gets `ComputeRank()` and `Eigenvalues()`.
 - `AxiomSharp.Optimization`: `LagrangeMultipliers` accepts inequality constraints (KKT conditions over all active sets, at most 10
   inequalities) instead of throwing.
 - `AxiomSharp.Core`: `TypstReader` evaluates integer `+ - *`, `and`, `or`, `not` and parentheses in `#if` conditions and computed

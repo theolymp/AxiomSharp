@@ -16,7 +16,7 @@ See [Limitations and known issues](#limitations-and-known-issues) for the remain
 using AxiomSharp.Core.Expressions;      // Expression
 using AxiomSharp.Core.NumberSystems;    // Rational
 using AxiomSharp.LinearAlgebra;         // Matrix, Vector, MatrixOperations, Decompositions, Spectral, MatrixFunctions, VectorGeometry
-using Vector = AxiomSharp.LinearAlgebra.Vector;  // only needed together with System.Numerics (ImplicitUsings!)
+using Vector = AxiomSharp.LinearAlgebra.Vector;  // only needed together with `using System.Numerics`
 ```
 
 Entries are `Expression`s; an `int` or a `Rational` converts implicitly, `Expression.Variable("x")` creates a
@@ -214,11 +214,14 @@ Projection and reflection use $\mathbf{n}\cdot\mathbf{n}$ instead of a normalise
   $\sqrt{\langle u_j,u_j\rangle}$ (a rational constant when the radicand is a perfect square),
 * **Cholesky**, $A = LL^{\mathsf T}$ for symmetric positive definite matrices,
 * **singular value decomposition** $A = U\Sigma V^{\mathsf T}$ (see below) and the **pseudo-inverse** $A^+$,
-* `Rank`, the spectral `ConditionNumber` $\sigma_{\max}/\sigma_{\min}$ and `PowerIteration` for the dominant eigenvalue.
+* `A.ComputeRank()` (an `int`; `A.Rank` is the same number as an expression), the spectral `ConditionNumber` $\sigma_{\max}/\sigma_{\min}$ and `PowerIteration` for the dominant eigenvalue.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#LuAndRank)]
 
 ### Eigenvalues and eigenvectors
+
+A `Matrix` offers `A.Eigenvalues()` (with algebraic multiplicities), `A.CharacteristicPolynomial()` (an expression in `lambda`)
+and `A.Eigen()` (multiplicities and eigenspaces); `Decompositions.Eigenvalues(A)` also returns the eigenvectors as columns.
 
 A number $\lambda \in \mathbb{C}$ is an **eigenvalue** of the $n\times n$ matrix $A$ with **eigenvector** $v \ne 0$ if
 $Av = \lambda v$, i.e. $(A - \lambda I)v = 0$ has a non-trivial solution, i.e. $\det(\lambda I - A) = 0$. For a matrix with
@@ -609,8 +612,8 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   the IEEE 754 types `double`, `float` and `Half` (`decimal` is not IEEE 754).
 
 * **Literals and conversions:** `Matrix`/`Vector` collection expressions need element type `Expression` (so `int`,
-  `Rational`, `Expression`; no `double`), `A.Rank` returns an `Expression` constant (not an `int`; use
-  `LinearSystems.Rank(A)` for the integer), and there is no backslash operator (`A.Solve(b)` instead). Tuple conversions to `Vector` cover dimensions 2 to 7 (use a collection expression beyond that).
+  `Rational`, `Expression`; no `double`), `A.Rank` returns an `Expression` constant (use
+  `A.ComputeRank()` for the `int`), and there is no backslash operator (`A.Solve(b)` instead). Tuple conversions to `Vector` cover dimensions 2 to 7 (use a collection expression beyond that).
 
 * **Symbolic eigenvalues** of $4\times 4$ and larger matrices (`SymbolicEigenvalues`) are found only where the matrix is block-triangular
   or the characteristic polynomial splits into linear factors that are rational in the parameters, a factor that is rational after a shift

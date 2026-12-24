@@ -151,19 +151,19 @@ public class TutorialExamples
     {
         #region Eigenvalues
         Matrix singular = [[1, 2], [2, 4]];
-        var rank = singular.Rank;                                     // 1
+        int rank = singular.ComputeRank();                            // 1
         var impossible = singular.Solve([1, 3]).Kind;                 // Inconsistent
         var many = singular.Solve([1, 2]).Kind;                       // Infinite
 
         Matrix a = [[4, 1], [2, 3]];
-        var eigen = Decompositions.Eigenvalues(a).Eigenvalues;         // 2 and 5
-        var p = Decompositions.CharacteristicPolynomial(a);           // λ² - 7λ + 10
+        var eigen = a.Eigenvalues();                                  // 2 and 5
+        var p = a.CharacteristicPolynomial();                         // λ² - 7λ + 10
         #endregion
 
-        Assert.Equal(1, rank.Evaluate());
+        Assert.Equal(1, rank);
         Assert.Equal(LinearSystemKind.Inconsistent, impossible);
         Assert.Equal(LinearSystemKind.Infinite, many);
-        Assert.Equal([2, 5], eigen.Select(e => e.Evaluate()).Order());
+        Assert.Equal([2, 5], eigen.Elements.Select(e => e.Evaluate()).Order());
         Assert.Equal(-2, p.Evaluate(Expression.Variable("lambda").Is(3)));
     }
 

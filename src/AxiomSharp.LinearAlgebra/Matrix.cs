@@ -82,6 +82,26 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// <summary>Eigenvalues and eigenvectors (see <see cref="Spectral.Eigen"/>).</summary>
     public EigenSystem Eigen(EvaluationContext? context = null) => Spectral.Eigen(this, context);
 
+    /// <summary>
+    /// The rank as an <c>int</c> (<see cref="Rank"/> is the same number as a constant expression), see
+    /// <see cref="LinearSystems.Rank"/>. For symbolic entries the generic rank is returned.
+    /// </summary>
+    public int ComputeRank(EvaluationContext? context = null) => LinearSystems.Rank(this, context);
+
+    /// <summary>
+    /// Characteristic polynomial $\det(\lambda I - A)$ of a square matrix as an expression in <paramref name="variable"/>, see
+    /// <see cref="Decompositions.CharacteristicPolynomial(Matrix, string, EvaluationContext?)"/>.
+    /// </summary>
+    public Expression CharacteristicPolynomial(string variable = "lambda", EvaluationContext? context = null)
+        => Decompositions.CharacteristicPolynomial(this, variable, context);
+
+    /// <summary>
+    /// The eigenvalues of a square matrix, each repeated according to its algebraic multiplicity, see
+    /// <see cref="Decompositions.Eigenvalues(Matrix, int, EvaluationContext?)"/> (which also returns the eigenvectors and states
+    /// which symbolic matrices are supported). <see cref="Eigen"/> gives multiplicities and eigenspaces of a rational matrix.
+    /// </summary>
+    public Vector Eigenvalues(EvaluationContext? context = null) => Decompositions.Eigenvalues(this, context: context).Eigenvalues;
+
     /// <summary>Deconstructs a 2x2 matrix into its rows.</summary>
     public void Deconstruct(out Vector row1, out Vector row2)
     {
