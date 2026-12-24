@@ -42,12 +42,18 @@ public record DefiniteIntegral : Expression
         }
 
         var antiderivative = ComputeAntiderivative(Integrand, Variable);
+        // without a closed form there is nothing to put the limits into: F(b) - F(a) of two unevaluated integrals would cancel to 0
+        if (OdeSolver.HasIntegral(antiderivative))
+        {
+            Steps.Add($"No antiderivative of {Integrand} in {Variable.Name}: the integral stays unevaluated", rule: "no antiderivative");
+            return this;
+        }
 
         // F(b) - F(a)
         var atUpper = antiderivative.SubstituteVariable(Variable, UpperBound);
         var atLower = antiderivative.SubstituteVariable(Variable, LowerBound);
         var result = atUpper - atLower;
-        if (Steps.IsRecording && antiderivative is not IndefiniteIntegral)
+        if (Steps.IsRecording)
         {
             Steps.AddFormula("Fundamental theorem: F(b) - F(a)",
                 $"\\int_{{{LowerBound.ToLatex()}}}^{{{UpperBound.ToLatex()}}} {Integrand.ToLatex()}\\,d{Variable.Name} = \\left[{antiderivative.ToLatex()}\\right]_{{{LowerBound.ToLatex()}}}^{{{UpperBound.ToLatex()}}} = {result.Tidy().ToLatex()}",
@@ -85,7 +91,23 @@ public record DefiniteIntegral : Expression
     {
         // For simple cases, try to compute
         var computed = Compute();
-        return computed.Evaluate(variables);
+        return ReferenceEquals(computed, this)
+            ? throw new NotSupportedException($"No antiderivative found for {Integrand}; use IteratedIntegrals or NumericalIntegration for a value.")
+            : computed.Evaluate(variables);
+    }
+
+    /// <summary>Substitutes into the limits and, for a variable other than the bound one, into the integrand.</summary>
+    public override Expression Substitute(string name, Expression replacement)
+    {
+        ArgumentNullException.ThrowIfNull(replacement);
+        bool inner = name != Variable.Name && Integrand.GetVariables().Contains(name);
+        if (inner && replacement.GetVariables().Contains(Variable.Name))
+        {
+            throw new NotSupportedException($"Substituting {replacement} for {name} would capture the integration variable {Variable.Name}.");
+        }
+
+        return new DefiniteIntegral(inner ? Integrand.Substitute(name, replacement) : Integrand, Variable,
+            LowerBound.Substitute(name, replacement), UpperBound.Substitute(name, replacement));
     }
 
     /// <inheritdoc/>
@@ -118,7 +140,7 @@ public record DefiniteIntegral : Expression
     }
 
     /// <inheritdoc/>
-    public override T Accept<T>(IExpressionVisitor<T> visitor) => default(T)!;
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => this is T self ? self : default!; // a rewriting visitor leaves the integral as it is
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal()
@@ -165,13 +187,30 @@ public record IndefiniteIntegral : Expression
 
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables()
-        => Integrand.GetVariables().Remove(Variable.Name);
+        => Integrand.GetVariables().Add(Variable.Name);
+
+    /// <summary>
+    /// Substitutes into the integrand. A value for the integration variable cannot be put into an unknown antiderivative $F$:
+    /// the result is the marker <c>integral(f(v), v)</c>, so that $F(b) - F(a)$ never cancels to $0$.
+    /// </summary>
+    public override Expression Substitute(string name, Expression replacement)
+    {
+        ArgumentNullException.ThrowIfNull(replacement);
+        if (name != Variable.Name)
+        {
+            return Integrand.GetVariables().Contains(name) ? new IndefiniteIntegral(Integrand.Substitute(name, replacement), Variable) : this;
+        }
+
+        return replacement is VariableExpression v
+            ? new IndefiniteIntegral(Integrand.Substitute(name, v), v)
+            : Expression.Integral(Integrand.Substitute(name, replacement), replacement);
+    }
 
     /// <inheritdoc/>
     public override bool IsConstant => false;
 
     /// <inheritdoc/>
-    public override T Accept<T>(IExpressionVisitor<T> visitor) => default(T)!;
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => this is T self ? self : default!; // a rewriting visitor leaves the integral as it is
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal()
@@ -463,10 +502,15 @@ public record ImproperIntegralExpression(
         => throw new NotSupportedException("An improper integral expression is symbolic; use ImproperIntegrals for a value.");
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables() => Integrand.GetVariables();
+    /// <summary>Substitutes a variable other than the integration variable into the integrand and the limits.</summary>
+    public override Expression Substitute(string name, Expression replacement)
+        => name == IntegrationVariable.Name ? this
+            : new ImproperIntegralExpression(Integrand.Substitute(name, replacement), IntegrationVariable,
+                LowerBound.Substitute(name, replacement), UpperBound.Substitute(name, replacement));
     /// <inheritdoc/>
     public override bool IsConstant => false;
     /// <inheritdoc/>
-    public override T Accept<T>(IExpressionVisitor<T> visitor) => default(T)!;
+    public override T Accept<T>(IExpressionVisitor<T> visitor) => this is T self ? self : default!; // a rewriting visitor leaves the integral as it is
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal()

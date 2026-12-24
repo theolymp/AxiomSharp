@@ -65,6 +65,27 @@ public class CalculusLimitsExamples
     }
 
     [Fact]
+    public void ClosedFormSeriesAndLimits()
+    {
+        #region ClosedFormSeriesAndLimits
+        var n = Expression.Variable("n");
+        var moment = SeriesAnalysis.Sum(n * n / Expression.Pow(2, n), n);                 // 6
+        var log = SeriesAnalysis.Sum(1 / (n * Expression.Pow(2, n)), n);                  // ln 2 (as -ln(1/2))
+        var eta = SeriesAnalysis.Sum(Expression.Pow(-1, n + 1) / (n * n), n);             // π²/12
+
+        var t = Expression.Variable("t");
+        var reciprocal = Limits.LimitAtInfinity(t * Expression.Sin(1 / t), t, 1);         // 1
+        var power = Limits.Limit(Expression.Pow(Expression.Sin(t) / t, 1 / (t * t)), t, 0); // exp(-1/6)
+        #endregion
+
+        Assert.Equal(6, moment!.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(Math.Log(2), log!.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(Math.PI * Math.PI / 12, eta!.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(1, reciprocal.Value!.Value.ToDouble(), 1e-12);
+        Assert.Equal(Math.Exp(-1.0 / 6), power.Value!.Value.ToDouble(), 1e-12);
+    }
+
+    [Fact]
     public void RationalSeriesSums()
     {
         #region RationalSeriesSums

@@ -70,6 +70,29 @@ public class OdeTests
         Same(Solver.Differential((x, y, dy, d2y) => x * x * d2y + x * dy + y).At(1, 1, 0), x => Math.Cos(Math.Log(x)), 2, 3);
     }
 
+    // y = x^m with m(m-1) + b m + c = 0: the closed form must be found also when the leading quotient does not cancel
+    [Fact]
+    public void Cauchy_Euler_has_a_closed_form()
+    {
+        DifferentialSolution[] all =
+        [
+            Solver.Differential((x, y, dy, d2y) => x * x * d2y - 2 * y),
+            Solver.Differential((x, y, dy, d2y) => x * x * d2y - 2 * y - x),
+            Solver.Differential((x, y, dy, d2y) => x * x * d2y - 2 * x * dy + 2 * y),
+            Solver.Differential((x, y, dy, d2y) => x * x * d2y + x * dy - y),
+            Solver.Differential((x, y, dy, d2y) => x * x * d2y + 5 * x * dy + 4 * y),
+            Solver.Differential((x, y, dy, d2y) => x * d2y - 2 * dy),
+            Solver.Differential((x, y, dy, d2y) => x * x * d2y + x * dy + y - Expression.Ln(x)),
+        ];
+        Assert.All(all, s =>
+        {
+            Assert.Equal(SolutionStatus.Complete, s.Status);
+            Assert.Equal("Cauchy-Euler equation", s.Method);
+        });
+        // x^2 y'' - 2y = x with y(1) = 0, y'(1) = 1: y = 2x^2/3 - 1/(6x) - x/2
+        Same(all[1].At(1, 0, 1), x => 2 * x * x / 3 - 1 / (6 * x) - x / 2, 2, 3);
+    }
+
     [Fact]
     public void Separable_with_lost_constant_solution()
     {

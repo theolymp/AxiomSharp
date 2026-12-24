@@ -151,6 +151,8 @@ $$
 `TaylorSeries.Expand(f, x, x0, n)` evaluates $f^{(k)}(x_0)$ symbolically and returns the Taylor polynomial;
 `TaylorSeries.Coefficients(f, x, x0, n)` returns the coefficients $f^{(k)}(x_0)/k!$ as `Rational` values.
 The fluent form is `f.Taylor(x, at: 0, order: 5)`; `DifferentialCalculus.TaylorSeries` (older API) gives the same polynomial.
+For a quotient whose denominator vanishes at $x_0$ (to an order of at most $8$), such as $\sin x / x$ or $x/(e^x-1)$,
+`Taylor` divides the two power series; a pole throws `ArgumentException`.
 
 ### Extrema and curve discussion
 
@@ -257,7 +259,8 @@ quadratics, **substitution** $u = g(x)$ when $f = h(g)\,g'$ up to a constant fac
 functions, $e^{ax}\sin bx$, and **integration by parts** (LIATE order). Every result is verified by differentiating
 it at probe points; if no rule applies, the substitutions and the Risch algorithm below are tried, and if that fails too the integral stays an
 unevaluated <xref:AxiomSharp.Calculus.IndefiniteIntegral> (or `null` from `TryIntegrate`). The integration constant is
-**not** added.
+**not** added. A definite integral without a closed antiderivative stays unevaluated as well (`Evaluate` throws
+`NotSupportedException`); `IteratedIntegrals` or `NumericalIntegration` give its numerical value.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#AntiderivativeAndDefiniteIntegral)]
 
@@ -638,13 +641,21 @@ $\sum \frac{(2n)!}{n^{2n}}$ has $A = 0$ and $B = 2\ln 2 - 2 < 0$ and converges, 
 ($|a_n| \sim c\,n^{-p}$ converges exactly for $p \gt 1$), the ratio and root tests, Leibniz's test and the integral test
 ($\sum f(n)$ and $\int^\infty f\,dx$ converge together for positive decreasing $f$, decided by the improper integrals
 above). Limits are taken with the algebra of limits; $(n+1)! = (n+1)\,n!$ and $c^{n+1} = c\cdot c^n$ are shifted
-exactly before $a_{n+1}/a_n$ is simplified. `Sum` knows the geometric series, telescoping rational series (partial
+exactly before $a_{n+1}/a_n$ is simplified. `Sum` knows the geometric series, the arithmetic-geometric series
+$\sum P(n)\,r^n$ (polynomial $P$, rational $|r| \lt 1$), $\sum r^n/n = -\ln(1 - r)$, telescoping rational series (partial
 fractions $\sum_j \frac{c_j}{n + a_j}$ with $\sum_j c_j = 0$ and integer differences $a_i - a_j$), and
 
 $$
 \sum_{n\ge0}\frac{c^{n}}{n!} = e^{c}, \qquad \sum_{n\ge1}\frac{1}{n^{2}} = \frac{\pi^{2}}{6},\ \sum_{n\ge1}\frac{1}{n^{4}} = \frac{\pi^{4}}{90}, \dots, \qquad
-\sum_{n\ge1}\frac{(-1)^{n+1}}{n} = \ln 2, \qquad \sum_{n\ge0}\frac{(-1)^{n}}{2n+1} = \frac{\pi}{4}.
+\sum_{n\ge1}\frac{(-1)^{n+1}}{n} = \ln 2, \qquad \sum_{n\ge0}\frac{(-1)^{n}}{2n+1} = \frac{\pi}{4},
 $$
+
+$$
+\sum_{n\ge0} n^k r^n = \Bigl(r\,\frac{d}{dr}\Bigr)^{k}\frac{1}{1 - r}, \qquad
+\sum_{n\ge1}\frac{(-1)^{n+1}}{n^{2l}} = \bigl(1 - 2^{1-2l}\bigr)\,\zeta(2l) \quad (l \le 4).
+$$
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#ClosedFormSeriesAndLimits)]
 
 **Rational series via digamma and zeta.** Any other $\sum_{n\ge k} P(n)/Q(n)$ with $\deg Q \ge \deg P + 2$ whose denominator splits
 into rational linear factors (multiple roots allowed) is summed through partial fractions
@@ -738,6 +749,9 @@ integer variables): $\frac{n!}{2^n} \to \infty$, $\frac{n!}{n^n} \to 0$, $\frac{
 The result <xref:AxiomSharp.Calculus.LimitValue> holds the value (`Symbolic` keeps an irrational limit such as
 $\pi/2$ exactly), the sign of an infinite limit, whether the limit exists and the method used; numerical extrapolation
 is the last resort and is flagged with `IsExact == false`.
+
+At infinity, reciprocal arguments are removed first: $x = \pm\frac1t$ turns $x\sin\frac1x$ into $\frac{\sin t}{t}$. The form
+$1^\infty$ is decided by $\lim u^v = e^{\lim (u - 1)v}$, for example $\left(\frac{\sin x}{x}\right)^{1/x^2} \to e^{-1/6}$ for $x \to 0$.
 
 Functions with a kink or a jump ($|x|$, $\operatorname{sgn} x$, $\lfloor x\rfloor$) are replaced by their formula on each side first, so
 $\lim_{x\to0}\frac{|x|}{x}$ does not exist. Domains and assumptions are used, also for further letters:

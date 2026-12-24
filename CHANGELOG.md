@@ -9,6 +9,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Calculus: `SeriesAnalysis.Sum` sums arithmetic-geometric series $\sum P(n)r^n$ (rational $|r|<1$), $\sum r^n/n$ and
+  $\sum (-1)^{n+1}/n^{2l}$ ($l \le 4$); they returned `null` or did not finish before.
 - `AxiomSharp.LinearAlgebra`: the result of `Matrix<Rational>.Eigen()` also reports the irrational and complex eigenvalues:
   `NonRationalEigenvalues()` gives exact radicals with exact eigenvectors for quadratic factors, and approximations with error
   bounds and eigenvectors exact over $\mathbb{Q}(\theta)$ for other irreducible factors. New
@@ -44,6 +46,13 @@ with a pre-release suffix while the API is still settling. Every change that rea
   `Converged = false` instead of success when there is no minimiser.
 - `AxiomSharp.Optimization`: `LagrangeMultipliers` removes linearly dependent polynomial equalities (multiplier 0, not
   unique) instead of failing, and reports inconsistent ones as infeasible.
+- Calculus: a definite integral without a closed form evaluated to `0` (for example `Exp(-x*x - y*y)` integrated over
+  $[0,1]^2$ one variable after the other), because the limits could not be put into the unevaluated antiderivative and
+  $F - F$ cancelled. It now stays unevaluated and `Evaluate` throws `NotSupportedException`; substituting a value into an
+  `IndefiniteIntegral` no longer returns the integral unchanged, and `IntegralExpression.Evaluate` throws instead of returning `0`.
+- Calculus: `Taylor` threw `DivideByZeroException` at a removable singularity such as $\sin x / x$ or $x/(e^x-1)$ at $0$.
+- Calculus: Cauchy-Euler equations such as $x^2y'' - 2y = 0$ were reported as unsolved.
+- Calculus: limits such as $x\sin(1/x)$ and $x(e^{1/x} - 1)$ at infinity or $(\sin x/x)^{1/x^2}$ at $0$ did not terminate.
 
 ## [0.1.0-alpha.14] - 2026-12-24
 

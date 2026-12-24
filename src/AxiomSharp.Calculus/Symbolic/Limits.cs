@@ -375,6 +375,14 @@ public static class Limits
             return PolynomialRatioAtInfinity(poly, Polynomial.Of(1), sign);
         }
 
+        // x sin(1/x), x (e^(1/x) - 1): in t = ±1/x the inner reciprocals disappear (L'Hôpital's rule in x would only grow)
+        if (ReciprocalForm(f, x, sign) is { } inner
+            && Structural(inner, ReciprocalName, Rational.Zero, LimitDirection.Right) is { } reciprocal)
+        {
+            Steps.Add($"Substitute {x} = {(sign > 0 ? "" : "-")}1/t and let t -> 0+", inner, "substitution");
+            return reciprocal;
+        }
+
         if (FromLim(LimitAlgebra.Compute(f, x, Approach.Infinity(sign))) is { } structural)
         {
             return structural;
@@ -391,6 +399,69 @@ public static class Limits
         }
 
         return NumericInfinity(f, x, sign);
+    }
+
+    private const string ReciprocalName = "t__lim";
+
+    // f in t = ±1/x, if some function argument or exponent contains a reciprocal power of x; otherwise null
+    private static Expression? ReciprocalForm(Expression f, string x, int sign)
+    {
+        var t = Expression.Variable(ReciprocalName);
+        bool found = false;
+
+        // x^k as a factor of a divisor or with a negative exponent
+        static int PowerOf(Expression d, string x) => d switch
+        {
+            VariableExpression v when v.Name == x => 1,
+            PowerExpression { Base: VariableExpression v, Exponent: ConstantExpression { Value: { IsInteger: true, IsPositive: true } k } }
+                when v.Name == x && k.Numerator <= 32 => (int)k.Numerator,
+            _ => 0,
+        };
+
+        Expression Reciprocal(int k)
+        {
+            var power = k == 1 ? (Expression)t : Expression.Pow(t, Expression.Constant(new Rational(k)));
+            return sign < 0 && k % 2 == 1 ? -power : power;
+        }
+
+        Expression? Rewrite(Expression e, bool argument)
+        {
+            if (!e.GetVariables().Contains(x))
+            {
+                return e;
+            }
+
+            switch (e)
+            {
+                case VariableExpression:
+                    return Expression.Constant(new Rational(sign)) / t;
+                case DivideExpression d when d.GetType() == typeof(DivideExpression) && PowerOf(d.Right, x) is > 0 and var k:
+                    found |= argument;
+                    return Rewrite(d.Left, argument) is { } above ? above * Reciprocal(k) : null;
+                case PowerExpression { Base: VariableExpression, Exponent: ConstantExpression { Value: { IsInteger: true, IsNegative: true } m } } when m.Numerator >= -32:
+                    found |= argument;
+                    return Reciprocal((int)-m.Numerator);
+                case NegateExpression n:
+                    return Rewrite(n.Operand, argument) is { } o ? -o : null;
+                case FunctionExpression fn when fn.GetType() == typeof(FunctionExpression):
+                    return Rewrite(fn.Argument, true) is { } a ? Expression.Function(fn.FunctionName, a) : null;
+                case PowerExpression pow when pow.GetType() == typeof(PowerExpression):
+                    return Rewrite(pow.Base, argument) is { } b && Rewrite(pow.Exponent, true) is { } ex ? Expression.Pow(b, ex) : null;
+                case BinaryExpression bin when bin.GetType() == typeof(AddExpression) || bin.GetType() == typeof(SubtractExpression)
+                        || bin.GetType() == typeof(MultiplyExpression) || bin.GetType() == typeof(DivideExpression):
+                    if (Rewrite(bin.Left, argument) is not { } l || Rewrite(bin.Right, argument) is not { } r)
+                    {
+                        return null;
+                    }
+
+                    return bin is AddExpression ? l + r : bin is SubtractExpression ? l - r : bin is MultiplyExpression ? l * r : l / r;
+                default:
+                    return null;
+            }
+        }
+
+        var result = Rewrite(f, false);
+        return found ? result?.Tidy() : null;
     }
 
     private static LimitValue PolynomialRatioAtInfinity(Polynomial<Rational> p, Polynomial<Rational> q, int sign)

@@ -173,7 +173,10 @@ internal static partial class LimitAlgebra
                 f = f.Substitute(x, -Expression.Variable(x));
                 approach = Approach.Infinity(1);
             }
-            return Of(OneSided(f.Tidy(), x, approach).Tidy(), x, approach, ref budget);
+            var g = OneSided(f.Tidy(), x, approach).Tidy();
+            // only for the whole function: inside the recursion the extra evaluations would multiply with every level
+            return (g is PowerExpression power ? OneToTheInfinity(power.Base, power.Exponent, x, approach) : null)
+                ?? Of(g, x, approach, ref budget);
         }
         catch (Exception e) when (e is not UndecidedSignException && e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException or KeyNotFoundException)
         { return Lim.Unknown; }
@@ -1035,6 +1038,38 @@ internal static partial class LimitAlgebra
             default:
                 return Lim.Unknown;
         }
+    }
+
+    // u -> 1 and v -> ±∞: lim u^v = exp(lim (u - 1) v), since ln u ~ u - 1. With u = n/d and v = p/q the product is the
+    // single quotient (n - d) p / (d q), which L'Hôpital's rule handles far better than ln(n/d) / (q/p).
+    private static Lim? OneToTheInfinity(Expression b, Expression e, string x, Approach ap)
+    {
+        if (!b.GetVariables().Contains(x) || !e.GetVariables().Contains(x))
+        {
+            return null;
+        }
+
+        int budget = 12;
+        using (Steps.Suppress())
+        {
+            var lb = Of(b, x, ap, ref budget);
+            if (lb.Kind != LimitKind.Finite || lb.SignOpen || lb.Value is not ConstantExpression { Value: var one } || one != Rational.One
+                || !Of(e, x, ap, ref budget).IsInfinite)
+            {
+                return null;
+            }
+        }
+
+        var (n, d) = b is DivideExpression u ? (u.Left, u.Right) : (b, C(Rational.One));
+        var (p, q) = e is DivideExpression v ? (v.Left, v.Right) : (e, C(Rational.One));
+        var product = Quotient(((n - d) * p).Tidy(), (d * q).Tidy(), x, ap, ref budget);
+        if (!product.IsFinite || product.SignOpen)
+        {
+            return null;
+        }
+
+        Steps.AddFormula("Indeterminate form 1^∞", $"\\lim u^v = e^{{\\lim (u - 1) v}} = e^{{{product.Value!.ToLatex()}}}", "1^∞");
+        return Fin(Expression.Exp(product.Value!));
     }
 
     private static Lim Function(string name, Expression arg, string x, Approach ap, ref int budget)

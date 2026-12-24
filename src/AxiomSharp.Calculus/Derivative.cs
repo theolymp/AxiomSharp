@@ -404,12 +404,10 @@ public static class DifferentialCalculus
     {
         var shift = a is ConstantExpression { Value.IsZero: true } ? (Expression)variable : variable - a;
         Expression? result = null;
-        var factorial = Rational.One;
-        var derivative = function;
+        var coefficients = TaylorCoefficients(function, variable, a, order);
         for (int n = 0; n <= order; n++)
         {
-            if (n > 0) { factorial *= n; derivative = Differentiate(derivative, variable); }
-            var c = (derivative.SubstituteVar(variable, a) / Expression.Constant(factorial)).Simplify();
+            var c = coefficients[n];
             if (c is ConstantExpression { Value.IsZero: true })
             {
                 continue;
@@ -430,6 +428,89 @@ public static class DifferentialCalculus
             result = result is null ? term : minus ? result - term : result + term;
         }
         return result ?? Expression.Constant(Rational.Zero);
+    }
+
+    private const int MaxZeroOrder = 8;
+
+    // f^(n)(a)/n! for n = 0..order
+    private static Expression[] TaylorCoefficients(Expression function, VariableExpression variable, Expression a, int order)
+    {
+        if (function is DivideExpression quotient && IsZeroAt(quotient.Right, variable, a))
+        {
+            return RemovableQuotient(quotient, variable, a, order);
+        }
+
+        var coefficients = new Expression[order + 1];
+        var factorial = Rational.One;
+        var derivative = function;
+        for (int n = 0; n <= order; n++)
+        {
+            if (n > 0) { factorial *= n; derivative = Differentiate(derivative, variable); }
+            coefficients[n] = (derivative.SubstituteVar(variable, a) / Expression.Constant(factorial)).Simplify();
+        }
+
+        return coefficients;
+    }
+
+    private static bool IsZeroAt(Expression e, VariableExpression variable, Expression a)
+    {
+        try
+        {
+            return e.SubstituteVar(variable, a).Simplify() is ConstantExpression { Value.IsZero: true };
+        }
+        catch (ArithmeticException)
+        {
+            return false;
+        }
+    }
+
+    // N/D with D(a) = 0: both series start with the same power (x - a)^k, which cancels; then the power series are divided.
+    // Only rational coefficients are accepted: whether a symbolic coefficient vanishes is not decidable here.
+    private static Expression[] RemovableQuotient(DivideExpression quotient, VariableExpression variable, Expression a, int order)
+    {
+        for (int k = 1; k <= MaxZeroOrder; k++)
+        {
+            var d = TaylorCoefficients(quotient.Right, variable, a, k);
+            if (!d.All(c => c is ConstantExpression))
+            {
+                break;
+            }
+
+            if (d[k] is ConstantExpression { Value.IsZero: true })
+            {
+                continue;
+            }
+
+            d = TaylorCoefficients(quotient.Right, variable, a, order + k);
+            var n = TaylorCoefficients(quotient.Left, variable, a, order + k);
+            if (!d.Concat(n).All(c => c is ConstantExpression))
+            {
+                break;
+            }
+
+            var num = n.Select(c => ((ConstantExpression)c).Value).ToArray();
+            var den = d.Select(c => ((ConstantExpression)c).Value).ToArray();
+            if (num.Take(k).Any(c => !c.IsZero))
+            {
+                throw new ArgumentException($"{quotient} has a pole at {variable.Name} = {a}: it has no Taylor series there.", nameof(quotient));
+            }
+
+            var q = new Rational[order + 1];
+            for (int i = 0; i <= order; i++)
+            {
+                var rest = num[i + k];
+                for (int j = 1; j <= i; j++)
+                {
+                    rest -= den[k + j] * q[i - j];
+                }
+
+                q[i] = rest / den[k];
+            }
+
+            return [.. q.Select(c => (Expression)Expression.Constant(c))];
+        }
+
+        throw new NotSupportedException($"No Taylor series found for {quotient} at {variable.Name} = {a}: the zero of the denominator could not be cancelled.");
     }
 
     /// <summary>
@@ -530,9 +611,15 @@ public static class DifferentialCalculus
 public record IntegralExpression(Expression Integrand, VariableExpression IntegrationVariable, Expression? LowerBound, Expression? UpperBound) : Expression
 {
     /// <inheritdoc/>
-    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) => Rational.Zero;
+    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
+        => throw new NotSupportedException($"The integral of {Integrand} is symbolic; use NumericalIntegration for a value.");
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables() => Integrand.GetVariables();
+    /// <summary>Substitutes a variable other than the integration variable into the integrand and the limits.</summary>
+    public override Expression Substitute(string name, Expression replacement)
+        => name == IntegrationVariable.Name ? this
+            : new IntegralExpression(Integrand.Substitute(name, replacement), IntegrationVariable,
+                LowerBound?.Substitute(name, replacement), UpperBound?.Substitute(name, replacement));
     /// <inheritdoc/>
     public override bool IsConstant => false;
     /// <inheritdoc/>

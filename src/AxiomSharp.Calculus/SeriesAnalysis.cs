@@ -345,7 +345,7 @@ public static partial class SeriesAnalysis
         // a rational function has a term ratio that tends to 1: it is neither geometric nor exponential, and normalising the
         // ratio of a high degree denominator is by far the most expensive step
         bool rational = RationalFunctions.TryParse(term, v, out var numerator, out _) && !numerator.IsZero;
-        var s = (rational ? null : Geometric(term, v, start)) ?? Telescoping(term, v, start) ?? Known(term, v, start, rational)
+        var s = (rational ? null : PolynomialGeometric(term, v, start) ?? Geometric(term, v, start)) ?? Telescoping(term, v, start) ?? Known(term, v, start, rational)
             ?? RationalSum(term, v, start);
         if (s is not null)
         {
@@ -357,6 +357,127 @@ public static partial class SeriesAnalysis
         }
 
         return s;
+    }
+
+    // Σ P(n) r^n with a polynomial P of positive degree, and Σ r^n / n, for rational |r| < 1
+    private static Expression? PolynomialGeometric(Expression term, string n, int start)
+    {
+        var ratio = Rational.One;
+        var scale = Rational.One;
+        var numerator = Polynomial.Of(Rational.One);
+        var denominator = Polynomial.Of(Rational.One);
+        if (start < 0 || !Split(term, 1) || ratio.IsZero || Rational.Abs(ratio) >= 1 || denominator.Degree > 1 || numerator.Degree > 24)
+        {
+            return null;
+        }
+
+        var latexRatio = LatexFormatter.Format(ratio);
+        if (denominator.Degree == 1)
+        {
+            // only c r^n / n
+            if (start < 1 || numerator.Degree != 0 || !denominator[0].IsZero)
+            {
+                return null;
+            }
+
+            var c = scale * numerator[0] / denominator[1];
+            var (partial, power) = (Rational.Zero, ratio);
+            for (int k = 1; k < start; k++, power *= ratio)
+            {
+                partial += power / k;
+            }
+
+            Steps.AddFormula("Logarithmic series", $"\\sum_{{n \\ge 1}} \\frac{{r^{{n}}}}{{n}} = -\\ln(1 - r), \\quad r = {latexRatio}", "logarithmic series");
+            return (C(-c) * Expression.Function("ln", C(1 - ratio)) - C(c * partial)).Tidy();
+        }
+
+        if (numerator.Degree < 1)
+        {
+            return null; // the geometric series itself
+        }
+
+        // S_k = Σ_{n≥0} n^k r^n: shifting the index gives (1 - r) S_k = r Σ_{j<k} binom(k, j) S_j
+        var moments = new Rational[numerator.Degree + 1];
+        moments[0] = 1 / (1 - ratio);
+        var row = new List<Rational> { Rational.One };
+        for (int k = 1; k < moments.Length; k++)
+        {
+            row = [Rational.One, .. row.Zip(row.Skip(1), (a, b) => a + b), Rational.One];
+            var sum = Rational.Zero;
+            for (int j = 0; j < k; j++)
+            {
+                sum += row[j] * moments[j];
+            }
+
+            moments[k] = ratio * sum / (1 - ratio);
+        }
+
+        var total = Rational.Zero;
+        for (int k = 0; k < moments.Length; k++)
+        {
+            total += numerator[k] * moments[k];
+        }
+
+        var r = Rational.One;
+        for (int k = 0; k < start; k++, r *= ratio)
+        {
+            total -= numerator.Evaluate(k) * r;
+        }
+
+        Steps.AddFormula("Arithmetic-geometric series", $"\\sum_{{n \\ge 0}} n^{{k}} r^{{n}} = \\left(r \\frac{{d}}{{dr}}\\right)^{{k}} \\frac{{1}}{{1 - r}}, \\quad r = {latexRatio}", "arithmetic-geometric series");
+        return C(scale * total / denominator[0]);
+
+        // term = scale * numerator / denominator * ratio^n
+        bool Split(Expression e, int sign)
+        {
+            switch (e)
+            {
+                case MultiplyExpression m when m.GetType() == typeof(MultiplyExpression):
+                    return Split(m.Left, sign) && Split(m.Right, sign);
+                case DivideExpression d when d.GetType() == typeof(DivideExpression):
+                    return Split(d.Left, sign) && Split(d.Right, -sign);
+                case NegateExpression g:
+                    scale = -scale;
+                    return Split(g.Operand, sign);
+                case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } k } } pw when k.Numerator >= -24 && k.Numerator <= 24:
+                    for (int i = 0; i < Math.Abs((int)k.Numerator); i++)
+                    {
+                        if (!Split(pw.Base, k.IsNegative ? -sign : sign))
+                        {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                case PowerExpression pw when pw.Base.Tidy() is ConstantExpression { Value: var b } && !b.IsZero:
+                    if (!Polynomial.TryFrom(pw.Exponent, n, out var exponent) || exponent.Degree > 1
+                        || !exponent[0].IsInteger || !exponent[1].IsInteger
+                        || Rational.Abs(exponent[0]) > 1000 || Rational.Abs(exponent[1]) > 1000)
+                    {
+                        return false;
+                    }
+
+                    scale *= Rational.Pow(b, sign * (int)exponent[0].Numerator);
+                    ratio *= Rational.Pow(b, sign * (int)exponent[1].Numerator);
+                    return true;
+                default:
+                    if (!Polynomial.TryFrom(e, n, out var poly) || poly.IsZero || poly.Degree > 24)
+                    {
+                        return false;
+                    }
+
+                    if (sign > 0)
+                    {
+                        numerator *= poly;
+                    }
+                    else
+                    {
+                        denominator *= poly;
+                    }
+
+                    return numerator.Degree <= 24 && denominator.Degree <= 24;
+            }
+        }
     }
 
     private static Expression? Geometric(Expression term, string n, int start)
@@ -464,8 +585,26 @@ public static partial class SeriesAnalysis
                 return (s - partial).Tidy();
             }
         }
-        // (-1)^{n+1}/n and (-1)^n/(2n+1)
+        // (-1)^{n+1}/n, (-1)^n/(2n+1) and (-1)^{n+1}/n^{2k}
         var (alt, b) = SplitAlternating(term, n);
+        if (alt && start >= 1 && RationalFunctions.TryParse(b, n, out var ep, out var eq) && ep.Degree == 0 && eq.Degree is 2 or 4 or 6 or 8
+            && eq.Equals(Polynomial.Monomial(eq.LeadingCoefficient, eq.Degree)) && ValueAt(term, n, start) is { } leading)
+        {
+            // eta(2k) = (1 - 2^{1-2k}) zeta(2k); "leading" fixes the sign of the alternation
+            var degree = eq.Degree;
+            var cst = ep[0] / eq.LeadingCoefficient;
+            var odd = (start % 2 == 1 ? leading : -leading) / (cst / BigInteger.Pow(start, degree)); // +1 for (-1)^{n+1}
+            var eta = Zeta(degree) * (1 - new Rational(1, BigInteger.Pow(2, degree - 1)));
+            var partial = Rational.Zero;
+            for (int k = 1; k < start; k++)
+            {
+                partial += new Rational(k % 2 == 1 ? 1 : -1, BigInteger.Pow(k, degree));
+            }
+
+            Steps.AddFormula("Alternating zeta series", $"\\sum_{{n\\ge1}} \\frac{{(-1)^{{n+1}}}}{{n^{{{degree}}}}} = {LatexFormatter.Format(eta)}\\,\\pi^{{{degree}}}", "eta function");
+            return (C(odd * cst * eta) * Expression.Pow(Expression.Pi, C(degree)) - C(odd * cst * partial)).Tidy();
+        }
+
         if (alt && RationalFunctions.TryParse(b, n, out var bp, out var bq) && bp.Degree == 0 && bq.Degree == 1)
         {
             var sign = (term.Substitute(n, C(start)).Tidy() is ConstantExpression { Value: var first } && first.IsNegative) ? -1 : 1;

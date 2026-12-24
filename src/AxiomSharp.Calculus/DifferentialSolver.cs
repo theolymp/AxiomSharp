@@ -851,21 +851,16 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
         _ => [e],
     };
 
-    // a x^2 y'' + b x y' + c y: y = x^m with a m(m-1) + b m + c = 0
+    // x^2 y'' + k_1 x y' + k_0 y = 0 (the coefficients divided by the leading one): y = x^m with m(m-1) + k_1 m + k_0 = 0
     private Expression? CauchyEuler(Expression[] a)
     {
-        var k = new Rational[3];
-        var ratio = (a[2] / Expression.Pow(x, 2)).Tidy();
-        for (int i = 0; i < 3; i++)
+        if (EulerCoefficients(a) is not [ConstantExpression c0, ConstantExpression c1Value, _])
         {
-            if ((a[i] / (ratio * (i == 0 ? One : Expression.Pow(x, i)))).Tidy() is not ConstantExpression c)
-            {
-                return null;
-            }
-
-            k[i] = c.Value;
+            return null;
         }
-        var (p, q) = (k[1] - 1, k[0]);                                  // m^2 + p m + q = 0, k[2] = 1
+
+        Rational[] k = [c0.Value, c1Value.Value];
+        var (p, q) = (k[1] - 1, k[0]);                                  // m^2 + p m + q = 0
         Steps.AddFormula("Indicial equation for y = x^m", $"m^2 + ({p})m + ({q}) = 0", "Cauchy-Euler equation");
         var (c1, c2) = (Expression.Symbol("C1"), Expression.Symbol("C2"));
         var half = -p / 2;
