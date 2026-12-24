@@ -147,49 +147,7 @@ public static class ConstrainedOptimization
     // basis of the null space of the m x n matrix a (columns of the free variables of its reduced row echelon form)
     private static List<Rational[]> TangentBasis(Rational[,] a, int n)
     {
-        int m = a.GetLength(0);
-        var r = (Rational[,])a.Clone();
-        var pivots = new List<int>();
-        int row = 0;
-        for (int c = 0; c < n && row < m; c++)
-        {
-            int p = -1;
-            for (int i = row; i < m; i++)
-            {
-                if (!r[i, c].IsZero) { p = i; break; }
-            }
-            if (p < 0)
-            {
-                continue;
-            }
-
-            for (int j = 0; j < n; j++)
-            {
-                (r[row, j], r[p, j]) = (r[p, j], r[row, j]);
-            }
-
-            var pivot = r[row, c];
-            for (int j = 0; j < n; j++)
-            {
-                r[row, j] /= pivot;
-            }
-
-            for (int i = 0; i < m; i++)
-            {
-                if (i == row || r[i, c].IsZero)
-                {
-                    continue;
-                }
-
-                var factor = r[i, c];
-                for (int j = 0; j < n; j++)
-                {
-                    r[i, j] -= factor * r[row, j];
-                }
-            }
-            pivots.Add(c);
-            row++;
-        }
+        var (r, pivots) = RowReduce(a);
         var isPivot = new bool[n];
         foreach (int c in pivots)
         {
@@ -577,11 +535,12 @@ public static class ConstrainedOptimization
     // ------------------------------------------------------------------ barrier
 
     /// <summary>
-    /// Barrier method for inequality constraints
+    /// Barrier method for inequality constraints and linear equality constraints
     /// </summary>
     /// <remarks>
     /// Minimises $B_\mu(x)=f(x)-\mu\sum_j\ln(-g_j(x))$ with damped Newton steps (exact gradient $\nabla f-\mu\sum\frac{\nabla g_j}{g_j}$ and Hessian $\nabla^2f-\mu\sum\left(\frac{\nabla^2g_j}{g_j}-\frac{\nabla g_j\nabla g_j^{\top}}{g_j^2}\right)$; $\ln$ to context accuracy) for decreasing $\mu$ ($\mu\leftarrow\mu/10$);
-    /// the step length is halved until the new point is strictly feasible and the Armijo condition holds. The start point must be strictly feasible ($g_j\lt0$). Stops when $m\mu\lt$ tolerance (the duality gap of the barrier path); the multiplier estimates are $-\mu/g_j$. Only inequality constraints are allowed.
+    /// the step length is halved until the new point is strictly feasible and the Armijo condition holds. The start point must be strictly feasible ($g_j\lt0$). Stops when $m\mu\lt$ tolerance (the duality gap of the barrier path); the multiplier estimates are $-\mu/g_j$. Linear equality constraints $Ax=b$ are eliminated exactly by row reduction (some variables become affine functions of the others), so every iterate satisfies them exactly;
+    /// their multipliers are solved from the stationarity condition $\nabla f+\sum_j\lambda_j\nabla g_j+A^{\top}\nu=0$. Equality constraints that are not linear are rejected.
     /// </remarks>
     public static ConstrainedOptimizationResult BarrierMethod(Expression objective, List<Constraint> inequalityConstraints, Vector initialPoint,
         Rational initialBarrier = default, int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null)
@@ -596,14 +555,14 @@ public static class ConstrainedOptimization
     /// subject to $g_j(x) - s \lt 0$, started at $s = \max_j g_j(x_0) + 1$, and stops as soon as an iterate has $g_j(x) \lt 0$ for all $j$.
     /// If the phase I reaches its tolerance with $s \ge 0$, the inequalities have no strictly feasible point and an <see cref="ArgumentException"/> is thrown.
     /// </remarks>
-    /// <exception cref="ArgumentException">Equality constraints are given, or the constraints have no strictly feasible point.</exception>
+    /// <exception cref="ArgumentException">An equality constraint is not linear, the equalities are inconsistent, or the constraints have no strictly feasible point.</exception>
     public static ConstrainedOptimizationResult BarrierMethod(Expression objective, IReadOnlyList<Constraint> inequalityConstraints,
         Expression[] variables, Rational[] start, Rational initialBarrier = default, int maxIterations = 1000,
         Rational tolerance = default, EvaluationContext? context = null)
     {
-        if (inequalityConstraints.Any(c => c.Type != ConstraintType.Inequality))
+        if (inequalityConstraints.Any(c => c.Type == ConstraintType.Equality))
         {
-            throw new ArgumentException("The barrier method handles inequality constraints only.", nameof(inequalityConstraints));
+            return BarrierWithEqualities(objective, inequalityConstraints, variables, start, initialBarrier, maxIterations, tolerance, context);
         }
 
         var cs = ConSet.Build(inequalityConstraints, variables, context, false);
@@ -613,6 +572,199 @@ public static class ConstrainedOptimization
         }
 
         return BarrierCore(objective, inequalityConstraints, variables, start, initialBarrier, maxIterations, tolerance, context, null).Result;
+    }
+
+    // Eliminates the linear equalities: pivot variables of the reduced row echelon form of A x = b are affine in the free ones.
+    private static ConstrainedOptimizationResult BarrierWithEqualities(Expression objective, IReadOnlyList<Constraint> constraints,
+        Expression[] variables, Rational[] start, Rational initialBarrier, int maxIterations, Rational tolerance, EvaluationContext? context)
+    {
+        int n = variables.Length;
+        var equal = Enumerable.Range(0, constraints.Count).Where(i => constraints[i].Type == ConstraintType.Equality).ToArray();
+        var unequal = Enumerable.Range(0, constraints.Count).Where(i => constraints[i].Type != ConstraintType.Equality).ToArray();
+        var equalities = ConSet.Build(equal.Select(i => constraints[i]).ToArray(), variables, context, true);
+        var a = Zeros(equal.Length, n);
+        var augmented = new Rational[equal.Length, n + 1];
+        var origin = Zeros(n);
+        for (int r = 0; r < equal.Length; r++)
+        {
+            var h = equalities.C[r].ConstantHessian;
+            if (h is null || h.Cast<Rational>().Any(v => !v.IsZero))
+            {
+                throw new ArgumentException("The barrier method handles only linear equality constraints.", nameof(constraints));
+            }
+
+            var gradient = equalities.C[r].G(origin);
+            for (int j = 0; j < n; j++)
+            {
+                a[r, j] = augmented[r, j] = gradient[j];
+            }
+
+            augmented[r, n] = -equalities.C[r].F(origin);
+        }
+
+        var (rows, pivots) = RowReduce(augmented);
+        if (pivots.Contains(n))
+        {
+            throw new ArgumentException("The equality constraints are inconsistent.", nameof(constraints));
+        }
+
+        var free = Enumerable.Range(0, n).Where(j => !pivots.Contains(j)).ToArray();
+        var replacements = new Expression[pivots.Count];
+        for (int r = 0; r < pivots.Count; r++)
+        {
+            Expression value = Expression.Constant(rows[r, n]);
+            foreach (int j in free)
+            {
+                if (!rows[r, j].IsZero)
+                {
+                    value -= Expression.Constant(rows[r, j]) * variables[j];
+                }
+            }
+
+            replacements[r] = value;
+        }
+
+        Expression Reduce(Expression f)
+        {
+            for (int r = 0; r < pivots.Count; r++)
+            {
+                f = f.Substitute(variables[pivots[r]], replacements[r]);
+            }
+
+            return f;
+        }
+
+        var x = (Rational[])start.Clone();
+        ConstrainedOptimizationResult? inner = null;
+        if (free.Length > 0)
+        {
+            var reduced = unequal.Select(i => new Constraint(Reduce(constraints[i].Function), ConstraintType.Inequality)).ToList();
+            inner = BarrierMethod(Reduce(objective), reduced, free.Select(j => variables[j]).ToArray(), free.Select(j => start[j]).ToArray(),
+                initialBarrier, maxIterations, tolerance, context);
+            var z = ToArray(inner.Solution, context);
+            for (int k = 0; k < free.Length; k++)
+            {
+                x[free[k]] = z[k];
+            }
+        }
+
+        for (int r = 0; r < pivots.Count; r++)
+        {
+            var value = rows[r, n];
+            foreach (int j in free)
+            {
+                value -= rows[r, j] * x[j];
+            }
+
+            x[pivots[r]] = value;
+        }
+
+        var f = Smooth.FromExpression(objective, variables, context, false);
+        var all = ConSet.Build(constraints, variables, context, false);
+        if (free.Length == 0 && unequal.Any(i => all.C[i].F(x) >= Rational.Zero))
+        {
+            throw new ArgumentException("The inequality constraints have no strictly feasible point, so the barrier method cannot start.", nameof(constraints));
+        }
+
+        var lambda = Zeros(constraints.Count);
+        if (inner?.LagrangeMultipliers is { } multipliers)
+        {
+            var mu = ToArray(multipliers, context);
+            for (int k = 0; k < unequal.Length; k++)
+            {
+                lambda[unequal[k]] = mu[k];
+            }
+        }
+
+        // stationarity: A^T nu = -(grad f + sum mu_j grad g_j), solved on a set of independent equalities
+        var residual = f.G(x);
+        foreach (int i in unequal)
+        {
+            residual = Add(residual, all.C[i].G(x), lambda[i]);
+        }
+
+        var transposed = new Rational[n, equal.Length + 1];
+        for (int j = 0; j < n; j++)
+        {
+            for (int r = 0; r < equal.Length; r++)
+            {
+                transposed[j, r] = a[r, j];
+            }
+
+            transposed[j, equal.Length] = -residual[j];
+        }
+
+        // only the pivot variables determine nu (the free components vanish at a stationary point of the reduced problem)
+        var system = new Rational[pivots.Count, equal.Length + 1];
+        for (int r = 0; r < pivots.Count; r++)
+        {
+            for (int k = 0; k <= equal.Length; k++)
+            {
+                system[r, k] = transposed[pivots[r], k];
+            }
+        }
+
+        var (solved, columns) = RowReduce(system);
+        for (int r = 0; r < columns.Count; r++)
+        {
+            if (columns[r] < equal.Length)
+            {
+                lambda[equal[columns[r]]] = solved[r, equal.Length];
+            }
+        }
+
+        return Result(f, all, x, lambda, inner?.Iterations ?? 0, inner?.Converged ?? true, "Barrier Method");
+    }
+
+    // reduced row echelon form over the rationals; returns the reduced matrix and the pivot column of each non-zero row
+    private static (Rational[,] Rows, List<int> Pivots) RowReduce(Rational[,] matrix)
+    {
+        var r = (Rational[,])matrix.Clone();
+        int m = r.GetLength(0), n = r.GetLength(1);
+        var pivots = new List<int>();
+        for (int c = 0, row = 0; c < n && row < m; c++)
+        {
+            int p = -1;
+            for (int i = row; i < m; i++)
+            {
+                if (!r[i, c].IsZero) { p = i; break; }
+            }
+
+            if (p < 0)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                (r[row, j], r[p, j]) = (r[p, j], r[row, j]);
+            }
+
+            var pivot = r[row, c];
+            for (int j = 0; j < n; j++)
+            {
+                r[row, j] /= pivot;
+            }
+
+            for (int i = 0; i < m; i++)
+            {
+                if (i == row || r[i, c].IsZero)
+                {
+                    continue;
+                }
+
+                var factor = r[i, c];
+                for (int j = 0; j < n; j++)
+                {
+                    r[i, j] -= factor * r[row, j];
+                }
+            }
+
+            pivots.Add(c);
+            row++;
+        }
+
+        return (r, pivots);
     }
 
     // Phase I of the barrier method: min s subject to g_j(x) - s < 0 in the variables (x, s). Named symbols are shared by name,

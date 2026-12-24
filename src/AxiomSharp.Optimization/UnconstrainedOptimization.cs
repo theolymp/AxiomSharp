@@ -96,7 +96,10 @@ public static partial class UnconstrainedOptimization
     /// Newton's method for optimization
     /// </summary>
     /// <remarks>
-    /// Step $x_{k+1}=x_k-H_f(x_k)^{-1}\nabla f(x_k)$ (quadratic convergence near a minimum with positive definite Hessian), the linear system solved exactly. For a quadratic objective it reaches the exact minimiser in one step. If the Hessian is singular the iteration stops with <c>Converged = false</c>; the method finds stationary points, not necessarily minima, and has no damping, so it can diverge from a poor start (see <see cref="TrustRegion(Expression, Vector, int, Rational, Rational, EvaluationContext?)"/> for a globalised variant).
+    /// Damped Newton method: step $x_{k+1}=x_k-\alpha_kp_k$ with $H_f(x_k)\,p_k=\nabla f(x_k)$, the linear system solved exactly, $\alpha_k\in\{1,\frac12,\frac14,\dots\}$.
+    /// A step length is accepted if $\lVert\nabla f\rVert^2$ decreases sufficiently, or, where $H_f$ is positive definite, if $f$ satisfies the Armijo condition; near a solution $\alpha_k=1$ (quadratic convergence), and a quadratic objective is solved in one step.
+    /// A singular Hessian is replaced by the regularised system $(H_f^2+\mu I)\,p=H_f\nabla f$. The method finds stationary points, not necessarily minima;
+    /// it stops with <c>Converged = false</c> if no step length is accepted (for example at a minimum of $\lVert\nabla f\rVert$ that is no zero) or at the iteration limit.
     /// </remarks>
     public static OptimizationResult NewtonsMethod(Expression objective, Vector initialPoint, int maxIterations = 100,
         Rational tolerance = default, EvaluationContext? context = null)

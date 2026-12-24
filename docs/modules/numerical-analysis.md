@@ -236,17 +236,26 @@ $$
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#TrapezoidSimpson)]
 
 `TrapezoidalRule`, `SimpsonsRule`, `RombergIntegration` and `GaussianQuadrature.GaussLegendre` (nodes refined by Newton in `T`) also integrate functions of any number type with roots (`double`, `float`, `Half`,
-<xref:AxiomSharp.Core.NumberSystems.Real>) and return an `IntegrationResult<T>` with the same error factor.
+<xref:AxiomSharp.Core.NumberSystems.Real>) and return an `IntegrationResult<T>` with the same kind of error estimate.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#QuadratureApproximate)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#Romberg)]
 
 The `Error` property of <xref:AxiomSharp.NumericalAnalysis.NumericalIntegration.IntegrationResult> for the fixed
-rules contains only the step-size factor of the error term ($\frac{(b-a)h^2}{12}$ for the trapezoid rule,
-$\frac{(b-a)h^4}{180}$ for Simpson) *without* the derivative $f''(\xi)$ resp. $f^{(4)}(\xi)$. It is exact for
-$f''\equiv1$ but not a bound in general. Romberg, adaptive Simpson, Gauss-Legendre, Gauss-Kronrod, Clenshaw-Curtis
-and the double-exponential rules report a genuine a-posteriori estimate (see below).
+rules is the Richardson estimate of the error: the value $Q_h$ is compared with the same rule on a coarser grid if the
+nodes allow it (no further evaluations), else on a finer one, and `FunctionEvaluations` counts them all.
+
+| Rule | order $p$ | reused nodes | otherwise |
+|---|---|---|---|
+| trapezoid | $2$ | $n$ even: $\frac13\lvert T_n-T_{n/2}\rvert$ | $\frac43\lvert T_n-T_{2n}\rvert$ |
+| midpoint | $2$ | $3\mid n$: $\frac18\lvert M_n-M_{n/3}\rvert$ | $\frac98\lvert M_n-M_{3n}\rvert$ |
+| Simpson | $4$ | $4\mid n$: $\frac1{15}\lvert S_n-S_{n/2}\rvert$ | $\frac{16}{15}\lvert S_n-S_{2n}\rvert$ |
+| Simpson $3/8$ | $4$ | $6\mid n$: $\frac1{15}\lvert S_n-S_{n/2}\rvert$ | $\frac{16}{15}\lvert S_n-S_{2n}\rvert$ |
+
+The estimate equals the true error for polynomials of degree $\le p+1$ and approaches it for smooth $f$; it is not a
+bound (for an oscillating or non-smooth integrand both grids can miss the same feature). All other rules report an
+a-posteriori estimate too (see below).
 
 **Gauss-Legendre.** The $n$-point rule
 
@@ -424,11 +433,10 @@ For $a \gt 0$ and $c \ge 0$ the system is symmetric and positive definite, and c
 |---|---|---|
 | 1 | `MullerComplex` | the expression overload evaluates only the functions listed [above](#root-finding) at non-real points (test `A_function_without_complex_evaluation_is_rejected_at_a_non_real_point`; other functions: pass a `Func<ComplexOf<Rational>, ComplexOf<Rational>>`); `MullerMethod` itself stays real |
 | 2 | `FindAllRootsInInterval` | complete for symbolic functions whose roots [are proved](core.md#certified-real-roots); for delegates, roots without a sign change and several roots inside one subinterval are missed |
-| 3 | fixed Newton-Cotes rules | `Error` is only the step-size factor of the error term (see above); use Romberg, Gauss-Kronrod or adaptive Simpson for an estimate |
-| 4 | `ChebyshevInterpolation` | nodes are rational approximations of the cosines; the polynomial interpolates exactly at them |
-| 5 | `MonteCarloIntegration` | floating-point random numbers; a plain method with slow $O(1/\sqrt N)$ convergence |
-| 6 | ODE solvers | not part of this module; see [Calculus](calculus.md) (`OrdinaryDifferentialEquations`) |
-| 7 | `ParabolicEquations`, `WaveEquations`, `EllipticEquations` | nonlinear through a source $f(u)$ (in the plane explicit in $f$) and, for heat, a diffusion coefficient $a(u)$; heat, wave and elliptic equations also on rectangles with Dirichlet conditions (in the plane: $a$ independent of $t$) (exact series solutions: [Calculus](calculus.md#partial-differential-equations)) |
+| 3 | `ChebyshevInterpolation` | nodes are rational approximations of the cosines; the polynomial interpolates exactly at them |
+| 4 | `MonteCarloIntegration` | floating-point random numbers; a plain method with slow $O(1/\sqrt N)$ convergence |
+| 5 | ODE solvers | not part of this module; see [Calculus](calculus.md) (`OrdinaryDifferentialEquations`) |
+| 6 | `ParabolicEquations`, `WaveEquations`, `EllipticEquations` | nonlinear through a source $f(u)$ (in the plane explicit in $f$) and, for heat, a diffusion coefficient $a(u)$; heat, wave and elliptic equations also on rectangles with Dirichlet conditions (in the plane: $a$ independent of $t$) (exact series solutions: [Calculus](calculus.md#partial-differential-equations)) |
 
 The skipped tests and pinning tests of earlier versions (wrong Gauss-Legendre nodes, Müller without the square
 root, Brent returning NaN, equidistant "Chebyshev" nodes, a spline with $c_i=0$, Padé without the denominator,

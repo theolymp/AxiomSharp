@@ -339,6 +339,16 @@ public static class LatexFormatter
             return new MathIdentifier("Γ");
         }
 
+        if (key is "harmonic")
+        {
+            return new MathIdentifier("H");
+        }
+
+        if (key.StartsWith("harmonic", StringComparison.Ordinal) && int.TryParse(key.AsSpan(8), out int power))
+        {
+            return new MathScripts(new MathIdentifier("H"), null, Paren(new MathNumber(power.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        }
+
         if (key is "digamma" or "psi")
         {
             return new MathIdentifier("ψ");

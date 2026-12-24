@@ -224,11 +224,11 @@ public class NumericalAnalysisExamples
         var gauss = NumericalIntegration.GaussianQuadrature.GaussLegendre(x => x * x * x * x * x, 0.0, 2.0, 3); // 64/6, exact
         #endregion
 
-        // ∫_0^π sin x dx = 2 with |f''| ≤ 1; ∫_0^1 e^x dx = e - 1 with |f⁗| ≤ e: true error ≤ factor · max|derivative|
+        // ∫_0^π sin x dx = 2 and ∫_0^1 e^x dx = e - 1: the Error estimates agree with the true errors within 1 %
         Assert.Equal(2.0, trapezoid.Value, 3);
-        Assert.True(Math.Abs(trapezoid.Value - 2.0) <= trapezoid.Error);
+        Assert.InRange(trapezoid.Error / Math.Abs(trapezoid.Value - 2.0), 0.99, 1.01);
         Assert.Equal(Math.E - 1, simpson.Value, 5);
-        Assert.True(Math.Abs(simpson.Value - (Math.E - 1)) <= simpson.Error * Math.E);
+        Assert.InRange(simpson.Error / Math.Abs(simpson.Value - (Math.E - 1)), 0.99, 1.01);
         // ∫_0^1 4/(1 + x^2) dx = 4 arctan 1 = π
         Assert.Equal(Math.PI, romberg.Value, 10);
         // three Gauss points integrate degree ≤ 5 exactly: ∫_0^2 x^5 dx = 2^6/6
@@ -334,8 +334,8 @@ public class NumericalAnalysisExamples
         #region TrapezoidSimpson
         // Integral of x^2 over [0, 1] = 1/3.
         var trapezoid = NumericalIntegration.TrapezoidalRule(x => x * x, 0, 1, 4);
-        // T = h * (f0/2 + f1 + f2 + f3 + f4/2) = 11/32; the error equals h^2 (b - a) f''/12 = 1/96 exactly,
-        // because f'' = 2 is constant.
+        // T = h * (f0/2 + f1 + f2 + f3 + f4/2) = 11/32; trapezoid.Error = |T_4 - T_2| / 3 = 1/96,
+        // here exactly the true error because f'' = 2 is constant.
 
         // Simpson's rule is exact for polynomials up to degree 3 (error term contains f'''').
         var simpson = NumericalIntegration.SimpsonsRule(x => x * x * x, 0, 1, 2);
@@ -343,7 +343,7 @@ public class NumericalAnalysisExamples
         #endregion
 
         Assert.Equal(new Rational(11, 32), trapezoid.Value);
-        Assert.Equal(new Rational(11, 32) - new Rational(1, 3), new Rational(1, 96));
+        Assert.Equal(new Rational(1, 96), trapezoid.Error);
         Assert.Equal(new Rational(1, 4), simpson.Value);
         Assert.Equal(new Rational(1, 4), simpson38.Value);
     }

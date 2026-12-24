@@ -45,6 +45,10 @@ public static partial class FiniteSums
     /// <para>Polynomials use Faulhaber's formula, polynomials times $q^k$ (with a number or a parameter as $q$) use
     /// $\sum p(k) q^k = \bigl[q^k y(k)\bigr]$ with $y = \sum_j (-q)^j \Delta^j p / (q-1)^{j+1}$, all other terms Gosper's
     /// algorithm, whose antidifference is checked as an identity of rational functions before it is used.</para>
+    /// <para>Rational functions without a rational antidifference whose poles are integers or half-integers are summed with
+    /// harmonic numbers (functions <c>harmonic</c>, <c>harmonic2</c>, ...). Summands with
+    /// <c>factorial(n - k)</c> are read as definite binomial sums $\sum p(k)\binom nk x^k y^{n-k}$ (also with $1/(k+1)$)
+    /// or $\sum p(k)\binom nk^2 x^n$.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
@@ -72,6 +76,11 @@ public static partial class FiniteSums
 
         using (Steps.Section("Closed form of a finite sum"))
         {
+            if (HasMixedFactorial(f, k.Name, n.Name))
+            {
+                return Summation.Binomial(f, k, n, from);
+            }
+
             List<SummandTerm>? terms;
             using (Steps.Suppress())
             {

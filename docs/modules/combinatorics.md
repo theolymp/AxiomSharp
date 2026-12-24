@@ -160,7 +160,7 @@ triangle inequality for sums.
 $\sum_{k=\text{from}}^{n} f(k) = \text{Value}$ for every integer $n \ge$ `ValidFrom` (usually `from - 1`, the empty
 sum). The summand is a sum of terms $c\,R(k)\,q^k\,\prod_i (a_ik+b_i)!^{\,e_i}$: $c$ is free of $k$, $R$ is a rational
 function with rational coefficients, $q$ a number or an expression free of $k$, and $a_i \ge 1$, $b_i$, $e_i$ are
-integers. Three methods are used:
+integers. The methods are:
 
 * polynomials: Faulhaber's formula, applied to each power of $k$;
 * polynomials $p(k)$ times $q^k$: with $\Delta p(k) = p(k+1) - p(k)$ and $d = \deg p$ the polynomial
@@ -171,11 +171,28 @@ integers. Three methods are used:
 * all other terms: Gosper's algorithm. The term ratio $t(k+1)/t(k)$, a rational function, is written as
   $\dfrac{a(k)\,c(k+1)}{b(k)\,c(k)}$ with $\gcd(a(k), b(k+h)) = 1$ for all integers $h \ge 0$; a polynomial solution $x$ of
   $a(k)\,x(k+1) - b(k-1)\,x(k) = c(k)$ gives $T(k) = \dfrac{b(k-1)\,x(k)}{c(k)}\,t(k)$ with $T(k+1) - T(k) = t(k)$.
-  This identity is verified as an identity of rational functions before $T(n+1) - T(\text{from})$ is returned.
+  This identity is verified as an identity of rational functions before $T(n+1) - T(\text{from})$ is returned;
+* rational functions without such an antidifference whose poles are integers or half-integers (at most $1000$ in absolute
+  value): partial fractions $c/(k+s)^m$, summed with the harmonic numbers $H_n^{(m)} = \sum_{i=1}^{n} i^{-m}$. They appear
+  as the functions `harmonic` ($m = 1$) and `harmonic2`, `harmonic3`, ... of $n$ or $2n$, which evaluate exactly; for
+  example $\sum_{k=1}^{n}\left(\frac1k + \frac1{k+1}\right) = 2H_n - 1 + \frac1{n+1}$;
+* definite sums over binomial coefficients, see below.
 
-The result is `null` when no such formula is found, for example for $\sum 1/k$, $\sum k!$ or $\sum 2^k/k$. A summand
+The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$ or $\sum 1/(3k+1)$. A summand
 with a pole at an integer $k \ge$ `from` throws an `ArgumentException`. Values with factorials use the function
 `factorial`.
+
+**Binomial sums.** A summand may depend on the upper bound through $\binom nk$, written as
+`factorial(n) / (factorial(k) * factorial(n - k))` (the factor $n!$ may be missing or be another expression free of $k$),
+with a polynomial $p$ and a lower bound from $0$ to $50$. With $(k)_j = k(k-1)\cdots(k-j+1)$ and
+$p(k) = \sum_j \frac{\Delta^j p(0)}{j!}(k)_j$ the sums follow from
+
+$$\sum_{k=0}^{n} (k)_j\binom nk x^k y^{n-k} = (n)_j\, x^j (x+y)^{n-j}, \qquad
+\sum_{k=0}^{n} (k)_j\binom nk^2 = (n)_j\binom{2n-j}{n}.$$
+
+Here $x$, $y$ are numbers or expressions free of $k$. The first family also allows one factor $1/(k+1)$, because
+$\binom nk\frac1{k+1} = \binom{n+1}{k+1}\frac1{n+1}$; the second one needs $x = y$. When $x + y = 0$ the formula holds
+from $n > \deg p$ on (`ValidFrom`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#ClosedForms)]
 
@@ -285,13 +302,17 @@ means) are approximations to `EvaluationContext.Digits` digits, while the compar
 
 The module is exact throughout; its size limits and the overlap of the two classes are described above.
 
-* `ClosedForm` does not handle summands that depend on $n$ through a factorial or binomial coefficient (definite
-  sums such as $\sum_k \binom{n}{k}$), binomial coefficients that are not written with `factorial`, rational functions
-  with parameters ($1/(k+a)$), factorials times a parameter base ($x^k/k!$), or results that need functions such as
-  harmonic numbers ($\sum (1/k + 1/(k+1))$ has no formula). Pinned by `ClosedFormSumTests.Limitations`.
-* Terms with different $q$, factorials or constant factors $c$ are summed separately, so a sum that only telescopes
-  across such groups (for example $a/k - b/(k+1)$ at $a = b$) gives `null`.
-* Gosper's algorithm searches shifts $h$ and polynomial degrees up to $200$: $1/(k(k+300))$ gives `null`.
+* Definite sums are limited to the two binomial families above: `ClosedForm` returns `null` for three or more binomial
+  coefficients, alternating squares $\sum(-1)^k\binom nk^2$, $\binom{n+k}{k}$, $\binom nk/k$ and binomial coefficients
+  that are not written with `factorial`; recurrences in $n$ (Zeilberger's algorithm) are not computed.
+* Indefinite summands: rational functions with parameters ($1/(k+a)$), factorials times a parameter base ($x^k/k!$),
+  rational poles other than integers and half-integers ($1/(3k+1)$), poles beyond $1000$ and results that need other
+  functions than harmonic numbers ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
+* Terms with different $q$, factorials or constant factors $c$ are summed separately, so factorial or $q^k$ terms that
+  only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result
+  with coefficients that cancel only for particular parameter values.
+* A closed form in binomial sums with parameter bases may be undefined where a power $(x+y)^{n-j}$ with a negative
+  exponent meets $x + y = 0$, or where $x = 0$ and the summand has $1/(k+1)$.
 * A negative exponent shift stays a factor of the formula: for $q^{k-1}$ with a parameter $q$ the value is undefined at
   $q = 0$ (substitute $0$ into the summand instead), and $0^{k-1}$ gives `null`.
 * `ValidFrom` concerns the index only: a factor free of $k$ that is undefined at some $n$, as in $\sum k/n$ at $n = 0$,

@@ -14,8 +14,8 @@ namespace AxiomSharp.NumericalAnalysis;
 /// up to the stated degree. Gauss-Legendre, Gauss-Kronrod and Clenshaw-Curtis nodes are computed from their defining
 /// conditions (roots of the Legendre polynomial, Stieltjes polynomial, cosines) with <see cref="Rational"/>
 /// arithmetic to the accuracy of the <see cref="EvaluationContext"/> (default 30 digits), so there are no tabulated,
-/// rounded constants. The <c>Error</c> fields of the fixed Newton-Cotes rules are step-size factors, not rigorous bounds
-/// (see the individual methods); the adaptive and Gauss-Kronrod rules report a genuine a-posteriori estimate.
+/// rounded constants. The <c>Error</c> fields are a-posteriori estimates, not rigorous bounds: the fixed Newton-Cotes
+/// rules compare with the same rule on a coarser or finer grid (see the individual methods).
 /// </para>
 /// <para>
 /// Each rule has an overload for a symbolic integrand <c>(Expression f, Expression variable, ...)</c> that compiles
@@ -44,7 +44,9 @@ public static partial class NumericalIntegration
     /// Trapezoidal rule
     /// </summary>
     /// <remarks>
-    /// $T_n=h\left[\tfrac{1}{2}f(a)+\sum_{i=1}^{n-1}f(a+ih)+\tfrac{1}{2}f(b)\right]$, $h=\frac{b-a}{n}$; true error $-\frac{(b-a)h^2}{12}f''(\xi)$. <c>Error</c> contains only the factor $\frac{(b-a)h^2}{12}$ (the derivative $f''(\xi)$ is not estimated), so it is exact for $f''=1$.
+    /// $T_n=h\left[\tfrac{1}{2}f(a)+\sum_{i=1}^{n-1}f(a+ih)+\tfrac{1}{2}f(b)\right]$, $h=\frac{b-a}{n}$; true error $-\frac{(b-a)h^2}{12}f''(\xi)$.
+    /// <c>Error</c> is the Richardson estimate of $|T_n-I|$: $\frac13|T_n-T_{n/2}|$ for even $n$ (no further evaluations), else
+    /// $\frac43|T_n-T_{2n}|$ ($n$ further evaluations). It is exact for quadratic $f$, an estimate for smooth $f$ and not a bound.
     /// </remarks>
     public static IntegrationResult TrapezoidalRule(
         Func<Rational, Rational> function,
@@ -64,22 +66,49 @@ public static partial class NumericalIntegration
             NumericHelpers.Value("Step width", "h", h);
         }
         var sum = (function(a) + function(b)) / new Rational(2);
+        var coarseSum = sum;
         for (int i = 1; i < n; i++)
         {
-            sum += function(a + new Rational(i) * h);
+            var y = function(a + new Rational(i) * h);
+            sum += y;
+            if (i % 2 == 0)
+            {
+                coarseSum += y;
+            }
         }
 
         var result = h * sum;
-        var error = h * h * (b - a) / new Rational(12);
+        int evaluations = n + 1;
+        Rational error;
+        if (n % 2 == 0)
+        {
+            error = Rational.Abs(result - 2 * h * coarseSum) / new Rational(3);
+        }
+        else
+        {
+            var midpoints = Rational.Zero;
+            for (int i = 0; i < n; i++)
+            {
+                midpoints += function(a + new Rational(2 * i + 1, 2) * h);
+            }
+
+            // T_{2n} = (T_n + M_n) / 2, hence 4/3 |T_n - T_{2n}| = 2/3 |T_n - M_n|
+            error = Rational.Abs(result - h * midpoints) * new Rational(2, 3);
+            evaluations += n;
+        }
+
         NumericHelpers.Value("Integral", "T_n", result);
-        return new IntegrationResult(result, error, n + 1, "Trapezoidal");
+        NumericHelpers.Value("Error estimate", "E", error);
+        return new IntegrationResult(result, error, evaluations, "Trapezoidal");
     }
 
     /// <summary>
     /// Midpoint rule
     /// </summary>
     /// <remarks>
-    /// $M_n=h\sum_{i=0}^{n-1}f\left(a+(i+\tfrac12)h\right)$, $h=\frac{b-a}{n}$, exact for polynomials up to degree $1$; true error $\frac{(b-a)h^2}{24}f''(\xi)$. <c>Error</c> contains only the factor $\frac{(b-a)h^2}{24}$.
+    /// $M_n=h\sum_{i=0}^{n-1}f\left(a+(i+\tfrac12)h\right)$, $h=\frac{b-a}{n}$, exact for polynomials up to degree $1$; true error $\frac{(b-a)h^2}{24}f''(\xi)$.
+    /// <c>Error</c> is the Richardson estimate of $|M_n-I|$: $\frac18|M_n-M_{n/3}|$ if $3$ divides $n$ (no further evaluations), else
+    /// $\frac98|M_n-M_{3n}|$ ($2n$ further evaluations). It is exact for quadratic $f$, an estimate for smooth $f$ and not a bound.
     /// </remarks>
     public static IntegrationResult MidpointRule(
         Func<Rational, Rational> function,
@@ -99,21 +128,49 @@ public static partial class NumericalIntegration
             NumericHelpers.Value("Step width", "h", h);
         }
         var sum = Rational.Zero;
+        var coarseSum = Rational.Zero;
         for (int i = 0; i < n; i++)
         {
-            sum += function(a + (new Rational(2 * i + 1, 2)) * h);
+            var y = function(a + (new Rational(2 * i + 1, 2)) * h);
+            sum += y;
+            if (i % 3 == 1)
+            {
+                coarseSum += y;   // midpoints of the grid with n/3 intervals
+            }
         }
 
         var result = h * sum;
+        int evaluations = n;
+        Rational error;
+        if (n % 3 == 0)
+        {
+            error = Rational.Abs(result - 3 * h * coarseSum) / new Rational(8);
+        }
+        else
+        {
+            var fineSum = sum;
+            for (int i = 0; i < n; i++)
+            {
+                fineSum += function(a + new Rational(6 * i + 1, 6) * h);
+                fineSum += function(a + new Rational(6 * i + 5, 6) * h);
+            }
+
+            error = Rational.Abs(result - h * fineSum / new Rational(3)) * new Rational(9, 8);
+            evaluations += 2 * n;
+        }
+
         NumericHelpers.Value("Integral", "M_n", result);
-        return new IntegrationResult(result, h * h * (b - a) / new Rational(24), n, "Midpoint");
+        NumericHelpers.Value("Error estimate", "E", error);
+        return new IntegrationResult(result, error, evaluations, "Midpoint");
     }
 
     /// <summary>
     /// Simpson's rule (1/3 rule)
     /// </summary>
     /// <remarks>
-    /// $S_n=\frac{h}{3}\left[f_0+4f_1+2f_2+\dots+4f_{n-1}+f_n\right]$ ($n$ even), exact up to degree $3$; true error $-\frac{(b-a)h^4}{180}f^{(4)}(\xi)$. <c>Error</c> contains only the factor $\frac{(b-a)h^4}{180}$.
+    /// $S_n=\frac{h}{3}\left[f_0+4f_1+2f_2+\dots+4f_{n-1}+f_n\right]$ ($n$ even), exact up to degree $3$; true error $-\frac{(b-a)h^4}{180}f^{(4)}(\xi)$.
+    /// <c>Error</c> is the Richardson estimate of $|S_n-I|$: $\frac1{15}|S_n-S_{n/2}|$ if $4$ divides $n$ (no further evaluations), else
+    /// $\frac{16}{15}|S_n-S_{2n}|$ ($n$ further evaluations). It is exact up to degree $5$, an estimate for smooth $f$ and not a bound.
     /// </remarks>
     public static IntegrationResult SimpsonsRule(
         Func<Rational, Rational> function,
@@ -132,28 +189,60 @@ public static partial class NumericalIntegration
             Rule("Parabolas through three neighbouring points: weights $1,4,2,4,\\dots,4,1$", @"S_n = \frac{h}{3}\left[f_0 + 4f_1 + 2f_2 + \dots + 4f_{n-1} + f_n\right]", "Simpson's rule");
             NumericHelpers.Value("Step width", "h", h);
         }
-        var sum = function(a) + function(b);
-        for (int i = 1; i < n; i += 2)
+        var ends = function(a) + function(b);
+        var odd = Rational.Zero;
+        var twiceOdd = Rational.Zero;   // interior nodes i = 2 mod 4
+        var fourth = Rational.Zero;     // interior nodes i = 0 mod 4
+        for (int i = 1; i < n; i++)
         {
-            sum += new Rational(4) * function(a + new Rational(i) * h);
+            var y = function(a + new Rational(i) * h);
+            if (i % 2 == 1)
+            {
+                odd += y;
+            }
+            else if (i % 4 == 2)
+            {
+                twiceOdd += y;
+            }
+            else
+            {
+                fourth += y;
+            }
         }
 
-        for (int i = 2; i < n; i += 2)
+        var result = h * (ends + 4 * odd + 2 * (twiceOdd + fourth)) / new Rational(3);
+        int evaluations = n + 1;
+        Rational error;
+        if (n % 4 == 0)
         {
-            sum += new Rational(2) * function(a + new Rational(i) * h);
+            var coarse = 2 * h * (ends + 4 * twiceOdd + 2 * fourth) / new Rational(3);
+            error = Rational.Abs(result - coarse) / new Rational(15);
+        }
+        else
+        {
+            var midpoints = Rational.Zero;
+            for (int i = 0; i < n; i++)
+            {
+                midpoints += function(a + new Rational(2 * i + 1, 2) * h);
+            }
+
+            var fine = h * (ends + 4 * midpoints + 2 * (odd + twiceOdd + fourth)) / new Rational(6);
+            error = Rational.Abs(result - fine) * new Rational(16, 15);
+            evaluations += n;
         }
 
-        var result = h * sum / new Rational(3);
-        var error = h * h * h * h * (b - a) / new Rational(180);
         NumericHelpers.Value("Integral", "S_n", result);
-        return new IntegrationResult(result, error, n + 1, "Simpson");
+        NumericHelpers.Value("Error estimate", "E", error);
+        return new IntegrationResult(result, error, evaluations, "Simpson");
     }
 
     /// <summary>
     /// Simpson's 3/8 rule
     /// </summary>
     /// <remarks>
-    /// $\frac{3h}{8}\left[f_0+3f_1+3f_2+2f_3+\dots+f_n\right]$ ($n$ divisible by $3$), exact up to degree $3$; true error $-\frac{(b-a)h^4}{80}f^{(4)}(\xi)$. <c>Error</c> contains only the factor $\frac{(b-a)h^4}{80}$.
+    /// $\frac{3h}{8}\left[f_0+3f_1+3f_2+2f_3+\dots+f_n\right]$ ($n$ divisible by $3$), exact up to degree $3$; true error $-\frac{(b-a)h^4}{80}f^{(4)}(\xi)$.
+    /// <c>Error</c> is the Richardson estimate of $|S_n-I|$: $\frac1{15}|S_n-S_{n/2}|$ if $6$ divides $n$ (no further evaluations), else
+    /// $\frac{16}{15}|S_n-S_{2n}|$ ($n$ further evaluations). It is exact up to degree $5$, an estimate for smooth $f$ and not a bound.
     /// </remarks>
     public static IntegrationResult Simpsons38Rule(
         Func<Rational, Rational> function,
@@ -172,17 +261,46 @@ public static partial class NumericalIntegration
             Rule("Cubics through four neighbouring points: weights $1,3,3,2,3,3,2,\\dots,1$", @"\frac{3h}{8}\left[f_0 + 3f_1 + 3f_2 + 2f_3 + \dots + f_n\right]", "Simpson's 3/8 rule");
             NumericHelpers.Value("Step width", "h", h);
         }
-        var sum = function(a) + function(b);
-        for (int i = 1; i < n; i++)
+        var values = new Rational[n + 1];
+        for (int i = 0; i <= n; i++)
         {
-            var coeff = (i % 3 == 0) ? new Rational(2) : new Rational(3);
-            sum += coeff * function(a + new Rational(i) * h);
+            values[i] = function(i == n ? b : a + new Rational(i) * h);
         }
 
-        var result = new Rational(3) * h * sum / new Rational(8);
-        var error = h * h * h * h * (b - a) / new Rational(80);
+        static Rational Weighted(IReadOnlyList<Rational> y, Rational width)
+        {
+            var total = y[0] + y[^1];
+            for (int i = 1; i < y.Count - 1; i++)
+            {
+                total += (i % 3 == 0 ? new Rational(2) : new Rational(3)) * y[i];
+            }
+
+            return new Rational(3) * width * total / new Rational(8);
+        }
+
+        var result = Weighted(values, h);
+        int evaluations = n + 1;
+        Rational error;
+        if (n % 6 == 0)
+        {
+            var coarse = Weighted([.. values.Where((_, i) => i % 2 == 0)], 2 * h);
+            error = Rational.Abs(result - coarse) / new Rational(15);
+        }
+        else
+        {
+            var refined = new Rational[2 * n + 1];
+            for (int i = 0; i <= 2 * n; i++)
+            {
+                refined[i] = i % 2 == 0 ? values[i / 2] : function(a + new Rational(i, 2) * h);
+            }
+
+            error = Rational.Abs(result - Weighted(refined, h / 2)) * new Rational(16, 15);
+            evaluations += n;
+        }
+
         NumericHelpers.Value("Integral", "S^{3/8}_n", result);
-        return new IntegrationResult(result, error, n + 1, "Simpson 3/8");
+        NumericHelpers.Value("Error estimate", "E", error);
+        return new IntegrationResult(result, error, evaluations, "Simpson 3/8");
     }
 
     /// <summary>

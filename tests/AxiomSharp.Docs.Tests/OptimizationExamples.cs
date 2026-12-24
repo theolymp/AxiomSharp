@@ -279,4 +279,36 @@ public class OptimizationExamples
         Assert.Equal(1.0, result.Point[1], 8);
         Assert.True(result.Iterations < 100);
     }
+
+    [Fact]
+    public void DampedNewton()
+    {
+        #region DampedNewton
+        var x = Expression.Variable("x");
+        // The undamped step for sqrt(1 + x^2) is x -> -x^3, which diverges from 2; damping reaches the minimum at 0.
+        var result = UnconstrainedOptimization.NewtonsMethod(Expression.Sqrt(1 + x * x), [x], [2]);
+        #endregion
+
+        Assert.True(result.Converged);
+        Assert.True(Math.Abs(result.Point[0].ToDouble()) < 1e-6);
+    }
+
+    [Fact]
+    public void BarrierWithLinearEquality()
+    {
+        #region BarrierEquality
+        var x = Expression.Variable("x");
+        var y = Expression.Variable("y");
+        // min x^2 + y^2 with x + y = 1 (eliminated exactly) and 4/5 - x <= 0
+        var result = ConstrainedOptimization.BarrierMethod(x * x + y * y,
+            [new(x + y - 1, ConstrainedOptimization.ConstraintType.Equality), new(4.Over(5) - x, ConstrainedOptimization.ConstraintType.Inequality)],
+            [x, y], [0, 0]);
+        // solution (4/5, 1/5) with multipliers -2/5 for the equality and 6/5 for the inequality
+        #endregion
+
+        Assert.True(result.Converged);
+        Assert.Equal(0.8, result.Solution[0].Evaluate().ToDouble(), 4);
+        Assert.Equal(-0.4, result.LagrangeMultipliers![0].Evaluate().ToDouble(), 3);
+        Assert.Equal(1.2, result.LagrangeMultipliers![1].Evaluate().ToDouble(), 3);
+    }
 }

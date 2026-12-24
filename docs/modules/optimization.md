@@ -42,7 +42,7 @@ gradient, iteration count and a `Converged` flag (`Point` and `Value` give the e
 |---|---|---|
 | `GradientDescent` | $x_{k+1}=x_k-\alpha\nabla f(x_k)$, fixed $\alpha$ | linear for $0\lt\alpha\lt 2/L$ |
 | `SteepestDescent` | same direction; exact line search $\alpha=\frac{g^{\top}g}{g^{\top}Hg}$ for quadratics, else Armijo backtracking | linear |
-| `NewtonsMethod` | $x_{k+1}=x_k-H_f(x_k)^{-1}\nabla f(x_k)$ (exact solve) | quadratic near $x^*$, exact in one step for quadratic $f$ |
+| `NewtonsMethod` | damped Newton: $x_{k+1}=x_k-\alpha_kH_f(x_k)^{-1}\nabla f(x_k)$ (exact solve) | quadratic near $x^*$, exact in one step for quadratic $f$ |
 | `TrustRegion` | dogleg step inside $\|p\|\le\Delta$, radius adapted from $\rho=\frac{f(x)-f(x+p)}{m(0)-m(p)}$ | quadratic near $x^*$; works for indefinite Hessians |
 | `BFGS` | $x_{k+1}=x_k-\alpha_kH_k\nabla f(x_k)$ with BFGS update of $H_k\approx H_f^{-1}$ | superlinear |
 | `LBFGS` | same, $H_k\nabla f$ from the last $m$ pairs $(s_i,y_i)$ by the two-loop recursion | superlinear in practice, $O(mn)$ per step |
@@ -50,6 +50,13 @@ gradient, iteration count and a `Converged` flag (`Point` and `Value` give the e
 | `NelderMead` | derivative-free simplex: reflect $\alpha=1$, expand $\gamma=2$, contract/shrink $\tfrac12$ | none guaranteed |
 | `Powell` | derivative-free: line searches along a set of directions that becomes conjugate | $n$ cycles on quadratics (in theory) |
 | `SimulatedAnnealing` | random neighbour, accepted with probability $e^{-\Delta f/T}$, $T$ falls geometrically | global heuristic (floating point, seeded) |
+
+`NewtonsMethod` accepts $\alpha_k\in\{1,\frac12,\frac14,\dots\}$ if $\lVert\nabla f\rVert^2$ decreases sufficiently or,
+where $H_f$ is positive definite, if $f$ satisfies the Armijo condition; a singular Hessian is replaced by
+$(H_f^2+\mu I)\,p=H_f\nabla f$. It finds stationary points (also maxima and saddles) and reports `Converged = false` if no
+step length is accepted.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#DampedNewton)]
 
 For a quadratic $f(x)=\tfrac12x^{\top}Ax-b^{\top}x$ with $A$ symmetric positive definite and eigenvalues in $[\mu,L]$,
 gradient descent contracts the error by $\max(|1-\alpha\mu|,|1-\alpha L|)$ per step. Exact line search steepest
@@ -145,6 +152,12 @@ $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#BarrierAugmented)]
 
+`BarrierMethod` also takes linear equality constraints $Ax=b$: exact row reduction expresses some variables by the others,
+the barrier iteration runs on the remaining ones (so $Ax=b$ holds exactly at every iterate), and the equality multipliers
+$\nu$ are solved from $\nabla f+\sum_j\lambda_j\nabla g_j+A^{\top}\nu=0$ (redundant equations get $0$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#BarrierEquality)]
+
 The stationarity condition of the Lagrangian can also be solved with `NewtonsMethod` by treating
 $\lambda$ as an additional variable (here $x_2=\lambda$). For
 $\min x_0^2+x_1^2$ s.t. $x_0+x_1=1$ the system $2x_0+\lambda=0$, $2x_1+\lambda=0$, $x_0+x_1=1$ has the solution
@@ -206,13 +219,12 @@ handled exactly. See [Largest and smallest values](../articles/solving.md#larges
 
 | # | Where | Limitation |
 |---|---|---|
-| 1 | `NewtonsMethod` | pure Newton (no damping): finds stationary points and can diverge from a poor start; use `TrustRegion` |
-| 2 | `LagrangeMultipliers` | finds stationary points near the start (Newton), at most 10 inequalities ($2^k$ active sets, 100 iterations each), so a KKT point can be missed. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
-| 3 | `BarrierMethod` | inequality constraints only; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
-| 4 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
-| 5 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |
-| 6 | `SimulatedAnnealing` | stochastic heuristic without convergence test; polish with a local method |
-| 7 | Non-smooth objectives | gradient-based methods need derivatives; use `NelderMead` or `Powell` |
+| 1 | `LagrangeMultipliers` | finds stationary points near the start (Newton), at most 10 inequalities ($2^k$ active sets, 100 iterations each), so a KKT point can be missed. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
+| 2 | `BarrierMethod` | equality constraints must be linear; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
+| 3 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
+| 4 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |
+| 5 | `SimulatedAnnealing` | stochastic heuristic without convergence test; polish with a local method |
+| 6 | Non-smooth objectives | gradient-based methods need derivatives; use `NelderMead` or `Powell` |
 
 The skipped tests and pinning tests of earlier versions (constrained solvers failing on `Vector.Zero(0)`, the
 `default(Rational)` simplex tableau, `abs` in the penalty method, conjugate gradients not terminating in $n$ steps, missing

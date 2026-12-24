@@ -102,8 +102,8 @@ public class ClosedFormSumTests
     [Fact]
     public void NoClosedForm()
     {
-        Assert.Null(FiniteSums.ClosedForm(1 / K, K, 1, N));
-        Assert.Null(FiniteSums.ClosedForm(1 / (K * K), K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(1 / (3 * K + 1), K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(1 / (K * K + 1), K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(1 / Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(2, K) / K, K, 1, N));
@@ -123,13 +123,74 @@ public class ClosedFormSumTests
     }
 
     [Fact]
+    public void HarmonicNumbers()
+    {
+        Check(1 / K);
+        Check(1 / (K * K));
+        Check(1 / K + 1 / (K + 1));
+        Check(A / K - X / (K + 1), parameters: [("a", 3), ("x", new Rational(1, 7))]);
+        Check((K * K * K + 2) / (K * (K + 3) * (K + 3)), from: 2);
+        Check(1 / (K - 4), from: 5);
+        Check(1 / Expression.Pow(K + 2, 3), from: -1);
+        // half-integer poles
+        Check(1 / (2 * K + 1), from: 0);
+        Check(1 / (2 * K - 7), from: -2);
+        Check(1 / Expression.Pow(2 * K + 5, 2), from: 0);
+        Check(K / ((2 * K - 1) * (K + 1)));
+
+        Assert.Contains("harmonic", FiniteSums.ClosedForm(1 / K, K, 1, N)!.Value.ToString());
+        Assert.Contains("H", FiniteSums.ClosedForm(1 / (K * K), K, 1, N)!.Value.ToLatex());
+    }
+
+    [Fact]
+    public void ShiftsBeyondTheGosperSearch()
+    {
+        Check(1 / (K * (K + 300)), count: 4);
+    }
+
+    private static Expression Binomial => Fact(N) / (Fact(K) * Fact(N - K));
+
+    [Fact]
+    public void BinomialSums()
+    {
+        var x = ("x", new Rational(2, 3));
+        var y = ("y", new Rational(-5, 4));
+        var b = Binomial;
+        var vy = Expression.Variable("y");
+        Check(b, from: 0);
+        Check(K * b, from: 0);
+        Check((K * K * K - 2 * K + N) * b, from: 0);
+        Check(Expression.Pow(-1, K) * b, from: 0);
+        Check(Expression.Pow(-1, K) * K * K * b, from: 0);
+        Check(Expression.Pow(2, K) * b, from: 1);
+        Check(Expression.Pow(X, K) * K * b, from: 0, parameters: x);
+        Check(b * Expression.Pow(X, K) * Expression.Pow(vy, N - K), from: 0, parameters: [x, y]);
+        Check(b * Expression.Pow(3, N - K) * K * K, from: 2);
+        Check(b / (K + 1), from: 0);
+        Check(b * (K * K + 1) / (K + 1) * Expression.Pow(X, K), from: 1, parameters: x);
+        Check(b * Expression.Pow(-1, K) / (K + 1), from: 0);
+        Check(b * b, from: 0);
+        Check(Expression.Pow(b, 2) * K, from: 0);
+        Check(Expression.Pow(b, 2) * (K * K * K - K * K + 5), from: 2);
+        Check(b * b * Expression.Pow(X, N), from: 0, parameters: x);
+        Check(1 / (Fact(K) * Fact(N - K)), from: 0);
+        Check(Fact(N + 1) / (Fact(K + 1) * Fact(N - K)), from: 0);
+
+        Assert.Equal(new Rational(100 * System.Numerics.BigInteger.Pow(2, 99)),
+            FiniteSums.ClosedForm(K * b, K, 0, N)!.Value.Evaluate(N.Is(100)));
+    }
+
+    [Fact]
     public void Limitations()
     {
-        Assert.Null(FiniteSums.ClosedForm(Fact(N) / (Fact(K) * Fact(N - K)), K, 0, N));
+        // sums over three or more binomial coefficients, alternating squares and other bases need other methods
+        Assert.Null(FiniteSums.ClosedForm(Expression.Pow(Binomial, 3), K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Expression.Pow(-1, K) * Binomial * Binomial, K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Binomial / K, K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(K) * Fact(N - K)), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / Fact(K), K, 0, N));
-        Assert.Null(FiniteSums.ClosedForm(1 / K + 1 / (K + 1), K, 1, N));
-        Assert.Null(FiniteSums.ClosedForm(A / K - X / (K + 1), K, 1, N));
-        Assert.Null(FiniteSums.ClosedForm(1 / (K * (K + 300)), K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(1 / (K + A), K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(1 / (K * (K + 1001)), K, 1, N));
     }
 
     [Fact]

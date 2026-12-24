@@ -174,19 +174,90 @@ internal static partial class Solvers
 
         if (Steps.IsRecording)
         {
-            Steps.AddFormula("Solve the Newton system for the step", @"H_f(x_k)\,p = \nabla f(x_k),\quad x_{k+1} = x_k - p", rule: "Newton's method");
+            Steps.AddFormula("Solve the Newton system for the step and damp it if necessary", @"H_f(x_k)\,p = \nabla f(x_k),\quad x_{k+1} = x_k - \alpha_k p", rule: "Newton's method");
         }
 
         return Loop(p, x0, maxIterations, tol, "Newton's method", (k, x, fx, g) =>
         {
-            var step = Solve(p.H(x), g);
+            var h = p.H(x);
+            bool positive = IsPositiveDefinite(h);
+            var step = Solve(h, g);
             if (step is null)
             {
-                Steps.Add("The Hessian is singular: Newton's method cannot continue");
-                return null;
+                Steps.Add("The Hessian is singular: a regularised (Levenberg-Marquardt) step is used");
+                step = Regularised(h, g);
             }
-            return Limit(Add(x, step, Rational.NegativeOne), bits);
+
+            var next = DampedStep(p, x, fx, g, h, step, positive, bits);
+            if (next is null)
+            {
+                Steps.Add("No step length decreases the objective or the gradient norm: Newton's method cannot continue");
+            }
+
+            return next;
         });
+    }
+
+    // (H^2 + mu I) p = H g with mu = |g|_1: a descent direction of |grad f|^2 for every mu > 0 (H is symmetric)
+    private static Rational[] Regularised(Rational[,] h, Rational[] g)
+    {
+        int n = g.Length;
+        var mu = Rational.Zero;
+        foreach (var v in g)
+        {
+            mu += Rational.Abs(v);
+        }
+
+        var a = new Rational[n, n];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                for (int l = 0; l < n; l++)
+                {
+                    a[i, j] += h[i, l] * h[l, j];
+                }
+            }
+
+            a[i, i] += mu;
+        }
+
+        return Solve(a, MatVec(h, g)) ?? g;
+    }
+
+    // Accepts x - alpha p, alpha = 1, 1/2, ..., if the gradient norm decreases sufficiently (finds every kind of stationary
+    // point) or, where the Hessian is positive definite, if the objective satisfies the Armijo condition (minimisation).
+    private static Rational[]? DampedStep(Smooth p, Rational[] x, Rational fx, Rational[] g, Rational[,] h, Rational[] step, bool positive, int bits)
+    {
+        var g2 = NormSquared(g);
+        var residualSlope = Dot(MatVec(h, g), step);   // equals |g|^2 for the Newton step
+        var slope = Dot(g, step);
+        var alpha = Rational.One;
+        for (int k = 0; k < 60; k++, alpha /= 2)
+        {
+            var candidate = Limit(Add(x, step, -alpha), bits);
+            try
+            {
+                var value = p.F(candidate);
+                bool accept = residualSlope.IsPositive && NormSquared(p.G(candidate)) <= g2 - 2 * ArmijoC * alpha * residualSlope;
+                accept = accept || (positive && slope.IsPositive && value <= fx - ArmijoC * alpha * slope);
+                if (accept)
+                {
+                    if (k > 0 && Steps.IsRecording)
+                    {
+                        Value("Damped step length", @"\alpha", alpha);
+                    }
+
+                    return candidate;
+                }
+            }
+            catch (Exception e) when (e is ArithmeticException or ArgumentException)
+            {
+                // the trial point lies outside the domain of f: shorten the step
+            }
+        }
+
+        return null;
     }
 
     public static Raw Bfgs(Smooth p, Rational[] x0, int maxIterations, Rational tol, int bits)

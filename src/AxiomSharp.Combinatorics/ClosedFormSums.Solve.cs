@@ -8,7 +8,7 @@ namespace AxiomSharp.Combinatorics;
 
 public static partial class FiniteSums
 {
-    private static class Summation
+    private static partial class Summation
     {
         private sealed record Part(Expression? Value, int ValidFrom);
 
@@ -77,7 +77,7 @@ public static partial class FiniteSums
             // everything else: Gosper's algorithm
             foreach (var t in normal.Except(polynomial))
             {
-                if (t.Base is not null || t.Ratio.IsZero || Gosper(t, k, n, from) is not { } part)
+                if (t.Base is not null || t.Ratio.IsZero || (Gosper(t, k, n, from) ?? Harmonic(t, n, from)) is not { } part)
                 {
                     return null;
                 }

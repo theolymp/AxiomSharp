@@ -6,12 +6,13 @@ namespace AxiomSharp.NumericalAnalysis;
 // exact default with worked-solution steps; integer bounds (no IRootFunctions) bind to them.
 public static partial class NumericalIntegration
 {
-    /// <summary>The result of a quadrature in <typeparamref name="T"/>: the value, the error factor of the rule, the number of function evaluations.</summary>
+    /// <summary>The result of a quadrature in <typeparamref name="T"/>: the value, the error estimate, the number of function evaluations.</summary>
     public sealed record IntegrationResult<T>(T Value, T Error, int FunctionEvaluations, string Method);
 
     /// <summary>
     /// The composite trapezoidal rule $T_n=h\left[\tfrac12 f_0+f_1+\dots+f_{n-1}+\tfrac12 f_n\right]$, $h=\frac{b-a}{n}$, in
-    /// <typeparamref name="T"/>; <c>Error</c> is the factor $\frac{(b-a)h^2}{12}$ of the true error $-\frac{(b-a)h^2}{12}f''(\xi)$.
+    /// <typeparamref name="T"/>; <c>Error</c> is the Richardson estimate of the rational overload (compare with
+    /// $T_{n/2}$ for even $n$, else with $T_{2n}$), not a bound.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="n"/> is not positive.</exception>
     public static IntegrationResult<T> TrapezoidalRule<T>(Func<T, T> function, T a, T b, int n) where T : INumber<T>, IRootFunctions<T>
@@ -24,17 +25,36 @@ public static partial class NumericalIntegration
         var h = (b - a) / T.CreateChecked(n);
         var two = T.CreateChecked(2);
         var sum = (function(a) + function(b)) / two;
+        var coarseSum = sum;
         for (int i = 1; i < n; i++)
         {
-            sum += function(a + T.CreateChecked(i) * h);
+            var y = function(a + T.CreateChecked(i) * h);
+            sum += y;
+            if (i % 2 == 0)
+            {
+                coarseSum += y;
+            }
         }
 
-        return new(h * sum, h * h * (b - a) / T.CreateChecked(12), n + 1, "Trapezoidal");
+        var result = h * sum;
+        if (n % 2 == 0)
+        {
+            return new(result, T.Abs(result - two * h * coarseSum) / T.CreateChecked(3), n + 1, "Trapezoidal");
+        }
+
+        var midpoints = T.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            midpoints += function(a + T.CreateChecked(2 * i + 1) * h / two);
+        }
+
+        return new(result, T.Abs(result - h * midpoints) * two / T.CreateChecked(3), 2 * n + 1, "Trapezoidal");
     }
 
     /// <summary>
     /// Simpson's rule $S_n=\frac{h}{3}\left[f_0+4f_1+2f_2+\dots+4f_{n-1}+f_n\right]$ ($n$ even) in <typeparamref name="T"/>,
-    /// exact up to degree 3; <c>Error</c> is the factor $\frac{(b-a)h^4}{180}$ of the true error $-\frac{(b-a)h^4}{180}f^{(4)}(\xi)$.
+    /// exact up to degree 3; <c>Error</c> is the Richardson estimate of the rational overload (compare with
+    /// $S_{n/2}$ if $4$ divides $n$, else with $S_{2n}$), not a bound.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="n"/> is not positive and even.</exception>
     public static IntegrationResult<T> SimpsonsRule<T>(Func<T, T> function, T a, T b, int n) where T : INumber<T>, IRootFunctions<T>
@@ -46,13 +66,40 @@ public static partial class NumericalIntegration
 
         var h = (b - a) / T.CreateChecked(n);
         T four = T.CreateChecked(4), two = T.CreateChecked(2);
-        var sum = function(a) + function(b);
+        var ends = function(a) + function(b);
+        T odd = T.Zero, twiceOdd = T.Zero, fourth = T.Zero;   // interior nodes i odd, 2 mod 4, 0 mod 4
         for (int i = 1; i < n; i++)
         {
-            sum += (i % 2 == 1 ? four : two) * function(a + T.CreateChecked(i) * h);
+            var y = function(a + T.CreateChecked(i) * h);
+            if (i % 2 == 1)
+            {
+                odd += y;
+            }
+            else if (i % 4 == 2)
+            {
+                twiceOdd += y;
+            }
+            else
+            {
+                fourth += y;
+            }
         }
 
-        return new(h * sum / T.CreateChecked(3), h * h * h * h * (b - a) / T.CreateChecked(180), n + 1, "Simpson");
+        var result = h * (ends + four * odd + two * (twiceOdd + fourth)) / T.CreateChecked(3);
+        if (n % 4 == 0)
+        {
+            var coarse = two * h * (ends + four * twiceOdd + two * fourth) / T.CreateChecked(3);
+            return new(result, T.Abs(result - coarse) / T.CreateChecked(15), n + 1, "Simpson");
+        }
+
+        var midpoints = T.Zero;
+        for (int i = 0; i < n; i++)
+        {
+            midpoints += function(a + T.CreateChecked(2 * i + 1) * h / two);
+        }
+
+        var fine = h * (ends + four * midpoints + two * (odd + twiceOdd + fourth)) / T.CreateChecked(6);
+        return new(result, T.Abs(result - fine) * T.CreateChecked(16) / T.CreateChecked(15), 2 * n + 1, "Simpson");
     }
 
     /// <summary>

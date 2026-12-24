@@ -223,8 +223,17 @@ public class CombinatoricsExamples
         ClosedSum reciprocals = FiniteSums.ClosedForm(1 / (k * (k + 1)), k, 1, n)!;   // 1 - 1/(n+1)
         ClosedSum factorials = FiniteSums.ClosedForm(k * Expression.Function("factorial", k), k, 1, n)!; // (n+1)! - 1
 
-        // no closed form of this kind: the harmonic numbers
-        ClosedSum? harmonic = FiniteSums.ClosedForm(1 / k, k, 1, n);      // null
+        // integer and half-integer poles: harmonic numbers, here 2 H_n - 1 + 1/(n+1)
+        ClosedSum harmonic = FiniteSums.ClosedForm(1 / k + 1 / (k + 1), k, 1, n)!;
+
+        // binomial coefficients: n 2^(n-1) and C(2n, n)
+        var binomial = Expression.Function("factorial", n)
+            / (Expression.Function("factorial", k) * Expression.Function("factorial", n - k));
+        ClosedSum mean = FiniteSums.ClosedForm(k * binomial, k, 0, n)!;
+        ClosedSum vandermonde = FiniteSums.ClosedForm(binomial * binomial, k, 0, n)!;
+
+        // no closed form of this kind
+        ClosedSum? none = FiniteSums.ClosedForm(Expression.Pow(2, k) / k, k, 1, n);   // null
         #endregion
 
         Assert.Equal(FiniteSums.PowerSum(8, 20), powers.Value.Evaluate(n.Is(20)));
@@ -233,7 +242,10 @@ public class CombinatoricsExamples
         Assert.Equal(28, atOne.Value.Evaluate(n.Is(7), x.Is(1)));
         Assert.Equal(new Rational(9, 10), reciprocals.Value.Evaluate(n.Is(9)));
         Assert.Equal(719, factorials.Value.Evaluate(n.Is(5)));              // 6! - 1
-        Assert.Null(harmonic);
+        Assert.Equal(new Rational(56, 15), harmonic.Value.Evaluate(n.Is(5)));  // 2·137/60 - 1 + 1/6
+        Assert.Equal(80, mean.Value.Evaluate(n.Is(5)));                     // 5·2^4
+        Assert.Equal(252, vandermonde.Value.Evaluate(n.Is(5)));             // C(10, 5)
+        Assert.Null(none);
     }
 
     [Fact]

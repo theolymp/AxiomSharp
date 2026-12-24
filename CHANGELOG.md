@@ -7,6 +7,24 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- `AxiomSharp.Combinatorics`: `FiniteSums.ClosedForm` sums rational functions with integer or half-integer poles through
+  harmonic numbers (functions `harmonic`, `harmonic2`, ...), including shifts beyond the range of Gosper's search.
+- `AxiomSharp.Combinatorics`: `FiniteSums.ClosedForm` finds closed forms of definite binomial sums
+  $\sum p(k)\binom nk x^k y^{n-k}$ (also with $1/(k+1)$) and $\sum p(k)\binom nk^2$.
+- `AxiomSharp.Optimization`: `ConstrainedOptimization.BarrierMethod` accepts linear equality constraints: they are
+  eliminated exactly, hold exactly at every iterate and get their multipliers.
+
+### Changed
+
+- `AxiomSharp.Optimization`: `NewtonsMethod` is damped (backtracking on the gradient norm, or on the objective where the
+  Hessian is positive definite) and uses a regularised step where the Hessian is singular, so it no longer diverges from
+  poor starts or stops at the first singular Hessian.
+- `AxiomSharp.NumericalAnalysis`: `Error` of the trapezoid, midpoint and Simpson rules is now a Richardson estimate of the
+  error (before: the step-size factor of the error term). Where the nodes cannot be reused this costs extra function
+  evaluations, counted in `FunctionEvaluations`.
+
 ## [0.1.0-alpha.13] - 2026-12-24
 
 ### Added
