@@ -513,7 +513,8 @@ internal class SetDoubleComplementRule : ISimplificationRule
 
     public Expression? TryApply(Expression expression, SimplificationContext context)
     {
-        if (expression is SetComplementExpression complement && complement.Set is SetComplementExpression inner)
+        if (expression is SetComplementExpression complement && complement.Set is SetComplementExpression inner
+            && inner.UniversalSet.Equals(complement.UniversalSet))
         {
             return inner.Set;
         }

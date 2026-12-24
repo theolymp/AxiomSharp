@@ -245,6 +245,11 @@ public static class SpecialFunctions
     private static Rational GammaPrefactor(Rational a, Rational x, int d)
     {
         var exponent = a * RationalMath.Ln(x, d + 6) - x - LnGamma(a, d + 6);
+        if (exponent.ToDouble() < -(d + 10) * Math.Log(10))
+        {
+            return Rational.Zero; // far tail: below the requested accuracy
+        }
+
         int extra = Math.Max(0, (int)(Math.Abs(exponent.ToDouble()) / Math.Log(10))) + 2;
         return R(RationalMath.Exp(exponent, d + extra), d + 4);
     }
@@ -370,7 +375,9 @@ public static class SpecialFunctions
         var logFront = LnGamma(a + b, d + 4) - LnGamma(a, d + 4) - LnGamma(b, d + 4)
                        + a * RationalMath.Ln(x, d + 4) + b * RationalMath.Ln(q, d + 4);
         int extra = Math.Max(0, (int)(Math.Abs(logFront.ToDouble()) / Math.Log(10))) + 2;
-        var front = R(RationalMath.Exp(logFront, d + extra), d + 4);
+        var front = logFront.ToDouble() < -(d + 10) * Math.Log(10)
+            ? Rational.Zero // far tail: below the requested accuracy
+            : R(RationalMath.Exp(logFront, d + extra), d + 4);
 
         if (x < (a + Rational.One) / (a + b + new Rational(2)))
         {

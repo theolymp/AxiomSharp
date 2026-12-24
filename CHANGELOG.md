@@ -7,6 +7,16 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Fixed
+
+- Statistics: `PoissonDistribution.ProbabilityMass` with a large $\lambda$ returned wrong values or $0$; the densities of
+  the gamma, beta, chi-squared and F distributions with large parameters returned $0$, wrong values or threw
+  `DivideByZeroException`.
+- Statistics: distribution functions far in the tails (normal at $z = 300$, gamma and chi-squared at large arguments)
+  threw `ArgumentOutOfRangeException` instead of returning $0$ or $1$.
+- Sets: `SetNormalizationUtilities.FindSimplestForm` threw `InvalidOperationException` for expressions containing an empty
+  finite set; the double-complement rule and pattern cancelled complements taken in different universes.
+
 ## [0.1.0-alpha.15] - 2026-12-24
 
 ### Added

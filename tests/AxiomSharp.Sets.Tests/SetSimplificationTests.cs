@@ -1,5 +1,6 @@
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Simplification;
 using AxiomSharp.Sets;
 using FluentAssertions;
 using Xunit;
@@ -221,5 +222,31 @@ public class SetSimplificationTests
         // Assert
         result.Should().NotBeNullOrEmpty();
         result.Should().Contain("x"); // Should contain the variable
+    }
+
+    [Fact]
+    public void FindSimplestForm_WithEmptyFiniteSet_DoesNotThrow()
+    {
+        // {0, 2} ∩ {} has no elements, so the simplest form is the empty set.
+        var empty = SetExpression.FiniteSet();
+        var set = SetExpression.FiniteSet(Expression.Constant(0), Expression.Constant(2)).Intersect(empty);
+
+        var simplest = SetNormalizationUtilities.FindSimplestForm(set);
+
+        simplest.Should().BeOfType<EmptySetExpression>();
+    }
+
+    [Fact]
+    public void DoubleComplementRule_WithDifferentUniverses_DoesNotCancel()
+    {
+        // With A ⊆ U = {1} ⊆ V = {1, 2}: V \ (U \ A) is {1, 2} for A = {1}, not A.
+        var a = SetExpression.FiniteSet(Expression.Constant(1));
+        var v = SetExpression.FiniteSet(Expression.Constant(1), Expression.Constant(2));
+        var expression = a.Complement(a).Complement(v);
+        var rule = SetSimplificationRules.GetAllRules().Single(r => r.Name == "Set Double Complement");
+
+        rule.TryApply(expression, new SimplificationContext()).Should().BeNull();
+        rule.TryApply(a.Complement(v).Complement(v), new SimplificationContext()).Should().Be(a);
+        SetPatternMatcher.FindMatches(expression).Should().NotContain(m => m.PatternName == "Double Complement");
     }
 }

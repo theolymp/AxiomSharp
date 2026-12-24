@@ -17,6 +17,11 @@ public abstract class ProbabilityDistribution
 {
     internal static int DigitsOf(EvaluationContext? context) => (context ?? EvaluationContext.Empty).Digits;
 
+    // e^log to d digits. Densities are assembled as logarithms: their factors (powers, Gamma values) are so large or so
+    // small that rounding one of them to a fixed number of decimal places destroys the product.
+    private protected static Rational ExpOfLog(Rational log, int d)
+        => log.ToDouble() < -(d + 5) * Math.Log(10) ? Rational.Zero : RationalMath.Round(RationalMath.Exp(log, d + 4), d);
+
     /// <summary>
     /// Mean (expected value) of the distribution
     /// </summary>
@@ -388,7 +393,8 @@ public class PoissonDistribution : DiscreteDistribution
 
         int k = checked((int)x.Numerator);
         int d = DigitsOf(context);
-        return RationalMath.Round(Rational.Pow(Lambda, k) / Factorial(k) * RationalMath.Exp(-Lambda, d + 4), d);
+        // λ^k/k! can be as large as e^λ, so e^-λ needs that many more digits
+        return RationalMath.Round(Rational.Pow(Lambda, k) / Factorial(k) * RationalMath.Exp(-Lambda, d + 4 + (int)(Lambda.ToDouble() / 2.3)), d);
     }
 
     /// <summary>
@@ -1085,9 +1091,9 @@ public class ChiSquaredDistribution : ContinuousDistribution
 
             return DegreesOfFreedom == 2 ? Rational.Half : Rational.Zero;
         }
-        var numerator = RationalMath.Pow(x, half - Rational.One, d + 4) * RationalMath.Exp(-x / 2, d + 4);
-        var denominator = RationalMath.Pow(new Rational(2), half, d + 4) * SpecialFunctions.Gamma(half, d + 4);
-        return RationalMath.Round(numerator / denominator, d);
+        int w = d + 12;
+        return ExpOfLog((half - Rational.One) * RationalMath.Ln(x, w) - x / 2
+                        - half * RationalMath.Ln(new Rational(2), w) - SpecialFunctions.LnGamma(half, w), d);
     }
 
     /// <summary>
@@ -1310,10 +1316,14 @@ public class FDistribution : ContinuousDistribution
         var a = new Rational(D1, 2);
         var b = new Rational(D2, 2);
         var ratio = new Rational(D1, D2);
-        var value = RationalMath.Pow(ratio, a, w) * RationalMath.Pow(x, a - Rational.One, w)
-                    * RationalMath.Pow(Rational.One + ratio * x, -(a + b), w)
-                    / SpecialFunctions.Beta(a, b, w);
-        return RationalMath.Round(value, d);
+        var log = a * RationalMath.Ln(ratio, w) - (a + b) * RationalMath.Ln(Rational.One + ratio * x, w)
+                  + SpecialFunctions.LnGamma(a + b, w) - SpecialFunctions.LnGamma(a, w) - SpecialFunctions.LnGamma(b, w);
+        if (!x.IsZero)
+        {
+            log += (a - Rational.One) * RationalMath.Ln(x, w);
+        }
+
+        return ExpOfLog(log, d);
     }
 
     /// <summary>
@@ -1406,9 +1416,8 @@ public class GammaDistribution : ContinuousDistribution
 
             return Rate;
         }
-        var value = RationalMath.Pow(Rate, Shape, w) * RationalMath.Pow(x, Shape - Rational.One, w)
-                    * RationalMath.Exp(-Rate * x, w) / SpecialFunctions.Gamma(Shape, w);
-        return RationalMath.Round(value, d);
+        return ExpOfLog(Shape * RationalMath.Ln(Rate, w) + (Shape - Rational.One) * RationalMath.Ln(x, w)
+                        - Rate * x - SpecialFunctions.LnGamma(Shape, w), d);
     }
 
     /// <summary>Distribution function $P(\alpha,\beta x)$ (regularised incomplete gamma function).</summary>
@@ -1483,9 +1492,18 @@ public class BetaDistribution : ContinuousDistribution
                 return Rational.Zero;
             }
         }
-        var value = RationalMath.Pow(x, A - Rational.One, w) * RationalMath.Pow(Rational.One - x, B - Rational.One, w)
-                    / SpecialFunctions.Beta(A, B, w);
-        return RationalMath.Round(value, d);
+        var log = SpecialFunctions.LnGamma(A + B, w) - SpecialFunctions.LnGamma(A, w) - SpecialFunctions.LnGamma(B, w);
+        if (!x.IsZero)
+        {
+            log += (A - Rational.One) * RationalMath.Ln(x, w);
+        }
+
+        if (x != Rational.One)
+        {
+            log += (B - Rational.One) * RationalMath.Ln(Rational.One - x, w);
+        }
+
+        return ExpOfLog(log, d);
     }
 
     /// <summary>Distribution function $I_x(a,b)$ (regularised incomplete beta function).</summary>

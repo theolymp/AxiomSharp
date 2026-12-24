@@ -302,4 +302,61 @@ public class DistributionAccuracyTests
         AssertClose(Math.Sqrt(6), new ChiSquaredDistribution(3).StandardDeviation);
         AssertClose(Math.Sqrt(3), new UniformDistribution(0, 6).StandardDeviation);                         // variance 36/12
     }
+
+    private static Rational Fact(int n)
+    {
+        var product = System.Numerics.BigInteger.One;
+        for (int i = 2; i <= n; i++)
+        {
+            product *= i;
+        }
+
+        return new Rational(product);
+    }
+
+    // For integer shapes every density is a rational number (times one exponential), computed here exactly.
+    [Fact]
+    public void Densities_WithLargeParameters_MatchTheExactValues()
+    {
+        var tol = Rational.Parse("1/100000000000000000000"); // 1e-20
+
+        // Beta(200, 150) at 4/7: (a+b-1)!/((a-1)!(b-1)!) x^(a-1) (1-x)^(b-1)
+        var x = new Rational(4, 7);
+        var beta = Fact(349) / (Fact(199) * Fact(149)) * Rational.Pow(x, 199) * Rational.Pow(1 - x, 149);
+        AssertWithin(beta, new BetaDistribution(200, 150).ProbabilityDensity(x), tol);
+
+        // F(200, 150): d1/d2 = 4/3, a = 100, b = 75, B(a,b) = (a-1)!(b-1)!/(a+b-1)!
+        var ratio = new Rational(4, 3);
+        var f = new Rational(11, 10);
+        var fisher = Rational.Pow(ratio, 100) * Rational.Pow(f, 99) / Rational.Pow(1 + ratio * f, 175) * Fact(174) / (Fact(99) * Fact(74));
+        AssertWithin(fisher, new FDistribution(200, 150).ProbabilityDensity(f), tol);
+
+        // chi squared with 200 degrees of freedom at 210
+        var chi = Rational.Pow(210, 99) / (Rational.Pow(2, 100) * Fact(99)) * RationalMath.Exp(-105, 200);
+        AssertWithin(chi, new ChiSquaredDistribution(200).ProbabilityDensity(210), tol);
+
+        // Gamma(99, 4/3) at 110
+        var rate = new Rational(4, 3);
+        var gamma = Rational.Pow(rate, 99) * Rational.Pow(110, 98) / Fact(98) * RationalMath.Exp(-rate * 110, 200);
+        AssertWithin(gamma, new GammaDistribution(99, rate).ProbabilityDensity(110), tol);
+    }
+
+    [Fact]
+    public void PoissonMass_WithLargeLambda_MatchesTheExactValue()
+    {
+        var expected = Rational.Pow(120, 78) / Fact(78) * RationalMath.Exp(-120, 200);
+        AssertWithin(expected, new PoissonDistribution(120).ProbabilityMass(78));
+    }
+
+    [Fact]
+    public void DistributionFunctions_FarInTheTails_AreZeroOrOne()
+    {
+        var normal = new NormalDistribution(0, 1);
+        Assert.Equal(Rational.Zero, normal.CumulativeProbability(-300));
+        Assert.Equal(Rational.One, normal.CumulativeProbability(300));
+        Assert.Equal(Rational.Zero, normal.SurvivalProbability(300));
+        Assert.Equal(Rational.One, new GammaDistribution(3, 1).CumulativeProbability(100000));
+        Assert.Equal(Rational.Zero, new ChiSquaredDistribution(3).SurvivalProbability(100000));
+        Assert.Equal(Rational.Zero, SpecialFunctions.RegularizedBeta(new Rational(1, 1000), 20000, 2));
+    }
 }

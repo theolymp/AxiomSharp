@@ -222,7 +222,8 @@ public static class SetPatternMatcher
         var matches = new List<PatternMatch>();
 
         // Double complement: ¬¬A = A
-        if (complement.Set is SetComplementExpression innerComplement)
+        if (complement.Set is SetComplementExpression innerComplement
+            && innerComplement.UniversalSet.Equals(complement.UniversalSet))
         {
             matches.Add(new PatternMatch(
                 "Double Complement",
@@ -572,7 +573,7 @@ public static class SetExpressionAnalyzer
         return expression switch
         {
             EmptySetExpression or UniversalSetExpression => 0,
-            FiniteSetExpression finite => finite.Elements.Max(e => CalculateDepth(e)) + 1,
+            FiniteSetExpression finite => finite.Elements.Select(e => CalculateDepth(e)).DefaultIfEmpty(0).Max() + 1,
             SetUnionExpression union => Math.Max(CalculateDepth(union.Left), CalculateDepth(union.Right)) + 1,
             SetIntersectionExpression intersection => Math.Max(CalculateDepth(intersection.Left), CalculateDepth(intersection.Right)) + 1,
             SetDifferenceExpression difference => Math.Max(CalculateDepth(difference.Left), CalculateDepth(difference.Right)) + 1,
