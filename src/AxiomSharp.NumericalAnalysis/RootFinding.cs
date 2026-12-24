@@ -303,7 +303,7 @@ public static partial class RootFinding
                 StepIteration(iterations, x1, f1, Less("|x_{k+1}-x_k|", step, tolerance) + @",\quad " + Less("|f(x)|", Rational.Abs(f1), tolerance), step < tolerance || Rational.Abs(f1) <= tolerance);
             }
 
-            if (step < tolerance) { stepSmall = true; break; }
+            if (step < tolerance && IsRootAfterSmallStep(function, x1, f1, tolerance)) { stepSmall = true; break; }
         }
 
         bool converged = Rational.Abs(f1) < tolerance || stepSmall;
@@ -517,7 +517,7 @@ public static partial class RootFinding
                 StepIteration(iterations, x3, f3, Less("|x_{k+1}-x_k|", step, tolerance), step < tolerance);
             }
 
-            if (step < tolerance)
+            if (step < tolerance && IsRootAfterSmallStep(function, x3, f3, tolerance))
             {
                 return new RootResult(x3, f3, iterations, true, "Müller");
             }
@@ -528,6 +528,30 @@ public static partial class RootFinding
         }
 
         return new RootResult(x2, f2, iterations, false, "Müller");
+    }
+
+    // A short step alone does not show a root: a secant or parabola through a huge function value is so steep that the step
+    // is tiny although |f| is large. Accept only if |f| is small or the Newton step |f/f'| (f' from a difference over the
+    // tolerance h) is at most sqrt(h), that is f^2 h <= (f(x + h) - f(x))^2.
+    private static bool IsRootAfterSmallStep(Func<Rational, Rational> function, Rational x, Rational fx, Rational tolerance)
+    {
+        if (Rational.Abs(fx) <= tolerance)
+        {
+            return true;
+        }
+
+        Rational next;
+        try
+        {
+            next = function(x + tolerance);
+        }
+        catch (Exception e) when (e is ArithmeticException or ArgumentException)
+        {
+            next = function(x - tolerance);
+        }
+
+        var difference = next - fx;
+        return fx * fx * tolerance <= difference * difference;
     }
 
     // ------------------------------------------------------------------ Brent

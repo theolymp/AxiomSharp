@@ -44,6 +44,24 @@ public class PolynomialRootsTests
     }
 
     [Fact]
+    public void Factor_SplitsOffNonPrimitiveCandidatesBeforeSearchingOn()
+    {
+        // (x + 1)(4x^2 + 5x - 5)(3x^2 + x + 1)(x^4 + 6x^3 - 6x^2 + 6x + 6): the search finds the second factor as
+        // 12x^2 + 15x - 15 (scaled by the leading coefficient 12); dividing by it must not lose the factor 3x^2 + x + 1
+        var f = PolynomialRoots.Factor(P(-30, -60, -36, 42, 265, 139, -42, 127, 103, 12));
+        var expected = new[]
+        {
+            new[] { R(1), R(1) },
+            new[] { R(-5, 4), R(5, 4), R(1) },
+            new[] { R(1, 3), R(1, 3), R(1) },
+            new[] { R(6), R(6), R(-6), R(6), R(1) },
+        };
+        Assert.Equal(expected.Length, f.Factors.Count);
+        Assert.All(expected, c => Assert.Contains(f.Factors, x => x.Factor.Coefficients.SequenceEqual(c)));
+        Assert.True(f.IsComplete, Show(f));
+    }
+
+    [Fact]
     public void Factor_CyclotomicPolynomials()
     {
         // x^6 - 1 = (x^3 - 1)(x^3 + 1) = (x - 1)(x^2 + x + 1)(x + 1)(x^2 - x + 1)

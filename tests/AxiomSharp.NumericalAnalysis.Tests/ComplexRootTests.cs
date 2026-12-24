@@ -135,4 +135,24 @@ public class ComplexRootTests
         Assert.True(Rational.Abs(r.Root.Re - re) < new Rational(1, 1_000_000_000));
         Assert.True(Rational.Abs(r.Root.Im - im) < new Rational(1, 1_000_000_000));
     }
+
+    [Fact]
+    public void A_small_step_without_a_root_is_not_convergence()
+    {
+        // e^x + 1 has no real zero and e^x from 40, 41, 0 has a huge secant slope: the first step is of size e^-41,
+        // although |f| = 2 there
+        var f = Expression.Exp(X) + 1;
+        foreach (var (a, b, c) in new[] { (40, 41, 0), (50, 49, 0) })
+        {
+            var complex = RootFinding.MullerComplex(f, X, a, b, c, tolerance: Tol);
+            var z = complex.FunctionValue;
+            Assert.True(!complex.Converged || z.Re * z.Re + z.Im * z.Im < Tol, $"{complex.Root} {complex.FunctionValue}");
+
+            var muller = RootFinding.MullerMethod(f, X, a, b, c, tolerance: Tol);
+            Assert.False(muller.Converged, $"Muller {muller.Root}");
+
+            var secant = RootFinding.SecantMethod(f, X, a, 0, tolerance: Tol);
+            Assert.False(secant.Converged, $"secant {secant.Root}");
+        }
+    }
 }

@@ -40,6 +40,10 @@ public record DefiniteIntegral : Expression
         {
             RequireContinuous(Integrand, Variable, lo.Value, hi.Value);
         }
+        else if (LowerBound.GetVariables().Count == 0 && UpperBound.GetVariables().Count == 0)
+        {
+            RequireContinuousNear(Integrand, Variable, LowerBound, UpperBound);
+        }
 
         var antiderivative = ComputeAntiderivative(Integrand, Variable);
         // without a closed form there is nothing to put the limits into: F(b) - F(a) of two unevaluated integrals would cancel to 0
@@ -61,6 +65,52 @@ public record DefiniteIntegral : Expression
         }
 
         return result;
+    }
+
+    // limits such as pi/2 are only known approximately: check the interval shrunk by a hair (the approximation must not leave
+    // the domain) and look for a pole at the limits themselves
+    private static void RequireContinuousNear(Expression f, VariableExpression x, Expression lower, Expression upper)
+    {
+        if (f.GetVariables().Remove(x.Name).Count > 0)
+        {
+            return;
+        }
+
+        var context = EvaluationContext.Empty.WithDigits(50);
+        Rational? Value(Expression e, EvaluationContext c)
+        {
+            try { return e.Evaluate(c); }
+            catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException) { return null; }
+        }
+
+        if (Value(lower, context) is not { } a || Value(upper, context) is not { } b)
+        {
+            return;
+        }
+
+        if (a > b)
+        {
+            (a, b) = (b, a);
+        }
+
+        var hair = new Rational(1, System.Numerics.BigInteger.Pow(10, 30));
+        if (b - a <= hair + hair)
+        {
+            return;
+        }
+
+        RequireContinuous(f, x, a + hair, b - hair);
+
+        var coarse = new Rational(1, System.Numerics.BigInteger.Pow(10, 15));
+        foreach (var (end, inward) in new[] { (a, Rational.One), (b, -Rational.One) })
+        {
+            if (Value(f, context.With(x.Name, end + inward * hair)) is { } near
+                && Value(f, context.With(x.Name, end + inward * coarse)) is { } farther
+                && Rational.Abs(near) > 1_000_000 + 100 * Rational.Abs(farther))
+            {
+                throw new ArgumentException($"The integrand {f} is unbounded at a limit of integration: the integral is improper (see ImproperIntegrals).");
+            }
+        }
     }
 
     // the fundamental theorem needs f continuous on [a, b]: a point of [a, b] where f is not defined makes the integral improper

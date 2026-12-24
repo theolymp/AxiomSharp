@@ -429,7 +429,10 @@ public static class PolynomialRoots
 
                     rounded[j] = nearest;
                 }
-                var g = Polynomial.Of(rounded);
+                // L * prod has a content if the factor's leading coefficient is smaller than L; only the primitive part keeps
+                // the cofactor integral (Gauss), which the search for the remaining factors relies on
+                var content = rounded.Aggregate(BigInteger.Zero, (d, c) => BigInteger.GreatestCommonDivisor(d, c.Numerator));
+                var g = Polynomial.Of(content > BigInteger.One ? rounded.Select(c => new Rational(c.Numerator / content)) : rounded);
                 if (g.Degree != k)
                 {
                     return false;

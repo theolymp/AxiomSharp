@@ -23,7 +23,9 @@ public static partial class RootFinding
     /// $z_3 = z_2 - \frac{2f_2}{b \pm \sqrt{b^2 - 4f_2 d}}$ nearest to $z_2$ (the sign that maximises $|b \pm \sqrt{\cdot}|$). A negative or
     /// complex discriminant is no obstacle: $\sqrt{w} = \sqrt{\frac{|w| + \operatorname{Re} w}{2}} + i\operatorname{sgn}(\operatorname{Im} w)\sqrt{\frac{|w| - \operatorname{Re} w}{2}}$
     /// (principal root, to <c>context.Digits</c> digits), so real starting points can lead to a complex root (for example
-    /// $z^2 + 1$ from $0, 1, 2$). Iterates are rounded to <c>Digits</c> + 5 digits; the method stops when $|z_{k+1} - z_k| \lt$ tolerance.
+    /// $z^2 + 1$ from $0, 1, 2$). Iterates are rounded to <c>Digits</c> + 5 digits; the method stops when $|z_{k+1} - z_k| \lt$ tolerance and
+    /// $f(z_{k+1})$ is small or a difference quotient confirms a zero there (a tiny step on a very steep parabola alone does
+    /// not count).
     /// </remarks>
     public static ComplexRootResult MullerComplex(
         Func<ComplexOf<Rational>, ComplexOf<Rational>> function, ComplexOf<Rational> z0, ComplexOf<Rational> z1, ComplexOf<Rational> z2,
@@ -80,7 +82,7 @@ public static partial class RootFinding
                 }
             }
 
-            if (step2 < tol2)
+            if (step2 < tol2 && IsRootAfterSmallStep(function, z3, f3, tolerance))
             {
                 return new ComplexRootResult(z3, f3, k, true);
             }
@@ -119,6 +121,20 @@ public static partial class RootFinding
             return r;
         }
         return MullerComplex(Horner, z0, z1, z2, tolerance, maxIterations, context);
+    }
+
+    // see the real counterpart: |f| <= h, or |f|^2 h <= |f(z + h) - f(z)|^2
+    private static bool IsRootAfterSmallStep(Func<ComplexOf<Rational>, ComplexOf<Rational>> function, ComplexOf<Rational> z,
+        ComplexOf<Rational> fz, Rational tolerance)
+    {
+        var size = Norm2(fz);
+        if (size <= tolerance * tolerance)
+        {
+            return true;
+        }
+
+        var difference = function(z + new ComplexOf<Rational>(tolerance)) - fz;
+        return size * tolerance <= Norm2(difference);
     }
 
     private static Rational Norm2(ComplexOf<Rational> z) => z.Re * z.Re + z.Im * z.Im;

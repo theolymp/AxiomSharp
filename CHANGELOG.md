@@ -37,6 +37,12 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- `AxiomSharp.Core`: `PolynomialRoots.Factor` no longer reports a reducible factor as irreducible when a factor found before
+  has a smaller leading coefficient than the polynomial (the cofactor then had non-integer coefficients).
+- `AxiomSharp.NumericalAnalysis`: `MullerComplex`, `MullerMethod` and `SecantMethod` no longer report convergence at a
+  point that is not a zero when a very steep first step is tiny (for example `exp(x) + 1` from 40, 41, 0).
+- `AxiomSharp.Calculus`: `DefiniteIntegral.Compute` now rejects integrands with a pole between or at limits such as
+  multiples of pi (for example `1/cos(x)^2` over `[0, pi]`) instead of returning a finite number.
 - `AxiomSharp.GraphTheory`: `PrimMST` no longer throws when two candidate edges have the same weight.
 - `AxiomSharp.GraphTheory`: `Dijkstra` no longer throws `ArgumentException` on equal distances when the vertex type is not `IComparable`; ties are broken by insertion order.
 - `AxiomSharp.Control`: `PhaseMargin()` reports the critical gain crossover (smallest margin magnitude), not always the
