@@ -93,8 +93,8 @@ public static partial class RootFinding
     /// <summary>
     /// Müller's method for an expression in <paramref name="variable"/>, evaluated in complex arithmetic: polynomials with rational
     /// coefficients by Horner's scheme, other expressions with principal branches ($\ln(-1) = i\pi$, $\sqrt{-4} = 2i$) from
-    /// $+, -, \cdot, /$, powers, $\exp$, $\ln$, $\sqrt{\;}$, the trigonometric functions $\sin, \cos, \tan$, the hyperbolic
-    /// $\sinh, \cosh, \tanh$, $\psi$ and its derivatives; see <see cref="MullerComplex(Func{ComplexOf{Rational}, ComplexOf{Rational}}, ComplexOf{Rational}, ComplexOf{Rational}, ComplexOf{Rational}, Rational, int, EvaluationContext?)"/>.
+    /// $+, -, \cdot, /$, powers, $\exp$, the logarithms, $\sqrt{\;}$, the trigonometric and hyperbolic functions with their
+    /// reciprocals and inverses, $\psi$ and its derivatives; see <see cref="MullerComplex(Func{ComplexOf{Rational}, ComplexOf{Rational}}, ComplexOf{Rational}, ComplexOf{Rational}, ComplexOf{Rational}, Rational, int, EvaluationContext?)"/>.
     /// </summary>
     /// <exception cref="NotSupportedException">An iterate is non-real and the expression applies another function to a non-real number.</exception>
     public static ComplexRootResult MullerComplex(Expression function, Expression variable, ComplexOf<Rational> z0, ComplexOf<Rational> z1, ComplexOf<Rational> z2,

@@ -78,13 +78,23 @@ public class KktPointTests
         Assert.Equal(new Rational[] { 4, 4, 4, 4, 0, 0, 0, 0 }, Multipliers(r));
     }
 
-    [Fact]
-    public void RepeatedEquality_IsNotSolved()
+    [Fact(Timeout = 30_000)]
+    public async Task RepeatedEquality_IsRemovedAndGetsTheMultiplierZero()
     {
-        // known limitation: (1/2, 1/2) is the minimiser, but the multipliers of a repeated constraint are not unique, so the exact
-        // system has infinitely many solutions and the Newton matrix is singular
-        var r = LagrangeMultipliers(x * x + y * y, [Eq(x + y - 1), Eq(2 * x + 2 * y - 2), Le(x - 10)], [x, y], [0, 0]);
+        // 2x + 2y = 2 is x + y = 1 again; on that line x^2 + y^2 is smallest at (1/2, 1/2) with 2x + l = 0, so l = -1
+        var r = await Task.Run(() => LagrangeMultipliers(x * x + y * y, [Eq(x + y - 1), Eq(2 * x + 2 * y - 2), Le(x - 10)], [x, y], [0, 0]));
+
+        Assert.True(r.Converged);
+        Assert.Equal([new Rational(1, 2), new Rational(1, 2)], r.Point);
+        Assert.Equal([new Rational(-1), Rational.Zero, Rational.Zero], Enumerable.Range(0, 3).Select(i => r.LagrangeMultipliers![i].Evaluate()));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task InconsistentEqualities_AreReportedAsInfeasible()
+    {
+        var r = await Task.Run(() => LagrangeMultipliers(x * x + y * y, [Eq(x + y - 1), Eq(2 * x + 2 * y - 3)], [x, y], [0, 0]));
 
         Assert.False(r.Converged);
+        Assert.Contains("infeasible", r.Method, StringComparison.Ordinal);
     }
 }

@@ -151,10 +151,11 @@ public sealed partial class TransferFunction
     /// The phase of $G(j\omega)$ in radians as a sum of one $\operatorname{atan}$ term per pole and zero $p = a + jb$:
     /// the factor $(j\omega - p)$ has the argument $\operatorname{atan}((\omega - b)/(-a))$ for $a &lt; 0$ and $\pi + \operatorname{atan}(\cdot)$ for $a &gt; 0$
     /// (continuous in $\omega$), zeros add and poles subtract, a negative gain adds $-\pi$. A root at the origin contributes $\pm\pi/2$.
+    /// A root $jb$ on the imaginary axis away from the origin (an undamped resonator or an ideal notch) contributes
+    /// $-\pi/2 + \pi\,\operatorname{heaviside}(\omega - b)$: the phase jumps by $\pi$ at $\omega = b$, as in the limit of vanishing damping.
     /// Roots are exact when rational and carry the guaranteed error bound of <see cref="PolynomialRoots"/> otherwise.
     /// For $G = 1/(s+1)$ this is $-\operatorname{atan}\omega$.
     /// </summary>
-    /// <exception cref="NotSupportedException">A root lies on the imaginary axis away from the origin (the phase jumps there).</exception>
     public Expression PhaseRadians(VariableExpression w)
     {
         ArgumentNullException.ThrowIfNull(w);
@@ -183,7 +184,9 @@ public sealed partial class TransferFunction
         Rational a = r.Real, b = r.Imaginary;
         if (a.IsZero)
         {
-            return b.IsZero ? Expression.Pi / 2 : throw new NotSupportedException("A pole or zero on the imaginary axis (away from the origin) makes the phase jump.");
+            return b.IsZero
+                ? Expression.Pi / 2
+                : Expression.Pi * Transforms.Heaviside(w - Expression.Constant(b)) - Expression.Pi / 2;
         }
 
         var arc = Expression.Atan((w - Expression.Constant(b)) / Expression.Constant(-a));

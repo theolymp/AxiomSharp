@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Algebra;
 using AxiomSharp.Combinatorics;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -276,5 +277,30 @@ public class CombinatoricsExamples
         Assert.Equal(2 / Math.PI, wallis.Value!.Evaluate().ToDouble(), 1e-12);
         Assert.Equal(ProductBehaviour.DivergesToInfinity, divergent.Behaviour);
         Assert.Null(divergent.Value);
+    }
+
+    [Fact]
+    public void Telescoping()
+    {
+        #region Telescoping
+        var k = Expression.Variable("k");
+        var n = Expression.Variable("n");
+        static Expression Factorial(Expression a) => Expression.Function("factorial", a);
+        var binomial = Factorial(n) / (Factorial(k) * Factorial(n - k));
+
+        // Franel numbers, the sum of C(n,k)^3: a recurrence of order two
+        SumRecurrence franel = FiniteSums.Telescope(Expression.Pow(binomial, 3), k, n)!;
+
+        // Vandermonde: sum of C(n,k) C(2n,k) = C(3n,n), from a recurrence of order one
+        var other = Factorial(2 * n) / (Factorial(k) * Factorial(2 * n - k));
+        ClosedSum vandermonde = FiniteSums.ClosedForm(binomial * other, k, 0, n)!;
+        #endregion
+
+        // (n+2)^2 S(n+2) = (7n^2 + 21n + 16) S(n+1) + 8 (n+1)^2 S(n)
+        Assert.Equal(2, franel.Order);
+        Assert.Equal(Polynomial.Of(-8, -16, -8), franel.Coefficients[0]);
+        Assert.Equal(Polynomial.Of(-16, -21, -7), franel.Coefficients[1]);
+        Assert.Equal(Polynomial.Of(4, 4, 1), franel.Coefficients[2]);
+        Assert.Equal(84, vandermonde.Value.Evaluate(n.Is(3)));                 // C(9, 3)
     }
 }

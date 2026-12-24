@@ -176,7 +176,7 @@ integers. The methods are:
   value): partial fractions $c/(k+s)^m$, summed with the harmonic numbers $H_n^{(m)} = \sum_{i=1}^{n} i^{-m}$. They appear
   as the functions `harmonic` ($m = 1$) and `harmonic2`, `harmonic3`, ... of $n$ or $2n$, which evaluate exactly; for
   example $\sum_{k=1}^{n}\left(\frac1k + \frac1{k+1}\right) = 2H_n - 1 + \frac1{n+1}$;
-* definite sums over binomial coefficients, see below.
+* definite sums over binomial coefficients and creative telescoping, see below.
 
 The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$ or $\sum 1/(3k+1)$. A summand
 with a pole at an integer $k \ge$ `from` throws an `ArgumentException`. Values with factorials use the function
@@ -201,12 +201,47 @@ Here $x$, $y$ are numbers or expressions free of $k$; the second family needs $x
   $\sum_{k=0}^n \frac{1}{k+1}\binom nk^2 = \frac{1}{n+1}\binom{2n+1}{n}$ and, for $n \ge 1$,
   $\sum_{k=0}^n \frac{1}{k+1}\binom{n+k}{k} = \frac1n\Bigl(\binom{2n+1}{n}-1\Bigr)$ (`ValidFrom` is then at least $1$).
 
-Two further sums are supported with a constant factor only:
+Two further sums are supported directly with a constant factor:
 $\sum_{k=0}^{n}\binom{n+k}{k}2^{-k} = 2^n$, and the alternating squares $\sum_{k=0}^n (-1)^k\binom nk^2$, which is
 $(-1)^m\binom{2m}{m}$ for $n = 2m$ and $0$ for odd $n$ (written with `floor`). When $x + y = 0$ the first family holds
 from $n > \deg p$ on (`ValidFrom`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#ClosedForms)]
+
+### Recurrences for definite sums (creative telescoping)
+
+`FiniteSums.Telescope(F, k, n)` treats a sum $S(n) = \sum_k F(n,k)$ over all integers $k$, with $1/m! = 0$ for negative
+$m$. It returns a `SumRecurrence` with polynomials $c_0,\dots,c_J$ ($J \le 3$, the smallest order found) such that
+
+$$\sum_{j=0}^{J} c_j(n)\,S(n+j) = 0 \quad\text{for every integer } n \ge \texttt{ValidFrom},$$
+
+together with a rational certificate $R(n,k)$ for which $G = R\,F$ satisfies
+
+$$\sum_{j=0}^{J} c_j(n)\,F(n+j,k) = G(n,k+1) - G(n,k).$$
+
+Summing over $k$ makes the right-hand side vanish. $F$ is a product of a polynomial in $n$ and $k$, of $x^k y^n$ with
+rational $x, y$, and of factorials $(an+bk+c)!^{\pm1}$ with integers $a, b, c$; linear factors may stand in a
+denominator. Binomial coefficients are written with `factorial`.
+
+**Method.** $F(n+j,k) = H(n,k)\,p_j(n,k)$ with one hypergeometric term $H$ and polynomials $p_j$. The term ratio of $H$
+in $k$ splits into linear factors, which gives Gosper's form
+$\dfrac{H(k+1)}{H(k)} = \dfrac{a(k)\,c(k+1)}{b(k)\,c(k)}$. The equation
+
+$$a(k)\,x(k+1) - b(k-1)\,x(k) = c(k) \sum_{j=0}^{J} c_j\,p_j(k)$$
+
+is linear in the unknown $c_j$ and in the coefficients of the polynomial $x$, and is solved over $\mathbb{Q}(n)$.
+The result is returned only after this equation has been checked as a polynomial identity.
+
+**Natural bounds.** The factorials must make $F(n,k)$, read as a limit of Gamma functions in $k$, zero outside a finite
+range of $k$. This is proved from sufficient conditions on the factorial arguments; if the proof fails, the result is
+`null`. For example $\binom nk \frac{1}{k+1}$ does not qualify (its limit at $k=-1$ is $\frac1{n+1}$), while
+$\frac{n!}{(k+1)!\,(n-k)!}$ does, and its sum includes $k=-1$.
+
+**Closed forms.** When a recurrence of order one exists, every term of the sum has $\text{from} \le k \le n$ and the
+coefficients split into linear factors with roots whose denominators are $1$, $2$, $3$ or $4$, `FiniteSums.ClosedForm`
+solves it from one value of the sum and returns factorials, as in $\sum_k \binom nk\binom{2n}{k} = \binom{3n}{n}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Telescoping)]
 
 ### Finite and infinite products
 
@@ -314,10 +349,13 @@ means) are approximations to `EvaluationContext.Digits` digits, while the compar
 
 The module is exact throughout; its size limits and the overlap of the two classes are described above.
 
-* Definite sums are limited to the binomial families above: `ClosedForm` returns `null` for three or more binomial
-  coefficients, $\binom nk/k$, weights with a repeated factor such as $1/(k+1)^2$, $\binom nk^2/(k+2)$,
-  $\binom{n+k}{k}x^k$ for $x$ other than $1$ and $\tfrac12$, $\sum(-1)^k k\binom nk^2$ and binomial coefficients that are
-  not written with `factorial`; recurrences in $n$ (Zeilberger's algorithm) are not computed.
+* `ClosedForm` of a definite sum covers the binomial families above and sums with a recurrence of order one. It
+  returns `null` for sums that need a higher order ($\sum_k\binom nk^3$), for supports reaching beyond $[\text{from}, n]$
+  ($\sum_{k=0}^{2n}$), and for binomial coefficients not written with `factorial`.
+* `Telescope` accepts no parameters besides $n$ ($\binom ak$, $x^k$ with a symbolic $x$), no other rational factors than
+  linear ones that fit factorials, and only natural bounds. The order is at most $3$. The test for natural bounds is
+  sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
+  this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: rational functions with parameters ($1/(k+a)$), factorials times a parameter base ($x^k/k!$),
   rational poles other than integers and half-integers ($1/(3k+1)$), poles beyond $1000$ and results that need other
   functions than harmonic numbers ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.

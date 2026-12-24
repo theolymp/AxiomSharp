@@ -50,7 +50,8 @@ public static partial class FiniteSums
     /// factorials that contain both the index and the bound are read as definite binomial sums:
     /// $\sum \frac{p(k)}{d(k)}\binom nk x^k y^{n-k}$ with $d$ a product of distinct factors $k+a$, $1 \le a \le 10$;
     /// $\sum \frac{p(k)}{k+1}\binom nk^2 x^n$ and $\sum \frac{p(k)}{k+1}\binom{n+k}{k}$; and, with a constant factor,
-    /// $\sum (-1)^k\binom nk^2$ and $\sum \binom{n+k}{k} 2^{-k}$.</para>
+    /// $\sum (-1)^k\binom nk^2$ and $\sum \binom{n+k}{k} 2^{-k}$. Other sums over the whole support of the summand are
+    /// closed if <see cref="Telescope"/> finds a recurrence of order one.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
@@ -80,7 +81,7 @@ public static partial class FiniteSums
         {
             if (HasMixedFactorial(f, k.Name, n.Name))
             {
-                return Summation.Binomial(f, k, n, from);
+                return Summation.Binomial(f, k, n, from) ?? Telescoping.ClosedForm(f, k, n, from);
             }
 
             List<SummandTerm>? terms;

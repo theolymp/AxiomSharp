@@ -77,6 +77,58 @@ public class ComplexRootTests
         Assert.Throws<NotSupportedException>(() => RootFinding.MullerComplex(Expression.Function("erf", X) + 1, X, new(0, 1), new(0, 2), new(1, 1)));
     }
 
+    // each right side is f(root) written with logarithms: asin 2 = π/2 - i ln(2 + √3), atan 2i = π/2 + i ln(3)/2,
+    // acos 2 = i ln(2 + √3), atanh 2 = ln(3)/2 - iπ/2, acosh(-2) = ln(2 + √3) + iπ, log10(-10) = 1 + iπ/ln 10
+    [Theory]
+    [InlineData("sin", "asin")]
+    [InlineData("tan", "atan")]
+    [InlineData("cos", "acos")]
+    [InlineData("tanh", "atanh")]
+    [InlineData("cosh", "acosh")]
+    public void Inverse_functions_use_principal_branches(string function, string inverse)
+    {
+        var (argument, re, im) = Value(inverse);
+        // the root of inverse(z) - w is z = function(w) = argument; start next to it, off the branch cut's side
+        var w = Expression.Variable("x");
+        var near = new ComplexOf<Rational>(re, im);
+        var r = RootFinding.MullerComplex(Expression.Function(function, w) - argument, w,
+            near + new ComplexOf<Rational>(new Rational(1, 100)), near + new ComplexOf<Rational>(0, new Rational(1, 100)), near);
+
+        AssertRoot(r, re, im);
+    }
+
+    [Theory]
+    [InlineData("asin")]
+    [InlineData("acos")]
+    [InlineData("atan")]
+    [InlineData("atanh")]
+    [InlineData("acosh")]
+    [InlineData("log10")]
+    public void Real_arguments_outside_the_real_domain_give_the_principal_value(string name)
+    {
+        var (argument, re, im) = Value(name);
+        // z - f(a) = 0 is linear, so Müller's parabola is the function itself
+        var r = RootFinding.MullerComplex(X - Expression.Function(name, argument), X, 0, 1, 2);
+
+        AssertRoot(r, re, im);
+    }
+
+    private static (Expression Argument, Rational Re, Rational Im) Value(string name)
+    {
+        var pi = RationalMath.Pi(30);
+        var l = RationalMath.Ln(2 + RationalMath.Sqrt(3, 40), 30);
+        var half = RationalMath.Ln(3, 30) / 2;
+        return name switch
+        {
+            "asin" => (2, pi / 2, -l),
+            "acos" => (2, 0, l),
+            "atan" => (Expression.Sqrt(-4), pi / 2, half),
+            "atanh" => (2, half, -pi / 2),
+            "acosh" => (-2, l, pi),
+            _ => (-10, 1, pi / RationalMath.Ln(10, 30)),
+        };
+    }
+
     private static void AssertRoot(RootFinding.ComplexRootResult r, Rational re, Rational im)
     {
         Assert.True(r.Converged);

@@ -233,7 +233,7 @@ public sealed record RootSumExpression : FunctionExpression
                         return Polygamma(order, u, digits);
                     }
 
-                    if (u.Im.IsZero && !(principal && name == "sqrt" && u.Re.IsNegative))
+                    if (u.Im.IsZero && !(principal && OutsideRealDomain(name, u.Re)))
                     {
                         return new(context.CallFunction(f.FunctionName, u.Re), Rational.Zero);
                     }
@@ -264,11 +264,74 @@ public sealed record RootSumExpression : FunctionExpression
                             }
                         case "sqrt":
                             return Exp(new(RationalMath.Ln(u.Re * u.Re + u.Im * u.Im, digits) / 4, Arg(u, digits) / 2), digits);
+                        case "cot" or "sec" or "csc" or "coth" or "sech" or "csch":
+                            {
+                                var inner = name switch { "cot" => "tan", "sec" => "cos", "csc" => "sin", "coth" => "tanh", "sech" => "cosh", _ => "sinh" };
+                                var value = Of(new FunctionExpression(inner, f.Argument));
+                                return value.Re.IsZero && value.Im.IsZero ? throw new DivideByZeroException("Cannot divide by zero.") : Rounded(ComplexOf<Rational>.One / value);
+                            }
+                        case "log10" or "lg" or "log2" or "ld" or "lb":
+                            {
+                                var l = Ln(u, digits + 5);
+                                var scale = RationalMath.Ln(name is "log10" or "lg" ? 10 : 2, digits + 5);
+                                return Rounded(new(l.Re / scale, l.Im / scale));
+                            }
+                        case var _ when Inverse(name, u, digits) is { } inverse: return inverse;
                         default: throw new NotSupportedException($"'{f.FunctionName}' of a non-real number in a sum over roots cannot be evaluated.");
                     }
                 }
             default: return new(e.Evaluate(context), Rational.Zero);
         }
+    }
+
+    // the real functions that are not defined (or not real) at this argument, so that the principal complex branch is meant
+    private static bool OutsideRealDomain(string name, Rational x) => name switch
+    {
+        "sqrt" or "log10" or "lg" or "log2" or "ld" or "lb" => x.IsNegative,
+        "asin" or "arcsin" or "acos" or "arccos" => Rational.Abs(x) > 1,
+        "acosh" or "arcosh" or "arccosh" => x < 1,
+        "atanh" or "artanh" or "arctanh" => Rational.Abs(x) > 1,
+        _ => false,
+    };
+
+    private static ComplexOf<Rational> Ln(ComplexOf<Rational> z, int digits) =>
+        z.Re.IsZero && z.Im.IsZero
+            ? throw new DivideByZeroException("The logarithm has a singularity at zero.")
+            : new(RationalMath.Ln(z.Re * z.Re + z.Im * z.Im, digits) / 2, Arg(z, digits));
+
+    // principal branches of the inverse trigonometric and area functions through ln and √
+    private static ComplexOf<Rational>? Inverse(string name, ComplexOf<Rational> u, int digits)
+    {
+        int work = digits + 10;
+        var one = ComplexOf<Rational>.One;
+        var i = ComplexOf<Rational>.I;
+        ComplexOf<Rational> Rounded(ComplexOf<Rational> z) => new(RationalMath.Round(z.Re, work), RationalMath.Round(z.Im, work));
+        ComplexOf<Rational> Sqrt(ComplexOf<Rational> z)
+        {
+            if (z.Re.IsZero && z.Im.IsZero)
+            {
+                return z;
+            }
+
+            var l = Ln(z, work);
+            return Rounded(Exp(new(l.Re / 2, l.Im / 2), work));
+        }
+
+        ComplexOf<Rational> Half(ComplexOf<Rational> z) => new(z.Re / 2, z.Im / 2);
+        // arctan z = (i/2)(ln(1 - iz) - ln(1 + iz))
+        ComplexOf<Rational> Atan() => Half(i * (Ln(one - i * u, work) - Ln(one + i * u, work)));
+        ComplexOf<Rational>? result = name switch
+        {
+            "asin" or "arcsin" => -i * Ln(i * u + Sqrt(one - u * u), work),
+            "acos" or "arccos" => -i * Ln(u + i * Sqrt(one - u * u), work),
+            "atan" or "arctan" => Atan(),
+            "acot" or "arccot" => new ComplexOf<Rational>(RationalMath.Pi(work) / 2) - Atan(),
+            "asinh" or "arsinh" or "arcsinh" => Ln(u + Sqrt(u * u + one), work),
+            "acosh" or "arcosh" or "arccosh" => Ln(u + Rounded(Sqrt(u + one) * Sqrt(u - one)), work),
+            "atanh" or "artanh" or "arctanh" => Half(Ln(one + u, work) - Ln(one - u, work)),
+            _ => null,
+        };
+        return result is { } r ? Rounded(r) : null;
     }
 
     // ψ(z) = ψ(z + N) - Σ 1/(z + k) and ψ(w) = ln w - 1/(2w) - Σ B_2k/(2k w^2k) for a large real part of w

@@ -46,6 +46,22 @@ internal static class OptimizationHelpers
         return r;
     }
 
+    // ---- divergence: iterates this far from the start point mean that there is no minimiser to approach (for example an unbounded problem)
+    private static readonly Rational DivergenceFactor = new(BigInteger.Pow(10, 20), BigInteger.One);
+
+    public static Rational DivergenceLimit(Rational[] start) => DivergenceFactor * Max(Rational.One, MaxAbs(start));
+
+    public static bool Diverged(Rational[] x, Rational limit)
+    {
+        if (MaxAbs(x) <= limit)
+        {
+            return false;
+        }
+
+        Steps.Add("The iterates diverge: the method stops (the problem appears to be unbounded)");
+        return true;
+    }
+
     // ---- vectors / matrices
     public static Rational[] Zeros(int n)
     {

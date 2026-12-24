@@ -91,14 +91,50 @@ public class MimoTests
     }
 
     [Fact]
-    public void SymbolicZeroOrderHoldRejectsDefectiveAndIrrationalMatrices()
+    public void SymbolicZeroOrderHoldOfADefectiveMatrix()
     {
-        // The nilpotent double integrator is defective (one eigenvector for eigenvalue 0);
-        // the rotation generator has eigenvalues +-i, which are not rational.
-        Assert.Throws<NotSupportedException>(() => new StateSpace(M("[[0,1],[0,0]]"), M("[[0],[1]]"), M("[[1,0]]"))
-            .ZeroOrderHoldSymbolic(Rational.One));
-        Assert.Throws<NotSupportedException>(() => new StateSpace(M("[[0,1],[-1,0]]"), M("[[0],[1]]"), M("[[1,0]]"))
-            .ZeroOrderHoldSymbolic(Rational.One));
+        // Double integrator, Ts = 2: Ad = [[1, Ts], [0, 1]], Bd = [Ts^2/2, Ts] = [2, 2].
+        var chain = new StateSpace(M("[[0,1],[0,0]]"), M("[[0],[1]]"), M("[[1,0]]")).ZeroOrderHoldSymbolic(2);
+        Assert.Equal(2.0, Evaluate(chain.Ad[0, 1]), 12);
+        Assert.Equal(2.0, Evaluate(chain.Bd[0, 0]), 12);
+        Assert.Equal(2.0, Evaluate(chain.Bd[1, 0]), 12);
+
+        // Jordan block at -1, Ts = 1: e^{At} = e^{-t}[[1, t], [0, 1]]; with B = e_2 the integrals are
+        // 1 - (1+t)e^{-t} = 1 - 2/e and 1 - e^{-t} = 1 - 1/e.
+        var jordan = new StateSpace(M("[[-1,1],[0,-1]]"), M("[[0],[1]]"), M("[[1,0]]")).ZeroOrderHoldSymbolic(1);
+        Assert.Equal(Math.Exp(-1), Evaluate(jordan.Ad[0, 0]), 12);
+        Assert.Equal(Math.Exp(-1), Evaluate(jordan.Ad[0, 1]), 12);
+        Assert.Equal(0.0, Evaluate(jordan.Ad[1, 0]), 12);
+        Assert.Equal(1 - 2 * Math.Exp(-1), Evaluate(jordan.Bd[0, 0]), 12);
+        Assert.Equal(1 - Math.Exp(-1), Evaluate(jordan.Bd[1, 0]), 12);
+    }
+
+    [Fact]
+    public void SymbolicZeroOrderHoldOfComplexAndIrrationalSpectra()
+    {
+        // Oscillator: e^{At} = [[cos t, sin t], [-sin t, cos t]], Bd = [1 - cos t, sin t] at t = 1/2.
+        var rotation = new StateSpace(M("[[0,1],[-1,0]]"), M("[[0],[1]]"), M("[[1,0]]")).ZeroOrderHoldSymbolic(new Rational(1, 2));
+        Assert.Equal(Math.Cos(0.5), Evaluate(rotation.Ad[0, 0]), 12);
+        Assert.Equal(Math.Sin(0.5), Evaluate(rotation.Ad[0, 1]), 12);
+        Assert.Equal(-Math.Sin(0.5), Evaluate(rotation.Ad[1, 0]), 12);
+        Assert.Equal(1 - Math.Cos(0.5), Evaluate(rotation.Bd[0, 0]), 12);
+        Assert.Equal(Math.Sin(0.5), Evaluate(rotation.Bd[1, 0]), 12);
+
+        // A^2 = 2I, eigenvalues +-sqrt(2): e^{At} = cosh(r t) I + sinh(r t)/r A with r = sqrt(2).
+        var hyperbolic = new StateSpace(M("[[0,1],[2,0]]"), M("[[0],[1]]"), M("[[1,0]]")).ZeroOrderHoldSymbolic(1);
+        double r = Math.Sqrt(2);
+        Assert.Equal(Math.Cosh(r), Evaluate(hyperbolic.Ad[0, 0]), 10);
+        Assert.Equal(Math.Sinh(r) / r, Evaluate(hyperbolic.Ad[0, 1]), 10);
+        Assert.Equal((Math.Cosh(r) - 1) / 2, Evaluate(hyperbolic.Bd[0, 0]), 10);
+        Assert.Equal(Math.Sinh(r) / r, Evaluate(hyperbolic.Bd[1, 0]), 10);
+    }
+
+    [Fact]
+    public void SymbolicZeroOrderHoldRejectsIrreducibleCubicSpectra()
+    {
+        // det(sI - A) = s^3 - s - 1 is irreducible over Q.
+        var model = new StateSpace(M("[[0,1,0],[0,0,1],[1,1,0]]"), M("[[0],[0],[1]]"), M("[[1,0,0]]"));
+        Assert.Throws<NotSupportedException>(() => model.ZeroOrderHoldSymbolic(Rational.One));
     }
 
     [Fact]

@@ -102,6 +102,35 @@ public class FrequencyTests
     }
 
     [Fact]
+    public void PhaseJumpsAtRootsOnTheImaginaryAxis()
+    {
+        // Notch (s^2+4)/(s^2+2s+4): G(j1) = 3/(3+2i), phase -atan(2/3); G(j3) = -5/(-5+6i), phase atan(6/5) after the jump of pi at w = 2.
+        var notch = TransferFunction.Of([1, 0, 4], [1, 2, 4]);
+        Assert.Equal(-Math.Atan(2.0 / 3), notch.PhaseRadians(W).Substitute("w", Expression.Constant(1)).EvaluateDouble(), 12);
+        Assert.Equal(Math.Atan(1.2), notch.PhaseRadians(W).Substitute("w", Expression.Constant(3)).EvaluateDouble(), 12);
+        Assert.Equal(-Math.Atan(2.0 / 3), notch.PhaseRadiansAt(1), 12);
+        Assert.Equal(Math.Atan(1.2), notch.PhaseRadiansAt(3), 12);
+
+        // Undamped resonator 1/(s^2+1): real and positive below w = 1, real and negative above.
+        var resonator = TransferFunction.Of([1], [1, 0, 1]);
+        Assert.Equal(0.0, resonator.PhaseRadians(W).Substitute("w", Expression.Constant(new Rational(1, 2))).EvaluateDouble(), 12);
+        Assert.Equal(-Math.PI, resonator.PhaseRadians(W).Substitute("w", Expression.Constant(2)).EvaluateDouble(), 12);
+    }
+
+    [Fact]
+    public void PhaseMarginUsesTheCriticalGainCrossover()
+    {
+        // G = s(s+1)/(2(s^2+s/10+1)) has two gain crossovers. Bisection of |G(jw)| = 1 in an independent script gives
+        // w = 0.73918 with margin -62.784 deg and w = 1.56214 with margin 153.565 deg.
+        var g = TransferFunction.Of([new Rational(1, 2), new Rational(1, 2), 0], [1, new Rational(1, 10), 1]);
+        Assert.Equal(2, g.GainCrossovers().Length);
+        var pm = g.PhaseMargin()!;
+        Assert.Equal(0.73918, pm.At.Value, 4);
+        Assert.Equal(-62.784, g.PhaseMarginDegrees()!.Value, 2);
+        Assert.Equal(pm.Value, pm.Exact.EvaluateDouble(), 9);
+    }
+
+    [Fact]
     public void PhaseMarginOfTenOverSSPlusOne()
     {
         // |G|^2 = 100/(w^2 (1 + w^2)) = 1 -> w^4 + w^2 - 100 = 0 -> w^2 = (-1 + sqrt 401)/2 = 9.5125, w = 3.0843

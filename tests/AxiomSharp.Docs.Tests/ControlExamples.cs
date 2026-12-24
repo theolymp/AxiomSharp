@@ -303,6 +303,8 @@ public class ControlExamples
         #region SymbolicZeroOrderHold
         var plant = new StateSpace(Matrix.Parse("[[-1,0],[0,-2]]"), Matrix.Parse("[[1],[1]]"), Matrix.Parse("[[1,0]]"));
         var zoh = plant.ZeroOrderHoldSymbolic(new Rational(1, 2));   // Ad = diag(e^(-1/2), e^(-1)) as expressions
+        var oscillator = new StateSpace(Matrix.Parse("[[0,1],[-1,0]]"), Matrix.Parse("[[0],[1]]"), Matrix.Parse("[[1,0]]"));
+        var rotation = oscillator.ZeroOrderHoldSymbolic(1);           // Ad = [[cos 1, sin 1], [-sin 1, cos 1]]
         var discreteTransfer = DiscreteTransferFunction.Of([1], [1, new Rational(-1, 2)], Rational.One);   // 1/(z - 1/2)
         var gainAtNyquist = discreteTransfer.FrequencyResponseAt(Math.PI);   // -2/3
         #endregion
@@ -310,6 +312,7 @@ public class ControlExamples
         var exact = zoh.Ad[0, 0].EvaluateDouble();
         Assert.Equal(Math.Exp(-0.5), exact, 12);
         Assert.Equal(Math.Exp(-1), zoh.Ad[1, 1].EvaluateDouble(), 12);
+        Assert.Equal(Math.Sin(1), rotation.Ad[0, 1].EvaluateDouble(), 12);
         Assert.Equal(-2.0 / 3, gainAtNyquist.Real, 12);
     }
 }

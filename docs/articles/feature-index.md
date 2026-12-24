@@ -641,6 +641,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Double-exponential quadrature (tanh-sinh, exp-sinh, sinh-sinh) | Handles endpoint singularities and infinite ranges | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
 | Adaptive Simpson | Interval splitting with Richardson correction | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
 | Monte Carlo integration | Stochastic integration with standard error | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `MonteCarloIntegration` |
+| Quasi-Monte Carlo integration (Halton) | Shifted low-discrepancy points over boxes with standard error | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `QuasiMonteCarloIntegration` |
 | Finite-difference derivatives | Forward, central, five-point first derivative, second derivative | [Finite differences](../modules/numerical-analysis.md#finite-differences) · `NumericalDifferentiation` |
 | Richardson extrapolation | Improves a difference quotient's order | [Finite differences](../modules/numerical-analysis.md#finite-differences) · `RichardsonExtrapolation` |
 | Newton's method for nonlinear systems | Multivariate Newton with symbolic Jacobian | [Nonlinear systems and minimisation](../modules/numerical-analysis.md#nonlinear-systems-and-minimisation) · `NonlinearSystems.NewtonRaphsonSystem` |

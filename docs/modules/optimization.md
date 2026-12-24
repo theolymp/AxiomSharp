@@ -113,6 +113,10 @@ $$
 `LagrangeMultipliers` solves these $n+m$ equations and returns the stationary point of $L$ with the smallest objective
 value. A stationary point need not be a minimum: check the second-order condition.
 
+Polynomial equalities that are linear combinations of earlier ones (such as $2x+2y=2$ after $x+y=1$) are removed first and
+get the multiplier $0$. The multipliers of dependent constraints are not unique; this is one valid choice. If such a
+combination reads $0=d\ne0$ the problem is infeasible: `Converged` is `false` and `Method` says "infeasible".
+
 **KKT conditions (with inequalities).** For $L=f+\sum\lambda_ih_i+\sum\mu_jg_j$ a regular local minimiser satisfies
 $\nabla_xL=0$, $h=0$, $g\le0$, $\mu_j\ge0$ and the complementarity $\mu_jg_j(x)=0$. With inequalities
 `LagrangeMultipliers` tries every active set $W$: the constraints in $W$ become equations, the others get $\mu_j=0$, and a
@@ -130,7 +134,10 @@ point; it finds at most one point of that system, and the steps say that there m
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#KktAllPoints)]
 
-**Penalty, barrier, augmented Lagrangian.**
+**Penalty, barrier, augmented Lagrangian.** These methods report `Converged = false`, with a step saying why, if the
+iterates diverge (larger than $10^{20}$ times the size of the start point, the typical sign of an unbounded problem) or if
+the inner minimisation keeps running out of iterations. SQP and Newton's method on the Lagrange system also stop on
+divergence.
 
 $$
 P_\mu(x)=f+\tfrac{\mu}{2}\Bigl(\sum h_i^2+\sum\max(0,g_j)^2\Bigr),\qquad
@@ -228,7 +235,7 @@ handled exactly. See [Largest and smallest values](../articles/solving.md#larges
 
 | # | Where | Limitation |
 |---|---|---|
-| 1 | `LagrangeMultipliers` | complete only for polynomial problems (degree $\le4$, $\le4$ variables) whose systems have finitely many solutions; otherwise Newton's method from the start point, so a KKT point can be missed (also with dependent constraint gradients, for example a repeated equality). At most 10 inequalities. One point is returned, not the list of all KKT points. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
+| 1 | `LagrangeMultipliers` | complete only for polynomial problems (degree $\le4$, $\le4$ variables) whose systems have finitely many solutions; otherwise Newton's method from the start point, so a KKT point can be missed (also with constraint gradients that are dependent only at the solution, or dependent non-polynomial equalities). At most 10 inequalities. One point is returned, not the list of all KKT points. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
 | 2 | `BarrierMethod` | equality constraints must be linear; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
 | 3 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 4 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |

@@ -85,9 +85,22 @@ $$
 
 so real starting values can lead to a complex root. It takes a delegate `Func<ComplexOf<Rational>, ComplexOf<Rational>>` or an expression and stops when
 $|z_{k+1} - z_k|$ is below the tolerance. Polynomials with rational coefficients are evaluated by Horner's scheme; other
-expressions are evaluated in complex arithmetic from $+, -, \cdot, /$, powers, $\exp$, $\ln$, $\sqrt{\;}$, $\sin$, $\cos$,
-$\tan$, $\sinh$, $\cosh$, $\tanh$, $\psi$ and its derivatives, with principal branches ($\ln(-1) = i\pi$,
-$\sqrt{-4} = 2i$). Any other function works for real iterates only and throws `NotSupportedException` at a non-real one.
+expressions are evaluated in complex arithmetic from $+, -, \cdot, /$, powers, $\exp$, $\ln$, $\log_{10}$, $\log_2$, $\sqrt{\;}$, the
+trigonometric and hyperbolic functions with their reciprocals and inverses, $\psi$ and its derivatives, with principal
+branches ($\ln(-1) = i\pi$, $\sqrt{-4} = 2i$, $\arcsin 2 = \frac\pi2 - i\ln(2+\sqrt3)$). The inverses are
+
+$$
+\arcsin z = -i\ln\left(iz+\sqrt{1-z^2}\right),\quad \arccos z = -i\ln\left(z+i\sqrt{1-z^2}\right),\quad
+\arctan z = \tfrac{i}{2}\left(\ln(1-iz)-\ln(1+iz)\right),
+$$
+
+$$
+\operatorname{arsinh} z = \ln\left(z+\sqrt{z^2+1}\right),\quad
+\operatorname{arcosh} z = \ln\left(z+\sqrt{z+1}\sqrt{z-1}\right),\quad
+\operatorname{artanh} z = \tfrac12\left(\ln(1+z)-\ln(1-z)\right),
+$$
+
+and $\operatorname{arccot} z = \frac\pi2 - \arctan z$. Any other function works for real iterates only and throws `NotSupportedException` at a non-real one.
 The method assumes a smooth function: for a root on or next to a branch cut the iteration converges badly, and the small
 last step is then no measure of the error (check `FunctionValue`).
 
@@ -301,6 +314,26 @@ is split and the tolerance halved. `Error` is the sum of $|\delta|/15$ over the 
 **Monte Carlo** is inherently floating-point: $(b-a)\frac1N\sum f(x_i)$ with pseudo-random points; `Error` is the
 standard error $(b-a)\sigma/\sqrt N$. Pass `seed` for reproducible runs.
 
+Over a box $\prod_k[l_k,u_k]$ of volume $V$, `MonteCarloIntegration` takes a `Func<Rational[], Rational>`, or an
+expression with its variables, and estimates $I\approx \frac VN\sum f(x_i)$ with standard error $V\sigma/\sqrt N$; the
+rate does not depend on the dimension.
+
+**Quasi-Monte Carlo.** `QuasiMonteCarloIntegration` replaces the random points by Halton points, which fill the box
+evenly: coordinate $k$ of point $i$ is the radical inverse $\phi_b(i)=\sum_j d_jb^{-j-1}$ of $i=\sum_j d_jb^j$ in the
+$k$-th prime $b$ (base 2: $\frac12,\frac14,\frac34,\dots$). For integrands of bounded variation the error is
+$O((\ln N)^d/N)$. A deterministic point set has no standard error, so the set is shifted $R$ times (default $8$) by a
+random vector $\delta_r$ modulo $1$,
+
+$$
+Q_r=\frac VN\sum_{i=1}^N f\bigl(l+(u-l)\{\phi(i)+\delta_r\}\bigr),\qquad \bar Q=\frac1R\sum_{r=1}^R Q_r,\qquad
+\varepsilon=\sqrt{\frac{\sum_r(Q_r-\bar Q)^2}{R(R-1)}},
+$$
+
+where each $Q_r$ is an unbiased estimate of $I$. `Value` is $\bar Q$, `Error` is $\varepsilon$, and the integrand is
+evaluated $NR$ times. The default seed is fixed, so runs are reproducible.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalComplexExamples.cs#QuasiMonteCarlo)]
+
 ## Finite differences
 
 `AdvancedNumericalMethods.NumericalDifferentiation` approximates derivatives from function values with step
@@ -434,7 +467,7 @@ For $a \gt 0$ and $c \ge 0$ the system is symmetric and positive definite, and c
 | 1 | `MullerComplex` | the expression overload evaluates only the functions listed [above](#root-finding) at non-real points (test `A_function_without_complex_evaluation_is_rejected_at_a_non_real_point`; other functions: pass a `Func<ComplexOf<Rational>, ComplexOf<Rational>>`); `MullerMethod` itself stays real |
 | 2 | `FindAllRootsInInterval` | complete for symbolic functions whose roots [are proved](core.md#certified-real-roots); for delegates, roots without a sign change and several roots inside one subinterval are missed |
 | 3 | `ChebyshevInterpolation` | nodes are rational approximations of the cosines; the polynomial interpolates exactly at them |
-| 4 | `MonteCarloIntegration` | floating-point random numbers; a plain method with slow $O(1/\sqrt N)$ convergence |
+| 4 | `MonteCarloIntegration`, `QuasiMonteCarloIntegration` | `Error` is a statistical estimate, not a bound; pseudo-random points and shifts lie on a grid of $10^{-6}$; Halton points only up to 20 dimensions (test `Halton_dimension_and_box_are_checked`) |
 | 5 | ODE solvers | not part of this module; see [Calculus](calculus.md) (`OrdinaryDifferentialEquations`) |
 | 6 | `ParabolicEquations`, `WaveEquations`, `EllipticEquations` | nonlinear through a source $f(u)$ (in the plane explicit in $f$) and, for heat, a diffusion coefficient $a(u)$; heat, wave and elliptic equations also on rectangles with Dirichlet conditions (in the plane: $a$ independent of $t$) (exact series solutions: [Calculus](calculus.md#partial-differential-equations)) |
 

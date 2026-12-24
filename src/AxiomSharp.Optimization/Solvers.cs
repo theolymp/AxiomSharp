@@ -46,7 +46,8 @@ internal static partial class Solvers
     }
 
     /// <summary>Generic loop: evaluates $f$, $\nabla f$ at the current point, reports, tests convergence, then calls <paramref name="step"/> to move.</summary>
-    private static Raw Loop(Smooth p, Rational[] x, int maxIterations, Rational tol, string title, Func<int, Rational[], Rational, Rational[], Rational[]?> step)
+    private static Raw Loop(Smooth p, Rational[] x, int maxIterations, Rational tol, string title, Func<int, Rational[], Rational, Rational[], Rational[]?> step,
+        Rational divergenceLimit = default)
     {
         if (Steps.IsRecording)
         {
@@ -79,6 +80,10 @@ internal static partial class Solvers
             x = xn;
             fx = p.F(x);
             g = p.G(x);
+            if (divergenceLimit != default && Diverged(x, divergenceLimit))
+            {
+                return new Raw(x, fx, g, k + 1, false);
+            }
         }
     }
 
@@ -260,7 +265,7 @@ internal static partial class Solvers
         return null;
     }
 
-    public static Raw Bfgs(Smooth p, Rational[] x0, int maxIterations, Rational tol, int bits)
+    public static Raw Bfgs(Smooth p, Rational[] x0, int maxIterations, Rational tol, int bits, Rational divergenceLimit = default)
     {
         int n = x0.Length;
         var H = Identity(n);
@@ -316,7 +321,7 @@ internal static partial class Solvers
             }
 
             return xn;
-        });
+        }, divergenceLimit);
     }
 
     public static Raw LBfgs(Smooth p, Rational[] x0, int maxIterations, Rational tol, int memory, int bits)

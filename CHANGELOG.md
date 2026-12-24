@@ -7,16 +7,38 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
-### Changed
-
-- Performance, same results: `Expression.Simplify` on long sums, `Matrix.Determinant` of numeric matrices from 5x5 on and
-  `RationalPolynomials.Factor` / `PolynomialRing<Rational>.Gcd` are several times faster and allocate less.
 ### Added
 
 - `AxiomSharp.LinearAlgebra`: the result of `Matrix<Rational>.Eigen()` also reports the irrational and complex eigenvalues:
   `NonRationalEigenvalues()` gives exact radicals with exact eigenvectors for quadratic factors, and approximations with error
   bounds and eigenvectors exact over $\mathbb{Q}(\theta)$ for other irreducible factors. New
   `IsDiagonalizableOverComplex()`.
+- `AxiomSharp.Control`: `StateSpace.ZeroOrderHoldSymbolic` also covers defective matrices (double integrator, repeated
+  poles) and complex or irrational eigenvalue pairs.
+- `AxiomSharp.Control`: `TransferFunction.PhaseRadians`/`PhaseDegrees` accept poles and zeros on the imaginary axis
+  (undamped resonator, ideal notch) as a `heaviside` jump instead of throwing.
+- `AxiomSharp.Combinatorics`: `FiniteSums.Telescope` finds recurrences of order at most 3 with a certificate for definite
+  hypergeometric sums with natural bounds (creative telescoping), and `FiniteSums.ClosedForm` uses recurrences of order
+  one to close further definite sums such as $\sum_k\binom nk\binom{2n}{k}$.
+- `AxiomSharp.NumericalAnalysis`: `MonteCarloIntegration` over boxes in any dimension with a standard error, and
+  `QuasiMonteCarloIntegration` (randomly shifted Halton points) for much faster convergence.
+- `MullerComplex` with an expression evaluates inverse trigonometric and area functions, the reciprocal functions and
+  `log10`/`log2` at non-real points, with principal branches.
+
+### Changed
+
+- Performance, same results: `Expression.Simplify` on long sums, `Matrix.Determinant` of numeric matrices from 5x5 on and
+  `RationalPolynomials.Factor` / `PolynomialRing<Rational>.Gcd` are several times faster and allocate less.
+
+### Fixed
+
+- `AxiomSharp.Control`: `PhaseMargin()` reports the critical gain crossover (smallest margin magnitude), not always the
+  largest one, when there are several.
+- `AxiomSharp.Optimization`: `BarrierMethod` no longer runs practically for ever on an unbounded problem; the constrained
+  iterative methods stop when the iterates diverge, and the barrier, penalty and augmented Lagrangian methods report
+  `Converged = false` instead of success when there is no minimiser.
+- `AxiomSharp.Optimization`: `LagrangeMultipliers` removes linearly dependent polynomial equalities (multiplier 0, not
+  unique) instead of failing, and reports inconsistent ones as infeasible.
 
 ## [0.1.0-alpha.14] - 2026-12-24
 

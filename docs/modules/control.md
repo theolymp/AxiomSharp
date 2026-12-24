@@ -141,7 +141,8 @@ where $\omega_n=\sqrt{c/a}$); for $1/(s+1)$ the corner is $1$ rad/s with $-3.01$
 `GainCrossovers()` solves $|G|^2=1$, i.e. $N_r^2+N_i^2-D_r^2-D_i^2=0$, a polynomial in $\omega^2$; `PhaseCrossovers()` solves $\operatorname{Im}G=0$
 with $\operatorname{Re}G<0$, i.e. $(N_iD_r-N_rD_i)/\omega=0$. Both use the exact polynomial root solver, so the frequencies are surds where possible.
 `GainMargin()` is $1/|G(j\omega_{pc})|=-(D_r^2+D_i^2)/(N_rD_r+N_iD_i)$ at the crossover (exact expression and decimal; `GainMarginDb()`), and
-`PhaseMargin()` is $\pi+\arg G(j\omega_{gc})$ at the largest gain crossover, reduced to $(-\pi,\pi]$. Both return `null` when the crossover
+`PhaseMargin()` is $\pi+\arg G(j\omega_{gc})$ reduced to $(-\pi,\pi]$, taken at the gain crossover where its magnitude is smallest (there can be several around a
+resonance). Both return `null` when the crossover
 does not exist and are meaningful for a stable open loop. For $10/(s(s+1))$: $\omega_{gc}^4+\omega_{gc}^2-100=0$, so
 $\omega_{gc}^2=(\sqrt{401}-1)/2\approx 9.51$, $\omega_{gc}\approx 3.08$ and $\mathrm{PM}=90^\circ-\operatorname{atan}\omega_{gc}\approx 18^\circ$.
 For $1/(s(s+1)(s+2))$ the phase is $-\pi$ at $\omega=\sqrt2$ where $|G|=1/6$, so the gain margin is $6$, matching the Routh range $0<K<6$.
@@ -178,10 +179,11 @@ Two discretisations are available on `TransferFunction` and `StateSpace`:
 * `ZeroOrderHold(Ts)` gives $A_d=e^{AT_s}$, $B_d=\int_0^{T_s}e^{A\tau}d\tau\,B$ ($=A^{-1}(A_d-I)B$ for invertible $A$) from the single exponential of
   $\begin{bmatrix}A&B\\0&0\end{bmatrix}T_s$. For a nilpotent $A$ (integrators) the series ends and the result is exact: $1/s$ becomes $T_s/(z-1)$.
   Otherwise the entries $e^{\lambda T_s}$ are irrational and the matrices are rational approximations (`IsExact` is `false`).
-* `ZeroOrderHoldSymbolic(Ts)` is exact for every $A$ that is diagonalisable over $\mathbb{Q}$ (all eigenvalues rational, enough independent eigenvectors):
-  with $A=V\Lambda V^{-1}$, $A_d=V\,\mathrm{diag}(e^{\lambda_iT_s})\,V^{-1}$ and $B_d=V\,\mathrm{diag}\big((e^{\lambda_iT_s}-1)/\lambda_i\big)\,V^{-1}B$
-  (the entry for $\lambda_i=0$ is $T_s$). The entries are `Expression`s in exponentials of rational numbers, returned as a `SymbolicZeroOrderHold`.
-  A defective or non-rational spectrum throws `NotSupportedException`; at most 8 states.
+* `ZeroOrderHoldSymbolic(Ts)` is exact whenever $\det(sI-A)$ factors over $\mathbb{Q}$ into linear and quadratic factors, and returns `Expression`s as a
+  `SymbolicZeroOrderHold`. For $A$ diagonalisable over $\mathbb{Q}$: $A_d=V\,\mathrm{diag}(e^{\lambda_iT_s})\,V^{-1}$ and
+  $B_d=V\,\mathrm{diag}\big((e^{\lambda_iT_s}-1)/\lambda_i\big)\,V^{-1}B$ (the entry for $\lambda_i=0$ is $T_s$). Otherwise (defective $A$ such as a double
+  integrator, complex or irrational eigenvalue pairs) the entries of $e^{At}=\mathcal{L}^{-1}\{(sI-A)^{-1}\}$ and
+  $\mathcal{L}^{-1}\{(sI-A)^{-1}B/s\}$ are read at $t=T_s$. An irreducible factor of degree 3 or more throws `NotSupportedException`; at most 8 states.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DiscreteTime)]
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SymbolicZeroOrderHold)]
@@ -260,13 +262,14 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 * Pole placement handles at most 8 states and 8 inputs. The single-input reduction of `PlacePoles` searches directions with entries $0\ldots3$; for a
   controllable model where none of them works it throws `NotSupportedException`. Ackermann's formula itself is single-input only.
 * The numeric `ZeroOrderHold` is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
-  `ZeroOrderHoldSymbolic` covers diagonalisable $A$ with rational eigenvalues; defective or complex spectra have no symbolic form here.
+  `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
 * `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states); only the scalar problems (`Lqr.Scalar`,
   `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have no exact $P$. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
 * Multi-rate systems (several sample times in one loop, samplers and holds between the rates, periodic time-varying models) are not supported: they are not a
   single rational transfer function over one $T_s$. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
-* Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound); a pole or zero on the imaginary axis away from the
-  origin makes `PhaseRadians` throw `NotSupportedException`. Margins assume a stable open loop and use the largest gain crossover and the smallest gain margin.
+* Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound). A pole or zero $jb$ on the imaginary axis away
+  from the origin appears as a `heaviside` jump of $\pi$ at $\omega=b$. Margins assume a stable open loop; the gain margin is the smallest factor over all
+  phase crossovers, also when it is below 1 (conditionally stable loops).
 * Transfer functions have rational coefficients; a symbolic parameter is supported only through `Routh.StabilityRange` (one gain) and
   `StableGainRange`, not as a coefficient of `TransferFunction`.
 * `StabilityRange` allows one symbol $K$ with polynomial dependence and rational coefficients; several symbols are not supported.

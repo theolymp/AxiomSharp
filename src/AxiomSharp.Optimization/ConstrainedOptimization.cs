@@ -1,6 +1,8 @@
+using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.LinearAlgebra;
+using Poly = AxiomSharp.Core.Algebra.MultivariatePolynomial<AxiomSharp.Core.NumberSystems.Rational>;
 using static AxiomSharp.Optimization.OptimizationHelpers;
 
 namespace AxiomSharp.Optimization;
@@ -270,6 +272,11 @@ public static partial class ConstrainedOptimization
     /// one point per set, so a KKT point can be missed. There are $2^k$ sets for $k$ inequalities, therefore $k\le10$.
     /// </para>
     /// <para>A KKT point need not be a minimum, and the smallest value among them is the global minimum only if a minimum exists.</para>
+    /// <para>
+    /// Polynomial equality constraints that are linear combinations of earlier ones (for example $2x+2y=2$ after $x+y=1$) are removed
+    /// first and get the multiplier $0$; the multipliers of dependent constraints are not unique, this is one valid choice. If such a
+    /// combination reads $0=d\ne0$ the problem is infeasible: <c>Converged</c> is <c>false</c> and the method name says so.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException">More than 10 inequality constraints.</exception>
     public static ConstrainedOptimizationResult LagrangeMultipliers(Expression objective, List<Constraint> constraints, Vector initialPoint,
@@ -283,6 +290,29 @@ public static partial class ConstrainedOptimization
     public static ConstrainedOptimizationResult LagrangeMultipliers(Expression objective, IReadOnlyList<Constraint> constraints,
         Expression[] variables, Rational[] start, int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null)
     {
+        var (redundant, inconsistent) = DependentEqualities(constraints, variables);
+        if (inconsistent)
+        {
+            Steps.Add("The equality constraints are inconsistent: the problem is infeasible");
+            var f = Smooth.FromExpression(objective, variables, context, false);
+            var cs = ConSet.Build(constraints, variables, context, false);
+            return Result(f, cs, start, Zeros(constraints.Count), 0, false, "Lagrange (infeasible: inconsistent equalities)");
+        }
+
+        if (redundant.Count > 0)
+        {
+            Steps.Add($"Constraints {string.Join(", ", redundant.Select(i => i + 1))} are linear combinations of other equalities: they are removed and get the multiplier 0");
+            var kept = Enumerable.Range(0, constraints.Count).Where(i => !redundant.Contains(i)).ToArray();
+            var reduced = LagrangeMultipliers(objective, [.. kept.Select(i => constraints[i])], variables, start, maxIterations, tolerance, context);
+            var multipliers = Enumerable.Repeat((Expression)Expression.Constant(Rational.Zero), constraints.Count).ToArray();
+            for (int k = 0; k < kept.Length && reduced.LagrangeMultipliers is not null; k++)
+            {
+                multipliers[kept[k]] = reduced.LagrangeMultipliers[k];
+            }
+
+            return reduced with { LagrangeMultipliers = new Vector(multipliers) };
+        }
+
         if (constraints.Count == 0)
         {
             var u = UnconstrainedOptimization.NewtonsMethod(objective, variables, start, maxIterations, Tol(tolerance), context);
@@ -292,6 +322,72 @@ public static partial class ConstrainedOptimization
         return constraints.Any(c => c.Type != ConstraintType.Equality)
             ? ActiveSets(objective, constraints, variables, start, maxIterations, Tol(tolerance), context)
             : Stationary(objective, constraints, variables, start, maxIterations, Tol(tolerance), context);
+    }
+
+    // Polynomial equalities that are linear combinations of the earlier ones (as polynomials, constant term included) are redundant; if only
+    // the parts without the constant term depend on each other, a combination of the equalities reads 0 = d != 0.
+    private static (List<int> Redundant, bool Inconsistent) DependentEqualities(IReadOnlyList<Constraint> constraints, Expression[] variables)
+    {
+        var redundant = new List<int>();
+        var unknowns = variables.OfType<VariableExpression>().ToArray();
+        if (unknowns.Length != variables.Length || constraints.All(c => c.Type != ConstraintType.Equality))
+        {
+            return (redundant, false);
+        }
+
+        var ring = new MultivariatePolynomialRing(VariableList.Of(unknowns));
+        var polynomials = new List<(int Index, Poly Value)>();
+        for (int i = 0; i < constraints.Count; i++)
+        {
+            if (constraints[i].Type == ConstraintType.Equality && ring.TryFromExpression(constraints[i].Function) is { } p)
+            {
+                polynomials.Add((i, p));
+            }
+        }
+
+        var monomials = polynomials.SelectMany(p => p.Value.Terms).Select(t => t.Monomial).Where(m => !m.IsOne).Distinct().ToArray();
+        var kept = new List<Rational[]>();
+        int rank = 0;
+        foreach (var (index, p) in polynomials)
+        {
+            var row = Zeros(monomials.Length + 1);
+            foreach (var (monomial, coefficient) in p.Terms)
+            {
+                row[monomial.IsOne ? monomials.Length : Array.IndexOf(monomials, monomial)] = coefficient;
+            }
+
+            var (_, pivots) = RowReduce(Stack([.. kept, row], monomials.Length + 1));
+            int withRow = pivots.Count(c => c < monomials.Length);
+            if (withRow > rank)
+            {
+                kept.Add(row);
+                rank = withRow;
+            }
+            else if (pivots.Count > withRow)
+            {
+                return (redundant, true);
+            }
+            else
+            {
+                redundant.Add(index);
+            }
+        }
+
+        return (redundant, false);
+
+        static Rational[,] Stack(IReadOnlyList<Rational[]> rows, int columns)
+        {
+            var matrix = new Rational[rows.Count, columns];
+            for (int r = 0; r < rows.Count; r++)
+            {
+                for (int j = 0; j < columns; j++)
+                {
+                    matrix[r, j] = rows[r][j];
+                }
+            }
+
+            return matrix;
+        }
     }
 
     // Newton's method on grad L = 0, h = 0 (equality constraints), one point near the start
@@ -332,6 +428,7 @@ public static partial class ConstrainedOptimization
 
         int k = 0;
         bool converged = false;
+        var limit = DivergenceLimit(start);
         for (; ; k++)
         {
             var gf = f.G(x);
@@ -374,8 +471,21 @@ public static partial class ConstrainedOptimization
             if (dz is null) { Steps.Add("The KKT matrix is singular: Newton's method cannot continue"); break; }
             x = Limit(Add(x, dz[..n], Rational.One), bits);
             lam = Limit(Add(lam, dz[n..], Rational.One), bits);
+            if (Diverged(x, limit)) { k++; break; }
         }
         return Result(f, cs, x, lam, k, converged, "Lagrange Multipliers");
+    }
+
+    // Feasible outer rounds whose inner minimisation ran out of iterations in a row: the penalised function has no minimiser in reach.
+    private static bool NoMinimiser(int unfinishedRounds)
+    {
+        if (unfinishedRounds < 3)
+        {
+            return false;
+        }
+
+        Steps.Add("The inner minimisation does not finish although the point is feasible: not converged (the problem may be unbounded)");
+        return true;
     }
 
     // ------------------------------------------------------------------ penalty
@@ -413,6 +523,8 @@ public static partial class ConstrainedOptimization
         }
 
         Rational[] lam = Zeros(cs.M);
+        var limit = DivergenceLimit(start);
+        int innerLimit = Math.Max(maxIterations / 10, 1), unfinished = 0;
         for (int outer = 0; outer < 10; outer++)
         {
             var muLocal = mu;
@@ -450,7 +562,7 @@ public static partial class ConstrainedOptimization
                     return g;
                 },
             };
-            var r = Solvers.Bfgs(p, x, Math.Max(maxIterations / 10, 1), tol, bits);
+            var r = Solvers.Bfgs(p, x, innerLimit, tol, bits, limit);
             x = r.X;
             total += r.Iterations;
             var viol = cs.Violation(x);
@@ -469,7 +581,11 @@ public static partial class ConstrainedOptimization
                 }
             }
 
-            if (viol < tol) { converged = true; break; }
+            if (Diverged(x, limit)) { break; }
+            bool exhausted = !r.Converged && r.Iterations >= innerLimit;
+            if (viol < tol && !exhausted) { converged = true; break; }
+            unfinished = viol < tol ? unfinished + 1 : 0;
+            if (NoMinimiser(unfinished)) { break; }
             mu *= 10;
         }
         return Result(f, cs, x, lam, total, converged, "Penalty Method");
@@ -484,6 +600,8 @@ public static partial class ConstrainedOptimization
     /// Minimises $B_\mu(x)=f(x)-\mu\sum_j\ln(-g_j(x))$ with damped Newton steps (exact gradient $\nabla f-\mu\sum\frac{\nabla g_j}{g_j}$ and Hessian $\nabla^2f-\mu\sum\left(\frac{\nabla^2g_j}{g_j}-\frac{\nabla g_j\nabla g_j^{\top}}{g_j^2}\right)$; $\ln$ to context accuracy) for decreasing $\mu$ ($\mu\leftarrow\mu/10$);
     /// the step length is halved until the new point is strictly feasible and the Armijo condition holds. The start point must be strictly feasible ($g_j\lt0$). Stops when $m\mu\lt$ tolerance (the duality gap of the barrier path); the multiplier estimates are $-\mu/g_j$. Linear equality constraints $Ax=b$ are eliminated exactly by row reduction (some variables become affine functions of the others), so every iterate satisfies them exactly;
     /// their multipliers are solved from the stationarity condition $\nabla f+\sum_j\lambda_j\nabla g_j+A^{\top}\nu=0$. Equality constraints that are not linear are rejected.
+    /// <c>Converged</c> is <c>false</c> if the iterates diverge (beyond $10^{20}$ times the size of the start point, as for an unbounded
+    /// problem) or the last inner minimisation runs out of iterations.
     /// </remarks>
     public static ConstrainedOptimizationResult BarrierMethod(Expression objective, List<Constraint> inequalityConstraints, Vector initialPoint,
         Rational initialBarrier = default, int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null)
@@ -774,10 +892,13 @@ public static partial class ConstrainedOptimization
         bool converged = false;
         var lam = Zeros(m);
         bool stopped = false;
+        bool diverged = false;
+        var limit = DivergenceLimit(start);
+        int innerLimit = Math.Max(maxIterations / 10, 1);
         for (int outer = 0; outer < 25; outer++)
         {
             int inner = 0;
-            for (; inner < Math.Max(maxIterations / 10, 1); inner++)
+            for (; inner < innerLimit; inner++)
             {
                 if (stopWhen is not null && stopWhen(x)) { stopped = true; break; }
                 var g = f.G(x);
@@ -820,6 +941,7 @@ public static partial class ConstrainedOptimization
                 }
 
                 x = xn;
+                if (Diverged(x, limit)) { diverged = true; inner++; break; }
             }
             total += inner;
             if (stopped)
@@ -843,7 +965,17 @@ public static partial class ConstrainedOptimization
                 }
             }
 
-            if (gap < tol) { converged = true; break; }
+            if (diverged) { break; }
+            if (gap < tol)
+            {
+                converged = inner < innerLimit;
+                if (!converged)
+                {
+                    Steps.Add("The inner iteration limit was reached before $B_\\mu$ was minimised: not converged");
+                }
+
+                break;
+            }
             mu /= 10;
         }
         return (Result(f, cs, x, lam, total, converged, "Barrier Method"), x, stopped);
@@ -881,6 +1013,9 @@ public static partial class ConstrainedOptimization
         var previousViolation = cs.Violation(x);
         int total = 0;
         bool converged = false;
+        var limit = DivergenceLimit(start);
+        const int innerLimit = 200;
+        int unfinished = 0;
         if (Steps.IsRecording)
         {
             Steps.AddFormula("Minimise the augmented Lagrangian, then update the multipliers", @"\lambda_i \leftarrow \lambda_i + \rho h_i,\quad \nu_j \leftarrow \max(0,\nu_j + \rho g_j)", rule: "augmented Lagrangian method");
@@ -932,7 +1067,7 @@ public static partial class ConstrainedOptimization
                     return g;
                 },
             };
-            var r = Solvers.Bfgs(p, x, 200, tol / 10, bits);
+            var r = Solvers.Bfgs(p, x, innerLimit, tol / 10, bits, limit);
             x = r.X;
             total += r.Iterations;
             var newLam = new Rational[m];
@@ -962,7 +1097,13 @@ public static partial class ConstrainedOptimization
                 }
             }
 
-            if (viol < tol && compl < tol) { converged = true; break; }
+            if (Diverged(x, limit)) { break; }
+            bool feasible = viol < tol && compl < tol;
+            bool exhausted = !r.Converged && r.Iterations >= innerLimit;
+            if (feasible && !exhausted) { converged = true; break; }
+            unfinished = feasible ? unfinished + 1 : 0;
+            if (NoMinimiser(unfinished)) { break; }
+
             if (viol > previousViolation / 4)
             {
                 rho *= 10;
@@ -1005,6 +1146,7 @@ public static partial class ConstrainedOptimization
         var rho = Rational.One;
         bool converged = false;
         int k = 0;
+        var limit = DivergenceLimit(start);
         if (Steps.IsRecording)
         {
             Steps.AddFormula("Solve the quadratic subproblem for the step $d$ and the multipliers", @"\min_d\ \tfrac12 d^{\top}H_L d + \nabla f^{\top}d\quad\text{s.t.}\quad h + \nabla h^{\top}d = 0,\ g + \nabla g^{\top}d \le 0", rule: "SQP");
@@ -1142,6 +1284,8 @@ public static partial class ConstrainedOptimization
             if (Steps.IsRecording) { Value("Step length", @"\alpha", alpha); Values("Multipliers", @"\lambda", newLam); }
             x = xn;
             lam = newLam;
+
+            if (Diverged(x, limit)) { k++; break; }
         }
         return Result(f, cs, x, lam, k, converged, "SQP");
     }

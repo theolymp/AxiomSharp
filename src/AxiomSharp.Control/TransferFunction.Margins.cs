@@ -88,7 +88,8 @@ public sealed partial class TransferFunction
     public double? GainMarginDb() => GainMargin() is { } m ? 20 * Math.Log10(m.Value) : null;
 
     /// <summary>
-    /// The phase margin in radians: $\pi + \arg G(j\omega_{gc})$ reduced to $(-\pi, \pi]$ at the largest gain crossover; <c>null</c> without one.
+    /// The phase margin in radians: $\pi + \arg G(j\omega_{gc})$ reduced to $(-\pi, \pi]$, at the gain crossover where its magnitude is smallest
+    /// (with several crossovers, e.g. around a resonance, the one closest to $-1$); <c>null</c> without a gain crossover.
     /// For $10/(s(s+1))$ it is $\pi/2 - \operatorname{atan}\omega_{gc} \approx 18^\circ$ with $\omega_{gc}^2 = (\sqrt{401}-1)/2$.
     /// </summary>
     public StabilityMargin? PhaseMargin()
@@ -99,11 +100,21 @@ public sealed partial class TransferFunction
             return null;
         }
 
-        var c = gc[^1];
-        double pm = Math.PI + PhaseRadiansAt(c.Value);
+        Crossover c = gc[0];
+        double pm = double.PositiveInfinity;
         int turns = 0;
-        while (pm > Math.PI) { pm -= 2 * Math.PI; turns--; }
-        while (pm <= -Math.PI) { pm += 2 * Math.PI; turns++; }
+        foreach (var candidate in gc)
+        {
+            double v = Math.PI + PhaseRadiansAt(candidate.Value);
+            int k = 0;
+            while (v > Math.PI) { v -= 2 * Math.PI; k--; }
+            while (v <= -Math.PI) { v += 2 * Math.PI; k++; }
+            if (Math.Abs(v) < Math.Abs(pm))
+            {
+                (c, pm, turns) = (candidate, v, k);
+            }
+        }
+
         var w = Omega;
         var exact = Expression.Pi + PhaseRadians(w).Substitute(w.Name, c.Omega);
         if (turns != 0)
