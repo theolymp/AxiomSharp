@@ -232,6 +232,9 @@ public class CombinatoricsExamples
         ClosedSum mean = FiniteSums.ClosedForm(k * binomial, k, 0, n)!;
         ClosedSum vandermonde = FiniteSums.ClosedForm(binomial * binomial, k, 0, n)!;
 
+        // alternating squares: 0 for odd n, (-1)^m C(2m, m) for n = 2m
+        ClosedSum alternating = FiniteSums.ClosedForm(Expression.Pow(-1, k) * binomial * binomial, k, 0, n)!;
+
         // no closed form of this kind
         ClosedSum? none = FiniteSums.ClosedForm(Expression.Pow(2, k) / k, k, 1, n);   // null
         #endregion
@@ -245,6 +248,7 @@ public class CombinatoricsExamples
         Assert.Equal(new Rational(56, 15), harmonic.Value.Evaluate(n.Is(5)));  // 2·137/60 - 1 + 1/6
         Assert.Equal(80, mean.Value.Evaluate(n.Is(5)));                     // 5·2^4
         Assert.Equal(252, vandermonde.Value.Evaluate(n.Is(5)));             // C(10, 5)
+        Assert.Equal(-20, alternating.Value.Evaluate(n.Is(6)));             // -C(6, 3)
         Assert.Null(none);
     }
 

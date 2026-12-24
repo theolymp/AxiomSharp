@@ -18,16 +18,20 @@ public static partial class FiniteSums
                 && v.Contains(index) && v.Contains(bound))
             || e.GetChildren().Any(c => HasMixedFactorial(c, index, bound));
 
-    // Sum_k c p(k)/(k+1)^s n!^e0 (k!)^e1 ((n-k)!)^e2 x^k y^(n-k), with c, x, y free of k
-    private sealed record BinomialTerm(Expression? Coefficient, Poly Num, bool OverNext, int FactorialN, int FactorialK,
-        int FactorialRest, Expression? X, Expression? Y);
+    // the largest a of a factor 1/(k+a) of the weight
+    private const int MaxWeightShift = 10;
+
+    // Sum_k c p(k)/d(k) n!^e0 (k!)^e1 ((n-k)!)^e2 ((n+k)!)^e3 x^k y^(n-k), with c, x, y free of k and d a monic product
+    // of distinct factors k+a with 1 <= a <= MaxWeightShift
+    private sealed record BinomialTerm(Expression? Coefficient, Poly Num, Poly Den, int FactorialN, int FactorialK,
+        int FactorialRest, int FactorialSum, Expression? X, Expression? Y);
 
     private sealed class BinomialReader(VariableExpression index, VariableExpression bound)
     {
         private static Poly One => Polynomial.Of(Rational.One);
 
         private static BinomialTerm Plain(Poly num, Expression? coefficient = null)
-            => new(coefficient, num, false, 0, 0, 0, null, null);
+            => new(coefficient, num, One, 0, 0, 0, 0, null, null);
 
         private bool Depends(Expression e) => e.GetVariables().Contains(index.Name);
 
@@ -107,6 +111,8 @@ public static partial class FiniteSums
                     return [Plain(Rising(Polynomial.X, k.C)) with { FactorialK = 1 }];
                 case { A: -1, B: 1, C: 0 }:
                     return [Plain(One) with { FactorialRest = 1 }];
+                case { A: 1, B: 1, C: 0 }:
+                    return [Plain(One) with { FactorialSum = 1 }];
                 case { A: 0, B: 1, C: >= 0 and <= 5 } m:
                     Expression? rest = null;
                     for (int i = 1; i <= m.C; i++)
@@ -195,36 +201,44 @@ public static partial class FiniteSums
 
         private static List<BinomialTerm>? Invert(List<BinomialTerm> terms)
         {
-            if (terms.Count != 1 || terms[0].Num.IsZero || terms[0].OverNext)
+            if (terms.Count != 1 || terms[0].Num.IsZero || terms[0].Den.Degree > 0)
             {
                 return null;
             }
 
             var t = terms[0];
-            bool overNext = false;
-            var num = One;
-            if (t.Num.Degree == 0)
-            {
-                num = Polynomial.Of(Rational.One / t.Num[0]);
-            }
-            else if (t.Num.Degree == 1 && t.Num[0] == t.Num[1])
-            {
-                num = Polynomial.Of(Rational.One / t.Num[0]);
-                overNext = true;
-            }
-            else
+            var lead = t.Num.LeadingCoefficient;
+            var den = t.Num.Scale(Rational.One / lead);
+            if (!IsWeight(den))
             {
                 return null;
             }
+
+            var num = Polynomial.Of(Rational.One / (lead * t.Den[0]));
 
             static Expression? Reciprocal(Expression? e)
                 => e is null ? null : (Expression.Constant(Rational.One) / e).Simplify();
 
             return
             [
-                new BinomialTerm(Reciprocal(t.Coefficient), num, overNext, -t.FactorialN, -t.FactorialK, -t.FactorialRest,
-                    Reciprocal(t.X), Reciprocal(t.Y)),
+                new BinomialTerm(Reciprocal(t.Coefficient), num, den, -t.FactorialN, -t.FactorialK, -t.FactorialRest,
+                    -t.FactorialSum, Reciprocal(t.X), Reciprocal(t.Y)),
             ];
+        }
+
+        // a monic product of distinct factors k+a with 1 <= a <= MaxWeightShift
+        private static bool IsWeight(Poly monic)
+        {
+            var rest = monic;
+            for (int a = 1; a <= MaxWeightShift && rest.Degree > 0; a++)
+            {
+                if (rest.Evaluate(new Rational(-a)).IsZero)
+                {
+                    rest /= Polynomial.Of(new Rational(a), Rational.One);
+                }
+            }
+
+            return rest.Degree == 0;
         }
 
         private static Expression? Product(Expression? a, Expression? b)
@@ -243,18 +257,23 @@ public static partial class FiniteSums
                 foreach (var y in right)
                 {
                     var num = x.Num * y.Num;
-                    bool overNext = x.OverNext || y.OverNext;
-                    if (x.OverNext && y.OverNext)
+                    var den = x.Den * y.Den;
+
+                    // factors of the denominator cancel
+                    for (int i = 1; i <= MaxWeightShift && !num.IsZero; i++)
                     {
-                        return null;
+                        var factor = Polynomial.Of(new Rational(i), Rational.One);
+                        while (den.Evaluate(new Rational(-i)).IsZero && num.Evaluate(new Rational(-i)).IsZero)
+                        {
+                            num /= factor;
+                            den /= factor;
+                        }
                     }
 
-                    // (k+1) cancels
-                    var next = Polynomial.Of(Rational.One, Rational.One);
-                    if (overNext && !num.IsZero && num.Evaluate(-Rational.One).IsZero)
+                    // a repeated factor would need harmonic numbers
+                    if (!IsWeight(den))
                     {
-                        num /= next;
-                        overNext = false;
+                        return null;
                     }
 
                     if (num.Degree > MaxBinomialDegree)
@@ -262,9 +281,9 @@ public static partial class FiniteSums
                         return null;
                     }
 
-                    result.Add(new BinomialTerm(Product(x.Coefficient, y.Coefficient), num, overNext,
+                    result.Add(new BinomialTerm(Product(x.Coefficient, y.Coefficient), num, den,
                         x.FactorialN + y.FactorialN, x.FactorialK + y.FactorialK, x.FactorialRest + y.FactorialRest,
-                        Product(x.X, y.X), Product(x.Y, y.Y)));
+                        x.FactorialSum + y.FactorialSum, Product(x.X, y.X), Product(x.Y, y.Y)));
                 }
             }
 
@@ -294,8 +313,9 @@ public static partial class FiniteSums
 
     private static partial class Summation
     {
-        // Sums over binomial coefficients, from the two identities
-        //   sum_k (k)_j C(n,k) x^k y^(n-k) = (n)_j x^j (x+y)^(n-j)   and   sum_k (k)_j C(n,k)^2 = (n)_j C(2n-j, n),
+        // Sums over binomial coefficients, from the identities
+        //   sum_k (k)_j C(n,k) x^k y^(n-k) = (n)_j x^j (x+y)^(n-j),   sum_k (k)_j C(n,k)^2 = (n)_j C(2n-j, n)
+        //   and   sum_k (k)_j C(n+k,k) = (n+j)!/n! C(2n+1, n+j+1),
         // where (k)_j = k (k-1) ... (k-j+1) and p(k) = sum_j (Delta^j p)(0)/j! (k)_j.
         public static ClosedSum? Binomial(Expression f, VariableExpression k, VariableExpression n, int from)
         {
@@ -320,7 +340,10 @@ public static partial class FiniteSums
             foreach (var t in terms)
             {
                 int e = -t.FactorialK;
-                if (e is not (1 or 2) || t.FactorialRest != -e || IsZero(t.X) || IsZero(t.Y))
+                // C(n+k,k) has no factorial (n-k)!
+                bool rising = e == 1 && t.FactorialRest == 0 && t.FactorialSum == 1;
+                if ((!rising && (e is not (1 or 2) || t.FactorialRest != -e || t.FactorialSum != 0))
+                    || IsZero(t.X) || IsZero(t.Y))
                 {
                     return null;
                 }
@@ -330,7 +353,7 @@ public static partial class FiniteSums
                     continue;
                 }
 
-                var sum = e == 1 ? Linear(t, n, ref validFrom) : Squared(t, n);
+                var sum = rising ? Rising(t, n, ref validFrom) : e == 1 ? Linear(t, n, ref validFrom) : Squared(t, n);
                 if (sum is null)
                 {
                     return null;
@@ -339,14 +362,14 @@ public static partial class FiniteSums
                 // the terms below the lower bound
                 for (int i = 0; i < from; i++)
                 {
-                    var weight = t.Num.Evaluate(i) / (t.OverNext ? new Rational(i + 1) : Rational.One)
-                        / Rational.Pow(new Rational(Combinatorics.Factorial(i)), e);
+                    var weight = t.Num.Evaluate(i) / t.Den.Evaluate(i) / Rational.Pow(new Rational(Combinatorics.Factorial(i)), e);
                     if (weight.IsZero)
                     {
                         continue;
                     }
 
-                    var falling = Falling(i).Pow(e).Scale(weight);
+                    // k!^(-e) times n!/(n-k)! to the power e, or (n+k)!/n!
+                    var falling = (rising ? Ascending(i) : Falling(i).Pow(e)).Scale(weight);
                     var term = falling.ToExpression(n);
                     if (t.X is not null && i > 0)
                     {
@@ -362,7 +385,7 @@ public static partial class FiniteSums
                 }
 
                 // what is left of n! after writing n!/(k! (n-k)!) as a binomial coefficient
-                int left = t.FactorialN - e;
+                int left = t.FactorialN + (rising ? 1 : -e);
                 if (left != 0)
                 {
                     RegisterFactorial();
@@ -377,7 +400,7 @@ public static partial class FiniteSums
             using (Steps.Suppress())
             {
                 var value = Total(parts).Simplify();
-                Steps.Add("Sum over the binomial coefficients with the binomial theorem and Vandermonde's identity", value,
+                Steps.Add("Sum over the binomial coefficients with the binomial theorem, Vandermonde's and the upper summation identity", value,
                     rule: "binomial sum");
                 return new ClosedSum(value, n, from, validFrom, []);
             }
@@ -416,19 +439,56 @@ public static partial class FiniteSums
             return result;
         }
 
-        // sum_{k=0}^{n} p(k) [1/(k+1)] C(n,k) x^k y^(n-k)
+        // (n+1) (n+2) ... (n+j)
+        private static Poly Ascending(int j)
+        {
+            var product = Polynomial.Of(Rational.One);
+            for (int i = 1; i <= j; i++)
+            {
+                product *= Polynomial.Of(i, Rational.One);
+            }
+
+            return product;
+        }
+
+        // p/d = q + sum_j r_j / ((k+1)...(k+j)) with a polynomial q; remainders[j-1] = r_j
+        private static (Poly Quotient, Rational[] Remainders) SplitWeight(Poly num, Poly den)
+        {
+            int size = 0;
+            for (int a = 1; a <= MaxWeightShift; a++)
+            {
+                if (den.Evaluate(new Rational(-a)).IsZero)
+                {
+                    size = a;
+                }
+            }
+
+            if (size == 0)
+            {
+                return (num, []);
+            }
+
+            var full = Ascending(size);
+            var scaled = num * (full / den);
+            var quotient = scaled / full;
+            var rest = scaled - (quotient * full);
+            var remainders = new Rational[size];
+            for (int j = size; j >= 1; j--)
+            {
+                remainders[j - 1] = rest.Evaluate(new Rational(-j));
+                rest = (rest - Polynomial.Of(remainders[j - 1])) / Polynomial.Of(new Rational(j), Rational.One);
+            }
+
+            return (quotient, remainders);
+        }
+
+        // sum_{k=0}^{n} p(k)/d(k) C(n,k) x^k y^(n-k)
         private static Expression? Linear(BinomialTerm t, VariableExpression n, ref int validFrom)
         {
             var x = t.X ?? Expression.Constant(Rational.One);
             var y = t.Y ?? Expression.Constant(Rational.One);
             var s = (x + y).Simplify();
-            var p = t.Num;
-            var remainder = Rational.Zero;
-            if (t.OverNext)
-            {
-                remainder = p.Evaluate(-Rational.One);
-                p = (p - Polynomial.Of(remainder)) / Polynomial.Of(Rational.One, Rational.One);
-            }
+            var (p, remainders) = SplitWeight(t.Num, t.Den);
 
             var parts = new List<Expression>();
             if (!p.IsZero)
@@ -485,12 +545,107 @@ public static partial class FiniteSums
                 }
             }
 
-            if (!remainder.IsZero)
+            // C(n,k)/((k+1)...(k+j)) = C(n+j,k+j)/((n+1)...(n+j))
+            for (int j = 1; j <= remainders.Length; j++)
             {
-                // C(n,k)/(k+1) = C(n+1,k+1)/(n+1)
-                Expression difference = (IsZero(s) ? Expression.Constant(Rational.Zero) : Expression.Pow(s, n + 1))
-                    - Expression.Pow(y, n + 1);
-                parts.Add(Expression.Constant(remainder) * difference / (x * (n + 1)));
+                if (remainders[j - 1].IsZero)
+                {
+                    continue;
+                }
+
+                Expression difference = IsZero(s) ? Expression.Constant(Rational.Zero) : Expression.Pow(s, n + j);
+                var factorial = Rational.One;
+                for (int i = 0; i < j; i++)
+                {
+                    if (i > 0)
+                    {
+                        factorial *= i;
+                    }
+
+                    // the terms C(n+j,i) x^i y^(n+j-i) missing from the binomial theorem
+                    Expression missing = Expression.Pow(y, n + (j - i));
+                    if (i > 0)
+                    {
+                        var choose = Polynomial.Of(Rational.One);
+                        for (int m = 0; m < i; m++)
+                        {
+                            choose *= Polynomial.Of(j - m, Rational.One);
+                        }
+
+                        missing = choose.Scale(Rational.One / factorial).ToExpression(n) * Expression.Pow(x, i) * missing;
+                    }
+
+                    difference -= missing;
+                }
+
+                var den = j == 1 ? x * (n + 1) : Expression.Pow(x, j) * Ascending(j).ToExpression(n);
+                parts.Add(Expression.Constant(remainders[j - 1]) * difference / den);
+            }
+
+            return Total(parts);
+        }
+
+        private static bool IsValue(Expression? e, int value)
+            => e is null ? value == 1 : e is ConstantExpression { Value: var v } && v == value;
+
+        // sum_{k=0}^{n} p(k)/(k+1) C(n+k,k)
+        private static Expression? Rising(BinomialTerm t, VariableExpression n, ref int validFrom)
+        {
+            var (p, remainders) = SplitWeight(t.Num, t.Den);
+            if (remainders.Length > 1 || !IsValue(t.Y, 1))
+            {
+                return null;
+            }
+
+            // sum_{k=0}^{n} C(n+k,k) / 2^k = 2^n
+            if (t.X is ConstantExpression { Value: var half } && half == new Rational(1, 2))
+            {
+                return remainders.Length == 0 && p.Degree == 0
+                    ? Expression.Constant(p[0]) * Expression.Pow(Expression.Constant(2), n)
+                    : null;
+            }
+
+            if (!IsValue(t.X, 1))
+            {
+                return null;
+            }
+
+            RegisterFactorial();
+            var twice = Expression.Function("factorial", 2 * n + 1);
+            var once = Expression.Function("factorial", n);
+            var parts = new List<Expression>();
+            if (!p.IsZero)
+            {
+                // (n+j)!/n! C(2n+1, n+j+1) = (2n+1)!/n!^2 (n)_j/(n+j+1)
+                var c = FallingCoefficients(p);
+                var num = Polynomial.Of(Rational.Zero);
+                var den = Polynomial.Of(Rational.One);
+                for (int j = 0; j < c.Count; j++)
+                {
+                    if (c[j].IsZero)
+                    {
+                        continue;
+                    }
+
+                    var next = Polynomial.Of(j + 1, Rational.One);
+                    num = (num * next) + (Falling(j).Scale(c[j]) * den);
+                    den *= next;
+                    var common = Gcd(num, den);
+                    num /= common;
+                    den /= common;
+                }
+
+                var lead = Rational.One / den.LeadingCoefficient;
+                Expression value = twice / Expression.Pow(once, 2) * num.Scale(lead).ToExpression(n);
+                parts.Add(den.Degree > 0 ? value / den.Scale(lead).ToExpression(n) : value);
+            }
+
+            // sum_{k=0}^{n} C(n+k,k)/(k+1) = (C(2n+1,n) - 1)/n for n >= 1
+            if (remainders.Length == 1 && !remainders[0].IsZero)
+            {
+                validFrom = Math.Max(validFrom, 1);
+                var central = twice / (once * Expression.Function("factorial", n + 1));
+                parts.Add(Expression.Constant(remainders[0]) * (central - 1) / n);
             }
 
             return Total(parts);
@@ -499,12 +654,19 @@ public static partial class FiniteSums
         // sum_{k=0}^{n} p(k) C(n,k)^2 x^n = x^n C(2n,n) sum_j c_j (n)_j^2 / (2n)_j
         private static Expression? Squared(BinomialTerm t, VariableExpression n)
         {
-            if (t.OverNext || !Equals(t.X ?? Expression.Constant(Rational.One), t.Y ?? Expression.Constant(Rational.One)))
+            var (p, remainders) = SplitWeight(t.Num, t.Den);
+            bool alternating = (IsValue(t.X, -1) && IsValue(t.Y, 1)) || (IsValue(t.X, 1) && IsValue(t.Y, -1));
+            if (alternating)
+            {
+                return remainders.Length == 0 && p.Degree == 0 ? Alternating(p[0], n) : null;
+            }
+
+            if (remainders.Length > 1 || !Equals(t.X ?? Expression.Constant(Rational.One), t.Y ?? Expression.Constant(Rational.One)))
             {
                 return null;
             }
 
-            var c = FallingCoefficients(t.Num);
+            var c = FallingCoefficients(p);
             var num = Polynomial.Of(Rational.Zero);
             var den = Polynomial.Of(Rational.One);
             for (int j = 0; j < c.Count; j++)
@@ -542,7 +704,24 @@ public static partial class FiniteSums
                 value /= den.ToExpression(n);
             }
 
+            // sum_{k=0}^{n} C(n,k)^2/(k+1) = C(2n+1,n)/(n+1)
+            if (remainders.Length == 1 && !remainders[0].IsZero)
+            {
+                value += Expression.Constant(remainders[0]) * Expression.Function("factorial", 2 * n + 1)
+                    / (Expression.Function("factorial", n) * Expression.Function("factorial", n + 1) * (n + 1));
+            }
+
             return t.X is null ? value : value * Expression.Pow(t.X, n);
+        }
+
+        // sum_{k=0}^{n} (-1)^k C(n,k)^2 is (-1)^m C(2m,m) for n = 2m and 0 for odd n: the coefficient of x^n in (1-x^2)^n
+        private static Expression Alternating(Rational factor, VariableExpression n)
+        {
+            RegisterFactorial();
+            var half = Expression.Floor(n / 2);
+            var even = (1 + Expression.Pow(Expression.Constant(-Rational.One), n)) / 2;
+            return Expression.Constant(factor) * even * Expression.Pow(Expression.Constant(-Rational.One), half)
+                * Expression.Function("factorial", n) / Expression.Pow(Expression.Function("factorial", half), 2);
         }
     }
 }

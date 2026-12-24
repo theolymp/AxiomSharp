@@ -13,8 +13,18 @@ with a pre-release suffix while the API is still settling. Every change that rea
   harmonic numbers (functions `harmonic`, `harmonic2`, ...), including shifts beyond the range of Gosper's search.
 - `AxiomSharp.Combinatorics`: `FiniteSums.ClosedForm` finds closed forms of definite binomial sums
   $\sum p(k)\binom nk x^k y^{n-k}$ (also with $1/(k+1)$) and $\sum p(k)\binom nk^2$.
+- `AxiomSharp.Combinatorics`: `FiniteSums.ClosedForm` also sums $p(k)\binom{n+k}{k}$, $\binom{n+k}{k}2^{-k}$,
+  $(-1)^k\binom nk^2$, binomial sums with weights $1/((k+a)(k+b)\cdots)$ for distinct $1 \le a, b \le 10$, and
+  $\binom nk^2$ or $\binom{n+k}{k}$ with a weight $p(k)/(k+1)$.
 - `AxiomSharp.Optimization`: `ConstrainedOptimization.BarrierMethod` accepts linear equality constraints: they are
   eliminated exactly, hold exactly at every iterate and get their multipliers.
+
+### Fixed
+
+- `AxiomSharp.Optimization`: `ConstrainedOptimization.LagrangeMultipliers` missed KKT points that Newton's method did not
+  reach from the start point (also reporting "not converged" or a maximiser). Small polynomial problems (degree and number
+  of variables at most 4) are now solved exactly: all real KKT points are compared, the result is exact, also with
+  irrational coordinates, and the start point is not used.
 
 ### Changed
 

@@ -110,8 +110,8 @@ $$
 \nabla_x L = \nabla f+\sum_i\lambda_i\nabla h_i=0,\qquad h_i(x)=0.
 $$
 
-`LagrangeMultipliers` solves these $n+m$ equations by Newton's method (exact linear solves, least-squares start for
-$\lambda$). It finds a stationary point of $L$ near the start, which need not be a minimum: check the second-order condition.
+`LagrangeMultipliers` solves these $n+m$ equations and returns the stationary point of $L$ with the smallest objective
+value. A stationary point need not be a minimum: check the second-order condition.
 
 **KKT conditions (with inequalities).** For $L=f+\sum\lambda_ih_i+\sum\mu_jg_j$ a regular local minimiser satisfies
 $\nabla_xL=0$, $h=0$, $g\le0$, $\mu_j\ge0$ and the complementarity $\mu_jg_j(x)=0$. With inequalities
@@ -120,6 +120,15 @@ solution is kept if it is feasible and $\mu_j\ge0$. It returns the KKT point wit
 (`Converged` is `false` if there is none):
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#KktActiveSets)]
+
+**How the systems are solved.** If the objective and the constraints are polynomials with rational coefficients of degree
+at most 4 in at most 4 variables, every system is solved exactly: all real solutions are computed and checked exactly
+against the KKT conditions. The start point is then not used, irrational coordinates and multipliers stay exact
+expressions (`Point` evaluates them) and `Iterations` is $0$. Otherwise, and for a system that cannot be solved
+completely (for example with infinitely many solutions), Newton's method with exact linear solves runs from the start
+point; it finds at most one point of that system, and the steps say that there may be others.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#KktAllPoints)]
 
 **Penalty, barrier, augmented Lagrangian.**
 
@@ -219,7 +228,7 @@ handled exactly. See [Largest and smallest values](../articles/solving.md#larges
 
 | # | Where | Limitation |
 |---|---|---|
-| 1 | `LagrangeMultipliers` | finds stationary points near the start (Newton), at most 10 inequalities ($2^k$ active sets, 100 iterations each), so a KKT point can be missed. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
+| 1 | `LagrangeMultipliers` | complete only for polynomial problems (degree $\le4$, $\le4$ variables) whose systems have finitely many solutions; otherwise Newton's method from the start point, so a KKT point can be missed (also with dependent constraint gradients, for example a repeated equality). At most 10 inequalities. One point is returned, not the list of all KKT points. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
 | 2 | `BarrierMethod` | equality constraints must be linear; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
 | 3 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 4 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |

@@ -183,15 +183,27 @@ with a pole at an integer $k \ge$ `from` throws an `ArgumentException`. Values w
 `factorial`.
 
 **Binomial sums.** A summand may depend on the upper bound through $\binom nk$, written as
-`factorial(n) / (factorial(k) * factorial(n - k))` (the factor $n!$ may be missing or be another expression free of $k$),
-with a polynomial $p$ and a lower bound from $0$ to $50$. With $(k)_j = k(k-1)\cdots(k-j+1)$ and
+`factorial(n) / (factorial(k) * factorial(n - k))`, or through $\binom{n+k}{k}$, written as
+`factorial(n + k) / (factorial(n) * factorial(k))` (in both the factor $n!$ may be missing or be another expression free
+of $k$), with a polynomial $p$ and a lower bound from $0$ to $50$. With $(k)_j = k(k-1)\cdots(k-j+1)$ and
 $p(k) = \sum_j \frac{\Delta^j p(0)}{j!}(k)_j$ the sums follow from
 
 $$\sum_{k=0}^{n} (k)_j\binom nk x^k y^{n-k} = (n)_j\, x^j (x+y)^{n-j}, \qquad
-\sum_{k=0}^{n} (k)_j\binom nk^2 = (n)_j\binom{2n-j}{n}.$$
+\sum_{k=0}^{n} (k)_j\binom nk^2 = (n)_j\binom{2n-j}{n},$$
 
-Here $x$, $y$ are numbers or expressions free of $k$. The first family also allows one factor $1/(k+1)$, because
-$\binom nk\frac1{k+1} = \binom{n+1}{k+1}\frac1{n+1}$; the second one needs $x = y$. When $x + y = 0$ the formula holds
+$$\sum_{k=0}^{n} (k)_j\binom{n+k}{k} = \frac{(n+j)!}{n!}\binom{2n+1}{n+j+1}.$$
+
+Here $x$, $y$ are numbers or expressions free of $k$; the second family needs $x = y$. Rational weights:
+
+* with $\binom nk x^k y^{n-k}$ the weight may be $p(k)/d(k)$, where $d$ is a product of distinct factors $k+a$ with
+  integers $1 \le a \le 10$, because $\binom nk\frac{1}{(k+1)\cdots(k+j)} = \binom{n+j}{k+j}\frac{1}{(n+1)\cdots(n+j)}$;
+* with $\binom nk^2$ and $\binom{n+k}k$ the weight may be $p(k)/(k+1)$, using
+  $\sum_{k=0}^n \frac{1}{k+1}\binom nk^2 = \frac{1}{n+1}\binom{2n+1}{n}$ and, for $n \ge 1$,
+  $\sum_{k=0}^n \frac{1}{k+1}\binom{n+k}{k} = \frac1n\Bigl(\binom{2n+1}{n}-1\Bigr)$ (`ValidFrom` is then at least $1$).
+
+Two further sums are supported with a constant factor only:
+$\sum_{k=0}^{n}\binom{n+k}{k}2^{-k} = 2^n$, and the alternating squares $\sum_{k=0}^n (-1)^k\binom nk^2$, which is
+$(-1)^m\binom{2m}{m}$ for $n = 2m$ and $0$ for odd $n$ (written with `floor`). When $x + y = 0$ the first family holds
 from $n > \deg p$ on (`ValidFrom`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#ClosedForms)]
@@ -302,9 +314,10 @@ means) are approximations to `EvaluationContext.Digits` digits, while the compar
 
 The module is exact throughout; its size limits and the overlap of the two classes are described above.
 
-* Definite sums are limited to the two binomial families above: `ClosedForm` returns `null` for three or more binomial
-  coefficients, alternating squares $\sum(-1)^k\binom nk^2$, $\binom{n+k}{k}$, $\binom nk/k$ and binomial coefficients
-  that are not written with `factorial`; recurrences in $n$ (Zeilberger's algorithm) are not computed.
+* Definite sums are limited to the binomial families above: `ClosedForm` returns `null` for three or more binomial
+  coefficients, $\binom nk/k$, weights with a repeated factor such as $1/(k+1)^2$, $\binom nk^2/(k+2)$,
+  $\binom{n+k}{k}x^k$ for $x$ other than $1$ and $\tfrac12$, $\sum(-1)^k k\binom nk^2$ and binomial coefficients that are
+  not written with `factorial`; recurrences in $n$ (Zeilberger's algorithm) are not computed.
 * Indefinite summands: rational functions with parameters ($1/(k+a)$), factorials times a parameter base ($x^k/k!$),
   rational poles other than integers and half-integers ($1/(3k+1)$), poles beyond $1000$ and results that need other
   functions than harmonic numbers ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
@@ -312,7 +325,7 @@ The module is exact throughout; its size limits and the overlap of the two class
   only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result
   with coefficients that cancel only for particular parameter values.
 * A closed form in binomial sums with parameter bases may be undefined where a power $(x+y)^{n-j}$ with a negative
-  exponent meets $x + y = 0$, or where $x = 0$ and the summand has $1/(k+1)$.
+  exponent meets $x + y = 0$, or where $x = 0$ and the summand has a weight $1/(k+a)$.
 * A negative exponent shift stays a factor of the formula: for $q^{k-1}$ with a parameter $q$ the value is undefined at
   $q = 0$ (substitute $0$ into the summand instead), and $0^{k-1}$ gives `null`.
 * `ValidFrom` concerns the index only: a factor free of $k$ that is undefined at some $n$, as in $\sum k/n$ at $n = 0$,

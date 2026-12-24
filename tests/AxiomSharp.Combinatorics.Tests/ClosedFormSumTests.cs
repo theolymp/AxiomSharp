@@ -181,11 +181,61 @@ public class ClosedFormSumTests
     }
 
     [Fact]
+    public void RisingBinomialSums()
+    {
+        // C(n+k,k) = (n+k)!/(n! k!); every form is compared with direct summation
+        var c = Fact(N + K) / (Fact(N) * Fact(K));
+        Check(c, from: 0, count: 25);
+        Check(K * c, from: 0, count: 25);
+        Check((K * K * K - 4 * K + N) * c, from: 2, count: 25);
+        Check(c / (K + 1), from: 0, count: 25);
+        Check(c * (K * K + 1) / (K + 1), from: 3, count: 25);
+        Check(c / Expression.Pow(2, K), from: 0, count: 25);
+        Check(c * Expression.Pow(new Rational(1, 2), K), from: 2, count: 25);
+        Check(Fact(N + K) / Fact(K), from: 1, count: 20);
+    }
+
+    [Fact]
+    public void AlternatingSquares()
+    {
+        var b = Binomial;
+        // the coefficient of x^n in (1-x^2)^n: 0 for odd n, (-1)^m C(2m,m) for n = 2m
+        Check(Expression.Pow(-1, K) * b * b, from: 0, count: 31);
+        Check(3 * Expression.Pow(-1, K) * Expression.Pow(b, 2), from: 2, count: 25);
+        Check(Expression.Pow(-1, N - K) * b * b, from: 0, count: 25);
+        Check(Expression.Pow(-1, N + K) * b * b, from: 1, count: 25);
+    }
+
+    [Fact]
+    public void BinomialRationalWeights()
+    {
+        var b = Binomial;
+        var x = ("x", new Rational(2, 3));
+        var y = ("y", new Rational(-5, 4));
+        Check(b / (K + 2), from: 0, count: 25);
+        Check(b * K * K * K / (K + 3), from: 1, count: 25);
+        Check(b / ((K + 1) * (K + 2)), from: 0, count: 25);
+        Check(b * (K * K + 5) / ((K + 2) * (K + 4)), from: 0, count: 25);
+        Check(b * (K + 1) / (K + 2) / (K + 1), from: 0, count: 20);
+        Check(b * Expression.Pow(-1, K) / (K + 3), from: 0, count: 25);
+        Check(b * Expression.Pow(X, K) * Expression.Pow(Expression.Variable("y"), N - K) / (2 * K + 4), from: 0,
+            parameters: [x, y]);
+        Check(b * b / (K + 1), from: 0, count: 25);
+        Check(b * b * (K * K - 3) / (K + 1), from: 2, count: 25);
+        Check(b * b * Expression.Pow(X, N) / (K + 1), from: 0, parameters: x);
+    }
+
+    [Fact]
     public void Limitations()
     {
-        // sums over three or more binomial coefficients, alternating squares and other bases need other methods
+        // sums over three or more binomial coefficients and other bases need other methods
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(Binomial, 3), K, 0, N));
-        Assert.Null(FiniteSums.ClosedForm(Expression.Pow(-1, K) * Binomial * Binomial, K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Expression.Pow(-1, K) * K * Binomial * Binomial, K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Binomial / Expression.Pow(K + 1, 2), K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Binomial / (K + 11), K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Binomial * Binomial / (K + 2), K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(N) * Fact(K)) * Expression.Pow(3, K), K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(N) * Fact(K)) / (K + 2), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Binomial / K, K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(K) * Fact(N - K)), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / Fact(K), K, 0, N));

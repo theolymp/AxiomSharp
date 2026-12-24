@@ -178,6 +178,23 @@ public class OptimizationExamples
     }
 
     [Fact]
+    public void KktPointsAwayFromTheStart()
+    {
+        #region KktAllPoints
+        // minimize x0 + x1 on the disc x0^2 + x1^2 <= 1. Newton's method from (1, 1) would run to the maximiser.
+        var disc = new ConstrainedOptimization.Constraint(X(0) * X(0) + X(1) * X(1) - 1, ConstrainedOptimization.ConstraintType.Inequality);
+        var result = ConstrainedOptimization.LagrangeMultipliers(X(0) + X(1), [disc], Pt(1, 1));
+
+        Expression x0 = result.Solution[0];                // -sqrt(2)/2, exact
+        Expression mu = result.LagrangeMultipliers![0];    // sqrt(2)/2
+        #endregion
+
+        // 1 + 2 mu x = 0 = 1 + 2 mu y on the circle with mu >= 0 gives x = y = -sqrt(2)/2 and mu = sqrt(2)/2.
+        Assert.Equal(-Math.Sqrt(2) / 2, x0.Evaluate().ToDouble(), 14);
+        Assert.Equal(Math.Sqrt(2) / 2, mu.Evaluate().ToDouble(), 14);
+    }
+
+    [Fact]
     public void SequentialQuadraticProgramming()
     {
         #region SQP

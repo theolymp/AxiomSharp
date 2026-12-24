@@ -17,7 +17,7 @@ namespace AxiomSharp.Optimization;
 /// </para>
 /// <para>Every iteration (or outer round) is reported through <see cref="Steps"/>.</para>
 /// </remarks>
-public static class ConstrainedOptimization
+public static partial class ConstrainedOptimization
 {
     /// <summary>
     /// Constraint types
@@ -258,12 +258,18 @@ public static class ConstrainedOptimization
     /// Lagrange multiplier method; inequality constraints are handled through the KKT conditions
     /// </summary>
     /// <remarks>
-    /// Stationarity of $L(x,\lambda)=f(x)+\sum_i\lambda_ih_i(x)$, i.e. $\nabla_xL=0$ and $h(x)=0$, solved by Newton iteration on this system of $n+m$ equations (Jacobian: Hessian of $L$ in the upper left block, $\nabla h^{\top}$ and its transpose in the off-diagonal blocks, $0$ in the lower right block); the linear systems are solved exactly. It finds a stationary point of $L$ near the start, which need not be a minimum (check the second-order condition).
-    /// With inequalities $g_j(x)\le0$ every active set $W$ is tried: the constraints in $W$ become equations, the others are dropped
-    /// ($\mu_j=0$), and the solution is kept if it is feasible and $\mu_j\ge0$ for $j\in W$ (the KKT conditions, up to the tolerance).
-    /// The KKT point with the smallest objective value is returned; <c>Converged</c> is <c>false</c> if none is found (for example when the
-    /// objective is unbounded below). Each set starts Newton's method at the given point and runs at most 100 iterations, so a KKT point
-    /// far from the start can be missed. There are $2^k$ sets for $k$ inequalities, therefore $k\le10$.
+    /// Solves $\nabla_xL=0$, $h(x)=0$ with $L(x,\lambda)=f(x)+\sum_i\lambda_ih_i(x)$. With inequalities $g_j(x)\le0$ every active set $W$
+    /// is tried: the constraints in $W$ become equations, the others are dropped ($\mu_j=0$), and a solution is kept if it is feasible and
+    /// $\mu_j\ge0$ for $j\in W$. The KKT point with the smallest objective value is returned; <c>Converged</c> is <c>false</c> if none is found
+    /// (for example when the objective is unbounded below).
+    /// <para>
+    /// If objective and constraints are polynomials with rational coefficients of degree at most 4 in at most 4 variables, each system is
+    /// solved exactly (all real solutions, checked exactly against the KKT conditions; the start is not used and irrational coordinates stay
+    /// exact expressions). Otherwise, and for a system that cannot be solved completely (for example infinitely many solutions), Newton's
+    /// method runs from the start with exact linear solves, at most <c>maxIterations</c> (100 per active set) iterations; it finds at most
+    /// one point per set, so a KKT point can be missed. There are $2^k$ sets for $k$ inequalities, therefore $k\le10$.
+    /// </para>
+    /// <para>A KKT point need not be a minimum, and the smallest value among them is the global minimum only if a minimum exists.</para>
     /// </remarks>
     /// <exception cref="ArgumentException">More than 10 inequality constraints.</exception>
     public static ConstrainedOptimizationResult LagrangeMultipliers(Expression objective, List<Constraint> constraints, Vector initialPoint,
@@ -277,12 +283,21 @@ public static class ConstrainedOptimization
     public static ConstrainedOptimizationResult LagrangeMultipliers(Expression objective, IReadOnlyList<Constraint> constraints,
         Expression[] variables, Rational[] start, int maxIterations = 1000, Rational tolerance = default, EvaluationContext? context = null)
     {
-        if (constraints.Any(c => c.Type != ConstraintType.Equality))
+        if (constraints.Count == 0)
         {
-            return ActiveSets(objective, constraints, variables, start, maxIterations, Tol(tolerance), context);
+            var u = UnconstrainedOptimization.NewtonsMethod(objective, variables, start, maxIterations, Tol(tolerance), context);
+            return new ConstrainedOptimizationResult(u.Solution, u.ObjectiveValue, null, null, u.Iterations, u.Converged, "Lagrange (unconstrained)");
         }
 
-        var tol = Tol(tolerance);
+        return constraints.Any(c => c.Type != ConstraintType.Equality)
+            ? ActiveSets(objective, constraints, variables, start, maxIterations, Tol(tolerance), context)
+            : Stationary(objective, constraints, variables, start, maxIterations, Tol(tolerance), context);
+    }
+
+    // Newton's method on grad L = 0, h = 0 (equality constraints), one point near the start
+    private static ConstrainedOptimizationResult Newton(Expression objective, IReadOnlyList<Constraint> constraints,
+        Expression[] variables, Rational[] start, int maxIterations, Rational tol, EvaluationContext? context)
+    {
         var f = Smooth.FromExpression(objective, variables, context, true);
         var cs = ConSet.Build(constraints, variables, context, true);
         int n = variables.Length, m = cs.M;
@@ -361,78 +376,6 @@ public static class ConstrainedOptimization
             lam = Limit(Add(lam, dz[n..], Rational.One), bits);
         }
         return Result(f, cs, x, lam, k, converged, "Lagrange Multipliers");
-    }
-
-    // Enumerates the active sets of the inequalities and keeps the KKT point with the smallest objective value.
-    private static ConstrainedOptimizationResult ActiveSets(Expression objective, IReadOnlyList<Constraint> constraints,
-        Expression[] variables, Rational[] start, int maxIterations, Rational tolerance, EvaluationContext? context)
-    {
-        var inequalities = Enumerable.Range(0, constraints.Count).Where(i => constraints[i].Type == ConstraintType.Inequality).ToArray();
-        if (inequalities.Length > 10)
-        {
-            throw new ArgumentException("The active-set enumeration handles at most 10 inequality constraints; use SQP, AugmentedLagrangian or BarrierMethod.", nameof(constraints));
-        }
-
-        var f = Smooth.FromExpression(objective, variables, context, false);
-        var cs = ConSet.Build(constraints, variables, context, false);
-        if (Steps.IsRecording)
-        {
-            Steps.AddFormula("KKT conditions: try every active set and keep feasible points with non-negative multipliers",
-                @"\nabla f + \sum_i \lambda_i \nabla h_i + \sum_j \mu_j \nabla g_j = 0,\quad g_j \le 0,\quad \mu_j \ge 0,\quad \mu_j g_j = 0",
-                rule: "KKT conditions");
-        }
-
-        Rational[]? best = null;
-        var bestLambda = Zeros(constraints.Count);
-        var bestValue = Rational.Zero;
-        int total = 0;
-        for (int set = 0; set < 1 << inequalities.Length; set++)
-        {
-            var used = Enumerable.Range(0, constraints.Count)
-                .Where(i => constraints[i].Type == ConstraintType.Equality || (set & 1 << Array.IndexOf(inequalities, i)) != 0)
-                .ToArray();
-            ConstrainedOptimizationResult r;
-            using (Steps.Suppress())
-            {
-                r = LagrangeMultipliers(objective, used.Select(i => constraints[i] with { Type = ConstraintType.Equality }).ToArray(),
-                    variables, start, Math.Min(maxIterations, 100), tolerance, context);
-            }
-
-            total += r.Iterations;
-            var names = string.Join(", ", used.Where(i => constraints[i].Type == ConstraintType.Inequality).Select(i => i + 1));
-            if (!r.Converged)
-            {
-                Steps.Add($"Active set {{{names}}}: no stationary point found");
-                continue;
-            }
-
-            var x = ToArray(r.Solution, context);
-            var multipliers = r.LagrangeMultipliers is null ? [] : ToArray(r.LagrangeMultipliers, context);
-            var lambda = Zeros(constraints.Count);
-            for (int k = 0; k < used.Length; k++)
-            {
-                lambda[used[k]] = multipliers[k];
-            }
-
-            if (cs.Violation(x) > tolerance || inequalities.Any(i => lambda[i] < -tolerance))
-            {
-                Steps.Add($"Active set {{{names}}}: rejected (infeasible or a negative multiplier)");
-                continue;
-            }
-
-            var value = f.F(x);
-            if (Steps.IsRecording)
-            {
-                Steps.AddValue($"Active set {{{names}}}: KKT point", "f", value);
-            }
-
-            if (best is null || value < bestValue)
-            {
-                (best, bestLambda, bestValue) = (x, lambda, value);
-            }
-        }
-
-        return Result(f, cs, best ?? start, bestLambda, total, best is not null, "KKT active sets");
     }
 
     // ------------------------------------------------------------------ penalty

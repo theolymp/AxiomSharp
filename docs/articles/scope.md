@@ -153,7 +153,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 |---|---|---|
 | Binomial theorem, factorials, Pascal's triangle | ✅ | [Combinatorics](../modules/combinatorics.md): `Combinatorics`, `PascalsTriangle` (grows on demand, steps per row) |
 | Permutations, variations, combinations | ✅ | [Combinatorics](../modules/combinatorics.md): `Permutations` (also multisets), `Variations`, `Combinations`, inclusion-exclusion, generating-function coefficients |
-| Finite sums and series of numbers, means, inequalities | ✅ | [Combinatorics](../modules/combinatorics.md): `FiniteSums` (arithmetic, geometric, Faulhaber power sums, Bernoulli numbers, `Sum`/`Product` over expressions, closed forms with a symbolic upper bound by Faulhaber and Gosper), `Means` ($H \le G \le A \le Q$ decided exactly), `Inequalities` (Cauchy-Schwarz, Bernoulli, triangle); infinite series: [Calculus](../modules/calculus.md) |
+| Finite sums and series of numbers, means, inequalities | ✅ | [Combinatorics](../modules/combinatorics.md): `FiniteSums` (arithmetic, geometric, Faulhaber power sums, Bernoulli numbers, `Sum`/`Product` over expressions, closed forms with a symbolic upper bound by Faulhaber, Gosper and binomial sum identities), `Means` ($H \le G \le A \le Q$ decided exactly), `Inequalities` (Cauchy-Schwarz, Bernoulli, triangle); infinite series: [Calculus](../modules/calculus.md) |
 | Combinatorial probability | ✅ | [Combinatorics](../modules/combinatorics.md): `Probability` (Laplace, conditional, Bayes, urn models), `FiniteProbabilitySpace<T>`; exact |
 
 ## NumericalAnalysis

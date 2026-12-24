@@ -47,8 +47,10 @@ public static partial class FiniteSums
     /// algorithm, whose antidifference is checked as an identity of rational functions before it is used.</para>
     /// <para>Rational functions without a rational antidifference whose poles are integers or half-integers are summed with
     /// harmonic numbers (functions <c>harmonic</c>, <c>harmonic2</c>, ...). Summands with
-    /// <c>factorial(n - k)</c> are read as definite binomial sums $\sum p(k)\binom nk x^k y^{n-k}$ (also with $1/(k+1)$)
-    /// or $\sum p(k)\binom nk^2 x^n$.</para>
+    /// factorials that contain both the index and the bound are read as definite binomial sums:
+    /// $\sum \frac{p(k)}{d(k)}\binom nk x^k y^{n-k}$ with $d$ a product of distinct factors $k+a$, $1 \le a \le 10$;
+    /// $\sum \frac{p(k)}{k+1}\binom nk^2 x^n$ and $\sum \frac{p(k)}{k+1}\binom{n+k}{k}$; and, with a constant factor,
+    /// $\sum (-1)^k\binom nk^2$ and $\sum \binom{n+k}{k} 2^{-k}$.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
