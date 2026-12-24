@@ -589,7 +589,8 @@ public static class MatrixSpdExtensions
 
         /// <summary>
         /// The exact squared singular values of $A$ as the rational eigen-system of $A^{\mathsf T}A$ (eigenvalues $\sigma_i^2 \ge 0$ with
-        /// multiplicities; irrational ones stay in <see cref="RationalEigenSystem.Remainder"/>). No square roots are taken.
+        /// multiplicities; irrational ones are the roots of <see cref="RationalEigenSystem.Remainder"/>, see
+        /// <see cref="RationalEigenSystem.NonRationalEigenvalues"/>). No square roots are taken.
         /// </summary>
         public RationalEigenSystem SquaredSingularValues() => (m.Transpose() * m).Eigen();
     }

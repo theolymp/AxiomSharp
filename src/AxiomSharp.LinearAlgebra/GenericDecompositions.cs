@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Numerics;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Solving;
 
 namespace AxiomSharp.LinearAlgebra;
 
@@ -49,7 +50,10 @@ public sealed record Eigenspace<T>(T Value, int AlgebraicMultiplicity, IReadOnly
     public bool IsDefective => GeometricMultiplicity < AlgebraicMultiplicity;
 }
 
-/// <summary>The rational eigenvalues and eigenvectors of a rational matrix.</summary>
+/// <summary>
+/// The eigenvalues and eigenvectors of a rational matrix: the rational ones as <see cref="Rational"/> data, the irrational and
+/// non-real ones through <see cref="NonRationalEigenvalues"/>.
+/// </summary>
 /// <param name="Eigenspaces">One entry per distinct rational eigenvalue, ascending.</param>
 /// <param name="Remainder">The part of the characteristic polynomial without rational roots (ascending coefficients; <c>[1]</c> when
 /// every eigenvalue is rational).</param>
@@ -61,8 +65,52 @@ public sealed record RationalEigenSystem(IReadOnlyList<Eigenspace<Rational>> Eig
     /// <summary>The rational eigenvalues, ascending, each once.</summary>
     public IEnumerable<Rational> Values => Eigenspaces.Select(e => e.Value);
 
-    /// <summary>True when all eigenvalues are rational and every eigenspace is as large as its multiplicity.</summary>
+    /// <summary>True when all eigenvalues are rational and every eigenspace is as large as its multiplicity
+    /// (diagonalisable over $\mathbb{Q}$; see <see cref="IsDiagonalizableOverComplex"/>).</summary>
     public bool IsDiagonalizable => IsFullySplit && Eigenspaces.All(e => !e.IsDefective);
+
+    /// <summary>The matrix $A$; needed for the eigenspaces of the eigenvalues outside $\mathbb{Q}$.</summary>
+    internal Matrix<Rational>? Source { get; init; }
+
+    /// <summary>
+    /// The distinct eigenvalues outside $\mathbb{Q}$ (irrational and non-real), i.e. the roots of <see cref="Remainder"/>, sorted by
+    /// real part, then imaginary part; computed on each call. Roots of quadratic factors (and of quartic factors that split over
+    /// some $\mathbb{Q}(\sqrt d, i)$) are exact radicals (<see cref="EigenvalueInfo.Exact"/>,
+    /// <see cref="EigenvalueInfo.ExactEigenvectors"/>). Other roots are approximations with a guaranteed
+    /// <see cref="EigenvalueInfo.ErrorBound"/>, and their eigenvectors are exact in $\mathbb{Q}(\theta)$
+    /// (<see cref="EigenvalueInfo.Field"/>, <see cref="EigenvalueInfo.FieldEigenvectors"/>) if the factor is proven irreducible;
+    /// irreducible cubics also get a closed form.
+    /// </summary>
+    /// <param name="context">Digits of the approximations.</param>
+    /// <exception cref="InvalidOperationException">The instance was not created by <c>Matrix&lt;Rational&gt;.Eigen()</c> and has a
+    /// non-trivial remainder.</exception>
+    public ImmutableArray<EigenvalueInfo> NonRationalEigenvalues(EvaluationContext? context = null)
+    {
+        if (IsFullySplit)
+        {
+            return [];
+        }
+
+        if (Source is not { } a)
+        {
+            throw new InvalidOperationException("The eigenvalues outside Q need the matrix: use Matrix<Rational>.Eigen().");
+        }
+
+        var r = new Rational[a.Rows, a.Columns];
+        for (int i = 0; i < a.Rows; i++)
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                r[i, j] = a[i, j];
+            }
+        }
+
+        return [.. Spectral.EigenvaluesOf(r, PolynomialRoots.Factor(Remainder).Factors, context ?? EvaluationContext.Empty)];
+    }
+
+    /// <summary>True when every eigenspace, rational or not, is as large as the algebraic multiplicity (diagonalisable over
+    /// $\mathbb{C}$).</summary>
+    public bool IsDiagonalizableOverComplex() => Eigenspaces.All(e => !e.IsDefective) && NonRationalEigenvalues().All(e => !e.IsDefective);
 }
 
 /// <summary>Numerical eigen-decomposition of a real symmetric matrix: $A = V \,\mathrm{diag}(\lambda)\, V^{\mathsf T}$.</summary>
@@ -518,15 +566,16 @@ public static class MatrixApproxDecompositionExtensions
 
 }
 
-/// <summary>Rational eigenvalues and eigenvectors of <c>Matrix&lt;Rational&gt;</c>.</summary>
+/// <summary>Eigenvalues and eigenvectors of <c>Matrix&lt;Rational&gt;</c>.</summary>
 public static class MatrixRationalSpectralExtensions
 {
     extension(Matrix<Rational> m)
     {
         /// <summary>
         /// The rational eigenvalues with multiplicities (rational root theorem on the characteristic polynomial) and, for each, a basis
-        /// of $\ker(A - \lambda I)$ by exact elimination. Eigenvalues outside $\mathbb{Q}$ are left in <see cref="RationalEigenSystem.Remainder"/>
-        /// (the symbolic <see cref="Spectral.Eigen"/> handles them).
+        /// of $\ker(A - \lambda I)$ by exact elimination. The factor of the characteristic
+        /// polynomial without rational roots is <see cref="RationalEigenSystem.Remainder"/>; its roots and eigenvectors are given by
+        /// <see cref="RationalEigenSystem.NonRationalEigenvalues"/>.
         /// </summary>
         public RationalEigenSystem Eigen()
         {
@@ -539,7 +588,7 @@ public static class MatrixRationalSpectralExtensions
                 var shifted = m - root * Matrix<Rational>.Identity(n);
                 spaces.Add(new(root, multiplicity, shifted.NullSpace()));
             }
-            return new(spaces, [.. rest.Coefficients]);
+            return new(spaces, [.. rest.Coefficients]) { Source = m };
         }
 
         /// <summary>The distinct rational eigenvalues, ascending.</summary>

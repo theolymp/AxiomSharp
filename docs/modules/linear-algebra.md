@@ -529,8 +529,13 @@ The same extension-member style gives the factorizations of $m \times n$ matrice
   over $\mathbb{Q}$ it shares the domain of `Polynomial.Of`, so it mixes with other ℚ polynomials.
 * `A.Eigen()` for `Matrix<Rational>` finds the rational roots of the characteristic polynomial (rational root theorem) with
   multiplicities and a basis of $\ker(A - \lambda I)$ for each (`RationalEigenSystem`: `Eigenspaces`, `Values`, `IsFullySplit`,
-  `IsDiagonalizable`, `Remainder` = the factor without rational roots). Irrational and complex eigenvalues are the job of the symbolic
-  `Matrix.Eigen()`.
+  `IsDiagonalizable` over $\mathbb{Q}$, `Remainder` = the factor without rational roots). The irrational and complex eigenvalues,
+  the roots of `Remainder`, come from `NonRationalEigenvalues()` as `EigenvalueInfo` values, the same as from the symbolic
+  [`Matrix.Eigen()`](#eigenvalues-and-eigenvectors): for quadratic factors exact radicals $a + b\sqrt d$ (also non-real) with
+  `ExactEigenvectors`, so $Av = \lambda v$ holds exactly; for an irreducible factor of degree $\ge 3$ (except quartics that split
+  over some $\mathbb{Q}(\sqrt d, i)$) an approximation with `ErrorBound`, the `MinimalPolynomial` and eigenvectors exact over
+  $\mathbb{Q}(\theta)$ in `FieldEigenvectors` (cubics also in closed form). `IsDiagonalizableOverComplex()` takes all
+  eigenvalues into account.
 * `A.SymmetricEigen()` for `double`/`float` returns the ascending eigenvalues and orthonormal eigenvectors of a symmetric matrix by
   cyclic Jacobi rotations (`ArgumentException` for a non-symmetric matrix).
 * `A.Eigen()` for `double`, `float` and `Complex` returns the eigenvalues and eigenvectors of any square matrix
@@ -553,6 +558,8 @@ The same extension-member style gives the factorizations of $m \times n$ matrice
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#GenericDecompositions)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#GenericCholeskySvd)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#NonRationalEigenvalues)]
 
 **Relationship to the symbolic `Matrix`.** The two are separate types and stay so: `Matrix` is an `Expression` node
 (entries are formulas with free variables, steps, LaTeX, eigen-systems, the whole exact toolbox of this page), whereas
@@ -604,8 +611,10 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   the product is the plain $O(n^3)$ loop (SIMD only for `double`, `float`, `int`, `long`), and the `Rational` product is 1.1 to 1.6 times slower than the Expression matrix product (see the benchmark table).
 
 * **Generic decompositions:** the exact `QR` is unnormalised and throws `InvalidOperationException` when a non-zero orthogonalised column has
-  $q \cdot q = 0$ (`ExactQrNeedsAnOrderedField`, over $\mathrm{GF}(p)$, e.g. the column $(1, 2)^{\mathsf T}$ over $\mathrm{GF}(5)$; dependent columns are fine); `Matrix<Rational>.Eigen()` finds only rational eigenvalues (all of them;
-  the rest stays in `Remainder`); the numerical `Eigen()` has no error bound, and a multiple eigenvalue with a single eigenvector is accurate to about half
+  $q \cdot q = 0$ (`ExactQrNeedsAnOrderedField`, over $\mathrm{GF}(p)$, e.g. the column $(1, 2)^{\mathsf T}$ over $\mathrm{GF}(5)$; dependent columns are fine); `Matrix<Rational>.Eigen()` lists only rational eigenvalues in
+  `Eigenspaces` (the others come from `NonRationalEigenvalues()`, approximate for irreducible factors of degree $\ge 3$ except
+  quartics that split over some $\mathbb{Q}(\sqrt d, i)$, with eigenvectors exact over $\mathbb{Q}(\theta)$ only if the factor is
+  proven irreducible); the numerical `Eigen()` has no error bound, and a multiple eigenvalue with a single eigenvector is accurate to about half
   of the digits only, as for every algorithm in `double`; there is no
   exact SVD of a `Matrix<Rational>` (square roots), only `SquaredSingularValues` (whose irrational
   eigenvalues stay in `Remainder`, `SquaredSingularValuesAreExactRationals`); `SVD` and `ConditionNumber` exist only for

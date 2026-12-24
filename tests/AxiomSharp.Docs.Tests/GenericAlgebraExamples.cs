@@ -118,6 +118,23 @@ public class GenericAlgebraExamples
     }
 
     [Fact]
+    public void EigenvaluesOutsideTheRationals()
+    {
+        #region NonRationalEigenvalues
+        Matrix<Rational> a = [[1, 1], [1, 0]];                 // l^2 - l - 1: no rational eigenvalue
+        var eigen = a.Eigen();
+        Assert.Empty(eigen.Eigenspaces);
+
+        var golden = eigen.NonRationalEigenvalues()[1];        // (1 + sqrt 5)/2, exact
+        var phi = golden.Exact!.Value;
+        Assert.Equal(phi + 1, phi * phi);
+        var v = golden.ExactEigenvectors[0];
+        Assert.Equal(phi * v[0], v[0] + v[1]);                 // first row of A v = l v
+        Assert.True(eigen.IsDiagonalizableOverComplex());
+        #endregion
+    }
+
+    [Fact]
     public void GenericDecompositionsAndEigen()
     {
         #region GenericDecompositions

@@ -89,7 +89,7 @@ public static class Berkowitz
         return [.. c.Reverse()];
     }
 
-    private static bool TryConstants(Matrix<Expression> a, out Rational[,] numbers)
+    internal static bool TryConstants(Matrix<Expression> a, out Rational[,] numbers)
     {
         numbers = new Rational[a.Rows, a.Rows];
         for (int i = 0; i < a.Rows; i++)

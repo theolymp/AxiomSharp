@@ -189,6 +189,91 @@ public class GenericDecompositionTests
         Assert.Equal<Rational[]>([-2, 0, 1], [.. m.Remainder]);
     }
 
+    private static void AssertExactEigenpairs(Matrix<Rational> a, EigenvalueInfo e)
+    {
+        Assert.NotEmpty(e.ExactEigenvectors);
+        foreach (var v in e.ExactEigenvectors)
+        {
+            Assert.Contains(v, x => !x.IsZero);
+            for (int i = 0; i < a.Rows; i++)
+            {
+                var row = AlgebraicNumber.Zero;
+                for (int j = 0; j < a.Columns; j++)
+                {
+                    row += AlgebraicNumber.Of(a[i, j]) * v[j];
+                }
+
+                Assert.Equal(e.Exact!.Value * v[i], row);
+            }
+        }
+    }
+
+    [Fact]
+    public void QuadraticFactorsGiveExactIrrationalAndComplexEigenpairs()
+    {
+        var a = Q([0, 1], [2, 0]);                       // lambda = -sqrt 2, sqrt 2
+        var e = a.Eigen().NonRationalEigenvalues();
+        Assert.Equal(2, e.Length);
+        Assert.All(e, x => Assert.True(x.IsExact && x.IsReal));
+        Assert.All(e, x => Assert.Equal(AlgebraicNumber.Of(2), x.Exact!.Value * x.Exact.Value));
+        Assert.All(e, x => AssertExactEigenpairs(a, x));
+
+        var rotation = Q([3, 0, 0], [0, 0, -1], [0, 1, 0]);   // lambda = 3 (rational), -i, i
+        var system = rotation.Eigen();
+        var c = system.NonRationalEigenvalues();
+        Assert.Equal(2, c.Length);
+        Assert.All(c, x => Assert.False(x.IsReal));
+        Assert.All(c, x => Assert.Equal(AlgebraicNumber.Of(-1), x.Exact!.Value * x.Exact.Value));
+        Assert.All(c, x => AssertExactEigenpairs(rotation, x));
+        Assert.True(system.IsDiagonalizableOverComplex());
+        Assert.False(system.IsDiagonalizable);           // not over Q
+    }
+
+    [Fact]
+    public void RepeatedQuadraticFactorIsDefective()
+    {
+        // two copies of the companion matrix of x^2 - 2, coupled: chi = (x^2 - 2)^2, one eigenvector per root
+        var a = Q([0, 2, 1, 0], [1, 0, 0, 1], [0, 0, 0, 2], [0, 0, 1, 0]);
+        var system = a.Eigen();
+        var e = system.NonRationalEigenvalues();
+        Assert.Equal(2, e.Length);
+        Assert.All(e, x => Assert.Equal((2, 1), (x.AlgebraicMultiplicity, x.GeometricMultiplicity)));
+        Assert.All(e, x => AssertExactEigenpairs(a, x));
+        Assert.False(system.IsDiagonalizableOverComplex());
+    }
+
+    [Fact]
+    public void CubicFactorGivesEigenvectorsExactOverTheNumberField()
+    {
+        var a = Q([0, 0, 2], [1, 0, 0], [0, 1, 0]);      // chi = x^3 - 2: one real and two non-real roots
+        var e = a.Eigen().NonRationalEigenvalues();
+        Assert.Equal(3, e.Length);
+        foreach (var x in e)
+        {
+            Assert.Equal<Rational[]>([-2, 0, 0, 1], [.. x.MinimalPolynomial]);
+            Assert.True(x.ErrorBound > 0);
+            var k = x.Field!;
+            var v = Assert.Single(x.FieldEigenvectors);
+            for (int i = 0; i < 3; i++)
+            {
+                var row = k.Zero;
+                for (int j = 0; j < 3; j++)
+                {
+                    row += k.FromRational(a[i, j]) * v[j];
+                }
+
+                Assert.Equal(k.Generator * v[i], row);
+            }
+        }
+    }
+
+    [Fact]
+    public void FullySplitSystemHasNoNonRationalEigenvalues()
+    {
+        Assert.Empty(Q([2, 1], [1, 2]).Eigen().NonRationalEigenvalues());
+        Assert.Throws<InvalidOperationException>(() => new RationalEigenSystem([], [-2, 0, 1]).NonRationalEigenvalues());
+    }
+
     [Fact]
     public void EveryEigenpairSatisfiesTheDefinition()
     {

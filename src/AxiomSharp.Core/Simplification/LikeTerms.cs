@@ -70,6 +70,11 @@ internal static class LikeTerms
 
     private static (Rational Coef, Expression? Monomial) Split(Expression e)
     {
+        if (TrySplitSingle(e, out var single, out var atom))
+        {
+            return (single, atom);
+        }
+
         var coef = Rational.One;
         var factors = new List<Factor>();
         Collect(e, Rational.One, ref coef, factors);
@@ -115,6 +120,40 @@ internal static class LikeTerms
         return (coef, product);
     }
 
+    // The common summand shapes a, c·a, -a with a = x, f(u), x^k: the same result as the general walk below,
+    // without its work lists (sums are re-split once per added term).
+    private static bool TrySplitSingle(Expression e, out Rational coef, out Expression? monomial)
+    {
+        coef = Rational.One;
+        monomial = null;
+        if (e is NegateExpression negate)
+        {
+            coef = Rational.NegativeOne;
+            e = negate.Operand;
+        }
+
+        if (e is MultiplyExpression { Left: ConstantExpression c } product)
+        {
+            coef *= c.Value;
+            e = product.Right;
+        }
+
+        if (e is VariableExpression or FunctionExpression)
+        {
+            monomial = e;
+            return true;
+        }
+
+        if (e is PowerExpression { Base: VariableExpression or FunctionExpression, Exponent: ConstantExpression q } power
+            && power.GetType() == typeof(PowerExpression) && q.GetType() == typeof(ConstantExpression) && !q.Value.IsZero)
+        {
+            monomial = q.Value.IsOne ? power.Base : power;
+            return true;
+        }
+
+        return false;
+    }
+
     private static Expression Term(Rational coef, Expression? monomial)
     {
         if (monomial is null)
@@ -154,6 +193,8 @@ internal static class LikeTerms
     {
         var pending = new Stack<(Expression Node, int Sign)>();
         pending.Push((root, rootSign));
+        // long sums look monomials up by hash; short ones scan the list
+        Dictionary<Expression, int>? index = null;
         while (pending.TryPop(out var item))
         {
             var (e, sign) = item;
@@ -175,16 +216,42 @@ internal static class LikeTerms
             var (coef, mono) = Split(e);
             coef = sign > 0 ? coef : -coef;
             if (mono is null) { constant += coef; continue; }
-            int i = terms.FindIndex(t => t.Mono.Equals(mono));
+            if (index is null && terms.Count >= IndexThreshold)
+            {
+                index = new Dictionary<Expression, int>(4 * IndexThreshold);
+                for (int k = 0; k < terms.Count; k++)
+                {
+                    index.TryAdd(terms[k].Mono, k);
+                }
+            }
+
+            int i = index is null ? IndexOf(terms, mono) : index.GetValueOrDefault(mono, -1);
             if (i >= 0)
             {
                 terms[i] = (terms[i].Coef + coef, mono);
             }
             else
             {
+                index?.Add(mono, terms.Count);
                 terms.Add((coef, mono));
             }
         }
+    }
+
+    private const int IndexThreshold = 12;
+
+    // A loop instead of FindIndex: no closure per lookup.
+    private static int IndexOf(List<(Rational Coef, Expression Mono)> terms, Expression mono)
+    {
+        for (int i = 0; i < terms.Count; i++)
+        {
+            if (terms[i].Mono.Equals(mono))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>Collects like terms of a sum or difference.</summary>
@@ -223,6 +290,14 @@ internal static class LikeTerms
     /// <summary>Splits a monomial into a square $\sin^2 u$ (or $\cos^2 u$) and the remaining factors.</summary>
     private static bool SquareOf(Expression mono, string name, out Expression argument, out Expression? rest)
     {
+        // a single factor that is no square needs no factor list
+        if (mono is not MultiplyExpression and not PowerExpression)
+        {
+            argument = mono;
+            rest = null;
+            return false;
+        }
+
         var factors = new List<Expression>();
         var pending = new Stack<Expression>();
         pending.Push(mono);

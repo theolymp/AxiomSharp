@@ -273,6 +273,13 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
             return (Polynomial<T>)(object)g;
         }
 
+        // Over Q the cofactors are not needed and grow quickly: the integer gcd gives the same monic polynomial.
+        if (typeof(T) == typeof(Rational))
+        {
+            RequireField("gcd");
+            return PolyMath.Gcd(a, b);
+        }
+
         return ExtendedGcd(a, b).Gcd;
     }
 

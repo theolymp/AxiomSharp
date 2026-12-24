@@ -7,6 +7,17 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Changed
+
+- Performance, same results: `Expression.Simplify` on long sums, `Matrix.Determinant` of numeric matrices from 5x5 on and
+  `RationalPolynomials.Factor` / `PolynomialRing<Rational>.Gcd` are several times faster and allocate less.
+### Added
+
+- `AxiomSharp.LinearAlgebra`: the result of `Matrix<Rational>.Eigen()` also reports the irrational and complex eigenvalues:
+  `NonRationalEigenvalues()` gives exact radicals with exact eigenvectors for quadratic factors, and approximations with error
+  bounds and eigenvectors exact over $\mathbb{Q}(\theta)$ for other irreducible factors. New
+  `IsDiagonalizableOverComplex()`.
+
 ## [0.1.0-alpha.14] - 2026-12-24
 
 ### Added

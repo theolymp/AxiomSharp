@@ -179,8 +179,27 @@ public static class Spectral
             factorization = PolynomialRoots.Factor(cp);
         }
 
+        var list = EigenvaluesOf(r, factorization.Factors, context);
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Eigenvalues (algebraic / geometric multiplicity)",
+                string.Join(@",\; ", list.Select(e => $@"\lambda = {(e.Exact is { } z ? z.ToLatex() : LatexFormatter.Format(e.Value))}\ ({e.AlgebraicMultiplicity}/{e.GeometricMultiplicity})")),
+                "eigenvalues", approximate: list.Any(e => !e.IsExact));
+        }
+
+        return new EigenSystem([.. cp], factorization, [.. list]);
+    }
+
+    /// <summary>
+    /// The eigenvalues of $A$ that are roots of the given factors of $\chi$, with their eigenspaces, sorted by real part, then
+    /// imaginary part.
+    /// </summary>
+    internal static List<EigenvalueInfo> EigenvaluesOf(Rational[,] r, IEnumerable<FactorPower<Polynomial<Rational>>> factors,
+        EvaluationContext context)
+    {
+        int n = r.GetLength(0);
         var list = new List<EigenvalueInfo>();
-        foreach (var factor in factorization.Factors)
+        foreach (var factor in factors)
         {
             var roots = PolynomialRoots.RootsOfFactor(factor, context);
             int? numericGeometric = null;
@@ -240,14 +259,7 @@ public static class Spectral
         list.Sort((x, y) => x.Approximation.Re != y.Approximation.Re
             ? x.Approximation.Re.CompareTo(y.Approximation.Re)
             : x.Approximation.Im.CompareTo(y.Approximation.Im));
-        if (Steps.IsRecording)
-        {
-            Steps.AddFormula("Eigenvalues (algebraic / geometric multiplicity)",
-                string.Join(@",\; ", list.Select(e => $@"\lambda = {(e.Exact is { } z ? z.ToLatex() : LatexFormatter.Format(e.Value))}\ ({e.AlgebraicMultiplicity}/{e.GeometricMultiplicity})")),
-                "eigenvalues", approximate: list.Any(e => !e.IsExact));
-        }
-
-        return new EigenSystem([.. cp], factorization, [.. list]);
+        return list;
     }
 
     /// <summary>

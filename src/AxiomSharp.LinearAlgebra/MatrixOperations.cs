@@ -22,6 +22,12 @@ public static class MatrixOperations
             throw new InvalidOperationException("Determinant is only defined for square matrices");
         }
 
+        // Numbers only: elimination needs O(n^3) operations where Berkowitz needs O(n^4); the exact value is the same.
+        if (a.Rows >= 5 && !Steps.IsRecording && Berkowitz.TryConstants(a, out var numbers))
+        {
+            return Expression.Constant(new Matrix<Rational>(numbers).Det);
+        }
+
         return a.Rows >= 5 ? Berkowitz.Determinant(a) : DeterminantByExpansion(Exact.ToArray(a));
     }
 
