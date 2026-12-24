@@ -97,16 +97,20 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     {
         get
         {
-            var edges = new HashSet<Edge<TVertex>>();
-            foreach (var vertex in _adjacencyList.Keys)
+            // The arcs are distinct already. An undirected edge is stored at both ends: it is listed at the end
+            // that comes first and skipped at the other one (a loop is stored once).
+            var edges = new List<Edge<TVertex>>();
+            var listed = _isDirected ? null : new HashSet<TVertex>(_adjacencyList.Count);
+            foreach (var (vertex, incident) in _adjacencyList)
             {
-                foreach (var edge in _adjacencyList[vertex])
+                foreach (var edge in incident)
                 {
-                    if (_isDirected || !edges.Contains(edge.Reverse()))
+                    if (listed is null || !listed.Contains(edge.Target))
                     {
                         edges.Add(edge);
                     }
                 }
+                listed?.Add(vertex);
             }
             return edges;
         }

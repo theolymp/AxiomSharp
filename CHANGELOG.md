@@ -29,9 +29,14 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 - Performance, same results: `Expression.Simplify` on long sums, `Matrix.Determinant` of numeric matrices from 5x5 on and
   `RationalPolynomials.Factor` / `PolynomialRing<Rational>.Gcd` are several times faster and allocate less.
+- Performance, same results: `Expression.GetVariables` (also speeds up differentiation of long sums),
+  `Graph<T>.Edges` (with it `KruskalMST` and other edge-based algorithms) and `StronglyConnectedComponents` are
+  several times faster and allocate less.
 
 ### Fixed
 
+- `AxiomSharp.GraphTheory`: `PrimMST` no longer throws when two candidate edges have the same weight.
+- `AxiomSharp.GraphTheory`: `Dijkstra` no longer throws `ArgumentException` on equal distances when the vertex type is not `IComparable`; ties are broken by insertion order.
 - `AxiomSharp.Control`: `PhaseMargin()` reports the critical gain crossover (smallest margin magnitude), not always the
   largest one, when there are several.
 - `AxiomSharp.Optimization`: `BarrierMethod` no longer runs practically for ever on an unbounded problem; the constrained

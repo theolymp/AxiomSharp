@@ -81,9 +81,9 @@ public static partial class GraphAlgorithms
         var distances = new Dictionary<TVertex, Rational>();
         var predecessors = new Dictionary<TVertex, TVertex?>();
         var visited = new HashSet<TVertex>();
-        // ordered by (distance, vertex, tie breaker) as before; settled duplicates are skipped on dequeue (lazy deletion)
-        var queue = new PriorityQueue<(Rational Distance, TVertex Vertex, int TieBreaker), (Rational Distance, TVertex Vertex, int TieBreaker)>(
-            Comparer<(Rational Distance, TVertex Vertex, int TieBreaker)>.Default);
+        // ordered by (distance, insertion order): vertices are never compared, so TVertex need not be IComparable.
+        // Settled duplicates are skipped on dequeue (lazy deletion)
+        var queue = new PriorityQueue<TVertex, (Rational Distance, int TieBreaker)>();
         var tieBreaker = 0;
         var labelled = new HashSet<TVertex> { source };   // vertices with a finite tentative distance (no sentinel test)
 
@@ -94,12 +94,11 @@ public static partial class GraphAlgorithms
             predecessors[vertex] = default;
         }
 
-        queue.Enqueue((Rational.Zero, source, tieBreaker), (Rational.Zero, source, tieBreaker)); tieBreaker++;
+        queue.Enqueue(source, (Rational.Zero, tieBreaker++));
 
         while (queue.Count > 0)
         {
-            var current = queue.Dequeue();
-            var currentVertex = current.Vertex;
+            var currentVertex = queue.Dequeue();
 
             if (visited.Contains(currentVertex))
             {
@@ -122,7 +121,7 @@ public static partial class GraphAlgorithms
                 {
                     distances[edge.Target] = altDistance;
                     predecessors[edge.Target] = currentVertex;
-                    queue.Enqueue((altDistance, edge.Target, tieBreaker), (altDistance, edge.Target, tieBreaker)); tieBreaker++;
+                    queue.Enqueue(edge.Target, (altDistance, tieBreaker++));
                     if (Steps.IsRecording)
                     {
                         Steps.AddFormula($"Relax {currentVertex} to {edge.Target}",
@@ -487,7 +486,8 @@ public static partial class GraphAlgorithms
     {
         var mst = new List<Graph<TVertex>.Edge<TVertex>>();
         var visited = new HashSet<TVertex>();
-        var minHeap = new SortedSet<(Rational Weight, Graph<TVertex>.Edge<TVertex> Edge, int TieBreaker)>();
+        // ties in the order in which the edges were met
+        var minHeap = new PriorityQueue<Graph<TVertex>.Edge<TVertex>, (Rational Weight, int TieBreaker)>();
         var tieBreaker = 0;
 
         visited.Add(start);
@@ -495,14 +495,12 @@ public static partial class GraphAlgorithms
         // Add all edges from start vertex
         foreach (var edge in graph.GetEdges(start))
         {
-            minHeap.Add((edge.Weight, edge, tieBreaker++));
+            minHeap.Enqueue(edge, (edge.Weight, tieBreaker++));
         }
 
         while (minHeap.Count > 0 && mst.Count < graph.VertexCount - 1)
         {
-            var min = minHeap.Min;
-            minHeap.Remove(min);
-            var edge = min.Edge;
+            var edge = minHeap.Dequeue();
 
             if (!visited.Contains(edge.Target))
             {
@@ -514,7 +512,7 @@ public static partial class GraphAlgorithms
                 {
                     if (!visited.Contains(nextEdge.Target))
                     {
-                        minHeap.Add((nextEdge.Weight, nextEdge, tieBreaker++));
+                        minHeap.Enqueue(nextEdge, (nextEdge.Weight, tieBreaker++));
                     }
                 }
             }
@@ -601,16 +599,16 @@ public static partial class GraphAlgorithms
             }
         }
 
-        // Transpose graph
-        var transpose = new Graph<TVertex>(true);
+        // Transpose graph: predecessor lists, in the order of the edges
+        var predecessors = new Dictionary<TVertex, List<TVertex>>();
         foreach (var vertex in graph.Vertices)
         {
-            transpose.AddVertex(vertex);
+            predecessors[vertex] = [];
         }
 
         foreach (var edge in graph.Edges)
         {
-            transpose.AddEdge(edge.Target, edge.Source, edge.Weight);
+            predecessors[edge.Target].Add(edge.Source);
         }
 
         // Second search on the transpose in decreasing finishing time
@@ -630,11 +628,11 @@ public static partial class GraphAlgorithms
             {
                 var u = stack.Pop();
                 component.Add(u);
-                foreach (var edge in transpose.GetEdges(u))
+                foreach (var w in predecessors[u])
                 {
-                    if (visited.Add(edge.Target))
+                    if (visited.Add(w))
                     {
-                        stack.Push(edge.Target);
+                        stack.Push(w);
                     }
                 }
             }

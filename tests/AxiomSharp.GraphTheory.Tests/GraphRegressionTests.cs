@@ -203,4 +203,46 @@ public class GraphRegressionTests
         Assert.Contains(s.Steps, st => st.Description.StartsWith("Settle 1"));
         Assert.Contains(s.Steps, st => st.Description.StartsWith("Relax"));
     }
+
+    [Fact]
+    public void PrimMst_AcceptsEqualWeights()
+    {
+        // triangle with three edges of weight 1: any two form a minimum spanning tree of weight 2
+        var g = Graph<int>.Undirected((1, 2), (1, 3), (2, 3));
+        var mst = GraphAlgorithms.PrimMST(g, 1);
+        Assert.Equal(2, mst.Count);
+        Assert.Equal(new HashSet<int> { 2, 3 }, mst.Select(e => e.Target).ToHashSet());
+    }
+
+    [Fact]
+    public void Edges_ListEachUndirectedEdgeAndLoopOnce()
+    {
+        var g = Graph<int>.Undirected((1, 2), (2, 3), (3, 3), (3, 1));
+        Assert.Equal(4, g.Edges.Count());
+        Assert.Equal(4, g.Edges.Select(e => (Math.Min(e.Source, e.Target), Math.Max(e.Source, e.Target))).Distinct().Count());
+    }
+
+    /// <summary>A vertex type that is equatable but not comparable.</summary>
+    private sealed class OpaqueVertex(string name) : IEquatable<OpaqueVertex>
+    {
+        public string Name { get; } = name;
+        public bool Equals(OpaqueVertex? other) => other is not null && other.Name == Name;
+        public override bool Equals(object? obj) => obj is OpaqueVertex v && Equals(v);
+        public override int GetHashCode() => Name.GetHashCode();
+    }
+
+    [Fact]
+    public void Dijkstra_AcceptsEqualDistancesForNonComparableVertices()
+    {
+        // two vertices at equal distance 1 from the source: ties must not compare the vertices themselves
+        var s = new OpaqueVertex("s");
+        var a = new OpaqueVertex("a");
+        var b = new OpaqueVertex("b");
+        var g = new Graph<OpaqueVertex>(isDirected: false);
+        g.AddEdge(s, a, 1);
+        g.AddEdge(s, b, 1);
+        var r = GraphAlgorithms.Dijkstra(g, s);
+        Assert.Equal(new Rational(1), r.Distances[a]);
+        Assert.Equal(new Rational(1), r.Distances[b]);
+    }
 }

@@ -683,22 +683,51 @@ public abstract record BinaryExpression(Expression Left, Expression Right) : Exp
     /// <inheritdoc/>
     public override ImmutableHashSet<string> GetVariables()
     {
-        var rights = new Stack<Expression>();
-        var node = this;
-        while (IsChainOperator(node.Left))
+        // One builder for the whole tree (a union of one set per node allocates far more). The built-in nodes are
+        // walked here; every other node is asked for its own set.
+        var variables = ImmutableHashSet.CreateBuilder<string>();
+        var pending = new Stack<Expression>();
+        pending.Push(Right);
+        var node = Left;
+        while (true)
         {
-            rights.Push(node.Right);
-            node = (BinaryExpression)node.Left;
-        }
+            var type = node.GetType();
+            if (IsChainOperator(node) || type == typeof(PowerExpression))
+            {
+                var binary = (BinaryExpression)node;
+                pending.Push(binary.Right);
+                node = binary.Left;
+                continue;
+            }
 
-        var variables = node.Left.GetVariables().Union(node.Right.GetVariables());
-        while (rights.TryPop(out var right))
-        {
-            variables = variables.Union(right.GetVariables());
-        }
+            if (type == typeof(FunctionExpression))
+            {
+                node = ((FunctionExpression)node).Argument;
+                continue;
+            }
 
-        return variables;
+            if (type == typeof(NegateExpression))
+            {
+                node = ((NegateExpression)node).Operand;
+                continue;
+            }
+
+            if (type == typeof(VariableExpression))
+            {
+                variables.Add(((VariableExpression)node).Name);
+            }
+            else if (type != typeof(ConstantExpression))
+            {
+                variables.UnionWith(node.GetVariables());
+            }
+
+            if (!pending.TryPop(out node!))
+            {
+                return variables.ToImmutable();
+            }
+        }
     }
+
 
     /// <inheritdoc/>
     public override bool ContainsVariable(string name)
