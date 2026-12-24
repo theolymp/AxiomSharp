@@ -9,6 +9,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- `AxiomSharp.Combinatorics`: `FiniteSums.ClosedForm` finds closed forms of finite sums with a symbolic upper bound
+  (Faulhaber, polynomials times $q^k$, Gosper's algorithm for quotients and factorials).
 - `AxiomSharp.NumericalAnalysis`: `RootFinding.MullerComplex` takes non-polynomial expressions (elementary functions and $\psi$
   in complex arithmetic, principal branches) instead of throwing `ArgumentException`.
 - `AxiomSharp.Calculus`: `SeriesAnalysis.Sum` sums rational series whose Hurwitz zeta values have no form in $\zeta(m)$, such as

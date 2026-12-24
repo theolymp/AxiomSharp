@@ -203,4 +203,36 @@ public class CombinatoricsExamples
         Assert.True(chain.IsOrdered);
         Assert.True(Rational.Abs(chain.Quadratic * chain.Quadratic - 7) < new Rational(1, 1_000_000_000));
     }
+
+    [Fact]
+    public void ClosedForms()
+    {
+        #region ClosedForms
+        var k = Expression.Variable("k");
+        var n = Expression.Variable("n");
+        var x = Expression.Variable("x");
+
+        // polynomials: 1^8 + 2^8 + ... + n^8
+        ClosedSum powers = FiniteSums.ClosedForm(Expression.Pow(k, 8), k, 1, n)!;
+
+        // polynomial times q^k with a parameter q = x; q = 1 is listed as an exception
+        ClosedSum weighted = FiniteSums.ClosedForm(k * Expression.Pow(x, k), k, 1, n)!;
+        SumCase atOne = weighted.Exceptions[0];                          // bases [x], value n(n+1)/2
+
+        // Gosper's algorithm: telescoping quotients and factorials
+        ClosedSum reciprocals = FiniteSums.ClosedForm(1 / (k * (k + 1)), k, 1, n)!;   // 1 - 1/(n+1)
+        ClosedSum factorials = FiniteSums.ClosedForm(k * Expression.Function("factorial", k), k, 1, n)!; // (n+1)! - 1
+
+        // no closed form of this kind: the harmonic numbers
+        ClosedSum? harmonic = FiniteSums.ClosedForm(1 / k, k, 1, n);      // null
+        #endregion
+
+        Assert.Equal(FiniteSums.PowerSum(8, 20), powers.Value.Evaluate(n.Is(20)));
+        Assert.Equal(1538, weighted.Value.Evaluate(n.Is(7), x.Is(2)));      // 6·2^8 + 2
+        Assert.Equal(x, Assert.Single(atOne.Bases));
+        Assert.Equal(28, atOne.Value.Evaluate(n.Is(7), x.Is(1)));
+        Assert.Equal(new Rational(9, 10), reciprocals.Value.Evaluate(n.Is(9)));
+        Assert.Equal(719, factorials.Value.Evaluate(n.Is(5)));              // 6! - 1
+        Assert.Null(harmonic);
+    }
 }

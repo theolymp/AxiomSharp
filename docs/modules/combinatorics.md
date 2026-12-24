@@ -3,7 +3,7 @@
 `AxiomSharp.Combinatorics` counts and enumerates arrangements: factorials, binomial and multinomial
 coefficients, permutations, variations and combinations (with and without repetition), Pascal's triangle,
 Stirling, Bell, Catalan, Fibonacci and Lucas numbers, integer partitions, compositions, derangements,
-inclusion–exclusion, linear recurrences and lattice paths, finite sums (Faulhaber), means and inequalities between means,
+inclusion–exclusion, linear recurrences and lattice paths, finite sums (Faulhaber, closed forms with a symbolic bound), means and inequalities between means,
 and combinatorial probability (Laplace probability, conditional probability, Bayes' theorem, independence, urn
 models, finite probability spaces). All counts are exact `BigInteger` values, all probabilities exact `Rational` values.
 
@@ -153,6 +153,31 @@ triangle inequality for sums.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#SumsAndMeans)]
 
+### Closed forms with a symbolic upper bound
+
+`FiniteSums.ClosedForm(f, k, from, n)` returns a `ClosedSum` whose `Value` is an expression in $n$ with
+$\sum_{k=\text{from}}^{n} f(k) = \text{Value}$ for every integer $n \ge$ `ValidFrom` (usually `from - 1`, the empty
+sum). The summand is a sum of terms $c\,R(k)\,q^k\,\prod_i (a_ik+b_i)!^{\,e_i}$: $c$ is free of $k$, $R$ is a rational
+function with rational coefficients, $q$ a number or an expression free of $k$, and $a_i \ge 1$, $b_i$, $e_i$ are
+integers. Three methods are used:
+
+* polynomials: Faulhaber's formula, applied to each power of $k$;
+* polynomials $p(k)$ times $q^k$: with $\Delta p(k) = p(k+1) - p(k)$ and $d = \deg p$ the polynomial
+  $y(k) = \sum_{j=0}^{d} \dfrac{(-q)^j\,\Delta^j p(k)}{(q-1)^{j+1}}$ satisfies $q\,y(k+1) - y(k) = p(k)$, so
+  $\sum_{k=m}^{n} p(k)\,q^k = q^{n+1}y(n+1) - q^m y(m)$ for $q \ne 1$. With a parameter $q$ the case $q = 1$ is listed
+  in `Exceptions` together with its own value. With several parameter bases there is one case for every non-empty set of
+  them; the case whose `Bases` are exactly the bases equal to $1$ applies (at most four parameter bases);
+* all other terms: Gosper's algorithm. The term ratio $t(k+1)/t(k)$, a rational function, is written as
+  $\dfrac{a(k)\,c(k+1)}{b(k)\,c(k)}$ with $\gcd(a(k), b(k+h)) = 1$ for all integers $h \ge 0$; a polynomial solution $x$ of
+  $a(k)\,x(k+1) - b(k-1)\,x(k) = c(k)$ gives $T(k) = \dfrac{b(k-1)\,x(k)}{c(k)}\,t(k)$ with $T(k+1) - T(k) = t(k)$.
+  This identity is verified as an identity of rational functions before $T(n+1) - T(\text{from})$ is returned.
+
+The result is `null` when no such formula is found, for example for $\sum 1/k$, $\sum k!$ or $\sum 2^k/k$. A summand
+with a pole at an integer $k \ge$ `from` throws an `ArgumentException`. Values with factorials use the function
+`factorial`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#ClosedForms)]
+
 ## Combinatorial probability
 
 A *random experiment* has a finite sample space $\Omega$ of outcomes; an *event* is a subset $A \subseteq \Omega$.
@@ -237,7 +262,19 @@ means) are approximations to `EvaluationContext.Digits` digits, while the compar
 
 ## Limitations and known issues
 
-No open limitations: the module is exact throughout; its size limits and the overlap of the two classes are described above.
+The module is exact throughout; its size limits and the overlap of the two classes are described above.
+
+* `ClosedForm` does not handle summands that depend on $n$ through a factorial or binomial coefficient (definite
+  sums such as $\sum_k \binom{n}{k}$), binomial coefficients that are not written with `factorial`, rational functions
+  with parameters ($1/(k+a)$), factorials times a parameter base ($x^k/k!$), or results that need functions such as
+  harmonic numbers ($\sum (1/k + 1/(k+1))$ has no formula). Pinned by `ClosedFormSumTests.Limitations`.
+* Terms with different $q$, factorials or constant factors $c$ are summed separately, so a sum that only telescopes
+  across such groups (for example $a/k - b/(k+1)$ at $a = b$) gives `null`.
+* Gosper's algorithm searches shifts $h$ and polynomial degrees up to $200$: $1/(k(k+300))$ gives `null`.
+* A negative exponent shift stays a factor of the formula: for $q^{k-1}$ with a parameter $q$ the value is undefined at
+  $q = 0$ (substitute $0$ into the summand instead), and $0^{k-1}$ gives `null`.
+* `ValidFrom` concerns the index only: a factor free of $k$ that is undefined at some $n$, as in $\sum k/n$ at $n = 0$,
+  stays undefined there.
 
 ## See also
 

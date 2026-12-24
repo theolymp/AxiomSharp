@@ -7,7 +7,7 @@ namespace AxiomSharp.Combinatorics;
 /// <summary>
 /// Closed forms and evaluation of finite sums and products with exact <see cref="Rational"/> arithmetic.
 /// </summary>
-public static class FiniteSums
+public static partial class FiniteSums
 {
     /// <summary>
     /// Sum of an arithmetic progression $a_1 + (a_1 + d) + \dots + (a_1 + (n-1)d) = \frac{n}{2}\bigl(2a_1 + (n-1)d\bigr)$.
