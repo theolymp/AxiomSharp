@@ -105,7 +105,7 @@ public sealed record RootSumExpression : FunctionExpression
     }
 
     /// <summary>The value for real variables, to <c>context.Digits</c> digits.</summary>
-    /// <exception cref="NotSupportedException">The summand contains a function other than $\exp$, $\ln$, $\sin$, $\cos$ and $\sqrt{\;}$ of a non-real argument.</exception>
+    /// <exception cref="NotSupportedException">The summand contains a function of a non-real argument other than $\exp$, $\ln$, $\sqrt{\;}$, $\sin$, $\cos$, $\tan$, $\sinh$, $\cosh$, $\tanh$, $\psi$ and its derivatives.</exception>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
         if (_roots is null)
@@ -130,9 +130,20 @@ public sealed record RootSumExpression : FunctionExpression
         return RationalMath.Round(sum, context.Digits);
     }
 
-    private static ComplexOf<Rational> Value(Expression e, ComplexOf<Rational> root, EvaluationContext context, int digits)
+    /// <summary>
+    /// <paramref name="function"/> as a complex function of <paramref name="variable"/> with principal branches ($\ln(-1) = i\pi$,
+    /// $\sqrt{-4} = 2i$), to about <paramref name="digits"/> digits; other variables and constants come from <paramref name="context"/>.
+    /// </summary>
+    internal static Func<ComplexOf<Rational>, ComplexOf<Rational>> ComplexFunction(Expression function, string variable, EvaluationContext context, int digits)
     {
-        ComplexOf<Rational> Of(Expression u) => Value(u, root, context, digits);
+        var marked = function.Substitute(variable, Placeholder);
+        var inner = context.WithDigits(digits);
+        return z => Value(marked, z, inner, digits, principal: true);
+    }
+
+    private static ComplexOf<Rational> Value(Expression e, ComplexOf<Rational> root, EvaluationContext context, int digits, bool principal = false)
+    {
+        ComplexOf<Rational> Of(Expression u) => Value(u, root, context, digits, principal);
         ComplexOf<Rational> Rounded(ComplexOf<Rational> z) => new(Round(z.Re), Round(z.Im));
         Rational Round(Rational r) => r.IsInteger ? r : RationalMath.Round(r, digits + 20);
 
@@ -204,7 +215,8 @@ public sealed record RootSumExpression : FunctionExpression
                     var name = f.FunctionName.ToLowerInvariant();
                     if (name is "ln" or "log")
                     {
-                        if (u.Im.IsZero)
+                        // real antiderivative convention ln|u| unless the principal branch is asked for
+                        if (u.Im.IsZero && !(principal && u.Re.IsNegative))
                         {
                             return new(RationalMath.Ln(Rational.Abs(u.Re), digits), Rational.Zero);
                         }
@@ -221,7 +233,7 @@ public sealed record RootSumExpression : FunctionExpression
                         return Polygamma(order, u, digits);
                     }
 
-                    if (u.Im.IsZero)
+                    if (u.Im.IsZero && !(principal && name == "sqrt" && u.Re.IsNegative))
                     {
                         return new(context.CallFunction(f.FunctionName, u.Re), Rational.Zero);
                     }
@@ -235,6 +247,20 @@ public sealed record RootSumExpression : FunctionExpression
                                 var p = Exp(new(-u.Im, u.Re), digits);
                                 var q = Exp(new(u.Im, -u.Re), digits);
                                 return name == "cos" ? new((p.Re + q.Re) / 2, (p.Im + q.Im) / 2) : new((p.Im - q.Im) / 2, (q.Re - p.Re) / 2);
+                            }
+                        case "sinh" or "cosh" or "tanh":
+                            {
+                                var p = Exp(u, digits);
+                                var q = Exp(-u, digits);
+                                ComplexOf<Rational> sinh = new((p.Re - q.Re) / 2, (p.Im - q.Im) / 2), cosh = new((p.Re + q.Re) / 2, (p.Im + q.Im) / 2);
+                                return name == "sinh" ? sinh : name == "cosh" ? cosh : Rounded(sinh / cosh);
+                            }
+                        case "tan":
+                            {
+                                var p = Exp(new(-u.Im, u.Re), digits);
+                                var q = Exp(new(u.Im, -u.Re), digits);
+                                // (p - q) / (i (p + q))
+                                return Rounded((p - q) / (ComplexOf<Rational>.I * (p + q)));
                             }
                         case "sqrt":
                             return Exp(new(RationalMath.Ln(u.Re * u.Re + u.Im * u.Im, digits) / 4, Arg(u, digits) / 2), digits);

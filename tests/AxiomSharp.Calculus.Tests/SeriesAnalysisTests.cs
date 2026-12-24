@@ -86,6 +86,51 @@ public class SeriesAnalysisTests
     }
 
     [Fact]
+    public void Hurwitz_values_without_a_zeta_form_become_polygamma_sums()
+    {
+        var n = Expression.Variable("n");
+        var pi = RationalMath.Pi(45);
+        var tolerance = new Rational(1, BigInteger.Pow(10, 25));
+        var one = SeriesAnalysis.Sum(1 / ((3 * n + 1) * (3 * n + 1)), n, 0);
+        var two = SeriesAnalysis.Sum(1 / ((3 * n + 2) * (3 * n + 2)), n, 0);
+        // all squares not divisible by 3: (1 - 1/9) ζ(2) = 4π²/27
+        Assert.True(Rational.Abs(Value(one!) + Value(two!) - 4 * pi * pi / 27) < tolerance);
+        // the first one alone: partial sum plus a tail between ∫_N^∞ and ∫_{N-1}^∞ of (3x + 1)^-2
+        Rational partial = 0;
+        for (int k = 0; k < 200; k++)
+        {
+            partial += new Rational(1, (3 * k + 1) * (3 * k + 1));
+        }
+
+        var rest = Value(one!) - partial;
+        Assert.True(rest > new Rational(1, 3 * 601) && rest < new Rational(1, 3 * 598));
+    }
+
+    [Fact]
+    public void Repeated_and_non_monic_integer_quadratic_factors_are_summed_over_the_poles()
+    {
+        var n = Expression.Variable("n");
+        var pi = RationalMath.Pi(45);
+        var tolerance = new Rational(1, BigInteger.Pow(10, 25));
+        // Σ_Z 1/(n² + a²) = π coth(πa)/a; -d/da at a = 1 gives Σ_Z 2/(n² + 1)² = π coth π + π²/sinh² π
+        var e = RationalMath.Exp(pi, 45);
+        Rational sinh = (e - 1 / e) / 2, cosh = (e + 1 / e) / 2;
+        var all = (pi * cosh / sinh + pi * pi / (sinh * sinh)) / 2;
+        var sum = SeriesAnalysis.Sum(1 / ((n * n + 1) * (n * n + 1)), n, 1);
+        Assert.True(Rational.Abs(Value(sum!) - (all - 1) / 2) < tolerance);
+        // n² + n/2 + 1 (non-integer linear coefficient): partial sum plus a tail between 1/(N + 1) and 1/(N - 1)
+        var half = SeriesAnalysis.Sum(1 / (n * n + n / 2 + 1), n, 0);
+        Rational partial = 0;
+        for (int k = 0; k < 200; k++)
+        {
+            partial += 1 / (new Rational(k * k + 1) + new Rational(k, 2));
+        }
+
+        var rest = Value(half!) - partial;
+        Assert.True(rest > new Rational(1, 201) && rest < new Rational(1, 199));
+    }
+
+    [Fact]
     public void Rational_sums_with_irreducible_quadratic_factors()
     {
         var pi = RationalMath.Pi(45);

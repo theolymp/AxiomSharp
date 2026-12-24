@@ -83,8 +83,13 @@ $$
 \sqrt{w} = \sqrt{\frac{|w| + \operatorname{Re} w}{2}} + i\,\operatorname{sgn}(\operatorname{Im} w)\sqrt{\frac{|w| - \operatorname{Re} w}{2}},
 $$
 
-so real starting values can lead to a complex root. It takes a delegate `Func<ComplexOf<Rational>, ComplexOf<Rational>>` or a polynomial expression
-with rational coefficients (evaluated by Horner's scheme) and stops when $|z_{k+1} - z_k|$ is below the tolerance.
+so real starting values can lead to a complex root. It takes a delegate `Func<ComplexOf<Rational>, ComplexOf<Rational>>` or an expression and stops when
+$|z_{k+1} - z_k|$ is below the tolerance. Polynomials with rational coefficients are evaluated by Horner's scheme; other
+expressions are evaluated in complex arithmetic from $+, -, \cdot, /$, powers, $\exp$, $\ln$, $\sqrt{\;}$, $\sin$, $\cos$,
+$\tan$, $\sinh$, $\cosh$, $\tanh$, $\psi$ and its derivatives, with principal branches ($\ln(-1) = i\pi$,
+$\sqrt{-4} = 2i$). Any other function works for real iterates only and throws `NotSupportedException` at a non-real one.
+The method assumes a smooth function: for a root on or next to a branch cut the iteration converges badly, and the small
+last step is then no measure of the error (check `FunctionValue`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalComplexExamples.cs#MullerComplex)]
 
@@ -417,7 +422,7 @@ For $a \gt 0$ and $c \ge 0$ the system is symmetric and positive definite, and c
 
 | # | Where | Limitation |
 |---|---|---|
-| 1 | `MullerComplex` | the expression overload accepts polynomials only (other functions: pass a `Func<ComplexOf<Rational>, ComplexOf<Rational>>`); `MullerMethod` itself stays real |
+| 1 | `MullerComplex` | the expression overload evaluates only the functions listed [above](#root-finding) at non-real points (test `A_function_without_complex_evaluation_is_rejected_at_a_non_real_point`; other functions: pass a `Func<ComplexOf<Rational>, ComplexOf<Rational>>`); `MullerMethod` itself stays real |
 | 2 | `FindAllRootsInInterval` | complete for symbolic functions whose roots [are proved](core.md#certified-real-roots); for delegates, roots without a sign change and several roots inside one subinterval are missed |
 | 3 | fixed Newton-Cotes rules | `Error` is only the step-size factor of the error term (see above); use Romberg, Gauss-Kronrod or adaptive Simpson for an estimate |
 | 4 | `ChebyshevInterpolation` | nodes are rational approximations of the cosines; the polynomial interpolates exactly at them |

@@ -73,6 +73,7 @@ public class CalculusLimitsExamples
         var digamma = SeriesAnalysis.Sum(1 / (n * (2 * n + 1)), n);         // 2 - 2 ln 2 (from ψ(3/2) - ψ(1))
         var shifted = SeriesAnalysis.Sum(1 / (n * n * (n + 1)), n);         // π²/6 - 1
         var quadratic = SeriesAnalysis.Sum(1 / (n * n + 1), n);             // (π coth π - 1)/2 from Im ψ(1 + i)
+        var hurwitz = SeriesAnalysis.Sum(1 / ((3 * n + 1) * (3 * n + 1)), n, 0); // ψ'(1/3)/9, a sum over the pole
         #endregion
 
         var ctx = EvaluationContext.Empty.WithDigits(30);
@@ -80,6 +81,9 @@ public class CalculusLimitsExamples
         Assert.True(Math.Abs(apery!.Evaluate(ctx).ToDouble() - 1.2020569031595942) < 1e-15);
         Assert.True(Math.Abs(digamma!.Evaluate(ctx).ToDouble() - (2 - 2 * Math.Log(2))) < 1e-15);
         Assert.True(Math.Abs(shifted!.Evaluate(ctx).ToDouble() - (Math.PI * Math.PI / 6 - 1)) < 1e-15);
+        // ψ'(1/3)/9 lies between the first term 1 and 1 + Σ_{n≥1} 1/(9n²) = 1 + π²/54
+        var h = hurwitz!.Evaluate(ctx).ToDouble();
+        Assert.True(h > 1 && h < 1 + Math.PI * Math.PI / 54);
     }
 
     [Fact]

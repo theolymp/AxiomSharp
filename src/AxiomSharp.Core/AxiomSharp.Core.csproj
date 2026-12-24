@@ -13,6 +13,7 @@
     <InternalsVisibleTo Include="AxiomSharp.Optimization" />
     <InternalsVisibleTo Include="AxiomSharp.Units" />
     <InternalsVisibleTo Include="AxiomSharp.Calculus" />
+    <InternalsVisibleTo Include="AxiomSharp.NumericalAnalysis" />
     <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 

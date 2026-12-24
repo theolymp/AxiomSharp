@@ -8,7 +8,8 @@ public static partial class SeriesAnalysis
 {
     /// <summary>
     /// $\sum_{n \ge k} P(n)/Q(n)$ for $\deg Q \ge \deg P + 2$ when $Q$ splits into rational linear factors, through the digamma
-    /// and (Hurwitz) zeta functions; <c>null</c> if a needed constant has no closed form here.
+    /// and (Hurwitz) zeta functions. Every other denominator, and a Hurwitz value $\zeta(m, a)$ without a form in $\zeta(m)$, gives the
+    /// exact sum over the poles with $\psi$ and its derivatives; <c>null</c> only if the series diverges or has a pole in the range.
     /// </summary>
     /// <remarks>
     /// Partial fractions $\frac{P}{Q} = \sum_j\sum_{m=1}^{M_j}\frac{c_{j,m}}{(n - r_j)^m}$ give, with $a_j = k - r_j \gt 0$,
@@ -121,7 +122,7 @@ public static partial class SeriesAnalysis
 
             if (!a.IsOne && a != new Rational(1, 2))
             {
-                return null;
+                return DigammaSum(p, q, start);                      // no zeta value: polygamma sum over the poles
             }
 
             var factor = a.IsOne ? Rational.One : BigInteger.Pow(2, m) - 1;

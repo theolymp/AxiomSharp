@@ -665,7 +665,9 @@ $$
 
 (Gauss's digamma theorem; $\gamma$ cancels because $\sum_j c_{j,1} = 0$), $\zeta(m, 1) = \zeta(m)$, $\zeta(m, \tfrac12) = (2^m - 1)\zeta(m)$,
 $\zeta(2l) = \frac{(-1)^{l+1}B_{2l}(2\pi)^{2l}}{2\,(2l)!}$ with the Bernoulli numbers ($\sum_{j=0}^{m}\binom{m+1}{j}B_j = 0$), and odd
-$\zeta(m)$ stay as `zeta(m)` (evaluable to any number of digits). Examples:
+$\zeta(m)$ stay as `zeta(m)` (evaluable to any number of digits). A Hurwitz value $\zeta(m, a)$, $m \ge 2$, with another
+$a$ has no form in $\zeta(m)$; such a series is returned as the sum over the poles with $\psi^{(m-1)}$ described below (for example
+$\sum_{n\ge0}\frac{1}{(3n+1)^2} = \frac19\psi^{(1)}(\tfrac13)$). Examples:
 $\sum_{n\ge1}\frac{1}{n(2n+1)} = \psi(\tfrac32) - \psi(1) = 2 - 2\ln 2$ and
 $\sum_{n\ge0}\frac{1}{(3n+1)(3n+2)} = \frac13\bigl(\psi(\tfrac23) - \psi(\tfrac13)\bigr) = \frac{\pi}{3\sqrt3}$.
 
@@ -2030,10 +2032,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 
 **Series and sequences**
 
-* `SeriesAnalysis` needs the term as a formula in $n$. `Sum` of a rational term handles rational poles and simple quadratic factors whose residues
-  are purely imaginary (see above); repeated quadratic factors, factors of degree $\ge 3$ and quadratics with a non-integer
-  $b$ give `null`, and Hurwitz zeta values $\zeta(m, p/q)$, $m \ge 2$, are known only for $q \le 2$; other non-rational terms
-  need one of the listed closed forms.
+* `SeriesAnalysis` needs the term as a formula in $n$; non-rational terms need one of the listed closed forms.
 
 **Transforms, Fourier series and residues**
 

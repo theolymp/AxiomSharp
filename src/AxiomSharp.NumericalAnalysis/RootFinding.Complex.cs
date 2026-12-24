@@ -1,6 +1,7 @@
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Solving;
 
 namespace AxiomSharp.NumericalAnalysis;
 
@@ -90,10 +91,12 @@ public static partial class RootFinding
     }
 
     /// <summary>
-    /// Müller's method for a polynomial given as an expression in <paramref name="variable"/> (rational coefficients), evaluated in
-    /// complex arithmetic by Horner's scheme; see <see cref="MullerComplex(Func{ComplexOf{Rational}, ComplexOf{Rational}}, ComplexOf{Rational}, ComplexOf{Rational}, ComplexOf{Rational}, Rational, int, EvaluationContext?)"/>.
+    /// Müller's method for an expression in <paramref name="variable"/>, evaluated in complex arithmetic: polynomials with rational
+    /// coefficients by Horner's scheme, other expressions with principal branches ($\ln(-1) = i\pi$, $\sqrt{-4} = 2i$) from
+    /// $+, -, \cdot, /$, powers, $\exp$, $\ln$, $\sqrt{\;}$, the trigonometric functions $\sin, \cos, \tan$, the hyperbolic
+    /// $\sinh, \cosh, \tanh$, $\psi$ and its derivatives; see <see cref="MullerComplex(Func{ComplexOf{Rational}, ComplexOf{Rational}}, ComplexOf{Rational}, ComplexOf{Rational}, ComplexOf{Rational}, Rational, int, EvaluationContext?)"/>.
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="function"/> is not a polynomial with rational coefficients.</exception>
+    /// <exception cref="NotSupportedException">An iterate is non-real and the expression applies another function to a non-real number.</exception>
     public static ComplexRootResult MullerComplex(Expression function, Expression variable, ComplexOf<Rational> z0, ComplexOf<Rational> z1, ComplexOf<Rational> z2,
         EvaluationContext? context = null, Rational tolerance = default, int maxIterations = 100)
     {
@@ -101,7 +104,8 @@ public static partial class RootFinding
         var name = variable is VariableExpression v ? v.Name : throw new ArgumentException("The variable must be a variable expression.", nameof(variable));
         if (!global::AxiomSharp.Core.Algebra.Polynomial.TryFrom(function, name, out var p))
         {
-            throw new ArgumentException("MullerComplex(Expression) needs a polynomial with rational coefficients.", nameof(function));
+            var ctx = context ?? EvaluationContext.Empty;
+            return MullerComplex(RootSumExpression.ComplexFunction(function, name, ctx, ctx.Digits + 15), z0, z1, z2, tolerance, maxIterations, context);
         }
 
         ComplexOf<Rational> Horner(ComplexOf<Rational> z)
