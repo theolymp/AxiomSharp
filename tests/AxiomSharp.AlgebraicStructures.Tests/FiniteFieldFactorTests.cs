@@ -59,7 +59,7 @@ public class FiniteFieldFactorTests
         Check(x * x + x * y + y * y, 1);
         Check((x * x + x * y + y * y) * (x + y + ring.Constant(1)), 2);
         Check(x * x + x * y + y * y + ring.Constant(1), 1);
-        // in characteristic 2 a multiplicity of 2 defeats Yun's algorithm: (x + y + 1)² = x² + y² + 1 goes to the Kronecker substitution
+        // in characteristic 2 the square (x + y + 1)² = x² + y² + 1 has vanishing derivatives: the square root is taken
         Check(x * x + y * y + ring.Constant(1), 2);
         // over F_3, too
         var three = Ring(3, "x", "y");
@@ -107,6 +107,59 @@ public class FiniteFieldFactorTests
         var (x, y) = (ring.Variable("x"), ring.Variable("y"));
         var f = Enumerable.Range(1, 8).Aggregate(ring.One, (a, k) => a * (x + ring.Constant(k) * y + ring.Constant(k * k % 101)));
         var found = Check(f, 8, maxCandidates: 40);
+        Assert.True(found.IsComplete);
+    }
+
+    [Fact]
+    public void Pth_powers_take_the_inverse_Frobenius()
+    {
+        // over F_3, c^3 = c and (a + b)^3 = a^3 + b^3, so f = g³ has no non-vanishing derivative and g is read off the exponents;
+        // five factors of degree 1 would need more than the 10 candidates of a Kronecker subset search
+        var ring = Ring(3, "x", "y");
+        var (x, y) = (ring.Variable("x"), ring.Variable("y"));
+        var g = (x + y) * (x + y + ring.Constant(1)) * (x + ring.Constant(2) * y + ring.Constant(2)) * (x + ring.Constant(2) * y) * (x + y + ring.Constant(2));
+        var solution = Steps.Capture(() => Check(g.Power(3), 15, maxCandidates: 10));
+        var found = solution.Value;
+        Assert.True(found.IsComplete);
+        Assert.All(found.Factors, p => { Assert.Equal(1, p.Factor.TotalDegree); Assert.Equal(3, p.Multiplicity); });
+        Assert.Contains("p-th root", solution.Steps.ToString());
+        // p² as multiplicity: the root is taken twice
+        var nine = Check((x * y + x + ring.Constant(2)).Power(9), 9, maxCandidates: 10);
+        Assert.Equal(9, Assert.Single(nine.Factors).Multiplicity);
+    }
+
+    [Fact]
+    public void Multiplicities_divisible_by_the_characteristic_stay_in_the_square_free_decomposition()
+    {
+        // over F_2: multiplicities 1, 2, 4 and 5 side by side; the factors have total degree 1 or are linear in y, hence irreducible
+        var ring = Ring(2, "x", "y");
+        var (x, y) = (ring.Variable("x"), ring.Variable("y"));
+        var (a, b, c, d) = (x + y, x + ring.One, x * x + y, x * y + ring.One);
+        var found = Check(a * b.Power(2) * c.Power(4) * d.Power(5), 12, maxCandidates: 10);
+        Assert.True(found.IsComplete);
+        Assert.Equal([1, 2, 4, 5], found.Factors.Select(p => p.Multiplicity).Order());
+        Assert.Equal(4, found.Factors.Single(p => p.Factor.Equals(c)).Multiplicity);
+
+        // over F_3: (y² + x)³ (x + y)⁴ (x + 1)
+        var three = Ring(3, "x", "y");
+        var (u, v) = (three.Variable("x"), three.Variable("y"));
+        var mixed = Check((v * v + u).Power(3) * (u + v).Power(4) * (u + three.Constant(1)), 8, maxCandidates: 10);
+        Assert.Equal([1, 3, 4], mixed.Factors.Select(p => p.Multiplicity).Order());
+    }
+
+    [Fact]
+    public void Pth_roots_of_extension_field_coefficients()
+    {
+        // GF(4) with t² = t + 1: (x + t·y)² = x² + (t + 1)·y², so the root must map t + 1 back to t = (t + 1)^(q/p) = (t + 1)²
+        var field = new GaloisField(2, 2);
+        var ring = new MultivariatePolynomialRing<Polynomial<int>>(field, (MonomialOrder?)null, "x", "y");
+        var (x, y) = (ring.Variable("x"), ring.Variable("y"));
+        var t = ring.Constant(field.Element(0, 1));
+        var square = x * x + (t + ring.One) * y * y;
+        var found = MultivariatePolynomials.Factor(square, 100_000);
+        var factor = Assert.Single(found.Factors);
+        Assert.Equal(x + t * y, factor.Factor);
+        Assert.Equal(2, factor.Multiplicity);
         Assert.True(found.IsComplete);
     }
 }

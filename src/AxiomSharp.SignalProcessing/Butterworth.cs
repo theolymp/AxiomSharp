@@ -5,6 +5,14 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
+/// A Butterworth low-pass in exact form, $H(z) = K (1 + z^{-1})^N / A(z^{-1})$ with $A(w) = \prod_k (1 - p_k w)$.
+/// </summary>
+/// <param name="Gain">The real factor $K$.</param>
+/// <param name="Poles">The $N$ poles $p_k$.</param>
+/// <param name="Denominator">The real coefficients of $A(w)$ in ascending powers of $w = z^{-1}$, starting with 1.</param>
+public sealed record ButterworthFactorization(CyclotomicNumber Gain, IReadOnlyList<CyclotomicNumber> Poles, IReadOnlyList<CyclotomicNumber> Denominator);
+
+/// <summary>
 /// Butterworth low-pass filters by the bilinear transform $s = (1 - z^{-1})/(1 + z^{-1})$.
 /// </summary>
 /// <remarks>
@@ -12,8 +20,8 @@ namespace AxiomSharp.SignalProcessing;
 /// The squared magnitude is then an exact rational function of $c = \cos\omega$,
 /// $$|H|^2 = \frac{t^{2N}(1 + c)^N}{t^{2N}(1 + c)^N + (1 - c)^N},$$
 /// because $\tan^2(\omega/2) = (1-c)/(1+c)$; it is exactly $1/2$ at $c = (1 - t^2)/(1 + t^2)$. The coefficients of the filter itself are algebraic numbers
-/// (the analog poles are $t\,e^{j\pi(2k+N-1)/(2N)}$, roots of unity scaled by $t$); they are computed in rational arithmetic to the requested
-/// number of digits.
+/// (the analog poles are $t\,e^{j\pi(2k+N-1)/(2N)}$, roots of unity scaled by $t$): <see cref="Factorization"/> gives them exactly, and
+/// <see cref="LowPass"/> computes the filter in rational arithmetic to the requested number of digits.
 /// </remarks>
 public static class Butterworth
 {
@@ -46,6 +54,43 @@ public static class Butterworth
         var down = Polynomial.Of(1, -1).Pow(order);
         Steps.AddFormula("Squared magnitude", $@"|H|^2 = \frac{{t^{{2N}}(1+c)^N}}{{t^{{2N}}(1+c)^N + (1-c)^N}},\ N = {order},\ t = {LatexFormatter.Format(t)}");
         return CosineRational.Reduced(up, up + down);
+    }
+
+    /// <summary>
+    /// The low-pass of <see cref="LowPass"/> in exact algebraic form:
+    /// $H(z) = K(1 + z^{-1})^N / \prod_k (1 - p_k z^{-1})$ with the poles
+    /// $$p_k = \frac{1 - t^2 + 2jt\sin\theta_k}{1 - 2t\cos\theta_k + t^2},\quad \theta_k = \pi\,\frac{2k+N-1}{2N},\quad k = 1..N,$$
+    /// in a cyclotomic field, and the gain $K = \prod_k (1 - p_k)/2^N$ for unit DC gain.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, or $t$ outside $[10^{-6}, 10^6]$.</exception>
+    /// <example><code>Butterworth.Factorization(2, 1).Poles   // +- j (sqrt2 - 1)</code></example>
+    public static ButterworthFactorization Factorization(int order, Rational t)
+    {
+        Check(order);
+        CheckCutoff(t);
+        using var section = Steps.Section("Butterworth poles");
+        Steps.Add($"Poles p_k = (1+s_k)/(1-s_k), s_k = t e^(j pi (2k+N-1)/(2N)), k = 1..N, N = {order}");
+        var poles = new CyclotomicNumber[order];
+        var denominator = new CyclotomicNumber[order + 1];
+        denominator[0] = CyclotomicNumber.One;
+        for (int k = 1; k <= order; k++)
+        {
+            var angle = new Rational(2 * k + order - 1, 2 * order);   // theta_k / pi
+            var bottom = CyclotomicNumber.Of(1 + t * t) - 2 * t * CyclotomicNumber.CosPi(angle);
+            var top = CyclotomicNumber.Of(1 - t * t) + CyclotomicNumber.I * (2 * t * CyclotomicNumber.SinPi(angle));
+            var pole = top / bottom;
+            poles[k - 1] = pole;
+            denominator[k] = CyclotomicNumber.Zero;
+            for (int i = k; i > 0; i--)
+            {
+                denominator[i] -= pole * denominator[i - 1];
+            }
+
+            Steps.AddFormula($"Pole {k}", $"p_{k} = {pole.ToLatex()}");
+        }
+
+        var atOne = denominator.Aggregate(CyclotomicNumber.Zero, (sum, a) => sum + a);
+        return new ButterworthFactorization(new Rational(1, 1 << order) * atOne, poles, denominator);
     }
 
     /// <summary>

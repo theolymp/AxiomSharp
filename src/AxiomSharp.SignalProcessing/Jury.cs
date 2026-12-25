@@ -39,7 +39,10 @@ public static class Jury
     /// Tests $P(z) = a_n z^n + \dots + a_0$ ($a_n > 0$ after a sign change): all roots satisfy $|z| &lt; 1$ exactly when
     /// $P(1) > 0$, $(-1)^n P(-1) > 0$, $|a_0| &lt; a_n$ and, for $n \ge 3$, $|b_0| > |b_{n-1}|$ and so on for every row of the Jury table
     /// ($b_k = a_0 a_k - a_n a_{n-k}$, then the same rule on the new row).
-    /// A failed inequality does not say how it fails; the roots then decide between <see cref="Stability.Marginal"/> and <see cref="Stability.Unstable"/>.
+    /// A failed inequality does not say how it fails. The class is then decided exactly: the roots on the circle are common roots of $P$ and
+    /// $z^n P(1/z)$; their gcd $G$ must be squarefree with all roots on the circle (Sturm count of $Q$ on $(-2, 2)$ for
+    /// $G(z) = z^m Q(z + 1/z)$) and $P/G$ must have all roots inside for <see cref="Stability.Marginal"/>; otherwise the class is
+    /// <see cref="Stability.Unstable"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The zero polynomial or a degree above <see cref="MaxDegree"/>.</exception>
     public static JuryResult Analyze(Polynomial<Rational> polynomial)
@@ -164,30 +167,56 @@ public static class Jury
         return true;
     }
 
-    // some inequality failed: the roots decide between marginal and unstable
+    // Some inequality failed, so P is not stable: decide exactly between marginal and unstable. Every root on the circle satisfies
+    // 1/z = conj(z), so it is a common root of P and its reciprocal, with the same multiplicity in the gcd G. The other roots of G come in
+    // pairs r, 1/r off the circle, and the cofactor P/G has no root on the circle.
     private static Stability Classify(Polynomial<Rational> p)
     {
-        var onCircle = false;
-        foreach (var r in PolynomialRoots.Roots(p.Coefficients))
+        using var quiet = Steps.Suppress();
+        var g = PolyMath.Gcd(p, Polynomial.Of(p.Coefficients.Reverse()));
+        if (g.IsConstant)
         {
-            var modulusSquared = r.Real * r.Real + r.Imaginary * r.Imaginary;
-            bool rational = r.Imaginary.IsZero && r.ErrorBound.IsZero;
-            var tolerance = rational ? Rational.Zero : (r.ErrorBound > new Rational(1, 1_000_000_000_000) ? r.ErrorBound : new Rational(1, 1_000_000_000_000));
-            if (modulusSquared > (1 + tolerance) * (1 + tolerance))
-            {
-                return Stability.Unstable;
-            }
+            // no root on the circle and the test failed: some root is outside
+            return Stability.Unstable;
+        }
 
-            if (tolerance >= 1 || modulusSquared >= (1 - tolerance) * (1 - tolerance))
-            {
-                if (r.Multiplicity > 1)
-                {
-                    return Stability.Unstable;
-                }
+        // a repeated root of G is repeated on the circle or belongs to a pair with one root outside
+        if (g.SquarefreePart().Degree < g.Degree || !AllOnCircle(g) || !AllRootsInside((p / g).Coefficients))
+        {
+            return Stability.Unstable;
+        }
 
-                onCircle = true;
+        return Stability.Marginal;
+    }
+
+    // g is squarefree and its roots are closed under z -> 1/z. Without the roots +-1 it is palindromic of even degree 2m, hence
+    // g(z) = z^m Q(z + 1/z), and its roots lie on the circle exactly when all m roots of Q are real and inside (-2, 2).
+    private static bool AllOnCircle(Polynomial<Rational> g)
+    {
+        foreach (var unit in new[] { Rational.One, Rational.NegativeOne })
+        {
+            if (g.Evaluate(unit).IsZero)
+            {
+                g /= Polynomial.Linear(unit);
             }
         }
-        return onCircle ? Stability.Marginal : Stability.Stable;
+
+        if (g.IsConstant)
+        {
+            return true;
+        }
+
+        int m = g.Degree / 2;
+
+        // z^k + z^-k = D_k(x) with x = z + 1/z, D_0 = 2, D_1 = x, D_k = x D_(k-1) - D_(k-2)
+        var q = Polynomial.Of(g[m]);
+        Polynomial<Rational> previous = Polynomial.Of(2), current = Polynomial.X;
+        for (int k = 1; k <= m; k++)
+        {
+            q += current.Scale(g[m + k]);
+            (previous, current) = (current, Polynomial.X * current - previous);
+        }
+
+        return Polynomial.CountRoots(q.SturmSequence(), -2, 2) == m;
     }
 }

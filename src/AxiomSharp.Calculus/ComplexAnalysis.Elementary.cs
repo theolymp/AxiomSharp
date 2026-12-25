@@ -537,10 +537,11 @@ internal sealed class ElementaryQuotient
             return null;
         }
 
-        // the order of an opaque numerator at z is unknown, which leaves a higher order undecided
-        if (order > 1 && _numerator.Any(f => f.Opaque))
+        // an unfactored numerator may vanish at z as well, which lowers the order of the pole
+        var zeros = _numerator.Any(f => f.Opaque) ? OpaqueZeros(z, order) : 0;
+        if (zeros >= order)
         {
-            throw new NotSupportedException($"The order of the pole {z.Real} + i·({z.Imaginary}) cannot be decided.");
+            return null;
         }
 
         if (order > MaxOrder)
@@ -548,12 +549,10 @@ internal sealed class ElementaryQuotient
             throw new NotSupportedException($"Poles of order above {MaxOrder} are only supported at real points.");
         }
 
+        // the Taylor series of the unfactored factors keeps their leading zeros, so the residue needs the length before cancelling
         using (Steps.Suppress())
         {
-            var residue = ResidueFromTaylorSeries(z, order);
-
-            // a simple pole under an unfactored numerator may be removable: the numerator can vanish at z
-            return order == 1 && _numerator.Any(f => f.Opaque) && IsZero(residue, z) ? null : (order, residue);
+            return (order - zeros, ResidueFromTaylorSeries(z, order));
         }
     }
 
@@ -807,8 +806,61 @@ internal sealed class ElementaryQuotient
                 return series.All(c => c is ConstantExpression { Value.IsZero: true });
             }
 
-            // an unfactored numerator might vanish there as well
-            return order <= 0 ? true : opaque ? throw new NotSupportedException(Unsupported) : false;
+            // an unfactored numerator may vanish there as well
+            return order <= 0 || (opaque && OpaqueZeros(z, order) >= order);
         }
+    }
+
+    /// <summary>The order of the zero at $z$ of the numerator factors with unknown zeros, counted up to <paramref name="limit"/>.</summary>
+    /// <exception cref="NotSupportedException">If a value can be neither simplified to zero nor told apart from it.</exception>
+    private int OpaqueZeros(Point z, int limit)
+    {
+        var found = 0;
+        using (Steps.Suppress())
+        {
+            foreach (var factor in _numerator.Where(f => f.Opaque))
+            {
+                for (var derivative = factor.Body; found < limit && Vanishes(derivative, z); derivative = derivative.Differentiate(_z).Simplify())
+                {
+                    found += factor.Power;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// Whether an entire factor is zero at $z$: polynomials with rational coefficients are decided in the number field of $z$, or by
+    /// the transcendence of $\pi$; other factors are evaluated exactly and passed to <see cref="IsZero"/>.
+    /// </summary>
+    private bool Vanishes(Expression e, Point z)
+    {
+        if (RationalFunctions.TryParse(e, _z, out var num, out var den) && den.Degree == 0)
+        {
+            if (num.IsZero)
+            {
+                return true;
+            }
+
+            // an algebraic number plus a rational multiple of π or iπ is transcendental
+            if (z.LogCoefficient.IsZero && !(z.PiReal.IsZero && z.PiImaginary.IsZero))
+            {
+                return false;
+            }
+
+            if (z.LogCoefficient.IsZero)
+            {
+                var value = AlgebraicNumber.Zero;
+                for (var i = num.Degree; i >= 0; i--)
+                {
+                    value = value * z.Algebraic + num.Coefficients[i];
+                }
+
+                return value.IsZero;
+            }
+        }
+
+        return IsZero(Value(e, new ComplexExpression(z.Real, z.Imaginary)), z);
     }
 }

@@ -574,8 +574,6 @@ versus the Expression matrix with the same entries; `benchmarks/AxiomSharp.Bench
 
 | Operation | n = 4 | n = 8 | n = 16 |
 |---|---|---|---|
-| product, Expression `Matrix` | 1.4 µs | 7.8 µs | 55 µs |
-| product, `Matrix<Rational>` | 1.6 µs | 12.0 µs | 90 µs |
 | product, `Matrix<double>` | 0.15 µs | 1.0 µs | 4.2 µs |
 | determinant, Expression `Matrix` (cofactor/Berkowitz) | 4.8 µs | 452 µs | 5.2 s |
 | determinant, `Matrix<Rational>` (Gauss) | 3.2 µs | 12.6 µs | 309 µs |
@@ -583,10 +581,14 @@ versus the Expression matrix with the same entries; `benchmarks/AxiomSharp.Bench
 | determinant, `Matrix<Integer>` (Bareiss) | 0.15 µs | 1.4 µs | 44 µs |
 
 The exact determinant is orders of magnitude faster than the symbolic one from $n = 8$ on, and `double` is another factor
-of 30 to 100 faster. The exact *product* is **not** faster than the Expression matrix: `Matrix<Rational>` is 1.1 to 1.6 times
-slower (the generic `TensorPrimitives` fallback was slower still and is only used for `double`, `float`, `int`, `long`;
-the remaining gap is not yet explained, see the limitations). The machine was shared, so figures vary by several tens of percent;
-net11.0 was not measured yet.
+of 30 to 100 faster. The machine was shared, so figures vary by several tens of percent; net11.0 was not measured yet.
+
+**Exact product.** The product of two `Matrix<Rational>` writes every row of $A$ and every column of $B$ over one denominator,
+accumulates the integer dot product in `Int128` and reduces once per entry; if the scaled entries or the denominator of some row or column do not fit into
+62 bits, the whole product is computed term by term. Median times for $16 \times 16$ on a heavily loaded machine, this method against the
+term-by-term loop: integer entries from $-9$ to $9$ 85 µs against 380 µs, fractions with denominators up to 12 90 µs against
+1.9 ms. The product of the Expression `Matrix` is not comparable: it builds the unevaluated entries
+$\sum_t a_{it} b_{tj}$ and does no arithmetic until they are simplified or evaluated.
 
 ## Exact vs. approximate
 
@@ -608,7 +610,7 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   $n\varepsilon\max|a_{ij}|$, so a matrix that differs from a singular one by one machine epsilon counts as singular
   (`ApproximateRankUsesTheDocumentedTolerance`). The matrix
   functions exist only for the symbolic and rational matrices, not yet generically;
-  the product is the plain $O(n^3)$ loop (SIMD only for `double`, `float`, `int`, `long`), and the `Rational` product is 1.1 to 1.6 times slower than the Expression matrix product (see the benchmark table).
+  the product is the $O(n^3)$ scheme (SIMD only for `double`, `float`, `int`, `long`).
 
 * **Generic decompositions:** the exact `QR` is unnormalised and throws `InvalidOperationException` when a non-zero orthogonalised column has
   $q \cdot q = 0$ (`ExactQrNeedsAnOrderedField`, over $\mathrm{GF}(p)$, e.g. the column $(1, 2)^{\mathsf T}$ over $\mathrm{GF}(5)$; dependent columns are fine); `Matrix<Rational>.Eigen()` lists only rational eigenvalues in

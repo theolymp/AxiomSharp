@@ -22,7 +22,7 @@ internal static class LikeTerms
     // ---- products -------------------------------------------------------------------------------
 
     // An explicit stack instead of recursion: long products must not use one stack frame per factor.
-    private static void Collect(Expression root, Rational rootPower, ref Rational coef, List<Factor> factors)
+    private static void Collect(Expression root, Rational rootPower, ref Rational coef, List<Factor> factors, ref IScalarLeaf? scalar)
     {
         var pending = new Stack<(Expression Node, Rational Power)>();
         pending.Push((root, rootPower));
@@ -53,6 +53,11 @@ internal static class LikeTerms
                     pending.Push((p.Base, power * q.Value));
                     continue;
                 default:
+                    if (e is IScalarLeaf leaf)
+                    {
+                        scalar = leaf;
+                    }
+
                     var existing = factors.Find(f => f.Base.Equals(e));
                     if (existing is not null)
                     {
@@ -68,7 +73,7 @@ internal static class LikeTerms
         }
     }
 
-    private static (Rational Coef, Expression? Monomial) Split(Expression e)
+    private static (Rational Coef, Expression? Monomial) Split(Expression e, ref IScalarLeaf? scalar)
     {
         if (TrySplitSingle(e, out var single, out var atom))
         {
@@ -77,7 +82,7 @@ internal static class LikeTerms
 
         var coef = Rational.One;
         var factors = new List<Factor>();
-        Collect(e, Rational.One, ref coef, factors);
+        Collect(e, Rational.One, ref coef, factors, ref scalar);
         factors.RemoveAll(f => f.Exponent.IsZero);
         if (factors.Count == 0)
         {
@@ -177,19 +182,17 @@ internal static class LikeTerms
     /// <summary>Normal form of a product-like expression (Multiply, Divide by a constant, Power of products).</summary>
     public static Expression SimplifyProduct(Expression e)
     {
-        var (coef, mono) = Split(e);
-        if (coef.IsZero)
-        {
-            return new ConstantExpression(Rational.Zero);
-        }
-
-        return Term(coef, mono);
+        IScalarLeaf? scalar = null;
+        var (coef, mono) = Split(e, ref scalar);
+        var result = coef.IsZero ? new ConstantExpression(Rational.Zero) : Term(coef, mono);
+        return scalar?.CollectTerms(result) ?? result;
     }
 
     // ---- sums -----------------------------------------------------------------------------------
 
     // The signed summands from left to right, with an explicit stack instead of recursion (long sums).
-    private static void CollectTerms(Expression root, int rootSign, List<(Rational Coef, Expression Mono)> terms, ref Rational constant)
+    private static void CollectTerms(Expression root, int rootSign, List<(Rational Coef, Expression Mono)> terms, ref Rational constant,
+        ref IScalarLeaf? scalar)
     {
         var pending = new Stack<(Expression Node, int Sign)>();
         pending.Push((root, rootSign));
@@ -213,7 +216,7 @@ internal static class LikeTerms
                     continue;
             }
 
-            var (coef, mono) = Split(e);
+            var (coef, mono) = Split(e, ref scalar);
             coef = sign > 0 ? coef : -coef;
             if (mono is null) { constant += coef; continue; }
             if (index is null && terms.Count >= IndexThreshold)
@@ -259,7 +262,8 @@ internal static class LikeTerms
     {
         var terms = new List<(Rational Coef, Expression Mono)>();
         var constant = Rational.Zero;
-        CollectTerms(e, 1, terms, ref constant);
+        IScalarLeaf? scalar = null;
+        CollectTerms(e, 1, terms, ref constant, ref scalar);
         Pythagoras(terms, ref constant);
 
         Expression? result = null;
@@ -282,7 +286,11 @@ internal static class LikeTerms
         }
 
         Append(constant, null);
-        return result ?? new ConstantExpression(Rational.Zero);
+        var sum = result ?? new ConstantExpression(Rational.Zero);
+
+        // with constants of another domain R the rational coefficients above are only multiplicities of opaque terms:
+        // the terms are collected again with R's arithmetic
+        return scalar?.CollectTerms(sum) ?? sum;
     }
 
     // ---- sin² + cos² = 1 -------------------------------------------------------------------------
@@ -359,7 +367,8 @@ internal static class LikeTerms
                 }
 
                 var cosSquare = new PowerExpression(new FunctionExpression("cos", u), new ConstantExpression(2));
-                var partner = Split(rest is null ? cosSquare : new MultiplyExpression(rest, cosSquare)).Monomial;
+                IScalarLeaf? ignored = null;
+                var partner = Split(rest is null ? cosSquare : new MultiplyExpression(rest, cosSquare), ref ignored).Monomial;
                 int j = terms.FindIndex(t => t.Mono.Equals(partner));
                 if (j < 0 || terms[j].Coef != a)
                 {
@@ -374,7 +383,7 @@ internal static class LikeTerms
                 }
                 else
                 {
-                    var (c, m) = Split(rest);
+                    var (c, m) = Split(rest, ref ignored);
                     c *= a;
                     if (m is null)
                     {

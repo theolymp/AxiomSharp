@@ -144,6 +144,25 @@ public class CalculusAnalysisExamples
     }
 
     [Fact]
+    public void ImproperIntegralsWithDigits()
+    {
+        #region ImproperIntegralQuadrature
+        var x = Expression.Variable("x");
+
+        // no closed form: 40 digits by double-exponential quadrature (ln x / (x - 1) integrates to π²/6)
+        ImproperIntegralResult basel = ImproperIntegrals.Evaluate(Expression.Ln(x) / (x - 1), x, 0, 1, 40);
+
+        // the quadrature alone, without a convergence proof: ∫_{-∞}^{∞} e^{-x²} dx = √π
+        Rational gauss = ImproperIntegrals.Quadrature(Expression.Exp(-x * x), x, null, null, 40);
+        #endregion
+
+        Assert.False(basel.IsExact);
+        var pi = RationalMath.Pi(60);
+        Assert.True(Rational.Abs(basel.Value!.Value - pi * pi / 6) < new Rational(1, BigInteger.Pow(10, 38)));
+        Assert.True(Rational.Abs(gauss - RationalMath.Sqrt(pi, 50)) < new Rational(1, BigInteger.Pow(10, 38)));
+    }
+
+    [Fact]
     public void ImproperIntegralsWithLetterBoundsExample()
     {
         #region ImproperIntegralsWithLetterBounds

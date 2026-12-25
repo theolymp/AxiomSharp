@@ -64,8 +64,11 @@ $$
 
 and, for $n \ge 3$, $|b_0| > |b_{n-1}|$ for the row $b_k = a_0 a_k - a_n a_{n-k}$ and the same inequality for each following row built from it by the same rule
 (the Jury table, $n - 2$ rows in all). `Jury.Analyze(polynomial)` evaluates these inequalities over $\mathbb{Q}$ and lists each as a `JuryCondition`.
-When one fails the roots decide between `Stability.Marginal` (no root outside, simple roots on the circle: bounded but not decaying) and `Stability.Unstable`
-(a root outside, or a repeated root on the circle). For $z^2 - \tfrac32 z + \tfrac12 = (z-1)(z-\tfrac12)$ the condition $P(1) > 0$ fails with $P(1) = 0$ and the
+When one fails the class is `Stability.Marginal` (no root outside, simple roots on the circle: bounded but not decaying) or `Stability.Unstable`
+(a root outside, or a repeated root on the circle), decided exactly, without numerical roots. A root on the circle satisfies $1/z = \bar z$, so all of them are
+roots of $G = \gcd(P, z^n P(1/z))$, with their multiplicity. The class is marginal exactly when $G$ is not constant and squarefree, all its roots lie on the circle
+and all roots of $P/G$ lie inside. For the middle condition the roots $\pm1$ are removed, the rest is written as $z^m Q(z + 1/z)$, and a Sturm sequence
+must count $m$ roots of $Q$ in $(-2, 2)$. For $z^2 - \tfrac32 z + \tfrac12 = (z-1)(z-\tfrac12)$ the condition $P(1) > 0$ fails with $P(1) = 0$ and the
 root $1$ lies on the circle, so the class is marginal.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Jury)]
@@ -97,6 +100,12 @@ $$
 $$
 
 `Butterworth.MagnitudeSquared(N, t)` returns exactly this rational function, which equals $\tfrac12$ at $c = \frac{1 - t^2}{1 + t^2}$.
+`Butterworth.Factorization(N, t)` gives the same filter exactly, $H(z) = K(1 + z^{-1})^N / \prod_k (1 - p_k z^{-1})$: the poles
+$p_k = \dfrac{1 - t^2 + 2jt\sin\theta_k}{1 - 2t\cos\theta_k + t^2}$ with $\theta_k = \pi(2k+N-1)/(2N)$, the gain $K$ and the coefficients of
+the denominator are `CyclotomicNumber` values (`ToExpression`, `ToLatex`). For $N = 2$, $t = 1$: $p = \pm j(\sqrt2 - 1)$ and $K = 1 - \sqrt2/2$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ButterworthPoles)]
+
 `Butterworth.LowPass(N, t)` builds the filter (order 1 to 8): all zeros at $z = -1$, unit DC gain, poles $p_k = (1 + s_k)/(1 - s_k)$ from the analog poles
 $s_k = t\,e^{j\pi(2k+N-1)/(2N)}$ (roots of unity scaled by $t$). The coefficients are algebraic numbers; they are computed in rational arithmetic to `digits` decimals (default 30).
 For $N = 2$, $t = 1$ the filter is $\dfrac{1 + 2w + w^2}{(2+\sqrt2) + (2-\sqrt2)\,w^2}$ in $w = z^{-1}$. `LowPassAt(N, f)` takes the cutoff in cycles per sample.
@@ -205,6 +214,15 @@ two levels, not sorted by frequency), and `Reconstruct` inverts it. It takes a `
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Packets)]
 
+`WaveletPackets.BestBasis(x, family, levels, cost)` chooses the cheapest basis of the packet tree (Coifman-Wickerhauser): from the leaves upwards a band
+is split when the best bases of its halves cost less than the band, and kept on a tie. A `WaveletCost` is additive over the values, so this gives
+the minimum over all bases. `Nonzero`, `Above(threshold)`, `Magnitude` ($\ell^1$) and `Of(v => ...)` are exact; `Entropy(digits)` is
+$-\sum v^2 \ln v^2$ with each term to `digits` decimals, and a split must then beat the band by more than the rounding error. The result lists the chosen
+bands with their `Path` (`a`, `d`) and `Reconstruct` restores the signal exactly. It takes a `BiorthogonalFamily`. The costs are taken of the coefficients
+as they are; the lifting transforms do not preserve energy, so `Entropy` and `Magnitude` are not normalised between levels.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#BestBasis)]
+
 ## Adaptive filters
 
 `AdaptiveFilter.Lms(x, d, taps, mu)` and `Nlms(x, d, taps, mu, regularization)` train an FIR filter on the input $x$ towards the desired signal $d$:
@@ -266,18 +284,16 @@ Floating point only: the FFT, for long signals.
 
 ## Limitations and known issues
 
-* **Not in this slice:** algebraic (closed radical) coefficients of the IIR designs (they are rationals accurate to `digits`) and orthogonal wavelet families beyond
+* **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`; exact poles exist only for the Butterworth low-pass with a rational $t$, `Butterworth.Factorization`, not for high-pass, band designs, Chebyshev or elliptic) and orthogonal wavelet families beyond
   Haar and Daubechies-4 (they need algebraic coefficients); the biorthogonal CDF 9/7 is not offered for the same reason. Adaptive filters have no gradient lattice (its exact rationals grow explosively from sample to sample)
   and no frequency-domain form; the least-squares lattice is exact only (no `double` overload).
 * The multirate resampler is exact and limited to $2^{20}$ products of taps and nonzero samples per call (test `ResamplerBoundCountsOnlyTheProductsWithSamples`); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
-* Wavelet packet bands are in natural order, there is no best-basis selection, and boundaries are periodic only.
+* Wavelet packet bands are in natural order and boundaries are periodic only. Best-basis selection is offered for the exact biorthogonal families, not for Haar and Daubechies-4.
 * For factors up to 65, and for `compensateDelay: true`, `Decimate` and `Interpolate` default to a moving average (or triangle), a weak anti-alias
   filter (first side lobe about $-13$ dB); pass `AntiAliasFilter(M)` to `Resample` for more suppression. Above $M = 511$ the 4095 taps of
   `AntiAliasFilter` widen its transition band.
 * Causal filters delay the output; `Multirate.Resample`, `Decimate` and `Interpolate` compensate it (`compensateDelay`) only for symmetric FIR taps of odd length; IIR anti-alias filters keep their phase.
 * `Dft.Exact` is limited to $N \le 24$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
-* `Jury.Analyze` decides marginal versus unstable by the roots of the polynomial; a root within the numeric error bound of the unit circle that has no exact form counts as on the circle.
-* Butterworth poles are not given in exact algebraic form (the filter has coefficients rounded to `digits` decimals); the exact property is `Butterworth.MagnitudeSquared`.
 * A filter with 30-digit coefficients is much more expensive to analyse exactly (poles, zeros and the Jury table of `Jury()`) than one rounded to `double`: the table entries double in size
   with every row, so it is practical only up to about order 10. `IsStable` uses the fraction-free form and is fast (test `EllipticAndBandDesignsKeepTheirDigits`).
 * The exact adaptive filters are limited to 1024 samples and $2^{14}$ weight updates (the number of digits grows with every sample; test `AdaptiveFiltersAreExact`).
@@ -286,5 +302,5 @@ Floating point only: the FFT, for long signals.
 ## See also
 
 <xref:AxiomSharp.SignalProcessing.Sequence>, <xref:AxiomSharp.SignalProcessing.DigitalFilter>, <xref:AxiomSharp.SignalProcessing.Jury>, <xref:AxiomSharp.SignalProcessing.FirDesign>,
-<xref:AxiomSharp.SignalProcessing.Butterworth>, <xref:AxiomSharp.SignalProcessing.Dft>, <xref:AxiomSharp.SignalProcessing.Fft>.
+<xref:AxiomSharp.SignalProcessing.Butterworth>, <xref:AxiomSharp.SignalProcessing.ButterworthFactorization>, <xref:AxiomSharp.SignalProcessing.WaveletPackets>, <xref:AxiomSharp.SignalProcessing.WaveletCost>, <xref:AxiomSharp.SignalProcessing.Dft>, <xref:AxiomSharp.SignalProcessing.Fft>.
 Related modules: [Control](control.md) (continuous-time transfer functions), [Calculus](calculus.md) (z-transforms), [Core](core.md) (polynomials and roots).

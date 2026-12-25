@@ -10,8 +10,11 @@ namespace AxiomSharp.Statistics;
 /// Probabilities of the discrete distributions with rational parameters and the uniform distribution are exact
 /// rationals. Densities and distribution functions that involve $e^x$, $\pi$ or the Gamma/Beta functions are
 /// accurate to <see cref="EvaluationContext.Digits"/> decimal digits (default 30; pass an
-/// <see cref="EvaluationContext"/> to the overloads that take one) and exact where the result is rational.
-/// Quantiles (inverse distribution functions) are found by a safeguarded Newton iteration on the distribution function.
+/// <see cref="EvaluationContext"/> to the overloads that take one) and exact where the result is rational. Below about
+/// $10^{-5}$ the digits count relative to the size of the value, so that densities and tail probabilities far out are not
+/// rounded to 0; values below $10^{-2000}$ are 0.
+/// Quantiles (inverse distribution functions) are found by a safeguarded Newton iteration on the distribution function and
+/// follow the same rule for the digits.
 /// </remarks>
 public abstract class ProbabilityDistribution
 {
@@ -19,8 +22,7 @@ public abstract class ProbabilityDistribution
 
     // e^log to d digits. Densities are assembled as logarithms: their factors (powers, Gamma values) are so large or so
     // small that rounding one of them to a fixed number of decimal places destroys the product.
-    private protected static Rational ExpOfLog(Rational log, int d)
-        => log.ToDouble() < -(d + 5) * Math.Log(10) ? Rational.Zero : RationalMath.Round(RationalMath.Exp(log, d + 4), d);
+    private protected static Rational ExpOfLog(Rational log, int d) => SpecialFunctions.ExpRelative(log, d);
 
     /// <summary>
     /// Mean (expected value) of the distribution
@@ -394,7 +396,7 @@ public class PoissonDistribution : DiscreteDistribution
         int k = checked((int)x.Numerator);
         int d = DigitsOf(context);
         // λ^k/k! can be as large as e^λ, so e^-λ needs that many more digits
-        return RationalMath.Round(Rational.Pow(Lambda, k) / Factorial(k) * RationalMath.Exp(-Lambda, d + 4 + (int)(Lambda.ToDouble() / 2.3)), d);
+        return RationalMath.RoundRelative(Rational.Pow(Lambda, k) / Factorial(k) * RationalMath.Exp(-Lambda, d + 4 + (int)Rational.Floor(Lambda * new Rational(10, 23)).Numerator), d);
     }
 
     /// <summary>
@@ -423,8 +425,13 @@ public class PoissonDistribution : DiscreteDistribution
             sum += term;
         }
         int d = DigitsOf(context);
-        return RationalMath.Round(sum * RationalMath.Exp(-Lambda, d + 4 + (int)(Lambda.ToDouble() / 2.3)), d);
+        return RationalMath.RoundRelative(sum * RationalMath.Exp(-Lambda, d + 4 + (int)Rational.Floor(Lambda * new Rational(10, 23)).Numerator), d);
     }
+
+    /// <summary>Upper tail $P(X \gt k) = P(k+1, \lambda)$ (regularised incomplete gamma function), without cancellation.</summary>
+    public override Rational SurvivalProbability(Rational x, EvaluationContext? context = null)
+        => x < Rational.Zero ? Rational.One
+            : SpecialFunctions.RegularizedGammaP(Rational.Floor(x) + 1, Lambda, DigitsOf(context));
 
     private static Rational Factorial(int n)
     {
@@ -674,7 +681,10 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
     /// <summary>
     /// Quantile $x=F^{-1}(p)$ for $0 \lt p \lt 1$: the root of $F(x)-p$, found by Newton's method
     /// $x \leftarrow x - \frac{F(x)-p}{f(x)}$ inside a bisection bracket (the iterate is replaced by the midpoint whenever
-    /// Newton's step leaves the bracket), accurate to <c>context.Digits</c> digits.
+    /// Newton's step leaves the bracket; a bracket over many orders of magnitude is halved in the exponent), accurate to
+    /// <c>context.Digits</c> decimal places and, below about $10^{-5}$, to as many digits relative to its size. The distribution
+    /// function is evaluated with as many further digits as the flatness of $F$ at the root requires. Quantiles below
+    /// $10^{-2000}$ are $0$.
     /// </summary>
     public override Rational Quantile(Rational p, EvaluationContext? context = null)
     {
@@ -684,9 +694,13 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
         }
 
         int digits = DigitsOf(context);
-        int work = digits + 4;
+        // close to 1 the distribution function must be told apart from p
+        int work = digits + 4 + SpecialFunctions.LeadingZeros(Rational.One - p);
         var ctx = (context ?? EvaluationContext.Empty).WithDigits(work);
-        var tol = new Rational(BigInteger.One, BigInteger.Pow(10, digits + 2));
+        var tiny = new Rational(1, 65536);
+        var negligible = new Rational(BigInteger.One, BigInteger.Pow(10, 2000));
+        // below 10^-5 the distribution functions keep digits relative to their value
+        var size = p < tiny ? p : Rational.One;
 
         var x0 = InitialGuess;
         Rational lo, hi;
@@ -713,12 +727,30 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
         }
 
         var x = x0 > lo && x0 < hi ? x0 : (lo + hi) / 2;
-        for (int iteration = 0; iteration < 500; iteration++)
+        int shrink = 1;
+        for (int iteration = 0; iteration < 1000; iteration++)
         {
             var f = CumulativeProbability(x, ctx) - p;
-            if (f.IsZero)
+            var density = ProbabilityDensity(x, ctx);
+            var scale = Rational.Abs(x) < tiny ? Rational.Abs(x) : Rational.One;
+
+            // |F - p| at the level of the rounding errors: the sign says nothing about the side of the root
+            if (Rational.Abs(f) <= size * new Rational(BigInteger.One, BigInteger.Pow(10, work - 2)))
             {
-                return RationalMath.Round(x, digits);
+                int needed = density.IsPositive
+                    ? digits + 4 + SpecialFunctions.LeadingZeros(scale * density / size)
+                    : work;
+                if (needed > work)
+                {
+                    work = needed;
+                    ctx = ctx.WithDigits(work);
+                    continue;
+                }
+
+                if (density.IsPositive || f.IsZero)
+                {
+                    break;
+                }
             }
 
             if (f.IsPositive)
@@ -730,31 +762,58 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
                 lo = x;
             }
 
-            Rational next;
-            var density = ProbabilityDensity(x, ctx);
-            if (density.IsPositive)
+            if (hi.IsPositive && hi < negligible && !lo.IsNegative)
             {
-                next = x - f / density;
-                if (next <= lo || next >= hi)
-                {
-                    next = (lo + hi) / 2;
-                }
-            }
-            else
-            {
-                next = (lo + hi) / 2;
+                return Rational.Zero;
             }
 
-            next = RationalMath.Round(next, work);
-
-            if (Rational.Abs(next - x) < tol || hi - lo < tol)
+            var next = density.IsPositive ? x - f / density : lo;
+            if (next <= lo || next >= hi)
             {
-                x = next;
+                next = Middle(lo, hi, ref shrink);
+            }
+
+            next = RationalMath.RoundRelative(next, work);
+            var tol = scale * new Rational(BigInteger.One, BigInteger.Pow(10, digits + 2));
+            bool done = Rational.Abs(next - x) < tol || hi - lo < tol;
+            x = next;
+            if (done)
+            {
                 break;
             }
-            x = next;
         }
-        return RationalMath.Round(x, digits);
+        return RationalMath.RoundRelative(x, digits);
+
+        // the midpoint; in the exponent if the root may be many orders of magnitude below the upper end
+        Rational Middle(Rational lo, Rational hi, ref int shrink)
+        {
+            var mean = (lo + hi) / 2;
+            if (lo.IsNegative || hi >= Rational.One)
+            {
+                return mean;
+            }
+
+            if (lo.IsZero)
+            {
+                if (hi >= tiny)
+                {
+                    return mean;
+                }
+
+                shrink = Math.Min(2 * shrink, 4096);
+                return hi / new Rational(BigInteger.One << shrink);
+            }
+
+            if (hi <= 16 * lo)
+            {
+                return mean;
+            }
+
+            long exponent = (lo.Numerator.GetBitLength() - lo.Denominator.GetBitLength()
+                             + hi.Numerator.GetBitLength() - hi.Denominator.GetBitLength()) / 2;
+            var middle = exponent < 0 ? new Rational(BigInteger.One, BigInteger.One << (int)-exponent) : new Rational(BigInteger.One << (int)exponent);
+            return middle > lo && middle < hi ? middle : mean;
+        }
     }
 }
 
@@ -889,7 +948,8 @@ public class ExponentialDistribution : ContinuousDistribution
         }
 
         int d = DigitsOf(context);
-        return RationalMath.Round(Lambda * RationalMath.Exp(-Lambda * x, d + 4), d);
+        var log = -Lambda * x;
+        return RationalMath.RoundRelative(Lambda * ExpOfLog(log, d + 4), d);
     }
 
     /// <summary>
@@ -905,12 +965,16 @@ public class ExponentialDistribution : ContinuousDistribution
             return Rational.Zero;
         }
 
-        return Rational.One - SurvivalProbability(x, context);
+        // 1 - e^(-y) is about y for a small y: as many more places as y has leading zeros
+        var y = Lambda * x;
+        int d = DigitsOf(context);
+        int zeros = (int)Math.Min(2000, Math.Max(0, (y.Denominator.GetBitLength() - y.Numerator.GetBitLength()) * 0.30103));
+        return RationalMath.RoundRelative(Rational.One - RationalMath.Exp(-y, d + zeros + 4), d);
     }
 
     /// <summary>Survival function $e^{-\lambda x}$.</summary>
     public override Rational SurvivalProbability(Rational x, EvaluationContext? context = null)
-        => x <= Rational.Zero ? Rational.One : RationalMath.Exp(-Lambda * x, DigitsOf(context));
+        => x <= Rational.Zero ? Rational.One : ExpOfLog(-Lambda * x, DigitsOf(context));
 
     /// <summary>Quantile $-\ln(1-p)/\lambda$.</summary>
     public override Rational Quantile(Rational p, EvaluationContext? context = null)
@@ -921,7 +985,8 @@ public class ExponentialDistribution : ContinuousDistribution
         }
 
         int d = DigitsOf(context);
-        return RationalMath.Round(-RationalMath.Ln(Rational.One - p, d + 4) / Lambda, d);
+        int zeros = (int)Math.Min(2000, Math.Max(0, (p.Denominator.GetBitLength() - p.Numerator.GetBitLength()) * 0.30103));
+        return RationalMath.RoundRelative(-RationalMath.Ln(Rational.One - p, d + zeros + 4) / Lambda, d);
     }
 }
 
@@ -979,8 +1044,8 @@ public class NormalDistribution : ContinuousDistribution
     {
         int d = DigitsOf(context);
         var z = (x - Mu) / Sigma;
-        var exponent = RationalMath.Exp(-z * z / 2, d + 4);
-        return RationalMath.Round(exponent / (Sigma * StatSteps.Sqrt(2 * RationalMath.Pi(d + 4), d + 4)), d);
+        var exponent = ExpOfLog(-z * z / 2, d + 4);
+        return RationalMath.RoundRelative(exponent / (Sigma * StatSteps.Sqrt(2 * RationalMath.Pi(d + 4), d + 4)), d);
     }
 
     /// <summary>
@@ -999,9 +1064,14 @@ public class NormalDistribution : ContinuousDistribution
         }
 
         int d = DigitsOf(context);
-        // Phi(z) = 1/2 + sgn(z)/2 * P(1/2, z^2/2)
-        var p = SpecialFunctions.RegularizedGammaP(Rational.Half, z * z / 2, d + 2);
-        return RationalMath.Round(Rational.Half + (z.IsPositive ? p : -p) / 2, d);
+        if (z.IsNegative)
+        {
+            // the lower tail is the mirrored upper tail, without cancellation
+            return SurvivalProbability(Mu + (Mu - x), context);
+        }
+
+        // Phi(z) = 1/2 + P(1/2, z^2/2)/2 for z > 0
+        return RationalMath.Round(Rational.Half + SpecialFunctions.RegularizedGammaP(Rational.Half, z * z / 2, d + 2) / 2, d);
     }
 
     /// <summary>Upper tail $1-F(x)$ without cancellation.</summary>
@@ -1019,7 +1089,7 @@ public class NormalDistribution : ContinuousDistribution
             return Rational.One - SurvivalProbability(Mu + (Mu - x), context);
         }
 
-        return RationalMath.Round(SpecialFunctions.RegularizedGammaQ(Rational.Half, z * z / 2, d + 2) / 2, d);
+        return RationalMath.RoundRelative(SpecialFunctions.RegularizedGammaQ(Rational.Half, z * z / 2, d + 2) / 2, d);
     }
 
     /// <summary>
@@ -1188,8 +1258,17 @@ public class StudentTDistribution : ContinuousDistribution
         int w = d + 6;
         var constant = SpecialFunctions.Gamma((Nu + Rational.One) / 2, w)
                        / (StatSteps.Sqrt(Nu * RationalMath.Pi(w), w) * SpecialFunctions.Gamma(Nu / 2, w));
-        var power = RationalMath.Pow(Rational.One + x * x / Nu, -(Nu + Rational.One) / 2, w);
-        return RationalMath.Round(constant * power, d);
+        var square = Rational.One + x * x / Nu;
+        var exponent = (Nu + Rational.One) / 2;
+        // the power is about 10^-zeros: as many more places, so that the far tail is not rounded to 0
+        double zeros = exponent.ToDouble() * RationalMath.ApproximateLn(square) / Math.Log(10);
+        if (zeros > 2000)
+        {
+            return Rational.Zero;
+        }
+
+        var power = RationalMath.Pow(square, -exponent, w + (int)zeros);
+        return RationalMath.RoundRelative(constant * power, d);
     }
 
     /// <summary>
@@ -1208,7 +1287,7 @@ public class StudentTDistribution : ContinuousDistribution
 
         int d = DigitsOf(context);
         var tail = SpecialFunctions.RegularizedBeta(Nu / (Nu + x * x), Nu / 2, Rational.Half, d + 2) / 2;   // P(T > |x|)
-        return RationalMath.Round(x.IsPositive ? Rational.One - tail : tail, d);
+        return RationalMath.RoundRelative(x.IsPositive ? Rational.One - tail : tail, d);
     }
 
     /// <summary>Upper tail $P(T \gt t)$ without cancellation.</summary>
@@ -1221,7 +1300,7 @@ public class StudentTDistribution : ContinuousDistribution
 
         int d = DigitsOf(context);
         var tail = SpecialFunctions.RegularizedBeta(Nu / (Nu + x * x), Nu / 2, Rational.Half, d + 2) / 2;
-        return RationalMath.Round(x.IsPositive ? tail : Rational.One - tail, d);
+        return RationalMath.RoundRelative(x.IsPositive ? tail : Rational.One - tail, d);
     }
 }
 

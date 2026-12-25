@@ -407,6 +407,10 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     }
 
     /// <summary>The product $AB$ (columns of $A$ = rows of $B$).</summary>
+    /// <remarks>
+    /// Rational matrices are multiplied in integers, with one common denominator per row of $A$ and per column of $B$ and one
+    /// reduction per entry. If some row or column does not fit into 62 bits that way, the whole product is computed term by term.
+    /// </remarks>
     public Matrix<TElement> Multiply(Matrix<TElement> other)
     {
         if (Columns != other.Rows)
@@ -415,6 +419,13 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         }
 
         int m = Rows, k = Columns, n = other.Columns;
+        // rationals: integer dot products over one denominator per row and column; the loop below takes what does not fit
+        if (typeof(TElement) == typeof(Rational)
+            && RationalProduct.TryMultiply((Rational[])(object)_d, (Rational[])(object)other._d, m, k, n) is { } product)
+        {
+            return new(m, n, (TElement[])(object)product);
+        }
+
         var c = ZeroArray(m * n);
         // i-k-j order: the inner loop is one contiguous row update c_i += a_ik * b_k, delegated to the BCL (SIMD for double/float/int/long).
         if (typeof(TElement) == typeof(double) || typeof(TElement) == typeof(float) || typeof(TElement) == typeof(int) || typeof(TElement) == typeof(long))

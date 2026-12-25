@@ -1,3 +1,4 @@
+using AxiomSharp.AdvancedFunctions;
 using System.Numerics;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Solving;
@@ -131,6 +132,37 @@ public static partial class SeriesAnalysis
         Steps.AddFormula("Partial fractions", $"{term.ToLatex()} = {string.Join(" + ", latex)}", "partial fractions");
         Steps.AddFormula("Digamma and zeta values",
             @"\sum_{n\ge k}\frac{1}{(n-r)^m} = \zeta(m, k-r)\ (m\ge2),\quad \sum_{n\ge k}\sum_j \frac{c_j}{n-r_j} = -\sum_j c_j\,\psi(k-r_j)", "digamma function");
+        return total.Tidy();
+    }
+
+    // Σ_{n≥k} 1/(n+s)^m = (-1)^m ψ^(m-1)(k+s)/(m-1)! for m ≥ 2; the terms of order 1 sum to -Σ c ψ(k+s), because their
+    // coefficients add up to 0 when the term is O(1/n^2)
+    private static Expression? ParameterRationalSum(Expression term, string n, int start)
+    {
+        if (ParameterFractions.Decompose(term, n, direct: true) is not { } fractions
+            || fractions.NumeratorDegree > fractions.DenominatorDegree - 2
+            || fractions.Poles.Any(p => p.Shift is ConstantExpression { Value: var s } && s.IsInteger && -s >= start))
+        {
+            return null;            // not of this form, divergent, or a pole inside the summation range
+        }
+
+        Expression total = C(0);
+        foreach (var pole in fractions.Poles)
+        {
+            var name = pole.Order == 1 ? "digamma" : "polygamma" + (pole.Order - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var factor = pole.Order % 2 == 0 ? Rational.One : -Rational.One;
+            for (int i = 2; i < pole.Order; i++)
+            {
+                factor /= i;
+            }
+
+            total += C(factor) * pole.Coefficient * Expression.Function(name, C(start) + pole.Shift);
+        }
+
+        SpecialFunctionRegistration.EnsureRegistered();
+        Steps.AddFormula("Partial fractions over the parameters, digamma and polygamma functions",
+            @"\sum_{n\ge k}\frac{1}{(n+s)^m} = \frac{(-1)^m}{(m-1)!}\,\psi^{(m-1)}(k+s)\ (m\ge2),\quad \sum_{n\ge k}\sum_j \frac{c_j}{n+s_j} = -\sum_j c_j\,\psi(k+s_j)",
+            "digamma function");
         return total.Tidy();
     }
 

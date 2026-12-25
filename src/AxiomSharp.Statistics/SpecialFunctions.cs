@@ -9,7 +9,8 @@ namespace AxiomSharp.Statistics;
 /// <remarks>
 /// <para>
 /// All functions return <see cref="Rational"/> values that are accurate to <c>digits</c> decimal digits
-/// (absolute error $\lt 10^{-\text{digits}}$) and exact whenever the result is a rational number
+/// (absolute error $\lt 10^{-\text{digits}}$; the Beta function and the regularised incomplete functions count the digits
+/// relative to the size of values below about $10^{-5}$, so that far tails are not 0; values below $10^{-2000}$ are 0) and exact whenever the result is a rational number
 /// (e.g. $\Gamma(5)=24$, $\operatorname{erf}(0)=0$, $I_x(1,1)=x$).
 /// </para>
 /// <para>
@@ -27,7 +28,34 @@ public static class SpecialFunctions
 
     private static Rational R(Rational x, int digits) => RationalMath.Round(x, digits);
 
+    // e^x below 10^-2000 is returned as 0
+    private const int TailLimit = 2000;
+
+    // e^log with `digits` places, counted relative to the size below about 1e-5 (a plain rounding would give 0 far out)
+    internal static Rational ExpRelative(Rational log, int digits)
+    {
+        if (log < -TailLimit * new Rational(2303, 1000))
+        {
+            return Rational.Zero;
+        }
+
+        int extra = log.IsNegative ? (int)Rational.Floor(-log * new Rational(4343, 10000)).Numerator + 1 : 0;
+        return RationalMath.RoundRelative(RationalMath.Exp(log, digits + 4 + extra), digits);
+    }
+
     private static Rational Eps(int digits) => new(BigInteger.One, BigInteger.Pow(10, digits));
+
+    // the decimal places before the first significant digit of r (0 for |r| >= 1), at most the tail limit plus 100
+    internal static int LeadingZeros(Rational r)
+    {
+        if (r.IsZero)
+        {
+            return TailLimit + 100;
+        }
+
+        long bits = r.Denominator.GetBitLength() - BigInteger.Abs(r.Numerator).GetBitLength();
+        return bits < 0 ? 0 : (int)Math.Min(TailLimit + 100, bits * 30103 / 100000 + 1);
+    }
 
     #region Bernoulli numbers
 
@@ -85,7 +113,7 @@ public static class SpecialFunctions
         var product = Rational.One;
         while (z < target)
         {
-            product = R(product * z, d + 4);
+            product = RationalMath.RoundRelative(product * z, d + 4);
             z += Rational.One;
         }
 
@@ -188,7 +216,7 @@ public static class SpecialFunctions
         int d = digits + 6;
         // When all three Gamma values are exact multiples of sqrt(pi), the pi factors cancel or combine exactly;
         // the generic product is accurate enough and simple.
-        return R(Gamma(a, d) * Gamma(b, d) / Gamma(a + b, d), digits);
+        return RationalMath.RoundRelative(Gamma(a, d) * Gamma(b, d) / Gamma(a + b, d), digits);
     }
 
     #endregion
@@ -212,7 +240,7 @@ public static class SpecialFunctions
 
         if (x < a + Rational.One)
         {
-            return R(GammaSeries(a, x, digits), digits);
+            return RationalMath.RoundRelative(GammaSeries(a, x, digits), digits);
         }
 
         return R(Rational.One - GammaContinuedFraction(a, x, digits), digits);
@@ -235,23 +263,17 @@ public static class SpecialFunctions
 
         if (x < a + Rational.One)
         {
-            return R(Rational.One - GammaSeries(a, x, digits), digits);
+            // for a tiny a the difference 1 - P is about a: as many more places as a has leading zeros
+            return RationalMath.RoundRelative(Rational.One - GammaSeries(a, x, digits + LeadingZeros(a)), digits);
         }
 
-        return R(GammaContinuedFraction(a, x, digits), digits);
+        return RationalMath.RoundRelative(GammaContinuedFraction(a, x, digits), digits);
     }
 
     // ln of the common prefactor x^a e^-x / Gamma(a)
     private static Rational GammaPrefactor(Rational a, Rational x, int d)
     {
-        var exponent = a * RationalMath.Ln(x, d + 6) - x - LnGamma(a, d + 6);
-        if (exponent.ToDouble() < -(d + 10) * Math.Log(10))
-        {
-            return Rational.Zero; // far tail: below the requested accuracy
-        }
-
-        int extra = Math.Max(0, (int)(Math.Abs(exponent.ToDouble()) / Math.Log(10))) + 2;
-        return R(RationalMath.Exp(exponent, d + extra), d + 4);
+        return ExpRelative(a * RationalMath.Ln(x, d + 6) - x - LnGamma(a, d + 6), d + 2);
     }
 
     private static Rational GammaSeries(Rational a, Rational x, int digits)
@@ -269,7 +291,7 @@ public static class SpecialFunctions
                 break;
             }
         }
-        return R(sum * GammaPrefactor(a, x, d), d);
+        return RationalMath.RoundRelative(sum * GammaPrefactor(a, x, d), d);
     }
 
     // Q(a,x) by the modified Lentz algorithm for the continued fraction
@@ -306,7 +328,7 @@ public static class SpecialFunctions
                 break;
             }
         }
-        return R(h * GammaPrefactor(a, x, d), d);
+        return RationalMath.RoundRelative(h * GammaPrefactor(a, x, d), d);
     }
 
     /// <summary>
@@ -367,24 +389,25 @@ public static class SpecialFunctions
 
         if (a.IsOne)
         {
-            return R(Rational.One - RationalMath.Pow(Rational.One - x, b, digits + 4), digits);
+            // for a tiny x the difference 1 - (1-x)^b is about b x: as many more places as x has leading zeros
+            int zeros = (int)Math.Min(TailLimit, Math.Max(0, (x.Denominator.GetBitLength() - x.Numerator.GetBitLength()) * 0.30103));
+            return RationalMath.RoundRelative(Rational.One - RationalMath.Pow(Rational.One - x, b, digits + zeros + 4), digits);
         }
 
-        int d = digits + 8;
+        // the complement 1 - I_{1-x}(b, a) below is about b for a tiny b: as many more places as b has leading zeros
+        bool direct = x < (a + Rational.One) / (a + b + new Rational(2));
+        int d = digits + 8 + (direct ? 0 : LeadingZeros(b));
         var q = Rational.One - x;
         var logFront = LnGamma(a + b, d + 4) - LnGamma(a, d + 4) - LnGamma(b, d + 4)
                        + a * RationalMath.Ln(x, d + 4) + b * RationalMath.Ln(q, d + 4);
-        int extra = Math.Max(0, (int)(Math.Abs(logFront.ToDouble()) / Math.Log(10))) + 2;
-        var front = logFront.ToDouble() < -(d + 10) * Math.Log(10)
-            ? Rational.Zero // far tail: below the requested accuracy
-            : R(RationalMath.Exp(logFront, d + extra), d + 4);
+        var front = ExpRelative(logFront, d + 2);
 
-        if (x < (a + Rational.One) / (a + b + new Rational(2)))
+        if (direct)
         {
-            return R(front * BetaContinuedFraction(x, a, b, d) / a, digits);
+            return RationalMath.RoundRelative(front * BetaContinuedFraction(x, a, b, d) / a, digits);
         }
 
-        return R(Rational.One - front * BetaContinuedFraction(q, b, a, d) / b, digits);
+        return RationalMath.RoundRelative(Rational.One - front * BetaContinuedFraction(q, b, a, d) / b, digits);
     }
 
     private static Rational BetaContinuedFraction(Rational x, Rational a, Rational b, int d)

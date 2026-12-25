@@ -174,7 +174,7 @@ Expressions take a coefficient domain too: `Expression<R>` is a typed view of an
 $R$ (`ScalarExpression<R>` leaves; rational constants stay `ConstantExpression`, so `Expression<Rational>` is an ordinary
 expression). `domain.Variable("x")` and `domain.Constant(c)` start one; the operators fold constants with the domain's
 arithmetic and divide by a constant through its inverse, while a non-invertible divisor stays a division in the tree.
-`Simplify()` folds every constant subexpression the same way (the shared `Expression.Simplify` does too: sums, differences and products of `ScalarExpression<R>` leaves of one domain, and integers, fold with the domain's arithmetic; different domains never fold), `Substitute(x, value)` replaces a variable and
+`Simplify()` folds every constant subexpression the same way (the shared `Expression.Simplify` does too: sums, differences and products of `ScalarExpression<R>` leaves of one domain, and integers, fold with the domain's arithmetic and like terms are collected over $R$, so $2x + 3x$ is $5x$ and $2x + 5x$ is $0$ in $\mathrm{GF}(7)$; different domains never fold), `Substitute(x, value)` replaces a variable and
 `Evaluate(("x", a))` returns the value in $R$. `p.ToExpressionOver()` turns a `Polynomial<R>` or `MultivariatePolynomial<R>` into an
 expression, and `e.ToPolynomial("x")` / `e.ToPolynomial(ring)` reads it back (division only by invertible constants). `e.Differentiate("x")` applies the sum, product,
 quotient and power rules in $R$, so $(x^7)' = 7x^6 = 0$ in $\mathrm{GF}(7)$, and the chain rule for `sin`, `cos`, `exp` and
@@ -847,7 +847,9 @@ $$
 
 and a disk that is disjoint from all others contains exactly one root. The approximations are improved by the
 Weierstrass (Durand-Kerner) iteration $z_i \leftarrow z_i - W_i$ in exact rational arithmetic until the disks are disjoint
-and their radii below $10^{-\text{digits}}$ (`EvaluationContext.Digits`). Real roots are counted with a Sturm sequence;
+and their radii below $10^{-\text{digits}}$ (`EvaluationContext.Digits`). A root
+below $10^{-5}$ additionally needs a radius that is small relative to it, and its centre keeps its digits instead of rounding
+to 0. Real roots are counted with a Sturm sequence;
 a disk with a real centre contains a real root, because the root set of a real polynomial is symmetric to the real axis.
 Each `PolynomialRoot` carries its centre `Real + i Imaginary`, the radius `ErrorBound` and the multiplicity.
 
@@ -1029,8 +1031,8 @@ multidimensional point sets, not scalar `Domain`s.
   signed integer types and for `Polynomial<T>` over a field only,
   and `ApproxField<T>` is documented as approximate (field laws up to rounding). Fixed-width `IntegerEuclid<T>` arithmetic is
   checked and throws `OverflowException`. `Expression<R>` folds its constants through its own operators and
-  `Simplify()`; the shared `Expression.Simplify` folds adjacent `ScalarExpression<R>` leaves of one domain but does not collect like
-  terms over $R$, integration is ℚ-only, and named functions are evaluated only by domains that implement
+  `Simplify()`; the shared `Expression.Simplify` also collects like terms over $R$ (`Expression<R>.Simplify()` itself only folds
+  constants, and an expression with constants of two domains or with fractions is not collected), integration is ℚ-only, and named functions are evaluated only by domains that implement
   `IFunctionDomain<R>`.
 
 * **Rational equations.** `EquationSolver` clears denominators by their least common multiple if they are polynomials (also with letters), otherwise by their product. Nested fractions

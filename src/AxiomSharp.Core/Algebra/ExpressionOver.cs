@@ -203,7 +203,8 @@ public readonly record struct Expression<R>(Expression Tree, ICoefficientRing<R>
 
     /// <summary>
     /// Folds every constant subexpression with the domain's arithmetic (rebuilding the tree through the operators), e.g.
-    /// <c>(x + 3) * (2 + 5)</c> is <c>0</c> in $\mathrm{GF}(7)$. Functions keep their (folded) arguments.
+    /// <c>(x + 3) * (2 + 5)</c> is <c>0</c> in $\mathrm{GF}(7)$. Functions keep their (folded) arguments. Like terms are collected by
+    /// <see cref="Expression.Simplify"/> on the <see cref="Tree"/>, not here.
     /// </summary>
     public Expression<R> Simplify() => Rebuild(Tree, Domain, static _ => null);
 

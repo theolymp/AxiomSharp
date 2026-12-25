@@ -185,6 +185,13 @@ integers. The methods are:
   term has a constant part: $c/(ak+b)^m$ is summed as $(c/a^m)/(k+b/a)^m$, so
   $\sum_{k=0}^{n}\frac1{ak+b} = \frac1a\bigl(\psi(n+1+\tfrac ba) - \psi(\tfrac ba)\bigr)$, and
   `ClosedSum.Requirements` states $a \ne 0$;
+* rational functions of $k$ with parameters in the denominator, $N(k)/\prod_i(a_ik+b_i)^{m_i}$ with $k$ in $N$ or
+  several factors: polynomial division in $k$ and partial fractions over the parameters. The quotient is summed as a
+  polynomial, each pole with the digamma and polygamma functions; for example
+  $\sum_{k=0}^{n}\frac{k}{2k+a} = \frac{n+1}{2} - \frac a4\bigl(\psi(n+1+\tfrac a2) - \psi(\tfrac a2)\bigr)$. `Requirements`
+  states $a_i \ne 0$, and $s \ne t$ for poles $-s$, $-t$ that coincide only for particular values (as for
+  $\frac{k}{(k+a)(k+1)}$ at $a = 1$). The infinite series of such a term is summed by `SeriesAnalysis.Sum`
+  ([Calculus](calculus.md)) if it converges;
 * definite sums over binomial coefficients and creative telescoping, see below.
 
 The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$. A summand
@@ -367,7 +374,7 @@ The module is exact throughout; its size limits and the overlap of the two class
   sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: factorials times a parameter base ($x^k/k!$),
-  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), parameter denominators under a numerator that depends on $k$ ($k/(2k+a)$), and results that need other
+  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), denominator factors with parameters that are not written as powers of linear factors in $k$ ($k/(k^2+a)$, or $k/(k^2+2ak+a^2)$), and results that need other
   functions than harmonic numbers, digamma and polygamma ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
 * Terms with different $q$, factorials or constant factors $c$ are summed separately, so factorial or $q^k$ terms that
   only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result

@@ -7,6 +7,48 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.21] - 2026-12-25
+
+### Added
+
+- AlgebraicStructures: multivariate factorisation over finite fields takes $p$-th roots (inverse Frobenius) and keeps
+  multiplicities divisible by the characteristic in the square-free decomposition, so $p$-th powers no longer go to the
+  Kronecker subset search.
+- Core: `Expression.Simplify` collects like terms of expressions with constants of a domain $R$ (`Expression<R>` trees)
+  using the arithmetic of $R$, including coefficients that become zero.
+- LinearAlgebra: the product of `Matrix<Rational>` uses one common denominator per row and column and integer dot
+  products; several times faster from $16 \times 16$ on, with identical results.
+- Combinatorics: `FiniteSums.ClosedForm` sums rational functions of the index with parameters in the denominator, such as
+  $\sum k/(2k+a)$ or $\sum k^2/(ak+b)^2$, by polynomial division and partial fractions over the parameters.
+- Calculus: `SeriesAnalysis.Sum` sums such terms as infinite series when they converge.
+- Calculus: `ImproperIntegrals.Evaluate(f, x, a, b, digits)` and `ImproperIntegrals.Quadrature` compute improper integrals without
+  closed form with any number of digits by double-exponential (tanh-sinh, exp-sinh, sinh-sinh) quadrature; agreement of two step
+  sizes is an estimate, not a proof, and divergence or slowly decaying oscillation throws `ArithmeticException`.
+- SignalProcessing: `WaveletPackets.BestBasis` selects the cheapest basis of a packet tree for an additive `WaveletCost`
+  (nonzero count, threshold count, $\ell^1$, custom, or entropy to `digits`), with exact reconstruction.
+- SignalProcessing: `Butterworth.Factorization(order, t)` gives the low-pass exactly: poles, gain and denominator
+  as cyclotomic numbers.
+
+### Fixed
+
+- Statistics: quantiles found by Newton's method keep their significant digits when they are tiny (below $10^{-5}$) or far
+  out instead of coming back as 0 or with few digits; `RegularizedGammaQ` for a tiny shape and `RegularizedBeta` for a tiny
+  second shape no longer lose the complement $1-\dots$ to cancellation.
+- Calculus: `ResidueCalculus.Residues` and `ContourIntegral` handle poles of order above 1 off the real axis under a
+  numerator with unknown zeros, such as $(e^z+z)/(e^z-1)^2$ at $2\pi i$, and lower the order by zeros of that numerator.
+- Calculus: `ComplexSeries.RadiusOfConvergence` decides whether a numerator with unknown zeros (such as `e^z + z` or a quintic
+  factor) cancels a denominator zero off the real axis, instead of refusing.
+- Core: the certified root centres of tiny irrational roots are no longer 0 or rounding noise; they are accurate relative to
+  the size of the root.
+- Calculus: the numeric fallback of `FieldIntegrals` no longer rounds tiny integrands and results (below $10^{-30}$) to 0.
+- Statistics: densities, tail probabilities and the Beta and regularised incomplete functions keep their significant digits
+  below $10^{-5}$ (down to $10^{-2000}$) instead of rounding to 0 or to a few digits; `PoissonDistribution.SurvivalProbability`
+  is computed from the incomplete gamma function and the normal lower tail without cancellation.
+- Control: `RootLocus` decides the sign of the gain at irrational breakaway points exactly; points with $0<K\le10^{-12}$
+  were dropped before.
+- SignalProcessing: `Jury.Analyze` (and `DigitalFilter.Jury`) decides marginal versus unstable exactly; a root without an
+  exact form within about $10^{-12}$ of the unit circle was counted as on the circle.
+
 ## [0.1.0-alpha.20] - 2026-12-25
 
 ### Added
@@ -583,7 +625,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.20...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.21...HEAD
+[0.1.0-alpha.21]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.20...v0.1.0-alpha.21
 [0.1.0-alpha.20]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.19...v0.1.0-alpha.20
 [0.1.0-alpha.19]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.18...v0.1.0-alpha.19
 [0.1.0-alpha.18]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.17...v0.1.0-alpha.18

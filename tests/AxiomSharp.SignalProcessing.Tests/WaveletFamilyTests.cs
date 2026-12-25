@@ -39,6 +39,69 @@ public class WaveletFamilyTests
         Assert.Equal(Sequence.Of(0, 0, 0), d);
     }
 
+    // Cdf53 has zero detail and the same value for a constant: the signal of 8 ones has 8 nonzero values, each split halves them,
+    // so three splits leave aaa = (1) and zero details
+    [Fact]
+    public void BestBasisOfAConstantSplitsTheApproximationOnly()
+    {
+        var x = Sequence.Of(1, 1, 1, 1, 1, 1, 1, 1);
+        var basis = WaveletPackets.BestBasis(x, BiorthogonalFamily.Cdf53, 3, WaveletCost.Nonzero);
+        Assert.Equal(["aaa", "aad", "ad", "d"], basis.Nodes.Select(n => n.Path));
+        Assert.Equal((Rational)1, basis.Cost);
+        Assert.Equal(x, WaveletPackets.Reconstruct(basis, BiorthogonalFamily.Cdf53));
+    }
+
+    // every basis of the two-level tree is one of: signal; (a, d); (aa, ad, d); (a, da, dd); (aa, ad, da, dd). Their costs are enumerated directly.
+    [Theory]
+    [InlineData(BiorthogonalFamily.Cdf13)]
+    [InlineData(BiorthogonalFamily.Cdf53)]
+    [InlineData(BiorthogonalFamily.DeslauriersDubuc44)]
+    public void BestBasisHasTheLeastCostOfAllBases(BiorthogonalFamily family)
+    {
+        var x = Sequence.Of(3, -1, 4, 1, -5, 9, 2, 6, 5, 3, 5, -8, 9, 7, 9, 3);
+        var (a, d) = BiorthogonalWavelets.Forward(x, family);
+        var (aa, ad) = BiorthogonalWavelets.Forward(a, family);
+        var (da, dd) = BiorthogonalWavelets.Forward(d, family);
+        Sequence[][] bases = [[x], [a, d], [aa, ad, d], [a, da, dd], [aa, ad, da, dd]];
+        (WaveletCost Cost, Func<Rational, Rational> Of)[] costs =
+        [
+            (WaveletCost.Magnitude, Rational.Abs),
+            (WaveletCost.Above(2), v => Rational.Abs(v) > 2 ? 1 : 0),
+            (WaveletCost.Of(v => v * v), v => v * v),
+        ];
+        foreach (var (cost, of) in costs)
+        {
+            var best = WaveletPackets.BestBasis(x, family, 2, cost);
+            var expected = bases.Min(b => b.Aggregate(Rational.Zero, (sum, band) => band.Values.ToArray().Aggregate(sum, (s, v) => s + of(v))));
+            Assert.Equal(expected, best.Cost);
+            Assert.Equal(x, WaveletPackets.Reconstruct(best, family));
+        }
+    }
+
+    [Fact]
+    public void EntropyBestBasisReconstructsExactly()
+    {
+        var x = Sequence.Of(1, 1, 1, 1, -1, -1, -1, -1);
+        var basis = WaveletPackets.BestBasis(x, BiorthogonalFamily.Cdf53, 3, WaveletCost.Entropy(20));
+        Assert.Equal(x, WaveletPackets.Reconstruct(basis, BiorthogonalFamily.Cdf53));
+        // the signal itself has only values +-1, whose terms v^2 ln v^2 vanish
+        Assert.True(basis.Cost <= 0);
+
+        // both values 2 cost -4 ln 4 each; the split (a = 2, d = 0) would cost only -4 ln 4, so the signal is kept: -8 ln 4
+        var two = WaveletPackets.BestBasis(Sequence.Of(2, 2), BiorthogonalFamily.Cdf53, 1, WaveletCost.Entropy(20));
+        Assert.True(Rational.Abs(two.Cost + 8 * RationalMath.Ln(4, 30)) < new Rational(1, 1_000_000_000_000_000));
+    }
+
+    [Fact]
+    public void BasisReconstructionRejectsGaps()
+    {
+        var one = Sequence.Of(1);
+        Assert.Throws<ArgumentException>(() => WaveletPackets.Reconstruct(new WaveletPacketBasis([new(1, 0, one)], 0), BiorthogonalFamily.Cdf53));
+        Assert.Throws<ArgumentException>(() => WaveletPackets.Reconstruct(new WaveletPacketBasis([new(1, 1, one), new(1, 0, one)], 0), BiorthogonalFamily.Cdf53));
+        Assert.Throws<ArgumentException>(() => WaveletPackets.Reconstruct(new WaveletPacketBasis([], 0), BiorthogonalFamily.Cdf53));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WaveletCost.Above(-1));
+    }
+
     [Theory]
     [InlineData(BiorthogonalFamily.Cdf13)]
     [InlineData(BiorthogonalFamily.Cdf53)]

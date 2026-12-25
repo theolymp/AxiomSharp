@@ -115,6 +115,11 @@ All distributions derive from <xref:AxiomSharp.Statistics.ProbabilityDistributio
 `Probability`, `CumulativeProbability`); the discrete ones add `ProbabilityMass`, the continuous ones
 `ProbabilityDensity`.
 
+**Far tails.** Below about $10^{-5}$ the requested digits count relative to the size of the value, so
+`NormalDistribution.Standard().SurvivalProbability(20)` (about $2.8\times10^{-89}$) keeps its digits instead of rounding to $0$.
+This covers the densities, the tail probabilities and the Beta and regularised incomplete functions; values below
+$10^{-2000}$ are returned as $0$.
+
 | Distribution | Class | PMF / PDF | $E[X]$ | $\operatorname{Var}(X)$ | Status |
 |---|---|---|---|---|---|
 | Bernoulli | `BernoulliDistribution` | $p^x(1-p)^{1-x}$ | $p$ | $p(1-p)$ | exact |
@@ -151,7 +156,9 @@ $$
 
 Besides `CumulativeProbability` every distribution offers `SurvivalProbability` $=1-F$ (computed without cancellation, used for p-values) and
 `Quantile(p)` $=F^{-1}(p)$: a safeguarded Newton iteration $x\leftarrow x-\frac{F(x)-p}{f(x)}$ inside a shrinking bisection bracket for
-continuous distributions, the smallest integer $k$ with $F(k)\ge p$ for discrete ones. `StandardDeviation` is $\sqrt{\operatorname{Var}(X)}$.
+continuous distributions, the smallest integer $k$ with $F(k)\ge p$ for discrete ones. A continuous quantile has `Digits`
+decimal places and, below about $10^{-5}$, as many digits relative to its size: `new BetaDistribution(2, 1).Quantile(p)`
+with $p=10^{-80}$ is $10^{-40}$, not $0$. Quantiles below $10^{-2000}$ are $0$. `StandardDeviation` is $\sqrt{\operatorname{Var}(X)}$.
 For $d_1 = 1$ ($F$), $k=1$ ($\chi^2$) or shapes below $1$ the density is unbounded at $0$ and `ProbabilityDensity(0)` throws `ArithmeticException`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExamples.cs#ContinuousDistributions)]
@@ -568,7 +575,7 @@ $-\theta_j$; a fitted `ARIMAModel` has the properties `IsStationary` and `IsInve
 
 ## Limitations and known issues
 
-No open limitations.
+- Values below $10^{-2000}$ are returned as $0$.
 
 ## See also
 

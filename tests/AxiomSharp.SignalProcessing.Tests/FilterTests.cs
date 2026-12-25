@@ -119,6 +119,65 @@ public class FilterTests
 
 public class JuryTests
 {
+    private static readonly Rational Tiny = new(System.Numerics.BigInteger.One, System.Numerics.BigInteger.Pow(10, 40));
+
+    private static Stability Of(params Rational[][] factors)
+    {
+        var p = AxiomSharp.Core.Algebra.Polynomial.Of(1);
+        foreach (var f in factors)
+        {
+            p *= AxiomSharp.Core.Algebra.Polynomial.Of(f);
+        }
+
+        return Jury.Analyze(p).Stability;
+    }
+
+    // z^2 - z + r has the complex roots 1/2 +- i sqrt(r - 1/4) of squared modulus r: r = 1 + 1e-40 is outside, 1 is on the circle
+    [Fact]
+    public void RootsJustOutsideTheCircleAreUnstable()
+    {
+        Assert.Equal(Stability.Unstable, Of([1 + Tiny, -1, 1]));
+        Assert.Equal(Stability.Unstable, Of([1 + Tiny, -1, 1], [-1, 1]));
+        Assert.Equal(Stability.Unstable, Of([1 + Tiny, -1, 1], [1, -1, 1]));
+        // z^2 - (1 + 1e-40): the real roots +- sqrt(1 + 1e-40) are irrational
+        Assert.Equal(Stability.Unstable, Of([-1 - Tiny, 0, 1]));
+    }
+
+    [Fact]
+    public void RootsJustInsideTheCircleDoNotCountAsOnIt()
+    {
+        Assert.Equal(Stability.Stable, Of([1 - Tiny, -1, 1]));
+        Assert.Equal(Stability.Marginal, Of([1 - Tiny, -1, 1], [-1, 1]));
+        Assert.Equal(Stability.Marginal, Of([1 - Tiny, -1, 1], [1, -1, 1]));
+    }
+
+    // 3/5 +- 4/5 i has modulus 1 and an angle that is no rational multiple of pi (z^2 - 6/5 z + 1 is not cyclotomic)
+    [Fact]
+    public void IrrationalAnglesOnTheCircleAreDecidedByMultiplicity()
+    {
+        Rational[] pair = [1, new Rational(-6, 5), 1];
+        Assert.Equal(Stability.Marginal, Of(pair));
+        Assert.Equal(Stability.Marginal, Of(pair, [new Rational(-1, 2), 1], [0, 1]));
+        Assert.Equal(Stability.Unstable, Of(pair, pair));
+        Assert.Equal(Stability.Unstable, Of(pair, [-2, 1]));
+        Assert.Equal(Stability.Unstable, Of([-1, 1], [-1, 1]));
+        Assert.Equal(Stability.Unstable, Of([1, 1], [1, 1], pair));
+        Assert.Equal(Stability.Marginal, Of([-1, 1], [1, 1], pair));
+    }
+
+    // z^2 Q(z + 1/z) for Q(x) = x^2 - x - 1/3 is z^4 - z^3 + 5/3 z^2 - z + 1; both roots of Q, (1 +- sqrt(7/3))/2, lie in (-2, 2),
+    // so all four roots are on the circle. x^2 + 1 and x^2 - 5 have roots outside [-2, 2]: reciprocal pairs off the circle.
+    [Fact]
+    public void ReciprocalFactorsAreClassifiedOnTheCosineAxis()
+    {
+        Assert.Equal(Stability.Marginal, Of([1, -1, new Rational(5, 3), -1, 1]));
+        Assert.Equal(Stability.Unstable, Of([1, 0, 3, 0, 1]));
+        Assert.Equal(Stability.Unstable, Of([1, 0, -3, 0, 1]));
+        // x = z + 1/z = 2 - 1e-40 is on the circle, x = 2 + 1e-40 is a real pair next to 1
+        Assert.Equal(Stability.Marginal, Of([1, -2 + Tiny, 1]));
+        Assert.Equal(Stability.Unstable, Of([1, -2 - Tiny, 1]));
+    }
+
     private static JuryResult Test(params Rational[] ascending) => Jury.Analyze(AxiomSharp.Core.Algebra.Polynomial.Of(ascending));
 
     [Fact]

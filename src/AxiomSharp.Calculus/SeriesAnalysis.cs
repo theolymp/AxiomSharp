@@ -33,7 +33,11 @@ public sealed record ConvergenceRegion(RealValue? Radius, IntervalSet Interval, 
 /// series (partial fractions $\sum_j \frac{c_j}{n + a_j}$ with $\sum c_j = 0$ and integer differences $a_i - a_j$),
 /// $\sum \frac{c^{n}}{n!} = e^{c}$, $\sum \frac{1}{n^{2k}} = \zeta(2k)$ (rational multiples of $\pi^{2k}$),
 /// $\sum \frac{(-1)^{n+1}}{n} = \ln 2$, $\sum \frac{(-1)^{n}}{2n+1} = \frac{\pi}{4}$, and every rational term $P/Q$ with
-/// $\deg Q \ge \deg P + 2$ and rational roots of $Q$ through the digamma function and the (Hurwitz) zeta function.</para>
+/// $\deg Q \ge \deg P + 2$ and rational roots of $Q$ through the digamma function and the (Hurwitz) zeta function. With
+/// parameters in the denominator, a term $P(n)/\prod_i (a_i n + b_i)^{m_i}$ with $\deg Q \ge \deg P + 2$ is decomposed into
+/// partial fractions over the parameters and summed with <c>digamma</c> and <c>polygamma</c> functions; the value is
+/// undefined where an $a_i$ is $0$, where poles which differ for general parameters coincide, and where a pole is an index
+/// $\ge k$.</para>
 /// <para><b>Power series</b>: $R = \lim |a_n / a_{n+1}|$ (ratio) or $R = 1/\lim \sqrt[n]{|a_n|}$ (root, Cauchy–Hadamard); the
 /// end points $x_0 \pm R$ are tested with the series tests.</para>
 /// </remarks>
@@ -346,7 +350,7 @@ public static partial class SeriesAnalysis
         // ratio of a high degree denominator is by far the most expensive step
         bool rational = RationalFunctions.TryParse(term, v, out var numerator, out _) && !numerator.IsZero;
         var s = (rational ? null : PolynomialGeometric(term, v, start) ?? Geometric(term, v, start)) ?? Telescoping(term, v, start) ?? Known(term, v, start, rational)
-            ?? RationalSum(term, v, start);
+            ?? RationalSum(term, v, start) ?? ParameterRationalSum(term, v, start);
         if (s is not null)
         {
             Steps.AddFormula("Sum", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()} = {s.ToLatex()}");

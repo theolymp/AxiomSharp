@@ -577,6 +577,18 @@ $f(1/x)\,x^{-2} = -f(x)$ gives exactly $0$, since $x = 1/u$ turns the integral i
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#ImproperIntegrals)]
 
+**More digits.** The overload `Evaluate(f, x, a, b, digits)` returns the value with `digits` digits (up to 500): an exact result is
+evaluated, a convergent integral without closed form is computed by `ImproperIntegrals.Quadrature`, which is also available on its
+own (it splits at the rational singular points but proves no convergence). It uses double-exponential quadrature in `Rational`
+arithmetic: with $u = \frac\pi2\sinh t$, $x = a + \frac{b-a}{1+e^{-2u}}$ on a finite interval (tanh-sinh), $x = a + e^{u}$ or
+$x = b - e^{u}$ with one infinite end (exp-sinh) and $x = \sinh u$ on the whole line (sinh-sinh). The step in $t$ is halved until
+two successive sums agree. This agreement is an **estimate, not a proof**: a narrow peak or a feature far from the origin can be
+missed by all levels. The method throws `ArithmeticException` instead of returning a number when the terms do not die out towards
+an end (divergence, or a slowly decaying oscillation or tail), when the levels do not agree or when all samples vanish.
+The digits are decimal places, relative to the size of values below about $10^{-5}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#ImproperIntegralQuadrature)]
+
 **Bounds with letters.** `EvaluateBetween` takes the bounds as expressions (`null` for $\mp\infty$). The interval must be proven
 non-empty ($b - a \gt 0$ from domains or assumptions), the integrand and an antiderivative $F$ continuous inside it; at a bound $c$ with
 letters the one-sided limit is $\lim_{t \to 0^+} F(c \pm t)$. A bound of unknown sign leaves $\int_c^\infty x^{-2}\,dx$ undecided,
@@ -712,6 +724,12 @@ $$
 $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#RationalSeriesSums)]
+
+With parameters in the denominator, `Sum` also takes a term $P(n)/\prod_i(a_in+b_i)^{m_i}$ with $\deg Q \ge \deg P + 2$:
+partial fractions over the parameters, then `digamma` and `polygamma` values, for example
+$\sum_{n\ge1}\frac{n}{(n+a)^3} = \psi'(1+a) + \frac a2\,\psi''(1+a)$. For a smaller degree difference the series diverges
+and `Sum` returns `null`. The value is undefined where an $a_i$ is $0$, where poles which differ for general parameters
+coincide (they are not listed, unlike `ClosedSum.Requirements` of a finite sum), and where a pole is an index of the sum.
 
 `PowerSeries` gives the radius of convergence of $\sum a_n (x - x_0)^n$ and tests both end points:
 
@@ -1969,6 +1987,12 @@ With such a numerator a simple pole off the real axis may be removable: the poin
 zero ($\frac{\cosh z + 1}{\sinh z}$ is regular at $i\pi$), listed if the residue is not zero at 50 digits, and otherwise the
 call is refused.
 
+`RadiusOfConvergence` only has to know whether a singularity is there. At a denominator zero off the real axis it decides the
+order of the zero of such a numerator from its derivatives: a polynomial with rational coefficients is evaluated exactly at an
+algebraic point, and cannot vanish at an algebraic number plus a nonzero rational multiple of $\pi$ or $i\pi$; any other value
+is zero if it simplifies to zero and nonzero if 50 digits separate it from zero. So $\frac{e^z + z}{z^2+1}$ has radius $1$ at
+the origin, and $\frac{e^{z^2+1} - 1}{(z^2+1)(z-3)}$ radius $3$. If neither test works, the call is refused.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#ElementaryResidues)]
 
 ## Exact vs. approximate
@@ -2129,6 +2153,10 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `ImproperIntegrals.Evaluate` reports `Undecided` when there is no antiderivative and neither a power (or power-logarithm) comparison, $s f \not\to 0$
   nor the Dirichlet test (one factor $\sin$/$\cos$ of a polynomial phase) decides, for example for $\int^\infty\sin e^{x}\,dx$
   (non-polynomial phase) or products of two oscillating factors. It splits only at rational singular points.
+* Without `digits`, the value of an integral without closed form has about 12 digits (floating point). `Quadrature` refuses slowly
+  decaying oscillations such as $\int_1^\infty \frac{\sin x}{x}\,dx$ (no extrapolation of the tail; the double-precision value of
+  `Evaluate` uses Wynn's algorithm there) and very slow tails such as $x^{-1.05}$; its accuracy is estimated from the agreement of
+  step sizes, not proven.
 
 * Limits with further letters use the algebra of limits only (no numerical fallback). Improper integrals with letters (also in the bounds, `EvaluateBetween`) need an elementary antiderivative (or, with numbers as bounds, a
   Gaussian or Dirichlet integral) and the signs of the letters; otherwise they are `Undecided` (`IntegralLetterTests.Missing_signs_leave_the_integral_undecided`).
@@ -2143,8 +2171,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
   With a centre and a radius, `Residues`, `ContourIntegral` and `RadiusOfConvergence` also take the quotients of elementary
   functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $e^z - \pi$, $\sin z^2$), poles of
-  order above 1 away from the real axis when the numerator is a sum with unknown zeros or the order is above 8, simple
-  poles under such a numerator whose residue can be neither simplified to zero nor told apart from it, and circles with more than a few
+  order above 8 away from the real axis, poles there under a numerator with unknown zeros (a sum such as $e^z + z$) where a value of
+  the numerator or one of its derivatives can be neither simplified to zero nor told apart from it, and circles with more than a few
   thousand candidate points. Inverse transforms (Laplace and Z) need rational
   coefficients or coefficients in one quadratic field $\mathbb{Q}(\sqrt d)$ (several independent roots, such as $\sqrt2$ and $\sqrt3$
   together, are not split). The inverse transforms handle irreducible factors of any degree and multiplicity (from degree 4 on as a sum over the roots).
@@ -2210,7 +2238,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `FieldIntegrals` and `IntegralTheorems` integrate symbolically only where the antiderivative engine finds an
   antiderivative for every parameter (no check for discontinuities of the integrand inside the domain); otherwise they
   fall back to a nested adaptive Simpson rule (tolerance $10^{-10}$, approximate, slow for nested two- and
-  three-dimensional fallbacks). Lengths $|\mathbf r'|$, $|\mathbf r_u\times\mathbf r_v|$, $|\det J|$ are simplified
+  three-dimensional fallbacks; values below about $10^{-5}$ keep their digits relative to their size, not to the tolerance). Lengths $|\mathbf r'|$, $|\mathbf r_u\times\mathbf r_v|$, $|\det J|$ are simplified
   only when their square is a single term whose root has one sign at sample points. The generated boundaries assume an
   orientation-preserving parametrisation of a parameter rectangle or box.
 * `MultivariableExtrema` solves the stationarity systems exactly only when elimination succeeds (polynomial and rational

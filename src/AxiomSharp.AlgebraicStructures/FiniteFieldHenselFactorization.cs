@@ -12,9 +12,12 @@ namespace AxiomSharp.AlgebraicStructures;
 /// factored over an extension $\mathbb{F}_{q^m}$, where points are plentiful, and the factors are mapped back: the Frobenius
 /// automorphism $\sigma(c) = c^q$ fixes $\mathbb{F}_q$, so it permutes the factors over $\mathbb{F}_{q^m}$ of a polynomial over
 /// $\mathbb{F}_q$, and the product over each orbit $\{h, \sigma h, \sigma^2 h, \dots\}$ is an irreducible factor over $\mathbb{F}_q$.</para>
-/// <para>Square-free decomposition uses Yun's algorithm in a variable whose derivative does not vanish; in characteristic $p$ this can
-/// fail (a multiplicity divisible by $p$), which the check $\prod g_i^{i} = f$ catches. Everything this file cannot prove is left to the
-/// Kronecker substitution of <see cref="MultivariatePolynomials.Factor{T}"/>.</para>
+/// <para>Square-free decomposition is Musser's algorithm in characteristic $p$: with a variable $x$ whose derivative does not vanish,
+/// $c = f / \gcd(f, f_x)$ holds the factors with multiplicity prime to $p$ and a non-zero $x$-derivative, which the gcd loop sorts by
+/// multiplicity; what remains is decomposed again. If every derivative vanishes, $f = g^p$ with $g$ read off the finite field: exponents
+/// divided by $p$, coefficients $c \mapsto c^{q/p}$ (the inverse Frobenius). So the decomposition is always complete. The check
+/// $\prod g_i^{m_i} = f$ guards it; what the lifting cannot prove is left to the Kronecker substitution of
+/// <see cref="MultivariatePolynomials.Factor{T}"/>.</para>
 /// </remarks>
 internal static class FiniteFieldHensel
 {
@@ -39,9 +42,9 @@ internal static class FiniteFieldHensel
 
         var result = new List<(MultivariatePolynomial<T>, int)>();
         bool reached = true;
-        foreach (var (part, multiplicity) in parts)
+        foreach (var (part, x, multiplicity) in parts)
         {
-            var found = Irreducibles(part, maxCandidates, ref reached);
+            var found = Irreducibles(part, x, maxCandidates, ref reached);
             if (found is null)
             {
                 return null;
@@ -58,17 +61,17 @@ internal static class FiniteFieldHensel
 
     // ---- square-free decomposition --------------------------------------------------------------------------------
 
-    /// <summary>$f = \prod_i g_i^{i\text{-th power}}$ with square-free, pairwise coprime $g_i$; <c>null</c> if the product is not reproduced.</summary>
-    private static List<(MultivariatePolynomial<T> Part, int Multiplicity)>? SquareFree<T>(MultivariatePolynomial<T> f) where T : IEquatable<T>
+    /// <summary>
+    /// $f = \prod_i g_i^{m_i}$ with square-free $g_i$, each with a variable $x_i$ such that $\gcd(g_i, \partial g_i / \partial x_i) = 1$;
+    /// <c>null</c> if the product is not reproduced.
+    /// </summary>
+    private static List<(MultivariatePolynomial<T> Part, int Variable, int Multiplicity)>? SquareFree<T>(MultivariatePolynomial<T> f)
+        where T : IEquatable<T>
     {
-        var parts = new List<(MultivariatePolynomial<T>, int)>();
-        if (!Decompose(f, parts))
-        {
-            return null;
-        }
-
+        var parts = new List<(MultivariatePolynomial<T>, int, int)>();
+        Decompose(f, 1, parts);
         var product = f.Ring.One;
-        foreach (var (g, m) in parts)
+        foreach (var (g, _, m) in parts)
         {
             product *= g.Power(m);
         }
@@ -76,11 +79,12 @@ internal static class FiniteFieldHensel
         return product.MakeMonic().Equals(f.MakeMonic()) ? parts : null;
     }
 
-    private static bool Decompose<T>(MultivariatePolynomial<T> f, List<(MultivariatePolynomial<T>, int)> parts) where T : IEquatable<T>
+    private static void Decompose<T>(MultivariatePolynomial<T> f, int multiplicity, List<(MultivariatePolynomial<T>, int, int)> parts)
+        where T : IEquatable<T>
     {
         if (f.IsConstant)
         {
-            return true;
+            return;
         }
 
         int n = f.Ring.Variables.Count;
@@ -95,62 +99,65 @@ internal static class FiniteFieldHensel
 
         if (x < 0)
         {
-            return false;                                      // f is a p-th power: not handled here
-        }
-
-        var content = Content(f, x);
-        if (!content.IsConstant)
-        {
-            if (!Decompose(content.MakeMonic(), parts))
+            int p = (int)f.Ring.Domain.Characteristic;
+            if (Steps.IsRecording)
             {
-                return false;
+                Steps.Add($"All partial derivatives vanish: take the p-th root (p = {p})", rule: "inverse Frobenius");
             }
 
-            f = DivideExact(f, content);
+            Decompose(PthRoot(f), multiplicity * p, parts);
+            return;
         }
-        // Yun: with g = gcd(f, f_x), c_1 = f/g and d_1 = f_x/g - c_1', the k-th part is gcd(c_k, d_k)
-        var gcd = MultivariatePolynomials.Gcd(f, Derivative(f, x));
-        var c = DivideExact(f, gcd);
-        var d = DivideExact(Derivative(f, x), gcd) - Derivative(c, x);
+
+        // Musser: g keeps the factors whose multiplicity is divisible by p or whose x-derivative vanishes
+        var g = MultivariatePolynomials.Gcd(f, Derivative(f, x));
+        var c = DivideExact(f.MakeMonic(), g);
         for (int k = 1; !c.IsConstant; k++)
         {
-            var part = MultivariatePolynomials.Gcd(c, d);
+            var next = MultivariatePolynomials.Gcd(c, g);
+            var part = DivideExact(c, next);
             if (!part.IsConstant)
             {
-                parts.Add((part.MakeMonic(), k));
+                parts.Add((part.MakeMonic(), x, multiplicity * k));
             }
 
-            var next = DivideExact(c, part);
-            d = DivideExact(d, part) - Derivative(next, x);
             c = next;
-            if (k > f.TotalDegree + 1)
-            {
-                return false;
-            }
+            g = DivideExact(g, next);
         }
-        return true;
+        Decompose(g.MakeMonic(), multiplicity, parts);
+    }
+
+    /// <summary>The $g$ with $g^p = f$ for $f$ with exponents divisible by $p$ over $\mathbb{F}_q$: $c^{q/p}$ is the $p$-th root of $c$.</summary>
+    private static MultivariatePolynomial<T> PthRoot<T>(MultivariatePolynomial<T> f) where T : IEquatable<T>
+    {
+        var domain = f.Ring.Domain;
+        int p = (int)domain.Characteristic;
+        long order = domain.Cardinality / p;
+        return f.Ring.Create(f.Terms.Select(t =>
+        {
+            var (root, square) = (domain.One, t.Coefficient);
+            for (long e = order; e > 0; e >>= 1)
+            {
+                if ((e & 1) == 1)
+                {
+                    root = domain.Multiply(root, square);
+                }
+
+                square = domain.Multiply(square, square);
+            }
+
+            return (new Monomial([.. t.Monomial.Exponents.Select(e => e / p)]), root);
+        }));
     }
 
     // ---- irreducible factors of a square-free polynomial -----------------------------------------------------------
 
-    private static List<MultivariatePolynomial<T>>? Irreducibles<T>(MultivariatePolynomial<T> f, int maxCandidates, ref bool complete) where T : IEquatable<T>
+    private static List<MultivariatePolynomial<T>>? Irreducibles<T>(MultivariatePolynomial<T> f, int x, int maxCandidates, ref bool complete)
+        where T : IEquatable<T>
     {
         var ring = f.Ring;
         var domain = ring.Domain;
         int n = ring.Variables.Count;
-        int x = -1;
-        for (int v = 0; v < n; v++)
-        {
-            if (f.DegreeIn(v) > 0 && (x < 0 || f.DegreeIn(v) < f.DegreeIn(x)))
-            {
-                x = v;
-            }
-        }
-
-        if (x < 0)
-        {
-            return [];
-        }
 
         var others = Enumerable.Range(0, n).Where(v => v != x && f.DegreeIn(v) > 0).ToArray();
         var univariate = new PolynomialRing<T>(domain);
@@ -167,7 +174,7 @@ internal static class FiniteFieldHensel
         var point = ChoosePoint(f, x, others);
         if (point is null)
         {
-            return Extension(f, maxCandidates, ref complete);
+            return Extension(f, x, maxCandidates, ref complete);
         }
 
         var shifted = f;
@@ -437,11 +444,11 @@ internal static class FiniteFieldHensel
 
     // ---- small fields: factor over an extension and take Frobenius orbits ------------------------------------------
 
-    private static List<MultivariatePolynomial<T>>? Extension<T>(MultivariatePolynomial<T> f, int maxCandidates, ref bool complete) where T : IEquatable<T>
+    private static List<MultivariatePolynomial<T>>? Extension<T>(MultivariatePolynomial<T> f, int x, int maxCandidates, ref bool complete) where T : IEquatable<T>
     {
         if (f is MultivariatePolynomial<Polynomial<int>> { Ring.Domain: GaloisField small } source)
         {
-            return Tower(source, small, maxCandidates, ref complete)?.Cast<MultivariatePolynomial<T>>().ToList();
+            return Tower(source, small, x, maxCandidates, ref complete)?.Cast<MultivariatePolynomial<T>>().ToList();
         }
 
         if (f is not MultivariatePolynomial<int> prime || f.Ring.Domain.Cardinality != f.Ring.Domain.Characteristic)
@@ -456,7 +463,7 @@ internal static class FiniteFieldHensel
             var ring = new MultivariatePolynomialRing<Polynomial<int>>(big, f.Ring.Order, [.. f.Ring.Variables]);
             var lifted = ring.Create(prime.Terms.Select(t => (t.Monomial, big.Element(t.Coefficient))));
             bool reached = true;
-            var over = Irreducibles(lifted, maxCandidates, ref reached);
+            var over = Irreducibles(lifted, x, maxCandidates, ref reached);
             if (over is null)
             {
                 continue;
@@ -492,7 +499,7 @@ internal static class FiniteFieldHensel
     /// of its modulus there; the factors over the large field are grouped into orbits of $\sigma(c) = c^q$ and mapped back through a table of
     /// the embedded elements.
     /// </summary>
-    private static List<MultivariatePolynomial<Polynomial<int>>>? Tower(MultivariatePolynomial<Polynomial<int>> f, GaloisField small, int maxCandidates, ref bool complete)
+    private static List<MultivariatePolynomial<Polynomial<int>>>? Tower(MultivariatePolynomial<Polynomial<int>> f, GaloisField small, int x, int maxCandidates, ref bool complete)
     {
         int p = small.Characteristic, k = small.Degree;
         long q = (long)Math.Pow(p, k);
@@ -521,7 +528,7 @@ internal static class FiniteFieldHensel
             var ring = new MultivariatePolynomialRing<Polynomial<int>>(big, f.Ring.Order, [.. f.Ring.Variables]);
             var lifted = ring.Create(f.Terms.Select(t => (t.Monomial, Embed(t.Coefficient))));
             bool reached = true;
-            var over = Irreducibles(lifted, maxCandidates, ref reached);
+            var over = Irreducibles(lifted, x, maxCandidates, ref reached);
             if (over is null)
             {
                 continue;

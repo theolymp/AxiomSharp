@@ -147,9 +147,12 @@ public class ClosedFormSumTests
         context.WithFunction(m == 0 ? "digamma" : $"polygamma{m}", x =>
         {
             var value = Rational.Zero;
-            for (var y = x - Rational.Floor(x); y < x; y += 1)
+            var start = x - Rational.Floor(x);
+            // psi^(m)(x) - psi^(m)(start) is the sum of the steps between them, negated for x < start
+            var (low, high, sign) = x < start ? (x, start, -1) : (start, x, 1);
+            for (var y = low; y < high; y += 1)
             {
-                value += y.IsZero ? Rational.Zero : (m % 2 == 0 ? 1 : -1) * new[] { 1, 1, 2, 6 }[m] * Rational.Pow(y, -(m + 1));
+                value += y.IsZero ? Rational.Zero : sign * (m % 2 == 0 ? 1 : -1) * new[] { 1, 1, 2, 6 }[m] * Rational.Pow(y, -(m + 1));
             }
 
             return value;
@@ -337,6 +340,33 @@ public class ClosedFormSumTests
         Assert.Empty(FiniteSums.ClosedForm(1 / (K + A), K, 1, N)!.Requirements);
     }
 
+    // division and partial fractions in k, for example k/(2k+a) = 1/2 - (a/4)/(k + a/2) and
+    // k^2/(ak+b)^2 = (1 - 2s/(k+s) + s^2/(k+s)^2)/a^2 with s = b/a. The sums are compared with exact partial sums, psi through its
+    // recurrence, for several values of the parameters.
+    [Fact]
+    public void RationalFunctionOfTheIndexWithParameters()
+    {
+        var b = Expression.Variable("b");
+        foreach (var (p, q) in new (Rational, Rational)[] { (new(3, 7), new(5, 2)), (new(-2, 9), new(1, 3)), (5, new(-7, 11)) })
+        {
+            (string, Rational)[] values = [("a", p), ("b", q)];
+            CheckTelescoping(K / (2 * K + A), from: 0, parameters: values);
+            CheckTelescoping(K * K / Expression.Pow(A * K + b, 2), from: 0, parameters: values);
+            CheckTelescoping((K * K * K - b) / (A * K + 1), from: 1, parameters: values);
+            CheckTelescoping(Expression.Pow(K / (A * K + b), 3), from: 1, parameters: values);
+            CheckTelescoping(K / ((K + A) * (K + 1)), from: 1, parameters: values);
+            CheckTelescoping((b * K + 1) / (Expression.Pow(A * K + 1, 2) * (K + b)) - K, from: 0, parameters: values);
+        }
+
+        var sum = FiniteSums.ClosedForm(K / (A * K + 1), K, 0, N)!;
+        Assert.Equal("a", Assert.Single(sum.Requirements).Condition.ToString().Split(' ')[0]);
+        // two poles -a and -1 that coincide for a = 1
+        Assert.Single(FiniteSums.ClosedForm(K / ((K + A) * (K + 1)), K, 1, N)!.Requirements);
+        // equal poles are merged: (ak + a)(k + 1) = a (k+1)^2
+        CheckTelescoping(K / ((A * K + A) * (K + 1)), from: 0, parameters: ("a", new Rational(3, 7)));
+        Assert.Throws<ArgumentException>(() => FiniteSums.ClosedForm(K / ((K + A) * (K - 2)), K, 1, N));
+    }
+
     [Fact]
     public void Limitations()
     {
@@ -352,8 +382,8 @@ public class ClosedFormSumTests
         Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(K) * Fact(N - K)), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(1 / (K * (K + 5001)), K, 1, N));
-        // a numerator that depends on the index over a parameter denominator
-        Assert.Null(FiniteSums.ClosedForm(K / (2 * K + A), K, 0, N));
+        // a parameter in an irreducible denominator factor that is not linear
+        Assert.Null(FiniteSums.ClosedForm(K / (K * K + A), K, 1, N));
     }
 
     [Fact]

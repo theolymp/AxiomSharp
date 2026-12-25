@@ -710,7 +710,7 @@ public static class PolynomialRoots
                 var maxW = w.Max(c => Rational.Abs(c.Re) + Rational.Abs(c.Im));
                 for (int i = 0; i < n; i++)
                 {
-                    z[i] = new ComplexOf<Rational>(RationalMath.Round(z[i].Re - w[i].Re, precision), RationalMath.Round(z[i].Im - w[i].Im, precision));
+                    z[i] = new ComplexOf<Rational>(RationalMath.RoundRelative(z[i].Re - w[i].Re, precision), RationalMath.RoundRelative(z[i].Im - w[i].Im, precision));
                 }
 
                 ForceReal(z, realCount);
@@ -844,6 +844,10 @@ public static class PolynomialRoots
     private static BigInteger Lcm(BigInteger a, BigInteger b)
         => b.IsOne || a == b ? a : a.IsOne ? b : a / BigInteger.GreatestCommonDivisor(a, b) * b;
 
+    // a part larger than the radius is certainly not 0: keep its digits relative to its size, so that tiny roots survive
+    private static Rational RoundCentre(Rational part, Rational radius, int digits)
+        => Rational.Abs(part) > radius ? RationalMath.RoundRelative(part, digits) : RationalMath.Round(part, digits);
+
     /// <summary>Gerschgorin disks $|z - (z_i - W_i)| \le (n-1)|W_i|$ if they are pairwise disjoint, small enough and consistent with the real root count.</summary>
     private static List<(ComplexOf<Rational> Center, Rational Radius)>? Disks(Polynomial<Rational> m, ComplexOf<Rational>[] z, Rational target, int precision, int realCount)
     {
@@ -877,13 +881,23 @@ public static class PolynomialRoots
             return null;
         }
 
+        // a tiny root needs a disk that is small relative to it, not only below the target; only a root 0 itself cannot have one
+        var small = new Rational(1, BigInteger.Pow(10, 5));
+        var relative = new Rational(BigInteger.Pow(10, target.Denominator.ToString().Length - 1));
+        int unresolved = Enumerable.Range(0, n).Count(i => Rational.Abs(centers[i].Re) + Rational.Abs(centers[i].Im) is var size
+            && size < small && radii[i] * relative > size);
+        if (unresolved > (m[0].IsZero ? 1 : 0))
+        {
+            return null;
+        }
+
         // round the centres; the rounding error is added to the radius
         int outDigits = Math.Max(1, (int)Math.Ceiling(BigInteger.Log10(target.Denominator)) + 4);
         var result = new List<(ComplexOf<Rational>, Rational)>();
         for (int i = 0; i < n; i++)
         {
-            var re = RationalMath.Round(centers[i].Re, outDigits);
-            var im = RationalMath.Round(centers[i].Im, outDigits);
+            var re = RoundCentre(centers[i].Re, radii[i], outDigits);
+            var im = RoundCentre(centers[i].Im, radii[i], outDigits);
             var r = radii[i] + Rational.Abs(re - centers[i].Re) + Rational.Abs(im - centers[i].Im);
             if (r > target)
             {

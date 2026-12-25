@@ -95,6 +95,18 @@ public class SignalProcessingExamples
     }
 
     [Fact]
+    public void ButterworthPoles()
+    {
+        #region ButterworthPoles
+        var exact = Butterworth.Factorization(2, 1);
+        var pole = exact.Poles[0];    // j (sqrt2 - 1)
+        var gain = exact.Gain;        // 1 - sqrt2/2
+        #endregion
+        Assert.Equal(AxiomSharp.Core.NumberSystems.CyclotomicNumber.I * (AxiomSharp.Core.NumberSystems.CyclotomicNumber.Sqrt(2) - 1), pole);
+        Assert.Equal(1 - new Rational(1, 2) * AxiomSharp.Core.NumberSystems.CyclotomicNumber.Sqrt(2), gain);
+    }
+
+    [Fact]
     public void FourierTransforms()
     {
         #region Dft
@@ -226,6 +238,20 @@ public class SignalProcessingExamples
         #endregion
 
         Assert.Equal(0.5, fit.Weights[0], 12);
+    }
+
+    [Fact]
+    public void BestBasis()
+    {
+        #region BestBasis
+        var x = Sequence.Of(1, 1, 1, 1, 1, 1, 1, 1);
+        var best = WaveletPackets.BestBasis(x, BiorthogonalFamily.Cdf53, 3, WaveletCost.Nonzero);
+        var paths = string.Join(" ", best.Nodes.Select(n => n.Path));    // aaa aad ad d
+        var back = WaveletPackets.Reconstruct(best, BiorthogonalFamily.Cdf53);    // x again, exactly
+        #endregion
+        Assert.Equal("aaa aad ad d", paths);
+        Assert.Equal(1, best.Cost);
+        Assert.Equal(x, back);
     }
 
     [Fact]

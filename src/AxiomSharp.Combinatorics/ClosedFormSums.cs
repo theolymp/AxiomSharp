@@ -24,7 +24,9 @@ public sealed record ClosedSum(Expression Value, VariableExpression UpperBound, 
 {
     /// <summary>
     /// What the parameters must satisfy for <see cref="Value"/> to be defined: $a \ne 0$ for a term $c/(ak+b)^m$ with a
-    /// symbolic coefficient $a$ of the index, unless the known range of $a$ already guarantees it. Empty otherwise.
+    /// symbolic coefficient $a$ of the index, and $s \ne t$ for poles $-s$, $-t$ of a partial fraction decomposition that
+    /// coincide for particular parameter values, unless the known ranges of the parameters already guarantee it. Empty
+    /// otherwise.
     /// </summary>
     public ImmutableArray<Requirement> Requirements { get; init; } = [];
 }
@@ -66,6 +68,10 @@ public static partial class FiniteSums
     /// which is undefined where $k+s$ is a non-positive integer.</para>
     /// <para>The coefficient of $k$ may contain parameters if the term has a constant part: $c/(ak+b)^m$ is summed as
     /// $(c/a^m)/(k+b/a)^m$, and <see cref="ClosedSum.Requirements"/> states $a \ne 0$.</para>
+    /// <para>A term that is a rational function of $k$ with parameters in its denominator, $N(k)/\prod_i(a_ik+b_i)^{m_i}$
+    /// with $k$ in $N$ or several factors, is first divided in $k$ and decomposed into partial fractions over the parameters;
+    /// <see cref="ClosedSum.Requirements"/> states $a_i \ne 0$ and that poles which differ for general parameters do
+    /// differ.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
@@ -225,6 +231,26 @@ public static partial class FiniteSums
                     return Join(Split(sub.Left, negative), Split(sub.Right, !negative));
                 case NegateExpression neg:
                     return Split(neg.Operand, !negative);
+                case var leaf when ParameterFractions.Decompose(leaf, index) is { } fractions:
+                    foreach (var pole in fractions.Poles)
+                    {
+                        if (pole.Shift is ConstantExpression { Value: var at } && at.IsInteger && -at >= from)
+                        {
+                            throw new ArgumentException($"The summand has a pole at k = {-at}", nameof(f));
+                        }
+
+                        poles.Add((negative ? -pole.Coefficient : pole.Coefficient, pole.Shift, pole.Order));
+                    }
+
+                    slopes.AddRange(fractions.Nonzero);
+                    Expression? quotient = null;
+                    for (int j = 0; j < fractions.Quotient.Count; j++)
+                    {
+                        var q = negative ? -fractions.Quotient[j] : fractions.Quotient[j];
+                        quotient = Join(quotient, j == 0 ? q : q * Expression.Pow(Expression.Variable(index), j));
+                    }
+
+                    return quotient;
                 case DivideExpression d when Free(d.Left):
                     var (den, order) = d.Right is PowerExpression { Base: var b, Exponent: ConstantExpression { Value: var m } }
                         && m.IsInteger && m >= 1 && m <= MaxPoleOrder ? (b, (int)m.Numerator) : (d.Right, 1);

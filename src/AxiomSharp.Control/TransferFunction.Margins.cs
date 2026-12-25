@@ -172,7 +172,7 @@ public sealed partial class TransferFunction
 
     /// <summary>
     /// Root locus basics of $1 + K\,G(s) = 0$ for $K &gt; 0$: asymptote angles and centroid, breakaway points (real roots of
-    /// $D'N - D N' = 0$ with $K = -D/N &gt; 0$, from $dK/ds = 0$), and the gain and frequency of the imaginary-axis crossing
+    /// $D'N - D N' = 0$ with $K = -D/N &gt; 0$, from $dK/ds = 0$; the sign of $K$ is exact), and the gain and frequency of the imaginary-axis crossing
     /// (upper end of the Routh stability range).
     /// </summary>
     public RootLocusInfo RootLocus()
@@ -198,20 +198,16 @@ public sealed partial class TransferFunction
         var b = Denominator.Derivative() * Numerator - Denominator * Numerator.Derivative();
         if (!b.IsZero && !b.IsConstant)
         {
-            foreach (var r in PolynomialRoots.Roots(b.Coefficients).Where(r => r.IsReal))
+            // the distinct roots of b with their isolating intervals, both ascending
+            var square = b.SquarefreePart();
+            var intervals = square.IsolateRoots();
+            var roots = PolynomialRoots.Roots(b.Coefficients).Where(r => r.IsReal).OrderBy(r => r.Real).ToList();
+            for (int i = 0; i < roots.Count; i++)
             {
-                double s0 = r.Real.ToDouble(), nv = Horner(Numerator, s0);
-                if (nv == 0)
+                var r = roots[i];
+                if (BreakawayGain(square, intervals[i].Lo, intervals[i].Hi) is { } k)
                 {
-                    continue;
-                }
-
-                // at an exact rational root the gain and its sign are exact, however small
-                var exactK = r.Exact is { IsRational: true } ? -Denominator.Evaluate(r.Real) / Numerator.Evaluate(r.Real) : (Rational?)null;
-                double k = exactK?.ToDouble() ?? -Horner(Denominator, s0) / nv;
-                if (exactK is { } g ? g.IsPositive : k > 1e-12)
-                {
-                    breakaways.Add(new BreakawayPoint(r.IsExact ? r.Value.Tidy() : Expression.Constant(r.Real), s0, k));
+                    breakaways.Add(new BreakawayPoint(r.IsExact ? r.Value.Tidy() : Expression.Constant(r.Real), r.Real.ToDouble(), k));
                 }
             }
         }
@@ -231,5 +227,68 @@ public sealed partial class TransferFunction
                 .OrderBy(c => Math.Abs(1 / MagnitudeAt(c.Value) - gain)).FirstOrDefault();
         }
         return new RootLocusInfo(n, [.. angles.OrderBy(a => a)], centroid, [.. breakaways.OrderBy(x => x.Value)], critical, criticalValue, crossing);
+    }
+
+    // The gain K = -D/N at the only root of the squarefree b in (lo, hi] if it is positive, else null. The sign is exact:
+    // D N is 0 at the root (gcd), or the interval is bisected until D N has no root in it.
+    private double? BreakawayGain(Polynomial<Rational> b, Rational lo, Rational hi)
+    {
+        var product = Denominator * Numerator;
+        if (product.IsZero)
+        {
+            return null;
+        }
+
+        var common = b;
+        for (var rest = product; !rest.IsZero;)
+        {
+            (common, rest) = (rest, common % rest);
+        }
+
+        if (!common.IsConstant && Polynomial.CountRoots(common.SturmSequence(), lo, hi) > 0)
+        {
+            return null;
+        }
+
+        var sturm = b.SturmSequence();
+        var others = product.SquarefreePart().SturmSequence();
+        while (product.SignAt(lo) == 0 || Polynomial.CountRoots(others, lo, hi) > 0)
+        {
+            Bisect();
+        }
+
+        if (product.SignAt(hi) >= 0)
+        {
+            return null;
+        }
+
+        // refine until the gain at both ends agrees to double accuracy
+        for (int step = 0; step < 2000; step++)
+        {
+            Rational kl = Gain(lo), kh = Gain(hi);
+            if (Rational.Abs(kl - kh) * new Rational(1_000_000_000_000_000) <= Rational.Abs(kh))
+            {
+                break;
+            }
+
+            Bisect();
+        }
+
+        return Gain(hi).ToDouble();
+
+        Rational Gain(Rational x) => -Denominator.Evaluate(x) / Numerator.Evaluate(x);
+
+        void Bisect()
+        {
+            var mid = b.SplitPoint(lo, hi);
+            if (Polynomial.CountRoots(sturm, lo, mid) == 1)
+            {
+                hi = mid;
+            }
+            else
+            {
+                lo = mid;
+            }
+        }
     }
 }

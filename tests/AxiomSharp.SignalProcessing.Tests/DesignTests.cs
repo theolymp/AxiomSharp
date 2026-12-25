@@ -93,6 +93,65 @@ public class DesignTests
         }
     }
 
+    // |H(e^jw)|^2 = K^2 (2 + 2c)^N / (A(e^-jw) A(e^jw)) with c = cos w, because |1 + e^-jw|^2 = 2 + 2c;
+    // A(w) A(1/w) = r0 + 2 sum r_k T_k(c) with r_k = sum a_i a_(i+k). Both sides have degree <= N in c, so 2N+1 points decide.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void ButterworthExactPolesReproduceTheSquaredMagnitude(int order)
+    {
+        foreach (var t in new[] { Rational.One, new Rational(2, 3) })
+        {
+            var exact = Butterworth.Factorization(order, t);
+            var a = exact.Denominator;
+            var target = Butterworth.MagnitudeSquared(order, t);
+            var r = new CyclotomicNumber[order + 1];
+            for (int k = 0; k <= order; k++)
+            {
+                r[k] = CyclotomicNumber.Zero;
+                for (int i = 0; i + k <= order; i++)
+                {
+                    r[k] += a[i] * a[i + k];
+                }
+            }
+
+            for (int point = 0; point <= 2 * order; point++)
+            {
+                var c = new Rational(point - order, order + 1);
+                Rational previous = 1, current = c;
+                var product = r[0];
+                for (int k = 1; k <= order; k++)
+                {
+                    product += 2 * current * r[k];
+                    (previous, current) = (current, 2 * c * current - previous);
+                }
+
+                var numerator = Rational.Pow(2 + 2 * c, order) * (exact.Gain * exact.Gain);
+                Assert.Equal(target.Numerator.Evaluate(c) * product, target.Denominator.Evaluate(c) * numerator);
+            }
+
+            Assert.All(a, v => Assert.True(v.IsReal));
+            Assert.All(exact.Poles, p => Assert.True(p.AbsSquared.Approximate().Re < 1));
+        }
+    }
+
+    [Fact]
+    public void ButterworthSecondOrderPolesAreExact()
+    {
+        // t = 1: theta = 3 pi/4 and 5 pi/4, p = +-2j sin(theta) / (2 - 2 cos(theta)) = +- j (sqrt2 - 1)
+        var exact = Butterworth.Factorization(2, 1);
+        var p = CyclotomicNumber.I * (CyclotomicNumber.Sqrt(2) - 1);
+        Assert.Equal([p, -p], exact.Poles);
+        // K = (1 + (sqrt2 - 1)^2) / 4 = 1 - sqrt2/2
+        Assert.Equal(1 - new Rational(1, 2) * CyclotomicNumber.Sqrt(2), exact.Gain);
+    }
+
     [Fact]
     public void ButterworthByCutoffFrequency()
     {

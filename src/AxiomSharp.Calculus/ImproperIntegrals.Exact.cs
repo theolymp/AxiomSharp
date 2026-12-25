@@ -73,27 +73,11 @@ public static partial class ImproperIntegrals
             return known;
         }
 
-        // critical points inside: excluded points of the domain
-        var domain = Antiderivatives.Quiet(() => CurveAnalysis.Domain(f, variable));
-        var inner = new List<Rational>();
-        foreach (var i in domain.Intervals)
+        if (InnerSingularities(f, variable, lower, upper) is not { } inner)
         {
-            foreach (var e in new[] { i.Lower, i.Upper })
-            {
-                if (e is not null && LimitAlgebra.Approximate(e) is { } v && (lower is null || v > lower) && (upper is null || v < upper)
-                    && (e is ConstantExpression ? !domain.Contains(v) : Excluded(domain, v)) && !inner.Contains(v))
-                {
-                    if (e is not ConstantExpression)
-                    {
-                        return new(Convergence.Undecided, null, null, "irrational singular point inside the interval");
-                    }
-
-                    inner.Add(v);
-                }
-            }
+            return new(Convergence.Undecided, null, null, "irrational singular point inside the interval");
         }
 
-        inner.Sort();
         var cuts = new List<Rational?> { lower };
         cuts.AddRange(inner.Select(r => (Rational?)r));
         cuts.Add(upper);
@@ -170,6 +154,32 @@ public static partial class ImproperIntegrals
         }
         Steps.AddValue("Value (numerical)", "I", approx, approximate: true);
         return new(Convergence.Convergent, null, approx, string.Join("; ", reasons.Distinct()));
+    }
+
+    // critical points inside: excluded points of the domain, ascending; null if one of them is irrational
+    private static List<Rational>? InnerSingularities(Expression f, Expression variable, Rational? lower, Rational? upper)
+    {
+        var domain = Antiderivatives.Quiet(() => CurveAnalysis.Domain(f, variable));
+        var inner = new List<Rational>();
+        foreach (var i in domain.Intervals)
+        {
+            foreach (var e in new[] { i.Lower, i.Upper })
+            {
+                if (e is not null && LimitAlgebra.Approximate(e) is { } v && (lower is null || v > lower) && (upper is null || v < upper)
+                    && (e is ConstantExpression ? !domain.Contains(v) : Excluded(domain, v)) && !inner.Contains(v))
+                {
+                    if (e is not ConstantExpression)
+                    {
+                        return null;
+                    }
+
+                    inner.Add(v);
+                }
+            }
+        }
+
+        inner.Sort();
+        return inner;
     }
 
     // an irrational end point such as pi/2 cannot be tested with domain.Contains (only its approximation is known): it is

@@ -69,8 +69,39 @@ public class ElementaryResidueTests
         Assert.Throws<ArgumentException>(() => ComplexAnalysis.ResidueCalculus.ContourIntegral(exp / (Z * Z - 4), "z", Origin, 2));
         // zeros of sin z - z are not elementary
         Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.ContourIntegral(1 / (Expression.Function("sin", Z) - Z), "z", Origin, 1));
-        // a double pole off the real axis needs the order of the numerator there, which is unknown for a sum
-        Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.ContourIntegral((exp + Z) / Expression.Pow(exp - 1, 2), "z", Origin, 7));
+        // poles of order above 8 off the real axis are refused
+        Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.ContourIntegral((exp + Z) / Expression.Pow(exp - 1, 9), "z", Origin, 7));
+    }
+
+    [Fact]
+    public void Higher_order_poles_under_a_numerator_with_unknown_zeros()
+    {
+        var exp = Expression.Exp(Z);
+        // at z = 2πik with w = z - 2πik: 1/(e^w - 1)^2 = 1/w^2 - 1/w + ..., e^z + z = (1 + 2πik) + 2w + ...,
+        // so the residue is 2 - (1 + 2πik) = 1 - 2πik; the sum over k = -1, 0, 1 is 3
+        var f = (exp + Z) / Expression.Pow(exp - 1, 2);
+        var poles = ComplexAnalysis.ResidueCalculus.Residues(f, Z, Origin, 7);
+        Assert.Equal(3, poles.Count);
+        Assert.All(poles, p => Assert.Equal(2, p.Order));
+        foreach (var p in poles)
+        {
+            Assert.Equal(1.0, p.Residue.Real.Evaluate().ToDouble(), 10);
+            Assert.Equal(-p.Location.Imaginary.Evaluate().ToDouble(), p.Residue.Imaginary.Evaluate().ToDouble(), 10);
+        }
+
+        Check(f, z => (Complex.Exp(z) + z) / Complex.Pow(Complex.Exp(z) - 1, 2), 7);
+
+        // e^{2z} + 3e^z + 2 = (e^z + 1)(e^z + 2) has a simple zero at ±iπ, which lowers the triple pole of the denominator to a
+        // double one; with e^z = -e^w there: (2 - e^w)/(1 - e^w)^2 has the residue -1 - 1 = -2
+        var lowered = (Expression.Exp(2 * Z) + 3 * exp + 2) / Expression.Pow(exp + 1, 3);
+        var two = ComplexAnalysis.ResidueCalculus.Residues(lowered, Z, Origin, 4);
+        Assert.Equal(2, two.Count);
+        Assert.All(two, p => Assert.Equal(2, p.Order));
+        Assert.All(two, p => Assert.Equal(-2.0, p.Residue.Real.Evaluate().ToDouble(), 10));
+        Check(lowered, z => (Complex.Exp(z) + 2) / Complex.Pow(Complex.Exp(z) + 1, 2), 4);
+
+        // a numerator with a zero of the full order leaves a removable point
+        Assert.Empty(ComplexAnalysis.ResidueCalculus.Residues((Expression.Exp(2 * Z) + 2 * exp + 1) / Expression.Pow(exp + 1, 2), Z, Origin, 4));
     }
 
     [Fact]
@@ -177,4 +208,33 @@ public class ElementaryResidueTests
     [InlineData("exp(z)*cos(z)")]
     public void Entire_functions_have_infinite_radius(string f)
         => Assert.Null(ComplexAnalysis.ComplexSeries.RadiusOfConvergence(Expression.Parse(f), "z", Origin));
+
+    // At z = i: i^5 - i - 1 = -1 and e^i + i are not zero, so z^2 + 1 gives poles at distance 1. At z = i*pi (zero of e^z + 1) a
+    // polynomial with rational coefficients cannot vanish, since i*pi is transcendental.
+    [Fact]
+    public void Radius_with_a_numerator_of_unknown_zeros_that_does_not_vanish_at_the_pole()
+    {
+        var quintic = Expression.Pow(Z, 5) - Z - 1;
+        Assert.Equal((Expression)1, Radius(quintic * Expression.Exp(Z) / (Z * Z + 1)));
+        Assert.Equal((Expression)1, Radius((Expression.Exp(Z) + Z) / (Z * Z + 1)));
+        Assert.Equal(Math.PI, Radius(quintic / (Expression.Exp(Z) + 1))!.Evaluate().ToDouble(), 10);
+    }
+
+    // (z^2+1)(z^5-z-1) = z^7 + z^5 - z^3 - z^2 - z - 1 cancels z^2 + 1 once but not twice; e^{z^2+1} - 1 = (z^2+1) + O((z^2+1)^2)
+    // behaves the same way. What is left is the pole at 3.
+    [Fact]
+    public void Radius_with_a_numerator_of_unknown_zeros_that_cancels_the_pole()
+    {
+        var product = Expression.Pow(Z, 7) + Expression.Pow(Z, 5) - Expression.Pow(Z, 3) - Z * Z - Z - 1;
+        var exponential = Expression.Exp(Z * Z + 1) - 1;
+        foreach (var numerator in new[] { product * Expression.Exp(Z), exponential })
+        {
+            Assert.Equal((Expression)3, Radius(numerator / ((Z * Z + 1) * (Z - 3))));
+            Assert.Equal((Expression)1, Radius(numerator / (Expression.Pow(Z * Z + 1, 2) * (Z - 3))));
+        }
+
+        Assert.Equal((Expression)3, Radius(Expression.Pow(exponential, 2) / (Expression.Pow(Z * Z + 1, 2) * (Z - 3))));
+    }
+
+    private static Expression? Radius(Expression f) => ComplexAnalysis.ComplexSeries.RadiusOfConvergence(f, "z", Origin);
 }

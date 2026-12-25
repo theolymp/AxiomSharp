@@ -322,8 +322,11 @@ public static partial class ComplexAnalysis
         /// Exact radius of convergence of the Taylor series of $f$ at $z_0$: the distance from $z_0$ to the nearest pole, as an
         /// expression (for example $\sqrt 2$ or $2\pi$), or <c>null</c> for an entire function ($R = \infty$). $f$ is a rational
         /// function or a quotient as in <see cref="ResidueCalculus.Residues(Expression, string, ComplexOf{Rational}, Rational)"/>;
-        /// removable singularities do not count.
+        /// removable singularities do not count. Off the real axis, a numerator with unknown zeros (such as $e^z+z$) is differentiated
+        /// and evaluated at the denominator zero to decide whether it cancels.
         /// </summary>
+        /// <exception cref="NotSupportedException">If the singularities cannot be located, or a numerator value can be neither
+        /// simplified to zero nor told apart from it.</exception>
         /// <exception cref="ArgumentException">If $z_0$ is a pole.</exception>
         public static Expression? RadiusOfConvergence(Expression f, string z, ComplexOf<Rational> center)
         {

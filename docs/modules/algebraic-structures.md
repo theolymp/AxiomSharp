@@ -460,11 +460,19 @@ $$
 f = \prod_{\text{orbits}} \; \prod_{j=0}^{d-1}\sigma^j h .
 $$
 
-Square-free decomposition uses Yun's algorithm in a variable whose derivative does not vanish. In characteristic $p$ a multiplicity
-divisible by $p$ defeats it ($(x + y + 1)^2 = x^2 + y^2 + 1$ over $\mathbb{F}_2$); the check $\prod_i g_i^{\,i} = f$ catches that, and then
-**Kronecker substitution** takes over: with $D$ above every partial degree, $x_i \mapsto t^{D^{i-1}}$ gives a univariate image without
-collisions, and products of its factors are mapped back and kept when they divide (exponential in the number of univariate factors in the
-worst case, with a candidate limit). Over ℚ the same names use the modular gcd and Hensel lifting.
+The square-free decomposition is Musser's algorithm in characteristic $p$. With a variable $x$ whose derivative does not vanish,
+$f / \gcd(f, f_x)$ is the product of the factors with multiplicity prime to $p$ and non-zero $x$-derivative; the gcd loop sorts them by
+multiplicity and the rest is decomposed again. When every partial derivative vanishes, $f = g^p$ with
+
+$$
+g = \sum c_e^{\,q/p}\, x^{e/p} \quad\text{for}\quad f = \sum c_e\, x^{e}
+$$
+
+(the inverse Frobenius of $\mathbb{F}_q$), and the multiplicities of $g$ are multiplied by $p$. So
+$(x + y + 1)^2 = x^2 + y^2 + 1$ over $\mathbb{F}_2$ is recognised without a search. Where the lifting cannot prove the factorisation (no
+evaluation point up to the extension limits), **Kronecker substitution** takes over: with $D$ above every partial degree,
+$x_i \mapsto t^{D^{i-1}}$ gives a univariate image without collisions, and products of its factors are mapped back and kept when they
+divide (exponential in the number of univariate factors in the worst case, with a candidate limit). Over ℚ the same names use the modular gcd and Hensel lifting.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresExamples.cs#FiniteFieldFactorisation)]
 
@@ -985,8 +993,8 @@ Open gaps that need substantial new algorithms:
   `maxCandidates` products (`IsComplete == false`).
 * **Multivariate polynomials** take any coefficient ring. Factorisation over a finite field uses Hensel lifting (over an extension field
   $\mathbb{F}_{q^m}$, $m \le 8$ and $q^m \le 10^6$, when the field has no evaluation point) and falls back to Kronecker substitution when
-  the square-free decomposition is not proven — a multiplicity divisible by the characteristic, or a $p$-th power $f = g^p$ (all partial
-  derivatives vanish), where the Kronecker subset search is exponential in the worst case and capped by `maxCandidates`. There is no factorisation over number fields. Solving and minimal polynomials of ideals stay over $\mathbb{Q}$. The modular gcd over $\mathbb{Q}$
+  there is no evaluation point within those limits, where the subset search is exponential in the worst case and capped by
+  `maxCandidates`. There is no factorisation over number fields. Solving and minimal polynomials of ideals stay over $\mathbb{Q}$. The modular gcd over $\mathbb{Q}$
   interpolates the last variable densely (Newton) and the others sparsely (Zippel); a gcd with more than 400 terms in the other variables
   goes back to the dense recursion.
   The recombination after Hensel lifting is a subset search, exponential in the worst case (images that split much further than

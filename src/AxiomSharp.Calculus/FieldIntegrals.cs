@@ -449,7 +449,8 @@ public static class FieldIntegrals
         return AdaptiveSimpson(g, a, b, tol, ctx.Digits);
     }
 
-    /// <summary>Adaptive Simpson rule with Richardson correction in rational arithmetic (values rounded to <paramref name="digits"/> digits).</summary>
+    /// <summary>Adaptive Simpson rule with Richardson correction in rational arithmetic (values rounded to <paramref name="digits"/> digits,
+    /// counted relative to the size below about $10^{-5}$).</summary>
     internal static Rational AdaptiveSimpson(Func<Rational, Rational> f, Rational a, Rational b, Rational tol, int digits)
     {
         if (a == b)
@@ -457,10 +458,20 @@ public static class FieldIntegrals
             return Rational.Zero;
         }
 
-        Rational F(Rational x) => RationalMath.Round(f(x), digits);
+        var scale = Rational.Zero;
+        Rational F(Rational x)
+        {
+            var value = RationalMath.RoundRelative(f(x), digits);
+            scale = Rational.Abs(value) > scale ? Rational.Abs(value) : scale;
+            return value;
+        }
+
         var fa = F(a); var fb = F(b); var m = (a + b) / 2; var fm = F(m);
         var whole = (b - a) / 6 * (fa + 4 * fm + fb);
-        return RationalMath.Round(Recurse(a, b, fa, fm, fb, whole, tol, 0), digits);
+        var total = Recurse(a, b, fa, fm, fb, whole, tol, 0);
+        // cancellation down to the rounding noise of the samples is 0; a small integral of small values keeps its digits
+        var noise = scale * Rational.Abs(b - a) / Rational.Pow(10, digits);
+        return Rational.Abs(total) <= noise ? Rational.Zero : RationalMath.RoundRelative(total, digits);
 
         Rational Recurse(Rational l, Rational r, Rational fl, Rational fmid, Rational fr, Rational s, Rational eps, int depth)
         {
