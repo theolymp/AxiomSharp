@@ -9,3 +9,15 @@ div.math {
 div.math mjx-container[display="true"] {
   margin: 0.5em 0 !important;
 }
+
+/* The template shows the logo in its natural size (128 px); the header is 60 px high. */
+.navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+}
+.navbar-brand #logo {
+  width: 32px;
+  height: 32px;
+}

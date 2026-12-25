@@ -188,7 +188,7 @@ root stays. For $2x^2 + 2xy + y^2 = 1$, for example, $a = \sqrt{(3 + \sqrt5)/2} 
 principal coordinates back.
 
 The **perimeter of an ellipse** is the complete elliptic integral $U = 4a\int_0^{\pi/2}\sqrt{1 - e^2\sin^2\varphi}\,d\varphi$
-($e^2 = 1 - b^2/a^2$), which has no closed form. `PerimeterValue(context)` evaluates it to `context.Digits` decimals with the
+($e^2 = 1 - b^2/a^2$), which has no closed form. `PerimeterValue(context)` evaluates it to `context.Digits` decimals (digits relative to the size for tiny ellipses) with the
 arithmetic-geometric mean: starting from $a_0 = a$, $b_0 = b$, $c_0^2 = a^2 - b^2$,
 
 $$

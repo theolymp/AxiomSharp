@@ -113,6 +113,57 @@ public class ElementaryResidueTests
         Check(1 / (exp - Expression.Constant(new Rational(1, 2))), z => 1 / (Complex.Exp(z) - 0.5), 1);
     }
 
+    [Fact]
+    public void Shifted_and_scaled_exponential_denominators()
+    {
+        var exp = Expression.Exp(Z);
+        var shifted = Expression.Exp(Z + 1);
+        // 2e^z - 4 = 0 at ln 2 + 2πik, residue 1/(2e^z) = 1/4; inside |z| = 7 are k = 0, ±1
+        var scaled = ComplexAnalysis.ResidueCalculus.Residues(1 / (2 * exp - 4), Z, Origin, 7);
+        Assert.Equal(3, scaled.Count);
+        Assert.All(scaled, p => Assert.Equal(0.25, p.Residue.Real.Evaluate().ToDouble(), 12));
+        // e^{z+1} = 1 at -1 + 2πik with residue 1/e^{z+1} = 1
+        var pole = ComplexAnalysis.ResidueCalculus.Residues(1 / (shifted - 1), Z, Origin, 2).Single();
+        Assert.Equal(-1.0, pole.Location.Real.Evaluate().ToDouble(), 12);
+        Assert.Equal(1.0, pole.Residue.Real.Evaluate().ToDouble(), 12);
+        // 1/(e^w - 1)^2 = 1/w^2 - 1/w + ..., residue -1 at the real point -1 and at -1 ± 2πi
+        Check(1 / Expression.Pow(shifted - 1, 2), z => 1 / Complex.Pow(Complex.Exp(z + 1) - 1, 2), 7);
+        Check(1 / (Expression.Exp(2 * Z + 1) - 3), z => 1 / (Complex.Exp((2 * z) + 1) - 3), 4);
+        Check(Z / (3 - 2 * Expression.Exp(Z - Expression.Constant(new Rational(1, 2)))), z => z / (3 - (2 * Complex.Exp(z - 0.5))), 7);
+        Check(1 / Expression.Pow(exp / 2 + 3, 2), z => 1 / Complex.Pow((Complex.Exp(z) / 2) + 3, 2), 4);
+        // an irrational factor is still refused
+        Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.Residues(1 / (exp - Expression.Pi), Z, Origin, 7));
+    }
+
+    [Fact]
+    public void Removable_points_under_a_numerator_with_unknown_zeros_are_left_out()
+    {
+        var cosh = Expression.Function("cosh", Z);
+        var sinh = Expression.Function("sinh", Z);
+        // cosh(iπk) = (-1)^k, so cosh z + 1 vanishes at ±iπ: inside |z| = 4 only 0 is a pole, residue (cosh 0 + 1)/cosh 0 = 2
+        var pole = ComplexAnalysis.ResidueCalculus.Residues((cosh + 1) / sinh, Z, Origin, 4).Single();
+        Assert.Equal(1, pole.Order);
+        Assert.Equal(2.0, pole.Residue.Real.Evaluate().ToDouble(), 12);
+        // e^{2z} - e^z = e^z(e^z - 1) vanishes at every zero 2πik of e^z - 1
+        var exp = Expression.Exp(Z);
+        Assert.Empty(ComplexAnalysis.ResidueCalculus.Residues((Expression.Exp(2 * Z) - exp) / (exp - 1), Z, Origin, 7));
+    }
+
+    [Fact]
+    public void A_residue_that_cannot_be_told_from_zero_is_refused()
+    {
+        var exp = Expression.Exp(Z);
+        // at ln 4 the numerator e^{2z} - 4 e^z vanishes: either the point is left out or the list is refused, never listed
+        var f = (Expression.Exp(2 * Z) - 4 * exp) / (exp - 4);
+        try
+        {
+            Assert.Empty(ComplexAnalysis.ResidueCalculus.Residues(f, Z, Origin, 7));
+        }
+        catch (NotSupportedException)
+        {
+        }
+    }
+
     [Theory]
     [InlineData("1/cos(z)", Math.PI / 2)]
     [InlineData("z/(exp(z) - 1)", 2 * Math.PI)]

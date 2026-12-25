@@ -317,6 +317,26 @@ public class ClosedFormSumTests
         Check(b * b * Expression.Pow(X, N) / (K + 1), from: 0, parameters: x);
     }
 
+    // 1/(a k + b)^m = a^-m / (k + b/a)^m, and sum_k 1/(k+s) = psi(n+s+1) - psi(from+s); exact through the recurrence of psi
+    [Fact]
+    public void ParameterAsTheCoefficientOfTheIndex()
+    {
+        var b = Expression.Variable("b");
+        (string, Rational)[] values = [("a", new Rational(3, 7)), ("b", new Rational(5, 2))];
+        CheckTelescoping(1 / (A * K + 1), from: 0, parameters: values);
+        CheckTelescoping(b / (A * K + b), from: 0, parameters: values);
+        CheckTelescoping(1 / Expression.Pow(A * K + b, 2) - 1 / (K + 1), from: 0, parameters: values);
+        CheckTelescoping(3 / (K / A + b), from: 1, parameters: values);
+
+        // a k + 2a has the constant shift 2
+        CheckTelescoping(1 / (A * K + 2 * A), from: 1, parameters: values);
+        Assert.Throws<ArgumentException>(() => FiniteSums.ClosedForm(1 / (A * K - 3 * A), K, 1, N));
+
+        var sum = FiniteSums.ClosedForm(1 / (A * K + 1), K, 0, N)!;
+        Assert.Contains("a", Assert.Single(sum.Requirements).Condition.ToString());
+        Assert.Empty(FiniteSums.ClosedForm(1 / (K + A), K, 1, N)!.Requirements);
+    }
+
     [Fact]
     public void Limitations()
     {
@@ -332,8 +352,7 @@ public class ClosedFormSumTests
         Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(K) * Fact(N - K)), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(1 / (K * (K + 5001)), K, 1, N));
-        // a parameter as the slope of the denominator, or a numerator that depends on the index
-        Assert.Null(FiniteSums.ClosedForm(1 / (A * K + 1), K, 0, N));
+        // a numerator that depends on the index over a parameter denominator
         Assert.Null(FiniteSums.ClosedForm(K / (2 * K + A), K, 0, N));
     }
 

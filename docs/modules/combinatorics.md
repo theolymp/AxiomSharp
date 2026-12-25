@@ -181,7 +181,10 @@ integers. The methods are:
   with the functions `digamma`, `polygamma1` (trigamma), ..., `polygamma20` (reference `AxiomSharp.AdvancedFunctions` to evaluate
   them with `digits`), for example $\sum_{k=0}^{n}\frac1{3k+1} = \frac13\bigl(\psi(n+\tfrac43) - \psi(\tfrac13)\bigr)$ and
   $\sum_{k=0}^{n}\frac1{(2k+a)^2} = \frac14\bigl(\psi'(\tfrac a2) - \psi'(n+1+\tfrac a2)\bigr)$.
-  The formula is undefined where $k+s$ is a non-positive integer;
+  The formula is undefined where $k+s$ is a non-positive integer. The coefficient of $k$ may be a parameter if the
+  term has a constant part: $c/(ak+b)^m$ is summed as $(c/a^m)/(k+b/a)^m$, so
+  $\sum_{k=0}^{n}\frac1{ak+b} = \frac1a\bigl(\psi(n+1+\tfrac ba) - \psi(\tfrac ba)\bigr)$, and
+  `ClosedSum.Requirements` states $a \ne 0$;
 * definite sums over binomial coefficients and creative telescoping, see below.
 
 The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$. A summand
@@ -364,8 +367,7 @@ The module is exact throughout; its size limits and the overlap of the two class
   sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: factorials times a parameter base ($x^k/k!$),
-  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), a parameter as the coefficient of $k$
-  ($1/(ak+1)$), parameter denominators under a numerator that depends on $k$ ($k/(2k+a)$), and results that need other
+  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), parameter denominators under a numerator that depends on $k$ ($k/(2k+a)$), and results that need other
   functions than harmonic numbers, digamma and polygamma ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
 * Terms with different $q$, factorials or constant factors $c$ are summed separately, so factorial or $q^k$ terms that
   only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result

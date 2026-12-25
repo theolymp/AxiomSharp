@@ -162,6 +162,8 @@ public class SignalProcessingExamples
         var up = Multirate.Upsample(Sequence.Of(1, 2), 2);                     // (1, 0, 2, 0)
         var smooth = Multirate.Interpolate(Sequence.Of(1, 2), 2);              // (1, 1, 2, 2)
         var rate = Multirate.Resample(Sequence.Of(1, 2, 3, 4), 2, 1, Sequence.Of(0.5, 0.5));   // (1, 1, 2, 2, 3, 3, 4)
+        var taps = Multirate.AntiAliasFilter(4);                               // windowed sinc, 33 taps, DC gain 1
+        var fine = Multirate.Resample(Sequence.Of(1, 2, 3, 4), 4, 1, taps, compensateDelay: true); // keeps 1, 2, 3, 4
         #endregion
 
         Assert.Equal(Sequence.Of(1, 3, 5), down);
@@ -169,6 +171,8 @@ public class SignalProcessingExamples
         Assert.Equal(Sequence.Of(1, 1, 2, 2), smooth);
         Assert.Equal(Sequence.Of(1, 1, 2, 2, 3, 3, 4), rate);
 
+        Assert.Equal(1, taps.Values.ToArray().Aggregate(Rational.Zero, (a, b) => a + b));
+        Assert.Equal(3, fine[8]);
         #region Spectrum
         var tone = Enumerable.Range(0, 8).Select(i => Math.Cos(2 * Math.PI * i / 8)).ToArray();
         var periodogram = SpectralEstimation.Periodogram(tone);                 // power 4 at frequency 1/8
@@ -192,6 +196,28 @@ public class SignalProcessingExamples
         {
             Assert.Equal(signal[i], back[i], 9);
         }
+
+        #region Lattice
+        var ladder = AdaptiveFilter.LeastSquaresLattice(Sequence.Of(1, 2, 3, 4), Sequence.Of(2, 5, 8, 11), 2);
+        // d[n] = 2 x[n] + x[n-1]: once two samples determine the two weights, the error is exactly 0
+        var last = ladder.Error[3];                                              // 0
+        #endregion
+
+        Assert.Equal(0, ladder.Error[2]);
+        Assert.Equal(0, last);
+        Assert.Equal(1, ladder.Regression[1]);
+
+        #region Packets
+        var samples = Sequence.Of(1, 2, 4, 8, 16, 32, 64, 128);
+        var (approx, detail) = BiorthogonalWavelets.Forward(samples, BiorthogonalFamily.DeslauriersDubuc42);
+        var packet = WaveletPackets.Decompose(samples, BiorthogonalFamily.Cdf93, 2);   // four bands of length 2
+        var restored = WaveletPackets.Reconstruct(packet, BiorthogonalFamily.Cdf93);   // exactly the samples
+        #endregion
+
+        Assert.Equal(4, approx.Length);
+        Assert.Equal(4, detail.Length);
+        Assert.Equal(4, packet.Bands.Count);
+        Assert.Equal(samples, restored);
 
         #region Adaptive
         var input = new double[] { 1, -1, 1, -1 };

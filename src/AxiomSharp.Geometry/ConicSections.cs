@@ -341,7 +341,7 @@ public class Ellipse2D : ConicSection
 
     /// <summary>
     /// The exact perimeter $U = 4a\,E(e) = 4a\int_0^{\pi/2}\sqrt{1 - e^2\sin^2\varphi}\,d\varphi$ ($e^2 = 1 - b^2/a^2$) to
-    /// <c>context.Digits</c> decimals, by the arithmetic-geometric mean: with $a_0 = a$, $b_0 = b$, $c_0^2 = a^2 - b^2$ and
+    /// <c>context.Digits</c> decimals (for tiny ellipses: digits relative to the size), by the arithmetic-geometric mean: with $a_0 = a$, $b_0 = b$, $c_0^2 = a^2 - b^2$ and
     /// $a_{n+1} = \frac{a_n + b_n}2$, $b_{n+1} = \sqrt{a_n b_n}$, $c_{n+1} = \frac{a_n - b_n}2$,
     /// $$ U = \frac{2\pi}{M(a, b)}\Bigl(a^2 - \sum_{n \ge 0} 2^{n-1}c_n^2\Bigr), \qquad M(a, b) = \lim a_n = \lim b_n . $$
     /// The iteration converges quadratically ($c_{n+1} = c_n^2/(4a_{n+1})$), so about $\log_2$ of the number of digits steps suffice.
@@ -350,7 +350,6 @@ public class Ellipse2D : ConicSection
     public Rational PerimeterValue(EvaluationContext? context = null)
     {
         var ctx = context ?? EvaluationContext.Empty;
-        int work = ctx.Digits + 10;
         var a = SemiMajorAxis.Evaluate(ctx);
         var b = SemiMinorAxis.Evaluate(ctx);
         if (!a.IsPositive || !b.IsPositive)
@@ -363,6 +362,9 @@ public class Ellipse2D : ConicSection
             (a, b) = (b, a);
         }
 
+        // decimal places of a tiny ellipse start after the leading zeros of its axis; the terms of the sum are of size a^2
+        int zeros = (int)(Math.Max(0L, a.Denominator.GetBitLength() - a.Numerator.GetBitLength() - 1) * 0.30103);
+        int work = ctx.Digits + 10 + 2 * zeros;
         var tol = new Rational(1, System.Numerics.BigInteger.Pow(10, work));
         var an = a;
         var bn = b;
@@ -382,7 +384,7 @@ public class Ellipse2D : ConicSection
         }
         var perimeter = 2 * RationalMath.Pi(work) / an * (a * a - sum);
         Steps.Add($"Ellipse perimeter by the arithmetic-geometric mean: U = {perimeter.ToDouble():G15}", rule: "AGM");
-        return RationalMath.Round(perimeter, ctx.Digits);
+        return RationalMath.Round(perimeter, ctx.Digits + zeros);
     }
 
     /// <summary>

@@ -820,5 +820,15 @@ public static class RationalMath
         return FromFixed(ToFixed(x, bits), bits, bits);
     }
 
+    /// <summary>
+    /// <see cref="Round"/> with the digits counted like those of <see cref="Root"/>: decimal places, but relative to the size of
+    /// <paramref name="x"/> below about $10^{-5}$, so that a tiny result is not rounded to 0.
+    /// </summary>
+    internal static Rational RoundRelative(Rational x, int digits)
+    {
+        var zeros = x.Denominator.GetBitLength() - BigInteger.Abs(x.Numerator).GetBitLength() - 1;
+        return x.IsZero || zeros <= 16 ? Round(x, digits) : Round(x, checked(digits + (int)(zeros * 0.30103) + 1));
+    }
+
     private static int Sign(this Rational x) => x.Numerator.Sign;
 }

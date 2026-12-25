@@ -6,7 +6,7 @@ difference-equation evaluation, impulse and step responses, poles and zeros and 
 rational function of $\cos\omega$. Designs that need irrational numbers are computed in rational arithmetic to any number of digits (`digits`, default 30):
 **window functions**, **FIR design** by windowed sinc, **Butterworth**, **Chebyshev** (types I and II) and **elliptic** (Cauer) low-, high-, band-pass and band-stop filters, the **discrete Fourier transform**
 (exact for up to 24 points), the **FFT**, the **Hilbert transform**, **multirate** processing (exact, polyphase resampling), **power spectral density**
-estimates (periodogram and Welch), **orthogonal wavelets** (Haar and Daubechies-4, multi-level), the **biorthogonal CDF 5/3 wavelet** (exact lifting) and **LMS, NLMS and RLS adaptive filters**.
+estimates (periodogram and Welch), **orthogonal wavelets** (Haar and Daubechies-4, multi-level), **biorthogonal wavelets** (exact lifting, including the CDF 5/3), **wavelet packets** and **LMS, NLMS, RLS and least-squares lattice adaptive filters**.
 Operations report worked steps (`Steps.Capture`).
 
 ```csharp
@@ -153,9 +153,14 @@ band-pass, $s = \pm j\Omega_0$ for the band-stop). The prototype poles are trans
 ## Multirate processing
 
 `Multirate` changes the sampling rate of an exact `Sequence`: `Downsample(x, M)` keeps $x[Mk]$, `Upsample(x, L)` inserts zeros, and `Decimate` and `Interpolate`
-filter with an anti-alias or anti-image filter first (default: the moving average of the factor, which holds a constant input; interpolation multiplies by $L$).
+filter with an anti-alias or anti-image filter first (interpolation multiplies by $L$). The default for factors up to 65 is the moving average of the factor,
+which holds a constant input. A longer average is not available as a digital filter and a shorter one would leave gaps, so above 65 the default is
+`AntiAliasFilter(M)`: a Hamming-windowed sinc with cutoff $1/(2M)$, $\min(8M+1, 4095)$ rational taps, DC gain exactly 1 and every polyphase branch
+summing to exactly $1/M$. It is causal, so without `compensateDelay` the output lags by $4M$ samples of the higher rate; with `compensateDelay: true`
+the defaults are unchanged (centred moving average, triangle). The taps can be passed to `Resample` for any factor.
 `Resample(x, L, M, h)` changes the rate by $L/M$ with the FIR taps $h$ in polyphase form: $y[m] = L\sum_j h[j]\,x_{\mathrm{up}}[Mm - j]$, where $x_{\mathrm{up}}$ is the
-zero-stuffed input, so only the nonzero products are summed. By default the output keeps the delay of the causal filter; with `compensateDelay: true`
+zero-stuffed input. It runs in polyphase form, so each output visits only the taps that meet an input sample and the cost is about $N T/M$ products
+for $T$ taps (bounded to $2^{20}$ products with nonzero samples per call). By default the output keeps the delay of the causal filter; with `compensateDelay: true`
 and symmetric taps of odd length $T$ the delay $D = (T-1)/2$ (at the upsampled rate) is removed, $y[m] = L\sum_j h[j]\,x_{up}[Mm + D - j]$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Multirate)]
@@ -190,6 +195,16 @@ $\sum_k a_k^2 + \sum_k d_k^2 = \sum_n x_n^2$. Daubechies-4 has two vanishing mom
 
 `BiorthogonalWavelets.Cdf53Forward` and `Cdf53Inverse` give one level of the biorthogonal (5,3) lifting transform (the LeGall wavelet) over the rationals, with periodic boundaries. It is exact: the inverse reproduces the input, a constant has zero details, and a linear ramp has zero details away from the wrap-around. Its analysis high-pass has two vanishing moments, so a quadratic has a constant detail $-1$ there.
 
+`BiorthogonalFamily` offers further lifting families on a `Sequence` with `BiorthogonalWavelets.Forward`, `Inverse`, `Decompose` and `Reconstruct`, all exact.
+Each has $(p, \tilde p)$ vanishing moments (analysis high-pass, synthesis wavelet): `Cdf13` (1,3), `Cdf53` (2,2), `Cdf93` (2,4),
+`DeslauriersDubuc42` (4,2) and `DeslauriersDubuc44` (4,4). The last two predict an odd sample by cubic interpolation of its four even neighbours,
+with the weights $(-1, 9, 9, -1)/16$.
+
+`WaveletPackets` splits the detail bands as well: `Decompose` over $L$ levels gives $2^L$ bands in the order of the filter tree (aa, ad, da, dd for
+two levels, not sorted by frequency), and `Reconstruct` inverts it. It takes a `BiorthogonalFamily` (exact) or a `WaveletFamily` (to `digits`).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Packets)]
+
 ## Adaptive filters
 
 `AdaptiveFilter.Lms(x, d, taps, mu)` and `Nlms(x, d, taps, mu, regularization)` train an FIR filter on the input $x$ towards the desired signal $d$:
@@ -201,6 +216,15 @@ the work (samples times taps) to $2^{24}$.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Adaptive)]
 
 `AdaptiveFilter.Rls(x, d, taps, forgetting, delta)` is recursive least squares: the exact least-squares solution of the exponentially weighted problem, updated per sample with the inverse correlation matrix $P$ (starting at $I/\delta$). With forgetting factor $\lambda = 1$ and constant input 1 it gives the running mean $w_n = n/(n+1)$ for desired value 1. The cost per sample is quadratic in the taps (at most 64).
+
+`AdaptiveFilter.LeastSquaresLattice(x, d, taps, forgetting)` solves the same weighted least-squares problem in lattice form, exactly and with work linear
+in the taps (at most 64). Stage $m$ updates the forward and backward prediction errors, $f_m = f_{m-1} - \kappa^f_m\,b_{m-1}[n-1]$ and
+$b_m = b_{m-1}[n-1] - \kappa^b_m\,f_{m-1}$, and the desired signal is projected onto the backward errors one order at a time. The errors are
+$e[n] = d[n] - w_{n-1}^{\mathsf T}u[n]$. There is no regularisation $\delta$: quotients with a zero energy count as zero, so while the data do not determine
+all weights the higher orders contribute nothing. The result holds the reflection and regression coefficients; the last regression coefficient is the
+last direct-form weight.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Lattice)]
 
 ## Fourier transforms
 
@@ -226,7 +250,7 @@ primary path in rational arithmetic with a requested accuracy; `double` overload
 | FIR design | `FirDesign.LowPass`, `HighPass`, `BandPass` with `Rational` cutoffs and `Gain(Sequence, frequency)`; DC gain exactly 1 (low-pass) or 0 (high-pass) | `double` cutoffs |
 | Butterworth, Chebyshev I and II, elliptic | `Rational` edges and specifications with `digits` (1 to 500) | `double` edges: designed in rational arithmetic, rounded once at the end |
 | Haar and Daubechies-4 wavelets | `Wavelets.Forward`, `Inverse`, `Decompose`, `Reconstruct` on `Sequence` | `double` spans |
-| LMS, NLMS, RLS | `AdaptiveFilter` on `Sequence` (exact rationals) | `double` spans |
+| LMS, NLMS, RLS, least-squares lattice | `AdaptiveFilter` on `Sequence` (exact rationals) | `double` spans (not for the lattice) |
 | Frequency response | `ResponseAt(omega, digits)`, `FrequencyResponse(points, digits)` | without `digits` |
 | DFT and Hilbert transform | `Dft.Exact` (up to 24), `Dft.Transform` and `Hilbert` on `Sequence` (up to 2048) | `double` spans, `Fft` |
 | Periodogram and Welch | `SpectralEstimation` on `Sequence` | `double` spans |
@@ -242,10 +266,14 @@ Floating point only: the FFT, for long signals.
 
 ## Limitations and known issues
 
-* **Not in this slice:** algebraic (closed radical) coefficients of the IIR designs (they are rationals accurate to `digits`), and wavelet families beyond
-  Haar, Daubechies-4 and CDF 5/3 (no other biorthogonal or packet transforms). Adaptive filters have no lattice or frequency-domain forms.
-* The multirate resampler is exact but quadratic in the output length times the taps (bounded to $2^{20}$ products per call); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
-* `Decimate` and `Interpolate` default to a moving average, which is a weak anti-alias filter for factors above 65 (the moving-average limit); pass an explicit `DigitalFilter` there.
+* **Not in this slice:** algebraic (closed radical) coefficients of the IIR designs (they are rationals accurate to `digits`) and orthogonal wavelet families beyond
+  Haar and Daubechies-4 (they need algebraic coefficients); the biorthogonal CDF 9/7 is not offered for the same reason. Adaptive filters have no gradient lattice (its exact rationals grow explosively from sample to sample)
+  and no frequency-domain form; the least-squares lattice is exact only (no `double` overload).
+* The multirate resampler is exact and limited to $2^{20}$ products of taps and nonzero samples per call (test `ResamplerBoundCountsOnlyTheProductsWithSamples`); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
+* Wavelet packet bands are in natural order, there is no best-basis selection, and boundaries are periodic only.
+* For factors up to 65, and for `compensateDelay: true`, `Decimate` and `Interpolate` default to a moving average (or triangle), a weak anti-alias
+  filter (first side lobe about $-13$ dB); pass `AntiAliasFilter(M)` to `Resample` for more suppression. Above $M = 511$ the 4095 taps of
+  `AntiAliasFilter` widen its transition band.
 * Causal filters delay the output; `Multirate.Resample`, `Decimate` and `Interpolate` compensate it (`compensateDelay`) only for symmetric FIR taps of odd length; IIR anti-alias filters keep their phase.
 * `Dft.Exact` is limited to $N \le 24$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
 * `Jury.Analyze` decides marginal versus unstable by the roots of the polynomial; a root within the numeric error bound of the unit circle that has no exact form counts as on the circle.

@@ -58,7 +58,9 @@ public class InferenceTests
         Assert.Equal(Rational.NegativeOne, DescriptiveStatistics.Correlation(new Rational[] { 1, 2, 3, 4 }, new Rational[] { 8, 6, 4, 2 }));
         // Sxx = Syy = 5, Sxy = 3  ->  r = 3/5
         Assert.Equal(new Rational(3, 5), DescriptiveStatistics.Correlation(new Rational[] { 1, 2, 3, 4 }, new Rational[] { 2, 1, 4, 3 }));
-        Assert.Equal(Rational.Zero, DescriptiveStatistics.Correlation(new Rational[] { 1, 2, 3 }, new Rational[] { 5, 5, 5 }));
+        // a constant sample has S_yy = 0, so r = S_xy / sqrt(S_xx * 0) is undefined
+        Assert.Throws<ArgumentException>(() => DescriptiveStatistics.Correlation(new Rational[] { 1, 2, 3 }, new Rational[] { 5, 5, 5 }));
+        Assert.Throws<ArgumentException>(() => DescriptiveStatistics.SpearmanCorrelation(new Rational[] { 5, 5, 5 }, new Rational[] { 1, 2, 3 }));
     }
 
     [Fact]

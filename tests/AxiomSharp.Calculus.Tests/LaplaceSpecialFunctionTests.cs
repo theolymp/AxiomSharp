@@ -135,6 +135,33 @@ public class LaplaceSpecialFunctionTests
     }
 
     [Fact]
+    public void Shifted_and_scaled_Gaussians()
+    {
+        // e^{-(t-1)^2} = e^{-t^2 + 2t - 1} and e^{-t^2/2}; u(t-1) e^{-t^2} by the second shifting theorem
+        Check(Expression.Exp(-Expression.Pow(t - 1, 2)), x => Math.Exp(-(x - 1) * (x - 1)));
+        Check(3 * Expression.Exp(-t * t / 2), x => 3 * Math.Exp(-x * x / 2));
+        // the jump at 1 spoils the common quadrature, so ∫_1^∞ e^{-3t - t^2} dt is integrated from 1
+        var late = Transforms.Laplace.Transform(Expression.Function("heaviside", t - 1) * Expression.Exp(-t * t), t, s);
+        var at3 = late.Evaluate(EvaluationContext.Empty.WithDigits(30).With("s", (Rational)3)).ToDouble();
+        Assert.Equal(Gauss(x => Math.Exp((-3 * x) - (x * x)), 1, 10, 200), at3, 12);
+    }
+
+    [Fact]
+    public void Gaussians_with_a_positive_parameter()
+    {
+        var a = new VariableExpression("a");
+        var f = Expression.Exp(-a * t * t);
+        // the integral diverges for a < 0, so nothing is claimed while the sign of a is unknown
+        Assert.IsType<ImproperIntegralExpression>(Transforms.Laplace.Transform(f, t, s));
+        using var positive = Assumptions.That(a > 0);
+        var F = Transforms.Laplace.Transform(f, t, s);
+        Assert.IsNotType<ImproperIntegralExpression>(F);
+        // a = 2, s = 3 against quadrature of the integrand itself
+        var value = F.Evaluate(EvaluationContext.Empty.WithDigits(30).With("s", (Rational)3).With("a", (Rational)2)).ToDouble();
+        Assert.Equal(Quadrature(x => Math.Exp(-2 * x * x), 3), value, 7);
+    }
+
+    [Fact]
     public void Non_integer_powers_and_logarithms()
     {
         Check(Expression.Sqrt(t) * Expression.Sin(t), x => Math.Sqrt(x) * Math.Sin(x));

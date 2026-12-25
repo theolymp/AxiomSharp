@@ -40,14 +40,16 @@ case "$MODE" in
     echo "== build solution (analyzers on, net10.0 + net11.0)"
     dotnet build AxiomSharp.slnx -v q -nologo -nodeReuse:false 2>&1 | grep -E " error |warning AXS|rror\(s\)" | sed -E 's/ \[.*//' | sort -u
     echo "== net10 tests, net11 tests, docfx (concurrent)"
-    ( dotnet test AxiomSharp.slnx --no-build -f net10.0 -v q 2>&1 | grep -E "Passed!|Failed!" > "$LOGS/net10.log" ) &
-    ( dotnet test AxiomSharp.slnx --no-build -f net11.0 -v q 2>&1 | grep -E "Passed!|Failed!" > "$LOGS/net11.log" ) &
+    ( dotnet test AxiomSharp.slnx --no-build -f net10.0 -v q > "$LOGS/net10.full.log" 2>&1; grep -E "Passed!|Failed!" "$LOGS/net10.full.log" > "$LOGS/net10.log" ) &
+    ( dotnet test AxiomSharp.slnx --no-build -f net11.0 -v q > "$LOGS/net11.full.log" 2>&1; grep -E "Passed!|Failed!" "$LOGS/net11.full.log" > "$LOGS/net11.log" ) &
     [[ "${AXIOM_SKIP_DOCFX:-}" == "1" ]] || ( AxiomArtifacts="$AD" MSBUILDDISABLENODEREUSE=1 dotnet docfx docfx.json --warningsAsErrors > "$LOGS/docfx.log" 2>&1 ) &
     wait
     for t in net10 net11; do
       pass=$(grep -oE "Passed: +[0-9]+" "$LOGS/$t.log" | awk '{s+=$2} END{print s+0}')
       fail=$(grep -oE "Failed: +[0-9]+" "$LOGS/$t.log" | awk '{s+=$2} END{print s+0}')
       echo "$t: Passed $pass, Failed $fail"
+      # an aborted test host reports neither Passed! nor Failed!; its reason is only in the full log
+      grep -E "\[FAIL\]|[Aa]borted|[Cc]rashed|Could not connect|Unhandled exception" "$LOGS/$t.full.log" | sort -u | head -10
     done
     [[ "${AXIOM_SKIP_DOCFX:-}" == "1" ]] && exit 0
     echo "docfx: $(grep -ciE 'warning' "$LOGS/docfx.log") warning lines"

@@ -7,7 +7,7 @@ namespace AxiomSharp.Calculus;
 /// <summary>
 /// Quotients of entire elementary functions $g/h$ whose singularities can be located exactly: $h$ a product of powers of
 /// polynomials (roots in quadratic fields), of $\sin$, $\cos$, $\sinh$, $\cosh$ of $az+b$ ($a \ne 0$ rational, $b = p + q\pi$),
-/// of $e^{az} - c$ ($c \ne 0$ rational) and of exponentials. Every point has the form algebraic number $+\,(x + iy)\pi + r\ln b$
+/// of $s\,e^{az+b} + t$ ($s$, $t \ne 0$ rational) and of exponentials. Every point has the form algebraic number $+\,(x + iy)\pi + r\ln b$
 /// with rational $x$, $y$, $r$ and a $b > 1$ that is not a perfect power; by Baker's theorem that form is unique, so equality of
 /// points is decided exactly, and so is the position relative to a circle.
 /// </summary>
@@ -16,7 +16,7 @@ internal sealed class ElementaryQuotient
     private const int MaxLatticePoints = 4000;
     private const int MaxOrder = 8;
     private const string Unsupported = "The singularities cannot be located exactly: the denominator must be a product of polynomials "
-        + "(roots in quadratic fields), sin, cos, sinh, cosh of a·z+b, exp(a·z)−c and exponentials, and the numerator entire.";
+        + "(roots in quadratic fields), sin, cos, sinh, cosh of a·z+b, s·exp(a·z+b)+t and exponentials, and the numerator entire.";
 
     /// <summary>A point $\alpha + (x + iy)\pi + r\ln b$ with an algebraic $\alpha$; $b = 0$ and $r = 0$ without a logarithm.</summary>
     internal readonly record struct Point(AlgebraicNumber Algebraic, Rational PiReal, Rational PiImaginary,
@@ -287,24 +287,11 @@ internal sealed class ElementaryQuotient
             }
         }
 
-        // exp(u) - c (in either order)
-        var (left, right, minus) = e switch
+        // s·exp(u) + t with rational s, t ≠ 0, that is s·(e^u - target) with target = -t/s
+        if (ScaledExponential(e) is { Argument: { } argument, Scale: var scale, Shift: var shift } && !scale.IsZero && !shift.IsZero)
         {
-            SubtractExpression s => (s.Left, s.Right, true),
-            AddExpression a => (a.Left, a.Right, false),
-            _ => (null, null, false),
-        };
-        var swapped = false;
-        if (left is ConstantExpression)
-        {
-            (left, right, swapped) = (right, left, minus);
-        }
-
-        if (left is FunctionExpression { FunctionName: "exp" } exp && right is ConstantExpression { Value: var c } && !c.IsZero)
-        {
-            var target = minus ? c : -c;       // e^u = target
-            if (Lattice(exp.Argument, target.Numerator.Sign > 0 ? 0 : 1, 2, imaginary: true) is var (start, step, a)
-                && start.PiReal.IsZero && start.Algebraic == AlgebraicNumber.Zero)
+            var target = -shift / scale;
+            if (Lattice(argument, target.Numerator.Sign > 0 ? 0 : 1, 2, imaginary: true) is var (start, step, a))
             {
                 var modulus = Rational.Abs(target);
                 if (!modulus.IsOne)
@@ -313,8 +300,8 @@ internal sealed class ElementaryQuotient
                     start = start with { LogBase = logBase, LogCoefficient = exponent / a };
                 }
 
-                // h(z0 + w) = ±target·(e^{aw} - 1)
-                var factor = swapped ? -target : target;
+                // h(z0 + w) = s·target·(e^{aw} - 1) = -t·(e^{aw} - 1)
+                var factor = -shift;
                 return new(e, order, [], (start, step), false, (_, n) => Coefficients(n, m => factor * Power(a, m), times: false));
             }
         }
@@ -343,6 +330,47 @@ internal sealed class ElementaryQuotient
         }
 
         return power > 0 && Entire(e) ? Plain(opaque: true) : throw new NotSupportedException(Unsupported);
+    }
+
+    /// <summary>
+    /// $e = s\,e^u + t$ with rational $s$, $t$ (<c>Argument</c> is $u$, <c>null</c> for a constant); <c>null</c> if $e$ is not of this form.
+    /// </summary>
+    private (Rational Scale, Expression? Argument, Rational Shift)? ScaledExponential(Expression e)
+    {
+        if (!e.DependsOn(_z))
+        {
+            return MeromorphicSeries.Constant(e) is { } constant && constant.IsLinear(out var p, out var q) && q.IsZero
+                ? (Rational.Zero, null, p)
+                : null;
+        }
+
+        switch (e)
+        {
+            case FunctionExpression { FunctionName: "exp" } exp:
+                return (Rational.One, exp.Argument, Rational.Zero);
+            case NegateExpression n:
+                return ScaledExponential(n.Operand) is var (s, u, t) ? (-s, u, -t) : null;
+            case AddExpression a:
+                return Combine(ScaledExponential(a.Left), ScaledExponential(a.Right), Rational.One);
+            case SubtractExpression d:
+                return Combine(ScaledExponential(d.Left), ScaledExponential(d.Right), -Rational.One);
+            case MultiplyExpression m:
+                var (left, right) = (ScaledExponential(m.Left), ScaledExponential(m.Right));
+                return left is { Argument: null } l ? Times(right, l.Shift) : right is { Argument: null } r ? Times(left, r.Shift) : null;
+            case DivideExpression q when q.GetType() == typeof(DivideExpression):
+                return ScaledExponential(q.Right) is { Argument: null, Shift: var by } && !by.IsZero ? Times(ScaledExponential(q.Left), 1 / by) : null;
+            default:
+                return null;
+        }
+
+        static (Rational, Expression?, Rational)? Times((Rational Scale, Expression? Argument, Rational Shift)? x, Rational c) =>
+            x is var (s, u, t) ? (c * s, u, c * t) : null;
+
+        static (Rational, Expression?, Rational)? Combine((Rational Scale, Expression? Argument, Rational Shift)? x,
+            (Rational Scale, Expression? Argument, Rational Shift)? y, Rational sign) =>
+            x is var (s, u, t) && y is var (s2, u2, t2) && (u is null || u2 is null || u.Equals(u2))
+                ? (s + sign * s2, u ?? u2, t + sign * t2)
+                : null;
     }
 
     /// <summary>The zeros $z$ with $az + b = (\text{offset} + k\,\text{period})\pi$, times $i$ on the imaginary axis.</summary>
@@ -522,8 +550,29 @@ internal sealed class ElementaryQuotient
 
         using (Steps.Suppress())
         {
-            return (order, ResidueFromTaylorSeries(z, order));
+            var residue = ResidueFromTaylorSeries(z, order);
+
+            // a simple pole under an unfactored numerator may be removable: the numerator can vanish at z
+            return order == 1 && _numerator.Any(f => f.Opaque) && IsZero(residue, z) ? null : (order, residue);
         }
+    }
+
+    /// <summary>Whether the residue is zero: proven by simplification, disproven by its value to 50 digits.</summary>
+    /// <exception cref="NotSupportedException">If neither works, so that the point can be neither listed nor left out.</exception>
+    private static bool IsZero(ComplexExpression residue, Point z)
+    {
+        // Simplify gives sin and cos at multiples of π their exact values
+        var (re, im) = (residue.Real.Simplify().Tidy(), residue.Imaginary.Simplify().Tidy());
+        if (re is ConstantExpression { Value.IsZero: true } && im is ConstantExpression { Value.IsZero: true })
+        {
+            return true;
+        }
+
+        // the absolute error of an evaluation is below 10^-50
+        var context = EvaluationContext.Empty.WithDigits(50);
+        var bound = 1 / Rational.Pow(10, 30);
+        return Rational.Abs(re.Evaluate(context)) > bound || Rational.Abs(im.Evaluate(context)) > bound ? false
+            : throw new NotSupportedException($"It cannot be decided whether {z.Real} + i·({z.Imaginary}) is a pole or removable.");
     }
 
     /// <summary>

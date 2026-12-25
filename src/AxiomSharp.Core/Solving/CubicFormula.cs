@@ -11,7 +11,9 @@ namespace AxiomSharp.Core.Solving;
 /// <param name="Value">The root as an expression; a non-real root is $\operatorname{Re} + \operatorname{Im}\cdot i$ with the variable <c>i</c>.</param>
 /// <param name="RealPart">$\operatorname{Re}\rho$ as a real expression.</param>
 /// <param name="ImaginaryPart">$\operatorname{Im}\rho$ as a real expression (the constant $0$ for a real root).</param>
-/// <param name="Approximation">$\rho$ rounded to the requested number of decimals.</param>
+/// <param name="Approximation">
+/// $\rho$ rounded to the requested number of decimals; a part below about $10^{-5}$ keeps that many digits relative to its size.
+/// </param>
 public sealed record CubicRoot(Expression Value, Expression RealPart, Expression ImaginaryPart, ComplexOf<Rational> Approximation)
 {
     /// <summary><c>true</c> for a real root.</summary>
@@ -77,7 +79,6 @@ public static class CubicFormula
         }
 
         var shift = -a2 / (3 * a3);
-        int w = digits + 10;
         Expression Shift(Expression y) => (shift.IsZero ? y : y + C(shift)).Simplify();
         var result = new List<CubicRoot>();
         if (delta.IsPositive)
@@ -86,15 +87,10 @@ public static class CubicFormula
             Expression sqrtDelta = d.IsOne ? C(k) : k.IsOne ? Expression.Sqrt(C(d)) : C(k) * Expression.Sqrt(C(d));
             var uExpr = d.IsOne ? CubeRoot(-q / 2 + k) : Expression.Function("cbrt", (C(-q / 2) + sqrtDelta).Simplify());
             var vExpr = d.IsOne ? CubeRoot(-q / 2 - k) : Expression.Function("cbrt", (C(-q / 2) - sqrtDelta).Simplify());
-            var s = RationalMath.Sqrt(delta, w);
-            var u = RationalMath.Root(-q / 2 + s, 3, w);
-            var v = RationalMath.Root(-q / 2 - s, 3, w);
             var real = Shift(uExpr + vExpr);
             var sigma = Shift(-(uExpr + vExpr) / C(2));
             var omega = (Expression.Sqrt(C(3)) / C(2) * (uExpr - vExpr)).Simplify();
-            var r0 = RationalMath.Round(u + v + shift, digits);
-            var re = RationalMath.Round(-(u + v) / 2 + shift, digits);
-            var im = RationalMath.Round(RationalMath.Sqrt(3, w) / 2 * (u - v), digits);
+            var (r0, re, im) = CardanoValues(poly, delta, q, shift, digits);
             var i = Expression.Variable("i");
             result.Add(new CubicRoot(real, real, C(Rational.Zero), new ComplexOf<Rational>(r0)));
             result.Add(new CubicRoot(sigma + omega * i, sigma, omega, new ComplexOf<Rational>(re, im)));
@@ -103,19 +99,84 @@ public static class CubicFormula
             return [.. result];
         }
         var radius = C(2) * Expression.Sqrt(C(-p / 3));
-        var argument = 3 * q / (2 * p) * RationalMath.Sqrt(-3 / p, w);
         var phiExpr = Expression.Function("arccos", (C(3 * q / (2 * p)) * Expression.Sqrt(C(-3 / p))).Simplify()) / C(3);
-        var radiusValue = 2 * RationalMath.Sqrt(-p / 3, w);
-        var phi = RationalMath.Acos(argument, w) / 3;
-        var pi = RationalMath.Pi(w);
+        var values = TrigonometricValues(poly, p, q, shift, digits);
         for (int k = 0; k < 3; k++)
         {
             var expr = Shift(radius * (k == 0 ? Expression.Cos(phiExpr) : Expression.Cos(phiExpr - C(new Rational(2 * k, 3)) * Expression.Pi)));
-            var value = RationalMath.Round(radiusValue * RationalMath.Cos(phi - new Rational(2 * k, 3) * pi, w) + shift, digits);
-            result.Add(new CubicRoot(expr, expr, C(Rational.Zero), new ComplexOf<Rational>(value)));
+            result.Add(new CubicRoot(expr, expr, C(Rational.Zero), new ComplexOf<Rational>(values[k])));
         }
         result.Sort((x, y) => x.Approximation.Re.CompareTo(y.Approximation.Re));
         Steps.Add("Irreducible cubic with Δ = q²/4 + p³/27 < 0: three real roots (trigonometric form)", null, "trigonometric method");
         return [.. result];
+    }
+
+    /// <summary>The real root and the real and imaginary part of the complex pair ($\Delta \gt 0$), at a precision that resolves tiny values.</summary>
+    private static (Rational Real, Rational Re, Rational Im) CardanoValues(
+        Polynomial<Rational> poly, Rational delta, Rational q, Rational shift, int digits)
+    {
+        // the cancellation in u + v + shift can swallow a tiny root: double the precision until the residual confirms all digits
+        for (int w = Math.Max(digits, 0) + 10; ; w = checked(2 * w))
+        {
+            var s = RationalMath.Sqrt(delta, w);
+            var u = RationalMath.Root(-q / 2 + s, 3, w);
+            var v = RationalMath.Root(-q / 2 - s, 3, w);
+            var real = u + v + shift;
+            var re = -(u + v) / 2 + shift;
+            var im = RationalMath.Sqrt(3, w) / 2 * (u - v);
+            if (IsAccurate(poly, new ComplexOf<Rational>(real), digits)
+                && !im.IsZero && IsAccurate(poly, new ComplexOf<Rational>(re, im), digits))
+            {
+                return (RationalMath.RoundRelative(real, digits), RationalMath.RoundRelative(re, digits), RationalMath.RoundRelative(im, digits));
+            }
+        }
+    }
+
+    /// <summary>The three real roots ($\Delta \lt 0$) in the order $k = 0, 1, 2$, at a precision that resolves tiny values.</summary>
+    private static Rational[] TrigonometricValues(Polynomial<Rational> poly, Rational p, Rational q, Rational shift, int digits)
+    {
+        for (int w = Math.Max(digits, 0) + 10; ; w = checked(2 * w))
+        {
+            var argument = 3 * q / (2 * p) * RationalMath.Sqrt(-3 / p, w);
+            if (Rational.Abs(argument) > Rational.One)
+            {
+                argument = argument.IsNegative ? Rational.NegativeOne : Rational.One;     // rounding next to a double root
+            }
+
+            var radius = 2 * RationalMath.Sqrt(-p / 3, w);
+            var phi = RationalMath.Acos(argument, w) / 3;
+            var pi = RationalMath.Pi(w);
+            var values = Enumerable.Range(0, 3)
+                .Select(k => radius * RationalMath.Cos(phi - new Rational(2 * k, 3) * pi, w) + shift)
+                .ToArray();
+            if (values.All(x => IsAccurate(poly, new ComplexOf<Rational>(x), digits)))
+            {
+                return [.. values.Select(x => RationalMath.RoundRelative(x, digits))];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Some root lies within $3|f(z)/f'(z)|$ of $z$ (since $f'/f = \sum 1/(z - \rho_i)$); requires this distance to be below
+    /// $10^{-\text{digits}}$, and below that fraction of each non-zero part of $z$ that is smaller than 1.
+    /// </summary>
+    private static bool IsAccurate(Polynomial<Rational> poly, ComplexOf<Rational> z, int digits)
+    {
+        if (z.Re.IsZero)
+        {
+            return false;       // neither a root nor the real part of a root of an irreducible cubic is 0
+        }
+
+        var size = Rational.Abs(z.Re) < Rational.One ? Rational.Abs(z.Re) : Rational.One;
+        if (!z.Im.IsZero)
+        {
+            size = Rational.Abs(z.Im) < size ? Rational.Abs(z.Im) : size;
+        }
+
+        ComplexOf<Rational> T(Rational c) => new(c);
+        var f = ((T(poly[3]) * z + T(poly[2])) * z + T(poly[1])) * z + T(poly[0]);
+        var d = (T(3 * poly[3]) * z + T(2 * poly[2])) * z + T(poly[1]);
+        var bound = size / Rational.Pow(10, Math.Max(digits, 0) + 1);
+        return 9 * (f.Re * f.Re + f.Im * f.Im) <= bound * bound * (d.Re * d.Re + d.Im * d.Im);
     }
 }

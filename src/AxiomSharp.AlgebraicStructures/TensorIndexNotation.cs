@@ -6,7 +6,7 @@ namespace AxiomSharp.AlgebraicStructures;
 /// </summary>
 /// <remarks>
 /// <para>A tensor of type $(r, s)$ has components $T^{i_1 \dots i_r}{}_{j_1 \dots j_s}$ (indices $0, \dots, n-1$); they are stored
-/// with the upper indices first. In <see cref="Einstein"/> a factor is labelled like <c>^ij_k</c> (upper $i, j$, lower $k$), and
+/// with the upper indices first. In <see cref="Einstein(string, Tensor{TScalar}[])"/> a factor is labelled like <c>^ij_k</c> (upper $i, j$, lower $k$), and
 /// a label that occurs once as an upper and once as a lower index is summed over (Einstein convention):
 /// $A^{i}{}_{j} B^{j}{}_{k} = \sum_{j} A^{i}{}_{j} B^{j}{}_{k}$.</para>
 /// <para>A metric is a symmetric invertible tensor $g_{ij}$ of type $(0, 2)$ with inverse $g^{ij}$
@@ -225,7 +225,7 @@ public partial class Tensor<TScalar>
 
     /// <summary>
     /// Contracts the tensor with itself over the given label string, e.g. <c>t.Einstein("^i_i")</c> for the trace; shorthand for
-    /// <see cref="Einstein"/> with the free labels in their order of appearance.
+    /// <see cref="Einstein(string, Tensor{TScalar}[])"/> with the free labels in their order of appearance.
     /// </summary>
     public Tensor<TScalar> Einstein(string labels)
     {

@@ -8,7 +8,7 @@ public static partial class Transforms
     {
         /// <summary>
         /// Table of the forms $c\,t^{\nu}g(t)$ with a special function $g$ that the general rules do not reach: Bessel functions,
-        /// $\sin$, $\cos$, $\sinh$, $\cosh$, $J_0$, $I_0$ of $a\sqrt t$, $\operatorname{erf}(k/\sqrt t)$, $e^{-c/t}$, $e^{-pt^2+qt+r}$,
+        /// $\sin$, $\cos$, $\sinh$, $\cosh$, $J_0$, $I_0$ of $a\sqrt t$, $\operatorname{erf}(k/\sqrt t)$, $e^{-c/t}$, $e^{-pt^2+qt+r}$ (letters in $p$, $q$, $r$ only when $p$ is known to be positive),
         /// non-integer powers times $\sin at$, $\cos at$ or $\ln at$, and $\ln^2 at$. Returns <c>null</c> for everything else.
         /// </summary>
         private static Expression? SpecialForm(Expression f, string t, VariableExpression s)
@@ -157,6 +157,18 @@ public static partial class Transforms
                         "Table: L{e^{-pt^2+qt}} = √(π/(4p)) e^{(s-q)^2/(4p)} erfc((s-q)/(2√p))");
                 }
 
+                // e^{-pt^2+qt+r} with letters: only for a p proven positive, the integral diverges for p < 0
+                if (nu.IsZero && arg.GetVariables().Any(v => v != t) && Quadratic(arg, t) is var (lead, linear, constant)
+                    && Assumptions.IsPositive(lead))
+                {
+                    var root2 = Expression.Sqrt(lead);
+                    var shift = (s - linear).Tidy();
+                    var gauss = Expression.Sqrt(pi) / (C(2) * root2) * Expression.Exp(Expression.Pow(shift, C(2)) / (C(4) * lead))
+                        * Expression.Function("erfc", shift / (C(2) * root2));
+                    return ((constant.IsZero ? gauss : Expression.Exp(constant) * gauss).Tidy(),
+                        "Table: L{e^{-pt^2+qt}} = √(π/(4p)) e^{(s-q)^2/(4p)} erfc((s-q)/(2√p)) for p > 0");
+                }
+
                 if (TryMonomial(arg, t, out var es, out var eq, out var en) && es < 0 && en == Rational.NegativeOne)
                 {
                     var decay = Expression.Exp((-C(2) * Expression.Sqrt((Root(eq) * s).Tidy())).Tidy());
@@ -284,6 +296,23 @@ public static partial class Transforms
             }
 
             return null;
+        }
+
+        /// <summary>$u = -pt^2 + qt + r$ with $p$, $q$, $r$ free of $t$, or <c>null</c>.</summary>
+        private static (Expression P, Expression Q, Expression R)? Quadratic(Expression u, string t)
+        {
+            using (Steps.Suppress())
+            {
+                var first = u.Differentiate(t).Tidy();
+                var second = first.Differentiate(t).Tidy();
+                if (second.DependsOn(t))
+                {
+                    return null;
+                }
+
+                var zero = Expression.Constant(Rational.Zero);
+                return ((second / C(-2)).Tidy(), first.Substitute(t, zero).Tidy(), u.Substitute(t, zero).Tidy());
+            }
         }
 
         private static Expression Root(Rational q) => Expression.Sqrt(C(q)).Tidy();

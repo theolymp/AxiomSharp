@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
@@ -19,7 +20,14 @@ namespace AxiomSharp.Combinatorics;
 /// Cases in which parameter bases equal $1$ and <see cref="Value"/> is undefined, one for every non-empty set of the bases.
 /// </param>
 public sealed record ClosedSum(Expression Value, VariableExpression UpperBound, int LowerBound, int ValidFrom,
-    IReadOnlyList<SumCase> Exceptions);
+    IReadOnlyList<SumCase> Exceptions)
+{
+    /// <summary>
+    /// What the parameters must satisfy for <see cref="Value"/> to be defined: $a \ne 0$ for a term $c/(ak+b)^m$ with a
+    /// symbolic coefficient $a$ of the index, unless the known range of $a$ already guarantees it. Empty otherwise.
+    /// </summary>
+    public ImmutableArray<Requirement> Requirements { get; init; } = [];
+}
 
 /// <summary>A case in which the general formula of a <see cref="ClosedSum"/> does not apply.</summary>
 /// <param name="Bases">
@@ -56,6 +64,8 @@ public static partial class FiniteSums
     /// polygamma functions (<c>digamma</c>, <c>polygamma1</c>, ...), with $s = p/q$,
     /// $\sum_{k=\text{from}}^{n} \frac{1}{(k+s)^m} = \frac{(-1)^{m-1}}{(m-1)!}\bigl(\psi^{(m-1)}(n+s+1) - \psi^{(m-1)}(\text{from}+s)\bigr)$,
     /// which is undefined where $k+s$ is a non-positive integer.</para>
+    /// <para>The coefficient of $k$ may contain parameters if the term has a constant part: $c/(ak+b)^m$ is summed as
+    /// $(c/a^m)/(k+b/a)^m$, and <see cref="ClosedSum.Requirements"/> states $a \ne 0$.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
@@ -89,10 +99,13 @@ public static partial class FiniteSums
             }
 
             var poles = new List<(Expression Numerator, Expression Shift, int Order)>();
-            var remaining = ParameterPoles(f, k.Name, poles);
+            var slopes = new List<Expression>();
+            var remaining = ParameterPoles(f, k.Name, from, poles, slopes);
             if (poles.Count > 0)
             {
-                return WithParameterPoles(remaining, poles, k, n, from);
+                return WithParameterPoles(remaining, poles, k, n, from) is { } sum
+                    ? sum with { Requirements = [.. sum.Requirements.Concat(slopes.SelectMany(a => (1 / a).DefinitionConditions())).Distinct()] }
+                    : null;
             }
 
             List<SummandTerm>? terms;
@@ -105,9 +118,10 @@ public static partial class FiniteSums
         }
     }
 
-    // splits the terms c/(q k+p)^m with a number q and a parameter p (free of k, not a number) off an additive summand, written
-    // as (c/q^m)/(k+p/q)^m; returns the rest or null
-    private static Expression? ParameterPoles(Expression f, string index, List<(Expression, Expression, int)> poles)
+    // splits the terms c/(q k+p)^m off an additive summand, written as (c/q^m)/(k+p/q)^m, where q or p contains parameters
+    // (both free of k); symbolic q are collected in slopes; returns the rest or null
+    private static Expression? ParameterPoles(Expression f, string index, int from, List<(Expression, Expression, int)> poles,
+        List<Expression> slopes)
     {
         bool Free(Expression e) => !e.GetVariables().Contains(index);
         static Expression? Join(Expression? x, Expression? y) => x is null ? y : y is null ? x : x + y;
@@ -137,6 +151,70 @@ public static partial class FiniteSums
             }
         }
 
+        // e = a k + b, read from the structure; null coefficients stand for 0
+        (Expression? A, Expression? B)? Parts(Expression e)
+        {
+            (Expression?, Expression?)? Scaled(Expression part, Func<Expression, Expression> by)
+                => Parts(part) is var (a, b) ? (a is null ? null : by(a), b is null ? null : by(b)) : null;
+
+            switch (e)
+            {
+                case VariableExpression v when v.Name == index:
+                    return (Expression.Constant(Rational.One), null);
+                case var free when Free(free):
+                    return (null, free);
+                case AddExpression add:
+                    return Parts(add.Left) is var (a1, b1) && Parts(add.Right) is var (a2, b2) ? (Join(a1, a2), Join(b1, b2)) : null;
+                case SubtractExpression sub:
+                    return Parts(sub.Left) is var (c1, d1) && Parts(sub.Right) is var (c2, d2)
+                        ? (Join(c1, c2 is null ? null : -c2), Join(d1, d2 is null ? null : -d2)) : null;
+                case NegateExpression neg:
+                    return Scaled(neg.Operand, x => -x);
+                case MultiplyExpression { Left: var q, Right: var r } when Free(q):
+                    return Scaled(r, x => q * x);
+                case MultiplyExpression { Left: var l, Right: var q } when Free(q):
+                    return Scaled(l, x => x * q);
+                case DivideExpression { Left: var l, Right: var q } when Free(q):
+                    return Scaled(l, x => x / q);
+                default:
+                    return null;
+            }
+        }
+
+        // a k + b with parameters in a and a constant part b; null otherwise
+        (Expression A, Expression B)? SymbolicLinear(Expression e)
+        {
+            if (Parts(e) is not ({ } a, { } b))
+            {
+                return null;
+            }
+
+            using (Steps.Suppress())
+            {
+                var slope = a.Simplify();
+                return slope.GetVariables().Count == 0 ? null : (slope, b);
+            }
+        }
+
+        // the number z with b = z a, if there is one: proposed by inserting values for the parameters, proven by b - z a = 0
+        static Rational? ConstantRatio(Expression b, Expression a)
+        {
+            var values = EvaluationContext.Empty;
+            int i = 0;
+            foreach (var name in a.GetVariables().Union(b.GetVariables()).Order(StringComparer.Ordinal))
+            {
+                values = values.With(name, new Rational(17 + i, 7 + 2 * i++));
+            }
+
+            Rational z;
+            try { z = b.Evaluate(values) / a.Evaluate(values); }
+            catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException) { return null; }
+            using (Steps.Suppress())
+            {
+                return (b - Expression.Constant(z) * a).Simplify() is ConstantExpression { Value.IsZero: true } ? z : null;
+            }
+        }
+
         Expression? Split(Expression e, bool negative)
         {
             switch (e)
@@ -150,6 +228,23 @@ public static partial class FiniteSums
                 case DivideExpression d when Free(d.Left):
                     var (den, order) = d.Right is PowerExpression { Base: var b, Exponent: ConstantExpression { Value: var m } }
                         && m.IsInteger && m >= 1 && m <= MaxPoleOrder ? (b, (int)m.Numerator) : (d.Right, 1);
+                    // a parameter times a factor with k is left to the reader of general summands, which pulls the parameter out
+                    var factored = den is MultiplyExpression { Left: var u, Right: var w }
+                        && ((Free(u) && u.GetVariables().Count > 0) || (Free(w) && w.GetVariables().Count > 0));
+                    if (!factored && SymbolicLinear(den) is var (a, p))
+                    {
+                        var shift = ConstantRatio(p, a) is { } ratio ? Expression.Constant(ratio) : (p / a).Simplify();
+                        if (shift is ConstantExpression { Value: var z } && z.IsInteger && -z >= from)
+                        {
+                            throw new ArgumentException($"The summand has a pole at k = {-z}", nameof(f));
+                        }
+
+                        Expression top = negative ? -d.Left : d.Left;
+                        poles.Add((top / (order == 1 ? a : Expression.Pow(a, order)), shift, order));
+                        slopes.Add(a);
+                        return null;
+                    }
+
                     if (Linear(den) is { Offset: { } rest, Slope: var slope } && !slope.IsZero && rest.GetVariables().Count > 0)
                     {
                         Expression numerator = negative ? -d.Left : d.Left;

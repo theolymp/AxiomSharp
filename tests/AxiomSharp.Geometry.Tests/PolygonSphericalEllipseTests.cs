@@ -77,6 +77,15 @@ public class PolygonSphericalEllipseTests
     }
 
     [Fact]
+    public void EllipsePerimeter_OfATinyCircle_IsNotRoundedToZero()
+    {
+        // circle: 2 pi r with r = 10^-40, to about 28 digits relative to r
+        var r = new Rational(1, System.Numerics.BigInteger.Pow(10, 40));
+        var circle = new Ellipse2D(C(r), C(r), C(0), C(0));
+        Assert.True(Rational.Abs(circle.PerimeterValue() - 2 * RationalMath.Pi(40) * r) < r * new Rational(1, System.Numerics.BigInteger.Pow(10, 28)));
+    }
+
+    [Fact]
     public void EllipsePerimeter_ToFullAccuracy()
     {
         // circle: 2 pi r

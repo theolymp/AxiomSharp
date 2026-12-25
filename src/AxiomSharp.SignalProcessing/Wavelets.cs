@@ -174,7 +174,7 @@ public static class Wavelets
     private static Rational[] Mirror(Rational[] h) => [.. h.Select((_, n) => n % 2 == 0 ? h[h.Length - 1 - n] : -h[h.Length - 1 - n])];
 
     // decimals needed so that the absolute error stays below 10^-digits for samples of this size and count
-    private static int Work(int digits, Sequence x, int levels)
+    internal static int Work(int digits, Sequence x, int levels)
     {
         Precise.CheckDigits(digits);
         int magnitude = 0;
@@ -201,7 +201,7 @@ public static class Wavelets
         return Analyze(x, family, Work(digits, x, 1));
     }
 
-    private static (Sequence, Sequence) Analyze(Sequence x, WaveletFamily family, int work)
+    internal static (Sequence, Sequence) Analyze(Sequence x, WaveletFamily family, int work)
     {
         var h = Coefficients(family, work);
         var g = Mirror(h);
@@ -240,7 +240,7 @@ public static class Wavelets
         return Synthesize(approximation, detail, family, Math.Max(Work(digits, approximation, 1), Work(digits, detail, 1)));
     }
 
-    private static Sequence Synthesize(Sequence approximation, Sequence detail, WaveletFamily family, int work)
+    internal static Sequence Synthesize(Sequence approximation, Sequence detail, WaveletFamily family, int work)
     {
         var h = Coefficients(family, work);
         var g = Mirror(h);

@@ -120,4 +120,133 @@ public class MultirateTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Multirate.Resample(Sequence.Of(1), 0, 1, Sequence.Of(1)));
         Assert.Throws<ArgumentException>(() => Multirate.Resample(Sequence.Of(1, 2), 1, 1, Sequence.Of()));
     }
+
+    [Fact]
+    public void PolyphaseResamplerMatchesTheDefinition()
+    {
+        // the definition: stuff L - 1 zeros into x and sum every tap, y[m] = L sum_j h[j] x_up[m M + D - j]
+        var random = new Random(5);
+        for (int trial = 0; trial < 400; trial++)
+        {
+            int up = random.Next(1, 6), down = random.Next(1, 6), half = random.Next(0, 9);
+            bool compensate = random.Next(2) == 0;
+            var x = Sequence.From(Enumerable.Range(0, random.Next(1, 9)).Select(_ => new Rational(random.Next(-3, 4), 1 + random.Next(3))).ToArray());
+            var h = Enumerable.Range(0, 2 * half + 1).Select(_ => new Rational(random.Next(-3, 4), 4)).ToArray();
+            for (int j = 0; compensate && j < half; j++)
+            {
+                h[h.Length - 1 - j] = h[j];
+            }
+
+            int delay = compensate ? half : 0;
+            var expected = new Rational[(x.Length - 1) * up / down + 1];
+            for (int m = 0; m < expected.Length; m++)
+            {
+                for (int j = 0; j < h.Length; j++)
+                {
+                    int n = m * down + delay - j;
+                    if (n >= 0 && n % up == 0)
+                    {
+                        expected[m] += up * h[j] * x[n / up];
+                    }
+                }
+            }
+
+            Assert.Equal(Sequence.From(expected), Multirate.Resample(x, up, down, Sequence.From(h), compensate));
+        }
+    }
+
+    [Fact]
+    public void ResamplerBoundCountsOnlyTheProductsWithSamples()
+    {
+        // 100 samples, L = 64, 1024 taps: 6337 outputs times 1024 taps is above 2^20, but each sample meets
+        // at most 1024 outputs, so there are at most 102400 products
+        var ones = Sequence.Step(100);
+        var taps = Sequence.From(Enumerable.Repeat(new Rational(1, 1024), 1024).ToArray());
+        var y = Multirate.Resample(ones, 64, 1, taps);
+        Assert.Equal(99 * 64 + 1, y.Length);
+        // from m = 1023 on, 16 taps meet a sample: y = 64 * 16 / 1024 = 1
+        Assert.Equal(Rational.One, y[2000]);
+        // 3000 nonzero samples times 512 taps is above 2^20 products; zeros cost nothing
+        var dense = Sequence.From(Enumerable.Repeat(Rational.One, 3000).ToArray());
+        var half = Sequence.From(Enumerable.Repeat(Rational.One, 512).ToArray());
+        Assert.Throws<ArgumentException>(() => Multirate.Resample(dense, 1, 1, half));
+        Assert.Equal(3000, Multirate.Resample(Sequence.From(new Rational[3000]), 1, 1, half).Length);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(66)]
+    [InlineData(100)]
+    [InlineData(1024)]
+    public void AntiAliasTapsAreSymmetricWithExactBranchSums(int factor)
+    {
+        var h = Multirate.AntiAliasFilter(factor);
+        Assert.Equal(Math.Min(8 * factor + 1, 4095), h.Length);
+        for (int j = 0; j < h.Length / 2; j++)
+        {
+            Assert.Equal(h[j], h[h.Length - 1 - j]);
+        }
+
+        // M branches of sum 1/M each, hence DC gain 1; the branch of the centre tap (the middle) has that tap only
+        for (int r = 0; r < factor; r++)
+        {
+            var sum = Rational.Zero;
+            for (int j = r; j < h.Length; j += factor)
+            {
+                sum += h[j];
+            }
+
+            Assert.Equal(new Rational(1, factor), sum);
+        }
+
+        Assert.Equal(new Rational(1, factor), h[h.Length / 2]);
+        Assert.Equal(Rational.Zero, h[h.Length / 2 + factor]);
+    }
+
+    [Fact]
+    public void AntiAliasFilterSuppressesAboveTheNewNyquistFrequency()
+    {
+        // for M = 100 the transition runs from 0.3/M to 0.7/M: passband near 1, stopband below the Hamming ripple of about 0.002
+        var h = Multirate.AntiAliasFilter(100);
+        Assert.True(Rational.Abs(FirDesign.Gain(h, new Rational(1, 1000), 10) - 1) < new Rational(1, 100));
+        Assert.True(FirDesign.Gain(h, new Rational(3, 400), 10) < new Rational(1, 100));
+        Assert.True(FirDesign.Gain(h, new Rational(3, 200), 10) < new Rational(1, 100));
+        // the moving average of 65 taps still passes a third at 3/(4 * 100): sin(65 pi f) / (65 sin(pi f)) = 0.65
+        var average = Sequence.From(Enumerable.Repeat(new Rational(1, 65), 65).ToArray());
+        Assert.True(FirDesign.Gain(average, new Rational(3, 400), 10) > new Rational(1, 3));
+    }
+
+    [Fact]
+    public void DefaultFilterAboveSixtyFiveHoldsConstantsAndKeepsSamples()
+    {
+        // interpolation by 66: 8 * 66 + 1 = 529 taps, delay 264; the samples reappear exactly, constants are held exactly
+        var x = Sequence.Of(5, -2, 7, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3);
+        var y = Multirate.Interpolate(x, 66);
+        Assert.Equal(14 * 66, y.Length);
+        for (int n = 0; n < 10; n++)
+        {
+            Assert.Equal(x[n], y[n * 66 + 264]);
+        }
+
+        // outputs from the input times 4 + 8 = 12 on see only the constant tail within their 9 samples
+        for (int m = 12 * 66; m < y.Length; m++)
+        {
+            Assert.Equal(3, y[m]);
+        }
+
+        // decimation: once all 529 taps are inside the input (k * 66 >= 528), the DC gain 1 gives the constant
+        var z = Multirate.Decimate(Sequence.From(Enumerable.Repeat(new Rational(4), 66 * 12).ToArray()), 66);
+        Assert.Equal(12, z.Length);
+        Assert.Equal(4, z[8]);
+        Assert.Equal(4, z[11]);
+    }
+
+    [Fact]
+    public void DefaultFilterUpToSixtyFiveIsStillTheMovingAverage()
+    {
+        var x = Sequence.From(Enumerable.Range(1, 200).Select(n => new Rational(n)).ToArray());
+        var filter = DigitalFilter.MovingAverage(65);
+        Assert.Equal(Multirate.Downsample(filter.Apply(x), 65), Multirate.Decimate(x, 65));
+        Assert.Equal(new Rational(65) * filter.Apply(Multirate.Upsample(Sequence.Of(1, 2), 65)), Multirate.Interpolate(Sequence.Of(1, 2), 65));
+    }
 }

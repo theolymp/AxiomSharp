@@ -3,6 +3,28 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
+/// The biorthogonal wavelet families of <see cref="BiorthogonalWavelets"/>, built from rational lifting steps. $(p, \tilde p)$ are the
+/// vanishing moments of the analysis high-pass and of the synthesis wavelet.
+/// </summary>
+public enum BiorthogonalFamily
+{
+    /// <summary>CDF (1,3): Haar differences with an update that keeps three moments.</summary>
+    Cdf13,
+
+    /// <summary>CDF (2,2), the (5,3) or LeGall wavelet.</summary>
+    Cdf53,
+
+    /// <summary>CDF (2,4), the (9,3) spline wavelet.</summary>
+    Cdf93,
+
+    /// <summary>Cubic interpolating (Deslauriers-Dubuc) prediction with the two-point update: (4,2).</summary>
+    DeslauriersDubuc42,
+
+    /// <summary>Cubic interpolating (Deslauriers-Dubuc) prediction with the four-point update: (4,4).</summary>
+    DeslauriersDubuc44,
+}
+
+/// <summary>
 /// Biorthogonal wavelet transforms by lifting (exact over the rationals) with periodic boundary handling.
 /// </summary>
 /// <remarks>
@@ -11,6 +33,9 @@ namespace AxiomSharp.SignalProcessing;
 /// $s_k = x_{2k} + \tfrac{1}{4}(d_{k-1} + d_k)$ gives the approximation. Each step is undone by subtracting the same term, so the inverse is exact.
 /// Constant signals have zero details and approximation equal to the constant; linear signals have zero details away from the wrap-around,
 /// and a quadratic $x_n = n^2$ has the constant detail $-1$ there (two vanishing moments of the analysis high-pass).
+/// The <see cref="BiorthogonalFamily"/> overloads work on a <see cref="Sequence"/>: they start from the even samples $s_k = x_{2k}$ and the odd
+/// samples $d_k = x_{2k+1}$ and apply the family's steps, each adding to one half a fixed combination of the other. The inverse subtracts the
+/// steps in reverse order, so reconstruction is exact over the rationals. Constants have zero details and are their own approximation.
 /// </remarks>
 public static class BiorthogonalWavelets
 {
@@ -65,6 +90,137 @@ public static class BiorthogonalWavelets
         }
 
         return x;
+    }
+
+    /// <summary>One analysis level: the approximation and the details, each of length $N/2$.</summary>
+    /// <exception cref="ArgumentException">The length is zero, odd or exceeds <see cref="MaxLength"/>.</exception>
+    /// <example><code>BiorthogonalWavelets.Forward(Sequence.Of(4, 4, 4, 4), BiorthogonalFamily.Cdf93)  // ((4, 4), (0, 0))</code></example>
+    public static (Sequence Approximation, Sequence Detail) Forward(Sequence x, BiorthogonalFamily family)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        var steps = Steps(family);
+        CheckLength(x.Length);
+        var s = new Rational[x.Length / 2];
+        var d = new Rational[x.Length / 2];
+        for (int k = 0; k < s.Length; k++)
+        {
+            s[k] = x[2 * k];
+            d[k] = x[2 * k + 1];
+        }
+
+        foreach (var step in steps)
+        {
+            Lift(step, s, d, subtract: false);
+        }
+
+        return (Sequence.Of(s), Sequence.Of(d));
+    }
+
+    /// <summary>One synthesis level: the exact inverse of <see cref="Forward(Sequence, BiorthogonalFamily)"/>.</summary>
+    /// <exception cref="ArgumentException">The coefficient lengths differ, are zero, or the result exceeds <see cref="MaxLength"/>.</exception>
+    public static Sequence Inverse(Sequence approximation, Sequence detail, BiorthogonalFamily family)
+    {
+        ArgumentNullException.ThrowIfNull(approximation);
+        ArgumentNullException.ThrowIfNull(detail);
+        var steps = Steps(family);
+        if (approximation.Length != detail.Length)
+        {
+            throw new ArgumentException("The approximation and detail lengths must be equal.", nameof(detail));
+        }
+
+        CheckLength(2 * approximation.Length);
+        var s = approximation.ToArray();
+        var d = detail.ToArray();
+        for (int i = steps.Length - 1; i >= 0; i--)
+        {
+            Lift(steps[i], s, d, subtract: true);
+        }
+
+        var x = new Rational[2 * s.Length];
+        for (int k = 0; k < s.Length; k++)
+        {
+            x[2 * k] = s[k];
+            x[2 * k + 1] = d[k];
+        }
+
+        return Sequence.Of(x);
+    }
+
+    /// <summary>The multi-level decomposition (length divisible by $2^{\text{levels}}$), exact.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Levels outside 1 to 20.</exception>
+    /// <exception cref="ArgumentException">The length is not divisible by $2^{\text{levels}}$, or it exceeds <see cref="MaxLength"/>.</exception>
+    public static ExactWaveletDecomposition Decompose(Sequence x, BiorthogonalFamily family, int levels)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        if (levels < 1 || levels > Wavelets.MaxLevels)
+        {
+            throw new ArgumentOutOfRangeException(nameof(levels), levels, $"The number of levels must be between 1 and {Wavelets.MaxLevels}.");
+        }
+
+        if (x.Length % (1 << levels) != 0)
+        {
+            throw new ArgumentException($"The length must be a positive multiple of {1 << levels}.", nameof(x));
+        }
+
+        var details = new List<Sequence>(levels);
+        var approximation = x;
+        for (int level = 0; level < levels; level++)
+        {
+            (approximation, var d) = Forward(approximation, family);
+            details.Add(d);
+        }
+
+        return new ExactWaveletDecomposition(approximation, details);
+    }
+
+    /// <summary>Reconstructs the signal from a decomposition: the exact inverse of <see cref="Decompose(Sequence, BiorthogonalFamily, int)"/>.</summary>
+    public static Sequence Reconstruct(ExactWaveletDecomposition decomposition, BiorthogonalFamily family)
+    {
+        ArgumentNullException.ThrowIfNull(decomposition);
+        var x = decomposition.Approximation;
+        for (int level = decomposition.Details.Count - 1; level >= 0; level--)
+        {
+            x = Inverse(x, decomposition.Details[level], family);
+        }
+
+        return x;
+    }
+
+    // one lifting step: a predict step adds sum_i c[i] s[k + offset + i] to d[k], an update step adds the same form of d to s[k]
+    private readonly record struct Step(bool Predict, int Offset, Rational[] Coefficients);
+
+    private static Step[] Steps(BiorthogonalFamily family)
+    {
+        static Rational Q(int n, int d) => new(n, d);
+        var haar = new Step(true, 0, [-1]);
+        var linear = new Step(true, 0, [Q(-1, 2), Q(-1, 2)]);
+        var cubic = new Step(true, -1, [Q(1, 16), Q(-9, 16), Q(-9, 16), Q(1, 16)]);
+        var two = new Step(false, -1, [Q(1, 4), Q(1, 4)]);
+        return family switch
+        {
+            BiorthogonalFamily.Cdf13 => [haar, new(false, 0, [Q(1, 2)]), new(false, -1, [Q(1, 16), 0, Q(-1, 16)])],
+            BiorthogonalFamily.Cdf53 => [linear, two],
+            BiorthogonalFamily.Cdf93 => [linear, new(false, -2, [Q(-3, 64), Q(19, 64), Q(19, 64), Q(-3, 64)])],
+            BiorthogonalFamily.DeslauriersDubuc42 => [cubic, two],
+            BiorthogonalFamily.DeslauriersDubuc44 => [cubic, new(false, -2, [Q(-1, 32), Q(9, 32), Q(9, 32), Q(-1, 32)])],
+            _ => throw new ArgumentOutOfRangeException(nameof(family)),
+        };
+    }
+
+    private static void Lift(Step step, Rational[] s, Rational[] d, bool subtract)
+    {
+        var (target, source) = step.Predict ? (d, s) : (s, d);
+        int n = target.Length;
+        for (int k = 0; k < n; k++)
+        {
+            var sum = Rational.Zero;
+            for (int i = 0; i < step.Coefficients.Length; i++)
+            {
+                sum += step.Coefficients[i] * source[((k + step.Offset + i) % n + n) % n];
+            }
+
+            target[k] = subtract ? target[k] - sum : target[k] + sum;
+        }
     }
 
     private static void CheckLength(int length)

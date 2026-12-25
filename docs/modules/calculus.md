@@ -864,6 +864,9 @@ table entry ($a \gt 0$, $c \gt 0$, $p \gt 0$, $J_n$, $I_n$ the Bessel functions)
 | $t^{\nu}\ln at$ ($\nu \gt -1$, not an integer) | $\dfrac{\Gamma(\nu+1)}{s^{\nu+1}}\bigl(\psi(\nu+1)-\ln(s/a)\bigr)$ |
 | $\ln^2 at$ | $\dfrac{(\gamma+\ln(s/a))^2+\pi^2/6}{s}$ |
 
+The Gaussian row takes numbers $p$, $q$, $r$, or letters when $p$ is proven positive (`using var positive = Assumptions.That(a > 0);`
+for $e^{-at^2}$); without that the transform stays an unevaluated integral, because it diverges for $p \lt 0$.
+
 The trigonometric row needs $\nu \gt -1$, the sine also allows $\nu = -\frac32$.
 
 $\operatorname{Ei}(x) = \gamma + \ln|x| + \sum_{k\ge1} x^k/(k\cdot k!)$ is the exponential integral ($E_1(x) = -\operatorname{Ei}(-x)$) and
@@ -1955,13 +1958,16 @@ $-\frac{i\sqrt2}{4}$, so the integral is $2\pi i\cdot(-\frac{i\sqrt2}{4}) = \fra
 
 `Residues(f, z, center, radius)`, `ContourIntegral` and `ComplexSeries.RadiusOfConvergence` also take $f = g/h$ with an entire
 $g$ (polynomials, $\exp$, $\sin$, $\cos$, $\sinh$, $\cosh$) and a product $h$ of powers of polynomials with roots in quadratic
-fields, of $\sin$, $\cos$, $\sinh$, $\cosh$ of $az+b$ ($a \ne 0$ rational, $b = p + q\pi$), of $e^{az} - c$ ($c \ne 0$ rational) and of exponentials;
+fields, of $\sin$, $\cos$, $\sinh$, $\cosh$ of $az+b$ ($a \ne 0$ rational, $b = p + q\pi$), of $s\,e^{az+b} + t$ ($s$, $t \ne 0$ rational, such as $2e^z - 4$ or $e^{z+1} - 1$) and of exponentials;
 $\tan$, $\cot$ and the like count as quotients. The singularities are then points $\alpha + (x + iy)\pi + r\ln b$ with algebraic
 $\alpha$ and rational $x$, $y$, $r$; this form is unique by Baker's theorem, and their position relative to a circle is decided
 exactly (or refused). Away from the real axis each factor is written as $w^\mu g(w)$ with $g(0) \ne 0$ at $w = z - z_0$, and the
 residue at a pole of order $m$ is the coefficient of $w^{m-1}$ in the quotient of these Taylor series: $\frac{1}{(e^z-1)^2}$ has a
 double pole with residue $-1$ at $2\pi i$, and $\frac{1}{e^z - 2}$ the residue $\frac12$ at $\ln 2 + 2\pi i k$. This goes up to
 order 8, and above order 1 it needs a numerator whose zeros are known (not a sum such as $e^z + z$).
+With such a numerator a simple pole off the real axis may be removable: the point is left out if its residue simplifies to
+zero ($\frac{\cosh z + 1}{\sinh z}$ is regular at $i\pi$), listed if the residue is not zero at 50 digits, and otherwise the
+call is refused.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#ElementaryResidues)]
 
@@ -2136,8 +2142,9 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with **rational** coefficients;
   other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
   With a centre and a radius, `Residues`, `ContourIntegral` and `RadiusOfConvergence` also take the quotients of elementary
-  functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $\sin z^2$), poles of
-  order above 1 away from the real axis when the numerator is a sum with unknown zeros or the order is above 8, and circles with more than a few
+  functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $e^z - \pi$, $\sin z^2$), poles of
+  order above 1 away from the real axis when the numerator is a sum with unknown zeros or the order is above 8, simple
+  poles under such a numerator whose residue can be neither simplified to zero nor told apart from it, and circles with more than a few
   thousand candidate points. Inverse transforms (Laplace and Z) need rational
   coefficients or coefficients in one quadratic field $\mathbb{Q}(\sqrt d)$ (several independent roots, such as $\sqrt2$ and $\sqrt3$
   together, are not split). The inverse transforms handle irreducible factors of any degree and multiplicity (from degree 4 on as a sum over the roots).

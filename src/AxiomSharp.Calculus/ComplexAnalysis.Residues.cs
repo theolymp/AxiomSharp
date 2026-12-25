@@ -237,10 +237,12 @@ public static partial class ComplexAnalysis
         /// <summary>
         /// The poles of $f = g/h$ with $|z - c| \lt r$, their orders and exact residues, nearest first; $g$ is entire elementary
         /// (polynomials, $\exp$, $\sin$, $\cos$, $\sinh$, $\cosh$) and $h$ a product of powers of polynomials with roots in
-        /// quadratic fields, of $\sin$, $\cos$, $\sinh$, $\cosh$ of $az+b$ ($a \ne 0$ rational, $b = p + q\pi$), of $e^{az} - c$ ($c \ne 0$ rational)
+        /// quadratic fields, of $\sin$, $\cos$, $\sinh$, $\cosh$ of $az+b$ ($a \ne 0$ rational, $b = p + q\pi$), of $s\,e^{az+b} + t$ ($s$, $t \ne 0$ rational, such as $2e^z - 4$)
         /// and of exponentials ($\tan$, $\cot$ and the like count as quotients). Removable singularities are left out. Poles up to
         /// order 8 are also computed off the real axis, except above order 1 when the numerator has unknown zeros (a sum such as
-        /// $e^z + z$). Such a numerator may leave a simple pole listed away from the real axis with residue 0.
+        /// $e^z + z$). Under such a numerator a simple pole off the real axis is listed only if its residue is not zero at
+        /// 50 digits; a point with a residue that simplifies to zero is removable and left out, and if neither can be shown
+        /// the list is refused.
         /// </summary>
         /// <exception cref="ArgumentException">If a singularity lies on the circle.</exception>
         /// <exception cref="NotSupportedException">If the singularities cannot be located or a residue cannot be computed exactly.</exception>

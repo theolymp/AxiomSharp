@@ -74,7 +74,7 @@ public sealed class PolynomialRing<T> : Ring<Polynomial<T>> where T : IEquatable
 
     private bool IsFieldDomain => Domain.IsField;
 
-    /// <summary>Name of the indeterminate used by <see cref="Polynomial{T}.ToString"/>.</summary>
+    /// <summary>Name of the indeterminate used by <see cref="Polynomial{T}.ToString(string)"/>.</summary>
     public string Variable { get; }
 
     /// <summary>

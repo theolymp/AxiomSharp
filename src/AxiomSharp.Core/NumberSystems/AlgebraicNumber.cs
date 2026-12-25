@@ -186,7 +186,10 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
         return new System.Numerics.Complex(A.ToDouble() + B.ToDouble() * sd, C.ToDouble() + E.ToDouble() * sd);
     }
 
-    /// <summary>Rational approximation of the real and imaginary part, accurate to <paramref name="digits"/> decimals.</summary>
+    /// <summary>
+    /// Rational approximation of the real and imaginary part, accurate to <paramref name="digits"/> decimals; a part below
+    /// about $10^{-5}$ keeps <paramref name="digits"/> digits relative to its size, so only an exact zero gives 0.
+    /// </summary>
     public ComplexOf<Rational> Approximate(int digits = 30)
     {
         if (!HasSurd)
@@ -194,8 +197,33 @@ public readonly record struct AlgebraicNumber(Rational A, Rational B, Rational C
             return new ComplexOf<Rational>(A, C);
         }
 
-        var root = RationalMath.Sqrt(D, digits + 4);
-        return new ComplexOf<Rational>(RationalMath.Round(A + B * root, digits), RationalMath.Round(C + E * root, digits));
+        return new ComplexOf<Rational>(ApproximateSurd(A, B, D, digits), ApproximateSurd(C, E, D, digits));
+    }
+
+    /// <summary>$x + y\sqrt d$; the precision of the root is doubled while a cancellation against $x$ spoils the result.</summary>
+    private static Rational ApproximateSurd(Rational x, Rational y, Rational d, int digits)
+    {
+        if (y.IsZero)
+        {
+            return RationalMath.RoundRelative(x, digits);
+        }
+
+        if (SurdSign(x, y, d) == 0)
+        {
+            return Rational.Zero;
+        }
+
+        var scale = Rational.Pow(10, Math.Max(digits, 0));
+        for (int work = Math.Max(digits, 0) + 4; ; work = checked(2 * work))
+        {
+            // the root is off by less than 10^-work
+            var value = x + y * RationalMath.Sqrt(d, work);
+            var size = Rational.Abs(value);
+            if (Rational.Abs(y) * scale <= (size < Rational.One ? size : Rational.One) * Rational.Pow(10, work))
+            {
+                return RationalMath.RoundRelative(value, digits);
+            }
+        }
     }
 
     /// <summary>Exact comparison of two real numbers of the same field (by the sign of the difference).</summary>

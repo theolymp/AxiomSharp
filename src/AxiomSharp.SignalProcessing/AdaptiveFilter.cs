@@ -9,7 +9,13 @@ public sealed record AdaptiveResult(double[] Weights, double[] Output, double[] 
 public sealed record ExactAdaptiveResult(Sequence Weights, Sequence Output, Sequence Error);
 
 /// <summary>
-/// Least-mean-squares (LMS), normalised LMS and recursive least-squares adaptive FIR filters, trained sample by sample on a desired signal:
+/// The result of an exact lattice run: the reflection coefficients of the stages $1 \dots M-1$ and the regression coefficients of the
+/// orders $0 \dots M-1$ after the last sample, and per sample the output and the a priori error $e = d - y$.
+/// </summary>
+public sealed record ExactLatticeResult(Sequence ForwardReflection, Sequence BackwardReflection, Sequence Regression, Sequence Output, Sequence Error);
+
+/// <summary>
+/// Least-mean-squares (LMS), normalised LMS, recursive least-squares and (exact only) least-squares lattice adaptive FIR filters, trained sample by sample on a desired signal:
 /// exact over the rationals with <see cref="Sequence"/> inputs, floating point with <c>double</c> inputs.
 /// </summary>
 /// <remarks>
@@ -245,6 +251,101 @@ public static class AdaptiveFilter
         }
 
         return new ExactAdaptiveResult(Sequence.Of(w), Sequence.Of(y), Sequence.Of(e));
+    }
+
+    /// <summary>
+    /// The least-squares lattice: the exact solution of $\min_w \sum_{i \le n} \lambda^{n-i} (d[i] - w^{\mathsf T}u[i])^2$ for every $n$,
+    /// computed stage by stage in $O(M)$ operations per sample. The error is the a priori one, $e[n] = d[n] - w_{n-1}^{\mathsf T}u[n]$.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Stage $m$ forms the forward and backward prediction errors $f_m = f_{m-1} - \kappa^f_m b_{m-1}[n-1]$ and
+    /// $b_m = b_{m-1}[n-1] - \kappa^b_m f_{m-1}$ with $\kappa^f_m = \Delta_m / B_{m-1}$ and $\kappa^b_m = \Delta_m / F_{m-1}$, where
+    /// $\Delta_m$ is the weighted cross-correlation of the two errors and $F$, $B$ are their weighted energies. The errors of the desired
+    /// signal are removed one backward error at a time, $e_{m+1} = e_m - (\rho_m / B_m)\,b_m$, and the conversion factor $\gamma_m$ turns
+    /// a priori into a posteriori errors. The last regression coefficient $\rho_{M-1}/B_{M-1}$ is the last weight $w_{M-1}$.
+    /// </para>
+    /// <para>
+    /// There is no regularisation (unlike <see cref="Rls(Sequence, Sequence, int, Rational?, Rational?)"/>): the input is zero before the
+    /// start and a quotient with denominator 0 counts as 0. While the input does not determine all $M$ weights, the higher orders
+    /// contribute nothing.
+    /// </para>
+    /// </remarks>
+    /// <example><code>AdaptiveFilter.LeastSquaresLattice(Sequence.Of(1, 1, 1), Sequence.Of(1, 1, 1), 1).Error   // (1, 0, 0)</code></example>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or are too long.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to <see cref="MaxRlsTaps"/>, or a forgetting factor outside (0, 1].</exception>
+    public static ExactLatticeResult LeastSquaresLattice(Sequence input, Sequence desired, int taps, Rational? forgetting = null)
+    {
+        Rational lambda = forgetting ?? Rational.One;
+        CheckExact(input, desired, taps, Rational.One, taps);
+        if (taps > MaxRlsTaps)
+        {
+            throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxRlsTaps}.");
+        }
+
+        if (!(lambda.IsPositive && lambda <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(forgetting), lambda, "The forgetting factor must be in (0, 1].");
+        }
+
+        static Rational Ratio(Rational a, Rational b) => b.IsZero ? Rational.Zero : a / b;
+
+        // index m = order; "old" holds the values of the previous sample, "older" the backward energy of the one before
+        var delta = new Rational[taps];
+        var rho = new Rational[taps];
+        var oldF = new Rational[taps];
+        var oldB = new Rational[taps];
+        var older = new Rational[taps];
+        var oldEb = new Rational[taps];
+        var oldGamma = new Rational[taps];
+        var y = new Rational[input.Length];
+        var e = new Rational[input.Length];
+        for (int n = 0; n < input.Length; n++)
+        {
+            var f = new Rational[taps];
+            var b = new Rational[taps];
+            var eb = new Rational[taps];
+            var gamma = new Rational[taps];
+            var ef = input[n];
+            eb[0] = ef;
+            f[0] = b[0] = lambda * oldF[0] + ef * ef;
+            gamma[0] = Rational.One;
+            for (int m = 1; m < taps; m++)
+            {
+                var forward = ef - Ratio(delta[m], older[m - 1]) * oldEb[m - 1];
+                eb[m] = oldEb[m - 1] - Ratio(delta[m], oldF[m - 1]) * ef;
+                delta[m] = lambda * delta[m] + oldGamma[m - 1] * ef * oldEb[m - 1];
+                var square = delta[m] * delta[m];
+                f[m] = f[m - 1] - Ratio(square, oldB[m - 1]);
+                b[m] = oldB[m - 1] - Ratio(square, f[m - 1]);
+                var post = gamma[m - 1] * eb[m - 1];
+                gamma[m] = gamma[m - 1] - Ratio(post * post, b[m - 1]);
+                ef = forward;
+            }
+
+            var error = desired[n];
+            for (int m = 0; m < taps; m++)
+            {
+                var next = error - Ratio(rho[m], oldB[m]) * eb[m];
+                rho[m] = lambda * rho[m] + gamma[m] * eb[m] * error;
+                error = next;
+            }
+
+            e[n] = error;
+            y[n] = desired[n] - error;
+            older = oldB;
+            oldF = f;
+            oldB = b;
+            oldEb = eb;
+            oldGamma = gamma;
+        }
+
+        return new ExactLatticeResult(
+            Sequence.From(Enumerable.Range(1, taps - 1).Select(m => Ratio(delta[m], older[m - 1])).ToArray()),
+            Sequence.From(Enumerable.Range(1, taps - 1).Select(m => Ratio(delta[m], oldF[m - 1])).ToArray()),
+            Sequence.From(Enumerable.Range(0, taps).Select(m => Ratio(rho[m], oldB[m])).ToArray()),
+            Sequence.Of(y),
+            Sequence.Of(e));
     }
 
     private static ExactAdaptiveResult RunExact(Sequence x, Sequence d, int taps, Rational mu, bool normalised, Rational regularization)

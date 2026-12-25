@@ -204,7 +204,8 @@ poles $Z$, both from Routh arrays over $\mathbb{Q}$ (the characteristic polynomi
 ## Root locus
 
 `RootLocus()` returns a `RootLocusInfo` for $1+K\,G(s)=0$, $K>0$, with $n$ poles and $m$ zeros: the asymptote angles
-$(2k+1)\cdot180^\circ/(n-m)$, the centroid $(\sum p_i-\sum z_j)/(n-m)$, the breakaway points (real roots of $D'N-DN'=0$ with $K=-D/N>0$) and the critical
+$(2k+1)\cdot180^\circ/(n-m)$, the centroid $(\sum p_i-\sum z_j)/(n-m)$, the breakaway points (real roots of $D'N-DN'=0$ with $K=-D/N>0$; at an irrational root $K$ is
+evaluated in `double` and the point is listed only if $K>10^{-12}$) and the critical
 gain, the upper end of the Routh stability range, together with the crossing frequency on the imaginary axis. For $1/(s(s+1)(s+2))$ the centroid is $-1$,
 the angles are $\pm60^\circ$ and $180^\circ$, the breakaway point is $-1+1/\sqrt3\approx-0.4226$ (the other root of $3s^2+6s+2$ has $K<0$), and the locus
 crosses the axis at $K=6$, $s=\pm j\sqrt2$.

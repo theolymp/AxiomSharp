@@ -84,7 +84,8 @@ The standard deviation $s=\sqrt{s^2}$, the geometric mean, the skewness and the 
 exact when the radicand is a rational power (for example a perfect square) and accurate to 30 digits otherwise. For radicands
 below 1 the digits are counted relative to the size of the root, so data such as $10^{-40}$ keeps its spread.
 `Correlation` uses $r=S_{xy}/\sqrt{S_{xx}S_{yy}}$ with $S_{xy}=\sum(x_i-\bar x)(y_i-\bar y)$, so a single root suffices and perfectly
-linear data give exactly $\pm1$.
+linear data give exactly $\pm1$. With a constant variable $r$ is undefined: all overloads (also `CorrelationAsync`,
+`SpearmanCorrelation` and the generic ones) throw `ArgumentException`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExamples.cs#RootsInDescriptiveStatistics)]
 

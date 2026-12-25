@@ -784,8 +784,9 @@ public static partial class DescriptiveStatistics
     /// <remarks>
     /// Pearson's $r=\frac{s_{xy}}{s_x s_y}=\frac{S_{xy}}{\sqrt{S_{xx}S_{yy}}}$ with $S_{xy}=\sum_i(x_i-\bar{x})(y_i-\bar{y})$;
     /// only one square root is needed, so $r$ is exact whenever $S_{xx}S_{yy}$ is a rational square (e.g. perfectly linear data give $\pm1$).
-    /// Returns $0$ if one variable is constant.
+    /// A constant variable has $S_{xx}=0$, so $r$ is undefined and the method throws (also for a single pair).
     /// </remarks>
+    /// <exception cref="ArgumentException">The counts differ, the data are empty or a variable is constant.</exception>
     public static Rational Correlation(IEnumerable<Rational> x, IEnumerable<Rational> y, EvaluationContext? context = null)
     {
         var xList = x.ToList();
@@ -815,7 +816,7 @@ public static partial class DescriptiveStatistics
         var denominatorSquared = sxx * syy;
         if (denominatorSquared.IsZero)
         {
-            return Rational.Zero;
+            throw new ArgumentException("Correlation is undefined for a constant sample");
         }
 
         var root = StatSteps.Sqrt(denominatorSquared, (context ?? EvaluationContext.Empty).Digits);
@@ -834,8 +835,9 @@ public static partial class DescriptiveStatistics
     /// Asynchronously computes the correlation coefficient between two datasets
     /// </summary>
     /// <remarks>
-    /// Same as <see cref="Correlation"/> (30 digits).
+    /// Same as <see cref="Correlation(IEnumerable{Rational}, IEnumerable{Rational}, EvaluationContext)"/> (30 digits).
     /// </remarks>
+    /// <exception cref="ArgumentException">As for the synchronous method (the task is faulted).</exception>
     /// <param name="x">First dataset</param>
     /// <param name="y">Second dataset</param>
     /// <param name="cancellationToken">Cancellation token for long-running operations</param>
@@ -853,6 +855,7 @@ public static partial class DescriptiveStatistics
     /// <remarks>
     /// Pearson correlation of the ranks, $\rho_S=r(\mathrm{rank}\,x,\mathrm{rank}\,y)$ (mid-ranks for ties, see <see cref="ComputeRanks"/>).
     /// </remarks>
+    /// <exception cref="ArgumentException">The counts differ, the data are empty or a variable is constant (undefined).</exception>
     public static Rational SpearmanCorrelation(IEnumerable<Rational> x, IEnumerable<Rational> y, EvaluationContext? context = null)
     {
         var xRanks = ComputeRanks(x);

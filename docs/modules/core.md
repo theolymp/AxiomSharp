@@ -668,6 +668,10 @@ $$
 t_k = 2\sqrt{-\tfrac{p}{3}}\,\cos\!\left(\tfrac13 \arccos\!\left(\tfrac{3q}{2p}\sqrt{-\tfrac{3}{p}}\right) - \tfrac{2\pi k}{3}\right), \quad k = 0, 1, 2 .
 $$
 
+The numerical approximations of these closed forms (`CubicFormula.Roots`, `CubicRoot.Approximation`, and likewise
+`AlgebraicNumber.Approximate`) are rounded to the requested decimals; a part below about $10^{-5}$ keeps that many digits
+relative to its size, so the root $t \approx 10^{-40}$ of $x^3 + x - 10^{-40}$ is not reported as $0$.
+
 **Quartic:** after $x = y - \tfrac b{4a}$ the equation is $y^4 + py^2 + qy + r = 0$. If $q = 0$ it is biquadratic: solve
 $z^2 + pz + r = 0$ and take $y = \pm\sqrt z$. Otherwise Ferrari's method uses a positive root $m$ of the resolvent cubic
 $8m^3 + 8pm^2 + (2p^2 - 8r)m - q^2 = 0$ and solves the two quadratics

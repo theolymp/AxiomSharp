@@ -7,6 +7,42 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.20] - 2026-12-25
+
+### Added
+
+- Calculus: residues and contour integrals accept denominators $s\,e^{az+b} + t$ with rational $a$, $b$, $s$, $t$, such as
+  $2e^z - 4$ or $e^{z+1} - 1$.
+- Calculus: the Laplace transform of $e^{-pt^2+qt+r}$ also takes letters when $p$ is known to be positive, such as
+  $e^{-at^2}$ under `Assumptions.That(a > 0)`.
+- Combinatorics: `FiniteSums.ClosedForm` sums terms $c/(ak+b)^m$ with a parameter $a$ through digamma and polygamma, such
+  as $\sum 1/(ak+b)$; the new `ClosedSum.Requirements` states $a \ne 0$.
+- SignalProcessing: `Multirate.AntiAliasFilter(factor, digits)`, windowed-sinc taps with DC gain exactly 1 and exact polyphase branch sums.
+- SignalProcessing: biorthogonal families `Cdf13`, `Cdf53`, `Cdf93`, `DeslauriersDubuc42` and `DeslauriersDubuc44` by exact lifting
+  (`BiorthogonalWavelets.Forward`, `Inverse`, `Decompose`, `Reconstruct` with a `BiorthogonalFamily`), and `WaveletPackets` for these and for Haar
+  and Daubechies-4.
+- SignalProcessing: `AdaptiveFilter.LeastSquaresLattice`, the exact least-squares lattice.
+
+### Changed
+
+- SignalProcessing: `Multirate.Resample` (and the delay-compensated `Decimate` and `Interpolate`) works in polyphase form. The results are unchanged; the
+  limit of $2^{20}$ now counts the products of taps and nonzero samples instead of output length times taps, so larger calls are accepted.
+- SignalProcessing: **behaviour change** for factors above 65: the default filter of `Multirate.Decimate` and `Interpolate` without
+  `compensateDelay` is now `AntiAliasFilter` instead of a moving average cut to 65 taps, which aliased and left gaps in interpolated signals. The
+  results differ, the delay is $4M$ samples of the higher rate, and the polyphase limit of $2^{20}$ products applies. Factors up to 65 are unchanged.
+
+### Fixed
+
+- Core: `CubicFormula.Roots` approximations and `AlgebraicNumber.Approximate` keep `digits` significant digits for tiny values
+  instead of losing them to cancellation and decimal rounding (the root $10^{-40}$ of $x^3 + x - 10^{-40}$ was 0).
+- Statistics: the exact `Correlation`, `CorrelationAsync` and `SpearmanCorrelation` throw `ArgumentException` for constant
+  data (correlation undefined) instead of returning 0, like the generic overloads.
+- Geometry: `Ellipse2D.PerimeterValue` no longer returns 0 for tiny ellipses.
+- AlgebraicStructures: ambiguous XML-doc references (`Einstein`, `Polynomial<T>.ToString`) point to the intended overload (CS0419).
+- Control docs: the root-locus description states the $10^{-12}$ gain threshold for breakaway points at irrational roots.
+- Calculus: `ResidueCalculus.Residues` no longer lists a removable point off the real axis as a pole with residue 0 when
+  the numerator is a sum with unknown zeros, such as $(\cosh z + 1)/\sinh z$ at $i\pi$.
+
 ## [0.1.0-alpha.19] - 2026-12-25
 
 ### Added
@@ -547,7 +583,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.19...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.20...HEAD
+[0.1.0-alpha.20]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.19...v0.1.0-alpha.20
 [0.1.0-alpha.19]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.18...v0.1.0-alpha.19
 [0.1.0-alpha.18]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.17...v0.1.0-alpha.18
 [0.1.0-alpha.17]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.16...v0.1.0-alpha.17
