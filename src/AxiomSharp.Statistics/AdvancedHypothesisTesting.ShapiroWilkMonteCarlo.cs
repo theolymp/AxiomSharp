@@ -1,3 +1,4 @@
+using System.Numerics;
 using AxiomSharp.Core.Extensions;
 
 namespace AxiomSharp.Statistics;
@@ -106,7 +107,7 @@ public static partial class AdvancedHypothesisTesting
             }
         }
         Array.Sort(ws);
-        int k = Math.Clamp((int)Math.Floor(alpha.ToDouble() * samples), 0, samples - 1);
+        int k = (int)BigInteger.Clamp(Rational.Floor(alpha * samples).Numerator, 0, samples - 1);
 
         double p = (double)below / samples;
         double se = Math.Max(Math.Sqrt(p * (1 - p) / samples), 1.0 / samples);

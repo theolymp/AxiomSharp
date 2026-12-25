@@ -7,7 +7,7 @@ namespace AxiomSharp.Control;
 /// <summary>Samples of a Bode plot at logarithmically spaced angular frequencies.</summary>
 /// <param name="Omega">Angular frequencies in rad/s.</param>
 /// <param name="MagnitudeDb">$20\log_{10}|G(j\omega)|$ in dB.</param>
-/// <param name="PhaseDegrees">The phase of $G(j\omega)$ in degrees (continuous, see <see cref="TransferFunction.PhaseRadiansAt"/>).</param>
+/// <param name="PhaseDegrees">The phase of $G(j\omega)$ in degrees (continuous, see <see cref="TransferFunction.PhaseRadiansAt(double)"/>).</param>
 public sealed record BodeData(double[] Omega, double[] MagnitudeDb, double[] PhaseDegrees);
 
 /// <summary>Largest and smallest singular values of a transfer matrix over a logarithmic frequency grid.</summary>

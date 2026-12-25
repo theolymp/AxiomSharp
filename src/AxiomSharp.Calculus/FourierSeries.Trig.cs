@@ -4,13 +4,15 @@ namespace AxiomSharp.Calculus;
 
 public sealed partial class FourierSeriesResult
 {
-    /// <summary>A term $c\,x^m$, $c\,x^m\cos(bx+d)$ or $c\,x^m\sin(bx+d)$ (<see cref="Trig"/> <c>null</c>, <c>cos</c>, <c>sin</c>).</summary>
-    private readonly record struct TrigTerm(Expression C, int M, string? Trig, Expression B, Expression D);
+    /// <summary>
+    /// A term $c\,x^me^{ax}$, $c\,x^me^{ax}\cos(bx+d)$ or $c\,x^me^{ax}\sin(bx+d)$ (<see cref="Trig"/> <c>null</c>, <c>cos</c>, <c>sin</c>).
+    /// </summary>
+    private readonly record struct TrigTerm(Expression C, int M, string? Trig, Expression B, Expression D, Expression A);
 
     private List<(FourierPiece Piece, List<TrigTerm> Terms)>? _trigTerms;
 
     /// <summary>
-    /// The indices $n \ge 1$ at which the frequency $n\pi/L$ equals a frequency $|b|$ of a piece. There the general formulas
+    /// The indices $n \ge 1$ at which the frequency $n\pi/L$ equals a frequency $|b|$ of a term without exponential factor. There the general formulas
     /// <see cref="An"/> and <see cref="Bn"/> divide by zero and do not hold; <see cref="A"/> and <see cref="B"/> integrate these
     /// terms separately.
     /// </summary>
@@ -32,7 +34,7 @@ public sealed partial class FourierSeriesResult
             var terms = new List<TrigTerm>();
             foreach (var term in Summands(piece.Function.TrigReduce().Tidy()))
             {
-                Expression c = One, b = Zero, d = Zero;
+                Expression c = One, a = Zero, b = Zero, d = Zero;
                 int m = 0;
                 string? trig = null;
                 bool Factor(Expression e, bool inverse)
@@ -64,6 +66,24 @@ public sealed partial class FourierSeriesResult
                             when k.IsInteger && !k.IsNegative && k < 64:
                             m += (int)k.Numerator;
                             return true;
+                        case FunctionExpression { FunctionName: "exp" } exp when exp.GetType() == typeof(FunctionExpression):
+                            if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(exp.Argument), Variable) is not { Count: <= 2 } al
+                                || al.Any(x => x.DependsOn(Variable)))
+                            {
+                                return false;
+                            }
+
+                            if (al.Count == 2)
+                            {
+                                a = (a + al[1]).Tidy();
+                            }
+
+                            if (al.Count >= 1 && !PolynomialSystems.IsZero(al[0]))
+                            {
+                                c *= Expression.Exp(al[0]);
+                            }
+
+                            return true;
                         case FunctionExpression { FunctionName: "sin" or "cos" } f when f.GetType() == typeof(FunctionExpression) && trig is null:
                             if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(f.Argument), Variable) is not { Count: 2 } cl
                                 || cl.Any(x => x.DependsOn(Variable)))
@@ -83,12 +103,13 @@ public sealed partial class FourierSeriesResult
                     return false;
                 }
 
-                if (trig is not null && !AddResonance(b, resonant))
+                // with a != 0 the denominators a^2 + omega^2 never vanish: only a pure frequency can be resonant
+                if (trig is not null && (PolynomialSystems.IsZero(a) ? !AddResonance(b, resonant) : !IsSurelyNonzero(a)))
                 {
                     return false;
                 }
 
-                terms.Add(new TrigTerm(c.Tidy(), m, trig, b, d));
+                terms.Add(new TrigTerm(c.Tidy(), m, trig, b, d, a));
             }
 
             result.Add((piece, terms));
@@ -98,6 +119,11 @@ public sealed partial class FourierSeriesResult
         ResonantIndices = [.. resonant];
         return true;
     }
+
+    /// <summary>A rate with letters (generic) or a constant that is clearly not zero.</summary>
+    private static bool IsSurelyNonzero(Expression a)
+        => !a.GetVariables().IsEmpty || PolynomialSystems.Normal(a) is ConstantExpression
+            || (LimitAlgebra.Approximate(a) is { } value && Rational.Abs(value) > new Rational(1, 1_000_000_000));
 
     /// <summary>Adds $n = |b|/\kappa$ if it is an integer; <c>false</c> if that cannot be decided.</summary>
     private bool AddResonance(Expression b, SortedSet<int> resonant)
@@ -116,14 +142,15 @@ public sealed partial class FourierSeriesResult
 
         // an irrational ratio is no integer if it stays clearly away from one
         return LimitAlgebra.Approximate(ratio) is { } value
-            && Math.Abs(value.ToDouble() - Math.Round(value.ToDouble())) > 1e-9;
+            && Rational.Abs(value - Rational.Floor(value + new Rational(1, 2))) > new Rational(1, 1_000_000_000);
     }
 
     /// <summary>
     /// $\int_\alpha^\beta f\cos kx\,dx$ (or $\sin$) over all pieces divided by $L$: the product-to-sum identities turn each term
     /// into $\int x^m\{\cos,\sin\}(\omega x \pm d)\,dx$ with $\omega = k \pm b$, and
     /// $\int x^m e^{i\omega x}dx = -e^{i\omega x}\sum_{j=0}^{m}\frac{m!}{(m-j)!}\frac{i^{j+1}x^{m-j}}{\omega^{j+1}}$ for
-    /// $\omega \ne 0$, $x^{m+1}/(m+1)$ for $\omega = 0$ (only at a resonant $n$).
+    /// $\omega \ne 0$, $x^{m+1}/(m+1)$ for $\omega = 0$ (only at a resonant $n$). With a factor $e^{ax}$, $a \ne 0$,
+    /// $\lambda = a + i\omega$ takes the place of $i\omega$ and $\frac1{\lambda^{j+1}} = \frac{(a - i\omega)^{j+1}}{(a^2+\omega^2)^{j+1}}$.
     /// </summary>
     private Expression TrigProductIntegral(bool cosine, Expression n)
     {
@@ -161,7 +188,8 @@ public sealed partial class FourierSeriesResult
     {
         var x = bound.Tidy();
         var shift = sigma == 0 ? Zero : sigma > 0 ? t.D : (-t.D).Tidy();
-        if (PolynomialSystems.IsZero(omega))
+        var exponential = !PolynomialSystems.IsZero(t.A);
+        if (!exponential && PolynomialSystems.IsZero(omega))
         {
             var constant = sine ? Expression.Sin(shift) : Expression.Cos(shift);
             return constant * Pow(x, t.M + 1) / Expression.Constant(t.M + 1);
@@ -177,6 +205,20 @@ public sealed partial class FourierSeriesResult
         }
 
         Expression sum = Zero;
+        if (exponential)
+        {
+            var denominator = (t.A * t.A + omega * omega).Tidy();
+            for (int j = 0; j <= t.M; j++)
+            {
+                var (u, v) = ConjugatePower(t.A, omega, j + 1);
+                var part = sine ? c * v + s * u : c * u - s * v;
+                sum += Expression.Constant((j % 2 == 0 ? 1 : -1) * Falling(t.M, j)) * Pow(x, t.M - j) * part / Pow(denominator, j + 1);
+            }
+
+            var exponent = (t.A * x).Tidy();
+            return (exponent.IsZero ? One : Expression.Exp(exponent)) * sum;
+        }
+
         for (int j = 0; j <= t.M; j++)
         {
             // -i^{j+1} e^{i theta}: real part for the cosine integral, imaginary part for the sine integral

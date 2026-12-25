@@ -9,6 +9,7 @@ namespace AxiomSharp.Combinatorics;
 public static partial class FiniteSums
 {
     private const int MaxPole = 5000;
+    private const int MaxPoleOrder = 21;               // polygamma1 ... polygamma20 are the registered functions
     private const int MaxHarmonicStart = 10_000;
 
     // harmonic(n) = H_n and harmonicm(n) = H_n^(m) = sum_{i=1}^{n} 1/i^m
@@ -37,10 +38,29 @@ public static partial class FiniteSums
         return sum;
     }
 
+    // sum_{k=from}^{n} 1/(k+s)^m = (-1)^(m-1)/(m-1)! (psi^(m-1)(n+s+1) - psi^(m-1)(from+s)), psi^(0) = digamma
+    private static Expression PolygammaSum(Expression above, Expression below, int order)
+    {
+        var name = order == 1 ? "digamma" : "polygamma" + (order - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Expression difference = Expression.Function(name, above) - Expression.Function(name, below);
+        if (order == 1)
+        {
+            return difference;
+        }
+
+        Rational factor = order % 2 == 1 ? 1 : -1;
+        for (int i = 2; i < order; i++)
+        {
+            factor /= i;
+        }
+
+        return Expression.Constant(factor) * difference;
+    }
+
     private static partial class Summation
     {
         // A rational summand whose poles are integers or half-integers: partial fractions c/(k+s)^m, each summed with
-        // harmonic numbers (other simple poles: digamma). F(n) below satisfies F(n) - F(n-1) = f(n) for every n >= 1; the constant is found by adding
+        // harmonic numbers (other poles: digamma and polygamma). F(n) below satisfies F(n) - F(n-1) = f(n) for every n >= 1; the constant is found by adding
         // the first terms one by one.
         private static Part? Harmonic(SummandTerm term, VariableExpression n, int from)
         {
@@ -66,8 +86,8 @@ public static partial class FiniteSums
                     order++;
                 }
 
-                // only simple poles that are neither integers nor half-integers are summed (digamma function)
-                if (!(2 * root).IsInteger && order > 1)
+                // poles that are neither integers nor half-integers are summed with the polygamma functions
+                if (!(2 * root).IsInteger && order > MaxPoleOrder)
                 {
                     return null;
                 }
@@ -86,7 +106,7 @@ public static partial class FiniteSums
             var atN = new SortedDictionary<int, Rational>();      // coefficients of H^(m)(n)
             var atTwoN = new SortedDictionary<int, Rational>();   // coefficients of H^(m)(2n)
             var fractions = new SortedDictionary<(int Slope, int Offset, int Order), Rational>(); // c / (slope n + offset)^m
-            var digammas = new List<(Rational Shift, Rational Residue)>();                       // c / (k + shift)
+            var polygammas = new List<(Rational Shift, int Order, Rational Residue)>();         // c / (k + shift)^order
             foreach (var (root, multiplicity) in poles)
             {
                 var cofactor = term.Den;
@@ -114,7 +134,8 @@ public static partial class FiniteSums
                 var shift = -root;
                 if (!(2 * root).IsInteger)
                 {
-                    digammas.Add((shift, h[0]));
+                    polygammas.AddRange(Enumerable.Range(0, multiplicity).Where(j => !h[j].IsZero)
+                        .Select(j => (shift, multiplicity - j, h[j])));
                     continue;
                 }
 
@@ -145,9 +166,9 @@ public static partial class FiniteSums
             for (int k = from; k <= start; k++)
             {
                 constant += remainder.Evaluate(k) / term.Den.Evaluate(k);
-                foreach (var (shift, residue) in digammas)
+                foreach (var (shift, order, residue) in polygammas)
                 {
-                    constant -= residue / (k + shift);
+                    constant -= residue / Rational.Pow(k + shift, order);
                 }
             }
 
@@ -187,12 +208,10 @@ public static partial class FiniteSums
                 constant -= c / Rational.Pow(new Rational((long)slope * start + offset), order);
             }
 
-            // sum_{k=from}^{n} 1/(k+s) = psi(n+s+1) - psi(from+s)
-            foreach (var (shift, residue) in digammas)
+            foreach (var (shift, order, residue) in polygammas)
             {
-                var upper = Expression.Function("digamma", n + Expression.Constant(shift + 1));
-                var lower = Expression.Function("digamma", Expression.Constant(from + shift));
-                parts.Add(Expression.Constant(residue) * (upper - lower));
+                var sum = PolygammaSum(n + Expression.Constant(shift + 1), Expression.Constant(from + shift), order);
+                parts.Add(Expression.Constant(residue) * sum);
             }
 
             if (!quotient.IsZero)

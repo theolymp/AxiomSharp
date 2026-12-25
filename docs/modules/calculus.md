@@ -852,6 +852,10 @@ table entry ($a \gt 0$, $c \gt 0$, $p \gt 0$, $J_n$, $I_n$ the Bessel functions)
 | $J_0(a\sqrt t)$, $I_0(a\sqrt t)$ | $\dfrac{e^{\mp a^2/(4s)}}{s}$ |
 | $\sin a\sqrt t$, $\sinh a\sqrt t$ | $\dfrac{a\sqrt\pi}{2s^{3/2}}\,e^{\mp a^2/(4s)}$ |
 | $\sin(a\sqrt t)/t$ | $\pi\operatorname{erf}\dfrac{a}{2\sqrt s}$ |
+| $\sin a\sqrt t/\sqrt t$, $\sinh a\sqrt t/\sqrt t$ | $\sqrt{\pi/s}\,e^{\mp a^2/(4s)}\operatorname{erfi}$ resp. $\operatorname{erf}\dfrac{a}{2\sqrt s}$ |
+| $\cos a\sqrt t$, $\cosh a\sqrt t$ | $\dfrac1s\mp\dfrac{a\sqrt\pi}{2s^{3/2}}e^{\mp a^2/(4s)}\operatorname{erfi}$ resp. $\operatorname{erf}\dfrac{a}{2\sqrt s}$ |
+| $1/(t+c)$, $c \gt 0$ (higher powers by parts) | $-e^{cs}\operatorname{Ei}(-cs)$ |
+| $\ln(at+b)$, $a, b \gt 0$ | $\bigl(\ln b - e^{bs/a}\operatorname{Ei}(-bs/a)\bigr)/s$ |
 | $\cos a\sqrt t/\sqrt t$, $\cosh a\sqrt t/\sqrt t$ | $\sqrt{\pi/s}\;e^{\mp a^2/(4s)}$ |
 | $\operatorname{erf}(a/\sqrt t)$ | $\dfrac{1-e^{-2a\sqrt s}}{s}$ |
 | $e^{-c/t}/\sqrt t$, $e^{-c/t}\,t^{-3/2}$ | $\sqrt{\pi/s}\,e^{-2\sqrt{cs}}$, $\sqrt{\pi/c}\,e^{-2\sqrt{cs}}$ |
@@ -861,6 +865,10 @@ table entry ($a \gt 0$, $c \gt 0$, $p \gt 0$, $J_n$, $I_n$ the Bessel functions)
 | $\ln^2 at$ | $\dfrac{(\gamma+\ln(s/a))^2+\pi^2/6}{s}$ |
 
 The trigonometric row needs $\nu \gt -1$, the sine also allows $\nu = -\frac32$.
+
+$\operatorname{Ei}(x) = \gamma + \ln|x| + \sum_{k\ge1} x^k/(k\cdot k!)$ is the exponential integral ($E_1(x) = -\operatorname{Ei}(-x)$) and
+$\operatorname{erfi}(x) = \frac{2}{\sqrt\pi}\int_0^x e^{u^2}du$; both evaluate to the requested digits. The inverse transform knows
+$-e^{cs}\operatorname{Ei}(-cs) \mapsto 1/(t+c)$; the images of the other rows with special functions have no inverse rule.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#LaplaceSpecialFunctions)]
 
@@ -1038,7 +1046,11 @@ $$
 \int x^m e^{i\omega x}\,dx = -e^{i\omega x}\sum_{j=0}^{m}\frac{m!}{(m-j)!}\,\frac{i^{j+1}x^{m-j}}{\omega^{j+1}} \qquad (\omega \ne 0).
 $$
 
-At a **resonant** index, $n\pi/L = |b|$, this divides by zero: these $n$ are listed in `ResonantIndices`, `An` and `Bn` do
+Such a term may also carry an exponential factor $e^{ax}$, as in $e^x\sin x$ or $x^2e^{x/2}\cos 2x$: then $\lambda = a + i\omega$ takes
+the place of $i\omega$, the denominators are powers of $a^2 + \omega^2$, and no index is resonant. On $[-\pi, \pi]$,
+$e^x\sin x$ has $a_1 = -\frac{2\sinh\pi}{5\pi}$ and $b_1 = \frac{4\sinh\pi}{5\pi}$. A letter as rate $a$ is taken to be non-zero.
+
+Without an exponential factor, at a **resonant** index, $n\pi/L = |b|$, the formula divides by zero: these $n$ are listed in `ResonantIndices`, `An` and `Bn` do
 not hold there, and `A(n)`, `B(n)` integrate the term with $\omega = 0$ directly. $x\sin x$ on $[-\pi, \pi]$ has
 $a_1 = -\frac12$ and otherwise $a_n = -\frac{2(-1)^n}{n^2-1}$. `abs`, `sgn` and the step function of $\sin(bx+d)$ or
 $\cos(bx+d)$ are split at their zeros, so $|\sin x|$ is covered. Other pieces are integrated separately for every $n$ with the antiderivative
@@ -1051,6 +1063,8 @@ harmonics and tends to $0$).
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSeriesExponential)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSeriesResonance)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSeriesExponentialSine)]
 
 ### Fourier transform
 
@@ -1497,7 +1511,8 @@ L(\mathbf{x},\boldsymbol{\lambda}) = f(\mathbf{x}) - \sum_{j}\lambda_j g_j(\math
 $$
 
 The method needs a starting point; the ready-made `ClassicalProblems` (rectangle, cylinder, box,
-closest point) choose one themselves. `MultivariableExtrema.Lagrange(f, [x, y, …], g1, g2, …)` solves the same system
+closest point) choose one themselves; `CylinderSurfaceAreaOptimization(V)` does not iterate at all but evaluates the closed
+form $r = \sqrt[3]{V/(2\pi)}$, $h = 2r$ with arbitrary-precision $\pi$ and root, so that $V = 10^{400}$ works too. `MultivariableExtrema.Lagrange(f, [x, y, …], g1, g2, …)` solves the same system
 exactly by elimination (see above) and needs no starting point.
 
 Both classify a stationary point with the **bordered Hesse matrix** ($m$ constraints, $n$ variables, $J$ the Jacobian
@@ -1936,6 +1951,20 @@ $-\frac{i\sqrt2}{4}$, so the integral is $2\pi i\cdot(-\frac{i\sqrt2}{4}) = \fra
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#ResidueIntegrals)]
 
+### Quotients of elementary functions
+
+`Residues(f, z, center, radius)`, `ContourIntegral` and `ComplexSeries.RadiusOfConvergence` also take $f = g/h$ with an entire
+$g$ (polynomials, $\exp$, $\sin$, $\cos$, $\sinh$, $\cosh$) and a product $h$ of powers of polynomials with roots in quadratic
+fields, of $\sin$, $\cos$, $\sinh$, $\cosh$ of $az+b$ ($a \ne 0$ rational, $b = p + q\pi$), of $e^{az} - c$ ($c \ne 0$ rational) and of exponentials;
+$\tan$, $\cot$ and the like count as quotients. The singularities are then points $\alpha + (x + iy)\pi + r\ln b$ with algebraic
+$\alpha$ and rational $x$, $y$, $r$; this form is unique by Baker's theorem, and their position relative to a circle is decided
+exactly (or refused). Away from the real axis each factor is written as $w^\mu g(w)$ with $g(0) \ne 0$ at $w = z - z_0$, and the
+residue at a pole of order $m$ is the coefficient of $w^{m-1}$ in the quotient of these Taylor series: $\frac{1}{(e^z-1)^2}$ has a
+double pole with residue $-1$ at $2\pi i$, and $\frac{1}{e^z - 2}$ the residue $\frac12$ at $\ln 2 + 2\pi i k$. This goes up to
+order 8, and above order 1 it needs a numerator whose zeros are known (not a sum such as $e^z + z$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#ElementaryResidues)]
+
 ## Exact vs. approximate
 
 | Area | Result type | Exact? |
@@ -2104,9 +2133,12 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 
 **Transforms, Fourier series and residues**
 
-* `Residues`, `ContourIntegral`, `Laurent` (with radii) and `RadiusOfConvergence` need rational functions with **rational**
-  coefficients; other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from
-  rationals and $\pi$ (no pole search, no contour, no radius). Inverse transforms (Laplace and Z) need rational
+* `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with **rational** coefficients;
+  other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
+  With a centre and a radius, `Residues`, `ContourIntegral` and `RadiusOfConvergence` also take the quotients of elementary
+  functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $\sin z^2$), poles of
+  order above 1 away from the real axis when the numerator is a sum with unknown zeros or the order is above 8, and circles with more than a few
+  thousand candidate points. Inverse transforms (Laplace and Z) need rational
   coefficients or coefficients in one quadratic field $\mathbb{Q}(\sqrt d)$ (several independent roots, such as $\sqrt2$ and $\sqrt3$
   together, are not split). The inverse transforms handle irreducible factors of any degree and multiplicity (from degree 4 on as a sum over the roots).
   Residues at roots of other irreducible factors (for example of $\frac{1}{z^4 + 2}$ or $\frac{1}{z^5 - z - 1}$) come as polynomials $r(\theta)$ in
@@ -2134,8 +2166,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   ($s^5 + as + 1$: $a^5 \ne -\frac{3125}{256}$); with numbers for the letters it is the `RootSumExpression` of rational coefficients. A power $f^l$ gives
   $\frac{1}{(l-1)!}\frac{d^{l-1}}{ds^{l-1}}\frac{A(s)e^{st}}{q(s)^l}\Big|_{s=\alpha}$ with $q = \frac{f}{s - \alpha}$; the other consumers (residues, real integrals, Fourier) still need degree 4 at most. Residues with a letter in $e^{\lambda z}$ need factors of degree 1 or 2 throughout.
 * The forward Laplace transform leaves terms without a rule as the unevaluated integral, for example products of two special
-  functions, special functions of other arguments than the tabulated ones, $\ln(t+1)$ and $1/(t+1)$ (the transforms need the
-  exponential integral), $\cos\sqrt t$ and $\sin(\sqrt t)/\sqrt t$ (imaginary error function), and $f(t)/t$ whose antiderivative
+  functions, special functions of other arguments than the tabulated ones, logarithms and reciprocals of other than linear arguments
+  with positive root shift ($1/(t-1)$ has a pole on the path), and $f(t)/t$ whose antiderivative
   $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. Periodic functions are
   recognised only through `Laplace.Periodic` (one period given explicitly).
 * The Fourier transform covers the table, the rules and rational functions (real poles as principal values, multiple ones as Hadamard finite parts, i.e. in the sense of distributions: $1/t^2 \mapsto -\pi|\omega|$) whose
@@ -2179,7 +2211,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   `MultivariableFunction.FindCriticalPoints` falls back to Newton's method from a grid (at most three variables);
   `FindCriticalPoints(a, b)` proves completeness in a cube, but degenerate critical points stay undecided there.
   A continuum of stationary points (for example $(x - y)^{2}$) is not listed.
-* `Laurent` (`LaurentAt` for algebraic centres) and `RadiusOfConvergence` need rational functions with rational coefficients (same
+* `Laurent` (`LaurentAt` for algebraic centres) needs rational functions with rational coefficients (same
   restrictions on the denominator as the residues); `ClassifySingularity` falls back to numerically evaluated Taylor
   coefficients for transcendental expressions (at most ten derivatives), returns `Unknown` when summands of equal negative
   order may cancel; at $\infty$ the same applies to $f(1/w)$ (`ClassifySingularityAtInfinity`).

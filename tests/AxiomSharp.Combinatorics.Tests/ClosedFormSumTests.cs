@@ -138,8 +138,62 @@ public class ClosedFormSumTests
         double direct = 1.0 / 4 + 1.0 / 7 + 1.0 / 10 - (1.0 / 2 + 1.0 / 3 + 1.0 / 4);
         Assert.Equal(direct, mixed.Value.Evaluate(ctx.With(N.Is(3))).ToDouble(), 1e-14);
 
-        // double poles at a non-half-integer stay open (they need the trigamma function)
-        Assert.Null(FiniteSums.ClosedForm(1 / Expression.Pow(3 * K + 1, 2), K, 0, N));
+    }
+
+    // digamma and polygamma are replaced by g(x) = c_m sum_{j<floor(x)} (frac(x)+j)^-(m+1), c_m = (-1)^m m!, a rational function with
+    // the same recurrence psi^(m)(x+1) - psi^(m)(x) = (-1)^m m!/x^(m+1). A telescoped closed form uses nothing else, so it
+    // has to equal the direct sum exactly. Valid for arguments x > 0.
+    private static readonly EvaluationContext Recurrence = Enumerable.Range(0, 4).Aggregate(EvaluationContext.Empty, (context, m) =>
+        context.WithFunction(m == 0 ? "digamma" : $"polygamma{m}", x =>
+        {
+            var value = Rational.Zero;
+            for (var y = x - Rational.Floor(x); y < x; y += 1)
+            {
+                value += y.IsZero ? Rational.Zero : (m % 2 == 0 ? 1 : -1) * new[] { 1, 1, 2, 6 }[m] * Rational.Pow(y, -(m + 1));
+            }
+
+            return value;
+        }));
+
+    private static void CheckTelescoping(Expression f, int from = 1, params (string Name, Rational Value)[] parameters)
+    {
+        var sum = FiniteSums.ClosedForm(f, K, from, N);
+        Assert.NotNull(sum);
+        var context = parameters.Aggregate(Recurrence, (c, p) => c.With(p.Name, p.Value));
+        var expected = Rational.Zero;
+        for (int n = from; n < from + 8; n++)
+        {
+            expected += f.Evaluate(context.With(K.Is(n)));
+            Assert.Equal(expected, sum.Value.Evaluate(context.With(N.Is(n))));
+        }
+    }
+
+    [Fact]
+    public void PolygammaForMultiplePoles()
+    {
+        CheckTelescoping(1 / Expression.Pow(3 * K + 1, 2), from: 0);
+        CheckTelescoping(1 / Expression.Pow(3 * K + 2, 3));
+        // mixed orders at one pole and a harmonic part
+        CheckTelescoping((K * K + 1) / (K * Expression.Pow(4 * K + 1, 2)));
+        Assert.Contains("polygamma1", FiniteSums.ClosedForm(1 / Expression.Pow(3 * K + 1, 2), K, 0, N)!.Value.ToString());
+
+        // sum_{k=0}^{2} 1/(3k+1)^2 = 1 + 1/16 + 1/49 with the true trigamma function
+        SpecialFunctionRegistration.EnsureRegistered();
+        var value = FiniteSums.ClosedForm(1 / Expression.Pow(3 * K + 1, 2), K, 0, N)!.Value
+            .Evaluate(EvaluationContext.Empty.WithDigits(30).With(N.Is(2)));
+        var direct = Rational.One + new Rational(1, 16) + new Rational(1, 49);
+        Assert.True(Rational.Abs(value - direct) < Rational.Pow(10, -25));
+    }
+
+    [Fact]
+    public void ParameterPolesWithSlopeAndOrder()
+    {
+        // arguments of psi are n+1+a/2 and from+a/2 with a = 3/5 > 0
+        var a = ("a", new Rational(3, 5));
+        CheckTelescoping(1 / (2 * K + A), from: 0, a);
+        CheckTelescoping(X / (A + 3 * K) - 1 / (K - A), from: 1, ("a", new Rational(-3, 5)), ("x", 7));
+        CheckTelescoping(1 / Expression.Pow(2 * K + A, 2) + K, from: 0, a);
+        CheckTelescoping(5 / Expression.Pow(K + A, 3), from: 0, a);
     }
 
     // sum_{k=1}^{n} 1/(k+a) = psi(n+a+1) - psi(1+a); at a = 1/2, n = 3: 2/3 + 2/5 + 2/7
@@ -278,6 +332,9 @@ public class ClosedFormSumTests
         Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(K) * Fact(N - K)), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(1 / (K * (K + 5001)), K, 1, N));
+        // a parameter as the slope of the denominator, or a numerator that depends on the index
+        Assert.Null(FiniteSums.ClosedForm(1 / (A * K + 1), K, 0, N));
+        Assert.Null(FiniteSums.ClosedForm(K / (2 * K + A), K, 0, N));
     }
 
     [Fact]

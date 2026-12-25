@@ -22,7 +22,7 @@ public static class SpecialFunctions
             // For positive integers: Γ(n) = (n-1)!
             if (z is ConstantExpression { Value: var n } && n.IsInteger && n > Rational.Zero && n <= 100_000)
             {
-                return Expression.Constant(Factorial((int)n.ToDouble() - 1));
+                return Expression.Constant(Factorial((int)n.Numerator - 1));
             }
 
             // For half-integers: Γ(n+1/2) = (2n)!/(4^n·n!)·√π
@@ -30,7 +30,7 @@ public static class SpecialFunctions
             {
                 if (m.IsInteger && Rational.Abs(m) <= 100_000 && half == new Rational(1, 2))
                 {
-                    var nInt = (int)m.ToDouble();
+                    var nInt = (int)m.Numerator;
                     if (nInt >= 0)
                     {
                         var numerator = Factorial(2 * nInt);

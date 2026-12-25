@@ -337,12 +337,12 @@ public sealed record DifferentialSolution
                     var at = h((Expression.Constant(k1) * point).Tidy());
                     Rational value;
                     try { value = (coefficient * at).Evaluate(30); } catch (Exception e) when (e is ArithmeticException or InvalidOperationException or ArgumentException) { continue; }
-                    if (value.ToDouble() is var v && (double.IsNaN(v) || v == 0))
+                    if (value.IsZero)
                     {
                         continue;
                     }
 
-                    var r = Rational.FromDouble(Math.Round(v * 1e6) / 1e6);
+                    var r = RationalMath.Round(value, 6);
                     if (!SymbolicIdentity.IsZero(coefficient * at - Expression.Constant(r)))
                     {
                         continue;

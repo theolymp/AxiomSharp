@@ -78,6 +78,18 @@ public class AdvancedFunctionsTests
     }
 
     [Fact]
+    public void Polygamma_matches_zeta_values_and_the_recurrence()
+    {
+        // psi'(1) = zeta(2) and psi''(1) = -2 zeta(3)
+        Close(RationalSpecialFunctions.Zeta(2, 40), RationalSpecialFunctions.Polygamma(1, 1));
+        Close(-2 * RationalSpecialFunctions.Zeta(3, 40), RationalSpecialFunctions.Polygamma(2, 1));
+        // psi'(x + 1) = psi'(x) - 1/x^2 at x = -1/2 (the argument below zero is shifted)
+        var x = new Rational(-1, 2);
+        Close(RationalSpecialFunctions.Polygamma(1, x) - 4, RationalSpecialFunctions.Polygamma(1, x + 1));
+        Assert.Throws<ArgumentException>(() => RationalSpecialFunctions.Polygamma(1, -3));
+    }
+
+    [Fact]
     public void Zeta_is_exact_at_non_positive_integers_and_accurate_elsewhere()
     {
         Assert.Equal(new Rational(-1, 2), RationalSpecialFunctions.Zeta(0));

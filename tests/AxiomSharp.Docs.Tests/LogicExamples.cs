@@ -71,9 +71,10 @@ public class LogicExamples
         var symbols = f.ToString(BooleanStyle.Symbols);     // ¬a ∧ b ∨ ¬c
         var code = f.ToString(BooleanStyle.CSharp);         // !a & b | !c
         var circuit = f.ToString(BooleanStyle.Engineering); // a'b + c'
+        BooleanExpression back = f.ToString()!;             // ((NOT(a) AND b) OR NOT(c)) is read too
         #endregion
 
-        Assert.All([words, engineering, mixed], g => Assert.Equal(f, g));
+        Assert.All([words, engineering, mixed, back], g => Assert.Equal(f, g));
         Assert.Equal("¬a ∧ b ∨ ¬c", symbols);
         Assert.Equal("!a & b | !c", code);
         Assert.Equal("a'b + c'", circuit);
@@ -347,7 +348,8 @@ public class LogicExamples
         string grid = wrap.ToString();      // text grid in Gray code order, then f = ...
         string latex = wrap.ToLatex();      // LaTeX array with group letters and a legend
         string svg = wrap.ToSvg();          // picture with coloured group outlines
-        string typst = wrap.ToTypst();      // Typst table with group letters and a legend
+        string typst = wrap.ToTypst();      // Typst table with group letters, coloured outlines and a legend
+        string tikz = wrap.ToTikz();        // the same picture as a tikzpicture for LaTeX documents
 
         // Worked solution: fill the cells, find the groups, read off the terms
         Solution<KarnaughMap> run = Steps.Capture(() => ((p & q) | (!p & r)).ToKarnaughMap());
@@ -355,7 +357,8 @@ public class LogicExamples
 
         Assert.Equal(2, both.Count);
         Assert.StartsWith("<svg", svg);
-        Assert.StartsWith("#table(", typst);
+        Assert.StartsWith("#block(", typst);
+        Assert.StartsWith(@"\begin{tikzpicture}", tikz);
         Assert.Equal(BooleanExpression.Variable("d"), odd);
         Assert.Single(bcd.Groups);
         Assert.Equal(8, bcd.Groups[0].Size);

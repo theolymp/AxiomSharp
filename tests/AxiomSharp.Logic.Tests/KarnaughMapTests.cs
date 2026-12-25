@@ -325,17 +325,48 @@ public class KarnaughMapTests
     {
         // f = sum m(0, 1) + d(3) over a, b: a is the row, b the column. Minterms 0 and 1 are the row a = 0, the one group, term not a.
         // The don't care 3 (a = 1, b = 1) stays outside.
+        // Outline: label column 64pt, cells 36pt, inset 2pt. The group is the two cells of row 0 (y from 36 to 72), so the top line
+        // is at y = 38, the bottom at 70; horizontally from 66 to the common border at 100 and on to 134.
         var typst = KarnaughMap.From([0, 1], [3], ["a", "b"]).ToTypst();
-        Assert.Equal("""
+        const string Stroke = "stroke: (paint: rgb(\"#0072B2\"), thickness: 1.5pt, cap: \"round\")";
+        Assert.Equal($"""
+            #block(width: 136pt)[
             #table(
-              columns: 3,
+              columns: (64pt, 36pt, 36pt),
+              rows: 36pt,
               align: center + horizon,
               table.header([$a backslash b$], [0], [1]),
               [0], [$1_"A"$], [$1_"A"$],
               [1], [$0$], [$times$],
             )
-            - A: $not a$
+            #place(top + left, dx: 66pt, dy: 38pt, line(length: 34pt, {Stroke}))
+            #place(top + left, dx: 66pt, dy: 70pt, line(length: 34pt, {Stroke}))
+            #place(top + left, dx: 66pt, dy: 38pt, line(angle: 90deg, length: 32pt, {Stroke}))
+            #place(top + left, dx: 100pt, dy: 38pt, line(length: 34pt, {Stroke}))
+            #place(top + left, dx: 100pt, dy: 70pt, line(length: 34pt, {Stroke}))
+            #place(top + left, dx: 134pt, dy: 38pt, line(angle: 90deg, length: 32pt, {Stroke}))
+            ]
+            - #text(fill: rgb("#0072B2"))[A]: $not a$
             """.ReplaceLineEndings(Environment.NewLine), typst);
+    }
+
+    [Fact]
+    public void TypstAndTikzDrawWrappedOutlines()
+    {
+        // m(0,2,5,7,8,10,13,15): the four corners (wraps both ways) and the middle 2x2 block; each corner cell and each block
+        // cell closes two sides, so 8 lines per group, as in the SVG picture
+        var map = KarnaughMap.From([0, 2, 5, 7, 8, 10, 13, 15]);
+        var typst = map.ToTypst();
+        Assert.Equal(16, typst.Split("#place(").Length - 1);
+        Assert.Contains("dx: 64pt", typst);       // a corner line starts on the left edge of the cells
+        var tikz = map.ToTikz();
+        Assert.StartsWith(@"\begin{tikzpicture}", tikz);
+        Assert.EndsWith(@"\end{tikzpicture}", tikz);
+        var groups = tikz.Split('\n').Where(l => l.Contains("line cap=round")).ToList();
+        Assert.Equal(2, groups.Count);
+        Assert.All(groups, l => Assert.Equal(8, l.Split(" -- ").Length - 1));
+        Assert.Contains(@"\definecolor{karnaugh1}{HTML}{D55E00}", tikz);
+        Assert.Contains(@"\mathrm{B}: b \wedge d", tikz);
     }
 
     [Fact]
@@ -345,6 +376,6 @@ public class KarnaughMapTests
         var typst = KarnaughMap.From(Enumerable.Range(0, 64).Where(m => int.PopCount(m) % 2 == 1)).ToTypst();
         Assert.Equal(4, typst.Split("#table(").Length - 1);
         Assert.Contains("$a = 1, b = 1$", typst);
-        Assert.Contains("- AF: $", typst);
+        Assert.Contains("[AF]: $", typst);
     }
 }

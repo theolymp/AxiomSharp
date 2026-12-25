@@ -286,7 +286,7 @@ public sealed partial class TransferFunction
         return new BodeData(w, mag, phase);
     }
 
-    /// <summary>The Nyquist curve $G(j\omega)$ at <paramref name="points"/> logarithmically spaced frequencies (same arguments as <see cref="Bode"/>).</summary>
+    /// <summary>The Nyquist curve $G(j\omega)$ at <paramref name="points"/> logarithmically spaced frequencies (same arguments as <see cref="Bode(double, double, int)"/>).</summary>
     public NyquistData Nyquist(double from, double to, int points)
     {
         var w = LogSpace(from, to, points);

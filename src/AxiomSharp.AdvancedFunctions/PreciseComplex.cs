@@ -180,7 +180,7 @@ internal static class PreciseComplexMath
     /// </summary>
     public static (PreciseComplex Sin, PreciseComplex Cos) SinCosPi(PreciseComplex nu, int digits)
     {
-        var shift = new Rational(2 * new BigInteger(Math.Round(nu.Re.ToDouble() / 2)));
+        var shift = 2 * Rational.Floor(nu.Re / 2 + new Rational(1, 2));
         var r = nu with { Re = nu.Re - shift };       // sin, cos have period 2
         if (r.Im.IsZero)
         {

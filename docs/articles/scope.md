@@ -104,7 +104,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 |---|---|---|
 | Function properties (domain, zeros, poles, symmetry) | ✅ | [Calculus](../modules/calculus.md): `CurveAnalysis.AnalyzeFunction` – domain, zeros, poles, symmetry, monotonicity, extrema, inflection points, asymptotes |
 | Limits | ✅ | [Calculus](../modules/calculus.md): `Limits` (cancellation, L'Hôpital, poles, $x\to\pm\infty$), `Sequences.ComputeLimit` |
-| Complex functions, residues | ✅ | [Calculus](../modules/calculus.md): `ResidueCalculus` (exact residues, also at roots of irreducible cubics; contour and real integrals), Cauchy–Riemann, Möbius transformations, Laurent series, singularity classification, branches |
+| Complex functions, residues | ✅ | [Calculus](../modules/calculus.md): `ResidueCalculus` (exact residues, also at roots of irreducible cubics; contour and real integrals, also for quotients of elementary functions on circles), Cauchy–Riemann, Möbius transformations, Laurent series, singularity classification, branches |
 | Derivatives of one variable, standard rules | ✅ | [Calculus](../modules/calculus.md), [Formulas](../modules/formulas.md): `SymbolicDifferentiation`, `SymbolicDerivative` |
 | Partial derivatives, gradient, Jacobian, Hessian | ✅ | [Calculus](../modules/calculus.md): `MultivariableFunction` |
 | Taylor series | ✅ | [Calculus](../modules/calculus.md): `TaylorSeries.Expand`, `Coefficients`, `MaclaurinSeries` |
@@ -130,7 +130,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Sequences, convergence tests, power series | ✅ | [Calculus](../modules/calculus.md): `SeriesAnalysis` – proven convergence tests, closed-form sums (rational terms via digamma/zeta), exact radius and endpoint tests |
 | Fourier series | ✅ | [Calculus](../modules/calculus.md): `FourierSeries.Compute` – closed-form $a_n$, $b_n$, $c_n$, piecewise functions, partial sums, Parseval |
 | Fourier transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Fourier` – table and rules (shift, scaling, modulation, derivative, convolution), rational functions by residues, inverse by duality |
-| Laplace transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Laplace` – rule-based table (incl. $f(t)/t$, $\ln t$, erf, periodic functions, Bessel and $\sqrt t$ pairs, Gaussians), shift/scaling/derivative/integral/convolution rules, exact inverse via partial fractions |
+| Laplace transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Laplace` – rule-based table (incl. $f(t)/t$, $\ln t$, erf, $1/(t+c)$ and $\ln(t+c)$ by the exponential integral, periodic functions, Bessel and $\sqrt t$ pairs, Gaussians), shift/scaling/derivative/integral/convolution rules, exact inverse via partial fractions |
 | Z-transform | ✅ | [Calculus](../modules/calculus.md): `ZTransform` – table, shift theorems, inverse via partial fractions, `SolveDifferenceEquation` |
 | Tabulated antiderivatives | ✅ | [Calculus](../modules/calculus.md): `IntegralTables.LookupIntegral` (pattern list, falls back to the rule engine), `IntegralRules` |
 | Special-function integrals | ✅ | [Calculus](../modules/calculus.md): exact table (gamma, beta, Gaussian moments, Wallis, Dirichlet, Fresnel, Bessel), each entry verified |

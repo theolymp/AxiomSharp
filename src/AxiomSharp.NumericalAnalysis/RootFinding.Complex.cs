@@ -150,8 +150,8 @@ public static partial class RootFinding
         }
 
         var modulus = RationalMath.Sqrt(Norm2(w), digits + 5);
-        var re = RationalMath.Sqrt(RationalMath.Round((modulus + w.Re) / 2, digits + 5), digits);
-        var im = RationalMath.Sqrt(RationalMath.Round((modulus - w.Re) / 2, digits + 5), digits);
+        var re = RationalMath.Sqrt((modulus + w.Re) / 2, digits);
+        var im = RationalMath.Sqrt((modulus - w.Re) / 2, digits);
         if (w.Re >= 0 && w.Im.IsZero)
         {
             return new ComplexOf<Rational>(re);

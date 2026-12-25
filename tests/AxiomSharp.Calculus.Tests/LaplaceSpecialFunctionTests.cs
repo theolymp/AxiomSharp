@@ -66,6 +66,42 @@ public class LaplaceSpecialFunctionTests
         Check(t * Expression.BesselJ(0, t), x => x * J(0, x));
     }
 
+    // s = 3 against quadrature of the defining integral; 1/(t+c) gives e^{cs} E1(cs), ln(t+c) by parts (ln c + L{1/(t+c)})/s
+    [Fact]
+    public void Reciprocals_and_logarithms_of_a_shifted_argument()
+    {
+        Check(1 / (t + 1), x => 1 / (x + 1));
+        Check(3 / (2 * t + 5), x => 3 / (2 * x + 5));
+        Check(1 / Expression.Pow(t + 2, 2), x => 1 / ((x + 2) * (x + 2)));
+        Check(Expression.Ln(t + 1), x => Math.Log(x + 1));
+        Check(Expression.Ln(2 * t + 3), x => Math.Log(2 * x + 3));
+        Check(Expression.Exp(-t) / (t + 1), x => Math.Exp(-x) / (x + 1));
+        Check(t / (t + 1), x => x / (x + 1));
+    }
+
+    // values of Ei: Ei(1) = 1.8951178163559367..., E1(1) = -Ei(-1) = 0.2193839343955202...; large negative x keeps significant digits
+    [Fact]
+    public void Exponential_and_imaginary_error_function_values()
+    {
+        var digits = EvaluationContext.Empty.WithDigits(30);
+        Rational Value(string name, Rational x) => Expression.Function(name, Expression.Constant(x)).Evaluate(digits);
+        Assert.Equal(1.8951178163559367, Value("Ei", 1).ToDouble(), 14);
+        Assert.Equal(-0.2193839343955202, Value("Ei", -1).ToDouble(), 14);
+        // asymptotic E1(x) = e^{-x}/x (1 - 1/x + 2/x^2 - ...)
+        var tail = Value("Ei", -100).ToDouble();
+        Assert.InRange(tail / (-Math.Exp(-100) / 100), 0.99, 0.9902);
+        // erfi(1) = 1.6504257587975428...
+        Assert.Equal(1.6504257587975428, Value("erfi", 1).ToDouble(), 14);
+    }
+
+    [Fact]
+    public void Inverse_of_the_exponential_integral_image()
+    {
+        var F = Transforms.Laplace.Transform(1 / (t + 2), t, s);
+        var f = Transforms.Laplace.InverseTransform(F, s, t);
+        Assert.Equal(new Rational(1, 5), f.Evaluate(t.Is(3)));
+    }
+
     [Fact]
     public void Functions_of_the_square_root_of_t()
     {
@@ -73,6 +109,12 @@ public class LaplaceSpecialFunctionTests
         Check(Expression.BesselJ(0, root), x => J(0, Math.Sqrt(x)));
         Check(Expression.BesselI(0, 2 * root), x => I(0, 2 * Math.Sqrt(x)));
         Check(Expression.Sin(root), x => Math.Sin(Math.Sqrt(x)));
+        // images with erfi (circular) and erf (hyperbolic)
+        Check(Expression.Cos(root), x => Math.Cos(Math.Sqrt(x)));
+        Check(Expression.Cos(2 * root), x => Math.Cos(2 * Math.Sqrt(x)));
+        Check(Expression.Sin(root) / root, x => Math.Sin(Math.Sqrt(x)) / Math.Sqrt(x));
+        Check(Expression.Function("sinh", root) / root, x => Math.Sinh(Math.Sqrt(x)) / Math.Sqrt(x));
+        Check(Expression.Function("cosh", root), x => Math.Cosh(Math.Sqrt(x)));
         Check(Expression.Sin(Expression.Sqrt(2 * t)), x => Math.Sin(Math.Sqrt(2 * x)));
         Check(Expression.Sinh(root), x => Math.Sinh(Math.Sqrt(x)));
         Check(Expression.Cos(2 * root) / root, x => Math.Cos(2 * Math.Sqrt(x)) / Math.Sqrt(x));
@@ -106,10 +148,6 @@ public class LaplaceSpecialFunctionTests
         Check(Expression.Erf(-t), x => -Erf(x));
     }
 
-    [Theory]
-    [InlineData("ln(t + 1)")]        // needs the exponential integral
-    [InlineData("1/(t + 1)")]
-    [InlineData("cos(sqrt(t))")]     // needs erfi
     [InlineData("sin(sqrt(t))/sqrt(t)")]
     [InlineData("exp(1/t)/sqrt(t)")] // diverges at 0
     [InlineData("exp(t^2)")]         // grows too fast

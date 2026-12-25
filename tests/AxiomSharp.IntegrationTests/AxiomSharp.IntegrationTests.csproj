@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <None Include="DoubleApiAllowlist.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="DoubleCastAllowlist.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

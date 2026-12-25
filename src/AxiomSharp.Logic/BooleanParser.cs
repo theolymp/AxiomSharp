@@ -9,7 +9,7 @@ namespace AxiomSharp.Logic;
 /// <remarks>
 /// <list type="table">
 /// <listheader><term>Binding (loosest first)</term><description>Spellings</description></listheader>
-/// <item><term>1. $\Leftrightarrow$, left-associative</term><description><c>&lt;-&gt;</c>, <c>&lt;=&gt;</c>, <c>↔</c>, <c>⇔</c></description></item>
+/// <item><term>1. $\Leftrightarrow$, left-associative</term><description><c>&lt;-&gt;</c>, <c>&lt;=&gt;</c>, <c>↔</c>, <c>⇔</c>, <c>iff</c></description></item>
 /// <item><term>2. $\Rightarrow$, right-associative</term><description><c>-&gt;</c>, <c>=&gt;</c>, <c>→</c>, <c>⇒</c></description></item>
 /// <item><term>3. $\vee$ and NOR</term><description><c>|</c>, <c>||</c>, <c>+</c>, <c>∨</c>, <c>or</c>; <c>nor</c></description></item>
 /// <item><term>4. $\oplus$</term><description><c>^</c>, <c>⊕</c>, <c>xor</c></description></item>
@@ -24,14 +24,14 @@ namespace AxiomSharp.Logic;
 /// $a \wedge \neg b$), while names with digits or <c>_</c> stay whole. The minus is only a negation: <c>a - b</c> is an
 /// error. The precedence differs from the C# operators (<c>&gt;&gt;</c> binds tighter than <c>&amp;</c> in C#, but
 /// $\Rightarrow$ binds looser than $\wedge$ here). <see cref="BooleanExpression.ToString(BooleanStyle)"/> writes formulas
-/// that this parser reads back.
+/// that this parser reads back, and so is <c>ToString()</c>: <c>(NOT(a) IFF b)</c>.
 /// </remarks>
 public static class BooleanParser
 {
     internal const string EngineeringMarks = "+*·'’′";
 
     private static readonly string[] Symbols = ["<->", "<=>", "->", "=>", "||", "&&"];
-    private static readonly string[] Keywords = ["and", "or", "not", "xor", "nand", "nor", "true", "false"];
+    private static readonly string[] Keywords = ["and", "or", "not", "xor", "nand", "nor", "iff", "true", "false"];
 
     internal static bool IsKeyword(string text) => Keywords.Contains(text, StringComparer.OrdinalIgnoreCase);
 
@@ -140,7 +140,7 @@ public static class BooleanParser
         public BooleanExpression Iff()
         {
             var left = Implies();
-            while (Eat("<->", "<=>", "↔", "⇔"))
+            while (Eat("<->", "<=>", "↔", "⇔", "iff"))
             {
                 left = left.Iff(Implies());
             }

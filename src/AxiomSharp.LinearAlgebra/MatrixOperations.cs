@@ -518,7 +518,7 @@ public static class MatrixOperations
             return Exact.IsZero(diff);
         }
 
-        return Math.Abs(v.ToDouble()) <= tolerance;
+        return Rational.Abs(v) <= Rational.FromDouble(tolerance);
     }
 
     /// <summary>

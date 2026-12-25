@@ -358,7 +358,7 @@ public sealed class KarnaughMap : IMathFormattable
     /// <summary>
     /// LaTeX <c>array</c> per layer with Gray-code labels. A cell that belongs to groups of the minimal cover of the ones
     /// carries the group letters as an index (A, B, …, Z, AA, …, in the order of <see cref="Groups"/>); the legend below lists
-    /// every group with its term.
+    /// every group with its term. MathJax and KaTeX cannot draw outlines over an array; <see cref="ToTikz"/> draws them for LaTeX documents.
     /// </summary>
     public string ToLatex()
     {
@@ -405,13 +405,15 @@ public sealed class KarnaughMap : IMathFormattable
 
     /// <summary>
     /// Typst markup (paste into a <c>.typ</c> document) with the content of <see cref="ToLatex"/>: a <c>#table</c> per layer
-    /// with Gray-code labels, the group letters as an index of every grouped cell and a legend of the terms. Unlike
-    /// <c>ToTypst()</c> of a formula the result is not placed between <c>$ … $</c>.
+    /// with Gray-code labels, the group letters as an index of every grouped cell, the groups of <see cref="Groups"/> as
+    /// coloured outlines drawn over the table (as in <see cref="ToSvg"/>) and a legend of the terms. Unlike
+    /// <c>ToTypst()</c> of a formula the result is not placed between <c>$ … $</c>. No packages are needed.
     /// </summary>
     public string ToTypst()
     {
         static string Math(BooleanExpression e) => LatexReader.Parse(BooleanNormalForms.ToLatex(e)).ToTypst();
         static string Names(IEnumerable<string> names) => string.Join(" ", names.Select(v => Math(BooleanExpression.Variable(v))));
+        const double size = 36, label = 64; // fixed column widths and row heights, so that the outlines meet the cells
         var sb = new StringBuilder();
         for (int layer = 0; layer < Layers; layer++)
         {
@@ -420,8 +422,10 @@ public sealed class KarnaughMap : IMathFormattable
                 sb.Append('$').Append(string.Join(", ", LayerVariables.Select((v, i) => $"{Names([v])} = {(Gray(layer) >> (LayerBits - 1 - i)) & 1}"))).AppendLine("$");
             }
 
+            sb.Append("#block(width: ").Append(F(label + Columns * size)).AppendLine("pt)[");
             sb.AppendLine("#table(");
-            sb.Append("  columns: ").Append(Columns + 1).AppendLine(",");
+            sb.Append("  columns: (").Append(F(label)).Append("pt").Append(string.Concat(Enumerable.Repeat($", {F(size)}pt", Columns))).AppendLine("),");
+            sb.Append("  rows: ").Append(F(size)).AppendLine("pt,");
             sb.AppendLine("  align: center + horizon,");
             string corner = $"{Names(RowVariables)} backslash {Names(ColumnVariables)}".TrimStart();
             sb.Append("  table.header([$").Append(corner).Append("$]");
@@ -446,14 +450,93 @@ public sealed class KarnaughMap : IMathFormattable
             }
 
             sb.AppendLine(")");
+            for (int g = 0; g < Groups.Count; g++)
+            {
+                string stroke = $"(paint: rgb(\"{Color(g)}\"), thickness: 1.5pt, cap: \"round\")";
+                foreach (var (x1, y1, x2, y2) in Outline(Groups[g], layer, label, size, size, 2 + 2 * (g % 5)))
+                {
+                    var line = y1 == y2 ? $"length: {F(x2 - x1)}pt" : $"angle: 90deg, length: {F(y2 - y1)}pt";
+                    sb.AppendLine($"#place(top + left, dx: {F(x1)}pt, dy: {F(y1)}pt, line({line}, stroke: {stroke}))");
+                }
+            }
+
+            sb.AppendLine("]");
         }
 
         for (int i = 0; i < Groups.Count; i++)
         {
-            sb.Append("- ").Append(GroupName(i)).Append(": $").Append(Math(Groups[i].Term)).AppendLine("$");
+            sb.Append("- #text(fill: rgb(\"").Append(Color(i)).Append("\"))[").Append(GroupName(i)).Append("]: $").Append(Math(Groups[i].Term)).AppendLine("$");
         }
 
         return sb.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// The picture of <see cref="ToSvg"/> as a TikZ <c>tikzpicture</c> for LaTeX documents (<c>\usepackage{tikz}</c>; no
+    /// Karnaugh package): one grid per layer, the groups of <see cref="Groups"/> as coloured outlines and a legend. MathJax and
+    /// KaTeX do not draw TikZ, use <see cref="ToLatex"/> there.
+    /// </summary>
+    public string ToTikz()
+    {
+        static string Math(BooleanExpression e) => BooleanNormalForms.ToLatex(e);
+        static string Names(IEnumerable<string> names) => string.Join(" ", names.Select(v => Math(BooleanExpression.Variable(v))));
+        const double size = 28, left = 52, top = 48, gap = 24;
+        double gridWidth = left + Columns * size + gap, legendTop = top + Rows * size + 20;
+        var sb = new StringBuilder();
+        sb.AppendLine(@"\begin{tikzpicture}[x=1pt, y=-1pt]");
+        for (int g = 0; g < System.Math.Min(Groups.Count, GroupColors.Length); g++)
+        {
+            sb.AppendLine($@"\definecolor{{karnaugh{g}}}{{HTML}}{{{GroupColors[g][1..]}}}");
+        }
+
+        void Node(double x, double y, string text, string anchor = "center")
+            => sb.AppendLine($@"\node[anchor={anchor}, inner sep=2pt] at ({F(x)}, {F(y)}) {{${text}$}};");
+
+        for (int layer = 0; layer < Layers; layer++)
+        {
+            double x0 = layer * gridWidth + left;
+            if (Layers > 1)
+            {
+                Node(x0 + Columns * size / 2, 8, string.Join(", ", LayerVariables.Select((v, i) => $"{Names([v])} = {(Gray(layer) >> (LayerBits - 1 - i)) & 1}")));
+            }
+
+            Node(x0 + Columns * size / 2, 24, Names(ColumnVariables));
+            Node(x0 - 4, top - 10, Names(RowVariables), "east");
+            for (int c = 0; c < Columns; c++)
+            {
+                Node(x0 + (c + 0.5) * size, top - 10, Bits(Gray(c), ColumnBits));
+            }
+
+            for (int r = 0; r < Rows; r++)
+            {
+                Node(x0 - 4, top + (r + 0.5) * size, Bits(Gray(r), RowBits), "east");
+                for (int c = 0; c < Columns; c++)
+                {
+                    int cell = CellNumber(layer, r, c);
+                    sb.AppendLine($@"\draw[gray] ({F(x0 + c * size)}, {F(top + r * size)}) rectangle +({F(size)}, {F(size)});");
+                    Node(x0 + (c + 0.5) * size, top + (r + 0.5) * size, _cells[cell] == KarnaughCell.DontCare ? @"\times" : CellText(_cells[cell]));
+                }
+            }
+
+            for (int g = 0; g < Groups.Count; g++)
+            {
+                var segments = Outline(Groups[g], layer, x0, top, size, 2 + 2 * (g % 5))
+                    .Select(l => $"({F(l.X1)}, {F(l.Y1)}) -- ({F(l.X2)}, {F(l.Y2)})").ToList();
+                if (segments.Count > 0)
+                {
+                    sb.AppendLine($@"\draw[karnaugh{g % GroupColors.Length}, thick, line cap=round] {string.Join(" ", segments)};");
+                }
+            }
+        }
+
+        for (int g = 0; g < Groups.Count; g++)
+        {
+            double y = legendTop + g * 16;
+            sb.AppendLine($@"\draw[karnaugh{g % GroupColors.Length}, thick] (0, {F(y - 4)}) rectangle +(8, 8);");
+            Node(12, y, $@"\mathrm{{{GroupName(g)}}}: {Math(Groups[g].Term)}", "west");
+        }
+
+        return sb.Append(@"\end{tikzpicture}").ToString();
     }
 
     private static readonly string[] GroupColors =
@@ -469,7 +552,6 @@ public sealed class KarnaughMap : IMathFormattable
         const double size = 44, left = 64, top = 64, gap = 24;
         double gridWidth = left + Columns * size + gap;
         double width = Math.Max(Layers * gridWidth, 320), legendTop = top + Rows * size + 28, height = legendTop + Groups.Count * 20 + 4;
-        static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
         static string Esc(string t) => System.Security.SecurityElement.Escape(t);
         var sb = new StringBuilder();
         sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {F(width)} {F(height)}\" width=\"{F(width)}\" height=\"{F(height)}\" "
@@ -503,30 +585,36 @@ public sealed class KarnaughMap : IMathFormattable
             }
             for (int g = 0; g < Groups.Count; g++)
             {
-                string path = Outline(Groups[g], layer, x0, top, size, 4 + 3 * (g % 5), F);
+                string path = string.Concat(Outline(Groups[g], layer, x0, top, size, 4 + 3 * (g % 5))
+                    .Select(l => $"M{F(l.X1)} {F(l.Y1)}" + (l.Y1 == l.Y2 ? $"H{F(l.X2)}" : $"V{F(l.Y2)}")));
                 if (path.Length > 0)
                 {
-                    sb.AppendLine($"<path class=\"group\" d=\"{path}\" fill=\"none\" stroke=\"{GroupColors[g % GroupColors.Length]}\" stroke-width=\"2\" stroke-linecap=\"round\"/>");
+                    sb.AppendLine($"<path class=\"group\" d=\"{path}\" fill=\"none\" stroke=\"{Color(g)}\" stroke-width=\"2\" stroke-linecap=\"round\"/>");
                 }
             }
         }
         for (int g = 0; g < Groups.Count; g++)
         {
             double y = legendTop + g * 20;
-            sb.AppendLine($"<rect x=\"12\" y=\"{F(y - 11)}\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"{GroupColors[g % GroupColors.Length]}\" stroke-width=\"2\"/>");
+            sb.AppendLine($"<rect x=\"12\" y=\"{F(y - 11)}\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"{Color(g)}\" stroke-width=\"2\"/>");
             Text(32, y, Groups[g].Term.ToString() ?? "", "start");
         }
         return sb.Append("</svg>").ToString();
     }
 
-    // every cell contributes the sides where the group ends; towards a neighbour in the group the lines run to the cell border
-    private string Outline(KarnaughGroup group, int layer, double x0, double y0, double size, double inset, Func<double, string> f)
+    private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Color(int group) => GroupColors[group % GroupColors.Length];
+
+    // The outline as horizontal and vertical segments (left to right, top to bottom): every cell contributes the sides where
+    // the group ends; towards a neighbour in the group the lines run to the cell border.
+    private IEnumerable<(double X1, double Y1, double X2, double Y2)> Outline(
+        KarnaughGroup group, int layer, double x0, double y0, double size, double inset)
     {
         var cells = group.Cells.Select(Position).Where(p => p.Layer == layer).Select(p => (p.Row, p.Column)).ToHashSet();
         bool wrapRows = cells.Select(p => p.Row).Distinct().Count() < Rows, wrapColumns = cells.Select(p => p.Column).Distinct().Count() < Columns;
         bool Has(int r, int c)
             => (wrapRows || (r >= 0 && r < Rows)) && (wrapColumns || (c >= 0 && c < Columns)) && cells.Contains(((r + Rows) % Rows, (c + Columns) % Columns));
-        var d = new StringBuilder();
         foreach (var (r, c) in cells.Order())
         {
             bool up = Has(r - 1, c), down = Has(r + 1, c), west = Has(r, c - 1), east = Has(r, c + 1);
@@ -534,24 +622,23 @@ public sealed class KarnaughMap : IMathFormattable
             double xl = x + (west ? 0 : inset), xr = x + size - (east ? 0 : inset), yt = y + (up ? 0 : inset), yb = y + size - (down ? 0 : inset);
             if (!up)
             {
-                d.Append($"M{f(xl)} {f(yt)}H{f(xr)}");
+                yield return (xl, yt, xr, yt);
             }
 
             if (!down)
             {
-                d.Append($"M{f(xl)} {f(yb)}H{f(xr)}");
+                yield return (xl, yb, xr, yb);
             }
 
             if (!west)
             {
-                d.Append($"M{f(xl)} {f(yt)}V{f(yb)}");
+                yield return (xl, yt, xl, yb);
             }
 
             if (!east)
             {
-                d.Append($"M{f(xr)} {f(yt)}V{f(yb)}");
+                yield return (xr, yt, xr, yb);
             }
         }
-        return d.ToString();
     }
 }

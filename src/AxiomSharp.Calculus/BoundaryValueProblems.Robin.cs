@@ -330,6 +330,17 @@ public static partial class BoundaryValueProblems
     /// </summary>
     /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked). With a
     /// non-zero source, $q$ and $a$ must not contain further letters.</param>
+    /// <param name="f">The initial value $u(x, 0)$.</param>
+    /// <param name="x">The space variable.</param>
+    /// <param name="t">The time variable.</param>
+    /// <param name="alpha">The constant $a$ (diffusivity $a^2$).</param>
+    /// <param name="length">The interval length $L$.</param>
+    /// <param name="left">The condition at $x = 0$.</param>
+    /// <param name="right">The condition at $x = L$.</param>
+    /// <param name="terms">The number of series terms.</param>
+    /// <param name="leftValue">The value $v_0$.</param>
+    /// <param name="rightValue">The value $v_1$.</param>
+    /// <param name="context">Accuracy of the numeric eigenvalues.</param>
     /// <exception cref="NotSupportedException">The source depends on $t$ or contains letters, no second antiderivative of it is
     /// found, or the stationary problem is singular ($k = 0$ is an eigenvalue).</exception>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]   // an int after the conditions means terms

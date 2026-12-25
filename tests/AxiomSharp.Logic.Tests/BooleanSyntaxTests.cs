@@ -200,11 +200,24 @@ public class BooleanSyntaxTests
         Assert.Throws<ArgumentOutOfRangeException>(() => A.ToString((BooleanStyle)7));
     }
 
+    [Fact]
+    public void DefaultTextOfEveryNodeTypeReadsBack()
+    {
+        foreach (var f in new[] { !A, A & B, A | B, A ^ B, A.Implies(B), A.Iff(B), A.Nand(B), A.Nor(B), BooleanExpression.True, BooleanExpression.False })
+        {
+            Assert.Equal(f, Read(f.ToString()!));
+        }
+
+        Assert.Equal("(a IFF b)", A.Iff(B).ToString());
+        Assert.Equal(A.Iff(B), Read("a iff b"));
+    }
+
     [Theory]
+    [InlineData(null, "a b c rain x1 _y")]     // the default ToString()
     [InlineData(BooleanStyle.Symbols, "a b c rain x1 _y")]
     [InlineData(BooleanStyle.CSharp, "a b c rain x1 _y")]
     [InlineData(BooleanStyle.Engineering, "a n d o r t u e x1 _y q_a")]
-    public void EveryStyleReadsBackToTheSameTree(BooleanStyle style, string names)
+    public void EveryStyleReadsBackToTheSameTree(BooleanStyle? style, string names)
     {
         var pool = names.Split(' ').Select(BooleanExpression.Variable).Append(BooleanExpression.True).Append(BooleanExpression.False).ToArray();
         var random = new Random(20261225);
@@ -231,7 +244,7 @@ public class BooleanSyntaxTests
         for (int i = 0; i < 4000; i++)
         {
             var formula = Formula(1 + i % 6);
-            var text = formula.ToString(style);
+            var text = style is { } s ? formula.ToString(s) : formula.ToString()!;
             Assert.True(BooleanParser.TryParse(text, out var read) && formula.Equals(read), $"{formula} was written as {text}");
         }
     }

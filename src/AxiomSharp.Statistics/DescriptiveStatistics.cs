@@ -473,6 +473,7 @@ public static partial class DescriptiveStatistics
     /// <remarks>
     /// Moment skewness $g_1=\frac{m_3}{m_2^{3/2}}$ with central moments $m_k=\frac{1}{n}\sum_i(x_i-\bar{x})^k$ (exact if $m_2$ is a rational square).
     /// </remarks>
+    /// <exception cref="ArgumentException">Fewer than three values, or constant data.</exception>
     public static Rational Skewness(IEnumerable<Rational> values, EvaluationContext? context = null)
     {
         var list = values.ToList();
@@ -498,7 +499,7 @@ public static partial class DescriptiveStatistics
 
         if (stdDevCubed.IsZero)
         {
-            return Rational.Zero;
+            throw new ArgumentException("Skewness is undefined for constant data");
         }
 
         var g1 = thirdMoment / stdDevCubed;
@@ -558,7 +559,7 @@ public static partial class DescriptiveStatistics
 
             if (stdDevCubed.IsZero)
             {
-                return Rational.Zero;
+                throw new ArgumentException("Skewness is undefined for constant data");
             }
 
             return thirdMoment / stdDevCubed;
@@ -571,6 +572,7 @@ public static partial class DescriptiveStatistics
     /// <remarks>
     /// Moment kurtosis $g_2=\frac{m_4}{m_2^2}$ (minus $3$ for the excess). Computed exactly with population moments; no small-sample bias correction.
     /// </remarks>
+    /// <exception cref="ArgumentException">Fewer than four values, or constant data.</exception>
     public static Rational Kurtosis(IEnumerable<Rational> values, bool excess = true)
     {
         var list = values.ToList();
@@ -597,7 +599,7 @@ public static partial class DescriptiveStatistics
 
         if (varianceSquared.IsZero)
         {
-            return Rational.Zero;
+            throw new ArgumentException("Kurtosis is undefined for constant data");
         }
 
         var kurtosis = fourthMoment / varianceSquared;
@@ -663,7 +665,7 @@ public static partial class DescriptiveStatistics
 
             if (varianceSquared.IsZero)
             {
-                return Rational.Zero;
+                throw new ArgumentException("Kurtosis is undefined for constant data");
             }
 
             var kurtosis = fourthMoment / varianceSquared;

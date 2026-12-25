@@ -66,7 +66,7 @@ All spellings can be mixed, words are read in any case. The binding, from loose 
 
 | Level | Connective | Spellings | Grouping |
 |:-:|---|---|---|
-| 1 | $\Leftrightarrow$ | `<->`, `<=>`, `↔`, `⇔` | from the left |
+| 1 | $\Leftrightarrow$ | `<->`, `<=>`, `↔`, `⇔`, `iff` | from the left |
 | 2 | $\Rightarrow$ | `->`, `=>`, `→`, `⇒` | from the right |
 | 3 | $\vee$, NOR | `\|`, `\|\|`, `+`, `∨`, `or`; `nor` | from the left |
 | 4 | $\oplus$ | `^`, `⊕`, `xor` | from the left |
@@ -76,7 +76,7 @@ All spellings can be mixed, words are read in any case. The binding, from loose 
 | 8 | atoms | `( )`, `0`, `1`, `false`, `true`, `⊥`, `⊤`, variables | |
 
 So `p | q -> p & r` is $(p \vee q) \Rightarrow (p \wedge r)$. A variable starts with a letter or `_` and continues with
-letters, digits and `_`; `and`, `or`, `not`, `xor`, `nand`, `nor`, `true` and `false` are reserved. A prime is always a
+letters, digits and `_`; `and`, `or`, `not`, `xor`, `nand`, `nor`, `iff`, `true` and `false` are reserved. A prime is always a
 negation, so a variable named `p'` can only be made with `BooleanExpression.Variable`.
 
 * The minus is only a negation. `a - b` is an error, not "$a$ and not $b$"; write `a & -b`.
@@ -89,7 +89,7 @@ In C# code the usual C# precedence applies. In particular the shift operator `>>
 
 ### Writing formulas
 
-`ToString()` gives the explicit form `(NOT(a) AND b)`. `ToString(BooleanStyle)` writes a compact form in symbols, C#
+`ToString()` gives the explicit form `(NOT(a) AND b)`, `(p IFF q)`, which the parser reads back too. `ToString(BooleanStyle)` writes a compact form in symbols, C#
 operators or engineering notation with as few parentheses as possible; the parser reads it back to the same tree. C# has
 no operator of the right precedence for $\Rightarrow$ and $\Leftrightarrow$, so the C# style writes `->` and `<->`.
 Engineering notation needs one-letter names or names with digits or `_`, and throws otherwise. The round trip is for
@@ -251,10 +251,12 @@ of them (`MinimizationResult.MinimalCovers` and `MinimalExpressions` for `QuineM
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LogicExamples.cs#KarnaughMaps)]
 
 `ToString()` prints the grid (`0`, `1`, `-` for don't care) per layer, `ToLatex()` an `array` in which every cell carries the
-letters of the groups it belongs to plus a legend of the terms. `ToTypst()` gives the same as Typst markup, a `#table` per
-layer and a list of the terms; paste it into a `.typ` document as it is, not between `$ … $`. `ToSvg()` draws the map as a standalone SVG picture with coloured
-group outlines; an outline that wraps around is open at the edge of the map. The cell values are read with `map[row]` (truth table row) or
-`map[layer, row, column]`.
+letters of the groups it belongs to plus a legend of the terms. `ToSvg()` draws the map as a standalone SVG picture with coloured
+group outlines; an outline that wraps around is open at the edge of the map and continues on the opposite side.
+The same outlines appear in `ToTypst()`, a native `#table` per layer with the lines placed on top (no packages; paste it into a
+`.typ` document as it is, not between `$ … $`), and in `ToTikz()`, a `tikzpicture` for LaTeX documents (`\usepackage{tikz}`,
+no Karnaugh package). The web renderers of LaTeX formulas cannot draw over an array, so `ToLatex()` marks the groups by their
+letters only. The cell values are read with `map[row]` (truth table row) or `map[layer, row, column]`.
 
 
 ## Functional completeness
@@ -460,7 +462,7 @@ and an expansion with more than 200000 products switches to the same search.
 
 ## Limitations and known issues
 
-* `KarnaughMap`: `ToLatex` and `ToTypst` mark the groups by letters, outlines are drawn by `ToSvg` only.
+* `KarnaughMap`: `ToLatex` (MathJax/KaTeX) marks the groups by letters; outlines are drawn by `ToSvg`, `ToTypst` and `ToTikz`.
 * For more than $62$ candidate implicants (or a Petrick product above 200000 terms) `QuineMcCluskey` finds a minimal cover by branch and bound
   and lists every cover of the same cost in `MinimalCovers`; only if the first search exceeds two million nodes does it keep a greedy
   cover that need not be minimal, and only if the second search exceeds the budget does `MinimalCovers` contain just the optimum.

@@ -150,7 +150,7 @@ public abstract record BooleanExpression
     /// Writes the formula compactly in the given notation with as few parentheses as possible:
     /// <c>f.ToString(BooleanStyle.Symbols)</c>. <see cref="Parse"/> reads a propositional formula back to the same tree,
     /// provided the variable names are identifiers other than the reserved words. <c>ToString()</c> keeps the explicit
-    /// form <c>(NOT(a) AND b)</c>.
+    /// form <c>(NOT(a) AND b)</c>, which <see cref="Parse"/> reads back under the same conditions.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// <see cref="BooleanStyle.Engineering"/> with a name of two or more letters, which would be read as a product.

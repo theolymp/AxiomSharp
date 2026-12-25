@@ -22,12 +22,12 @@ using Complex = System.Numerics.Complex; // gamma, beta, zeta, hypergeometric fu
 
 The `double`/`Complex` functions are static members of <xref:AxiomSharp.AdvancedFunctions.SpecialFunctions>; the
 arbitrary-precision versions (`Gamma`, `LnGamma`, `Beta`, `Digamma`, `EulerGamma`, `Bernoulli`, `Harmonic`, `Erf`,
-`Erfc`, `BesselJ/Y/I/K`, `EllipticK/E`, `Zeta`, `HurwitzZeta`, `HankelH1/H2`, `ConfluentHypergeometric1F1`, `GaussHypergeometric2F1`) are in <xref:AxiomSharp.AdvancedFunctions.RationalSpecialFunctions>
+`Erfc`, `Erfi`, `Ei`, `BesselJ/Y/I/K`, `EllipticK/E`, `Zeta`, `HurwitzZeta`, `HankelH1/H2`, `ConfluentHypergeometric1F1`, `GaussHypergeometric2F1`) are in <xref:AxiomSharp.AdvancedFunctions.RationalSpecialFunctions>
 and take an optional `digits` argument (default 30).
 
 <xref:AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration> registers the real functions with Core's
 `FunctionRegistry` when the assembly is loaded (and again idempotently through `EnsureRegistered()`), so
-`FunctionExpression`s with the names `gamma`, `factorial`, `lngamma`, `digamma`/`psi`, `erf`, `erfc`, `zeta`,
+`FunctionExpression`s with the names `gamma`, `factorial`, `lngamma`, `digamma`/`psi`, `erf`, `erfc`, `erfi`, `ei`, `zeta`,
 `elliptick`, `elliptice` and `besselj0` … `besselj20` (likewise `bessely`, `besseli`, `besselk`) can be evaluated
 with `Expression.Evaluate`. The precision is taken from the `EvaluationContext`. Other modules that bring their own
 `double` special functions (for example Statistics) do not register these names, so there is no conflict.

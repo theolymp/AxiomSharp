@@ -14,7 +14,7 @@ namespace AxiomSharp.AdvancedFunctions;
 /// Registration happens automatically when the assembly is loaded (module initializer); calling
 /// <see cref="EnsureRegistered"/> is only needed when nothing else from this assembly has been used yet.
 /// Registered names (case-insensitive): <c>gamma</c>, <c>lngamma</c>/<c>loggamma</c>/<c>ln_gamma</c>,
-/// <c>digamma</c>/<c>psi</c>, <c>factorial</c> ($\Gamma(x+1)$), <c>erf</c>, <c>erfc</c>, <c>zeta</c>,
+/// <c>digamma</c>/<c>psi</c>, <c>factorial</c> ($\Gamma(x+1)$), <c>erf</c>, <c>erfc</c>, <c>erfi</c>, <c>ei</c>, <c>zeta</c>,
 /// <c>elliptick</c>, <c>elliptice</c>, and the Bessel functions of integer order $0 \le n \le 20$ as
 /// <c>besselj0</c>, <c>besselj[0]</c>, … (likewise <c>bessely</c>, <c>besseli</c>, <c>besselk</c>).
 /// </remarks>
@@ -49,8 +49,16 @@ public static class SpecialFunctionRegistration
         Func<Rational, EvaluationContext, Rational> psi = (x, c) => RationalSpecialFunctions.Digamma(x, c.Digits);
         FunctionRegistry.Register("digamma", psi);
         FunctionRegistry.Register("psi", psi);
+        for (int m = 1; m <= 20; m++)
+        {
+            int order = m;
+            Register("polygamma", order, (x, c) => RationalSpecialFunctions.Polygamma(order, x, c.Digits));
+        }
+
         FunctionRegistry.Register("erf", (x, c) => RationalSpecialFunctions.Erf(x, c.Digits));
         FunctionRegistry.Register("erfc", (x, c) => RationalSpecialFunctions.Erfc(x, c.Digits));
+        FunctionRegistry.Register("erfi", (x, c) => RationalSpecialFunctions.Erfi(x, c.Digits));
+        FunctionRegistry.Register("ei", (x, c) => RationalSpecialFunctions.Ei(x, c.Digits));
         FunctionRegistry.Register("zeta", (x, c) => RationalSpecialFunctions.Zeta(x, c.Digits));
         FunctionRegistry.Register("elliptick", (x, c) => RationalSpecialFunctions.EllipticK(x, c.Digits));
         FunctionRegistry.Register("elliptice", (x, c) => RationalSpecialFunctions.EllipticE(x, c.Digits));

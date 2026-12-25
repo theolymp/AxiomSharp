@@ -16,8 +16,6 @@ namespace AxiomSharp.NumberSystems.Conversion;
 /// </remarks>
 public record PolyadicNumber : Expression
 {
-    private const double Ln2Guard = 1e-12;
-
     /// <summary>
     /// The base of the number system ($B$).
     /// </summary>
@@ -353,8 +351,21 @@ public record PolyadicNumber : Expression
             return exact;
         }
 
-        int m = (int)Math.Ceiling(FractionalDigits * Math.Log(Base) / Math.Log(targetBase) - Ln2Guard);
-        return FromRational(value, targetBase, Math.Max(m, 1));
+        return FromRational(value, targetBase, DigitsCovering(Base, FractionalDigits, targetBase));
+    }
+
+    /// <summary>The smallest $k$ with $B'^k \ge B^m$, i.e. $\lceil m \ln B / \ln B' \rceil$, in integer arithmetic.</summary>
+    private static int DigitsCovering(int sourceBase, int sourceDigits, int targetBase)
+    {
+        var needed = BigInteger.Pow(sourceBase, sourceDigits);
+        // bit lengths give a lower bound for k, a few multiplications do the rest
+        int k = (int)((needed.GetBitLength() - 1) / (BitOperations.Log2((uint)targetBase) + 1));
+        for (var power = BigInteger.Pow(targetBase, k); power < needed; power *= targetBase)
+        {
+            k++;
+        }
+
+        return k;
     }
 
     /// <summary>

@@ -430,7 +430,7 @@ public sealed class RiemannianMetric
                 }
             }
 
-            return RationalMath.Sqrt(RationalMath.Round(q, ctx.Digits + 5), ctx.Digits + 5);
+            return RationalMath.Sqrt(q, ctx.Digits + 5);
         }
         var h = (b - a) / intervals;
         var sum = Speed(a) + Speed(b);
@@ -439,7 +439,10 @@ public sealed class RiemannianMetric
             sum += (k % 2 == 1 ? 4 : 2) * Speed(a + k * h);
         }
 
-        var length = RationalMath.Round(sum * h / 3, ctx.Digits);
+        // a tiny length keeps ctx.Digits digits relative to its size instead of being rounded to 0
+        var length = sum * h / 3;
+        var zeros = (int)(Math.Max(0L, length.Denominator.GetBitLength() - length.Numerator.GetBitLength()) * 0.30103);
+        length = RationalMath.Round(length, ctx.Digits + zeros);
         Steps.Add($"Simpson's rule with {intervals} intervals: L = {length.ToDouble():G12}", rule: "arc length");
         return length;
     }

@@ -7,6 +7,40 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.19] - 2026-12-25
+
+### Added
+
+- Calculus: `ResidueCalculus.Residues` and `ContourIntegral` handle higher-order poles off the real axis (such as
+  $1/(e^z-1)^2$ at $2\pi i$) and denominators $e^{az} - c$ with any rational $c \ne 0$, whose poles involve $\ln|c|$.
+- Calculus: Fourier series of products of polynomials, exponentials and sines or cosines of linear arguments, such as
+  $e^x\sin x$, have their coefficients in closed form in $n$ (`An`, `Bn`); resonant indices keep their own exact values.
+- Calculus: exact residues, contour integrals over circles and radius of convergence for quotients of elementary functions such as $1/\sin z$, $e^z/(z^2+1)$ and $z/(e^z-1)$; `ResidueCalculus.Residues(f, z, center, radius)`.
+- Calculus: forward Laplace transforms of $1/(t+c)^n$ and $\ln(at+b)$ (exponential integral), of $\cos a\sqrt t$, $\cosh a\sqrt t$, $\sin a\sqrt t/\sqrt t$ (error functions) and the inverse of $-e^{cs}\operatorname{Ei}(-cs)$; `RationalSpecialFunctions.Ei` and `Erfi`, evaluable as `Ei` and `erfi` with derivative rules.
+- Combinatorics: `FiniteSums.ClosedForm` sums multiple poles at any rational number with the polygamma functions and parameter
+  denominators $(qk+p)^m$; `RationalSpecialFunctions.Polygamma` evaluates them.
+- Logic: the parser reads `iff`, so the default `ToString()` of every propositional formula parses back.
+- Logic: `KarnaughMap.ToTypst` draws the group outlines (also wrapped ones) over its table; `ToTikz` gives the picture with outlines for LaTeX.
+
+### Fixed
+
+- NumberSystems.Conversion: `ToBase` chose one fractional digit too few for large bases where $\lceil m \ln B / \ln B' \rceil$ is
+  only barely above an integer; the count is now decided with integers.
+- Control: `PhaseRadiansAt(omega, digits)` (also `Bode` with `digits` and delayed systems) decides the number of full turns exactly; next
+  to a zero or pole on or very close to the imaginary axis it could be off by a turn.
+- Calculus: `ClassicalProblems.CylinderSurfaceAreaOptimization` works for volumes beyond the range of `double`; it evaluates the closed
+  form of the minimum (`Iterations` is 0) and throws `ArgumentOutOfRangeException` for a volume that is not positive.
+- Core: `RationalMath.Sqrt`/`Root` keep `digits` significant digits for tiny roots instead of rounding them to decimal places
+  (a root of $10^{-80}$ was 0); `RiemannianMetric.CurveLength` no longer returns 0 for tiny arcs.
+- Statistics: the exact `Skewness` and `Kurtosis` (also async) of constant data throw the documented `ArgumentException` instead of returning 0.
+  Bayes factor labels, the $z$-score of the `FixedBayesianInference` intervals and the order statistic of the Shapiro-Wilk Monte-Carlo critical
+  value are chosen by exact comparison.
+- Core: `RationalMath.Pow` and `RationalMath.Log` keep their accuracy for arguments beyond the range of `double` and for bases next to
+  $1$, and `Real.Log` recognises exact powers there.
+- Control: `RootLocus` no longer drops a critical gain that is positive but below the range of `double`.
+- AdvancedFunctions: `RationalSpecialFunctions.GaussHypergeometric2F1` loses no accuracy when $x$ is closer to $1$ than a `double` can tell, and
+  `Zeta` works arbitrarily close to its pole (it threw `DivideByZeroException` from about $1+10^{-310}$).
+
 ## [0.1.0-alpha.18] - 2026-12-25
 
 ### Added
@@ -513,7 +547,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.18...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.19...HEAD
+[0.1.0-alpha.19]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.18...v0.1.0-alpha.19
 [0.1.0-alpha.18]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.17...v0.1.0-alpha.18
 [0.1.0-alpha.17]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.16...v0.1.0-alpha.17
 [0.1.0-alpha.16]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.15...v0.1.0-alpha.16

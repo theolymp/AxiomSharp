@@ -72,7 +72,8 @@ optional decimal point. `ToBase`, `ToBinary`, `ToOctal` and `ToHexadecimal` conv
 The conversion works on the exact value. A fraction terminates in base $B'$ exactly when its denominator
 (in lowest terms) has only prime factors that divide $B'$: $(0.011)_2 = \tfrac38 = (0.375)_{10}$ is exact, whereas
 $\tfrac1{10}$ has no finite binary expansion. In that case `ToBase` rounds to as many digits as carry at least the
-precision of the source, $\lceil m \ln B / \ln B' \rceil$ for $m$ source digits; pass `maxFractionalDigits` to choose
+precision of the source, $\lceil m \ln B / \ln B' \rceil$ for $m$ source digits (the smallest $k$ with $B'^k \ge B^m$, found
+in integer arithmetic); pass `maxFractionalDigits` to choose
 the length yourself.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberSystemsExamples.cs#ExactConversion)]

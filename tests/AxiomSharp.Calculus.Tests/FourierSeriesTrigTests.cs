@@ -24,14 +24,14 @@ public class FourierSeriesTrigTests
         return sum * h / Math.PI;
     }
 
-    private static void Check(FourierSeriesResult series, Func<double, double> f)
+    private static void Check(FourierSeriesResult series, Func<double, double> f, int places = 6)
     {
         Assert.NotNull(series.An);
         Assert.NotNull(series.Bn);
         for (int n = 1; n <= 5; n++)
         {
-            Assert.Equal(Quadrature(f, n, cosine: true), Value(series.A(n)), 6);
-            Assert.Equal(Quadrature(f, n, cosine: false), Value(series.B(n)), 6);
+            Assert.Equal(Quadrature(f, n, cosine: true), Value(series.A(n)), places);
+            Assert.Equal(Quadrature(f, n, cosine: false), Value(series.B(n)), places);
             if (!series.ResonantIndices.Contains(n))
             {
                 Assert.Equal(Value(series.A(n)), Value(series.An!.Substitute("n", Expression.Constant(new Rational(n)))), 12);
@@ -70,11 +70,47 @@ public class FourierSeriesTrigTests
         Assert.Empty(half.ResonantIndices);
     }
 
+    // S = sinh(pi)/pi. int_{-pi}^{pi} e^x sin(mx) dx = -2 m (-1)^m sinh(pi)/(1+m^2) and
+    // int_{-pi}^{pi} e^x cos(mx) dx = 2 (-1)^m sinh(pi)/(1+m^2); with 2 sin x cos nx = sin (1+n)x + sin (1-n)x and
+    // 2 sin x sin nx = cos (n-1)x - cos (n+1)x:
+    // a_n = S (-1)^n [(1+n)/(1+(1+n)^2) + (1-n)/(1+(1-n)^2)], b_n = -S (-1)^n [1/(1+(n-1)^2) - 1/(1+(n+1)^2)]
     [Fact]
-    public void Other_arguments_have_no_closed_form()
+    public void Exponential_times_sine_has_a_closed_form()
     {
-        var mixed = FourierSeries.Compute(Expression.Exp(x) * Expression.Sin(x), x, Expression.Pi);
-        Assert.Null(mixed.An);
-        Assert.Empty(mixed.ResonantIndices);
+        var series = FourierSeries.Compute(Expression.Exp(x) * Expression.Sin(x), x, Expression.Pi);
+        Assert.NotNull(series.An);
+        Assert.NotNull(series.Bn);
+        Assert.Empty(series.ResonantIndices);
+
+        var s = Math.Sinh(Math.PI) / Math.PI;
+        Assert.Equal(s, Value(series.A0), 12);
+        for (int n = 1; n <= 6; n++)
+        {
+            var sign = n % 2 == 0 ? 1 : -1;
+            var a = s * sign * ((1.0 + n) / (1 + (1.0 + n) * (1 + n)) + (1.0 - n) / (1 + (1.0 - n) * (1 - n)));
+            var b = -s * sign * (1.0 / (1 + (n - 1.0) * (n - 1)) - 1.0 / (1 + (n + 1.0) * (n + 1)));
+            Assert.Equal(a, Value(series.A(n)), 12);
+            Assert.Equal(b, Value(series.B(n)), 12);
+            Assert.Equal(a, Value(series.An!.Substitute("n", Expression.Constant(new Rational(n)))), 12);
+            Assert.Equal(b, Value(series.Bn!.Substitute("n", Expression.Constant(new Rational(n)))), 12);
+        }
+    }
+
+    // only the term x sin x, without an exponential factor, is resonant (at n = 1); e^{x/2} cos 2x never divides by zero
+    [Fact]
+    public void Products_of_polynomial_exponential_and_cosine_keep_resonances_apart()
+    {
+        var f = x * x * Expression.Exp(x / 2) * Expression.Cos(2 * x) + x * Expression.Sin(x);
+        var series = FourierSeries.Compute(f, x, Expression.Pi);
+        Assert.Equal([1], series.ResonantIndices);
+        Check(series, t => t * t * Math.Exp(t / 2) * Math.Cos(2 * t) + t * Math.Sin(t), 5);
+    }
+
+    [Fact]
+    public void A_quotient_has_no_closed_form()
+    {
+        var other = FourierSeries.Compute(1 / (x + 4), x, Expression.Pi);
+        Assert.Null(other.An);
+        Assert.Empty(other.ResonantIndices);
     }
 }

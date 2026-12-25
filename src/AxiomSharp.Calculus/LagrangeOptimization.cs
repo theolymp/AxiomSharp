@@ -509,29 +509,32 @@ public static class LagrangeOptimization
         }
 
         /// <summary>
-        /// Minimize surface area of cylinder with given volume
+        /// Minimize the surface area $2\pi r^2 + 2\pi rh$ of a closed cylinder with volume $\pi r^2h = V \gt 0$. The stationary
+        /// point of the Lagrange function has a closed form, $r = \sqrt[3]{V/(2\pi)}$, $h = 2r$, $\lambda = 2/r$, with area
+        /// $6\pi r^2$: it is evaluated directly (variables <c>r</c>, <c>h</c>, no iteration), for volumes of any size.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="volume"/> is not positive.</exception>
         public static OptimizationResult CylinderSurfaceAreaOptimization(Rational volume)
         {
-            // Variables: radius and height
-            var r = Expression.Variable("r");
-            var h = Expression.Variable("h");
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(volume, Rational.Zero, nameof(volume));
 
-            // Objective: surface area = 2πr² + 2πrh
-            var pi = RationalMath.Pi();
-            var surfaceArea = Expression.Constant(new Rational(2) * pi) * r * r +
-                            Expression.Constant(new Rational(2) * pi) * r * h;
-            var objective = new MultivariableFunction(surfaceArea, "r", "h");
+            // so many more digits of pi and of the root that even the constraint residual of a huge volume is small
+            var digits = RationalMath.DefaultDigits
+                + (int)Math.Max(0, (volume.Numerator.GetBitLength() - volume.Denominator.GetBitLength()) / 3 + 1);
+            var pi = RationalMath.Pi(digits);
+            var radius = RationalMath.Root(volume / (2 * pi), 3, digits);
 
-            // Constraint: volume = πr²h
-            var volumeConstraint = Expression.Constant(pi) * r * r * h - Expression.Constant(volume);
-            var constraint = new MultivariableFunction(volumeConstraint, "r", "h");
-
-            // Initial guess based on cube approximation
-            var cubeEdge = Rational.FromDouble(Math.Pow(volume.ToDouble(), 1.0 / 3.0));
-            var initialGuess = new[] { cubeEdge / new Rational(2), cubeEdge };
-
-            return OptimizeWithSingleConstraint(objective, constraint, initialGuess);
+            return new OptimizationResult
+            {
+                OptimalPoint = [radius, 2 * radius],
+                OptimalValue = 6 * pi * radius * radius,
+                LagrangeMultipliers = [2 / radius],
+                Type = OptimizationType.LocalMinimum,
+                Converged = true,
+                VariableNames = ["r", "h"],
+                Iterations = 0,
+                Tolerance = new Rational(1, 1000000),
+            };
         }
     }
 }

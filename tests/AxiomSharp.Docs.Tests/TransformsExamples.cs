@@ -52,12 +52,38 @@ public class TransformsExamples
         // L{sin sqrt(t)} = sqrt(pi) e^{-1/(4s)} / (2 s^{3/2})
         Expression root = Transforms.Laplace.Transform(Expression.Sin(Expression.Sqrt(t)), t, s);
 
+        // L{1/(t+1)} = -e^s Ei(-s), L{cos sqrt(t)} contains the imaginary error function erfi
+        Expression shifted = Transforms.Laplace.Transform(1 / (t + 1), t, s);
+        Expression cosine = Transforms.Laplace.Transform(Expression.Cos(Expression.Sqrt(t)), t, s);
+
         double b = bessel.Evaluate(s.Is(3)).ToDouble();     // 1/sqrt(10)
         #endregion
 
         Assert.Equal(1 / Math.Sqrt(10), b, 12);
         Assert.DoesNotContain("Integral", gaussian.GetType().Name);
         Assert.DoesNotContain("Integral", root.GetType().Name);
+        Assert.Contains("Ei", shifted.ToString());
+        Assert.Contains("erfi", cosine.ToString());
+    }
+
+    [Fact]
+    public void FourierSeriesOfAnExponentialTimesASine()
+    {
+        #region FourierSeriesExponentialSine
+        var x = Expression.Variable("x");
+
+        // closed form in n; no index is resonant because of the factor e^x
+        FourierSeriesResult series = FourierSeries.Compute(Expression.Exp(x) * Expression.Sin(x), x, Expression.Pi);
+        Expression an = series.An!;
+        Expression a1 = series.A(1);                  // -2 sinh(π)/(5π)
+        Expression b1 = series.B(1);                  // 4 sinh(π)/(5π)
+        #endregion
+
+        var s = Math.Sinh(Math.PI) / Math.PI;
+        Assert.NotNull(an);
+        Assert.Empty(series.ResonantIndices);
+        Assert.Equal(-2 * s / 5, a1.Evaluate().ToDouble(), 12);
+        Assert.Equal(4 * s / 5, b1.Evaluate().ToDouble(), 12);
     }
 
     [Fact]
@@ -284,6 +310,26 @@ public class TransformsExamples
         Assert.Equal("\\frac{\\sqrt{2} \\cdot \\pi}{2}", b.ToLatex());
         Assert.Equal("\\pi \\cdot e^{-1}", c.ToLatex());
         Assert.Equal("\\pi", loop.Imaginary.ToLatex());
+    }
+
+    [Fact]
+    public void ElementaryResidues()
+    {
+        #region ElementaryResidues
+        var z = Expression.Variable("z");
+        var sin = Expression.Function("sin", z);
+
+        // poles of 1/sin z inside |z| = 4: 0 and ±π with residues 1, -1, -1
+        var poles = ComplexAnalysis.ResidueCalculus.Residues(1 / sin, z, ComplexOf<Rational>.Zero, 4);
+        ComplexExpression around = ComplexAnalysis.ResidueCalculus.ContourIntegral(1 / sin, "z", ComplexOf<Rational>.Zero, 4); // -2πi
+
+        // z/(e^z - 1) is regular at 0; the nearest singularities are ±2πi
+        Expression? r = ComplexAnalysis.ComplexSeries.RadiusOfConvergence(z / (Expression.Exp(z) - 1), z, ComplexOf<Rational>.Zero);
+        #endregion
+
+        Assert.Equal(3, poles.Count);
+        Assert.Equal(-2 * Math.PI, around.Imaginary.Evaluate().ToDouble(), 12);
+        Assert.Equal(2 * Math.PI, r!.Evaluate().ToDouble(), 12);
     }
 
     [Fact]

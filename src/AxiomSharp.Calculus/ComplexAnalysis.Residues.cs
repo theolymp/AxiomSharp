@@ -230,6 +230,27 @@ public static partial class ComplexAnalysis
             }
         }
 
+        /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
+        public static IReadOnlyList<PoleResidue> Residues(Expression f, VariableExpression z, ComplexOf<Rational> center, Rational radius)
+            => SymbolIsolation.Distinct(f, z, (e, name) => Residues(e, name, center, radius));
+
+        /// <summary>
+        /// The poles of $f = g/h$ with $|z - c| \lt r$, their orders and exact residues, nearest first; $g$ is entire elementary
+        /// (polynomials, $\exp$, $\sin$, $\cos$, $\sinh$, $\cosh$) and $h$ a product of powers of polynomials with roots in
+        /// quadratic fields, of $\sin$, $\cos$, $\sinh$, $\cosh$ of $az+b$ ($a \ne 0$ rational, $b = p + q\pi$), of $e^{az} - c$ ($c \ne 0$ rational)
+        /// and of exponentials ($\tan$, $\cot$ and the like count as quotients). Removable singularities are left out. Poles up to
+        /// order 8 are also computed off the real axis, except above order 1 when the numerator has unknown zeros (a sum such as
+        /// $e^z + z$). Such a numerator may leave a simple pole listed away from the real axis with residue 0.
+        /// </summary>
+        /// <exception cref="ArgumentException">If a singularity lies on the circle.</exception>
+        /// <exception cref="NotSupportedException">If the singularities cannot be located or a residue cannot be computed exactly.</exception>
+        public static IReadOnlyList<PoleResidue> Residues(Expression f, string z, ComplexOf<Rational> center, Rational radius)
+        {
+            ArgumentNullException.ThrowIfNull(f);
+            return radius.IsPositive ? ElementaryQuotient.Parse(f, z).Inside(center, radius)
+                : throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
+        }
+
         /// <summary>
         /// Poles and residues of $P/Q$ at the roots $\theta = \operatorname{RootOf}(g, k)$ of every irreducible factor $g$ of $Q$ (multiplicity $m$):
         /// the residue is the coefficient $c_1$ of the principal part, a polynomial in $\theta$ (see <c>SeriesAnalysis</c>); non-real values are
@@ -306,7 +327,10 @@ public static partial class ComplexAnalysis
         /// $f = R(z)e^{\lambda z}$; which poles lie inside the circle is decided exactly. For an irreducible factor without simple roots
         /// the residues are summed over all roots when all lie inside, and taken at the single roots $\operatorname{RootOf}(g, k)$ inside when the circle separates them.
         /// </summary>
+        /// <para>Other quotients $g/h$ of entire elementary functions (see <see cref="Residues(Expression, string, ComplexOf{Rational}, Rational)"/>)
+        /// are summed over the poles inside.</para>
         /// <exception cref="ArgumentException">If a pole lies on the circle.</exception>
+        /// <exception cref="NotSupportedException">If the singularities cannot be located or a residue cannot be computed exactly.</exception>
         public static ComplexExpression ContourIntegral(Expression f, string z, ComplexOf<Rational> center, Rational radius)
         {
             if (!radius.IsPositive)
@@ -314,8 +338,26 @@ public static partial class ComplexAnalysis
                 throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
             }
 
-            var (num, den, lambda) = Parse(f, z);
             Steps.AddFormula("Residue theorem", $"\\oint_{{|{z} - c| = r}} f\\,d{z} = 2\\pi i \\sum_{{|z_k - c| \\lt r}} \\operatorname{{Res}}_{{z_k}} f");
+            (Polynomial<Rational> Num, Polynomial<Rational> Den, Rational Lambda) parsed;
+            try
+            {
+                parsed = Parse(f, z);
+            }
+            catch (NotSupportedException)
+            {
+                var poles = ElementaryQuotient.Parse(f, z).Inside(center, radius);
+                Expression realSum = Zero, imaginarySum = Zero;
+                foreach (var p in poles)
+                {
+                    realSum += p.Residue.Real;
+                    imaginarySum += p.Residue.Imaginary;
+                }
+
+                return new ComplexExpression((-2 * Expression.Pi * imaginarySum).Tidy(), (2 * Expression.Pi * realSum).Tidy());
+            }
+
+            var (num, den, lambda) = parsed;
             var c = new AlgebraicNumber(center.Re, Rational.Zero, center.Im, Rational.Zero, Rational.One);
             var inside = new List<Pole>();
             var l = AlgebraicNumber.Of(lambda);

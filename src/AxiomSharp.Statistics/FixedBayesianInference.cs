@@ -177,21 +177,19 @@ public static class FixedBayesianInference
     /// </remarks>
     public static string InterpretBayesFactor(Rational bayesFactor)
     {
-        var bf = bayesFactor.ToDouble();
+        // exact comparisons: a factor just below a threshold keeps the weaker label
+        var bf = bayesFactor;
 
-        return bf switch
-        {
-            >= 100 => "Decisive evidence for M1",
-            >= 30 => "Very strong evidence for M1",
-            >= 10 => "Strong evidence for M1",
-            >= 3 => "Substantial evidence for M1",
-            >= 1 => "Weak evidence for M1",
-            >= 1.0 / 3 => "Weak evidence for M2",
-            >= 1.0 / 10 => "Substantial evidence for M2",
-            >= 1.0 / 30 => "Strong evidence for M2",
-            >= 1.0 / 100 => "Very strong evidence for M2",
-            _ => "Decisive evidence for M2"
-        };
+        return bf >= 100 ? "Decisive evidence for M1"
+            : bf >= 30 ? "Very strong evidence for M1"
+            : bf >= 10 ? "Strong evidence for M1"
+            : bf >= 3 ? "Substantial evidence for M1"
+            : bf >= 1 ? "Weak evidence for M1"
+            : bf >= new Rational(1, 3) ? "Weak evidence for M2"
+            : bf >= new Rational(1, 10) ? "Substantial evidence for M2"
+            : bf >= new Rational(1, 30) ? "Strong evidence for M2"
+            : bf >= new Rational(1, 100) ? "Very strong evidence for M2"
+            : "Decisive evidence for M2";
     }
 
     /// <summary>
@@ -255,16 +253,11 @@ public static class FixedBayesianInference
     private static Rational GetZScore(Rational alpha)
     {
         // Common z-scores for typical confidence levels
-        var alphaDouble = alpha.ToDouble();
-
-        return alphaDouble switch
-        {
-            <= 0.005 => new Rational(2576, 1000), // 99%
-            <= 0.01 => new Rational(2326, 1000),  // 98%
-            <= 0.025 => new Rational(1960, 1000), // 95%
-            <= 0.05 => new Rational(1645, 1000),  // 90%
-            <= 0.10 => new Rational(1282, 1000),  // 80%
-            _ => new Rational(1960, 1000)          // Default to 95%
-        };
+        return alpha <= new Rational(5, 1000) ? new Rational(2576, 1000) // 99%
+            : alpha <= new Rational(1, 100) ? new Rational(2326, 1000)  // 98%
+            : alpha <= new Rational(25, 1000) ? new Rational(1960, 1000) // 95%
+            : alpha <= new Rational(5, 100) ? new Rational(1645, 1000)  // 90%
+            : alpha <= new Rational(10, 100) ? new Rational(1282, 1000)  // 80%
+            : new Rational(1960, 1000);          // Default to 95%
     }
 }

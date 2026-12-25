@@ -134,4 +134,20 @@ public class PolyadicExactTests
         Assert.Equal("123.450", FixedPoint64.FromDecimal(123.45m, 3).ToString(null, CultureInfo.InvariantCulture));
         Assert.Equal(FixedPoint64.FromDecimal(123.45m, 3).ToString(null, CultureInfo.CurrentCulture), FixedPoint64.FromDecimal(123.45m, 3).ToString());
     }
+
+    // 28748141^2 = 93844^3 + 297, so two digits of base 28748141 need four digits of base 93844: three carry less than
+    // the source precision. The logarithm quotient 2 ln 28748141 / ln 93844 = 3 + 3e-14 looks like 3 in floating point.
+    [Fact]
+    public void The_digit_count_is_the_smallest_that_keeps_the_source_precision()
+    {
+        const int Source = 28748141, Target = 93844;
+        var value = new Rational(12345L * Source + 1, (long)Source * Source);
+        var source = PolyadicNumber.FromRational(value, Source, 2);
+        Assert.Equal(2, source.FractionalDigits);
+
+        var converted = source.ToBase(Target);
+
+        Assert.Equal(4, converted.FractionalDigits);
+        Assert.Equal(PolyadicNumber.FromRational(value, Target, 4), converted);
+    }
 }

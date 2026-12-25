@@ -181,7 +181,8 @@ public static class RationalMath
 
     /// <summary>
     /// Real $k$-th root $\sqrt[k]{x}$. For even $k$ requires $x \ge 0$; for odd $k$, $\sqrt[k]{-x} = -\sqrt[k]{x}$.
-    /// Exact when $x = (p/q)^k$.
+    /// Exact when $x = (p/q)^k$, otherwise the absolute error is below $10^{-\text{digits}}$; for roots below $10^{-5}$ the
+    /// <paramref name="digits"/> count relative to the size of the root, so that the root of a tiny number is not 0.
     /// </summary>
     public static Rational Root(Rational x, int k, int digits = DefaultDigits)
     {
@@ -210,8 +211,14 @@ public static class RationalMath
             return new Rational(p, q);
         }
 
-        // ⌊(n/d · 2^{k·bits})^{1/k}⌋ / 2^bits
+        // ⌊(n/d · 2^{k·bits})^{1/k}⌋ / 2^bits; a tiny root (below about 10^-5) gets one more bit per leading zero bit
         int bits = Bits(digits);
+        var zeros = (x.Denominator.GetBitLength() - x.Numerator.GetBitLength() - 1) / k;    // the root is below 2^-zeros
+        if (zeros > 16)
+        {
+            bits = checked(bits + (int)zeros);
+        }
+
         var scaled = (x.Numerator << (k * bits)) / x.Denominator;
         return FromFixed(IntegerRoot(scaled, k), bits, bits);
     }
@@ -281,7 +288,7 @@ public static class RationalMath
 
         // General case: x^y = exp(y · ln x), with extra guard digits for the error amplification.
         // An error δ in z = y·ln x becomes ≈ e^z·δ in e^z: add ⌈z / ln 10⌉ guard digits.
-        double z = exponent.ToDouble() * Math.Log(x.ToDouble());
+        double z = exponent.ToDouble() * ApproximateLn(x);
         int extra = 5 + (double.IsFinite(z) && z > 0 ? (int)Math.Ceiling(z / Math.Log(10)) : 0);
         return Round(Exp(exponent * Ln(x, digits + extra), digits + extra), digits);
     }
@@ -391,7 +398,8 @@ public static class RationalMath
         }
 
         // exact integer powers (e.g. log10 1000 = 3, log2 1/8 = -3)
-        var approx = Math.Log(x.ToDouble()) / Math.Log(@base.ToDouble());
+        double lnX = ApproximateLn(x), lnBase = ApproximateLn(@base);
+        var approx = lnX / lnBase;
         if (double.IsFinite(approx) && Math.Abs(approx) < 100_000)
         {
             var n = (int)Math.Round(approx);
@@ -400,8 +408,19 @@ public static class RationalMath
                 return n;
             }
         }
-        int extra = 4;
+        // a base next to 1 has a tiny logarithm: its error is amplified by ln x / ln² base
+        int small = lnBase == 0 ? 0 : Math.Max(0, (int)Math.Ceiling(-Math.Log10(Math.Abs(lnBase))));
+        int extra = 4 + 2 * small + (int)Math.Ceiling(Math.Log10(1 + Math.Abs(lnX)));
         return Round(Ln(x, digits + extra) / Ln(@base, digits + extra), digits);
+    }
+
+    // natural logarithm of x > 0 as a double estimate, also beyond the range of double and next to 1
+    internal static double ApproximateLn(Rational x)
+    {
+        double difference = (x - 1).ToDouble();
+        return Math.Abs(difference) < 1e-8
+            ? difference
+            : BigInteger.Log(x.Numerator) - BigInteger.Log(x.Denominator);
     }
 
     // 2·artanh(z) = 2(z + z³/3 + z⁵/5 + …) in fixed point, for |z| ≤ 1/5 (fast convergence)

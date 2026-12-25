@@ -94,6 +94,8 @@ $$
 g_1 = \frac{m_3}{m_2^{3/2}}, \qquad g_2 = \frac{m_4}{m_2^{2}} \;(-3 \text{ for the excess})
 $$
 
+Skewness and kurtosis are undefined for constant data ($m_2 = 0$); all overloads throw `ArgumentException`.
+
 **Two variables.** Covariance, Pearson correlation and Spearman's rank correlation:
 
 $$

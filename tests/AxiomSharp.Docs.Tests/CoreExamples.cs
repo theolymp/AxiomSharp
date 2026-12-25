@@ -115,6 +115,17 @@ public class CoreExamples
     }
 
     [Fact]
+    public void TinyRoots()
+    {
+        #region TinyRoots
+        Rational tiny = 2 * Rational.Pow(10, -80);
+        Rational root = RationalMath.Sqrt(tiny);            // 1.414213562...e-40 with 30 significant digits
+        #endregion
+
+        Assert.True(Rational.Abs(root * root / tiny - 1) < Rational.Pow(10, -29));
+    }
+
+    [Fact]
     public void RationalDefaultIsZero()
     {
         #region RationalDefaultIsZero

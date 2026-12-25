@@ -1,0 +1,22 @@
+# file | code fragment | reason
+AxiomSharp.AdvancedFunctions/RationalSpecialFunctions.Hypergeometric.cs | int f = (int)Math.Ceiling(-a.ToDouble() * Log10Abs(1 - x)); | size estimate for guard digits
+AxiomSharp.AdvancedFunctions/RationalSpecialFunctions.cs | if (x.ToDouble() * x.ToDouble() > (digits + 3) * 2.302585092994046 + 2) | size estimate for series length and guard digits
+AxiomSharp.AdvancedFunctions/RationalSpecialFunctions.cs | var magnitude = (int)Math.Ceiling(x2.ToDouble() * Log10E); | size estimate for series length and guard digits
+AxiomSharp.AdvancedFunctions/RationalSpecialFunctions.cs | private static int GuardFor(Rational x) => (int)Math.Ceiling(Math.Abs(x.ToDouble()) * Log10E) + 2; | size estimate for series length and guard digits
+AxiomSharp.AdvancedFunctions/RationalSpecialFunctions.cs | if (!x.IsPositive || x.ToDouble() < 1.2 * (digits + 10) + Math.Abs(nu.ToDouble())) | size estimate for series length and guard digits
+AxiomSharp.AdvancedFunctions/RationalSpecialFunctions.cs | if (!x.IsPositive || x.ToDouble() < (first ? 2.4 : 1.2) * (digits + 10) + Math.Abs(nu.ToDouble())) | size estimate for series length and guard digits
+AxiomSharp.AdvancedFunctions/RationalSpecialFunctions.cs | int work = digits + 10 + (int)Math.Ceiling(Math.Abs(s.ToDouble()) * 1.5); | size estimate for series length and guard digits
+AxiomSharp.Calculus/ComplexAnalysis.SpecialFunctions.cs | int n = Math.Max(0, (int)Math.Ceiling(d + 10 - z.Re.ToDouble())); | size estimate for the recurrence shift
+AxiomSharp.Calculus/Symbolic/RealValue.cs | public override string ToString() => IsExact ? Value.ToString() : $"≈{RationalMath.Round(Approximation, 12).ToDouble()}"; | display
+AxiomSharp.Core/NumberSystems/Rational.cs | && convergent.ToDouble() != magnitude) | Rational.FromDouble looks for the shortest fraction that converts back to the given double
+AxiomSharp.Core/NumberSystems/Real.Nodes.cs | protected override int GuardHint(Iv arg) => 8 + (int)Math.Max(0, Math.Ceiling(arg.Hi.ToDouble() * 1.4427)) + 4; | guard bits hint
+AxiomSharp.Core/Solving/CertifiedEigenvalues.cs | if (found > 0 && upper.Take(found).Select((u, i) => (u.Upper - lower[i].Lower).ToDouble() <= 2 * tolerance * Math.Max(1, Math.Abs(u.Upper.ToDouble()))).All(b => b)) | the requested tolerance is a double; the enclosures stay rigorous
+AxiomSharp.Core/Solving/CertifiedEigenvalues.cs | if (found == count && best.All(e => (e.Upper - e.Lower).ToDouble() <= 2 * tolerance * Math.Max(1, Math.Abs(e.Eigenvalue.ToDouble())))) | the requested tolerance is a double; the enclosures stay rigorous
+AxiomSharp.Core/Solving/CertifiedEigenvalues.cs | bool Narrow(IReadOnlyList<EigenvalueEnclosure> found) => found.All(e => (e.Upper - e.Lower).ToDouble() <= 2 * tolerance * Math.Max(1, Math.Abs(e.Eigenvalue.ToDouble()))); | the requested tolerance is a double; the enclosures stay rigorous
+AxiomSharp.Statistics/ProbabilityDistributions.cs | => log.ToDouble() < -(d + 5) * Math.Log(10) ? Rational.Zero : RationalMath.Round(RationalMath.Exp(log, d + 4), d); | guard digits, or a value far below the requested places
+AxiomSharp.Statistics/ProbabilityDistributions.cs | return RationalMath.Round(Rational.Pow(Lambda, k) / Factorial(k) * RationalMath.Exp(-Lambda, d + 4 + (int)(Lambda.ToDouble() / 2.3)), d); | guard digits, or a value far below the requested places
+AxiomSharp.Statistics/ProbabilityDistributions.cs | return RationalMath.Round(sum * RationalMath.Exp(-Lambda, d + 4 + (int)(Lambda.ToDouble() / 2.3)), d); | guard digits, or a value far below the requested places
+AxiomSharp.Statistics/SpecialFunctions.cs | if (exponent.ToDouble() < -(d + 10) * Math.Log(10)) | guard digits, or a value far below the requested places
+AxiomSharp.Statistics/SpecialFunctions.cs | int extra = Math.Max(0, (int)(Math.Abs(exponent.ToDouble()) / Math.Log(10))) + 2; | guard digits, or a value far below the requested places
+AxiomSharp.Statistics/SpecialFunctions.cs | int extra = Math.Max(0, (int)(Math.Abs(logFront.ToDouble()) / Math.Log(10))) + 2; | guard digits, or a value far below the requested places
+AxiomSharp.Statistics/SpecialFunctions.cs | var front = logFront.ToDouble() < -(d + 10) * Math.Log(10) | guard digits, or a value far below the requested places

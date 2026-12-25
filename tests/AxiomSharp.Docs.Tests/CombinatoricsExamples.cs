@@ -238,7 +238,16 @@ public class CombinatoricsExamples
 
         // no closed form of this kind
         ClosedSum? none = FiniteSums.ClosedForm(Expression.Pow(2, k) / k, k, 1, n);   // null
+
+        // other rational and parameter poles: (psi'(a/2) - psi'(n + 1 + a/2)) / 4
+        var a = Expression.Variable("a");
+        ClosedSum trigamma = FiniteSums.ClosedForm(1 / Expression.Pow(2 * k + a, 2), k, 0, n)!;
         #endregion
+
+        // 1/9 + 1/25 for a = 3 and n = 1
+        AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration.EnsureRegistered();
+        var two = trigamma.Value.Evaluate(EvaluationContext.Empty.WithDigits(30).With(n.Is(1), a.Is(3)));
+        Assert.True(Rational.Abs(two - new Rational(34, 225)) < Rational.Pow(10, -25));
 
         Assert.Equal(FiniteSums.PowerSum(8, 20), powers.Value.Evaluate(n.Is(20)));
         Assert.Equal(1538, weighted.Value.Evaluate(n.Is(7), x.Is(2)));      // 6·2^8 + 2

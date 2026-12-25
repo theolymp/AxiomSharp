@@ -412,6 +412,8 @@ public static class SymbolicDifferentiation
             "elliptice" => (new FunctionExpression("EllipticE", u) - new FunctionExpression("EllipticK", u)) / u,
             "erf" => 2 / Expression.Sqrt(Expression.Pi) * Expression.Exp(-Sq(u)),
             "erfc" => -(2 / Expression.Sqrt(Expression.Pi)) * Expression.Exp(-Sq(u)),
+            "erfi" => 2 / Expression.Sqrt(Expression.Pi) * Expression.Exp(Sq(u)),
+            "ei" => Expression.Exp(u) / u,
             "besselj0" or "besselj[0]" => -new FunctionExpression("besselj1", u),
             "besseli0" or "besseli[0]" => new FunctionExpression("besseli1", u),
             "pi" or "e" => Expression.Constant(Rational.Zero),

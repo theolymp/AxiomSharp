@@ -90,6 +90,28 @@ public static partial class Transforms
                     }
             }
 
+            if (Reciprocal(f, t) is var (factor, shift, power))
+            {
+                // ∫ e^{-st}/(t+c) dt = e^{cs} E₁(cs) = -e^{cs} Ei(-cs); higher powers by parts
+                var c = C(shift);
+                Expression r = -(Expression.Exp(c * s) * Expression.Function("Ei", -(c * s)));
+                for (int m = 2; m <= power; m++)
+                {
+                    r = (C(Rational.Pow(shift, 1 - m)) - s * r) / C(m - 1);
+                }
+
+                var scaled = (C(factor) * r).Tidy();
+                Rule("Table: L{1/(t+c)} = -e^{cs} Ei(-cs); by parts L{(t+c)^{-n}} = (c^{1-n} - s L{(t+c)^{1-n}})/(n-1)", f, scaled, t);
+                return scaled;
+            }
+
+            // g(t)/(t + c): a factor (t + c)^{-1} for the rules below
+            if (f is DivideExpression q && q.GetType() == typeof(DivideExpression) && q.Left.DependsOn(t)
+                && Reciprocal(One / q.Right, t) is not null)
+            {
+                return Forward(q.Left * Expression.Pow(q.Right, C(-1)), t, s, depth + 1);
+            }
+
             var factors = Factors(f, t);
             var constants = factors.Where(x => !x.DependsOn(t)).ToList();
             var others = factors.Where(x => x.DependsOn(t)).ToList();
@@ -359,6 +381,14 @@ public static partial class Transforms
                     Rule("Table: L{ln(at)} = -(γ + ln(s/a))/s", f, res0, t);
                     return res0;
                 }
+                if (fn is "ln" or "log" && IsRational(ca, out var slope) && slope.IsPositive && IsRational(cb, out var offset) && offset.IsPositive)
+                {
+                    // ln(at+b) = ln a + ln(t+c) with c = b/a, and s L{ln(t+c)} = ln c + L{1/(t+c)}
+                    var c = C(offset / slope);
+                    var res0 = (Expression.Function("ln", cb) - Expression.Exp(c * s) * Expression.Function("Ei", -(c * s))) / s;
+                    Rule("Table: L{ln(at+b)} = (ln b - e^{bs/a} Ei(-bs/a))/s", f, res0.Tidy(), t);
+                    return res0;
+                }
                 if (fn == "erf" && cb.IsZero && IsRational(ca, out var erfA) && erfA.IsPositive)
                 {
                     // L{erf(a t)} = e^{s²/(4a²)} erfc(s/(2a)) / s
@@ -395,6 +425,58 @@ public static partial class Transforms
                 return res;
             }
             return null;
+        }
+
+        /// <summary>Writes $f = k/(t+c)^n$ with rational $k$, $c \gt 0$ and $1 \le n \le 8$.</summary>
+        private static (Rational Scale, Rational Shift, int Order)? Reciprocal(Expression f, string t)
+        {
+            var (k, denominator) = f switch
+            {
+                DivideExpression d when d.GetType() == typeof(DivideExpression) && !d.Left.DependsOn(t) => (d.Left, d.Right),
+                PowerExpression { Right: ConstantExpression { Value: var e } } when e.IsNegative => (One, Expression.Pow(((PowerExpression)f).Left, C(-e))),
+                _ => (One, null),
+            };
+            var order = Rational.One;
+            if (denominator is PowerExpression { Right: ConstantExpression { Value: var n } } p)
+            {
+                (denominator, order) = (p.Left, n);
+            }
+
+            if (denominator is null || !IsRational(k.Tidy(), out var scale) || !order.IsInteger || !order.IsPositive || order > 8
+                || !TryLinear(denominator, t, out var a, out var b) || !IsRational(a, out var av) || !IsRational(b, out var bv)
+                || av.IsZero || !(bv / av).IsPositive)
+            {
+                return null;
+            }
+
+            return (scale / Rational.Pow(av, (int)order.Numerator), bv / av, (int)order.Numerator);
+        }
+
+        /// <summary>$k\,e^{cs}\operatorname{Ei}(-cs) \mapsto -k/(t+c)$ for rational $c \gt 0$; <c>null</c> otherwise.</summary>
+        private static Expression? InverseExponentialIntegral(Expression F, string s, VariableExpression t)
+        {
+            var factors = Factors(F, s);
+            var others = factors.Where(x => x.DependsOn(s)).ToList();
+            if (others.Count != 2 || !IsRational(Product(factors.Where(x => !x.DependsOn(s)).DefaultIfEmpty(One)).Tidy(), out var k))
+            {
+                return null;
+            }
+
+            Rational? Slope(string name)
+            {
+                foreach (var x in others)
+                {
+                    if (IsFunction(x, out var n, out var u) && n == name && TryLinear(u, s, out var a, out var b)
+                        && IsRational(a, out var slope) && IsRational(b, out var offset) && offset.IsZero)
+                    {
+                        return slope;
+                    }
+                }
+
+                return null;
+            }
+
+            return Slope("exp") is { } c && c.IsPositive && Slope("ei") == -c ? (C(-k) / (t + C(c))).Tidy() : null;
         }
 
         /// <summary>
@@ -618,6 +700,11 @@ public static partial class Transforms
 
         internal static Expression? Inverse(Expression F, string s, VariableExpression t)
         {
+            if (InverseExponentialIntegral(F, s, t) is { } reciprocal)
+            {
+                return reciprocal;
+            }
+
             var cases = InverseAll(F, s, t);
             if (cases is { Count: > 1 })
             {

@@ -286,6 +286,11 @@ $30$ decimal digits (`RationalMath.DefaultDigits`): exact at the trivial points 
 otherwise a rational approximation. Use `RationalMath` (`Ln`, `Exp`, `Sin`, `Atan2`, `Sqrt`, `Pi`, ...) to choose the
 accuracy. Expression trees and `ComplexOf<Rational>` use `RationalMath` with `EvaluationContext.Digits`.
 
+The accuracy of roots is absolute (error below $10^{-\text{digits}}$), except for roots below $10^{-5}$: there the digits count
+relative to the size of the root, so that $\sqrt{2\cdot10^{-80}}\approx1.41\cdot10^{-40}$ keeps them instead of becoming $0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#TinyRoots)]
+
 ## Real numbers
 
 `Real` is the top of the numeric tower $\mathbb{Z} \to \mathbb{Q} \to \mathbb{R}$ (`int`/`long` → `Integer` → `Rational` →

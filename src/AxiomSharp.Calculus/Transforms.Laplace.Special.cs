@@ -240,6 +240,21 @@ public static partial class Transforms
                         "Table: L{sin(a√t)/t} = π erf(a/(2√s))");
                 }
 
+                // the circular functions lead to erfi with e^{-a²/(4s)}, the hyperbolic ones to erf with e^{a²/(4s)}
+                var error = Expression.Function(circular ? "erfi" : "erf", root / (C(2) * Expression.Sqrt(s)));
+                if (odd && nu == -half)
+                {
+                    return ((parity * Expression.Sqrt(pi / s) * exp * error).Tidy(),
+                        $"Table: L{{{name}(a√t)/√t}} = √(π/s) e^{{∓a^2/(4s)}} erf(i)(a/(2√s))");
+                }
+
+                if (!odd && nu.IsZero)
+                {
+                    var tail = root * Expression.Sqrt(pi) * exp * error / (C(2) * Expression.Pow(s, C(new Rational(3, 2))));
+                    return ((circular ? One / s - tail : One / s + tail).Tidy(),
+                        $"Table: L{{{name}(a√t)}} = 1/s ∓ a √π e^{{∓a^2/(4s)}} erf(i)(a/(2√s))/(2 s^{{3/2}})");
+                }
+
                 if (!odd && nu == -half)
                 {
                     return ((Expression.Sqrt(pi / s) * exp).Tidy(), $"Table: L{{{name}(a√t)/√t}} = √(π/s) e^{{∓a^2/(4s)}}");

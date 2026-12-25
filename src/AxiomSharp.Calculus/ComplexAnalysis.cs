@@ -319,13 +319,27 @@ public static partial class ComplexAnalysis
             => SymbolIsolation.Distinct(f, z, (e, name) => RadiusOfConvergence(e, name, center));
 
         /// <summary>
-        /// Exact radius of convergence of the Taylor series of a rational function $f = P/Q$ at $z_0$: the distance from $z_0$
-        /// to the nearest pole, as an expression (for example $\sqrt 2$), or <c>null</c> for a polynomial ($R = \infty$).
+        /// Exact radius of convergence of the Taylor series of $f$ at $z_0$: the distance from $z_0$ to the nearest pole, as an
+        /// expression (for example $\sqrt 2$ or $2\pi$), or <c>null</c> for an entire function ($R = \infty$). $f$ is a rational
+        /// function or a quotient as in <see cref="ResidueCalculus.Residues(Expression, string, ComplexOf{Rational}, Rational)"/>;
+        /// removable singularities do not count.
         /// </summary>
         /// <exception cref="ArgumentException">If $z_0$ is a pole.</exception>
         public static Expression? RadiusOfConvergence(Expression f, string z, ComplexOf<Rational> center)
         {
-            var poles = LaurentAnalysis.PoleDistances(f, z, center);
+            List<LaurentAnalysis.PoleInfo> poles;
+            try
+            {
+                poles = LaurentAnalysis.PoleDistances(f, z, center);
+            }
+            catch (NotSupportedException)
+            {
+                var radius = ElementaryQuotient.Parse(f, z).Radius(center);
+                Steps.Add(radius is null ? "The function is entire: R = ∞"
+                    : "The radius of convergence is the distance to the nearest singularity", radius);
+                return radius;
+            }
+
             if (poles.Any(p => p.AtCenter))
             {
                 throw new ArgumentException("The centre is a pole of the function.");

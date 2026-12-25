@@ -215,6 +215,36 @@ public static partial class RationalSpecialFunctions
         return RationalMath.Round(DigammaCore(x, digits + 5), digits + 5);
     }
 
+    /// <summary>
+    /// Polygamma function $\psi^{(m)}(x) = (-1)^{m+1} m!\,\zeta(m+1, x)$ for $m \ge 1$ and $x$ not a pole (Hurwitz zeta function,
+    /// with $\zeta(s, x) = \sum_{k=0}^{N-1} (x+k)^{-s} + \zeta(s, x+N)$ for $x \le 0$).
+    /// </summary>
+    public static Rational Polygamma(int m, Rational x, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(m, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(m, 100);
+        if (x.IsInteger && x <= 0)
+        {
+            throw new ArgumentException($"Polygamma has a pole at {x}.", nameof(x));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(x, -100_000);
+        Rational scale = m % 2 == 1 ? 1 : -1;
+        for (int i = 2; i <= m; i++)
+        {
+            scale *= i;
+        }
+
+        int work = digits + 5 + Rational.Abs(scale).Numerator.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        var head = Rational.Zero;
+        for (; x <= 0; x += 1)
+        {
+            head += RationalMath.Round(Rational.Pow(x, -(m + 1)), work);
+        }
+
+        return RationalMath.Round(scale * (head + HurwitzZeta((Rational)(m + 1), x, work)), digits + 5);
+    }
+
     private static Rational DigammaCore(Rational x, int digits)
     {
         int n = ShiftFor(x, digits);
@@ -317,7 +347,7 @@ public static partial class RationalSpecialFunctions
         {
             term = RationalMath.Round(term * twoX2 / (2 * n + 1), work + magnitude + 5);
             sum += term;
-            if (term < sumEps && n > x2.ToDouble())
+            if (term < sumEps && n > x2)
             {
                 break;
             }
@@ -329,6 +359,78 @@ public static partial class RationalSpecialFunctions
 
     /// <summary>Complementary error function $\operatorname{erfc}(x) = 1 - \operatorname{erf}(x)$.</summary>
     public static Rational Erfc(Rational x, int digits = RationalMath.DefaultDigits) => Rational.One - Erf(x, digits);
+
+    /// <summary>
+    /// Imaginary error function $\operatorname{erfi}(x) = \dfrac{2}{\sqrt\pi}\int_0^x e^{t^{2}}\,dt
+    /// = \dfrac{2}{\sqrt\pi}\sum_{n\ge 0}\dfrac{x^{2n+1}}{n!\,(2n+1)}$ (terms of one sign).
+    /// </summary>
+    public static Rational Erfi(Rational x, int digits = RationalMath.DefaultDigits)
+    {
+        if (x.IsZero)
+        {
+            return Rational.Zero;
+        }
+
+        if (x.IsNegative)
+        {
+            return -Erfi(-x, digits);
+        }
+
+        var x2 = x * x;
+        int work = digits + 8;
+        var eps = Epsilon(work);
+        Rational power = x, sum = x;
+        for (int n = 1; n < 100_000; n++)
+        {
+            power = RationalMath.Round(power * x2 / n, work + 5);
+            var term = power / (2 * n + 1);
+            sum = RationalMath.Round(sum + term, work + 5);
+            if (term < eps && n > x2)
+            {
+                break;
+            }
+        }
+
+        return RationalMath.Round(2 * sum / RationalMath.Sqrt(RationalMath.Pi(work + 5), work + 5), digits + 5);
+    }
+
+    /// <summary>
+    /// Exponential integral $\operatorname{Ei}(x) = \gamma + \ln|x| + \sum_{k\ge1}\dfrac{x^k}{k\cdot k!}$ for $x \ne 0$ (principal
+    /// value for $x \gt 0$); $E_1(x) = -\operatorname{Ei}(-x)$. For negative $x$ the series cancels down to about $e^{x}/|x|$, so it is
+    /// summed with correspondingly more digits and the result keeps <paramref name="digits"/> significant places.
+    /// </summary>
+    public static Rational Ei(Rational x, int digits = RationalMath.DefaultDigits)
+    {
+        if (x.IsZero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "Ei has a logarithmic singularity at 0.");
+        }
+
+        var magnitude = Math.Abs(x.ToDouble());
+        if (magnitude > 5000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "Ei is evaluated for |x| <= 5000.");
+        }
+
+        // leading digits of e^{|x|} (cancellation) and, for x < 0, of the small result e^{x}
+        int places = digits + (x.IsNegative ? (int)Math.Ceiling(magnitude * Log10E) + 3 : 0);
+        int work = places + (int)Math.Ceiling(magnitude * Log10E) + 10;
+        var eps = Epsilon(places + 5);
+        Rational power = Rational.One, sum = Rational.Zero;
+        for (int k = 1; k < 100_000; k++)
+        {
+            power = RationalMath.Round(power * x / k, work);
+            var term = RationalMath.Round(power / k, work);
+            sum += term;
+            if (Rational.Abs(term) < eps && k > magnitude)
+            {
+                break;
+            }
+        }
+
+        var minusGamma = Digamma(Rational.One, places + 5);
+        return RationalMath.Round(sum + RationalMath.Ln(Rational.Abs(x), places + 5) - minusGamma, places + 2);
+    }
 
     #endregion
 
@@ -1047,9 +1149,9 @@ public static partial class RationalSpecialFunctions
 
     private static Rational ZetaBorwein(Rational s, int digits)
     {
-        // 1 - 2^{1-s} is small near s = 1: add guard digits
-        double near = Math.Abs(1 - Math.Pow(2, 1 - s.ToDouble()));
-        int work = digits + 10 + (int)Math.Ceiling(-Math.Log10(near + 1e-300));
+        // 1 - 2^{1-s} is about (s - 1) ln 2 near s = 1: add guard digits for the exact distance to the pole
+        int pole = Math.Max(0, (int)Math.Ceiling(-Log10Abs(s - 1)));
+        int work = digits + 11 + pole;
         int n = (int)Math.Ceiling(work / 0.76555) + 2;      // error ≈ 3 / (3 + √8)^n
         // d_k = n Σ_{i=0}^{k} (n+i-1)! 4^i / ((n-i)! (2i)!)
         var d = new BigInteger[n + 1];
@@ -1068,7 +1170,7 @@ public static partial class RationalSpecialFunctions
             sum = RationalMath.Round(sum, work + 10);
         }
         var eta = -sum / new Rational(d[n]);
-        var factor = 1 - (s.IsInteger ? Rational.Pow(2, 1 - (int)s.Numerator) : RationalMath.Pow(2, 1 - s, work + 10));
+        var factor = 1 - (s.IsInteger ? Rational.Pow(2, 1 - (int)s.Numerator) : RationalMath.Pow(2, 1 - s, work + pole + 10));   // the quotient is large: relative accuracy
         return RationalMath.Round(eta / factor, digits + 5);
     }
 

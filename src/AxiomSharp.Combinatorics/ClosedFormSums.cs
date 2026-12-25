@@ -52,9 +52,10 @@ public static partial class FiniteSums
     /// $\sum \frac{p(k)}{k+1}\binom nk^2 x^n$ and $\sum \frac{p(k)}{k+1}\binom{n+k}{k}$; and, with a constant factor,
     /// $\sum (-1)^k\binom nk^2$ and $\sum \binom{n+k}{k} 2^{-k}$. Other sums over the whole support of the summand are
     /// closed if <see cref="Telescope"/> finds a recurrence of order one.</para>
-    /// <para>Terms $c/(k+p)$ with a parameter $p$ are summed with the digamma function,
-    /// $\sum_{k=\text{from}}^{n} \frac{c}{k+p} = c\,(\psi(n+p+1) - \psi(\text{from}+p))$, which is undefined where $k+p$ is a
-    /// non-positive integer.</para>
+    /// <para>Other rational poles and terms $c/(qk+p)^m$ with a number $q$ and a parameter $p$ are summed with the digamma and
+    /// polygamma functions (<c>digamma</c>, <c>polygamma1</c>, ...), with $s = p/q$,
+    /// $\sum_{k=\text{from}}^{n} \frac{1}{(k+s)^m} = \frac{(-1)^{m-1}}{(m-1)!}\bigl(\psi^{(m-1)}(n+s+1) - \psi^{(m-1)}(\text{from}+s)\bigr)$,
+    /// which is undefined where $k+s$ is a non-positive integer.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
@@ -87,7 +88,7 @@ public static partial class FiniteSums
                 return Summation.Binomial(f, k, n, from) ?? Telescoping.ClosedForm(f, k, n, from);
             }
 
-            var poles = new List<(Expression Numerator, Expression Shift)>();
+            var poles = new List<(Expression Numerator, Expression Shift, int Order)>();
             var remaining = ParameterPoles(f, k.Name, poles);
             if (poles.Count > 0)
             {
@@ -104,11 +105,38 @@ public static partial class FiniteSums
         }
     }
 
-    // splits the terms c/(k+p) with a parameter p (free of k, not a number) off an additive summand; returns the rest or null
-    private static Expression? ParameterPoles(Expression f, string index, List<(Expression, Expression)> poles)
+    // splits the terms c/(q k+p)^m with a number q and a parameter p (free of k, not a number) off an additive summand, written
+    // as (c/q^m)/(k+p/q)^m; returns the rest or null
+    private static Expression? ParameterPoles(Expression f, string index, List<(Expression, Expression, int)> poles)
     {
         bool Free(Expression e) => !e.GetVariables().Contains(index);
-        bool Parameter(Expression e) => Free(e) && e.GetVariables().Count > 0;
+        static Expression? Join(Expression? x, Expression? y) => x is null ? y : y is null ? x : x + y;
+
+        // e = slope * k + rest
+        (Rational Slope, Expression? Offset)? Linear(Expression e)
+        {
+            switch (e)
+            {
+                case VariableExpression v when v.Name == index:
+                    return (Rational.One, null);
+                case var free when Free(free):
+                    return (Rational.Zero, free);
+                case AddExpression add:
+                    return Linear(add.Left) is { } a && Linear(add.Right) is { } b ? (a.Slope + b.Slope, Join(a.Offset, b.Offset)) : null;
+                case SubtractExpression sub:
+                    return Linear(sub.Left) is { } c && Linear(sub.Right) is { } d
+                        ? (c.Slope - d.Slope, Join(c.Offset, d.Offset is null ? null : -d.Offset)) : null;
+                case NegateExpression neg:
+                    return Linear(neg.Operand) is { } o ? (-o.Slope, o.Offset is null ? null : -o.Offset) : null;
+                case MultiplyExpression { Left: ConstantExpression q, Right: var r }:
+                    return Linear(r) is { } x ? (q.Value * x.Slope, x.Offset is null ? null : q * x.Offset) : null;
+                case MultiplyExpression { Left: var l, Right: ConstantExpression q }:
+                    return Linear(l) is { } y ? (q.Value * y.Slope, y.Offset is null ? null : q * y.Offset) : null;
+                default:
+                    return null;
+            }
+        }
+
         Expression? Split(Expression e, bool negative)
         {
             switch (e)
@@ -119,25 +147,33 @@ public static partial class FiniteSums
                     return Join(Split(sub.Left, negative), Split(sub.Right, !negative));
                 case NegateExpression neg:
                     return Split(neg.Operand, !negative);
-                case DivideExpression { Right: AddExpression { Left: VariableExpression v, Right: var p } } d
-                    when v.Name == index && Parameter(p) && Free(d.Left):
-                    poles.Add((negative ? -d.Left : d.Left, p));
-                    return null;
-                case DivideExpression { Right: AddExpression { Left: var p, Right: VariableExpression v } } d
-                    when v.Name == index && Parameter(p) && Free(d.Left):
-                    poles.Add((negative ? -d.Left : d.Left, p));
-                    return null;
-                default:
-                    return negative ? -e : e;
+                case DivideExpression d when Free(d.Left):
+                    var (den, order) = d.Right is PowerExpression { Base: var b, Exponent: ConstantExpression { Value: var m } }
+                        && m.IsInteger && m >= 1 && m <= MaxPoleOrder ? (b, (int)m.Numerator) : (d.Right, 1);
+                    if (Linear(den) is { Offset: { } rest, Slope: var slope } && !slope.IsZero && rest.GetVariables().Count > 0)
+                    {
+                        Expression numerator = negative ? -d.Left : d.Left;
+                        if (slope != Rational.One)
+                        {
+                            numerator /= Expression.Constant(Rational.Pow(slope, order));
+                            rest /= Expression.Constant(slope);
+                        }
+
+                        poles.Add((numerator, rest, order));
+                        return null;
+                    }
+
+                    break;
             }
+
+            return negative ? -e : e;
         }
 
-        static Expression? Join(Expression? x, Expression? y) => x is null ? y : y is null ? x : x + y;
         return Split(f, false);
     }
 
-    // sum_{k=from}^{n} c/(k+p) = c (psi(n+p+1) - psi(from+p)); undefined where k+p is a non-positive integer
-    private static ClosedSum? WithParameterPoles(Expression? remaining, List<(Expression Numerator, Expression Shift)> poles,
+    // see PolygammaSum; undefined where k+p is a non-positive integer
+    private static ClosedSum? WithParameterPoles(Expression? remaining, List<(Expression Numerator, Expression Shift, int Order)> poles,
         VariableExpression k, VariableExpression n, int from)
     {
         ClosedSum? rest = null;
@@ -151,12 +187,12 @@ public static partial class FiniteSums
         }
 
         Expression value = rest?.Value ?? Expression.Constant(0);
-        foreach (var (numerator, shift) in poles)
+        foreach (var (numerator, shift, order) in poles)
         {
-            value += numerator * (Expression.Function("digamma", n + 1 + shift) - Expression.Function("digamma", shift + from));
+            value += numerator * PolygammaSum(n + 1 + shift, shift + from, order);
         }
 
-        Steps.Add("Sum c/(k+p) with the digamma function", value, rule: "digamma");
+        Steps.Add("Sum c/(k+p)^m with the digamma and polygamma functions", value, rule: "digamma");
         using (Steps.Suppress())
         {
             return new ClosedSum(value.Simplify(), n, from, rest is null ? from - 1 : Math.Max(rest.ValidFrom, from - 1),

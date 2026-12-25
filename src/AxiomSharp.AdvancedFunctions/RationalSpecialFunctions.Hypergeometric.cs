@@ -144,7 +144,7 @@ public static partial class RationalSpecialFunctions
             var w = x / (x - 1);
             var cmb = c - b;
             // the factor (1-x)^{-a} scales the absolute error of the inner function
-            int f = (int)Math.Ceiling(-a.ToDouble() * Math.Log10((1 - x).ToDouble()));
+            int f = (int)Math.Ceiling(-a.ToDouble() * Log10Abs(1 - x));
             var inner = IsNonPositiveInteger(cmb) ? Polynomial2F1(a, cmb, c, w) : Real2F1(a, cmb, c, w, digits + Math.Max(0, f) + 2);
             int g = Math.Max(0, (int)Math.Ceiling(Log10Abs(inner)));
             var factor = RationalMath.Pow(1 - x, -a, digits + g + 5);
@@ -156,10 +156,11 @@ public static partial class RationalSpecialFunctions
     /// <summary>Continuation of ${}_2F_1$ from $\frac12$ to $x \in (\frac12, 1)$ along the hypergeometric differential equation.</summary>
     private static Rational Continue2F1(Rational a, Rational b, Rational c, Rational x, int digits)
     {
-        double distance = 0.5 / (1 - x.ToDouble());
-        int steps = (int)Math.Ceiling(Math.Log2(Math.Max(distance, 1))) + 2;
+        // log10 of 1/(2(1 - x)), from the exact difference: x may be closer to 1 than a double can tell
+        double logDistance = Math.Max(0, Math.Log10(0.5) - Log10Abs(1 - x));
+        int steps = (int)Math.Ceiling(logDistance * Math.Log2(10)) + 2;
         // the other solution near 1 grows like (1-x)^{c-a-b}: errors may be amplified by up to that factor
-        double growth = Math.Max(0, (a + b - c).ToDouble()) * Math.Log10(Math.Max(distance, 1));
+        double growth = Math.Max(0, (a + b - c).ToDouble()) * logDistance;
         int work = digits + 15 + (int)Math.Ceiling(growth + 2 * Math.Log10(steps + 1));
         var half = new Rational(1, 2);
         var f = Series2F1(a, b, c, half, work);

@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Topology;
 
@@ -249,6 +250,16 @@ public class RiemannianMetricTests
 
     private static void Near(double expected, AxiomSharp.Core.Expressions.Expression e, Dictionary<string, Rational> at)
         => Assert.True(Math.Abs(e.Evaluate(at).ToDouble() - expected) < 1e-9, $"{e} evaluated to {e.Evaluate(at).ToDouble()}, expected {expected}");
+
+    [Fact]
+    public void CurveLength_of_a_tiny_arc_is_not_zero()
+    {
+        // meridian theta = 1 + 10^-40 t, t in [0, 1], on the unit sphere: speed 10^-40 (speed^2 = 10^-80), length 10^-40
+        var t = Expression.Variable("t");
+        var e = Rational.Pow(10, -40);
+        var length = RiemannianMetric.UnitSphere().CurveLength([1 + Expression.Constant(e) * t, Expression.Constant(0)], t, 0, 1, 4);
+        Assert.True(Rational.Abs(length / e - 1) < Rational.Pow(10, -20));
+    }
 
     [Fact]
     public void Sphere_ChristoffelSymbols()

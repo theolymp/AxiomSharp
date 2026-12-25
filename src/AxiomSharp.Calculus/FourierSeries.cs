@@ -28,7 +28,9 @@ public sealed record ParsevalCheck(Rational MeanSquare, Rational PartialSum, int
 /// For polynomial pieces the coefficients are computed in closed form in $n$ by repeated integration by parts,
 /// $\int p(x)\cos kx\,dx = \sum_{j\ge0}(-1)^j p^{(j)}(x)\,V_{j+1}(x)$ with the repeated antiderivatives $V_m$ of $\cos kx$,
 /// using $\sin n\pi = 0$ and $\cos n\pi = (-1)^n$. Pieces $\sum c\,x^me^{ax}$ (exponential polynomials, constants $c$, $a$ of any
-/// kind) also have a closed form, from $\int x^me^{\lambda x}\,dx$ with $\lambda = a + ik$. Other pieces are integrated for each
+/// kind) also have a closed form, from $\int x^me^{\lambda x}\,dx$ with $\lambda = a + ik$, and so have products of such terms with
+/// sines and cosines of linear arguments, e.g. $x e^x\sin x$. Resonant indices (only terms without exponential factor) get their
+/// own exact values. Other pieces are integrated for each
 /// $n$ by the antiderivative engine (this needs $L$ to be a rational multiple of $\pi$, so that the frequencies $n\pi/L$ are
 /// rational). $L$ may be any positive constant (for example $\sqrt2$); end points may be irrational.
 /// <c>abs</c>, <c>sgn</c> and <c>heaviside</c> of linear arguments are split into pieces automatically.
@@ -258,10 +260,10 @@ public sealed partial class FourierSeriesResult
     /// <summary>$a_0 = \frac1L\int_{-L}^{L} f\,dx$ (the series starts with $a_0/2$).</summary>
     public Expression A0 { get; }
 
-    /// <summary>$a_n$ as a closed form in <see cref="N"/>, or <c>null</c> if a piece is not a polynomial.</summary>
+    /// <summary>$a_n$ as a closed form in <see cref="N"/>, or <c>null</c> if a piece has no closed form (see <see cref="FourierSeries"/>).</summary>
     public Expression? An { get; }
 
-    /// <summary>$b_n$ as a closed form in <see cref="N"/>, or <c>null</c> if a piece is not a polynomial.</summary>
+    /// <summary>$b_n$ as a closed form in <see cref="N"/>, or <c>null</c> if a piece has no closed form (see <see cref="FourierSeries"/>).</summary>
     public Expression? Bn { get; }
 
     // the partial sums use the symbol that was passed
@@ -299,8 +301,14 @@ public sealed partial class FourierSeriesResult
         Steps.AddFormula("Fourier coefficients",
             $"a_n = \\frac{{1}}{{L}}\\int_{{-L}}^{{L}} f({variable})\\cos\\frac{{n\\pi {variable}}}{{L}}\\,d{variable},\\quad b_n = \\frac{{1}}{{L}}\\int_{{-L}}^{{L}} f({variable})\\sin\\frac{{n\\pi {variable}}}{{L}}\\,d{variable},\\quad L = {HalfPeriod.ToLatex()}");
         bool polynomial = _pieces.All(p => Polynomial.TryFrom(p.Function, variable, out _));
+        bool exponentialPolynomial = !polynomial
+            && _pieces.All(p => Polynomial.TryFrom(p.Function, variable, out _) || ExpPolyTerms(p.Function) is not null);
+        bool products = !polynomial && !exponentialPolynomial && TryTrigTerms();
+        // with exponential factors times sines the closed formula at n = 0 needs no antiderivative of the product
         A0 = polynomial && ConstantTerm(square: false) is { } a0 ? a0.ToExpression()
-            : Simplify(Integrate(p => PolyIntegral(p.Poly, p.Piece), (f, p) => EngineIntegral(f, p)));
+            : products && _trigTerms!.Any(p => p.Terms.Any(t => !PolynomialSystems.IsZero(t.A)))
+                ? Simplify(TrigProductIntegral(cosine: true, Zero))
+                : Simplify(Integrate(p => PolyIntegral(p.Poly, p.Piece), (f, p) => EngineIntegral(f, p)));
         Steps.AddFormula("Constant term", $"a_0 = {A0.ToLatex()}", "a_0");
         if (polynomial)
         {
@@ -311,14 +319,14 @@ public sealed partial class FourierSeriesResult
             Steps.AddFormula("Coefficients in closed form (integration by parts, sin nπ = 0, cos nπ = (-1)^n)",
                 $"a_n = {An.ToLatex()},\\quad b_n = {Bn.ToLatex()}", "integration by parts");
         }
-        else if (_pieces.All(p => Polynomial.TryFrom(p.Function, variable, out _) || ExpPolyTerms(p.Function) is not null))
+        else if (exponentialPolynomial)
         {
             An = Simplify(Integrate(p => TrigPolyIntegral(p.Poly, p.Piece, cosine: true), (f, piece) => ExpTrigIntegral(f, piece, cosine: true)));
             Bn = Simplify(Integrate(p => TrigPolyIntegral(p.Poly, p.Piece, cosine: false), (f, piece) => ExpTrigIntegral(f, piece, cosine: false)));
             Steps.AddFormula("Coefficients in closed form (pieces c x^m e^{ax}, λ = a + ik)",
                 $"a_n = {An.ToLatex()},\\quad b_n = {Bn.ToLatex()}", "complex exponential");
         }
-        else if (TryTrigTerms())
+        else if (products)
         {
             An = Simplify(TrigProductIntegral(cosine: true, N));
             Bn = Simplify(TrigProductIntegral(cosine: false, N));
@@ -692,20 +700,7 @@ public sealed partial class FourierSeriesResult
                 Expression sum = Zero;
                 for (int j = 0; j <= m; j++)
                 {
-                    // (a - ik)^{j+1} = U + iV
-                    Expression u = Zero, v = Zero;
-                    for (int r = 0; r <= j + 1; r++)
-                    {
-                        var binomial = Expression.Constant(Binomial(j + 1, r));
-                        var part = binomial * Pow(a, j + 1 - r) * Pow(k, r);
-                        switch (r % 4)
-                        {
-                            case 0: u += part; break;
-                            case 1: v -= part; break;
-                            case 2: u -= part; break;
-                            default: v += part; break;
-                        }
-                    }
+                    var (u, v) = ConjugatePower(a, k, j + 1);
                     var trig = cosine ? cs * u - s * v : cs * v + s * u;
                     var factor = Expression.Constant((j % 2 == 0 ? 1 : -1) * Falling(m, j)) * Pow(b, m - j);
                     sum += factor * trig / Pow(denominator, j + 1);
@@ -715,6 +710,25 @@ public sealed partial class FourierSeriesResult
             return total;
         }
         return Bound(piece.To) - Bound(piece.From);
+    }
+
+    /// <summary>The real and imaginary part $U$, $V$ of $(a - ik)^p = U + iV$.</summary>
+    private static (Expression U, Expression V) ConjugatePower(Expression a, Expression k, int p)
+    {
+        Expression u = Zero, v = Zero;
+        for (int r = 0; r <= p; r++)
+        {
+            var part = Expression.Constant(Binomial(p, r)) * Pow(a, p - r) * Pow(k, r);
+            switch (r % 4)
+            {
+                case 0: u += part; break;
+                case 1: v -= part; break;
+                case 2: u -= part; break;
+                default: v += part; break;
+            }
+        }
+
+        return (u, v);
     }
 
     private static Expression Pow(Expression b, int e) => e == 0 ? One : e == 1 ? b : Expression.Pow(b, Expression.Constant(e));

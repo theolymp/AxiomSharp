@@ -309,6 +309,19 @@ internal readonly struct PiFraction
 
     public PiFraction Inverse() => IsZero ? throw new DivideByZeroException() : new(Den, Num);
 
+    /// <summary>True if the value is $p + q\pi$ with rational $p$, $q$.</summary>
+    public bool IsLinear(out Rational p, out Rational q)
+    {
+        (p, q) = (Rational.Zero, Rational.Zero);
+        if (Den.Degree != 0 || Num.Degree > 1)
+        {
+            return false;
+        }
+
+        (p, q) = (Num.Degree >= 0 ? Num[0] / Den[0] : 0, Num.Degree == 1 ? Num[1] / Den[0] : 0);
+        return true;
+    }
+
     /// <summary>True if the value is $k\pi/2$ with an integer $k$.</summary>
     public bool IsMultipleOfHalfPi(out int k)
     {

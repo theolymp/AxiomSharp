@@ -919,7 +919,7 @@ public abstract partial class Real
     {
         if (x is RationalReal rx && newBase is RationalReal rb && rx.Q.Numerator.Sign > 0 && rb.Q.Numerator.Sign > 0 && !rb.Q.IsOne)
         {
-            double approx = Math.Log(rx.Q.ToDouble()) / Math.Log(rb.Q.ToDouble());
+            double approx = RationalMath.ApproximateLn(rx.Q) / RationalMath.ApproximateLn(rb.Q);
             if (double.IsFinite(approx) && Math.Abs(approx) < 10_000)
             {
                 int k = (int)Math.Round(approx);

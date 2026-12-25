@@ -130,6 +130,22 @@ public class HighPrecisionTests
         Assert.Throws<ArgumentException>(() => RationalSpecialFunctions.HurwitzZeta(1, 2));
     }
 
+    [Fact]
+    public void Roots_of_tiny_values_keep_their_digits()
+    {
+        // sqrt(2 * 10^-80) = 1.414... * 10^-40: the square of the root matches to 30 digits relative to the value
+        var tiny = 2 * Rational.Pow(10, -80);
+        var root = RationalMath.Sqrt(tiny);
+        Assert.True(Rational.Abs(root * root / tiny - 1) < Rational.Pow(10, -29));
+        // cube root of 2 * 10^-120 likewise, and odd roots keep the sign
+        var cube = RationalMath.Root(-2 * Rational.Pow(10, -120), 3);
+        Assert.True(Rational.Abs(cube * cube * cube / (-2 * Rational.Pow(10, -120)) - 1) < Rational.Pow(10, -28));
+        // |10^-40 (1 + i)| = sqrt(2) 10^-40
+        var e = Rational.Pow(10, -40);
+        var magnitude = new CQ(e, e).Magnitude;
+        Assert.True(Rational.Abs(magnitude * magnitude / (2 * e * e) - 1) < Rational.Pow(10, -29));
+    }
+
     // 3^s = e^{s ln 3}
     private static CQ PowerOfThree(CQ s)
     {

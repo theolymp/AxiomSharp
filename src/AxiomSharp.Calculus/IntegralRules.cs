@@ -572,9 +572,9 @@ public static class IntegralRules
             pow.Base.Equals(variable) &&
             pow.Exponent is ConstantExpression { Value: var exp })
         {
-            if (exp.IsInteger && exp.ToDouble() > 0 && exp.ToDouble() <= 10)
+            if (exp.IsInteger && exp > 0 && exp <= 10)
             {
-                power = (int)exp.ToDouble();
+                power = (int)exp.Numerator;
                 return true;
             }
         }

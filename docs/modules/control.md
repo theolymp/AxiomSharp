@@ -328,6 +328,11 @@ function in rational arithmetic, rounded to $2\,\text{digits}+20$ places per ope
 only if the Riccati residual is small and $A-BK$ passes the Routh test. Up to 16 states; at 20 digits a 16-state chain takes
 about two seconds, and ill-conditioned models may need more digits than the accuracy wanted.
 
+The unwrapped phase of `PhaseRadiansAt(omega, digits)` is the argument of the exact response plus a whole number of turns. That
+number is decided exactly from the coefficients, without roots: $\gcd(p(s), p(-s))$ separates the roots on the imaginary axis, which
+are counted with Sturm chains, and the rest follows from a Cauchy index on $[0, \omega]$. So it is also right for a frequency right
+next to a zero or pole on (or very close to) the axis, where a `double` cannot tell on which side it lies.
+
 ## Limitations and known issues
 
 * Pole placement handles at most 8 states and 8 inputs. The single-input reduction of `PlacePoles` searches directions with entries $0\ldots3$; for a

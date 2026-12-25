@@ -363,16 +363,8 @@ public static partial class Routh
             d = last.MakeMonic();
         }
 
-        // q(i w) = re(w) + i im(w); the argument changes by pi (L - R) over the real line
-        var re = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, q.Degree + 1).Select(k => k % 4 == 0 ? q[k] : k % 4 == 2 ? -q[k] : Rational.Zero));
-        var im = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, q.Degree + 1).Select(k => k % 4 == 1 ? q[k] : k % 4 == 3 ? -q[k] : Rational.Zero));
-        int Index(Polynomial<Rational> numerator, Polynomial<Rational> denominator)
-        {
-            var chain = SturmChain(denominator, numerator).Chain;
-            return SignVariations(chain, x => x.Degree % 2 == 0 ? x.LeadingCoefficient : -x.LeadingCoefficient)
-                - SignVariations(chain, x => x.LeadingCoefficient);
-        }
-        int leftMinusRight = q.Degree % 2 == 0 ? -Index(im, re) : Index(re, im);
+        var (re, im) = OnImaginaryAxis(q);
+        int leftMinusRight = LeftMinusRight(re, im, q.Degree);
 
         int paired = (g.Degree - imaginary) / 2;
         int right = (q.Degree - leftMinusRight) / 2 + paired;
@@ -387,15 +379,36 @@ public static partial class Routh
         return result;
     }
 
+    /// <summary>The real polynomials $R$, $I$ with $q(j\omega) = R(\omega) + jI(\omega)$.</summary>
+    internal static (Polynomial<Rational> Re, Polynomial<Rational> Im) OnImaginaryAxis(Polynomial<Rational> q) =>
+        (Polynomial<Rational>.Create(q.Domain, Enumerable.Range(0, q.Degree + 1).Select(k => k % 4 == 0 ? q[k] : k % 4 == 2 ? -q[k] : Rational.Zero)),
+        Polynomial<Rational>.Create(q.Domain, Enumerable.Range(0, q.Degree + 1).Select(k => k % 4 == 1 ? q[k] : k % 4 == 3 ? -q[k] : Rational.Zero)));
+
+    /// <summary>
+    /// The number of roots in the left minus that in the right half plane of a polynomial of the given degree without roots on the
+    /// imaginary axis: the argument of $q(j\omega)$ changes by $\pi$ times it over the real line.
+    /// </summary>
+    internal static int LeftMinusRight(Polynomial<Rational> re, Polynomial<Rational> im, int degree)
+    {
+        int Index(Polynomial<Rational> numerator, Polynomial<Rational> denominator)
+        {
+            var chain = SturmChain(denominator, numerator).Chain;
+            return SignVariations(chain, x => x.Degree % 2 == 0 ? x.LeadingCoefficient : -x.LeadingCoefficient)
+                - SignVariations(chain, x => x.LeadingCoefficient);
+        }
+
+        return degree % 2 == 0 ? -Index(im, re) : Index(re, im);
+    }
+
     /// <summary>The monic $\gcd(p(s), p(-s))$: the roots of $p$ that occur in pairs $r, -r$.</summary>
-    private static Polynomial<Rational> PairedPart(Polynomial<Rational> p)
+    internal static Polynomial<Rational> PairedPart(Polynomial<Rational> p)
     {
         var mirrored = Polynomial<Rational>.Create(p.Domain, Enumerable.Range(0, p.Degree + 1).Select(k => k % 2 == 0 ? p[k] : -p[k]));
         return SturmChain(p, mirrored).Last.MakeMonic();
     }
 
     /// <summary>The Sturm chain $a, b, -(a \bmod b), \dots$ and its last nonzero member, a greatest common divisor of $a$ and $b$.</summary>
-    private static (List<Polynomial<Rational>> Chain, Polynomial<Rational> Last) SturmChain(Polynomial<Rational> a, Polynomial<Rational> b)
+    internal static (List<Polynomial<Rational>> Chain, Polynomial<Rational> Last) SturmChain(Polynomial<Rational> a, Polynomial<Rational> b)
     {
         List<Polynomial<Rational>> chain = [a];
         while (!b.IsZero)
@@ -406,7 +419,7 @@ public static partial class Routh
         return (chain, chain[^1]);
     }
 
-    private static int SignVariations(List<Polynomial<Rational>> chain, Func<Polynomial<Rational>, Rational> value)
+    internal static int SignVariations(List<Polynomial<Rational>> chain, Func<Polynomial<Rational>, Rational> value)
     {
         int changes = 0, previous = 0;
         foreach (var member in chain)

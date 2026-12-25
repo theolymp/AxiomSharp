@@ -50,7 +50,8 @@ public sealed partial class TransferFunction
 
     /// <summary>
     /// The continuous phase of $G(j\omega)$ in radians to <paramref name="digits"/> decimal places: the argument of the exact
-    /// response plus the multiple of $2\pi$ that selects the branch of <see cref="PhaseRadiansAt(double)"/>.
+    /// response plus the multiple of $2\pi$ of the branch convention of <see cref="PhaseRadiansAt(double)"/>. The multiple is decided
+    /// exactly (Sturm counts and Cauchy indices, no roots), also right next to a zero or pole on the imaginary axis.
     /// </summary>
     public Rational PhaseRadiansAt(Rational omega, int digits)
     {
@@ -62,8 +63,8 @@ public sealed partial class TransferFunction
 
         var principal = RationalMath.Atan2(g.Im, g.Re, digits + 5);
 
-        // the double only selects the integer number of turns
-        var turns = (long)Math.Round((PhaseRadiansAt(omega.ToDouble()) - principal.ToDouble()) / (2 * Math.PI));
+        // the estimate differs from the principal value by nearly a whole number of turns
+        var turns = Rational.Floor((PhaseEstimate(omega) - principal) / (2 * RationalMath.Pi(PhaseDigits)) + new Rational(1, 2));
         return RationalMath.Round(principal + 2 * turns * RationalMath.Pi(digits + 5), digits);
     }
 

@@ -220,14 +220,15 @@ public sealed partial class TransferFunction
         double? criticalValue = null;
         Crossover? crossing = null;
         var range = StableGainRange();
-        var upper = range.Intervals.Where(i => i.Upper is not null).Select(i => i.Upper!).Select(e => (e, v: e.Evaluate().ToDouble())).Where(t => t.v > 0).OrderBy(t => t.v).FirstOrDefault();
+        var upper = range.Intervals.Where(i => i.Upper is not null).Select(i => i.Upper!).Select(e => (e, v: e.Evaluate())).Where(t => t.v.IsPositive).OrderBy(t => t.v).FirstOrDefault();
         if (upper.e is not null)
         {
             critical = upper.e.Tidy();
-            criticalValue = upper.v;
+            var gain = upper.v.ToDouble();
+            criticalValue = gain;
             // the crossing frequency: the phase crossover whose gain margin equals the critical gain
             crossing = PhaseCrossoverRoots().Select(x => x.Crossover)
-                .OrderBy(c => Math.Abs(1 / MagnitudeAt(c.Value) - upper.v)).FirstOrDefault();
+                .OrderBy(c => Math.Abs(1 / MagnitudeAt(c.Value) - gain)).FirstOrDefault();
         }
         return new RootLocusInfo(n, [.. angles.OrderBy(a => a)], centroid, [.. breakaways.OrderBy(x => x.Value)], critical, criticalValue, crossing);
     }

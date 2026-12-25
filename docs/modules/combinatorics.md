@@ -176,13 +176,15 @@ integers. The methods are:
   value): partial fractions $c/(k+s)^m$, summed with the harmonic numbers $H_n^{(m)} = \sum_{i=1}^{n} i^{-m}$. They appear
   as the functions `harmonic` ($m = 1$) and `harmonic2`, `harmonic3`, ... of $n$ or $2n$, which evaluate exactly; for
   example $\sum_{k=1}^{n}\left(\frac1k + \frac1{k+1}\right) = 2H_n - 1 + \frac1{n+1}$;
-* simple poles at other rational numbers and parameters: $\sum_{k=\text{from}}^{n}\frac{c}{k+p} = c\,\bigl(\psi(n+p+1) - \psi(\text{from}+p)\bigr)$
-  with the function `digamma` (reference `AxiomSharp.AdvancedFunctions` to evaluate it with `digits`), for example
-  $\sum_{k=0}^{n}\frac1{3k+1} = \frac13\bigl(\psi(n+\tfrac43) - \psi(\tfrac13)\bigr)$ and $\sum_{k=1}^{n}\frac1{k+a} = \psi(n+a+1) - \psi(1+a)$.
-  The formula is undefined where $k+p$ is a non-positive integer;
+* other rational poles and denominators $(qk+p)^m$ with a number $q$ and a parameter $p$: with $s = p/q$,
+  $\sum_{k=\text{from}}^{n}\frac{1}{(k+s)^m} = \frac{(-1)^{m-1}}{(m-1)!}\bigl(\psi^{(m-1)}(n+s+1) - \psi^{(m-1)}(\text{from}+s)\bigr)$
+  with the functions `digamma`, `polygamma1` (trigamma), ..., `polygamma20` (reference `AxiomSharp.AdvancedFunctions` to evaluate
+  them with `digits`), for example $\sum_{k=0}^{n}\frac1{3k+1} = \frac13\bigl(\psi(n+\tfrac43) - \psi(\tfrac13)\bigr)$ and
+  $\sum_{k=0}^{n}\frac1{(2k+a)^2} = \frac14\bigl(\psi'(\tfrac a2) - \psi'(n+1+\tfrac a2)\bigr)$.
+  The formula is undefined where $k+s$ is a non-positive integer;
 * definite sums over binomial coefficients and creative telescoping, see below.
 
-The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$ or $\sum 1/(3k+1)^2$. A summand
+The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$. A summand
 with a pole at an integer $k \ge$ `from` throws an `ArgumentException`. Values with factorials use the function
 `factorial`.
 
@@ -362,9 +364,9 @@ The module is exact throughout; its size limits and the overlap of the two class
   sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: factorials times a parameter base ($x^k/k!$),
-  multiple poles at other rational numbers ($1/(3k+1)^2$, which needs the trigamma function), poles beyond $5000$, parameters
-  in a denominator other than $k + p$ ($1/(2k+a)$), and results that need other functions than harmonic numbers and the
-  digamma function ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
+  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), a parameter as the coefficient of $k$
+  ($1/(ak+1)$), parameter denominators under a numerator that depends on $k$ ($k/(2k+a)$), and results that need other
+  functions than harmonic numbers, digamma and polygamma ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
 * Terms with different $q$, factorials or constant factors $c$ are summed separately, so factorial or $q^k$ terms that
   only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result
   with coefficients that cancel only for particular parameter values.

@@ -212,6 +212,14 @@ public static partial class BoundaryValueProblems
     /// $B - Q(L)$ (Dirichlet) or $A - Q'(0)$, $B - Q'(L)$ (Neumann).
     /// </summary>
     /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked).</param>
+    /// <param name="f">The initial value $u(x, 0)$.</param>
+    /// <param name="x">The space variable.</param>
+    /// <param name="t">The time variable.</param>
+    /// <param name="alpha">The constant $\alpha$ (diffusivity $\alpha^2$).</param>
+    /// <param name="length">The interval length $L$.</param>
+    /// <param name="left">The condition at $x = 0$.</param>
+    /// <param name="right">The condition at $x = L$.</param>
+    /// <param name="terms">The number of series terms.</param>
     /// <exception cref="NotSupportedException">The source depends on $t$, or no second antiderivative of it is found.</exception>
     public static SeparatedSolution HeatEquation(Expression f, Expression x, Expression t, Expression alpha, Expression length,
         EndCondition left, EndCondition right, Expression source, int terms = 5)
@@ -266,6 +274,15 @@ public static partial class BoundaryValueProblems
     /// $B - Q(L)$ (Dirichlet) or $A - Q'(0)$, $B - Q'(L)$ (Neumann).
     /// </summary>
     /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked).</param>
+    /// <param name="f">The initial value $u(x, 0)$.</param>
+    /// <param name="g">The initial velocity $u_t(x, 0)$.</param>
+    /// <param name="x">The space variable.</param>
+    /// <param name="t">The time variable.</param>
+    /// <param name="c">The wave speed $c$.</param>
+    /// <param name="length">The interval length $L$.</param>
+    /// <param name="left">The condition at $x = 0$.</param>
+    /// <param name="right">The condition at $x = L$.</param>
+    /// <param name="terms">The number of series terms.</param>
     /// <exception cref="NotSupportedException">The source depends on $t$, or no second antiderivative of it is found.</exception>
     public static SeparatedSolution WaveEquation(Expression f, Expression g, Expression x, Expression t, Expression c, Expression length,
         EndCondition left, EndCondition right, Expression source, int terms = 5)
