@@ -29,7 +29,7 @@ internal static class DomainFilter
 
         var kept = ImmutableArray.CreateBuilder<Expression>();
         var discarded = ImmutableArray.CreateBuilder<EquationSolver.DiscardedSolution>();
-        var requirements = new List<Requirement>();
+        var requirements = new List<Requirement>(result.Requirements);
         var variable = symbol is null ? null : new VariableExpression(symbol);
 
         foreach (var s in result.Solutions)

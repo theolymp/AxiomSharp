@@ -5,7 +5,8 @@
 #   tools/dev/tier.sh t1 <TestProjectDir> [filter]   Tier 1, inner loop: net10.0 only, without the analyzers (the source
 #                                                    generator stays on), no style analysis, no XML docs, own artifacts
 #                                                    tree ~/.axiom-art/<name>; runs the tests without OwnSymbolTests
-#                                                    unless a filter is given.
+#                                                    unless a filter is given. AXIOM_SLOWEST=<n> also lists the n
+#                                                    longest tests (wall time, from a trx log).
 #   tools/dev/tier.sh t2                             Tier 2, before a commit or merge: the full solution with analyzers on
 #                                                    both frameworks, then net10.0 tests, net11.0 tests and DocFX
 #                                                    concurrently (separate artifacts trees), then check-latex and
@@ -22,6 +23,13 @@ ART="$HOME/.axiom-art/$NAME"
 LOGS="$ART/logs"; mkdir -p "$LOGS"
 
 proj() { local d="${1%/}"; echo "$d/$(basename "$d").csproj"; }
+slowest() {   # <trx file> <count>: the longest tests by wall time, "seconds  name"
+  [[ -f "$1" ]] || return 0
+  grep -oE '<UnitTestResult [^>]*>' "$1" \
+    | sed -nE 's/.* testName="([^"]*)".* duration="([0-9]+):([0-9]+):([0-9.]+)".*/\2 \3 \4 \1/p' \
+    | awk '{ t = $1 * 3600 + $2 * 60 + $3; $1 = $2 = $3 = ""; sub(/^ +/, ""); printf "%9.2f  %s\n", t, $0 }' \
+    | sort -rn | head -"$2"
+}
 summary() { grep -E "Passed!|Failed!|^\s+Failed [A-Z]|error CS" | sort -u | head -${2:-40}; }
 
 case "$MODE" in
@@ -34,7 +42,10 @@ case "$MODE" in
     if [[ -n "$F" ]]; then FILTER=(--filter "$F"); else FILTER=(--filter "FullyQualifiedName!~OwnSymbolTests"); fi
     OPTS=(-p:DevTfm=net10.0 -p:AxiomNoAnalyzers=true -p:AxiomFast=true -p:AxiomArtifacts="$ART")
     dotnet build "$P" -v q -nologo "${OPTS[@]}" 2>&1 | grep -E " error |rror\(s\)" | sed -E 's/ \[.*//' | sort -u
-    dotnet test "$P" --no-build -v q "${OPTS[@]}" -f net10.0 "${FILTER[@]}" 2>&1 | summary ;;
+    LOG=(); TRX="$LOGS/$(basename "${2%/}").trx"
+    if [[ -n "${AXIOM_SLOWEST:-}" ]]; then rm -f "$TRX"; LOG=(--logger "trx;LogFileName=$TRX"); fi
+    dotnet test "$P" --no-build -v q "${OPTS[@]}" -f net10.0 "${FILTER[@]}" "${LOG[@]}" 2>&1 | summary
+    if [[ -n "${AXIOM_SLOWEST:-}" ]]; then slowest "$TRX" "$AXIOM_SLOWEST"; fi ;;
   t2)
     A10="$ART/net10"; A11="$ART/net11"; AD="$ART/docfx"
     echo "== build solution (analyzers on, net10.0 + net11.0)"

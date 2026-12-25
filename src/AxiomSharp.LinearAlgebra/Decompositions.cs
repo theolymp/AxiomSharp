@@ -6,7 +6,7 @@ namespace AxiomSharp.LinearAlgebra;
 /// Matrix decompositions (LU with row exchanges, QR, Cholesky), eigenvalues, rank and condition number.
 /// Rational matrices are processed with exact arithmetic; every algorithm reports its steps through <see cref="Steps"/>.
 /// </summary>
-public static class Decompositions
+public static partial class Decompositions
 {
     /// <summary>LU decomposition result: $PA = LU$.</summary>
     public record LUDecomposition(Matrix L, Matrix U, Matrix P);
@@ -15,7 +15,34 @@ public static class Decompositions
     public record QRDecomposition(Matrix Q, Matrix R);
 
     /// <summary>Eigenvalue decomposition result: the eigenvectors are the columns of <see cref="Eigenvectors"/>.</summary>
-    public record EigenDecomposition(Vector Eigenvalues, Matrix Eigenvectors);
+    public record EigenDecomposition(Vector Eigenvalues, Matrix Eigenvectors)
+    {
+        /// <summary>True if the columns of <see cref="Eigenvectors"/> are a basis of eigenvectors. False if an eigenvalue is
+        /// defective (the missing columns are then generalised eigenvectors) or its eigenspace could not be determined.</summary>
+        public bool IsComplete { get; init; } = true;
+
+        /// <summary>The distinct eigenvalues with their multiplicities, eigenvectors and Jordan chains.</summary>
+        public ImmutableArray<Eigenspace> Eigenspaces { get; init; } = [];
+
+        /// <summary>
+        /// Expressions that must not vanish for the structure of <see cref="Eigenspaces"/> to hold: the pivots used for multiple
+        /// eigenvalues and the differences of distinct eigenvalues (sufficient, not necessary; empty for rational matrices).
+        /// </summary>
+        public ImmutableArray<Expression> Conditions { get; init; } = [];
+    }
+
+    /// <summary>One distinct eigenvalue of an <see cref="EigenDecomposition"/>.</summary>
+    /// <param name="Eigenvalue">The eigenvalue $\lambda$.</param>
+    /// <param name="AlgebraicMultiplicity">Its multiplicity as a root of the characteristic polynomial.</param>
+    /// <param name="GeometricMultiplicity">$\dim\ker(A - \lambda I)$.</param>
+    /// <param name="Eigenvectors">A basis of the eigenspace (genuine eigenvectors only).</param>
+    /// <param name="Chains">Jordan chains $p_1, \dots, p_k$ with $(A - \lambda I)p_1 = 0$ and $(A - \lambda I)p_j = p_{j-1}$, longest first.</param>
+    public sealed record Eigenspace(Expression Eigenvalue, int AlgebraicMultiplicity, int GeometricMultiplicity,
+        ImmutableArray<Vector> Eigenvectors, ImmutableArray<ImmutableArray<Vector>> Chains)
+    {
+        /// <summary>True if there are fewer independent eigenvectors than the algebraic multiplicity.</summary>
+        public bool IsDefective => GeometricMultiplicity < AlgebraicMultiplicity;
+    }
 
     /// <summary>Singular value decomposition result (declared for completeness; see <see cref="SingularValueDecomposition"/>).</summary>
     public record SVDecomposition(Matrix U, Matrix Sigma, Matrix V);
@@ -125,7 +152,11 @@ public static class Decompositions
     /// <c>i</c>. Eigenvalues are sorted by real part, then imaginary part, and appear with their algebraic multiplicity; for a
     /// defective eigenvalue the missing columns are generalised eigenvectors from the Jordan chains of
     /// <see cref="Spectral.Jordan(Matrix, EvaluationContext?)"/> (the first vector of each chain is an eigenvector), so the column matrix is invertible. A symbolic
-    /// $2\times 2$ matrix is solved in closed form.
+    /// $2\times 2$ matrix is solved in closed form, a symbolic $3\times 3$ one by <see cref="SymbolicCubicEigenvalues(Matrix, EvaluationContext?)"/>
+    /// and larger ones by <see cref="SymbolicEigenvalues(Matrix, EvaluationContext?)"/> with a null-space basis of $A - \lambda I$ per eigenvalue
+    /// (modulo the factor $g$ of the characteristic polynomial where the radicals cannot be tested for zero). Multiple eigenvalues of
+    /// symbolic matrices get Jordan chains (<see cref="Eigenspace.Chains"/>); a defective one makes <see cref="EigenDecomposition.IsComplete"/>
+    /// false. The result holds for generic parameter values, see <see cref="EigenDecomposition.Conditions"/>.
     /// </summary>
     /// <param name="a">Square matrix.</param>
     /// <param name="maxIterations">Retained for compatibility; the algorithm is not iterative in the matrix.</param>
@@ -144,14 +175,15 @@ public static class Decompositions
 
         if (a.Rows == 2)
         {
-            return Eigen2Symbolic(a, context);
+            var two = Eigen2Symbolic(a, context);
+            return Complete(a, two.Eigenvalues.Elements, two.Eigenvectors, []);
         }
 
         if (a.Rows == 3)
         {
             var cubic = SymbolicCubicEigenvalues(a, context);
             var values = !cubic.Factored.IsEmpty ? cubic.Factored : cubic.IsSymmetric ? cubic.Trigonometric : cubic.Cardano;
-            return new EigenDecomposition(new Vector([.. values]), Eigenvectors3(a, values));
+            return Complete(a, values, Eigenvectors3(a, values), []);
         }
         var groups = new List<IrreducibleGroup>();
         var spectrum = SymbolicEigenvaluesCore(a, context, groups);
@@ -164,7 +196,11 @@ public static class Decompositions
     }
 
     /// <summary>A factor of the characteristic polynomial (ascending monic coefficients in lambda, expressions in the parameters) and its closed-form roots.</summary>
-    private sealed record IrreducibleGroup(IReadOnlyList<Expression> Roots, IReadOnlyList<Expression> Coefficients);
+    private sealed record IrreducibleGroup(IReadOnlyList<Expression> Roots, IReadOnlyList<Expression> Coefficients)
+    {
+        /// <summary>Roots too large to be expanded or simplified: they are never put through <see cref="Norm"/>.</summary>
+        public bool IsLarge { get; init; }
+    }
 
     private static Expression[] PolyMul(Expression[] x, Expression[] y)
     {
@@ -199,7 +235,8 @@ public static class Decompositions
                 w[len - 1 - m + k] = Norm(w[len - 1 - m + k] - lead * g[k]);
             }
         }
-        return [.. w.Take(m).Select(Norm)];
+        // always exactly deg g coefficients, also for a polynomial of smaller degree
+        return [.. Enumerable.Range(0, m).Select(i => i < w.Length ? Norm(w[i]) : Expression.Constant(Rational.Zero))];
     }
 
     /// <summary>
@@ -239,7 +276,6 @@ public static class Decompositions
             return total;
         }
         var all = Enumerable.Range(0, n).ToArray();
-        int m = group.Coefficients.Count - 1;
         for (int j = 0; j < n; j++)
         {
             var reduced = new Expression[n][];
@@ -264,20 +300,21 @@ public static class Decompositions
             }
 
             Steps.Add($"Eigenvector from the cofactors of row {j + 1} of A - L I modulo the factor of L containing {lambda.ToLatex()}", rule: "eigenvectors");
-            var vector = new Expression[n];
-            for (int i = 0; i < n; i++)
-            {
-                Expression value = Expression.Constant(Rational.Zero);
-                for (int k = m - 1; k >= 0; k--)
-                {
-                    value = value * lambda + reduced[i][k];
-                }
-
-                vector[i] = Norm(value);
-            }
-            return vector;
+            return [.. reduced.Select(r => AtRoot(r, lambda, group.IsLarge))];
         }
         return null;
+    }
+
+    /// <summary>The polynomial in $L$ (ascending coefficients) at $L = \lambda$.</summary>
+    private static Expression AtRoot(Expression[] polynomial, Expression lambda, bool large)
+    {
+        Expression value = Expression.Constant(Rational.Zero);
+        for (int k = polynomial.Length - 1; k >= 0; k--)
+        {
+            value = value * lambda + polynomial[k];
+        }
+
+        return large ? value : Norm(value);
     }
 
     /// <summary>
@@ -342,65 +379,54 @@ public static class Decompositions
         return a.Count == 0 ? [Rational.One, Rational.One] : a;   // gcd(0,0): everything is a common root
     }
 
-    /// <summary>Eigenvectors of a larger symbolic matrix with known eigenvalues: a basis of the null space of $A - \lambda I$ per distinct eigenvalue.</summary>
+    /// <summary>Eigenvectors of a larger symbolic matrix with known eigenvalues: a basis of the null space of $A - \lambda I$ per simple eigenvalue, Jordan chains for multiple ones.</summary>
     private static EigenDecomposition EigenSymbolicLarge(Matrix<Expression> a, ImmutableArray<Expression> values, List<IrreducibleGroup> groups)
     {
         int n = a.Rows;
-        var distinct = new List<Expression>();
-        foreach (var v in values)
+        bool IsLarge(Expression root) => groups.Any(g => g.IsLarge && g.Roots.Any(x => ReferenceEquals(x, root)));
+        var (distinct, indices) = Distinct(values, IsLarge);
+        var spaces = new List<SpaceData>();
+        var conditions = new List<Expression>();
+        for (int d = 0; d < distinct.Count; d++)
         {
-            if (!distinct.Any(d => IsZeroDeep(d - v)))
+            var lambda = distinct[d];
+            var group = groups.FirstOrDefault(g => g.Roots.Any(r => ReferenceEquals(r, lambda)));
+            int multiplicity = indices[d].Count;
+            if (multiplicity > 1)
             {
-                distinct.Add(v);
-            }
-        }
-
-        var spaces = new List<List<Expression[]>>();
-        foreach (var lambda in distinct)
-        {
-            var shifted = new Expression[n, n];
-            for (int i = 0; i < n; i++)
-            {
-                for (int j = 0; j < n; j++)
-                {
-                    shifted[i, j] = Norm(i == j ? a[i, j] - lambda : a[i, j]);
-                }
-            }
-
-            Steps.Add($"Null space of A - ({lambda.ToLatex()}) I", rule: "eigenvectors");
-            spaces.Add(NullSpaceDivisionFree(shifted));
-        }
-        var columns = new List<Expression[]>();
-        var used = new int[distinct.Count];
-        foreach (var v in values)
-        {
-            int k = distinct.FindIndex(d => IsZeroDeep(d - v));
-            if (used[k] >= spaces[k].Count)
-            {
-                // the exact zero test could not prove the pivots of A - lambda I zero (radicals): use the cofactors of A - L I reduced modulo the factor of L
-                var group = groups.FirstOrDefault(g => g.Roots.Any(r => ReferenceEquals(r, v)));
-                var vector = group is null ? null : CofactorEigenvector(a, v, group);
-                if (vector is null)
-                {
-                    throw new NotSupportedException("No eigenvector basis found for a symbolic matrix larger than 3x3: the eigenvalue is defective, or it is not a simple root of a factor of the characteristic polynomial that is known.");
-                }
-
-                columns.Add(vector);
-                used[k]++;
+                spaces.Add(Chains(a, lambda, multiplicity, group, conditions)
+                    ?? throw new NotSupportedException("No Jordan basis found for a multiple eigenvalue of a symbolic matrix: the exact zero test cannot decide the pivots."));
                 continue;
             }
-            columns.Add(spaces[k][used[k]++]);
-        }
-        var vectors = new Expression[n, n];
-        for (int j = 0; j < n; j++)
-        {
-            for (int i = 0; i < n; i++)
+
+            var space = new List<Expression[]>();
+            if (!IsLarge(lambda))
             {
-                vectors[i, j] = columns[j][i];
+                var shifted = new Expression[n, n];
+                for (int i = 0; i < n; i++)
+                {
+                    for (int j = 0; j < n; j++)
+                    {
+                        shifted[i, j] = Norm(i == j ? a[i, j] - lambda : a[i, j]);
+                    }
+                }
+
+                Steps.Add($"Null space of A - ({lambda.ToLatex()}) I", rule: "eigenvectors");
+                space = NullSpaceDivisionFree(shifted);
             }
+
+            if (space.Count < 1)
+            {
+                // the exact zero test could not prove the pivots of A - lambda I zero (radicals): work modulo the factor that lambda is a root of
+                var vector = group is null ? null : CofactorEigenvector(a, lambda, group);
+                var found = vector is not null ? vector : group is null ? null : Chains(a, lambda, 1, group, conditions)?.Chains[0][0];
+                space = [found ?? throw new NotSupportedException("No eigenvector found for a symbolic matrix larger than 3x3: the eigenvalue is not a root of a factor of the characteristic polynomial that is known.")];
+            }
+
+            spaces.Add(new SpaceData([[space[0]]], 1));
         }
 
-        return new EigenDecomposition(new Vector([.. values]), new Matrix(vectors));
+        return Assemble(values, distinct, indices, spaces, conditions, IsLarge);
     }
 
     /// <summary>
@@ -492,6 +518,10 @@ public static class Decompositions
             candidates.AddRange(Polynomial.Of(qc, pc, Rational.Zero, Rational.One).RationalRoots().Select(r => S(shift + C(r))));
         }
 
+        // if a candidate c is a double root, the third one is t - 2c; splitting off that one leaves a quadratic with discriminant 0,
+        // so that the double root is not written as (x +- sqrt((y - z)^2)) / 2
+        candidates.AddRange(candidates.Select(c => S((t - C(2) * c).Expand())).ToList());
+
         foreach (var lambda0 in candidates)
         {
             if (!Exact.IsEqual(S(lambda0 * lambda0 * lambda0 - t * lambda0 * lambda0 + m * lambda0 - d), C(Rational.Zero), context))
@@ -505,9 +535,20 @@ public static class Decompositions
             var sq = disc is ConstantExpression { Value.IsNegative: true } neg ? Expression.Sqrt(C(-neg.Value)) * Expression.Variable("i") : Expression.Sqrt(disc);
             var (mid, half) = (S(-b / C(2)), S(sq / C(2)));
             factored = [S(lambda0), S(mid - half), S(mid + half)];
+            bool doubleRoot = disc is ConstantExpression { Value.IsZero: true };
+            if (!doubleRoot && candidates.Any(x => IsSimpleRootBesideADoubleOne(x)))
+            {
+                continue;
+            }
+
             Steps.AddFormula("Root rational in the parameters", $@"\lambda = {LatexFormatter.Format(factored[0])}:\; \lambda^2 + ({LatexFormatter.Format(b)})\lambda + ({LatexFormatter.Format(c)})", "factoring");
             break;
         }
+        // x is a root of the characteristic polynomial and the other two coincide: (x - t)^2 = 4 (s + x (x - t))
+        bool IsSimpleRootBesideADoubleOne(Expression x) =>
+            Exact.IsEqual(S(x * x * x - t * x * x + m * x - d), C(Rational.Zero), context)
+            && S(((x - t) * (x - t) - C(4) * (m + x * (x - t))).Expand()) is ConstantExpression { Value.IsZero: true };
+
         bool symmetric = Exact.IsEqual(a[0, 1], a[1, 0], context) && Exact.IsEqual(a[0, 2], a[2, 0], context) && Exact.IsEqual(a[1, 2], a[2, 1], context);
         return new CubicEigenvalues(t, m, d, p, q, delta, cardano, trig, symmetric) { Factored = factored };
     }
@@ -529,7 +570,9 @@ public static class Decompositions
     /// is factored: a root that is rational in the parameters (a diagonal entry or the trace divided by $n$) splits off a linear factor,
     /// a polynomial whose coefficients become rational numbers after the shift $\lambda = s + \mu$ ($s$ a diagonal entry or the mean
     /// of the roots) is solved exactly over $\mathbb{Q}$ (the eigenvalues of its companion matrix), and a
-    /// quadratic factor by the quadratic formula. What cannot be split is returned as <see cref="SymbolicSpectrum.Remainder"/>.
+    /// quadratic factor by the quadratic formula, cubic and quartic factors in radicals (or in trigonometric form). A block of size 3 or 4 with
+    /// rational entries whose eigenvalues are not all in a field $\mathbb{Q}(\sqrt d, i)$ gets these closed forms too.
+    /// What cannot be split is returned as <see cref="SymbolicSpectrum.Remainder"/>.
     /// </summary>
     public static SymbolicSpectrum SymbolicEigenvalues(Matrix<Expression> a, EvaluationContext? context = null) => SymbolicEigenvaluesCore(a, context, null);
 
@@ -611,9 +654,30 @@ public static class Decompositions
                 found.AddRange(vals);
                 continue;
             }
+            // a rational block of size 3 or 4 whose eigenvalues are not all in a field Q(sqrt d, i): closed forms in radicals instead of approximations
+            if (block.Length is 3 or 4 && Exact.TryRationals(m, context, out var rationals)
+                && !Spectral.Eigen(rationals, context ?? EvaluationContext.Empty).Eigenvalues.All(e => e.IsExact))
+            {
+                var own = new List<IrreducibleGroup>();
+                var (closed, unsolved) = SplitPolynomial(m, context, IsStructurallySymmetric(m, context), own);
+                if (unsolved is null)
+                {
+                    found.AddRange(closed);
+                    groups?.AddRange(own);
+                    continue;
+                }
+            }
             if (block.Length <= 3 || Exact.TryRationals(m, context, out _))
             {
-                found.AddRange(Eigenvalues(m, context: context).Eigenvalues.Elements);
+                var values = Eigenvalues(m, context: context).Eigenvalues.Elements;
+                found.AddRange(values);
+                if (block.Length == 2 && !Exact.TryRationals(m, context, out _))
+                {
+                    // the factor lambda^2 - (tr) lambda + det of the block, for eigenvectors modulo it
+                    groups?.Add(new IrreducibleGroup([.. values],
+                        [Norm(m[0, 0] * m[1, 1] - m[0, 1] * m[1, 0]), Norm(-(m[0, 0] + m[1, 1])), Expression.Constant(Rational.One)]));
+                }
+
                 continue;
             }
             var (roots, remainder) = SplitPolynomial(m, context, IsStructurallySymmetric(m, context), groups);
@@ -848,19 +912,30 @@ public static class Decompositions
             {
                 return false;
             }
-            // the nested radicals of coefficients with many letters grow beyond what the simplifier handles (it does not terminate in reasonable time)
-            if (p.ToString().Length + q.ToString().Length + r.ToString().Length > 60)
-            {
-                return false;
-            }
+            // the nested radicals of coefficients with many letters grow beyond what the simplifier handles (it does not terminate in reasonable time):
+            // then the formulas are built for the letters _p, _q, _r and the coefficients are put in afterwards, without simplification
+            bool large = p.ToString().Length + q.ToString().Length + r.ToString().Length > 60;
+            var (pf, qf, rf) = large ? (Expression.Variable("_p"), Expression.Variable("_q"), Expression.Variable("_r")) : (p, q, r);
+            Expression Insert(Expression e) => large ? e.Substitute("_p", p).Substitute("_q", q).Substitute("_r", r) : e;
 
             int start = into.Count;
             var two = C(new Rational(2));
             var four = C(new Rational(4));
-            var cf = CubicClosedForms(N(-two * p), N(p * p - four * r), N(q * q));
+            var cf = CubicClosedForms(N(-two * pf), N(pf * pf - four * rf), N(qf * qf));
             var names = p.GetVariables().Union(q.GetVariables()).Union(r.GetVariables()).Union(mean.GetVariables()).Where(v => v != "i").ToArray();
             var samples = new List<Dictionary<string, Rational>>();
-            foreach (int shiftBy in names.Length == 0 ? new[] { 0 } : new[] { 2, 5 })
+            // formulas in the letters _p, _q, _r hold for all coefficients: check them for every combination of signs and both signs of the discriminant
+            if (large)
+            {
+                foreach (var (sp, sq, sr) in new[] { (1, 1, 1), (-5, 1, 1), (1, -7, -2), (-9, -4, 3), (7, 2, -11), (-13, 8, 30), (2, -1, 40) })
+                {
+                    samples.Add(new() { ["_p"] = sp, ["_q"] = sq, ["_r"] = sr });
+                }
+
+                names = [];
+            }
+
+            foreach (int shiftBy in large ? [] : names.Length == 0 ? new[] { 0 } : new[] { 2, 5 })
             {
                 var env = new Dictionary<string, Rational>();
                 for (int j = 0; j < names.Length; j++)
@@ -876,11 +951,18 @@ public static class Decompositions
                 resolvents.Add(cf.Trig[0]);
             }
 
+            // rational coefficients: a positive rational root of the resolvent cubic needs no cube roots
+            if (!large && p is ConstantExpression { Value: var pr } && q is ConstantExpression { Value: var qr } && r is ConstantExpression { Value: var rr })
+            {
+                var rationalRoots = Polynomial.Of(-(qr * qr), pr * pr - new Rational(4) * rr, new Rational(2) * pr, Rational.One).RationalRoots();
+                resolvents.InsertRange(0, rationalRoots.Where(x => x.IsPositive).Select(x => (Expression)C(x)));
+            }
+
             foreach (var big in resolvents)
             {
                 var alpha = Expression.Sqrt(big);
-                var beta = N((p + big - q / alpha) / two);
-                var gamma = N((p + big + q / alpha) / two);
+                var beta = N((pf + big - qf / alpha) / two);
+                var gamma = N((pf + big + qf / alpha) / two);
                 var d1 = Sq(N(big - four * beta));
                 var d2 = Sq(N(big - four * gamma));
                 var mu = new[] { N((-alpha - d1) / two), N((-alpha + d1) / two), N((alpha - d2) / two), N((alpha + d2) / two) };
@@ -889,8 +971,8 @@ public static class Decompositions
                 {
                     foreach (var m in mu)
                     {
-                        if (!ComplexCheck.TryEval(m, env, out var z) || !ComplexCheck.TryEval(p, env, out var pv)
-                            || !ComplexCheck.TryEval(q, env, out var qv) || !ComplexCheck.TryEval(r, env, out var rv)) { ok = false; break; }
+                        if (!ComplexCheck.TryEval(m, env, out var z) || !ComplexCheck.TryEval(pf, env, out var pv)
+                            || !ComplexCheck.TryEval(qf, env, out var qv) || !ComplexCheck.TryEval(rf, env, out var rv)) { ok = false; break; }
                         var res = ((z * z + pv) * z + qv) * z + rv;
                         double scale = 1 + System.Numerics.Complex.Abs(z * z * z * z) + System.Numerics.Complex.Abs(pv * z * z) + System.Numerics.Complex.Abs(qv * z) + System.Numerics.Complex.Abs(rv);
                         if (System.Numerics.Complex.Abs(res) > 1e-8 * scale) { ok = false; break; }
@@ -907,11 +989,11 @@ public static class Decompositions
 
                 foreach (var m in mu)
                 {
-                    into.Add(N(mean + m));
+                    into.Add(large ? mean + Insert(m) : N(mean + m));
                 }
 
-                groups?.Add(new IrreducibleGroup(into.Skip(start).ToList(), [.. c]));
-                Steps.AddFormula("General quartic factor (Ferrari)", $@"\mu^4 + ({LatexFormatter.Format(p)})\mu^2 + ({LatexFormatter.Format(q)})\mu + ({LatexFormatter.Format(r)}),\; A = {LatexFormatter.Format(big)},\; \lambda = {LatexFormatter.Format(mean)} + \mu", "Ferrari's formula");
+                groups?.Add(new IrreducibleGroup(into.Skip(start).ToList(), [.. c]) { IsLarge = large });
+                Steps.AddFormula("General quartic factor (Ferrari)", $@"\mu^4 + ({LatexFormatter.Format(p)})\mu^2 + ({LatexFormatter.Format(q)})\mu + ({LatexFormatter.Format(r)}),\; A = {LatexFormatter.Format(Insert(big))},\; \lambda = {LatexFormatter.Format(mean)} + \mu", "Ferrari's formula");
                 return true;
             }
             return false;
@@ -1026,14 +1108,33 @@ public static class Decompositions
             Expression[] Cross(Expression[] x, Expression[] y) =>
                 [(x[1] * y[2] - x[2] * y[1]).Simplify(), (x[2] * y[0] - x[0] * y[2]).Simplify(), (x[0] * y[1] - x[1] * y[0]).Simplify()];
             var v = Cross(Row(0), Row(1));
-            if (v.All(e => e.IsZero))
+            if (v.All(IsZeroDeep))
             {
                 v = Cross(Row(0), Row(2));
             }
 
-            if (v.All(e => e.IsZero))
+            if (v.All(IsZeroDeep))
             {
                 v = Cross(Row(1), Row(2));
+            }
+
+            // a multiple eigenvalue, or a simple one whose cross products all vanish: from the null space (multiple ones are replaced by Jordan chains)
+            if (v.All(IsZeroDeep))
+            {
+                var shifted = new Expression[3, 3];
+                for (int i = 0; i < 3; i++)
+                {
+                    for (int j = 0; j < 3; j++)
+                    {
+                        shifted[i, j] = Norm(i == j ? a[i, j] - lambda : a[i, j]);
+                    }
+                }
+
+                var basis = NullSpaceDivisionFree(shifted);
+                if (basis.Count > 0)
+                {
+                    v = basis[0];
+                }
             }
 
             for (int r = 0; r < 3; r++)
@@ -1166,7 +1267,22 @@ public static class Decompositions
                 }
             }
 
-            return new EigenDecomposition(new Vector([.. values]), jordan.P);
+            int column = 0, block = 0;
+            var spaces = new List<Eigenspace>();
+            foreach (var e in sys.Eigenvalues)
+            {
+                var chains = new List<ImmutableArray<Vector>>();
+                for (int used = 0; used < e.AlgebraicMultiplicity; used += jordan.Blocks[block++].Size)
+                {
+                    int size = jordan.Blocks[block].Size;
+                    chains.Add([.. Enumerable.Range(column, size).Select(c => new Vector([.. Enumerable.Range(0, n).Select(i => jordan.P[i, c])]))]);
+                    column += size;
+                }
+
+                spaces.Add(new Eigenspace(e.Value, e.AlgebraicMultiplicity, e.GeometricMultiplicity, [.. chains.Select(c => c[0])], [.. chains]));
+            }
+
+            return new EigenDecomposition(new Vector([.. values]), jordan.P) { IsComplete = false, Eigenspaces = [.. spaces] };
         }
         foreach (var e in sys.Eigenvalues)
         {
@@ -1186,7 +1302,11 @@ public static class Decompositions
             }
         }
 
-        return new EigenDecomposition(new Vector([.. values]), new Matrix(vectors));
+        return new EigenDecomposition(new Vector([.. values]), new Matrix(vectors))
+        {
+            Eigenspaces = [.. sys.Eigenvalues.Select(e => new Eigenspace(e.Value, e.AlgebraicMultiplicity, e.GeometricMultiplicity,
+                e.Eigenvectors, [.. e.Eigenvectors.Select(v => ImmutableArray.Create(v))]))],
+        };
     }
 
     private static EigenDecomposition Eigen2Symbolic(Matrix<Expression> a, EvaluationContext? context)
@@ -1201,6 +1321,10 @@ public static class Decompositions
         var root = Expression.Sqrt(disc);
         var l1 = ((trace - root) * half).Simplify();
         var l2 = ((trace + root) * half).Simplify();
+        if (IsZeroDeep(disc))
+        {
+            l1 = l2 = Norm(trace * half);
+        }
         Expression zero = Expression.Constant(Rational.Zero), one = Expression.Constant(Rational.One);
 
         Expression[] Vec(Expression lambda)

@@ -17,16 +17,22 @@ public static partial class FiniteSums
         public static ClosedSum? ClosedForm(Expression f, VariableExpression k, VariableExpression n, int from, int u = 1,
             int v = 0)
         {
+            Telescoping? telescoping;
             Result? result;
             using (Steps.Suppress())
             {
-                result = For(f, k, n) is { HasParameters: false } telescoping && telescoping.Read(f) is { } read
-                    ? telescoping.Find(read, 1) : null;
+                telescoping = For(f, k, n);
+                result = telescoping?.Read(f) is { } read ? telescoping.Find(read, 1) : null;
             }
 
-            if (result is null || !CoversSupport(result.Term, result.Start, from, u, v))
+            if (telescoping is null || result is null || !CoversSupport(result.Term, result.Start, from, u, v))
             {
                 return null;
+            }
+
+            if (telescoping.HasParameters)
+            {
+                return telescoping.ParametricClosedForm(result, n, from, u, v);
             }
 
             ClosedSum sum;

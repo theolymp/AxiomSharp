@@ -36,7 +36,11 @@ public static partial class FiniteSums
 
         // Polynomial * (XNum/XDen)^k * (YNum/YDen)^n * prod Up! / prod Down!
         internal sealed record Term(MPoly[] Polynomial, MPoly XNum, MPoly XDen, MPoly YNum, MPoly YDen,
-            SortedList<Argument, int> Up, SortedList<Argument, int> Down);
+            SortedList<Argument, int> Up, SortedList<Argument, int> Down)
+        {
+            // a factor 1/Denominator in the parameters alone, such as 1/x of x^(k-1); null stands for 1
+            public MPoly? Denominator { get; init; }
+        }
 
         internal sealed record Result(SumRecurrence Recurrence, Term Term, int Start);
 
@@ -214,20 +218,34 @@ public static partial class FiniteSums
 
             MPoly Of(MPoly top, MPoly bottom, int m) => (m < 0 ? bottom : top).Power(Math.Abs(m));
             MPoly scalar;
+            MPoly? denominator = null;
             if (num.IsConstant && den.IsConstant)
             {
                 scalar = Number(Rational.Pow(num.LeadingCoefficient / den.LeadingCoefficient, x.C));
             }
-            else if (x.C >= 0 && x.C <= MaxPower && den.IsConstant)
+            else if (Math.Abs(x.C) <= MaxPower)
             {
-                scalar = num.Power(x.C) * Number(Rational.Pow(den.LeadingCoefficient, -x.C));
+                // x^(e + c) = x^c x^e: the constant part is a factor in the parameters, independent of n and k
+                scalar = Of(num, den, x.C);
+                var bottom = Of(den, num, x.C);
+                if (bottom.IsConstant)
+                {
+                    scalar *= Number(Rational.One / bottom.LeadingCoefficient);
+                }
+                else
+                {
+                    denominator = bottom;
+                }
             }
             else
             {
                 return null;
             }
 
-            return new Term(Trim([scalar]), Of(num, den, x.B), Of(den, num, x.B), Of(num, den, x.A), Of(den, num, x.A), [], []);
+            return new Term(Trim([scalar]), Of(num, den, x.B), Of(den, num, x.B), Of(num, den, x.A), Of(den, num, x.A), [], [])
+            {
+                Denominator = denominator,
+            };
         }
 
         // a base of a power as a quotient of polynomials in the parameters
@@ -299,23 +317,28 @@ public static partial class FiniteSums
                     return null;
                 }
 
-                var result = new Term(Scalar(Rational.One), t.XDen, t.XNum, t.YDen, t.YNum, [], []);
+                var result = new Term([t.Denominator ?? One], t.XDen, t.XNum, t.YDen, t.YNum, [], []);
                 result.Up.Add(a with { C = a.C - 1 }, 1);
                 result.Down.Add(a, 1);
                 return result;
             }
 
-            if (p.Length != 1 || !p[0].IsConstant)
+            // a polynomial in the parameters alone becomes the new denominator, the old one the new polynomial
+            if (p.Length != 1 || p[0].Terms.Any(m => m.Monomial[0] > 0))
             {
                 return null;
             }
 
-            return new Term(Scalar(Rational.One / p[0].LeadingCoefficient), t.XDen, t.XNum, t.YDen, t.YNum,
-                new SortedList<Argument, int>(t.Down), new SortedList<Argument, int>(t.Up));
+            var inverted = t.Denominator ?? One;
+            return new Term(p[0].IsConstant ? [inverted * Number(Rational.One / p[0].LeadingCoefficient)] : [inverted],
+                t.XDen, t.XNum, t.YDen, t.YNum, new SortedList<Argument, int>(t.Down), new SortedList<Argument, int>(t.Up))
+            {
+                Denominator = p[0].IsConstant ? null : p[0],
+            };
         }
 
         private Argument? Affine(Expression e)
-            => Read(e) is { Up.Count: 0, Down.Count: 0, Polynomial: var p } t && t.XNum.Equals(One) && t.XDen.Equals(One)
+            => Read(e) is { Up.Count: 0, Down.Count: 0, Denominator: null, Polynomial: var p } t && t.XNum.Equals(One) && t.XDen.Equals(One)
                 && t.YNum.Equals(One) && t.YDen.Equals(One) && p.Length <= 2 && (p.Length == 0 || p[0].TotalDegree <= 1)
                 && (p.Length < 2 || p[1].IsConstant)
                 ? ArgumentOf(p, MaxShift)
@@ -356,11 +379,26 @@ public static partial class FiniteSums
             static bool Small(Rational r, int max) => r.IsInteger && Rational.Abs(r) <= max;
         }
 
-        private static Term? Sum(Term? a, Term? b, Rational sign)
-            => a is null || b is null || !a.XNum.Equals(b.XNum) || !a.XDen.Equals(b.XDen) || !a.YNum.Equals(b.YNum)
-                || !a.YDen.Equals(b.YDen) || !a.Up.SequenceEqual(b.Up) || !a.Down.SequenceEqual(b.Down)
-                ? null
-                : a with { Polynomial = Add(a.Polynomial, Scale(b.Polynomial, a.XNum.Ring.Constant(sign))) };
+        private Term? Sum(Term? a, Term? b, Rational sign)
+        {
+            if (a is null || b is null || !a.XNum.Equals(b.XNum) || !a.XDen.Equals(b.XDen) || !a.YNum.Equals(b.YNum)
+                || !a.YDen.Equals(b.YDen) || !a.Up.SequenceEqual(b.Up) || !a.Down.SequenceEqual(b.Down))
+            {
+                return null;
+            }
+
+            var (first, second) = (a.Denominator ?? One, b.Denominator ?? One);
+            if (first.Equals(second))
+            {
+                return a with { Polynomial = Add(a.Polynomial, Scale(b.Polynomial, Number(sign))) };
+            }
+
+            return a with
+            {
+                Polynomial = Add(Scale(a.Polynomial, second), Scale(b.Polynomial, first * Number(sign))),
+                Denominator = first * second,
+            };
+        }
 
         // numerator and denominator factorials never cancel: that would change the term outside its support
         private Term? Times(Term? a, Term? b)
@@ -371,8 +409,13 @@ public static partial class FiniteSums
                 return null;
             }
 
+            var denominator = a.Denominator is null ? b.Denominator
+                : b.Denominator is null ? a.Denominator : a.Denominator * b.Denominator;
             return new Term(Multiply(a.Polynomial, b.Polynomial), a.XNum * b.XNum, a.XDen * b.XDen, a.YNum * b.YNum,
-                a.YDen * b.YDen, Join(a.Up, b.Up), Join(a.Down, b.Down));
+                a.YDen * b.YDen, Join(a.Up, b.Up), Join(a.Down, b.Down))
+            {
+                Denominator = denominator,
+            };
 
             static SortedList<Argument, int> Join(SortedList<Argument, int> x, SortedList<Argument, int> y)
             {

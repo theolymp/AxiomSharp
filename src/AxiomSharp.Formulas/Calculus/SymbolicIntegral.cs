@@ -272,7 +272,7 @@ public sealed class SymbolicIntegral : IIntegral
         var result = global::AxiomSharp.Calculus.ImproperIntegrals.Evaluate(f, Expression.Variable(x), a, b);
         return result is { Converges: true, Value: { } value }
             ? (from < to ? value : -value, result.IsExact)
-            : throw new ArgumentException($"The integral of {f} over [{a}, {b}] with respect to {x} is improper and {(result.Convergence == global::AxiomSharp.Calculus.Convergence.Divergent ? "diverges" : "could not be decided")}: {result.Reason}");
+            : throw new ArgumentException($"The integral of {f} over [{a}, {b}] with respect to {x} is improper and {(result.Convergence == global::AxiomSharp.Calculus.Convergence.Divergent ? "diverges" : result.Converges ? "converges, but no value could be verified" : "could not be decided")}: {result.Reason}");
     }
 
     /// <summary>False if <paramref name="f"/> has a gap or a pole in $[a, b]$ (removable or not).</summary>

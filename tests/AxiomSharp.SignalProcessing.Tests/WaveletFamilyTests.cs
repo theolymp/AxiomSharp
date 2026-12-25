@@ -97,6 +97,7 @@ public class WaveletFamilyTests
     [Theory]
     [InlineData(WaveletFamily.Haar)]
     [InlineData(WaveletFamily.Daubechies4)]
+    [InlineData(WaveletFamily.Daubechies6)]
     public void OrthogonalBestBasisHasTheLeastCostOfAllBases(WaveletFamily family)
     {
         var tolerance = new Rational(1, System.Numerics.BigInteger.Pow(10, 20));

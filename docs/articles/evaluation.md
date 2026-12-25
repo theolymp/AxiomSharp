@@ -51,7 +51,8 @@ values is expected. Further functions can be added per context (`WithFunction`) 
 ## Compiled functions
 
 `Compile` turns an expression into a function of its variables in a fixed order. Calls are positional and
-avoid all name lookups:
+avoid all name lookups. A subexpression that occurs several times (common in derivatives) is evaluated once per call,
+unless the expression calls a function added by the caller:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EvaluationExamples.cs#Compile)]
 

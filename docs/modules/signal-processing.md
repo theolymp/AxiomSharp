@@ -133,9 +133,14 @@ frequency in cycles per sample. The high-pass is the low-pass prototype under $s
 stopband attenuation at most 100 dB. The poles are real algebraic numbers, so the coefficients are rationals accurate to `digits` decimals.
 
 The zeros of `ChebyshevI` are known, so its numerator is built from integers: exactly $b_0(1 + z^{-1})^N$ for the low-pass, $b_0(1 - z^{-1})^N$ for the
-high-pass and $b_0(1 - z^{-2})^N$ for the band-pass (before the rounding of the `double` edge overloads). $b_0$ follows from the gain condition on the
-rounded denominator; it is exact for odd-order low-pass and high-pass and taken to `digits` otherwise. The finite zeros of `ChebyshevII` are
-irrational in general: its coefficients are rounded one by one, so its zeros hold to the accuracy of `digits`, also the zero at $z = \mp 1$ of an odd order above 1.
+high-pass and $b_0(1 - z^{-2})^N$ for the band-pass (also with `double` edges). $b_0$ follows from the gain condition on the
+rounded denominator; it is exact for odd-order low-pass and high-pass and taken to `digits` otherwise.
+
+All zeros of these designs and of the elliptic ones lie on the unit circle, and the numerator is built from them: each pair $e^{\pm j\omega}$ gives the exact factor
+$1 - 2\cos\omega\, z^{-1} + z^{-2}$, a zero at $z = \mp 1$ the factor $1 \pm z^{-1}$. So the numerator is exactly palindromic (antipalindromic for an odd number of zeros at
+$z = 1$), the zeros do not leave the circle and multiple zeros keep their multiplicity. Only an irrational $\cos\omega$ is rounded (to `digits` significant digits of its
+distance from $\pm 1$). For `ChebyshevII` low-pass and high-pass with a rational $t$, $\cos\omega = (1 - v^2)/(1 + v^2)$ with $v = t/\cos\theta_k$ or $t\cos\theta_k$ is exact where
+$\cos^2\theta_k$ is rational: $N = 2$ and $t = 1$ give $b_0(1 + \tfrac23 z^{-1} + z^{-2})$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Chebyshev)]
 
@@ -153,8 +158,8 @@ edge exact and moves the stopband edge inward, so the attenuation holds from the
 $p_i = j\,\mathrm{cd}((u_i - j v_0)K, k)$ with $u_i = (2i - 1)/N$ and $v_0 = F/(N K(k_1))$, where $F = \operatorname{sc}^{-1}(1/\varepsilon, k_1')$ is the real incomplete
 integral of the first kind; the finite zeros are $\pm j/(k\,\mathrm{cd}(u_i K, k))$ for $i \le \lfloor N/2 \rfloor$. Jacobi functions with complex argument come from
 the nome series. Odd orders have unit gain at DC (low-pass) or Nyquist (high-pass), even orders $10^{-R_p/20}$, and the coefficients are accurate to `digits` decimals as
-for the Chebyshev designs. The finite zeros are irrational in general, so the zeros lie on the unit circle only to that accuracy,
-also the zero at $z = \mp 1$ of an odd order above 1. Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
+for the Chebyshev designs. The finite zeros are irrational in general; their $\cos\omega$ is rounded to `digits` digits, and the numerator is built from the
+exact factors of the zeros as described under [Chebyshev filters](#chebyshev-filters). Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Elliptic)]
 
@@ -169,8 +174,10 @@ exact and at most one stopband edge is tight. `BandPassOrder` and `BandStopOrder
 `ChebyshevII.BandPassAt(N, As, f1, f2)` and `ChebyshevII.BandStopAt(N, As, f1, f2)` take the stopband edges, where the magnitude equals $10^{-A_s/20}$: the
 band-pass is monotonic between them (unit gain at the centre) and equiripple outside; the band-stop is equiripple between them (unit gain at DC and Nyquist).
 Their prototype is the Chebyshev II low-pass with its finite zeros, which the band transform maps as the poles are (zeros at infinity become $s=0$ and $s=\infty$ for the
-band-pass, $s = \pm j\Omega_0$ for the band-stop). The prototype poles are transformed analogly ($s^2 - Bp\,s + \Omega_0^2 = 0$ for the band-pass, $s^2 - (B/p)\,s + \Omega_0^2 = 0$ for the band-stop, with $\Omega = \tan(\pi f)$, $B = \Omega_2 - \Omega_1$, $\Omega_0^2 = \Omega_1\Omega_2$) and then mapped bilinearly. The result has order $2N$. For Butterworth the $-3$ dB points lie exactly at $f_1$ and $f_2$; the band-pass has unit gain at the centre frequency, the band-stop unit gain at DC and at Nyquist (for Chebyshev I the prototype's DC value sets the gain). The coefficients are rounded to rationals as for the low-pass designs. The Butterworth and Chebyshev I band-pass numerators are exactly $b_0(1 - z^{-2})^N$;
-the zeros of the band-stop and Chebyshev II designs are irrational in general and hold only to the accuracy of the coefficients.
+band-pass, $s = \pm j\Omega_0$ for the band-stop). The prototype poles are transformed analogly ($s^2 - Bp\,s + \Omega_0^2 = 0$ for the band-pass, $s^2 - (B/p)\,s + \Omega_0^2 = 0$ for the band-stop, with $\Omega = \tan(\pi f)$, $B = \Omega_2 - \Omega_1$, $\Omega_0^2 = \Omega_1\Omega_2$) and then mapped bilinearly. The result has order $2N$. For Butterworth the $-3$ dB points lie exactly at $f_1$ and $f_2$; the band-pass has unit gain at the centre frequency, the band-stop unit gain at DC and at Nyquist (for Chebyshev I the prototype's DC value sets the gain). The coefficients are rounded to rationals as for the low-pass designs. The Butterworth and Chebyshev I band-pass numerators are exactly $b_0(1 - z^{-2})^N$,
+their band-stop numerators exactly $b_0(1 - 2\cos\omega_0\, z^{-1} + z^{-2})^N$ with
+$\cos\omega_0 = \cos\pi(f_1+f_2)/\cos\pi(f_2-f_1)$, which is exact for $f_1 + f_2 = \tfrac12$ ($\cos\omega_0 = 0$) and where both cosines are rational.
+The Chebyshev II band numerators are products of exact zero factors in the same way; their cosines are rounded.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ChebyshevIIBand)]
 
@@ -209,11 +216,22 @@ The values are exact for a rectangular or Bartlett window with $N \in \{1,2,3,4,
 
 ## Wavelets
 
-`Wavelets` implements the orthogonal transforms of `WaveletFamily.Haar` (the averages and differences with $1/\sqrt2$) and `WaveletFamily.Daubechies4`
-(low-pass $(1 + \sqrt3,\ 3 + \sqrt3,\ 3 - \sqrt3,\ 1 - \sqrt3)/(4\sqrt2)$) with periodic boundaries. One level is
+`Wavelets` implements the orthogonal transforms of `WaveletFamily.Haar` (the averages and differences with $1/\sqrt2$) and of the Daubechies
+families `Daubechies4`, `Daubechies6` and `Daubechies8` (with $N = 2, 3, 4$ vanishing moments and $2N$ taps) with periodic boundaries. One level is
 $a[k] = \sum_n h[n]\,x[(2k + n) \bmod N]$ and $d[k] = \sum_n g[n]\,x[(2k+n) \bmod N]$ with $g[n] = (-1)^n h[L - 1 - n]$; `Forward` and `Inverse` are one level,
 `Decompose(x, family, levels)` and `Reconstruct` the multi-level pair (the length must be divisible by $2^{\text{levels}}$). The transform preserves energy:
-$\sum_k a_k^2 + \sum_k d_k^2 = \sum_n x_n^2$. Daubechies-4 has two vanishing moments, so its details vanish on constants and linear ramps away from the wrap-around.
+$\sum_k a_k^2 + \sum_k d_k^2 = \sum_n x_n^2$. A Daubechies detail of a polynomial of degree below $N$ vanishes away from the wrap-around.
+
+The filters follow from orthonormality and the $N$ vanishing moments. Read as a polynomial, $h(x) = \sqrt2\,\bigl(\tfrac{1+x}{2}\bigr)^N Q(x)/Q(1)$ with
+$|Q|^2 = P(y)$, $P(y) = \sum_{k<N}\binom{N-1+k}{k}y^k$ and $y = (2 - x - 1/x)/4$; the zeros of $Q$ are those outside the unit circle.
+This gives radicals: $(1 \pm \sqrt3, 3 \pm \sqrt3)/(4\sqrt2)$ for Daubechies-4, for Daubechies-6 with $s = \sqrt{5 + 2\sqrt{10}}$
+
+$$
+h = \frac{\sqrt2}{32}\,\bigl(1+\sqrt{10}+s,\ 5+\sqrt{10}+3s,\ 10-2\sqrt{10}+2s,\ 10-2\sqrt{10}-2s,\ 5+\sqrt{10}-3s,\ 1+\sqrt{10}-s\bigr),
+$$
+
+and for Daubechies-8 nested radicals of the real zero of $20y^3 + 10y^2 + 4y + 1$. `ScalingFilter(family)` and `WaveletFilter(family)` return $h$ and $g$
+exactly as expressions, `LowPass(family, digits)` and `HighPass(family, digits)` their values. The transforms of a `Sequence` are accurate to `digits` decimals.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Wavelets)]
 
@@ -224,10 +242,25 @@ Each has $(p, \tilde p)$ vanishing moments (analysis high-pass, synthesis wavele
 `DeslauriersDubuc42` (4,2) and `DeslauriersDubuc44` (4,4). The last two predict an odd sample by cubic interpolation of its four even neighbours,
 with the weights $(-1, 9, 9, -1)/16$.
 
+`Cdf97Forward`, `Cdf97Inverse`, `Cdf97Decompose` and `Cdf97Reconstruct` are the CDF 9/7 wavelet (nine-tap analysis low-pass, seven-tap
+high-pass, four vanishing moments on both sides). With $s_k = x_{2k}$ and $d_k = x_{2k+1}$ the four lifting steps are
+$d_k \mathrel{+}= \alpha(s_k + s_{k+1})$, $s_k \mathrel{+}= \beta(d_{k-1} + d_k)$, $d_k \mathrel{+}= \gamma(s_k + s_{k+1})$ and
+$s_k \mathrel{+}= \delta(d_{k-1} + d_k)$, followed by $s_k / K$ and $K d_k$. The constants are algebraic: with the real root $t$ of $2t^3 + 3t^2 - 2t + 2 = 0$,
+
+$$
+\alpha = \frac{t-1}{2},\quad \beta = -\frac{1}{4t^2},\quad \gamma = -\frac{t^2}{2t-1},\quad \delta = \frac{(2t-1)(2t^2-t+2)}{16t^3},\quad K = 1 - \frac{1}{2t}.
+$$
+
+`Cdf97Lifting()` returns them exactly in radicals and `Cdf97Lifting(digits)` as rationals from $t$ rounded to `digits` + 5 decimals. The transforms take
+`digits` as well and run exactly with these rationals: reconstruction with the same `digits` and boundary is exact, constants are their own
+approximation, and cubics have exactly zero details away from the ends. The synthesis wavelet's second and third moments vanish to the accuracy of $t$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Cdf97)]
+
 `WaveletPackets` splits the detail bands as well: `Decompose` over $L$ levels gives $2^L$ bands in the order of the filter tree (aa, ad, da, dd for
 two levels, not sorted by frequency), and `Reconstruct` inverts it. It takes a `BiorthogonalFamily` (exact) or a `WaveletFamily` (to `digits`).
 
-The biorthogonal transforms (`Forward`, `Inverse`, `Decompose`, `Reconstruct` and `BestBasis`) take a `BoundaryExtension`: `Periodic` (the default,
+The biorthogonal transforms (`Forward`, `Inverse`, `Decompose`, `Reconstruct`, `BestBasis` and the CDF 9/7 methods) take a `BoundaryExtension`: `Periodic` (the default,
 $x_{n+N} = x_n$) or `Symmetric`, which mirrors the signal about its end samples, $x_{-n} = x_n$ and $x_{N-1+n} = x_{N-1-n}$, so that the two ends
 are not joined. The mirror keeps even positions even and odd positions odd, so each lifting step still reads only the other half of the samples,
 and reconstruction is exact with the same extension. The transform stays non-expansive: $N$ samples give $N/2 + N/2$ coefficients. Each level of
@@ -242,10 +275,10 @@ $-\sum v^2 \ln v^2$ with each term to `digits` decimals, and a split must then b
 bands with their `Path` (`a`, `d`), and `Reconstruct` restores the signal. With a `BiorthogonalFamily` everything is exact; the costs are taken of the
 coefficients as they are, and since the lifting transforms do not preserve energy, `Entropy` and `Magnitude` are not normalised between levels.
 
-With a `WaveletFamily` (Haar, Daubechies-4) the costs use the orthonormal normalisation of `Decompose` (low-pass coefficients summing to $\sqrt2$),
+With a `WaveletFamily` (Haar, Daubechies-4, Daubechies-6) the costs use the orthonormal normalisation of `Decompose` (low-pass coefficients summing to $\sqrt2$),
 so every basis has the energy of the signal. The selection does not depend on rounding: without the factors $1/\sqrt2$ the tree is exact, and a
-coefficient at depth $L$ is $r\,2^{-L/2}$ with $r \in \mathbb{Q}$ (Haar) or $r \in \mathbb{Q}(\sqrt3)$ (Daubechies-4). `Nonzero`, `Above` and `Magnitude`
-are compared exactly (in $\mathbb{Q}(\sqrt2, \sqrt3)$), `Entropy` to its own digits. The coefficients of the chosen bands, the returned cost and
+coefficient at depth $L$ is $r\,2^{-L/2}$ with $r \in \mathbb{Q}$ (Haar), $r \in \mathbb{Q}(\sqrt3)$ (Daubechies-4) or $r \in \mathbb{Q}(s)$ (Daubechies-6). `Nonzero`, `Above` and `Magnitude`
+are compared exactly (in the field of $r$ with $\sqrt2$ adjoined), `Entropy` to its own digits. The coefficients of the chosen bands, the returned cost and
 `Reconstruct` are accurate to `digits` decimals (default 30). `WaveletCost.Of` is not accepted here, because its function takes rational values only.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#BestBasis)]
@@ -293,8 +326,9 @@ primary path in rational arithmetic with a requested accuracy; `double` overload
 | Convolution, correlation, moving average, differences | `Signal.Convolve(Sequence, Sequence)` and the other `Sequence` overloads (exact) | span overloads |
 | Windows | `WindowFunctions.Exact(type, length, digits)`: exact where the cosines are rational, e.g. Hann of length 5 is $(0, \frac12, 1, \frac12, 0)$ | `WindowFunctions.Create` |
 | FIR design | `FirDesign.LowPass`, `HighPass`, `BandPass` with `Rational` cutoffs and `Gain(Sequence, frequency)`; DC gain exactly 1 (low-pass) or 0 (high-pass) | `double` cutoffs |
-| Butterworth, Chebyshev I and II, elliptic | `Rational` edges and specifications with `digits` (1 to 500) | `double` edges: designed in rational arithmetic, rounded once at the end |
-| Haar and Daubechies-4 wavelets | `Wavelets.Forward`, `Inverse`, `Decompose`, `Reconstruct` on `Sequence` | `double` spans |
+| Butterworth, Chebyshev I and II, elliptic | `Rational` edges and specifications with `digits` (1 to 500) | `double` edges: designed in rational arithmetic, rounded at the end; exactly known zeros stay exact |
+| Haar and Daubechies wavelets | `Wavelets.ScalingFilter` (exact radicals); `Forward`, `Inverse`, `Decompose`, `Reconstruct` on `Sequence` (to `digits`) | `double` spans |
+| CDF 9/7 wavelet | `BiorthogonalWavelets.Cdf97Lifting` (exact radicals); `Cdf97Forward`, `Cdf97Decompose` on `Sequence` (constants to `digits`, exactly invertible) | none |
 | LMS, NLMS, RLS, least-squares lattice | `AdaptiveFilter` on `Sequence` (exact rationals) | `double` spans (not for the lattice) |
 | Frequency response | `ResponseAt(omega, digits)`, `FrequencyResponse(points, digits)` | without `digits` |
 | DFT and Hilbert transform | `Dft.Exact` (up to 24), `Dft.Transform` and `Hilbert` on `Sequence` (up to 2048) | `double` spans, `Fft` |
@@ -304,7 +338,10 @@ primary path in rational arithmetic with a requested accuracy; `double` overload
 
 The irrational values come from `RationalMath` (roots, exponentials, trigonometric functions). The elliptic design uses the arithmetic-geometric mean
 for $K'/K$, theta series for $\mathrm{cd}$ and for the selectivity, and Bulirsch's algorithm for the incomplete integral. A `double` argument of a
-Butterworth, Chebyshev or elliptic design is a number like any other: its binary value is used for edges and its shortest decimal form for decibels.
+Butterworth, Chebyshev or elliptic design is a number like any other: an edge is read by `Rational.FromDouble` (the short decimal such as $0.1 = \tfrac1{10}$ where there is one) and decibels by their shortest decimal form.
+The rounding to `double` at the end spares the factors of the zeros that are known exactly: they are multiplied exactly with the rounded rest (the gain and
+the other factors), so the coefficients are not all `double` values. These are the zeros at $z = \pm 1$ and a band-stop centre with rational $\cos\omega_0$, for example
+$f_1 = 0.1$, $f_2 = 0.4$ with $\cos\omega_0 = 0$.
 The `LowPassAt(order, double)` family of Butterworth and Chebyshev pre-warps with `Math.Tan`; pass a `Rational` cutoff for a pre-warp to `digits`.
 
 Floating point only: the FFT, for long signals.
@@ -312,12 +349,15 @@ Floating point only: the FFT, for long signals.
 ## Limitations and known issues
 
 * **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`; exact poles exist only for the Butterworth low-pass and high-pass with a rational $t$, `Butterworth.Factorization`, not for band designs, Chebyshev or elliptic) and orthogonal wavelet families beyond
-  Haar and Daubechies-4 (they need algebraic coefficients); the biorthogonal CDF 9/7 is not offered for the same reason. Adaptive filters have no gradient lattice (its exact rationals grow explosively from sample to sample)
+  Daubechies-8 (from five vanishing moments on, $P$ has degree four or more). CDF 9/7 is not a `BiorthogonalFamily`, so there are no wavelet packets or best basis for it,
+  and its exact rationals grow by several hundred digits per level at the default accuracy (test `Cdf97ReconstructsExactlyWithAnyNumberOfDigits`). Adaptive filters have no gradient lattice (its exact rationals grow explosively from sample to sample)
   and no frequency-domain form; the least-squares lattice is exact only (no `double` overload).
 * The multirate resampler is exact and limited to $2^{20}$ products of taps and nonzero samples per call (test `ResamplerBoundCountsOnlyTheProductsWithSamples`); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
-* Band-stop, Chebyshev II and elliptic numerators are rounded coefficient by coefficient: their unit-circle zeros, and multiple zeros in
-  particular, are only approximate. The `double` edge overloads round all coefficients to `double`, also where the zeros are known.
-* Wavelet packet bands are in natural order. Symmetric boundaries are offered for the biorthogonal families only; Haar and Daubechies-4 are periodic. The symmetric extension is the whole-sample one for every family, also for the non-symmetric `Cdf13`, and lengths must still be divisible by $2^{\text{levels}}$. For Haar and Daubechies-4 best-basis selection takes no custom cost (`WaveletCost.Of` throws), and the chosen coefficients are rounded to `digits` because they are irrational.
+* The frequencies of the unit-circle zeros of band-stop, Chebyshev II and elliptic numerators are approximate where their cosines are irrational
+  (the zeros stay on the circle, with their multiplicities). The `double` edge overloads keep exact only the zeros at $z = \pm 1$ and a rational
+  band-stop centre; the product of all other factors is rounded to `double` coefficient by coefficient, so those zeros, and multiple zeros in particular
+  (an irrational band-stop centre), are only approximate and not exactly on the circle.
+* Wavelet packet bands are in natural order. Symmetric boundaries are offered for the biorthogonal families only; Haar and Daubechies are periodic. The symmetric extension is the whole-sample one for every family, also for the non-symmetric `Cdf13`, and lengths must still be divisible by $2^{\text{levels}}$. For Haar and Daubechies best-basis selection takes no custom cost (`WaveletCost.Of` throws), and the chosen coefficients are rounded to `digits` because they are irrational. It is not offered for Daubechies-8 (test `Daubechies6BestBasisDecidesZerosExactly`): its ties would have to be decided in a number field of high degree.
 * For factors up to 65, and for `compensateDelay: true`, `Decimate` and `Interpolate` default to a moving average (or triangle), a weak anti-alias
   filter (first side lobe about $-13$ dB); pass `AntiAliasFilter(M)` to `Resample` for more suppression. Above $M = 511$ the 4095 taps of
   `AntiAliasFilter` widen its transition band.

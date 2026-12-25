@@ -728,6 +728,83 @@ are available as the solution methods `LinearSolutionMethod`, `QuadraticSolution
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveFunctionEquations)]
 
+**One function after an identity.** Several different kernels are reduced to one when they are powers of the same function:
+
+* **Exponentials of one base.** $a^{g_i}$ with $a = r^{m_i}$ for one $r$ (or all $e^{g_i}$), where the non-constant parts of the
+  polynomials $m_i g_i$ are rational multiples $n_i u$ of one polynomial $u$: then $a^{g_i} = r^{c_i} t^{n_i}$ with $t = r^{u}$
+  and the constant parts $c_i$. So $4^x = t^2$, $2^{2x+1} = 2t^2$ and $e^{-x} = 1/t$ for $t = 2^x$ resp. $e^x$.
+* **Trigonometric functions of one argument.** $\cos^2 g = 1 - \sin^2 g$ (or $\sin^2 g = 1 - \cos^2 g$) when the replaced function
+  occurs in even powers only; with $\tan g = t$ also $\cos^2 g = 1/(1 + t^2)$.
+
+* **Hyperbolic functions.** $\sinh g = \frac{e^{g} - e^{-g}}{2}$, $\cosh g = \frac{e^{g} + e^{-g}}{2}$ and
+  $\tanh g = \frac{\sinh g}{\cosh g}$ turn the equation into one in exponentials, so $\cosh x = 2$ gives
+  $x = \ln(2 \pm \sqrt 3)$ and $\tanh x = 2$ has no real solution.
+
+The equation in $t$ may be rational: its numerator is solved, roots at which the denominator vanishes are discarded, and the
+function is inverted as above. The recorded steps show the substitution.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveSubstitutedEquations)]
+
+**Multiple angles and both functions.** If $\sin n_i u$, $\cos n_i u$, $\tan n_i u$ with integers $n_i$ (at most 8 in absolute
+value) of one polynomial $u$ occur, the multiple angles are expanded in $s = \sin u$ and $c = \cos u$,
+
+$$
+\sin 2u = 2sc, \qquad \cos 2u = c^2 - s^2, \qquad f((n+1)u) = 2c\, f(nu) - f((n-1)u) \quad (f = \sin, \cos),
+$$
+
+and $c^2 = 1 - s^2$ leaves $A(s) + c\,B(s) = 0$. A common factor of $A$ and $B$ is split off (or only $c$ remains, if that
+is possible); otherwise $A^2 = (1 - s^2) B^2$ is solved and the sign of $c = -A/B$ picks $u = \arcsin s + 2k\pi$ or
+$u = \pi - \arcsin s + 2k\pi$, so squaring adds no roots. Angles at which a denominator or a tangent is undefined are
+discarded, and two angles that differ by $\pi$ are reported as one family $u_0 + k\pi$.
+
+**Amplitude-phase form.** An equation that is linear in the two, $a \sin u + b \cos u = c$ with constants $a, b \ne 0$, is
+written as
+
+$$
+R \sin(u + \varphi) = c, \qquad R = \sqrt{a^2 + b^2}, \quad \varphi = \operatorname{atan2}(b, a),
+$$
+
+with exact $R$ and $\varphi$ ($\arctan \frac ba$, shifted by $\pi$ for $a < 0$). There is no solution for $|c| > R$; for
+$c = 0$ the one family is $u = -\varphi + k\pi$, otherwise $u = \arcsin \frac cR - \varphi + 2k\pi$ or
+$u = \pi - \arcsin \frac cR - \varphi + 2k\pi$. So $\sin x = \cos x$ gives $x = \frac\pi4 + k\pi$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveAngleEquations)]
+
+**Equal sides.** Two more forms with two terms, where $F, G, f, g$ are polynomials with rational coefficients, $a, b$ positive
+rationals or $e$, and $c_1, c_2$ rational factors:
+
+$$
+\begin{aligned}
+c_1 a^{F} = c_2 b^{G} &\iff F \ln a - G \ln b + \ln \frac{c_1}{c_2} = 0 \quad (c_1 c_2 > 0),\\
+\ln f = \ln g &\iff f = g \ \text{and}\ f > 0 .
+\end{aligned}
+$$
+
+For $c_1 c_2 < 0$ there is no real solution. If $a$ and $b$ are powers of one rational, the exponents are compared directly,
+so $4^x = 8^{x+1}$ gives the rational $-3$. Otherwise the logarithms stay exact in the solution; the equation may then be
+at most quadratic in $x$, and a negative discriminant means no real solution. Roots of $f = g$ with $f \le 0$ are dropped.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveEqualSides)]
+
+**Logarithm identities.** If every logarithm has a monomial argument $c x^n$, then on each sign of $x$ on which all $c x^n$
+are positive $\ln(c x^n) = \ln|c| + n t$ with $t = \ln|x|$, so $\ln x^2 = 2 \ln |x|$ and $x = \pm e^{t}$. Otherwise a
+linear combination of logarithms of polynomials with rational coefficients becomes one logarithm,
+
+$$
+\sum_i n_i \ln u_i = K \iff \prod_i u_i^{n_i} = e^{K} \quad (\text{all } u_i > 0),
+$$
+
+and roots at which some $u_i \le 0$ are dropped (with $K \ne 0$ the equation may be at most quadratic).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveLogarithmEquations)]
+
+**Range of the inner argument.** A periodic family $g(x) = v_0 + P k$ is real only while the right-hand side lies in
+the range of $g$. For a quadratic or even-power $g$, $e^{h}$, an even root and constant multiples or shifts of these, the
+index is shifted (or reversed) so that exactly $k \ge 0$ remains, and `Requirements` states it: $\sin x^2 = \frac12$
+gives $x = \pm\sqrt{\pi/6 + 2k\pi}$ and $\pm\sqrt{5\pi/6 + 2k\pi}$ with $k \ge 0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRestrictedFamilies)]
+
 ### Mixed transcendental equations
 
 Equations that mix a function with the bare variable ($\sin x = x$, $e^x + x = 1$) have no closed form in general. The solver finds
@@ -1098,7 +1175,12 @@ multidimensional point sets, not scalar `Domain`s.
   `OverflowException` when it does not fit; parsing and non-trivial conversions (`double`, `decimal`, `Half`) go through
   `Rational` and are slower than the arithmetic. `IntegerMath.Sum` on fixed-width integers wraps like the BCL.
 * **Equation solver.** Non-polynomial equations are solved in closed form only when the variable occurs inside a single
-  invertible function (see above). For mixed equations such as $\cos x = x$ see
+  invertible function, possibly after the power and angle identities above, or in the two-term forms
+  $c_1 a^{F} = c_2 b^{G}$ and $\ln f = \ln g$. Other identities are not used
+  (angles that are not integer multiples of one polynomial such as $\sin(x + 1) = \cos x$, logarithms mixed with other functions of $x$ such as $\ln x + x$). A periodic equation in an argument whose
+  range is not known (such as $\sin(\sin x) = \frac12$) is not solved by inversion, and when the right-hand side of a
+  family contains a parameter the index $k$ is not restricted. There is no
+  Lambert $W$ form for $x e^x = c$ or $x \ln x = c$ (those are found only as mixed equations). For mixed equations such as $\cos x = x$ see
   [certified real roots](#certified-real-roots): irrational roots without a simple closed form are numbers with 40 digits, multiple roots without one
   stay undecided, and two roots closer than about $10^{-8}$ are not separated. Functions without interval arithmetic
   (`erf`, `Gamma`, ...) fall back to the secant method from the starting points $0, \pm 1, \pm 10$.

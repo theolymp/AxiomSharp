@@ -125,6 +125,12 @@ public sealed record JordanDecomposition(Matrix P, Matrix J, ImmutableArray<Jord
 {
     /// <summary>The columns of $P$ as exact vectors (empty unless <see cref="IsExact"/>).</summary>
     public ImmutableArray<ImmutableArray<AlgebraicNumber>> ExactColumns { get; init; } = [];
+
+    /// <summary>
+    /// For a symbolic matrix: expressions that must not vanish for the block structure to hold (sufficient, not necessary); see
+    /// <see cref="Decompositions.EigenDecomposition.Conditions"/>. Empty for rational matrices.
+    /// </summary>
+    public ImmutableArray<Expression> Conditions { get; init; } = [];
 }
 
 /// <summary>
@@ -860,13 +866,22 @@ public static class Spectral
     /// ranks and chains are computed exactly over $K = \mathbb{Q}(\theta) = \mathbb{Q}[x]/(f)$ with $N = A - \theta I$; the block sizes
     /// are therefore exact (the same for all conjugate roots), and the chain vectors are mapped to $\rho$ by $\theta \mapsto \rho$ and
     /// rounded to <c>context.Digits</c> decimals (<see cref="JordanDecomposition.IsExact"/> is then <c>false</c>).
+    /// A matrix with parameters is solved exactly for generic parameter values (the eigenvalues as in
+    /// <see cref="Decompositions.Eigenvalues(Matrix, int, EvaluationContext?)"/>, the chains by division-free elimination); special values
+    /// can change the block structure, and <see cref="JordanDecomposition.Conditions"/> lists expressions whose non-vanishing guarantees it.
     /// </summary>
-    /// <exception cref="NotSupportedException">A multiple eigenvalue belongs to a factor not proven irreducible, or an entry is not rational.</exception>
+    /// <exception cref="NotSupportedException">The matrix is not square, or a multiple eigenvalue belongs to a factor not proven irreducible; for a symbolic matrix,
+    /// the eigenvalues have no complete closed form or an exact zero test cannot decide a pivot.</exception>
     public static JordanDecomposition Jordan(Matrix<Expression> a, EvaluationContext? context = null)
     {
-        if (!a.IsSquare || !Exact.TryRationals(a, context, out var r))
+        if (!a.IsSquare)
         {
-            throw new NotSupportedException("The Jordan form needs a square matrix with rational entries.");
+            throw new NotSupportedException("The Jordan form needs a square matrix.");
+        }
+
+        if (!Exact.TryRationals(a, context, out var r))
+        {
+            return JordanSymbolic(a, context);
         }
 
         int n = a.Rows;
@@ -924,13 +939,68 @@ public static class Spectral
                 }
             }
         }
-        var p = new Expression[n, n];
+        var result = new JordanDecomposition(Columns(columns), BlockDiagonal(blocks), [.. blocks], sys.IsExact)
+        {
+            ExactColumns = sys.IsExact ? [.. exactColumns.Select(c => c.ToImmutableArray())] : [],
+        };
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Jordan normal form", $@"AP = PJ,\quad P = {Exact.MatrixLatex(result.P)},\; J = {Exact.MatrixLatex(result.J)}", "Jordan normal form");
+        }
+
+        return result;
+    }
+
+    private static JordanDecomposition JordanSymbolic(Matrix<Expression> a, EvaluationContext? context)
+    {
+        var eigen = Decompositions.Eigenvalues(a, context: context);
+        if (eigen.Eigenspaces.IsEmpty)
+        {
+            throw new NotSupportedException("No Jordan basis found: the exact zero test cannot decide the pivots of a multiple eigenvalue.");
+        }
+
+        var columns = new List<Expression[]>();
+        var blocks = new List<JordanBlock>();
+        foreach (var space in eigen.Eigenspaces)
+        {
+            foreach (var chain in space.Chains)
+            {
+                columns.AddRange(chain.Select(v => v.Elements.ToArray()));
+                blocks.Add(new JordanBlock(space.Eigenvalue, null, chain.Length));
+            }
+        }
+
+        var result = new JordanDecomposition(Columns(columns), BlockDiagonal(blocks), [.. blocks], true) { Conditions = eigen.Conditions };
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Jordan normal form", $@"AP = PJ,\quad P = {Exact.MatrixLatex(result.P)},\; J = {Exact.MatrixLatex(result.J)}", "Jordan normal form");
+        }
+
+        return result;
+    }
+
+    private static Matrix Columns(List<Expression[]> columns)
+    {
+        var p = new Expression[columns.Count, columns.Count];
+        for (int i = 0; i < columns.Count; i++)
+        {
+            for (int k = 0; k < columns.Count; k++)
+            {
+                p[i, k] = columns[k][i];
+            }
+        }
+
+        return new Matrix(p);
+    }
+
+    private static Matrix BlockDiagonal(List<JordanBlock> blocks)
+    {
+        int n = blocks.Sum(b => b.Size);
         var j = new Expression[n, n];
         for (int i = 0; i < n; i++)
         {
             for (int k = 0; k < n; k++)
             {
-                p[i, k] = columns[k][i];
                 j[i, k] = Expression.Constant(Rational.Zero);
             }
         }
@@ -948,16 +1018,8 @@ public static class Spectral
             }
             pos += b.Size;
         }
-        var result = new JordanDecomposition(new Matrix(p), new Matrix(j), [.. blocks], sys.IsExact)
-        {
-            ExactColumns = sys.IsExact ? [.. exactColumns.Select(c => c.ToImmutableArray())] : [],
-        };
-        if (Steps.IsRecording)
-        {
-            Steps.AddFormula("Jordan normal form", $@"AP = PJ,\quad P = {Exact.MatrixLatex(result.P)},\; J = {Exact.MatrixLatex(result.J)}", "Jordan normal form");
-        }
 
-        return result;
+        return new Matrix(j);
     }
 
     /// <summary>The Jordan chains $(N^{k-1}v, \dots, Nv, v)$ of one exact eigenvalue, longest first.</summary>

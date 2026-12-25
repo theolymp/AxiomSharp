@@ -6,6 +6,8 @@ public static partial class ImproperIntegrals
 {
     private const int MaxQuadratureDigits = 500;
     private const int MaxLevel = 10;
+    private const int ValueDigits = 15;       // of the values of Evaluate without digits
+    private const int ValueLevels = 8;        // step halvings for those, so that giving up does not take long
 
     /// <summary>
     /// <see cref="Evaluate(Expression, Expression, Rational?, Rational?)"/> with a value of <paramref name="digits"/> digits: an exact
@@ -19,7 +21,9 @@ public static partial class ImproperIntegrals
     {
         CheckDigits(digits);
         var result = Evaluate(f, variable, lower, upper);
-        if (result.Convergence != Convergence.Convergent || (result.Exact is null && result.Value is null))
+        // without a value but also without letters, the quadrature below is tried at the requested digits
+        if (result.Convergence != Convergence.Convergent
+            || result.Value is null && f.Tidy().GetVariables().Any(v => v != VariableNames.Of(variable)))
         {
             return result;
         }
@@ -52,6 +56,9 @@ public static partial class ImproperIntegrals
     /// the square, $ax^2 + bx + c = a\left(x + \frac{b}{2a}\right)^2 + c - \frac{b^2}{4a}$. A phase $p$ of degree
     /// three or more with further terms is inverted beyond a point $c$ above the moduli of all roots of $p'$: $u = p(x) - p(0)$,
     /// with $x(u)$ by Newton's method to the working precision, after the finite rule up to $c$.</para>
+    /// <para>Sums, products and natural powers of such sines and cosines are rewritten by the product-to-sum formulas. The integrand
+    /// is integrated whole up to a point beyond the singular points of all terms and term by term beyond it, only if every term
+    /// converges there on its own; otherwise the integral is refused.</para>
     /// <para>If the factor has roots or poles far out, the half periods are summed up to them, as for
     /// $\frac{\sin x}{(x-1000)^2+1}$; the number of half periods is limited to the smaller of 2048 and $50\,000/\max(25, d)$ for
     /// $d$ digits (never below 64), and beyond that the integral is refused. The nodes of the rule are computed once and shared by
@@ -84,7 +91,8 @@ public static partial class ImproperIntegrals
 
         var cuts = new List<Rational?> { lower };
         cuts.AddRange(inner.Select(r => (Rational?)r));
-        if (lower is null && upper is null && inner.Count == 0 && AsFourierTail(f, x, Rational.Zero, 1) is not null)
+        if (lower is null && upper is null && inner.Count == 0
+            && (AsFourierTail(f, x, Rational.Zero, 1) is not null || Oscillations(f, x) is not null))
         {
             cuts.Add(Rational.Zero);                       // two ends, each of which may oscillate
         }
@@ -114,7 +122,27 @@ public static partial class ImproperIntegrals
             : null;
         if (tail is null)
         {
-            return DoubleExponentialSum(Compiled(f, x), a, b, digits, nodes);
+            var end = b is null ? a : a is null ? b : null;
+            if (end is not { } finite || Oscillations(f, x) is not { } terms)
+            {
+                return DoubleExponentialSum(Compiled(f, x), a, b, digits, nodes);
+            }
+
+            try
+            {
+                return SplitSumToDigits(f, x, terms, finite, b is null ? 1 : -1, digits, nodes);
+            }
+            catch (ArithmeticException split)
+            {
+                try
+                {
+                    return DoubleExponentialSum(Compiled(f, x), a, b, digits, nodes);
+                }
+                catch (ArithmeticException)
+                {
+                    throw split;
+                }
+            }
         }
 
         try
@@ -245,7 +273,7 @@ public static partial class ImproperIntegrals
         }
 
         var previous = sum * h;
-        for (int level = 1; level <= MaxLevel; level++)
+        for (int level = 1; level <= nodes.Finest; level++)
         {
             h /= 2;
             for (int side = 0; side < 2; side++)
@@ -279,6 +307,8 @@ public static partial class ImproperIntegrals
     // the pieces of one quadrature (above all the half periods of an oscillating tail) share them.
     private sealed class NodeTable
     {
+        public int Finest { get; init; } = MaxLevel;
+
         private readonly Dictionary<(int Shape, Rational T, int Places), (Rational Offset, Rational Weight)> _nodes = [];
 
         // the point x(t) and the weight x'(t), with the distance to a finite end point kept to p significant places

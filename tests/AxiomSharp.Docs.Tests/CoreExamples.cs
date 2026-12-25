@@ -367,6 +367,131 @@ public class CoreExamples
     }
 
     [Fact]
+    public void SolveSubstitutedEquations()
+    {
+        #region SolveSubstitutedEquations
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+        var sin = Fn.Sin(x);
+        var cos = Fn.Cos(x);
+
+        // 4^x = (2^x)^2: t = 2^x gives t = 1 or t = 2, so x = 0 or x = 1
+        var powers = solver.Solve(Expression.Pow(4, x) - 3 * Expression.Pow(2, x) + 2, x);
+
+        // e^(-x) = 1/e^x: t - 4/t - 3 = 0 gives t = 4 (t = -1 is no power of e), so x = ln 4
+        var reciprocal = solver.Solve(Fn.Exp(x) - 4 * Fn.Exp(-x) - 3, x);
+
+        // cosh x = (t + 1/t)/2 with t = e^x: x = ln(2 ± sqrt 3)
+        var hyperbolic = solver.Solve(Fn.Cosh(x) - 2, x);
+
+        // cos^2 = 1 - sin^2: sin x = 0 or sin x = 1
+        var pythagorean = solver.Solve(cos * cos + sin - 1, x);       // 2k pi, pi + 2k pi, pi/2 + 2k pi
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30).With("k", Rational.Zero);
+        Assert.Equal([Rational.Zero, Rational.One], powers.Solutions.Select(s => s.Evaluate(ctx)).Order());
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.True(Rational.Abs(reciprocal.Solutions.Single().Evaluate(ctx) - RationalMath.Ln(new Rational(4), 30)) < tol);
+        Assert.Equal(3, pythagorean.Solutions.Length);
+        Assert.Equal(2, hyperbolic.Solutions.Length);
+        Assert.All(hyperbolic.Solutions, s => Assert.True(Rational.Abs(Fn.Cosh(s).Evaluate(ctx) - 2) < tol));
+    }
+
+    [Fact]
+    public void SolveAngleEquations()
+    {
+        #region SolveAngleEquations
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        // cos 2x = 1 - 2 sin^2 x: sin x = 1 or sin x = -1/2
+        var doubled = solver.Solve(Fn.Cos(2 * x) + Fn.Sin(x), x);        // pi/2, -pi/6, 7pi/6 (+ 2k pi)
+
+        // sin 2x = 2 sin x cos x: cos x (2 sin x - 1) = 0
+        var product = solver.Solve(Fn.Sin(2 * x) - Fn.Cos(x), x);        // pi/2 + k pi, pi/6, 5pi/6 (+ 2k pi)
+
+        // sqrt(2) sin(x - pi/4) = 0
+        var diagonal = solver.Solve(Fn.Sin(x) - Fn.Cos(x), x);           // pi/4 + k pi
+
+        // 2 sin(x + pi/3) = 1
+        var shifted = solver.Solve(Fn.Sin(x) + Fn.Sqrt(3) * Fn.Cos(x) - 1, x);   // -pi/6, pi/2 (+ 2k pi)
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30).With("k", Rational.Zero);
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.Single(diagonal.Solutions);
+        Assert.Equal(2, shifted.Solutions.Length);
+        Assert.Equal(3, doubled.Solutions.Length);
+        Assert.Equal(3, product.Solutions.Length);
+        Assert.All(doubled.Solutions, s => Assert.True(Rational.Abs((Fn.Cos(2 * s) + Fn.Sin(s)).Evaluate(ctx)) < tol));
+        Assert.All(product.Solutions, s => Assert.True(Rational.Abs((Fn.Sin(2 * s) - Fn.Cos(s)).Evaluate(ctx)) < tol));
+    }
+
+    [Fact]
+    public void SolveEqualSides()
+    {
+        #region SolveEqualSides
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        // 4^x = 8^(x+1): 2x = 3x + 3 in base 2
+        var equalBases = solver.Solve(Expression.Pow(4, x) - Expression.Pow(8, x + 1), x);                 // -3
+
+        // 2^x = 3^(x-1): x ln 2 = (x - 1) ln 3
+        var logarithms = solver.Solve(Expression.Pow(2, x) - Expression.Pow(3, x - 1), x);                // -ln 3 / (ln 2 - ln 3)
+
+        // ln(x^2 - 2) = ln x: x^2 - 2 = x has the roots 2 and -1, only 2 has positive arguments
+        var equalLogarithms = solver.Solve(Fn.Ln(x * x - 2) - Fn.Ln(x), x);                              // 2
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.Equal(new Rational(-3), equalBases.Solutions.Single().Evaluate(ctx));
+        var ln2 = RationalMath.Ln(new Rational(2), 30);
+        var ln3 = RationalMath.Ln(new Rational(3), 30);
+        Assert.True(Rational.Abs(logarithms.Solutions.Single().Evaluate(ctx) - ln3 / (ln3 - ln2)) < tol);
+        Assert.Equal(new Rational(2), equalLogarithms.Solutions.Single().Evaluate(ctx));
+    }
+
+    [Fact]
+    public void SolveLogarithmEquations()
+    {
+        #region SolveLogarithmEquations
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        // ln x^2 = 2 ln|x|, and ln x needs x > 0: 3 ln x = 3
+        var power = solver.Solve(Fn.Ln(x * x) + Fn.Ln(x) - 3, x);                    // e
+
+        // x (x - 1) = 2: the root -1 makes ln x undefined
+        var product = solver.Solve(Fn.Ln(x) + Fn.Ln(x - 1) - Fn.Ln(2), x);          // 2
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.True(Rational.Abs(power.Solutions.Single().Evaluate(ctx) - RationalMath.Exp(Rational.One, 30)) < tol);
+        Assert.Equal(new Rational(2), product.Solutions.Single().Evaluate(ctx));
+    }
+
+    [Fact]
+    public void SolveRestrictedFamilies()
+    {
+        #region SolveRestrictedFamilies
+        var x = Expression.Variable("x");
+
+        // x^2 = pi/6 + 2k pi or 5 pi/6 + 2k pi: real for k >= 0 only
+        var squares = new EquationSolver().Solve(Fn.Sin(x * x) - new Rational(1, 2), x);
+        #endregion
+
+        Assert.Equal(4, squares.Solutions.Length);
+        Assert.NotEmpty(squares.Requirements);
+        var ctx = EvaluationContext.Empty.WithDigits(30).With("k", new Rational(3));
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.All(squares.Solutions, s =>
+            Assert.True(Rational.Abs(Fn.Sin(s * s).Evaluate(ctx) - new Rational(1, 2)) < tol));
+    }
+
+    [Fact]
     public void SolveWithSteps()
     {
         #region SolveWithSteps

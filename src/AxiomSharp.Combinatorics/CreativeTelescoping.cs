@@ -39,7 +39,7 @@ public sealed record SumRecurrence(IReadOnlyList<Poly> Coefficients, Expression 
 
 public static partial class FiniteSums
 {
-    private const int MaxTelescopingOrder = 3;
+    private const int MaxTelescopingOrder = 4;
 
     /// <summary>
     /// Creative telescoping: finds a linear recurrence of order at most <paramref name="maxOrder"/> with polynomial
@@ -51,7 +51,8 @@ public static partial class FiniteSums
     /// everything but the polynomial.</para>
     /// <para>At most four further variables are parameters: $p$ is a combination of them with integer coefficients, the
     /// bases $x, y$ are rational functions of them and the polynomial may contain them, as in $\binom nk x^k$ or
-    /// $\binom ak\binom b{n-k}$. The recurrence then holds identically in the parameters, for all values at which every
+    /// $\binom ak\binom b{n-k}$. A constant part of an exponent, as in $x^{k-1}$, is split off as a factor free of $n$
+    /// and $k$. The recurrence then holds identically in the parameters, for all values at which every
     /// $S(n+j)$ is defined when a quotient such as $a!/(a-k)!$ is read as the product $a(a-1)\cdots(a-k+1)$ (and
     /// $0^0 = 1$): a base or a linear factor in a denominator must not vanish. At particular values the leading
     /// coefficient may vanish, so that the recurrence does not determine $S(n+J)$ there. Factorials with parameters do
@@ -65,7 +66,7 @@ public static partial class FiniteSums
     /// <param name="f">The summand $F(n,k)$.</param>
     /// <param name="variable">The summation index $k$.</param>
     /// <param name="bound">The variable $n$ of the recurrence.</param>
-    /// <param name="maxOrder">The largest order tried, from 1 to 3.</param>
+    /// <param name="maxOrder">The largest order tried, from 1 to 4.</param>
     public static SumRecurrence? Telescope(Expression f, Expression variable, Expression bound, int maxOrder = MaxTelescopingOrder)
     {
         ArgumentNullException.ThrowIfNull(f);

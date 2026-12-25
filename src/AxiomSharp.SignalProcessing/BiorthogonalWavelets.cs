@@ -50,7 +50,7 @@ public enum BoundaryExtension
 /// even positions even and odd positions odd, so each step still reads only the other half and reconstruction stays exact. The inverse needs
 /// the same extension as the forward transform.
 /// </remarks>
-public static class BiorthogonalWavelets
+public static partial class BiorthogonalWavelets
 {
     /// <summary>The largest signal length accepted.</summary>
     public const int MaxLength = 1 << 20;
@@ -121,14 +121,7 @@ public static class BiorthogonalWavelets
         var steps = Steps(family);
         CheckBoundary(boundary);
         CheckLength(x.Length);
-        var s = new Rational[x.Length / 2];
-        var d = new Rational[x.Length / 2];
-        for (int k = 0; k < s.Length; k++)
-        {
-            s[k] = x[2 * k];
-            d[k] = x[2 * k + 1];
-        }
-
+        var (s, d) = Halves(x);
         foreach (var step in steps)
         {
             Lift(step, s, d, boundary, subtract: false);
@@ -158,14 +151,7 @@ public static class BiorthogonalWavelets
             Lift(steps[i], s, d, boundary, subtract: true);
         }
 
-        var x = new Rational[2 * s.Length];
-        for (int k = 0; k < s.Length; k++)
-        {
-            x[2 * k] = s[k];
-            x[2 * k + 1] = d[k];
-        }
-
-        return Sequence.Of(x);
+        return Interleave(s, d);
     }
 
     /// <summary>The multi-level decomposition (length divisible by $2^{\text{levels}}$), exact.</summary>
@@ -174,15 +160,7 @@ public static class BiorthogonalWavelets
     public static ExactWaveletDecomposition Decompose(Sequence x, BiorthogonalFamily family, int levels, BoundaryExtension boundary = BoundaryExtension.Periodic)
     {
         ArgumentNullException.ThrowIfNull(x);
-        if (levels < 1 || levels > Wavelets.MaxLevels)
-        {
-            throw new ArgumentOutOfRangeException(nameof(levels), levels, $"The number of levels must be between 1 and {Wavelets.MaxLevels}.");
-        }
-
-        if (x.Length % (1 << levels) != 0)
-        {
-            throw new ArgumentException($"The length must be a positive multiple of {1 << levels}.", nameof(x));
-        }
+        CheckLevels(x, levels);
 
         var details = new List<Sequence>(levels);
         var approximation = x;
@@ -206,6 +184,45 @@ public static class BiorthogonalWavelets
         }
 
         return x;
+    }
+
+    private static void CheckLevels(Sequence x, int levels)
+    {
+        if (levels < 1 || levels > Wavelets.MaxLevels)
+        {
+            throw new ArgumentOutOfRangeException(nameof(levels), levels, $"The number of levels must be between 1 and {Wavelets.MaxLevels}.");
+        }
+
+        if (x.Length % (1 << levels) != 0)
+        {
+            throw new ArgumentException($"The length must be a positive multiple of {1 << levels}.", nameof(x));
+        }
+    }
+
+    // the even and the odd samples
+    private static (Rational[] Even, Rational[] Odd) Halves(Sequence x)
+    {
+        var s = new Rational[x.Length / 2];
+        var d = new Rational[x.Length / 2];
+        for (int k = 0; k < s.Length; k++)
+        {
+            s[k] = x[2 * k];
+            d[k] = x[2 * k + 1];
+        }
+
+        return (s, d);
+    }
+
+    private static Sequence Interleave(Rational[] s, Rational[] d)
+    {
+        var x = new Rational[2 * s.Length];
+        for (int k = 0; k < s.Length; k++)
+        {
+            x[2 * k] = s[k];
+            x[2 * k + 1] = d[k];
+        }
+
+        return Sequence.Of(x);
     }
 
     // one lifting step: a predict step adds sum_i c[i] s[k + offset + i] to d[k], an update step adds the same form of d to s[k]

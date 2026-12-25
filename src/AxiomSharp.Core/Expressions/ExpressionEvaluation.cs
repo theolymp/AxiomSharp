@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 #nullable enable
 
 using System.Collections.Immutable;
@@ -539,9 +540,20 @@ public sealed class CompiledExpression
 
     private readonly Dictionary<Symbol, int>? _symbolIndex;
 
+    // subexpressions that occur more than once; each is evaluated once per argument array (null: nothing is shared)
+    private readonly Sharing? _sharing;
+    private readonly bool _cacheFunctions;
+
     internal CompiledExpression(Expression expression, ImmutableArray<string> parameters, EvaluationContext? context,
         ImmutableArray<Symbol> parameterSymbols = default)
+        : this(expression, parameters, context, parameterSymbols, null)
     {
+    }
+
+    private CompiledExpression(Expression expression, ImmutableArray<string> parameters, EvaluationContext? context,
+        ImmutableArray<Symbol> parameterSymbols, Sharing? sharing, bool cacheFunctions = false)
+    {
+        _cacheFunctions = cacheFunctions;
         Expression = expression;
         Parameters = parameters;
         if (!parameterSymbols.IsDefault)
@@ -570,8 +582,33 @@ public sealed class CompiledExpression
             throw new ArgumentException($"Variable(s) {string.Join(", ", unbound)} are neither parameters nor bound in the context.");
         }
 
+        _sharing = sharing ?? Sharing.Of([expression], _context);
         _body = Build(expression, index);
     }
+
+    /// <summary>
+    /// Compiles an expression that remembers the values of its built-in functions by argument, for callers that evaluate it
+    /// on a grid, where the same arguments (the sine of a coordinate, the exponential of the time) come back many times.
+    /// </summary>
+    internal static CompiledExpression CompileCached(Expression expression, params string[] parameters)
+        => new(expression, [.. parameters], null, default, null, cacheFunctions: true);
+
+    /// <summary>
+    /// Compiles several expressions over the same parameters so that a subexpression common to them is evaluated only once
+    /// when they are called through <see cref="InvokeShared"/> with the same argument array.
+    /// </summary>
+    internal static CompiledExpression[] CompileGroup(IReadOnlyList<Expression> expressions, EvaluationContext context,
+        params string[] parameters)
+    {
+        var sharing = Sharing.Of(expressions, context);
+        return [.. expressions.Select(e => new CompiledExpression(e, [.. parameters], context, default, sharing))];
+    }
+
+    /// <summary>
+    /// <see cref="Invoke"/> without copying the arguments; values of shared subexpressions are remembered for this array, so
+    /// the caller must not change it afterwards.
+    /// </summary>
+    internal Rational InvokeShared(Rational[] arguments) => _body(arguments);
 
     /// <summary>The compiled expression.</summary>
     public Expression Expression { get; }
@@ -613,7 +650,8 @@ public sealed class CompiledExpression
         var spine = new List<BinaryExpression>();
         Expression node = root;
         while (node.GetType() is var type && (type == typeof(AddExpression) || type == typeof(SubtractExpression)
-            || type == typeof(MultiplyExpression) || type == typeof(DivideExpression)))
+            || type == typeof(MultiplyExpression) || type == typeof(DivideExpression))
+            && (ReferenceEquals(node, root) || _sharing?.Shared.Contains(node) != true))
         {
             spine.Add((BinaryExpression)node);
             node = ((BinaryExpression)node).Left;
@@ -662,6 +700,116 @@ public sealed class CompiledExpression
 
     private Func<Rational[], Rational> Build(Expression e, Dictionary<string, int> index)
     {
+        if (_sharing is null || !_sharing.Shared.Contains(e))
+        {
+            return BuildNode(e, index);
+        }
+
+        if (!_sharing.Built.TryGetValue(e, out var once))
+        {
+            _sharing.Built[e] = once = Remember(BuildNode(e, index));
+        }
+
+        return once;
+    }
+
+    // Values by argument, up to a bound that keeps the memory of a long run small.
+    private static Func<Rational[], Rational> Cached(Func<Rational, Rational> function, Func<Rational[], Rational> argument)
+    {
+        const int Capacity = 4096;
+        var values = new ConcurrentDictionary<Rational, Rational>();
+        int count = 0;
+        return a =>
+        {
+            var x = argument(a);
+            if (values.TryGetValue(x, out var known))
+            {
+                return known;
+            }
+
+            var value = function(x);
+            if (Volatile.Read(ref count) < Capacity && values.TryAdd(x, value))
+            {
+                Interlocked.Increment(ref count);
+            }
+
+            return value;
+        };
+    }
+
+    private sealed record Memo(Rational[] Arguments, Rational Value);
+
+    // The last value together with the argument array it belongs to (one reference, so concurrent calls cannot mix them up).
+    private static Func<Rational[], Rational> Remember(Func<Rational[], Rational> body)
+    {
+        Memo? memo = null;
+        return a =>
+        {
+            var last = Volatile.Read(ref memo);
+            if (last is not null && ReferenceEquals(last.Arguments, a))
+            {
+                return last.Value;
+            }
+
+            var value = body(a);
+            Volatile.Write(ref memo, new Memo(a, value));
+            return value;
+        };
+    }
+
+    private sealed class Sharing(HashSet<Expression> shared)
+    {
+        public HashSet<Expression> Shared { get; } = shared;
+
+        public Dictionary<Expression, Func<Rational[], Rational>> Built { get; } = [];
+
+        // Repeated subexpressions, found without recursion. Nothing is shared when a node may not be a pure function of its
+        // operands: a function of the caller or a node type that is evaluated by name.
+        public static Sharing? Of(IReadOnlyList<Expression> expressions, EvaluationContext context)
+        {
+            var seen = new HashSet<Expression>();
+            var repeated = new HashSet<Expression>();
+            var open = new Stack<Expression>(expressions);
+            while (open.TryPop(out var e))
+            {
+                if (e is ConstantExpression or VariableExpression)
+                {
+                    continue;
+                }
+
+                if (!seen.Add(e))
+                {
+                    repeated.Add(e);
+                    continue;
+                }
+
+                var t = e.GetType();
+                if (t == typeof(AddExpression) || t == typeof(SubtractExpression) || t == typeof(MultiplyExpression)
+                    || t == typeof(DivideExpression) || t == typeof(PowerExpression))
+                {
+                    open.Push(((BinaryExpression)e).Right);
+                    open.Push(((BinaryExpression)e).Left);
+                }
+                else if (t == typeof(NegateExpression))
+                {
+                    open.Push(((NegateExpression)e).Operand);
+                }
+                else if (t == typeof(FunctionExpression) && context.IsBuiltIn(((FunctionExpression)e).FunctionName))
+                {
+                    open.Push(((FunctionExpression)e).Argument);
+                }
+                else
+                {
+                    return null;
+                }
+            }
+
+            return repeated.Count == 0 ? null : new Sharing(repeated);
+        }
+    }
+
+    private Func<Rational[], Rational> BuildNode(Expression e, Dictionary<string, int> index)
+    {
         var ctx = _context;
         switch (e)
         {
@@ -699,7 +847,9 @@ public sealed class CompiledExpression
             var f = (FunctionExpression)e;
             var arg = Build(f.Argument, index);
             var name = f.FunctionName;
-            return a => ctx.CallFunction(name, arg(a));
+            return _cacheFunctions && ctx.IsBuiltIn(name)
+                ? Cached(x => ctx.CallFunction(name, x), arg)
+                : a => ctx.CallFunction(name, arg(a));
         }
 
         // Unknown node type: evaluate through the normal API with the parameters bound by name.

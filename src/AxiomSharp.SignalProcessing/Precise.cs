@@ -29,40 +29,28 @@ internal static class Precise
     public static Rational Frac(Rational x) => x - Rational.Floor(x);
 
     // cos(2 pi turns): exact where rational (Niven: 0, +-1/2, +-1), else to the requested digits
-    public static Rational CosTurn(Rational turns, int digits)
+    public static Rational CosTurn(Rational turns, int digits) =>
+        TryCosTurn(turns, out var exact) ? exact : RationalMath.Cos(2 * RationalMath.Pi(digits + 5) * Folded(turns), digits + 2);
+
+    // the rational values of cos(2 pi turns) at rational turns
+    public static bool TryCosTurn(Rational turns, out Rational value)
+    {
+        var r = Folded(turns);
+        Rational? exact = r.IsZero ? 1
+            : r == Half ? -1
+            : r == new Rational(1, 4) ? 0
+            : r == new Rational(1, 6) ? Half
+            : r == new Rational(1, 3) ? -Half
+            : null;
+        value = exact ?? 0;
+        return exact is not null;
+    }
+
+    // turns reduced to [0, 1/2] by the period and the symmetry of the cosine
+    private static Rational Folded(Rational turns)
     {
         var r = Frac(turns);
-        if (r > Half)
-        {
-            r = 1 - r;
-        }
-
-        if (r.IsZero)
-        {
-            return 1;
-        }
-
-        if (r == Half)
-        {
-            return -1;
-        }
-
-        if (r == new Rational(1, 4))
-        {
-            return 0;
-        }
-
-        if (r == new Rational(1, 6))
-        {
-            return Half;
-        }
-
-        if (r == new Rational(1, 3))
-        {
-            return -Half;
-        }
-
-        return RationalMath.Cos(2 * RationalMath.Pi(digits + 5) * r, digits + 2);
+        return r > Half ? 1 - r : r;
     }
 
     // cos(2 pi m / n) for m = 0 .. n-1
@@ -142,12 +130,30 @@ internal readonly record struct Cx(Rational Re, Rational Im)
     }
 }
 
+// a conjugate pair of zeros +-j Omega of an analog prototype, given by Omega^2; Exact: Square is not an approximation
+internal readonly record struct ZeroPair(Rational Square, bool Exact);
+
 // a digital transfer function in w = z^-1 with coefficients computed in rational arithmetic
-internal readonly record struct Transfer(Rational[] B, Rational[] A)
+// The numerator is Rest * Known: Known holds the factors of the zeros known exactly (at z = +-1, rational cosines), Rest the
+// gain and the factors of the zeros that are approximations.
+internal readonly record struct Transfer(Rational[] Rest, Rational[] Known, Rational[] A)
 {
-    // coefficients rounded once to double at the very end (the convenience designs with double arguments)
-    public DigitalFilter ToRounded() =>
-        DigitalFilter.FromApproximation(B.Select(c => c.ToDouble()).ToArray(), A.Select(c => c.ToDouble()).ToArray());
+    public Rational[] B => Realization.Multiply(Rest, Known);
+
+    // coefficients rounded once to double at the very end (the convenience designs with double arguments); the known factors
+    // are multiplied in exactly afterwards, so their zeros and multiplicities survive the rounding
+    public DigitalFilter ToRounded()
+    {
+        var a = A.Select(c => c.ToDouble()).ToArray();
+        if (Known.Length == 1)
+        {
+            return DigitalFilter.FromApproximation(B.Select(c => c.ToDouble()).ToArray(), a);
+        }
+
+        var rest = Rest.Select(c => Rational.FromDouble(c.ToDouble())).ToArray();
+        var den = DigitalFilter.FromApproximation([1], a).Denominator;
+        return DigitalFilter.Unreduced(Polynomial.Of(Realization.Multiply(rest, Known)), den);
+    }
 
     public DigitalFilter ToFilter() => DigitalFilter.Unreduced(Polynomial.Of(B), Polynomial.Of(A));
 }
@@ -156,9 +162,10 @@ internal readonly record struct Transfer(Rational[] B, Rational[] A)
 internal static class Realization
 {
     // Scales the unit-edge prototype to the edge t (low-pass s/t, high-pass t/s) and sets the gain so that H equals target at
-    // DC (low-pass, w = 1) or Nyquist (high-pass, w = -1). The analog zeros missing from the prototype sit at infinity or at zero.
-    // Without finite prototype zeros all digital zeros are known, and the numerator is built from the integers (KnownZeros).
-    public static Transfer LowHigh(Cx[] poles, Cx[] zeros, int order, Rational t, bool highPass, Rational target, int digits, int work)
+    // DC (low-pass, w = 1) or Nyquist (high-pass, w = -1). The finite prototype zeros come in pairs +-j Omega; the analog zeros
+    // missing from the prototype sit at infinity or at zero. All digital zeros are on the unit circle and the numerator is built
+    // from their factors, not from rounded coefficients. Without finite prototype zeros see KnownZeros.
+    public static Transfer LowHigh(Cx[] poles, ZeroPair[] zeros, int order, Rational t, bool highPass, Rational target, int digits, int work)
     {
         var tc = Cx.Of(t);
         Cx Scale(Cx s) => (highPass ? tc / s : tc * s).Round(work);
@@ -175,19 +182,52 @@ internal static class Realization
             return KnownZeros(den, order, highPass ? -1 : 1, target, digits);
         }
 
-        var num = new[] { Cx.Of(1) };
-        foreach (var z in zeros)
+        var num = new Numerator();
+        foreach (var zero in zeros)
         {
-            var zs = Scale(z);
-            num = Multiply(num, Cx.Of(1) - zs, -(Cx.Of(1) + zs), work);
+            // the pair maps to s = +-j v with v = t Omega (low-pass) or t / Omega (high-pass), and z = (1 + s) / (1 - s)
+            var v = highPass ? t * t / zero.Square : t * t * zero.Square;
+            num.Add(UnitPair(v, zero.Exact, digits), zero.Exact);
         }
 
-        for (int i = zeros.Length; i < order; i++)
+        for (int i = 2 * zeros.Length; i < order; i++)
         {
-            num = Multiply(num, Cx.Of(1), Cx.Of(highPass ? -1 : 1), work);
+            num.Add([1, highPass ? -1 : 1], exact: true);
         }
 
         return Normalize(num, den, Cx.Of(highPass ? -1 : 1), target, digits, work);
+    }
+
+    // 1 - 2 cos(omega) w + w^2, the factor of the zero pair e^(+-j omega) with tan^2(omega/2) = vSquare
+    private static Rational[] UnitPair(Rational vSquare, bool exact, int digits) =>
+        CircleFactor((1 - vSquare) / (1 + vSquare), exact, digits);
+
+    // 1 - 2c w + w^2 has its zeros on the unit circle for every |c| <= 1. Only an inexact cosine is rounded, to `digits`
+    // significant digits of its distance from +-1, so that zeros close to z = +-1 stay apart from it.
+    private static Rational[] CircleFactor(Rational c, bool exact, int digits)
+    {
+        if (!exact)
+        {
+            c = c.IsNegative ? RoundSignificant(1 + c, digits + 2) - 1 : 1 - RoundSignificant(1 - c, digits + 2);
+        }
+
+        return [1, -2 * c, 1];
+    }
+
+    // the exact product of two real polynomials
+    public static Rational[] Multiply(Rational[] p, Rational[] q)
+    {
+        var r = new Rational[p.Length + q.Length - 1];
+        Array.Fill(r, Rational.Zero);
+        for (int i = 0; i < p.Length; i++)
+        {
+            for (int j = 0; j < q.Length; j++)
+            {
+                r[i + j] += p[i] * q[j];
+            }
+        }
+
+        return r;
     }
 
     // All zeros at w = -at (at = 1: low-pass, at = -1: high-pass): the numerator is b0 (1 + at w)^N, and H(at) = target gives
@@ -204,21 +244,23 @@ internal static class Realization
             b0 = RoundSignificant(b0, digits);
         }
 
-        var b = new Rational[order + 1];
-        var term = b0;
+        var binomial = new Rational[order + 1];
+        Rational term = 1;
         for (int k = 0; k <= order; k++)
         {
-            b[k] = term;
+            binomial[k] = term;
             term = term * at * (order - k) / (k + 1);
         }
 
-        return new Transfer(b, a);
+        return new Transfer([b0], binomial, a);
     }
 
     // Band-pass (s^2 - B p s + w0^2) or band-stop (s^2 - (B/p) s + w0^2) transform of the prototype, then the bilinear map.
-    public static Transfer Band(Cx[] poles, Cx[] zeros, Rational w1, Rational w2, bool stop, Rational target, int digits, int work)
+    // centre is cos(omega0) = (1 - w0^2) / (1 + w0^2) where it is known to be rational.
+    public static Transfer Band(Cx[] poles, ZeroPair[] zeros, Rational w1, Rational w2, Rational? centre, bool stop, Rational target,
+        int digits, int work)
     {
-        if (zeros.Length > poles.Length)
+        if (2 * zeros.Length > poles.Length)
         {
             throw new ArgumentException("The prototype has more zeros than poles.", nameof(zeros));
         }
@@ -226,7 +268,7 @@ internal static class Realization
         Rational b = w2 - w1, w0Sq = w1 * w2, w0 = RationalMath.Sqrt(w0Sq, work);
         var one = Cx.Of(1);
 
-        // bilinear map of an analog pole or zero: z = (1 + s) / (1 - s)
+        // bilinear map of an analog pole: z = (1 + s) / (1 - s)
         Cx Digital(Cx s) => ((one + s) / (one - s)).Round(work);
 
         Cx[] Factors(Cx[] acc, Cx root)
@@ -238,14 +280,36 @@ internal static class Realization
         }
 
         var den = poles.Aggregate(new[] { one }, Factors);
-        var num = zeros.Aggregate(new[] { one }, Factors);
-        for (int i = zeros.Length; i < poles.Length; i++)
+
+        var num = new Numerator();
+        foreach (var zero in zeros)
         {
-            // band-stop: zeros at s = +- j w0; band-pass: one zero at s = 0 and one at infinity
-            var z1 = stop ? Digital(new Cx(0, w0)) : one;
-            var z2 = stop ? Digital(new Cx(0, -w0)) : -one;
-            num = Multiply(num, one, -z1, work);
-            num = Multiply(num, one, -z2, work);
+            // the prototype pair +-j Omega maps to the pairs +-j v with v = (sqrt(beta^2 + 4 w0^2) +- beta) / 2,
+            // beta = B / Omega (band-stop) or B Omega (band-pass)
+            var omega = RationalMath.Sqrt(zero.Square, work);
+            var beta = RationalMath.Round(stop ? b / omega : b * omega, work);
+            var root = RationalMath.Sqrt(beta * beta + 4 * w0Sq, work);
+            foreach (var v in new[] { (root - beta) * Precise.Half, (root + beta) * Precise.Half })
+            {
+                num.Add(UnitPair(v * v, exact: false, digits), exact: false);
+            }
+        }
+
+        for (int i = 2 * zeros.Length; i < poles.Length; i++)
+        {
+            // band-stop: zeros at s = +- j w0; band-pass: one zero at s = 0 and one at infinity, z = +-1
+            if (!stop)
+            {
+                num.Add([1, 0, -1], exact: true);
+            }
+            else if (centre is { } c)
+            {
+                num.Add(CircleFactor(c, exact: true, digits), exact: true);
+            }
+            else
+            {
+                num.Add(UnitPair(w0Sq, exact: false, digits), exact: false);
+            }
         }
 
         // the gain point: w = 1 (DC) for the band-stop, w = e^(-j 2 atan w0) for the band-pass
@@ -253,18 +317,38 @@ internal static class Realization
         return Normalize(num, den, at, target, digits, work);
     }
 
-    private static Transfer Normalize(Cx[] num, Cx[] den, Cx at, Rational target, int digits, int work)
+    // the factors of a numerator, the exactly known ones apart from the approximated ones
+    private sealed class Numerator
+    {
+        public Rational[] Known { get; private set; } = [1];
+
+        public Rational[] Approximated { get; private set; } = [1];
+
+        public void Add(Rational[] factor, bool exact)
+        {
+            if (exact)
+            {
+                Known = Multiply(Known, factor);
+            }
+            else
+            {
+                Approximated = Multiply(Approximated, factor);
+            }
+        }
+    }
+
+    // num is the exact product of its factors; the gain is one common factor, so its zeros are those of the factors
+    private static Transfer Normalize(Numerator num, Cx[] den, Cx at, Rational target, int digits, int work)
     {
         var a0 = den[0].Re;
         var a = den.Select(c => RoundSignificant(c.Re / a0, digits)).ToArray();
-        var b = num.Select(c => RoundSignificant(c.Re / a0, digits)).ToArray();
         // real points give an exact ratio, so the gain there is exactly the target
         var na = Evaluate(a, at, work);
-        var nb = Evaluate(b, at, work);
+        var nb = Evaluate(Multiply(num.Known, num.Approximated), at, work);
         var gain = at.Im.IsZero
             ? target * Rational.Abs(na.Re) / Rational.Abs(nb.Re)
             : RoundSignificant(target * na.Abs(work) / nb.Abs(work), digits);
-        return new Transfer([.. b.Select(c => gain * c)], a);
+        return new Transfer([.. num.Approximated.Select(c => gain * c)], num.Known, a);
     }
 
     // a dyadic value with at least `digits` correct decimals, and as many significant digits for small values

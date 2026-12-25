@@ -207,7 +207,14 @@ public class SignalProcessingExamples
         var signal = new double[] { 1, 2, 3, 4, 5, 6, 7, 8 };
         var levels = Wavelets.Decompose(signal, WaveletFamily.Daubechies4, 2);  // approximation of length 2, details of length 4 and 2
         var back = Wavelets.Reconstruct(levels, WaveletFamily.Daubechies4);
+        var h = Wavelets.ScalingFilter(WaveletFamily.Daubechies6);              // exact radicals of sqrt(10)
+        var (_, details) = Wavelets.Forward(Sequence.Of(0, 1, 4, 9, 16, 25, 36, 49), WaveletFamily.Daubechies6);
+        // details[0] = details[1] = 0: three vanishing moments annihilate the squares away from the wrap-around
         #endregion
+
+        Assert.Equal(6, h.Count);
+        Assert.Equal(0, details[0]);
+        Assert.Equal(0, details[1]);
 
         Assert.Equal(2, levels.Approximation.Length);
         for (int i = 0; i < signal.Length; i++)
@@ -239,6 +246,15 @@ public class SignalProcessingExamples
         Assert.Equal(4, packet.Bands.Count);
         Assert.Equal(samples, restored);
         Assert.Equal(Sequence.Of(0, 1), mirrored);
+
+        #region Cdf97
+        var alpha = BiorthogonalWavelets.Cdf97Lifting().Alpha;                  // exact, in cube roots
+        var (low, high) = BiorthogonalWavelets.Cdf97Forward(samples);           // constants to 30 digits
+        var exactly = BiorthogonalWavelets.Cdf97Inverse(low, high);             // the samples again, exactly
+        #endregion
+
+        Assert.True(Rational.Abs(alpha.Evaluate() - new Rational(-1586134342, 1_000_000_000)) < new Rational(1, 100_000_000));
+        Assert.Equal(samples, exactly);
 
         #region Adaptive
         var input = new double[] { 1, -1, 1, -1 };

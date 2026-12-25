@@ -215,9 +215,9 @@ public partial class EquationSolver
     }
 
     // e = N/D without divisions by the variable in N and D (D null = 1); null for a function of a fraction or a large power
-    internal static (Expression Numerator, Expression? Denominator)? AsFraction(Expression e, string variable)
+    internal static (Expression Numerator, Expression? Denominator)? AsFraction(Expression e, string variable, string? second = null)
     {
-        if (!ContainsDenominator(e, variable))
+        if (!ContainsDenominator(e, variable) && (second is null || !ContainsDenominator(e, second)))
         {
             return (e, null);
         }
@@ -226,13 +226,13 @@ public partial class EquationSolver
         {
             case AddExpression a: return Sum(a.Left, a.Right, (l, r) => l + r);
             case SubtractExpression s: return Sum(s.Left, s.Right, (l, r) => l - r);
-            case NegateExpression n: return AsFraction(n.Operand, variable) is { } o ? (-o.Numerator, o.Denominator) : null;
-            case MultiplyExpression m when AsFraction(m.Left, variable) is { } l && AsFraction(m.Right, variable) is { } r:
+            case NegateExpression n: return AsFraction(n.Operand, variable, second) is { } o ? (-o.Numerator, o.Denominator) : null;
+            case MultiplyExpression m when AsFraction(m.Left, variable, second) is { } l && AsFraction(m.Right, variable, second) is { } r:
                 return (l.Numerator * r.Numerator, Product(l.Denominator, r.Denominator));
-            case DivideExpression d when AsFraction(d.Left, variable) is { } l && AsFraction(d.Right, variable) is { } r:
+            case DivideExpression d when AsFraction(d.Left, variable, second) is { } l && AsFraction(d.Right, variable, second) is { } r:
                 return (Times(l.Numerator, r.Denominator), Product(l.Denominator, r.Numerator));
             case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } k } } p
-                when Rational.Abs(k) <= 16 && AsFraction(p.Base, variable) is { } b:
+                when Rational.Abs(k) <= 16 && AsFraction(p.Base, variable, second) is { } b:
                 var exponent = Expression.Constant(Rational.Abs(k));
                 var (num, den) = (new PowerExpression(b.Numerator, exponent), b.Denominator is null ? null : new PowerExpression(b.Denominator, exponent));
                 return k.IsNegative ? (den ?? Expression.Constant(Rational.One), num) : (num, den);
@@ -243,7 +243,7 @@ public partial class EquationSolver
 
         (Expression, Expression?)? Sum(Expression left, Expression right, Func<Expression, Expression, Expression> op)
         {
-            if (AsFraction(left, variable) is not { } l || AsFraction(right, variable) is not { } r)
+            if (AsFraction(left, variable, second) is not { } l || AsFraction(right, variable, second) is not { } r)
             {
                 return null;
             }
@@ -423,7 +423,7 @@ public partial class EquationSolver
     // A solution is a pole when the denominator simplifies to 0 there, or (irrational roots such as sqrt(2)) when it
     // evaluates to less than 1e-30 at 60 digits: the denominator is a polynomial with exact coefficients, so a genuine
     // non-zero value at an algebraic number of moderate height is far above that bound.
-    private static bool IsZeroAt(Expression denominator, string variable, Expression value)
+    internal static bool IsZeroAt(Expression denominator, string variable, Expression value)
     {
         try
         {
@@ -494,6 +494,29 @@ public partial class EquationSolver
             {
                 return inverted;
             }
+        }
+
+        // Exponentials on both sides, ln f = ln g, and equations in one function after a power or trigonometric identity.
+        if (SolveEqualSides(NormalizeEquation(equation), variable) is { } sides)
+        {
+            return sides;
+        }
+
+        if (FunctionInversion.SolveSubstituted(NormalizeEquation(equation), variable) is { } substituted)
+        {
+            return SolutionMethods.Result(substituted);
+        }
+
+        // Several multiples of one angle, or sine and cosine that the Pythagorean identity alone cannot separate.
+        if (FunctionInversion.SolveAngles(NormalizeEquation(equation), variable) is { } angles)
+        {
+            return SolutionMethods.Result(angles);
+        }
+
+        // Logarithms of powers and sums of logarithms.
+        if (SolveLogarithms(NormalizeEquation(equation), variable) is { } logarithms)
+        {
+            return logarithms;
         }
 
         // Mixed equations such as sin x = x: all real roots by interval arithmetic, if each has a closed form.
@@ -1178,11 +1201,19 @@ internal static class SolutionMethods
             return new EquationSolver.SolutionResult([], "No invertible function", false, []);
         }
 
+        return Result(outcome);
+    }
+
+    public static EquationSolver.SolutionResult Result(FunctionInversion.Outcome outcome)
+    {
         var k = FunctionInversion.PeriodParameter;
         var conditions = outcome.Periodic
             ? ImmutableDictionary<string, Expression>.Empty.Add(k, new FunctionExpression("integer", Expression.Variable(k)))
             : null;
-        return new EquationSolver.SolutionResult(outcome.Roots, outcome.Method, outcome.IsExact, outcome.Steps, conditions);
+        var result = new EquationSolver.SolutionResult(outcome.Roots, outcome.Method, outcome.IsExact, outcome.Steps, conditions);
+        return outcome.Restricted
+            ? result with { Requirements = [new Requirement(Expression.Variable(k) >= Expression.Constant(Rational.Zero), "the variable is real")] }
+            : result;
     }
 }
 

@@ -291,6 +291,42 @@ public class LinearAlgebraExamples
     }
 
     [Fact]
+    public void SymbolicDefectiveExample()
+    {
+        #region SymbolicDefective
+        var (a, b) = (Expression.Variable("a"), Expression.Variable("b"));
+        Matrix m = [[a, b], [0, a]];          // a twice; one eigenvector where b != 0
+        var eigen = Decompositions.Eigenvalues(m);                   // IsComplete = false
+        var space = eigen.Eigenspaces[0];                            // algebraic 2, geometric 1
+        var chain = space.Chains[0];                                 // (A - aI) chain[0] = 0, (A - aI) chain[1] = chain[0]
+        var condition = eigen.Conditions[0];                         // b: must not vanish
+        #endregion
+
+        Assert.False(eigen.IsComplete);
+        Assert.Equal((2, 1), (space.AlgebraicMultiplicity, space.GeometricMultiplicity));
+        Assert.Equal("b", condition.ToString());
+        var env = new Dictionary<string, Rational> { ["a"] = 3, ["b"] = 5 };
+        // at a = 3, b = 5: N = A - aI = [[0, 5], [0, 0]], so N (u, v) = (5 v, 0)
+        Assert.Equal(Rational.Zero, chain[0][1].Evaluate(env));
+        Assert.Equal(chain[0][0].Evaluate(env), 5 * chain[1][1].Evaluate(env));
+    }
+
+    [Fact]
+    public void SymbolicJordanExample()
+    {
+        #region SymbolicJordan
+        var (a, b) = (Expression.Variable("a"), Expression.Variable("b"));
+        Matrix m = [[a, b], [0, a]];
+        var jordan = Spectral.Jordan(m);                             // one block J_2(a), where b != 0
+        Matrix check = m * jordan.P - jordan.P * jordan.J;           // zero: A P = P J
+        #endregion
+
+        Assert.Equal(2, Assert.Single(jordan.Blocks).Size);
+        Assert.Equal("b", Assert.Single(jordan.Conditions).ToString());
+        Assert.All(check.Elements.Cast<Expression>(), x => Assert.True(x.Expand().Simplify().IsZero));
+    }
+
+    [Fact]
     public void UserMatrixFunctionExample()
     {
         #region UserMatrixFunction

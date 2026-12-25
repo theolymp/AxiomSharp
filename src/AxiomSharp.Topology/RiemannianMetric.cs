@@ -559,7 +559,7 @@ public sealed class RiemannianMetric
         private readonly CompiledExpression[,] _metric;
         private readonly RiemannianMetric _g;
         private readonly EvaluationContext _ctx;
-        private CompiledExpression[,,]? _dmetric;
+        private CompiledExpression[]? _relax;
 
         public Shooter(RiemannianMetric g, EvaluationContext ctx, int digits)
         {
@@ -568,7 +568,7 @@ public sealed class RiemannianMetric
             var velocityNames = Enumerable.Range(0, _n).Select(i => $"__v{i}").ToArray();
             var parameters = g.Coordinates.Concat(velocityNames).ToArray();
             var c = ctx.WithDigits(digits);
-            _acc = g.GeodesicAcceleration(velocityNames).Select(e => e.Compile(c, parameters)).ToArray();
+            _acc = CompiledExpression.CompileGroup(g.GeodesicAcceleration(velocityNames), c, parameters);
             _metric = new CompiledExpression[_n, _n];
             for (var i = 0; i < _n; i++)
             {
@@ -622,7 +622,7 @@ public sealed class RiemannianMetric
 
                 for (var k = 0; k < n; k++)
                 {
-                    d[n + k] = RationalMath.Round(_acc[k].Invoke(y), _digits);
+                    d[n + k] = RationalMath.Round(_acc[k].InvokeShared(y), _digits);
                 }
 
                 return d;
@@ -688,21 +688,30 @@ public sealed class RiemannianMetric
         {
             var n = _n;
             const int digits = 16;
-            if (_dmetric is null)
+            if (_relax is null)
             {
-                var d = new CompiledExpression[n, n, n];
+                // the derivatives and the metric components in one group: they share exponentials, roots and the like
+                var parts = new List<Expression>();
                 for (var l = 0; l < n; l++)
                 {
                     for (var i = 0; i < n; i++)
                     {
                         for (var j = 0; j < n; j++)
                         {
-                            d[l, i, j] = _g.D(_g._g[i, j], l).Compile(_ctx, [.. _g.Coordinates]);
+                            parts.Add(_g.D(_g._g[i, j], l));
                         }
                     }
                 }
 
-                _dmetric = d;
+                for (var i = 0; i < n; i++)
+                {
+                    for (var j = 0; j < n; j++)
+                    {
+                        parts.Add(_g._g[i, j]);
+                    }
+                }
+
+                _relax = CompiledExpression.CompileGroup(parts, _ctx, [.. _g.Coordinates]);
             }
             var m = segments;
             var x = new Rational[m + 1][];
@@ -736,14 +745,14 @@ public sealed class RiemannianMetric
                                 {
                                     for (var j = 0; j < n; j++)
                                     {
-                                        dq += _dmetric[l, i, j].Invoke(mid) * delta[i] * delta[j];
+                                        dq += _relax[(l * n + i) * n + j].InvokeShared(mid) * delta[i] * delta[j];
                                     }
                                 }
 
                                 var gd = Rational.Zero;
                                 for (var j = 0; j < n; j++)
                                 {
-                                    var gij = _metric[l, j].Invoke(mid);
+                                    var gij = _relax[(n * n * n) + (l * n) + j].InvokeShared(mid);
                                     gd += gij * delta[j];
                                     h[l, j] += 2 * m * gij;
                                 }

@@ -23,7 +23,7 @@ public static partial class ImproperIntegrals
     /// at least $2\min|h| \ge c \gt 0$, so the Cauchy criterion fails and the integral diverges.</item>
     /// </list>
     /// </remarks>
-    private static ImproperIntegralResult? Dirichlet(Expression f, string x, int critical, Rational regular)
+    private static ImproperIntegralResult? Dirichlet(Expression f, string x, int critical)
     {
         const string s = "s⁣";
         var sv = Expression.Variable(s);
@@ -48,13 +48,7 @@ public static partial class ImproperIntegrals
             Steps.AddFormula("Dirichlet test: conditionally convergent",
                 $"u = {phase.ToExpression(sv).ToLatex()}:\\ \\Big|\\int_{{u_0}}^{{U}} \\{(isSin ? "sin" : "cos")} u\\,du\\Big| \\le 2,\\quad h(s) = \\frac{{g_0}}{{p'}} = {h.ToLatex()} \\to 0 \\text{{ monotonically}}",
                 "Dirichlet test");
-            var value = OscillatoryTail(g0, s, phase, isSin, critical * regular);
-            if (value is { } v)
-            {
-                Steps.AddValue("Numerical value of the piece (sum over half periods, Wynn epsilon)", "I", v, approximate: true);
-            }
-
-            return new(Convergence.Convergent, null, value, "Dirichlet test (bounded oscillating factor times a monotone null function)");
+            return new(Convergence.Convergent, null, null, "Dirichlet test (bounded oscillating factor times a monotone null function)");
         }
         if ((limit.IsFinite && !limit.IsZero) || limit.IsInfinite)
         {
@@ -280,164 +274,5 @@ public static partial class ImproperIntegrals
             _ => false,
         };
         return !Oscillates(g0);
-    }
-
-    /// <summary>
-    /// $\int_{s_0}^{\infty} g_0(s)\,\operatorname{trig}(p(s))\,ds$ (floating point, about 10–12 digits): beyond the last turning point
-    /// of $p$ (Cauchy bound of the roots of $p'$) the integrals between consecutive zeros $p(z_k) + b = k\pi$ of the oscillating
-    /// factor (20-point Gauss–Legendre rule, twice on each piece) form an eventually alternating series whose limit is
-    /// extrapolated with Wynn's $\varepsilon$ algorithm.
-    /// </summary>
-    private static Rational? OscillatoryTail(Expression g0, string s, Polynomial<Rational> phase, bool isSin, Rational start)
-    {
-        var compiled = g0.Compile(EvaluationContext.Empty.WithDigits(20), s);
-        var pc = phase.Coefficients.Select(c => c.ToDouble()).ToArray();
-        double shift = isSin ? 0 : Math.PI / 2;                                         // cos u = sin(u + π/2)
-        double Phi(double v) { double r = 0; for (int i = pc.Length - 1; i >= 0; i--) { r = r * v + pc[i]; } return r + shift; }
-        double G(double v)
-        {
-            try { return compiled.Invoke(Rational.FromDouble(v, Math.Max(Math.Abs(v) * 1e-17, 1e-300))).ToDouble() * Math.Sin(Phi(v)); }
-            catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or OverflowException) { return double.NaN; }
-        }
-        var (nodes, weights) = GaussLegendre20();
-        double Segment(double lo, double hi)
-        {
-            double sum = 0;
-            foreach (var (l, h) in new[] { (lo, (lo + hi) / 2), ((lo + hi) / 2, hi) })
-            {
-                double c = (l + h) / 2, r = (h - l) / 2;
-                for (int i = 0; i < nodes.Length; i++)
-                {
-                    sum += weights[i] * G(c + r * nodes[i]) * r;
-                }
-            }
-            return sum;
-        }
-        double s0 = start.ToDouble();
-        var dp = phase.Derivative();
-        double bound = 1;
-        for (int i = 0; i < dp.Degree; i++)
-        {
-            bound = Math.Max(bound, 1 + Math.Abs(dp[i].ToDouble() / dp.LeadingCoefficient.ToDouble()));
-        }
-
-        double s1 = phase.Degree == 1 ? s0 : Math.Max(s0, bound);
-        double total = 0;
-        if (s1 > s0)
-        {
-            int pieces = (int)Math.Min(20_000, 8 + 4 * Math.Abs(Phi(s1) - Phi(s0)) / Math.PI);
-            double w = (s1 - s0) / pieces;
-            for (int i = 0; i < pieces; i++)
-            {
-                total += Segment(s0 + i * w, s0 + (i + 1) * w);
-            }
-        }
-        int dir = Math.Sign(dp.LeadingCoefficient.ToDouble());                                     // direction of the phase for s → ∞
-        double Next(double from, double target)
-        {
-            // the zero of Φ(z) = target after 'from' (Φ strictly monotone there): bracket, then bisection
-            double lo = from, step = Math.Max(1e-9 * Math.Max(1, Math.Abs(from)), 0.5 * Math.Abs(target - Phi(from)) / Math.Max(1e-300, Math.Abs(DerivAt(from)))), hi = from + step;
-            int guard = 0;
-            while (dir * (Phi(hi) - target) < 0 && guard++ < 200) { lo = hi; step *= 2; hi = from + step; }
-            for (int it = 0; it < 200 && hi - lo > 1e-15 * Math.Max(1, Math.Abs(hi)); it++)
-            {
-                double mid = (lo + hi) / 2;
-                if (dir * (Phi(mid) - target) < 0)
-                {
-                    lo = mid;
-                }
-                else
-                {
-                    hi = mid;
-                }
-            }
-            return (lo + hi) / 2;
-        }
-        double DerivAt(double v) { double r = 0; for (int i = dp.Degree; i >= 0; i--) { r = r * v + dp[i].ToDouble(); } return r; }
-        double m = dir > 0 ? Math.Floor(Phi(s1) / Math.PI) + 1 : Math.Ceiling(Phi(s1) / Math.PI) - 1;
-        double z = Next(s1, m * Math.PI);
-        total += Segment(s1, z);
-        const int terms = 60;
-        var partial = new double[terms];
-        for (int k = 0; k < terms; k++)
-        {
-            m += dir;
-            double z2 = Next(z, m * Math.PI);
-            total += Segment(z, z2);
-            partial[k] = total;
-            z = z2;
-        }
-        if (partial.Any(double.IsNaN))
-        {
-            return null;
-        }
-
-        var value = WynnEpsilon(partial);
-        return double.IsFinite(value) ? Rational.FromDouble(value, 1e-15) : null;
-    }
-
-    /// <summary>Wynn's $\varepsilon$ algorithm: the last even-column entry of the table built from the partial sums.</summary>
-    private static double WynnEpsilon(double[] partial)
-    {
-        int n = partial.Length;
-        var previous = new double[n + 1];                         // ε_{-1} = 0
-        var current = (double[])partial.Clone();                  // ε_0 = S_k
-        double best = partial[^1];
-        for (int column = 1; column < n; column++)
-        {
-            var next = new double[n - column];
-            for (int k = 0; k < next.Length; k++)
-            {
-                double diff = current[k + 1] - current[k];
-                if (diff == 0 || !double.IsFinite(diff))
-                {
-                    return best;
-                }
-
-                next[k] = previous[k + 1] + 1 / diff;
-            }
-            previous = current;
-            current = next;
-            if (column % 2 == 0 && current.Length > 0 && double.IsFinite(current[^1]))
-            {
-                best = current[^1];
-            }
-
-            if (current.Length < 2)
-            {
-                break;
-            }
-        }
-        return best;
-    }
-
-    private static (double[] Nodes, double[] Weights) GaussLegendre20()
-    {
-        const int n = 20;
-        var x = new double[n];
-        var w = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            double z = Math.Cos(Math.PI * (i + 0.75) / (n + 0.5)), dp = 0;
-            for (int it = 0; it < 100; it++)
-            {
-                double p0 = 1, p1 = z;                            // three-term recurrence of the Legendre polynomials
-                for (int k = 2; k <= n; k++)
-                {
-                    (p0, p1) = (p1, ((2 * k - 1) * z * p1 - (k - 1) * p0) / k);
-                }
-
-                dp = n * (z * p1 - p0) / (z * z - 1);
-                double dz = p1 / dp;
-                z -= dz;
-                if (Math.Abs(dz) < 1e-16)
-                {
-                    break;
-                }
-            }
-            x[i] = z;
-            w[i] = 2 / ((1 - z * z) * dp * dp);
-        }
-        return (x, w);
     }
 }

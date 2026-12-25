@@ -160,6 +160,9 @@ public class CalculusAnalysisExamples
 
         // a polynomial phase with several terms: beyond a point the phase is the new variable
         Rational cubic = ImproperIntegrals.Quadrature(Expression.Sin(x * x * x + x), x, 0, null, 20);
+
+        // several oscillating factors are rewritten into single ones: ∫_0^∞ sin³ x / x dx = π/4
+        Rational cube = ImproperIntegrals.Quadrature(Expression.Pow(Expression.Sin(x), 3) / x, x, 0, null, 30);
         #endregion
 
         Assert.False(basel.IsExact);
@@ -169,6 +172,8 @@ public class CalculusAnalysisExamples
         Assert.True(Rational.Abs(dirichlet - pi / 2) < new Rational(1, BigInteger.Pow(10, 38)));
         // the series of Γ((k+1)/3)/k! on the ray arg x = π/6, see ImproperOscillatoryTests
         Assert.Equal(0.534115930272041, cubic.ToDouble(), 1e-12);
+        // sin³ x = (3 sin x - sin 3x)/4, and both integrals of sin(kx)/x are π/2
+        Assert.True(Rational.Abs(cube - pi / 4) < new Rational(1, BigInteger.Pow(10, 28)));
     }
 
     [Fact]

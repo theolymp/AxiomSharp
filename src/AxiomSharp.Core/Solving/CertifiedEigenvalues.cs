@@ -859,8 +859,8 @@ public static class CertifiedEigenvalues
             {
                 var (u, v) = Series(s.A, q, j == 0 ? Bounds.One : Bounds.Zero, j == 0 ? Bounds.Zero : Bounds.One, Order - 1);
                 double bu = j == 0 ? growth : growth / c * (1 + 1e-9), bv = j == 0 ? growth * c * (1 + 1e-9) : growth;
-                var (ru, rv) = Series(s.WideA, wide, new(-bu, bu), new(-bv, bv), Order);
-                var (x, y) = (ru[Order], rv[Order]);
+                var (ru, rv) = Envelope(s.WideA, wide, bu, bv);
+                var (x, y) = (Around(ru), Around(rv));
                 for (int k = Order - 1; k >= 0; k--)
                 {
                     (x, y) = (u[k] + h * x, v[k] + h * y);
@@ -884,10 +884,41 @@ public static class CertifiedEigenvalues
                     (x, y) = (x + a[i] * v[k - i], y + q[i] * u[k - i]);
                 }
 
-                var inverse = new Bounds(k + 1, k + 1).Reciprocal()!.Value;
-                (u[k + 1], v[k + 1]) = (x * inverse, -y * inverse);
+                (u[k + 1], v[k + 1]) = (x * Inverse[k], -y * Inverse[k]);
             }
             return (u, v);
+        }
+
+        // enclosures of 1/(k + 1)
+        private static readonly Bounds[] Inverse = [.. Enumerable.Range(1, Order).Select(k => new Bounds(k, k).Reciprocal()!.Value)];
+
+        private static Bounds Around(double magnitude) => magnitude == 0 ? Bounds.Zero : new(-magnitude, magnitude);
+
+        // The last Taylor coefficients of Series(a, q, [-u0, u0], [-v0, v0], Order). Symmetric initial values give symmetric coefficients, so their
+        // magnitudes suffice: every operation rounds as the interval operation does at its upper end, with a fraction of the work.
+        private static (double U, double V) Envelope(Bounds[] a, Bounds[] q, double u0, double v0)
+        {
+            Span<double> u = stackalloc double[Order + 1], v = stackalloc double[Order + 1];
+            Span<double> sizeA = stackalloc double[Order], sizeQ = stackalloc double[Order];
+            (u[0], v[0]) = (u0, v0);
+            for (int k = 0; k < Order; k++)
+            {
+                (sizeA[k], sizeQ[k]) = (Size(a[k]), Size(q[k]));
+                double x = 0, y = 0;
+                for (int i = 0; i <= k; i++)
+                {
+                    (x, y) = (Add(x, Product(sizeA[i], v[k - i])), Add(y, Product(sizeQ[i], u[k - i])));
+                }
+
+                // the reciprocal of k + 1 is never exactly 1, so the product is always rounded up
+                (u[k + 1], v[k + 1]) = (x == 0 ? 0 : Math.BitIncrement(x * Inverse[k].Hi), y == 0 ? 0 : Math.BitIncrement(y * Inverse[k].Hi));
+            }
+            return (u[Order], v[Order]);
+
+            static double Add(double x, double y) => x == 0 ? y : y == 0 ? x : Math.BitIncrement(x + y);
+            // the largest magnitude; negative for [1, 1], which multiplies without rounding
+            static double Size(Bounds b) => b.Lo == 1 && b.Hi == 1 ? -1 : Math.Max(Math.Abs(b.Lo), Math.Abs(b.Hi));
+            static double Product(double size, double m) => size == 0 || m == 0 ? 0 : size < 0 ? m : Math.BitIncrement(size * m);
         }
 
         // the solution from the left end for all λ in [lo, hi] at once: its enclosure at the nodes

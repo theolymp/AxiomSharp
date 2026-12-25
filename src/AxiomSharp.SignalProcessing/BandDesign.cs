@@ -34,11 +34,11 @@ internal static class BandDesign
         }
     }
 
-    public static Transfer Design(Func<int, Cx[]> poles, Cx[] zeros, int order, Rational lower, Rational upper, bool stop,
+    public static Transfer Design(Func<int, Cx[]> poles, ZeroPair[] zeros, int order, Rational lower, Rational upper, bool stop,
         Func<int, Rational> target, int digits) => Design(poles, _ => zeros, order, lower, upper, stop, target, digits);
 
     // the prototype is a function of the working precision, which grows with the narrowness of the band
-    public static Transfer Design(Func<int, Cx[]> poles, Func<int, Cx[]> zeros, int order, Rational lower, Rational upper, bool stop,
+    public static Transfer Design(Func<int, Cx[]> poles, Func<int, ZeroPair[]> zeros, int order, Rational lower, Rational upper, bool stop,
         Func<int, Rational> target, int digits)
     {
         CheckEdges(lower, upper);
@@ -47,6 +47,22 @@ internal static class BandDesign
         int work = digits + 12 + guard;
         var w1 = Precise.Prewarp(lower, work);
         var w2 = Precise.Prewarp(upper, work);
-        return Realization.Band(poles(work), zeros(work), w1, w2, stop, target(work), digits, work);
+        return Realization.Band(poles(work), zeros(work), w1, w2, Centre(lower, upper), stop, target(work), digits, work);
+    }
+
+    // cos(omega0) = (1 - w1 w2) / (1 + w1 w2) = cos(pi (f1 + f2)) / cos(pi (f2 - f1)), where that is visibly rational
+    private static Rational? Centre(Rational lower, Rational upper)
+    {
+        if (!Precise.TryCosTurn((lower + upper) * Precise.Half, out var sum))
+        {
+            return null;
+        }
+
+        if (sum.IsZero)
+        {
+            return Rational.Zero;
+        }
+
+        return Precise.TryCosTurn((upper - lower) * Precise.Half, out var difference) ? sum / difference : null;
     }
 }

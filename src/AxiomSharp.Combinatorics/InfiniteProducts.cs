@@ -34,7 +34,7 @@ public enum ProductBehaviour
 public sealed record InfiniteProduct(ProductBehaviour Behaviour, Expression? Value);
 
 /// <summary>Infinite products of rational functions.</summary>
-public static class InfiniteProducts
+public static partial class InfiniteProducts
 {
     private const int MaxLowerBound = 1_000_000;
     private const int MaxGammaShift = 1000;
@@ -49,8 +49,18 @@ public static class InfiniteProducts
     /// sum of roots. If all zeros $a_i$ and poles $b_i$ are rational, then
     /// $\prod_{k=m}^{\infty} \prod_i \dfrac{k-a_i}{k-b_i} = \prod_i \dfrac{\Gamma(m-b_i)}{\Gamma(m-a_i)}$. Gamma values are
     /// shifted to arguments in $(0, 1]$, and the reflection formula $\Gamma(x)\Gamma(1-x) = \pi/\sin \pi x$ and
-    /// $\Gamma(\tfrac12) = \sqrt\pi$ are applied; other values stay as <c>gamma</c> expressions. With irrational or complex
-    /// zeros or poles <see cref="InfiniteProduct.Value"/> is <c>null</c>.</para>
+    /// $\Gamma(\tfrac12) = \sqrt\pi$ are applied; other values stay as <c>gamma</c> expressions. Before that, every complete set
+    /// $\Gamma(z), \Gamma(z+\tfrac1n), \dots, \Gamma(z+\tfrac{n-1}{n})$ with exponents of one sign is replaced by Gauss's
+    /// multiplication formula $\prod_{j=0}^{n-1}\Gamma(z+\tfrac jn) = (2\pi)^{(n-1)/2}\, n^{1/2-nz}\,\Gamma(nz)$.</para>
+    /// <para>Irrational and complex zeros and poles are evaluated if they belong to an irreducible factor over
+    /// $\mathbb{Q}$ that is a quadratic $k^2+pk+q$ with an integer $p$, or a quartic $(k-c)^4 + a(k-c)^2 + b$ with an integer
+    /// $2c$: the zeros then come in pairs $c \pm s$ with $\Gamma(m-c-s)\,\Gamma(m-c+s)$ reducing by the reflection formula to
+    /// $\pi s/\sin \pi s$ (integer $m - c$) or $\pi/\cos \pi s$ (half-integer $m - c$) times a rational number. Imaginary $s$
+    /// give $\sinh$ and $\cosh$; a complex conjugate pair $s^2 = t, \bar t$ with $s = u + iv$ gives
+    /// $\lvert\sin \pi s\rvert^2 = (\cosh 2\pi v - \cos 2\pi u)/2$ and
+    /// $\lvert\cos \pi s\rvert^2 = (\cosh 2\pi v + \cos 2\pi u)/2$. For example
+    /// $\prod_{k\ge1}(1+1/k^2) = \sinh\pi/\pi$. With any other irrational or complex zeros or poles
+    /// <see cref="InfiniteProduct.Value"/> is <c>null</c>.</para>
     /// <para>Returns <c>null</c> if the factor is not a rational function of $k$ with rational coefficients.</para>
     /// </remarks>
     /// <param name="f">The factor.</param>
@@ -129,11 +139,12 @@ public static class InfiniteProducts
     private static Expression? GammaQuotient(Poly num, Poly den, int from)
     {
         var factors = new List<(Rational Argument, int Exponent)>();
+        var reflected = new Reflected();
         using (Steps.Suppress())
         {
             var (zeros, numRest) = num.RationalRootsWithMultiplicity();
             var (poles, denRest) = den.RationalRootsWithMultiplicity();
-            if (numRest.Degree > 0 || denRest.Degree > 0)
+            if (!reflected.TryAdd(numRest, -1, from) || !reflected.TryAdd(denRest, 1, from))
             {
                 return null;
             }
@@ -143,7 +154,7 @@ public static class InfiniteProducts
         }
 
         // Gamma(x + s) = Gamma(x) x (x+1) ... (x+s-1) with x in (0, 1]; every argument here is positive or not an integer
-        var rational = Rational.One;
+        var rational = reflected.Rational;
         var basic = new SortedDictionary<Rational, int>();
         foreach (var (argument, e) in factors)
         {
@@ -169,8 +180,9 @@ public static class InfiniteProducts
         }
 
         var pi = Expression.Pi;
-        var parts = new List<(Expression Value, int Exponent)>();
-        int halfPi = 0;
+        var parts = new List<(Expression Value, int Exponent)>(reflected.Parts);
+        int halfPi = 2 * reflected.PiExponent;
+        Multiplication(basic, ref rational, ref halfPi, parts);
         var half = new Rational(1, 2);
         foreach (var x in basic.Keys.ToList())
         {
@@ -216,10 +228,106 @@ public static class InfiniteProducts
             }
         }
 
+        if (reflected.Parts.Count > 0 && Steps.IsRecording)
+        {
+            Steps.Add("Pair the irrational and complex zeros and poles by the reflection formula", top / bottom,
+                rule: "reflection formula");
+        }
+
         using (Steps.Suppress())
         {
             return (top / bottom).Simplify();
         }
+    }
+
+    // Gauss: Gamma(z) Gamma(z + 1/n) ... Gamma(z + (n-1)/n) = (2 pi)^((n-1)/2) n^(1/2 - nz) Gamma(nz), applied to every
+    // complete set whose exponents have one sign; z is in (0, 1/n], so the only argument missing from basic can be 1
+    private static void Multiplication(SortedDictionary<Rational, int> basic, ref Rational rational, ref int halfPi,
+        List<(Expression Value, int Exponent)> parts)
+    {
+        var primes = new SortedDictionary<int, Rational>();
+        while (FindSet(basic) is var (n, z, count))
+        {
+            for (int j = 0; j < n; j++)
+            {
+                var x = z + new Rational(j, n);
+                if (x != Rational.One)
+                {
+                    basic[x] -= count;
+                }
+            }
+
+            if (n * z != Rational.One)
+            {
+                basic[n * z] = basic.GetValueOrDefault(n * z) + count;
+            }
+
+            halfPi += (n - 1) * count;
+            Raise(2, new Rational((n - 1) * count, 2));
+            var power = (new Rational(1, 2) - n * z) * count;
+            for (int p = 2, rest = n; rest > 1; p++)
+            {
+                for (; rest % p == 0; rest /= p)
+                {
+                    Raise(p, power);
+                }
+            }
+
+            if (Steps.IsRecording)
+            {
+                Steps.Add($"Gauss multiplication formula for the {n} gamma values from {z} in steps of 1/{n}",
+                    Expression.Function("gamma", Expression.Constant(n * z)), rule: "Gauss multiplication formula");
+            }
+        }
+
+        foreach (var (p, exponent) in primes)
+        {
+            var whole = Rational.Truncate(exponent);
+            var fraction = exponent - whole;
+            rational *= Rational.Pow(p, (int)whole.Numerator);
+            if (!fraction.IsZero)
+            {
+                parts.Add((Expression.Pow(Expression.Constant(p), Expression.Constant(Rational.Abs(fraction))),
+                    fraction.IsNegative ? -1 : 1));
+            }
+        }
+
+        void Raise(int p, Rational exponent) => primes[p] = primes.GetValueOrDefault(p) + exponent;
+    }
+
+    // the largest complete set; count is the common exponent with its sign
+    private static (int N, Rational Z, int Count)? FindSet(SortedDictionary<Rational, int> basic)
+    {
+        var present = basic.Where(b => b.Value != 0).Select(b => b.Key).ToList();
+        for (int n = present.Count + 1; n >= 2; n--)
+        {
+            var step = new Rational(1, n);
+            foreach (var x in present)
+            {
+                var z = x - (Rational.Ceiling(x * n) - 1) * step;
+                int count = 0;
+                bool complete = true;
+                for (int j = 0; j < n && complete; j++)
+                {
+                    var y = z + j * step;
+                    if (y == Rational.One)
+                    {
+                        continue;
+                    }
+
+                    int e = basic.GetValueOrDefault(y);
+                    complete = e != 0 && (count == 0 || Math.Sign(e) == Math.Sign(count));
+                    count = count == 0 || Math.Abs(e) < Math.Abs(count) ? e : count;
+                }
+
+                if (complete)
+                {
+                    return (n, z, count);
+                }
+            }
+        }
+
+        return null;
     }
 
     // sin(pi x) for x in (0, 1/2), with the familiar radicals

@@ -7,6 +7,104 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.24] - 2026-12-26
+
+### Added
+
+- Combinatorics: `FiniteSums.ClosedForm` solves recurrences of order one that have parameters, as in
+  $\sum_k\binom nk\binom m{n-k} = \binom{m+n}{n}$ and $\sum_k\binom ak\binom b{n-k} = \binom{a+b}{n}$; factors with a
+  parameter become quotients of gamma functions.
+- Combinatorics: `FiniteSums.Telescope` and `ClosedForm` accept powers of symbolic bases with a negative constant exponent
+  part or a symbolic denominator, as in $x^{k-1}$ or $\bigl(x/(x+1)\bigr)^{k+2}$.
+- Combinatorics: `FiniteSums.Telescope` finds recurrences of order up to 4 (before: 3), as for $\sum_k\binom n{4k}2^k$.
+- LinearAlgebra: `Decompositions.Eigenvalues` reports `Eigenspaces` (algebraic and geometric multiplicity, eigenvectors, Jordan
+  chains), `IsComplete` and `Conditions`. Defective eigenvalues of symbolic matrices get exact Jordan chains as columns instead of
+  a repeated eigenvector ($2\times 2$, $3\times 3$) or a `NotSupportedException` (larger); $a I$ of size 2 gets two independent
+  eigenvectors.
+- LinearAlgebra: `Spectral.Jordan` works for symbolic matrices with a closed-form spectrum ($AP = PJ$ exactly, generic
+  parameter values, `JordanDecomposition.Conditions`).
+- SignalProcessing: `WaveletFamily.Daubechies6` and `Daubechies8`, derived from the defining equations. `Wavelets.ScalingFilter`
+  and `WaveletFilter` give the filters of every orthogonal family exactly in real radicals, the `Sequence` transforms are accurate
+  to any `digits`, and `WaveletPackets.BestBasis` decides Daubechies-6 ties exactly in $\mathbb{Q}(\sqrt{5+2\sqrt{10}})$ (it is
+  not offered for Daubechies-8).
+- SignalProcessing: the CDF 9/7 wavelet by lifting: `BiorthogonalWavelets.Cdf97Forward`, `Cdf97Inverse`, `Cdf97Decompose`,
+  `Cdf97Reconstruct` with periodic or symmetric boundaries, exactly invertible for every `digits`, and `Cdf97Lifting` with the
+  constants exactly in radicals or as rationals.
+- NumberTheory: `PrimalityCertificate` has a new method `PrimalityProofMethod.EllipticCurve` with the link `Curve`
+  (`EllipticCurveStep`: curve, point, order, prime factor and the certificate of that factor), and `Verify()` checks such
+  chains with exact modular arithmetic (Goldwasser–Kilian). `ProvePrime` falls back to a complex-multiplication search
+  (Atkin–Morain) when $n - 1$ and $n + 1$ do not factor far enough, so primes of 30 to about 150 digits get a proof where it
+  returned `null` before; the search is deterministic and bounded. `ProvePrime` now tries $n \mp 1$ with a small fixed
+  factoring effort first, then the elliptic-curve search, and the full-effort $n \mp 1$ factoring last. Primes whose $n - 1$ or
+  $n + 1$ is hard to factor therefore get a faster proof, possibly with a different method (for example `EllipticCurve` instead
+  of `Morrison`), and some Pocklington proofs of 50 to 100 digits became Morrison proofs; easy primes keep their certificates.
+- Calculus: improper integrals of sums, products and natural powers of sines and cosines with polynomial phases, such as
+  $\int_0^\infty \frac{\sin^2 x}{1+x^2}dx$ and $\int_0^\infty \frac{\sin^3 x}{x}dx$, by the product-to-sum formulas, when every
+  resulting term converges on its own; a removable singularity such as that of $\frac{1-\cos x}{x^2}$ is not split apart.
+  `Evaluate` reports divergence when exactly one term diverges.
+- Combinatorics: `FiniteProducts.ClosedForm` takes linear factors with parameter coefficients, such as
+  $\prod_{k=1}^{n}(ak+b)$ (valid for $a\ne0$ and $1+b/a$ not a non-positive integer), and quadratic factors with real
+  irrational zeros, such as $k^2-2$, as gamma quotients.
+- Combinatorics: `InfiniteProducts.Evaluate` gives values for irrational and complex zeros that pair up by the reflection
+  formula, such as $\prod_{k\ge1}(1+1/k^2) = \sinh\pi/\pi$ (quadratic factors $k^2+pk+q$ with an integer $p$, and quartics
+  even around a centre in $\tfrac12\mathbb{Z}$); before, `Value` was `null`.
+- Core: `EquationSolver` solves equations that are polynomial or rational in one function after an identity: exponentials of
+  one base ($4^x - 3\cdot2^x + 2 = 0$, $e^x - 4e^{-x} = 3$), $\cos^2 = 1 - \sin^2$ and $1/\cos^2 = 1 + \tan^2$
+  ($\cos^2x + \sin x = 1$). A logarithm of an exact power of a rational base is returned as that integer ($2^x = 8$ gives $3$).
+- Core: `EquationSolver` solves exponentials on both sides, $c_1a^{F} = c_2b^{G}$ (for example $2^x = 3^{x-1}$), through exact
+  logarithms, and $\ln f = \ln g$ with the check $f > 0$, for polynomials $F, G, f, g$.
+- Core: periodic equations in a non-linear argument, such as $\sin x^2 = \frac12$, number their families so that exactly
+  $k \ge 0$ gives the real roots, and state this in `Requirements`.
+- Core: the equation solver applies $\ln x^n = n \ln |x|$ on each admissible sign of $x$ and combines sums of logarithms,
+  so that $\ln x^2 + \ln x = 3$ and $\ln x + \ln(x - 1) = \ln 2$ are solved with the domain of every logarithm kept.
+- Core: the equation solver writes $\sinh$, $\cosh$ and $\tanh$ through $e^x$, so that $\cosh x = 2$ and
+  $\sinh x + 2\cosh x = 3$ are solved exactly.
+- Core: $a \sin u + b \cos u = c$ is solved in the amplitude-phase form $R \sin(u + \varphi) = c$ with exact $R$ and
+  $\varphi$, including $\sin x = \cos x$; $|c| > R$ is reported as having no real solution.
+- Core: the equation solver expands integer multiples of one angle and separates sine and cosine, so that
+  $\cos 2x + \sin x = 0$, $\sin 2x = \cos x$, $\tan 2x = 3\tan x$ and $\sin x = \tan x$ are solved with all real families.
+
+### Changed
+
+- LinearAlgebra: `SymbolicEigenvalues` returns closed forms in radicals (or the trigonometric form) for blocks of size 3 or 4 with
+  rational entries whose eigenvalues are not all in a field $\mathbb{Q}(\sqrt d,i)$, where it returned approximations; so
+  `Decompositions.Eigenvalues` now finds eigenvectors for a parametric matrix with such a block instead of throwing
+  `NotSupportedException`. A quartic factor whose resolvent cubic has a positive rational root is written with square roots only.
+- LinearAlgebra: `SymbolicEigenvalues` and `Eigenvalues` also solve a parametric quartic with long coefficients (for example the
+  companion matrix with four letters, or a generic symbolic $4\times4$ matrix), where the spectrum was returned incomplete; the
+  radicals of such roots are not simplified.
+- Combinatorics: `InfiniteProducts.Evaluate` applies Gauss's multiplication formula to complete sets of gamma values, so
+  results such as $\Gamma(\tfrac18)\Gamma(\tfrac58)$ become $2^{3/4}\sqrt\pi\,\Gamma(\tfrac14)$; some results without gamma
+  values are written with other radicals than before (equal values).
+- SignalProcessing: the numerators of the band-stop, Chebyshev II and elliptic designs are built from their unit-circle zeros
+  as exact products of $1 - 2\cos\omega\, z^{-1} + z^{-2}$ and $1 \pm z^{-1}$, with rounding only of irrational cosines. They are
+  exactly (anti)palindromic and multiple zeros keep their multiplicity; before, each coefficient was rounded on its own.
+  Filter coefficients of these designs change at rounding level and have longer numerators and denominators.
+- SignalProcessing: the band, elliptic and Chebyshev designs with `double` edges keep the exactly known zeros (at
+  $z = \pm 1$, and a band-stop centre with rational cosine) through the final rounding. Their coefficients change at rounding
+  level and are no longer all `double` values.
+- Core: `Compile` evaluates a repeated subexpression (such as an exponential that occurs many times in a derivative) once per
+  call, with identical values. `RiemannianMetric.GeodesicDistance` gets several times faster on non-polynomial metrics.
+- Core: `CertifiedEigenvalues` uses about half the CPU time of before (measured on its tests, unoptimised build) with the same
+  bounds: symmetric Taylor enclosures are computed from their magnitudes, and interval arithmetic compares endpoints directly.
+- NumericalAnalysis: heat and wave equations on rectangles reuse the values of built-in functions in the source and the
+  boundary values; a manufactured wave problem with sines and cosines takes less than half the CPU time, with the same results.
+
+### Fixed
+
+- Core: `EquationSolver` no longer reports complex values as real roots when the equation inside an exponential or
+  logarithm is a quadratic with transcendental coefficients and a negative discriminant, for example
+  $2e^{x^2} = 1$, which now has no solution.
+- LinearAlgebra: `Decompositions.Eigenvalues` of a symbolic $3\times3$ matrix with a multiple eigenvalue, such as
+  $\operatorname{diag}(a,a,b)$, returned zero eigenvector columns; it now returns independent eigenvectors, and such a double
+  root is no longer written as $(a+b\pm\sqrt{(a-b)^2})/2$.
+- LinearAlgebra: for symbolic matrices of size 4 and larger, eigenvectors of a multiple eigenvalue of a cubic or quartic factor
+  (for example of two equal blocks) are computed over $\mathbb{Q}(\text{parameters})[L]/(g)$ instead of throwing
+  `NotSupportedException`, and some quartic companion matrices no longer throw `IndexOutOfRangeException`.
+- Calculus: `ImproperIntegrals.Evaluate` without digits could report a wrong value, for example $0$ for
+  $\int_0^\infty e^{-(x-1000)^2}dx$, since its floating-point rules returned their last estimate. It now uses the rules of
+  `Quadrature` (about 15 digits) and reports `Convergent` with `Value = null` when they do not agree.
+
 ## [0.1.0-alpha.23] - 2026-12-25
 
 ### Added
@@ -696,7 +794,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.23...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.24...HEAD
+[0.1.0-alpha.24]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.23...v0.1.0-alpha.24
 [0.1.0-alpha.23]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.22...v0.1.0-alpha.23
 [0.1.0-alpha.22]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.21...v0.1.0-alpha.22
 [0.1.0-alpha.21]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.20...v0.1.0-alpha.21

@@ -80,13 +80,12 @@ public class SymbolicEigenvaluesTests
     [Fact]
     public void NothingSplits_ReturnsTheRemainder()
     {
-        var (a, b, c, d) = (V("a"), V("b"), V("c"), V("d"));
-        // a directed 4-cycle with distinct diagonal: p(lambda) = (l-a)(l-b)(l-c)(l-d) - 1 has no root rational in the parameters
-        var m = new Matrix(new[,] { { a, C(1), C(0), C(0) }, { C(0), b, C(1), C(0) }, { C(0), C(0), c, C(1) }, { C(1), C(0), C(0), d } });
-        var s = Decompositions.SymbolicEigenvalues(m);
+        // a directed 5-cycle with distinct diagonal: p(lambda) = (l-a)(l-b)(l-c)(l-d)(l-f) - 1 has no root rational in the parameters, and there
+        // is no formula in radicals for degree 5
+        var s = Decompositions.SymbolicEigenvalues(FiveCycle());
         Assert.False(s.IsComplete);
         Assert.Empty(s.Eigenvalues);
-        Assert.Equal(new Rational(15), s.Remainder.Evaluate(("a", 0), ("b", 0), ("c", 0), ("d", 0), ("lambda", 2)));   // lambda^4 - 1 at 2
+        Assert.Equal(new Rational(31), s.Remainder.Evaluate(("a", 0), ("b", 0), ("c", 0), ("d", 0), ("f", 0), ("lambda", 2)));   // lambda^5 - 1 at 2
     }
 
     private static Expression Normalize(Expression e)
@@ -152,10 +151,14 @@ public class SymbolicEigenvaluesTests
     [Fact]
     public void Eigenvectors_IncompleteSpectrumStillThrows()
     {
-        var (a, b, c, d) = (V("a"), V("b"), V("c"), V("d"));
-        var m = new Matrix(new[,] { { a, C(1), C(0), C(0) }, { C(0), b, C(1), C(0) }, { C(0), C(0), c, C(1) }, { C(1), C(0), C(0), d } });
-        Assert.Throws<NotSupportedException>(() => Decompositions.Eigenvalues(m));
+        Assert.Throws<NotSupportedException>(() => Decompositions.Eigenvalues(FiveCycle()));
     }
+
+    private static Matrix FiveCycle() => new(new[,]
+    {
+        { V("a"), C(1), C(0), C(0), C(0) }, { C(0), V("b"), C(1), C(0), C(0) }, { C(0), C(0), V("c"), C(1), C(0) },
+        { C(0), C(0), C(0), V("d"), C(1) }, { C(1), C(0), C(0), C(0), V("f") },
+    });
 
     /// <summary>|det(A - lambda I)| for the numeric matrix at the given eigenvalue (real part at i = 0, imaginary part from the coefficient of i).</summary>
     private static double Residual(Matrix m, Expression lambda, params (string, Rational)[] values)
@@ -454,7 +457,12 @@ public class SymbolicEigenvaluesTests
             case MultiplyExpression x: return Num(x.Left, env) * Num(x.Right, env);
             case DivideExpression x: return Num(x.Left, env) / Num(x.Right, env);
             case NegateExpression x: return -Num(x.Operand, env);
-            case PowerExpression x: return System.Numerics.Complex.Pow(Num(x.Base, env), Num(x.Exponent, env));
+            case PowerExpression x:
+                // small integer powers by multiplication: Complex.Pow gives a real number a tiny imaginary part, which picks the wrong cube root
+                var (b, n) = (Num(x.Base, env), Num(x.Exponent, env));
+                return n.Imaginary == 0 && n.Real is >= 0 and < 64 && n.Real == Math.Floor(n.Real)
+                    ? Enumerable.Range(0, (int)n.Real).Aggregate(System.Numerics.Complex.One, (acc, _) => acc * b)
+                    : System.Numerics.Complex.Pow(b, n);
             case FunctionExpression { FunctionName: "cbrt" } f:
                 var z = Num(f.Argument, env);
                 return z.Imaginary == 0 ? Math.Cbrt(z.Real) : System.Numerics.Complex.Pow(z, 1.0 / 3);
@@ -540,5 +548,216 @@ public class SymbolicEigenvaluesTests
                 Assert.True(System.Numerics.Complex.Abs(sum - lam * v[i]) < 1e-8 * (1 + v.Max(System.Numerics.Complex.Abs)), $"k={k} row {i}");
             }
         }
+    }
+
+    /// <summary>Residual A v - lambda v of every column in exact rational arithmetic (cube roots to the default accuracy), below 1e-12.</summary>
+    private static void AssertRealEigenpair(Matrix m, Decompositions.EigenDecomposition e, int k, params (string, Rational)[] values)
+    {
+        var env = values.ToDictionary(x => x.Item1, x => x.Item2);
+        int n = m.Rows;
+        var lambda = e.Eigenvalues[k].Evaluate(env);
+        var v = Enumerable.Range(0, n).Select(i => e.Eigenvectors[i, k].Evaluate(env)).ToArray();
+        Assert.Contains(v, x => Rational.Abs(x) > Rational.Pow(10, -6));
+        var scale = 1 + v.Max(Rational.Abs);
+        for (int i = 0; i < n; i++)
+        {
+            var sum = Rational.Zero;
+            for (int j = 0; j < n; j++)
+            {
+                sum += m[i, j].Evaluate(env) * v[j];
+            }
+
+            Assert.True(Rational.Abs(sum - lambda * v[i]) < scale * Rational.Pow(10, -12), $"column {k}, row {i}");
+        }
+    }
+
+    [Fact]
+    public void ThreeByThree_DoubleAndTripleEigenvalues_HaveIndependentEigenvectors()
+    {
+        var (a, b) = (V("a"), V("b"));
+        // diag(a, a, b): a has the eigenspace spanned by e1, e2; a I: the whole space. Every A - lambda I of rank <= 1 has only
+        // vanishing cross products of rows, so the vectors must come from the null space
+        foreach (var m in new[]
+        {
+            new Matrix(new[,] { { a, C(0), C(0) }, { C(0), a, C(0) }, { C(0), C(0), b } }),
+            new Matrix(new[,] { { a, C(0), C(0) }, { C(0), a, C(0) }, { C(0), C(0), a } }),
+            // similar to diag(a, a, b): a I + (b - a) (1,1,1)^T (1,0,0); A - a I has rank 1
+            new Matrix(new[,] { { b, C(0), C(0) }, { b - a, a, C(0) }, { b - a, C(0), a } }),
+        })
+        {
+            var e = Decompositions.Eigenvalues(m);
+            // exact rational arithmetic at two points: A v = lambda v, and the three vectors are independent (determinant not zero)
+            foreach (var (av, bv) in new[] { (2, 5), (7, -3) })
+            {
+                var env = new Dictionary<string, Rational> { ["a"] = av, ["b"] = bv };
+                var v = new Rational[3, 3];
+                for (int i = 0; i < 3; i++)
+                {
+                    for (int j = 0; j < 3; j++)
+                    {
+                        v[i, j] = e.Eigenvectors[i, j].Evaluate(env);
+                    }
+                }
+
+                for (int k = 0; k < 3; k++)
+                {
+                    var lambda = e.Eigenvalues[k].Evaluate(env);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var sum = m[i, 0].Evaluate(env) * v[0, k] + m[i, 1].Evaluate(env) * v[1, k] + m[i, 2].Evaluate(env) * v[2, k];
+                        Assert.Equal(lambda * v[i, k], sum);
+                    }
+                }
+
+                var det = v[0, 0] * (v[1, 1] * v[2, 2] - v[1, 2] * v[2, 1]) - v[0, 1] * (v[1, 0] * v[2, 2] - v[1, 2] * v[2, 0])
+                          + v[0, 2] * (v[1, 0] * v[2, 1] - v[1, 1] * v[2, 0]);
+                Assert.False(det.IsZero);
+            }
+        }
+    }
+
+    [Fact]
+    public void RepeatedCubicFactor_HasTwoEigenvectorsPerRoot()
+    {
+        var a = V("a");
+        // two copies of the companion block of lambda^3 - lambda - a: every root is a double eigenvalue with a two-dimensional eigenspace,
+        // so no cofactor of A - L I works (they all vanish); the null space over Q(a)[L]/(L^3 - L - a) does
+        var m = new Matrix(new[,]
+        {
+            { C(0), C(1), C(0), C(0), C(0), C(0) }, { C(0), C(0), C(1), C(0), C(0), C(0) }, { a, C(1), C(0), C(0), C(0), C(0) },
+            { C(0), C(0), C(0), C(0), C(1), C(0) }, { C(0), C(0), C(0), C(0), C(0), C(1) }, { C(0), C(0), C(0), a, C(1), C(0) },
+        });
+        var e = Decompositions.Eigenvalues(m);
+        // at a = 6 the cubic is (l - 2)(l^2 + 2l + 3): one real root 2, twice
+        var env = new Dictionary<string, Rational> { ["a"] = 6 };
+        var real = new List<int>();
+        for (int k = 0; k < 6; k++)
+        {
+            if (e.Eigenvalues[k].ToString() == e.Eigenvalues[0].ToString())
+            {
+                real.Add(k);
+                AssertRealEigenpair(m, e, k, ("a", 6));
+            }
+        }
+
+        Assert.Equal(2, real.Count);
+        var u = Enumerable.Range(0, 6).Select(i => e.Eigenvectors[i, real[0]].Evaluate(env)).ToArray();
+        var w = Enumerable.Range(0, 6).Select(i => e.Eigenvectors[i, real[1]].Evaluate(env)).ToArray();
+        Assert.True(Enumerable.Range(0, 6).Any(i => Enumerable.Range(0, 6).Any(j => !(u[i] * w[j] - u[j] * w[i]).IsZero)), "dependent");
+    }
+
+    [Fact]
+    public void QuarticWithThreeLetters_EigenvectorsNoLongerRunOutOfRange()
+    {
+        var (a, b, c) = (V("a"), V("b"), V("c"));
+        // companion matrix of lambda^4 - a lambda^2 - b lambda - c; at (a, b, c) = (5, 0, -4) it is (l^2 - 1)(l^2 - 4)
+        var m = Companion(-c, -b, -a, C(0));
+        var e = Decompositions.Eigenvalues(m);
+        var env = new Dictionary<string, Rational> { ["a"] = 1, ["b"] = 2, ["c"] = 3 };
+        for (int k = 0; k < 4; k++)
+        {
+            var lambda = Num(e.Eigenvalues[k], env);
+            var v = Enumerable.Range(0, 4).Select(i => Num(e.Eigenvectors[i, k], env)).ToArray();
+            Assert.Contains(v, x => System.Numerics.Complex.Abs(x) > 1e-6);
+            for (int i = 0; i < 4; i++)
+            {
+                System.Numerics.Complex sum = 0;
+                for (int j = 0; j < 4; j++)
+                {
+                    sum += Num(m[i, j], env) * v[j];
+                }
+
+                Assert.True(System.Numerics.Complex.Abs(sum - lambda * v[i]) < 1e-8 * (1 + v.Max(System.Numerics.Complex.Abs)), $"k={k} row {i}");
+            }
+        }
+    }
+
+    /// <summary>A v = lambda v in complex double arithmetic for every column with a nonzero vector (nested radicals).</summary>
+    private static void AssertComplexEigenpairs(Matrix m, Decompositions.EigenDecomposition e, params (string, Rational)[] values)
+    {
+        var env = values.ToDictionary(x => x.Item1, x => x.Item2);
+        int n = m.Rows;
+        for (int k = 0; k < n; k++)
+        {
+            var lambda = Num(e.Eigenvalues[k], env);
+            var v = Enumerable.Range(0, n).Select(i => Num(e.Eigenvectors[i, k], env)).ToArray();
+            Assert.Contains(v, x => System.Numerics.Complex.Abs(x) > 1e-6);
+            for (int i = 0; i < n; i++)
+            {
+                System.Numerics.Complex sum = 0;
+                for (int j = 0; j < n; j++)
+                {
+                    sum += Num(m[i, j], env) * v[j];
+                }
+
+                Assert.True(System.Numerics.Complex.Abs(sum - lambda * v[i]) < 1e-8 * (1 + v.Max(System.Numerics.Complex.Abs)), $"k={k} row {i}");
+            }
+        }
+    }
+
+    [Fact]
+    public void RationalCubicBlockInAParametricMatrix_HasClosedFormEigenpairs()
+    {
+        var (a, d) = (V("a"), V("d"));
+        // block {1,2,3} is the companion matrix of lambda^3 - lambda - 1 (irreducible, one real root near 1.3247), coupled to the 1x1 block d
+        var m = new Matrix(new[,] { { C(0), C(1), C(0), a }, { C(0), C(0), C(1), C(0) }, { C(1), C(1), C(0), C(0) }, { C(0), C(0), C(0), d } });
+        var s = Decompositions.SymbolicEigenvalues(m);
+        Assert.True(s.IsComplete);
+        Assert.Contains("cbrt", string.Join(";", s.Eigenvalues));   // closed forms, not approximations
+        AssertComplexEigenpairs(m, Decompositions.Eigenvalues(m), ("a", 2), ("d", 7));
+    }
+
+    [Fact]
+    public void RationalQuarticMatrix_HasClosedFormEigenvalues()
+    {
+        // lambda^4 + lambda + 1: the roots are not in a field Q(sqrt d, i), so they are written with the radicals of Ferrari's formula
+        var s = Decompositions.SymbolicEigenvalues(Companion(C(1), C(1), C(0), C(0)));
+        Assert.Contains("cbrt", string.Join(";", s.Eigenvalues));
+        var (sum, prod) = CheckQuartic(s, [1, 1, 0, 0]);
+        Assert.True(System.Numerics.Complex.Abs(sum) < 1e-9);
+        Assert.True(System.Numerics.Complex.Abs(prod - 1) < 1e-9);
+    }
+
+    [Fact]
+    public void RationalQuarticWithARationalResolventRoot_UsesSquareRootsOnly()
+    {
+        // lambda^4 + 2 lambda^2 - 4 lambda + 2 = (lambda^2 + sqrt2 lambda + 2 + sqrt2)(lambda^2 - sqrt2 lambda + 2 - sqrt2): the resolvent cubic
+        // A^3 + 4 A^2 - 4 A - 16 = (A + 4)(A - 2)(A + 2) has the positive rational root A = 2 = alpha^2
+        var m = Companion(C(2), C(-4), C(2), C(0));
+        var s = Decompositions.SymbolicEigenvalues(m);
+        CheckQuartic(s, [2, -4, 2, 0]);
+        Assert.DoesNotContain("cbrt", string.Join(";", s.Eigenvalues));
+    }
+
+    [Fact]
+    public void GeneralQuarticWithFourLetters_IsSolvedWithEigenvectors()
+    {
+        var (a, b, c, d) = (V("a"), V("b"), V("c"), V("d"));
+        // a directed 4-cycle with distinct diagonal: det(lambda I - A) = (l-a)(l-b)(l-c)(l-d) - 1, a quartic in four letters without any special form
+        var m = new Matrix(new[,] { { a, C(1), C(0), C(0) }, { C(0), b, C(1), C(0) }, { C(0), C(0), c, C(1) }, { C(1), C(0), C(0), d } });
+        var e = Decompositions.Eigenvalues(m);
+        foreach (var values in new[]
+        {
+            new (string, Rational)[] { ("a", 1), ("b", 2), ("c", 3), ("d", 5) },
+            new (string, Rational)[] { ("a", -2), ("b", 7), ("c", 1), ("d", new Rational(1, 3)) },
+        })
+        {
+            AssertComplexEigenpairs(m, e, values);
+            var env = values.ToDictionary(x => x.Item1, x => x.Item2);
+            // Vieta: the four roots sum to the trace
+            var sum = e.Eigenvalues.Elements.Aggregate(System.Numerics.Complex.Zero, (t, l) => t + Num(l, env));
+            Assert.True(System.Numerics.Complex.Abs(sum - (double)env.Values.Aggregate(Rational.Zero, (t, x) => t + x).ToDouble()) < 1e-8);
+        }
+    }
+
+    [Fact]
+    public void QuarticWithLongCoefficients_IsSolvedWithEigenvectors()
+    {
+        var (a, b, c, d) = (V("a"), V("b"), V("c"), V("d"));
+        // companion matrix: det(lambda I - A) = l^4 - (b-c) l^3 - (a+d^2) l^2 - (cd-3) l - (ab+c)
+        var m = Companion(a * b + c, c * d - C(3), a + d * d, b - c);
+        var e = Decompositions.Eigenvalues(m);
+        AssertComplexEigenpairs(m, e, ("a", 1), ("b", 2), ("c", 3), ("d", 5));
+        AssertComplexEigenpairs(m, e, ("a", -4), ("b", new Rational(1, 2)), ("c", -1), ("d", 2));
     }
 }

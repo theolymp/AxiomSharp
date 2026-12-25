@@ -21,6 +21,12 @@ public enum PrimalityProofMethod
     /// <see cref="PrimalityCertificate.Lucas"/>.
     /// </summary>
     Morrison,
+
+    /// <summary>
+    /// The elliptic-curve proof of Goldwasser and Kilian: a point of order divisible by a prime $Q &gt; (\sqrt[4]{N} + 1)^2$
+    /// on a curve modulo $N$, recorded in <see cref="PrimalityCertificate.Curve"/>; the certificate of $Q$ is part of it.
+    /// </summary>
+    EllipticCurve,
 }
 
 /// <summary>The Lucas parameters $P$ and $Q$ of a <see cref="PrimalityProofMethod.Morrison"/> proof, with $D = P^2 - 4Q$.</summary>
@@ -52,6 +58,9 @@ public sealed record PrimalityCertificate(BigInteger N, PrimalityProofMethod Met
 {
     /// <summary>The Lucas parameters of a <see cref="PrimalityProofMethod.Morrison"/> proof; <c>null</c> for the other methods.</summary>
     public LucasParameters? Lucas { get; init; }
+
+    /// <summary>The link of a <see cref="PrimalityProofMethod.EllipticCurve"/> proof; <c>null</c> for the other methods.</summary>
+    public EllipticCurveStep? Curve { get; init; }
 
     /// <summary>The factored part $F = \prod q^e$ of $N - 1$ (of $N + 1$ for Morrison).</summary>
     public BigInteger FactoredPart
@@ -112,7 +121,10 @@ public static partial class PrimeNumbers
     /// </para>
     /// <para>
     /// The method needs a factored part of at least $n^{1/3}$ (or $n^{1/2}$ for Morrison); numbers whose $n \mp 1$ have
-    /// large prime factors are out of reach (an elliptic-curve primality proof would be needed). The witnesses are
+    /// large prime factors are handed to a deterministic, bounded elliptic-curve search (complex multiplication) that yields a
+    /// <see cref="PrimalityProofMethod.EllipticCurve"/> chain, practical up to about 150 digits; <c>null</c> if it finds none.
+    /// The order is: $n \mp 1$ with a small fixed factoring effort (a step count, no clock), the elliptic-curve search, then
+    /// $n \mp 1$ with full effort. The witnesses are
     /// $a = 2, 3, 5, \dots$ (the Lucas parameters are searched in a fixed order), so the certificate is deterministic.
     /// </para>
     /// </remarks>
@@ -148,8 +160,11 @@ public static partial class PrimeNumbers
             return null;
         }
 
-        return ProveByFactoredPart(n) ?? ProveByLucasFactoredPart(n);
+        // (a) n - 1 and n + 1 with a small, fixed factoring effort; (b) elliptic curves; (c) n - 1 and n + 1 with full effort.
+        return ProveByFactoredPart(n, full: false) ?? ProveByLucasFactoredPart(n, full: false)
+            ?? ProveByEllipticCurves(n) ?? ProveByFactoredPart(n) ?? ProveByLucasFactoredPart(n);
     }
+
 
     /// <summary>
     /// Collects prime powers of <paramref name="m"/> (each with a proof of primality) until <paramref name="complete"/>
@@ -157,7 +172,7 @@ public static partial class PrimeNumbers
     /// Cofactors are split with bounded effort once <paramref name="enough"/> holds.
     /// </summary>
     private static bool CollectFactoredPart(BigInteger m, Func<BigInteger, bool> complete, Func<BigInteger, bool> enough,
-        List<(BigInteger Q, PrimalityCertificate Cert)> primes, out BigInteger f)
+        List<(BigInteger Q, PrimalityCertificate Cert)> primes, out BigInteger f, bool full = true)
     {
         BigInteger rest = m, product = BigInteger.One;
 
@@ -201,7 +216,7 @@ public static partial class PrimeNumbers
 
                 continue;
             }
-            var d = SplitForProof(c, cheap: enough(product));
+            var d = SplitForProof(c, cheap: enough(product), full);
             if (d.IsOne || d == c)
             {
                 continue;   // cofactor out of reach
@@ -215,11 +230,11 @@ public static partial class PrimeNumbers
     }
 
     /// <summary>The Pocklington and Brillhart–Lehmer–Selfridge proof from the factored part of $n - 1$.</summary>
-    private static PrimalityCertificate? ProveByFactoredPart(BigInteger n)
+    internal static PrimalityCertificate? ProveByFactoredPart(BigInteger n, bool full = true)
     {
         BigInteger m = n - 1;
         var primes = new List<(BigInteger Q, PrimalityCertificate Cert)>();
-        if (!CollectFactoredPart(m, x => (x + 1) * (x + 1) > n, x => BigInteger.Pow(x, 3) >= n, primes, out var f))
+        if (!CollectFactoredPart(m, x => (x + 1) * (x + 1) > n, x => BigInteger.Pow(x, 3) >= n, primes, out var f, full))
         {
             return null;
         }
@@ -281,7 +296,7 @@ public static partial class PrimeNumbers
     /// The Morrison proof from the factored part of $n + 1$: the first Lucas pair in the search range whose witnesses
     /// satisfy the theorem. Does not test primality itself; <see cref="ProvePrimeCore"/> does.
     /// </summary>
-    internal static PrimalityCertificate? ProveByLucasFactoredPart(BigInteger n)
+    internal static PrimalityCertificate? ProveByLucasFactoredPart(BigInteger n, bool full = true)
     {
         if (n < 3 || n.IsEven)
         {
@@ -290,7 +305,7 @@ public static partial class PrimeNumbers
 
         BigInteger m = n + 1;
         var primes = new List<(BigInteger Q, PrimalityCertificate Cert)>();
-        if (!CollectFactoredPart(m, x => (x - 1) * (x - 1) > n, x => (x - 1) * (x - 1) > n, primes, out _))
+        if (!CollectFactoredPart(m, x => (x - 1) * (x - 1) > n, x => (x - 1) * (x - 1) > n, primes, out _, full))
         {
             return null;
         }
@@ -436,7 +451,7 @@ public static partial class PrimeNumbers
     private static readonly Lazy<int[]> ProofTrialPrimes = new(() => PrimesUpTo(100_000));
 
     /// <summary>A factor of the composite c found with bounded effort, or c itself.</summary>
-    private static BigInteger SplitForProof(BigInteger c, bool cheap)
+    private static BigInteger SplitForProof(BigInteger c, bool cheap, bool full = true)
     {
         if (c <= long.MaxValue)
         {
@@ -447,6 +462,12 @@ public static partial class PrimeNumbers
         if (root * root == c)
         {
             return root;
+        }
+
+        if (!full)
+        {
+            // Small fixed effort (a step count, no clock): the sieve and the curve method are left to the last resort.
+            return BrentRho(c, 1, 1 << 14);
         }
 
         var d = BrentRho(c, 1, cheap ? 1 << 12 : RhoStepBudget);
@@ -500,6 +521,30 @@ public static partial class PrimeNumbers
     {
         ArgumentNullException.ThrowIfNull(certificate);
         BigInteger n = certificate.N;
+        if (certificate.Method == PrimalityProofMethod.EllipticCurve)
+        {
+            // Iterative over the chain of links: every link must verify and its Q is the N of the next certificate.
+            var current = certificate;
+            while (current.Method == PrimalityProofMethod.EllipticCurve)
+            {
+                if (current.Curve is null || current.Factors.Count != 0 || current.Lucas is not null
+                    || current.Curve.Certificate is null || current.Curve.Certificate.N != current.Curve.Q
+                    || !VerifyCurveStep(current.N, current.Curve))
+                {
+                    return false;
+                }
+
+                current = current.Curve.Certificate;
+            }
+
+            return current.Verify();
+        }
+
+        if (certificate.Curve is not null)
+        {
+            return false;
+        }
+
         if (certificate.Method == PrimalityProofMethod.DeterministicMillerRabin)
         {
             return n >= 2 && n < ThirteenBaseLimit && certificate.Factors.Count == 0 && IsPrimeQuiet(n);

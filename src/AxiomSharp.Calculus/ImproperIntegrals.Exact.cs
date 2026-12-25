@@ -48,8 +48,10 @@ public static partial class ImproperIntegrals
     /// </list>
     /// <para>Further letters are allowed: $\int_0^\infty e^{-ax}dx = \frac1a$ for a symbol $a$ with the domain $a \gt 0$ or under such an assumption. Then <see cref="ImproperIntegralResult.Value"/>
     /// is <c>null</c>, and the integral is undecided if a sign is missing.</para>
-    /// <para>A convergent integral without known antiderivative is evaluated numerically (then <see cref="ImproperIntegralResult.Exact"/>
-    /// is <c>null</c>).</para>
+    /// <para>A convergent integral without known antiderivative is evaluated numerically to about 15 digits by the rule of
+    /// <see cref="Quadrature(Expression, Expression, Rational?, Rational?, int)"/> (then <see cref="ImproperIntegralResult.Exact"/>
+    /// is <c>null</c>). If its step sizes do not agree, <see cref="ImproperIntegralResult.Value"/> is <c>null</c> too. At an infinite end, sums, products and natural powers of sines and cosines with polynomial phases are rewritten
+    /// into single oscillations: convergent if every term is, divergent if exactly one term diverges and all others converge.</para>
     /// </remarks>
     public static ImproperIntegralResult Evaluate(Expression f, Expression variable, Rational? lower, Rational? upper)
     {
@@ -95,6 +97,8 @@ public static partial class ImproperIntegrals
 
         Expression total = Expression.Constant(Rational.Zero);
         Rational approx = Rational.Zero;
+        Rational moduli = Rational.Zero;
+        bool valued = true;                 // false once a numerical piece has no verified value
         bool exact = true;
         var reasons = new List<string>();
         for (int k = 0; k + 1 < cuts.Count; k++)
@@ -109,6 +113,7 @@ public static partial class ImproperIntegrals
                 }
                 total += whole.Exact!;
                 approx += whole.Value!.Value;
+                moduli += Rational.Abs(whole.Value!.Value);
                 continue;
             }
             var a = cuts[k];
@@ -137,7 +142,15 @@ public static partial class ImproperIntegrals
                     exact = false;
                 }
 
-                approx += piece.Value!.Value;
+                if (piece.Value is { } pv)
+                {
+                    approx += pv;
+                    moduli += Rational.Abs(pv);
+                }
+                else
+                {
+                    valued = false;
+                }
             }
         }
         var t = PolynomialSystems.Normal(total);
@@ -152,8 +165,38 @@ public static partial class ImproperIntegrals
                 $"\\int_0^\\infty f({x})\\,d{x} = \\int_0^\\infty f(1/u)\\,u^{{-2}}\\,du = -\\int_0^\\infty f(u)\\,du = 0", "substitution x = 1/u");
             return new(Convergence.Convergent, Expression.Constant(Rational.Zero), Rational.Zero, string.Join("; ", reasons.Distinct().Append("substitution x = 1/u")));
         }
-        Steps.AddValue("Value (numerical)", "I", approx, approximate: true);
-        return new(Convergence.Convergent, null, approx, string.Join("; ", reasons.Distinct()));
+        if (!valued)
+        {
+            Steps.Add("Convergent; no numerical value could be verified", null);
+            return new(Convergence.Convergent, null, null, string.Join("; ", reasons.Distinct().Append("no verified numerical value")));
+        }
+
+        // pieces that cancel leave their rounding errors: the whole interval once more with more digits
+        Rational? sum = Rational.Abs(approx) > moduli * Tenth(2) ? RationalMath.RoundRelative(approx, ValueDigits)
+            : AfterCancellation(f, variable, lower, upper, moduli);
+        if (sum is { } value)
+        {
+            Steps.AddValue("Value (numerical)", "I", value, approximate: true);
+        }
+
+        return new(Convergence.Convergent, null, sum, string.Join("; ", reasons.Distinct()));
+    }
+
+    // 0 if the terms cancel down to the noise of 40 digits, as for an odd integrand; null if too few digits are left
+    private static Rational? AfterCancellation(Expression f, Expression variable, Rational? lower, Rational? upper, Rational moduli)
+    {
+        const int digits = 40;
+        try
+        {
+            var value = Antiderivatives.Quiet(() => Quadrature(f, variable, lower, upper, digits));
+            return value.IsZero ? value
+                : Rational.Abs(value) < moduli * Tenth(digits - ValueDigits) ? null
+                : RationalMath.RoundRelative(value, ValueDigits);
+        }
+        catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     // critical points inside: excluded points of the domain, ascending; null if one of them is irrational
@@ -261,21 +304,31 @@ public static partial class ImproperIntegrals
         }
         if (proper)
         {
-            return Numeric(f, x, from!.Value, to!.Value, "proper integral");
+            return new(Convergence.Convergent, null, Estimate(f, x, from, to), "proper integral");
         }
 
         var decision = Compare(f, x, end, critical);
-        if (decision.Convergence == Convergence.Undecided && end is null && Dirichlet(f, x, critical, regular) is { } oscillating)
+        if (decision.Convergence == Convergence.Undecided && end is null && Dirichlet(f, x, critical) is { } oscillating)
         {
-            return oscillating;
+            if (oscillating.Convergence != Convergence.Convergent)
+            {
+                return oscillating;
+            }
+
+            decision = oscillating;
+        }
+        // several oscillating factors: also where a comparison decides, the value comes from the rewritten terms
+        else if (end is null && decision.Convergence != Convergence.Divergent && Rewritten(f, x, critical, regular) is { } rewritten)
+        {
+            return rewritten;
         }
 
         if (decision.Convergence != Convergence.Convergent)
         {
             return decision;
         }
-        // numerical value of a convergent piece
-        var numeric = DoubleExponential(f, x, regular, end, critical);
+
+        var numeric = Estimate(f, x, from, to);
         if (numeric is { } nv)
         {
             Steps.AddValue("Numerical value of the piece (double-exponential quadrature)", "I", nv, approximate: true);
@@ -284,76 +337,37 @@ public static partial class ImproperIntegrals
         return new(Convergence.Convergent, null, numeric, decision.Reason);
     }
 
-    private static ImproperIntegralResult Numeric(Expression f, string x, Rational a, Rational b, string reason)
-        // tanh-sinh quadrature (accurate also for end-point singularities of the derivatives, e.g. √x), Simpson as fallback
-        => new(Convergence.Convergent, null,
-            (a < b ? DoubleExponential(f, x, a, b, 1) : null) ?? Antiderivatives.Quiet(() => NumericalIntegration.AdaptiveSimpsonsRule(f, x, a, b)).Value, reason);
-
-    /// <summary>
-    /// Double-exponential quadrature (floating point, about 12 digits) of $f$ between the regular point $r$ and the critical end:
-    /// $x = r \pm e^{\frac\pi2\sinh t}$ for an infinite end, $x = r + (e - r)\,\frac{1 + \tanh(\frac\pi2\sinh t)}{2}$ for a finite
-    /// end; both transformations make the integrand decay double exponentially, which also tames end-point singularities.
-    /// </summary>
-    private static Rational? DoubleExponential(Expression f, string x, Rational r, Rational? end, int critical)
+    // the value of a piece to ValueDigits digits by the rules of Quadrature; null if the step sizes do not agree or if
+    // cancellation leaves nothing that can be told from rounding
+    private static Rational? Estimate(Expression f, string x, Rational? a, Rational? b)
     {
-        var compiled = f.Compile(EvaluationContext.Empty.WithDigits(20), x);
-        double F(double v)
+        try
         {
-            try { return compiled.Invoke(Rational.FromDouble(v, Math.Max(Math.Abs(v) * 1e-17, 1e-300))).ToDouble(); }
-            catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or OverflowException) { return double.NaN; }
-        }
-        double rd = r.ToDouble();
-        double ed = end?.ToDouble() ?? 0;
-        double prev = double.NaN;
-        for (double h = 0.5; h >= 1.0 / 64; h /= 2)
-        {
-            double sum = 0;
-            for (double t = -4; t <= 4 + 1e-12; t += h)
+            var nodes = new NodeTable { Finest = ValueLevels };
+            var (value, scale) = PieceSum(f, x, a, b, ValueDigits, nodes);
+            if (scale.IsZero)
             {
-                double u = Math.PI / 2 * Math.Sinh(t);
-                double du = Math.PI / 2 * Math.Cosh(t);
-                double xv, w;
-                if (end is null)
-                {
-                    double ex = Math.Exp(u);
-                    xv = rd + critical * ex;
-                    w = ex * du;
-                }
-                else
-                {
-                    // measure from the nearer end, 1 ∓ tanh u = 2/(1 + e^{±2u}), so that points close to a singular end keep
-                    // their full relative precision
-                    double half = (ed - rd) / 2;
-                    xv = u > 0 ? ed - (ed - rd) / (1 + Math.Exp(2 * u)) : rd + (ed - rd) / (1 + Math.Exp(-2 * u));
-                    w = Math.Abs(half) * du / (Math.Cosh(u) * Math.Cosh(u));
-                    if (xv == ed || xv == rd)
-                    {
-                        continue;
-                    }
-                }
-                if (double.IsInfinity(xv) || w == 0)
-                {
-                    continue;
-                }
-
-                double fv = F(xv);
-                if (double.IsNaN(fv) || double.IsInfinity(fv))
-                {
-                    continue;
-                }
-
-                sum += fv * w;
+                return Rational.Zero;
             }
-            sum *= h;
-            if (!double.IsNaN(prev) && Math.Abs(sum - prev) < 1e-12 * Math.Max(1, Math.Abs(sum))) { prev = sum; break; }
-            prev = sum;
+
+            int lost = value.IsZero ? ValueDigits : Math.Max(0, Magnitude(scale) - Magnitude(value));
+            if (lost > 2)
+            {
+                // a small value next to large terms: once more with the places that the cancellation costs
+                int extra = Math.Min(lost, 2 * ValueDigits) + 5;
+                (value, scale) = PieceSum(f, x, a, b, ValueDigits + extra, nodes);
+                if (value.IsZero || Magnitude(scale) - Magnitude(value) > extra)
+                {
+                    return null;
+                }
+            }
+
+            return RationalMath.RoundRelative(value, ValueDigits);
         }
-        if (double.IsNaN(prev))
+        catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException)
         {
             return null;
         }
-        // the weights are positive, so the sum is the integral from the smaller to the larger end
-        return Rational.FromDouble(prev, 1e-15);
     }
 
     /// <summary>Comparison with $p$-integrals at the critical end (see <see cref="Evaluate"/>).</summary>

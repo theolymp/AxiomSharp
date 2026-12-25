@@ -279,16 +279,31 @@ public class CombinatoricsExamples
         var a = Expression.Variable("a");
         ClosedProduct shifted = FiniteProducts.ClosedForm(k + a, k, 1, n)!;
 
+        // parameter coefficients: a^n Gamma(n + 1 + b/a) / Gamma(1 + b/a), for a != 0
+        var b = Expression.Variable("b");
+        ClosedProduct linear = FiniteProducts.ClosedForm(a * k + b, k, 1, n)!;
+
+        // real irrational zeros: gamma values at n + 1 -+ sqrt 2
+        ClosedProduct surds = FiniteProducts.ClosedForm(k * k - 2, k, 1, n)!;
+
         // infinite products: the value 2/pi (Wallis) and a divergent one
         InfiniteProduct wallis = InfiniteProducts.Evaluate(1 - 1 / (4 * k * k), k, 1)!;
         InfiniteProduct divergent = InfiniteProducts.Evaluate(1 + 1 / k, k, 1)!;       // DivergesToInfinity, no value
+
+        // complex zeros pair up by the reflection formula: sinh(pi)/pi
+        InfiniteProduct hyperbolic = InfiniteProducts.Evaluate(1 + 1 / (k * k), k, 1)!;
         #endregion
 
+        Assert.Equal(Math.Sinh(Math.PI) / Math.PI, hyperbolic.Value!.Evaluate().ToDouble(), 1e-12);
         Assert.Equal(new Rational(11, 20), telescoping.Value.Evaluate(n.Is(10)));
         Assert.Equal(1024 * 24, mixed.Value.Evaluate(n.Is(4)));
         AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration.EnsureRegistered();
         // 3 * 4 * 5 for a = 2 and n = 3
         Assert.Equal(60, shifted.Value.Evaluate(n.Is(3), a.Is(2)).ToDouble(), 1e-9);
+        // (2*1 + 1)(2*2 + 1)(2*3 + 1) = 3 * 5 * 7
+        Assert.Equal(105, linear.Value.Evaluate(n.Is(3), a.Is(2), b.Is(1)).ToDouble(), 1e-9);
+        // (1 - 2)(4 - 2)(9 - 2) = -14
+        Assert.Equal(-14, surds.Value.Evaluate(n.Is(3)).ToDouble(), 1e-9);
         Assert.Equal(ProductBehaviour.Converges, wallis.Behaviour);
         Assert.Equal(2 / Math.PI, wallis.Value!.Evaluate().ToDouble(), 1e-12);
         Assert.Equal(ProductBehaviour.DivergesToInfinity, divergent.Behaviour);
@@ -317,6 +332,11 @@ public class CombinatoricsExamples
 
         // the terms beyond the support vanish: the sum of C(n,k) over 0 <= k <= 2n is 2^n
         ClosedSum beyond = FiniteSums.ClosedForm(binomial, k, 0, 2 * n)!;
+
+        // a parameter in the closed form, C(m+n, n), written with gamma quotients
+        var m = Expression.Variable("m");
+        var choose = Factorial(m) / (Factorial(n - k) * Factorial(m - n + k));
+        ClosedSum chu = FiniteSums.ClosedForm(binomial * choose, k, 0, n)!;
         #endregion
 
         // (n+2)^2 S(n+2) = (7n^2 + 21n + 16) S(n+1) + 8 (n+1)^2 S(n)
@@ -326,6 +346,8 @@ public class CombinatoricsExamples
         Assert.Equal(Polynomial.Of(4, 4, 1), franel.Coefficients[2]);
         Assert.Equal(84, vandermonde.Value.Evaluate(n.Is(3)));                 // C(9, 3)
         Assert.Equal(32, beyond.Value.Evaluate(n.Is(5)));
+        AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration.EnsureRegistered();
+        Assert.Equal(35, chu.Value.Evaluate([n.Is(3), m.Is(4)]));             // C(7, 3)
         Assert.Equal(["x"], binomialTheorem.Parameters);
         Assert.Equal(-3, binomialTheorem.ParameterCoefficients[0].ToExpression().Evaluate(x.Is(2)));
         Assert.Equal(1, binomialTheorem.ParameterCoefficients[1].ToExpression().Evaluate(x.Is(2)));

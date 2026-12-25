@@ -229,7 +229,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Chebyshev type I and II low- and high-pass design | ✅ | [SignalProcessing](../modules/signal-processing.md): `ChebyshevI`, `ChebyshevII` by the bilinear transform, ripple and stopband attenuation in dB |
 | Multirate: downsampling, upsampling, decimation, interpolation, rational resampling | ✅ | [SignalProcessing](../modules/signal-processing.md): `Multirate`, exact polyphase resampler over $\mathbb{Q}$ |
 | Periodogram and Welch power spectral density | ✅ | [SignalProcessing](../modules/signal-processing.md): `SpectralEstimation` with the FFT and the window functions |
-| Discrete wavelet transform (Haar, Daubechies-4, CDF 5/3), multi-level | ✅ | [SignalProcessing](../modules/signal-processing.md): `Wavelets`, orthogonal with periodic boundaries; CDF 5/3 by exact lifting |
+| Discrete wavelet transform (Haar, Daubechies-4/6/8, CDF 5/3 and 9/7), multi-level | ✅ | [SignalProcessing](../modules/signal-processing.md): `Wavelets`, orthogonal with periodic boundaries; CDF 5/3 and 9/7 by exact lifting |
 | LMS, normalised LMS and RLS adaptive filters | ✅ | [SignalProcessing](../modules/signal-processing.md): `AdaptiveFilter`; RLS |
 
 ## Visualization

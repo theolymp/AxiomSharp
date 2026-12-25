@@ -571,8 +571,10 @@ $$
 
 or $s^{p}|f| \to L \lt \infty$ for some $p \gt 1$ (comparison test), and $s f \not\to 0$ proves divergence. Logarithmic
 factors count as well: $|f| \sim c\,s^{-p}(\ln s)^k$ converges for $p \gt 1$, and for $p = 1$ exactly when $k \lt -1$. The value of
-such a convergent piece is computed by double-exponential (tanh-sinh) quadrature, which also handles end-point
-singularities; the result then has `IsExact = false`. `TestConvergence` uses this decision. Over $(0, \infty)$ an integrand with
+such a convergent piece is computed to about 15 digits by the double-exponential rules of `Quadrature` (below); the result
+then has `IsExact = false`. If the step sizes do not agree, or cancellation between the pieces leaves too few digits, the
+result is `Convergent` with `Value = null`: no unverified number is reported (a narrow peak far out, as in
+$\frac{\ln(2+x)}{(x-1000)^2+1}$). Terms that cancel down to the noise of 40 digits, as for an odd integrand, give $0$. `TestConvergence` uses this decision. Over $(0, \infty)$ an integrand with
 $f(1/x)\,x^{-2} = -f(x)$ gives exactly $0$, since $x = 1/u$ turns the integral into its own negative.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#ImproperIntegrals)]
@@ -629,6 +631,23 @@ where $x(u)$ is computed to the working precision by Newton's method; the part b
 $\int_0^\infty\sin(x^3+x)\,dx$. It is refused when the phase runs through more than about 32 periods before $c$, and features of
 $g$ far out are reached only while their image under $q$ stays within the limit on half periods.
 
+**Sums, products and powers of sines and cosines.** Several oscillating factors or terms with polynomial phases, such as
+$\sin x\sin 2x$, $\sin^3 x$, $\sin x\cos x^2$ or $(1-\cos x)/x^2$, are rewritten into single oscillations plus a part $g_0$ without oscillation:
+
+$$
+\sin p\,\sin q = \tfrac{\cos(p-q) - \cos(p+q)}{2}, \quad \cos p\,\cos q = \tfrac{\cos(p-q) + \cos(p+q)}{2}, \quad
+\sin p\,\cos q = \tfrac{\sin(p+q) + \sin(p-q)}{2}.
+$$
+
+Natural powers up to $16$ and at most $32$ terms are accepted, and terms with the same phase are combined. The integrand is
+integrated as a whole from the finite end up to a point $c$ beyond the singular points of all terms (so that
+$\frac{\sin^2 x}{x^2}$ is not split at $0$), and beyond $c$ term by term. That is only done when **every** term converges
+on $[c, \infty)$ on its own: an oscillating one by the Dirichlet test or a comparison, $g_0$ by a comparison. So
+$\int_0^\infty\frac{\sin^2 x}{1+x^2}\,dx = \frac\pi4(1 - e^{-2})$ and $\int_0^\infty\frac{\sin^3 x}{x}\,dx = \frac\pi4$ are computed, while
+$\frac{\sin^2 x}{x}$ is refused, since $\frac1{2x}$ diverges. If exactly one term diverges and all others converge, `Evaluate`
+reports divergence ($\frac{\sin^2 x}{x}$, $\frac{1+\sin x}{x}$); several divergent terms could cancel, so then nothing is
+concluded. Cancellation between the terms is compensated by further places.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#ImproperIntegralQuadrature)]
 
 **Bounds with letters.** `EvaluateBetween` takes the bounds as expressions (`null` for $\mp\infty$). The interval must be proven
@@ -652,11 +671,8 @@ $$
 
 for example $\int^\infty\sin x^{2}\,dx$ ($h = \frac{1}{2x}$) and $\int^\infty\frac{\sin x}{\ln x}\,dx$ ($h' = -\frac{1}{x\ln^2 x} \lt 0$),
 while $h \to L \ne 0$ or $|h| \to \infty$ proves divergence: between two consecutive zeros of the oscillating factor the integral
-has modulus at least $2\min|h|$, which does not tend to $0$ (Cauchy criterion). The value of a convergent piece is
-the sum of the integrals between consecutive zeros (20-point Gauss-Legendre on each half of a half period); these form an eventually
-alternating series, whose limit is extrapolated from 60 partial sums with Wynn's $\varepsilon$ algorithm
-($\varepsilon^{(n)}_{k+1} = \varepsilon^{(n+1)}_{k-1} + 1/(\varepsilon^{(n+1)}_{k} - \varepsilon^{(n)}_{k})$, $\varepsilon^{(n)}_0 = S_n$),
-which gives about ten digits; `IsExact` is `false`.
+has modulus at least $2\min|h|$, which does not tend to $0$ (Cauchy criterion). The value of a convergent piece comes from the rules for slowly decaying oscillations above;
+where they do not apply, `Value` is `null`; `IsExact` is `false`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#DirichletIntegral)]
 
@@ -1422,6 +1438,9 @@ states $-(\nu - n)^2$, the last one $-10^{-6}$ with an eigenfunction like $e^{-|
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#NearContinuousSpectrum)]
 
 Eigenvalues closer to the continuous spectrum than the tail bounds can resolve (about $e^{-2L}$ for this well) and eigenvalues embedded in it are not reported.
+
+The cost grows with $L$ and the number of eigenvalues. Each integration step also encloses the Taylor series over the whole step, starting from a symmetric box;
+such series stay symmetric, so only their magnitudes are computed.
 
 **Periodic conditions.** `SturmLiouvillePeriodicCertified` takes $y(a) = y(b)$, $p(a)y'(a) = p(b)y'(b)$ and counts double eigenvalues twice. The monodromy $M(\lambda)$, which maps $(y, p y')$
 from $a$ to $b$, has $\det M = 1$; $\lambda$ is an eigenvalue when its trace $\Delta(\lambda) = 2$. The Prüfer angle gains $F(\varphi) = \theta(b; \varphi) - \varphi$, which has period
@@ -2195,11 +2214,13 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   $S \equiv \frac{A}{(\frac12 - k)UG'H} \pmod G$ ($\int\frac{dx}{(x-1)\sqrt{x^3-1}}$ leaves $\int\frac{x-1}{3\sqrt{x^3-1}}\,dx$, which is not elementary).
   Irrational poles of degree four and more stay undecided where the cases above do not apply, and so does a quartic that is negative at every probed point.
 * `ImproperIntegrals.Evaluate` reports `Undecided` when there is no antiderivative and neither a power (or power-logarithm) comparison, $s f \not\to 0$
-  nor the Dirichlet test (one factor $\sin$/$\cos$ of a polynomial phase) decides, for example for $\int^\infty\sin e^{x}\,dx$
-  (non-polynomial phase) or products of two oscillating factors. It splits only at rational singular points.
-* Without `digits`, the value of an integral without closed form has about 12 digits (floating point). `Quadrature` computes slowly
-  decaying oscillations only for one factor $\sin p(x)$ or $\cos p(x)$ with a polynomial $p$ (rational coefficients)
-  times a factor proven monotone, not for sums or products of oscillations. A phase of degree three or more with several terms is
+  nor the Dirichlet test (one factor $\sin$/$\cos$ of a polynomial phase, or a rewritten sum of oscillations as above) decides,
+  for example for $\int^\infty\sin e^{x}\,dx$ (non-polynomial phase). It splits only at rational singular points.
+* Without `digits`, an integral without closed form has about 15 digits or no value at all (`Value = null`). `Quadrature` computes slowly
+  decaying oscillations only for factors $\sin p(x)$ or $\cos p(x)$ with polynomials $p$ (rational coefficients) and their
+  sums, products and natural powers (up to $16$, at most $32$ terms after rewriting), each term times a factor proven
+  monotone or absolutely integrable; an oscillation in a denominator or inside another function is refused, and so is a
+  convergent sum whose terms diverge on their own and do not combine by phase, such as $\sin(x+1) - \cos 1\,\sin x - \sin 1\,\cos x$. A phase of degree three or more with several terms is
   refused when it runs through many periods before the point from which it can be inverted, and features of the factor count with
   their image under the phase, so that $\frac{\sin(x^3+x)}{(x-100)^2+1}$ is out of reach. It refuses when the polynomials of that factor have roots (by Fujiwara's bound) more than
   $\min(2048, 50\,000/\max(25, d))$ half periods out for $d$ digits, for example $\frac{\sin x}{(x-10^5)^2+1}$, and very slow tails such as $x^{-1.05}$. Its accuracy is estimated from

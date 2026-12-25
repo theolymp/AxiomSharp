@@ -441,6 +441,9 @@ line and direction. For $a = a(x, y) \gt 0$ the rule stays bounded for every $\t
 $u_{tt} = \Delta u - \sin u$ or $u_{tt} = \Delta u - u^3$, is named with `unknown:` and taken at the current level, $f^k = f(x, y, t_k, u^k)$; this is the
 centred choice and keeps order 2, but it is explicit in $f$, so $\tau^2 |f_u|$ should stay small.
 
+On rectangles the source and the boundary values are evaluated in exact arithmetic at every grid point of every step. The built-in functions in them
+remember their last values by argument (up to 4096), so a factor such as $\sin \pi x$ or $e^{-t}$ is computed once per grid line or time level.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#PlaneWaveFiniteDifferences)]
 
 `EllipticEquations.Solve` treats $-\nabla\cdot(a\,\nabla u) + c\,u = f$ on a rectangle with $u = g$ on the boundary. The flux between two neighbouring nodes uses

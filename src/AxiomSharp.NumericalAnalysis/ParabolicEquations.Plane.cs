@@ -211,8 +211,9 @@ internal sealed class PlaneGrid
         Dt = until / steps;
         Tau = Dt.ToDouble();
         var ca = (a ?? 1).Compile(x, y);
-        var cf = (f ?? 0).Compile(x, y, t);
-        var cg = boundary.Compile(x, y, t);
+        // the source and the boundary values are evaluated at every grid point of every step
+        var cf = CompiledExpression.CompileCached(f ?? 0, x.Name, y.Name, t.Name);
+        var cg = CompiledExpression.CompileCached(boundary, x.Name, y.Name, t.Name);
         (_f, _g) = ((p, r, s) => cf.Invoke(p, r, s), (p, r, s) => cg.Invoke(p, r, s));
         double A(int i2, int j2)
         {

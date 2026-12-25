@@ -227,7 +227,7 @@ from $n > \deg p$ on (`ValidFrom`).
 ### Recurrences for definite sums (creative telescoping)
 
 `FiniteSums.Telescope(F, k, n)` treats a sum $S(n) = \sum_k F(n,k)$ over all integers $k$, with $1/m! = 0$ for negative
-$m$. It returns a `SumRecurrence` with polynomials $c_0,\dots,c_J$ ($J \le 3$, the smallest order found) such that
+$m$. It returns a `SumRecurrence` with polynomials $c_0,\dots,c_J$ ($J \le 4$, the smallest order found) such that
 
 $$\sum_{j=0}^{J} c_j(n)\,S(n+j) = 0 \quad\text{for every integer } n \ge \texttt{ValidFrom},$$
 
@@ -241,7 +241,9 @@ coefficients are written with `factorial`.
 
 **Parameters.** Up to four further variables may occur: $p$ is a combination of them with integer coefficients, the
 bases $x, y$ are rational functions of them and the polynomial may contain them, as in $\binom nk x^k$ or
-$\binom ak\binom b{n-k}$. The linear equations are then solved over rational functions in $n$ and the parameters,
+$\binom ak\binom b{n-k}$. A constant part $c$ of an exponent, positive or negative, is split off as $x^{k+c} = x^c x^k$
+(likewise for $y^{n+c}$): the factor $x^c$ does not depend on $n$ or $k$, so the recurrence and the certificate are those
+of $x^k$, and $x$ must not vanish. The linear equations are then solved over rational functions in $n$ and the parameters,
 `Parameters` lists the names and `ParameterCoefficients` holds the $c_j$ as polynomials in $n$ and the parameters
 (`Coefficients`, the univariate form, is empty). The recurrence is an identity in the parameters. It holds at all
 parameter values at which every $S(n+j)$ is defined when a quotient such as $a!/(a-k)!$ is read as the product
@@ -268,6 +270,17 @@ $\frac{n!}{(k+1)!\,(n-k)!}$ does, and its sum includes $k=-1$.
 coefficients split into linear factors with roots whose denominators are $1$, $2$, $3$ or $4$, `FiniteSums.ClosedForm`
 solves it from one value of the sum and returns factorials, as in $\sum_k \binom nk\binom{2n}{k} = \binom{3n}{n}$.
 
+Recurrences of order one with parameters are solved the same way. The coefficients must split into factors $an+t$ with
+$t$ linear in the parameters with integer coefficients, times factors without $n$. A factor with a parameter becomes a
+quotient of gamma functions, $\prod_{m=n_0}^{n-1}(m+s) = \Gamma(n+s)/\Gamma(n_0+s)$ (for $s$ with mostly negative
+parameter coefficients, $t=-s$, it is $(-1)^{n-n_0}\,\Gamma(t-n_0+1)/\Gamma(t-n+1)$), so that evaluating needs
+`AxiomSharp.AdvancedFunctions`. The initial value is computed exactly; a factorial with a parameter must have a partner
+with the same parameter part, so that the pair is a finite product. Examples are
+$\sum_k\binom nk\binom m{n-k} = \binom{m+n}{n}$ and $\sum_k\binom ak\binom b{n-k} = \binom{a+b}{n}$. The formula is an
+identity in the parameters. It is undefined where an argument of a gamma function is $0,-1,-2,\dots$ (for the second
+example where $a+b$ is an integer below $n$, although the sum is $0$ there), and `Requirements` lists where a denominator
+must not vanish.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Telescoping)]
 
 **Upper bounds $an+b$.** `FiniteSums.ClosedForm` also takes $an+b$ with integers $1 \le a \le 12$,
@@ -280,21 +293,51 @@ cuts the support, such as $\sum_{k=0}^{n-1}\binom nk$, gives `null`.
 ### Finite and infinite products
 
 `FiniteProducts.ClosedForm(f, k, from, n)` returns a `ClosedProduct` with $\prod_{k=\text{from}}^{n} f(k) = \text{Value}$
-for every integer $n \ge$ `ValidFrom`. The factor is a product of a rational function with rational zeros and poles,
-constants free of $k$ and powers $q^{p(k)}$ with an integer-valued polynomial $p$. It uses
-$\prod_{k=m}^{n}(k-r) = \Gamma(n+1-r)/\Gamma(m-r)$; gamma values whose arguments differ by integers cancel to a rational
-function (telescoping), integer and half-integer $r$ are written with `factorial`, other $r$ with `gamma` (reference
-`AxiomSharp.AdvancedFunctions` to evaluate it). `ValidFrom` is `from - 1`, the empty product, unless a factor vanishes at
-$k = z \ge$ `from`: then `Value` is $0$ and `ValidFrom` is $z$. A pole at an integer $k \ge$ `from` throws an
-`ArgumentException`. For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values. Factors $k + p$ with a
-parameter $p$ become $\Gamma(n+1+p)/\Gamma(\text{from}+p)$ (undefined where $k+p$ is a non-positive integer).
+for every integer $n \ge$ `ValidFrom`. The factor is a product of a rational function, constants free of $k$, powers
+$q^{p(k)}$ with an integer-valued polynomial $p$, and integer powers of linear factors $ak+b$ with parameters in $a$ or
+$b$. The zeros and poles of the rational function are rational or zeros of quadratics with a positive discriminant. It
+uses $\prod_{k=m}^{n}(k-r) = \Gamma(n+1-r)/\Gamma(m-r)$; gamma values whose arguments differ by integers cancel to a
+rational function (telescoping), integer and half-integer $r$ are written with `factorial`, other rational $r$ with
+`gamma` (reference `AxiomSharp.AdvancedFunctions` to evaluate it). An irrational real $r$ keeps its own two gamma values,
+as in
+$$\prod_{k=1}^{n}(k^2-2) = \frac{\Gamma(n+1-\sqrt2)\,\Gamma(n+1+\sqrt2)}{\Gamma(1-\sqrt2)\,\Gamma(1+\sqrt2)}.$$
+`ValidFrom` is `from - 1`, the empty product, unless a factor vanishes at $k = z \ge$ `from`: then `Value` is $0$ and
+`ValidFrom` is $z$. A pole at an integer $k \ge$ `from` throws an `ArgumentException`. For a parameter $q$ the value
+assumes $q \ne 0$ if $p$ takes negative values.
+
+**Parameters.** A linear factor with parameters is written as $a\,(k+b/a)$:
+$$\prod_{k=m}^{n}(ak+b) = a^{n-m+1}\,\frac{\Gamma(n+1+b/a)}{\Gamma(m+b/a)}, \qquad
+a \ne 0, \quad m + \frac ba \notin \{0, -1, -2, \dots\},$$
+the Pochhammer symbol $(m+b/a)_{n-m+1}$ times $a^{n-m+1}$. Parameter values are not checked against these conditions
+(they appear in the recorded `Steps`); where $m+b/a$ is a non-positive integer a factor vanishes or the quotient of gamma
+functions is undefined. A shift $b/a$ that simplifies to a number is treated with the rational function, so that its zeros
+and poles are found.
 
 `InfiniteProducts.Evaluate(f, k, from)` treats rational factors $R(k)$. Without a zero factor the product converges to a
 limit other than $0$ exactly if $R(k) = 1 + O(k^{-2})$; otherwise `Behaviour` says whether the partial products tend to
 $0$, grow without bound or have no limit. A convergent product with rational zeros $a_i$ and poles $b_i$ has the value
 $$\prod_{k=m}^{\infty}\prod_i\frac{k-a_i}{k-b_i} = \prod_i\frac{\Gamma(m-b_i)}{\Gamma(m-a_i)},$$
 simplified by $\Gamma(x+1) = x\,\Gamma(x)$, $\Gamma(\tfrac12) = \sqrt\pi$ and $\Gamma(x)\Gamma(1-x) = \pi/\sin\pi x$; remaining
-gamma values stay in the expression. With irrational or complex zeros or poles, such as $1 + 1/k^2$, `Value` is `null`.
+gamma values stay in the expression. Every complete set of gamma values with arguments in steps of $\tfrac1n$ and exponents
+of one sign is reduced first by Gauss's multiplication formula,
+$$\prod_{j=0}^{n-1}\Gamma\Big(z+\frac jn\Big) = (2\pi)^{(n-1)/2}\, n^{1/2-nz}\,\Gamma(nz),$$
+so that $\Gamma(\tfrac18)\,\Gamma(\tfrac58) = 2^{3/4}\sqrt\pi\,\Gamma(\tfrac14)$ and a product with the value
+$\sqrt\pi\,\Gamma(\tfrac14)/(\Gamma(\tfrac18)\,\Gamma(\tfrac58))$ evaluates to $2^{-3/4}$.
+
+**Irrational and complex zeros.** These are evaluated when the zeros pair up as $c \pm s$ around a centre $c$ with an
+integer $2c$: the irreducible factor over $\mathbb{Q}$ is a quadratic $k^2 + pk + q$ with an integer $p$, or a quartic
+$(k-c)^4 + a(k-c)^2 + b$. With $N = 2(m-c)$ and $t = s^2$ the pair contributes
+$\Gamma(\tfrac N2 - s)\,\Gamma(\tfrac N2 + s)$, which $\Gamma(x+1) = x\,\Gamma(x)$ and the reflection formula turn into a
+rational number times
+$$\Gamma(1-s)\,\Gamma(1+s) = \frac{\pi s}{\sin \pi s} \quad (N \text{ even}), \qquad
+\Gamma(\tfrac12-s)\,\Gamma(\tfrac12+s) = \frac{\pi}{\cos \pi s} \quad (N \text{ odd}).$$
+For an imaginary $s$ these are $\sinh$ and $\cosh$. The two values $t, \bar t$ of a quartic may be complex; then
+$s = u + iv$ and $\lvert\sin \pi s\rvert^2 = (\cosh 2\pi v - \cos 2\pi u)/2$,
+$\lvert\cos \pi s\rvert^2 = (\cosh 2\pi v + \cos 2\pi u)/2$. Examples are
+$$\prod_{k\ge1}\Big(1+\frac1{k^2}\Big) = \frac{\sinh\pi}{\pi}, \qquad
+\prod_{k\ge1}\Big(1-\frac2{k^2}\Big) = \frac{\sin\sqrt2\,\pi}{\sqrt2\,\pi}, \qquad
+\prod_{k\ge1}\Big(1+\frac1{k^4}\Big) = \frac{\cosh\sqrt2\,\pi - \cos\sqrt2\,\pi}{2\pi^2}.$$
+With any other irrational or complex zeros or poles `Value` is `null`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Products)]
 
@@ -384,14 +427,15 @@ means) are approximations to `EvaluationContext.Digits` digits, while the compar
 
 The module is exact throughout; its size limits and the overlap of the two classes are described above.
 
-* `ClosedForm` of a definite sum covers the binomial families above and sums with a recurrence of order one. It
-  returns `null` for sums that need a higher order ($\sum_k\binom nk^3$), for definite sums whose bounds are not proved
+* `ClosedForm` of a definite sum covers the binomial families above and sums with a recurrence of order one, with or
+  without parameters. It returns `null` for sums that need a higher order ($\sum_k\binom nk^3$), for definite sums whose bounds are not proved
   to contain the whole support (partial sums such as $\sum_{k=0}^{n-1}\binom nk$), and for binomial coefficients not
-  written with `factorial` (the expression system has no binomial function).
+  written with `factorial` (the expression system has no binomial function). With parameters it also returns `null` if a
+  factorial with a parameter has no partner in the summand ($\sum_k\binom nk/(a+k)!$) or a coefficient of the recurrence
+  has a factor in $n$ that is not of the form $an+t$; gamma quotients can be undefined where the sum is defined.
 * `Telescope` accepts at most four parameters, no parameter as a multiple of $n$ or $k$ inside a factorial or in an
-  exponent ($x^{a k}$, $(ak)!$), no power of a symbolic base with a symbolic denominator or a negative constant exponent
-  part ($x^{k-1}$), no other rational factors than linear ones that fit factorials, and only natural bounds. Large
-  systems are abandoned with `null`. `ClosedForm` does not use recurrences with parameters. The order is at most $3$. The test for natural bounds is
+  exponent ($x^{a k}$, $(ak)!$), no other rational factors than linear ones that fit factorials, and only natural bounds. Large
+  systems are abandoned with `null`. The order is at most $4$. The test for natural bounds is
   sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: factorials times a parameter base ($x^k/k!$),
@@ -407,11 +451,17 @@ The module is exact throughout; its size limits and the overlap of the two class
 * `ValidFrom` concerns the index only: a factor free of $k$ that is undefined at some $n$, as in $\sum k/n$ at $n = 0$,
   stays undefined there.
 
-* `FiniteProducts.ClosedForm` returns `null` for factors with irrational or complex zeros ($k^2+1$), for sums involving
-  powers ($2^k + 1$) or parameters other than a shift $k + p$ ($2k + x$), factorials in the factor and non-integer exponents; shifts between zeros
-  and poles are limited to $400$.
-* `InfiniteProducts.Evaluate` returns `null` for anything but a rational function with rational coefficients, and does not
-  apply the Gauss multiplication formula to the remaining gamma values.
+* `FiniteProducts.ClosedForm` returns `null` for factors with complex zeros ($k^2+1$) or with irrational zeros of a factor
+  of degree $3$ or more ($k^3-2$), for sums involving powers ($2^k + 1$), for quadratic or higher factors with parameters
+  ($k^2+x$, unless written as a product of linear ones), factorials in the factor and non-integer exponents; shifts between
+  zeros and poles are limited to $400$. The conditions on parameters are not part of the returned `ClosedProduct`.
+  Pinned by `ClosedFormProductTests`.
+* `InfiniteProducts.Evaluate` returns `null` for anything but a rational function with rational coefficients. Gamma values
+  are only simplified by complete sets of the Gauss multiplication formula (the largest first) and by the reflection
+  formula; other relations between gamma values are not applied. `Value` is `null` for irrational or complex zeros
+  and poles outside the quadratics and quartics [above](#finite-and-infinite-products): a factor of degree $3$, of degree
+  $5$ or more, a quadratic whose zeros have a non-integer sum (also if two such factors would pair up with each other),
+  and for a rational part of degree above $16$ without rational zeros. Pinned by `ClosedFormProductTests.InfiniteSpecialCases`.
 
 ## See also
 

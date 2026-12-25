@@ -12,8 +12,9 @@ namespace AxiomSharp.SignalProcessing;
 /// Coefficients are computed in rational arithmetic, as in <see cref="Butterworth"/>: the overloads taking <see cref="Rational"/> give
 /// <c>digits</c> decimals, the ones taking <c>double</c> edges are rounded to <c>double</c> precision at the end.
 /// The numerators with known zeros are exact integer multiples of $b_0$: $b_0 (1 + z^{-1})^N$ (low-pass), $b_0 (1 - z^{-1})^N$ (high-pass)
-/// and $b_0 (1 - z^{-2})^N$ (band-pass), except after the final rounding to <c>double</c>. $b_0$ is exact for odd-order low-pass and
-/// high-pass and taken to <c>digits</c> otherwise. The band-stop zeros are irrational in general and hold to the accuracy of the coefficients.
+/// and $b_0 (1 - z^{-2})^N$ (band-pass), also with <c>double</c> edges. $b_0$ is exact for odd-order low-pass and
+/// high-pass and taken to <c>digits</c> otherwise. The band-stop numerator is $b_0 (1 - 2\cos\omega_0\, z^{-1} + z^{-2})^N$ with the
+/// centre frequency $\omega_0$; only $\cos\omega_0$ is rounded, where it is not visibly rational.
 /// </remarks>
 public static class ChebyshevI
 {
@@ -73,7 +74,7 @@ public static class ChebyshevI
     public static DigitalFilter BandStopAt(int order, Rational rippleDb, Rational lower, Rational upper, int digits = RationalMath.DefaultDigits) =>
         Band(order, rippleDb, lower, upper, stop: true, digits).ToFilter();
 
-    /// <summary>The band-pass for <c>double</c> arguments: the coefficients are rounded to <c>double</c> precision.</summary>
+    /// <summary>The band-pass for <c>double</c> arguments, rounded to <c>double</c> precision except for the exact factors of zeros at $z = \pm 1$.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The order, ripple or edges are out of range.</exception>
     public static DigitalFilter BandPassAt(int order, double rippleDb, double lower, double upper)
     {
@@ -82,7 +83,7 @@ public static class ChebyshevI
             stop: false, BandDesign.RoundedDigits).ToRounded();
     }
 
-    /// <summary>The band-stop for <c>double</c> arguments: the coefficients are rounded to <c>double</c> precision.</summary>
+    /// <summary>The band-stop for <c>double</c> arguments, rounded to <c>double</c> precision; a rational $\cos\omega_0$ keeps the zeros at the centre exact.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The order, ripple or edges are out of range.</exception>
     public static DigitalFilter BandStopAt(int order, double rippleDb, double lower, double upper)
     {
@@ -117,8 +118,9 @@ public static class ChebyshevI
 /// The analog prototype has the squared magnitude $1/(1 + 1/(\varepsilon^2 T_N^2(\Omega_s/\Omega)))$ for a stopband edge $\Omega_s$ and a stopband gain $\delta = 10^{-A_s/20}$,
 /// where $\varepsilon = \delta/\sqrt{1 - \delta^2}$. Its poles are the reciprocals $\Omega_s/\hat s_k$ of the type I poles, and its finite zeros are $j\Omega_s/\cos\theta_k$
 /// (the zeros at infinity become $z = -1$ for the low-pass, the zeros at zero become $z = 1$ for the high-pass).
-/// The zeros lie on the unit circle and are irrational in general: the numerator coefficients are rounded one by one, so the zeros hold to
-/// the accuracy of <c>digits</c>, also the zero at $z = \mp 1$ of an odd order above 1.
+/// The zeros lie on the unit circle. The numerator is $b_0$ times the exact product of the factors $1 - 2\cos\omega\, z^{-1} + z^{-2}$ of
+/// the zero pairs and $1 \pm z^{-1}$, so it is (anti)palindromic and the zeros at $z = \mp 1$ are exact. $\cos\omega$ is exact for the low-pass and
+/// high-pass where $\cos^2\theta_k$ is rational (for example $N = 2, 3$) and otherwise taken to <c>digits</c> digits.
 /// </remarks>
 public static class ChebyshevII
 {
@@ -186,7 +188,7 @@ public static class ChebyshevII
     public static DigitalFilter BandStopAt(int order, Rational stopbandDb, Rational lower, Rational upper, int digits = RationalMath.DefaultDigits) =>
         Band(order, stopbandDb, lower, upper, stop: true, digits).ToFilter();
 
-    /// <summary>The band-pass for <c>double</c> arguments: the coefficients are rounded to <c>double</c> precision.</summary>
+    /// <summary>The band-pass for <c>double</c> arguments, rounded to <c>double</c> precision except for the exact factors of zeros at $z = \pm 1$.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The order, attenuation or edges are out of range.</exception>
     public static DigitalFilter BandPassAt(int order, double stopbandDb, double lower, double upper)
     {
@@ -195,7 +197,7 @@ public static class ChebyshevII
             stop: false, BandDesign.RoundedDigits).ToRounded();
     }
 
-    /// <summary>The band-stop for <c>double</c> arguments: the coefficients are rounded to <c>double</c> precision.</summary>
+    /// <summary>The band-stop for <c>double</c> arguments, rounded to <c>double</c> precision; a rational $\cos\omega_0$ keeps the zeros at the centre exact.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The order, attenuation or edges are out of range.</exception>
     public static DigitalFilter BandStopAt(int order, double stopbandDb, double lower, double upper)
     {
@@ -228,12 +230,17 @@ public static class ChebyshevII
         return Chebyshev.Type1Poles(order, eps, digits).Select(s => (Cx.Of(1) / s).Round(digits)).ToArray();
     }
 
-    // finite zeros j / cos(theta_k) of the prototype (zeros at infinity are not listed)
-    private static Cx[] Zeros(int order, int digits) =>
-        Enumerable.Range(1, order)
-            .Select(k => Precise.CosTurn(new Rational(2 * k - 1, 4 * order), digits))
-            .Where(c => !c.IsZero)
-            .Select(c => new Cx(0, RationalMath.Round(1 / c, digits)))
+    // finite zeros +-j / cos(theta_k) of the prototype, one entry per pair (the zero at infinity of an odd order is not listed)
+    private static ZeroPair[] Zeros(int order, int digits) =>
+        Enumerable.Range(1, order / 2)
+            .Select(k =>
+            {
+                // cos^2(theta) = (1 + cos(2 theta)) / 2, rational exactly where cos(2 theta) is
+                var turns = new Rational(2 * k - 1, 2 * order);
+                return Precise.TryCosTurn(turns, out var c)
+                    ? new ZeroPair(2 / (1 + c), Exact: true)
+                    : new ZeroPair(RationalMath.Round(2 / (1 + Precise.CosTurn(turns, digits)), digits), Exact: false);
+            })
             .ToArray();
 }
 

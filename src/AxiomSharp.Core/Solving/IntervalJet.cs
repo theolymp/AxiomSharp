@@ -11,6 +11,7 @@ internal readonly record struct Bounds(double Lo, double Hi)
     public static readonly Bounds All = new(double.NegativeInfinity, double.PositiveInfinity), Zero = new(0, 0), One = new(1, 1);
 
     public bool HasZero => Lo <= 0 && Hi >= 0;
+    private bool IsZero => Lo == 0 && Hi == 0;
     public int Sign => Lo > 0 ? 1 : Hi < 0 ? -1 : 0;
     public double Width => Hi - Lo;
     public bool IsFinite => double.IsFinite(Lo) && double.IsFinite(Hi);
@@ -69,7 +70,7 @@ internal readonly record struct Bounds(double Lo, double Hi)
     public static Bounds operator -(Bounds a) => new(-a.Hi, -a.Lo);
 
     public static Bounds operator +(Bounds a, Bounds b)
-        => a == Zero ? b : b == Zero ? a : new(Down(a.Lo + b.Lo), Up(a.Hi + b.Hi));
+        => a.IsZero ? b : b.IsZero ? a : new(Down(a.Lo + b.Lo), Up(a.Hi + b.Hi));
 
     public static Bounds operator -(Bounds a, Bounds b) => a + -b;
 
@@ -78,17 +79,18 @@ internal readonly record struct Bounds(double Lo, double Hi)
 
     public static Bounds operator *(Bounds a, Bounds b)
     {
-        if (a == Zero || b == Zero)
+        // the fields are compared directly: record equality dominates the integrators without inlining
+        if (a.IsZero || b.IsZero)
         {
             return Zero;
         }
 
-        if (a == One)
+        if (a.Lo == 1 && a.Hi == 1)
         {
             return b;
         }
 
-        if (b == One)
+        if (b.Lo == 1 && b.Hi == 1)
         {
             return a;
         }

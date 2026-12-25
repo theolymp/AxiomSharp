@@ -191,14 +191,15 @@ public static class Butterworth
 
     /// <summary>
     /// The band-stop of the given order (1 to 8) between the -3 dB edges $f_1 &lt; f_2$ (cycles per sample), with unit gain at DC and at Nyquist,
-    /// coefficients to <paramref name="digits"/> decimals. The result has order $2N$. Its zeros $e^{\pm j\omega_0}$ are irrational in
-    /// general, so each coefficient is rounded on its own and the $N$-fold zeros hold only to that accuracy.
+    /// coefficients to <paramref name="digits"/> decimals. The result has order $2N$. The numerator is exactly
+    /// $b_0 (1 - 2\cos\omega_0\, z^{-1} + z^{-2})^N$: the $N$-fold zeros $e^{\pm j\omega_0}$ lie on the unit circle. $\cos\omega_0$ is exact where
+    /// $\cos \pi(f_1+f_2)$ and $\cos \pi(f_2-f_1)$ are rational (or the first is $0$), otherwise taken to <paramref name="digits"/> digits.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The order is outside 1 to 8, or the edges are not $0 &lt; f_1 &lt; f_2 &lt; 0.5$.</exception>
     public static DigitalFilter BandStopAt(int order, Rational lower, Rational upper, int digits = RationalMath.DefaultDigits) =>
         Band(order, lower, upper, stop: true, digits).ToFilter();
 
-    /// <summary>The band-pass for <c>double</c> edges: the coefficients are rounded to <c>double</c> precision.</summary>
+    /// <summary>The band-pass for <c>double</c> edges, rounded to <c>double</c> precision except for the exact factor $(1 - z^{-2})^N$.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The order or the edges are out of range.</exception>
     public static DigitalFilter BandPassAt(int order, double lower, double upper)
     {
@@ -206,7 +207,7 @@ public static class Butterworth
         return Band(order, Rational.FromDouble(lower), Rational.FromDouble(upper), stop: false, BandDesign.RoundedDigits).ToRounded();
     }
 
-    /// <summary>The band-stop for <c>double</c> edges: the coefficients are rounded to <c>double</c> precision.</summary>
+    /// <summary>The band-stop for <c>double</c> edges, rounded to <c>double</c> precision; a rational $\cos\omega_0$ (edges with $f_1+f_2 = \tfrac12$) keeps the zeros exact.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The order or the edges are out of range.</exception>
     public static DigitalFilter BandStopAt(int order, double lower, double upper)
     {

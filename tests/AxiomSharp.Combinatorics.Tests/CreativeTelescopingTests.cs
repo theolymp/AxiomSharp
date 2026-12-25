@@ -214,4 +214,128 @@ public class CreativeTelescopingTests
         // a parameter in the exponent of the parameter base has no form here
         Assert.Null(FiniteSums.Telescope(C(n, k) * Pow(x, k + a), k, n));
     }
+
+    private static readonly VariableExpression m = Expression.Variable("m");
+
+    // the parameter values: integers, negative and fractional ones; (u, v) stands for (a, b) and (m, x)
+    private static readonly (Rational, Rational)[] GammaValues =
+        [(7, 9), (12, 4), (new Rational(5, 3), new Rational(1, 2)), (new Rational(-7, 3), new Rational(22, 7))];
+
+    // t (t-1) ... (t-j+1) / j! = C(t, j)
+    private static Rational Choose(Rational t, int j) => Falling(t, j);
+
+    public static TheoryData<int> ParametricClosedCases => [0, 1, 2, 3, 4];
+
+    [Theory]
+    [MemberData(nameof(ParametricClosedCases))]
+    public void RecurrencesWithParametersGiveClosedForms(int kind)
+    {
+        AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration.EnsureRegistered();
+        (Expression f, int from, Func<int, Rational, Rational, Rational> expected) = kind switch
+        {
+            // Vandermonde: sum C(n,k) C(m,n-k) = C(m+n, n)
+            0 => (C(n, k) * C(a, n - k), 0, (Func<int, Rational, Rational, Rational>)((j, u, v) => Choose(u + j, j))),
+            // Vandermonde: sum C(n,k) C(m,k) = sum C(n,k) C(m,m-k) = C(m+n, n)
+            1 => (C(n, k) * C(a, k), 0, (j, u, v) => Choose(u + j, j)),
+            // Vandermonde with two parameters: sum C(a,k) C(b,n-k) = C(a+b, n)
+            2 => (C(a, k) * C(b, n - k), 0, (j, u, v) => Choose(u + v, j)),
+            // k C(n,k) = n C(n-1,k-1), then Vandermonde: n C(n+m-1, m) = n C(n+m-1, n-1)
+            3 => (k * C(n, k) * C(a, n - k), 0, (j, u, v) => j == 0 ? 0 : j * Choose(u + j - 1, j - 1)),
+            // the parameter x as a base that does not depend on k: x^n C(n+m, n)
+            _ => (C(n, k) * C(a, n - k) * Pow(b, n), 0, (j, u, v) => Rational.Pow(v, j) * Choose(u + j, j)),
+        };
+
+        var closed = FiniteSums.ClosedForm(f, k, from, n);
+        Assert.NotNull(closed);
+        var context = EvaluationContext.Empty.WithDigits(30);
+        foreach (var (u, v) in GammaValues)
+        {
+            for (int j = Math.Max(closed.ValidFrom, 0); j < 7; j++)
+            {
+                Rational value;
+                try
+                {
+                    value = closed.Value.Evaluate(context.With(n.Is(j), a.Is(u), b.Is(v)));
+                }
+                catch (ArgumentException) when (u.IsInteger && v.IsInteger)
+                {
+                    // a pole of a gamma function
+                    continue;
+                }
+
+                var sum = expected(j, u, v);
+                Assert.True(Rational.Abs(value - sum) <= (Rational.Abs(sum) + 1) * Rational.Pow(10, -20), $"n={j}, {u}, {v}: {value} != {sum}");
+            }
+        }
+    }
+
+    [Fact]
+    public void SumsWithoutHypergeometricClosedFormStayNull()
+    {
+        // recurrence of order two
+        Assert.Null(FiniteSums.ClosedForm(Pow(C(n, k), 2) * Pow(x, k), k, 0, n));
+        // the parameter factorial has no partner: the initial value is not rational in a
+        Assert.Null(FiniteSums.ClosedForm(C(n, k) / F(a + k), k, 0, n));
+    }
+
+    [Fact]
+    public void ConstantExponentPartsOfParameterBases()
+    {
+        // sum C(n,k) x^(k-1) = (1+x)^n / x, the same recurrence as for x^k
+        var shifted = FiniteSums.Telescope(C(n, k) * Pow(x, k - 1), k, n);
+        var plain = FiniteSums.Telescope(C(n, k) * Pow(x, k), k, n)!;
+        Assert.NotNull(shifted);
+        Assert.Equal(plain.ParameterCoefficients, shifted.ParameterCoefficients);
+        CheckParametric(C(n, k) * Pow(x, k - 2) * Pow(x + 1, n - 3),
+            (j, u) => Sum(j, i => Falling(j, i) * Rational.Pow(u, i - 2) * Rational.Pow(u + 1, j - 3)));
+        CheckParametric(C(n, k) * Pow(x / (x + 1), k + 2),
+            (j, u) => Sum(j, i => Falling(j, i) * Rational.Pow(u / (u + 1), i + 2)));
+        // terms with different constant parts share the factorials: x^(k-1) + x^k
+        CheckParametric(C(n, k) * (Pow(x, k - 1) + Pow(x, k)),
+            (j, u) => Sum(j, i => Falling(j, i) * (Rational.Pow(u, i - 1) + Rational.Pow(u, i))));
+        CheckParametric(C(n, k) / Pow(x, k + 2), (j, u) => Sum(j, i => Falling(j, i) * Rational.Pow(u, -i - 2)));
+    }
+
+    // Falling(j, i) is C(j, i)
+    private static void CheckParametric(Expression f, Func<int, Rational, Rational> sum)
+    {
+        var r = FiniteSums.Telescope(f, k, n);
+        Assert.NotNull(r);
+        foreach (var u in new Rational[] { 3, new Rational(-5, 3), new Rational(1, 7) })
+        {
+            for (int j = r.ValidFrom; j < r.ValidFrom + 6; j++)
+            {
+                var total = Rational.Zero;
+                for (int i = 0; i <= r.Order; i++)
+                {
+                    total += r.ParameterCoefficients[i].ToExpression().Evaluate([n.Is(j), x.Is(u)]) * sum(j + i, u);
+                }
+
+                Assert.Equal(Rational.Zero, total);
+            }
+        }
+    }
+
+    [Fact]
+    public void ParametricClosedFormOfAShiftedBase()
+    {
+        // sum C(n,k) C(a,n-k) x^(-2) = C(a+n, n) / x^2, defined for x != 0
+        AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration.EnsureRegistered();
+        var closed = FiniteSums.ClosedForm(C(n, k) * C(a, n - k) * Pow(x, n - 2), k, 0, n);
+        Assert.NotNull(closed);
+        Assert.NotEmpty(closed.Requirements);
+        // a = 4, x = 3, n = 2: C(6, 2) = 15, times 3^0
+        Assert.Equal(15, closed.Value.Evaluate([n.Is(2), a.Is(4), x.Is(3)]));
+    }
+
+    [Fact]
+    public void OrderFour()
+    {
+        // S(n) = sum C(n,4k) 2^k = sum over the fourth roots t of 2 of (1+t)^n / 4, so (r-1)^4 = 2 is the
+        // characteristic equation: S(n+4) - 4 S(n+3) + 6 S(n+2) - 4 S(n+1) - S(n) = 0, and no lower order
+        var f = F(n) / (F(4 * k) * F(n - 4 * k)) * Pow(2, k);
+        Assert.Null(FiniteSums.Telescope(f, k, n, maxOrder: 3));
+        CheckRecurrence(f, 4, j => Sum(j / 4, i => new Rational(B(j, 4 * i)) * Rational.Pow(2, i)));
+        Assert.Equal([-1, -4, 6, -4, 1], FiniteSums.Telescope(f, k, n)!.Coefficients.Select(c => c.Evaluate(0)));
+    }
 }

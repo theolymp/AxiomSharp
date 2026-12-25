@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
@@ -10,6 +11,12 @@ public enum WaveletFamily
 
     /// <summary>The Daubechies wavelet with four taps (two vanishing moments), coefficients $(1 \pm \sqrt{3}, 3 \pm \sqrt{3}, \dots)/(4\sqrt{2})$.</summary>
     Daubechies4,
+
+    /// <summary>The Daubechies wavelet with six taps (three vanishing moments), in radicals of $\sqrt{10}$ and $\sqrt{5+2\sqrt{10}}$.</summary>
+    Daubechies6,
+
+    /// <summary>The Daubechies wavelet with eight taps (four vanishing moments), in radicals of the real root of $20y^3+10y^2+4y+1$.</summary>
+    Daubechies8,
 }
 
 /// <summary>A multi-level wavelet decomposition: the coarsest approximation and the details, finest first.</summary>
@@ -20,7 +27,8 @@ public sealed record ExactWaveletDecomposition(Sequence Approximation, IReadOnly
 
 /// <summary>
 /// Orthogonal discrete wavelet transforms with periodic (circular) boundary handling: the <see cref="Sequence"/> overloads are accurate
-/// to any number of digits (from the closed forms with $\sqrt2$ and $\sqrt3$), the <c>double</c> overloads are floating point.
+/// to any number of digits (from the closed forms in radicals,
+/// see <see cref="ScalingFilter"/>), the <c>double</c> overloads are floating point.
 /// </summary>
 /// <remarks>
 /// One level maps $x$ of even length $N$ to $a[k] = \sum_n h[n]\,x[(2k+n) \bmod N]$ and $d[k] = \sum_n g[n]\,x[(2k+n) \bmod N]$
@@ -36,15 +44,16 @@ public static class Wavelets
     /// <summary>The largest number of decomposition levels accepted.</summary>
     public const int MaxLevels = 20;
 
-    private static readonly double Root3 = Math.Sqrt(3);
     private static readonly double Root2 = Math.Sqrt(2);
+
+    private static readonly Lazy<double[]>[] Doubles =
+        [.. Enum.GetValues<WaveletFamily>().Select(f => new Lazy<double[]>(() => [.. DaubechiesFilters.Numeric(f, 30).Select(v => v.ToDouble())]))];
 
     /// <summary>The low-pass analysis filter $h$ of a family.</summary>
     public static double[] LowPass(WaveletFamily family) => family switch
     {
         WaveletFamily.Haar => [1 / Root2, 1 / Root2],
-        WaveletFamily.Daubechies4 => [(1 + Root3) / (4 * Root2), (3 + Root3) / (4 * Root2), (3 - Root3) / (4 * Root2), (1 - Root3) / (4 * Root2)],
-        _ => throw new ArgumentOutOfRangeException(nameof(family)),
+        _ => (uint)family < (uint)Doubles.Length ? [.. Doubles[(int)family].Value] : throw new ArgumentOutOfRangeException(nameof(family)),
     };
 
     /// <summary>The high-pass analysis filter $g[n] = (-1)^n h[L-1-n]$ of a family.</summary>
@@ -141,8 +150,23 @@ public static class Wavelets
     }
 
     /// <summary>
+    /// The low-pass analysis filter $h$ exactly, in real radicals. $h$ is $\sqrt2\,\bigl(\tfrac{1+x}{2}\bigr)^N Q(x)/Q(1)$ read as a polynomial
+    /// in $x$, where $N$ is the number of vanishing moments and $Q$ has the zeros outside the unit circle that solve
+    /// $\sum_{k&lt;N}\binom{N-1+k}{k}y^k = 0$ with $y = (2 - x - 1/x)/4$.
+    /// </summary>
+    /// <example><code>Wavelets.ScalingFilter(WaveletFamily.Daubechies4)[0].ToLatex()</code></example>
+    public static IReadOnlyList<Expression> ScalingFilter(WaveletFamily family) => DaubechiesFilters.Radicals(family);
+
+    /// <summary>The high-pass analysis filter $g[n] = (-1)^n h[L-1-n]$ exactly, in real radicals.</summary>
+    public static IReadOnlyList<Expression> WaveletFilter(WaveletFamily family)
+    {
+        var h = DaubechiesFilters.Radicals(family);
+        return [.. h.Select((_, n) => n % 2 == 0 ? h[h.Length - 1 - n] : -h[h.Length - 1 - n])];
+    }
+
+    /// <summary>
     /// The low-pass analysis filter from its closed form, accurate to <paramref name="digits"/> decimals: Haar $(\sqrt2/2, \sqrt2/2)$,
-    /// Daubechies-4 $\sqrt2\,(1+\sqrt3, 3+\sqrt3, 3-\sqrt3, 1-\sqrt3)/8$.
+    /// Daubechies-4 $\sqrt2\,(1+\sqrt3, 3+\sqrt3, 3-\sqrt3, 1-\sqrt3)/8$, Daubechies-6 and -8 as in <see cref="ScalingFilter"/>.
     /// </summary>
     public static Sequence LowPass(WaveletFamily family, int digits)
     {
@@ -153,23 +177,7 @@ public static class Wavelets
     /// <summary>The high-pass analysis filter $g[n] = (-1)^n h[L-1-n]$ to <paramref name="digits"/> decimals.</summary>
     public static Sequence HighPass(WaveletFamily family, int digits) => Sequence.Of(Mirror(LowPass(family, digits).ToArray()));
 
-    private static Rational[] Coefficients(WaveletFamily family, int digits)
-    {
-        var root2 = RationalMath.Sqrt(2, digits);
-        if (family == WaveletFamily.Haar)
-        {
-            return [root2 * Precise.Half, root2 * Precise.Half];
-        }
-
-        if (family != WaveletFamily.Daubechies4)
-        {
-            throw new ArgumentOutOfRangeException(nameof(family));
-        }
-
-        var r3 = RationalMath.Sqrt(3, digits);
-        var s = root2 * new Rational(1, 8);
-        return [(1 + r3) * s, (3 + r3) * s, (3 - r3) * s, (1 - r3) * s];
-    }
+    private static Rational[] Coefficients(WaveletFamily family, int digits) => DaubechiesFilters.Numeric(family, digits);
 
     private static Rational[] Mirror(Rational[] h) => [.. h.Select((_, n) => n % 2 == 0 ? h[h.Length - 1 - n] : -h[h.Length - 1 - n])];
 
@@ -191,7 +199,7 @@ public static class Wavelets
 
     /// <summary>
     /// One analysis level of a rational signal, each output accurate to <paramref name="digits"/> decimals. Details of constants are exactly 0
-    /// (Daubechies-4: also of linear ramps away from the wrap-around).
+    /// (Daubechies-$2N$: also of polynomials of degree below $N$ away from the wrap-around).
     /// </summary>
     /// <exception cref="ArgumentException">The length is zero, odd or exceeds $2^{20}$.</exception>
     public static (Sequence Approximation, Sequence Detail) Forward(Sequence x, WaveletFamily family, int digits = RationalMath.DefaultDigits)

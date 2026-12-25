@@ -143,6 +143,13 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
             $"Function '{name}' is not known. Register it with FunctionRegistry.Register or EvaluationContext.WithFunction.");
     }
 
+    /// <summary>True if the name stands for the built-in function (replaced neither here nor in the registry).</summary>
+    internal bool IsBuiltIn(string name)
+    {
+        var key = name.ToLowerInvariant();
+        return !Functions.ContainsKey(key) && FunctionRegistry.IsBuiltIn(key);
+    }
+
     /// <summary>Returns true if a function with this name can be evaluated in this context.</summary>
     public bool HasFunction(string name)
         => Functions.ContainsKey(name.ToLowerInvariant()) || FunctionRegistry.Contains(name);
@@ -204,7 +211,9 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
 public static class FunctionRegistry
 {
     private static readonly Lock Gate = new();
-    private static FrozenDictionary<string, Func<Rational, EvaluationContext, Rational>> _functions = BuiltIns().ToFrozenDictionary();
+    private static readonly FrozenDictionary<string, Func<Rational, EvaluationContext, Rational>> BuiltInFunctions =
+        BuiltIns().ToFrozenDictionary();
+    private static FrozenDictionary<string, Func<Rational, EvaluationContext, Rational>> _functions = BuiltInFunctions;
 
     /// <summary>Registers (or replaces) a function, e.g. <c>FunctionRegistry.Register("gamma", (x, ctx) =&gt; …)</c>.</summary>
     public static void Register(string name, Func<Rational, EvaluationContext, Rational> function)
@@ -224,6 +233,9 @@ public static class FunctionRegistry
 
     /// <summary>Identity of the current registry contents: changes whenever a function is registered (for caches of evaluated values).</summary>
     internal static object Snapshot => _functions;
+
+    internal static bool IsBuiltIn(string key)
+        => BuiltInFunctions.TryGetValue(key, out var builtIn) && _functions.TryGetValue(key, out var current) && builtIn == current;
 
     /// <summary>Returns true if a function with this name is registered.</summary>
     public static bool Contains(string name) => _functions.ContainsKey(name.ToLowerInvariant());

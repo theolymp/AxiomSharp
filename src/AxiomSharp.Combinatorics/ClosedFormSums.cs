@@ -68,7 +68,10 @@ public static partial class FiniteSums
     /// $\sum \frac{p(k)}{d(k)}\binom nk x^k y^{n-k}$ with $d$ a product of distinct factors $k+a$, $1 \le a \le 10$;
     /// $\sum \frac{p(k)}{k+1}\binom nk^2 x^n$ and $\sum \frac{p(k)}{k+1}\binom{n+k}{k}$; and, with a constant factor,
     /// $\sum (-1)^k\binom nk^2$ and $\sum \binom{n+k}{k} 2^{-k}$. Other sums over the whole support of the summand are
-    /// closed if <see cref="Telescope"/> finds a recurrence of order one.</para>
+    /// closed if <see cref="Telescope"/> finds a recurrence of order one. With parameters the factors of that recurrence
+    /// that contain one become quotients of gamma functions, as in $\sum_k\binom nk\binom m{n-k} = \binom{m+n}n$; such a
+    /// value needs <c>AxiomSharp.AdvancedFunctions</c> for evaluation and is undefined where an argument of a gamma
+    /// function is a non-positive integer.</para>
     /// <para>Other rational poles and terms $c/(qk+p)^m$ with a number $q$ and a parameter $p$ are summed with the digamma and
     /// polygamma functions (<c>digamma</c>, <c>polygamma1</c>, ...), with $s = p/q$,
     /// $\sum_{k=\text{from}}^{n} \frac{1}{(k+s)^m} = \frac{(-1)^{m-1}}{(m-1)!}\bigl(\psi^{(m-1)}(n+s+1) - \psi^{(m-1)}(\text{from}+s)\bigr)$,

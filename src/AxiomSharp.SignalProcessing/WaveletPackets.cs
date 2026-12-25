@@ -187,7 +187,7 @@ public static class WaveletPackets
     /// The best basis of the packet tree of an orthogonal family (see <see cref="BestBasis(Sequence, BiorthogonalFamily, int, WaveletCost, BoundaryExtension)"/>).
     /// The costs use the orthonormal normalisation of <see cref="Decompose(Sequence, WaveletFamily, int, int)"/> (low-pass coefficients
     /// summing to $\sqrt2$), so the energy of every basis is that of the signal. The tree itself is computed exactly: a coefficient at depth
-    /// $L$ is $r\,2^{-L/2}$ with $r \in \mathbb{Q}$ (Haar) or $r \in \mathbb{Q}(\sqrt3)$ (Daubechies-4), so
+    /// $L$ is $r\,2^{-L/2}$ with $r \in \mathbb{Q}$ (Haar), $r \in \mathbb{Q}(\sqrt3)$ (Daubechies-4) or $r \in \mathbb{Q}(\sqrt{5+2\sqrt{10}})$ (Daubechies-6), so
     /// <see cref="WaveletCost.Nonzero"/>, <see cref="WaveletCost.Above"/> and <see cref="WaveletCost.Magnitude"/> are compared exactly, and
     /// <see cref="WaveletCost.Entropy"/> to its own digits. The coefficients of the nodes and the returned cost are accurate to
     /// <paramref name="digits"/> decimals.
@@ -195,7 +195,7 @@ public static class WaveletPackets
     /// <exception cref="ArgumentOutOfRangeException">Levels outside 1 to 20, digits out of range, or an unknown family.</exception>
     /// <exception cref="ArgumentException">
     /// The length is not a positive multiple of $2^{\text{levels}}$ up to $2^{20}$, or the cost is from <see cref="WaveletCost.Of"/>, whose
-    /// function takes rational values only.
+    /// function takes rational values only, or the family is Daubechies-8, whose ties are not decided exactly.
     /// </exception>
     /// <example><code>WaveletPackets.BestBasis(x, WaveletFamily.Haar, 3, WaveletCost.Magnitude).Nodes</code></example>
     public static WaveletPacketBasis BestBasis(Sequence x, WaveletFamily family, int levels, WaveletCost cost, int digits = RationalMath.DefaultDigits)
@@ -203,6 +203,11 @@ public static class WaveletPackets
         ArgumentNullException.ThrowIfNull(cost);
         Check(x, levels);
         CheckFamily(family);
+        if (family == WaveletFamily.Daubechies8)
+        {
+            throw new ArgumentException("Best-basis selection decides ties exactly and is not offered for Daubechies-8.", nameof(family));
+        }
+
         if (cost.Kind == WaveletCost.CostKind.Custom)
         {
             throw new ArgumentException("A custom cost takes rational values; the coefficients of the orthogonal families are irrational.", nameof(cost));
@@ -210,19 +215,27 @@ public static class WaveletPackets
 
         int work = Wavelets.Work(digits, x, levels);
         using var section = Steps.Section("Wavelet packet best basis");
-        var tree = new OrthogonalTree(family, work + levels + 12);
+        return family == WaveletFamily.Daubechies6
+            ? OrthogonalBasis<Daubechies6Number>(x, family, levels, cost, digits, work)
+            : OrthogonalBasis<Root3Number>(x, family, levels, cost, digits, work);
+    }
+
+    private static WaveletPacketBasis OrthogonalBasis<T>(Sequence x, WaveletFamily family, int levels, WaveletCost cost, int digits, int work)
+        where T : struct, ITreeNumber<T>
+    {
+        var tree = new OrthogonalTree<T>(family, work + levels + 12);
         var nodes = new List<WaveletPacketNode>();
         var total = Best(
-            x.Values.ToArray().Select(v => new Root3Number(v, 0)).ToArray(),
+            x.Values.ToArray().Select(T.Of).ToArray(),
             levels,
             (band, level) => tree.Total(cost, band, level),
             tree.Split,
             (a, d) => a + d,
             // only the entropy is rounded: at most one rounding error per value on both sides
-            (children, own, band) => (own - children - Root2Number.Of(2 * band.Length * cost.Tolerance)).Sign > 0,
+            (children, own, band) => (own - children - Root2Number<T>.Of(2 * band.Length * cost.Tolerance)).Sign > 0,
             (level, index, band) => nodes.Add(new WaveletPacketNode(level, index, Sequence.Of([.. band.Select(r => RationalMath.Round(tree.Value(r, level), work))]))),
             nodes);
-        return new WaveletPacketBasis(nodes, total.B.IsZero && total.A.B.IsZero ? total.A.A : RationalMath.Round(tree.Value(total), digits));
+        return new WaveletPacketBasis(nodes, total.B.IsZero && total.A.TryRational(out var exact) ? exact : RationalMath.Round(tree.Value(total), digits));
     }
 
     // the Coifman-Wickerhauser selection: appends the best basis of the tree and returns its cost
@@ -283,7 +296,7 @@ public static class WaveletPackets
 
     private static void CheckFamily(WaveletFamily family)
     {
-        if (family is not (WaveletFamily.Haar or WaveletFamily.Daubechies4))
+        if (!Enum.IsDefined(family))
         {
             throw new ArgumentOutOfRangeException(nameof(family));
         }

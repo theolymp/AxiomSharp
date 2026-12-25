@@ -19,12 +19,16 @@ namespace AxiomSharp.Core.Solving;
 /// $\cos g = c \iff g = \pm\arccos c + 2k\pi$ ($|c| \le 1$), $\tan g = c \iff g = \arctan c + k\pi$.
 /// Roots $t_i$ that are numbers outside the range of $F$ are discarded.
 /// </remarks>
-internal static class FunctionInversion
+internal static partial class FunctionInversion
 {
     /// <summary>The integer parameter of periodic solutions.</summary>
     public const string PeriodParameter = "k";
 
-    internal sealed record Outcome(ImmutableArray<Expression> Roots, string Method, bool IsExact, ImmutableArray<string> Steps, bool Periodic);
+    internal sealed record Outcome(ImmutableArray<Expression> Roots, string Method, bool IsExact, ImmutableArray<string> Steps, bool Periodic)
+    {
+        /// <summary>The families describe the real roots only for $k \ge 0$.</summary>
+        public bool Restricted { get; init; }
+    }
 
     private static readonly HashSet<string> Invertible = ["exp", "log", "ln", "sin", "cos", "tan"];
 
@@ -90,7 +94,7 @@ internal static class FunctionInversion
             return null;
         }
 
-        bool exact = outer.IsExact, periodic = false;
+        bool exact = outer.IsExact, periodic = false, restricted = false;
         var roots = new List<Expression>();
         foreach (var c in outer.Roots)
         {
@@ -103,30 +107,53 @@ internal static class FunctionInversion
             foreach (var (g, value) in inner)
             {
                 // solve g(x) = value: a polynomial in x, or another kernel
-                var equation = (g - value).Simplify();
-                if (g is VariableExpression v && v.Name == variable) { roots.Add(value.Simplify()); continue; }
-                var poly = PolynomialSolver.Solve(equation, variable);
-                if (poly is not null)
-                {
-                    exact &= poly.IsExact;
-                    roots.AddRange(poly.Roots.Where(r => !r.GetVariables().Contains("i")));
-                    continue;
-                }
-                var nested = Solve(equation, variable, depth + 1);
-                if (nested is null)
+                if (InvertInner(g, value, variable, Add, ref exact, ref periodic, ref restricted, depth) is not { } found)
                 {
                     return null;
                 }
 
-                exact &= nested.IsExact;
-                periodic |= nested.Periodic;
-                roots.AddRange(nested.Roots);
+                roots.AddRange(found);
             }
         }
         var distinct = roots.Distinct().ToImmutableArray();
         var kind = KernelKind(f, variable) ?? "function";
         Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind} equation", null, "inverse function");
-        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic);
+        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic) { Restricted = restricted };
+    }
+
+    /// <summary>
+    /// The real roots of a polynomial equation. A quadratic with transcendental coefficients and a negative discriminant has
+    /// none, although its formula contains no imaginary unit.
+    /// </summary>
+    internal static PolynomialSolver.Outcome? SolveForReals(Expression equation, string variable)
+    {
+        if (PolynomialSolver.Solve(equation, variable) is not { } outcome)
+        {
+            return null;
+        }
+
+        return HasNegativeDiscriminant(equation, variable)
+            ? outcome with { Roots = [] }
+            : outcome with { Roots = [.. outcome.Roots.Where(r => !r.GetVariables().Contains("i"))] };
+    }
+
+    private static bool HasNegativeDiscriminant(Expression equation, string variable)
+    {
+        if (PolynomialSolver.Coefficients(equation.Simplify(), variable) is not { } c
+            || c.Where(k => k.Key > 2).Any(k => !k.Value.Simplify().IsZero) || !c.ContainsKey(2))
+        {
+            return false;
+        }
+
+        try
+        {
+            Rational At(int k) => c.TryGetValue(k, out var e) ? e.Evaluate(60) : Rational.Zero;
+            return !At(2).IsZero && (At(1) * At(1) - 4 * At(2) * At(0)).IsNegative;
+        }
+        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or KeyNotFoundException)
+        {
+            return false;       // the coefficients contain a parameter such as the period index
+        }
     }
 
     // g with F(g) = c, as pairs (g, F^-1(c)) – several for periodic functions
@@ -187,7 +214,9 @@ internal static class FunctionInversion
 
                     if (numeric is { } cp && cp.Numerator.Sign <= 0) { add($"a^u = {c} has no real solution", null, "range"); break; }
                     add($"Take the logarithm: {g} = ln({c}) / ln({a})", null, "logarithm");
-                    result.Add((g, Expression.Log(c) / Expression.Log(a)));
+                    result.Add((g, c.Simplify() is ConstantExpression { Value: var exactValue } && ExactLogarithm(exactValue, base0) is { } q
+                        ? Expression.Constant(new Rational(q))
+                        : Expression.Log(c) / Expression.Log(a)));
                     break;
                 }
             case PowerExpression { Base: var g, Exponent: ConstantExpression { Value: var e } }:

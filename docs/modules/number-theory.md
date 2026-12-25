@@ -269,9 +269,37 @@ up to 60 digits, the quadratic sieve. Prime factors of $F$ above $3.317 \cdot 10
 $a = 2, 3, 4, \dots$, so the certificate is deterministic. `Verify()` re-checks every condition and every nested
 certificate; it needs only modular powers, Lucas sequences and gcds, no factorization. The $n - 1$ methods need
 $F \ge n^{1/3}$, the Morrison method needs $F > \sqrt n + 1$ for $n + 1$. The Morrison branch is reached through
-`ProvePrime` when $n - 1$ resists; the combined Brillhart–Lehmer–Selfridge bound on $n - 1$ and $n + 1$ is not implemented. A prime whose
-$n - 1$ consists mostly of two or more large primes has no such certificate; it would need an elliptic-curve or
-cyclotomic primality proof, which is not implemented.
+`ProvePrime` when $n - 1$ resists; the combined Brillhart–Lehmer–Selfridge bound on $n - 1$ and $n + 1$ is not implemented. A prime for
+which neither $n - 1$ nor $n + 1$ factors far enough falls through to the elliptic-curve proof described next.
+
+**Elliptic-curve certificates.** A `PrimalityCertificate` with method `EllipticCurve` holds one `EllipticCurveStep`
+(`Curve`): coefficients $A, B$ of $y^2 = x^3 + Ax + B$ modulo $N$, a point $P = (X, Y)$, a number $M$ and a prime
+$Q \mid M$, together with the certificate of $Q$ (so a proof is a chain $N \to Q \to Q' \to \cdots$ that ends at a prime
+below $3.317 \cdot 10^{24}$ or at any other certificate). `Verify()` accepts a link if $\gcd(N, 6) = 1$, the curve is
+nonsingular ($\gcd(4A^3 + 27B^2, N) = 1$), $P$ lies on it, $Q < N$, $Q > (\lceil N^{1/4} \rceil + 1)^2$, the point
+$P' = (M/Q) P$ is not the point at infinity and $Q P' = \infty$, all computed with exact modular arithmetic. Every inversion
+modulo $N$ either succeeds or exposes a factor of $N$ (or two points with equal abscissa that are neither equal nor
+opposite), and then the verifier answers `false`. The proof of correctness: if $N$ were composite, let $p \le \sqrt N$ be a prime
+factor. The computations hold modulo $p$ as well, the curve is nonsingular there, and $P'$ has order exactly $Q$ in
+$E(\mathbb F_p)$ because $Q$ is prime and $P' \ne \infty$. By Hasse's bound $Q \le p + 1 + 2\sqrt p = (\sqrt p + 1)^2 \le (N^{1/4} + 1)^2$,
+contradicting the size condition. The verifier trusts nothing from whoever built the certificate.
+
+**Generating elliptic-curve proofs.** After the $n \mp 1$ methods, `ProvePrime` searches for a chain by complex multiplication
+(Atkin–Morain). For discriminants $D$ of class number at most 28 (about 1600 of them up to $|D| \le 90000$, tried in order of class
+number) with $\left(\frac Dn\right) = 1$ it solves $4n = t^2 + |D| v^2$ (Cornacchia), forms the candidate orders $n + 1 \mp t$
+(for $D = -3$ and $D = -4$ all six and four twists), removes the primes below $2^{14}$ and keeps orders whose cofactor $q$ is a probable
+prime above $(n^{1/4} + 1)^2$. It then takes a root modulo $n$ of the Hilbert class polynomial $H_D$ (computed numerically with
+a fixed-point $q$-expansion and rounded, rejected if the rounding margin is not safe), builds the curve for that $j$-invariant,
+chooses the twist by testing points, and recurses on $q$. A wrong polynomial or a wrong twist can only cost time, because
+`Verify()` decides. The search is deterministic (fixed order of discriminants, curve families and twists) and bounded (600 curve
+attempts in total); when it finds nothing, `ProvePrime` returns `null` instead of looping. A returned certificate is always
+verified before it is handed out.
+
+Measured on a loaded development machine (CPU time of the elliptic-curve search alone, several primes each):
+30 digits 1 to 2 links, about 0.01 s; 50 digits 3 to 4 links, 0.03 to 0.07 s; 70 digits 5 to 7 links, 0.1 to 0.2 s; 100 digits 11 to 18
+links, 0.6 to 2.1 s; 150 digits 21 to 26 links, 4 to 8 s; 200 digits 32 to 44 links, 17 to 35 s, with one of six primes tried
+finding no proof. Verification takes a fraction of that (0.1 to 0.6 s at 100 digits). `ProvePrime` tries $n \mp 1$ with a small fixed effort first (trial division, Pollard rho with a step budget), then the elliptic-curve search, and only then $n \mp 1$ with the full factoring effort (elliptic-curve method, quadratic sieve), which for hard
+primes took 20 to 50 s at 70 to 100 digits before the reordering.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryBigExamples.cs#BigPrimalityProof)]
 
@@ -523,10 +551,12 @@ $4n$-byte divisor-sum table for $n \le 5 \cdot 10^7$ and factorizes each candida
 
 ## Limitations and known issues
 
-* **Primality proofs need $n - 1$ or $n + 1$ to factor.** `ProvePrime` proves primality above $3.317 \cdot 10^{24}$ only when a
-  factored part $F \ge n^{1/3}$ of $n - 1$ or $F > \sqrt n + 1$ of $n + 1$ can be found. Otherwise only the Baillie–PSW answer remains: no
-  counterexample is known, but none is ruled out (test: `IsPrime_StrongPseudoprimesToManyBases_AreRejected`).
-  Elliptic-curve primality proving (ECPP), which works for every prime, is not implemented.
+* **Primality proofs are practical up to about 150 digits.** Above $3.317 \cdot 10^{24}$, `ProvePrime` uses a factored part of
+  $n - 1$ or $n + 1$ and otherwise the elliptic-curve search, which reliably finds chains up to roughly 150 digits and sometimes
+  fails at 200 digits (the table of class numbers up to 28 yields no order with a probable-prime cofactor, or the 600-curve
+  budget runs out). Then only the Baillie–PSW answer remains: no counterexample is known, but none is ruled out (test:
+  `IsPrime_StrongPseudoprimesToManyBases_AreRejected`). The full-effort $n \mp 1$ attempts run last; the curve
+  arithmetic is affine with one inversion per operation.
 * **Factoring beyond 70 digits.** The quadratic sieve takes about two minutes at 70 digits, and every further 10 digits
   multiply the time by more than ten (days at 95 digits). Larger cofactors fall back to ECM, which needs about $\exp\bigl(\sqrt{2\ln p\ln\ln p}\bigr)$ group operations for
   the second-largest prime factor $p$. There is no number field sieve. Every `BigInteger` function that needs a

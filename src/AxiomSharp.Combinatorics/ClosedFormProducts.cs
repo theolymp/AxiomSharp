@@ -22,19 +22,25 @@ public static class FiniteProducts
     private const int MaxLowerBound = 1_000_000;
     private const int MaxShift = 400;
     private const int MaxFactorial = 1000;
+    private const int MaxFactoredDegree = 16;
 
     /// <summary>
     /// Finds a closed form of $\prod_{k=\text{from}}^{n} f(k)$ with a symbolic upper bound $n$. The factor is a product of
-    /// a rational function of $k$ with rational coefficients, whose zeros and poles are all rational, constants free of $k$
-    /// and powers $q^{p(k)}$ with $q$ free of $k$ and an integer-valued polynomial $p$.
+    /// a rational function of $k$ with rational coefficients, whose zeros and poles are rational or zeros of quadratics
+    /// with a positive discriminant, constants free of $k$, powers $q^{p(k)}$ with $q$ free of $k$ and an integer-valued
+    /// polynomial $p$, and integer powers of linear factors $ak+b$ with parameters in $a$ or $b$.
     /// </summary>
     /// <remarks>
     /// <para>With $(k - r)$ for the linear factors, $\prod_{k=m}^{n}(k-r) = \Gamma(n+1-r)/\Gamma(m-r)$. Gamma values whose
     /// arguments differ by integers are reduced to one of them, so telescoping products become rational; what remains is
     /// written with <c>factorial</c> for integer and half-integer $r$ and with the function <c>gamma</c> otherwise (evaluable
-    /// after referencing <c>AxiomSharp.AdvancedFunctions</c>). Powers become $q^{\sum p(k)}$ by Faulhaber's formula.</para>
+    /// after referencing <c>AxiomSharp.AdvancedFunctions</c>). An irrational real $r$ keeps its own two <c>gamma</c>
+    /// values, with a square root in the argument. Powers become $q^{\sum p(k)}$ by Faulhaber's formula.</para>
+    /// <para>A factor with parameters is $\prod_{k=m}^{n}(ak+b) = a^{n-m+1}\,\Gamma(n+1+b/a)/\Gamma(m+b/a)$. The value is
+    /// valid for $a \ne 0$ and if $m + b/a$ is not one of $0, -1, -2, \dots$ (there a factor vanishes or the gamma quotient
+    /// is undefined); parameter values are not checked. These conditions are reported as <see cref="Steps"/>.</para>
     /// <para>For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values.</para>
-    /// <para>Returns <c>null</c> for any other factor, for example $k^2+1$ (complex zeros) or $2^k + 1$.</para>
+    /// <para>Returns <c>null</c> for any other factor, for example $k^2+1$ (complex zeros), $k^3-2$ or $2^k + 1$.</para>
     /// </remarks>
     /// <param name="f">The factor.</param>
     /// <param name="variable">The index $k$.</param>
@@ -60,92 +66,204 @@ public static class FiniteProducts
 
         using (Steps.Section("Closed form of a finite product"))
         {
-            var shifts = new List<(Expression Shift, int Exponent)>();
-            var rest = SplitParameterShifts(f, k.Name, 1, shifts);
+            var parameters = new ParameterFactors();
+            var rest = SplitParameters(f, k, 1, parameters);
             ProductTerm? term;
             using (Steps.Suppress())
             {
-                term = ProductTerm.Read(shifts.Count == 0 ? f : rest, k.Name, from)?.Reduced();
+                term = ProductTerm.Read(parameters.IsEmpty ? f : rest, k.Name, from)?.Reduced();
             }
 
             var closed = term is null ? null : Solve(term, n, from);
-            return closed is null || shifts.Count == 0 ? closed : WithParameterShifts(closed, shifts, n, from);
+            return closed is null || parameters.IsEmpty ? closed : WithParameters(closed, parameters, n, from);
         }
     }
 
-    // factors k + p with a parameter p (free of k, not a number) are taken out of f; what is left is returned
-    private static Expression SplitParameterShifts(Expression f, string index, int exponent, List<(Expression, int)> shifts)
+    // the factors a k + b with a parameter in a or b, written as a (k + b/a)
+    private sealed class ParameterFactors
     {
-        bool Free(Expression e) => !e.GetVariables().Contains(index) && e.GetVariables().Count > 0;
-        void Take(Expression shift, int e)
+        public List<(Expression Value, int Exponent)> Coefficients { get; } = [];
+
+        public List<(Expression Value, int Exponent)> Shifts { get; } = [];
+
+        public bool IsEmpty => Coefficients.Count == 0 && Shifts.Count == 0;
+
+        public static void Add(List<(Expression Value, int Exponent)> list, Expression value, int exponent)
         {
-            int i = shifts.FindIndex(x => Equals(x.Item1, shift));
+            int i = list.FindIndex(x => Equals(x.Value, value));
             if (i < 0)
             {
-                shifts.Add((shift, e));
+                list.Add((value, exponent));
             }
             else
             {
-                shifts[i] = (shift, shifts[i].Item2 + e);
+                list[i] = (value, list[i].Exponent + exponent);
             }
+        }
+    }
+
+    // takes the parameter factors out of f and returns what is left; exponent is the power with which f occurs
+    private static Expression SplitParameters(Expression f, VariableExpression k, int exponent, ParameterFactors found)
+    {
+        switch (f)
+        {
+            case MultiplyExpression m:
+                return SplitParameters(m.Left, k, exponent, found) * SplitParameters(m.Right, k, exponent, found);
+            case DivideExpression d:
+                return SplitParameters(d.Left, k, exponent, found) / SplitParameters(d.Right, k, -exponent, found);
+            case NegateExpression negate:
+                return -SplitParameters(negate.Operand, k, exponent, found);
+            case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } m } } power
+                when Rational.Abs(m) <= MaxShift:
+                var inner = new ParameterFactors();
+                var left = SplitParameters(power.Base, k, 1, inner);
+                if (inner.IsEmpty)
+                {
+                    return f;
+                }
+
+                int times = (int)m.Numerator * exponent;
+                foreach (var (value, e) in inner.Coefficients)
+                {
+                    ParameterFactors.Add(found.Coefficients, value, e * times);
+                }
+
+                foreach (var (value, e) in inner.Shifts)
+                {
+                    ParameterFactors.Add(found.Shifts, value, e * times);
+                }
+
+                return Expression.Pow(left, power.Exponent);
+            case AddExpression or SubtractExpression when Linear(f, k.Name) is var (slope, intercept):
+                Expression a, shift;
+                using (Steps.Suppress())
+                {
+                    a = slope.Simplify();
+                    if (a is ConstantExpression { Value.IsZero: true }
+                        || (a.GetVariables().Count == 0 && intercept.Simplify().GetVariables().Count == 0))
+                    {
+                        return f;
+                    }
+
+                    shift = (intercept / a).Simplify();
+                }
+
+                if (a is not ConstantExpression { Value: var one } || one != Rational.One)
+                {
+                    ParameterFactors.Add(found.Coefficients, a, exponent);
+                }
+
+                // a number as shift belongs to the rational part, where its zeros and poles are seen
+                if (shift is ConstantExpression number)
+                {
+                    return number.Value.IsZero ? k : k + number;
+                }
+
+                ParameterFactors.Add(found.Shifts, shift, exponent);
+                return Expression.Constant(1);
+            default:
+                return f;
+        }
+    }
+
+    // f = a k + b with a and b free of k, or null
+    private static (Expression A, Expression B)? Linear(Expression f, string k)
+    {
+        if (!f.GetVariables().Contains(k))
+        {
+            return (Expression.Constant(0), f);
         }
 
         switch (f)
         {
-            case MultiplyExpression m:
-                return SplitParameterShifts(m.Left, index, exponent, shifts) * SplitParameterShifts(m.Right, index, exponent, shifts);
-            case DivideExpression d:
-                return SplitParameterShifts(d.Left, index, exponent, shifts) * SplitParameterShifts(d.Right, index, -exponent, shifts);
-            case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } m } } power
-                when Rational.Abs(m) <= MaxShift && power.Base is AddExpression or SubtractExpression:
-                var inner = new List<(Expression, int)>();
-                var left = SplitParameterShifts(power.Base, index, 1, inner);
-                if (inner.Count == 0)
-                {
-                    return exponent == 1 ? f : Expression.Pow(f, Expression.Constant(exponent));
-                }
-
-                foreach (var (shift, e) in inner)
-                {
-                    Take(shift, e * (int)m.Numerator * exponent);
-                }
-
-                return Expression.Pow(left, Expression.Constant((int)m.Numerator * exponent));
-            case AddExpression { Left: VariableExpression v, Right: var p } when v.Name == index && Free(p):
-                Take(p, exponent);
-                return Expression.Constant(1);
-            case AddExpression { Left: var p, Right: VariableExpression v } when v.Name == index && Free(p):
-                Take(p, exponent);
-                return Expression.Constant(1);
-            case SubtractExpression { Left: VariableExpression v, Right: var p } when v.Name == index && Free(p):
-                Take(-p, exponent);
-                return Expression.Constant(1);
+            case VariableExpression:
+                return (Expression.Constant(1), Expression.Constant(0));
+            case NegateExpression negate:
+                return Linear(negate.Operand, k) is var (na, nb) ? (-na, -nb) : null;
+            case AddExpression add:
+                return Linear(add.Left, k) is var (a, b) && Linear(add.Right, k) is var (c, d) ? (a + c, b + d) : null;
+            case SubtractExpression subtract:
+                return Linear(subtract.Left, k) is var (p, q) && Linear(subtract.Right, k) is var (r, t) ? (p - r, q - t) : null;
+            case MultiplyExpression multiply:
+                var (free, other) = multiply.Left.GetVariables().Contains(k)
+                    ? (multiply.Right, multiply.Left)
+                    : (multiply.Left, multiply.Right);
+                return !free.GetVariables().Contains(k) && Linear(other, k) is var (u, v) ? (free * u, free * v) : null;
+            case DivideExpression divide when !divide.Right.GetVariables().Contains(k)
+                && divide.Right.Simplify() is not ConstantExpression { Value.IsZero: true }:
+                return Linear(divide.Left, k) is var (x, y) ? (x / divide.Right, y / divide.Right) : null;
             default:
-                return exponent == 1 ? f : Expression.Pow(f, Expression.Constant(exponent));
+                return null;
         }
     }
 
-    // prod_{k=from}^{n} (k + p) = Gamma(n + 1 + p) / Gamma(from + p)
-    private static ClosedProduct WithParameterShifts(ClosedProduct closed, List<(Expression Shift, int Exponent)> shifts,
-        VariableExpression n, int from)
+    // prod_{k=from}^{n} a (k + p) = a^(n - from + 1) Gamma(n + 1 + p) / Gamma(from + p)
+    private static ClosedProduct WithParameters(ClosedProduct closed, ParameterFactors found, VariableExpression n, int from)
     {
         var value = closed.Value;
-        foreach (var (shift, e) in shifts)
+        foreach (var (a, e) in found.Coefficients.Where(c => c.Exponent != 0))
         {
-            if (e == 0)
+            value *= Expression.Pow(a, e * Shifted(n, 1 - from));
+            if (Steps.IsRecording && a.GetVariables().Count > 0)
             {
-                continue;
+                Steps.Add("The formula assumes that this coefficient is not 0", a, rule: "condition");
             }
-
-            Expression ratio = Expression.Function("gamma", n + 1 + shift) / Expression.Function("gamma", shift + from);
-            value *= Raised(ratio, e);
         }
 
-        Steps.Add("Write every factor k + p as a quotient of gamma functions", value, rule: "gamma quotient");
+        foreach (var (shift, e) in found.Shifts.Where(s => s.Exponent != 0))
+        {
+            value *= Raised(Expression.Function("gamma", n + 1 + shift) / Expression.Function("gamma", shift + from), e);
+            if (Steps.IsRecording)
+            {
+                Steps.Add($"The formula assumes that {from} + p is not 0, -1, -2, ... for this shift p", shift, rule: "condition");
+            }
+        }
+
+        Steps.Add("Write every factor a k + b as a (k + b/a) and use gamma quotients", value, rule: "gamma quotient");
         using (Steps.Suppress())
         {
             return closed with { Value = value.Simplify() };
         }
+    }
+
+    // the zeros of the irreducible quadratics with a positive discriminant; false if rest has any other factor
+    private static bool TryRealRoots(Poly rest, int sign, List<(Expression Root, int Exponent)> roots)
+    {
+        if (rest.Degree <= 0)
+        {
+            return true;
+        }
+
+        if (rest.Degree > MaxFactoredDegree)
+        {
+            return false;
+        }
+
+        using (Steps.Suppress())
+        {
+            foreach (var (factor, multiplicity) in PolynomialRoots.Factor(rest.Coefficients).Factors)
+            {
+                if (factor.Degree != 2)
+                {
+                    return false;
+                }
+
+                var p = factor[1] / factor[2];
+                var discriminant = p * p - 4 * factor[0] / factor[2];
+                if (discriminant.IsNegative)
+                {
+                    return false;
+                }
+
+                var root = Expression.Sqrt(Expression.Constant(discriminant));
+                foreach (int s in (int[])[-1, 1])
+                {
+                    roots.Add((((Expression.Constant(-p) + s * root) / 2).Simplify(), sign * multiplicity));
+                }
+            }
+        }
+
+        return true;
     }
 
     private static ClosedProduct? Solve(ProductTerm term, VariableExpression n, int from)
@@ -169,7 +287,8 @@ public static class FiniteProducts
             (poles, denRest) = term.Den.RationalRootsWithMultiplicity();
         }
 
-        if (numRest.Degree > 0 || denRest.Degree > 0)
+        var irrational = new List<(Expression Root, int Exponent)>();
+        if (!TryRealRoots(numRest, 1, irrational) || !TryRealRoots(denRest, -1, irrational))
         {
             return null;
         }
@@ -252,6 +371,13 @@ public static class FiniteProducts
                 special.Add((Expression.Function("gamma", Shifted(n, 1 - reference)), total));
                 divisors.Add((Expression.Function("gamma", Expression.Constant(from - reference)), total));
             }
+        }
+
+        // prod_{k=from}^{n} (k - r) = Gamma(n + 1 - r) / Gamma(from - r), with no pole since r is irrational
+        foreach (var (root, e) in irrational)
+        {
+            special.Add((Expression.Function("gamma", n + 1 - root), e));
+            divisors.Add((Expression.Function("gamma", from - root), e));
         }
 
         using (Steps.Suppress())

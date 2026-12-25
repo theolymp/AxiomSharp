@@ -1,0 +1,159 @@
+using System.Numerics;
+using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
+
+namespace AxiomSharp.Core.Solving;
+
+internal static partial class FunctionInversion
+{
+    // bounds of the real values of an inner argument; null: unbounded on that side
+    private sealed record Range(Rational? Lower, Rational? Upper, bool Strict = false);
+
+    /// <summary>
+    /// A family $g(x) = v_0 + P k$ has real roots only while the right-hand side lies in the range of $g$. The index is
+    /// shifted (or reversed) so that exactly $k \ge 0$ remains. A value that still contains a letter is left as it is.
+    /// <c>null</c>: the range of $g$ is not known.
+    /// </summary>
+    private static Expression? RestrictFamily(Expression g, Expression value, string variable,
+        Action<string, Expression?, string?> add, ref bool restricted)
+    {
+        var k = Expression.Variable(PeriodParameter);
+        Rational first, second;
+        try
+        {
+            var ctx = EvaluationContext.Empty.WithDigits(60);
+            first = value.Evaluate(ctx.With(PeriodParameter, Rational.Zero));
+            second = value.Evaluate(ctx.With(PeriodParameter, Rational.One));
+        }
+        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            return value;
+        }
+
+        if (RangeOf(g, variable) is not { } range)
+        {
+            return null;
+        }
+
+        var period = second - first;
+        if (period.Numerator.Sign <= 0 || (range.Lower is null && range.Upper is null))
+        {
+            return value;
+        }
+
+        if (range.Lower is not null && range.Upper is not null)
+        {
+            return null;
+        }
+
+        var bound = range.Lower ?? range.Upper!.Value;
+        var q = (bound - first) / period;
+        var nearest = Rational.Floor(q + new Rational(1, 2));
+        bool attained = Rational.Abs(q - nearest) < Negligible;
+        Expression index;
+        if (range.Lower is not null)
+        {
+            var from = attained ? nearest + (range.Strict ? Rational.One : Rational.Zero) : Rational.Floor(q) + Rational.One;
+            index = from.IsZero ? k : k + Expression.Constant(from);
+        }
+        else
+        {
+            var to = attained ? nearest - (range.Strict ? Rational.One : Rational.Zero) : Rational.Floor(q);
+            index = to.IsZero ? -k : Expression.Constant(to) - k;
+        }
+
+        var result = Replace(value, k, index).Simplify();
+        restricted = true;
+        var relation = range.Lower is not null ? (range.Strict ? ">" : ">=") : (range.Strict ? "<" : "<=");
+        add($"{g} is real only for values {relation} {bound.ToDouble().ToString("G6", System.Globalization.CultureInfo.InvariantCulture)}: "
+            + $"{g} = {result} with {PeriodParameter} >= 0", result, "range of the argument");
+        return result;
+    }
+
+    private static Range? RangeOf(Expression g, string variable)
+    {
+        if (!g.GetVariables().Contains(variable))
+        {
+            return null;
+        }
+
+        if (PolynomialSolver.Coefficients(g.Simplify(), variable) is { } symbolic
+            && symbolic.Where(c => !c.Value.Simplify().IsZero).Select(c => c.Key).DefaultIfEmpty(0).Max() == 1)
+        {
+            return new(null, null);
+        }
+
+        if (RationalPolynomial(g, variable) is { } p)
+        {
+            int degree = p.Keys.Max();
+            var lead = p[degree];
+            var constant = p.GetValueOrDefault(0);
+            if (degree % 2 != 0)
+            {
+                return new(null, null);
+            }
+
+            Rational extreme;
+            if (degree == 2)
+            {
+                var b = p.GetValueOrDefault(1);
+                extreme = constant - b * b / (4 * lead);
+            }
+            else if (p.Keys.All(d => d == 0 || d == degree))
+            {
+                extreme = constant;
+            }
+            else
+            {
+                return null;
+            }
+
+            return lead.IsNegative ? new(null, extreme) : new(extreme, null);
+        }
+
+        switch (g)
+        {
+            case FunctionExpression { FunctionName: "exp", Argument: var h } when IsLinear(h):
+                return new(Rational.Zero, null, Strict: true);
+            case PowerExpression { Base: var a, Exponent: var h } when !a.GetVariables().Contains(variable)
+                    && TryNumber(a) is { } positive && positive > Rational.Zero && positive != Rational.One && IsLinear(h):
+                return new(Rational.Zero, null, Strict: true);
+            case FunctionExpression { FunctionName: "ln" or "log", Argument: var h } when IsLinear(h):
+                return new(null, null);
+            case PowerExpression { Base: var h, Exponent: ConstantExpression { Value: var e } } when IsLinear(h) && e > Rational.Zero && !e.IsInteger:
+                return e.Denominator.IsEven ? new(Rational.Zero, null) : null;
+            case NegateExpression n:
+                return Scale(RangeOf(n.Operand, variable), -Rational.One, Rational.Zero);
+            case AddExpression { Right: ConstantExpression { Value: var c } } s:
+                return Scale(RangeOf(s.Left, variable), Rational.One, c);
+            case AddExpression { Left: ConstantExpression { Value: var c } } s:
+                return Scale(RangeOf(s.Right, variable), Rational.One, c);
+            case SubtractExpression { Right: ConstantExpression { Value: var c } } s:
+                return Scale(RangeOf(s.Left, variable), Rational.One, -c);
+            case SubtractExpression { Left: ConstantExpression { Value: var c } } s:
+                return Scale(RangeOf(s.Right, variable), -Rational.One, c);
+            case MultiplyExpression { Left: ConstantExpression { Value: { IsZero: false } c } } m:
+                return Scale(RangeOf(m.Right, variable), c, Rational.Zero);
+            case MultiplyExpression { Right: ConstantExpression { Value: { IsZero: false } c } } m:
+                return Scale(RangeOf(m.Left, variable), c, Rational.Zero);
+            case DivideExpression { Right: ConstantExpression { Value: { IsZero: false } c } } d:
+                return Scale(RangeOf(d.Left, variable), Rational.One / c, Rational.Zero);
+            default:
+                return null;
+        }
+
+        bool IsLinear(Expression h) => RationalPolynomial(h, variable) is { } q && q.Keys.Max() == 1;
+
+        // the range of factor * g + shift
+        static Range? Scale(Range? r, Rational factor, Rational shift)
+        {
+            if (r is null)
+            {
+                return null;
+            }
+
+            Rational? lower = r.Lower * factor + shift, upper = r.Upper * factor + shift;
+            return factor.IsNegative ? r with { Lower = upper, Upper = lower } : r with { Lower = lower, Upper = upper };
+        }
+    }
+}

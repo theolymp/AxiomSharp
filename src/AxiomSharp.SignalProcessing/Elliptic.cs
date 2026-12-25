@@ -18,9 +18,10 @@ namespace AxiomSharp.SignalProcessing;
 /// Everything is computed in rational arithmetic: $K'/K$ by the arithmetic-geometric mean, the selectivity from the nome
 /// $q = e^{-\pi K'/K}$ as $k = \theta_2^2/\theta_3^2$, $\mathrm{cd}$ as a quotient of theta series and $F$ by Bulirsch's algorithm.
 /// The overloads taking <see cref="Rational"/> give <c>digits</c> decimals, the ones taking <c>double</c> are rounded to <c>double</c>
-/// precision at the end.
-/// The finite zeros are irrational in general: the numerator coefficients are rounded one by one, so the zeros lie on the unit circle only
-/// to the accuracy of <c>digits</c>, also the zero at $z = \mp 1$ of an odd order above 1.
+/// precision at the end; the factors of the zeros known exactly ($z = \mp 1$ of an odd order) are multiplied in afterwards.
+/// The finite zeros are irrational in general, so $\cos\omega$ of each zero pair is taken to <c>digits</c> digits. The numerator is $b_0$
+/// times the exact product of the factors $1 - 2\cos\omega\, z^{-1} + z^{-2}$ and $1 \pm z^{-1}$: it is (anti)palindromic, the zeros lie exactly
+/// on the unit circle and those at $z = \mp 1$ are exact.
 /// </remarks>
 public static class EllipticFilter
 {
@@ -164,7 +165,7 @@ public static class EllipticFilter
         return PlanBand(rippleDb, stopbandDb, passLower, passUpper, stopLower, stopUpper, stop: true, Work(digits)).Order;
     }
 
-    // double arguments are read as their shortest decimal form (decibels) or their binary value (edges)
+    // double arguments are read as their shortest decimal form (decibels) or as Rational.FromDouble reads them (edges)
     private static Rational Db(double value) =>
         double.IsFinite(value) ? Rational.FromShortestDecimal(value) : throw new ArgumentOutOfRangeException(nameof(value), value, "The value must be finite.");
 
@@ -227,7 +228,7 @@ public static class EllipticFilter
 
     private static Rational Smaller(Rational a, Rational b) => a < b ? a : b;
 
-    private sealed record Prototype(int Order, Cx[] Poles, Cx[] Zeros, Rational Target);
+    private sealed record Prototype(int Order, Cx[] Poles, ZeroPair[] Zeros, Rational Target);
 
     private static Prototype Plan(Rational rippleDb, Rational stopbandDb, Rational passEdge, Rational stopEdge, int work)
     {
@@ -303,12 +304,11 @@ public static class EllipticFilter
             throw new InvalidOperationException("The elliptic pole selection did not yield the order.");
         }
 
-        var zeros = new List<Cx>();
+        var zeros = new List<ZeroPair>();
         for (int i = 1; i <= n / 2; i++)
         {
             var z = (i1 / (k * Cd(new Rational(2 * i - 1, n), 0))).Round(work);
-            zeros.Add(z);
-            zeros.Add(new Cx(z.Re, -z.Im));
+            zeros.Add(new ZeroPair(RationalMath.Round(z.Im * z.Im, work), Exact: false));
         }
 
         return new Prototype(n, poles.ToArray(), zeros.ToArray(), Chebyshev.DcValue(n, rippleDb, work));
