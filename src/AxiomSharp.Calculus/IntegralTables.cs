@@ -1282,9 +1282,9 @@ public static class IntegralTables
         // Handle ∫sin^n(x) dx reduction
         if (expr is PowerExpression power &&
             power.Base is FunctionExpression func && func.Name == "sin" &&
-            power.Exponent is ConstantExpression exp && exp.Value.IsInteger && exp.Value > new Rational(2))
+            power.Exponent is ConstantExpression exp && exp.Value.IsInteger && exp.Value > new Rational(2) && exp.Value <= int.MaxValue)
         {
-            var n = (int)exp.Value.ToDouble();
+            var n = (int)exp.Value.Numerator;
             var x = Expression.Variable(variable);
 
             // Reduction formula: ∫sin^n(x) dx = -sin^(n-1)(x)cos(x)/n + (n-1)/n ∫sin^(n-2)(x) dx
@@ -1309,9 +1309,9 @@ public static class IntegralTables
         // Handle ∫cos^n(x) dx reduction
         if (expr is PowerExpression power2 &&
             power2.Base is FunctionExpression func2 && func2.Name == "cos" &&
-            power2.Exponent is ConstantExpression exp2 && exp2.Value.IsInteger && exp2.Value > new Rational(2))
+            power2.Exponent is ConstantExpression exp2 && exp2.Value.IsInteger && exp2.Value > new Rational(2) && exp2.Value <= int.MaxValue)
         {
-            var n = (int)exp2.Value.ToDouble();
+            var n = (int)exp2.Value.Numerator;
             var x = Expression.Variable(variable);
 
             // Reduction formula: ∫cos^n(x) dx = cos^(n-1)(x)sin(x)/n + (n-1)/n ∫cos^(n-2)(x) dx
@@ -1343,9 +1343,9 @@ public static class IntegralTables
                 f.Arguments[0] is VariableExpression ve && ve.Name == variable);
 
             if (powerTerm is PowerExpression pow && expTerm != null &&
-                pow.Exponent is ConstantExpression expConst && expConst.Value.IsInteger && expConst.Value > Rational.Zero)
+                pow.Exponent is ConstantExpression expConst && expConst.Value.IsInteger && expConst.Value > Rational.Zero && expConst.Value <= int.MaxValue)
             {
-                var n = (int)expConst.Value.ToDouble();
+                var n = (int)expConst.Value.Numerator;
                 var x = Expression.Variable(variable);
 
                 // Reduction formula: ∫x^n e^x dx = x^n e^x - n∫x^(n-1) e^x dx

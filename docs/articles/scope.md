@@ -130,7 +130,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Sequences, convergence tests, power series | ✅ | [Calculus](../modules/calculus.md): `SeriesAnalysis` – proven convergence tests, closed-form sums (rational terms via digamma/zeta), exact radius and endpoint tests |
 | Fourier series | ✅ | [Calculus](../modules/calculus.md): `FourierSeries.Compute` – closed-form $a_n$, $b_n$, $c_n$, piecewise functions, partial sums, Parseval |
 | Fourier transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Fourier` – table and rules (shift, scaling, modulation, derivative, convolution), rational functions by residues, inverse by duality |
-| Laplace transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Laplace` – rule-based table (incl. $f(t)/t$, $\ln t$, erf, periodic functions), shift/scaling/derivative/integral/convolution rules, exact inverse via partial fractions |
+| Laplace transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Laplace` – rule-based table (incl. $f(t)/t$, $\ln t$, erf, periodic functions, Bessel and $\sqrt t$ pairs, Gaussians), shift/scaling/derivative/integral/convolution rules, exact inverse via partial fractions |
 | Z-transform | ✅ | [Calculus](../modules/calculus.md): `ZTransform` – table, shift theorems, inverse via partial fractions, `SolveDifferenceEquation` |
 | Tabulated antiderivatives | ✅ | [Calculus](../modules/calculus.md): `IntegralTables.LookupIntegral` (pattern list, falls back to the rule engine), `IntegralRules` |
 | Special-function integrals | ✅ | [Calculus](../modules/calculus.md): exact table (gamma, beta, Gaussian moments, Wallis, Dirichlet, Fresnel, Bessel), each entry verified |
@@ -206,13 +206,13 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Transfer functions, poles and zeros, series/parallel/feedback algebra | ✅ | [Control](../modules/control.md): `TransferFunction` over $\mathbb{Q}$ with exact cancellation, exact poles and zeros, DC gain, closed loop |
-| Routh–Hurwitz stability | ✅ | [Control](../modules/control.md): `Routh` with zero-pivot and zero-row rules, stability range of one symbolic gain as an `IntervalSet` |
+| Routh–Hurwitz stability | ✅ | [Control](../modules/control.md): `Routh` with zero-pivot and zero-row rules, stability range of one symbolic gain as an `IntervalSet`, Hurwitz inequalities for several parameters |
 | State-space models, controllability and observability | ✅ | [Control](../modules/control.md): `StateSpace`, ranks of the controllability and observability matrices, conversion to and from transfer functions |
 | Step and impulse responses | ✅ | [Control](../modules/control.md): exact time-domain expressions by partial fractions and inverse Laplace transform |
-| Frequency response, Bode and Nyquist data, gain and phase margins, Nyquist criterion | ✅ | [Control](../modules/control.md): exact $G(j\omega)$, magnitude and phase expressions, crossover polynomials in $\omega^2$, closed-loop right-half-plane poles through Routh |
+| Frequency response, Bode and Nyquist data, gain and phase margins, Nyquist criterion | ✅ | [Control](../modules/control.md): exact $G(j\omega)$, magnitude and phase expressions, crossover polynomials in $\omega^2$, closed-loop right-half-plane poles through Routh; dead time with delay margin and Padé approximation |
 | Root locus basics | ✅ | [Control](../modules/control.md): asymptotes, centroid, breakaway points, imaginary-axis crossing gain |
 | Discrete-time systems, Tustin and zero-order-hold discretisation, Jury stability | ✅ | [Control](../modules/control.md#discrete-time): `DiscreteTransferFunction`, `DiscreteStateSpace`, exact Tustin, ZOH by the matrix exponential |
-| State feedback, observers, LQR, Kalman filter, MIMO transfer matrix | ✅ | [Control](../modules/control.md#state-feedback-and-observers): Ackermann placement, `Lqr`, `KalmanFilter`, `ToTransferMatrix`; multi-input pole placement |
+| State feedback, observers, LQR, Kalman filter, MIMO transfer matrix | ✅ | [Control](../modules/control.md#state-feedback-and-observers): Ackermann placement, `Lqr`, `KalmanFilter`, `ToTransferMatrix` with series, parallel and feedback connections, poles and transmission zeros; multi-input pole placement |
 
 ## Signal processing
 

@@ -199,11 +199,22 @@ The type is recognised. The methods are tried in this order:
 | exact: $M + N y' = 0$ with $M_y = N_x$ | potential | not guaranteed |
 | $y' = g(y/x)$ | $u = y/x$ | not guaranteed |
 | second order without $y$ | $z = y'$ | not guaranteed |
-| none of these | no closed form; after `At(...)` the adaptive Dormand-Prince method gives `ValueAt(x)` | |
+| none of these | no closed form; after `At(...)` the adaptive Dormand-Prince method gives `ValueAt(x)`, extrapolation `ValueAt(x, digits)` | |
 
 Every closed form is checked by substitution into the equation, and a form that fails the check is not returned. If
 the solution curve cannot be solved for $y$, `Implicit` holds $G(x, y) - C$. For an order above 2 write
 `Solver.Differential(3, (x, y) => y[3] - y[0])`. The names `C`, `C1`, `C2`, ... are reserved for the constants.
+
+### Values to any number of digits
+
+`ValueAt(x)` is a `double`. `ValueAt(x, digits)` returns a `Rational` (an array for systems) with an absolute error below
+$10^{-d}$. A closed form is evaluated with $d$ digits. Without one the initial value problem is integrated in rational arithmetic by
+Gragg-Bulirsch-Stoer extrapolation: the modified midpoint rule with $2, 4, 6, \dots$ substeps, extrapolated in $h^2$, with adaptive
+step length. The value is computed twice, with other steps, more guard digits and a smaller tolerance, and is returned only if both
+runs agree; otherwise (singularity, stiff or strongly unstable problem) an `InvalidOperationException` is thrown. This is a check of
+convergence, not an interval bound. The cost grows quickly with the digits and the length of the interval.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SolverExamples.cs#OdeDigits)]
 
 ### Parameters as coefficients
 

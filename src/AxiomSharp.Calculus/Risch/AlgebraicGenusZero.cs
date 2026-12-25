@@ -143,18 +143,7 @@ internal static class AlgebraicGenusZero
                 return n;
             }
 
-            var s = (BigInteger)Math.Sqrt((double)n);
-            while (s * s > n)
-            {
-                s--;
-            }
-
-            while ((s + 1) * (s + 1) <= n)
-            {
-                s++;
-            }
-
-            return s;
+            return RationalMath.IntegerSqrt(n);
         }
         var (n, d) = (Isqrt(r.Numerator), Isqrt(r.Denominator));
         return n * n == r.Numerator && d * d == r.Denominator ? new Rational(n, d) : null;

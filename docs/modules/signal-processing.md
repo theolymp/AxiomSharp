@@ -205,7 +205,7 @@ the work (samples times taps) to $2^{24}$.
 ## Fourier transforms
 
 The discrete Fourier transform is $X[k] = \sum_{n=0}^{N-1} x[n]\,e^{-2\pi j kn/N}$. `Dft.Exact(x)` computes it for $N \le 24$ with the roots of unity as exact
-cyclotomic numbers (`Dft.InverseExact` inverts it); for $x = (1, 2, 3, 4)$ the result is $(10, -2+2j, -2, -2-2j)$, for $(1, 0, 0, 0)$ all ones, for $(1, 1, 1, 1)$ it is $(4, 0, 0, 0)$.
+cyclotomic numbers (`Dft.Inverse` of those numbers inverts it, again exactly; a collection expression of integers selects the floating-point inverse); for $x = (1, 2, 3, 4)$ the result is $(10, -2+2j, -2, -2-2j)$, for $(1, 0, 0, 0)$ all ones, for $(1, 1, 1, 1)$ it is $(4, 0, 0, 0)$.
 `Dft.Transform(Sequence, digits)` gives real and imaginary parts to `digits` decimals for up to 2048 samples,
 `Dft.Transform` of `double` or `Complex` spans is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the FFT: iterative radix-2 for lengths that are powers of two up to $2^{20}$, Bluestein's chirp method for any other length up to $2^{18}$ (`Fft.MaxArbitraryLength`).
 `Hilbert.AnalyticSignal` zeroes the negative frequencies of the spectrum and doubles the positive ones; its imaginary part is the Hilbert transform

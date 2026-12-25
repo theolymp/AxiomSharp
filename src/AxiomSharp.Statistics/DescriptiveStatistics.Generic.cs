@@ -178,12 +178,15 @@ public static partial class DescriptiveStatistics
         }
 
         var sum = T.Zero;
+        bool constant = true;
         foreach (var x in list)
         {
             sum += x;
+            constant &= x == list[0];
         }
 
-        return sum / T.CreateChecked(list.Count);
+        // the rounded mean of equal values can differ from them, which would give constant data a spread
+        return constant ? list[0] : sum / T.CreateChecked(list.Count);
     }
 
     private static T VarianceOf<T>(IReadOnlyList<T> list, bool sample) where T : INumber<T>

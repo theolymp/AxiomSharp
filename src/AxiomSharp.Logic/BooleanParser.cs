@@ -3,31 +3,46 @@
 namespace AxiomSharp.Logic;
 
 /// <summary>
-/// Parser for propositional formulas written the way they are written on paper.
+/// Parser for propositional formulas written the way they are written on paper, in logic, programming, word and
+/// engineering notation. All spellings may be mixed; words are accepted in any case.
 /// </summary>
 /// <remarks>
-/// Grammar, loosest binding first: $\Leftrightarrow$ (<c>&lt;-&gt;</c>, <c>&lt;=&gt;</c>, <c>↔</c>, <c>⇔</c>), $\Rightarrow$
-/// (<c>-&gt;</c>, <c>=&gt;</c>, <c>→</c>, <c>⇒</c>; right-associative), $\vee$ (<c>|</c>, <c>||</c>, <c>∨</c>), $\oplus$
-/// (<c>^</c>, <c>⊕</c>), $\wedge$ (<c>&amp;</c>, <c>&amp;&amp;</c>, <c>∧</c>), $\neg$ (<c>!</c>, <c>~</c>, <c>¬</c>), then
-/// parentheses, the constants <c>true</c>/<c>false</c> (<c>⊤</c>/<c>⊥</c>) and identifiers
-/// (<c>[A-Za-z_][A-Za-z0-9_']*</c>) as variables. Note that the precedence differs from the C# operators
-/// (<c>&gt;&gt;</c> binds tighter than <c>&amp;</c> in C#, but $\Rightarrow$ binds looser than $\wedge$ here).
+/// <list type="table">
+/// <listheader><term>Binding (loosest first)</term><description>Spellings</description></listheader>
+/// <item><term>1. $\Leftrightarrow$, left-associative</term><description><c>&lt;-&gt;</c>, <c>&lt;=&gt;</c>, <c>↔</c>, <c>⇔</c></description></item>
+/// <item><term>2. $\Rightarrow$, right-associative</term><description><c>-&gt;</c>, <c>=&gt;</c>, <c>→</c>, <c>⇒</c></description></item>
+/// <item><term>3. $\vee$ and NOR</term><description><c>|</c>, <c>||</c>, <c>+</c>, <c>∨</c>, <c>or</c>; <c>nor</c></description></item>
+/// <item><term>4. $\oplus$</term><description><c>^</c>, <c>⊕</c>, <c>xor</c></description></item>
+/// <item><term>5. $\wedge$ and NAND</term><description><c>&amp;</c>, <c>&amp;&amp;</c>, <c>*</c>, <c>·</c>, <c>∧</c>, <c>and</c>, juxtaposition (engineering notation); <c>nand</c></description></item>
+/// <item><term>6. prefix $\neg$</term><description><c>~</c>, <c>!</c>, <c>-</c>, <c>¬</c>, <c>not</c></description></item>
+/// <item><term>7. postfix $\neg$</term><description><c>a'</c> (also <c>’</c>, <c>′</c>)</description></item>
+/// <item><term>8. atoms</term><description>parentheses, <c>0</c>/<c>1</c>, <c>false</c>/<c>true</c>, <c>⊥</c>/<c>⊤</c>, variables</description></item>
+/// </list>
+/// A variable starts with a letter or <c>_</c> and continues with letters, digits and <c>_</c>; the words above are
+/// reserved. A formula that contains <c>+</c>, <c>*</c>, <c>·</c> or a prime is in <em>engineering notation</em>: there
+/// factors written next to each other are a product and a name of letters only is split into its letters (<c>ab'</c> is
+/// $a \wedge \neg b$), while names with digits or <c>_</c> stay whole. The minus is only a negation: <c>a - b</c> is an
+/// error. The precedence differs from the C# operators (<c>&gt;&gt;</c> binds tighter than <c>&amp;</c> in C#, but
+/// $\Rightarrow$ binds looser than $\wedge$ here). <see cref="BooleanExpression.ToString(BooleanStyle)"/> writes formulas
+/// that this parser reads back.
 /// </remarks>
 public static class BooleanParser
 {
+    internal const string EngineeringMarks = "+*·'’′";
+
+    private static readonly string[] Symbols = ["<->", "<=>", "->", "=>", "||", "&&"];
+    private static readonly string[] Keywords = ["and", "or", "not", "xor", "nand", "nor", "true", "false"];
+
+    internal static bool IsKeyword(string text) => Keywords.Contains(text, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Parses <paramref name="text"/>; throws <see cref="FormatException"/> with the position on a syntax error.</summary>
     public static BooleanExpression Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var p = new State(text);
-        var result = p.Iff();
-        p.SkipWs();
-        if (p.Pos < text.Length)
-        {
-            throw p.Error($"unexpected '{text[p.Pos]}'");
-        }
-
-        return result;
+        bool engineering = text.AsSpan().IndexOfAny(EngineeringMarks) >= 0;
+        var reader = new Reader(Tokenize(text, engineering), engineering, text);
+        var result = reader.Iff();
+        return reader.AtEnd ? result : throw reader.Error();
     }
 
     /// <summary>Tries to parse <paramref name="text"/>; <c>false</c> on a syntax error.</summary>
@@ -43,24 +58,80 @@ public static class BooleanParser
         catch (FormatException) { return false; }
     }
 
-    private sealed class State(string s)
-    {
-        public int Pos;
-        public void SkipWs()
-        {
-            while (Pos < s.Length && char.IsWhiteSpace(s[Pos]))
-            {
-                Pos++;
-            }
-        }
-        public FormatException Error(string msg) => new($"{msg} at position {Pos} in \"{s}\"");
+    private static bool IsNameStart(char c) => char.IsLetter(c) || c == '_';
 
-        private bool Eat(params string[] tokens)
+    private static List<(string Text, int Position)> Tokenize(string s, bool engineering)
+    {
+        var tokens = new List<(string, int)>();
+        int pos = 0;
+        while (pos < s.Length)
         {
-            SkipWs();
-            foreach (var t in tokens)
+            char c = s[pos];
+            if (char.IsWhiteSpace(c))
             {
-                if (string.CompareOrdinal(s, Pos, t, 0, t.Length) == 0) { Pos += t.Length; return true; }
+                pos++;
+                continue;
+            }
+
+            int start = pos;
+            if (IsNameStart(c))
+            {
+                while (pos < s.Length && (char.IsLetterOrDigit(s[pos]) || s[pos] == '_'))
+                {
+                    pos++;
+                }
+
+                var name = s[start..pos];
+                if (engineering && name.Length > 1 && name.All(char.IsLetter) && !IsKeyword(name))
+                {
+                    tokens.AddRange(name.Select((letter, i) => (letter.ToString(), start + i)));
+                    continue;
+                }
+            }
+            else if (char.IsDigit(c))
+            {
+                while (pos < s.Length && char.IsDigit(s[pos]))
+                {
+                    pos++;
+                }
+            }
+            else
+            {
+                var symbol = Array.Find(Symbols, t => s.AsSpan(start).StartsWith(t, StringComparison.Ordinal));
+                pos += symbol?.Length ?? 1;
+            }
+
+            tokens.Add((s[start..pos], start));
+        }
+
+        return tokens;
+    }
+
+    private sealed class Reader(List<(string Text, int Position)> tokens, bool engineering, string text)
+    {
+        private int _pos;
+
+        public bool AtEnd => _pos == tokens.Count;
+
+        private string Next => AtEnd ? "" : tokens[_pos].Text;
+
+        public FormatException Error(string? expected = null)
+        {
+            var message = Next is "-" or "−"
+                ? "'-' is a negation, not a difference (for \"a and not b\" write a & -b)"
+                : expected ?? (AtEnd ? "unexpected end of input" : $"unexpected '{Next}'");
+            return new($"{message} at position {(AtEnd ? text.Length : tokens[_pos].Position)} in \"{text}\"");
+        }
+
+        private bool Eat(params ReadOnlySpan<string> any)
+        {
+            foreach (var t in any)
+            {
+                if (Next.Equals(t, StringComparison.OrdinalIgnoreCase))
+                {
+                    _pos++;
+                    return true;
+                }
             }
 
             return false;
@@ -86,20 +157,20 @@ public static class BooleanParser
         private BooleanExpression Or()
         {
             var left = Xor();
-            while (Eat("||", "|", "∨"))
+            while (true)
             {
-                left = left | Xor();
+                if (Eat("+", "||", "|", "∨", "or")) { left |= Xor(); }
+                else if (Eat("nor")) { left = left.Nor(Xor()); }
+                else { return left; }
             }
-
-            return left;
         }
 
         private BooleanExpression Xor()
         {
             var left = And();
-            while (Eat("^", "⊕"))
+            while (Eat("^", "⊕", "xor"))
             {
-                left = left ^ And();
+                left ^= And();
             }
 
             return left;
@@ -108,53 +179,63 @@ public static class BooleanParser
         private BooleanExpression And()
         {
             var left = Not();
-            while (Eat("&&", "&", "∧"))
+            while (true)
             {
-                left = left & Not();
+                if (Eat("*", "·", "&&", "&", "∧", "and")) { left &= Not(); }
+                else if (Eat("nand")) { left = left.Nand(Not()); }
+                else if (engineering && StartsFactor()) { left &= Not(); }
+                else { return left; }
             }
-
-            return left;
         }
 
+        // a minus is never a factor start: "a -b" must not silently mean "a and not b"
+        private bool StartsFactor()
+            => Next is "(" or "!" or "~" or "¬" or "⊤" or "⊥" or "0" or "1"
+               || (Next.Length > 0 && IsNameStart(Next[0])
+                   && (!IsKeyword(Next) || Next.ToLowerInvariant() is "not" or "true" or "false"));
+
         private BooleanExpression Not()
-            => Eat("!", "~", "¬") ? !Not() : Atom();
+        {
+            if (Eat("!", "~", "¬", "-", "−", "not"))
+            {
+                return !Not();
+            }
+
+            var atom = Atom();
+            while (Eat("'", "’", "′"))
+            {
+                atom = !atom;
+            }
+
+            return atom;
+        }
 
         private BooleanExpression Atom()
         {
-            if (Eat("(")) { var e = Iff(); if (!Eat(")")) { throw Error("expected ')'"); } return e; }
-            if (Eat("⊤"))
+            if (Eat("("))
+            {
+                var inner = Iff();
+                return Eat(")") ? inner : throw Error("expected ')'");
+            }
+
+            if (Eat("⊤", "true", "1"))
             {
                 return BooleanExpression.True;
             }
 
-            if (Eat("⊥"))
+            if (Eat("⊥", "false", "0"))
             {
                 return BooleanExpression.False;
             }
 
-            SkipWs();
-            int start = Pos;
-            if (Pos < s.Length && (char.IsLetter(s[Pos]) || s[Pos] == '_'))
+            var name = Next;
+            if (name.Length == 0 || !IsNameStart(name[0]) || IsKeyword(name))
             {
-                while (Pos < s.Length && (char.IsLetterOrDigit(s[Pos]) || s[Pos] == '_' || s[Pos] == '\''))
-                {
-                    Pos++;
-                }
-
-                var name = s[start..Pos];
-                if (name.Equals("true", StringComparison.OrdinalIgnoreCase))
-                {
-                    return BooleanExpression.True;
-                }
-
-                if (name.Equals("false", StringComparison.OrdinalIgnoreCase))
-                {
-                    return BooleanExpression.False;
-                }
-
-                return BooleanExpression.Variable(name);
+                throw Error();
             }
-            throw Error(Pos < s.Length ? $"unexpected '{s[Pos]}'" : "unexpected end of input");
+
+            _pos++;
+            return BooleanExpression.Variable(name);
         }
     }
 }

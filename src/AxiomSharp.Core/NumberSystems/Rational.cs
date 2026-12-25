@@ -284,9 +284,45 @@ public readonly record struct Rational :
     }
 
     /// <summary>
-    /// Creates a Rational from a double value with specified tolerance.
+    /// The rational a <c>double</c> most plausibly stands for. If its shortest round-trip decimal has at most 14
+    /// significant digits, that decimal is returned exactly ($0.142857142857\mapsto\frac{142857142857}{10^{12}}$).
+    /// Otherwise the first continued-fraction convergent that rounds back to $v$ or lies within
+    /// $10^{-15}\min(1,10|v|)$ of it is returned, so <c>1.0 / 3</c> gives $\frac13$ and <c>0.1 + 0.2</c> gives
+    /// $\frac3{10}$.
     /// </summary>
-    public static Rational FromDouble(double value, double tolerance = 1e-15)
+    /// <remarks>
+    /// For doubles with 15 or more digits the result therefore need not convert back to the same <c>double</c>.
+    /// <see cref="FromShortestDecimal"/> always round-trips, and <c>FromDouble(value, 0)</c> is the exact binary value.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="value"/> is NaN or infinite.</exception>
+    public static Rational FromDouble(double value)
+    {
+        if (!double.IsFinite(value))
+        {
+            return FromDouble(value, 0); // throws
+        }
+
+        return SignificantDigits(value) <= 14
+            ? FromShortestDecimal(value)
+            : FromDouble(value, 1e-15 * Math.Min(1, 10 * Math.Abs(value)));
+    }
+
+    // digits of the shortest round-trip representation without leading and trailing zeros
+    private static int SignificantDigits(double value)
+    {
+        var text = value.ToString("R", CultureInfo.InvariantCulture);
+        int e = text.IndexOf('E');
+        var mantissa = (e < 0 ? text : text[..e]).Replace("-", "").Replace(".", "");
+        return mantissa.Trim('0').Length;
+    }
+
+    /// <summary>
+    /// The first continued-fraction convergent of a <c>double</c> that rounds back to <paramref name="value"/> or lies
+    /// closer than the absolute <paramref name="tolerance"/> to it. A tolerance of $0$ gives the exact binary value.
+    /// The expansion is computed in exact arithmetic.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="value"/> is NaN or infinite.</exception>
+    public static Rational FromDouble(double value, double tolerance)
     {
         if (double.IsNaN(value))
         {
@@ -298,56 +334,51 @@ public readonly record struct Rational :
             throw new ArgumentException("Cannot convert infinity to Rational.");
         }
 
-        // Handle special cases
-        if (value == 0.0)
+        var exact = ExactBinary(value);
+        if (!(tolerance > 0) || exact.IsInteger)
         {
-            return Zero;
+            return exact;
         }
 
-        // Use continued fraction algorithm
-        var sign = Math.Sign(value);
-        value = Math.Abs(value);
-
-        var wholePart = (long)value;
-        var fractionalPart = value - wholePart;
-
-        if (fractionalPart < tolerance)
+        var target = Abs(exact);
+        var limit = double.IsFinite(tolerance) ? ExactBinary(tolerance) : One;
+        var magnitude = Math.Abs(value);
+        var whole = BigInteger.DivRem(target.Numerator, target.Denominator, out var rest);
+        var (previousNumerator, currentNumerator) = (BigInteger.One, whole);
+        var (previousDenominator, currentDenominator) = (BigInteger.Zero, BigInteger.One);
+        var divisor = target.Denominator;
+        var convergent = new Rational(whole);
+        while (!rest.IsZero && !(Abs(target - convergent) < limit)
+            && convergent.ToDouble() != magnitude)
         {
-            return new Rational(sign * wholePart);
+            var term = BigInteger.DivRem(divisor, rest, out var next);
+            (divisor, rest) = (rest, next);
+            (previousNumerator, currentNumerator) = (currentNumerator, term * currentNumerator + previousNumerator);
+            (previousDenominator, currentDenominator) = (currentDenominator, term * currentDenominator + previousDenominator);
+            convergent = new Rational(currentNumerator, currentDenominator);
         }
 
-        // Continued fraction expansion
-        var previousNumerator = BigInteger.One;
-        var previousDenominator = BigInteger.Zero;
-        var currentNumerator = new BigInteger(wholePart);
-        var currentDenominator = BigInteger.One;
+        return value < 0 ? -convergent : convergent;
+    }
 
-        var remaining = fractionalPart;
-        const int maxIterations = 100;
-
-        for (int i = 0; i < maxIterations && remaining > tolerance; i++)
+    // the exact value m * 2^e of a finite double
+    private static Rational ExactBinary(double value)
+    {
+        long bits = BitConverter.DoubleToInt64Bits(value);
+        int exponent = (int)((bits >> 52) & 0x7FF);
+        long mantissa = bits & 0xFFFFFFFFFFFFFL;
+        if (exponent == 0)
         {
-            remaining = 1.0 / remaining;
-            var term = (long)remaining;
-            remaining -= term;
-
-            var nextNumerator = term * currentNumerator + previousNumerator;
-            var nextDenominator = term * currentDenominator + previousDenominator;
-
-            previousNumerator = currentNumerator;
-            previousDenominator = currentDenominator;
-            currentNumerator = nextNumerator;
-            currentDenominator = nextDenominator;
-
-            // Check if we've reached sufficient precision
-            var approximation = (double)currentNumerator / (double)currentDenominator;
-            if (Math.Abs(approximation - value) < tolerance)
-            {
-                break;
-            }
+            exponent = 1;
+        }
+        else
+        {
+            mantissa |= 1L << 52;
         }
 
-        return new Rational(sign * currentNumerator, currentDenominator);
+        exponent -= 1075;
+        BigInteger m = bits < 0 ? -mantissa : mantissa;
+        return exponent >= 0 ? new Rational(m << exponent) : new Rational(m, BigInteger.One << -exponent);
     }
 
     /// <summary>
@@ -701,35 +732,90 @@ public readonly record struct Rational :
     /// </summary>
     public decimal ToDecimal()
     {
-        // Handle large numbers carefully
         var maxDecimal = new BigInteger(decimal.MaxValue);
-        if (Den > maxDecimal || BigInteger.Abs(_numerator) > maxDecimal)
+        if (Den <= maxDecimal && BigInteger.Abs(_numerator) <= maxDecimal)
         {
-            // Use double as intermediate
-            return (decimal)ToDouble();
+            return (decimal)_numerator / (decimal)Den;
         }
 
-        return (decimal)_numerator / (decimal)Den;
+        // large parts: scale to the most decimal places that fit into the 96-bit mantissa and round half to even
+        var magnitude = BigInteger.Abs(_numerator);
+        for (int scale = 28; scale >= 0; scale--)
+        {
+            var q = BigInteger.DivRem(magnitude * BigInteger.Pow(10, scale), Den, out var rest);
+            int half = (rest * 2).CompareTo(Den);
+            if (half > 0 || (half == 0 && !q.IsEven))
+            {
+                q++;
+            }
+
+            if (q <= maxDecimal)
+            {
+                return new decimal(unchecked((int)(uint)(q & uint.MaxValue)), unchecked((int)(uint)((q >> 32) & uint.MaxValue)),
+                    unchecked((int)(uint)(q >> 64)), _numerator.Sign < 0, (byte)scale);
+            }
+        }
+
+        throw new OverflowException("Value is too large for decimal.");
     }
 
     /// <summary>
-    /// Converts to double with potential precision loss.
+    /// The nearest <c>double</c>, ties to even, as IEEE 754 rounds: subnormal results are rounded once at their reduced
+    /// precision, values from $2^{1024}-2^{970}$ on give $\pm\infty$ and values up to $2^{-1075}$ give $\pm0$.
     /// </summary>
     public double ToDouble()
     {
-        long bn = _numerator.GetBitLength(), bd = Den.GetBitLength();
+        var n = _numerator;
+        var d = Den;
+        long bn = n.GetBitLength(), bd = d.GetBitLength();
 
-        // Both parts are exactly representable as doubles (≤ 53 bits) or at least finite: direct division.
-        if (bn <= 1000 && bd <= 1000)
+        // both parts are exact doubles, so one IEEE division is correctly rounded
+        if (bn <= 53 && bd <= 53)
         {
-            return (double)_numerator / (double)Den;
+            return (double)n / (double)d;
         }
 
-        // Huge numerator/denominator: (double)BigInteger would overflow to ±∞ (∞/∞ = NaN).
-        // Keep the top 64 bits of each and re-apply the binary exponent difference.
-        long sn = Math.Max(0, bn - 64), sd = Math.Max(0, bd - 64);
-        double mantissa = (double)(_numerator >> (int)sn) / (double)(Den >> (int)sd);
-        return Math.ScaleB(mantissa, (int)Math.Clamp(sn - sd, int.MinValue, int.MaxValue));
+        return RoundToDouble(n.Sign < 0, BigInteger.Abs(n), d);
+    }
+
+    private static double RoundToDouble(bool negative, BigInteger n, BigInteger d)
+    {
+        long size = n.GetBitLength() - d.GetBitLength(); // floor(log2(n/d)) is size or size - 1
+        double result;
+        if (size > 1025)
+        {
+            result = double.PositiveInfinity;
+        }
+        else if (size < -1076)
+        {
+            result = 0;
+        }
+        else
+        {
+            // q = floor(n/d * 2^shift) keeps 53 mantissa bits and one rounding bit; 1075 caps it for subnormals
+            int shift = Math.Min(54 - (int)size, 1075);
+            var scaled = shift >= 0 ? n << shift : n;
+            var divisor = shift >= 0 ? d : d << -shift;
+            var q = BigInteger.DivRem(scaled, divisor, out var rest);
+            bool sticky = !rest.IsZero;
+            if (q >= (BigInteger.One << 54))
+            {
+                sticky |= !q.IsEven;
+                q >>= 1;
+                shift--;
+            }
+
+            result = Math.ScaleB(HalfToEven((long)q, sticky), 1 - shift);
+        }
+
+        return negative ? -result : result;
+    }
+
+    // Half of bits, or of a value just above bits if sticky, rounded to the nearest integer, ties to even (tools/prove).
+    private static long HalfToEven(long bits, bool sticky)
+    {
+        long half = bits >> 1;
+        return (bits & 1) != 0 && (sticky || (half & 1) != 0) ? half + 1 : half;
     }
 
     /// <summary>

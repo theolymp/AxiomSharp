@@ -1,5 +1,6 @@
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.AdvancedFunctions;
 using Xunit;
 
 namespace AxiomSharp.Combinatorics.Tests;
@@ -102,14 +103,12 @@ public class ClosedFormSumTests
     [Fact]
     public void NoClosedForm()
     {
-        Assert.Null(FiniteSums.ClosedForm(1 / (3 * K + 1), K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(1 / (K * K + 1), K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(1 / Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(2, K) / K, K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / K, K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(Fn.Sin(K), K, 1, N));
-        Assert.Null(FiniteSums.ClosedForm(1 / (K + A), K, 1, N));
     }
 
     [Fact]
@@ -122,6 +121,43 @@ public class ClosedFormSumTests
         Assert.Throws<ArgumentException>(() => FiniteSums.ClosedForm(K / (K - K), K, 1, N));
     }
 
+    // sum_{k=0}^{n} 1/(3k+1) = (psi(n+4/3) - psi(1/3))/3; for n = 4: 1 + 1/4 + 1/7 + 1/10 + 1/13
+    [Fact]
+    public void DigammaForOtherRationalPoles()
+    {
+        SpecialFunctionRegistration.EnsureRegistered();
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        var sum = FiniteSums.ClosedForm(1 / (3 * K + 1), K, 0, N)!;
+        Assert.Contains("digamma", sum.Value.ToString());
+        // 1 + 1/4 + 1/7 + 1/10 + 1/13 = 3563/... exact fraction of the five terms
+        var expected = Rational.One + new Rational(1, 4) + new Rational(1, 7) + new Rational(1, 10) + new Rational(1, 13);
+        Assert.Equal(expected.ToDouble(), sum.Value.Evaluate(ctx.With(N.Is(4))).ToDouble(), 1e-14);
+
+        // a mixed summand: 1/(3k+1) - 1/(k+1) from k = 1, n = 3: (1/4 + 1/7 + 1/10) - (1/2 + 1/3 + 1/4)
+        var mixed = FiniteSums.ClosedForm(1 / (3 * K + 1) - 1 / (K + 1), K, 1, N)!;
+        double direct = 1.0 / 4 + 1.0 / 7 + 1.0 / 10 - (1.0 / 2 + 1.0 / 3 + 1.0 / 4);
+        Assert.Equal(direct, mixed.Value.Evaluate(ctx.With(N.Is(3))).ToDouble(), 1e-14);
+
+        // double poles at a non-half-integer stay open (they need the trigamma function)
+        Assert.Null(FiniteSums.ClosedForm(1 / Expression.Pow(3 * K + 1, 2), K, 0, N));
+    }
+
+    // sum_{k=1}^{n} 1/(k+a) = psi(n+a+1) - psi(1+a); at a = 1/2, n = 3: 2/3 + 2/5 + 2/7
+    [Fact]
+    public void DigammaForParameterPoles()
+    {
+        SpecialFunctionRegistration.EnsureRegistered();
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        var sum = FiniteSums.ClosedForm(1 / (K + A), K, 1, N)!;
+        double direct = 2.0 / 3 + 2.0 / 5 + 2.0 / 7;
+        Assert.Equal(direct, sum.Value.Evaluate(ctx.With(N.Is(3), A.Is(new Rational(1, 2)))).ToDouble(), 1e-14);
+
+        // mixed with a polynomial part: sum_{k=0}^{n} (x/(a+k) + 2k) at x = 3, a = 2, n = 2: 3/2 + 3/3 + 3/4 + 0 + 2 + 4
+        var mixed = FiniteSums.ClosedForm(X / (A + K) + 2 * K, K, 0, N)!;
+        Assert.Equal(3.0 / 2 + 1 + 3.0 / 4 + 6, mixed.Value.Evaluate(ctx.With(N.Is(2), A.Is(2), X.Is(3))).ToDouble(), 1e-14);
+        Assert.Contains("digamma", sum.Value.ToString());
+    }
+
     [Fact]
     public void HarmonicNumbers()
     {
@@ -131,6 +167,8 @@ public class ClosedFormSumTests
         Check(A / K - X / (K + 1), parameters: [("a", 3), ("x", new Rational(1, 7))]);
         Check((K * K * K + 2) / (K * (K + 3) * (K + 3)), from: 2);
         Check(1 / (K - 4), from: 5);
+        // poles up to 5000 apart: 1/(k(k+1001)) = (1/k - 1/(k+1001))/1001
+        Check(1 / (K * (K + 1001)), count: 3);
         Check(1 / Expression.Pow(K + 2, 3), from: -1);
         // half-integer poles
         Check(1 / (2 * K + 1), from: 0);
@@ -239,8 +277,7 @@ public class ClosedFormSumTests
         Assert.Null(FiniteSums.ClosedForm(Binomial / K, K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(K) * Fact(N - K)), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / Fact(K), K, 0, N));
-        Assert.Null(FiniteSums.ClosedForm(1 / (K + A), K, 1, N));
-        Assert.Null(FiniteSums.ClosedForm(1 / (K * (K + 1001)), K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(1 / (K * (K + 5001)), K, 1, N));
     }
 
     [Fact]

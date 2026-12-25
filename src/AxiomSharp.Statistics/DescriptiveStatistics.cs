@@ -108,7 +108,7 @@ public static partial class DescriptiveStatistics
         }
 
         var product = list.Aggregate(Rational.One, (acc, x) => acc * x);
-        var result = RationalMath.Root(product, list.Count, (context ?? EvaluationContext.Empty).Digits);
+        var result = StatSteps.Root(product, list.Count, (context ?? EvaluationContext.Empty).Digits);
         Steps.AddFormula("Geometric mean",
             $@"\bar{{x}}_g = \sqrt[{list.Count}]{{\prod x_i}} = \sqrt[{list.Count}]{{{StatSteps.Num(product)}}} = {StatSteps.Num(result)}",
             "geometric mean", approximate: Rational.Pow(result, list.Count) != product);
@@ -382,7 +382,7 @@ public static partial class DescriptiveStatistics
     public static Rational StandardDeviation(IEnumerable<Rational> values, bool sample = true, EvaluationContext? context = null)
     {
         var (variance, _, _) = VarianceCore(values.ToList(), sample);
-        var sd = RationalMath.Sqrt(variance, (context ?? EvaluationContext.Empty).Digits);
+        var sd = StatSteps.Sqrt(variance, (context ?? EvaluationContext.Empty).Digits);
         if (Steps.IsRecording)
         {
             Steps.AddFormula(sample ? "Sample standard deviation" : "Population standard deviation",
@@ -406,7 +406,7 @@ public static partial class DescriptiveStatistics
     public static async Task<Rational> StandardDeviationAsync(IEnumerable<Rational> values, bool sample = true, CancellationToken cancellationToken = default)
     {
         var variance = await VarianceAsync(values, sample, cancellationToken);
-        return RationalMath.Sqrt(variance);
+        return StatSteps.Sqrt(variance);
     }
 
     /// <summary>
@@ -494,7 +494,7 @@ public static partial class DescriptiveStatistics
 
         // m2^(3/2) = sigma^3
         var variance = VarianceCore(list, false).Variance;
-        var stdDevCubed = RationalMath.Pow(variance, new Rational(3, 2), (context ?? EvaluationContext.Empty).Digits);
+        var stdDevCubed = variance * StatSteps.Sqrt(variance, (context ?? EvaluationContext.Empty).Digits);
 
         if (stdDevCubed.IsZero)
         {
@@ -554,7 +554,7 @@ public static partial class DescriptiveStatistics
 
             // sigma^3 = m2^(3/2)
             var variance = VarianceCore(list, false).Variance;
-            var stdDevCubed = RationalMath.Pow(variance, new Rational(3, 2));
+            var stdDevCubed = variance * StatSteps.Sqrt(variance);
 
             if (stdDevCubed.IsZero)
             {
@@ -816,7 +816,7 @@ public static partial class DescriptiveStatistics
             return Rational.Zero;
         }
 
-        var root = RationalMath.Sqrt(denominatorSquared, (context ?? EvaluationContext.Empty).Digits);
+        var root = StatSteps.Sqrt(denominatorSquared, (context ?? EvaluationContext.Empty).Digits);
         var r = sxy / root;
         if (Steps.IsRecording)
         {
@@ -905,7 +905,7 @@ public static partial class DescriptiveStatistics
     {
         var list = values.ToList();
         var mean = MeanCore(list);
-        var stdDev = RationalMath.Sqrt(VarianceCore(list, true).Variance, (context ?? EvaluationContext.Empty).Digits);
+        var stdDev = StatSteps.Sqrt(VarianceCore(list, true).Variance, (context ?? EvaluationContext.Empty).Digits);
 
         if (stdDev.IsZero)
         {

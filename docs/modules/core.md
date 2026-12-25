@@ -203,10 +203,12 @@ Because the numerator and denominator are `BigInteger`, there is no overflow.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#RationalLowestTerms)]
 
-`FromDecimal` converts a `decimal` exactly. `FromDouble` is *not* exact: it runs a continued-fraction
-expansion until the error is below `tolerance` (default $10^{-15}$), so `0.1` becomes $\tfrac{1}{10}$ but a
-general double is only approximated, and the tolerance is absolute, so small values lose relative accuracy
-($10^{-9}$ becomes $\tfrac{1}{999999999}$). `FromShortestDecimal` instead takes the decimal that the shortest round-trip
+`FromDecimal` converts a `decimal` exactly. `FromDouble` is *not* the binary value: if the shortest round-trip
+decimal of $v$ has at most 14 significant digits it returns that decimal exactly, otherwise the first
+continued-fraction convergent $\frac pq$ that rounds back to $v$ or satisfies
+$|v-\frac pq| < 10^{-15}\min(1,10|v|)$, so `1.0 / 3` becomes $\tfrac13$. For doubles with 15 or more digits the result
+need not convert back to the same `double`; `FromShortestDecimal` always does, and `FromDouble(v, 0)` is the exact
+binary value. `FromDouble(v, tolerance)` uses an absolute tolerance. `FromShortestDecimal` instead takes the decimal that the shortest round-trip
 representation shows, exactly ($10^{-9}\mapsto\tfrac{1}{10^9}$, $1.602176634\times10^{-19}\mapsto\tfrac{1602176634}{10^{28}}$).
 The implicit conversions from `float` and `double` use `FromDouble`, those from the integer types and `decimal` are exact.
 

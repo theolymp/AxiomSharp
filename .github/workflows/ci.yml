@@ -115,8 +115,6 @@ jobs:
     name: Proofs
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Informative while the tool is young; it does not block the pipeline yet.
-    continue-on-error: true
 
     steps:
     - name: Checkout code

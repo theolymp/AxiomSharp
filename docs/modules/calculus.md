@@ -842,6 +842,28 @@ $$
 \mathcal{L}\{\ln t\,\cos bt\} = -\frac{s\bigl(\gamma + \frac12\ln(s^2 + b^2)\bigr) + b\arctan\frac bs}{s^2 + b^2} .
 $$
 
+**Special functions and non-integer powers.** A term $c\,t^{\nu}\,g(t)$ with one of the following factors $g$ has a
+table entry ($a \gt 0$, $c \gt 0$, $p \gt 0$, $J_n$, $I_n$ the Bessel functions):
+
+| $f(t)$ | $F(s)$ |
+|---|---|
+| $J_n(at)$ | $\dfrac{(\sqrt{s^2+a^2}-s)^n}{a^n\sqrt{s^2+a^2}}$ |
+| $J_n(at)/t$, $n \ge 1$ | $\dfrac{(\sqrt{s^2+a^2}-s)^n}{n\,a^n}$ |
+| $J_0(a\sqrt t)$, $I_0(a\sqrt t)$ | $\dfrac{e^{\mp a^2/(4s)}}{s}$ |
+| $\sin a\sqrt t$, $\sinh a\sqrt t$ | $\dfrac{a\sqrt\pi}{2s^{3/2}}\,e^{\mp a^2/(4s)}$ |
+| $\sin(a\sqrt t)/t$ | $\pi\operatorname{erf}\dfrac{a}{2\sqrt s}$ |
+| $\cos a\sqrt t/\sqrt t$, $\cosh a\sqrt t/\sqrt t$ | $\sqrt{\pi/s}\;e^{\mp a^2/(4s)}$ |
+| $\operatorname{erf}(a/\sqrt t)$ | $\dfrac{1-e^{-2a\sqrt s}}{s}$ |
+| $e^{-c/t}/\sqrt t$, $e^{-c/t}\,t^{-3/2}$ | $\sqrt{\pi/s}\,e^{-2\sqrt{cs}}$, $\sqrt{\pi/c}\,e^{-2\sqrt{cs}}$ |
+| $e^{-pt^2+qt+r}$ | $e^{r}\sqrt{\dfrac{\pi}{4p}}\,e^{(s-q)^2/(4p)}\operatorname{erfc}\dfrac{s-q}{2\sqrt p}$ |
+| $t^{\nu}\sin at$, $t^{\nu}\cos at$ ($\nu$ not an integer) | $\Gamma(\nu+1)\,\dfrac{\sin\text{ or }\cos\,\bigl((\nu+1)\arctan(a/s)\bigr)}{(s^2+a^2)^{(\nu+1)/2}}$ |
+| $t^{\nu}\ln at$ ($\nu \gt -1$, not an integer) | $\dfrac{\Gamma(\nu+1)}{s^{\nu+1}}\bigl(\psi(\nu+1)-\ln(s/a)\bigr)$ |
+| $\ln^2 at$ | $\dfrac{(\gamma+\ln(s/a))^2+\pi^2/6}{s}$ |
+
+The trigonometric row needs $\nu \gt -1$, the sine also allows $\nu = -\frac32$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#LaplaceSpecialFunctions)]
+
 For a $T$-periodic $f$,
 `Laplace.Periodic(f, t, s, T)` takes $f$ on one period and returns
 
@@ -1006,7 +1028,20 @@ $$
 $$
 
 and the real (imaginary) part is the integral against $\cos kx$ ($\sin kx$); for $e^x$ on $[-1, 1]$,
-$a_n = \frac{(-1)^n(e - e^{-1})}{1 + n^2\pi^2}$. Other pieces are integrated separately for every $n$ with the antiderivative
+$a_n = \frac{(-1)^n(e - e^{-1})}{1 + n^2\pi^2}$.
+
+Pieces that are sums of $c\,x^m$, $c\,x^m\sin(bx+d)$ and $c\,x^m\cos(bx+d)$ (products and powers of sines and cosines are
+first reduced to such sums) have a closed form too: the product-to-sum identities turn $\sin(bx+d)\cos kx$ and its relatives
+into $\sin$ and $\cos$ of $\omega x \pm d$ with $\omega = k \pm b$, and
+
+$$
+\int x^m e^{i\omega x}\,dx = -e^{i\omega x}\sum_{j=0}^{m}\frac{m!}{(m-j)!}\,\frac{i^{j+1}x^{m-j}}{\omega^{j+1}} \qquad (\omega \ne 0).
+$$
+
+At a **resonant** index, $n\pi/L = |b|$, this divides by zero: these $n$ are listed in `ResonantIndices`, `An` and `Bn` do
+not hold there, and `A(n)`, `B(n)` integrate the term with $\omega = 0$ directly. $x\sin x$ on $[-\pi, \pi]$ has
+$a_1 = -\frac12$ and otherwise $a_n = -\frac{2(-1)^n}{n^2-1}$. `abs`, `sgn` and the step function of $\sin(bx+d)$ or
+$\cos(bx+d)$ are split at their zeros, so $|\sin x|$ is covered. Other pieces are integrated separately for every $n$ with the antiderivative
 engine. `PartialSum(N)` returns $S_N(x)$, `C(n)` the complex
 coefficient, and `Parseval(N)` compares both sides of Parseval's identity (the difference is the energy of the omitted
 harmonics and tends to $0$).
@@ -1014,6 +1049,8 @@ harmonics and tends to $0$).
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSeriesSquareWave)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSeriesExponential)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSeriesResonance)]
 
 ### Fourier transform
 
@@ -1781,6 +1818,17 @@ $\frac{z^2+1}{z-2} = z + 2 + \frac{5}{z-2}$ it is $z + 2 + \sum_{n\ge0} 5\cdot 2
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#LaurentAtInfinity)]
 
+**Meromorphic quotients.** `ComplexAnalysis.LaurentCoefficients(f, z, z0, m, M)` returns the exact coefficients
+$c_m, \dots, c_M$ around a real point $z_0$ built from rationals and $\pi$, for quotients, products and integer powers of
+$z$, $\exp$, $\sin$, $\cos$, $\tan$, $\cot$ and the hyperbolic functions, and `ResidueCalculus.ResidueAt(f, z, z0)` returns
+$c_{-1}$. With $w = z - z_0$ each part is a series whose coefficients lie in $\mathbb{Q}(\pi)$; since $\pi$ is transcendental,
+a vanishing coefficient is decided exactly, so a quotient is divided after the first non-zero coefficient of its denominator:
+$e^z/z^3$ has $c_{-1} = \frac12$, $1/\sin z$ has residue $-1$ at $\pi$, $z/(e^z - 1) = 1 - \frac z2 + \frac{z^2}{12} - \dots$
+The result is `null` for essential singularities and branch points, for trigonometric functions whose argument at $z_0$ is not
+a multiple of $\frac\pi2$ (hyperbolic ones: not $0$), and for sums of terms with different constant factors $e^{u(z_0)}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#MeromorphicResidues)]
+
 #### Logarithm and powers
 
 With the principal argument $\operatorname{Arg} z \in (-\pi, \pi]$ (branch cut along the negative real axis) the
@@ -1907,7 +1955,8 @@ $-\frac{i\sqrt2}{4}$, so the integral is $2\pi i\cdot(-\frac{i\sqrt2}{4}) = \fra
 | `CurveAnalysis.NumericalMethods` | `double` | floating point |
 
 `NumericalMethods.NewtonMethod` and `SecantMethod` with a rational start value and `digits` iterate in rational arithmetic.
-The values of numerically integrated differential equations (`ValueAt`) are `double` only.
+`ValueAt(x)` of a differential equation returns a `double`; `ValueAt(x, digits)` returns a `Rational` with that many
+correct decimals (see [differential equations](../articles/solving.md#differential-equations)).
 
 ## Worked solutions (steps)
 
@@ -2055,7 +2104,9 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 
 **Transforms, Fourier series and residues**
 
-* Residues need rational functions with **rational** coefficients, inverse transforms (Laplace and Z) rational
+* `Residues`, `ContourIntegral`, `Laurent` (with radii) and `RadiusOfConvergence` need rational functions with **rational**
+  coefficients; other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from
+  rationals and $\pi$ (no pole search, no contour, no radius). Inverse transforms (Laplace and Z) need rational
   coefficients or coefficients in one quadratic field $\mathbb{Q}(\sqrt d)$ (several independent roots, such as $\sqrt2$ and $\sqrt3$
   together, are not split). The inverse transforms handle irreducible factors of any degree and multiplicity (from degree 4 on as a sum over the roots).
   Residues at roots of other irreducible factors (for example of $\frac{1}{z^4 + 2}$ or $\frac{1}{z^5 - z - 1}$) come as polynomials $r(\theta)$ in
@@ -2082,17 +2133,18 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   (Laplace) or $\frac{A(\alpha)}{f'(\alpha)}\alpha^n$ (Z), under the condition that the resultant of $f$ and $f'$ does not vanish
   ($s^5 + as + 1$: $a^5 \ne -\frac{3125}{256}$); with numbers for the letters it is the `RootSumExpression` of rational coefficients. A power $f^l$ gives
   $\frac{1}{(l-1)!}\frac{d^{l-1}}{ds^{l-1}}\frac{A(s)e^{st}}{q(s)^l}\Big|_{s=\alpha}$ with $q = \frac{f}{s - \alpha}$; the other consumers (residues, real integrals, Fourier) still need degree 4 at most. Residues with a letter in $e^{\lambda z}$ need factors of degree 1 or 2 throughout.
-* The forward Laplace transform leaves terms without a rule as the unevaluated integral, for example $\operatorname{erf}$ in
-  products, $\ln t$ times other functions than $e^{at}$, $\sin bt$, $\cos bt$ and powers of $t$, and $f(t)/t$ whose antiderivative
+* The forward Laplace transform leaves terms without a rule as the unevaluated integral, for example products of two special
+  functions, special functions of other arguments than the tabulated ones, $\ln(t+1)$ and $1/(t+1)$ (the transforms need the
+  exponential integral), $\cos\sqrt t$ and $\sin(\sqrt t)/\sqrt t$ (imaginary error function), and $f(t)/t$ whose antiderivative
   $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. Periodic functions are
   recognised only through `Laplace.Periodic` (one period given explicitly).
 * The Fourier transform covers the table, the rules and rational functions (real poles as principal values, multiple ones as Hadamard finite parts, i.e. in the sense of distributions: $1/t^2 \mapsto -\pi|\omega|$) whose
   denominator factors are supported by the residue calculus; other inputs stay as a pair of integrals
   (`FourierTransformTests.Unsupported_functions_stay_as_integrals`). For $\deg Q = \deg P + 1$ without symmetry the value at
   the jump $\omega = 0$ is the right-hand limit.
-* Fourier series have a closed form in $n$ for polynomial and exponential-polynomial pieces. Other pieces (for example
-  $x\sin x$ or $\sin x^2$) are integrated for each $n$ and need $L$ to be a rational multiple of $\pi$ and an antiderivative the
-  engine finds (`FourierSeriesTests.Exponential_piece_with_a_rational_half_period_has_a_closed_form` checks $\sin x^2$).
+* Fourier series have a closed form in $n$ for exponential polynomials and for polynomials times one sine or cosine (after
+  reducing products) with a linear argument. Other pieces (for example $e^x\sin x$ or $\sin x^2$) are integrated for each $n$
+  and need $L$ to be a rational multiple of $\pi$ and an antiderivative the engine finds.
 
 **Differential equations**
 

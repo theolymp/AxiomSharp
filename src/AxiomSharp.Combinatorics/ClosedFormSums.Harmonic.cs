@@ -8,7 +8,7 @@ namespace AxiomSharp.Combinatorics;
 
 public static partial class FiniteSums
 {
-    private const int MaxPole = 1000;
+    private const int MaxPole = 5000;
     private const int MaxHarmonicStart = 10_000;
 
     // harmonic(n) = H_n and harmonicm(n) = H_n^(m) = sum_{i=1}^{n} 1/i^m
@@ -40,7 +40,7 @@ public static partial class FiniteSums
     private static partial class Summation
     {
         // A rational summand whose poles are integers or half-integers: partial fractions c/(k+s)^m, each summed with
-        // harmonic numbers. F(n) below satisfies F(n) - F(n-1) = f(n) for every n >= 1; the constant is found by adding
+        // harmonic numbers (other simple poles: digamma). F(n) below satisfies F(n) - F(n-1) = f(n) for every n >= 1; the constant is found by adding
         // the first terms one by one.
         private static Part? Harmonic(SummandTerm term, VariableExpression n, int from)
         {
@@ -53,7 +53,7 @@ public static partial class FiniteSums
             var rest = term.Den;
             foreach (var root in Quietly(() => term.Den.RationalRoots().Distinct().ToList()))
             {
-                if (!(2 * root).IsInteger || Rational.Abs(root) > MaxPole)
+                if (Rational.Abs(root) > MaxPole)
                 {
                     return null;
                 }
@@ -64,6 +64,12 @@ public static partial class FiniteSums
                 {
                     rest /= linear;
                     order++;
+                }
+
+                // only simple poles that are neither integers nor half-integers are summed (digamma function)
+                if (!(2 * root).IsInteger && order > 1)
+                {
+                    return null;
                 }
 
                 poles.Add((root, order));
@@ -80,6 +86,7 @@ public static partial class FiniteSums
             var atN = new SortedDictionary<int, Rational>();      // coefficients of H^(m)(n)
             var atTwoN = new SortedDictionary<int, Rational>();   // coefficients of H^(m)(2n)
             var fractions = new SortedDictionary<(int Slope, int Offset, int Order), Rational>(); // c / (slope n + offset)^m
+            var digammas = new List<(Rational Shift, Rational Residue)>();                       // c / (k + shift)
             foreach (var (root, multiplicity) in poles)
             {
                 var cofactor = term.Den;
@@ -105,6 +112,12 @@ public static partial class FiniteSums
                 }
 
                 var shift = -root;
+                if (!(2 * root).IsInteger)
+                {
+                    digammas.Add((shift, h[0]));
+                    continue;
+                }
+
                 for (int j = 0; j < multiplicity; j++)
                 {
                     if (!h[j].IsZero)
@@ -132,6 +145,10 @@ public static partial class FiniteSums
             for (int k = from; k <= start; k++)
             {
                 constant += remainder.Evaluate(k) / term.Den.Evaluate(k);
+                foreach (var (shift, residue) in digammas)
+                {
+                    constant -= residue / (k + shift);
+                }
             }
 
             var parts = new List<Expression>();
@@ -168,6 +185,14 @@ public static partial class FiniteSums
 
                 parts.Add(Expression.Constant(c) / (order == 1 ? linear : Expression.Pow(linear, order)));
                 constant -= c / Rational.Pow(new Rational((long)slope * start + offset), order);
+            }
+
+            // sum_{k=from}^{n} 1/(k+s) = psi(n+s+1) - psi(from+s)
+            foreach (var (shift, residue) in digammas)
+            {
+                var upper = Expression.Function("digamma", n + Expression.Constant(shift + 1));
+                var lower = Expression.Function("digamma", Expression.Constant(from + shift));
+                parts.Add(Expression.Constant(residue) * (upper - lower));
             }
 
             if (!quotient.IsZero)

@@ -56,7 +56,7 @@ public sealed record RouthResult(
 /// exactly without the array: $g = \gcd(p(s), p(-s))$ collects the roots that occur in pairs $\pm r$, and $p/g$ has no root on the
 /// axis, so the Cauchy index of $\operatorname{Im}/\operatorname{Re}$ of $(p/g)(i\omega)$, evaluated with a Sturm chain, gives its split.
 /// </remarks>
-public static class Routh
+public static partial class Routh
 {
     /// <summary>Runs the Routh test on the polynomial with coefficients $c_k$ of $s^{k}$ (ascending, as <see cref="Polynomial{T}"/> stores them).</summary>
     public static RouthResult Analyze(Polynomial<Rational> polynomial)

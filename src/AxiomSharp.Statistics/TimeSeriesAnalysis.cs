@@ -214,7 +214,7 @@ public static partial class TimeSeriesAnalysis
 
         // Confidence bands (approximate)
         var z = NormalDistribution.Standard().Quantile(new Rational(975, 1000));      // 1.959964...
-        var band = z / RationalMath.Sqrt(new Rational(n));
+        var band = z / StatSteps.Sqrt(new Rational(n));
         var confidenceBands = Enumerable.Range(0, maxLag + 1)
             .Select(k => k == 0 ? Rational.Zero : band) // ±1.96/√n
             .ToList();
@@ -326,7 +326,7 @@ public static partial class TimeSeriesAnalysis
                 return new MAModel(new[] { approxTheta }, approxVariance, 1);
             }
 
-            var sqrtDisc = RationalMath.Sqrt(discriminant);
+            var sqrtDisc = StatSteps.Sqrt(discriminant);
             var theta1 = (Rational.One - sqrtDisc) / (new Rational(2) * rho1);
             var theta2 = (Rational.One + sqrtDisc) / (new Rational(2) * rho1);
 

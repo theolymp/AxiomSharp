@@ -54,7 +54,7 @@ public static partial class TimeSeriesAnalysis
         {
             sumSquares += psi[h - 1] * psi[h - 1];
             var variance = model.Variance * sumSquares;
-            var se = RationalMath.Sqrt(variance, digits);
+            var se = StatSteps.Sqrt(variance, digits);
             var half = RationalMath.Round(z * se, digits);
             result.Add(new ARIMAForecast(h, points[h - 1], variance, se, points[h - 1] - half, points[h - 1] + half));
             if (Steps.IsRecording)

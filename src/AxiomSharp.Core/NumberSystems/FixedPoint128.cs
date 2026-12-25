@@ -145,8 +145,8 @@ public readonly record struct FixedPoint128 :
         }
 
         var scale = PowerOfTen(decimalPlaces);
-        var scaledValue = value * (double)scale;
-        var rawValue = new BigInteger(scaledValue);
+        // the decimal digits the double shows (0.29 stays 0.29), truncated toward zero
+        var rawValue = (Rational.FromShortestDecimal(value) * scale).WholePart;
 
         return new FixedPoint128(rawValue, decimalPlaces);
     }

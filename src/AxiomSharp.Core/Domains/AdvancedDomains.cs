@@ -550,12 +550,12 @@ public class ComplexDomain : IMultidimensionalDomain<Rational>
     /// The unit circle: |z| = 1
     /// </summary>
     public bool OnUnitCircle(ComplexOf<Rational> z) =>
-        Math.Abs(z.Magnitude.ToDouble() - 1.0) < 1e-10;
+        z.Re * z.Re + z.Im * z.Im == 1;
 
     /// <summary>
     /// The open unit disk: |z| &lt; 1
     /// </summary>
-    public bool InUnitDisk(ComplexOf<Rational> z) => z.Magnitude.ToDouble() < 1.0;
+    public bool InUnitDisk(ComplexOf<Rational> z) => z.Re * z.Re + z.Im * z.Im < 1;
 
     /// <summary>
     /// The right half-plane: Re(z) > 0
@@ -615,26 +615,23 @@ public class RiemannSphereDomain : ComplexDomain
     public override bool Contains(Rational[] point) => true;
 
     /// <summary>
-    /// The point at infinity on the Riemann sphere.
+    /// The point at infinity on the Riemann sphere. It has no rational coordinates, so it is represented by
+    /// <see langword="null"/>.
     /// </summary>
-    public static ComplexOf<Rational> Infinity => new(double.PositiveInfinity, 0);
+    public static ComplexOf<Rational>? Infinity => null;
 
     /// <summary>
-    /// Stereographic projection: sphere → ℂ ∪ {∞}
+    /// Stereographic projection: sphere → ℂ ∪ {∞}; the north pole maps to <see cref="Infinity"/> (<see langword="null"/>).
     /// </summary>
-    public ComplexOf<Rational> StereographicProjection(Rational x, Rational y, Rational z)
+    public ComplexOf<Rational>? StereographicProjection(Rational x, Rational y, Rational z)
     {
-        var xd = (double)x.ToDecimal();
-        var yd = (double)y.ToDecimal();
-        var zd = (double)z.ToDecimal();
-
-        if (Math.Abs(zd - 1.0) < 1e-10) // north pole
+        if (z == 1) // north pole
         {
             return Infinity;
         }
 
-        var denominator = 1.0 - zd;
-        return new ComplexOf<Rational>(xd / denominator, yd / denominator);
+        var denominator = 1 - z;
+        return new ComplexOf<Rational>(x / denominator, y / denominator);
     }
 
     /// <inheritdoc/>

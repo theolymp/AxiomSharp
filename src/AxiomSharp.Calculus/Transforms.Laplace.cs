@@ -11,7 +11,8 @@ public static partial class Transforms
     /// </summary>
     /// <remarks>
     /// <para>Forward rules: linearity; table $1$, $t^{\nu}$ ($\nu \gt -1$), $e^{at}$, $\sin at$, $\cos at$, $\sinh at$, $\cosh at$,
-    /// $\delta(t - a)$, $\ln at$, $\operatorname{erf} at$; division by $t$: $\mathcal{L}\{f/t\} = \int_s^\infty F(\sigma)\,d\sigma$;
+    /// $\delta(t - a)$, $\ln at$, $\operatorname{erf} at$; Bessel functions $J_n at$, $I_n at$, functions of $a\sqrt t$, $e^{-c/t}$,
+    /// Gaussians and non-integer powers times $\sin at$, $\cos at$, $\ln at$; division by $t$: $\mathcal{L}\{f/t\} = \int_s^\infty F(\sigma)\,d\sigma$;
     /// periodic functions through <see cref="Periodic"/>; first shifting theorem $\mathcal{L}\{e^{at}f\} = F(s-a)$; multiplication by $t^n$:
     /// $\mathcal{L}\{t^n f\} = (-1)^n F^{(n)}(s)$; second shifting theorem $\mathcal{L}\{u(t-a)f(t)\} = e^{-as}\mathcal{L}\{f(t+a)\}$;
     /// linear arguments $f(at + b)$ (time scaling) by the addition theorems; products and squares of $\sin$, $\cos$ by the
@@ -67,6 +68,10 @@ public static partial class Transforms
                 var r0 = f / s;
                 Rule("Table: constant", f, r0, t);
                 return r0;
+            }
+            if (SpecialForm(f, t, s) is { } special)
+            {
+                return special;
             }
             switch (f)
             {
@@ -360,6 +365,10 @@ public static partial class Transforms
                     var res0 = Expression.Exp(s * s / C(4 * erfA * erfA)) * Expression.Function("erfc", s / C(2 * erfA)) / s;
                     Rule("Table: L{erf(at)} = e^{s^2/(4a^2)} erfc(s/(2a))/s", f, res0, t);
                     return res0;
+                }
+                if (fn == "erf" && cb.IsZero && IsRational(ca, out var negA) && negA.IsNegative)
+                {
+                    return Forward(-Expression.Function("erf", (C(-negA) * T).Tidy()), t, s, depth + 1);
                 }
                 var a = ca;
                 var a2 = (a * a).Tidy();

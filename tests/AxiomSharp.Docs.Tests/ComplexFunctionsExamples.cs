@@ -92,6 +92,27 @@ public class ComplexFunctionsExamples
     }
 
     [Fact]
+    public void MeromorphicResidues()
+    {
+        #region MeromorphicResidues
+        var z = Expression.Variable("z");
+
+        // e^z / z^3 = z^-3 + z^-2 + z^-1/2 + ...
+        Expression? half = ResidueCalculus.ResidueAt(Expression.Exp(z) / (z * z * z), z, 0);
+
+        // 1/sin z at pi
+        Expression? minusOne = ResidueCalculus.ResidueAt(1 / Expression.Sin(z), z, Expression.Pi);
+
+        // z/(e^z - 1): the Bernoulli numbers over n!
+        var bernoulli = LaurentCoefficients(z / (Expression.Exp(z) - 1), z, 0, 0, 2);
+        #endregion
+
+        Assert.Equal(new Rational(1, 2), half!.Evaluate());
+        Assert.Equal(new Rational(-1), minusOne!.Evaluate());
+        Assert.Equal(new Rational(1, 12), bernoulli![2].Evaluate());
+    }
+
+    [Fact]
     public void Singularities()
     {
         #region Singularities

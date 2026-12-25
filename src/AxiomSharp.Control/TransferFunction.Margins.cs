@@ -45,7 +45,7 @@ public sealed partial class TransferFunction
         var list = new List<(Crossover, PolynomialRoot)>();
         foreach (var u in PositiveRealRoots(q))
         {
-            if (Horner(re, u.Real.ToDouble()) < 0)
+            if (re.Evaluate(u.Real).IsNegative)   // exact sign: double Horner cancels
             {
                 list.Add((FromU(u), u));
             }
@@ -75,7 +75,7 @@ public sealed partial class TransferFunction
         {
             // at a phase crossover G = Re G < 0, so 1/|G| = -D(u)/Re(u)
             var exact = (AtU(den, u) / -AtU(re, u)).Tidy();
-            double v = -Horner(den, u.Real.ToDouble()) / Horner(re, u.Real.ToDouble());
+            double v = (-den.Evaluate(u.Real) / re.Evaluate(u.Real)).ToDouble();
             if (best is null || v < best.Value)
             {
                 best = new StabilityMargin(exact, v, c);
@@ -206,8 +206,10 @@ public sealed partial class TransferFunction
                     continue;
                 }
 
-                double k = -Horner(Denominator, s0) / nv;
-                if (k > 1e-12)
+                // at an exact rational root the gain and its sign are exact, however small
+                var exactK = r.Exact is { IsRational: true } ? -Denominator.Evaluate(r.Real) / Numerator.Evaluate(r.Real) : (Rational?)null;
+                double k = exactK?.ToDouble() ?? -Horner(Denominator, s0) / nv;
+                if (exactK is { } g ? g.IsPositive : k > 1e-12)
                 {
                     breakaways.Add(new BreakawayPoint(r.IsExact ? r.Value.Tidy() : Expression.Constant(r.Real), s0, k));
                 }

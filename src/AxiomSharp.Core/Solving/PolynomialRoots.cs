@@ -1061,7 +1061,8 @@ public static class PolynomialRoots
             return r;
         }
         // one significant digit, rounded up
-        int exp = (int)Math.Floor(Math.Log10(r.ToDouble()));
+        // from the logarithms of both parts: r may lie below the range of double
+        int exp = (int)Math.Floor(BigInteger.Log10(BigInteger.Abs(r.Numerator)) - BigInteger.Log10(r.Denominator));
         var unit = exp >= 0 ? new Rational(BigInteger.Pow(10, exp)) : new Rational(1, BigInteger.Pow(10, -exp));
         return Rational.Ceiling(r / unit) * unit;
     }

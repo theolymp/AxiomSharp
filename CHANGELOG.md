@@ -7,6 +7,68 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.18] - 2026-12-25
+
+### Added
+
+- Logic: one text syntax for formulas: `~a`, `-a`, `a'`, `not a`, `and`, `or`, `xor`, `nand`, `nor`, `*`, `·`, `+`, `0`, `1` and engineering notation (`ab' + c`); the operators `~p` and `-p`; `BooleanExpression.Variables` for `var (a, b, c) = ...`; `ToString(BooleanStyle)` in symbol, C# or engineering notation.
+- Arbitrary precision next to the `double` methods: `ValueAt(x, digits)` of differential equations and systems (closed form, or
+  extrapolation of the modified midpoint rule, confirmed by a second run), `RationalSpecialFunctions.HankelH1`/`HankelH2` over
+  `ComplexOf<Rational>` and `RationalSpecialFunctions.HurwitzZeta` for real and complex arguments (Euler-Maclaurin).
+- Control: `TransferMatrix` connections (`+`, `-`, series `*`, `Feedback`), `TransferMatrix.Of`/`Identity`, `Poles`, `TransmissionZeros` and
+  value equality; the exception of `StateSpace.ToTransferFunction` names `ToTransferMatrix()`.
+- Control: `Routh.StabilityConditions` gives the exact Hurwitz inequalities of a polynomial with any number of symbolic parameters.
+- Control: `TransferFunction.PadeDelay` (Padé approximation of $e^{-sT}$ of any order up to 64) and `WithDelay`/`DelayedTransferFunction` for the
+  true delay: frequency response, phase crossovers, phase margin, closed-loop right-half-plane poles, stability and `DelayMargin`.
+- Combinatorics: `FiniteSums.ClosedForm` sums simple poles at any rational number and terms $c/(k+p)$ with a parameter $p$ with the
+  `digamma` function, and accepts rational poles up to $5000$; `FiniteProducts.ClosedForm` takes factors $k + p$ with a parameter $p$
+  (gamma quotients).
+- A logo: icon of the NuGet packages, header and favicon of the documentation site, word mark in the README.
+- Rational overloads with `digits` of `WaveEquations.Solve` and of the two-dimensional time-dependent `Solve` methods (`RationalPlaneEvolution`),
+  and of the continuous matrix LQR (`Lqr.Continuous(system, q, r, digits)`).
+- The rational overload of `ParabolicEquations.Solve` on an interval takes `unknown` for a nonlinear source or a diffusion coefficient $a(u)$.
+- Fourier series have closed forms in $n$ for polynomials times $\sin$ or $\cos$ and for $|\sin x|$-type pieces; resonant
+  indices are listed in `FourierSeriesResult.ResonantIndices`.
+- `ComplexAnalysis.LaurentCoefficients` and `ResidueCalculus.ResidueAt`: exact Laurent coefficients and residues of
+  meromorphic quotients such as $e^z/z^3$, $1/\sin z$, $z/(e^z-1)$ or $\cot z$ at rationals and multiples of $\pi$.
+- The forward Laplace transform has closed forms for Bessel functions, functions of $\sqrt t$, $e^{-c/t}$, Gaussians,
+  $\operatorname{erf}(a/\sqrt t)$, $\ln^2 t$ and non-integer powers times $\sin$, $\cos$ or $\ln$.
+
+### Changed
+
+- Logic: in formula text a prime is a negation (`p'` was a variable named `p'`), and `and`, `or`, `not`, `xor`, `nand`, `nor` are reserved words (a lone one was a variable).
+- Breaking: `ParabolicEquations.SolveExact`, `EllipticEquations.SolveExact` and `Dft.InverseExact` are now overloads named `Solve` and
+  `Dft.Inverse`. In the rational grid solvers `digits` moved from after the boundary values to the last parameter and defaults to 30;
+  pass it by name (`digits: 20`), a call without it returns the `double` grid.
+
+### Fixed
+
+- `QuantityDifferentialSolution.ValueAt` computed in `double` and returned the result as an exact quantity; it now computes to
+  `digits` places (default 30).
+- Statistics: roots of values below 1 (standard deviation, z-scores, skewness, correlation, regression standard errors, geometric mean, tests and
+  intervals) now keep `Digits` digits relative to their size. Before, they were rounded to 30 decimal places, so data around $10^{-40}$ gave a
+  standard deviation and skewness of 0 and `Correlation` threw `DivideByZeroException`.
+- Statistics: the generic floating-point overloads recognise constant data. Before, the rounding of the mean gave e.g. seven values `0.1` a
+  positive variance, skewness 1 and kurtosis $-2$ instead of variance 0 and the documented `ArgumentException`.
+- Core: `Rational.FromDouble` returns every decimal of at most 14 significant digits exactly; before, some were replaced
+  by a nearby simple fraction. Longer doubles are still approximated (see `FromShortestDecimal` for a round trip).
+- Core: `Rational.ToDouble` is correctly rounded (nearest, ties to even, including subnormals and overflow); before, it
+  truncated numerator and denominator beyond $2^{53}$ and could be off in the last place.
+- Core: `RiemannSphereDomain.Infinity` and the projection of the north pole threw; both are now `null`, so their type is
+  `ComplexOf<Rational>?`.
+- Core: `Rational.FromDouble` (and the implicit conversions from `float` and `double`) no longer turns small values such as $10^{-20}$ into $0$ or
+  saturates large ones such as $10^{20}$; converting a `Real` to `decimal` no longer goes through `double`; `ToDecimal` keeps all digits when numerator or denominator exceed the `decimal` range; `FixedPoint32/64/128.FromDouble`
+  no longer loses a unit (`0.29` with two places gave `0.28`).
+- Core: `OnUnitCircle`, `InUnitDisk` and the stereographic projection of the complex domains compare rationals exactly instead of using a `double` tolerance.
+  The decimal exponent in polynomial root bounds works below the range of `double`.
+- Calculus: p-series and power-sequence terms are exact for integer exponents; the root test works for terms outside the range of `double`; integer
+  square and higher roots of huge numbers no longer go through `double`; Rodrigues' formula rejects a non-integer degree instead of truncating it,
+  and `Gamma` and the reduction formulas guard against huge integers.
+- Statistics: binomial and geometric distributions floor their argument exactly ($3-10^{-30}$ counts as below $3$).
+- Control: root locus and margins decide signs exactly; a breakaway point with a tiny positive gain is no longer dropped.
+- Units and FunctionalAnalysis: `decimal` quantities from large fractions no longer overflow or lose digits; `IsBounded` is no longer `false` for a
+  norm beyond the range of `double`.
+
 ## [0.1.0-alpha.17] - 2026-12-25
 
 ### Added
@@ -451,7 +513,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.17...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.18...HEAD
+[0.1.0-alpha.18]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.17...v0.1.0-alpha.18
 [0.1.0-alpha.17]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.16...v0.1.0-alpha.17
 [0.1.0-alpha.16]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.15...v0.1.0-alpha.16
 [0.1.0-alpha.15]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.14...v0.1.0-alpha.15

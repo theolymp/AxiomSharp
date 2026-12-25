@@ -116,9 +116,9 @@ public class FourierSeriesTests
         var s = FourierSeries.Compute(Expression.Exp(x), "x", pi);
         var sinhPi = RationalMath.Sinh(Pi, 45);
         Close(-2 * sinhPi / (10 * Pi), Value(s.An!, ("n", 3)));   // exponential pieces have a closed form in n
-        // x sin x is integrated for each n: a_1 = (1/π)∫ x sin x cos x dx = (1/(2π))∫ x sin 2x dx = (1/(2π))(-π) = -1/2
+        // x sin x has a closed form for n >= 2; n = 1 is resonant: a_1 = (1/π)∫ x sin x cos x dx = (1/(2π))∫ x sin 2x dx = (1/(2π))(-π) = -1/2
         var engine = FourierSeries.Compute(x * Expression.Sin(x), "x", pi);
-        Assert.Null(engine.An);
+        Assert.Equal([1], engine.ResonantIndices);
         Close(new Rational(-1, 2), Value(engine.A(1)));
         Close(2 * sinhPi / Pi, Value(s.A0));
         Close(-sinhPi / Pi, Value(s.A(1)));

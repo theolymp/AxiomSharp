@@ -420,45 +420,7 @@ public abstract partial class Real :
         return RationalToDouble((iv.Lo + iv.Hi) / 2);
     }
 
-    // correctly rounded (half to even) conversion; ignores subnormal double rounding
-    private static double RationalToDouble(Rational r)
-    {
-        if (r.IsZero)
-        {
-            return 0.0;
-        }
-
-        bool neg = r.Numerator.Sign < 0;
-        var n = BigInteger.Abs(r.Numerator);
-        var d = r.Denominator;
-        int shift = 66 - (int)(n.GetBitLength() - d.GetBitLength());
-        BigInteger q, rem;
-        if (shift >= 0)
-        {
-            q = BigInteger.DivRem(n << shift, d, out rem);
-        }
-        else
-        {
-            q = BigInteger.DivRem(n, d << -shift, out rem);
-        }
-
-        if (!rem.IsZero)
-        {
-            q |= BigInteger.One; // sticky bit
-        }
-
-        int drop = (int)q.GetBitLength() - 53;
-        var mant = (ulong)(q >> drop);
-        var rest = q & ((BigInteger.One << drop) - 1);
-        var half = BigInteger.One << (drop - 1);
-        if (rest > half || (rest == half && (mant & 1) == 1))
-        {
-            mant++;
-        }
-
-        double v = Math.ScaleB((double)mant, drop - shift);
-        return neg ? -v : v;
-    }
+    private static double RationalToDouble(Rational r) => r.ToDouble();
 
     private static Real FromDoubleExact(double d)
     {

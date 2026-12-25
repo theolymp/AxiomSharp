@@ -244,7 +244,7 @@ public static class Regression
             for (int j = 0; j < m; j++)
             {
                 var variance = s2 * inverse[j, j];
-                var sej = RationalMath.Sqrt(variance, digits);
+                var sej = StatSteps.Sqrt(variance, digits);
                 se.Add(sej);
                 if (sej.IsZero) { ts.Add(Rational.Zero); ps.Add(Rational.One); continue; }
                 var tj = beta[j] / sej;

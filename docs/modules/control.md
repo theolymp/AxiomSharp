@@ -1,8 +1,8 @@
 # Control
 
 `AxiomSharp.Control` is the module for linear time-invariant control systems in continuous time, computed exactly over $\mathbb{Q}$:
-**transfer functions** with series, parallel and feedback algebra, the **Routh–Hurwitz stability test** (also with one symbolic gain),
-**state-space models** with controllability and observability, the exact **step and impulse responses**, **discrete-time** systems with
+**transfer functions** with series, parallel and feedback algebra and dead time, the **Routh–Hurwitz stability test** (also with one symbolic gain and, as inequalities, with several parameters),
+**state-space models** with controllability and observability (several inputs and outputs through transfer matrices), the exact **step and impulse responses**, **discrete-time** systems with
 Jury stability, **pole placement** by Ackermann's formula, **LQR** and a **Kalman filter**. Everything is built on the
 exact polynomial, root, matrix and inverse-Laplace machinery of the other modules; results come with worked steps (`Steps.Capture`).
 
@@ -88,6 +88,54 @@ the polynomial and the result is the empty set. `TransferFunction.StableGainRang
 $K\,G(s)$, that is for $D(s)+K\,N(s)$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#GainRange)]
+
+### Several parameters
+
+`Routh.StabilityConditions(p, s)` returns the exact conditions for any number of parameters (every variable other than $s$) as inequalities.
+For $p(s) = a_ns^n + \dots + a_0$ with $a_n>0$ all roots lie in the open left half plane exactly when the leading principal minors
+$\Delta_1,\dots,\Delta_n$ of the Hurwitz matrix $H_{ij}=a_{n-2j+i}$ (entries outside $0\ldots n$ are zero) are positive. Since
+$\Delta_n=a_0\Delta_{n-1}$, the conditions are
+
+$$
+\Delta_1>0,\;\dots,\;\Delta_{n-1}>0,\; a_0>0 .
+$$
+
+For $a_n<0$ they apply to $-p$, whose minors are $(-1)^i\Delta_i$; when the sign of $a_n$ depends on the parameters, the result's `Condition` joins
+both cases. Values with $a_n=0$ lower the degree and do not satisfy it. `Inequalities` lists the conditions of one sign (positive constants are
+left out, and `Condition.False` marks a polynomial that no parameters stabilise), `Minors` holds the determinants, and `Condition` can be evaluated
+with `Holds`. The minors are not factorised or reduced: an inequality may be implied by the others.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#StabilityConditions)]
+
+## Dead time
+
+A delay $e^{-sT}$ is not a rational function, so it is not a `TransferFunction`. Two things are offered.
+
+`TransferFunction.PadeDelay(T, n)` is the rational **approximation** $R_{n,n}(sT)=Q(-sT)/Q(sT)$ of order $n\le 64$ with exact coefficients,
+
+$$
+Q(x)=\sum_{k=0}^{n}\frac{(2n-k)!\,n!}{(2n)!\,k!\,(n-k)!}\,x^k .
+$$
+
+It is a stable all-pass and agrees with $e^{-sT}$ up to the term $s^{2n}$; it is good for $|\omega T|$ well below $2n$ only.
+
+`g.WithDelay(T)` keeps the **true delay**, $L(s)=G(s)e^{-sT}$. `FrequencyResponseAt(w, digits)` multiplies $G(j\omega)$ by
+$\cos\omega T - j\sin\omega T$, the gain is that of $G$ and the phase is $\arg G(j\omega)-\omega T$. `PhaseCrossovers(maxOmega, digits)` lists the
+frequencies where $L(j\omega)$ is negative real, and `PhaseMarginDegrees(digits)` belongs to the gain crossovers of $G$.
+
+For the unity feedback loop, $D(s)+N(s)e^{-sT}=0$ has a root $j\omega$ only if $\Delta(\omega^2)=|D(j\omega)|^2-|N(j\omega)|^2=0$. These frequencies do not
+depend on $T$, and the delays belonging to one are
+
+$$
+T_k=\frac{\theta+2\pi k}{\omega},\qquad \theta=(\arg G(j\omega)+\pi) \bmod 2\pi,\quad k=0,1,\dots
+$$
+
+A pair of roots crosses to the right at each $T_k$ where $\Delta$ increases at $\omega^2$ and to the left where it decreases, so `ClosedLoopRhpPoles()`
+and `IsStable` are decided for any delay (which may also restore stability), and `DelayMargin(digits)` is the distance from $T$ to the next
+critical delay. `g.DelayMargin(digits)` is the margin of the loop without delay; `null` means stable for every delay. The frequencies are roots of a
+polynomial and the angles are computed to the requested precision.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DeadTime)]
 
 ## State-space models
 
@@ -243,6 +291,20 @@ has a pole and a zero at $-1$. Poles and zeros at infinity are not counted; up t
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SmithMcMillan)]
 
+Transfer matrices connect like scalar blocks. `TransferMatrix.Of` builds one from its entries, `g + h` is the parallel connection,
+`g * h` the series connection in which $H$ acts first (the order matters), and `g.Feedback(h)` the closed loop
+
+$$
+T = (I + GH)^{-1}G \quad(\text{negative feedback}), \qquad T = (I - GH)^{-1}G \quad(\text{positive feedback}),
+$$
+
+solved exactly by elimination over $\mathbb{Q}(s)$; without `h` the feedback is the identity. `Poles` and `TransmissionZeros` are the roots of the
+Smith–McMillan pole and zero polynomials of the result. A connection is reduced like any transfer matrix, so modes that cancel between the
+blocks disappear from it: stability of a loop with such a cancellation cannot be judged from $T$ alone. A loop with
+$\det(I \pm GH) \equiv 0$ has no solution and throws `InvalidOperationException`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MimoConnections)]
+
 Frequency tools for the transfer matrix work in doubles. `SingularValuesAt(w)` returns $\sigma_1\ge\dots\ge\sigma_{\min(p,m)}$ of $G(j\omega)$, the gains
 in the strongest and weakest directions. They come from one-sided Jacobi rotations on the real embedding
 $\begin{bmatrix}\operatorname{Re}G&-\operatorname{Im}G\\\operatorname{Im}G&\operatorname{Re}G\end{bmatrix}$, whose singular values are those of $G$ listed twice.
@@ -261,7 +323,10 @@ that have no exact form are approximations with an error bound (`PolynomialRoot.
 `FrequencyResponseAt(omega)` is exact; `MagnitudeAt`, `MagnitudeDbAt`, `PhaseRadiansAt`, `GainMarginDb`, `PhaseMarginDegrees`,
 `Bode`, `Nyquist` and `TransferMatrix.SingularValuesAt`/`SingularValueResponse` take `digits`. `RationalKalmanFilter` runs
 predict and update in exact arithmetic and offers `SteadyState`; `Lqr.Discrete(system, q, r, digits)` solves the discrete
-matrix Riccati equation to `digits` places. The continuous matrix LQR is still `double` only.
+matrix Riccati equation to `digits` places, and `Lqr.Continuous(system, q, r, digits)` the continuous one (matrix sign
+function in rational arithmetic, rounded to $2\,\text{digits}+20$ places per operation). The continuous result is returned
+only if the Riccati residual is small and $A-BK$ passes the Routh test. Up to 16 states; at 20 digits a 16-state chain takes
+about two seconds, and ill-conditioned models may need more digits than the accuracy wanted.
 
 ## Limitations and known issues
 
@@ -269,20 +334,27 @@ matrix Riccati equation to `digits` places. The continuous matrix LQR is still `
   controllable model where none of them works it throws `NotSupportedException`. Ackermann's formula itself is single-input only.
 * The numeric `ZeroOrderHold` is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
   `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
-* `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states); only the scalar problems (`Lqr.Scalar`,
-  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have no exact $P$. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
+* Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Closed forms exist only for the scalar problems (`Lqr.Scalar`,
+  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
 * Multi-rate systems (several sample times in one loop, samplers and holds between the rates, periodic time-varying models) are not supported: they are not a
   single rational transfer function over one $T_s$. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound). A pole or zero $jb$ on the imaginary axis away
   from the origin appears as a `heaviside` jump of $\pi$ at $\omega=b$. Margins assume a stable open loop; the gain margin is the smallest factor over all
   phase crossovers, also when it is below 1 (conditionally stable loops).
-* Transfer functions have rational coefficients; a symbolic parameter is supported only through `Routh.StabilityRange` (one gain) and
-  `StableGainRange`, not as a coefficient of `TransferFunction`.
-* `StabilityRange` allows one symbol $K$ with polynomial dependence and rational coefficients; several symbols are not supported.
+* Transfer functions have rational coefficients; symbolic parameters are supported only through `Routh.StabilityRange`, `StableGainRange` and
+  `Routh.StabilityConditions`, not as coefficients of `TransferFunction`.
+* `StabilityRange` solves for the set of one symbol $K$. Several symbols get the inequalities of `StabilityConditions` (degree at most 12,
+  polynomial dependence, rational coefficients): the region is not solved for, reduced or tested for being empty.
 * In the cases counted without the array (`UsedCauchyIndex`), the returned rows may stop early and do not show the sign changes.
-* `StateSpace.ToTransferFunction` needs single-input single-output models with constant rational matrices; MIMO models throw `NotSupportedException`
-  (test `MimoModelsHaveNoScalarTransferFunction`). A static gain has no state-space realization, and improper transfer functions have none either.
-* Continuous-time delays are not supported ($e^{-sT}$ is not rational, so the model leaves the exact $\mathbb{Q}(s)$ framework; use `Delay` in discrete time), and the step response of systems with poles that have no exact form stays symbolic.
+* `StateSpace.ToTransferFunction` is for single-input single-output models with constant rational matrices; a MIMO model throws
+  `NotSupportedException` there and uses `ToTransferMatrix()` (test `MimoModelsHaveNoScalarTransferFunction`). A transfer matrix cannot be
+  converted back to a state-space model, and its poles and zeros are limited to 16 inputs and outputs. A static gain has no state-space
+  realization, and improper transfer functions have none either.
+* A continuous-time delay is not a `TransferFunction`: `DelayedTransferFunction` has frequency response, crossovers, phase and delay margin and
+  right-half-plane counting for unity negative feedback, but no gain margin, no time responses and no connections with other blocks (connect the
+  rational parts first). It needs $|G(\infty)|<1$ for closed-loop questions, `PhaseCrossovers` needs a $G$ without zeros or poles on the imaginary
+  axis other than at the origin and finds crossovers up to the given frequency only, and factors cancelled in $G$ are not seen.
+* The step response of systems with poles that have no exact form stays symbolic.
 
 ## See also
 

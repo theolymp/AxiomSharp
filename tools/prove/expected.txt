@@ -4,6 +4,7 @@ plain Fits31Range proved
 plain Fits62Range proved
 plain Fits62IsSymmetric refuted-as-expected
 plain GcdOfZero proved
+plain HalfToEvenIsNearest proved
 plain ModAddSmall proved
 plain ModSubSmall proved
 plain MagnitudeIsAbsoluteValue proved

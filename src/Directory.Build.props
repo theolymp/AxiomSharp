@@ -5,7 +5,7 @@
   <PropertyGroup>
     <!-- Version: single place. Override with  -p:VersionSuffix=beta.1  or  -p:VersionSuffix=  (stable) -->
     <VersionPrefix>0.1.0</VersionPrefix>
-    <VersionSuffix Condition="'$(VersionSuffix)' == ''">alpha.17</VersionSuffix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == ''">alpha.18</VersionSuffix>
 
     <IsPackable>true</IsPackable>
     <PackageId>$(MSBuildProjectName)</PackageId>
@@ -15,6 +15,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>mathematics;symbolic;exact-arithmetic;rational;algebra;dotnet</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
 
@@ -38,6 +39,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
     <None Include="$(MSBuildThisFileDirectory)PACKAGE_README.md" Pack="true" PackagePath="README.md" Link="PACKAGE_README.md" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)PACKAGE_ICON.png" Pack="true" PackagePath="icon.png" Link="PACKAGE_ICON.png" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="\" Link="LICENSE" Visible="false" />
   </ItemGroup>
 </Project>

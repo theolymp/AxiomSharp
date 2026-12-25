@@ -1,3 +1,4 @@
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -195,13 +196,17 @@ public static class Sequences
             );
         }
 
+        // 1/n^p: exact for integer p, otherwise to 30 decimal places
+        internal static Rational PowerTerm(int n, Rational p)
+            => p.IsInteger && Rational.Abs(p) <= 10_000 ? Rational.Pow(n, -(int)p.Numerator) : RationalMath.Pow(n, -p, 30);
+
         /// <summary>
         /// Power sequence: a_n = 1/n^p
         /// </summary>
         public static NumericSequence Power(Rational exponent)
         {
             return new NumericSequence(
-                n => Rational.One / Rational.FromDouble(Math.Pow(n, exponent.ToDouble())),
+                n => PowerTerm(n, exponent),
                 Rational.One / Expression.Power(Expression.Variable("n"), Expression.Constant(exponent)),
                 $"Power: a_n = 1/n^{exponent}"
             );
@@ -504,8 +509,9 @@ public static class Sequences
                 if (an > Rational.Zero)
                 {
                     // Calculate nth root using mathematical approximation
-                    var approxRoot = an.ToDouble();
-                    var nthRoot = Rational.FromDouble(Math.Pow(approxRoot, 1.0 / n));
+                    // through the logarithm: a_n itself may lie beyond the range of double
+                    var ln = BigInteger.Log(an.Numerator) - BigInteger.Log(an.Denominator);
+                    var nthRoot = Rational.FromDouble(Math.Exp(ln / n));
                     roots.Add(nthRoot);
                 }
             }

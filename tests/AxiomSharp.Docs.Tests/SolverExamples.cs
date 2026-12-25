@@ -244,6 +244,22 @@ public class SolverExamples
     }
 
     [Fact]
+    public void OdeDigits()
+    {
+        #region OdeDigits
+        var pendulum = Solver.Differential((x, y, dy, d2y) => d2y + Expression.Sin(y)).At(0, 1, 0);
+        var angle = pendulum.ValueAt(2, 30);                                   // 30 decimals, a Rational
+
+        var growth = Solver.Differential((x, y, dy) => dy - y).At(0, 1);
+        var e = growth.ValueAt(1, 50);                                         // closed form e^x
+        #endregion
+
+        Assert.Equal(-0.306200958, angle.ToDouble(), 1e-8);
+        Assert.True(AxiomSharp.Core.NumberSystems.Rational.Abs(e - AxiomSharp.Core.NumberSystems.RationalMath.E(60))
+            < new AxiomSharp.Core.NumberSystems.Rational(1, System.Numerics.BigInteger.Pow(10, 50)));
+    }
+
+    [Fact]
     public void PolynomialOptima()
     {
         #region PolynomialOptima

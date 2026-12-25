@@ -58,6 +58,28 @@ public class LogicExamples
     }
 
     [Fact]
+    public void Syntax()
+    {
+        #region Syntax
+        var (a, b, c) = BooleanExpression.Variables("a", "b", "c");
+
+        var f = ~a & b | -c;                                // ~, - and ! all negate
+        BooleanExpression words = "not a and b or not c";
+        BooleanExpression engineering = "a'b + c'";         // letters next to each other are a product
+        BooleanExpression mixed = "¬a && b ∨ !c";
+
+        var symbols = f.ToString(BooleanStyle.Symbols);     // ¬a ∧ b ∨ ¬c
+        var code = f.ToString(BooleanStyle.CSharp);         // !a & b | !c
+        var circuit = f.ToString(BooleanStyle.Engineering); // a'b + c'
+        #endregion
+
+        Assert.All([words, engineering, mixed], g => Assert.Equal(f, g));
+        Assert.Equal("¬a ∧ b ∨ ¬c", symbols);
+        Assert.Equal("!a & b | !c", code);
+        Assert.Equal("a'b + c'", circuit);
+    }
+
+    [Fact]
     public void OperatorsAndParsing()
     {
         #region OperatorsAndParsing

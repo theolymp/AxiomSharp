@@ -9,21 +9,20 @@ AxiomSharp.Units.* | generic numeric short forms and fast-path conversion helper
 AxiomSharp.Control.BodeData.* | double samples; exact: TransferFunction.Bode(from, to, points, digits)
 AxiomSharp.Control.NyquistData.* | double samples; exact: TransferFunction.Nyquist(from, to, points, digits)
 AxiomSharp.Control.SingularValueData.* | double samples; exact: TransferMatrix.SingularValueResponse(from, to, points, digits)
-AxiomSharp.Control.LqrResult.* | numeric LQR result; exact: Lqr.Discrete(system, q, r, digits); continuous matrix LQR has no exact path yet
+AxiomSharp.Control.LqrResult.* | numeric LQR result; exact: Lqr.Continuous / Lqr.Discrete(system, q, r, digits)
 AxiomSharp.Control.BreakawayPoint.* | plot value next to the exact Expression S
 AxiomSharp.Control.CornerFrequency.* | plot value next to the exact Expression Omega
 AxiomSharp.Control.Crossover.* | plot value next to the exact Expression
 AxiomSharp.Control.StabilityMargin.* | plot value next to the exact Expression Exact
 AxiomSharp.Control.RootLocusInfo.* | plot value next to the exact critical-gain data
-AxiomSharp.NumericalAnalysis.GridSolution.* | double samples; exact: ParabolicEquations.SolveExact (linear heat problems; wave and nonlinear are double-only)
-AxiomSharp.NumericalAnalysis.PlaneGridSolution.* | double samples; exact: EllipticEquations.SolveExact
-AxiomSharp.NumericalAnalysis.PlaneEvolution.* | 2D time-dependent schemes (ADI) have no exact path yet
+AxiomSharp.NumericalAnalysis.GridSolution.* | double samples; exact: ParabolicEquations.Solve / WaveEquations.Solve with digits
+AxiomSharp.NumericalAnalysis.PlaneGridSolution.* | double samples; exact: EllipticEquations.Solve with digits
+AxiomSharp.NumericalAnalysis.PlaneEvolution.* | double samples; exact: ParabolicEquations.Solve / WaveEquations.Solve with digits return RationalPlaneEvolution
 AxiomSharp.LinearAlgebra.NumericalEigenSystem.* | explicitly numeric decomposition; exact: Matrix<Rational>.Eigen()
 AxiomSharp.LinearAlgebra.SchurFactorization.* | Schur form needs irrational rotations; explicitly numeric
 AxiomSharp.Core.Solving.EigenvalueEnclosure.* | eigenfunction samples for plotting; the eigenvalue bounds are Rational
 
 # returning a double-based record
-AxiomSharp.Control.Lqr.Continuous | returns the numeric LqrResult; continuous matrix LQR has no exact path yet
 AxiomSharp.LinearAlgebra.MatrixNumericalEigenExtensions.* | explicitly numeric Eigen and Schur decompositions; exact: Matrix<Rational>.Eigen()
 
 # SignalProcessing
@@ -73,10 +72,5 @@ AxiomSharp.Calculus.BoundaryValueProblems.SturmLiouvilleCertified | tolerance kn
 AxiomSharp.Calculus.BoundaryValueProblems.SturmLiouvillePeriodicCertified | tolerance knob; certified rational bounds
 
 # no exact path yet
-AxiomSharp.Calculus.DifferentialSolution.ValueAt | numeric ODE value (Dormand-Prince); needs a high-precision integrator
-AxiomSharp.Calculus.DifferentialSystemSolution.ValueAt | numeric ODE value; needs a high-precision integrator
-AxiomSharp.AdvancedFunctions.SpecialFunctions.HankelH1 | complex arguments: internal digits kernel has no public exact type yet
-AxiomSharp.AdvancedFunctions.SpecialFunctions.HankelH2 | complex arguments: internal digits kernel has no public exact type yet
-AxiomSharp.AdvancedFunctions.SpecialFunctions.HurwitzZeta | complex arguments, no arbitrary-precision kernel yet
 AxiomSharp.Optimization.UnconstrainedOptimization.SimulatedAnnealing | randomised search with temperature knobs
 AxiomSharp.LinearAlgebra.MatrixOperations.IsOrthogonal | tolerance knob for entries with roots; rational entries are compared exactly

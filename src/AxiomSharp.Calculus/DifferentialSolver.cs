@@ -92,6 +92,9 @@ public sealed record DifferentialSolution
     internal ImmutableArray<VariableExpression> Y { get; init; }
     internal (Rational X0, ImmutableArray<Rational> Values)? Start { get; init; }
 
+    // the unrounded initial values behind Start, evaluated anew for more digits
+    private (Expression X0, ImmutableArray<Expression> Values)? Exactly { get; init; }
+
     /// <summary>The order of the equation.</summary>
     public int Order => Y.Length - 1;
 
@@ -152,7 +155,7 @@ public sealed record DifferentialSolution
 
         if (Status == SolutionStatus.Unknown)
         {
-            return this with { Start = (x0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = "Dormand-Prince method" };
+            return this with { Start = (x0.Evaluate(30), [.. values.Select(v => v.Evaluate(30))]), Method = "Dormand-Prince method", Exactly = (x0, [.. values]) };
         }
 
         return Fix(values.Select((v, k) => (x0, k, v)).ToList());
@@ -468,24 +471,66 @@ public sealed record DifferentialSolution
     /// <exception cref="InvalidOperationException">Constants or parameters are free, or the numerical solution cannot be continued up to <paramref name="x"/>.</exception>
     public double ValueAt(Rational x)
     {
-        var known = Y.Select(v => v.Name).Append(X.Name).ToHashSet();
-        if ((Start is null ? Cases.Length > 0 ? Cases[0].Equation : Solutions.Length == 1 ? Solutions[0] : X : Equation).GetVariables()
-            .FirstOrDefault(v => !known.Contains(v) && !OdeSolver.IsConstantName(v)) is { } free)
-        {
-            throw new InvalidOperationException($"The parameter {free} is free: give it a value with For(...).");
-        }
+        CheckParameters();
 
         if (Start is { } start)
         {
             return OdeSolver.Integrate(Equation, X, Y, start.X0, start.Values, x);
         }
 
+        CheckConstants();
+        return Function.Evaluate(X.Is(x)).ToDouble();
+    }
+
+    /// <summary>
+    /// The value $y(x)$ with an absolute error below $10^{-d}$, $d$ = <paramref name="digits"/>: from the closed form, or from the
+    /// initial values of <see cref="At"/> by extrapolation of the modified midpoint rule (Gragg-Bulirsch-Stoer) in rational arithmetic.
+    /// The value is computed twice with different precision and steps and is returned only if both agree.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Constants or parameters are free, the solution cannot be continued up to
+    /// <paramref name="x"/>, or the accuracy cannot be confirmed.</exception>
+    public Rational ValueAt(Rational x, int digits)
+    {
+        HighPrecisionOde.CheckDigits(digits);
+        CheckParameters();
+        if (Start is { } start)
+        {
+            var given = Exactly;
+            var right = OdeSolver.RightHandSide(Equation, Y);
+            string[] names = [X.Name, .. Y.Take(Y.Length - 1).Select(v => v.Name)];
+            return HighPrecisionOde.Integrate(
+                work =>
+                {
+                    var slope = right.Compile(EvaluationContext.Empty.WithDigits(work), names);
+                    return (t, v) => [.. v.Skip(1), slope.Invoke([t, .. v])];
+                },
+                work => given is { } g
+                    ? (g.X0.Evaluate(work), [.. g.Values.Select(v => v.Evaluate(work))])
+                    : (start.X0, [.. start.Values]),
+                x, digits)[0];
+        }
+
+        CheckConstants();
+        var function = Function;
+        return HighPrecisionOde.Certified((work, _) => [function.Evaluate(EvaluationContext.Of(X.Is(x)).WithDigits(work))], digits)[0];
+    }
+
+    private void CheckParameters()
+    {
+        var known = Y.Select(v => v.Name).Append(X.Name).ToHashSet();
+        if ((Start is null ? Cases.Length > 0 ? Cases[0].Equation : Solutions.Length == 1 ? Solutions[0] : X : Equation).GetVariables()
+            .FirstOrDefault(v => !known.Contains(v) && !OdeSolver.IsConstantName(v)) is { } free)
+        {
+            throw new InvalidOperationException($"The parameter {free} is free: give it a value with For(...).");
+        }
+    }
+
+    private void CheckConstants()
+    {
         if (Constants.Length > 0)
         {
             throw new InvalidOperationException("Integration constants are free: give initial values with At(...).");
         }
-
-        return Function.Evaluate(X.Is(x)).ToDouble();
     }
 
     /// <summary><c>y = ...</c>, or the implicit form.</summary>
@@ -1092,19 +1137,7 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
     internal static double Integrate(Expression f, VariableExpression x, ImmutableArray<VariableExpression> y, Rational x0, ImmutableArray<Rational> start, Rational end)
     {
         int n = y.Length - 1;
-        var highest = y[n].Name;
-        CompiledExpression slope;
-        using (Steps.Suppress())
-        {
-            var a = f.Differentiate(highest).Tidy();
-            if (a.DependsOn(highest))
-            {
-                throw new InvalidOperationException("The equation is not linear in the highest derivative.");
-            }
-
-            var right = (-f.Substitute(highest, Expression.Constant(Rational.Zero)) / a).Tidy();
-            slope = right.Compile(EvaluationContext.Empty.WithDigits(18), [x.Name, .. y.Take(n).Select(v => v.Name)]);
-        }
+        var slope = RightHandSide(f, y).Compile(EvaluationContext.Empty.WithDigits(18), [x.Name, .. y.Take(n).Select(v => v.Name)]);
         double[] Slope(double t, double[] v)
         {
             var arguments = new Rational[n + 1];
@@ -1117,6 +1150,22 @@ internal sealed class OdeSolver(Expression f, VariableExpression x, VariableExpr
             return [.. v.Skip(1), slope.Invoke(arguments).ToDouble()];
         }
         return DormandPrince(Slope, x0.ToDouble(), [.. start.Select(v => v.ToDouble())], end.ToDouble())[0];
+    }
+
+    // the equation solved for the highest derivative
+    internal static Expression RightHandSide(Expression f, ImmutableArray<VariableExpression> y)
+    {
+        var highest = y[^1].Name;
+        using (Steps.Suppress())
+        {
+            var a = f.Differentiate(highest).Tidy();
+            if (a.DependsOn(highest))
+            {
+                throw new InvalidOperationException("The equation is not linear in the highest derivative.");
+            }
+
+            return (-f.Substitute(highest, Expression.Constant(Rational.Zero)) / a).Tidy();
+        }
     }
 
     // v' = slope(t, v) from (at, value) to the argument "to", adaptive steps of order 5 with an error estimate of order 4

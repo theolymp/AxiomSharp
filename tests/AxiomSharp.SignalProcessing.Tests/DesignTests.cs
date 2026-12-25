@@ -124,7 +124,17 @@ public class FourierTests
         var x = Dft.Exact([1, 2, 3, 4]);
         Assert.Equal(CyclotomicNumber.Gaussian(-2, 2), x[1]);
         Assert.Equal(new CyclotomicNumber[] { 10, CyclotomicNumber.Gaussian(-2, 2), -2, CyclotomicNumber.Gaussian(-2, -2) }, x);
-        Assert.Equal<CyclotomicNumber>([1, 2, 3, 4], Dft.InverseExact(x));
+        Assert.Equal<CyclotomicNumber>([1, 2, 3, 4], Dft.Inverse(x));
+    }
+
+    [Fact]
+    public void InverseDftOverloadFollowsTheElementType()
+    {
+        // integers in a collection expression keep the floating-point inverse, cyclotomic numbers select the exact one
+        System.Numerics.Complex[] numeric = Dft.Inverse([4, 0, 0, 0]);
+        CyclotomicNumber[] exact = Dft.Inverse([CyclotomicNumber.Of(4), 0, 0, 0]);
+        Assert.All(numeric, v => Assert.Equal(1, v.Real, 12));
+        Assert.All(exact, v => Assert.Equal(CyclotomicNumber.One, v));
     }
 
     [Theory]
@@ -144,7 +154,7 @@ public class FourierTests
             Assert.True((exact[k].ToComplex() - numeric[k]).Magnitude < 1e-12);
         }
 
-        Assert.Equal(x, Dft.InverseExact(exact).Select(v => v.ToRational()));
+        Assert.Equal(x, Dft.Inverse(exact).Select(v => v.ToRational()));
     }
 
     [Fact]

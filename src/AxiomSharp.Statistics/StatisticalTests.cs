@@ -153,7 +153,7 @@ public static class StatisticalTests
         var digits = ProbabilityDistribution.DigitsOf(context);
 
         // t = (x̄ - μ) / (s/√n) = (x̄ - μ) / √(s²/n)
-        var standardError = RationalMath.Sqrt(sampleVariance / new Rational(n), digits);
+        var standardError = StatSteps.Sqrt(sampleVariance / new Rational(n), digits);
         var tStatistic = (sampleMean - hypothesizedMean) / standardError;
         Steps.AddFormula("Test statistic",
             $@"t = \frac{{\bar{{x}} - \mu_0}}{{s/\sqrt{{n}}}} = \frac{{{StatSteps.Num(sampleMean)} - {StatSteps.Num(hypothesizedMean)}}}{{\sqrt{{{StatSteps.Num(sampleVariance)}/{n}}}}} = {StatSteps.Num(tStatistic)}",
@@ -209,7 +209,7 @@ public static class StatisticalTests
             // Pooled variance
             var pooledVar = (new Rational(n1 - 1) * var1 + new Rational(n2 - 1) * var2) / new Rational(n1 + n2 - 2);
             var squaredError = pooledVar * (Rational.One / new Rational(n1) + Rational.One / new Rational(n2));
-            var standardError = RationalMath.Sqrt(squaredError, digits);
+            var standardError = StatSteps.Sqrt(squaredError, digits);
             tStatistic = (mean1 - mean2) / standardError;
             df = new Rational(n1 + n2 - 2);
             Steps.AddFormula("Pooled variance", $@"s_p^2 = \frac{{(n_1-1)s_1^2+(n_2-1)s_2^2}}{{n_1+n_2-2}} = {StatSteps.Num(pooledVar)}");
@@ -223,7 +223,7 @@ public static class StatisticalTests
             var v1 = var1 / new Rational(n1);
             var v2 = var2 / new Rational(n2);
             var squaredError = v1 + v2;
-            var standardError = RationalMath.Sqrt(squaredError, digits);
+            var standardError = StatSteps.Sqrt(squaredError, digits);
             tStatistic = (mean1 - mean2) / standardError;
 
             // Welch-Satterthwaite degrees of freedom (exact rational, not rounded)
@@ -299,7 +299,7 @@ public static class StatisticalTests
         Steps.AddFormula("Hypotheses", $@"H_0:\ \mu = {StatSteps.Num(hypothesizedMean)} \qquad H_1:\ \mu {AlternativeSymbol(alternative)} {StatSteps.Num(hypothesizedMean)}");
 
         var mean = DescriptiveStatistics.MeanCore(data);
-        var standardError = RationalMath.Sqrt(knownStandardDeviation * knownStandardDeviation / new Rational(data.Count), ProbabilityDistribution.DigitsOf(context));
+        var standardError = StatSteps.Sqrt(knownStandardDeviation * knownStandardDeviation / new Rational(data.Count), ProbabilityDistribution.DigitsOf(context));
         var z = (mean - hypothesizedMean) / standardError;
         Steps.AddFormula("Test statistic",
             $@"z = \frac{{\bar{{x}} - \mu_0}}{{\sigma/\sqrt{{n}}}} = \frac{{{StatSteps.Num(mean)} - {StatSteps.Num(hypothesizedMean)}}}{{{StatSteps.Num(knownStandardDeviation)}/\sqrt{{{data.Count}}}}} = {StatSteps.Num(z)}", "z statistic");
@@ -337,7 +337,7 @@ public static class StatisticalTests
         Steps.AddFormula("Hypotheses", $@"H_0:\ p = {StatSteps.Num(hypothesizedProportion)} \qquad H_1:\ p {AlternativeSymbol(alternative)} {StatSteps.Num(hypothesizedProportion)}");
 
         var pHat = new Rational(successes, trials);
-        var se = RationalMath.Sqrt(hypothesizedProportion * (Rational.One - hypothesizedProportion) / new Rational(trials), ProbabilityDistribution.DigitsOf(context));
+        var se = StatSteps.Sqrt(hypothesizedProportion * (Rational.One - hypothesizedProportion) / new Rational(trials), ProbabilityDistribution.DigitsOf(context));
         var z = (pHat - hypothesizedProportion) / se;
         Steps.AddFormula("Test statistic",
             $@"z = \frac{{\hat p - p_0}}{{\sqrt{{p_0(1-p_0)/n}}}} = \frac{{{StatSteps.Num(pHat)} - {StatSteps.Num(hypothesizedProportion)}}}{{{StatSteps.Num(se)}}} = {StatSteps.Num(z)}", "proportion z statistic");
@@ -377,7 +377,7 @@ public static class StatisticalTests
             throw new ArgumentException("The pooled proportion is 0 or 1: the test statistic is undefined");
         }
 
-        var se = RationalMath.Sqrt(squaredError, ProbabilityDistribution.DigitsOf(context));
+        var se = StatSteps.Sqrt(squaredError, ProbabilityDistribution.DigitsOf(context));
         var z = (p1 - p2) / se;
         Steps.AddFormula("Pooled proportion", $@"\hat p = \frac{{x_1+x_2}}{{n_1+n_2}} = {StatSteps.Num(pooled)}");
         Steps.AddFormula("Test statistic",
@@ -648,8 +648,8 @@ public static class StatisticalTests
         Steps.AddFormula("Test statistic", $@"D_n = \sup_x |F_n(x) - F(x)| = {StatSteps.Num(dMax)}", "Kolmogorov-Smirnov statistic", approximate: !dMax.IsInteger && dMax.Denominator > 10_000);
 
         // Critical value c_alpha / sqrt(n) with c_alpha = sqrt(-ln(alpha/2)/2)
-        var cAlpha = RationalMath.Sqrt(-RationalMath.Ln(alpha / 2, digits + 4) / 2, digits + 4);
-        var criticalValue = RationalMath.Round(cAlpha / RationalMath.Sqrt(nn, digits + 4), digits);
+        var cAlpha = StatSteps.Sqrt(-RationalMath.Ln(alpha / 2, digits + 4) / 2, digits + 4);
+        var criticalValue = RationalMath.Round(cAlpha / StatSteps.Sqrt(nn, digits + 4), digits);
 
         // Asymptotic p-value (Kolmogorov distribution)
         var pValue = KolmogorovPValue(dMax, n, digits);
@@ -753,7 +753,7 @@ public static class StatisticalTests
         var varU = new Rational(n1) * n2 * (n1 + n2 + 1) / new Rational(12);
 
         // Normal approximation z = (U - E[U]) / sqrt(Var U)
-        var z = (u - expectedU) / RationalMath.Sqrt(varU, ProbabilityDistribution.DigitsOf(context));
+        var z = (u - expectedU) / StatSteps.Sqrt(varU, ProbabilityDistribution.DigitsOf(context));
         Steps.AddFormula("Normal approximation", $@"z = \frac{{U - E[U]}}{{\sqrt{{\operatorname{{Var}}(U)}}}} = \frac{{{StatSteps.Num(u)} - {StatSteps.Num(expectedU)}}}{{\sqrt{{{StatSteps.Num(varU)}}}}} = {StatSteps.Num(z)}", "normal approximation", approximate: true);
 
         var normal = NormalDistribution.Standard();
@@ -901,7 +901,7 @@ public static class StatisticalTests
         {
             var sxy = new Rational(t4, 4) - expected4 / 4;
             var r2 = sxy * sxy / (saa * sbb);
-            var root = RationalMath.Sqrt(r2, ProbabilityDistribution.DigitsOf(context));
+            var root = StatSteps.Sqrt(r2, ProbabilityDistribution.DigitsOf(context));
             return sxy.IsNegative ? -root : root;
         }
 
@@ -1033,10 +1033,10 @@ public static class StatisticalTests
         var m3 = nr * c3 * d3 / ((nr - 1) * (nr - 2));
         var m4 = (nr * (nr + 1) * c4 * d4 - 3 * (nr - 1) * (c4 * d2 * d2 + c2 * c2 * d4)
                   + 3 * (nr * nr - 3 * nr + 3) / nr * c2 * c2 * d2 * d2) / ((nr - 1) * (nr - 2) * (nr - 3));
-        var sigma = RationalMath.Sqrt(m2, work);
+        var sigma = StatSteps.Sqrt(m2, work);
         var gamma1 = RationalMath.Round(m3 / (m2 * sigma), work);
         var gamma2 = m4 / (m2 * m2) - 3;
-        var scale = RationalMath.Sqrt(c2 * d2, work);                       // S = rho_S * sqrt(C2 D2)
+        var scale = StatSteps.Sqrt(c2 * d2, work);                       // S = rho_S * sqrt(C2 D2)
         var step = LatticeStep(a) * LatticeStep(b);
         Steps.AddFormula("Exact permutation moments of S",
             $@"\sigma^2 = {StatSteps.Num(m2)},\quad \gamma_1 = {StatSteps.Decimal(gamma1, 6)},\quad \gamma_2 = {StatSteps.Decimal(gamma2, 6)}",
@@ -1270,10 +1270,10 @@ public static class StatisticalTests
 
         int digits = ProbabilityDistribution.DigitsOf(context);
         var r2 = sxy * sxy / (sxx * syy);
-        var rAbs = RationalMath.Sqrt(r2, digits);
+        var rAbs = StatSteps.Sqrt(r2, digits);
         var r = sxy.IsNegative ? -rAbs : rAbs;
         var t2 = new Rational(n - 2) * sxy * sxy / rest;
-        var tAbs = RationalMath.Sqrt(t2, digits);
+        var tAbs = StatSteps.Sqrt(t2, digits);
         var t = sxy.IsNegative ? -tAbs : tAbs;
         Steps.AddFormula("Correlation coefficient",
             $@"{symbol} = \frac{{S_{{xy}}}}{{\sqrt{{S_{{xx}}S_{{yy}}}}}} = \frac{{{StatSteps.Num(sxy)}}}{{\sqrt{{{StatSteps.Num(sxx)}\cdot {StatSteps.Num(syy)}}}}} = {StatSteps.Num(r)}",

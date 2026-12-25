@@ -194,7 +194,7 @@ public static class BayesianInference
 
         // Credible interval
         var alpha = Rational.One - confidenceLevel;
-        var posterior = new NormalDistribution(posteriorMean, RationalMath.Sqrt(posteriorVariance, ProbabilityDistribution.DigitsOf(context)));
+        var posterior = new NormalDistribution(posteriorMean, StatSteps.Sqrt(posteriorVariance, ProbabilityDistribution.DigitsOf(context)));
         var lowerBound = posterior.Quantile(alpha / new Rational(2), context);
         var upperBound = posterior.Quantile(Rational.One - alpha / new Rational(2), context);
         Steps.AddFormula("Posterior", $@"N({StatSteps.Num(posteriorMean)},\,{StatSteps.Num(posteriorVariance)}),\quad \sigma_n^2 = \left(\frac1{{\sigma_0^2}} + \frac{{n}}{{\sigma^2}}\right)^{{-1}}");

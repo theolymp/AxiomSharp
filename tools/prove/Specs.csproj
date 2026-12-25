@@ -16,6 +16,7 @@
   <!-- Private methods are copied out of their source files before each compile. -->
   <ItemGroup>
     <Kernel Include="IntegerRationalKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/IntegerRationalKernel.cs" Members="Limit31 Limit62 Fits31 Fits62 Gcd AddSmall" />
+    <Kernel Include="RoundingKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/Rational.cs" Members="HalfToEven" />
     <Kernel Include="ModularKernel" File="$(Src)/AxiomSharp.NumberTheory/ModularArithmetic.cs" Members="Mod ModAdd ModSub" />
     <Kernel Include="TheoreticKernel" File="$(Src)/AxiomSharp.NumberTheory/NumberTheoreticFunctions.cs" Members="Magnitude GcdU" />
     <Kernel Include="PlaneKernel" File="$(Src)/AxiomSharp.Geometry/PlaneGeometry.cs" Members="Gcd" />

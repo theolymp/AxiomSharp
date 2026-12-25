@@ -68,6 +68,11 @@ public class UnitCalculusTests
         // fall with air resistance v' = g - c v^2: v = sqrt(g/c) tanh(sqrt(g c) t)
         var fall = Solver.Differential((t, v, dv) => dv - g + c * v * v).For(g.Is(Q("10 m/s^2")), c.Is(Q("0.1 1/m"))).At(Q("0 s"), Q("0 km/h"));
         Assert.Equal(36 * Math.Tanh(1), fall.ValueAt(Q("1 s")).Value.ToDouble(), 1e-6);
+
+        // v = 10 tanh(t) m/s = 36 tanh(1) km/h and tanh(1) = (e² - 1)/(e² + 1); far beyond double precision
+        var e2 = RationalMath.Exp(2, 50);
+        var error = Rational.Abs(fall.ValueAt(Q("1 s"), 35).Value - 36 * (e2 - 1) / (e2 + 1));
+        Assert.True(error < new Rational(1, System.Numerics.BigInteger.Pow(10, 32)), $"error {error.ToDouble()}");
     }
 
     [Fact]

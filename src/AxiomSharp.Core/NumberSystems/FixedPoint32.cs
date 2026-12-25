@@ -80,7 +80,8 @@ public readonly record struct FixedPoint32 :
         }
 
         var scale = PowerOfTen(decimalPlaces);
-        var rawValue = checked((int)(value * scale));
+        // the decimal digits the double shows (0.29 stays 0.29), truncated toward zero
+        var rawValue = checked((int)(Rational.FromShortestDecimal(value) * scale).WholePart);
         return new FixedPoint32(rawValue, decimalPlaces);
     }
 

@@ -134,12 +134,12 @@ public sealed partial class StateSpace
     /// The transfer function $C(sI - A)^{-1}B + D$ of a single-input single-output model, in lowest terms
     /// (uncontrollable or unobservable modes cancel).
     /// </summary>
-    /// <exception cref="NotSupportedException">The model has more than one input or output.</exception>
+    /// <exception cref="NotSupportedException">The model has more than one input or output; use <see cref="ToTransferMatrix"/> then.</exception>
     public TransferFunction ToTransferFunction()
     {
         if (Inputs != 1 || Outputs != 1)
         {
-            throw new NotSupportedException("Only single-input single-output models have a scalar transfer function.");
+            throw new NotSupportedException("Only single-input single-output models have a scalar transfer function; use ToTransferMatrix() for several inputs or outputs.");
         }
 
         var (p, adj) = Faddeev();

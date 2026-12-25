@@ -40,7 +40,7 @@ public abstract class ProbabilityDistribution
 
     /// <summary>Standard deviation $\sigma=\sqrt{\operatorname{Var}(X)}$ accurate to <c>context.Digits</c> digits.</summary>
     public virtual Rational GetStandardDeviation(EvaluationContext? context)
-        => RationalMath.Sqrt(Variance, DigitsOf(context));
+        => StatSteps.Sqrt(Variance, DigitsOf(context));
 
     /// <summary>
     /// Probability density/mass function
@@ -269,7 +269,7 @@ public class BinomialDistribution : DiscreteDistribution
             return Rational.Zero;
         }
 
-        int k = (int)x.ToDouble();
+        int k = checked((int)x.WholePart);
         if (x != new Rational(k))
         {
             return Rational.Zero;
@@ -298,7 +298,7 @@ public class BinomialDistribution : DiscreteDistribution
             return Rational.One;
         }
 
-        int k = (int)Math.Floor(x.ToDouble());
+        int k = checked((int)x.WholePart);   // x >= 0: the exact floor
         var sum = Rational.Zero;
         for (int i = 0; i <= k; i++)
         {
@@ -483,7 +483,7 @@ public class GeometricDistribution : DiscreteDistribution
             return Rational.Zero;
         }
 
-        int k = (int)x.ToDouble();
+        int k = checked((int)x.WholePart);
         if (x != new Rational(k))
         {
             return Rational.Zero;
@@ -504,7 +504,7 @@ public class GeometricDistribution : DiscreteDistribution
             return Rational.Zero;
         }
 
-        int k = (int)Math.Floor(x.ToDouble());
+        int k = checked((int)x.WholePart);   // x >= 0: the exact floor
         // F(k) = 1 - (1-p)^k
         var qPower = Power(Rational.One - P, k);
         return Rational.One - qPower;
@@ -980,7 +980,7 @@ public class NormalDistribution : ContinuousDistribution
         int d = DigitsOf(context);
         var z = (x - Mu) / Sigma;
         var exponent = RationalMath.Exp(-z * z / 2, d + 4);
-        return RationalMath.Round(exponent / (Sigma * RationalMath.Sqrt(2 * RationalMath.Pi(d + 4), d + 4)), d);
+        return RationalMath.Round(exponent / (Sigma * StatSteps.Sqrt(2 * RationalMath.Pi(d + 4), d + 4)), d);
     }
 
     /// <summary>
@@ -1187,7 +1187,7 @@ public class StudentTDistribution : ContinuousDistribution
         int d = DigitsOf(context);
         int w = d + 6;
         var constant = SpecialFunctions.Gamma((Nu + Rational.One) / 2, w)
-                       / (RationalMath.Sqrt(Nu * RationalMath.Pi(w), w) * SpecialFunctions.Gamma(Nu / 2, w));
+                       / (StatSteps.Sqrt(Nu * RationalMath.Pi(w), w) * SpecialFunctions.Gamma(Nu / 2, w));
         var power = RationalMath.Pow(Rational.One + x * x / Nu, -(Nu + Rational.One) / 2, w);
         return RationalMath.Round(constant * power, d);
     }

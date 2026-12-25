@@ -1,6 +1,9 @@
 <div align="center">
 
-# AxiomSharp
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theolymp/AxiomSharp/main/docs/images/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/theolymp/AxiomSharp/main/docs/images/logo.svg" alt="AxiomSharp" width="440">
+</picture>
 
 **Exact, symbolic and numerical mathematics for .NET, written as code.**
 
@@ -12,10 +15,12 @@ idiomatic C# library: exact by default, with worked solutions and built-in typog
 ![C#](https://img.shields.io/badge/C%23-14-239120)
 ![License: BSL 1.1](https://img.shields.io/badge/license-BSL%201.1-blue)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
-<!-- TODO at publication: CI, docs and NuGet badges need the final repository URL. -->
+[![NuGet](https://img.shields.io/nuget/vpre/AxiomSharp?label=NuGet)](https://www.nuget.org/packages/AxiomSharp)
+[![CI](https://github.com/theolymp/AxiomSharp/actions/workflows/ci.yml/badge.svg)](https://github.com/theolymp/AxiomSharp/actions/workflows/ci.yml)
 
 [Documentation](https://theolymp.github.io/AxiomSharp/) · [Getting started](https://theolymp.github.io/AxiomSharp/articles/getting-started.html) ·
-[Modules](https://theolymp.github.io/AxiomSharp/modules/index.html) · [Scope](https://theolymp.github.io/AxiomSharp/articles/scope.html) · [Roadmap](#roadmap)
+[Modules](https://theolymp.github.io/AxiomSharp/modules/index.html) · [Scope](https://theolymp.github.io/AxiomSharp/articles/scope.html) · [Roadmap](#roadmap) ·
+[Discussions](https://github.com/theolymp/AxiomSharp/discussions)
 
 </div>
 
@@ -304,6 +309,9 @@ dotnet run -c Release -f net10.0 --project benchmarks/AxiomSharp.Benchmarks -- -
 | `docs/` | DocFX site: articles, module pages, API reference |
 
 ## Contributing
+
+Questions, ideas and things you built go to the [Discussions](https://github.com/theolymp/AxiomSharp/discussions), bugs to the
+[Issues](https://github.com/theolymp/AxiomSharp/issues).
 
 Contributions are welcome. Please read [Conventions for modules](https://theolymp.github.io/AxiomSharp/articles/extending.html) (exact first, report
 the steps, documentation follows the code) and [Writing documentation](https://theolymp.github.io/AxiomSharp/articles/writing-docs.html) (samples as

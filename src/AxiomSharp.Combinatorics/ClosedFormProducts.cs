@@ -60,13 +60,91 @@ public static class FiniteProducts
 
         using (Steps.Section("Closed form of a finite product"))
         {
+            var shifts = new List<(Expression Shift, int Exponent)>();
+            var rest = SplitParameterShifts(f, k.Name, 1, shifts);
             ProductTerm? term;
             using (Steps.Suppress())
             {
-                term = ProductTerm.Read(f, k.Name, from)?.Reduced();
+                term = ProductTerm.Read(shifts.Count == 0 ? f : rest, k.Name, from)?.Reduced();
             }
 
-            return term is null ? null : Solve(term, n, from);
+            var closed = term is null ? null : Solve(term, n, from);
+            return closed is null || shifts.Count == 0 ? closed : WithParameterShifts(closed, shifts, n, from);
+        }
+    }
+
+    // factors k + p with a parameter p (free of k, not a number) are taken out of f; what is left is returned
+    private static Expression SplitParameterShifts(Expression f, string index, int exponent, List<(Expression, int)> shifts)
+    {
+        bool Free(Expression e) => !e.GetVariables().Contains(index) && e.GetVariables().Count > 0;
+        void Take(Expression shift, int e)
+        {
+            int i = shifts.FindIndex(x => Equals(x.Item1, shift));
+            if (i < 0)
+            {
+                shifts.Add((shift, e));
+            }
+            else
+            {
+                shifts[i] = (shift, shifts[i].Item2 + e);
+            }
+        }
+
+        switch (f)
+        {
+            case MultiplyExpression m:
+                return SplitParameterShifts(m.Left, index, exponent, shifts) * SplitParameterShifts(m.Right, index, exponent, shifts);
+            case DivideExpression d:
+                return SplitParameterShifts(d.Left, index, exponent, shifts) * SplitParameterShifts(d.Right, index, -exponent, shifts);
+            case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } m } } power
+                when Rational.Abs(m) <= MaxShift && power.Base is AddExpression or SubtractExpression:
+                var inner = new List<(Expression, int)>();
+                var left = SplitParameterShifts(power.Base, index, 1, inner);
+                if (inner.Count == 0)
+                {
+                    return exponent == 1 ? f : Expression.Pow(f, Expression.Constant(exponent));
+                }
+
+                foreach (var (shift, e) in inner)
+                {
+                    Take(shift, e * (int)m.Numerator * exponent);
+                }
+
+                return Expression.Pow(left, Expression.Constant((int)m.Numerator * exponent));
+            case AddExpression { Left: VariableExpression v, Right: var p } when v.Name == index && Free(p):
+                Take(p, exponent);
+                return Expression.Constant(1);
+            case AddExpression { Left: var p, Right: VariableExpression v } when v.Name == index && Free(p):
+                Take(p, exponent);
+                return Expression.Constant(1);
+            case SubtractExpression { Left: VariableExpression v, Right: var p } when v.Name == index && Free(p):
+                Take(-p, exponent);
+                return Expression.Constant(1);
+            default:
+                return exponent == 1 ? f : Expression.Pow(f, Expression.Constant(exponent));
+        }
+    }
+
+    // prod_{k=from}^{n} (k + p) = Gamma(n + 1 + p) / Gamma(from + p)
+    private static ClosedProduct WithParameterShifts(ClosedProduct closed, List<(Expression Shift, int Exponent)> shifts,
+        VariableExpression n, int from)
+    {
+        var value = closed.Value;
+        foreach (var (shift, e) in shifts)
+        {
+            if (e == 0)
+            {
+                continue;
+            }
+
+            Expression ratio = Expression.Function("gamma", n + 1 + shift) / Expression.Function("gamma", shift + from);
+            value *= Raised(ratio, e);
+        }
+
+        Steps.Add("Write every factor k + p as a quotient of gamma functions", value, rule: "gamma quotient");
+        using (Steps.Suppress())
+        {
+            return closed with { Value = value.Simplify() };
         }
     }
 

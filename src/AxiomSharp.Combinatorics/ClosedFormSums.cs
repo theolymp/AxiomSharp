@@ -52,6 +52,9 @@ public static partial class FiniteSums
     /// $\sum \frac{p(k)}{k+1}\binom nk^2 x^n$ and $\sum \frac{p(k)}{k+1}\binom{n+k}{k}$; and, with a constant factor,
     /// $\sum (-1)^k\binom nk^2$ and $\sum \binom{n+k}{k} 2^{-k}$. Other sums over the whole support of the summand are
     /// closed if <see cref="Telescope"/> finds a recurrence of order one.</para>
+    /// <para>Terms $c/(k+p)$ with a parameter $p$ are summed with the digamma function,
+    /// $\sum_{k=\text{from}}^{n} \frac{c}{k+p} = c\,(\psi(n+p+1) - \psi(\text{from}+p))$, which is undefined where $k+p$ is a
+    /// non-positive integer.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
@@ -84,6 +87,13 @@ public static partial class FiniteSums
                 return Summation.Binomial(f, k, n, from) ?? Telescoping.ClosedForm(f, k, n, from);
             }
 
+            var poles = new List<(Expression Numerator, Expression Shift)>();
+            var remaining = ParameterPoles(f, k.Name, poles);
+            if (poles.Count > 0)
+            {
+                return WithParameterPoles(remaining, poles, k, n, from);
+            }
+
             List<SummandTerm>? terms;
             using (Steps.Suppress())
             {
@@ -91,6 +101,66 @@ public static partial class FiniteSums
             }
 
             return terms is null ? null : Summation.Solve(terms, k, n, from);
+        }
+    }
+
+    // splits the terms c/(k+p) with a parameter p (free of k, not a number) off an additive summand; returns the rest or null
+    private static Expression? ParameterPoles(Expression f, string index, List<(Expression, Expression)> poles)
+    {
+        bool Free(Expression e) => !e.GetVariables().Contains(index);
+        bool Parameter(Expression e) => Free(e) && e.GetVariables().Count > 0;
+        Expression? Split(Expression e, bool negative)
+        {
+            switch (e)
+            {
+                case AddExpression add:
+                    return Join(Split(add.Left, negative), Split(add.Right, negative));
+                case SubtractExpression sub:
+                    return Join(Split(sub.Left, negative), Split(sub.Right, !negative));
+                case NegateExpression neg:
+                    return Split(neg.Operand, !negative);
+                case DivideExpression { Right: AddExpression { Left: VariableExpression v, Right: var p } } d
+                    when v.Name == index && Parameter(p) && Free(d.Left):
+                    poles.Add((negative ? -d.Left : d.Left, p));
+                    return null;
+                case DivideExpression { Right: AddExpression { Left: var p, Right: VariableExpression v } } d
+                    when v.Name == index && Parameter(p) && Free(d.Left):
+                    poles.Add((negative ? -d.Left : d.Left, p));
+                    return null;
+                default:
+                    return negative ? -e : e;
+            }
+        }
+
+        static Expression? Join(Expression? x, Expression? y) => x is null ? y : y is null ? x : x + y;
+        return Split(f, false);
+    }
+
+    // sum_{k=from}^{n} c/(k+p) = c (psi(n+p+1) - psi(from+p)); undefined where k+p is a non-positive integer
+    private static ClosedSum? WithParameterPoles(Expression? remaining, List<(Expression Numerator, Expression Shift)> poles,
+        VariableExpression k, VariableExpression n, int from)
+    {
+        ClosedSum? rest = null;
+        if (remaining is not null)
+        {
+            rest = ClosedForm(remaining, k, from, n);
+            if (rest is null)
+            {
+                return null;
+            }
+        }
+
+        Expression value = rest?.Value ?? Expression.Constant(0);
+        foreach (var (numerator, shift) in poles)
+        {
+            value += numerator * (Expression.Function("digamma", n + 1 + shift) - Expression.Function("digamma", shift + from));
+        }
+
+        Steps.Add("Sum c/(k+p) with the digamma function", value, rule: "digamma");
+        using (Steps.Suppress())
+        {
+            return new ClosedSum(value.Simplify(), n, from, rest is null ? from - 1 : Math.Max(rest.ValidFrom, from - 1),
+                rest?.Exceptions ?? []);
         }
     }
 

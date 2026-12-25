@@ -10,6 +10,7 @@
 #                                                    both frameworks, then net10.0 tests, net11.0 tests and DocFX
 #                                                    concurrently (separate artifacts trees), then check-latex and
 #                                                    check-anchors. Prints Passed/Failed and the DocFX warning count.
+#                                                    AXIOM_SKIP_DOCFX=1 stops after the tests.
 #
 # <name> (artifacts tree, log folder) defaults to the current git branch name; override with AXIOM_TIER_NAME=<x>.
 # Example: tools/dev/tier.sh t1 tests/AxiomSharp.Control.Tests 'FullyQualifiedName~Routh'
@@ -41,13 +42,14 @@ case "$MODE" in
     echo "== net10 tests, net11 tests, docfx (concurrent)"
     ( dotnet test AxiomSharp.slnx --no-build -f net10.0 -v q 2>&1 | grep -E "Passed!|Failed!" > "$LOGS/net10.log" ) &
     ( dotnet test AxiomSharp.slnx --no-build -f net11.0 -v q 2>&1 | grep -E "Passed!|Failed!" > "$LOGS/net11.log" ) &
-    ( AxiomArtifacts="$AD" MSBUILDDISABLENODEREUSE=1 dotnet docfx docfx.json --warningsAsErrors > "$LOGS/docfx.log" 2>&1 ) &
+    [[ "${AXIOM_SKIP_DOCFX:-}" == "1" ]] || ( AxiomArtifacts="$AD" MSBUILDDISABLENODEREUSE=1 dotnet docfx docfx.json --warningsAsErrors > "$LOGS/docfx.log" 2>&1 ) &
     wait
     for t in net10 net11; do
       pass=$(grep -oE "Passed: +[0-9]+" "$LOGS/$t.log" | awk '{s+=$2} END{print s+0}')
       fail=$(grep -oE "Failed: +[0-9]+" "$LOGS/$t.log" | awk '{s+=$2} END{print s+0}')
       echo "$t: Passed $pass, Failed $fail"
     done
+    [[ "${AXIOM_SKIP_DOCFX:-}" == "1" ]] && exit 0
     echo "docfx: $(grep -ciE 'warning' "$LOGS/docfx.log") warning lines"
     echo "== check-latex / check-anchors"
     node tools/docs/check-latex.mjs 2>&1 | tail -3

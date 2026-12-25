@@ -83,7 +83,26 @@ public class ClosedFormProductTests
         Assert.Null(FiniteProducts.ClosedForm(K * K + 1, K, 1, N));
         Assert.Null(FiniteProducts.ClosedForm(Expression.Pow(R(2), K) + 1, K, 1, N));
         Assert.Null(FiniteProducts.ClosedForm(Expression.Pow(R(2), K / 2), K, 1, N));
-        Assert.Null(FiniteProducts.ClosedForm(K + X, K, 1, N));
+        Assert.Null(FiniteProducts.ClosedForm(Expression.Pow(K + X, K), K, 1, N));
+    }
+
+    // prod_{k=2}^{n} (k + x) = Gamma(n + 1 + x) / Gamma(2 + x); for x = 3 and n = 6: 5 * 6 * 7 * 8 * 9 = 15120
+    // prod_{k=1}^{n} (k + x)/(k + y) at x = 1, y = 4, n = 5: (2*3*4*5*6) / (5*6*7*8*9) = 720 / 15120 = 1/21
+    [Fact]
+    public void ParameterShifts()
+    {
+        SpecialFunctionRegistration.EnsureRegistered();
+        var y = Expression.Variable("y");
+        var plain = FiniteProducts.ClosedForm(K + X, K, 2, N)!;
+        Assert.Equal(15120.0, plain.Value.Evaluate(N.Is(6), X.Is(3)).ToDouble(), 15120 * 1e-12);
+        Assert.Equal(1, plain.ValidFrom);
+
+        var quotient = FiniteProducts.ClosedForm((K + X) / (K + y), K, 1, N)!;
+        Assert.Equal(1.0 / 21, quotient.Value.Evaluate(N.Is(5), X.Is(1), y.Is(4)).ToDouble(), 1e-12);
+
+        // a numeric factor and a shift with a difference: prod_{k=1}^{4} 2 (k - x) at x = 1/2: 2^4 * (1/2)(3/2)(5/2)(7/2) = 16 * 105/16
+        var mixed = FiniteProducts.ClosedForm(2 * (K - X), K, 1, N)!;
+        Assert.Equal(105.0, mixed.Value.Evaluate(N.Is(4), X.Is(new Rational(1, 2))).ToDouble(), 105 * 1e-12);
     }
 
     // reference: a long partial product, whose relative error is of order 1/terms

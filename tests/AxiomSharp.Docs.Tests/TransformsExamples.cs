@@ -37,6 +37,52 @@ public class TransformsExamples
     }
 
     [Fact]
+    public void LaplaceSpecialFunctions()
+    {
+        #region LaplaceSpecialFunctions
+        var t = Expression.Variable("t");
+        var s = Expression.Variable("s");
+
+        // L{J_0(t)} = 1/sqrt(s^2+1)
+        Expression bessel = Transforms.Laplace.Transform(Expression.BesselJ(0, t), t, s);
+
+        // L{e^{-t^2}} = sqrt(pi)/2 e^{s^2/4} erfc(s/2)
+        Expression gaussian = Transforms.Laplace.Transform(Expression.Exp(-t * t), t, s);
+
+        // L{sin sqrt(t)} = sqrt(pi) e^{-1/(4s)} / (2 s^{3/2})
+        Expression root = Transforms.Laplace.Transform(Expression.Sin(Expression.Sqrt(t)), t, s);
+
+        double b = bessel.Evaluate(s.Is(3)).ToDouble();     // 1/sqrt(10)
+        #endregion
+
+        Assert.Equal(1 / Math.Sqrt(10), b, 12);
+        Assert.DoesNotContain("Integral", gaussian.GetType().Name);
+        Assert.DoesNotContain("Integral", root.GetType().Name);
+    }
+
+    [Fact]
+    public void FourierSeriesResonance()
+    {
+        #region FourierSeriesResonance
+        var x = Expression.Variable("x");
+
+        // x sin x = 1 - cos(x)/2 - 2 sum (-1)^n cos(nx)/(n^2 - 1); n = 1 is resonant
+        FourierSeriesResult series = FourierSeries.Compute(x * Expression.Sin(x), x, Expression.Pi);
+
+        var resonant = series.ResonantIndices;      // [1]
+        Expression first = series.A(1);             // -1/2
+        Expression second = series.A(2);            // -2/3
+
+        Expression rectified = FourierSeries.Compute(Expression.Abs(Expression.Sin(x)), x, Expression.Pi).A0;   // 4/pi
+        #endregion
+
+        Assert.Equal([1], resonant);
+        Assert.Equal(new Rational(-1, 2), first.Evaluate());
+        Assert.Equal(new Rational(-2, 3), second.Evaluate());
+        Assert.Equal(4 / Math.PI, rectified.Evaluate().ToDouble(), 12);
+    }
+
+    [Fact]
     public void InverseLaplace()
     {
         #region InverseLaplace

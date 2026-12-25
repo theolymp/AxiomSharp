@@ -50,4 +50,20 @@ public class AdvancedFunctionsComplexExamples
         Assert.True(Rational.Abs(g - RationalMath.Atan(3, 40) / 3) < eps30);
         Assert.True(Rational.Abs(m - (1 - RationalMath.Exp(-30, 40)) / 30) < eps30);
     }
+
+    [Fact]
+    public void PreciseHankelHurwitz()
+    {
+        #region PreciseHankelHurwitz
+        var h = RationalSpecialFunctions.HankelH1(1.Over(2), 3, 50);        // -i √(2/(3π)) e^{3i}, 50 digits
+        var z = RationalSpecialFunctions.HurwitzZeta(2, 1.Over(2), 50);     // π²/2
+        var c = RationalSpecialFunctions.HurwitzZeta(new ComplexOf<Rational>(1.Over(2), 14), 1, 30);   // on the critical line
+        #endregion
+
+        var eps = new Rational(1, System.Numerics.BigInteger.Pow(10, 49));
+        var amplitude = RationalMath.Sqrt(2 / (3 * RationalMath.Pi(60)), 60);
+        Assert.True(Rational.Abs(h.Re - amplitude * RationalMath.Sin(3, 60)) < eps);
+        Assert.True(Rational.Abs(z - RationalMath.Pi(60) * RationalMath.Pi(60) / 2) < eps);
+        Assert.InRange(c.Re.ToDouble(), 0.02, 0.03);     // zeta(1/2 + 14i) = 0.0222... - 0.1032...i, next to a zero
+    }
 }

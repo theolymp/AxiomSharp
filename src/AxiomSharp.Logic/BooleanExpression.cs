@@ -46,6 +46,8 @@ public abstract record BooleanExpression
     // Convenience methods for creating Boolean expressions
     /// <summary>Creates the propositional variable (atomic proposition) <paramref name="name"/>, e.g. $p$.</summary>
     public static BooleanExpression Variable(string name) => new BooleanVariable(name);
+    /// <summary>Creates several propositional variables at once: <c>var (a, b, c) = BooleanExpression.Variables("a", "b", "c");</c></summary>
+    public static BooleanVariableSet Variables(params string[] names) => new([.. names.Select(Variable)]);
     /// <summary>Returns the truth constant $\top$ (<c>true</c>) or $\bot$ (<c>false</c>) for <paramref name="value"/>.</summary>
     public static BooleanExpression Constant(bool value) => value ? BooleanConstant.TrueValue : BooleanConstant.FalseValue;
     /// <summary>The constant $\top$ (always true).</summary>
@@ -86,6 +88,14 @@ public abstract record BooleanExpression
     /// Logical NOT operator (!)
     /// </summary>
     public static BooleanExpression operator !(BooleanExpression operand)
+        => new NotExpression(operand);
+
+    /// <summary>Negation $\neg p$ written <c>~p</c>, the same as <c>!p</c>.</summary>
+    public static BooleanExpression operator ~(BooleanExpression operand)
+        => new NotExpression(operand);
+
+    /// <summary>Negation $\neg p$ written <c>-p</c>, the same as <c>!p</c>; there is no binary minus.</summary>
+    public static BooleanExpression operator -(BooleanExpression operand)
         => new NotExpression(operand);
 
     /// <summary>
@@ -135,6 +145,17 @@ public abstract record BooleanExpression
     /// <c>"p -&gt; q"</c> as an operand is parsed with <see cref="BooleanParser"/>.
     /// </summary>
     public static implicit operator BooleanExpression(string text) => BooleanParser.Parse(text);
+
+    /// <summary>
+    /// Writes the formula compactly in the given notation with as few parentheses as possible:
+    /// <c>f.ToString(BooleanStyle.Symbols)</c>. <see cref="Parse"/> reads a propositional formula back to the same tree,
+    /// provided the variable names are identifiers other than the reserved words. <c>ToString()</c> keeps the explicit
+    /// form <c>(NOT(a) AND b)</c>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// <see cref="BooleanStyle.Engineering"/> with a name of two or more letters, which would be read as a product.
+    /// </exception>
+    public string ToString(BooleanStyle style) => BooleanPrinter.Print(this, style);
 
     /// <summary>Karnaugh map of this formula (1 to 8 variables), see <see cref="KarnaughMap"/>.</summary>
     public KarnaughMap ToKarnaughMap() => KarnaughMap.From(this);

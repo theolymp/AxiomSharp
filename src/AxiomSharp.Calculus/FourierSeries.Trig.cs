@@ -1,0 +1,199 @@
+using AxiomSharp.Core.Algebra;
+
+namespace AxiomSharp.Calculus;
+
+public sealed partial class FourierSeriesResult
+{
+    /// <summary>A term $c\,x^m$, $c\,x^m\cos(bx+d)$ or $c\,x^m\sin(bx+d)$ (<see cref="Trig"/> <c>null</c>, <c>cos</c>, <c>sin</c>).</summary>
+    private readonly record struct TrigTerm(Expression C, int M, string? Trig, Expression B, Expression D);
+
+    private List<(FourierPiece Piece, List<TrigTerm> Terms)>? _trigTerms;
+
+    /// <summary>
+    /// The indices $n \ge 1$ at which the frequency $n\pi/L$ equals a frequency $|b|$ of a piece. There the general formulas
+    /// <see cref="An"/> and <see cref="Bn"/> divide by zero and do not hold; <see cref="A"/> and <see cref="B"/> integrate these
+    /// terms separately.
+    /// </summary>
+    public IReadOnlyList<int> ResonantIndices { get; private set; } = [];
+
+    /// <summary><see cref="An"/> if it holds for every $n \ge 1$, else <c>null</c>.</summary>
+    internal Expression? UniformAn => ResonantIndices.Count == 0 ? An : null;
+
+    /// <summary><see cref="Bn"/> if it holds for every $n \ge 1$, else <c>null</c>.</summary>
+    internal Expression? UniformBn => ResonantIndices.Count == 0 ? Bn : null;
+
+    /// <summary>Writes every piece as a sum of <see cref="TrigTerm"/>s and finds the resonant indices; <c>false</c> if not possible.</summary>
+    private bool TryTrigTerms()
+    {
+        var result = new List<(FourierPiece, List<TrigTerm>)>();
+        var resonant = new SortedSet<int>();
+        foreach (var piece in _pieces)
+        {
+            var terms = new List<TrigTerm>();
+            foreach (var term in Summands(piece.Function.TrigReduce().Tidy()))
+            {
+                Expression c = One, b = Zero, d = Zero;
+                int m = 0;
+                string? trig = null;
+                bool Factor(Expression e, bool inverse)
+                {
+                    if (!e.DependsOn(Variable))
+                    {
+                        c = inverse ? c / e : c * e;
+                        return true;
+                    }
+
+                    if (inverse)
+                    {
+                        return false;
+                    }
+
+                    switch (e)
+                    {
+                        case MultiplyExpression mul:
+                            return Factor(mul.Left, false) && Factor(mul.Right, false);
+                        case DivideExpression div:
+                            return Factor(div.Left, false) && Factor(div.Right, true);
+                        case NegateExpression neg:
+                            c = -c;
+                            return Factor(neg.Operand, false);
+                        case VariableExpression:
+                            m++;
+                            return true;
+                        case PowerExpression { Base: VariableExpression, Exponent: ConstantExpression { Value: var k } }
+                            when k.IsInteger && !k.IsNegative && k < 64:
+                            m += (int)k.Numerator;
+                            return true;
+                        case FunctionExpression { FunctionName: "sin" or "cos" } f when f.GetType() == typeof(FunctionExpression) && trig is null:
+                            if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(f.Argument), Variable) is not { Count: 2 } cl
+                                || cl.Any(x => x.DependsOn(Variable)))
+                            {
+                                return false;
+                            }
+
+                            (trig, b, d) = (f.FunctionName, cl[1].Tidy(), cl[0].Tidy());
+                            return true;
+                        default:
+                            return false;
+                    }
+                }
+
+                if (!Factor(term, false))
+                {
+                    return false;
+                }
+
+                if (trig is not null && !AddResonance(b, resonant))
+                {
+                    return false;
+                }
+
+                terms.Add(new TrigTerm(c.Tidy(), m, trig, b, d));
+            }
+
+            result.Add((piece, terms));
+        }
+
+        _trigTerms = result;
+        ResonantIndices = [.. resonant];
+        return true;
+    }
+
+    /// <summary>Adds $n = |b|/\kappa$ if it is an integer; <c>false</c> if that cannot be decided.</summary>
+    private bool AddResonance(Expression b, SortedSet<int> resonant)
+    {
+        var ratio = (b / _kappa).Tidy();
+        if (PolynomialSystems.Normal(ratio) is ConstantExpression { Value: var r })
+        {
+            var abs = Rational.Abs(r);
+            if (abs.IsInteger && !abs.IsZero && abs < 100_000)
+            {
+                resonant.Add((int)abs.Numerator);
+            }
+
+            return !abs.IsZero;
+        }
+
+        // an irrational ratio is no integer if it stays clearly away from one
+        return LimitAlgebra.Approximate(ratio) is { } value
+            && Math.Abs(value.ToDouble() - Math.Round(value.ToDouble())) > 1e-9;
+    }
+
+    /// <summary>
+    /// $\int_\alpha^\beta f\cos kx\,dx$ (or $\sin$) over all pieces divided by $L$: the product-to-sum identities turn each term
+    /// into $\int x^m\{\cos,\sin\}(\omega x \pm d)\,dx$ with $\omega = k \pm b$, and
+    /// $\int x^m e^{i\omega x}dx = -e^{i\omega x}\sum_{j=0}^{m}\frac{m!}{(m-j)!}\frac{i^{j+1}x^{m-j}}{\omega^{j+1}}$ for
+    /// $\omega \ne 0$, $x^{m+1}/(m+1)$ for $\omega = 0$ (only at a resonant $n$).
+    /// </summary>
+    private Expression TrigProductIntegral(bool cosine, Expression n)
+    {
+        var k = (_kappa * n).Tidy();
+        var half = Expression.Constant(new Rational(1, 2));
+        Expression total = Zero;
+        foreach (var (piece, terms) in _trigTerms!)
+        {
+            foreach (var t in terms)
+            {
+                // (weight, is it a sine, sign of bx + d)
+                (int Weight, bool Sine, int Sigma)[] parts = (t.Trig, cosine) switch
+                {
+                    (null, _) => [(2, !cosine, 0)],
+                    ("cos", true) => [(1, false, -1), (1, false, 1)],
+                    ("sin", true) => [(1, true, 1), (-1, true, -1)],
+                    ("cos", false) => [(1, true, 1), (1, true, -1)],
+                    _ => [(1, false, -1), (-1, false, 1)],
+                };
+
+                foreach (var (weight, sine, sigma) in parts)
+                {
+                    var omega = sigma == 0 ? k : sigma > 0 ? (k + t.B).Tidy() : (k - t.B).Tidy();
+                    var value = Primitive(t, sine, sigma, piece.To, n, omega) - Primitive(t, sine, sigma, piece.From, n, omega);
+                    total += Expression.Constant(weight) * half * t.C * value;
+                }
+            }
+        }
+
+        return (One / HalfPeriod) * total;
+    }
+
+    /// <summary>An antiderivative of $x^m\{\cos,\sin\}(\omega x + \sigma d)$ at a bound.</summary>
+    private Expression Primitive(TrigTerm t, bool sine, int sigma, Expression bound, Expression n, Expression omega)
+    {
+        var x = bound.Tidy();
+        var shift = sigma == 0 ? Zero : sigma > 0 ? t.D : (-t.D).Tidy();
+        if (PolynomialSystems.IsZero(omega))
+        {
+            var constant = sine ? Expression.Sin(shift) : Expression.Cos(shift);
+            return constant * Pow(x, t.M + 1) / Expression.Constant(t.M + 1);
+        }
+
+        // theta = kx + sigma (bx + d)
+        var (s, c) = TrigAt(bound, n);
+        if (sigma != 0)
+        {
+            var u = ((sigma > 0 ? t.B * x : -(t.B * x)) + shift).Tidy();
+            var (su, cu) = (Expression.Sin(u), Expression.Cos(u));
+            (s, c) = (s * cu + c * su, c * cu - s * su);
+        }
+
+        Expression sum = Zero;
+        for (int j = 0; j <= t.M; j++)
+        {
+            // -i^{j+1} e^{i theta}: real part for the cosine integral, imaginary part for the sine integral
+            var trig = (j % 4, sine) switch
+            {
+                (0, false) => s,
+                (0, true) => -c,
+                (1, false) => c,
+                (1, true) => s,
+                (2, false) => -s,
+                (2, true) => c,
+                (3, false) => -c,
+                _ => -s,
+            };
+            sum += Expression.Constant(Falling(t.M, j)) * Pow(x, t.M - j) * trig / Pow(omega, j + 1);
+        }
+
+        return sum;
+    }
+}

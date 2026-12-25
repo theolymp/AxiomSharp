@@ -140,18 +140,7 @@ internal static class HyperellipticTorsion
             return n;
         }
 
-        var x = (BigInteger)Math.Sqrt((double)n);
-        while (x * x > n)
-        {
-            x--;
-        }
-
-        while ((x + 1) * (x + 1) <= n)
-        {
-            x++;
-        }
-
-        return x;
+        return RationalMath.IntegerSqrt(n);
     }
 
     // ---- order bound from point counts

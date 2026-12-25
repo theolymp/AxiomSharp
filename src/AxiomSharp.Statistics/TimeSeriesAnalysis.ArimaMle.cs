@@ -226,7 +226,7 @@ public static partial class TimeSeriesAnalysis
         {
             product = RationalMath.Round(product * r[t], digits);
             s += e[t] * e[t] / r[t];
-            u[t] = RationalMath.Round(e[t] / RationalMath.Sqrt(r[t], digits), digits);
+            u[t] = RationalMath.Round(e[t] / StatSteps.Sqrt(r[t], digits), digits);
         }
         var factor = RationalMath.Exp(RationalMath.Ln(product, digits) / (2 * n), digits);
         var sum = Rational.Zero;

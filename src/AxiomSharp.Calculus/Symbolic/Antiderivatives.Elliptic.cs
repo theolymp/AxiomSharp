@@ -184,16 +184,8 @@ public static partial class Antiderivatives
                 return null;
             }
 
-            var r = (BigInteger)Math.Sqrt((double)n);
-            for (var c = r - 2; c <= r + 2; c++)
-            {
-                if (c.Sign >= 0 && c * c == n)
-                {
-                    return c;
-                }
-            }
-
-            return null;
+            var r = RationalMath.IntegerSqrt(n);
+            return r * r == n ? r : null;
         }
         return Isqrt(q.Numerator) is { } a && Isqrt(q.Denominator) is { } d ? new Rational(a, d) : null;
     }

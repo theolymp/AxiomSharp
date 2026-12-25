@@ -116,7 +116,7 @@ public static partial class BoundaryValueProblems
                 : [new(-l2, -length, (-At(l2 + xv)).Tidy()), new(-length, zero, (-At(-xv)).Tidy()), new(zero, length, f), new(length, l2, At(l2 - xv))];
         var series = Antiderivatives.Quiet(() => FourierSeries.Compute(pieces, x, quarter ? l2 : length));
         var index = quarter ? 2 * FourierSeriesResult.N - 1 : FourierSeriesResult.N;
-        var closed = cosine ? series.An : series.Bn;
+        var closed = cosine ? series.UniformAn : series.UniformBn;
         var general = closed is null ? null : PolynomialSystems.Normal(closed.Substitute(FourierSeriesResult.N, index));
         Expression Coefficient(int n)
         {
@@ -411,8 +411,8 @@ public static partial class BoundaryValueProblems
             : [pieces];
         var all = parts.Select(p => Antiderivatives.Quiet(() => FourierSeries.Compute(p, th, Expression.Pi))).ToList();
         Expression Sum(Func<FourierSeriesResult, Expression> part) => PolynomialSystems.Normal(all.Select(part).Aggregate((p, q) => p + q));
-        var an = all.All(s => s.An is not null) ? Sum(s => s.An!) : null;
-        var bn = all.All(s => s.Bn is not null) ? Sum(s => s.Bn!) : null;
+        var an = all.All(s => s.UniformAn is not null) ? Sum(s => s.UniformAn!) : null;
+        var bn = all.All(s => s.UniformBn is not null) ? Sum(s => s.UniformBn!) : null;
         Steps.AddFormula("Separation u = R(r)\\,\\Theta(\\theta)",
             "\\Theta'' = -n^2\\Theta,\\ \\Theta\\ 2\\pi\\text{-periodic}, \\quad r^2R'' + rR' - n^2R = 0 \\Rightarrow R = r^n \\ (\\text{bounded at } 0)",
             "separation of variables");

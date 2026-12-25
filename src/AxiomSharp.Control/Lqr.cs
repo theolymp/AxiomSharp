@@ -293,6 +293,33 @@ public static class Lqr
     }
 
     /// <summary>
+    /// Continuous-time LQR to about <paramref name="digits"/> decimal places: the matrix sign function of the Hamiltonian by Newton's
+    /// iteration in rational arithmetic with norm scaling, $P$ from the stable subspace and $K = R^{-1}B^TP$. Every operation is rounded to
+    /// $2\,\text{digits} + 20$ places. The result is checked before it is returned: the residual of
+    /// $A^TP + PA - PBR^{-1}B^TP + Q = 0$ must be small and the characteristic polynomial of $A - BK$ must pass the Routh test.
+    /// </summary>
+    /// <param name="system">The model $\dot x = Ax + Bu$ (at most 16 states).</param>
+    /// <param name="q">The state weight $Q$ (symmetric, positive semidefinite).</param>
+    /// <param name="r">The input weight $R$ (symmetric, positive definite).</param>
+    /// <param name="digits">The requested decimal places.</param>
+    /// <remarks>The cost grows with the $2n \times 2n$ inversions and with the digits; ill-conditioned models may need more
+    /// <paramref name="digits"/> than the accuracy wanted.</remarks>
+    /// <exception cref="InvalidOperationException">No stabilising solution, or the requested accuracy was not reached.</exception>
+    public static RationalLqrResult Continuous(StateSpace system, Matrix q, Matrix r, int digits)
+    {
+        ArgumentNullException.ThrowIfNull(system); ArgumentNullException.ThrowIfNull(q); ArgumentNullException.ThrowIfNull(r);
+        if (system.States > DMat.Limit || q.Rows != system.States || q.Columns != system.States
+            || r.Rows != system.Inputs || r.Columns != system.Inputs)
+        {
+            throw new ArgumentException("Q must be n x n and R m x m for a system within the state limit.");
+        }
+
+        var (p, k) = ExactRiccati.SolveContinuous(RMat.From(system.A), RMat.From(system.B), RMat.From(q), RMat.From(r), digits);
+        Steps.Add("Matrix sign function of the Hamiltonian gives the stable invariant subspace; K = R^-1 B^T P");
+        return new RationalLqrResult(RMat.ToMatrix(ExactRiccati.Round(p, digits)), RMat.ToMatrix(ExactRiccati.Round(k, digits)));
+    }
+
+    /// <summary>
     /// The discrete algebraic Riccati equation $P = A^T P A - A^T P B (R + B^T P B)^{-1} B^T P A + Q$ by the structure-preserving doubling
     /// algorithm ($A_0 = A$, $G_0 = B R^{-1} B^T$, $H_0 = Q$; $W = I + G_k H_k$, $A_{k+1} = A_k W^{-1} A_k$,
     /// $G_{k+1} = G_k + A_k W^{-1} G_k A_k^T$, $H_{k+1} = H_k + A_k^T H_k W^{-1} A_k$; $H_k \to P$ quadratically), and the gain

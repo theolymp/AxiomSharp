@@ -84,6 +84,8 @@
     "globalMetadata": {
       "_appName": "AxiomSharp",
       "_appTitle": "AxiomSharp",
+      "_appLogoPath": "images/icon.svg",
+      "_appFaviconPath": "images/icon.svg",
       "_appFooter": "AxiomSharp \u2014 exact symbolic mathematics for .NET 10/11.",
       "_enableSearch": true,
       "pdf": false

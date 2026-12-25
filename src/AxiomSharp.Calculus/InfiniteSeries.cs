@@ -142,7 +142,7 @@ public static class InfiniteSeries
         public static Series PSeries(Rational p)
         {
             return new Series(
-                n => Rational.One / Rational.FromDouble(Math.Pow(n, p.ToDouble())),
+                n => Sequences.StandardSequences.PowerTerm(n, p),
                 Rational.One / Expression.Power(Expression.Variable("n"), Expression.Constant(p)),
                 $"p-series with p = {p}"
             );

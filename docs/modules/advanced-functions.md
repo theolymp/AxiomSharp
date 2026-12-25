@@ -22,7 +22,7 @@ using Complex = System.Numerics.Complex; // gamma, beta, zeta, hypergeometric fu
 
 The `double`/`Complex` functions are static members of <xref:AxiomSharp.AdvancedFunctions.SpecialFunctions>; the
 arbitrary-precision versions (`Gamma`, `LnGamma`, `Beta`, `Digamma`, `EulerGamma`, `Bernoulli`, `Harmonic`, `Erf`,
-`Erfc`, `BesselJ/Y/I/K`, `EllipticK/E`, `Zeta`, `ConfluentHypergeometric1F1`, `GaussHypergeometric2F1`) are in <xref:AxiomSharp.AdvancedFunctions.RationalSpecialFunctions>
+`Erfc`, `BesselJ/Y/I/K`, `EllipticK/E`, `Zeta`, `HurwitzZeta`, `HankelH1/H2`, `ConfluentHypergeometric1F1`, `GaussHypergeometric2F1`) are in <xref:AxiomSharp.AdvancedFunctions.RationalSpecialFunctions>
 and take an optional `digits` argument (default 30).
 
 <xref:AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration> registers the real functions with Core's
@@ -263,6 +263,13 @@ complex $\nu$, and the recurrences in $\nu$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#ComplexBessel)]
 
+**Any precision.** `RationalSpecialFunctions.HankelH1/H2(nu, z, digits)` take and return `ComplexOf<Rational>`; real and
+imaginary part have an absolute error below $10^{-d}$ (a first run of low precision finds the size of the value).
+`RationalSpecialFunctions.HurwitzZeta(s, a, digits)` sums by Euler-Maclaurin in exact arithmetic for real or complex $s \ne 1$
+and $\operatorname{Re} a \gt 0$, with more terms for more digits; $\zeta(-n, a) = -B_{n+1}(a)/(n+1)$ is exact.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#PreciseHankelHurwitz)]
+
 ### Error function, zeta functions, digamma
 
 The module also offers the error function $\operatorname{erf}(x)=\frac{2}{\sqrt\pi}\int_0^{x}e^{-t^{2}}dt$
@@ -299,12 +306,14 @@ versions in `AxiomSharp.Calculus` (`Expression.LegendreP(2, x)`, ...).
 
 **Rational counterparts.** `RationalSpecialFunctions` also has the orthogonal polynomials, `Binomial` and `Pochhammer` (exact),
 `AssociatedLegendreP`, `InverseErf`, `IncompleteBeta` and the Jacobi elliptic functions (to `digits` places), and aliases under
-the names of the `double` methods. Hankel functions of complex arguments and the Hurwitz zeta function are `double` only.
+the names of the `double` methods. `HankelH1`/`HankelH2` and `HurwitzZeta` also take complex arguments as
+`ComplexOf<Rational>`.
 
 ## Limitations and known issues
 
-* The arbitrary-precision functions of `RationalSpecialFunctions` take real (rational) arguments; complex arguments
-  (complex Bessel functions, ${}_2F_1$ and ${}_1F_1$ with complex parameters or argument, ${}_2F_1$ on the cut $x \gt 1$) are
+* Apart from the Hankel functions and the Hurwitz zeta function, the arbitrary-precision functions of
+  `RationalSpecialFunctions` take real (rational) arguments; complex arguments
+  (complex Bessel functions J, Y, I, K, ${}_2F_1$ and ${}_1F_1$ with complex parameters or argument, ${}_2F_1$ on the cut $x \gt 1$) are
   available in double precision only (`SpecialFunctions`).
 
 ## See also

@@ -28,7 +28,7 @@ public abstract class LinearOperator<TDomain, TRange>
     /// <summary>
     /// Checks if operator is bounded: ||T(x)|| ≤ M||x|| for some M > 0
     /// </summary>
-    public virtual bool IsBounded => !double.IsInfinity(OperatorNorm.ToDouble());
+    public virtual bool IsBounded => true;
 
     /// <summary>
     /// Composition of operators: (S ∘ T)(x) = S(T(x))

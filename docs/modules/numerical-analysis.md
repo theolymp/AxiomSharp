@@ -460,9 +460,21 @@ For $a \gt 0$ and $c \ge 0$ the system is symmetric and positive definite, and c
 * **Cost:** the digit count of exact iterates grows with every step (Newton roughly doubles it); the Expression
   overloads, Müller, Brent and Ridders round iterates to the context accuracy so long runs stay cheap.
 
-**Rational grid solvers.** `ParabolicEquations.SolveExact` (linear problems in one space dimension) and
-`EllipticEquations.SolveExact` run the same difference schemes in rational arithmetic rounded to `digits` places and return
-rational grids. The discretisation error remains. Wave, nonlinear and two-dimensional time-dependent problems are `double` only.
+**Rational grid solvers.** Passing `digits` to `ParabolicEquations.Solve`, `WaveEquations.Solve` (both on an interval and on a rectangle)
+or `EllipticEquations.Solve` selects the rational overload; without `digits` the call returns the `double` grid. The parameters are
+the same, `digits` comes last and is best named (`digits: 30`). The default grids differ: the rational overloads use 20 cells
+(and 20 steps), the `double` ones 100 and 100 on an interval, 50 and 50 on a rectangle and 50 cells for elliptic problems.
+These overloads run the difference schemes of the `double` solvers, including nonlinear sources and
+$a(u)$, in rational arithmetic. Every operation is rounded to `digits` plus ten guard places (without it the number of
+digits would double with every step) and the values are returned with `digits` places. The discretisation error of the
+grid remains. A nonlinear step on an interval is iterated until the change is below $10^{-(\text{digits}+3)}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#ExactWave)]
+
+The price is speed: the cost grows with cells × steps on an interval and cells² × steps on a rectangle, and each
+operation is a big-integer operation. At 20 digits, $100\times100$ on an interval or $20\times20$ cells with 20 steps on a
+rectangle take well under a second; keep grids to some hundred cells and steps on an interval and about 50 per direction
+on a rectangle.
 
 ## Limitations and known issues
 

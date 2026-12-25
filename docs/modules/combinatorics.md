@@ -172,13 +172,17 @@ integers. The methods are:
   $\dfrac{a(k)\,c(k+1)}{b(k)\,c(k)}$ with $\gcd(a(k), b(k+h)) = 1$ for all integers $h \ge 0$; a polynomial solution $x$ of
   $a(k)\,x(k+1) - b(k-1)\,x(k) = c(k)$ gives $T(k) = \dfrac{b(k-1)\,x(k)}{c(k)}\,t(k)$ with $T(k+1) - T(k) = t(k)$.
   This identity is verified as an identity of rational functions before $T(n+1) - T(\text{from})$ is returned;
-* rational functions without such an antidifference whose poles are integers or half-integers (at most $1000$ in absolute
+* rational functions without such an antidifference whose poles are integers or half-integers (at most $5000$ in absolute
   value): partial fractions $c/(k+s)^m$, summed with the harmonic numbers $H_n^{(m)} = \sum_{i=1}^{n} i^{-m}$. They appear
   as the functions `harmonic` ($m = 1$) and `harmonic2`, `harmonic3`, ... of $n$ or $2n$, which evaluate exactly; for
   example $\sum_{k=1}^{n}\left(\frac1k + \frac1{k+1}\right) = 2H_n - 1 + \frac1{n+1}$;
+* simple poles at other rational numbers and parameters: $\sum_{k=\text{from}}^{n}\frac{c}{k+p} = c\,\bigl(\psi(n+p+1) - \psi(\text{from}+p)\bigr)$
+  with the function `digamma` (reference `AxiomSharp.AdvancedFunctions` to evaluate it with `digits`), for example
+  $\sum_{k=0}^{n}\frac1{3k+1} = \frac13\bigl(\psi(n+\tfrac43) - \psi(\tfrac13)\bigr)$ and $\sum_{k=1}^{n}\frac1{k+a} = \psi(n+a+1) - \psi(1+a)$.
+  The formula is undefined where $k+p$ is a non-positive integer;
 * definite sums over binomial coefficients and creative telescoping, see below.
 
-The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$ or $\sum 1/(3k+1)$. A summand
+The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$ or $\sum 1/(3k+1)^2$. A summand
 with a pole at an integer $k \ge$ `from` throws an `ArgumentException`. Values with factorials use the function
 `factorial`.
 
@@ -252,7 +256,8 @@ $\prod_{k=m}^{n}(k-r) = \Gamma(n+1-r)/\Gamma(m-r)$; gamma values whose arguments
 function (telescoping), integer and half-integer $r$ are written with `factorial`, other $r$ with `gamma` (reference
 `AxiomSharp.AdvancedFunctions` to evaluate it). `ValidFrom` is `from - 1`, the empty product, unless a factor vanishes at
 $k = z \ge$ `from`: then `Value` is $0$ and `ValidFrom` is $z$. A pole at an integer $k \ge$ `from` throws an
-`ArgumentException`. For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values.
+`ArgumentException`. For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values. Factors $k + p$ with a
+parameter $p$ become $\Gamma(n+1+p)/\Gamma(\text{from}+p)$ (undefined where $k+p$ is a non-positive integer).
 
 `InfiniteProducts.Evaluate(f, k, from)` treats rational factors $R(k)$. Without a zero factor the product converges to a
 limit other than $0$ exactly if $R(k) = 1 + O(k^{-2})$; otherwise `Behaviour` says whether the partial products tend to
@@ -356,9 +361,10 @@ The module is exact throughout; its size limits and the overlap of the two class
   linear ones that fit factorials, and only natural bounds. The order is at most $3$. The test for natural bounds is
   sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
-* Indefinite summands: rational functions with parameters ($1/(k+a)$), factorials times a parameter base ($x^k/k!$),
-  rational poles other than integers and half-integers ($1/(3k+1)$), poles beyond $1000$ and results that need other
-  functions than harmonic numbers ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
+* Indefinite summands: factorials times a parameter base ($x^k/k!$),
+  multiple poles at other rational numbers ($1/(3k+1)^2$, which needs the trigamma function), poles beyond $5000$, parameters
+  in a denominator other than $k + p$ ($1/(2k+a)$), and results that need other functions than harmonic numbers and the
+  digamma function ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
 * Terms with different $q$, factorials or constant factors $c$ are summed separately, so factorial or $q^k$ terms that
   only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result
   with coefficients that cancel only for particular parameter values.
@@ -370,7 +376,7 @@ The module is exact throughout; its size limits and the overlap of the two class
   stays undefined there.
 
 * `FiniteProducts.ClosedForm` returns `null` for factors with irrational or complex zeros ($k^2+1$), for sums involving
-  parameters or powers ($k + x$, $2^k + 1$), factorials in the factor and non-integer exponents; shifts between zeros
+  powers ($2^k + 1$) or parameters other than a shift $k + p$ ($2k + x$), factorials in the factor and non-integer exponents; shifts between zeros
   and poles are limited to $400$.
 * `InfiniteProducts.Evaluate` returns `null` for anything but a rational function with rational coefficients, and does not
   apply the Gauss multiplication formula to the remaining gamma values.

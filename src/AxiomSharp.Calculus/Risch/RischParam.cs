@@ -192,18 +192,7 @@ internal sealed class Param
             return v;
         }
 
-        var x = (BigInteger)Math.Sqrt((double)v);
-        while (x * x > v)
-        {
-            x--;
-        }
-
-        while ((x + 1) * (x + 1) <= v)
-        {
-            x++;
-        }
-
-        return x;
+        return RationalMath.IntegerSqrt(v);
     }
 
     // p = k s² with k a rational square: every factor of s contains a variable v, so s = gcd(p, dp/dv) up to a constant

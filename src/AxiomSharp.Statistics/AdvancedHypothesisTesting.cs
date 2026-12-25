@@ -151,7 +151,7 @@ public static partial class AdvancedHypothesisTesting
         var expectedW = n * (n + Rational.One) / new Rational(4);
         var varianceW = n * (n + Rational.One) * (new Rational(2) * n + Rational.One) / new Rational(24)
                         - new Rational(tieSum, 48);
-        var standardError = RationalMath.Sqrt(varianceW, ProbabilityDistribution.DigitsOf(context));
+        var standardError = StatSteps.Sqrt(varianceW, ProbabilityDistribution.DigitsOf(context));
 
         // Continuity correction
         var z = ContinuityCorrected(wPlus - expectedW) / standardError;
@@ -273,7 +273,7 @@ public static partial class AdvancedHypothesisTesting
         var meanU = n1 * n2 / new Rational(2);
         var varU = n1 * n2 / new Rational(12)
                    * ((nTotal + Rational.One) - new Rational(tieSum) / (nTotal * (nTotal - Rational.One)));
-        var stdU = RationalMath.Sqrt(varU, ProbabilityDistribution.DigitsOf(context));
+        var stdU = StatSteps.Sqrt(varU, ProbabilityDistribution.DigitsOf(context));
 
         var z = ContinuityCorrected(u - meanU) / stdU;
         Steps.AddFormula("Normal approximation", $@"z = \frac{{U - n_1n_2/2 \pm \frac12}}{{\sqrt{{\operatorname{{Var}}(U)}}}} = {StatSteps.Num(z)}", "normal approximation", approximate: true);
@@ -570,7 +570,7 @@ public static partial class AdvancedHypothesisTesting
         int count = dataList.Count;
         var n = new Rational(count);
         var (variance, mean, _) = DescriptiveStatistics.VarianceCore(dataList, true);
-        var stdDev = RationalMath.Sqrt(variance, digits);
+        var stdDev = StatSteps.Sqrt(variance, digits);
         if (stdDev.IsZero)
         {
             throw new ArgumentException("All observations are equal");
@@ -737,7 +737,7 @@ public static partial class AdvancedHypothesisTesting
         int half = n / 2;
         if (n == 3)
         {
-            var r = RationalMath.Sqrt(Rational.Half, digits);
+            var r = StatSteps.Sqrt(Rational.Half, digits);
             a[2] = r;
             a[0] = -r;
             return a;
@@ -756,8 +756,8 @@ public static partial class AdvancedHypothesisTesting
             sumSquares += 2 * m[j] * m[j];
         }
         sumSquares = RationalMath.Round(sumSquares, work);
-        var rootM = RationalMath.Sqrt(sumSquares, work);
-        var u = RationalMath.Sqrt(Rational.One / nr, work);
+        var rootM = StatSteps.Sqrt(sumSquares, work);
+        var u = StatSteps.Sqrt(Rational.One / nr, work);
 
         var upper = new Rational[half];
         upper[0] = RationalMath.Round(m[0] / rootM, work) + Poly(u, work, SwA1);
@@ -774,7 +774,7 @@ public static partial class AdvancedHypothesisTesting
             epsilon = (sumSquares - 2 * m[0] * m[0]) / (1 - 2 * upper[0] * upper[0]);
             first = 1;
         }
-        var rootEpsilon = RationalMath.Sqrt(RationalMath.Round(epsilon, work), work);
+        var rootEpsilon = StatSteps.Sqrt(RationalMath.Round(epsilon, work), work);
         for (int j = first; j < half; j++)
         {
             upper[j] = m[j] / rootEpsilon;
@@ -998,7 +998,7 @@ public static partial class AdvancedHypothesisTesting
         if (count == 3)
         {
             // P(W <= w) = (6/pi)(asin sqrt(w) - pi/3) on [3/4, 1]
-            var p3 = 6 / pi * (RationalMath.Asin(RationalMath.Sqrt(w, work), work) - pi / 3);
+            var p3 = 6 / pi * (RationalMath.Asin(StatSteps.Sqrt(w, work), work) - pi / 3);
             if (p3.IsNegative)
             {
                 p3 = Rational.Zero;

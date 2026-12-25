@@ -92,7 +92,7 @@ public static class QuantityNumbers
 
         if (typeof(TNumber) == typeof(decimal))
         {
-            return (TNumber)(object)((decimal)value.Numerator / (decimal)value.Denominator);
+            return (TNumber)(object)value.ToDecimal();
         }
 
         if (!value.IsInteger)

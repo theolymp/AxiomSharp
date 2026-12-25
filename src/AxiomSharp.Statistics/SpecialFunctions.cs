@@ -149,7 +149,7 @@ public static class SpecialFunctions
                 factor *= new Rational(2 * j - 1, 2);
             }
 
-            return R(factor * RationalMath.Sqrt(RationalMath.Pi(digits + 6), digits + 6), digits);
+            return R(factor * StatSteps.Sqrt(RationalMath.Pi(digits + 6), digits + 6), digits);
         }
 
         double approx = LnGammaDouble(x.ToDouble());

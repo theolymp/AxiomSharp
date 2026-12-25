@@ -81,6 +81,16 @@ public static class FourierSeries
         var (fn, u) = node.Value;
         if (!Polynomial.TryFrom(u, x, out var p) || p.Degree != 1)
         {
+            if (SplitAtZeros(piece, x, fn, u) is { } parts)
+            {
+                foreach (var q in parts.SelectMany(part => Split(part, x)))
+                {
+                    yield return q;
+                }
+
+                yield break;
+            }
+
             yield return piece;
             yield break;
         }
@@ -117,6 +127,70 @@ public static class FourierSeries
                 yield return q;
             }
         }
+    }
+
+    /// <summary>
+    /// Splits <c>abs</c>, <c>sgn</c> or the step function of $\sin(bx+d)$, $\cos(bx+d)$ (rational $b$, $d$ a rational multiple
+    /// of $\pi$) at the zeros inside the piece; <c>null</c> for other arguments.
+    /// </summary>
+    private static List<FourierPiece>? SplitAtZeros(FourierPiece piece, string x, string fn, Expression u)
+    {
+        if (u is not FunctionExpression { FunctionName: "sin" or "cos" } trig || trig.GetType() != typeof(FunctionExpression)
+            || PolynomialSystems.CoefficientList(PolynomialSystems.Normal(trig.Argument), x) is not { Count: 2 } cl
+            || PolynomialSystems.Normal(cl[1]) is not ConstantExpression { Value: var b } || b.IsZero)
+        {
+            return null;
+        }
+
+        var shift = Rational.Zero;
+        if (!PolynomialSystems.IsZero(cl[0]) && !Transforms.IsPiMultiple(cl[0].Tidy(), out shift))
+        {
+            return null;
+        }
+
+        // zeros: bx + d = (j + offset) pi
+        var offset = (trig.FunctionName == "cos" ? new Rational(1, 2) : Rational.Zero) - shift;
+        var lo = FourierSeriesResult.Numeric(piece.From);
+        var hi = FourierSeriesResult.Numeric(piece.To);
+        var pi = FourierSeriesResult.Numeric(Expression.Pi);
+        var margin = new Rational(1, 1_000_000_000);
+        var first = Rational.Floor(Rational.Min(lo * b, hi * b) / pi - offset);
+        var last = Rational.Ceiling(Rational.Max(lo * b, hi * b) / pi - offset);
+        if (last - first > 64)
+        {
+            return null;
+        }
+
+        var zeros = new List<Rational>();
+        for (var j = first; j <= last; j += 1)
+        {
+            var r = (j + offset) / b;
+            if (r * pi - lo > margin && hi - r * pi > margin)
+            {
+                zeros.Add(r);
+            }
+        }
+
+        zeros.Sort();
+        var bounds = new List<Expression> { piece.From };
+        bounds.AddRange(zeros.Select(r => (Expression.Constant(r) * Expression.Pi).Tidy()));
+        bounds.Add(piece.To);
+        var original = new FunctionExpression(fn, u);
+        var result = new List<FourierPiece>();
+        for (int i = 0; i + 1 < bounds.Count; i++)
+        {
+            var mid = (FourierSeriesResult.Numeric(bounds[i]) + FourierSeriesResult.Numeric(bounds[i + 1])) / 2;
+            var positive = FourierSeriesResult.Numeric(u.Substitute(x, Expression.Constant(mid))).IsPositive;
+            Expression value = fn switch
+            {
+                "abs" => positive ? u : -u,
+                "heaviside" or "step" => Expression.Constant(positive ? Rational.One : Rational.Zero),
+                _ => Expression.Constant(positive ? Rational.One : Rational.NegativeOne),
+            };
+            result.Add(new FourierPiece(bounds[i], bounds[i + 1], Replace(piece.Function, original, value)));
+        }
+
+        return result;
     }
 
     private static (string Name, Expression Argument)? Find(Expression e, string x)
@@ -157,7 +231,7 @@ public static class FourierSeries
 }
 
 /// <summary>The coefficients and partial sums of a Fourier series (see <see cref="FourierSeries"/>).</summary>
-public sealed class FourierSeriesResult
+public sealed partial class FourierSeriesResult
 {
     private static readonly Expression Zero = Expression.Constant(Rational.Zero);
     private static readonly Expression One = Expression.Constant(Rational.One);
@@ -243,6 +317,14 @@ public sealed class FourierSeriesResult
             Bn = Simplify(Integrate(p => TrigPolyIntegral(p.Poly, p.Piece, cosine: false), (f, piece) => ExpTrigIntegral(f, piece, cosine: false)));
             Steps.AddFormula("Coefficients in closed form (pieces c x^m e^{ax}, λ = a + ik)",
                 $"a_n = {An.ToLatex()},\\quad b_n = {Bn.ToLatex()}", "complex exponential");
+        }
+        else if (TryTrigTerms())
+        {
+            An = Simplify(TrigProductIntegral(cosine: true, N));
+            Bn = Simplify(TrigProductIntegral(cosine: false, N));
+            var resonances = ResonantIndices.Count == 0 ? "" : $" (not for n = {string.Join(", ", ResonantIndices)})";
+            Steps.AddFormula("Coefficients in closed form (product-to-sum identities, then integration by parts)" + resonances,
+                $"a_n = {An.ToLatex()},\\quad b_n = {Bn.ToLatex()}", "product to sum");
         }
         else
         {
@@ -839,6 +921,12 @@ public sealed class FourierSeriesResult
         if ((cosine ? _closedA : _closedB) is { } terms)
         {
             return EvaluateClosed(terms, n);
+        }
+
+        if (_trigTerms is not null)
+        {
+            // exact for every n, including the resonant ones
+            return Antiderivatives.Quiet(() => Simplify(TrigProductIntegral(cosine, Expression.Constant(n))));
         }
 
         var closed = cosine ? An : Bn;

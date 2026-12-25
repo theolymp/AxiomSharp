@@ -99,8 +99,8 @@ or `Complex` needs an exact sibling of the same name (or name plus `Exact`), or 
 
 A new or changed kernel that works on primitive integers only (overflow tiers, bit tricks, residues, encodings)
 gets a specification in `tools/prove`, next to its unit tests. `tools/prove.sh` checks the specifications with
-[DotNetProve](https://github.com/OnurGumus/DotNetProve) on the .NET 10 SDK. The continuous integration reports the
-result without blocking. The shipped packages do not depend on the tool.
+[DotNetProve](https://github.com/OnurGumus/DotNetProve) on the .NET 10 SDK. The continuous integration fails
+if a proof does. The shipped packages do not depend on the tool.
 
 * A specification states the property independently of the implementation, not by repeating its expression.
 * Private methods are listed in `tools/prove/Specs.csproj`; `extract.sh` copies them from the source file before

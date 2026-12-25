@@ -158,10 +158,13 @@ public sealed class QuantityDifferentialSolution
         };
     }
 
-    /// <summary>The value $y(x)$ with its unit, in double precision.</summary>
+    /// <summary>
+    /// The value $y(x)$ with its unit; its SI value has an absolute error below $10^{-d}$, $d$ = <paramref name="digits"/>
+    /// (see <see cref="DifferentialSolution.ValueAt(Rational, int)"/>).
+    /// </summary>
     /// <exception cref="DimensionalAnalysisException"><paramref name="x"/> has another dimension than the argument.</exception>
-    /// <exception cref="InvalidOperationException">Initial values or parameters are missing.</exception>
-    public Quantity ValueAt(IQuantityConvertible x)
+    /// <exception cref="InvalidOperationException">Initial values or parameters are missing, or the accuracy cannot be confirmed.</exception>
+    public Quantity ValueAt(IQuantityConvertible x, int digits = RationalMath.DefaultDigits)
     {
         var at = x.ToQuantity();
         if (Argument is not { } argument || Result is not { } result || _unit is null)
@@ -174,7 +177,7 @@ public sealed class QuantityDifferentialSolution
             throw new DimensionalAnalysisException($"The argument has the unit {PhysicalUnit.SI(argument)}, not {at.Unit}.");
         }
 
-        return Quantity.FromSI(QuantityNumbers.ToRational(Numbers.ValueAt(at.SIValue)), result).ConvertTo(_unit);
+        return Quantity.FromSI(Numbers.ValueAt(at.SIValue, digits), result).ConvertTo(_unit);
     }
 
     /// <inheritdoc/>

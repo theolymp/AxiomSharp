@@ -133,18 +133,7 @@ internal static class ModP
             return n;
         }
 
-        var x = (BigInteger)Math.Sqrt((double)n);
-        while (x * x > n)
-        {
-            x--;
-        }
-
-        while ((x + 1) * (x + 1) <= n)
-        {
-            x++;
-        }
-
-        return x;
+        return RationalMath.IntegerSqrt(n);
     }
 
     // ---- dense univariate polynomials over Z_p (ascending coefficients, no trailing zeros) ----

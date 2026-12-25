@@ -54,7 +54,7 @@ public static class ConfidenceIntervals
 
         var (variance, mean, _) = DescriptiveStatistics.VarianceCore(data, true);
         int digits = ProbabilityDistribution.DigitsOf(context);
-        var se = RationalMath.Sqrt(variance / new Rational(data.Count), digits);
+        var se = StatSteps.Sqrt(variance / new Rational(data.Count), digits);
         var t = new StudentTDistribution(data.Count - 1).Quantile(Rational.One - (Rational.One - confidence) / 2, context);
         var margin = t * se;
         Steps.AddFormula("Quantile and standard error", $@"t_{{1-\alpha/2;\,{data.Count - 1}}} = {StatSteps.Num(t)},\quad \frac{{s}}{{\sqrt{{n}}}} = {StatSteps.Num(se)}", "Student t quantile", approximate: true);
@@ -83,7 +83,7 @@ public static class ConfidenceIntervals
 
         var mean = DescriptiveStatistics.MeanCore(data);
         int digits = ProbabilityDistribution.DigitsOf(context);
-        var se = RationalMath.Sqrt(standardDeviation * standardDeviation / new Rational(data.Count), digits);
+        var se = StatSteps.Sqrt(standardDeviation * standardDeviation / new Rational(data.Count), digits);
         var z = NormalDistribution.Standard().Quantile(Rational.One - (Rational.One - confidence) / 2, context);
         var margin = z * se;
         Steps.AddFormula("Interval", $@"\bar{{x}} \pm z_{{1-\alpha/2}}\,\frac{{\sigma}}{{\sqrt{{n}}}} = {StatSteps.Num(mean)} \pm {StatSteps.Num(z)}\cdot {StatSteps.Num(se)}", "z interval", approximate: true);
@@ -110,7 +110,7 @@ public static class ConfidenceIntervals
         var z = NormalDistribution.Standard().Quantile(Rational.One - (Rational.One - confidence) / 2, context);
         var z2 = z * z;
         var centre = pHat + z2 / (2 * n);
-        var root = RationalMath.Sqrt(pHat * (Rational.One - pHat) / n + z2 / (4 * n * n), digits);
+        var root = StatSteps.Sqrt(pHat * (Rational.One - pHat) / n + z2 / (4 * n * n), digits);
         var denominator = Rational.One + z2 / n;
         var lower = (centre - z * root) / denominator;
         var upper = (centre + z * root) / denominator;
@@ -135,7 +135,7 @@ public static class ConfidenceIntervals
 
         var pHat = new Rational(successes, trials);
         var z = NormalDistribution.Standard().Quantile(Rational.One - (Rational.One - confidence) / 2, context);
-        var se = RationalMath.Sqrt(pHat * (Rational.One - pHat) / new Rational(trials), ProbabilityDistribution.DigitsOf(context));
+        var se = StatSteps.Sqrt(pHat * (Rational.One - pHat) / new Rational(trials), ProbabilityDistribution.DigitsOf(context));
         var margin = z * se;
         Steps.AddFormula("Interval", $@"\hat p \pm z\sqrt{{\hat p(1-\hat p)/n}} = {StatSteps.Num(pHat)} \pm {StatSteps.Num(margin)}", "Wald interval", approximate: true);
         return new ConfidenceInterval(RationalExtensionsMax0(pHat - margin), StatSteps.Min(Rational.One, pHat + margin), confidence, pHat);

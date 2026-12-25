@@ -757,16 +757,8 @@ internal sealed class TrigRationalNormalizer
             var s = RationalMath.IntegerSqrt(n);
             return s * s == n ? s : null;
         }
-        var r = (BigInteger)Math.Round(Math.Pow((double)n, 1.0 / q));
-        for (var t = BigInteger.Max(0, r - 1); t <= r + 1; t++)
-        {
-            if (BigInteger.Pow(t, q) == n)
-            {
-                return t;
-            }
-        }
-
-        return null;
+        var r = RationalMath.IntegerRoot(n, q);
+        return BigInteger.Pow(r, q) == n ? r : null;
     }
 
     #endregion

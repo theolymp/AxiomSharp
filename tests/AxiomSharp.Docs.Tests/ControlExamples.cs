@@ -277,6 +277,73 @@ public class ControlExamples
     }
 
     [Fact]
+    public void StabilityConditionsExample()
+    {
+        #region StabilityConditions
+        var s = Expression.Variable("s");
+        var p = Expression.Variable("p");
+        var i = Expression.Variable("i");
+        // 1/((s+1)(s+2)) under a PI controller (p s + i)/s: two symbolic gains
+        var result = Routh.StabilityConditions(s * (s + 1) * (s + 2) + p * s + i, s);
+        var minors = result.Minors;                          // 3, -i + 3p + 6, ...
+        var list = result.Inequalities;                      // 6 + 3p - i > 0, i > 0
+        bool ok = result.Condition.Holds(("p", 1), ("i", 4));     // true
+        bool tooMuch = result.Condition.Holds(("p", 1), ("i", 10));   // false
+        #endregion
+
+        Assert.Equal(3, minors.Length);
+        Assert.Equal(2, list.Length);
+        Assert.True(ok);
+        Assert.False(tooMuch);
+    }
+
+    [Fact]
+    public void DeadTimeExample()
+    {
+        #region DeadTime
+        var g = TransferFunction.Of([1], [1, 0]);            // integrator 1/s
+        var pade = TransferFunction.PadeDelay(1, 2);         // (s^2 - 6s + 12)/(s^2 + 6s + 12), an approximation
+        var margin = g.DelayMargin(20);                      // pi/2: the loop tolerates this much dead time
+        var l = g.WithDelay(1);                              // e^(-s)/s with the true delay
+        var value = l.FrequencyResponseAt(1, 20);            // -sin 1 - j cos 1
+        var crossovers = l.PhaseCrossovers(15, 12);          // pi/2, 5 pi/2, 9 pi/2
+        bool stable = l.IsStable;                            // true, 1 < pi/2
+        var poles = g.WithDelay(8).ClosedLoopRhpPoles();     // 4
+        #endregion
+
+        Assert.Equal(TransferFunction.Of([1, -6, 12], [1, 6, 12]), pade);
+        Assert.Equal(Math.PI / 2, margin!.Value.ToDouble(), 14);
+        Assert.Equal(-Math.Sin(1), value.Re.ToDouble(), 14);
+        Assert.Equal(-Math.Cos(1), value.Im.ToDouble(), 14);
+        Assert.Equal(3, crossovers.Length);
+        Assert.True(stable);
+        Assert.Equal(4, poles);
+    }
+
+    [Fact]
+    public void MimoConnectionsExample()
+    {
+        #region MimoConnections
+        var s = Expression.Variable("s");
+        TransferFunction one = TransferFunction.Gain(1), zero = TransferFunction.Gain(0);
+        var lag = TransferFunction.From(1 / (s + 1));
+        var g = TransferMatrix.Of(new[,] { { lag, lag }, { zero, lag } });
+        var h = TransferMatrix.Of(new[,] { { one, zero }, { zero, TransferFunction.Gain(2) } });
+        var series = g * h;                        // h acts first
+        var parallel = g + h;
+        var closed = g.Feedback();                 // (I + G)^-1 G
+        var poles = closed.Poles;                  // -2 with Multiplicity 2
+        var zeros = parallel.TransmissionZeros;    // where det(G + H) = 0
+        #endregion
+
+        Assert.Equal(TransferFunction.Of([2], [1, 1]), series[0, 1]);
+        Assert.Equal(TransferFunction.Of([1], [1, 2]), closed[0, 0]);
+        Assert.Equal(new Rational(-2), Assert.Single(poles).Real);
+        Assert.Equal(2, poles[0].Multiplicity);
+        Assert.Equal(2, zeros.Length);
+    }
+
+    [Fact]
     public void MimoDesignAndFrequencyExample()
     {
         #region MimoDesign

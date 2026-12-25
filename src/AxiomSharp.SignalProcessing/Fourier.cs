@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -41,7 +42,9 @@ public static class Dft
     }
 
     /// <summary>The exact inverse DFT $x[n] = \frac{1}{N}\sum_k X[k]\,e^{2\pi j kn/N}$ (length 1 to 24).</summary>
-    public static CyclotomicNumber[] InverseExact(ReadOnlySpan<CyclotomicNumber> spectrum)
+    /// <remarks>A collection expression of integers such as <c>Dft.Inverse([4, 0, 0, 0])</c> selects the floating-point overload.</remarks>
+    [OverloadResolutionPriority(-1)]
+    public static CyclotomicNumber[] Inverse(ReadOnlySpan<CyclotomicNumber> spectrum)
     {
         CheckExact(spectrum.Length);
         int n = spectrum.Length;

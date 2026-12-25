@@ -43,6 +43,21 @@ public class NumericalAnalysisExamples
     }
 
     [Fact]
+    public void ExactWave()
+    {
+        #region ExactWave
+        var (x, t) = (Expression.Variable("x"), Expression.Variable("t"));
+
+        // u = x² + t² solves u_tt = u_xx, and the scheme is exact for quadratics: u(1/2, 1) = 5/4
+        var u = WaveEquations.Solve(x, t, 0, 1, until: 1, x * x, 0,
+            EndCondition.Dirichlet(t * t), EndCondition.Dirichlet(1 + t * t), cells: 4, steps: 3, digits: 20);
+        var middle = u.At(new Rational(1, 2), 1);   // 5/4
+        #endregion
+
+        Assert.Equal(new Rational(5, 4), middle);
+    }
+
+    [Fact]
     public void EllipticFiniteDifferences()
     {
         #region EllipticFiniteDifferences

@@ -274,6 +274,18 @@ public abstract partial class Real
         }
     }
 
+    // all 28 decimal places come from the enclosure, not from a double
+    private static decimal DecimalOf(Real value)
+    {
+        if (value is RationalReal r)
+        {
+            return r.Q.ToDecimal();
+        }
+
+        var iv = value.Enclose(110);
+        return ((iv.Lo + iv.Hi) / 2).ToDecimal();
+    }
+
     private static bool TryConvertTo<TOther>(Real value, out TOther result) where TOther : INumberBase<TOther>
     {
         result = TOther.Zero;
@@ -282,7 +294,7 @@ public abstract partial class Real
         if (t == typeof(double)) { result = (TOther)(object)value.ToDouble(); return true; }
         if (t == typeof(float)) { result = (TOther)(object)(float)value.ToDouble(); return true; }
         if (t == typeof(Half)) { result = (TOther)(object)(Half)value.ToDouble(); return true; }
-        if (t == typeof(decimal)) { result = (TOther)(object)(decimal)value.ToDouble(); return true; }
+        if (t == typeof(decimal)) { result = (TOther)(object)DecimalOf(value); return true; }
         if (t == typeof(Rational))
         {
             if (value is not RationalReal r)

@@ -314,12 +314,7 @@ public sealed record DifferentialSystemSolution
     /// <exception cref="InvalidOperationException">No initial values, or the numerical solution cannot be continued up to <paramref name="t"/>.</exception>
     public double[] ValueAt(Rational t)
     {
-        var used = RightHandSides.SelectMany(e => e.GetVariables()).Concat(Functions.SelectMany(e => e.GetVariables())).ToHashSet();
-        if (used.FirstOrDefault(v => v != T.Name && !OdeSolver.IsConstantName(v) && U.All(u => u.Name != v)) is { } free)
-        {
-            throw new InvalidOperationException($"The parameter {free} is free: give it a value with For(...).");
-        }
-
+        CheckParameters();
         if (Start is { } start)
         {
             string[] names = [T.Name, .. U.Select(v => v.Name)];
@@ -330,12 +325,64 @@ public sealed record DifferentialSystemSolution
                 return [.. f.Select(g => g.Invoke(arguments).ToDouble())];
             }, start.T0.ToDouble(), [.. start.Values.Select(v => v.ToDouble())], t.ToDouble());
         }
+        CheckClosedForm();
+        return [.. Functions.Select(e => e.Evaluate(T.Is(t)).ToDouble())];
+    }
+
+    /// <summary>
+    /// The values of all functions at $t$ with an absolute error below $10^{-d}$, $d$ = <paramref name="digits"/>: from the closed form,
+    /// or from the initial values of <see cref="At"/> by extrapolation of the modified midpoint rule (Gragg-Bulirsch-Stoer) in rational
+    /// arithmetic. The values are computed twice with different precision and steps and are returned only if both agree.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No initial values, the solution cannot be continued up to <paramref name="t"/>, or
+    /// the accuracy cannot be confirmed.</exception>
+    public Rational[] ValueAt(Rational t, int digits)
+    {
+        HighPrecisionOde.CheckDigits(digits);
+        CheckParameters();
+        if (Start is { } start)
+        {
+            string[] names = [T.Name, .. U.Select(v => v.Name)];
+            var given = Given;
+            return HighPrecisionOde.Integrate(
+                work =>
+                {
+                    var f = RightHandSides.Select(e => e.Compile(EvaluationContext.Empty.WithDigits(work), names)).ToArray();
+                    return (s, v) =>
+                    {
+                        Rational[] arguments = [s, .. v];
+                        return [.. f.Select(g => g.Invoke(arguments))];
+                    };
+                },
+                work => given is { } g
+                    ? (g.T0.Evaluate(work), [.. g.Values.Select(v => v.Evaluate(work))])
+                    : (start.T0, [.. start.Values]),
+                t, digits);
+        }
+
+        CheckClosedForm();
+        return HighPrecisionOde.Certified((work, _) =>
+        {
+            var context = EvaluationContext.Of(T.Is(t)).WithDigits(work);
+            return [.. Functions.Select(e => e.Evaluate(context))];
+        }, digits);
+    }
+
+    private void CheckParameters()
+    {
+        var used = RightHandSides.SelectMany(e => e.GetVariables()).Concat(Functions.SelectMany(e => e.GetVariables())).ToHashSet();
+        if (used.FirstOrDefault(v => v != T.Name && !OdeSolver.IsConstantName(v) && U.All(u => u.Name != v)) is { } free)
+        {
+            throw new InvalidOperationException($"The parameter {free} is free: give it a value with For(...).");
+        }
+    }
+
+    private void CheckClosedForm()
+    {
         if (Functions.IsEmpty || Functions.Any(e => e.GetVariables().Any(OdeSolver.IsConstantName)))
         {
             throw new InvalidOperationException("Give initial values with At(...).");
         }
-
-        return [.. Functions.Select(e => e.Evaluate(T.Is(t)).ToDouble())];
     }
 
     /// <summary><c>x = ...; y = ...</c></summary>

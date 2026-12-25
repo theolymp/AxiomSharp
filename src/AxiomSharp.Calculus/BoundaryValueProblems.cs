@@ -332,8 +332,8 @@ public static partial class BoundaryValueProblems
                 var series = Antiderivatives.Quiet(() => FourierSeries.Compute(
                     [new FourierPiece(C(Rational.NegativeOne), C(Rational.Zero), (-piece.Substitute(s, -sv)).Tidy()), new FourierPiece(C(Rational.Zero), C(Rational.One), piece)],
                     s, C(Rational.One)));
-                if (series.Bn is null) { total = null!; break; }
-                total += coefficients[j] * series.Bn;
+                if (series.UniformBn is null) { total = null!; break; }
+                total += coefficients[j] * series.UniformBn;
             }
             if (total is not null)
             {
@@ -344,7 +344,7 @@ public static partial class BoundaryValueProblems
         var xv = Expression.Variable(x);
         var odd = Antiderivatives.Quiet(() => FourierSeries.Compute(
             [new FourierPiece(-length, C(Rational.Zero), (-f.Substitute(x, -xv)).Tidy()), new FourierPiece(C(Rational.Zero), length, f)], x, length));
-        if (odd.Bn is { } bn)
+        if (odd.UniformBn is { } bn)
         {
             return (bn, n => odd.B(n));
         }

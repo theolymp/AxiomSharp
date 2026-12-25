@@ -18,5 +18,5 @@ Merge back (from the main checkout, $BASE checked out):
   git -C $MAIN merge --ff-only agent/$NAME      # after rebasing agent/$NAME onto $BASE if it moved
   git -C $MAIN cherry-pick <commit>...          # alternative for single commits
 Remove:
-  git -C $MAIN worktree remove $DIR && git -C $MAIN branch -d agent/$NAME && rm -rf ~/.axiom-art/$NAME
+  git -C $MAIN worktree remove $DIR && git -C $MAIN branch -d agent/$NAME && rm -rf ~/.axiom-art/agent-$NAME
 EOT

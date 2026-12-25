@@ -46,21 +46,58 @@ Propositions are written the way the formulas read: with operators, or as text t
 
 | Connective | Operator (short form) | Method (explicit form) | Text |
 |---|---|---|---|
-| $\neg p$ | `!p` | `p.Not()` | `!p`, `¬p` |
-| $p \wedge q$ | `p & q` (also `p && q`) | `p.And(q)` | `p & q`, `p ∧ q` |
-| $p \vee q$ | `p \| q` (also `p \|\| q`) | `p.Or(q)` | `p \| q`, `p ∨ q` |
-| $p \oplus q$ | `p ^ q` | `p.Xor(q)` | `p ^ q`, `p ⊕ q` |
-| $p \Rightarrow q$ | `p >> q` | `p.Implies(q)` | `p -> q`, `p => q`, `p → q` |
-| $p \Leftrightarrow q$ | – (`==` stays structural equality) | `p.Iff(q)` | `p <-> q`, `p <=> q`, `p ↔ q` |
-| $p \uparrow q$, $p \downarrow q$ | – | `p.Nand(q)`, `p.Nor(q)` | – |
-| $\top$, $\bot$ | `true`, `false` (implicit conversion) | `BooleanExpression.True/False` | `true`, `false`, `⊤`, `⊥` |
+| $\neg p$ | `!p`, `~p`, `-p` | `p.Not()` | `~p`, `!p`, `-p`, `¬p`, `p'`, `not p` |
+| $p \wedge q$ | `p & q` (also `p && q`) | `p.And(q)` | `p & q`, `p && q`, `p * q`, `p · q`, `p ∧ q`, `p and q` |
+| $p \vee q$ | `p \| q` (also `p \|\| q`) | `p.Or(q)` | `p \| q`, `p \|\| q`, `p + q`, `p ∨ q`, `p or q` |
+| $p \oplus q$ | `p ^ q` | `p.Xor(q)` | `p ^ q`, `p ⊕ q`, `p xor q` |
+| $p \Rightarrow q$ | `p >> q` | `p.Implies(q)` | `p -> q`, `p => q`, `p → q`, `p ⇒ q` |
+| $p \Leftrightarrow q$ | – (`==` stays structural equality) | `p.Iff(q)` | `p <-> q`, `p <=> q`, `p ↔ q`, `p ⇔ q` |
+| $p \uparrow q$, $p \downarrow q$ | – | `p.Nand(q)`, `p.Nor(q)` | `p nand q`, `p nor q` |
+| $\top$, $\bot$ | `true`, `false` (implicit conversion) | `BooleanExpression.True/False` | `1`, `0`, `true`, `false`, `⊤`, `⊥` |
 
+Several variables are declared at once with `var (a, b, c) = BooleanExpression.Variables("a", "b", "c");`.
 A `string` converts implicitly to a formula (`BooleanExpression p = "p";` is the variable $p$,
 `BooleanExpression f = "p -> q";` parses), `BooleanExpression.Parse` / `BooleanParser.TryParse` do the same explicitly with
-a `FormatException` carrying the position on a syntax error. The text grammar binds, from tight to loose,
-$\neg$, $\wedge$, $\oplus$, $\vee$, $\Rightarrow$ (right-associative), $\Leftrightarrow$: so `p | q -> p & r` is
-$(p \vee q) \Rightarrow (p \wedge r)$. In C# code the shift operator `>>` binds tighter than `&` and `|`: write
-`(p & q) >> r`. `p && q` and `p || q` build `p & q` and `p | q` (formulas do not short-circuit). A closed formula (no
+a `FormatException` carrying the position on a syntax error.
+
+### Text syntax
+
+All spellings can be mixed, words are read in any case. The binding, from loose to tight:
+
+| Level | Connective | Spellings | Grouping |
+|:-:|---|---|---|
+| 1 | $\Leftrightarrow$ | `<->`, `<=>`, `↔`, `⇔` | from the left |
+| 2 | $\Rightarrow$ | `->`, `=>`, `→`, `⇒` | from the right |
+| 3 | $\vee$, NOR | `\|`, `\|\|`, `+`, `∨`, `or`; `nor` | from the left |
+| 4 | $\oplus$ | `^`, `⊕`, `xor` | from the left |
+| 5 | $\wedge$, NAND | `&`, `&&`, `*`, `·`, `∧`, `and`, juxtaposition; `nand` | from the left |
+| 6 | $\neg$ before | `~`, `!`, `-`, `¬`, `not` | |
+| 7 | $\neg$ after | `'`, `’`, `′` | |
+| 8 | atoms | `( )`, `0`, `1`, `false`, `true`, `⊥`, `⊤`, variables | |
+
+So `p | q -> p & r` is $(p \vee q) \Rightarrow (p \wedge r)$. A variable starts with a letter or `_` and continues with
+letters, digits and `_`; `and`, `or`, `not`, `xor`, `nand`, `nor`, `true` and `false` are reserved. A prime is always a
+negation, so a variable named `p'` can only be made with `BooleanExpression.Variable`.
+
+* The minus is only a negation. `a - b` is an error, not "$a$ and not $b$"; write `a & -b`.
+* A text containing `+`, `*`, `·` or a prime is in *engineering notation*: factors written next to each other are a
+  product and a name of letters only is split into letters (`ab' + c` is $a \wedge \neg b \vee c$). Names with digits or
+  `_` (`x1`) stay whole. Without such a mark, `ab` is one variable.
+
+In C# code the usual C# precedence applies. In particular the shift operator `>>` binds tighter than `&` and `|`: write
+`(p & q) >> r`. There is no binary `+` or `-` on formulas.
+
+### Writing formulas
+
+`ToString()` gives the explicit form `(NOT(a) AND b)`. `ToString(BooleanStyle)` writes a compact form in symbols, C#
+operators or engineering notation with as few parentheses as possible; the parser reads it back to the same tree. C# has
+no operator of the right precedence for $\Rightarrow$ and $\Leftrightarrow$, so the C# style writes `->` and `<->`.
+Engineering notation needs one-letter names or names with digits or `_`, and throws otherwise. The round trip is for
+propositional formulas: predicates and quantifiers are printed but not read.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LogicExamples.cs#Syntax)]
+
+`p && q` and `p || q` build `p & q` and `p | q` (formulas do not short-circuit). A closed formula (no
 variables) can be used as a condition: `if (f)` and `f ? a : b` take its truth value. A formula with free variables has no
 truth value of its own and counts as not true (`if (p)` takes the else branch), use `Evaluate` with an assignment,
 `BooleanAlgebra.IsTautology` or `BooleanAlgebra.IsSatisfiable`. There is no implicit conversion to `bool`, because then

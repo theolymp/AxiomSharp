@@ -20,7 +20,7 @@ public static class SpecialFunctions
         public static Expression Function(Expression z)
         {
             // For positive integers: Γ(n) = (n-1)!
-            if (z is ConstantExpression { Value: var n } && n.IsInteger && n > Rational.Zero)
+            if (z is ConstantExpression { Value: var n } && n.IsInteger && n > Rational.Zero && n <= 100_000)
             {
                 return Expression.Constant(Factorial((int)n.ToDouble() - 1));
             }
@@ -28,7 +28,7 @@ public static class SpecialFunctions
             // For half-integers: Γ(n+1/2) = (2n)!/(4^n·n!)·√π
             if (z is AddExpression { Left: ConstantExpression { Value: var m }, Right: ConstantExpression { Value: var half } })
             {
-                if (m.IsInteger && half == new Rational(1, 2))
+                if (m.IsInteger && Rational.Abs(m) <= 100_000 && half == new Rational(1, 2))
                 {
                     var nInt = (int)m.ToDouble();
                     if (nInt >= 0)
@@ -369,7 +369,9 @@ public static class SpecialFunctions
             var derivative = new DerivativeExpression(
                 power,
                 x as VariableExpression ?? new VariableExpression("x"),
-                (int)(n as ConstantExpression)?.Value.ToDouble()!
+                n is ConstantExpression { Value: { IsInteger: true, IsNegative: false } order } && order <= int.MaxValue
+                    ? (int)order.Numerator
+                    : throw new ArgumentException("The degree must be a non-negative integer.", nameof(n))
             );
 
             var coefficient = Expression.Constant(Rational.One) /
