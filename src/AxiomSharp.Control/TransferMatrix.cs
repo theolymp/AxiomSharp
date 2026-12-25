@@ -5,7 +5,7 @@ using AxiomSharp.LinearAlgebra;
 namespace AxiomSharp.Control;
 
 /// <summary>A matrix of transfer functions $G(s)$ ($p$ outputs by $m$ inputs) of a multi-input multi-output model.</summary>
-public sealed class TransferMatrix
+public sealed partial class TransferMatrix
 {
     private readonly TransferFunction[,] _g;
 

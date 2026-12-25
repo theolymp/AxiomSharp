@@ -1,0 +1,82 @@
+# Public double/float/Complex members without an exact sibling of the same name, one reason each.
+# Format: Namespace.Type.Member | reason   (Type.* and Namespace.* are allowed)
+
+# other modules
+AxiomSharp.Visualization.* | pixel and SVG geometry: machine numbers are the output format
+AxiomSharp.Units.* | generic numeric short forms and fast-path conversion helpers for measured values; exact quantities use Rational
+
+# result records of the numeric methods; the exact method returns its own record
+AxiomSharp.Control.BodeData.* | double samples; exact: TransferFunction.Bode(from, to, points, digits)
+AxiomSharp.Control.NyquistData.* | double samples; exact: TransferFunction.Nyquist(from, to, points, digits)
+AxiomSharp.Control.SingularValueData.* | double samples; exact: TransferMatrix.SingularValueResponse(from, to, points, digits)
+AxiomSharp.Control.LqrResult.* | numeric LQR result; exact: Lqr.Discrete(system, q, r, digits); continuous matrix LQR has no exact path yet
+AxiomSharp.Control.BreakawayPoint.* | plot value next to the exact Expression S
+AxiomSharp.Control.CornerFrequency.* | plot value next to the exact Expression Omega
+AxiomSharp.Control.Crossover.* | plot value next to the exact Expression
+AxiomSharp.Control.StabilityMargin.* | plot value next to the exact Expression Exact
+AxiomSharp.Control.RootLocusInfo.* | plot value next to the exact critical-gain data
+AxiomSharp.NumericalAnalysis.GridSolution.* | double samples; exact: ParabolicEquations.SolveExact (linear heat problems; wave and nonlinear are double-only)
+AxiomSharp.NumericalAnalysis.PlaneGridSolution.* | double samples; exact: EllipticEquations.SolveExact
+AxiomSharp.NumericalAnalysis.PlaneEvolution.* | 2D time-dependent schemes (ADI) have no exact path yet
+AxiomSharp.LinearAlgebra.NumericalEigenSystem.* | explicitly numeric decomposition; exact: Matrix<Rational>.Eigen()
+AxiomSharp.LinearAlgebra.SchurFactorization.* | Schur form needs irrational rotations; explicitly numeric
+AxiomSharp.Core.Solving.EigenvalueEnclosure.* | eigenfunction samples for plotting; the eigenvalue bounds are Rational
+
+# returning a double-based record
+AxiomSharp.Control.Lqr.Continuous | returns the numeric LqrResult; continuous matrix LQR has no exact path yet
+AxiomSharp.LinearAlgebra.MatrixNumericalEigenExtensions.* | explicitly numeric Eigen and Schur decompositions; exact: Matrix<Rational>.Eigen()
+
+# SignalProcessing
+AxiomSharp.SignalProcessing.AdaptiveResult.* | double samples; exact: ExactAdaptiveResult from the Sequence overloads of AdaptiveFilter
+AxiomSharp.SignalProcessing.WaveletDecomposition.* | double samples; exact: ExactWaveletDecomposition from Wavelets.Decompose(Sequence, ...)
+AxiomSharp.SignalProcessing.FrequencyResponseData.* | double samples; exact: ExactFrequencyResponseData from DigitalFilter.FrequencyResponse(points, digits)
+AxiomSharp.SignalProcessing.PowerSpectrum.* | double samples; exact: ExactPowerSpectrum from the Sequence overloads of SpectralEstimation
+AxiomSharp.SignalProcessing.Fft.* | the fast machine-number transform for long signals; exact: Dft.Exact and Dft.Transform(Sequence, digits)
+AxiomSharp.SignalProcessing.WindowFunctions.Create | exact: WindowFunctions.Exact(type, length, digits)
+AxiomSharp.SignalProcessing.WindowFunctions.Rectangular | short form of Create; exact: WindowFunctions.Exact(WindowType.Rectangular, length)
+AxiomSharp.SignalProcessing.WindowFunctions.Bartlett | short form of Create; exact: WindowFunctions.Exact(WindowType.Bartlett, length)
+AxiomSharp.SignalProcessing.WindowFunctions.Hann | short form of Create; exact: WindowFunctions.Exact(WindowType.Hann, length)
+AxiomSharp.SignalProcessing.WindowFunctions.Hamming | short form of Create; exact: WindowFunctions.Exact(WindowType.Hamming, length)
+AxiomSharp.SignalProcessing.WindowFunctions.Blackman | short form of Create; exact: WindowFunctions.Exact(WindowType.Blackman, length)
+AxiomSharp.SignalProcessing.Sequence.ToDoubles | conversion; exact: the sequence itself
+AxiomSharp.SignalProcessing.DigitalFilter.FromApproximation | conversion of double coefficients; exact: DigitalFilter.Of
+
+# machine-number views and interop
+net10:AxiomSharp.LinearAlgebra.MatrixComplexExtensions.* | elimination over System.Numerics.Complex; exact: ComplexOf<Rational> matrices
+AxiomSharp.Core.Algebra.ApproxComplexField.* | the explicitly approximate complex field
+net11:AxiomSharp.Core.Algebra.ApproxComplexField`1.* | the explicitly approximate complex field over generic floating point
+AxiomSharp.Core.Algebra.ApproxField`1.IsNegligible | pivot threshold of the approximate field
+AxiomSharp.Core.Algebra.ApproxField`1.Magnitude | pivot size, only compared
+AxiomSharp.Core.Algebra.ElementField`1.IsNegligible | zero test of the field abstraction
+AxiomSharp.Core.Algebra.ElementField`1.Magnitude | pivot size, only compared
+AxiomSharp.Core.Algebra.FieldOf`1.IsNegligible | zero test of the field abstraction
+AxiomSharp.Core.Algebra.FieldOf`1.Magnitude | pivot size, only compared
+AxiomSharp.Core.Algebra.IFieldElement`1.Epsilon | zero threshold of inexact element types
+AxiomSharp.Core.Algebra.IFieldElement`1.Magnitude | pivot size, only compared
+AxiomSharp.Core.Algebra.IFieldOps`1.IsNegligible | zero test of the field abstraction
+AxiomSharp.Core.Algebra.IFieldOps`1.Magnitude | pivot size, only compared
+AxiomSharp.Core.Algebra.Polynomial.Approx | explicitly approximate view; exact: Evaluate
+AxiomSharp.Core.Expressions.Expression.EvaluateDouble | explicitly the machine-number evaluation; exact: Evaluate
+AxiomSharp.Core.Notation.MathSpace.* | typographic width in em
+AxiomSharp.Core.NumberSystems.AlgebraicNumber.ToComplex | conversion; exact: the number itself
+AxiomSharp.Core.NumberSystems.CyclotomicNumber.ToComplex | conversion; exact: Approximate(digits)
+AxiomSharp.Core.NumberSystems.ComplexOfRational.FromSystemComplex | conversion
+AxiomSharp.Core.NumberSystems.ComplexOfRational.ToSystemComplex | conversion
+AxiomSharp.Core.NumberSystems.Rational.FromShortestDecimal | conversion from double
+AxiomSharp.NumberSystems.Conversion.PolyadicNumber.ToDecimal | conversion to a machine number
+AxiomSharp.Core.Optimization.ExpressionCache.* | cache hit-rate statistics
+AxiomSharp.Core.Optimization.ExpressionOptimizer.AnalyzeOptimization | size-reduction statistics
+AxiomSharp.Core.Optimization.OptimizationMetrics.GetStatistics | timing statistics
+AxiomSharp.Core.Solving.CertifiedEigenvalues.Periodic | tolerance knob; the returned bounds are exact
+AxiomSharp.Core.Solving.CertifiedEigenvalues.SturmLiouville | tolerance knob; the returned bounds are exact
+AxiomSharp.Calculus.BoundaryValueProblems.SturmLiouvilleCertified | tolerance knob; certified rational bounds
+AxiomSharp.Calculus.BoundaryValueProblems.SturmLiouvillePeriodicCertified | tolerance knob; certified rational bounds
+
+# no exact path yet
+AxiomSharp.Calculus.DifferentialSolution.ValueAt | numeric ODE value (Dormand-Prince); needs a high-precision integrator
+AxiomSharp.Calculus.DifferentialSystemSolution.ValueAt | numeric ODE value; needs a high-precision integrator
+AxiomSharp.AdvancedFunctions.SpecialFunctions.HankelH1 | complex arguments: internal digits kernel has no public exact type yet
+AxiomSharp.AdvancedFunctions.SpecialFunctions.HankelH2 | complex arguments: internal digits kernel has no public exact type yet
+AxiomSharp.AdvancedFunctions.SpecialFunctions.HurwitzZeta | complex arguments, no arbitrary-precision kernel yet
+AxiomSharp.Optimization.UnconstrainedOptimization.SimulatedAnnealing | randomised search with temperature knobs
+AxiomSharp.LinearAlgebra.MatrixOperations.IsOrthogonal | tolerance knob for entries with roots; rational entries are compared exactly

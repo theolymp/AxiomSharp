@@ -257,6 +257,12 @@ Everything is exact over $\mathbb{Q}$: polynomial arithmetic, the Routh array, r
 that have no exact form are approximations with an error bound (`PolynomialRoot.ErrorBound`); the step response of such a system stays a symbolic
 `InverseLaplace` term.
 
+**Exact overloads with `digits`.** Frequency and design quantities have rational counterparts of the `double` methods:
+`FrequencyResponseAt(omega)` is exact; `MagnitudeAt`, `MagnitudeDbAt`, `PhaseRadiansAt`, `GainMarginDb`, `PhaseMarginDegrees`,
+`Bode`, `Nyquist` and `TransferMatrix.SingularValuesAt`/`SingularValueResponse` take `digits`. `RationalKalmanFilter` runs
+predict and update in exact arithmetic and offers `SteadyState`; `Lqr.Discrete(system, q, r, digits)` solves the discrete
+matrix Riccati equation to `digits` places. The continuous matrix LQR is still `double` only.
+
 ## Limitations and known issues
 
 * Pole placement handles at most 8 states and 8 inputs. The single-input reduction of `PlacePoles` searches directions with entries $0\ldots3$; for a

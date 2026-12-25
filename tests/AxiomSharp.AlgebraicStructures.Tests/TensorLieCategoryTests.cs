@@ -23,6 +23,22 @@ public sealed class F5Cubed : VectorSpace<V3, int>
     public override V3 AdditiveInverse(V3 v) => new(_f.AdditiveInverse(v.X), _f.AdditiveInverse(v.Y), _f.AdditiveInverse(v.Z));
 }
 
+/// <summary>F_5^n with vectors named by numbers; only the basis matters for dimension counts.</summary>
+public sealed class F5Named(int n) : VectorSpace<int, int>
+{
+    private readonly FiniteField _f = new(5);
+    public override IEnumerable<int> Elements => Enumerable.Range(0, n + 1);
+    public override int? Order => null;
+    public override IField<int> ScalarField => _f;
+    public override int Zero => 0;
+    public override int? Dimension => n;
+    public override IReadOnlyList<int>? Basis => [.. Enumerable.Range(1, n)];
+    public override bool Contains(int v) => v >= 0 && v <= n;
+    public override int Add(int a, int b) => 0;
+    public override int ScalarMultiply(int s, int v) => 0;
+    public override int AdditiveInverse(int v) => v;
+}
+
 public class TensorLieCategoryTests
 {
     private static readonly F5Cubed V = new();
@@ -65,6 +81,31 @@ public class TensorLieCategoryTests
         Assert.Equal(1, s.CoefficientOf(0, 0));
         // dim S^2(F^3) = C(4, 2) = 6 monomials x^2, y^2, z^2, xy, xz, yz
         Assert.Equal(6, sym.GradedDimension(2));
+    }
+
+    [Fact]
+    public void GradedDimension_DoesNotWrapAroundInt()
+    {
+        var sym = TensorFactory.SymmetricAlgebra(V, F);
+        // dim S^k(F^3) = C(k + 2, 2) = (k + 2)(k + 1) / 2: 2147450880 for k = 65534 still fits, 2147516416 for k = 65535 does not
+        Assert.Equal(2147450880, sym.GradedDimension(65534));
+        Assert.Throws<OverflowException>(() => sym.GradedDimension(65535));
+        Assert.Throws<OverflowException>(() => sym.GradedDimension(int.MaxValue));
+    }
+
+    [Fact]
+    public void TotalDimension_DoesNotWrapAroundInt()
+    {
+        // 2^30 = 1073741824 fits into an int, 2^31 and 2^32 do not
+        var fits = new F5Named(30);
+        var tooLarge = new F5Named(32);
+        Assert.Equal(1073741824, TensorFactory.ExteriorAlgebra(fits, F).TotalDimension);
+        Assert.Equal(1073741824, TensorFactory.CliffordAlgebra(fits, _ => 0, F).Dimension);
+        foreach (var space in new[] { new F5Named(31), tooLarge })
+        {
+            Assert.Throws<OverflowException>(() => TensorFactory.ExteriorAlgebra(space, F).TotalDimension);
+            Assert.Throws<OverflowException>(() => TensorFactory.CliffordAlgebra(space, _ => 0, F).Dimension);
+        }
     }
 
     [Fact]

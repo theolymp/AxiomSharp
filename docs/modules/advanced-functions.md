@@ -297,6 +297,10 @@ requested number of decimal digits; exact values are returned exactly (factorial
 $\zeta(0) = -\tfrac12$, $\zeta(-n)$). For exact rational values of the orthogonal polynomials use the symbolic
 versions in `AxiomSharp.Calculus` (`Expression.LegendreP(2, x)`, ...).
 
+**Rational counterparts.** `RationalSpecialFunctions` also has the orthogonal polynomials, `Binomial` and `Pochhammer` (exact),
+`AssociatedLegendreP`, `InverseErf`, `IncompleteBeta` and the Jacobi elliptic functions (to `digits` places), and aliases under
+the names of the `double` methods. Hankel functions of complex arguments and the Hurwitz zeta function are `double` only.
+
 ## Limitations and known issues
 
 * The arbitrary-precision functions of `RationalSpecialFunctions` take real (rational) arguments; complex arguments

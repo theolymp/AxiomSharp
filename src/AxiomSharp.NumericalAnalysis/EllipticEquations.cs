@@ -30,7 +30,7 @@ public sealed record PlaneGridSolution(ImmutableArray<double> X, ImmutableArray<
 /// The error is of order 2 in the mesh widths. For $a \gt 0$ and $c \ge 0$ the matrix is symmetric and positive definite, so the conjugate gradient method
 /// solves the sparse system without storing a matrix; it stops when the residual has fallen by a factor $10^{-12}$.</para>
 /// </remarks>
-public static class EllipticEquations
+public static partial class EllipticEquations
 {
     /// <summary>Solves $-\nabla\cdot(a\,\nabla u) + c\,u = f$ on $[x_0, x_1] \times [y_0, y_1]$ with $u = g$ on the boundary.</summary>
     /// <param name="x">The first variable.</param>

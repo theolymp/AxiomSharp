@@ -132,6 +132,11 @@ public static class UnitSolver
                 continue;
             }
 
+            if (DeclaredUnits.Of(symbol) is { IsAffine: true } scale && g.Value!.Dimensions.IsDimensionless)
+            {
+                throw OffsetTemperatures.Error($"{symbol} is declared in {scale}, so it cannot be {g.Value}");
+            }
+
             if (DeclaredUnits.Of(symbol) is { } declared && declared.Dimensions != g.Value!.Dimensions)
             {
                 throw new DimensionalAnalysisException($"{symbol} is declared in {declared}, so it cannot be {g.Value}.");
@@ -169,6 +174,7 @@ public static class UnitSolver
         }
 
         var conditions = given.Where(g => g.Condition is not null).Select(g => g.Condition!).ToArray();
+        OffsetTemperatures.Require(equations, conditions, values);
         var inference = new UnitInference(values);
         foreach (var e in equations)
         {

@@ -519,6 +519,8 @@ the maximum array length ($n \lesssim 4.29 \cdot 10^9$), `PrimePi` (segmented) i
 $4n$-byte divisor-sum table for $n \le 5 \cdot 10^7$ and factorizes each candidate beyond. `GCD(long.MinValue, 0)` throws
 `OverflowException` in the `long` overload, because the result $2^{63}$ is not a `long`; the `BigInteger` overload returns it.
 
+`VonMangoldtFunction(n, digits)` returns $\Lambda(n)$ as a rational number with the requested decimal places.
+
 ## Limitations and known issues
 
 * **Primality proofs need $n - 1$ or $n + 1$ to factor.** `ProvePrime` proves primality above $3.317 \cdot 10^{24}$ only when a

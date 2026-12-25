@@ -273,6 +273,13 @@ time with a plain number and is an error.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/UnitSolverExamples.cs#ConditionsWithUnits)]
 
+On the offset scales °C and °F (and °De, °N, °Ré, °Rø) even $0$ needs a unit. The solver calculates in kelvin, so a bare number next to such a
+temperature, as in `T > 0`, `T.EqualTo(0)` or the equation `T` $= 0$, throws a `DimensionalAnalysisException` that asks for the unit. Kelvin and Rankine
+start at absolute zero and keep `T > 0`; differences such as `T - Ta > 0` do not depend on the zero of the scale and stay valid. A declared domain
+such as `Domain.PositiveReals` holds for the number in the declared unit, here above $0\,^\circ\mathrm{C}$:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/UnitSolverExamples.cs#OffsetTemperatureLimits)]
+
 Values, derivatives, integrals and differential equations take units too. $\int f\,dx$ has the unit of $f$ times that of $x$, and $y^{(k)}$ that of
 $y / x^k$. In a differential equation the unit of the argument follows from the parameters, here $[t]^2 = [m] / [k]$, and `At` fixes the unit of $y$ (the one of a `Quantity`; typed values such as `10.Centimeters()` give SI units):
 

@@ -1,3 +1,5 @@
+using AxiomSharp.Core.NumberSystems;
+
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>The classical window shapes of <see cref="WindowFunctions.Create"/>.</summary>
@@ -19,7 +21,10 @@ public enum WindowType
     Blackman,
 }
 
-/// <summary>Symmetric window functions $w[k]$, $k = 0, \dots, N-1$ (floating point), for FIR design and spectral analysis.</summary>
+/// <summary>
+/// Symmetric window functions $w[k]$, $k = 0, \dots, N-1$, for FIR design and spectral analysis: exact or to any number of digits
+/// with <see cref="Exact"/>, in floating point with <see cref="Create"/> and the named members.
+/// </summary>
 public static class WindowFunctions
 {
     /// <summary>The window of the given type and length (symmetric: $w[k] = w[N-1-k]$; a window of length 1 is $[1]$).</summary>
@@ -48,6 +53,55 @@ public static class WindowFunctions
             };
         }
         return w;
+    }
+
+    /// <summary>The longest window of <see cref="Exact"/>.</summary>
+    public const int MaxExactLength = 1 << 16;
+
+    /// <summary>
+    /// The window as rationals: exact where the cosines are rational (rectangular and Bartlett always, <c>Exact(WindowType.Hann, 5)</c>
+    /// is $(0, \frac12, 1, \frac12, 0)$), otherwise with an absolute error below $10^{-d}$ for $d$ = <paramref name="digits"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Length outside 0 to $2^{16}$, or digits out of range.</exception>
+    public static Sequence Exact(WindowType type, int length, int digits = RationalMath.DefaultDigits)
+    {
+        if (!Enum.IsDefined(type))
+        {
+            throw new ArgumentOutOfRangeException(nameof(type));
+        }
+
+        if (length < 0 || length > MaxExactLength)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), length, $"The length must be between 0 and {MaxExactLength}.");
+        }
+
+        if (digits < 1 || digits > RationalMath.MaxDigits - 10)
+        {
+            throw new ArgumentOutOfRangeException(nameof(digits));
+        }
+
+        var w = new Rational[length];
+        if (length == 1)
+        {
+            w[0] = 1;
+            return Sequence.Of(w);
+        }
+
+        for (int k = 0; k < (length + 1) / 2; k++)
+        {
+            var turns = new Rational(k, length - 1);
+            Rational Cos(int m) => Precise.CosTurn(m * turns, digits);
+            w[k] = w[length - 1 - k] = type switch
+            {
+                WindowType.Rectangular => 1,
+                WindowType.Bartlett => 1 - Rational.Abs(2 * turns - 1),
+                WindowType.Hann => (1 - Cos(1)) * Precise.Half,
+                WindowType.Hamming => new Rational(27, 50) - new Rational(23, 50) * Cos(1),
+                _ => new Rational(21, 50) - Precise.Half * Cos(1) + new Rational(2, 25) * Cos(2),
+            };
+        }
+
+        return Sequence.Of(w);
     }
 
     /// <summary>The rectangular window.</summary>

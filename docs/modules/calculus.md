@@ -1906,6 +1906,9 @@ $-\frac{i\sqrt2}{4}$, so the integral is $2\pi i\cdot(-\frac{i\sqrt2}{4}) = \fra
 | `SpecialComplexFunctions`, `ComplexIntegration`, `PoissonIntegral` | `ComplexOf<Rational>` / `Rational` | approximate to the context's digits (rational arithmetic) |
 | `CurveAnalysis.NumericalMethods` | `double` | floating point |
 
+`NumericalMethods.NewtonMethod` and `SecantMethod` with a rational start value and `digits` iterate in rational arithmetic.
+The values of numerically integrated differential equations (`ValueAt`) are `double` only.
+
 ## Worked solutions (steps)
 
 Inside `Steps.Capture` the module records a worked solution: one step per differentiation rule (sum, constant

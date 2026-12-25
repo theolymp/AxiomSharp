@@ -881,25 +881,37 @@ public class SymmetricAlgebra<TVector, TScalar>
     public SymmetricAlgebraElement<TVector, TScalar> SymmetricProduct(TVector v, TVector w) => FromVector(v).Multiply(FromVector(w));
 
     /// <summary>$\dim S^k(V) = \binom{n+k-1}{k}$, the number of monomials of degree $k$ in $n$ variables.</summary>
-    public int GradedDimension(int k) => k < 0 ? 0 : (int)Binomial(_coordinates.Dimension + k - 1, k);
+    /// <exception cref="OverflowException">The dimension does not fit into <see cref="int"/>.</exception>
+    public int GradedDimension(int k)
+    {
+        int n = _coordinates.Dimension;
+        // C(n + k - 1, k) = C(n + k - 1, n - 1); S^0 is the field itself, whatever n
+        return k < 0 ? 0 : k == 0 ? 1 : n == 0 ? 0 : Binomial((long)n + k - 1, Math.Min(k, n - 1));
+    }
 
     /// <summary>The symmetric algebra is isomorphic to the polynomial algebra $F[x_1, \dots, x_n]$.</summary>
     public bool IsPolynomialAlgebra => true;
 
-    internal static long Binomial(int n, int k)
+    internal static int Binomial(long n, long k)
     {
         if (k < 0 || k > n)
         {
             return 0;
         }
 
-        long r = 1;
-        for (int i = 1; i <= k; i++)
+        k = Math.Min(k, n - k);
+        BigInteger r = BigInteger.One;
+        for (long i = 1; i <= k; i++)
         {
             r = r * (n - k + i) / i;
+            // the partial products C(n - k + i, i) only grow, so the first one past int settles it
+            if (r > int.MaxValue)
+            {
+                throw new OverflowException($"The binomial coefficient C({n}, {k}) does not fit into an int.");
+            }
         }
 
-        return r;
+        return (int)r;
     }
 }
 
@@ -959,10 +971,12 @@ public class ExteriorAlgebra<TVector, TScalar>
         => vectors.Aggregate(FromScalar(_field.One!), (acc, v) => acc.WedgeProduct(FromVector(v)));
 
     /// <summary>Dimension of the exterior algebra: $\dim \Lambda(V) = 2^n$.</summary>
-    public int TotalDimension => 1 << _coordinates.Dimension;
+    /// <exception cref="OverflowException">$2^n$ does not fit into an <c>int</c> ($n \ge 31$).</exception>
+    public int TotalDimension => _coordinates.Dimension < 31 ? 1 << _coordinates.Dimension
+        : throw new OverflowException($"2^{_coordinates.Dimension} does not fit into an int.");
 
     /// <summary>Dimension of the $k$-th graded component: $\dim \Lambda^k(V) = \binom{n}{k}$.</summary>
-    public int GradedDimension(int k) => (int)SymmetricAlgebra<TVector, TScalar>.Binomial(_coordinates.Dimension, k);
+    public int GradedDimension(int k) => SymmetricAlgebra<TVector, TScalar>.Binomial(_coordinates.Dimension, k);
 }
 
 /// <summary>Element of an exterior algebra: a linear combination of basis blades $e_{i_1} \wedge \dots \wedge e_{i_k}$.</summary>
@@ -1122,7 +1136,9 @@ public class CliffordAlgebra<TVector, TScalar>
     public CliffordAlgebraElement<TVector, TScalar> CliffordProduct(TVector v, TVector w) => FromVector(v).Multiply(FromVector(w));
 
     /// <summary>Dimension of the Clifford algebra: $\dim \mathrm{Cl}(V) = 2^n$.</summary>
-    public int Dimension => 1 << _coordinates.Dimension;
+    /// <exception cref="OverflowException">$2^n$ does not fit into an <c>int</c> ($n \ge 31$).</exception>
+    public int Dimension => _coordinates.Dimension < 31 ? 1 << _coordinates.Dimension
+        : throw new OverflowException($"2^{_coordinates.Dimension} does not fit into an int.");
 
     /// <summary>
     /// The $\mathbb{Z}_2$-grading $\mathrm{Cl} = \mathrm{Cl}^{+} \oplus \mathrm{Cl}^{-}$ into even and odd blades:

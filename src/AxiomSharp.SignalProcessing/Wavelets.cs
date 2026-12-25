@@ -1,3 +1,5 @@
+using AxiomSharp.Core.NumberSystems;
+
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>The orthogonal wavelet families of <see cref="Wavelets"/>.</summary>
@@ -13,8 +15,12 @@ public enum WaveletFamily
 /// <summary>A multi-level wavelet decomposition: the coarsest approximation and the details, finest first.</summary>
 public sealed record WaveletDecomposition(double[] Approximation, IReadOnlyList<double[]> Details);
 
+/// <summary>A multi-level decomposition of a rational signal: the coarsest approximation and the details, finest first.</summary>
+public sealed record ExactWaveletDecomposition(Sequence Approximation, IReadOnlyList<Sequence> Details);
+
 /// <summary>
-/// Orthogonal discrete wavelet transforms (floating point) with periodic (circular) boundary handling.
+/// Orthogonal discrete wavelet transforms with periodic (circular) boundary handling: the <see cref="Sequence"/> overloads are accurate
+/// to any number of digits (from the closed forms with $\sqrt2$ and $\sqrt3$), the <c>double</c> overloads are floating point.
 /// </summary>
 /// <remarks>
 /// One level maps $x$ of even length $N$ to $a[k] = \sum_n h[n]\,x[(2k+n) \bmod N]$ and $d[k] = \sum_n g[n]\,x[(2k+n) \bmod N]$
@@ -131,6 +137,159 @@ public static class Wavelets
         {
             x = Inverse(x, decomposition.Details[level], family);
         }
+        return x;
+    }
+
+    /// <summary>
+    /// The low-pass analysis filter from its closed form, accurate to <paramref name="digits"/> decimals: Haar $(\sqrt2/2, \sqrt2/2)$,
+    /// Daubechies-4 $\sqrt2\,(1+\sqrt3, 3+\sqrt3, 3-\sqrt3, 1-\sqrt3)/8$.
+    /// </summary>
+    public static Sequence LowPass(WaveletFamily family, int digits)
+    {
+        Precise.CheckDigits(digits);
+        return Sequence.Of(Coefficients(family, digits + 3));
+    }
+
+    /// <summary>The high-pass analysis filter $g[n] = (-1)^n h[L-1-n]$ to <paramref name="digits"/> decimals.</summary>
+    public static Sequence HighPass(WaveletFamily family, int digits) => Sequence.Of(Mirror(LowPass(family, digits).ToArray()));
+
+    private static Rational[] Coefficients(WaveletFamily family, int digits)
+    {
+        var root2 = RationalMath.Sqrt(2, digits);
+        if (family == WaveletFamily.Haar)
+        {
+            return [root2 * Precise.Half, root2 * Precise.Half];
+        }
+
+        if (family != WaveletFamily.Daubechies4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(family));
+        }
+
+        var r3 = RationalMath.Sqrt(3, digits);
+        var s = root2 * new Rational(1, 8);
+        return [(1 + r3) * s, (3 + r3) * s, (3 - r3) * s, (1 - r3) * s];
+    }
+
+    private static Rational[] Mirror(Rational[] h) => [.. h.Select((_, n) => n % 2 == 0 ? h[h.Length - 1 - n] : -h[h.Length - 1 - n])];
+
+    // decimals needed so that the absolute error stays below 10^-digits for samples of this size and count
+    private static int Work(int digits, Sequence x, int levels)
+    {
+        Precise.CheckDigits(digits);
+        int magnitude = 0;
+        foreach (var v in x.Values)
+        {
+            if (Rational.Abs(v) > 1)
+            {
+                magnitude = Math.Max(magnitude, Precise.Magnitude(v));
+            }
+        }
+
+        return digits + magnitude + levels / 3 + 5;
+    }
+
+    /// <summary>
+    /// One analysis level of a rational signal, each output accurate to <paramref name="digits"/> decimals. Details of constants are exactly 0
+    /// (Daubechies-4: also of linear ramps away from the wrap-around).
+    /// </summary>
+    /// <exception cref="ArgumentException">The length is zero, odd or exceeds $2^{20}$.</exception>
+    public static (Sequence Approximation, Sequence Detail) Forward(Sequence x, WaveletFamily family, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        CheckLength(x.Length, 2);
+        return Analyze(x, family, Work(digits, x, 1));
+    }
+
+    private static (Sequence, Sequence) Analyze(Sequence x, WaveletFamily family, int work)
+    {
+        var h = Coefficients(family, work);
+        var g = Mirror(h);
+        int n = x.Length, half = n / 2;
+        var a = new Rational[half];
+        var d = new Rational[half];
+        for (int k = 0; k < half; k++)
+        {
+            Rational sa = 0, sd = 0;
+            for (int i = 0; i < h.Length; i++)
+            {
+                var v = x[(2 * k + i) % n];
+                sa += h[i] * v;
+                sd += g[i] * v;
+            }
+
+            a[k] = RationalMath.Round(sa, work);
+            d[k] = RationalMath.Round(sd, work);
+        }
+
+        return (Sequence.Of(a), Sequence.Of(d));
+    }
+
+    /// <summary>One synthesis level of rational coefficients: the inverse of <see cref="Forward(Sequence, WaveletFamily, int)"/>.</summary>
+    /// <exception cref="ArgumentException">The coefficient lengths differ, are zero, or the result exceeds $2^{20}$.</exception>
+    public static Sequence Inverse(Sequence approximation, Sequence detail, WaveletFamily family, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(approximation);
+        ArgumentNullException.ThrowIfNull(detail);
+        if (approximation.Length != detail.Length)
+        {
+            throw new ArgumentException("The approximation and detail must have the same length.", nameof(detail));
+        }
+
+        CheckLength(2 * approximation.Length, 2);
+        return Synthesize(approximation, detail, family, Math.Max(Work(digits, approximation, 1), Work(digits, detail, 1)));
+    }
+
+    private static Sequence Synthesize(Sequence approximation, Sequence detail, WaveletFamily family, int work)
+    {
+        var h = Coefficients(family, work);
+        var g = Mirror(h);
+        int n = 2 * approximation.Length;
+        var x = new Rational[n];
+        for (int k = 0; k < approximation.Length; k++)
+        {
+            for (int i = 0; i < h.Length; i++)
+            {
+                x[(2 * k + i) % n] += h[i] * approximation[k] + g[i] * detail[k];
+            }
+        }
+
+        return Sequence.Of([.. x.Select(v => RationalMath.Round(v, work))]);
+    }
+
+    /// <summary>The multi-level decomposition of a rational signal (length divisible by $2^{\text{levels}}$), to <paramref name="digits"/> decimals.</summary>
+    public static ExactWaveletDecomposition Decompose(Sequence x, WaveletFamily family, int levels, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        if (levels < 1 || levels > MaxLevels)
+        {
+            throw new ArgumentOutOfRangeException(nameof(levels), levels, $"The number of levels must be between 1 and {MaxLevels}.");
+        }
+
+        CheckLength(x.Length, 1 << levels);
+        int work = Work(digits, x, levels);
+        var details = new List<Sequence>(levels);
+        var approximation = x;
+        for (int level = 0; level < levels; level++)
+        {
+            var (a, d) = Analyze(approximation, family, work);
+            details.Add(d);
+            approximation = a;
+        }
+
+        return new ExactWaveletDecomposition(approximation, details);
+    }
+
+    /// <summary>Reconstructs a rational signal from its decomposition.</summary>
+    public static Sequence Reconstruct(ExactWaveletDecomposition decomposition, WaveletFamily family, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(decomposition);
+        var x = decomposition.Approximation;
+        for (int level = decomposition.Details.Count - 1; level >= 0; level--)
+        {
+            x = Inverse(x, decomposition.Details[level], family, digits + 3);
+        }
+
         return x;
     }
 

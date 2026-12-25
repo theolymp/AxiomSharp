@@ -1,3 +1,4 @@
+using System.Numerics;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -122,22 +123,62 @@ public static class Jury
         return Analyze(Polynomial.Of(c.AsSpan()));
     }
 
+    // Strict stability only, without the table: the Schur-Cohn reduction (a_m P(z) - a_0 P*(z)) / z on integer coefficients, divided
+    // fraction-free by the leading coefficient of two steps before. The bit size then grows linearly with the degree, not doubling per row.
+    internal static bool AllRootsInside(IReadOnlyList<Rational> coefficients)
+    {
+        var scale = BigInteger.One;
+        foreach (var c in coefficients)
+        {
+            scale *= c.Denominator / BigInteger.GreatestCommonDivisor(scale, c.Denominator);
+        }
+
+        var cur = coefficients.Select(c => c.Numerator * (scale / c.Denominator)).ToArray();
+        var older = BigInteger.One;
+        while (cur.Length > 1)
+        {
+            int m = cur.Length - 1;
+            var lead = cur[m];
+            if (BigInteger.Abs(cur[0]) >= BigInteger.Abs(lead))
+            {
+                return false;
+            }
+
+            var next = new BigInteger[m];
+            for (int k = 0; k < m; k++)
+            {
+                next[k] = lead * cur[k + 1] - cur[0] * cur[m - k - 1];
+            }
+
+            // dividing by a positive number keeps every comparison; only divide when it is exact
+            var divisor = BigInteger.Abs(older);
+            if (next.All(v => (v % divisor).IsZero))
+            {
+                next = [.. next.Select(v => v / divisor)];
+            }
+
+            older = lead;
+            cur = next;
+        }
+
+        return true;
+    }
+
     // some inequality failed: the roots decide between marginal and unstable
     private static Stability Classify(Polynomial<Rational> p)
     {
         var onCircle = false;
         foreach (var r in PolynomialRoots.Roots(p.Coefficients))
         {
-            double modulus = Math.Sqrt((r.Real * r.Real + r.Imaginary * r.Imaginary).ToDouble());
-            double error = r.ErrorBound.ToDouble();
+            var modulusSquared = r.Real * r.Real + r.Imaginary * r.Imaginary;
             bool rational = r.Imaginary.IsZero && r.ErrorBound.IsZero;
-            double tolerance = rational ? 0 : Math.Max(error, 1e-12);
-            if (modulus > 1 + tolerance)
+            var tolerance = rational ? Rational.Zero : (r.ErrorBound > new Rational(1, 1_000_000_000_000) ? r.ErrorBound : new Rational(1, 1_000_000_000_000));
+            if (modulusSquared > (1 + tolerance) * (1 + tolerance))
             {
                 return Stability.Unstable;
             }
 
-            if (modulus >= 1 - tolerance)
+            if (tolerance >= 1 || modulusSquared >= (1 - tolerance) * (1 - tolerance))
             {
                 if (r.Multiplicity > 1)
                 {

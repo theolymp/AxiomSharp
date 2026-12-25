@@ -3,7 +3,7 @@
 `AxiomSharp.SignalProcessing` is the module for discrete-time signals and digital filters. Sequences and filters are exact over $\mathbb{Q}$:
 **convolution and correlation**, **moving averages and differences**, the bridge to the **z-transform**, **digital filters** with exact
 difference-equation evaluation, impulse and step responses, poles and zeros and the **Jury stability test**, and the exact squared magnitude as a
-rational function of $\cos\omega$. Designs that need irrational numbers are floating point and cross-checked by exact properties:
+rational function of $\cos\omega$. Designs that need irrational numbers are computed in rational arithmetic to any number of digits (`digits`, default 30):
 **window functions**, **FIR design** by windowed sinc, **Butterworth**, **Chebyshev** (types I and II) and **elliptic** (Cauer) low-, high-, band-pass and band-stop filters, the **discrete Fourier transform**
 (exact for up to 24 points), the **FFT**, the **Hilbert transform**, **multirate** processing (exact, polyphase resampling), **power spectral density**
 estimates (periodogram and Welch), **orthogonal wavelets** (Haar and Daubechies-4, multi-level), the **biorthogonal CDF 5/3 wavelet** (exact lifting) and **LMS, NLMS and RLS adaptive filters**.
@@ -76,7 +76,8 @@ With $\omega$ in radians per sample, $|P(e^{-j\omega})|^2 = r_0 + 2\sum_{k \ge 1
 $\cos k\omega = T_k(\cos\omega)$ with the Chebyshev polynomial $T_k$. `MagnitudeSquared()` therefore returns $|H(e^{j\omega})|^2$ as an exact
 rational function of $c = \cos\omega$ (`CosineRational`: `Numerator`, `Denominator`, `Evaluate(c)`, `ToExpression()`).
 For the moving average $y[n] = (x[n] + x[n-1])/2$: $r_0 = \tfrac12$, $r_1 = \tfrac14$, so $|H|^2 = \tfrac12 + \tfrac12 c = \tfrac{1 + c}{2}$.
-`ResponseAt(omega)` gives the complex $H(e^{j\omega})$ and `FrequencyResponse(points)` samples magnitude and phase on $[0, \pi]$ (floating point).
+`ResponseAt(omega, digits)` gives the complex $H(e^{j\omega})$ with rational parts and `FrequencyResponse(points, digits)` samples magnitude and phase on
+$[0, \pi]$; the forms without `digits` are floating point.
 
 ## Windows and FIR design
 
@@ -97,7 +98,7 @@ $$
 
 `Butterworth.MagnitudeSquared(N, t)` returns exactly this rational function, which equals $\tfrac12$ at $c = \frac{1 - t^2}{1 + t^2}$.
 `Butterworth.LowPass(N, t)` builds the filter (order 1 to 8): all zeros at $z = -1$, unit DC gain, poles $p_k = (1 + s_k)/(1 - s_k)$ from the analog poles
-$s_k = t\,e^{j\pi(2k+N-1)/(2N)}$ (roots of unity scaled by $t$). The coefficients are algebraic numbers, so they are computed in floating point and rounded to rationals.
+$s_k = t\,e^{j\pi(2k+N-1)/(2N)}$ (roots of unity scaled by $t$). The coefficients are algebraic numbers; they are computed in rational arithmetic to `digits` decimals (default 30).
 For $N = 2$, $t = 1$ the filter is $\dfrac{1 + 2w + w^2}{(2+\sqrt2) + (2-\sqrt2)\,w^2}$ in $w = z^{-1}$. `LowPassAt(N, f)` takes the cutoff in cycles per sample.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Design)]
@@ -112,7 +113,7 @@ $\varepsilon = \delta/\sqrt{1 - \delta^2}$ and is maximally flat in the passband
 Both use the bilinear transform of Butterworth with the pre-warped edge $t = \tan(\omega/2)$ (a rational number), so `ChebyshevI.LowPass(N, Rp, t)`,
 `ChebyshevI.HighPass`, `ChebyshevII.LowPass(N, As, t)` and `ChebyshevII.HighPass` have the same shape as `Butterworth.LowPass`; `...At(N, ..., f)` takes the
 frequency in cycles per sample. The high-pass is the low-pass prototype under $s \mapsto t/s$. Orders are 1 to 8; the ripple is at most 10 dB and the
-stopband attenuation at most 100 dB. The poles are real algebraic numbers, so the coefficients are rounded to rationals (accuracy about $10^{-14}$).
+stopband attenuation at most 100 dB. The poles are real algebraic numbers, so the coefficients are rationals accurate to `digits` decimals.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Chebyshev)]
 
@@ -129,7 +130,7 @@ of the first kind and $K' = K(\sqrt{1 - k^2})$ (AGM). The selectivity is then fi
 edge exact and moves the stopband edge inward, so the attenuation holds from the requested stopband edge on. The poles are
 $p_i = j\,\mathrm{cd}((u_i - j v_0)K, k)$ with $u_i = (2i - 1)/N$ and $v_0 = F/(N K(k_1))$, where $F = \operatorname{sc}^{-1}(1/\varepsilon, k_1')$ is the real incomplete
 integral of the first kind; the finite zeros are $\pm j/(k\,\mathrm{cd}(u_i K, k))$ for $i \le \lfloor N/2 \rfloor$. Jacobi functions with complex argument come from
-the nome series. Odd orders have unit gain at DC (low-pass) or Nyquist (high-pass), even orders $10^{-R_p/20}$, and the coefficients are rounded to rationals as
+the nome series. Odd orders have unit gain at DC (low-pass) or Nyquist (high-pass), even orders $10^{-R_p/20}$, and the coefficients are accurate to `digits` decimals as
 for the Chebyshev designs. Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Elliptic)]
@@ -166,6 +167,15 @@ $0 < k < N/2$ with $U = \sum_n w_n^2$ (the factor 2 folds the negative frequenci
 of period 8 has $P_1 = 4$ at $f_s = 1$, because $|X_1| = 4$. `Welch(x, L, overlap, fs, window)` averages the periodograms of segments of length $L$
 (Hann window by default); without overlap, a signal of two identical periods of length $L$ gives the periodogram of one period.
 
+With a `Sequence` both return an `ExactPowerSpectrum` for segments of up to 2048 samples, without complex arithmetic: with the autocorrelation
+$r_l = \sum_n y_n y_{n+l}$ of the windowed samples $y_n = w_n x_n$,
+
+$$
+\Bigl\lvert\sum_n y_n e^{-2\pi jkn/N}\Bigr\rvert^2 = r_0 + 2\sum_{l=1}^{N-1} r_l \cos\frac{2\pi kl}{N}.
+$$
+
+The values are exact for a rectangular or Bartlett window with $N \in \{1,2,3,4,6\}$ and otherwise accurate to `digits` decimals.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Spectrum)]
 
 ## Wavelets
@@ -196,28 +206,53 @@ the work (samples times taps) to $2^{24}$.
 
 The discrete Fourier transform is $X[k] = \sum_{n=0}^{N-1} x[n]\,e^{-2\pi j kn/N}$. `Dft.Exact(x)` computes it for $N \le 24$ with the roots of unity as exact
 cyclotomic numbers (`Dft.InverseExact` inverts it); for $x = (1, 2, 3, 4)$ the result is $(10, -2+2j, -2, -2-2j)$, for $(1, 0, 0, 0)$ all ones, for $(1, 1, 1, 1)$ it is $(4, 0, 0, 0)$.
-`Dft.Transform` is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the FFT: iterative radix-2 for lengths that are powers of two up to $2^{20}$, Bluestein's chirp method for any other length up to $2^{18}$ (`Fft.MaxArbitraryLength`).
+`Dft.Transform(Sequence, digits)` gives real and imaginary parts to `digits` decimals for up to 2048 samples,
+`Dft.Transform` of `double` or `Complex` spans is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the FFT: iterative radix-2 for lengths that are powers of two up to $2^{20}$, Bluestein's chirp method for any other length up to $2^{18}$ (`Fft.MaxArbitraryLength`).
 `Hilbert.AnalyticSignal` zeroes the negative frequencies of the spectrum and doubles the positive ones; its imaginary part is the Hilbert transform
-(`Hilbert.Transform`, $\cos \mapsto \sin$) and its magnitude the envelope (`Hilbert.Envelope`).
+(`Hilbert.Transform`, $\cos \mapsto \sin$) and its magnitude the envelope (`Hilbert.Envelope`). With a `Sequence` (length 2 to 2048) the same
+three are computed to `digits` decimals as the circular convolution with $h[d] = \frac{2}{N}\sum_{0<k<N/2} \sin\frac{2\pi kd}{N}$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Dft)]
 
 ## Exact vs. approximate
 
-Sequences, filters, responses, the Jury test, the squared magnitude and `Dft.Exact` are exact. Window functions, FIR and Butterworth design, `Signal`, the FFT and the
-Hilbert transform are floating point (`double`); the Butterworth coefficients are rounded to rationals. Where a design is irrational, the exact rational function of $\cos\omega$
-or the exact DFT is the reference the tests compare with.
+Sequences, filters, responses, the Jury test, the squared magnitude and `Dft.Exact` are exact. Designs and transforms that need irrational numbers have a
+primary path in rational arithmetic with a requested accuracy; `double` overloads remain as convenience.
+
+| Operation | Rational path | `double` path |
+|---|---|---|
+| Convolution, correlation, moving average, differences | `Signal.Convolve(Sequence, Sequence)` and the other `Sequence` overloads (exact) | span overloads |
+| Windows | `WindowFunctions.Exact(type, length, digits)`: exact where the cosines are rational, e.g. Hann of length 5 is $(0, \frac12, 1, \frac12, 0)$ | `WindowFunctions.Create` |
+| FIR design | `FirDesign.LowPass`, `HighPass`, `BandPass` with `Rational` cutoffs and `Gain(Sequence, frequency)`; DC gain exactly 1 (low-pass) or 0 (high-pass) | `double` cutoffs |
+| Butterworth, Chebyshev I and II, elliptic | `Rational` edges and specifications with `digits` (1 to 500) | `double` edges: designed in rational arithmetic, rounded once at the end |
+| Haar and Daubechies-4 wavelets | `Wavelets.Forward`, `Inverse`, `Decompose`, `Reconstruct` on `Sequence` | `double` spans |
+| LMS, NLMS, RLS | `AdaptiveFilter` on `Sequence` (exact rationals) | `double` spans |
+| Frequency response | `ResponseAt(omega, digits)`, `FrequencyResponse(points, digits)` | without `digits` |
+| DFT and Hilbert transform | `Dft.Exact` (up to 24), `Dft.Transform` and `Hilbert` on `Sequence` (up to 2048) | `double` spans, `Fft` |
+| Periodogram and Welch | `SpectralEstimation` on `Sequence` | `double` spans |
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#RationalPaths)]
+
+The irrational values come from `RationalMath` (roots, exponentials, trigonometric functions). The elliptic design uses the arithmetic-geometric mean
+for $K'/K$, theta series for $\mathrm{cd}$ and for the selectivity, and Bulirsch's algorithm for the incomplete integral. A `double` argument of a
+Butterworth, Chebyshev or elliptic design is a number like any other: its binary value is used for edges and its shortest decimal form for decibels.
+The `LowPassAt(order, double)` family of Butterworth and Chebyshev pre-warps with `Math.Tan`; pass a `Rational` cutoff for a pre-warp to `digits`.
+
+Floating point only: the FFT, for long signals.
 
 ## Limitations and known issues
 
-* **Not in this slice:** the exact (algebraic) coefficients of the Chebyshev and band designs, and wavelet families beyond
+* **Not in this slice:** algebraic (closed radical) coefficients of the IIR designs (they are rationals accurate to `digits`), and wavelet families beyond
   Haar, Daubechies-4 and CDF 5/3 (no other biorthogonal or packet transforms). Adaptive filters have no lattice or frequency-domain forms.
 * The multirate resampler is exact but quadratic in the output length times the taps (bounded to $2^{20}$ products per call); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
 * `Decimate` and `Interpolate` default to a moving average, which is a weak anti-alias filter for factors above 65 (the moving-average limit); pass an explicit `DigitalFilter` there.
 * Causal filters delay the output; `Multirate.Resample`, `Decimate` and `Interpolate` compensate it (`compensateDelay`) only for symmetric FIR taps of odd length; IIR anti-alias filters keep their phase.
 * `Dft.Exact` is limited to $N \le 24$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
 * `Jury.Analyze` decides marginal versus unstable by the roots of the polynomial; a root within the numeric error bound of the unit circle that has no exact form counts as on the circle.
-* Butterworth poles are not given in exact algebraic form (the filter has rounded rational coefficients); the exact property is `Butterworth.MagnitudeSquared`.
+* Butterworth poles are not given in exact algebraic form (the filter has coefficients rounded to `digits` decimals); the exact property is `Butterworth.MagnitudeSquared`.
+* A filter with 30-digit coefficients is much more expensive to analyse exactly (poles, zeros and the Jury table of `Jury()`) than one rounded to `double`: the table entries double in size
+  with every row, so it is practical only up to about order 10. `IsStable` uses the fraction-free form and is fast (test `EllipticAndBandDesignsKeepTheirDigits`).
+* The exact adaptive filters are limited to 1024 samples and $2^{14}$ weight updates (the number of digits grows with every sample; test `AdaptiveFiltersAreExact`).
 * Sequences are causal and start at $n = 0$; filters are causal ($a_0 \ne 0$). Exact IIR output grows in digit count with the length, so `ImpulseResponse(count)` is limited to 65536 samples.
 
 ## See also

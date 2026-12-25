@@ -1,3 +1,4 @@
+using AxiomSharp.Core.NumberSystems;
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
 
@@ -236,6 +237,32 @@ public static partial class NumberTheoreticFunctions
         }
 
         return totalFactors % 2 == 0 ? 1 : -1;
+    }
+
+    /// <summary>$\Lambda(n)$ ($\ln p$ if $n$ is a power of the prime $p$, else $0$) to <paramref name="digits"/> decimal places.</summary>
+    public static Rational VonMangoldtFunction(long n, int digits)
+    {
+        if (n <= 1)
+        {
+            return Rational.Zero;
+        }
+
+        long p = 2;
+        while (p * p <= n && n % p != 0)
+        {
+            p++;
+        }
+
+        p = n % p == 0 ? p : n;
+        for (long m = n; m > 1; m /= p)
+        {
+            if (m % p != 0)
+            {
+                return Rational.Zero;
+            }
+        }
+
+        return RationalMath.Ln(p, digits);
     }
 
     /// <summary>

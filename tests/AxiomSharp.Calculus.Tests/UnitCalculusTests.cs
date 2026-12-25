@@ -84,4 +84,17 @@ public class UnitCalculusTests
         Assert.Equal(SolutionStatus.Complete, Solver.DifferentialSystem((t, x, y) => [-r * x, r * x]).Status);
         Assert.Throws<DimensionalAnalysisException>(() => Solver.DifferentialSystem((t, x, y) => [-r * x, r * x - v * y]));
     }
+
+    [Fact]
+    public void Bare_zero_as_offset_temperature_is_an_error()
+    {
+        var scope = new SymbolScope();
+        scope.Variable(out var r); scope.Variable(out var Tc, PhysicalUnit.Parse("°C"));
+        var zero = new Quantity(0, PhysicalUnit.One);
+        var error = Assert.Throws<DimensionalAnalysisException>(
+            () => Solver.Differential((t, y, dy) => dy + r * (y - Tc)).For(r.Is(Q("0.1 1/min")), Tc.Is(zero)));
+        Assert.Contains("state the unit", error.Message);
+        Assert.Contains("state the unit", Assert.Throws<DimensionalAnalysisException>(
+            () => (Tc * r).Integrate(Tc, zero, Q("20 °C"), r.Is(Q("1 1/s")))).Message);
+    }
 }

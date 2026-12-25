@@ -169,6 +169,83 @@ public sealed partial class DigitalFilter
     }
 
     /// <summary>
+    /// $H(e^{j\omega})$ at a rational angular frequency (radians per sample) with real and imaginary parts to <paramref name="digits"/> decimals.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Digits outside 1 to 500.</exception>
+    /// <exception cref="DivideByZeroException">A pole lies at this frequency.</exception>
+    public ComplexOf<Rational> ResponseAt(Rational omega, int digits)
+    {
+        Precise.CheckDigits(digits);
+        int work = ResponseDigits(digits);
+        return Ratio(new Cx(RationalMath.Cos(omega, work), -RationalMath.Sin(omega, work)), digits, work);
+    }
+
+    /// <summary>
+    /// Samples the frequency response at <paramref name="points"/> (2 to 4096) equally spaced frequencies $\omega \in [0, \pi]$:
+    /// frequencies, magnitudes and phases to <paramref name="digits"/> decimals.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Points or digits out of range.</exception>
+    /// <exception cref="DivideByZeroException">A pole lies at one of the frequencies.</exception>
+    public ExactFrequencyResponseData FrequencyResponse(int points, int digits)
+    {
+        if (points < 2 || points > 4096)
+        {
+            throw new ArgumentOutOfRangeException(nameof(points), points, "The number of points must be between 2 and 4096.");
+        }
+
+        Precise.CheckDigits(digits);
+        int work = ResponseDigits(digits);
+        var pi = RationalMath.Pi(digits + 5);
+        var omega = new Rational[points];
+        var magnitude = new Rational[points];
+        var phase = new Rational[points];
+        for (int i = 0; i < points; i++)
+        {
+            var turns = new Rational(i, 2 * (points - 1));
+            var h = Ratio(new Cx(Precise.CosTurn(turns, work), -Precise.SinTurn(turns, work)), digits + 5, work);
+            omega[i] = RationalMath.Round(pi * new Rational(i, points - 1), digits);
+            magnitude[i] = RationalMath.Sqrt(h.Re * h.Re + h.Im * h.Im, digits);
+            phase[i] = h.Re.IsZero && h.Im.IsZero ? Rational.Zero : RationalMath.Atan2(h.Im, h.Re, digits);
+        }
+
+        return new ExactFrequencyResponseData(Sequence.Of(omega), Sequence.Of(magnitude), Sequence.Of(phase));
+    }
+
+    private int ResponseDigits(int digits)
+    {
+        int magnitude = 0;
+        for (int i = 0; i <= Order; i++)
+        {
+            magnitude = Math.Max(magnitude, Math.Max(Precise.Magnitude(Numerator[i]), Precise.Magnitude(Denominator[i])));
+        }
+
+        return digits + 2 * magnitude + 20;
+    }
+
+    private ComplexOf<Rational> Ratio(Cx w, int digits, int work)
+    {
+        Cx Horner(Polynomial<Rational> p)
+        {
+            var acc = Cx.Of(0);
+            for (int k = p.Degree; k >= 0; k--)
+            {
+                acc = (acc * w + Cx.Of(p[k])).Round(work);
+            }
+
+            return acc;
+        }
+
+        var den = Horner(Denominator);
+        if (den.Re.IsZero && den.Im.IsZero)
+        {
+            throw new DivideByZeroException("The filter has a pole at this frequency.");
+        }
+
+        var h = Horner(Numerator) / den;
+        return new ComplexOf<Rational>(RationalMath.Round(h.Re, digits), RationalMath.Round(h.Im, digits));
+    }
+
+    /// <summary>
     /// Samples the frequency response at <paramref name="points"/> equally spaced frequencies $\omega \in [0, \pi]$ (both ends included), floating point.
     /// </summary>
     public FrequencyResponseData FrequencyResponse(int points)
@@ -194,6 +271,9 @@ public sealed partial class DigitalFilter
 
 /// <summary>A frequency response sampled at $\omega_i \in [0, \pi]$: magnitude and phase in radians.</summary>
 public sealed record FrequencyResponseData(double[] Omega, double[] Magnitude, double[] Phase);
+
+/// <summary>A frequency response sampled at $\omega_i \in [0, \pi]$ with rational values: magnitude and phase in radians.</summary>
+public sealed record ExactFrequencyResponseData(Sequence Omega, Sequence Magnitude, Sequence Phase);
 
 /// <summary>A rational function of $c = \cos\omega$ with rational coefficients, in lowest terms with a monic denominator.</summary>
 public sealed record CosineRational(Polynomial<Rational> Numerator, Polynomial<Rational> Denominator)

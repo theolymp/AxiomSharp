@@ -460,6 +460,10 @@ For $a \gt 0$ and $c \ge 0$ the system is symmetric and positive definite, and c
 * **Cost:** the digit count of exact iterates grows with every step (Newton roughly doubles it); the Expression
   overloads, Müller, Brent and Ridders round iterates to the context accuracy so long runs stay cheap.
 
+**Rational grid solvers.** `ParabolicEquations.SolveExact` (linear problems in one space dimension) and
+`EllipticEquations.SolveExact` run the same difference schemes in rational arithmetic rounded to `digits` places and return
+rational grids. The discretisation error remains. Wave, nonlinear and two-dimensional time-dependent problems are `double` only.
+
 ## Limitations and known issues
 
 | # | Where | Limitation |

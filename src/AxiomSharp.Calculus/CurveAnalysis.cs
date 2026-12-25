@@ -1762,6 +1762,67 @@ public static class CurvatureAnalysis
 /// root finders of NumericalAnalysis).</summary>
 public static class NumericalMethods
 {
+    /// <summary>
+    /// Newton's method in rational arithmetic until the step is below $10^{-d}$ for $d$ = <paramref name="digits"/>.
+    /// </summary>
+    public static Rational NewtonMethod(Expression f, VariableExpression variable, Rational startValue, int digits, int maxIterations = 100)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        var fPrime = f.Differentiate(variable);
+        var context = EvaluationContext.Empty.WithDigits(digits + 10);
+        var tolerance = Rational.Pow(new Rational(1, 10), digits);
+        var current = startValue;
+        Rational At(Expression e) => e.Substitute(variable.Name, Expression.Constant(current)).Evaluate(context);
+        for (int i = 0; i < maxIterations; i++)
+        {
+            var slope = At(fPrime);
+            if (slope.IsZero)
+            {
+                throw new InvalidOperationException("Derivative too close to zero");
+            }
+
+            var step = At(f) / slope;
+            current = RationalMath.Round(current - step, digits + 5);
+            if (Rational.Abs(step) < tolerance)
+            {
+                return RationalMath.Round(current, digits);
+            }
+        }
+
+        throw new InvalidOperationException("Newton's method did not converge");
+    }
+
+    /// <summary>The secant method in rational arithmetic until the step is below $10^{-d}$ for $d$ = <paramref name="digits"/>.</summary>
+    public static Rational SecantMethod(Expression f, VariableExpression variable, Rational x0, Rational x1, int digits, int maxIterations = 100)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        var context = EvaluationContext.Empty.WithDigits(digits + 10);
+        var tolerance = Rational.Pow(new Rational(1, 10), digits);
+        Rational At(Rational v) => f.Substitute(variable.Name, Expression.Constant(v)).Evaluate(context);
+        var (f0, f1) = (At(x0), At(x1));
+        for (int i = 0; i < maxIterations; i++)
+        {
+            if (f1.IsZero)
+            {
+                return RationalMath.Round(x1, digits);
+            }
+
+            if (f1 == f0)
+            {
+                throw new InvalidOperationException("Function values too close");
+            }
+
+            var x2 = RationalMath.Round(x1 - f1 * (x1 - x0) / (f1 - f0), digits + 5);
+            (x0, f0, x1, f1) = (x1, f1, x2, At(x2));
+            if (Rational.Abs(x1 - x0) < tolerance)
+            {
+                return RationalMath.Round(x1, digits);
+            }
+        }
+
+        throw new InvalidOperationException("The secant method did not converge");
+    }
+
     /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
     public static double NewtonMethod(Expression f, VariableExpression variable, double startValue, double tolerance = 1e-10, int maxIterations = 100)
         => SymbolIsolation.Run([f], variable, (e, name) => NewtonMethod(e[0], name, startValue, tolerance, maxIterations), static (r, _, _) => r);

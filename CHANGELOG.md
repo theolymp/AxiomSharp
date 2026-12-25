@@ -7,6 +7,37 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.17] - 2026-12-25
+
+### Added
+
+- Exact counterparts of `double`-only methods: Control frequency responses, margins, Bode/Nyquist/singular-value data, discrete matrix LQR and `RationalKalmanFilter`; `ParabolicEquations.SolveExact` and `EllipticEquations.SolveExact`; further functions in `RationalSpecialFunctions`; `DensityMatrix` measures with `digits`; Newton and secant iteration, `VonMangoldtFunction` and `Point.Create2D`/`Create3D` over `Rational`.
+- A test that fails when a new public method takes or returns only `double`/`Complex` without an exact sibling or a stated reason.
+- SignalProcessing: rational paths with a requested accuracy next to the `double` ones: `Sequence` overloads of `Signal`, `WindowFunctions.Exact`,
+  `FirDesign` with `Rational` cutoffs and `Gain(Sequence, ...)`, Haar and Daubechies-4 transforms on `Sequence` (`ExactWaveletDecomposition`),
+  exact LMS, NLMS and RLS (`ExactAdaptiveResult`), and `Rational` overloads with `digits` for the Butterworth, Chebyshev and elliptic designs.
+- SignalProcessing: `Sequence` paths for `Dft.Transform`, `Hilbert`, `SpectralEstimation.Periodogram` and `Welch` (`ExactPowerSpectrum`), and
+  `DigitalFilter.ResponseAt` and `FrequencyResponse` with `digits` (`ExactFrequencyResponseData`). The guard test now lists the
+  SignalProcessing exceptions one by one and also flags methods that return a record holding only floating-point data.
+
+### Changed
+
+- Units: in the solver with units, a bare number (including $0$) compared with or equated to a temperature on an offset scale
+  (°C, °F, ...) now throws a `DimensionalAnalysisException` that asks for the unit. Before, `Tc > 0` silently meant above $0$ K and
+  accepted $-5\,^\circ$C. Kelvin, temperature differences and declared domains are unchanged.
+- SignalProcessing: Butterworth, Chebyshev, band-pass, band-stop and elliptic designs no longer compute through `double`. Designs with `Rational`
+  arguments have coefficients to 30 decimals by default; designs with `double` edges are rounded to `double` once at the end. The pole tests of
+  `Jury.Analyze` compare rationals, and
+  `DigitalFilter.IsStable` uses the fraction-free Schur-Cohn reduction.
+
+### Fixed
+
+- SignalProcessing: `Hilbert.AnalyticSignal`, `Transform` and `Envelope` of odd length now double the highest positive frequency; before, it
+  was kept once, so that component had half its amplitude.
+- AlgebraicStructures: `ExteriorAlgebra.TotalDimension` and `CliffordAlgebra.Dimension` throw `OverflowException` for 31 and more
+  dimensions instead of returning a wrapped number.
+- AlgebraicStructures: `SymmetricAlgebra.GradedDimension` and `ExteriorAlgebra.GradedDimension` throw `OverflowException` instead of returning a wrapped number when the dimension does not fit into an `int`.
+
 ## [0.1.0-alpha.16] - 2026-12-25
 
 ### Fixed
@@ -420,7 +451,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.16...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.17...HEAD
+[0.1.0-alpha.17]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.16...v0.1.0-alpha.17
 [0.1.0-alpha.16]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.15...v0.1.0-alpha.16
 [0.1.0-alpha.15]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.14...v0.1.0-alpha.15
 [0.1.0-alpha.14]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.13...v0.1.0-alpha.14

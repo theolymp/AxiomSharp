@@ -72,6 +72,9 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
         Denominator = denominator.Scale(Rational.One / a0);
     }
 
+    // coefficients of a high-precision design: no cancellation (the Euclidean algorithm would only blow them up)
+    internal static DigitalFilter Unreduced(Polynomial<Rational> numerator, Polynomial<Rational> denominator) => new(numerator, denominator, false);
+
     /// <summary>
     /// Creates a filter from the coefficients of the difference equation (ascending powers of $z^{-1}$):
     /// <c>DigitalFilter.Of([1, 1], [2])</c> is $y[n] = (x[n] + x[n-1])/2$.
@@ -189,8 +192,8 @@ public sealed partial class DigitalFilter : IEquatable<DigitalFilter>, IMathForm
     /// <summary>The Jury stability test of the pole polynomial.</summary>
     public JuryResult Jury() => SignalProcessing.Jury.Analyze(PolePolynomial);
 
-    /// <summary>Whether all poles lie strictly inside the unit circle (BIBO stable; exact, by the Jury criterion).</summary>
-    public bool IsStable => Order == 0 || Jury().IsStable;
+    /// <summary>Whether all poles lie strictly inside the unit circle (BIBO stable; exact, by the Jury criterion in its fraction-free Schur-Cohn form).</summary>
+    public bool IsStable => Order == 0 || SignalProcessing.Jury.AllRootsInside(PolePolynomial.Coefficients.ToArray());
 
     /// <summary>$H(z)$ as an expression in <paramref name="z"/> with negative powers: $B(z^{-1})/A(z^{-1})$.</summary>
     public Expression ToExpression(VariableExpression z)

@@ -1,10 +1,10 @@
-using System.Numerics;
+using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
-/// Band-pass and band-stop IIR designs (floating point, rounded to rationals) from a unit-edge low-pass prototype by the analog
-/// frequency transformations followed by the bilinear map. Shared by <see cref="Butterworth"/> and <see cref="ChebyshevI"/> (not public API).
+/// Band-pass and band-stop IIR designs from a unit-edge low-pass prototype by the analog frequency transformations followed by
+/// the bilinear map, in rational arithmetic. Shared by the Butterworth, Chebyshev and elliptic designs (not public API).
 /// </summary>
 /// <remarks>
 /// With prewarped edges $\Omega_1 = \tan(\pi f_1)$, $\Omega_2 = \tan(\pi f_2)$, $B = \Omega_2 - \Omega_1$ and $\Omega_0^2 = \Omega_1\Omega_2$:
@@ -15,6 +15,9 @@ namespace AxiomSharp.SignalProcessing;
 /// </remarks>
 internal static class BandDesign
 {
+    // the accuracy used when the result is rounded to double anyway
+    public const int RoundedDigits = 20;
+
     public static void CheckEdges(double lower, double upper)
     {
         if (!(lower > 0 && lower < upper && upper < 0.5))
@@ -23,97 +26,27 @@ internal static class BandDesign
         }
     }
 
-    public static DigitalFilter Design(Complex[] prototype, double lower, double upper, bool stop, double target)
-        => Design(prototype, [], lower, upper, stop, target);
-
-    /// <summary>
-    /// Band design from a low-pass prototype with poles <paramref name="prototype"/> and finite zeros <paramref name="zeros"/>
-    /// (at most as many as poles; the missing zeros are at infinity). The band-pass maps a finite zero $z$ to the roots of
-    /// $s^2 - Bz\,s + \Omega_0^2$ and each missing zero to $s = 0$ and to $s = \infty$; the band-stop maps $z$ to the roots of
-    /// $s^2 - (B/z)\,s + \Omega_0^2$ and each missing zero to $s = \pm j\Omega_0$.
-    /// </summary>
-    public static DigitalFilter Design(Complex[] prototype, Complex[] zeros, double lower, double upper, bool stop, double target)
+    public static void CheckEdges(Rational lower, Rational upper)
     {
-        double w1 = Math.Tan(Math.PI * lower), w2 = Math.Tan(Math.PI * upper);
-        double b = w2 - w1, w0Sq = w1 * w2, w0 = Math.Sqrt(w0Sq);
-        int n = prototype.Length;
-        if (zeros.Length > n)
+        if (!(lower.IsPositive && lower < upper && upper < Precise.Half))
         {
-            throw new ArgumentException("The prototype has more zeros than poles.", nameof(zeros));
+            throw new ArgumentOutOfRangeException(nameof(lower), lower, "The edges must satisfy 0 < lower < upper < 0.5 cycles per sample.");
         }
-        var den = new Complex[] { 1 };
-        var num = new Complex[] { 1 };
-        foreach (var p in prototype)
-        {
-            // the two analog poles of each prototype pole
-            var (s1, s2) = stop ? Roots(b / p, w0Sq) : Roots(b * p, w0Sq);
-            den = Multiply(den, 1, -Digital(s1));
-            den = Multiply(den, 1, -Digital(s2));
-        }
-        foreach (var z in zeros)
-        {
-            var (s1, s2) = stop ? Roots(b / z, w0Sq) : Roots(b * z, w0Sq);
-            num = Multiply(num, 1, -Digital(s1));
-            num = Multiply(num, 1, -Digital(s2));
-        }
-        int missing = n - zeros.Length;
-        if (stop)
-        {
-            var zPlus = Digital(new Complex(0, w0));
-            var zMinus = Digital(new Complex(0, -w0));
-            for (int i = 0; i < missing; i++)
-            {
-                num = Multiply(num, 1, -zPlus);
-                num = Multiply(num, 1, -zMinus);
-            }
-        }
-        else
-        {
-            // each missing prototype zero gives one zero at s = 0 (factor 1 - w) and one at infinity (factor 1 + w);
-            // with 2m finite band zeros the total numerator degree is 2m + 2(N - m) = 2N, the order of the band-pass
-            for (int i = 0; i < missing; i++)
-            {
-                num = Multiply(num, 1, -1);
-                num = Multiply(num, 1, 1);
-            }
-        }
-        var at = stop ? Complex.One : Complex.FromPolarCoordinates(1, -2 * Math.Atan(w0));
-        double raw = MagnitudeAt(num, at) / MagnitudeAt(den, at);
-        double gain = target / raw;
-        var b0 = num.Select(c => gain * c.Real).ToArray();
-        var a0 = den.Select(c => c.Real).ToArray();
-        return DigitalFilter.FromApproximation(b0, a0);
     }
 
-    // roots of s^2 - q s + w0^2 = 0
-    private static (Complex, Complex) Roots(Complex q, double w0Sq)
+    public static Transfer Design(Func<int, Cx[]> poles, Cx[] zeros, int order, Rational lower, Rational upper, bool stop,
+        Func<int, Rational> target, int digits) => Design(poles, _ => zeros, order, lower, upper, stop, target, digits);
+
+    // the prototype is a function of the working precision, which grows with the narrowness of the band
+    public static Transfer Design(Func<int, Cx[]> poles, Func<int, Cx[]> zeros, int order, Rational lower, Rational upper, bool stop,
+        Func<int, Rational> target, int digits)
     {
-        var r = Complex.Sqrt(q * q - 4 * w0Sq);
-        return ((q + r) / 2, (q - r) / 2);
-    }
-
-    // bilinear map of an analog pole or zero: z = (1 + s) / (1 - s)
-    private static Complex Digital(Complex s) => (1 + s) / (1 - s);
-
-    private static Complex[] Multiply(Complex[] poly, Complex c0, Complex c1)
-    {
-        var r = new Complex[poly.Length + 1];
-        for (int i = 0; i < poly.Length; i++)
-        {
-            r[i] += poly[i] * c0;
-            r[i + 1] += poly[i] * c1;
-        }
-        return r;
-    }
-
-    private static double MagnitudeAt(Complex[] poly, Complex w)
-    {
-        var acc = Complex.Zero;
-        for (int i = poly.Length - 1; i >= 0; i--)
-        {
-            acc = acc * w + poly[i];
-        }
-
-        return acc.Magnitude;
+        CheckEdges(lower, upper);
+        Precise.CheckDigits(digits);
+        int guard = 2 * order * (Precise.Magnitude(lower) + Precise.Magnitude(upper - lower) + Precise.Magnitude(Precise.Half - upper));
+        int work = digits + 12 + guard;
+        var w1 = Precise.Prewarp(lower, work);
+        var w2 = Precise.Prewarp(upper, work);
+        return Realization.Band(poles(work), zeros(work), w1, w2, stop, target(work), digits, work);
     }
 }

@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="DoubleApiAllowlist.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -23,6 +27,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- DoubleApiGuardTests reflects over every library, so reference all of them through the meta-package. -->
+    <ProjectReference Include="..\..\src\AxiomSharp\AxiomSharp.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.Core\AxiomSharp.Core.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.Logic\AxiomSharp.Logic.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.Sets\AxiomSharp.Sets.csproj" />

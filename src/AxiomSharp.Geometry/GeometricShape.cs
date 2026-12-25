@@ -1,3 +1,4 @@
+using AxiomSharp.Core.NumberSystems;
 using static AxiomSharp.Geometry.Shapes.ShapeHelpers;
 
 namespace AxiomSharp.Geometry.Shapes;
@@ -125,6 +126,14 @@ public record Point : Expression
     /// </summary>
     public static Point Create3D(double x, double y, double z)
         => new(Num(x), Num(y), Num(z));
+
+    /// <summary>Creates a 2D point from exact rational coordinates.</summary>
+    public static Point Create2D(Rational x, Rational y)
+        => new(Expression.Constant(x), Expression.Constant(y));
+
+    /// <summary>Creates a 3D point from exact rational coordinates.</summary>
+    public static Point Create3D(Rational x, Rational y, Rational z)
+        => new(Expression.Constant(x), Expression.Constant(y), Expression.Constant(z));
 
     /// <summary>
     /// Origin point (0,0) or (0,0,0)

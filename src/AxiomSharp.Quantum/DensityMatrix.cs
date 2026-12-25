@@ -7,7 +7,7 @@ namespace AxiomSharp.Quantum;
 /// Density operator $\rho$ of $n$ qubits with exact entries: Hermitian, positive trace $1$ (checked exactly).
 /// Positivity is not checked; use <see cref="FromPure"/>, <see cref="Mixture"/> or channels built from valid Kraus operators.
 /// </summary>
-public sealed class DensityMatrix
+public sealed partial class DensityMatrix
 {
     private readonly CyclotomicNumber[,] _r;
 

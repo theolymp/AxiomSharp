@@ -201,4 +201,27 @@ public class SignalProcessingExamples
 
         Assert.Equal(0.5, fit.Weights[0], 12);
     }
+
+    [Fact]
+    public void RationalDesignPaths()
+    {
+        #region RationalPaths
+        var square = Sequence.Of(1, 0, -1, 0);
+        var spectrum = SpectralEstimation.Periodogram(square);        // power (0, 2, 0) at (0, 1/4, 1/2), exact
+        var dft = Dft.Transform(square);                               // (0, 2, 0, 2), exact for length 4
+        var shifted = Hilbert.Transform(square);                       // cosine to sine: (0, 1, 0, -1)
+        Assert.Equal(Sequence.Of(0, 2, 0), spectrum.Power);
+        Assert.Equal((Rational)2, dft[1].Re);
+        Assert.Equal(Sequence.Of(0, 1, 0, -1), shifted);
+        var hann = WindowFunctions.Exact(WindowType.Hann, 5);                          // 0, 1/2, 1, 1/2, 0
+        var taps = FirDesign.LowPass(21, new Rational(1, 8));                          // DC gain exactly 1
+        var butter = Butterworth.LowPassAt(2, new Rational(1, 4), digits: 40);         // b0 = 1 - sqrt(2)/2
+        var weights = AdaptiveFilter.Rls(Sequence.Of(1, 1, 1), Sequence.Of(1, 1, 1), 1).Weights;   // 3/4
+        #endregion
+
+        Assert.Equal(new Rational(1, 2), hann[1]);
+        Assert.Equal(Rational.One, taps.ToArray().Aggregate(Rational.Zero, (a, b) => a + b));
+        Assert.Equal(1 - Math.Sqrt(2) / 2, butter.Numerator[0].ToDouble(), 12);
+        Assert.Equal(new Rational(3, 4), weights[0]);
+    }
 }

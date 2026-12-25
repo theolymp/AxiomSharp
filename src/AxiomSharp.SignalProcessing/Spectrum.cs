@@ -1,10 +1,15 @@
+using AxiomSharp.Core.NumberSystems;
+
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>A one-sided power spectral density: <c>Power[k]</c> at <c>Frequency[k]</c>, $k = 0, \dots, N/2$.</summary>
 public sealed record PowerSpectrum(double[] Frequency, double[] Power);
 
+/// <summary>A one-sided power spectral density of a rational signal: <c>Power[k]</c> at <c>Frequency[k]</c>, $k = 0, \dots, \lfloor N/2 \rfloor$.</summary>
+public sealed record ExactPowerSpectrum(Sequence Frequency, Sequence Power);
+
 /// <summary>
-/// Power spectral density estimates (floating point) with the FFT and the windows of <see cref="WindowFunctions"/>.
+/// Power spectral density estimates (rational, or floating point with the FFT) with the FFT and the windows of <see cref="WindowFunctions"/>.
 /// </summary>
 /// <remarks>
 /// With window $w$ and $U = \sum_n w_n^2$, the periodogram of a segment of length $N$ is $P_k = \frac{2}{f_s U}\lvert\sum_n w_n x_n e^{-2\pi j kn/N}\rvert^2$
@@ -78,6 +83,135 @@ public static class SpectralEstimation
         }
 
         return new PowerSpectrum(Frequencies(segmentLength, sampleRate), sum);
+    }
+
+    /// <summary>The largest segment length of the rational estimates ($O(N^2)$ rational operations).</summary>
+    public const int MaxExactLength = Dft.MaxPreciseLength;
+
+    /// <summary>
+    /// The periodogram of a rational signal of length 1 to 2048 from the autocorrelation $r$ of the windowed samples,
+    /// $\lvert Y_k\rvert^2 = r_0 + 2\sum_{l \ge 1} r_l \cos(2\pi kl/N)$, without complex arithmetic. The values are exact where the window
+    /// and the cosines are rational (rectangular or Bartlett window with $N \in \{1, 2, 3, 4, 6\}$), otherwise accurate to
+    /// <paramref name="digits"/> decimals. The frequencies $k f_s/N$ are exact.
+    /// </summary>
+    /// <exception cref="ArgumentException">The length is out of range or the window has zero energy.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The sample rate is not positive, or digits are outside 1 to 500.</exception>
+    public static ExactPowerSpectrum Periodogram(Sequence x, Rational? sampleRate = null, WindowType window = WindowType.Rectangular,
+        int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        var rate = CheckExact(x.Length, sampleRate, digits);
+        return new ExactPowerSpectrum(Frequencies(x.Length, rate), Sequence.Of(Estimate(x, rate, window, digits)));
+    }
+
+    /// <summary>
+    /// Welch's averaged periodogram of a rational signal with segments of length 1 to 2048 and an overlap fraction in [0, 1)
+    /// (one half by default), accurate to <paramref name="digits"/> decimals.
+    /// </summary>
+    /// <exception cref="ArgumentException">The segment length is out of range or exceeds the signal.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The overlap or sample rate is out of range, or digits are outside 1 to 500.</exception>
+    public static ExactPowerSpectrum Welch(Sequence x, int segmentLength, Rational? overlap = null, Rational? sampleRate = null,
+        WindowType window = WindowType.Hann, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        var rate = CheckExact(segmentLength, sampleRate, digits);
+        var fraction = overlap ?? Precise.Half;
+        if (fraction.IsNegative || fraction >= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(overlap), fraction, "The overlap must be in [0, 1).");
+        }
+
+        if (x.Length < segmentLength)
+        {
+            throw new ArgumentException("The signal must contain at least one segment.", nameof(x));
+        }
+
+        int hop = Math.Max(1, segmentLength - (int)Rational.Floor(fraction * segmentLength).Numerator);
+        var sum = new Rational[segmentLength / 2 + 1];
+        Array.Fill(sum, Rational.Zero);
+        int count = 0;
+        for (int start = 0; start + segmentLength <= x.Length; start += hop, count++)
+        {
+            var p = Estimate(Sequence.Of(x.Values.Slice(start, segmentLength)), rate, window, digits + 2);
+            for (int k = 0; k < sum.Length; k++)
+            {
+                sum[k] += p[k];
+            }
+        }
+
+        bool exact = IsExact(segmentLength, window);
+        return new ExactPowerSpectrum(Frequencies(segmentLength, rate),
+            Sequence.Of([.. sum.Select(s => exact ? s / count : RationalMath.Round(s / count, digits))]));
+    }
+
+    private static bool IsExact(int n, WindowType window) =>
+        n is 1 or 2 or 3 or 4 or 6 && window is WindowType.Rectangular or WindowType.Bartlett;
+
+    private static Rational CheckExact(int length, Rational? sampleRate, int digits)
+    {
+        Precise.CheckDigits(digits);
+        if (length < 1 || length > MaxExactLength)
+        {
+            throw new ArgumentException($"The segment length must be between 1 and {MaxExactLength}.", nameof(length));
+        }
+
+        var rate = sampleRate ?? Rational.One;
+        return rate.IsPositive ? rate : throw new ArgumentOutOfRangeException(nameof(sampleRate), rate, "The sample rate must be positive.");
+    }
+
+    private static Sequence Frequencies(int n, Rational sampleRate) =>
+        Sequence.Of([.. Enumerable.Range(0, n / 2 + 1).Select(k => sampleRate * new Rational(k, n))]);
+
+    private static Rational[] Estimate(Sequence x, Rational sampleRate, WindowType window, int digits)
+    {
+        int n = x.Length;
+        int work = digits + 2 * Precise.Magnitude(n * Precise.Peak(x)) + Precise.Magnitude(sampleRate) + 8;
+        var w = WindowFunctions.Exact(window, n, work);
+        var u = w.Energy;
+        if (u.IsZero)
+        {
+            throw new ArgumentException("The window must have a nonzero energy.", nameof(window));
+        }
+
+        var y = new Rational[n];
+        for (int i = 0; i < n; i++)
+        {
+            y[i] = x[i] * w[i];
+        }
+
+        var r = new Rational[n];
+        for (int l = 0; l < n; l++)
+        {
+            var sum = Rational.Zero;
+            for (int i = 0; i + l < n; i++)
+            {
+                sum += y[i] * y[i + l];
+            }
+
+            r[l] = sum;
+        }
+
+        var cos = Precise.CosTable(n, work);
+        bool exact = IsExact(n, window);
+        var power = new Rational[n / 2 + 1];
+        for (int k = 0; k < power.Length; k++)
+        {
+            var sum = r[0];
+            for (int l = 1; l < n; l++)
+            {
+                sum += 2 * r[l] * cos[(int)((long)k * l % n)];
+            }
+
+            var p = Precise.Positive(sum) / (sampleRate * u);
+            if (k > 0 && 2 * k < n)
+            {
+                p *= 2;
+            }
+
+            power[k] = exact ? p : RationalMath.Round(p, digits);
+        }
+
+        return power;
     }
 
     private static PowerSpectrum Estimate(ReadOnlySpan<double> x, double[] w, double sampleRate)

@@ -4,7 +4,7 @@ namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
 /// Floating-point operations on sample arrays (<c>double</c>), vectorised with <see cref="TensorPrimitives"/>.
-/// The exact counterparts on rational samples are the members of <see cref="Sequence"/>.
+/// The overloads taking a <see cref="Sequence"/> are exact over the rationals; the <c>double</c> span overloads are the fast convenience.
 /// </summary>
 public static class Signal
 {
@@ -92,5 +92,40 @@ public static class Signal
         }
 
         return r;
+    }
+
+    /// <summary>The exact convolution, <see cref="Sequence.Convolve"/>.</summary>
+    public static Sequence Convolve(Sequence x, Sequence y)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return x.Convolve(y);
+    }
+
+    /// <summary>The exact cross-correlation, <see cref="Sequence.Correlate"/>.</summary>
+    public static Sequence Correlate(Sequence x, Sequence y)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return x.Correlate(y);
+    }
+
+    /// <summary>The exact causal moving average, <see cref="Sequence.MovingAverage"/>.</summary>
+    public static Sequence MovingAverage(Sequence x, int window)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return x.MovingAverage(window);
+    }
+
+    /// <summary>The exact backward difference, <see cref="Sequence.Difference"/>.</summary>
+    public static Sequence Difference(Sequence x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return x.Difference();
+    }
+
+    /// <summary>The exact running sum, <see cref="Sequence.Cumulate"/>.</summary>
+    public static Sequence Cumulate(Sequence x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return x.Cumulate();
     }
 }

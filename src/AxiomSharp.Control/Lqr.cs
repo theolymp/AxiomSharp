@@ -321,6 +321,28 @@ public static class Lqr
         return new LqrResult(p, k, poles, poles.All(l => l.Magnitude < 1 - 1e-9));
     }
 
+    /// <summary>
+    /// Discrete-time LQR to about <paramref name="digits"/> decimal places: the doubling iteration in rational arithmetic,
+    /// then $K = (R + B^{T}PB)^{-1}B^{T}PA$ with the rounded $P$.
+    /// </summary>
+    public static RationalLqrResult Discrete(StateSpace system, Matrix q, Matrix r, int digits)
+    {
+        ArgumentNullException.ThrowIfNull(system); ArgumentNullException.ThrowIfNull(q); ArgumentNullException.ThrowIfNull(r);
+        if (system.States > DMat.Limit || q.Rows != system.States || q.Columns != system.States
+            || r.Rows != system.Inputs || r.Columns != system.Inputs)
+        {
+            throw new ArgumentException("Q must be n x n and R m x m for a system within the state limit.");
+        }
+
+        var (a, b, rm) = (RMat.From(system.A), RMat.From(system.B), RMat.From(r));
+        var p = ExactRiccati.Solve(a, b, RMat.From(q), rm, digits + 5);
+        var bt = RMat.Transpose(b);
+        var inverse = RMat.Inverse(RMat.Add(rm, RMat.Mul(RMat.Mul(bt, p), b)))
+            ?? throw new InvalidOperationException("R + B^T P B is singular.");
+        var k = RMat.Mul(inverse, RMat.Mul(RMat.Mul(bt, p), a));
+        return new RationalLqrResult(RMat.ToMatrix(ExactRiccati.Round(p, digits)), RMat.ToMatrix(ExactRiccati.Round(k, digits)));
+    }
+
     internal static double[,] SolveDare(double[,] a, double[,] b, double[,] q, double[,] r, double tolerance, int maxIterations)
     {
         var g = DMat.Mul(DMat.Mul(b, DMat.Inv(r)), DMat.T(b));

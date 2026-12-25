@@ -426,6 +426,8 @@ contraction and metric inverse):
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GeometryExamples.cs#GeometryExactness)]
 
+`Point.Create2D` and `Create3D` accept `Rational` coordinates and keep them exact.
+
 ## Limitations and known issues
 
 No open limitations: conics and quadrics are analysed exactly for every rational equation (including irrational eigenvalues), and the

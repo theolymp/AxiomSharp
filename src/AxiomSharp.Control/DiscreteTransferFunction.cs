@@ -107,6 +107,39 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
         return ComplexHorner(Numerator, z) / den;
     }
 
+    /// <summary>
+    /// $H(e^{j\omega T})$ to about <paramref name="digits"/> decimal places: cosine and sine are evaluated by
+    /// <see cref="RationalMath"/>, the polynomials in exact rational complex arithmetic.
+    /// </summary>
+    public ComplexOf<Rational> FrequencyResponseAt(Rational omega, int digits)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(omega, Rational.Zero, nameof(omega));
+        var theta = omega * SampleTime;
+        int work = digits + 20;
+        var z = new ComplexOf<Rational>(RationalMath.Cos(theta, work), RationalMath.Sin(theta, work));
+        ComplexOf<Rational> Horner(Polynomial<Rational> p)
+        {
+            ComplexOf<Rational> y = Rational.Zero;
+            for (int k = p.Degree; k >= 0; k--)
+            {
+                y = y * z + p[k];
+                y = new ComplexOf<Rational>(RationalMath.Round(y.Re, work), RationalMath.Round(y.Im, work));
+            }
+
+            return y;
+        }
+
+        var den = Horner(Denominator);
+        var norm = den.Re * den.Re + den.Im * den.Im;
+        if (norm < Rational.Pow(new Rational(1, 10), 2 * (digits + 5)))
+        {
+            throw new NotSupportedException("A pole lies on the unit circle at this frequency.");
+        }
+
+        var h = Horner(Numerator) * new ComplexOf<Rational>(den.Re / norm, -den.Im / norm);
+        return new ComplexOf<Rational>(RationalMath.Round(h.Re, digits), RationalMath.Round(h.Im, digits));
+    }
+
     private static System.Numerics.Complex ComplexHorner(Polynomial<Rational> p, System.Numerics.Complex x)
     {
         var y = System.Numerics.Complex.Zero;

@@ -90,6 +90,23 @@ public class UnitSolverExamples
     }
 
     [Fact]
+    public void OffsetTemperatureLimits()
+    {
+        #region OffsetTemperatureLimits
+        var scope = new SymbolScope();
+        scope.Variable(out var T, PhysicalUnit.Parse("°C"));
+        scope.Variable(out var measured); scope.Variable(out var freezing);
+
+        // T > 0 would be ambiguous (0 K or 0 °C) and throws: state the unit of the limit
+        var above = Solver.Solve(T - measured, T, measured.Is(Quantity.Parse("268.15 K")),
+            freezing.Is(Quantity.Parse("0 °C")), T > freezing);   // no solution: -5 °C
+        #endregion
+
+        Assert.Empty(above.All(T));
+        Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve(T - measured, T, measured.Is(Quantity.Parse("268.15 K")), T > 0));
+    }
+
+    [Fact]
     public void CalculusWithUnits()
     {
         #region CalculusWithUnits

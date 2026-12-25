@@ -20,7 +20,7 @@ public static class Dft
     /// The exact DFT of a rational sequence of length 1 to 24: <c>Dft.Exact([1, 2, 3, 4])</c> is $[10, -2+2j, -2, -2-2j]$.
     /// Roots of unity of any order are cyclotomic numbers, so the sum is exact for every length in this range.
     /// </summary>
-    /// <exception cref="ArgumentException">Length outside 1 to 8.</exception>
+    /// <exception cref="ArgumentException">Length outside 1 to 24.</exception>
     public static CyclotomicNumber[] Exact(ReadOnlySpan<Rational> x)
     {
         CheckExact(x.Length);
@@ -65,6 +65,51 @@ public static class Dft
         {
             throw new ArgumentException($"The exact DFT is limited to lengths 1 to {MaxExactLength}; use Transform for longer sequences.");
         }
+    }
+
+    /// <summary>The longest sequence of the direct transforms with a requested accuracy ($O(N^2)$ rational operations).</summary>
+    public const int MaxPreciseLength = 1 << 11;
+
+    /// <summary>
+    /// The DFT of a rational sequence with real and imaginary parts to <paramref name="digits"/> decimals, for lengths up to 2048.
+    /// Lengths 1, 2 and 4 are exact; <see cref="Exact"/> gives cyclotomic numbers up to length 24.
+    /// </summary>
+    /// <exception cref="ArgumentException">The sequence is empty or longer than 2048.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Digits outside 1 to 500.</exception>
+    public static ComplexOf<Rational>[] Transform(Sequence x, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        Precise.CheckDigits(digits);
+        int n = x.Length;
+        if (n < 1 || n > MaxPreciseLength)
+        {
+            throw new ArgumentException($"The length must be between 1 and {MaxPreciseLength}.", nameof(x));
+        }
+
+        int work = digits + Precise.Magnitude(n * Precise.Peak(x)) + 4;
+        var cos = Precise.CosTable(n, work);
+        // sin(2 pi m / n) = cos(2 pi (m / n - 1/4))
+        var sin = new Rational[n];
+        for (int m = 0; m < n; m++)
+        {
+            sin[m] = n % 4 == 0 ? cos[(m + 3 * (n / 4)) % n] : Precise.SinTurn(new Rational(m, n), work);
+        }
+
+        var result = new ComplexOf<Rational>[n];
+        for (int k = 0; k < n; k++)
+        {
+            Rational re = 0, im = 0;
+            for (int m = 0; m < n; m++)
+            {
+                int t = (int)((long)k * m % n);
+                re += x[m] * cos[t];
+                im -= x[m] * sin[t];
+            }
+
+            result[k] = new ComplexOf<Rational>(RationalMath.Round(re, digits), RationalMath.Round(im, digits));
+        }
+
+        return result;
     }
 
     /// <summary>The floating-point DFT by the direct sum ($O(N^2)$, length up to 8192).</summary>
@@ -290,7 +335,7 @@ public static class Hilbert
         }
 
         var spectrum = Fft.Transform(x);
-        for (int k = 1; k < n / 2; k++)
+        for (int k = 1; k < (n + 1) / 2; k++)
         {
             spectrum[k] *= 2;
         }
@@ -301,6 +346,72 @@ public static class Hilbert
         }
 
         return Fft.Inverse(spectrum);
+    }
+
+    /// <summary>
+    /// The Hilbert transform of a rational sequence (length 2 to 2048) to <paramref name="digits"/> decimals, as the circular convolution
+    /// with $h[d] = \frac{2}{N}\sum_{0 &lt; k &lt; N/2} \sin(2\pi kd/N)$.
+    /// </summary>
+    /// <exception cref="ArgumentException">Length below 2 or above 2048.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Digits outside 1 to 500.</exception>
+    public static Sequence Transform(Sequence x, int digits = RationalMath.DefaultDigits)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        Precise.CheckDigits(digits);
+        int n = x.Length;
+        if (n < 2 || n > Dft.MaxPreciseLength)
+        {
+            throw new ArgumentException($"The length must be between 2 and {Dft.MaxPreciseLength}.", nameof(x));
+        }
+
+        int work = digits + Precise.Magnitude(n * Precise.Peak(x)) + 6;
+        var sin = new Rational[n];
+        for (int m = 0; m < n; m++)
+        {
+            sin[m] = Precise.SinTurn(new Rational(m, n), work);
+        }
+
+        var h = new Rational[n];
+        for (int d = 0; d < n; d++)
+        {
+            var sum = Rational.Zero;
+            for (int k = 1; 2 * k < n; k++)
+            {
+                sum += sin[(int)((long)k * d % n)];
+            }
+
+            h[d] = RationalMath.Round(sum * new Rational(2, n), work);
+        }
+
+        var result = new Rational[n];
+        for (int m = 0; m < n; m++)
+        {
+            var sum = Rational.Zero;
+            for (int i = 0; i < n; i++)
+            {
+                sum += x[i] * h[(m - i + n) % n];
+            }
+
+            result[m] = RationalMath.Round(sum, digits);
+        }
+
+        return Sequence.Of(result);
+    }
+
+    /// <summary>The analytic signal $x + j\,\mathcal{H}\{x\}$ of a rational sequence, the imaginary part to <paramref name="digits"/> decimals.</summary>
+    /// <exception cref="ArgumentException">Length below 2 or above 2048.</exception>
+    public static ComplexOf<Rational>[] AnalyticSignal(Sequence x, int digits = RationalMath.DefaultDigits)
+    {
+        var h = Transform(x, digits);
+        return [.. Enumerable.Range(0, h.Length).Select(n => new ComplexOf<Rational>(x[n], h[n]))];
+    }
+
+    /// <summary>The envelope $|x + j\,\mathcal{H}\{x\}|$ of a rational sequence to <paramref name="digits"/> decimals.</summary>
+    /// <exception cref="ArgumentException">Length below 2 or above 2048.</exception>
+    public static Sequence Envelope(Sequence x, int digits = RationalMath.DefaultDigits)
+    {
+        var h = Transform(x, digits + 3);
+        return Sequence.Of([.. Enumerable.Range(0, h.Length).Select(n => RationalMath.Sqrt(x[n] * x[n] + h[n] * h[n], digits))]);
     }
 
     /// <summary>The Hilbert transform $\mathcal{H}\{x\}$, the imaginary part of the analytic signal ($\cos \to \sin$).</summary>

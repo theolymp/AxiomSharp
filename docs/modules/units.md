@@ -390,7 +390,8 @@ Comparisons need a comparable `T`, so `Quantity<Expression>` supports arithmetic
 
 Variables and values with units work in the common solver: `Solver.Solve(v * t - s, t, v.Is(72.KilometersPerHour()), s.Is(36.Kilometers()))`
 gives $t = 1800\ \mathrm{s}$, and equations whose units do not fit together are an error. `scope.Variable(out var t, PhysicalUnit.Parse("min"), Domain.Integers)`
-declares a whole number of minutes. Derivatives, integrals and differential equations take units as well. See [Solving with units](../articles/solving.md#solving-with-units).
+declares a whole number of minutes. Next to a temperature in °C or °F a bare number, including $0$, is an error: state the unit
+(see [Solving with units](../articles/solving.md#solving-with-units)). Derivatives, integrals and differential equations take units as well. See [Solving with units](../articles/solving.md#solving-with-units).
 
 ## Supported quantities and units
 

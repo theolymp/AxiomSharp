@@ -150,4 +150,48 @@ public class UnitSolverTests
         // 27 degrees Celsius = 300.15 K
         Assert.Equal(new Rational(6003, 10), Solver.Solve(T - k * h, T, k.Is(2), h.Is(Q("27 °C")))[T].Value);
     }
+
+    [Fact]
+    public void Bare_numbers_next_to_offset_temperatures_are_errors()
+    {
+        var scope = new SymbolScope();
+        scope.Variable(out var K); scope.Variable(out var h);
+        scope.Variable(out var Tc, PhysicalUnit.Parse("°C"));
+        scope.Variable(out var Tf, PhysicalUnit.Parse("°F"));
+        var k = K.Is(Q("268.15 K"));                                                        // -5 °C
+        // 0 would silently mean 0 K, so -5 °C would pass as "above zero"
+        foreach (var condition in new Condition[] { Tc > 0, 0 < Tc, Tc.EqualTo(0), Tc > 5, -Tc < 0, 2 * Tc > 0, Tc - 0 > 0, (Tc + h) / 2 > 0, Tc > 0 & Tc < K })
+        {
+            var error = Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve(Tc - K, Tc, k, h.Is(Q("20 °C")), condition));
+            Assert.Contains("state the unit", error.Message);
+        }
+
+        Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve(Tf - K, Tf, k, Tf > 0));
+        Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve(Tc, Tc));
+        Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve([(Tc, Expression.Constant(new Rational(0)))], [Tc]));
+        Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve(Tc > 0, Tc));
+        Assert.Throws<DimensionalAnalysisException>(() => Solver.Maximize(K - Tc, [Tc], k, Tc > 0));
+        Assert.Contains("state the unit", Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve(h - K, K, Tc.Is(Q("20 °C")), h.Is(Q("0 °C")), h > 0)).Message);
+        var bare = Assert.Throws<DimensionalAnalysisException>(() => Solver.Solve(K - Tc, K, Tc.Is(new Quantity(0, PhysicalUnit.One))));
+        Assert.Contains("state the unit", bare.Message);
+    }
+
+    [Fact]
+    public void Stated_units_and_temperature_differences_stay_valid()
+    {
+        var scope = new SymbolScope();
+        scope.Variable(out var K); scope.Variable(out var z); scope.Variable(out var d);
+        scope.Variable(out var Tc, PhysicalUnit.Parse("°C"));
+        scope.Variable(out var Ta, PhysicalUnit.Parse("°C"));
+        var k = K.Is(Q("268.15 K"));
+        // the limit with its unit: -5 °C is not above 0 °C
+        Assert.Empty(Solver.Solve(Tc - K, Tc, k, z.Is(Q("0 °C")), Tc > z).All(Tc));
+        // 25 °C - 20 °C is a difference of 5 K, which is positive and may be compared with 0
+        var r = Solver.Solve(d - (Tc - Ta), d, Tc.Is(Q("25 °C")), Ta.Is(Q("20 °C")), Tc - Ta > 0);
+        Assert.Equal(Q("5 K"), r[d]);
+        Assert.Equal(20, Solver.Solve(Tc - Ta, Tc, Ta.Is(Q("20 °C")))[Tc].Value);
+        // kelvin is a ratio unit: 0 is absolute zero
+        scope.Variable(out var T, PhysicalUnit.Kelvin);
+        Assert.Equal(Q("268.15 K"), Solver.Solve(T - K, T, k, T > 0)[T]);
+    }
 }

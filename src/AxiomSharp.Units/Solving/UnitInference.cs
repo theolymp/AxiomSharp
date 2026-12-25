@@ -22,7 +22,9 @@ internal static class DeclaredUnits
             return;
         }
 
-        var inference = new UnitInference(new Dictionary<Symbol, Quantity>());
+        var none = new Dictionary<Symbol, Quantity>();
+        OffsetTemperatures.Require(equations, conditions, none);
+        var inference = new UnitInference(none);
         foreach (var e in equations)
         {
             inference.Equation(e);
@@ -42,6 +44,78 @@ internal static class DeclaredUnits
     public static void Declare(Symbol symbol, PhysicalUnit unit) => Units.AddOrUpdate(symbol, unit);
 
     public static PhysicalUnit? Of(Symbol symbol) => Units.TryGetValue(symbol, out var unit) ? unit : null;
+}
+
+/// <summary>
+/// A bare number next to a single temperature on an offset scale is ambiguous, because it would be read in kelvin: <c>Tc &gt; 0</c> accepts
+/// $-5\ ^\circ\mathrm{C}$. Differences such as <c>Tc - Ta &gt; 0</c> do not depend on the zero of the scale and stay valid.
+/// </summary>
+internal static class OffsetTemperatures
+{
+    public static void Require(IEnumerable<Expression> equations, IEnumerable<Condition> conditions, IReadOnlyDictionary<Symbol, Quantity> values)
+    {
+        foreach (var e in equations)
+        {
+            var terms = Terms(e.Simplify(), 1).ToList();
+            if (IsPoint(terms, values))
+            {
+                throw Error(e.ToString()!);
+            }
+        }
+
+        foreach (var c in conditions)
+        {
+            Require(c, values);
+        }
+    }
+
+    public static DimensionalAnalysisException Error(string what)
+        => new($"{what}: a number without a unit next to a temperature in °C or °F is ambiguous (it would be read in kelvin); state the unit, for example as a given value in °C or K.");
+
+    private static void Require(Condition condition, IReadOnlyDictionary<Symbol, Quantity> values)
+    {
+        switch (condition)
+        {
+            case Condition.Relation r:
+                var (left, right) = (Terms(r.Left.Simplify(), 1).ToList(), Terms(r.Right.Simplify(), 1).ToList());
+                if ((left.Count == 0 && IsPoint(right, values)) || (right.Count == 0 && IsPoint(left, values)))
+                {
+                    throw Error($"Cannot compare {r.Left} with {r.Right}");
+                }
+
+                break;
+            case Condition.Conjunction c: Require(c.Left, values); Require(c.Right, values); break;
+            case Condition.Disjunction d: Require(d.Left, values); Require(d.Right, values); break;
+            case Condition.Negation n: Require(n.Operand, values); break;
+        }
+    }
+
+    // the summands that are not plain numbers, with their signs
+    private static IEnumerable<(int Sign, Expression Term)> Terms(Expression e, int sign) => e switch
+    {
+        AddExpression a => Terms(a.Left, sign).Concat(Terms(a.Right, sign)),
+        SubtractExpression s => Terms(s.Left, sign).Concat(Terms(s.Right, -sign)),
+        NegateExpression n => Terms(n.Operand, -sign),
+        MultiplyExpression { Left: ConstantExpression c } m => Terms(m.Right, sign * c.Value.Numerator.Sign),
+        MultiplyExpression { Right: ConstantExpression c } m => Terms(m.Left, sign * c.Value.Numerator.Sign),
+        DivideExpression { Right: ConstantExpression c } d => Terms(d.Left, sign * c.Value.Numerator.Sign),
+        _ => e.GetSymbols().Count == 0 ? [] : [(sign, e)],
+    };
+
+    // temperatures of one sign are a point on the scale (a temperature, a sum, a mean), both signs a difference or a relation
+    private static bool IsPoint(List<(int Sign, Expression Term)> terms, IReadOnlyDictionary<Symbol, Quantity> values)
+        => terms.Count > 0 && terms.All(t => t.Sign == terms[0].Sign && IsPoint(t.Term, values));
+
+    private static bool IsPoint(Expression term, IReadOnlyDictionary<Symbol, Quantity> values) => term switch
+    {
+        VariableExpression v => values.TryGetValue(v.Symbol, out var q) ? q.Unit.IsAffine : DeclaredUnits.Of(v.Symbol) is { IsAffine: true },
+        MultiplyExpression m => IsPoint(m.Left, values) || IsPoint(m.Right, values),
+        DivideExpression d => IsPoint(d.Left, values) != IsPoint(d.Right, values),          // a ratio of temperatures is a number
+        PowerExpression p => IsPoint(p.Base, values),
+        FunctionExpression { FunctionName: "abs" or "sqrt" or "cbrt" } f => IsPoint(f.Argument, values),
+        AddExpression or SubtractExpression or NegateExpression => IsPoint([.. Terms(term, 1)], values),
+        _ => false,
+    };
 }
 
 /// <summary>

@@ -23,6 +23,8 @@ public static class UnitCalculus
         public Quantity Integrate(VariableExpression variable, IQuantityConvertible lower, IQuantityConvertible upper, params Given[] given)
         {
             var (a, b) = (lower.ToQuantity(), upper.ToQuantity());
+            _ = UnitSolver.Values([Given.Of(variable, a)]);                     // the declared unit of the variable
+            _ = UnitSolver.Values([Given.Of(variable, b)]);
             if (a.Dimensions != b.Dimensions)
             {
                 throw new DimensionalAnalysisException($"The limits {a} and {b} have different dimensions.");
@@ -34,7 +36,6 @@ public static class UnitCalculus
                 throw new ArgumentException($"{variable} is the variable of integration.", nameof(given));
             }
 
-            _ = UnitSolver.Values([Given.Of(variable, a)]);                                                   // the declared unit of the variable
             if (f.GetSymbols().FirstOrDefault(s => s != variable.Symbol && !values.ContainsKey(s)) is { } open)
             {
                 throw new ArgumentException($"{open} has no value.", nameof(given));

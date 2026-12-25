@@ -203,6 +203,10 @@ dense exact simulation is meant for small registers (roughly up to 10 qubits) an
 uses $N = 2^n$). Algorithms whose amplitudes leave the cyclotomic-surd fields are deliberately not offered: QAOA (its
 variational angles are arbitrary reals) and thermal states $e^{-\beta H}/Z$ (transcendental entries) would need floating point.
 
+**Density matrices with `digits`.** `ApproximateEigenvalues`, `VonNeumannEntropy`, `TraceDistance` and `RelativeEntropy`
+accept a number of decimal places and then return `Rational` values (Jacobi rotations in rational arithmetic);
+`RelativeEntropy` returns `null` when the entropy is infinite.
+
 ## Limitations and known issues
 
 No open limitations within the exact model; its size limits and the deliberately excluded algorithms are described under

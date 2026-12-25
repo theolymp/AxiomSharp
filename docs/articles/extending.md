@@ -91,6 +91,10 @@ belongs there as a new `AXSnnnn` diagnostic with a test.
 * Reference values come from first principles or a second independent computation, never from the
   implementation under test.
 
+`DoubleApiGuardTests` (integration tests) reflects over all libraries: a public method that takes or returns `double`, `float`
+or `Complex` needs an exact sibling of the same name (or name plus `Exact`), or a line with a reason in
+`tests/AxiomSharp.IntegrationTests/DoubleApiAllowlist.txt`.
+
 ## 8. Proofs for primitive kernels
 
 A new or changed kernel that works on primitive integers only (overflow tiers, bit tricks, residues, encodings)
