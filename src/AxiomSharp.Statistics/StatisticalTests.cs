@@ -619,11 +619,22 @@ public static class StatisticalTests
         var dMax = Rational.Zero;
         var nn = new Rational(n);
 
-        for (int i = 0; i < n; i++)
+        // one step of F_n per distinct value: compare F_n(x) with F(x) and the left limits F_n(x-) with F(x-)
+        for (int i = 0, next; i < n; i = next)
         {
-            var theoreticalCdf = distribution.CumulativeProbability(data[i], context);
-            var diff1 = Rational.Abs(new Rational(i + 1) / nn - theoreticalCdf);
-            var diff2 = Rational.Abs(new Rational(i) / nn - theoreticalCdf);
+            var x = data[i];
+            next = i + 1;
+            while (next < n && data[next] == x)
+            {
+                next++;
+            }
+
+            var theoreticalCdf = distribution.CumulativeProbability(x, context);
+            var leftLimit = distribution is DiscreteDistribution discrete
+                ? theoreticalCdf - discrete.ProbabilityMass(x)
+                : theoreticalCdf;
+            var diff1 = Rational.Abs(new Rational(next) / nn - theoreticalCdf);
+            var diff2 = Rational.Abs(new Rational(i) / nn - leftLimit);
             if (diff1 > dMax)
             {
                 dMax = diff1;
@@ -732,14 +743,14 @@ public static class StatisticalTests
         }
 
         // U statistics
-        var u1 = r1 - new Rational(n1 * (n1 + 1)) / new Rational(2);
-        var u2 = r2 - new Rational(n2 * (n2 + 1)) / new Rational(2);
+        var u1 = r1 - new Rational(n1) * (n1 + 1) / new Rational(2);
+        var u2 = r2 - new Rational(n2) * (n2 + 1) / new Rational(2);
         var u = u1 < u2 ? u1 : u2;
         Steps.AddFormula("Rank sums and U statistics", $@"R_1 = {StatSteps.Num(r1)},\ R_2 = {StatSteps.Num(r2)},\quad U_1 = {StatSteps.Num(u1)},\ U_2 = {StatSteps.Num(u2)},\quad U = {StatSteps.Num(u)}", "Mann-Whitney U");
 
         // Expected value and variance under null hypothesis
-        var expectedU = new Rational(n1 * n2) / new Rational(2);
-        var varU = new Rational(n1 * n2 * (n1 + n2 + 1)) / new Rational(12);
+        var expectedU = new Rational(n1) * n2 / new Rational(2);
+        var varU = new Rational(n1) * n2 * (n1 + n2 + 1) / new Rational(12);
 
         // Normal approximation z = (U - E[U]) / sqrt(Var U)
         var z = (u - expectedU) / RationalMath.Sqrt(varU, ProbabilityDistribution.DigitsOf(context));

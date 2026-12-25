@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
 
@@ -60,6 +61,12 @@ public static class QuantityConverter
             return (TTarget)(object)value;
         }
 
+        // Exact sources (integers, BigInteger, decimal) keep all their digits; the double route below would not
+        if (TryConvertExact(value, out TTarget exact))
+        {
+            return exact;
+        }
+
         // Convert through double for most numeric types
         if (value is IConvertible convertible)
         {
@@ -111,6 +118,69 @@ public static class QuantityConverter
         catch (Exception ex)
         {
             throw new NotSupportedException($"Conversion from {typeof(TSource).Name} to {typeof(TTarget).Name} not supported", ex);
+        }
+    }
+
+    /// <summary>
+    /// Converts exactly between <see cref="Rational"/>, <see cref="BigInteger"/> and <see cref="decimal"/>, and from the
+    /// built-in integer types. Returns false for any other pair, and for a non-integer value headed to
+    /// <see cref="BigInteger"/> or <see cref="decimal"/> or a value outside <see cref="decimal"/>'s range, so the caller
+    /// keeps its existing behaviour for those.
+    /// </summary>
+    private static bool TryConvertExact<TTarget>(object value, out TTarget result)
+        where TTarget : struct
+    {
+        result = default;
+        var target = typeof(TTarget);
+        if (target != typeof(Rational) && target != typeof(BigInteger) && target != typeof(decimal))
+        {
+            return false;
+        }
+
+        Rational exact;
+        switch (value)
+        {
+            case decimal d:
+                exact = Rational.FromDecimal(d);
+                break;
+            case BigInteger b:
+                exact = new Rational(b);
+                break;
+            case ulong u:
+                exact = new Rational((BigInteger)u);
+                break;
+            case long or int or short or sbyte or byte or ushort or uint:
+                exact = new Rational(Convert.ToInt64(value, CultureInfo.InvariantCulture));
+                break;
+            default:
+                return false;
+        }
+
+        if (target == typeof(Rational))
+        {
+            result = (TTarget)(object)exact;
+            return true;
+        }
+
+        if (exact.Denominator != BigInteger.One)
+        {
+            return false;
+        }
+
+        if (target == typeof(BigInteger))
+        {
+            result = (TTarget)(object)exact.Numerator;
+            return true;
+        }
+
+        try
+        {
+            result = (TTarget)(object)(decimal)exact.Numerator;
+            return true;
+        }
+        catch (OverflowException)
+        {
+            return false;
         }
     }
 

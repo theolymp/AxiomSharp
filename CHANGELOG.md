@@ -7,8 +7,14 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.16] - 2026-12-25
+
 ### Fixed
 
+- Statistics: `StatisticalTests.MannWhitneyUTest` no longer overflows `int` for samples of about 1000 observations and more.
+- Statistics: the Wilcoxon and Mann-Whitney continuity corrections no longer move a statistic past its mean (p = 1 there).
+- Statistics: `KolmogorovSmirnovTest` uses left limits for discrete distributions instead of overstating the distance.
+- Statistics: the Anderson-Darling test counts far outliers correctly and no longer returns p = 1 for extremely large statistics.
 - Statistics: `PoissonDistribution.ProbabilityMass` with a large $\lambda$ returned wrong values or $0$; the densities of
   the gamma, beta, chi-squared and F distributions with large parameters returned $0$, wrong values or threw
   `DivideByZeroException`.
@@ -19,6 +25,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - Core: `Rational.Log`, `Exp`, `Sin`, `Cos`, `Tan` and the extension `Sqrt` computed via `double` (about 15 digits,
   failing beyond the range of `double`); they now use `RationalMath` with 30 decimal digits.
 - Core: `RationalMath.Sin`, `Cos`, `Tan` and `Exp` failed for arguments beyond the range of `double`.
+- Units: `QuantityConverter.ConvertNumericType` converted through `double`, so `decimal` and large integer values lost
+  digits (e.g. $2^{53}+1$ became $2^{53}$). Conversions between `Rational`, `BigInteger`, `decimal` and the integer types
+  are now exact.
 
 ## [0.1.0-alpha.15] - 2026-12-24
 
@@ -411,7 +420,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.15...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.16...HEAD
+[0.1.0-alpha.16]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.15...v0.1.0-alpha.16
 [0.1.0-alpha.15]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.14...v0.1.0-alpha.15
 [0.1.0-alpha.14]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.13...v0.1.0-alpha.14
 [0.1.0-alpha.13]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.12...v0.1.0-alpha.13

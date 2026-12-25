@@ -329,7 +329,8 @@ of *different* types are defined as operators and return the physically correct 
 <xref:AxiomSharp.Units.Core.QuantityConverter> works on sequences of quantities of one type:
 `ConvertAll`, `ToBaseUnits`, `NormalizeUnits` (most frequent unit wins), `AreUnitsConsistent`,
 `CreateConversionTable`, `FindBestUnit` (heuristic: prefer a unit that gives a value between $0.1$ and $1000$)
-and `ConvertNumericType` (changes `TNumber` through a factory). Because C# cannot infer the unit and number
+and `ConvertNumericType` (changes `TNumber` through a factory; exact between `Rational`, `BigInteger`, `decimal` and the
+integer types, through `double` otherwise). Because C# cannot infer the unit and number
 type from the quantity alone, they are passed as explicit type arguments.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/UnitsExamples.cs#ConversionTable)]

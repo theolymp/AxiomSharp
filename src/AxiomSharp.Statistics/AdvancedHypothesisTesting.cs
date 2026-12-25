@@ -154,9 +154,7 @@ public static partial class AdvancedHypothesisTesting
         var standardError = RationalMath.Sqrt(varianceW, ProbabilityDistribution.DigitsOf(context));
 
         // Continuity correction
-        var z = (wPlus > expectedW)
-            ? (wPlus - new Rational(1, 2) - expectedW) / standardError
-            : (wPlus + new Rational(1, 2) - expectedW) / standardError;
+        var z = ContinuityCorrected(wPlus - expectedW) / standardError;
         Steps.AddFormula("Normal approximation", $@"z = \frac{{W^+ - n(n+1)/4 \mp \frac12}}{{\sqrt{{\operatorname{{Var}}(W^+)}}}} = {StatSteps.Num(z)}", "normal approximation", approximate: true);
 
         var normal = NormalDistribution.Standard();
@@ -277,9 +275,7 @@ public static partial class AdvancedHypothesisTesting
                    * ((nTotal + Rational.One) - new Rational(tieSum) / (nTotal * (nTotal - Rational.One)));
         var stdU = RationalMath.Sqrt(varU, ProbabilityDistribution.DigitsOf(context));
 
-        var z = (u > meanU)
-            ? (u - new Rational(1, 2) - meanU) / stdU
-            : (u + new Rational(1, 2) - meanU) / stdU;
+        var z = ContinuityCorrected(u - meanU) / stdU;
         Steps.AddFormula("Normal approximation", $@"z = \frac{{U - n_1n_2/2 \pm \frac12}}{{\sqrt{{\operatorname{{Var}}(U)}}}} = {StatSteps.Num(z)}", "normal approximation", approximate: true);
 
         var pValue = StatSteps.Min(Rational.One, new Rational(2) * NormalDistribution.Standard().SurvivalProbability(Rational.Abs(z), context));
@@ -588,12 +584,8 @@ public static partial class AdvancedHypothesisTesting
         var sum = Rational.Zero;
         for (int i = 0; i < count; i++)
         {
-            var lowerTail = normal.CumulativeProbability(standardized[i], ctx);
-            var upperTail = normal.SurvivalProbability(standardized[count - 1 - i], ctx);
-            if (lowerTail.IsPositive && upperTail.IsPositive)
-            {
-                sum += new Rational(2 * i + 1) * (RationalMath.Ln(lowerTail, digits) + RationalMath.Ln(upperTail, digits));
-            }
+            // ln Φ(z) and ln(1 - Φ(z)) = ln Φ(-z)
+            sum += new Rational(2 * i + 1) * (LogNormalCdf(normal, standardized[i], ctx) + LogNormalCdf(normal, -standardized[count - 1 - i], ctx));
         }
         var aSquared = -n - sum / n;
         Steps.AddFormula("Statistic A²", $@"A^2 = -n - \frac{{1}}{{n}}\sum (2i-1)[\ln\Phi(z_{{(i)}}) + \ln(1-\Phi(z_{{(n+1-i)}}))] = {StatSteps.Decimal(aSquared, 6)}", "Anderson-Darling", approximate: true);
@@ -623,10 +615,39 @@ public static partial class AdvancedHypothesisTesting
         );
     }
 
+    // moves the difference of a statistic and its mean by 1/2 towards zero, never beyond it
+    private static Rational ContinuityCorrected(Rational difference)
+    {
+        var half = new Rational(1, 2);
+        return Rational.Abs(difference) <= half ? Rational.Zero
+            : difference.IsPositive ? difference - half : difference + half;
+    }
+
+    // ln Φ(z). Far in the lower tail Φ(z) is smaller than the working precision, so the asymptotic series
+    // Φ(-t) = φ(t)/t · (1 - 1/t² + 3/t⁴ - 15/t⁶ + ...) is used on the logarithmic scale.
+    private static Rational LogNormalCdf(NormalDistribution normal, Rational z, EvaluationContext context)
+    {
+        double t = -z.ToDouble();
+        if (t <= 7)
+        {
+            return RationalMath.Ln(normal.CumulativeProbability(z, context), context.Digits);
+        }
+
+        double series = 1, term = 1;
+        for (int k = 1; 2 * k - 1 < t * t && Math.Abs(term) > 1e-17; k++)
+        {
+            term *= -(2 * k - 1) / (t * t);
+            series += term;
+        }
+
+        return Rational.FromDouble(-t * t / 2 - Math.Log(t) - 0.5 * Math.Log(2 * Math.PI) + Math.Log(series), 1e-12);
+    }
+
     // Piecewise approximation of the null distribution of the adjusted statistic A*² (parameters estimated).
     private static Rational AndersonDarlingPValue(Rational a)
     {
-        double x = a.ToDouble();
+        // the last branch turns upwards again far out; from 13 on p is zero to the returned precision
+        double x = Math.Min(a.ToDouble(), 13);
         double p;
         if (x >= 0.6)
         {
