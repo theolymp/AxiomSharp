@@ -16,6 +16,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
   threw `ArgumentOutOfRangeException` instead of returning $0$ or $1$.
 - Sets: `SetNormalizationUtilities.FindSimplestForm` threw `InvalidOperationException` for expressions containing an empty
   finite set; the double-complement rule and pattern cancelled complements taken in different universes.
+- Core: `Rational.Log`, `Exp`, `Sin`, `Cos`, `Tan` and the extension `Sqrt` computed via `double` (about 15 digits,
+  failing beyond the range of `double`); they now use `RationalMath` with 30 decimal digits.
+- Core: `RationalMath.Sin`, `Cos`, `Tan` and `Exp` failed for arguments beyond the range of `double`.
 
 ## [0.1.0-alpha.15] - 2026-12-24
 

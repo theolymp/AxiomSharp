@@ -279,10 +279,10 @@ always a valid fraction:
 
 ### Transcendental functions
 
-`Rational.Log`, `Exp`, `Sin`, `Cos` and `Tan` compute with `double` and convert the result back with `FromDouble`: the
-result is a rational *approximation* with about 15 significant digits. Use `RationalMath` (`Ln`, `Exp`, `Sin`, `Atan2`,
-`Sqrt`, `Pi`, ...) instead: it is exact whenever the result is rational and otherwise accurate to
-`EvaluationContext.Digits` decimal digits. Expression trees and `ComplexOf<Rational>` use `RationalMath`.
+`Rational.Log`, `Exp`, `Sin`, `Cos`, `Tan` and the extension `Sqrt` call `RationalMath` with its default accuracy of
+$30$ decimal digits (`RationalMath.DefaultDigits`): exact at the trivial points (and `Sqrt` for squares of rationals),
+otherwise a rational approximation. Use `RationalMath` (`Ln`, `Exp`, `Sin`, `Atan2`, `Sqrt`, `Pi`, ...) to choose the
+accuracy. Expression trees and `ComplexOf<Rational>` use `RationalMath` with `EvaluationContext.Digits`.
 
 ## Real numbers
 

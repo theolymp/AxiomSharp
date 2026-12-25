@@ -94,8 +94,11 @@ public static class RationalExtensions
     }
 
     /// <summary>
-    /// Computes the square root of a rational number
+    /// Square root $\sqrt{x}$ for $x \ge 0$: exact if $x$ is the square of a rational, otherwise with absolute error
+    /// $\lt 10^{-30}$ (<see cref="RationalMath.DefaultDigits"/>). <see cref="RationalMath.Sqrt"/> takes the accuracy
+    /// as an argument.
     /// </summary>
+    /// <exception cref="ArgumentException">The argument is negative.</exception>
     public static Rational Sqrt(this Rational value)
     {
         if (value < Rational.Zero)
@@ -103,18 +106,6 @@ public static class RationalExtensions
             throw new ArgumentException("Cannot take square root of negative number");
         }
 
-        if (value == Rational.Zero)
-        {
-            return Rational.Zero;
-        }
-
-        if (value == Rational.One)
-        {
-            return Rational.One;
-        }
-
-        // Use double approximation and convert back to rational
-        var sqrt = Math.Sqrt(value.ToDouble());
-        return (Rational)sqrt;
+        return RationalMath.Sqrt(value);
     }
 }

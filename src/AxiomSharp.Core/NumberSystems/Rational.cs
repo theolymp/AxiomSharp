@@ -820,8 +820,10 @@ public readonly record struct Rational :
     public static Rational Power(Rational value, int exponent) => Pow(value, exponent);
 
     /// <summary>
-    /// Natural logarithm function (placeholder - returns approximation).
+    /// Natural logarithm $\ln x$ for $x \gt 0$: exact for $x = 1$, otherwise with absolute error $\lt 10^{-30}$
+    /// (<see cref="RationalMath.DefaultDigits"/>). <see cref="RationalMath.Ln"/> takes the accuracy as an argument.
     /// </summary>
+    /// <exception cref="ArgumentException">The argument is zero or negative.</exception>
     public static Rational Log(Rational value)
     {
         if (value.IsZero || value.IsNegative)
@@ -829,50 +831,33 @@ public readonly record struct Rational :
             throw new ArgumentException("Logarithm undefined for zero or negative values.");
         }
 
-        // For now, return a placeholder approximation using double
-        var result = Math.Log(value.ToDouble());
-        return FromDouble(result);
+        return RationalMath.Ln(value);
     }
 
     /// <summary>
-    /// Exponential function (placeholder - returns approximation).
+    /// Exponential function $e^x$: exact for $x = 0$, otherwise with absolute error $\lt 10^{-30}$
+    /// (<see cref="RationalMath.DefaultDigits"/>). <see cref="RationalMath.Exp"/> takes the accuracy as an argument.
     /// </summary>
-    public static Rational Exp(Rational value)
-    {
-        // For now, return a placeholder approximation using double
-        var result = Math.Exp(value.ToDouble());
-        return FromDouble(result);
-    }
+    /// <exception cref="OverflowException">The argument exceeds $10^6$.</exception>
+    public static Rational Exp(Rational value) => RationalMath.Exp(value);
 
     /// <summary>
-    /// Sine function (placeholder - returns approximation).
+    /// Sine $\sin x$ (radians): exact for $x = 0$, otherwise with absolute error $\lt 10^{-30}$
+    /// (<see cref="RationalMath.DefaultDigits"/>). <see cref="RationalMath.Sin"/> takes the accuracy as an argument.
     /// </summary>
-    public static Rational Sin(Rational value)
-    {
-        // For now, return a placeholder approximation using double
-        var result = Math.Sin(value.ToDouble());
-        return FromDouble(result);
-    }
+    public static Rational Sin(Rational value) => RationalMath.Sin(value);
 
     /// <summary>
-    /// Cosine function (placeholder - returns approximation).
+    /// Cosine $\cos x$ (radians): exact for $x = 0$, otherwise with absolute error $\lt 10^{-30}$
+    /// (<see cref="RationalMath.DefaultDigits"/>). <see cref="RationalMath.Cos"/> takes the accuracy as an argument.
     /// </summary>
-    public static Rational Cos(Rational value)
-    {
-        // For now, return a placeholder approximation using double
-        var result = Math.Cos(value.ToDouble());
-        return FromDouble(result);
-    }
+    public static Rational Cos(Rational value) => RationalMath.Cos(value);
 
     /// <summary>
-    /// Tangent function (placeholder - returns approximation).
+    /// Tangent $\tan x$ (radians): exact for $x = 0$, otherwise computed to $30$ decimal digits
+    /// (<see cref="RationalMath.DefaultDigits"/>). <see cref="RationalMath.Tan"/> takes the accuracy as an argument.
     /// </summary>
-    public static Rational Tan(Rational value)
-    {
-        // For now, return a placeholder approximation using double
-        var result = Math.Tan(value.ToDouble());
-        return FromDouble(result);
-    }
+    public static Rational Tan(Rational value) => RationalMath.Tan(value);
 
     #endregion
 

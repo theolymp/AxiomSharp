@@ -307,6 +307,12 @@ public static class RationalMath
             throw new OverflowException("Exponent too large for Exp.");
         }
 
+        // e^x < 2^-bits rounds to zero; this also covers arguments below the range of double.
+        if (approx < -(bits + 2) * Math.Log(2))
+        {
+            return Rational.Zero;
+        }
+
         int magnitudeBits = Math.Max(0, (int)(approx / Math.Log(2)) + 2);
 
         // Halve until |x| ≤ 1/2^8, Taylor, then square back.
@@ -537,8 +543,9 @@ public static class RationalMath
     public static (Rational Sin, Rational Cos) SinCos(Rational x, int digits = DefaultDigits)
     {
         int bits = Bits(digits);
-        double approx = Math.Abs(x.ToDouble());
-        int work = bits + 32 + Math.Max(0, (int)Math.Log2(approx + 1));
+        // guard bits for the magnitude of x (from the bit lengths: x may be beyond the range of double)
+        long magnitude = x.Numerator.GetBitLength() - x.Denominator.GetBitLength() + 1;
+        int work = checked(bits + 32 + (int)Math.Max(0, magnitude));
 
         // reduce x to r = x - 2πk ∈ [-π, π]
         var pi = PiFixed(work);
