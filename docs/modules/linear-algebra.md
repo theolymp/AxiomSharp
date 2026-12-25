@@ -569,6 +569,13 @@ node, so formulas keep `Matrix`. Both compare structurally (same shape, equal en
 entries only). `Matrix<Expression>` has every member of `Matrix` that does not belong to the expression tree: `IsDiagonal`/`IsIdentity`/`IsSymmetric`, `GetSubmatrix`, `Parse`, `Eigen`, `LUDecomposition`, `QR`, `Cholesky`, `SingularValueDecomposition`, `PseudoInverse`, `ConditionNumber`, and `Vector.ToGeneric()` / `Vector<Expression>.ToNode()`. `Matrix` is a thin wrapper around a `Matrix<Expression>`: its arithmetic, determinant, inverse, trace, `GetSubmatrix`, parsing, formatting and `Async` variants all delegate to the generic implementation, and the result records (`LUDecomposition`, `QRDecomposition`, `SVDecomposition`, `EigenDecomposition`, `RowEchelon`, ...) keep the `Matrix` property type for API stability. The
 Lie-theory classes of [AlgebraicStructures](algebraic-structures.md) work on `Matrix<Rational>` directly (build entry by entry with `Matrix<T>.FromFunction(rows, columns, (i, j) => ...)`).
 
+**Exponential and logarithm of a rational matrix.** <xref:AxiomSharp.AlgebraicStructures.MatrixSeries> in the
+[AlgebraicStructures](algebraic-structures.md) module computes $e^A$ and the principal $\log A$ of a `Matrix<Rational>`
+without eigenvalues: `MatrixSeries.Exp(a, context)` and `MatrixSeries.Log(a, context)` return the matrix with a proven
+entrywise error bound below $10^{-d}$, $d$ = `context.Digits` (exact for nilpotent resp. unipotent arguments):
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresTensorExamples.cs#MatrixSeriesDigits)]
+
 **Performance** (BenchmarkDotNet, net10.0, `--inProcess`, short job, random integer entries, $n \times n$; generic
 versus the Expression matrix with the same entries; `benchmarks/AxiomSharp.Benchmarks/MatrixBenchmarks.cs`):
 
@@ -608,8 +615,10 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   $\mathrm{GF}(p)$ and number fields; fixed-width
   integer determinants throw `OverflowException` (use `Integer`); for `double` the rank is decided with the tolerance
   $n\varepsilon\max|a_{ij}|$, so a matrix that differs from a singular one by one machine epsilon counts as singular
-  (`ApproximateRankUsesTheDocumentedTolerance`). The matrix
-  functions exist only for the symbolic and rational matrices, not yet generically;
+  (`ApproximateRankUsesTheDocumentedTolerance`). Of the matrix
+  functions, the closed forms of `MatrixFunctions` take the symbolic `Matrix` or `Matrix<Expression>` with rational
+  entries; for a `Matrix<Rational>` only $e^A$ and the principal $\log A$ exist, to a chosen number of digits, in
+  [AlgebraicStructures](algebraic-structures.md) (`MatrixSeries`); there are none for other element types;
   the product is the $O(n^3)$ scheme (SIMD only for `double`, `float`, `int`, `long`).
 
 * **Generic decompositions:** the exact `QR` is unnormalised and throws `InvalidOperationException` when a non-zero orthogonalised column has

@@ -137,7 +137,7 @@ public static partial class MatrixFunctions
     /// With the Calculus module the derivatives of an expression <c>f</c> in <c>x</c> are
     /// <c>(l, j) =&gt; f.Differentiate("x", j).Substitute("x", l.ToExpression())</c>.
     /// </summary>
-    /// <exception cref="NotSupportedException">The matrix is not square and rational, or has a non-real eigenvalue (use <see cref="ApplyComplex"/>).</exception>
+    /// <exception cref="NotSupportedException">The matrix is not square and rational, or has a non-real eigenvalue (use <see cref="ApplyComplex(Matrix{Expression}, Func{AlgebraicNumber, int, ValueTuple{Expression, Expression}}, string, EvaluationContext?)"/>).</exception>
     public static Matrix<Expression> Apply(Matrix<Expression> a, Func<AlgebraicNumber, int, Expression> derivative, string name = "f(A)", EvaluationContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(derivative);

@@ -8,7 +8,7 @@ namespace AxiomSharp.Core.Solving;
 
 /// <summary>
 /// A word problem or engineering task as an object: equations, the knowledge around them (guards with reasons) and
-/// one or several unknowns to find. The method is chosen by the kind of the equations; <see cref="Solver"/> has short forms. <see cref="Solve"/> returns the solutions with the guards and assumptions that were used and a
+/// one or several unknowns to find. The method is chosen by the kind of the equations; <see cref="Solver"/> has short forms. <see cref="Solve()"/> returns the solutions with the guards and assumptions that were used and a
 /// worked solution that reads like a mathematician's ("<c>x = -3</c> violates <c>x ≥ 0</c> (lengths are non-negative)").
 /// </summary>
 /// <remarks>
@@ -801,7 +801,7 @@ public sealed class Problem
     }
 }
 
-/// <summary>The outcome of <see cref="Problem.Solve"/>.</summary>
+/// <summary>The outcome of <see cref="Problem.Solve()"/>.</summary>
 /// <param name="Problem">The problem.</param>
 /// <param name="Unknowns">The unknowns that were solved for.</param>
 /// <param name="Result">The solver result for one unknown; for several unknowns it has the method, requirements and warnings.</param>

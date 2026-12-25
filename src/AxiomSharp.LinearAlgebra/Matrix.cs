@@ -73,18 +73,18 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// <summary>Integer power $A^{n}$ (negative $n$ uses the inverse), see <see cref="MatrixOperations.Power(Matrix, int)"/>.</summary>
     public Matrix Pow(int n) => MatrixOperations.Power(this, n);
 
-    /// <summary>Solves $Ax = b$ (see <see cref="LinearSystems.Solve"/>); <c>A.Solve(b).Unique</c> is the unique solution.</summary>
+    /// <summary>Solves $Ax = b$ (see <see cref="LinearSystems.Solve(Matrix, Vector, EvaluationContext?)"/>); <c>A.Solve(b).Unique</c> is the unique solution.</summary>
     public LinearSystemSolution Solve(Vector b, EvaluationContext? context = null) => LinearSystems.Solve(this, b, context);
 
-    /// <summary>Reduced row echelon form (see <see cref="LinearSystems.RowReduce"/>).</summary>
+    /// <summary>Reduced row echelon form (see <see cref="LinearSystems.RowReduce(Matrix, bool, EvaluationContext?)"/>).</summary>
     public Matrix Rref() => LinearSystems.RowReduce(this).Matrix;
 
-    /// <summary>Eigenvalues and eigenvectors (see <see cref="Spectral.Eigen"/>).</summary>
+    /// <summary>Eigenvalues and eigenvectors (see <see cref="Spectral.Eigen(Matrix, EvaluationContext?)"/>).</summary>
     public EigenSystem Eigen(EvaluationContext? context = null) => Spectral.Eigen(this, context);
 
     /// <summary>
     /// The rank as an <c>int</c> (<see cref="Rank"/> is the same number as a constant expression), see
-    /// <see cref="LinearSystems.Rank"/>. For symbolic entries the generic rank is returned.
+    /// <see cref="LinearSystems.Rank(Matrix, EvaluationContext?)"/>. For symbolic entries the generic rank is returned.
     /// </summary>
     public int ComputeRank(EvaluationContext? context = null) => LinearSystems.Rank(this, context);
 
@@ -658,7 +658,7 @@ public record Matrix : Expression, IEnumerable<Vector>
     /// Calculate rank of matrix (number of linearly independent rows/columns)
     /// </summary>
     /// <remarks>
-    /// The number of pivots of Gaussian elimination (see <see cref="LinearSystems.Rank"/>); exact for rational entries.
+    /// The number of pivots of Gaussian elimination (see <see cref="LinearSystems.Rank(Matrix, EvaluationContext?)"/>); exact for rational entries.
     /// For symbolic entries the pivots are tested after simplification, i.e. the generic rank is returned.
     /// </remarks>
     public Expression Rank => Expression.Constant(new Rational(LinearSystems.Rank(this)));

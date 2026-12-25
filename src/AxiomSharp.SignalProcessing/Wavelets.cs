@@ -80,7 +80,7 @@ public static class Wavelets
         return (a, d);
     }
 
-    /// <summary>One synthesis level: the inverse of <see cref="Forward"/>, of length twice the coefficient length.</summary>
+    /// <summary>One synthesis level: the inverse of <see cref="Forward(ReadOnlySpan{double}, WaveletFamily)"/>, of length twice the coefficient length.</summary>
     /// <exception cref="ArgumentException">The coefficient lengths differ, are zero, or the result exceeds $2^{20}$.</exception>
     public static double[] Inverse(ReadOnlySpan<double> approximation, ReadOnlySpan<double> detail, WaveletFamily family)
     {
@@ -128,7 +128,7 @@ public static class Wavelets
         return new WaveletDecomposition(approximation, details);
     }
 
-    /// <summary>Reconstructs the signal from a decomposition: the inverse of <see cref="Decompose"/>.</summary>
+    /// <summary>Reconstructs the signal from a decomposition: the inverse of <see cref="Decompose(ReadOnlySpan{double}, WaveletFamily, int)"/>.</summary>
     public static double[] Reconstruct(WaveletDecomposition decomposition, WaveletFamily family)
     {
         ArgumentNullException.ThrowIfNull(decomposition);

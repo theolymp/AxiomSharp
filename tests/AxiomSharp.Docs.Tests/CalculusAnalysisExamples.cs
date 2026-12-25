@@ -154,12 +154,16 @@ public class CalculusAnalysisExamples
 
         // the quadrature alone, without a convergence proof: ∫_{-∞}^{∞} e^{-x²} dx = √π
         Rational gauss = ImproperIntegrals.Quadrature(Expression.Exp(-x * x), x, null, null, 40);
+
+        // a slowly decaying oscillation: ∫_0^∞ sin x / x dx = π/2
+        Rational dirichlet = ImproperIntegrals.Quadrature(Expression.Sin(x) / x, x, 0, null, 40);
         #endregion
 
         Assert.False(basel.IsExact);
         var pi = RationalMath.Pi(60);
         Assert.True(Rational.Abs(basel.Value!.Value - pi * pi / 6) < new Rational(1, BigInteger.Pow(10, 38)));
         Assert.True(Rational.Abs(gauss - RationalMath.Sqrt(pi, 50)) < new Rational(1, BigInteger.Pow(10, 38)));
+        Assert.True(Rational.Abs(dirichlet - pi / 2) < new Rational(1, BigInteger.Pow(10, 38)));
     }
 
     [Fact]

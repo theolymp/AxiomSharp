@@ -120,7 +120,7 @@ public static class ExpressionMatrixParity
         /// <summary>The same matrix as an expression node (see <see cref="Matrix"/>).</summary>
         public Matrix ToNode() => (Matrix)m;
 
-        /// <summary>The exact spectrum: characteristic polynomial, eigenvalues, eigenspaces (see <see cref="Spectral.Eigen"/>).</summary>
+        /// <summary>The exact spectrum: characteristic polynomial, eigenvalues, eigenspaces (see <see cref="Spectral.Eigen(Matrix{Expression}, EvaluationContext?)"/>).</summary>
         public EigenSystem Eigen(EvaluationContext? context = null) => Spectral.Eigen(m, context);
 
         /// <summary>The rank as an <c>int</c> (the same as <c>Rank</c>), with variable values from <paramref name="context"/>.</summary>

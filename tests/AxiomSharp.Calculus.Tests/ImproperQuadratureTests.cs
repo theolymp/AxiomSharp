@@ -71,7 +71,6 @@ public class ImproperQuadratureTests
     [InlineData("constant")]
     [InlineData("growth")]
     [InlineData("pole inside")]
-    [InlineData("Dirichlet")]
     [InlineData("oscillation")]
     public void Divergent_and_oscillating_integrals_are_refused(string name)
     {
@@ -82,8 +81,7 @@ public class ImproperQuadratureTests
             "constant" => (Expression.Constant(Rational.One), 0, null),
             "growth" => (Expression.Exp(X), 0, null),
             "pole inside" => (1 / X, -1, 1),
-            "Dirichlet" => (Expression.Sin(X) / X, 1, null),
-            _ => (Expression.Sin(X) / (1 + X * X), 0, null),
+            _ => (Expression.Sin(X), 0, null),
         };
         Assert.Throws<ArithmeticException>(() => Integral(f, a, b, 20));
     }

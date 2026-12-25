@@ -85,6 +85,7 @@ public class SignalProcessingExamples
         // Butterworth of order 2 with pre-warped cutoff t = tan(wc/2) = 1 (wc = pi/2)
         var butter = Butterworth.LowPass(2, 1);
         var half = Butterworth.MagnitudeSquared(2, 1).Evaluate(0);   // exactly 1/2 at c = cos(wc) = 0
+        var highPass = Butterworth.HighPass(2, 1);           // numerator K (1 - w)^2, unit gain at Nyquist
         #endregion
 
         Assert.Equal([0, 0.5, 1, 0.5, 0], hann.Select(v => Math.Round(v, 12)));
@@ -92,6 +93,8 @@ public class SignalProcessingExamples
         Assert.True(passGain > 0.99 && stopGain < 0.01);
         Assert.Equal(3 - 2 * Math.Sqrt(2), butter.Denominator[2].ToDouble(), 12);
         Assert.Equal(new Rational(1, 2), half);
+        Assert.Equal(-2 * highPass.Numerator.Coefficients[0], highPass.Numerator.Coefficients[1]);
+        Assert.Equal(1, highPass.ResponseAt(Math.PI).Magnitude, 12);
     }
 
     [Fact]
@@ -101,7 +104,10 @@ public class SignalProcessingExamples
         var exact = Butterworth.Factorization(2, 1);
         var pole = exact.Poles[0];    // j (sqrt2 - 1)
         var gain = exact.Gain;        // 1 - sqrt2/2
+        var high = Butterworth.Factorization(2, 1, highPass: true);
+        var zeros = high.Numerator;   // gain * (1, -2, 1): both zeros at z = 1
         #endregion
+        Assert.Equal(-2 * high.Gain, zeros[1]);
         Assert.Equal(AxiomSharp.Core.NumberSystems.CyclotomicNumber.I * (AxiomSharp.Core.NumberSystems.CyclotomicNumber.Sqrt(2) - 1), pole);
         Assert.Equal(1 - new Rational(1, 2) * AxiomSharp.Core.NumberSystems.CyclotomicNumber.Sqrt(2), gain);
     }
@@ -224,12 +230,15 @@ public class SignalProcessingExamples
         var (approx, detail) = BiorthogonalWavelets.Forward(samples, BiorthogonalFamily.DeslauriersDubuc42);
         var packet = WaveletPackets.Decompose(samples, BiorthogonalFamily.Cdf93, 2);   // four bands of length 2
         var restored = WaveletPackets.Reconstruct(packet, BiorthogonalFamily.Cdf93);   // exactly the samples
+        var (_, mirrored) = BiorthogonalWavelets.Forward(Sequence.Of(0, 1, 2, 3), BiorthogonalFamily.Cdf53, BoundaryExtension.Symmetric);
+        // details (0, 1); periodic boundaries give (0, 2), because they join 3 back to 0
         #endregion
 
         Assert.Equal(4, approx.Length);
         Assert.Equal(4, detail.Length);
         Assert.Equal(4, packet.Bands.Count);
         Assert.Equal(samples, restored);
+        Assert.Equal(Sequence.Of(0, 1), mirrored);
 
         #region Adaptive
         var input = new double[] { 1, -1, 1, -1 };
@@ -248,10 +257,15 @@ public class SignalProcessingExamples
         var best = WaveletPackets.BestBasis(x, BiorthogonalFamily.Cdf53, 3, WaveletCost.Nonzero);
         var paths = string.Join(" ", best.Nodes.Select(n => n.Path));    // aaa aad ad d
         var back = WaveletPackets.Reconstruct(best, BiorthogonalFamily.Cdf53);    // x again, exactly
+        var haar = WaveletPackets.BestBasis(x, WaveletFamily.Haar, 3, WaveletCost.Magnitude);   // aaa = 2 sqrt2 to 30 digits
+        var again = WaveletPackets.Reconstruct(haar, WaveletFamily.Haar);                       // x to 30 digits
         #endregion
         Assert.Equal("aaa aad ad d", paths);
         Assert.Equal(1, best.Cost);
         Assert.Equal(x, back);
+        Assert.Equal(8, again.Length);
+        Assert.Equal(1, again[7].ToDouble(), 12);
+        Assert.Equal(2 * Math.Sqrt(2), haar.Cost.ToDouble(), 12);
     }
 
     [Fact]

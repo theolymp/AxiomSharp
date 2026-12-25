@@ -257,7 +257,7 @@ public readonly record struct Rational :
     /// <summary>
     /// The decimal number that the shortest round-trip representation of <paramref name="value"/> shows, as an exact
     /// fraction: $0.1\mapsto\frac1{10}$, $10^{-9}\mapsto\frac1{10^9}$, $1.602176634\times10^{-19}\mapsto\frac{1602176634}{10^{28}}$
-    /// (unlike <see cref="FromDouble"/>, whose tolerance is absolute).
+    /// (unlike <see cref="FromDouble(double, double)"/>, whose tolerance is absolute).
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="value"/> is NaN or infinite.</exception>
     public static Rational FromShortestDecimal(double value)

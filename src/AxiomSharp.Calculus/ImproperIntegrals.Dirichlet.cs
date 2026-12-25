@@ -14,7 +14,8 @@ public static partial class ImproperIntegrals
     /// factor $g_0$ free of oscillating factors. For large $s$, $p$ is strictly monotone and $u = p(s)$ is a substitution:
     /// $\int g_0\operatorname{trig}(p)\,ds = \int h\,\operatorname{trig}(u)\,du$ with $h = g_0/p'$ as a function of $s$. $h$ is
     /// eventually monotone if its derivative has a non-vanishing leading term $c\,s^{k}$ or is built from factors of known
-    /// eventual sign (constants, polynomials, $\ln$ of a growing argument, $e^{(\cdot)}$, roots).
+    /// eventual sign (constants, polynomials, $\ln$ of a growing argument, $e^{(\cdot)}$, roots, and sums of powers and logarithms
+    /// decided by their dominant term).
     /// <list type="bullet">
     /// <item>If $h \to 0$: $\bigl|\int_{u_0}^{U}\operatorname{trig}\,du\bigr| \le 2$ is bounded, so the integral converges
     /// (Dirichlet test), for example $\int^\infty\sin x^{2}\,dx$ ($h = 1/(2s)$) and $\int^\infty\frac{\sin x}{\ln x}\,dx$.</item>
@@ -36,13 +37,7 @@ public static partial class ImproperIntegrals
         var h = phase.Degree == 1 ? (g0 / Expression.Constant(dp[0])).Tidy() : (g0 / dp.ToExpression(sv)).Tidy();
 
         var limit = Antiderivatives.Quiet(() => LimitAlgebra.Compute(h, s, Approach.Infinity(1)));
-        Expression derivative;
-        try { derivative = Antiderivatives.Quiet(() => h.Differentiate(s)).Tidy(); }
-        catch (Exception e) when (e is NotSupportedException or ArgumentException or InvalidOperationException) { return null; }
-        bool monotone = !derivative.DependsOn(s)
-                        || (LimitAlgebra.Leading(derivative, s) is { } lead && lead.Approx != Rational.Zero)
-                        || EventualSign(derivative, s) != 0;
-        if (!monotone)
+        if (!IsEventuallyMonotone(h, s))
         {
             return null;
         }
@@ -71,9 +66,21 @@ public static partial class ImproperIntegrals
         return null;
     }
 
+    // h' has a non-vanishing leading term or consists of factors of known eventual sign
+    private static bool IsEventuallyMonotone(Expression h, string s)
+    {
+        Expression derivative;
+        try { derivative = Antiderivatives.Quiet(() => h.Differentiate(s)).Tidy(); }
+        catch (Exception e) when (e is NotSupportedException or ArgumentException or InvalidOperationException) { return false; }
+        return !derivative.DependsOn(s)
+               || (LimitAlgebra.Leading(derivative, s) is { } lead && lead.Approx != Rational.Zero)
+               || EventualSign(derivative, s) != 0;
+    }
+
     /// <summary>
     /// Eventual sign ($s \to \infty$) of products, quotients and powers of factors with a known sign: constants, polynomials,
-    /// $\ln u$ with $u \to \infty$, $e^{(\cdot)}$, roots of positive factors; a sum whose terms all have the same sign. 0 if unknown.
+    /// $\ln u$ with $u \to \infty$, $e^{(\cdot)}$, roots of positive factors; a sum whose terms all have the same sign or whose
+    /// dominant term is known (<see cref="Dominant"/>). 0 if unknown.
     /// </summary>
     private static int EventualSign(Expression e, string s)
     {
@@ -95,12 +102,12 @@ public static partial class ImproperIntegrals
             case AddExpression a:
                 {
                     int l = EventualSign(a.Left, s), r = EventualSign(a.Right, s);
-                    return l == r ? l : 0;
+                    return l == r && l != 0 ? l : Dominant(e, s)?.Sign ?? 0;
                 }
             case SubtractExpression sb:
                 {
                     int l = EventualSign(sb.Left, s), r = -EventualSign(sb.Right, s);
-                    return l == r ? l : 0;
+                    return l == r && l != 0 ? l : Dominant(e, s)?.Sign ?? 0;
                 }
             case PowerExpression { Base: FunctionExpression { FunctionName: "e" } }: return 1;
             case PowerExpression pw when pw.Exponent is ConstantExpression ce:
@@ -126,6 +133,81 @@ public static partial class ImproperIntegrals
                 }
             default: return 0;
         }
+    }
+
+    // e = c s^P (ln s)^Q (1 + o(1)) for s -> infinity; Value is c where it is known exactly
+    private readonly record struct Growth(int Sign, Rational? Value, Rational P, Rational Q);
+
+    /// <summary>
+    /// Dominant term of sums, products and quotients of powers and logarithms: of two terms $s^{p}(\ln s)^{q}$ the one with the
+    /// lexicographically larger $(p, q)$ dominates. <c>null</c> if it cannot be proven, for example when the leading terms cancel.
+    /// </summary>
+    private static Growth? Dominant(Expression e, string s)
+    {
+        static Growth Exact(Rational c, Rational p, Rational q) => new(c.Numerator.Sign, c, p, q);
+        if (!e.DependsOn(s))
+        {
+            return e.Tidy() is ConstantExpression { Value: var c } && !c.IsZero ? Exact(c, Rational.Zero, Rational.Zero) : null;
+        }
+
+        if (RationalFunctions.TryParse(e, s, out var num, out var den))
+        {
+            return num.IsZero ? null : Exact(num.LeadingCoefficient / den.LeadingCoefficient, num.Degree - den.Degree, Rational.Zero);
+        }
+
+        switch (e)
+        {
+            case NegateExpression n when Dominant(n.Operand, s) is { } a:
+                return new(-a.Sign, -a.Value, a.P, a.Q);
+            case MultiplyExpression m when m.GetType() == typeof(MultiplyExpression) && Dominant(m.Left, s) is { } a && Dominant(m.Right, s) is { } b:
+                return new(a.Sign * b.Sign, a.Value * b.Value, a.P + b.P, a.Q + b.Q);
+            case DivideExpression d when d.GetType() == typeof(DivideExpression) && Dominant(d.Left, s) is { } a && Dominant(d.Right, s) is { } b:
+                return new(a.Sign * b.Sign, a.Value / b.Value, a.P - b.P, a.Q - b.Q);
+            case AddExpression or SubtractExpression when e.GetType() == typeof(AddExpression) || e.GetType() == typeof(SubtractExpression):
+                {
+                    var sum = (BinaryExpression)e;
+                    if (Dominant(sum.Left, s) is not { } a || Dominant(sum.Right, s) is not { } b)
+                    {
+                        return null;
+                    }
+
+                    if (e is SubtractExpression)
+                    {
+                        b = new(-b.Sign, -b.Value, b.P, b.Q);
+                    }
+
+                    if (a.P != b.P || a.Q != b.Q)
+                    {
+                        return a.P > b.P || a.P == b.P && a.Q > b.Q ? a : b;
+                    }
+
+                    if (a.Value is { } l && b.Value is { } r)
+                    {
+                        return (l + r).IsZero ? null : Exact(l + r, a.P, a.Q);
+                    }
+
+                    return a.Sign == b.Sign ? new(a.Sign, null, a.P, a.Q) : null;
+                }
+            case PowerExpression { Exponent: ConstantExpression { Value: var r } } pw when pw.GetType() == typeof(PowerExpression)
+                && Rational.Abs(r) < 64 && Dominant(pw.Base, s) is { } a:
+                {
+                    if (r.IsInteger)
+                    {
+                        int n = (int)r.Numerator;
+                        return new(n % 2 == 0 ? 1 : a.Sign, a.Value is { } c ? Rational.Pow(c, n) : null, a.P * r, a.Q * r);
+                    }
+
+                    return a.Sign > 0 ? new(1, a.Value == Rational.One ? Rational.One : null, a.P * r, a.Q * r) : null;
+                }
+            case FunctionExpression { FunctionName: "sqrt" } f when Dominant(f.Argument, s) is { Sign: > 0 } a:
+                return new(1, a.Value == Rational.One ? Rational.One : null, a.P / 2, a.Q / 2);
+            // u ~ c s^p (ln s)^q with c > 0 and p != 0: ln u ~ p ln s
+            case FunctionExpression { FunctionName: "ln" } f when f.GetType() == typeof(FunctionExpression)
+                && Dominant(f.Argument, s) is { Sign: > 0 } a && !a.P.IsZero:
+                return Exact(a.P, Rational.Zero, Rational.One);
+        }
+
+        return null;
     }
 
     /// <summary>Writes $g = g_0\cdot\sin(p(s))$ or $g_0\cdot\cos(p(s))$ with a polynomial $p$ and exactly one oscillating factor.</summary>

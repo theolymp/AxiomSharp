@@ -458,7 +458,7 @@ public sealed class SymbolScope : IDisposable
         return s;
     }
 
-    /// <summary>A family of indexed variables, see <see cref="SymbolScope.Indexed"/>.</summary>
+    /// <summary>A family of indexed variables, see <see cref="SymbolScope.Indexed(string, SymbolKind?, Domain)"/>.</summary>
     public sealed class IndexedFamily
     {
         private static readonly ConditionalWeakTable<Symbol, Membership> Members = new();

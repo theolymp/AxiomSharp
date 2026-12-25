@@ -13,7 +13,7 @@ public sealed record SystemOutcome(ImmutableArray<SolutionPoint> Points, bool Is
 
 /// <summary>
 /// A method for systems of equations that <see cref="Problem"/> can use. Modules announce theirs with
-/// <see cref="SystemSolvers.Register"/>; Core does not depend on them.
+/// <see cref="SystemSolvers.Register(ISystemSolver)"/>; Core does not depend on them.
 /// </summary>
 public interface ISystemSolver
 {

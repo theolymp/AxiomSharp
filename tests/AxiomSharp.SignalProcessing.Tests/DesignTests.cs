@@ -141,6 +141,61 @@ public class DesignTests
         }
     }
 
+    // High-pass: the analog prototype under s -> t/s has |H|^2 = 1 - (the low-pass |H|^2), so with the numerator b of the result
+    // (den - num) * |A|^2 = den * |B|^2, where |P(e^jw)|^2 = r0 + 2 sum r_k T_k(c), r_k = sum p_i p_(i+k). Degree <= N, 2N+1 points decide.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void ButterworthExactHighPassReproducesTheSquaredMagnitude(int order)
+    {
+        static CyclotomicNumber Power(IReadOnlyList<CyclotomicNumber> p, Rational c)
+        {
+            var sum = CyclotomicNumber.Zero;
+            Rational previous = c, current = 1;          // T_(-1) = T_1 = c, T_0 = 1
+            for (int k = 0; k < p.Count; k++)
+            {
+                var r = CyclotomicNumber.Zero;
+                for (int i = 0; i + k < p.Count; i++)
+                {
+                    r += p[i] * p[i + k];
+                }
+
+                sum += (k == 0 ? 1 : 2) * current * r;
+                (previous, current) = (current, 2 * c * current - previous);
+            }
+
+            return sum;
+        }
+
+        foreach (var t in new[] { Rational.One, new Rational(2, 3) })
+        {
+            var low = Butterworth.Factorization(order, t);
+            var high = Butterworth.Factorization(order, t, highPass: true);
+            var target = Butterworth.MagnitudeSquared(order, t);
+            Assert.False(low.IsHighPass);
+            Assert.True(high.IsHighPass);
+            Assert.Equal(low.Poles, high.Poles);
+            for (int point = 0; point <= 2 * order; point++)
+            {
+                var c = new Rational(point - order, order + 1);
+                var down = target.Denominator.Evaluate(c);
+                Assert.Equal((down - target.Numerator.Evaluate(c)) * Power(high.Denominator, c), down * Power(high.Numerator, c));
+                Assert.Equal(target.Numerator.Evaluate(c) * Power(low.Denominator, c), down * Power(low.Numerator, c));
+            }
+
+            // all zeros at z = 1 and gain exactly 1 at Nyquist (w = -1)
+            Assert.Equal(CyclotomicNumber.Zero, high.Numerator.Aggregate(CyclotomicNumber.Zero, (s, v) => s + v));
+            var atNyquist = high.Numerator.Select((v, i) => i % 2 == 0 ? v : -v).Aggregate(CyclotomicNumber.Zero, (s, v) => s + v);
+            Assert.Equal(high.Denominator.Select((v, i) => i % 2 == 0 ? v : -v).Aggregate(CyclotomicNumber.Zero, (s, v) => s + v), atNyquist);
+        }
+    }
+
     [Fact]
     public void ButterworthSecondOrderPolesAreExact()
     {

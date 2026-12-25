@@ -7,6 +7,37 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.22] - 2026-12-25
+
+### Added
+
+- SignalProcessing: the span-based `BiorthogonalWavelets.Cdf53Forward` and `Cdf53Inverse` take `BoundaryExtension.Symmetric`.
+- SignalProcessing: `Butterworth.HighPass` and `HighPassAt` build the high-pass filter, with the overloads of the low-pass.
+- SignalProcessing: the biorthogonal wavelet and wavelet packet transforms take `BoundaryExtension.Symmetric`
+  (mirrored about the end samples) besides the periodic default, with exact reconstruction.
+- SignalProcessing: `WaveletPackets.BestBasis` and `Reconstruct` also take the orthogonal families Haar and Daubechies-4; the
+  costs use the orthonormal normalisation and are compared exactly (entropy to its digits), coefficients come to `digits`.
+- SignalProcessing: `Butterworth.Factorization(order, t, highPass: true)` gives the high-pass exactly; the result has
+  `IsHighPass` and `Numerator`.
+- Calculus: the same methods compute slowly decaying oscillations $h(x)\sin(ax+b)$ and $h(x)\cos(ax+b)$ with monotone $h \to 0$,
+  such as $\int_1^\infty \frac{\sin x}{x}\,dx$, by the Ooura-Mori double-exponential formula for Fourier integrals; phases
+  $ax^n+b$, as in $\int_0^\infty \sin x^2\,dx$, through $u = x^n$.
+- Calculus: the Dirichlet test proves eventual monotonicity from the dominant term of sums of powers and logarithms, so that
+  `ImproperIntegrals` decides and computes $\int_1^\infty \frac{\ln x\,\sin x}{x}\,dx$.
+- Calculus: `ImproperIntegrals.Quadrature` and `Evaluate` with digits compute oscillations with any quadratic phase, such as
+  $\int_0^\infty \sin(x^2+x)\,dx$, by completing the square.
+- Calculus: the oscillatory quadrature sums half periods up to features of the factor far out, as in
+  $\int_0^\infty \frac{\sin x}{(x-1000)^2+1}\,dx$, up to $\min(2048, 50\,000/\max(25, d))$ half periods for $d$ digits.
+
+### Changed
+
+- LinearAlgebra: the documentation no longer says that there are no matrix functions for the generic matrix;
+  $e^A$ and $\log A$ of a `Matrix<Rational>` to a chosen number of digits are `MatrixSeries.Exp`/`Log` in
+  AlgebraicStructures.
+- AlgebraicStructures: `MatrixSeries.Log` (and `LogarithmWithBound`) sums the atanh form of the series after inverse
+  scaling and squaring whenever $\|A - I\|_\infty > 1/2$, instead of the plain series up to norm $1$: milliseconds instead
+  of minutes near norm $1$, same error bound; the entries are now rounded to $d + 3$ digits and `Terms` is much smaller.
+
 ## [0.1.0-alpha.21] - 2026-12-25
 
 ### Added
@@ -625,7 +656,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.21...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.22...HEAD
+[0.1.0-alpha.22]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.21...v0.1.0-alpha.22
 [0.1.0-alpha.21]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.20...v0.1.0-alpha.21
 [0.1.0-alpha.20]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.19...v0.1.0-alpha.20
 [0.1.0-alpha.19]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.18...v0.1.0-alpha.19

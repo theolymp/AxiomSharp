@@ -39,7 +39,7 @@ public readonly record struct Binding(string Name, Rational Value, Symbol? Symbo
     /// <summary>Binds a name to a decimal (converted exactly).</summary>
     public static implicit operator Binding((string Name, decimal Value) t) => new(t.Name, Rational.FromDecimal(t.Value));
 
-    /// <summary>Binds a name to a double (converted to the nearest simple fraction, see <see cref="Rational.FromDouble"/>).</summary>
+    /// <summary>Binds a name to a double (converted to the nearest simple fraction, see <see cref="Rational.FromDouble(double)"/>).</summary>
     public static implicit operator Binding((string Name, double Value) t) => new(t.Name, Rational.FromDouble(t.Value));
 
     /// <summary>Binds a symbolic variable to a rational value.</summary>

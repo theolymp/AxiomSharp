@@ -584,8 +584,34 @@ arithmetic: with $u = \frac\pi2\sinh t$, $x = a + \frac{b-a}{1+e^{-2u}}$ on a fi
 $x = b - e^{u}$ with one infinite end (exp-sinh) and $x = \sinh u$ on the whole line (sinh-sinh). The step in $t$ is halved until
 two successive sums agree. This agreement is an **estimate, not a proof**: a narrow peak or a feature far from the origin can be
 missed by all levels. The method throws `ArithmeticException` instead of returning a number when the terms do not die out towards
-an end (divergence, or a slowly decaying oscillation or tail), when the levels do not agree or when all samples vanish.
+an end (divergence, or a slowly decaying tail or oscillation of another form), when the levels do not agree or when all samples vanish.
 The digits are decimal places, relative to the size of values below about $10^{-5}$.
+
+**Slowly decaying oscillations.** An infinite piece $h(x)\sin(ax+b)$ or $h(x)\cos(ax+b)$ with rational $a, b$ is computed separately
+when the [Dirichlet test](#improper-integrals) applies, that is $h$ is eventually monotone and tends to $0$; so $\sin x$ or
+$\frac{x\sin x}{x+1}$ are still refused. Tanh-sinh quadrature over half periods reaches a zero $Z$ of the oscillating factor beyond
+all roots of the polynomials in $h$ (features far out, as in $\frac{\sin x}{(x-1000)^2+1}$, are resolved this way; at most
+$\min(2048, 50\,000/\max(25, d))$ half periods for $d$ digits, but always 64; each costs a full quadrature, so
+$(x-1000)^2+1$ takes minutes), and the Ooura-Mori formula computes the rest, $\int_0^\infty h(Z+y)\sin(ay)\,dy$: with
+$M = \pi/\tau$ and the step $\tau$,
+
+$$
+ay = M\phi(t), \qquad \phi(t) = \frac{t}{1-e^{-u}}, \qquad u = 2t + \alpha(1-e^{-t}) + \beta(e^{t}-1),
+$$
+
+so that the sample points approach the zeros $n\pi$ double exponentially. The values $\int_0^\infty\frac{\sin x}{x}\,dx = \frac\pi2$,
+$\int_0^\infty\frac{\cos x}{x^2+1}\,dx = \frac{\pi}{2e}$ and $\int_0^\infty\frac{\sin x}{\sqrt x}\,dx = \sqrt{\pi/2}$ are obtained
+this way to the requested digits. A phase $ax^n + b$ is made linear first: beyond $x = 1$ (or the lower bound, if larger)
+$u = x^n$ turns $h(x)\sin(ax^n+b)\,dx$ into $h(u^{1/n})\frac{u^{1/n-1}}{n}\sin(au+b)\,du$, so that for example
+$\int_0^\infty\sin x^2\,dx = \sqrt{\pi/8}$. A quadratic phase with a linear term is brought to this form by completing the
+square,
+
+$$
+ax^2+bx+c = a\,t^2 + c - \frac{b^2}{4a}, \qquad t = x + \frac{b}{2a},
+$$
+
+so that $\sin(x^2+x)$ and $\cos(x^2-3x+1)$ are computed, too. It is refused when the shift leaves more than about 64 half
+periods of $at^2$ to the left of $0$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#ImproperIntegralQuadrature)]
 
@@ -600,7 +626,9 @@ since the pole at $0$ may lie inside.
 $g_0(x)\sin p(x)$ or $g_0(x)\cos p(x)$ with a polynomial phase $p$ (rational coefficients, degree $\ge 1$). Beyond the largest
 root of $p'$ the substitution $u = p(x)$ is monotone and gives $\int g_0\sin p\,dx = \int h\,\sin u\,du$ with $h = g_0/p'$. $h$ is
 eventually monotone when its derivative has a non-vanishing leading term or is built from factors of known eventual sign
-(polynomials, $\ln$ of a growing argument, $e^{(\cdot)}$, roots). Since $\bigl|\int_{u_0}^{U}\sin u\,du\bigr| \le 2$,
+(polynomials, $\ln$ of a growing argument, $e^{(\cdot)}$, roots). In a sum of powers and logarithms with different signs the
+term $s^{p}(\ln s)^{q}$ with the lexicographically largest $(p, q)$ decides, as in $(1-\ln s)/s^{2}$, the derivative for
+$\int_1^\infty\frac{\ln x\,\sin x}{x}\,dx$; if the leading terms cancel, nothing is concluded. Since $\bigl|\int_{u_0}^{U}\sin u\,du\bigr| \le 2$,
 
 $$
 h = \frac{g_0}{p'} \searrow 0 \;\Rightarrow\; \int^\infty g_0(x)\sin p(x)\,dx \text{ converges (Dirichlet test)},
@@ -2153,10 +2181,11 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `ImproperIntegrals.Evaluate` reports `Undecided` when there is no antiderivative and neither a power (or power-logarithm) comparison, $s f \not\to 0$
   nor the Dirichlet test (one factor $\sin$/$\cos$ of a polynomial phase) decides, for example for $\int^\infty\sin e^{x}\,dx$
   (non-polynomial phase) or products of two oscillating factors. It splits only at rational singular points.
-* Without `digits`, the value of an integral without closed form has about 12 digits (floating point). `Quadrature` refuses slowly
-  decaying oscillations such as $\int_1^\infty \frac{\sin x}{x}\,dx$ (no extrapolation of the tail; the double-precision value of
-  `Evaluate` uses Wynn's algorithm there) and very slow tails such as $x^{-1.05}$; its accuracy is estimated from the agreement of
-  step sizes, not proven.
+* Without `digits`, the value of an integral without closed form has about 12 digits (floating point). `Quadrature` computes slowly
+  decaying oscillations only for one factor $\sin p(x)$ or $\cos p(x)$ with $p = ax^n+b$ or a quadratic $p$ (rational coefficients)
+  times a factor proven monotone, not for other phases of degree three or more such as $x^3+x$, sums or products of oscillations, and it refuses when the polynomials of that factor have roots (by Fujiwara's bound) more than
+  $\min(2048, 50\,000/\max(25, d))$ half periods out for $d$ digits, for example $\frac{\sin x}{(x-10^5)^2+1}$, and very slow tails such as $x^{-1.05}$. Its accuracy is estimated from
+  the agreement of step sizes, not proven.
 
 * Limits with further letters use the algebra of limits only (no numerical fallback). Improper integrals with letters (also in the bounds, `EvaluateBetween`) need an elementary antiderivative (or, with numbers as bounds, a
   Gaussian or Dirichlet integral) and the signs of the letters; otherwise they are `Undecided` (`IntegralLetterTests.Missing_signs_leave_the_integral_undecided`).

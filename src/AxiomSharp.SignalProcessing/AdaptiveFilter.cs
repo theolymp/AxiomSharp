@@ -59,7 +59,7 @@ public static class AdaptiveFilter
         return Run(input, desired, taps, stepSize, normalised: true, regularization);
     }
 
-    /// <summary>The largest number of taps of <see cref="Rls"/> (the cost per sample is quadratic in the taps).</summary>
+    /// <summary>The largest number of taps of <see cref="Rls(ReadOnlySpan{double}, ReadOnlySpan{double}, int, double, double)"/> (the cost per sample is quadratic in the taps).</summary>
     public const int MaxRlsTaps = 64;
 
     /// <summary>

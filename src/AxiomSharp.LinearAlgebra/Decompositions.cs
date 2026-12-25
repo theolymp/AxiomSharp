@@ -68,7 +68,7 @@ public static class Decompositions
 
     /// <summary>
     /// Rank by Gaussian elimination: the number of pivots. Exact for rational entries; zero tests on symbolic
-    /// entries simplify first (see <see cref="LinearSystems.Rank"/>).
+    /// entries simplify first (see <see cref="LinearSystems.Rank(Matrix, EvaluationContext?)"/>).
     /// </summary>
     public static int Rank(Matrix a, EvaluationContext? context = null) => LinearSystems.Rank(a, context);
 
@@ -124,7 +124,7 @@ public static class Decompositions
     /// <see cref="Spectral.Eigen(Matrix, EvaluationContext?)"/>). Complex values use the variable
     /// <c>i</c>. Eigenvalues are sorted by real part, then imaginary part, and appear with their algebraic multiplicity; for a
     /// defective eigenvalue the missing columns are generalised eigenvectors from the Jordan chains of
-    /// <see cref="Spectral.Jordan"/> (the first vector of each chain is an eigenvector), so the column matrix is invertible. A symbolic
+    /// <see cref="Spectral.Jordan(Matrix, EvaluationContext?)"/> (the first vector of each chain is an eigenvector), so the column matrix is invertible. A symbolic
     /// $2\times 2$ matrix is solved in closed form.
     /// </summary>
     /// <param name="a">Square matrix.</param>
@@ -405,7 +405,7 @@ public static class Decompositions
 
     /// <summary>
     /// Closed forms of the eigenvalues of a symbolic $3\times 3$ matrix from its characteristic polynomial
-    /// $\lambda^3 - t\lambda^2 + s\lambda - d$ (see <see cref="SymbolicCubicEigenvalues"/>).
+    /// $\lambda^3 - t\lambda^2 + s\lambda - d$ (see <see cref="SymbolicCubicEigenvalues(Matrix, EvaluationContext?)"/>).
     /// </summary>
     /// <param name="Trace">$t = \operatorname{tr} A$.</param>
     /// <param name="MinorSum">$s$, the sum of the principal $2\times 2$ minors.</param>
@@ -426,7 +426,7 @@ public static class Decompositions
         public ImmutableArray<Expression> Factored { get; init; } = [];
     }
 
-    /// <summary>Closed forms of the roots of $\lambda^3 - t\lambda^2 + s\lambda - d$ (see <see cref="SymbolicCubicEigenvalues"/>).</summary>
+    /// <summary>Closed forms of the roots of $\lambda^3 - t\lambda^2 + s\lambda - d$ (see <see cref="SymbolicCubicEigenvalues(Matrix, EvaluationContext?)"/>).</summary>
     private static (Expression P, Expression Q, Expression Delta, ImmutableArray<Expression> Cardano, ImmutableArray<Expression> Trig) CubicClosedForms(Expression t, Expression m, Expression d)
     {
         Expression C(Rational r) => Expression.Constant(r);
@@ -512,7 +512,7 @@ public static class Decompositions
         return new CubicEigenvalues(t, m, d, p, q, delta, cardano, trig, symmetric) { Factored = factored };
     }
 
-    /// <summary>The eigenvalues of a symbolic matrix found by <see cref="SymbolicEigenvalues"/>.</summary>
+    /// <summary>The eigenvalues of a symbolic matrix found by <see cref="SymbolicEigenvalues(Matrix, EvaluationContext?)"/>.</summary>
     /// <param name="Eigenvalues">The eigenvalues found, each repeated according to its multiplicity.</param>
     /// <param name="Remainder">The part of the characteristic polynomial in <c>lambda</c> that is still unsolved (1 if nothing is left).</param>
     /// <param name="IsComplete">True if all $n$ eigenvalues are in <paramref name="Eigenvalues"/>.</param>
@@ -525,7 +525,7 @@ public static class Decompositions
     /// <summary>
     /// Eigenvalues of a square symbolic matrix of any size, as far as they have a closed form valid for all values of the variables.
     /// The zero pattern is split into strongly connected blocks (a block-triangular matrix has the eigenvalues of its diagonal blocks).
-    /// A block of size $\le 3$ is solved as in <see cref="Eigenvalues"/>; for a larger block the characteristic polynomial (Berkowitz)
+    /// A block of size $\le 3$ is solved as in <see cref="Eigenvalues(Matrix, int, EvaluationContext?)"/>; for a larger block the characteristic polynomial (Berkowitz)
     /// is factored: a root that is rational in the parameters (a diagonal entry or the trace divided by $n$) splits off a linear factor,
     /// a polynomial whose coefficients become rational numbers after the shift $\lambda = s + \mu$ ($s$ a diagonal entry or the mean
     /// of the roots) is solved exactly over $\mathbb{Q}$ (the eigenvalues of its companion matrix), and a

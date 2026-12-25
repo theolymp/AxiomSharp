@@ -89,7 +89,7 @@ public class AlgebraicStructuresTensorExamples
     {
         #region LieLogarithmFarFromIdentity
         var gl2 = new GeneralLinearGroup(2);
-        // rotation by phi = 2 arctan(4/3) ≈ 1.85: cos phi = -7/25, sin phi = 24/25, ‖R - I‖∞ = 56/25 ≥ 1
+        // rotation by phi = 2 arctan(4/3) ≈ 1.85: cos phi = -7/25, sin phi = 24/25, ‖R - I‖∞ = 56/25 > 1/2
         var r = M(-7, -24, 24, -7).ScalarMultiply(1.Over(25));
         var log = gl2.LogarithmWithBound(r);                        // inverse scaling and squaring
         Rational phi = log.Value[1, 0];                             // |phi - 2 arctan(4/3)| <= log.ErrorBound < 10^-30
@@ -103,6 +103,28 @@ public class AlgebraicStructuresTensorExamples
         Assert.True(Rational.Abs(phi - 2 * RationalMath.Atan(new Rational(4, 3), 50)) <= log.ErrorBound);
         Assert.True(Rational.Abs(log.Value[0, 1] + phi) <= 2 * log.ErrorBound);
         Assert.True(rejected);
+    }
+
+    [Fact]
+    public void MatrixSeriesToDigits()
+    {
+        #region MatrixSeriesDigits
+        Matrix<Rational> a = [[2, 1], [1, 2]];                      // eigenvalues 3 and 1
+        var context = EvaluationContext.Empty.WithDigits(20);
+        var log = MatrixSeries.Log(a, context);                     // ln 3 / 2 in every entry, within log.ErrorBound < 10^-20
+        var back = MatrixSeries.Exp(log.Value, context);            // A again, up to the two bounds
+        #endregion
+
+        // eigenvectors (1, 1) and (1, -1) with eigenvalues 3 and 1: log A = ln 3 / 2 * [[1, 1], [1, 1]]
+        var half = RationalMath.Ln(3, 40) / 2;
+        for (int i = 0; i < 2; i++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                Assert.True(Rational.Abs(log.Value[i, j] - half) <= log.ErrorBound);
+                Assert.True(Rational.Abs(back.Value[i, j] - a[i, j]) < Rational.Pow(10, -18));
+            }
+        }
     }
 
     [Fact]

@@ -72,7 +72,7 @@ public static class EllipticFilter
     /// The band-pass with passband ripple <paramref name="rippleDb"/> (dB) between <paramref name="passLower"/> and <paramref name="passUpper"/>
     /// and stopband attenuation <paramref name="stopbandDb"/> (dB) below <paramref name="stopLower"/> and above <paramref name="stopUpper"/>.
     /// The edges are in cycles per sample with $0 &lt; f_{s1} &lt; f_{p1} &lt; f_{p2} &lt; f_{s2} &lt; 0.5$. The filter has order $2N$ with
-    /// $N$ from <see cref="BandPassOrder"/>.
+    /// $N$ from <see cref="BandPassOrder(double, double, double, double, double, double)"/>.
     /// </summary>
     /// <remarks>
     /// Both passband edges are met exactly. The transformation is geometrically symmetric in $\Omega = \tan(\pi f)$, so the stricter of
@@ -86,19 +86,19 @@ public static class EllipticFilter
     /// The band-stop with passband ripple <paramref name="rippleDb"/> (dB) below <paramref name="passLower"/> and above <paramref name="passUpper"/>
     /// and stopband attenuation <paramref name="stopbandDb"/> (dB) between <paramref name="stopLower"/> and <paramref name="stopUpper"/>.
     /// The edges are in cycles per sample with $0 &lt; f_{p1} &lt; f_{s1} &lt; f_{s2} &lt; f_{p2} &lt; 0.5$. The filter has order $2N$ with
-    /// $N$ from <see cref="BandStopOrder"/>.
+    /// $N$ from <see cref="BandStopOrder(double, double, double, double, double, double)"/>.
     /// </summary>
     /// <remarks>Both passband edges are met exactly; the stricter of the two stopband edges sets the order.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
     public static DigitalFilter BandStopAt(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
         => Band(Db(rippleDb), Db(stopbandDb), Edge(passLower), Edge(passUpper), Edge(stopLower), Edge(stopUpper), stop: true, BandDesign.RoundedDigits).ToRounded();
 
-    /// <summary>The prototype order $N$ of <see cref="BandPassAt"/> (the filter has order $2N$).</summary>
+    /// <summary>The prototype order $N$ of <see cref="BandPassAt(double, double, double, double, double, double)"/> (the filter has order $2N$).</summary>
     /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
     public static int BandPassOrder(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
         => BandPassOrder(Db(rippleDb), Db(stopbandDb), Edge(passLower), Edge(passUpper), Edge(stopLower), Edge(stopUpper), BandDesign.RoundedDigits);
 
-    /// <summary>The prototype order $N$ of <see cref="BandStopAt"/> (the filter has order $2N$).</summary>
+    /// <summary>The prototype order $N$ of <see cref="BandStopAt(double, double, double, double, double, double)"/> (the filter has order $2N$).</summary>
     /// <exception cref="ArgumentOutOfRangeException">The ripple, attenuation, edges or resulting order are out of range.</exception>
     public static int BandStopOrder(double rippleDb, double stopbandDb, double passLower, double passUpper, double stopLower, double stopUpper)
         => BandStopOrder(Db(rippleDb), Db(stopbandDb), Edge(passLower), Edge(passUpper), Edge(stopLower), Edge(stopUpper), BandDesign.RoundedDigits);

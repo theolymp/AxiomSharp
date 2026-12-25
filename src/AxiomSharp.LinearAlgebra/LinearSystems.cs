@@ -366,7 +366,7 @@ internal static class Fields
     };
 }
 
-/// <summary>Result of <see cref="LinearSystems.RowReduce"/>.</summary>
+/// <summary>Result of <see cref="LinearSystems.RowReduce(Matrix, bool, EvaluationContext?)"/>.</summary>
 /// <param name="Matrix">The row echelon form (or reduced row echelon form).</param>
 /// <param name="Rank">Number of pivots.</param>
 /// <param name="PivotColumns">Column index of each pivot.</param>
@@ -770,7 +770,7 @@ public static class LinearSystems
     /// Cramer's rule for a square system with $\det A \ne 0$: $x_i = \det A_i / \det A$, where $A_i$ is $A$ with column $i$
     /// replaced by $b$. Works for symbolic entries too (the determinants are expanded).
     /// </summary>
-    /// <exception cref="InvalidOperationException">$\det A = 0$ (the rule does not apply; use <see cref="Solve"/>).</exception>
+    /// <exception cref="InvalidOperationException">$\det A = 0$ (the rule does not apply; use <see cref="Solve(Matrix, Vector, EvaluationContext?)"/>).</exception>
     public static Vector Cramer(Matrix<Expression> a, Vector b, EvaluationContext? context = null)
     {
         if (!a.IsSquare)

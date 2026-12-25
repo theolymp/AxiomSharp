@@ -92,6 +92,106 @@ public class WaveletFamilyTests
         Assert.True(Rational.Abs(two.Cost + 8 * RationalMath.Ln(4, 30)) < new Rational(1, 1_000_000_000_000_000));
     }
 
+    // The five bases of the two-level tree are enumerated with costs taken from the orthonormal Decompose at 40 digits (closed forms
+    // with sqrt2 and sqrt3), an independent path to the exact comparison inside BestBasis.
+    [Theory]
+    [InlineData(WaveletFamily.Haar)]
+    [InlineData(WaveletFamily.Daubechies4)]
+    public void OrthogonalBestBasisHasTheLeastCostOfAllBases(WaveletFamily family)
+    {
+        var tolerance = new Rational(1, System.Numerics.BigInteger.Pow(10, 20));
+        (WaveletCost Cost, Func<Rational, Rational> Of)[] costs =
+        [
+            (WaveletCost.Magnitude, Rational.Abs),
+            (WaveletCost.Above(2), v => Rational.Abs(v) > 2 ? 1 : 0),
+            (WaveletCost.Nonzero, v => Rational.Abs(v) < new Rational(1, 1_000_000_000) ? 0 : 1),
+            (WaveletCost.Entropy(30), v => Rational.Abs(v) < new Rational(1, 1_000_000_000) ? 0 : -(v * v * RationalMath.Ln(v * v, 40))),
+        ];
+        for (int seed = 0; seed < 6; seed++)
+        {
+            var x = Sequence.From(Enumerable.Range(0, 8).Select(n => new Rational((n * n * (seed + 3) + 5 * n + seed) % 11 - 5, 1 + seed % 3)).ToArray());
+            var (a, d) = Wavelets.Forward(x, family, 40);
+            var (aa, ad) = Wavelets.Forward(a, family, 40);
+            var (da, dd) = Wavelets.Forward(d, family, 40);
+            Sequence[][] bases = [[x], [a, d], [aa, ad, d], [a, da, dd], [aa, ad, da, dd]];
+            foreach (var (cost, of) in costs)
+            {
+                var best = WaveletPackets.BestBasis(x, family, 2, cost);
+                var expected = bases.Min(b => b.Aggregate(Rational.Zero, (sum, band) => band.Values.ToArray().Aggregate(sum, (s, v) => s + of(v))));
+                Assert.True(Rational.Abs(best.Cost - expected) < tolerance);
+                var back = WaveletPackets.Reconstruct(best, family);
+                for (int n = 0; n < x.Length; n++)
+                {
+                    Assert.True(Rational.Abs(back[n] - x[n]) < tolerance);
+                }
+            }
+        }
+    }
+
+    // Haar of eight ones: aaa = 8 / 2^(3/2) = 2 sqrt2, every detail exactly 0, so one nonzero value
+    [Fact]
+    public void HaarBestBasisOfAConstant()
+    {
+        var x = Sequence.Of(1, 1, 1, 1, 1, 1, 1, 1);
+        var basis = WaveletPackets.BestBasis(x, WaveletFamily.Haar, 3, WaveletCost.Nonzero);
+        Assert.Equal(["aaa", "aad", "ad", "d"], basis.Nodes.Select(n => n.Path));
+        Assert.Equal((Rational)1, basis.Cost);
+        Assert.True(Rational.Abs(basis.Nodes[0].Coefficients[0] - 2 * RationalMath.Sqrt(2, 40)) < new Rational(1, System.Numerics.BigInteger.Pow(10, 29)));
+    }
+
+    // (1,1,1,1): the second level has aa = 4/2 = 2 exactly. |2| > 2 is false, so no band of any basis counts and the signal is kept.
+    [Fact]
+    public void ThresholdsAreDecidedExactly()
+    {
+        var basis = WaveletPackets.BestBasis(Sequence.Of(2, 2, 2, 2), WaveletFamily.Haar, 2, WaveletCost.Above(4));
+        Assert.Equal(Rational.Zero, basis.Cost);
+        Assert.Equal([""], basis.Nodes.Select(n => n.Path));
+        // own cost: four values 3 > 2; aa = 6, the rest 0, so one value above 2 after splitting
+        var split = WaveletPackets.BestBasis(Sequence.Of(3, 3, 3, 3), WaveletFamily.Haar, 2, WaveletCost.Above(2));
+        Assert.Equal((Rational)1, split.Cost);
+        Assert.Throws<ArgumentException>(() => WaveletPackets.BestBasis(Sequence.Of(1, 2), WaveletFamily.Haar, 1, WaveletCost.Of(v => v)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WaveletPackets.BestBasis(Sequence.Of(1, 2), (WaveletFamily)9, 1, WaveletCost.Nonzero));
+    }
+
+    // Whole-sample symmetry continues x0..x3 as ... x2 x1 | x0 x1 x2 x3 | x2 x1 ... . Cdf53 of (0, 1, 2, 3):
+    // d0 = 1 - (0 + 2)/2 = 0, d1 = 3 - (2 + x4)/2 with x4 = x2 = 2, so d1 = 1;
+    // s0 = 0 + (d(-1) + d0)/4 with d(-1) the detail at position -1, which mirrors to position 1: d0, so s0 = 0; s1 = 2 + (0 + 1)/4 = 9/4.
+    // With periodic boundaries x4 = x0 = 0 gives d1 = 2 instead.
+    [Fact]
+    public void SymmetricBoundaryMirrorsAboutTheEndSamples()
+    {
+        var (a, d) = BiorthogonalWavelets.Forward(Sequence.Of(0, 1, 2, 3), BiorthogonalFamily.Cdf53, BoundaryExtension.Symmetric);
+        Assert.Equal(Sequence.Of(0, new Rational(9, 4)), a);
+        Assert.Equal(Sequence.Of(0, 1), d);
+        Assert.Equal(Sequence.Of(0, 2), BiorthogonalWavelets.Forward(Sequence.Of(0, 1, 2, 3), BiorthogonalFamily.Cdf53).Detail);
+    }
+
+    [Theory]
+    [InlineData(BiorthogonalFamily.Cdf13)]
+    [InlineData(BiorthogonalFamily.Cdf53)]
+    [InlineData(BiorthogonalFamily.Cdf93)]
+    [InlineData(BiorthogonalFamily.DeslauriersDubuc42)]
+    [InlineData(BiorthogonalFamily.DeslauriersDubuc44)]
+    public void SymmetricBoundaryReconstructsExactly(BiorthogonalFamily family)
+    {
+        const BoundaryExtension symmetric = BoundaryExtension.Symmetric;
+        // lengths 16 (bands down to 2) and 2 (every index wraps several times)
+        foreach (var (length, levels) in new[] { (16, 3), (2, 1), (24, 2) })
+        {
+            var x = Sequence.From(Enumerable.Range(0, length).Select(n => new Rational((n * n * 7) % 13 - 5, n % 4 + 1)).ToArray());
+            Assert.Equal(x, BiorthogonalWavelets.Reconstruct(BiorthogonalWavelets.Decompose(x, family, levels, symmetric), family, symmetric));
+            Assert.Equal(x, WaveletPackets.Reconstruct(WaveletPackets.Decompose(x, family, levels, symmetric), family, symmetric));
+            var basis = WaveletPackets.BestBasis(x, family, levels, WaveletCost.Magnitude, symmetric);
+            Assert.Equal(x, WaveletPackets.Reconstruct(basis, family, symmetric));
+        }
+
+        // a constant stays its own approximation
+        var (a, d) = BiorthogonalWavelets.Forward(Sequence.Of(7, 7, 7, 7), family, symmetric);
+        Assert.Equal(Sequence.Of(7, 7), a);
+        Assert.Equal(Sequence.Of(0, 0), d);
+        Assert.Throws<ArgumentOutOfRangeException>(() => BiorthogonalWavelets.Forward(Sequence.Of(1, 2), family, (BoundaryExtension)7));
+    }
+
     [Fact]
     public void BasisReconstructionRejectsGaps()
     {

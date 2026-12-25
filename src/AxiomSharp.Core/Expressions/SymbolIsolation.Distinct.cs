@@ -30,7 +30,7 @@ public static partial class SymbolIsolation
         return restore is null ? result : restore(result, names.Back);
     }
 
-    /// <summary><see cref="Distinct{T}"/> for one expression and one variable and a result without symbols.</summary>
+    /// <summary><see cref="Distinct{T}(Expression[], VariableExpression[], Func{Expression[], VariableExpression[], T}, Func{T, Func{Expression, Expression}, T})"/> for one expression and one variable and a result without symbols.</summary>
     public static T Distinct<T>(Expression expression, VariableExpression variable, Func<Expression, string, T> operation)
         => Distinct([expression], [variable], (e, v) => operation(e[0], v[0].Name));
 

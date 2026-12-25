@@ -779,13 +779,24 @@ $$
 
 If $A$ is nilpotent ($A^n = 0$), the exponential is a finite sum and exact; likewise the logarithm of a unipotent matrix
 ($X = A - I$ nilpotent). Otherwise <xref:AxiomSharp.AlgebraicStructures.MatrixSeries> sums until a proven bound for the
-remainder is below $10^{-d}$ (`EvaluationContext.Digits`). With the row-sum norm $\|A\|_\infty = \max_i \sum_j |a_{ij}|$,
+error is below $10^{-d}$ (`EvaluationContext.Digits`). With the row-sum norm $\|A\|_\infty = \max_i \sum_j |a_{ij}|$,
 which is submultiplicative and bounds every entry, and $s = \|A\|_\infty \lt N + 2$,
 
 $$
-\Big\|\sum_{k \gt N} \frac{A^k}{k!}\Big\|_\infty \le \frac{s^{N+1}}{(N+1)!}\cdot\frac{1}{1 - s/(N+2)}, \qquad
-\Big\|\sum_{k \gt N} \frac{(-1)^{k+1}}{k} X^k\Big\|_\infty \le \frac{q^{N+1}}{(N+1)(1-q)}, \quad q = \|X\|_\infty \lt 1 .
+\Big\|\sum_{k \gt N} \frac{A^k}{k!}\Big\|_\infty \le \frac{s^{N+1}}{(N+1)!}\cdot\frac{1}{1 - s/(N+2)} .
 $$
+
+The logarithm is not summed as $\sum (-1)^{k+1}X^k/k$, which needs thousands of terms when $\|X\|_\infty$ is close to $1$, but
+in the atanh form
+
+$$
+\log B = 2\,\operatorname{atanh} W = 2\sum_{k \ge 0} \frac{W^{2k+1}}{2k+1}, \qquad W = (B - I)(B + I)^{-1},
+$$
+
+for $\|B - I\|_\infty \le \tfrac12$, where $\|W\|_\infty \le \tfrac13$, so every term gains about a decimal digit. $W$ and
+its powers are rounded with guard digits; with $\tilde W$ the rounded $W$, $\delta$ a bound for one rounding error,
+$r = \|\tilde W\|_\infty$ and $\rho = r + \delta$, the error of $\operatorname{atanh}W$ after $N$ further terms is at most
+$\delta/(1-\rho^2) + 2N\delta + r^{2N+3}/((2N+3)(1-r^2))$.
 
 `ExponentialWithBound`/`LogarithmWithBound` return the value with this bound. `ExponentialClosedForm(A, t)` gives the exact
 symbolic $e^{At}$ (entries $t^k e^{\alpha t}\cos\beta t$, …) from the Jordan decomposition of the
@@ -795,8 +806,8 @@ symbolic $e^{At}$ (entries $t^k e^{\alpha t}\cos\beta t$, …) from the Jordan d
 
 **Logarithm far from $I$.** The principal logarithm (the real $X$ with $e^X = A$ whose eigenvalues have imaginary parts in
 $(-\pi, \pi)$) exists exactly when $A$ has no real eigenvalue $\le 0$; this is checked exactly with a Sturm sequence of the
-characteristic polynomial $\chi_A$, otherwise `ArgumentException` (for example the rotation by $\pi$). For $\|A - I\|_\infty \ge 1$
-**inverse scaling and squaring** takes square roots $B_0 = A$, $B_{k+1} \approx B_k^{1/2}$ until $\|B_s - I\|_\infty \lt \tfrac12$.
+characteristic polynomial $\chi_A$, otherwise `ArgumentException` (for example the rotation by $\pi$). For $\|A - I\|_\infty \gt \tfrac12$
+**inverse scaling and squaring** takes square roots $B_0 = A$, $B_{k+1} \approx B_k^{1/2}$ until $\|B_s - I\|_\infty \le \tfrac12$.
 Each root comes from the **Denman–Beavers iteration**
 
 $$
@@ -813,8 +824,9 @@ A = C_0\, C_1^{2}\, C_2^{4} \cdots C_{s-1}^{2^{s-1}}\, B_s^{2^s}, \qquad
 \log A = 2^s \log B_s + \sum_{k=0}^{s-1} 2^k \log C_k .
 $$
 
-Each logarithm on the right is a convergent series with the bound above, summed to $d + \lceil\log_{10}(2^{s+1}(s+1))\rceil + 1$
-digits, so the total error $2^s\varepsilon_s + \sum_k 2^k \varepsilon_k$ stays below $10^{-d}$ and is reported as `ErrorBound`.
+Each logarithm on the right is the atanh series above, computed to $d + \lceil\log_{10}(2^{s+1}(s+1))\rceil + 2$
+digits, so the total error $2^s\varepsilon_s + \sum_k 2^k \varepsilon_k$ stays below $10^{-d}$; it is reported as `ErrorBound`
+(including the final rounding of the entries to $d + 3$ digits).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresTensorExamples.cs#LieLogarithmFarFromIdentity)]
 

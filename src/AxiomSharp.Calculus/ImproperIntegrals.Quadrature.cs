@@ -14,7 +14,7 @@ public static partial class ImproperIntegrals
     /// </summary>
     /// <remarks>Convergence is decided as by the overload without digits; divergent and undecided results are returned unchanged.
     /// The quadrature value is an estimate: the agreement of two step sizes is not a proof of its accuracy.</remarks>
-    /// <exception cref="ArithmeticException">No value of that accuracy can be computed, for example for a slowly decaying oscillation.</exception>
+    /// <exception cref="ArithmeticException">No value of that accuracy can be computed, for example for a very slowly decaying tail.</exception>
     public static ImproperIntegralResult Evaluate(Expression f, Expression variable, Rational? lower, Rational? upper, int digits)
     {
         CheckDigits(digits);
@@ -46,9 +46,18 @@ public static partial class ImproperIntegrals
     /// the method assumes an integrand that is analytic near the open interval; a narrow peak or a feature far from the origin
     /// can be missed by every level. Convergence of the integral is not decided here; use
     /// <see cref="Evaluate(Expression, Expression, Rational?, Rational?, int)"/> for a proof.</para>
+    /// <para>An infinite piece $h(x)\sin(ax+b)$ or $h(x)\cos(ax+b)$ with rational $a, b$ and an eventually monotone $h \to 0$ is
+    /// computed by tanh-sinh quadrature over half periods followed by the Ooura-Mori formula for Fourier integrals; a phase
+    /// $ax^n + b$ is made linear by $u = x^n$, and a quadratic phase with a linear term is first brought to that form by completing
+    /// the square, $ax^2 + bx + c = a\left(x + \frac{b}{2a}\right)^2 + c - \frac{b^2}{4a}$. Phases of degree three or more with
+    /// further terms are not treated.</para>
+    /// <para>If the factor has roots or poles far out, the half periods are summed up to them, as for
+    /// $\frac{\sin x}{(x-1000)^2+1}$; the number of half periods is limited to the smaller of 2048 and $50\,000/\max(25, d)$ for
+    /// $d$ digits (never below 64), and beyond that the integral is refused. Each half period costs a full quadrature, so such
+    /// integrals take minutes.</para>
     /// <para>The digits are decimal places, relative to the size of the result below about $10^{-5}$.</para>
     /// </remarks>
-    /// <exception cref="ArithmeticException">The terms do not decay (divergence suspected, or a slowly decaying oscillation), the levels
+    /// <exception cref="ArithmeticException">The terms do not decay (divergence suspected, or a slowly decaying tail), the levels
     /// do not agree, or the integrand cannot be evaluated.</exception>
     public static Rational Quadrature(Expression f, Expression variable, Rational? lower, Rational? upper, int digits)
     {
@@ -73,12 +82,17 @@ public static partial class ImproperIntegrals
 
         var cuts = new List<Rational?> { lower };
         cuts.AddRange(inner.Select(r => (Rational?)r));
+        if (lower is null && upper is null && inner.Count == 0 && AsFourierTail(f, x, Rational.Zero, 1) is not null)
+        {
+            cuts.Add(Rational.Zero);                       // two ends, each of which may oscillate
+        }
+
         cuts.Add(upper);
         var total = Rational.Zero;
         var scale = Rational.Zero;
         for (int k = 0; k + 1 < cuts.Count; k++)
         {
-            var (value, size) = DoubleExponentialSum(f, x, cuts[k], cuts[k + 1], digits);
+            var (value, size) = PieceSum(f, x, cuts[k], cuts[k + 1], digits);
             total += value;
             scale += size;
         }
@@ -87,6 +101,34 @@ public static partial class ImproperIntegrals
         var result = Rational.Abs(total) <= scale * Tenth(digits + 1) ? Rational.Zero : RationalMath.RoundRelative(total, digits);
         Steps.AddValue($"Numerical value (double-exponential quadrature, {digits} digits; agreement of step sizes is an estimate)", "I", result, approximate: true);
         return result;
+    }
+
+    private static (Rational Value, Rational Scale) PieceSum(Expression f, string x, Rational? a, Rational? b, int digits)
+    {
+        var tail = a is { } from && b is null ? AsFourierTail(f, x, from, 1)
+            : b is { } to && a is null ? AsFourierTail(f, x, to, -1)
+            : null;
+        if (tail is null)
+        {
+            return DoubleExponentialSum(f, x, a, b, digits);
+        }
+
+        try
+        {
+            return OscillatorySum(tail, digits);
+        }
+        catch (ArithmeticException oscillatory)
+        {
+            // a fast decaying factor may still be within reach of the exp-sinh rule
+            try
+            {
+                return DoubleExponentialSum(f, x, a, b, digits);
+            }
+            catch (ArithmeticException)
+            {
+                throw oscillatory;
+            }
+        }
     }
 
     private static void CheckDigits(int digits)

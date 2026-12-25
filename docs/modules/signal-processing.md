@@ -104,11 +104,18 @@ $$
 $p_k = \dfrac{1 - t^2 + 2jt\sin\theta_k}{1 - 2t\cos\theta_k + t^2}$ with $\theta_k = \pi(2k+N-1)/(2N)$, the gain $K$ and the coefficients of
 the denominator are `CyclotomicNumber` values (`ToExpression`, `ToLatex`). For $N = 2$, $t = 1$: $p = \pm j(\sqrt2 - 1)$ and $K = 1 - \sqrt2/2$.
 
+With `highPass: true` the same method gives the high-pass, the analog prototype under $s \mapsto t/s$. It has the same poles, the numerator
+$K(1 - z^{-1})^N$ (all zeros at $z = 1$), $K = \prod_k (1 + p_k)/2^N$ for unit gain at Nyquist, and $|H|^2$ equal to one minus the low-pass value.
+The result says which type it is (`IsHighPass`), and `Numerator` gives the coefficients of $K(1 \pm z^{-1})^N$.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ButterworthPoles)]
 
 `Butterworth.LowPass(N, t)` builds the filter (order 1 to 8): all zeros at $z = -1$, unit DC gain, poles $p_k = (1 + s_k)/(1 - s_k)$ from the analog poles
 $s_k = t\,e^{j\pi(2k+N-1)/(2N)}$ (roots of unity scaled by $t$). The coefficients are algebraic numbers; they are computed in rational arithmetic to `digits` decimals (default 30).
 For $N = 2$, $t = 1$ the filter is $\dfrac{1 + 2w + w^2}{(2+\sqrt2) + (2-\sqrt2)\,w^2}$ in $w = z^{-1}$. `LowPassAt(N, f)` takes the cutoff in cycles per sample.
+
+`Butterworth.HighPass(N, t)` and `HighPassAt(N, f)` build the high-pass with the same overloads: all zeros at $z = 1$ (the numerator is exactly
+$K(1 - z^{-1})^N$), unit gain at Nyquist and $|H|^2 = \tfrac12$ at the cutoff. For $N = 2$, $t = 1$ it is the low-pass above with $w$ replaced by $-w$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Design)]
 
@@ -202,7 +209,7 @@ $\sum_k a_k^2 + \sum_k d_k^2 = \sum_n x_n^2$. Daubechies-4 has two vanishing mom
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Wavelets)]
 
-`BiorthogonalWavelets.Cdf53Forward` and `Cdf53Inverse` give one level of the biorthogonal (5,3) lifting transform (the LeGall wavelet) over the rationals, with periodic boundaries. It is exact: the inverse reproduces the input, a constant has zero details, and a linear ramp has zero details away from the wrap-around. Its analysis high-pass has two vanishing moments, so a quadratic has a constant detail $-1$ there.
+`BiorthogonalWavelets.Cdf53Forward` and `Cdf53Inverse` give one level of the biorthogonal (5,3) lifting transform (the LeGall wavelet) over the rationals, with periodic boundaries by default or `BoundaryExtension.Symmetric`. It is exact: the inverse reproduces the input, a constant has zero details, and a linear ramp has zero details away from the wrap-around. Its analysis high-pass has two vanishing moments, so a quadratic has a constant detail $-1$ there.
 
 `BiorthogonalFamily` offers further lifting families on a `Sequence` with `BiorthogonalWavelets.Forward`, `Inverse`, `Decompose` and `Reconstruct`, all exact.
 Each has $(p, \tilde p)$ vanishing moments (analysis high-pass, synthesis wavelet): `Cdf13` (1,3), `Cdf53` (2,2), `Cdf93` (2,4),
@@ -212,14 +219,26 @@ with the weights $(-1, 9, 9, -1)/16$.
 `WaveletPackets` splits the detail bands as well: `Decompose` over $L$ levels gives $2^L$ bands in the order of the filter tree (aa, ad, da, dd for
 two levels, not sorted by frequency), and `Reconstruct` inverts it. It takes a `BiorthogonalFamily` (exact) or a `WaveletFamily` (to `digits`).
 
+The biorthogonal transforms (`Forward`, `Inverse`, `Decompose`, `Reconstruct` and `BestBasis`) take a `BoundaryExtension`: `Periodic` (the default,
+$x_{n+N} = x_n$) or `Symmetric`, which mirrors the signal about its end samples, $x_{-n} = x_n$ and $x_{N-1+n} = x_{N-1-n}$, so that the two ends
+are not joined. The mirror keeps even positions even and odd positions odd, so each lifting step still reads only the other half of the samples,
+and reconstruction is exact with the same extension. The transform stays non-expansive: $N$ samples give $N/2 + N/2$ coefficients. Each level of
+a tree extends its own band in the same way.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Packets)]
 
 `WaveletPackets.BestBasis(x, family, levels, cost)` chooses the cheapest basis of the packet tree (Coifman-Wickerhauser): from the leaves upwards a band
 is split when the best bases of its halves cost less than the band, and kept on a tie. A `WaveletCost` is additive over the values, so this gives
 the minimum over all bases. `Nonzero`, `Above(threshold)`, `Magnitude` ($\ell^1$) and `Of(v => ...)` are exact; `Entropy(digits)` is
 $-\sum v^2 \ln v^2$ with each term to `digits` decimals, and a split must then beat the band by more than the rounding error. The result lists the chosen
-bands with their `Path` (`a`, `d`) and `Reconstruct` restores the signal exactly. It takes a `BiorthogonalFamily`. The costs are taken of the coefficients
-as they are; the lifting transforms do not preserve energy, so `Entropy` and `Magnitude` are not normalised between levels.
+bands with their `Path` (`a`, `d`), and `Reconstruct` restores the signal. With a `BiorthogonalFamily` everything is exact; the costs are taken of the
+coefficients as they are, and since the lifting transforms do not preserve energy, `Entropy` and `Magnitude` are not normalised between levels.
+
+With a `WaveletFamily` (Haar, Daubechies-4) the costs use the orthonormal normalisation of `Decompose` (low-pass coefficients summing to $\sqrt2$),
+so every basis has the energy of the signal. The selection does not depend on rounding: without the factors $1/\sqrt2$ the tree is exact, and a
+coefficient at depth $L$ is $r\,2^{-L/2}$ with $r \in \mathbb{Q}$ (Haar) or $r \in \mathbb{Q}(\sqrt3)$ (Daubechies-4). `Nonzero`, `Above` and `Magnitude`
+are compared exactly (in $\mathbb{Q}(\sqrt2, \sqrt3)$), `Entropy` to its own digits. The coefficients of the chosen bands, the returned cost and
+`Reconstruct` are accurate to `digits` decimals (default 30). `WaveletCost.Of` is not accepted here, because its function takes rational values only.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#BestBasis)]
 
@@ -284,11 +303,11 @@ Floating point only: the FFT, for long signals.
 
 ## Limitations and known issues
 
-* **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`; exact poles exist only for the Butterworth low-pass with a rational $t$, `Butterworth.Factorization`, not for high-pass, band designs, Chebyshev or elliptic) and orthogonal wavelet families beyond
+* **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`; exact poles exist only for the Butterworth low-pass and high-pass with a rational $t$, `Butterworth.Factorization`, not for band designs, Chebyshev or elliptic) and orthogonal wavelet families beyond
   Haar and Daubechies-4 (they need algebraic coefficients); the biorthogonal CDF 9/7 is not offered for the same reason. Adaptive filters have no gradient lattice (its exact rationals grow explosively from sample to sample)
   and no frequency-domain form; the least-squares lattice is exact only (no `double` overload).
 * The multirate resampler is exact and limited to $2^{20}$ products of taps and nonzero samples per call (test `ResamplerBoundCountsOnlyTheProductsWithSamples`); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
-* Wavelet packet bands are in natural order and boundaries are periodic only. Best-basis selection is offered for the exact biorthogonal families, not for Haar and Daubechies-4.
+* Wavelet packet bands are in natural order. Symmetric boundaries are offered for the biorthogonal families only; Haar and Daubechies-4 are periodic. The symmetric extension is the whole-sample one for every family, also for the non-symmetric `Cdf13`, and lengths must still be divisible by $2^{\text{levels}}$. For Haar and Daubechies-4 best-basis selection takes no custom cost (`WaveletCost.Of` throws), and the chosen coefficients are rounded to `digits` because they are irrational.
 * For factors up to 65, and for `compensateDelay: true`, `Decimate` and `Interpolate` default to a moving average (or triangle), a weak anti-alias
   filter (first side lobe about $-13$ dB); pass `AntiAliasFilter(M)` to `Resample` for more suppression. Above $M = 511$ the 4095 taps of
   `AntiAliasFilter` widen its transition band.

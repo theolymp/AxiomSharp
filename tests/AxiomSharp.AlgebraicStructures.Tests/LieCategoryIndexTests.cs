@@ -90,6 +90,44 @@ public class LieGroupSeriesTests
         Assert.Throws<ArgumentException>(() => gl.Logarithm(M([2, 0], [0, -3])));
     }
 
+    [Fact]
+    public void LogarithmWithNormOfAMinusINearOne()
+    {
+        // A = [[101, 99], [99, 101]]/200 has ‖A - I‖∞ = 99/100 and eigenvalues 1 (vector (1, 1)) and 1/100 (vector (1, -1)),
+        // so log A = ln(1/100)/2 * [[1, -1], [-1, 1]] = ln 10 * [[-1, 1], [1, -1]].
+        // The plain series of log(I + X) needs several thousand terms here.
+        var a = M([101, 99], [99, 101]).ScalarMultiply(new Rational(1, 200));
+        var log = new GeneralLinearGroup(2).LogarithmWithBound(a);
+        Assert.True(log.Terms < 500, $"{log.Terms} terms");
+        Assert.True(log.ErrorBound < Rational.Pow(10, -30));
+        var ln10 = RationalMath.Ln(10, 50);
+        for (int i = 0; i < 2; i++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                Assert.True(Rational.Abs(log.Value[i, j] - (i == j ? -ln10 : ln10)) <= log.ErrorBound);
+            }
+        }
+
+        var back = MatrixSeries.Exp(log.Value, EvaluationContext.Empty.WithDigits(35)).Value;
+        Assert.True(Rational.Abs(back[0, 1] - a[0, 1]) < Rational.Pow(10, -29));
+    }
+
+    [Fact]
+    public void LogarithmOfNonNormalMatrices()
+    {
+        // upper triangular [[l, c], [0, m]]: log = [[ln l, c (ln m - ln l)/(m - l)], [0, ln m]] (divided difference)
+        var gl = new GeneralLinearGroup(2);
+        // l = 6/5, m = 4/5, c = 1/5, ‖A - I‖∞ = 2/5 (direct series): the corner is (1/5) ln(2/3)/(-2/5) = ln(3/2)/2
+        var near = gl.LogarithmWithBound(Matrix<Rational>.FromRows([new Rational(6, 5), new Rational(1, 5)], [0, new Rational(4, 5)]));
+        Assert.True(near.ErrorBound < Rational.Pow(10, -30));
+        Assert.True(Rational.Abs(near.Value[0, 1] - RationalMath.Ln(new Rational(3, 2), 50) / 2) <= near.ErrorBound);
+        // l = 1, m = 101/100, c = 100: the corner is 100 ln(101/100) * 100
+        var far = gl.LogarithmWithBound(Matrix<Rational>.FromRows([1, 100], [0, new Rational(101, 100)]));
+        Assert.True(far.ErrorBound < Rational.Pow(10, -30));
+        Assert.True(Rational.Abs(far.Value[0, 1] - 10000 * RationalMath.Ln(new Rational(101, 100), 60)) <= far.ErrorBound);
+    }
+
     private static readonly GeneralLinearGroup gl3 = new(3);
 
     [Fact]
