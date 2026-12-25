@@ -591,15 +591,19 @@ The digits are decimal places, relative to the size of values below about $10^{-
 when the [Dirichlet test](#improper-integrals) applies, that is $h$ is eventually monotone and tends to $0$; so $\sin x$ or
 $\frac{x\sin x}{x+1}$ are still refused. Tanh-sinh quadrature over half periods reaches a zero $Z$ of the oscillating factor beyond
 all roots of the polynomials in $h$ (features far out, as in $\frac{\sin x}{(x-1000)^2+1}$, are resolved this way; at most
-$\min(2048, 50\,000/\max(25, d))$ half periods for $d$ digits, but always 64; each costs a full quadrature, so
-$(x-1000)^2+1$ takes minutes), and the Ooura-Mori formula computes the rest, $\int_0^\infty h(Z+y)\sin(ay)\,dy$: with
+$\min(2048, 50\,000/\max(25, d))$ half periods for $d$ digits, but always 64), and the Ooura-Mori formula computes the rest, $\int_0^\infty h(Z+y)\sin(ay)\,dy$: with
 $M = \pi/\tau$ and the step $\tau$,
 
 $$
 ay = M\phi(t), \qquad \phi(t) = \frac{t}{1-e^{-u}}, \qquad u = 2t + \alpha(1-e^{-t}) + \beta(e^{t}-1),
 $$
 
-so that the sample points approach the zeros $n\pi$ double exponentially. The values $\int_0^\infty\frac{\sin x}{x}\,dx = \frac\pi2$,
+so that the sample points approach the zeros $n\pi$ double exponentially.
+
+The roots are bounded by Fujiwara's bound; where that exceeds 100 it is sharpened by applying it to the polynomial whose roots
+are the eighth powers (Graeffe's root squaring). The nodes of the double-exponential rules do not depend on the interval and
+are shared by the half periods, and a half period is only computed to the accuracy that counts in the sum of those before it,
+so that a thousand half periods take some seconds. The values $\int_0^\infty\frac{\sin x}{x}\,dx = \frac\pi2$,
 $\int_0^\infty\frac{\cos x}{x^2+1}\,dx = \frac{\pi}{2e}$ and $\int_0^\infty\frac{\sin x}{\sqrt x}\,dx = \sqrt{\pi/2}$ are obtained
 this way to the requested digits. A phase $ax^n + b$ is made linear first: beyond $x = 1$ (or the lower bound, if larger)
 $u = x^n$ turns $h(x)\sin(ax^n+b)\,dx$ into $h(u^{1/n})\frac{u^{1/n-1}}{n}\sin(au+b)\,du$, so that for example
@@ -612,6 +616,18 @@ $$
 
 so that $\sin(x^2+x)$ and $\cos(x^2-3x+1)$ are computed, too. It is refused when the shift leaves more than about 64 half
 periods of $at^2$ to the left of $0$.
+
+A phase $p$ of degree three or more with further terms is inverted beyond a point $c$ (or the lower bound, if larger) that lies
+above the moduli of all roots of $p'$, so that $p$ is increasing and convex there (for a falling $p$, apply this to $-p$). With
+$q(x) = p(x) - p(0)$ and $u = q(x)$,
+
+$$
+\int_c^\infty g(x)\sin p(x)\,dx = \int_{q(c)}^\infty \frac{g(x(u))}{p'(x(u))}\sin\bigl(u + p(0)\bigr)\,du,
+$$
+
+where $x(u)$ is computed to the working precision by Newton's method; the part before $c$ goes to the finite rule. This gives
+$\int_0^\infty\sin(x^3+x)\,dx$. It is refused when the phase runs through more than about 32 periods before $c$, and features of
+$g$ far out are reached only while their image under $q$ stays within the limit on half periods.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#ImproperIntegralQuadrature)]
 
@@ -2182,8 +2198,10 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   nor the Dirichlet test (one factor $\sin$/$\cos$ of a polynomial phase) decides, for example for $\int^\infty\sin e^{x}\,dx$
   (non-polynomial phase) or products of two oscillating factors. It splits only at rational singular points.
 * Without `digits`, the value of an integral without closed form has about 12 digits (floating point). `Quadrature` computes slowly
-  decaying oscillations only for one factor $\sin p(x)$ or $\cos p(x)$ with $p = ax^n+b$ or a quadratic $p$ (rational coefficients)
-  times a factor proven monotone, not for other phases of degree three or more such as $x^3+x$, sums or products of oscillations, and it refuses when the polynomials of that factor have roots (by Fujiwara's bound) more than
+  decaying oscillations only for one factor $\sin p(x)$ or $\cos p(x)$ with a polynomial $p$ (rational coefficients)
+  times a factor proven monotone, not for sums or products of oscillations. A phase of degree three or more with several terms is
+  refused when it runs through many periods before the point from which it can be inverted, and features of the factor count with
+  their image under the phase, so that $\frac{\sin(x^3+x)}{(x-100)^2+1}$ is out of reach. It refuses when the polynomials of that factor have roots (by Fujiwara's bound) more than
   $\min(2048, 50\,000/\max(25, d))$ half periods out for $d$ digits, for example $\frac{\sin x}{(x-10^5)^2+1}$, and very slow tails such as $x^{-1.05}$. Its accuracy is estimated from
   the agreement of step sizes, not proven.
 

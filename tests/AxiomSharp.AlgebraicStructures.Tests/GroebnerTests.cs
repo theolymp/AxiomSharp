@@ -444,4 +444,91 @@ public class GroebnerTests
         Assert.Throws<ArgumentException>(() => (x - z, y - 1).Solve(x, y));                                 // z is no unknown
         Assert.Throws<ArgumentException>(() => (new FunctionExpression("sin", x), y - 1).Solve(x, y));     // not polynomial
     }
+
+    // three dense quadratics in three variables, coefficients of 1, x, x^2, xy, xz, y, y^2, yz, z, z^2 in this order
+    private static MultivariatePolynomial<Rational>[] DenseQuadrics(MultivariatePolynomialRing<Rational> ring)
+    {
+        var (x, y, z) = (ring.Variable("x"), ring.Variable("y"), ring.Variable("z"));
+        MultivariatePolynomial<Rational>[] monomials = [ring.One, x, x * x, x * y, x * z, y, y * y, y * z, z, z * z];
+        int[][] coefficients =
+        [
+            [3, -1, 4, 1, -5, 2, -2, 5, 3, -4],
+            [-2, 5, 1, -3, 2, 4, 3, -1, -5, 1],
+            [1, 2, -4, 5, 3, -3, 1, 2, 4, 5],
+        ];
+        return [.. coefficients.Select(row => row.Zip(monomials).Aggregate(ring.Zero, (sum, t) => sum + t.First * t.Second))];
+    }
+
+    [Theory]
+    [InlineData(GroebnerAlgorithm.Buchberger)]
+    [InlineData(GroebnerAlgorithm.F4)]
+    public void Lex_DenseQuadrics_ConvertedBasis(GroebnerAlgorithm algorithm)
+    {
+        // Generic dense quadrics meet in 2^3 = 8 distinct points (Bezout) with distinct z, so the lex basis has the shape
+        // {p(z), y - g(z), x - h(z)} with deg p = 8. Checks independent of the conversion: <G> = I (the generators reduce
+        // to 0 modulo G, and G reduces to 0 modulo the grevlex basis of I), all S-polynomials reduce to 0, G is monic.
+        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, "x", "y", "z");
+        var f = DenseQuadrics(ring);
+        var g = Groebner.Basis(f, algorithm);
+        Assert.Equal(new[] { new Monomial(0, 0, 8), new Monomial(0, 1, 0), new Monomial(1, 0, 0) }, g.Select(p => p.LeadingMonomial));
+        Assert.All(g, p => Assert.Equal(Rational.One, p.LeadingCoefficient));
+        Assert.All(g.Skip(1), p => Assert.All(p.Terms.Skip(1), t => Assert.Equal(t.Monomial[2], t.Monomial.TotalDegree)));
+        Assert.All(f, p => Assert.True(Groebner.NormalForm(p, g).IsZero));
+        Assert.True(Groebner.IsGroebnerBasis(g));
+
+        var graded = ring.WithOrder(MonomialOrder.GradedReverseLex);
+        var reference = Groebner.Basis(f.Select(graded.Embed));
+        Assert.All(g, p => Assert.True(Groebner.NormalForm(graded.Embed(p), reference).IsZero));
+    }
+
+    [Fact]
+    public void Solve_And_Eliminate_DenseQuadrics()
+    {
+        // 8 = 2^3 solutions (Bezout); the eliminant of x and y has degree 8 in z
+        var ring = new MultivariatePolynomialRing("x", "y", "z");
+        var ideal = new PolynomialIdeal(ring, DenseQuadrics(ring));
+        var solution = ideal.Solve();
+        Assert.True(solution.IsComplete);
+        Assert.Equal(8, solution.Count);
+        Assert.All(solution.AlgebraicSolutions, s => Assert.All(ideal.Generators, f => Assert.True(s.Evaluate(f).IsZero)));
+        var eliminant = Assert.Single(ideal.Eliminate("x", "y").Generators);
+        Assert.Equal(8, eliminant.TotalDegree);
+    }
+
+    [Fact]
+    public void Lex_Conversion_SmallCases()
+    {
+        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, "x", "y");
+        var (x, y) = (ring.Variable("x"), ring.Variable("y"));
+        // y = x^2 and x y = 1 give x^3 = 1, hence y^2 = x^4 = x and y^3 = x^6 = 1: {y^3 - 1, x - y^2}
+        Assert.Equal(new[] { y.Power(3) - 1, x - y * y }, Groebner.Basis([x * x - y, x * y - 1]));
+        // a fourfold point: y (x^2 - y^2) - x (x y) = -y^3, so {y^3, x y, x^2 - y^2} with standard monomials 1, y, y^2, x
+        Assert.Equal(new[] { y.Power(3), x * y, x * x - y * y }, Groebner.Basis([x * x - y * y, x * y]));
+        // (x y - 1) - (x y - 2) = 1: the whole ring
+        Assert.Equal(new[] { ring.One }, Groebner.Basis([x * y - 1, x * y - 2]));
+    }
+
+    [Fact]
+    public void Lex_PositiveDimension_StaysDirect()
+    {
+        // S(x y - z, x z - y) = z (x y - z) - y (x z - y) = y^2 - z^2, and S(x y - z, y^2 - z^2) = -z (x z - y) -> 0.
+        // The solutions contain the line y = z = 0, so there is no finite quotient to convert in.
+        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, "x", "y", "z");
+        var (x, y, z) = (ring.Variable("x"), ring.Variable("y"), ring.Variable("z"));
+        var captured = Steps.Capture(() => Groebner.Basis([x * y - z, x * z - y]));
+        Assert.Equal(new[] { y * y - z * z, x * z - y, x * y - z }, captured.Value);
+        Assert.DoesNotContain("grevlex", captured.Steps.ToString());
+    }
+
+    [Fact]
+    public void Lex_Conversion_OverAFiniteField_AndSteps()
+    {
+        // as over Q: {y^3 - 1, x - y^2}, now with coefficients in GF(7), where -1 = 6
+        var f7 = AxiomSharp.Core.Algebra.WitnessField<GF<P7>, AxiomSharp.Core.Algebra.ElementField<GF<P7>>>.Instance;
+        var ring = new MultivariatePolynomialRing<GF<P7>>(f7, MonomialOrder.Lex, "x", "y");
+        var (x, y) = (ring.Variable("x"), ring.Variable("y"));
+        var captured = Steps.Capture(() => Groebner.Basis([x * x - y, x * y - (GF<P7>)1]));
+        Assert.Equal(new[] { y.Power(3) - (GF<P7>)1, x - y * y }, captured.Value);
+        Assert.Contains("FGLM", captured.Steps.ToString());
+    }
 }

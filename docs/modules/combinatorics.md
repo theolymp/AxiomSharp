@@ -235,9 +235,20 @@ together with a rational certificate $R(n,k)$ for which $G = R\,F$ satisfies
 
 $$\sum_{j=0}^{J} c_j(n)\,F(n+j,k) = G(n,k+1) - G(n,k).$$
 
-Summing over $k$ makes the right-hand side vanish. $F$ is a product of a polynomial in $n$ and $k$, of $x^k y^n$ with
-rational $x, y$, and of factorials $(an+bk+c)!^{\pm1}$ with integers $a, b, c$; linear factors may stand in a
-denominator. Binomial coefficients are written with `factorial`.
+Summing over $k$ makes the right-hand side vanish. $F$ is a product of a polynomial in $n$ and $k$, of $x^k y^n$, and of
+factorials $(an+bk+c+p)!^{\pm1}$ with integers $a, b, c$; linear factors may stand in a denominator. Binomial
+coefficients are written with `factorial`.
+
+**Parameters.** Up to four further variables may occur: $p$ is a combination of them with integer coefficients, the
+bases $x, y$ are rational functions of them and the polynomial may contain them, as in $\binom nk x^k$ or
+$\binom ak\binom b{n-k}$. The linear equations are then solved over rational functions in $n$ and the parameters,
+`Parameters` lists the names and `ParameterCoefficients` holds the $c_j$ as polynomials in $n$ and the parameters
+(`Coefficients`, the univariate form, is empty). The recurrence is an identity in the parameters. It holds at all
+parameter values at which every $S(n+j)$ is defined when a quotient such as $a!/(a-k)!$ is read as the product
+$a(a-1)\cdots(a-k+1)$, with $0^0 = 1$, so that $\binom ak$ is a polynomial in $a$: a base or a linear factor in a
+denominator must not vanish. At particular values the leading coefficient $c_J$ may vanish (for the sum of
+$\binom nk x^k$ it does not, $c_1 = 1$), and the recurrence then does not determine $S(n+J)$. Factorials with
+parameters do not bound the support, so the other factorials must.
 
 **Method.** $F(n+j,k) = H(n,k)\,p_j(n,k)$ with one hypergeometric term $H$ and polynomials $p_j$. The term ratio of $H$
 in $k$ splits into linear factors, which gives Gosper's form
@@ -258,6 +269,13 @@ coefficients split into linear factors with roots whose denominators are $1$, $2
 solves it from one value of the sum and returns factorials, as in $\sum_k \binom nk\binom{2n}{k} = \binom{3n}{n}$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Telescoping)]
+
+**Upper bounds $an+b$.** `FiniteSums.ClosedForm` also takes $an+b$ with integers $1 \le a \le 12$,
+$\lvert b\rvert \le 30$ as the upper bound; the value is an expression in $n$, and `Upper` holds the bound. A summand
+without a factorial of both $k$ and $n$ is summed up to $m$, then $m = an+b$ is substituted. A definite sum is read
+with $1/j! = 0$ for negative $j$, and the bounds must be proved to contain every non-zero term, as in
+$\sum_{k=0}^{2n}\binom nk = 2^n$ or $\sum_{k=0}^{2n}(-1)^k\binom{2n}{k}^3 = (-1)^n\frac{(3n)!}{n!^3}$. A bound that
+cuts the support, such as $\sum_{k=0}^{n-1}\binom nk$, gives `null`.
 
 ### Finite and infinite products
 
@@ -367,10 +385,13 @@ means) are approximations to `EvaluationContext.Digits` digits, while the compar
 The module is exact throughout; its size limits and the overlap of the two classes are described above.
 
 * `ClosedForm` of a definite sum covers the binomial families above and sums with a recurrence of order one. It
-  returns `null` for sums that need a higher order ($\sum_k\binom nk^3$), for supports reaching beyond $[\text{from}, n]$
-  ($\sum_{k=0}^{2n}$), and for binomial coefficients not written with `factorial`.
-* `Telescope` accepts no parameters besides $n$ ($\binom ak$, $x^k$ with a symbolic $x$), no other rational factors than
-  linear ones that fit factorials, and only natural bounds. The order is at most $3$. The test for natural bounds is
+  returns `null` for sums that need a higher order ($\sum_k\binom nk^3$), for definite sums whose bounds are not proved
+  to contain the whole support (partial sums such as $\sum_{k=0}^{n-1}\binom nk$), and for binomial coefficients not
+  written with `factorial` (the expression system has no binomial function).
+* `Telescope` accepts at most four parameters, no parameter as a multiple of $n$ or $k$ inside a factorial or in an
+  exponent ($x^{a k}$, $(ak)!$), no power of a symbolic base with a symbolic denominator or a negative constant exponent
+  part ($x^{k-1}$), no other rational factors than linear ones that fit factorials, and only natural bounds. Large
+  systems are abandoned with `null`. `ClosedForm` does not use recurrences with parameters. The order is at most $3$. The test for natural bounds is
   sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: factorials times a parameter base ($x^k/k!$),

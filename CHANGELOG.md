@@ -7,6 +7,46 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.23] - 2026-12-25
+
+### Added
+
+- Control: `DiscreteStateSpace.Resample(N)` and `Lift(N)` give the exact model at the sample time $NT_s$, for an input held over $N$
+  periods or changing every period.
+- Control: `StateSpace.ZeroOrderHold(Ts, digits)` gives $A_d$ and $B_d$ correct to `digits` decimal places for any $A$;
+  Control now depends on AlgebraicStructures.
+- Combinatorics: `FiniteSums.Telescope` takes summands with parameters besides $n$, such as $\binom nk x^k$ or
+  $\binom ak\binom b{n-k}$; `SumRecurrence` has `Parameters` and `ParameterCoefficients` (`Coefficients` is empty then).
+- Combinatorics: `FiniteSums.ClosedForm` takes upper bounds $an+b$, including definite sums such as
+  $\sum_{k=0}^{2n}\binom nk = 2^n$ when the bounds are proved to contain the support; `ClosedSum.Upper` holds the bound.
+- Calculus: the same methods compute polynomial phases of degree three or more with several terms, such as
+  $\int_0^\infty \sin(x^3+x)\,dx$, by inverting the phase with Newton's method beyond the roots of its derivative.
+
+### Changed
+
+- Control: `PlacePoles` and `PlaceObserver` succeed for every controllable (observable) pair and take up to 16 states, inputs and
+  outputs (before 8, and only when one direction with entries $0\ldots3$ reached all states). With several inputs the returned gain
+  can differ from the earlier one.
+- Control: `DiscreteTransferFunction.FrequencyResponseAt(w, digits)` returns $H(1)$ exactly at $\omega = 0$ and raises its working
+  precision until both parts are correct to `digits` places. Next to a pole on the unit circle it lost accuracy or reported
+  a pole that is not there.
+- AlgebraicStructures: lexicographic and elimination Gröbner bases of zero-dimensional ideals are computed in grevlex and
+  converted by exact linear algebra (FGLM). `Groebner.Basis`, `PolynomialIdeal.Solve` and `Eliminate` return the same
+  results; systems such as three dense quadratics in three variables take well under a second instead of more than a
+  minute. Worked solutions then show the grevlex computation and the change of order instead of a lexicographic
+  Buchberger run.
+- SignalProcessing: the numerators of the Butterworth low-pass and of the Chebyshev I low-pass and high-pass are exactly
+  $b_0(1 \pm z^{-1})^N$. Before, each coefficient was rounded on its own and the $N$-fold zero held only approximately. $b_0$
+  follows from the unchanged gain condition on the rounded denominator; for even-order Chebyshev I it is now taken to `digits`.
+- Calculus: the oscillatory quadrature is several times faster for features far out: the nodes are shared by the half
+  periods, a half period is computed only to the accuracy that counts in the sum, and large root bounds are sharpened, so
+  that peaks farther out than before stay within the limit on half periods.
+- Core: `CertifiedEigenvalues` takes about 30 % fewer integration steps with the same bounds: it tries the mesh that decided
+  the last count first, and leaves out the longest cut near a continuous spectrum when it cannot add an eigenvalue.
+- AlgebraicStructures: finite `SetObject`s look their listed elements up by hash instead of scanning the list, so
+  `SetConstructions.Pushout`, `SetMorphism.Apply` and `ExtensionallyEqual` take linear instead of quadratic time on large sets.
+  Elements must have consistent `Equals` and `GetHashCode`.
+
 ## [0.1.0-alpha.22] - 2026-12-25
 
 ### Added
@@ -656,7 +696,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.22...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.23...HEAD
+[0.1.0-alpha.23]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.22...v0.1.0-alpha.23
 [0.1.0-alpha.22]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.21...v0.1.0-alpha.22
 [0.1.0-alpha.21]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.20...v0.1.0-alpha.21
 [0.1.0-alpha.20]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.19...v0.1.0-alpha.20

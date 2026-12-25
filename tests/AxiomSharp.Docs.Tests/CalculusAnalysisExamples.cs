@@ -157,6 +157,9 @@ public class CalculusAnalysisExamples
 
         // a slowly decaying oscillation: ∫_0^∞ sin x / x dx = π/2
         Rational dirichlet = ImproperIntegrals.Quadrature(Expression.Sin(x) / x, x, 0, null, 40);
+
+        // a polynomial phase with several terms: beyond a point the phase is the new variable
+        Rational cubic = ImproperIntegrals.Quadrature(Expression.Sin(x * x * x + x), x, 0, null, 20);
         #endregion
 
         Assert.False(basel.IsExact);
@@ -164,6 +167,8 @@ public class CalculusAnalysisExamples
         Assert.True(Rational.Abs(basel.Value!.Value - pi * pi / 6) < new Rational(1, BigInteger.Pow(10, 38)));
         Assert.True(Rational.Abs(gauss - RationalMath.Sqrt(pi, 50)) < new Rational(1, BigInteger.Pow(10, 38)));
         Assert.True(Rational.Abs(dirichlet - pi / 2) < new Rational(1, BigInteger.Pow(10, 38)));
+        // the series of Γ((k+1)/3)/k! on the ray arg x = π/6, see ImproperOscillatoryTests
+        Assert.Equal(0.534115930272041, cubic.ToDouble(), 1e-12);
     }
 
     [Fact]

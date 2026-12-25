@@ -22,8 +22,12 @@ namespace AxiomSharp.AlgebraicStructures;
 /// whose pairs with $g_i$ and $g_j$ are treated), organised as in the update procedure of Gebauer and Möller. The pair with
 /// the smallest sugar (the degree the S-polynomial would have if all inputs were homogenised) is reduced next.
 /// </para>
+/// <para>
+/// Lexicographic and elimination bases of zero-dimensional ideals are computed in the graded reverse lexicographic order and
+/// converted (see <see cref="Basis{T}(IEnumerable{MultivariatePolynomial{T}}, GroebnerAlgorithm)"/>).
+/// </para>
 /// </remarks>
-public static class Groebner
+public static partial class Groebner
 {
     /// <summary>
     /// Division with remainder $f = \sum_i q_i f_i + r$: repeatedly the leading term of the rest is cancelled by the first
@@ -103,6 +107,15 @@ public static class Groebner
     /// The reduced Gröbner basis computed with the chosen <paramref name="algorithm"/> (both give the same unique reduced basis).
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// For an order that does not compare total degrees first (<see cref="MonomialOrder.Lex"/>,
+    /// <see cref="MonomialOrder.Elimination"/>) and a zero-dimensional ideal, <paramref name="algorithm"/> computes the graded
+    /// reverse lexicographic basis, which is then converted to the order of the ring by linear algebra in the finite-dimensional
+    /// quotient (FGLM, after Faugère, Gianni, Lazard and Mora). The conversion is exact, and the result is the same unique
+    /// reduced basis; it avoids the coefficient growth of a direct lexicographic computation. Other ideals, and generators whose
+    /// leading monomials are pairwise coprime (already a Gröbner basis), are treated directly in the order of the ring.
+    /// </para>
+    /// <para>
     /// <see cref="GroebnerAlgorithm.F4"/> treats all critical pairs of minimal sugar at once: the rows
     /// $\frac{x^\gamma}{\operatorname{LM}(g_i)} g_i$ and $\frac{x^\gamma}{\operatorname{LM}(g_j)} g_j$ of every pair are completed by
     /// symbolic preprocessing (for every monomial $m$ that occurs and is divisible by some $\operatorname{LM}(g)$, the reducer
@@ -110,6 +123,7 @@ public static class Groebner
     /// brought to row echelon form by exact Gaussian elimination. The rows whose leading monomial is not the leading monomial of an
     /// input row are the new basis elements; every S-polynomial of the batch then top-reduces to 0 modulo the enlarged basis,
     /// which is Buchberger's criterion again. One sparse elimination replaces many polynomial reductions that share reducers.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException">The generators belong to different rings.</exception>
     public static IReadOnlyList<MultivariatePolynomial<T>> Basis<T>(IEnumerable<MultivariatePolynomial<T>> generators, GroebnerAlgorithm algorithm)
@@ -127,6 +141,13 @@ public static class Groebner
             throw new ArgumentException("All generators must belong to the same ring.", nameof(generators));
         }
 
+        return TryBasisByConversion(ring, input, algorithm, out var converted) ? converted : DirectBasis(ring, input, algorithm);
+    }
+
+    /// <summary>Buchberger's algorithm or F4 directly in the order of <paramref name="ring"/>.</summary>
+    private static IReadOnlyList<MultivariatePolynomial<T>> DirectBasis<T>(MultivariatePolynomialRing<T> ring,
+        List<MultivariatePolynomial<T>> input, GroebnerAlgorithm algorithm)
+    {
         var polys = new List<MultivariatePolynomial<T>>();
         var sugar = new List<int>();
         var basis = new List<int>();
@@ -974,7 +995,8 @@ public sealed class PolynomialIdeal : PolynomialIdeal<Rational>
         }
         if (extra.Count > 0)
         {
-            basis = Groebner.Basis(basis.Concat(extra));
+            // from the generators: their graded basis is far cheaper than one of the lexicographic basis with its large coefficients
+            basis = Groebner.Basis(Generators.Select(lexRing.Embed).Concat(extra));
         }
 
         int dimension = StandardMonomials(basis).Count;

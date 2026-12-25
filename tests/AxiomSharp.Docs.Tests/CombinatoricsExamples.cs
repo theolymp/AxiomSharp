@@ -310,6 +310,13 @@ public class CombinatoricsExamples
         // Vandermonde: sum of C(n,k) C(2n,k) = C(3n,n), from a recurrence of order one
         var other = Factorial(2 * n) / (Factorial(k) * Factorial(2 * n - k));
         ClosedSum vandermonde = FiniteSums.ClosedForm(binomial * other, k, 0, n)!;
+
+        // a parameter: S(n+1) = (x+1) S(n) for the sum of C(n,k) x^k
+        var x = Expression.Variable("x");
+        SumRecurrence binomialTheorem = FiniteSums.Telescope(binomial * Expression.Pow(x, k), k, n)!;
+
+        // the terms beyond the support vanish: the sum of C(n,k) over 0 <= k <= 2n is 2^n
+        ClosedSum beyond = FiniteSums.ClosedForm(binomial, k, 0, 2 * n)!;
         #endregion
 
         // (n+2)^2 S(n+2) = (7n^2 + 21n + 16) S(n+1) + 8 (n+1)^2 S(n)
@@ -318,5 +325,9 @@ public class CombinatoricsExamples
         Assert.Equal(Polynomial.Of(-16, -21, -7), franel.Coefficients[1]);
         Assert.Equal(Polynomial.Of(4, 4, 1), franel.Coefficients[2]);
         Assert.Equal(84, vandermonde.Value.Evaluate(n.Is(3)));                 // C(9, 3)
+        Assert.Equal(32, beyond.Value.Evaluate(n.Is(5)));
+        Assert.Equal(["x"], binomialTheorem.Parameters);
+        Assert.Equal(-3, binomialTheorem.ParameterCoefficients[0].ToExpression().Evaluate(x.Is(2)));
+        Assert.Equal(1, binomialTheorem.ParameterCoefficients[1].ToExpression().Evaluate(x.Is(2)));
     }
 }

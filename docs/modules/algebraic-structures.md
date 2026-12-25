@@ -389,6 +389,17 @@ reductions that share reducers.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraGroebnerExamples.cs#GroebnerF4)]
 
+**Change of order (FGLM).** A direct lexicographic computation can let the coefficients grow enormously, although the final basis
+is small. So for an order that does not compare total degrees first (`Lex`, `Elimination(k)`) and a zero-dimensional ideal,
+`Groebner.Basis` first computes the graded reverse lexicographic basis $G$ (with the chosen algorithm) and converts it (after
+Faugère, Gianni, Lazard and Mora). The standard monomials of $G$ are a basis of the $D$-dimensional space $\mathbb{Q}[x]/I$. The
+monomials $m$ are visited in increasing target order, skipping multiples of leading monomials already found. If the normal form of
+$m$ is linearly independent of the earlier ones, $m$ is a standard monomial of the target order; a dependency
+$\operatorname{NF}(m) = \sum_k a_k \operatorname{NF}(s_k)$ instead gives the basis element $m - \sum_k a_k s_k$. Every step is exact
+linear algebra, and the result is the same reduced basis, since that is unique. Three dense quadratics in three variables have
+$D = 8$ (Bézout), and their lexicographic basis is obtained this way. The direct computation is kept when the ideal has positive
+dimension, when there are fewer generators than variables, or when the generators have pairwise coprime leading monomials.
+
 **Gcd and factorisation.** <xref:AxiomSharp.AlgebraicStructures.MultivariatePolynomials> computes gcd, lcm, content and the
 factorisation into irreducible factors in $\mathbb{Q}[x_1, \dots, x_n]$. Writing the ring as $R[x]$ with
 $R = \mathbb{Q}[\text{other variables}]$, the content $\operatorname{cont}_x f$ is the gcd of the coefficients of $f$ in $x$ and
@@ -982,6 +993,10 @@ These are properties of the design, not open gaps:
   (no built-in table), which grows with $p^n$.
 * **Composite moduli.** Polynomials over $\mathbb{Z}_n$ for composite $n$ are not factored: $\mathbb{Z}_n[x]$ is not a unique
   factorisation domain ($x^2 = x \cdot x = (x + 2)(x + 2)$ in $\mathbb{Z}_4[x]$).
+* **Gröbner bases.** Only zero-dimensional ideals are computed by a change of order. A lexicographic or elimination basis of a
+  positive-dimensional ideal (also in `Eliminate`) is computed directly and can be very slow through coefficient growth, as can
+  large grevlex computations: coefficients are reduced rationals, without modular methods or F5. An ideal of positive dimension
+  with at least as many generators as variables first costs an additional grevlex computation.
 * **Solving.** `PolynomialIdeal.Solve` needs a zero-dimensional ideal (`InvalidOperationException` otherwise); positive-dimensional
   solution sets are described implicitly by `Eliminate` and the Gröbner basis.
 * **Lie theory.** `Exponential` of a non-nilpotent matrix is a rational approximation within its bound, so the exponential of an

@@ -365,6 +365,25 @@ public class ControlExamples
     }
 
     [Fact]
+    public void MultiRateExample()
+    {
+        #region MultiRate
+        var plant = TransferFunction.Of([1], [1, 0]);                            // integrator 1/s
+        var fast = StateSpace.FromTransferFunction(plant).ZeroOrderHold(new Rational(1, 10));
+        var slow = fast.Resample(5).ToTransferFunction();                        // (1/2) / (z - 1), Ts = 1/2
+        var lifted = fast.Lift(5);                                               // five inputs and outputs per slow period
+        var fine = StateSpace.FromTransferFunction(TransferFunction.Of([1], [1, 1]))
+            .ZeroOrderHold(1, 30);                                               // Ad = e^-1 to 30 places
+        var response = slow.FrequencyResponseAt(1, 30);                          // H(e^(j/2)) to 30 places
+        #endregion
+        Assert.Equal(DiscreteTransferFunction.Of([1], [2, -2], new Rational(1, 2)), slow);
+        Assert.Equal((5, 5), (lifted.Inputs, lifted.Outputs));
+        Assert.False(fine.IsExact);
+        // 1/(z-1) = -1/2 - (j/2) cot(t/2) at z = e^(jt); times 1/2 the real part is -1/4
+        Assert.True(Rational.Abs(response.Re + new Rational(1, 4)) < Rational.Pow(new Rational(1, 10), 29));
+    }
+
+    [Fact]
     public void SymbolicZeroOrderHoldExample()
     {
         #region SymbolicZeroOrderHold

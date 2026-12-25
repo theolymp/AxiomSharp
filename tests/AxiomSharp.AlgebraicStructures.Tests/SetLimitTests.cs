@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using AxiomSharp.AlgebraicStructures.CategoryTheory;
 using Xunit;
 
@@ -16,6 +17,37 @@ public class SetLimitTests
         var b = SetObject.Finite("b", "b", new object[] { 0 });
         var p = SetConstructions.Pushout(new SetMorphism("f", c, a, x => x), new SetMorphism("g", c, b, _ => 0));
         Assert.Single(p.PushoutObject.Elements!);
+    }
+
+    [Fact]
+    public void APushoutTestsMembershipWithoutScanningTheElementList()
+    {
+        // a membership test per element by scanning the list would need about n^2/2 = 2 000 000 comparisons per set;
+        // by hash there are a few per element
+        const int n = 2_000;
+        var count = new StrongBox<int>();
+        var elements = Enumerable.Range(0, n).Select(i => new Counted(i, count)).ToList();
+        var c = SetObject.Finite("c", "c", elements);
+        var a = SetObject.Finite("a", "a", elements);
+        var b = SetObject.Finite("b", "b", elements);
+        var p = SetConstructions.Pushout(new SetMorphism("f", c, a, x => x), new SetMorphism("g", c, b, x => x));
+        Assert.Equal(n, p.PushoutObject.Elements!.Count);
+        Assert.InRange(count.Value, 0, 50 * n);
+        Assert.False(a.Contains(new Counted(n, count)));
+        Assert.True(a.Contains(new Counted(n - 1, count)));
+    }
+
+    private sealed class Counted(int value, StrongBox<int> comparisons)
+    {
+        private readonly int _value = value;
+
+        public override bool Equals(object? obj)
+        {
+            comparisons.Value++;
+            return obj is Counted other && other._value == _value;
+        }
+
+        public override int GetHashCode() => _value;
     }
 
     [Fact]

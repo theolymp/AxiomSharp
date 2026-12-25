@@ -1,3 +1,4 @@
+using AxiomSharp.AlgebraicStructures;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -23,6 +24,16 @@ public readonly record struct DesiredPole(Rational Re, Rational Im)
 
 public sealed partial class StateSpace
 {
+    private const int PlacementLimit = 16;
+
+    private void CheckPlacementSize()
+    {
+        if (States > PlacementLimit || Inputs > PlacementLimit)
+        {
+            throw new ArgumentException($"Pole placement takes at most {PlacementLimit} states and {PlacementLimit} inputs.");
+        }
+    }
+
     /// <summary>The characteristic polynomial $\prod (s - p_i)$ of the requested poles.</summary>
     /// <exception cref="ArgumentException">The poles do not number <paramref name="n"/>.</exception>
     private static Polynomial<Rational> FromPoles(ReadOnlySpan<DesiredPole> poles, int n)
@@ -85,7 +96,7 @@ public sealed partial class StateSpace
 
     /// <summary>
     /// Ackermann's pole placement for a single-input model: $K = [0\ \dots\ 0\ 1]\,W_c^{-1}\,\varphi(A)$ with $W_c$ the controllability matrix and
-    /// $\varphi(s) = \prod (s - p_i)$, so that $A - BK$ has exactly the requested poles. Exact over $\mathbb{Q}$ (at most 8 states);
+    /// $\varphi(s) = \prod (s - p_i)$, so that $A - BK$ has exactly the requested poles. Exact over $\mathbb{Q}$ (at most 16 states);
     /// the closed-loop characteristic polynomial is verified against $\varphi$.
     /// </summary>
     /// <param name="poles">The requested poles; <c>DesiredPole.Pair(re, im)</c> is a conjugate pair (two poles).</param>
@@ -99,7 +110,7 @@ public sealed partial class StateSpace
             throw new NotSupportedException("Ackermann's formula needs a single input.");
         }
 
-        RMat.CheckSize(States, nameof(poles));
+        CheckPlacementSize();
         int n = States;
         var phi = FromPoles(poles, n);
         var a = RMat.From(A); var b = RMat.From(B);
@@ -129,66 +140,141 @@ public sealed partial class StateSpace
     }
 
     /// <summary>
-    /// Exact pole placement for any number of inputs by reduction to one input. For a direction $k \in \mathbb{Z}^{m}$ with
-    /// $(A, Bk)$ controllable, Ackermann's gain $K$ of the single-input model $(A, Bk)$ gives $F = kK$ ($m \times n$) and
-    /// $A - BF = A - (Bk)K$ has exactly the requested poles. The direction is the first vector with entries $0..3$ (in counting order)
-    /// that makes $(A, Bk)$ controllable; at most 4095 directions are tried. The closed-loop polynomial $\det(sI - A + BF)$ is verified.
+    /// Exact pole placement for any number of inputs, for every controllable pair $(A, B)$ (Heymann's lemma). With a column $b = Bk_1 \ne 0$ a
+    /// basis $x_1 = b$, $x_{i+1} = A x_i + B u_i$ is built, each $u_i$ being zero or a unit vector; if no choice left the span of $x_1..x_i$, that
+    /// span would be $A$-invariant and contain the image of $B$, so $(A, B)$ would not be controllable. The feedback $F_0$ with $F_0 x_i = u_i$
+    /// ($u_n = 0$) makes $b$ a cyclic vector of $A + BF_0$; with Ackermann's gain $K$ of $(A + BF_0, b)$ the result is $F = k_1 K - F_0$ and
+    /// $A - BF = (A + BF_0) - bK$. The closed-loop polynomial $\det(sI - A + BF)$ is verified against $\varphi$. At most 16 states and inputs.
+    /// The gain is one of many when there are several inputs, and is not chosen to be small.
     /// </summary>
     /// <param name="poles">The requested poles; <c>DesiredPole.Pair(re, im)</c> is a conjugate pair (two poles).</param>
     /// <returns>The $m \times n$ gain $F$ for $u = -Fx$.</returns>
+    /// <exception cref="ArgumentException">The poles do not match the order, or there are more than 16 states or inputs.</exception>
     /// <exception cref="InvalidOperationException">The model is not controllable.</exception>
-    /// <exception cref="NotSupportedException">More than 8 inputs, or no direction in the search box makes $(A, Bk)$ controllable.</exception>
     public Matrix PlacePoles(ReadOnlySpan<DesiredPole> poles)
     {
-        RMat.CheckSize(States, nameof(poles));
+        CheckPlacementSize();
         if (Inputs == 1)
         {
             return Ackermann(poles);
         }
 
         int n = States, m = Inputs;
-        if (m > 8)
-        {
-            throw new NotSupportedException("At most 8 inputs are supported.");
-        }
-
         var phi = FromPoles(poles, n);
-        using var section = Steps.Section("Pole placement for several inputs: reduction to a single input");
-        if (!IsControllable)
-        {
-            throw new InvalidOperationException("The system is not controllable, so the poles cannot be placed.");
-        }
-
+        using var section = Steps.Section("Pole placement for several inputs: preliminary feedback and one input");
         var a = RMat.From(A); var b = RMat.From(B);
-        int tries = Math.Min(4095, (1 << (2 * m)) - 1);
-        for (int t = 1; t <= tries; t++)
+        var (x, u, first) = CyclicChain(a, b);
+        var inverse = RMat.Inverse(x) ?? throw new InvalidOperationException("The chain is not a basis.");
+        var f0 = RMat.Mul(u, inverse);
+        var column = new Rational[n, 1];
+        for (int i = 0; i < n; i++)
         {
-            var kv = new Rational[m, 1];
-            for (int i = 0; i < m; i++)
-            {
-                kv[i, 0] = new Rational((t >> (2 * i)) & 3);
-            }
-
-            var bk = RMat.Mul(b, kv);
-            var single = new StateSpace(A, RMat.ToMatrix(bk), C);
-            if (!single.IsControllable)
-            {
-                continue;
-            }
-
-            Steps.Add($"Direction k = [{string.Join(", ", Enumerable.Range(0, m).Select(i => kv[i, 0]))}]: (A, Bk) is controllable");
-            var k = single.Ackermann(poles);
-            var f = RMat.Mul(kv, RMat.From(k));
-            var cl = RMat.CharPoly(RMat.Add(a, RMat.Mul(b, f), subtract: true));
-            if (cl != phi)
-            {
-                throw new InvalidOperationException("The closed-loop poles differ from the requested ones.");
-            }
-
-            Steps.Add("Closed-loop characteristic polynomial of A - BF equals phi: verified");
-            return RMat.ToMatrix(f);
+            column[i, 0] = b[i, first];
         }
-        throw new NotSupportedException("No direction with entries 0..3 makes (A, Bk) controllable; the poles cannot be placed by this reduction.");
+
+        var shifted = RMat.Add(a, RMat.Mul(b, f0));
+        Steps.Add($"F0 makes column {first + 1} of B a cyclic vector of A + B F0");
+        var single = new StateSpace(RMat.ToMatrix(shifted), RMat.ToMatrix(column), C);
+        var k = RMat.From(single.Ackermann(poles));
+        var f = RMat.Scale(f0, -Rational.One);
+        for (int j = 0; j < n; j++)
+        {
+            f[first, j] += k[0, j];
+        }
+
+        if (RMat.CharPoly(RMat.Add(a, RMat.Mul(b, f), subtract: true)) != phi)
+        {
+            throw new InvalidOperationException("The closed-loop poles differ from the requested ones.");
+        }
+
+        Steps.Add("Closed-loop characteristic polynomial of A - BF equals phi: verified");
+        return RMat.ToMatrix(f);
+    }
+
+    /// <summary>
+    /// The basis $x_{i+1} = A x_i + B u_i$ (columns of <c>X</c>) from the first nonzero column $x_1$ of $B$, with the inputs $u_i$ (columns of
+    /// <c>U</c>, the last one zero) and the index of that column.
+    /// </summary>
+    private static (Rational[,] X, Rational[,] U, int First) CyclicChain(Rational[,] a, Rational[,] b)
+    {
+        int n = a.GetLength(0), m = b.GetLength(1);
+        var x = new Rational[n, n];
+        var u = new Rational[m, n];
+        var echelon = new List<(Rational[] Row, int Pivot)>();
+
+        // adds v to the basis unless it already lies in the span
+        bool Extend(Rational[] v)
+        {
+            var r = (Rational[])v.Clone();
+            foreach (var (row, pivot) in echelon)
+            {
+                var factor = r[pivot] / row[pivot];
+                if (factor.IsZero)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < n; i++)
+                {
+                    r[i] -= factor * row[i];
+                }
+            }
+
+            int p = Array.FindIndex(r, e => !e.IsZero);
+            if (p < 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                x[i, echelon.Count] = v[i];
+            }
+
+            echelon.Add((r, p));
+            return true;
+        }
+
+        int first = -1;
+        for (int j = 0; j < m && first < 0; j++)
+        {
+            if (Extend([.. Enumerable.Range(0, n).Select(i => b[i, j])]))
+            {
+                first = j;
+            }
+        }
+
+        while (first >= 0 && echelon.Count < n)
+        {
+            int last = echelon.Count - 1;
+            var image = new Rational[n];
+            for (int i = 0; i < n; i++)
+            {
+                for (int l = 0; l < n; l++)
+                {
+                    image[i] += a[i, l] * x[l, last];
+                }
+            }
+
+            bool extended = Extend(image);
+            for (int j = 0; j < m && !extended; j++)
+            {
+                if (Extend([.. Enumerable.Range(0, n).Select(i => image[i] + b[i, j])]))
+                {
+                    u[j, last] = Rational.One;
+                    extended = true;
+                }
+            }
+
+            if (!extended)
+            {
+                break;
+            }
+        }
+
+        return echelon.Count == n
+            ? (x, u, first)
+            : throw new InvalidOperationException("The system is not controllable, so the poles cannot be placed.");
     }
 
     /// <summary>The closed loop $A - BK$ under the state feedback $u = -Kx$ ($K$ is $m \times n$); the output matrices are kept.</summary>
@@ -205,10 +291,9 @@ public sealed partial class StateSpace
 
     /// <summary>
     /// The observer gain by duality: $L = (K^{\!T})$ where $K$ places the poles of $(A^T, C^T)$, so that $A - LC$ has the requested poles
-    /// (the observer $\dot{\hat x} = A\hat x + Bu + L(y - C\hat x)$). Exact; single output, at most 8 states.
+    /// (the observer $\dot{\hat x} = A\hat x + Bu + L(y - C\hat x)$). Exact; any number of outputs, at most 16 states and outputs.
     /// </summary>
-    /// <returns>The $n \times 1$ gain $L$.</returns>
-    /// <exception cref="NotSupportedException">The model has more than one output.</exception>
+    /// <returns>The $n \times p$ gain $L$.</returns>
     /// <exception cref="InvalidOperationException">The model is not observable.</exception>
     public Matrix PlaceObserver(ReadOnlySpan<DesiredPole> poles)
     {
@@ -224,7 +309,8 @@ public sealed partial class StateSpace
     /// ($= A^{-1}(A_d - I)B$ for invertible $A$), $C_d = C$, $D_d = D$. Both blocks come from one exponential,
     /// $\exp\!\left(\begin{bmatrix} A &amp; B \\ 0 &amp; 0 \end{bmatrix} T_s\right) = \begin{bmatrix} A_d &amp; B_d \\ 0 &amp; I \end{bmatrix}$.
     /// If $A$ is nilpotent the series ends and the result is exact (<see cref="DiscreteStateSpace.IsExact"/>); otherwise the entries
-    /// $e^{\lambda T_s}$ are irrational and the matrices are rational approximations (about 15 digits).
+    /// $e^{\lambda T_s}$ are irrational and the matrices are rational approximations (about 15 digits; use
+    /// <see cref="ZeroOrderHold(Rational, int)"/> for more).
     /// </summary>
     /// <exception cref="ArgumentException">The sample time is not positive or there are more than 16 states.</exception>
     public DiscreteStateSpace ZeroOrderHold(Rational sampleTime)
@@ -315,6 +401,65 @@ public sealed partial class StateSpace
             Steps.Add("A is not nilpotent: e^(A Ts) is irrational, rational approximation of the matrix exponential");
         }
         return new DiscreteStateSpace(RMat.ToMatrix(ad), RMat.ToMatrix(bd), C, D, sampleTime, nilpotent);
+    }
+
+    /// <summary>
+    /// The zero-order-hold discretisation with every entry of $A_d$ and $B_d$ correct to <paramref name="digits"/> decimal places. Both blocks
+    /// come from $\exp\!\left(\begin{bmatrix} A &amp; B \\ 0 &amp; 0 \end{bmatrix} T_s\right)$, so $A$ need not be invertible. The exponential is
+    /// <see cref="MatrixSeries.Exp"/>: a power series in exact rationals with a proven remainder bound, so there is no cancellation. Its number
+    /// of terms grows with the row sum norm $s$ of the block matrix (at least $2s$). For a nilpotent $A$ the result is exact.
+    /// </summary>
+    /// <param name="sampleTime">The sample time, positive.</param>
+    /// <param name="digits">The decimal places, at least 1.</param>
+    /// <exception cref="ArgumentException">The sample time is not positive or there are more than 16 states.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="digits"/> is not positive.</exception>
+    public DiscreteStateSpace ZeroOrderHold(Rational sampleTime, int digits)
+    {
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(digits);
+        int n = States, m = Inputs;
+        if (n > DMat.Limit)
+        {
+            throw new ArgumentException($"At most {DMat.Limit} states are supported.");
+        }
+
+        using var section = Steps.Section("Zero-order-hold discretisation");
+        Steps.Add("exp([[A B],[0 0]] Ts) = [[Ad Bd],[0 I]]");
+        var a = RMat.From(A); var b = RMat.From(B);
+        var big = new Rational[n + m, n + m];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n + m; j++)
+            {
+                big[i, j] = (j < n ? a[i, j] : b[i, j - n]) * sampleTime;
+            }
+        }
+
+        // two guard places: the series error and the rounding together stay below 10^-digits
+        var exp = MatrixSeries.Exp(new AxiomSharp.LinearAlgebra.Matrix<Rational>(big), EvaluationContext.Empty.WithDigits(digits + 2));
+        var ad = new Rational[n, n];
+        var bd = new Rational[n, m];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n + m; j++)
+            {
+                var v = exp.IsExact ? exp.Value[i, j] : RationalMath.Round(exp.Value[i, j], digits + 2);
+                if (j < n)
+                {
+                    ad[i, j] = v;
+                }
+                else
+                {
+                    bd[i, j - n] = v;
+                }
+            }
+        }
+
+        return new DiscreteStateSpace(RMat.ToMatrix(ad), RMat.ToMatrix(bd), C, D, sampleTime, exp.IsExact);
     }
 
     private static bool IsNilpotent(Rational[,] a)

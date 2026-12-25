@@ -221,6 +221,18 @@ exact Jury test of the SignalProcessing module (all poles strictly inside the un
 
 `Delay(d)` adds a pure delay of $d\ge 0$ sampling periods: $z^{-d}H(z)=N(z)/(z^dD(z))$, exact, so the output is the output of $H$ shifted by $d$ samples.
 
+`FrequencyResponseAt(w)` gives $H(e^{j\omega T_s})$ in doubles; `FrequencyResponseAt(w, digits)` takes a rational $\omega$ and returns real and
+imaginary part to `digits` decimal places, with $H(1)$ exactly at $\omega=0$. The working precision follows an error bound, so the digits also hold
+next to a pole on the unit circle.
+
+Two rates with an integer ratio $N$ are analysed at the slow rate $NT_s$, exactly. `Resample(N)` of a `DiscreteStateSpace` is the model
+for an input held over $N$ fast periods, read every $N$-th sample: $A'=A^N$, $B'=\sum_{i<N}A^iB$, $C$ and $D$ unchanged; so a controller that
+runs $N$ times slower than the plant closes its loop with `Resample(N).ToTransferFunction()`. `Lift(N)` is the model for an input that changes
+every $T_s$: inputs and outputs of one slow period are stacked, $\bar B=[A^{N-1}B\ \cdots\ B]$, $\bar C=[C;\ CA;\ \cdots;\ CA^{N-1}]$, and
+$\bar D$ is block lower triangular with $D$ on the diagonal and $CA^{i-l-1}B$ below it.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MultiRate)]
+
 Two discretisations are available on `TransferFunction` and `StateSpace`:
 
 * `Tustin(Ts)` substitutes $s=\frac{2}{T_s}\frac{z-1}{z+1}$ and is exact over $\mathbb{Q}$. For $1/(s+1)$ and $T_s=2$ it gives $(z+1)/(2z)$. For a state-space
@@ -228,6 +240,9 @@ Two discretisations are available on `TransferFunction` and `StateSpace`:
 * `ZeroOrderHold(Ts)` gives $A_d=e^{AT_s}$, $B_d=\int_0^{T_s}e^{A\tau}d\tau\,B$ ($=A^{-1}(A_d-I)B$ for invertible $A$) from the single exponential of
   $\begin{bmatrix}A&B\\0&0\end{bmatrix}T_s$. For a nilpotent $A$ (integrators) the series ends and the result is exact: $1/s$ becomes $T_s/(z-1)$.
   Otherwise the entries $e^{\lambda T_s}$ are irrational and the matrices are rational approximations (`IsExact` is `false`).
+  `StateSpace.ZeroOrderHold(Ts, digits)` gives every entry correct to `digits` decimal places: the same block matrix, summed by the exact
+  matrix series of the AlgebraicStructures module with a proven remainder bound. $A$ need not be invertible; the number of terms grows with
+  the norm of $A T_s$ and $B T_s$ (at least twice the largest absolute row sum).
 * `ZeroOrderHoldSymbolic(Ts)` is exact whenever $\det(sI-A)$ factors over $\mathbb{Q}$ into linear and quadratic factors, and returns `Expression`s as a
   `SymbolicZeroOrderHold`. For $A$ diagonalisable over $\mathbb{Q}$: $A_d=V\,\mathrm{diag}(e^{\lambda_iT_s})\,V^{-1}$ and
   $B_d=V\,\mathrm{diag}\big((e^{\lambda_iT_s}-1)/\lambda_i\big)\,V^{-1}B$ (the entry for $\lambda_i=0$ is $T_s$). Otherwise (defective $A$ such as a double
@@ -245,11 +260,13 @@ $A-BK$ is verified against $\varphi$, and a model that is not controllable throw
 to $(A^T,C^T)$ and returns $L$ with $A-LC$ having the requested poles. For the double integrator and the poles $-1,-2$: $\varphi=s^2+3s+2$,
 $\varphi(A)=\begin{bmatrix}2&3\\0&2\end{bmatrix}$, $K=[2,\ 3]$.
 
-`PlacePoles(poles)` places the poles of a model with several inputs ($m\le 8$) by reduction to one input. For a direction $k\in\mathbb{Z}^m$ such that
-$(A,Bk)$ is controllable, Ackermann's gain $K$ of $(A,Bk)$ gives $F=kK$ ($m\times n$), and $A-BF=A-(Bk)K$ has the requested poles. The direction is the first
-vector with entries $0\ldots3$ in counting order that makes $(A,Bk)$ controllable (at most 4095 are tried); $\det(sI-A+BF)$ is verified against $\varphi$.
-Directions such as $k=(1,0)$ can fail even when $(A,B)$ is controllable, so the search may move on. `PlaceObserver` accepts several outputs through the
-same reduction applied to $(A^T,C^T)$, and returns the $n\times p$ gain.
+`PlacePoles(poles)` places the poles of a model with several inputs, for every controllable pair (up to 16 states and inputs). A column
+$b=Bk_1\ne0$ is extended to a basis $x_1=b$, $x_{i+1}=Ax_i+Bu_i$ with each $u_i$ zero or a unit vector; such a choice always exists,
+because otherwise the span of $x_1,\dots,x_i$ would be $A$-invariant and contain the image of $B$. The feedback $F_0$ with $F_0x_i=u_i$
+($u_n=0$) makes $b$ a cyclic vector of $A+BF_0$, Ackermann's gain $K$ of $(A+BF_0,b)$ then gives $F=k_1K-F_0$ with
+$A-BF=(A+BF_0)-bK$, and $\det(sI-A+BF)$ is verified against $\varphi$. A single input is not enough in general: for $A=I$, $B=I$ no
+$(I,Bk)$ is controllable. `PlaceObserver` accepts several outputs through the same construction applied to $(A^T,C^T)$, and returns the
+$n\times p$ gain.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#PolePlacement)]
 
@@ -336,14 +353,16 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
 
 ## Limitations and known issues
 
-* Pole placement handles at most 8 states and 8 inputs. The single-input reduction of `PlacePoles` searches directions with entries $0\ldots3$; for a
-  controllable model where none of them works it throws `NotSupportedException`. Ackermann's formula itself is single-input only.
-* The numeric `ZeroOrderHold` is exact only for nilpotent $A$; otherwise the matrices are rational approximations of the matrix exponential (about 15 digits).
-  `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
+* Pole placement handles at most 16 states and 16 inputs. With several inputs the gain is not unique and `PlacePoles` does not choose it for
+  a small norm or a robust eigenstructure; it can have large entries. Ackermann's formula itself is single-input only.
+* `ZeroOrderHold` is exact only for nilpotent $A$. Without `digits` the other matrices are `double` approximations (about 15 digits);
+  `TransferFunction.ZeroOrderHold` has no `digits` overload. `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
 * Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Closed forms exist only for the scalar problems (`Lqr.Scalar`,
   `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
-* Multi-rate systems (several sample times in one loop, samplers and holds between the rates, periodic time-varying models) are not supported: they are not a
-  single rational transfer function over one $T_s$. `DiscreteTransferFunction.FrequencyResponseAt(w)` evaluates $G(e^{j\omega T_s})$ in doubles.
+* Multi-rate support is limited to `Resample` and `Lift` of one discrete state-space model by an integer factor. Loops are not assembled from
+  blocks at several rates, non-integer ratios, offsets between samplers and periodically time-varying models are not supported, `Resample` does
+  not show the behaviour between the slow instants, and a lifted model has several inputs and outputs, for which there is no simulation,
+  transfer function or closed loop yet. `Lift` is limited to 16 stacked inputs and outputs.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound). A pole or zero $jb$ on the imaginary axis away
   from the origin appears as a `heaviside` jump of $\pi$ at $\omega=b$. Margins assume a stable open loop; the gain margin is the smallest factor over all
   phase crossovers, also when it is below 1 (conditionally stable loops).

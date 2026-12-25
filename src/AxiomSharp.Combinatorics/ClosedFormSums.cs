@@ -29,6 +29,13 @@ public sealed record ClosedSum(Expression Value, VariableExpression UpperBound, 
     /// otherwise.
     /// </summary>
     public ImmutableArray<Requirement> Requirements { get; init; } = [];
+
+    /// <summary>The upper bound of the sum: <see cref="UpperBound"/> or $an+b$.</summary>
+    public Expression Upper
+    {
+        get => field ?? UpperBound;
+        init;
+    }
 }
 
 /// <summary>A case in which the general formula of a <see cref="ClosedSum"/> does not apply.</summary>
@@ -47,7 +54,7 @@ public static partial class FiniteSums
     private const int MaxParameterBases = 4;
 
     /// <summary>
-    /// Finds a closed form of $\sum_{k=\text{from}}^{n} f(k)$ with a symbolic upper bound $n$. The summand is a sum of
+    /// Finds a closed form of $\sum_{k=\text{from}}^{n} f(k)$ with a symbolic upper bound $n$ (or $an+b$). The summand is a sum of
     /// terms $c \cdot R(k) \cdot q^k \cdot \prod_i (a_i k + b_i)!^{\,e_i}$ with a factor $c$ free of $k$, a rational
     /// function $R$ with rational coefficients and integers $a_i \ge 1$, $b_i$, $e_i$.
     /// </summary>
@@ -72,15 +79,20 @@ public static partial class FiniteSums
     /// with $k$ in $N$ or several factors, is first divided in $k$ and decomposed into partial fractions over the parameters;
     /// <see cref="ClosedSum.Requirements"/> states $a_i \ne 0$ and that poles which differ for general parameters do
     /// differ.</para>
+    /// <para>The upper bound may be $an+b$ with integers $1 \le a \le 12$, $\lvert b\rvert \le 30$; the value is then an
+    /// expression in $n$. A summand without a factorial of both $k$ and $n$ is summed up to $m$ and $m = an+b$ is
+    /// substituted. Otherwise the summand is read with $1/j! = 0$ for negative $j$, and the bounds must be proved to
+    /// contain every non-zero term from $\text{from}$ on: either the sum up to $n$ is closed, $an+b \ge n$ and the terms
+    /// with $k > n$ vanish, or a recurrence of order one exists whose support lies in the bounds.</para>
     /// <para>Returns <c>null</c> if no closed form of this kind is found; for rational $q$ Gosper's algorithm then has no
     /// hypergeometric antidifference for one of the groups of terms with equal $q$, factorials and $c$.</para>
     /// </remarks>
     /// <param name="f">The summand.</param>
     /// <param name="variable">The summation index $k$.</param>
     /// <param name="from">The lower bound.</param>
-    /// <param name="upper">The upper bound $n$, a variable different from the index.</param>
+    /// <param name="upper">The upper bound: a variable $n$ different from the index, or $an+b$.</param>
     /// <exception cref="ArgumentException">
-    /// The index or the bound is not a variable, both are the same, or the summand has a pole at an integer $k \ge$
+    /// The index is not a variable, the bound is not $n$ or $an+b$ in a variable $n$ other than the index, or the summand has a pole at an integer $k \ge$
     /// <paramref name="from"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">$\lvert$<paramref name="from"/>$\rvert$ exceeds one million.</exception>
@@ -88,7 +100,12 @@ public static partial class FiniteSums
     {
         ArgumentNullException.ThrowIfNull(f);
         var k = variable as VariableExpression ?? throw new ArgumentException("The summation index must be a variable", nameof(variable));
-        var n = upper as VariableExpression ?? throw new ArgumentException("The upper bound must be a variable", nameof(upper));
+        ArgumentNullException.ThrowIfNull(upper);
+        if (upper is not VariableExpression n)
+        {
+            return ClosedFormAffine(f, k, from, upper);
+        }
+
         if (k.Name == n.Name)
         {
             throw new ArgumentException("The upper bound must differ from the summation index", nameof(upper));

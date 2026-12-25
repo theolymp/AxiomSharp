@@ -42,7 +42,9 @@ case "$MODE" in
     echo "== net10 tests, net11 tests, docfx (concurrent)"
     ( dotnet test AxiomSharp.slnx --no-build -f net10.0 -v q > "$LOGS/net10.full.log" 2>&1; grep -E "Passed!|Failed!" "$LOGS/net10.full.log" > "$LOGS/net10.log" ) &
     ( dotnet test AxiomSharp.slnx --no-build -f net11.0 -v q > "$LOGS/net11.full.log" 2>&1; grep -E "Passed!|Failed!" "$LOGS/net11.full.log" > "$LOGS/net11.log" ) &
-    [[ "${AXIOM_SKIP_DOCFX:-}" == "1" ]] || ( AxiomArtifacts="$AD" MSBUILDDISABLENODEREUSE=1 dotnet docfx docfx.json --warningsAsErrors > "$LOGS/docfx.log" 2>&1 ) &
+    [[ "${AXIOM_SKIP_DOCFX:-}" == "1" ]] || ( for p in Analyzers Generators; do   # DocFX loads both from the output of its own tree
+        dotnet build "src/AxiomSharp.$p/AxiomSharp.$p.csproj" -c Release -v q -nologo -nodeReuse:false -p:AxiomArtifacts="$AD" > /dev/null 2>&1; done
+      AxiomArtifacts="$AD" MSBUILDDISABLENODEREUSE=1 dotnet docfx docfx.json --warningsAsErrors > "$LOGS/docfx.log" 2>&1 ) &
     wait
     for t in net10 net11; do
       pass=$(grep -oE "Passed: +[0-9]+" "$LOGS/$t.log" | awk '{s+=$2} END{print s+0}')

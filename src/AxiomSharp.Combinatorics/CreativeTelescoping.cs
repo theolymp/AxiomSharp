@@ -11,7 +11,10 @@ namespace AxiomSharp.Combinatorics;
 /// A recurrence $\sum_{j=0}^{J} c_j(n)\,S(n+j) = 0$ for $S(n)=\sum_k F(n,k)$, with its certificate; see
 /// <see cref="FiniteSums.Telescope"/>.
 /// </summary>
-/// <param name="Coefficients">$c_0,\dots,c_J$, polynomials in $n$ with integer coefficients.</param>
+/// <param name="Coefficients">
+/// $c_0,\dots,c_J$, polynomials in $n$ with integer coefficients. Empty if the summand has parameters; use
+/// <see cref="ParameterCoefficients"/> then.
+/// </param>
 /// <param name="Certificate">
 /// The rational function $R(n,k)$ with $\sum_j c_j(n) F(n+j,k) = G(n,k+1) - G(n,k)$ for $G = R\,F$.
 /// </param>
@@ -21,8 +24,17 @@ namespace AxiomSharp.Combinatorics;
 public sealed record SumRecurrence(IReadOnlyList<Poly> Coefficients, Expression Certificate, VariableExpression Bound,
     VariableExpression Index, int ValidFrom)
 {
+    /// <summary>The variables of the summand other than $n$ and $k$, in ordinal order of their names.</summary>
+    public IReadOnlyList<string> Parameters { get; init; } = [];
+
+    /// <summary>
+    /// $c_0,\dots,c_J$ as polynomials with integer coefficients in $n$ (the first variable of their ring) and in the
+    /// <see cref="Parameters"/>. Always set, with or without parameters.
+    /// </summary>
+    public IReadOnlyList<MultivariatePolynomial<Rational>> ParameterCoefficients { get; init; } = [];
+
     /// <summary>The order $J$.</summary>
-    public int Order => Coefficients.Count - 1;
+    public int Order => ParameterCoefficients.Count - 1;
 }
 
 public static partial class FiniteSums
@@ -34,9 +46,16 @@ public static partial class FiniteSums
     /// coefficients for the definite sum $S(n)=\sum_k F(n,k)$ over all integers $k$, where $1/m! = 0$ for negative $m$.
     /// </summary>
     /// <remarks>
-    /// <para>$F$ is a product of a polynomial in $n, k$, of $x^k y^n$ with rational $x, y$, and of factorials
-    /// $(an+bk+c)!^{\pm1}$ with integers $a, b, c$; a denominator may also contain linear factors $an+bk+c$. Terms of a
-    /// sum must agree in everything but the polynomial.</para>
+    /// <para>$F$ is a product of a polynomial in $n, k$, of $x^k y^n$, and of factorials $(an+bk+c+p)!^{\pm1}$ with
+    /// integers $a, b, c$; a denominator may also contain linear factors $an+bk+c+p$. Terms of a sum must agree in
+    /// everything but the polynomial.</para>
+    /// <para>At most four further variables are parameters: $p$ is a combination of them with integer coefficients, the
+    /// bases $x, y$ are rational functions of them and the polynomial may contain them, as in $\binom nk x^k$ or
+    /// $\binom ak\binom b{n-k}$. The recurrence then holds identically in the parameters, for all values at which every
+    /// $S(n+j)$ is defined when a quotient such as $a!/(a-k)!$ is read as the product $a(a-1)\cdots(a-k+1)$ (and
+    /// $0^0 = 1$): a base or a linear factor in a denominator must not vanish. At particular values the leading
+    /// coefficient may vanish, so that the recurrence does not determine $S(n+J)$ there. Factorials with parameters do
+    /// not bound the support.</para>
     /// <para>The bounds must be natural: the factorials alone must make $F(n,k)$ vanish outside a finite range of $k$,
     /// in the sense of a limit of Gamma functions. For example $\binom nk/(k+1)$ written as a quotient does not qualify,
     /// since its limit at $k=-1$ is not zero.</para>
@@ -65,7 +84,8 @@ public static partial class FiniteSums
             Telescoping.Result? result;
             using (Steps.Suppress())
             {
-                result = Telescoping.Read(f, k.Name, n.Name) is { } term ? Telescoping.Find(term, k, n, maxOrder) : null;
+                result = Telescoping.For(f, k, n) is { } telescoping && telescoping.Read(f) is { } term
+                    ? telescoping.Find(term, maxOrder) : null;
             }
 
             if (result is null)
@@ -78,7 +98,9 @@ public static partial class FiniteSums
             {
                 for (int j = 0; j <= recurrence.Order; j++)
                 {
-                    Steps.Add($"Coefficient of S({n.Name}+{j}) in the recurrence", recurrence.Coefficients[j].ToExpression(n),
+                    var coefficient = recurrence.Parameters.Count == 0 ? recurrence.Coefficients[j].ToExpression(n)
+                        : recurrence.ParameterCoefficients[j].ToExpression();
+                    Steps.Add($"Coefficient of S({n.Name}+{j}) in the recurrence", coefficient,
                         rule: "creative telescoping");
                 }
 

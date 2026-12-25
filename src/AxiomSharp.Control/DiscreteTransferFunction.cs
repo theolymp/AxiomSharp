@@ -108,36 +108,62 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
     }
 
     /// <summary>
-    /// $H(e^{j\omega T})$ to about <paramref name="digits"/> decimal places: cosine and sine are evaluated by
-    /// <see cref="RationalMath"/>, the polynomials in exact rational complex arithmetic.
+    /// $H(e^{j\omega T_s})$ with the real and the imaginary part accurate to <paramref name="digits"/> decimal places. At $\omega = 0$ the
+    /// value is $H(1)$ exactly. Otherwise cosine and sine are evaluated by <see cref="RationalMath"/> and the polynomials in rational complex
+    /// arithmetic; the working precision is raised until an error bound meets the request, also right next to a pole on the unit circle.
     /// </summary>
+    /// <param name="omega">The angular frequency, non-negative.</param>
+    /// <param name="digits">The decimal places, at least 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The frequency is negative or <paramref name="digits"/> is not positive.</exception>
+    /// <exception cref="NotSupportedException">$\omega = 0$ and $z = 1$ is a pole.</exception>
     public ComplexOf<Rational> FrequencyResponseAt(Rational omega, int digits)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(omega, Rational.Zero, nameof(omega));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(digits);
         var theta = omega * SampleTime;
-        int work = digits + 20;
-        var z = new ComplexOf<Rational>(RationalMath.Cos(theta, work), RationalMath.Sin(theta, work));
-        ComplexOf<Rational> Horner(Polynomial<Rational> p)
+        if (theta.IsZero)
         {
-            ComplexOf<Rational> y = Rational.Zero;
-            for (int k = p.Degree; k >= 0; k--)
+            return DcGain is { } dc
+                ? new ComplexOf<Rational>(dc, Rational.Zero)
+                : throw new NotSupportedException("A pole lies on the unit circle at this frequency.");
+        }
+
+        // e^{j theta} is transcendental for a rational theta != 0, so it is never a pole and the loop ends
+        for (int work = digits + 20; ; work *= 2)
+        {
+            var z = new ComplexOf<Rational>(RationalMath.Cos(theta, work), RationalMath.Sin(theta, work));
+            var (den, denError) = Horner(Denominator, z, work);
+            var norm = den.Re * den.Re + den.Im * den.Im;
+            if (norm <= 4 * denError * denError)
             {
-                y = y * z + p[k];
-                y = new ComplexOf<Rational>(RationalMath.Round(y.Re, work), RationalMath.Round(y.Im, work));
+                continue;
             }
 
-            return y;
-        }
+            var (num, numError) = Horner(Numerator, z, work);
+            var h = num * new ComplexOf<Rational>(den.Re / norm, -den.Im / norm);
 
-        var den = Horner(Denominator);
-        var norm = den.Re * den.Re + den.Im * den.Im;
-        if (norm < Rational.Pow(new Rational(1, 10), 2 * (digits + 5)))
+            // |N/D - n/d| <= (eN + |n/d| eD) / (|d| - eD), and |d| - eD >= |d|/2 by the test above
+            var bound = numError + (Rational.Abs(h.Re) + Rational.Abs(h.Im)) * denError;
+            if (4 * bound * bound <= norm * Rational.Pow(new Rational(1, 10), 2 * digits + 2))
+            {
+                return new ComplexOf<Rational>(RationalMath.Round(h.Re, digits + 1), RationalMath.Round(h.Im, digits + 1));
+            }
+        }
+    }
+
+    // p(z) with every step rounded to `work` places, and a bound for its error when |z| is 1 up to 2 10^-work
+    private static (ComplexOf<Rational> Value, Rational Error) Horner(Polynomial<Rational> p, ComplexOf<Rational> z, int work)
+    {
+        ComplexOf<Rational> y = Rational.Zero;
+        Rational weight = Rational.Zero;
+        for (int k = p.Degree; k >= 0; k--)
         {
-            throw new NotSupportedException("A pole lies on the unit circle at this frequency.");
+            y = y * z + p[k];
+            y = new ComplexOf<Rational>(RationalMath.Round(y.Re, work), RationalMath.Round(y.Im, work));
+            weight += Rational.Abs(p[k]) * (k + 1);
         }
 
-        var h = Horner(Numerator) * new ComplexOf<Rational>(den.Re / norm, -den.Im / norm);
-        return new ComplexOf<Rational>(RationalMath.Round(h.Re, digits), RationalMath.Round(h.Im, digits));
+        return (y, weight * 4 * Rational.Pow(new Rational(1, 10), work));
     }
 
     private static System.Numerics.Complex ComplexHorner(Polynomial<Rational> p, System.Numerics.Complex x)

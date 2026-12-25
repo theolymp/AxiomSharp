@@ -126,8 +126,8 @@ public static class Butterworth
 
     /// <summary>
     /// The digital low-pass of the given order (1 to 8) with pre-warped cutoff $t = \tan(\omega_c/2)$: all zeros at $z = -1$, unit DC gain,
-    /// poles from the bilinear map of the analog prototype poles. The coefficients are computed in rational arithmetic to
-    /// <paramref name="digits"/> decimals; the DC gain is exactly 1.
+    /// poles from the bilinear map of the analog prototype poles. The denominator is computed in rational arithmetic to
+    /// <paramref name="digits"/> decimals; the numerator is exactly $b_0 (1 + z^{-1})^N$ with $b_0 = A(1)/2^N$, so the DC gain is exactly 1.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, $t$ outside $[10^{-6}, 10^6]$, or digits outside 1 to 500.</exception>
     public static DigitalFilter LowPass(int order, Rational t, int digits = RationalMath.DefaultDigits)
@@ -152,8 +152,9 @@ public static class Butterworth
 
     /// <summary>
     /// The digital high-pass of the given order (1 to 8) with pre-warped cutoff $t = \tan(\omega_c/2)$ (the analog prototype under
-    /// $s \mapsto t/s$): all zeros at $z = 1$, unit gain at Nyquist, $|H|^2 = \tfrac12$ at the cutoff. The coefficients are computed in
-    /// rational arithmetic to <paramref name="digits"/> decimals.
+    /// $s \mapsto t/s$): all zeros at $z = 1$, unit gain at Nyquist, $|H|^2 = \tfrac12$ at the cutoff. The denominator is computed in
+    /// rational arithmetic to <paramref name="digits"/> decimals; the numerator is exactly $b_0 (1 - z^{-1})^N$ with
+    /// $b_0 = |A(-1)|/2^N$.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, $t$ outside $[10^{-6}, 10^6]$, or digits outside 1 to 500.</exception>
     /// <example><code>Butterworth.HighPass(2, 1).Numerator   // (1 - sqrt2/2) (1 - w)^2 to 30 decimals</code></example>
@@ -165,20 +166,7 @@ public static class Butterworth
         using var section = Steps.Section("Butterworth high-pass");
         Steps.Add($"Analog prototype poles s_k = e^(j pi (2k+N-1)/(2N)), k = 1..N, N = {order}; s -> t/s, map p = (1+s)/(1-s)");
         int work = digits + 10 + 2 * order * Precise.Magnitude(t);
-        var rounded = Realization.LowHigh(Prototype(order, work), [], order, t, highPass: true, 1, digits, work);
-
-        // The route rounds each numerator coefficient on its own, which would only approximate the N-fold zero. The numerator is
-        // b0 (1 - w)^N with b0 = |A(-1)|/2^N (gain 1 at w = -1), so it is rebuilt exactly from the rounded denominator.
-        var atNyquist = rounded.A.Select((a, k) => k % 2 == 0 ? a : -a).Aggregate(Rational.Zero, (sum, a) => sum + a);
-        var term = Rational.Abs(atNyquist) / (1 << order);
-        var numerator = new Rational[order + 1];
-        for (int k = 0; k <= order; k++)
-        {
-            numerator[k] = term;
-            term = -term * (order - k) / (k + 1);
-        }
-
-        return new Transfer(numerator, rounded.A).ToFilter();
+        return Realization.LowHigh(Prototype(order, work), [], order, t, highPass: true, 1, digits, work).ToFilter();
     }
 
     /// <summary>
@@ -194,7 +182,8 @@ public static class Butterworth
 
     /// <summary>
     /// The band-pass of the given order (1 to 8) between the -3 dB edges $f_1 &lt; f_2$ (cycles per sample, $0 &lt; f_1 &lt; f_2 &lt; 0.5$),
-    /// with unit gain at the centre frequency, coefficients to <paramref name="digits"/> decimals. The result has order $2N$.
+    /// with unit gain at the centre frequency, coefficients to <paramref name="digits"/> decimals. The result has order $2N$, and the
+    /// numerator is exactly $b_0 (1 - z^{-2})^N$.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The order is outside 1 to 8, or the edges are not $0 &lt; f_1 &lt; f_2 &lt; 0.5$.</exception>
     public static DigitalFilter BandPassAt(int order, Rational lower, Rational upper, int digits = RationalMath.DefaultDigits) =>
@@ -202,7 +191,8 @@ public static class Butterworth
 
     /// <summary>
     /// The band-stop of the given order (1 to 8) between the -3 dB edges $f_1 &lt; f_2$ (cycles per sample), with unit gain at DC and at Nyquist,
-    /// coefficients to <paramref name="digits"/> decimals. The result has order $2N$.
+    /// coefficients to <paramref name="digits"/> decimals. The result has order $2N$. Its zeros $e^{\pm j\omega_0}$ are irrational in
+    /// general, so each coefficient is rounded on its own and the $N$-fold zeros hold only to that accuracy.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The order is outside 1 to 8, or the edges are not $0 &lt; f_1 &lt; f_2 &lt; 0.5$.</exception>
     public static DigitalFilter BandStopAt(int order, Rational lower, Rational upper, int digits = RationalMath.DefaultDigits) =>

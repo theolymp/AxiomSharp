@@ -111,7 +111,8 @@ The result says which type it is (`IsHighPass`), and `Numerator` gives the coeff
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ButterworthPoles)]
 
 `Butterworth.LowPass(N, t)` builds the filter (order 1 to 8): all zeros at $z = -1$, unit DC gain, poles $p_k = (1 + s_k)/(1 - s_k)$ from the analog poles
-$s_k = t\,e^{j\pi(2k+N-1)/(2N)}$ (roots of unity scaled by $t$). The coefficients are algebraic numbers; they are computed in rational arithmetic to `digits` decimals (default 30).
+$s_k = t\,e^{j\pi(2k+N-1)/(2N)}$ (roots of unity scaled by $t$). The coefficients are algebraic numbers; the denominator $A$ is computed in rational arithmetic to `digits` decimals (default 30),
+and the numerator is exactly $b_0(1 + z^{-1})^N$ with $b_0 = A(1)/2^N$.
 For $N = 2$, $t = 1$ the filter is $\dfrac{1 + 2w + w^2}{(2+\sqrt2) + (2-\sqrt2)\,w^2}$ in $w = z^{-1}$. `LowPassAt(N, f)` takes the cutoff in cycles per sample.
 
 `Butterworth.HighPass(N, t)` and `HighPassAt(N, f)` build the high-pass with the same overloads: all zeros at $z = 1$ (the numerator is exactly
@@ -131,6 +132,11 @@ Both use the bilinear transform of Butterworth with the pre-warped edge $t = \ta
 frequency in cycles per sample. The high-pass is the low-pass prototype under $s \mapsto t/s$. Orders are 1 to 8; the ripple is at most 10 dB and the
 stopband attenuation at most 100 dB. The poles are real algebraic numbers, so the coefficients are rationals accurate to `digits` decimals.
 
+The zeros of `ChebyshevI` are known, so its numerator is built from integers: exactly $b_0(1 + z^{-1})^N$ for the low-pass, $b_0(1 - z^{-1})^N$ for the
+high-pass and $b_0(1 - z^{-2})^N$ for the band-pass (before the rounding of the `double` edge overloads). $b_0$ follows from the gain condition on the
+rounded denominator; it is exact for odd-order low-pass and high-pass and taken to `digits` otherwise. The finite zeros of `ChebyshevII` are
+irrational in general: its coefficients are rounded one by one, so its zeros hold to the accuracy of `digits`, also the zero at $z = \mp 1$ of an odd order above 1.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Chebyshev)]
 
 ## Elliptic filters
@@ -147,7 +153,8 @@ edge exact and moves the stopband edge inward, so the attenuation holds from the
 $p_i = j\,\mathrm{cd}((u_i - j v_0)K, k)$ with $u_i = (2i - 1)/N$ and $v_0 = F/(N K(k_1))$, where $F = \operatorname{sc}^{-1}(1/\varepsilon, k_1')$ is the real incomplete
 integral of the first kind; the finite zeros are $\pm j/(k\,\mathrm{cd}(u_i K, k))$ for $i \le \lfloor N/2 \rfloor$. Jacobi functions with complex argument come from
 the nome series. Odd orders have unit gain at DC (low-pass) or Nyquist (high-pass), even orders $10^{-R_p/20}$, and the coefficients are accurate to `digits` decimals as
-for the Chebyshev designs. Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
+for the Chebyshev designs. The finite zeros are irrational in general, so the zeros lie on the unit circle only to that accuracy,
+also the zero at $z = \mp 1$ of an odd order above 1. Orders are 1 to 8 (`EllipticFilter.MaxOrder`).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Elliptic)]
 
@@ -162,7 +169,8 @@ exact and at most one stopband edge is tight. `BandPassOrder` and `BandStopOrder
 `ChebyshevII.BandPassAt(N, As, f1, f2)` and `ChebyshevII.BandStopAt(N, As, f1, f2)` take the stopband edges, where the magnitude equals $10^{-A_s/20}$: the
 band-pass is monotonic between them (unit gain at the centre) and equiripple outside; the band-stop is equiripple between them (unit gain at DC and Nyquist).
 Their prototype is the Chebyshev II low-pass with its finite zeros, which the band transform maps as the poles are (zeros at infinity become $s=0$ and $s=\infty$ for the
-band-pass, $s = \pm j\Omega_0$ for the band-stop). The prototype poles are transformed analogly ($s^2 - Bp\,s + \Omega_0^2 = 0$ for the band-pass, $s^2 - (B/p)\,s + \Omega_0^2 = 0$ for the band-stop, with $\Omega = \tan(\pi f)$, $B = \Omega_2 - \Omega_1$, $\Omega_0^2 = \Omega_1\Omega_2$) and then mapped bilinearly. The result has order $2N$. For Butterworth the $-3$ dB points lie exactly at $f_1$ and $f_2$; the band-pass has unit gain at the centre frequency, the band-stop unit gain at DC and at Nyquist (for Chebyshev I the prototype's DC value sets the gain). The coefficients are rounded to rationals as for the low-pass designs.
+band-pass, $s = \pm j\Omega_0$ for the band-stop). The prototype poles are transformed analogly ($s^2 - Bp\,s + \Omega_0^2 = 0$ for the band-pass, $s^2 - (B/p)\,s + \Omega_0^2 = 0$ for the band-stop, with $\Omega = \tan(\pi f)$, $B = \Omega_2 - \Omega_1$, $\Omega_0^2 = \Omega_1\Omega_2$) and then mapped bilinearly. The result has order $2N$. For Butterworth the $-3$ dB points lie exactly at $f_1$ and $f_2$; the band-pass has unit gain at the centre frequency, the band-stop unit gain at DC and at Nyquist (for Chebyshev I the prototype's DC value sets the gain). The coefficients are rounded to rationals as for the low-pass designs. The Butterworth and Chebyshev I band-pass numerators are exactly $b_0(1 - z^{-2})^N$;
+the zeros of the band-stop and Chebyshev II designs are irrational in general and hold only to the accuracy of the coefficients.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ChebyshevIIBand)]
 
@@ -307,6 +315,8 @@ Floating point only: the FFT, for long signals.
   Haar and Daubechies-4 (they need algebraic coefficients); the biorthogonal CDF 9/7 is not offered for the same reason. Adaptive filters have no gradient lattice (its exact rationals grow explosively from sample to sample)
   and no frequency-domain form; the least-squares lattice is exact only (no `double` overload).
 * The multirate resampler is exact and limited to $2^{20}$ products of taps and nonzero samples per call (test `ResamplerBoundCountsOnlyTheProductsWithSamples`); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
+* Band-stop, Chebyshev II and elliptic numerators are rounded coefficient by coefficient: their unit-circle zeros, and multiple zeros in
+  particular, are only approximate. The `double` edge overloads round all coefficients to `double`, also where the zeros are known.
 * Wavelet packet bands are in natural order. Symmetric boundaries are offered for the biorthogonal families only; Haar and Daubechies-4 are periodic. The symmetric extension is the whole-sample one for every family, also for the non-symmetric `Cdf13`, and lengths must still be divisible by $2^{\text{levels}}$. For Haar and Daubechies-4 best-basis selection takes no custom cost (`WaveletCost.Of` throws), and the chosen coefficients are rounded to `digits` because they are irrational.
 * For factors up to 65, and for `compensateDelay: true`, `Decimate` and `Interpolate` default to a moving average (or triangle), a weak anti-alias
   filter (first side lobe about $-13$ dB); pass `AntiAliasFilter(M)` to `Resample` for more suppression. Above $M = 511$ the 4095 taps of

@@ -49,12 +49,14 @@ public static partial class ImproperIntegrals
     /// <para>An infinite piece $h(x)\sin(ax+b)$ or $h(x)\cos(ax+b)$ with rational $a, b$ and an eventually monotone $h \to 0$ is
     /// computed by tanh-sinh quadrature over half periods followed by the Ooura-Mori formula for Fourier integrals; a phase
     /// $ax^n + b$ is made linear by $u = x^n$, and a quadratic phase with a linear term is first brought to that form by completing
-    /// the square, $ax^2 + bx + c = a\left(x + \frac{b}{2a}\right)^2 + c - \frac{b^2}{4a}$. Phases of degree three or more with
-    /// further terms are not treated.</para>
+    /// the square, $ax^2 + bx + c = a\left(x + \frac{b}{2a}\right)^2 + c - \frac{b^2}{4a}$. A phase $p$ of degree
+    /// three or more with further terms is inverted beyond a point $c$ above the moduli of all roots of $p'$: $u = p(x) - p(0)$,
+    /// with $x(u)$ by Newton's method to the working precision, after the finite rule up to $c$.</para>
     /// <para>If the factor has roots or poles far out, the half periods are summed up to them, as for
     /// $\frac{\sin x}{(x-1000)^2+1}$; the number of half periods is limited to the smaller of 2048 and $50\,000/\max(25, d)$ for
-    /// $d$ digits (never below 64), and beyond that the integral is refused. Each half period costs a full quadrature, so such
-    /// integrals take minutes.</para>
+    /// $d$ digits (never below 64), and beyond that the integral is refused. The nodes of the rule are computed once and shared by
+    /// the half periods, and a half period is only computed to the accuracy that counts in the sum of those before it; a
+    /// thousand half periods still take some seconds.</para>
     /// <para>The digits are decimal places, relative to the size of the result below about $10^{-5}$.</para>
     /// </remarks>
     /// <exception cref="ArithmeticException">The terms do not decay (divergence suspected, or a slowly decaying tail), the levels
@@ -88,11 +90,12 @@ public static partial class ImproperIntegrals
         }
 
         cuts.Add(upper);
+        var nodes = new NodeTable();
         var total = Rational.Zero;
         var scale = Rational.Zero;
         for (int k = 0; k + 1 < cuts.Count; k++)
         {
-            var (value, size) = PieceSum(f, x, cuts[k], cuts[k + 1], digits);
+            var (value, size) = PieceSum(f, x, cuts[k], cuts[k + 1], digits, nodes);
             total += value;
             scale += size;
         }
@@ -103,26 +106,27 @@ public static partial class ImproperIntegrals
         return result;
     }
 
-    private static (Rational Value, Rational Scale) PieceSum(Expression f, string x, Rational? a, Rational? b, int digits)
+    private static (Rational Value, Rational Scale) PieceSum(Expression f, string x, Rational? a, Rational? b, int digits,
+        NodeTable nodes)
     {
         var tail = a is { } from && b is null ? AsFourierTail(f, x, from, 1)
             : b is { } to && a is null ? AsFourierTail(f, x, to, -1)
             : null;
         if (tail is null)
         {
-            return DoubleExponentialSum(f, x, a, b, digits);
+            return DoubleExponentialSum(Compiled(f, x), a, b, digits, nodes);
         }
 
         try
         {
-            return OscillatorySum(tail, digits);
+            return OscillatorySum(tail, digits, nodes);
         }
         catch (ArithmeticException oscillatory)
         {
             // a fast decaying factor may still be within reach of the exp-sinh rule
             try
             {
-                return DoubleExponentialSum(f, x, a, b, digits);
+                return DoubleExponentialSum(Compiled(f, x), a, b, digits, nodes);
             }
             catch (ArithmeticException)
             {
@@ -141,16 +145,19 @@ public static partial class ImproperIntegrals
 
     private static Rational Tenth(int power) => new(BigInteger.One, BigInteger.Pow(10, power));
 
-    // the integral over one piece and the sum of the moduli (the scale of its rounding noise)
-    private static (Rational Value, Rational Scale) DoubleExponentialSum(Expression f, string x, Rational? a, Rational? b, int digits)
+    // The integral over one piece and the sum of the moduli (the scale of its rounding noise). A piece of a larger sum passes
+    // the scale of the pieces before it as floor: it then needs only the digits that count in that sum.
+    private static (Rational Value, Rational Scale) DoubleExponentialSum(Integrand f, Rational? a, Rational? b, int digits,
+        NodeTable nodes, Rational floor = default)
     {
-        var compiled = new Dictionary<int, CompiledExpression>();
+        var compiled = new Dictionary<int, Func<Rational, Rational>>();
         int boost = 0;
         for (int attempt = 0; ; attempt++)
         {
-            var (value, scale) = Levels(f, x, a, b, digits, boost, compiled);
+            var (value, scale) = Levels(f, a, b, digits, boost, compiled, nodes, floor);
             // a small integral needs more places, since the integrand is evaluated to a number of decimal places
-            int needed = scale.IsZero ? 0 : Math.Max(0, -Magnitude(scale));
+            var size = Rational.Max(scale, floor);
+            int needed = size.IsZero ? 0 : Math.Max(0, -Magnitude(size));
             if (needed <= boost + 2 || attempt > 0)
             {
                 return (value, scale);
@@ -163,8 +170,8 @@ public static partial class ImproperIntegrals
     // about log10 |r|
     private static int Magnitude(Rational r) => (int)((BigInteger.Abs(r.Numerator).GetBitLength() - r.Denominator.GetBitLength()) * 0.30103);
 
-    private static (Rational Value, Rational Scale) Levels(Expression f, string x, Rational? a, Rational? b, int digits, int boost,
-        Dictionary<int, CompiledExpression> compiled)
+    private static (Rational Value, Rational Scale) Levels(Integrand f, Rational? a, Rational? b, int digits, int boost,
+        Dictionary<int, Func<Rational, Rational>> compiled, NodeTable nodes, Rational floor)
     {
         int places = digits + 12 + boost;
         var epsilon = Tenth(digits + 8);
@@ -180,13 +187,13 @@ public static partial class ImproperIntegrals
             int p = (needed + 39) / 40 * 40;
             if (!compiled.TryGetValue(p, out var g))
             {
-                compiled[p] = g = f.Compile(EvaluationContext.Empty.WithDigits(p), x);
+                compiled[p] = g = f(p);
             }
 
-            var (point, weight) = Node(t, a, b, p);
+            var (point, weight) = nodes.Node(t, a, b, p);
             try
             {
-                return RationalMath.RoundRelative(g.Invoke(point) * weight, p);
+                return RationalMath.RoundRelative(g(point) * weight, p);
             }
             catch (Exception e) when (e is ArithmeticException and not OverflowException || e is ArgumentException or NotSupportedException)
             {
@@ -256,7 +263,7 @@ public static partial class ImproperIntegrals
                     "its mass may lie in a narrow or distant region. Substitute or split the interval.");
             }
 
-            if (level >= 2 && Rational.Abs(current - previous) <= moduli * h * Tenth(digits + 2))
+            if (level >= 2 && Rational.Abs(current - previous) <= Rational.Max(moduli * h, floor) * Tenth(digits + 2))
             {
                 return (current, moduli * h);
             }
@@ -268,34 +275,62 @@ public static partial class ImproperIntegrals
             "near the interval, or divergence suspected.");
     }
 
-    // the point x(t) and the weight x'(t), with the distance to a finite end point kept to p significant places
-    private static (Rational Point, Rational Weight) Node(Rational t, Rational? a, Rational? b, int p)
+    // The nodes of the double-exponential rules do not depend on the interval, only on the rule, t and the precision:
+    // the pieces of one quadrature (above all the half periods of an oscillating tail) share them.
+    private sealed class NodeTable
     {
-        var halfPi = RationalMath.Pi(p) / 2;
-        var et = RationalMath.Exp(Rational.Abs(t), p);
-        var sinh = (et - et.Reciprocal()) / 2;
-        var cosh = (et + et.Reciprocal()) / 2;
-        var u = RationalMath.Round(halfPi * sinh, p);          // |u|
-        var du = RationalMath.Round(halfPi * cosh, p);
-        bool positive = !t.IsNegative;
-        // computed for the positive exponent, so that the reciprocal keeps its relative precision
-        if (a is { } lo && b is { } hi)
+        private readonly Dictionary<(int Shape, Rational T, int Places), (Rational Offset, Rational Weight)> _nodes = [];
+
+        // the point x(t) and the weight x'(t), with the distance to a finite end point kept to p significant places
+        public (Rational Point, Rational Weight) Node(Rational t, Rational? a, Rational? b, int p)
         {
-            var big = RationalMath.Exp(2 * u, p);
-            var distance = RationalMath.RoundRelative((hi - lo) / (1 + big), p);   // to the nearer end
-            var weight = RationalMath.RoundRelative(4 * (hi - lo) / 2 * du * big / ((1 + big) * (1 + big)), p);
-            return (positive ? hi - distance : lo + distance, weight);
+            bool positive = !t.IsNegative;
+            int shape = a is { } && b is { } ? 0 : a is null && b is null ? 2 : 1;
+            var key = (shape, shape == 1 ? t : Rational.Abs(t), p);
+            if (!_nodes.TryGetValue(key, out var node))
+            {
+                _nodes[key] = node = Reference(shape, key.Item2, p);
+            }
+
+            var (offset, weight) = node;
+            if (a is { } lo && b is { } hi)
+            {
+                var distance = RationalMath.RoundRelative((hi - lo) * offset, p);       // to the nearer end
+                return (positive ? hi - distance : lo + distance, RationalMath.RoundRelative((hi - lo) * weight, p));
+            }
+
+            if (shape == 2)
+            {
+                return (positive ? offset : -offset, weight);
+            }
+
+            return (a is { } from ? from + offset : b!.Value - offset, weight);
         }
 
-        var e = RationalMath.Exp(u, p);
-        var inverse = RationalMath.RoundRelative(e.Reciprocal(), p);
-        if (a is null && b is null)
+        // shape 0: distance to the nearer end and weight on an interval of length 1; 1: offset from the finite end; 2: the point
+        private static (Rational Offset, Rational Weight) Reference(int shape, Rational t, int p)
         {
-            var point = (e - inverse) / 2;
-            return (positive ? point : -point, RationalMath.RoundRelative((e + inverse) / 2 * du, p));
-        }
+            var halfPi = RationalMath.Pi(p) / 2;
+            var et = RationalMath.Exp(Rational.Abs(t), p);
+            var back = et.Reciprocal();
+            var u = RationalMath.Round(halfPi * ((et - back) / 2), p);          // |u|
+            var du = RationalMath.Round(halfPi * ((et + back) / 2), p);
+            // computed for the positive exponent, so that the reciprocal keeps its relative precision
+            if (shape == 0)
+            {
+                var distance = RationalMath.RoundRelative((1 + RationalMath.Exp(2 * u, p)).Reciprocal(), p + 5);
+                return (distance, RationalMath.RoundRelative(2 * du * distance * (1 - distance), p + 5));
+            }
 
-        var offset = positive ? e : inverse;
-        return (a is { } from ? from + offset : b!.Value - offset, RationalMath.RoundRelative(offset * du, p));
+            var e = RationalMath.Exp(u, p);
+            var inverse = RationalMath.RoundRelative(e.Reciprocal(), p);
+            if (shape == 2)
+            {
+                return ((e - inverse) / 2, RationalMath.RoundRelative((e + inverse) / 2 * du, p));
+            }
+
+            var offset = t.IsNegative ? inverse : e;
+            return (offset, RationalMath.RoundRelative(offset * du, p));
+        }
     }
 }

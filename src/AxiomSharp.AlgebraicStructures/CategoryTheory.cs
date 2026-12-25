@@ -280,6 +280,7 @@ public class SetCategory : ICategory<SetObject, SetMorphism>
 public class SetObject : IObject
 {
     private readonly Func<object, bool>? _membership;
+    private HashSet<object>? _lookup;
 
     /// <inheritdoc/>
     public string Id { get; }
@@ -306,13 +307,18 @@ public class SetObject : IObject
     /// <summary>
     /// Creates a set object whose members are the values of <paramref name="elementType"/> that pass
     /// <paramref name="membership"/>, or exactly the listed <paramref name="elements"/> of a finite set.
+    /// Listed elements are looked up by hash, so their <c>Equals</c> and <c>GetHashCode</c> must agree and must not change
+    /// while the set is in use.
     /// </summary>
     public SetObject(string id, string name, Type elementType, Func<object, bool>? membership, IEnumerable<object>? elements = null)
         : this(id, name, elementType)
     {
         Elements = elements?.ToList();
-        _membership = membership ?? (Elements is { } list ? list.Contains : null);
+        _membership = membership ?? (Elements is null ? null : IsListed);
     }
+
+    // hashed on first use: the constructions below test membership once per element
+    private bool IsListed(object element) => (_lookup ??= new HashSet<object>(Elements!)).Contains(element);
 
     /// <summary>The finite set $\{x_1, \dots, x_k\}$ of values of type <typeparamref name="T"/>.</summary>
     public static SetObject Finite<T>(string id, string name, IEnumerable<T> elements) where T : notnull

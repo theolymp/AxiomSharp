@@ -308,7 +308,9 @@ public static class CertifiedEigenvalues
 
             double limit = Math.Min(leftTail?.Floor ?? double.PositiveInfinity, rightTail?.Floor ?? double.PositiveInfinity);
             IReadOnlyList<EigenvalueEnclosure> found;
-            try { found = new Problem(p, q, r, x, lo, hi, left, right, leftTail: leftTail, rightTail: rightTail).Solve(count, tolerance, limit); }
+            // a narrow result is only replaced by one with more eigenvalues: the longest cut stops once there cannot be more below the limit
+            int enough = length == 32 && best is not null && Narrow(best) ? best.Count : 0;
+            try { found = new Problem(p, q, r, x, lo, hi, left, right, leftTail: leftTail, rightTail: rightTail).Solve(count, tolerance, limit, enough); }
             catch (NotSupportedException) { continue; }
             bool same = best is not null && found.Count == best.Count;
             if (best is null || found.Count > best.Count || (same && Narrow(found) && !Narrow(best)))
@@ -509,22 +511,53 @@ public static class CertifiedEigenvalues
             }
         }
 
-        // limit: the count is used below it only (the bottom of a continuous spectrum)
-        public IReadOnlyList<EigenvalueEnclosure> Solve(int count, double tolerance, double limit = double.PositiveInfinity)
+        // limit: the count is used below it only (the bottom of a continuous spectrum); enough: the list is empty unless more than these lie below it
+        public IReadOnlyList<EigenvalueEnclosure> Solve(int count, double tolerance, double limit = double.PositiveInfinity, int enough = 0)
         {
             int least = Start();
+            int decided = least;                                               // the mesh that gave the last count
             int? N(double lambda)
             {
+                if (Ends(lambda, out var first, out var last) is not var (j, k))
+                {
+                    return null;
+                }
+
+                Step[]? Usable(int n) => Steps(n, j, k) is var steps && Short(steps, lambda) ? steps : null;
+                int? On(Step[] steps) => _periodic ? Periodic(lambda, steps) : Count(lambda, steps, first, last);
+                // A few shorter meshes help where a sign is open: the first three short ones are tried. A certified count does not
+                // depend on the mesh, so the one of the last success goes first if it is among them; near an eigenvalue the coarser ones fail.
+                int tried = 0;
+                if (decided > least)
+                {
+                    int coarser = 0;
+                    for (int n = least; n < decided && coarser < 3; n *= 2)
+                    {
+                        coarser += Usable(n) is null ? 0 : 1;
+                    }
+
+                    if (coarser < 3 && Usable(decided) is { } steps)
+                    {
+                        if (On(steps) is { } c)
+                        {
+                            return c;
+                        }
+
+                        tried = decided;
+                    }
+                }
+
                 for (int n = least, tries = 0; n <= 4096 && tries < 3; n *= 2)
                 {
-                    if (Mesh(n, lambda, out var first, out var last) is not { } steps || !Short(steps, lambda))
+                    if (Usable(n) is not { } steps)
                     {
                         continue;
                     }
 
-                    tries++;                                                    // a few shorter meshes help where a sign is open
-                    if ((_periodic ? Periodic(lambda, steps) : Count(lambda, steps, first, last)) is { } c)
+                    tries++;
+                    if (n != tried && On(steps) is { } c)
                     {
+                        decided = n;
                         return c;
                     }
                 }
@@ -577,7 +610,7 @@ public static class CertifiedEigenvalues
                 }
 
                 count = Math.Min(count, below);
-                if (count == 0)
+                if (count <= enough)
                 {
                     return [];
                 }
@@ -630,6 +663,10 @@ public static class CertifiedEigenvalues
 
         // the steps for λ with the enclosures at the singular ends
         private Step[]? Mesh(int n, double lambda, out (Bounds U, Bounds V)? first, out (Bounds U, Bounds V)? last)
+            => Ends(lambda, out first, out last) is var (j, k) ? Steps(n, j, k) : null;
+
+        // the enclosures at both ends and the lengths of the singular intervals, the same for every mesh
+        private (int J, int K)? Ends(double lambda, out (Bounds U, Bounds V)? first, out (Bounds U, Bounds V)? last)
         {
             static int Find(SingularEnd? end, double lambda, out (Bounds U, Bounds V)? value)
             {
@@ -667,7 +704,7 @@ public static class CertifiedEigenvalues
                 return null;
             }
 
-            return j < 0 || k < 0 ? null : Steps(n, j, k);
+            return j < 0 || k < 0 ? null : (j, k);
         }
 
         // at most one zero in two neighbouring steps

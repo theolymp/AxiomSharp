@@ -157,10 +157,23 @@ internal static class Realization
 {
     // Scales the unit-edge prototype to the edge t (low-pass s/t, high-pass t/s) and sets the gain so that H equals target at
     // DC (low-pass, w = 1) or Nyquist (high-pass, w = -1). The analog zeros missing from the prototype sit at infinity or at zero.
+    // Without finite prototype zeros all digital zeros are known, and the numerator is built from the integers (KnownZeros).
     public static Transfer LowHigh(Cx[] poles, Cx[] zeros, int order, Rational t, bool highPass, Rational target, int digits, int work)
     {
         var tc = Cx.Of(t);
         Cx Scale(Cx s) => (highPass ? tc / s : tc * s).Round(work);
+
+        var den = new[] { Cx.Of(1) };
+        foreach (var pole in poles)
+        {
+            var p = Scale(pole);
+            den = Multiply(den, Cx.Of(1) - p, -(Cx.Of(1) + p), work);
+        }
+
+        if (zeros.Length == 0)
+        {
+            return KnownZeros(den, order, highPass ? -1 : 1, target, digits);
+        }
 
         var num = new[] { Cx.Of(1) };
         foreach (var z in zeros)
@@ -174,14 +187,32 @@ internal static class Realization
             num = Multiply(num, Cx.Of(1), Cx.Of(highPass ? -1 : 1), work);
         }
 
-        var den = new[] { Cx.Of(1) };
-        foreach (var pole in poles)
+        return Normalize(num, den, Cx.Of(highPass ? -1 : 1), target, digits, work);
+    }
+
+    // All zeros at w = -at (at = 1: low-pass, at = -1: high-pass): the numerator is b0 (1 + at w)^N, and H(at) = target gives
+    // b0 = target |A(at)| / 2^N on the rounded denominator A. Rounding the coefficients one by one would only approximate the N-fold
+    // zero. b0 is exact for the target 1; other targets are irrational approximations (10^(-Rp/20)), and b0 is taken to `digits`.
+    private static Transfer KnownZeros(Cx[] den, int order, int at, Rational target, int digits)
+    {
+        var a0 = den[0].Re;
+        var a = den.Select(c => RoundSignificant(c.Re / a0, digits)).ToArray();
+        var value = a.Select((c, k) => at < 0 && k % 2 != 0 ? -c : c).Aggregate(Rational.Zero, (sum, c) => sum + c);
+        var b0 = target * Rational.Abs(value) / (1 << order);
+        if (target != 1)
         {
-            var p = Scale(pole);
-            den = Multiply(den, Cx.Of(1) - p, -(Cx.Of(1) + p), work);
+            b0 = RoundSignificant(b0, digits);
         }
 
-        return Normalize(num, den, Cx.Of(highPass ? -1 : 1), target, digits, work);
+        var b = new Rational[order + 1];
+        var term = b0;
+        for (int k = 0; k <= order; k++)
+        {
+            b[k] = term;
+            term = term * at * (order - k) / (k + 1);
+        }
+
+        return new Transfer(b, a);
     }
 
     // Band-pass (s^2 - B p s + w0^2) or band-stop (s^2 - (B/p) s + w0^2) transform of the prototype, then the bilinear map.

@@ -12,8 +12,17 @@ public static partial class ImproperIntegrals
     private const int MaxFarHeadPieces = 2048;
     private const int MaxFarHeadWork = 50_000;
 
+    // a function of one variable, compiled for a number of decimal places
+    private delegate Func<Rational, Rational> Integrand(int places);
+
+    private static Integrand Compiled(Expression f, string x) => places =>
+    {
+        var g = f.Compile(EvaluationContext.Empty.WithDigits(places), x);
+        return v => g.Invoke(v);
+    };
+
     // h(s) sin(a s + φ) on [from, ∞) with a > 0; Full is the integrand in s, G = ±h
-    private sealed record FourierTail(Expression Full, Expression G, string Variable, Rational Frequency, Rational Shift, bool IsCos,
+    private sealed record FourierTail(Integrand Full, Integrand G, string Variable, Rational Frequency, Rational Shift, bool IsCos,
         Rational From, double Radius)
     {
         // [HeadFrom, HeadTo] in the variable of the original phase, before the substitution u = s^n
@@ -46,8 +55,12 @@ public static partial class ImproperIntegrals
             from += d;
         }
 
-        if (Enumerable.Range(1, n - 1).Any(i => !phase[i].IsZero)
-            || n > 1 && from.IsNegative && Math.Abs(phase[n].ToDouble()) * Math.Pow(from.ToDouble(), n) is var reach
+        if (Enumerable.Range(1, n - 1).Any(i => !phase[i].IsZero))
+        {
+            return n >= 3 ? AsInvertedTail(g, g0, phase, isSin, s, from) : null;
+        }
+
+        if (n > 1 && from.IsNegative && Math.Abs(phase[n].ToDouble()) * Math.Pow(from.ToDouble(), n) is var reach
                 && Math.Abs(reach) > MaxHeadPieces * Math.PI)
         {
             return null;                        // other phase, or too many oscillations before the substitution can start
@@ -70,7 +83,7 @@ public static partial class ImproperIntegrals
 
         if (n == 1)
         {
-            return new(g, g0, s, a, b, !isSin, from, RootRadius(g0, s));
+            return new(Compiled(g, s), Compiled(g0, s), s, a, b, !isSin, from, RootRadius(g0, s));
         }
 
         // u = s^n beyond s = max(from, 1): ∫ g0(s) trig(a s^n + b) ds = ∫ g0(u^(1/n)) u^(1/n - 1)/n trig(a u + b) du
@@ -86,14 +99,98 @@ public static partial class ImproperIntegrals
             lower *= start;
         }
 
-        return new(full, inU, s, a, b, !isSin, lower, Math.Pow(RootRadius(g0, s), n))
+        return new(Compiled(full, s), Compiled(inU, s), s, a, b, !isSin, lower, Math.Pow(RootRadius(g0, s), n))
         {
             Head = from < start ? (g, from, start) : null,
         };
     }
 
+    // A polynomial phase with several terms: beyond c, which lies above the moduli of all roots of p', p increases and is
+    // convex (the roots of p'' lie in the convex hull of those of p'), and u = q(x) = p(x) - p(0) gives
+    // ∫ g0(x) sin(q(x) + p(0)) dx = ∫ h(u) sin(u + p(0)) du with h(u) = g0(x(u))/p'(x(u)). The part before c stays in x.
+    private static FourierTail? AsInvertedTail(Expression g, Expression g0, Polynomial<Rational> phase, bool isSin, string s,
+        Rational from)
+    {
+        int n = phase.Degree;
+        var shift = phase[0];
+        var q = phase - shift;
+        var factor = g0;
+        if (q.LeadingCoefficient.IsNegative)
+        {
+            (q, shift) = (-q, -shift);
+            factor = isSin ? (-factor).Tidy() : factor;
+        }
+
+        var derivative = q.Derivative();
+        var slopes = Coefficients(derivative);
+        double critical = Math.Min(Fujiwara(slopes), GraeffeBound(slopes));
+        if (!(critical < 1e6))
+        {
+            return null;
+        }
+
+        var start = Rational.Max(from, new Rational((long)Math.Ceiling(critical) + 1));
+        // the oscillations before the substitution can start are left to one finite rule
+        double reach = Math.Max(Math.Abs(from.ToDouble()), start.ToDouble());
+        double variation = Enumerable.Range(1, n).Sum(i => Math.Abs(q[i].ToDouble()) * Math.Pow(reach, i));
+        if (from < start && !(variation <= MaxHeadPieces * Math.PI))
+        {
+            return null;
+        }
+
+        var x = Expression.Variable(s);
+        var h = (factor / derivative.ToExpression(x)).Tidy();
+        if (!IsEventuallyMonotone(h, s) || !Antiderivatives.Quiet(() => LimitAlgebra.Compute(h, s, Approach.Infinity(1))).IsZero)
+        {
+            return null;
+        }
+
+        Integrand inU = places =>
+        {
+            var value = Compiled(factor, s)(places);
+            return u =>
+            {
+                var at = Invert(q, derivative, start, u, places + 4);
+                return RationalMath.RoundRelative(value(at) / RationalMath.Round(derivative.Evaluate(at), places + 4), places);
+            };
+        };
+        Integrand full = places =>
+        {
+            var value = inU(places);
+            return u => value(u) * (isSin ? RationalMath.Sin(u + shift, places) : RationalMath.Cos(u + shift, places));
+        };
+
+        // the roots of the polynomials in g0, carried over to u; q raises the overestimate to the n-th power, so always sharpen
+        var roots = Rational.FromDouble(RootRadius(factor, s, sharpenAbove: 0), 1e-9);
+        double radius = roots > start ? q.Evaluate(roots).ToDouble() : 0;
+        return new(full, inU, s, Rational.One, shift, !isSin, q.Evaluate(start), radius)
+        {
+            Head = from < start ? (g, from, start) : null,
+        };
+    }
+
+    // x >= from with q(x) = u, for q increasing and convex on [from, ∞) and u >= q(from): Newton's method, which after at most
+    // one step stays above the root and decreases to it
+    private static Rational Invert(Polynomial<Rational> q, Polynomial<Rational> derivative, Rational from, Rational u, int places)
+    {
+        double estimate = Math.Pow(Math.Max(0, (u / q.LeadingCoefficient).ToDouble()), 1.0 / q.Degree);
+        var x = double.IsFinite(estimate) ? Rational.Max(from, Rational.FromDouble(estimate, 1e-12)) : from;
+        var tolerance = Tenth(places);
+        for (int i = 0; i < 200; i++)
+        {
+            var step = RationalMath.Round((q.Evaluate(x) - u) / derivative.Evaluate(x), places + 4);
+            x = Rational.Max(from, RationalMath.Round(x - step, places + 4));
+            if (Rational.Abs(step) <= tolerance)
+            {
+                return x;
+            }
+        }
+
+        throw new ArithmeticException("Quadrature: Newton's method for the inverse of the phase does not converge.");
+    }
+
     // Fujiwara's bound for the roots of every polynomial that occurs in e: beyond it h has no zeros, poles or branch points
-    private static double RootRadius(Expression e, string s)
+    private static double RootRadius(Expression e, string s, double sharpenAbove = 100)
     {
         if (!e.DependsOn(s))
         {
@@ -102,11 +199,12 @@ public static partial class ImproperIntegrals
 
         if (Polynomial.TryFrom(e, s, out var p))
         {
-            double bound = 0;
-            for (int i = 1; i <= p.Degree; i++)
+            var c = Coefficients(p);
+            double bound = Fujiwara(c);
+            // far out, the factor 2 or more of the bound costs thousands of half periods
+            if (bound > sharpenAbove)
             {
-                double ratio = Math.Abs((p[p.Degree - i] / p.LeadingCoefficient).ToDouble());
-                bound = Math.Max(bound, 2 * Math.Pow(ratio, 1.0 / i));
+                bound = Math.Min(bound, GraeffeBound(c));
             }
 
             return bound;
@@ -114,12 +212,59 @@ public static partial class ImproperIntegrals
 
         return e switch
         {
-            PowerExpression pw => Math.Max(RootRadius(pw.Base, s), RootRadius(pw.Exponent, s)),
-            BinaryExpression b => Math.Max(RootRadius(b.Left, s), RootRadius(b.Right, s)),
-            FunctionExpression fe => RootRadius(fe.Argument, s),
-            NegateExpression n => RootRadius(n.Operand, s),
+            PowerExpression pw => Math.Max(RootRadius(pw.Base, s, sharpenAbove), RootRadius(pw.Exponent, s, sharpenAbove)),
+            BinaryExpression b => Math.Max(RootRadius(b.Left, s, sharpenAbove), RootRadius(b.Right, s, sharpenAbove)),
+            FunctionExpression fe => RootRadius(fe.Argument, s, sharpenAbove),
+            NegateExpression n => RootRadius(n.Operand, s, sharpenAbove),
             _ => 0,
         };
+    }
+
+    private static double Fujiwara(Rational[] c)
+    {
+        int n = c.Length - 1;
+        double bound = 0;
+        for (int i = 1; i <= n; i++)
+        {
+            // logarithms, since the ratios of a squared polynomial can exceed the range of double
+            var ratio = Rational.Abs(c[n - i] / c[n]);
+            if (!ratio.IsZero)
+            {
+                bound = Math.Max(bound, 2 * Math.Exp((BigInteger.Log(ratio.Numerator) - BigInteger.Log(ratio.Denominator)) / i));
+            }
+        }
+
+        return bound;
+    }
+
+    private static Rational[] Coefficients(Polynomial<Rational> p) => [.. Enumerable.Range(0, p.Degree + 1).Select(i => p[i])];
+
+    // Fujiwara's bound for the polynomial squared three times (Graeffe): its roots are the eighth powers, so the overestimate
+    // shrinks to about its eighth root
+    private static double GraeffeBound(Rational[] c)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            c = Graeffe(c);
+        }
+
+        return 1.1 * Math.Pow(Fujiwara(c), 1.0 / 8);
+    }
+
+    // q with q(x²) = ±p(x) p(-x): its roots are the squares of the roots of p
+    private static Rational[] Graeffe(Rational[] c)
+    {
+        var q = new Rational[c.Length];
+        for (int k = 0; k < q.Length; k++)
+        {
+            for (int i = Math.Max(0, 2 * k - c.Length + 1); i <= Math.Min(2 * k, c.Length - 1); i++)
+            {
+                var term = c[i] * c[2 * k - i];
+                q[k] += i % 2 == 0 ? term : -term;
+            }
+        }
+
+        return q;
     }
 
     /// <summary>
@@ -130,32 +275,33 @@ public static partial class ImproperIntegrals
     /// $ay = M\phi(t)$, $\phi(t) = \dfrac{t}{1-e^{-u}}$, $u = 2t + \alpha(1-e^{-t}) + \beta(e^{t}-1)$, so that for large $t$ the points
     /// $ay$ approach the zeros $n\pi$ double exponentially. The step is halved until two sums agree.
     /// </summary>
-    private static (Rational Value, Rational Scale) OscillatorySum(FourierTail tail, int digits)
+    private static (Rational Value, Rational Scale) OscillatorySum(FourierTail tail, int digits, NodeTable nodes)
     {
-        var (value, scale) = OscillatorySum(tail, digits, 0);
+        var (value, scale) = OscillatorySum(tail, digits, 0, nodes);
         int needed = scale.IsZero ? 0 : Math.Max(0, -Magnitude(scale));
         if (needed > 2)
         {
-            (value, scale) = OscillatorySum(tail, digits, Math.Min(needed, 4 * MaxQuadratureDigits));
+            (value, scale) = OscillatorySum(tail, digits, Math.Min(needed, 4 * MaxQuadratureDigits), nodes);
         }
 
         if (tail.Head is { } head)
         {
-            var (before, size) = DoubleExponentialSum(head.Integrand, tail.Variable, head.From, head.To, digits + 2);
+            var (before, size) = DoubleExponentialSum(Compiled(head.Integrand, tail.Variable), head.From, head.To, digits + 2, nodes);
             return (before + value, size + scale);
         }
 
         return (value, scale);
     }
 
-    private static (Rational Value, Rational Scale) OscillatorySum(FourierTail tail, int digits, int boost)
+    private static (Rational Value, Rational Scale) OscillatorySum(FourierTail tail, int digits, int boost,
+        NodeTable nodes)
     {
         int p = digits + 14 + boost;
         var pi = RationalMath.Pi(p);
         var a = tail.Frequency;
         var phi = tail.IsCos ? RationalMath.Round(tail.Shift + pi / 2, p) : tail.Shift;
         var half = pi / a;                                                        // distance of two zeros
-        var h = tail.G.Compile(EvaluationContext.Empty.WithDigits(p), tail.Variable);
+        var h = tail.G(p);
 
         Rational Zero(BigInteger k) => RationalMath.Round((k * pi - phi) / a, p);
 
@@ -174,7 +320,7 @@ public static partial class ImproperIntegrals
             throw new ArithmeticException("Quadrature: the factor of the oscillation has features too far out to be summed over half periods.");
         }
 
-        var (head, scale) = DoubleExponentialSum(tail.Full, tail.Variable, tail.From, Zero(k), digits + 2);
+        var (head, scale) = DoubleExponentialSum(tail.Full, tail.From, Zero(k), digits + 2, nodes);
         int pieces = 1;
         int limit = MaxHeadPieces + (periods > 1 ? (int)Math.Ceiling(periods) : 0);
         void Extend(int count)
@@ -186,7 +332,7 @@ public static partial class ImproperIntegrals
 
             for (int i = 0; i < count; i++, pieces++, k++)
             {
-                var (value, size) = DoubleExponentialSum(tail.Full, tail.Variable, Zero(k), Zero(k + 1), digits + 2);
+                var (value, size) = DoubleExponentialSum(tail.Full, Zero(k), Zero(k + 1), digits + 2, nodes, scale);
                 head += value;
                 scale += size;
             }
@@ -210,7 +356,7 @@ public static partial class ImproperIntegrals
     }
 
     // ∫_0^∞ h(z + y) sin(a y) dy, or null if the sampled values of h are not monotone in modulus
-    private static (Rational Value, Rational Scale)? OouraMori(CompiledExpression h, Rational z, Rational a, int digits, int p,
+    private static (Rational Value, Rational Scale)? OouraMori(Func<Rational, Rational> h, Rational z, Rational a, int digits, int p,
         Rational headScale)
     {
         var tiny = Tenth(p - 4);
@@ -281,7 +427,7 @@ public static partial class ImproperIntegrals
                     Rational value;
                     try
                     {
-                        value = h.Invoke(RationalMath.Round(z + point / a, p));
+                        value = h(RationalMath.Round(z + point / a, p));
                     }
                     catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException)
                     {

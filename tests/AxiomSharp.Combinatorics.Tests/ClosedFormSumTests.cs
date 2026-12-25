@@ -367,6 +367,79 @@ public class ClosedFormSumTests
         Assert.Throws<ArgumentException>(() => FiniteSums.ClosedForm(K / ((K + A) * (K - 2)), K, 1, N));
     }
 
+    // reference: the terms from <= k <= a n + b added one by one, with factorials of negative integers in a denominator
+    // giving a zero term (the summands of the callers are products n!/(k!(n-k)!) times something defined everywhere)
+    private static void CheckUpper(Func<int, int, Rational> term, Expression f, int a, int b, int from = 0, int count = 6,
+        params (string Name, Rational Value)[] parameters)
+    {
+        var sum = FiniteSums.ClosedForm(f, K, from, a * N + b);
+        Assert.NotNull(sum);
+        Assert.Equal("n", sum.UpperBound.Name);
+        for (int n = sum.ValidFrom; n <= sum.ValidFrom + count; n++)
+        {
+            var expected = Rational.Zero;
+            for (int k = from; k <= a * n + b; k++)
+            {
+                expected += term(n, k);
+            }
+
+            Binding[] values = [.. parameters.Select(p => Expression.Variable(p.Name).Is(p.Value)), N.Is(n)];
+            Assert.Equal(expected, sum.Value.Evaluate(values));
+        }
+    }
+
+    private static Rational Factorial(int m) => new(Combinatorics.Factorial(m));
+
+    private static Rational Choose(int n, int k)
+        => k < 0 || k > n ? Rational.Zero : Factorial(n) / (Factorial(k) * Factorial(n - k));
+
+    [Fact]
+    public void UpperBoundMultipleOfNWithoutBinomials()
+    {
+        CheckUpper((_, k) => k * k, K * K, 2, 0, from: 1);
+        CheckUpper((n, k) => n * k, N * K, 3, 1);
+        CheckUpper((_, k) => Rational.Pow(3, k), Expression.Pow(X, K), 2, -1, parameters: ("x", 3));
+        // at x = 1 the sum 0 <= k <= 2n has 2n + 1 terms
+        var geometric = FiniteSums.ClosedForm(Expression.Pow(X, K), K, 0, 2 * N)!;
+        Assert.Equal(11, Assert.Single(geometric.Exceptions).Value.Evaluate(N.Is(5), X.Is(1)));
+    }
+
+    [Fact]
+    public void UpperBoundBeyondTheSupport()
+    {
+        // the terms with k > n vanish: 2^n, n 2^(n-1), (x+y)^n
+        CheckUpper(Choose, Binomial, 2, 0);
+        CheckUpper(Choose, Binomial, 1, 3);
+        CheckUpper((n, k) => k * Choose(n, k), K * Binomial, 2, 3);
+        CheckUpper((n, k) => Choose(n, k) * Rational.Pow(2, k) * Rational.Pow(5, n - k),
+            Binomial * Expression.Pow(X, K) * Expression.Pow(A, N - K), 3, 0, parameters: [("x", 2), ("a", 5)]);
+    }
+
+    [Fact]
+    public void UpperBoundOfASupportLongerThanN()
+    {
+        // the support 0 <= k <= 2n reaches beyond n: 4^n, and Dixon's (-1)^n (3n)!/n!^3
+        var choose = Fact(2 * N) / (Fact(K) * Fact(2 * N - K));
+        CheckUpper((n, k) => Choose(2 * n, k), choose, 2, 0);
+        CheckUpper((n, k) => Choose(2 * n, k), choose, 3, 2);
+        CheckUpper((n, k) => (k % 2 == 0 ? 1 : -1) * Rational.Pow(Choose(2 * n, k), 3),
+            Expression.Pow(-1, K) * Expression.Pow(choose, 3), 2, 0, count: 4);
+    }
+
+    [Fact]
+    public void UpperBoundWithoutProvedSupport()
+    {
+        // k <= n - 1 and k <= n cut the supports 0..n and 0..2n
+        Assert.Null(FiniteSums.ClosedForm(Binomial, K, 0, N - 1));
+        Assert.Null(FiniteSums.ClosedForm(Fact(2 * N) / (Fact(K) * Fact(2 * N - K)), K, 0, N));
+        // C(n+k, k) does not vanish for large k
+        Assert.Null(FiniteSums.ClosedForm(Fact(N + K) / (Fact(N) * Fact(K)), K, 0, 2 * N));
+        Assert.Throws<ArgumentException>(() => FiniteSums.ClosedForm(K, K, 0, N * N));
+        Assert.Throws<ArgumentException>(() => FiniteSums.ClosedForm(K, K, 0, 5 - N));
+        Assert.Throws<ArgumentException>(() => FiniteSums.ClosedForm(K, K, 0, A + N));
+        Assert.Equal(2 * N, FiniteSums.ClosedForm(K, K, 0, 2 * N)!.Upper);
+    }
+
     [Fact]
     public void Limitations()
     {

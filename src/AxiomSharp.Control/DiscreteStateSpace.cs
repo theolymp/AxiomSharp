@@ -1,5 +1,6 @@
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.LinearAlgebra;
 using AxiomSharp.SignalProcessing;
 
@@ -139,5 +140,95 @@ public sealed class DiscreteStateSpace
         }
 
         return Simulate([.. Enumerable.Repeat(Rational.Zero, States)], [.. Enumerable.Repeat(Rational.One, samples)]);
+    }
+
+    /// <summary>The largest factor of <see cref="Resample"/>.</summary>
+    public const int MaxResampleFactor = 1000;
+
+    /// <summary>
+    /// The exact model at the sample time $N T_s$ for an input held over $N$ fast periods, read at the slow instants $k = jN$:
+    /// $A' = A^N$, $B' = \sum_{i=0}^{N-1} A^i B$, $C' = C$, $D' = D$. With it a loop whose controller runs $N$ times slower than the model
+    /// is analysed at the slow rate. Behaviour between the slow instants is not seen.
+    /// </summary>
+    /// <param name="factor">The ratio $N$, from 1 to <see cref="MaxResampleFactor"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The factor is out of range.</exception>
+    public DiscreteStateSpace Resample(int factor)
+    {
+        if (factor < 1 || factor > MaxResampleFactor)
+        {
+            throw new ArgumentOutOfRangeException(nameof(factor), $"The factor must be between 1 and {MaxResampleFactor}.");
+        }
+
+        var a = RMat.From(A);
+        var term = RMat.From(B);
+        var b = term;
+        var power = a;
+        for (int i = 1; i < factor; i++)
+        {
+            term = RMat.Mul(a, term);
+            b = RMat.Add(b, term);
+            power = RMat.Mul(a, power);
+        }
+
+        Steps.Add($"Input held over {factor} periods: A' = A^{factor}, B' = sum A^i B");
+        return new DiscreteStateSpace(RMat.ToMatrix(power), RMat.ToMatrix(b), C, D, SampleTime * factor, IsExact);
+    }
+
+    /// <summary>
+    /// The lifted model at the sample time $N T_s$ for an input that changes every $T_s$: the input and output of one slow period are stacked,
+    /// $\bar u_j = (u_{jN}, \dots, u_{jN+N-1})$ and $\bar y_j$ likewise, and $x_{(j+1)N} = A^N x_{jN} + \bar B \bar u_j$,
+    /// $\bar y_j = \bar C x_{jN} + \bar D \bar u_j$ with $\bar B = [A^{N-1}B \dots AB\ B]$, $\bar C = [C;\ CA;\ \dots;\ CA^{N-1}]$ and the block
+    /// lower triangular $\bar D$ with $D$ on the diagonal and $C A^{i-l-1} B$ in block $(i, l)$, $i > l$.
+    /// </summary>
+    /// <param name="factor">The ratio $N \ge 1$; $N$ times the number of inputs and of outputs is at most 16.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The factor is out of range.</exception>
+    public DiscreteStateSpace Lift(int factor)
+    {
+        int m = Inputs, p = Outputs, n = States;
+        if (factor < 1 || factor > 16 / Math.Max(m, p))
+        {
+            throw new ArgumentOutOfRangeException(nameof(factor), "The factor times the number of inputs and outputs must be between 1 and 16.");
+        }
+
+        var a = RMat.From(A); var b = RMat.From(B); var c = RMat.From(C); var d = RMat.From(D);
+        var ab = new Rational[factor][,];   // A^i B
+        var ca = new Rational[factor][,];   // C A^i
+        var power = a;
+        ab[0] = b;
+        ca[0] = c;
+        for (int i = 1; i < factor; i++)
+        {
+            ab[i] = RMat.Mul(a, ab[i - 1]);
+            ca[i] = RMat.Mul(ca[i - 1], a);
+            power = RMat.Mul(a, power);
+        }
+
+        var lb = new Rational[n, factor * m];
+        var lc = new Rational[factor * p, n];
+        var ld = new Rational[factor * p, factor * m];
+        for (int k = 0; k < factor; k++)
+        {
+            Place(lb, ab[factor - 1 - k], 0, k * m);
+            Place(lc, ca[k], k * p, 0);
+            Place(ld, d, k * p, k * m);
+            for (int l = 0; l < k; l++)
+            {
+                Place(ld, RMat.Mul(c, ab[k - l - 1]), k * p, l * m);
+            }
+        }
+
+        Steps.Add($"Lifting over {factor} periods: A' = A^{factor}, inputs and outputs of one slow period stacked");
+        return new DiscreteStateSpace(RMat.ToMatrix(power), RMat.ToMatrix(lb), RMat.ToMatrix(lc), RMat.ToMatrix(ld), SampleTime * factor, IsExact);
+
+        static void Place(Rational[,] target, Rational[,] block, int row, int column)
+        {
+            for (int i = 0; i < block.GetLength(0); i++)
+            {
+                for (int j = 0; j < block.GetLength(1); j++)
+                {
+                    target[row + i, column + j] = block[i, j];
+                }
+            }
+        }
     }
 }

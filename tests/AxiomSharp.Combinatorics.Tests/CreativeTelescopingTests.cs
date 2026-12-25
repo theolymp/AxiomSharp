@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using Xunit;
@@ -121,9 +122,96 @@ public class CreativeTelescopingTests
         Assert.NotNull(FiniteSums.Telescope(F(n) / (F(k + 1) * F(n - k)), k, n));
         // no upper end of the support
         Assert.Null(FiniteSums.Telescope(C(n + k, k), k, n));
-        // parameters other than n are not supported
-        Assert.Null(FiniteSums.Telescope(C(n, k) * Pow(Expression.Variable("x"), k), k, n));
         // order 1 is not enough for the Franel numbers
         Assert.Null(FiniteSums.Telescope(Pow(C(n, k), 3), k, n, maxOrder: 1));
+    }
+
+    private static readonly VariableExpression x = Expression.Variable("x");
+    private static readonly VariableExpression a = Expression.Variable("a");
+    private static readonly VariableExpression b = Expression.Variable("b");
+
+    // C(t, m) = t (t-1) ... (t-m+1) / m!, the polynomial in t
+    private static Rational Falling(Rational t, int m)
+        => Enumerable.Range(0, m).Aggregate(Rational.One, (p, i) => p * (t - i) / (i + 1));
+
+    public static TheoryData<int> ParameterCases => [0, 1, 2, 3, 4];
+
+    [Theory]
+    [MemberData(nameof(ParameterCases))]
+    public void RecurrencesWithParameters(int kind)
+    {
+        // each sum is recomputed term by term at several parameter values, among them 0, negative and fractional ones
+        (Expression f, int order, Func<int, Rational, Rational, Rational> term) = kind switch
+        {
+            // binomial theorem: (1+x)^n
+            0 => (C(n, k) * Pow(x, k), 1, (Func<int, Rational, Rational, Rational>)((m, u, v) => Falling(m, 0)
+                * Sum(m, i => Falling(m, i) * Rational.Pow(u, i)))),
+            // Vandermonde: C(a+b, n)
+            1 => (C(a, k) * C(b, n - k), 1, (m, u, v) => Sum(m, i => Falling(u, i) * Falling(v, m - i))),
+            // (p + (1-p))^n = 1
+            2 => (C(n, k) * Pow(x, k) * Pow(1 - x, n - k), 1,
+                (m, u, v) => Sum(m, i => Falling(m, i) * Rational.Pow(u, i) * Rational.Pow(1 - u, m - i))),
+            // Legendre-type sum with a recurrence of order two
+            3 => (Pow(C(n, k), 2) * Pow(x, k), 2, (m, u, v) => Sum(m, i => Falling(m, i) * Falling(m, i) * Rational.Pow(u, i))),
+            // a parameter in the polynomial part
+            _ => ((k + a) * C(n, k), 1, (m, u, v) => Sum(m, i => (i + u) * Falling(m, i))),
+        };
+
+        var r = FiniteSums.Telescope(f, k, n);
+        Assert.NotNull(r);
+        Assert.Equal(order, r.Order);
+        Assert.NotEmpty(r.Parameters);
+        foreach (var (u, v) in new (Rational, Rational)[] { (3, 4), (0, -2), (new Rational(-5, 3), new Rational(1, 2)), (1, 7) })
+        {
+            for (int m = r.ValidFrom; m < r.ValidFrom + 6; m++)
+            {
+                Binding[] values = [n.Is(m), x.Is(u), a.Is(u), b.Is(v)];
+                var total = Rational.Zero;
+                for (int j = 0; j <= r.Order; j++)
+                {
+                    total += r.ParameterCoefficients[j].ToExpression().Evaluate(values) * term(m + j, u, v);
+                }
+
+                Assert.Equal(Rational.Zero, total);
+            }
+        }
+    }
+
+    [Fact]
+    public void CertificateWithParametersHoldsInsideTheSupport()
+    {
+        // G(k+1) - G(k) = sum_j c_j F(n+j, k) with G = R F for F = C(n,k)^2 x^k
+        var r = FiniteSums.Telescope(Pow(C(n, k), 2) * Pow(x, k), k, n)!;
+        var u = new Rational(7, 3);
+        Rational F(int m, int i) => Falling(m, i) * Falling(m, i) * Rational.Pow(u, i);
+        for (int m = 6; m <= 8; m++)
+        {
+            Rational R(int i) => r.Certificate.Evaluate([n.Is(m), k.Is(i), x.Is(u)]);
+            for (int i = 1; i < m - 1; i++)
+            {
+                var left = Rational.Zero;
+                for (int j = 0; j <= r.Order; j++)
+                {
+                    left += r.ParameterCoefficients[j].ToExpression().Evaluate([n.Is(m), x.Is(u)]) * F(m + j, i);
+                }
+
+                Assert.Equal(left, R(i + 1) * F(m, i + 1) - R(i) * F(m, i));
+            }
+        }
+    }
+
+    [Fact]
+    public void ParametersAndCoefficients()
+    {
+        var r = FiniteSums.Telescope(C(n, k) * Pow(x, k), k, n)!;
+        Assert.Equal(["x"], r.Parameters);
+        // Coefficients are univariate in n and therefore empty with parameters
+        Assert.Empty(r.Coefficients);
+        var plain = FiniteSums.Telescope(C(n, k), k, n)!;
+        Assert.Empty(plain.Parameters);
+        Assert.Equal(2, plain.Coefficients.Count);
+        Assert.Equal(2, plain.ParameterCoefficients.Count);
+        // a parameter in the exponent of the parameter base has no form here
+        Assert.Null(FiniteSums.Telescope(C(n, k) * Pow(x, k + a), k, n));
     }
 }

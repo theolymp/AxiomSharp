@@ -11,6 +11,9 @@ namespace AxiomSharp.SignalProcessing;
 /// $\varphi = \operatorname{arsinh}(1/\varepsilon)/N$ and $\theta_k = \pi(2k-1)/(2N)$. The digital filter has $N$ zeros at $z = -1$ (low-pass) or $z = 1$ (high-pass).
 /// Coefficients are computed in rational arithmetic, as in <see cref="Butterworth"/>: the overloads taking <see cref="Rational"/> give
 /// <c>digits</c> decimals, the ones taking <c>double</c> edges are rounded to <c>double</c> precision at the end.
+/// The numerators with known zeros are exact integer multiples of $b_0$: $b_0 (1 + z^{-1})^N$ (low-pass), $b_0 (1 - z^{-1})^N$ (high-pass)
+/// and $b_0 (1 - z^{-2})^N$ (band-pass), except after the final rounding to <c>double</c>. $b_0$ is exact for odd-order low-pass and
+/// high-pass and taken to <c>digits</c> otherwise. The band-stop zeros are irrational in general and hold to the accuracy of the coefficients.
 /// </remarks>
 public static class ChebyshevI
 {
@@ -114,6 +117,8 @@ public static class ChebyshevI
 /// The analog prototype has the squared magnitude $1/(1 + 1/(\varepsilon^2 T_N^2(\Omega_s/\Omega)))$ for a stopband edge $\Omega_s$ and a stopband gain $\delta = 10^{-A_s/20}$,
 /// where $\varepsilon = \delta/\sqrt{1 - \delta^2}$. Its poles are the reciprocals $\Omega_s/\hat s_k$ of the type I poles, and its finite zeros are $j\Omega_s/\cos\theta_k$
 /// (the zeros at infinity become $z = -1$ for the low-pass, the zeros at zero become $z = 1$ for the high-pass).
+/// The zeros lie on the unit circle and are irrational in general: the numerator coefficients are rounded one by one, so the zeros hold to
+/// the accuracy of <c>digits</c>, also the zero at $z = \mp 1$ of an odd order above 1.
 /// </remarks>
 public static class ChebyshevII
 {

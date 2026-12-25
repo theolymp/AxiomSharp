@@ -7,7 +7,7 @@ public class ButterworthHighPassTests
     private const int Digits = 30;
 
     // |P(e^jw)|^2 = r0 + 2 sum r_k T_k(c) with r_k = sum p_i p_(i+k) and c = cos w: exact for rational c
-    private static Rational Power(IReadOnlyList<Rational> p, Rational c)
+    internal static Rational Power(IReadOnlyList<Rational> p, Rational c)
     {
         Rational sum = 0, previous = c, current = 1;          // T_(-1) = T_1 = c, T_0 = 1
         for (int k = 0; k < p.Count; k++)

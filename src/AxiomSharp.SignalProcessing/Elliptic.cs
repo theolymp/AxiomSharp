@@ -19,6 +19,8 @@ namespace AxiomSharp.SignalProcessing;
 /// $q = e^{-\pi K'/K}$ as $k = \theta_2^2/\theta_3^2$, $\mathrm{cd}$ as a quotient of theta series and $F$ by Bulirsch's algorithm.
 /// The overloads taking <see cref="Rational"/> give <c>digits</c> decimals, the ones taking <c>double</c> are rounded to <c>double</c>
 /// precision at the end.
+/// The finite zeros are irrational in general: the numerator coefficients are rounded one by one, so the zeros lie on the unit circle only
+/// to the accuracy of <c>digits</c>, also the zero at $z = \mp 1$ of an odd order above 1.
 /// </remarks>
 public static class EllipticFilter
 {

@@ -8,20 +8,23 @@ namespace AxiomSharp.Combinatorics;
 
 public static partial class FiniteSums
 {
-    private static partial class Telescoping
+    private sealed partial class Telescoping
     {
         private const int MaxClosedStart = 30;
 
         // S(n+1) = r(n) S(n) with rational r gives S(n) = S(n0) prod_{m=n0}^{n-1} r(m), written with factorials
-        public static ClosedSum? ClosedForm(Expression f, VariableExpression k, VariableExpression n, int from)
+        // the sum over from <= k <= u n + v
+        public static ClosedSum? ClosedForm(Expression f, VariableExpression k, VariableExpression n, int from, int u = 1,
+            int v = 0)
         {
             Result? result;
             using (Steps.Suppress())
             {
-                result = Read(f, k.Name, n.Name) is { } read ? Find(read, k, n, 1) : null;
+                result = For(f, k, n) is { HasParameters: false } telescoping && telescoping.Read(f) is { } read
+                    ? telescoping.Find(read, 1) : null;
             }
 
-            if (result is null || !CoversSupport(result.Term, result.Start, from))
+            if (result is null || !CoversSupport(result.Term, result.Start, from, u, v))
             {
                 return null;
             }
@@ -70,7 +73,8 @@ public static partial class FiniteSums
                 }
 
                 int validFrom = start;
-                while (validFrom > 0 && Matches(closed, n, validFrom - 1, result.Term))
+                while (validFrom > 0 && InRange(result.Term, validFrom - 1, from, u, v)
+                    && Matches(closed, n, validFrom - 1, result.Term))
                 {
                     validFrom--;
                 }
@@ -94,16 +98,52 @@ public static partial class FiniteSums
             }
         }
 
-        // every term of the support has from <= k <= n
-        private static bool CoversSupport(Term term, int start, int from)
+        // (a, b) if e = a n + b with a positive integer a
+        internal static (int A, int B)? Slope(Expression e, VariableExpression k, VariableExpression n)
+        {
+            using (Steps.Suppress())
+            {
+                return For(e, k, n)?.Affine(e) is { A: > 0 and var a, B: 0, P.Length: 0, C: var c } ? (a, c) : null;
+            }
+        }
+
+        // from which n on the terms F(n,k) with k > n are proved to vanish (and to have no poles), or null
+        internal static int? VanishesAboveBound(Expression f, VariableExpression k, VariableExpression n)
+        {
+            using (Steps.Suppress())
+            {
+                if (For(f, k, n) is not { } telescoping || telescoping.Read(f) is not { } term
+                    || NaturalFrom(term) is not { } start || start > MaxCheckedBelow)
+                {
+                    return null;
+                }
+
+                // a factorial (a n + b k + c)! in the denominator with b < 0 that is negative at k = n + 1 stays negative
+                bool vanishes = term.Down.Keys.Any(x => x.P.Length == 0 && x.B < 0 && x.A + x.B <= 0
+                    && (x.A + x.B) * start + x.B + x.C < 0);
+                // no factorial in the numerator may have a pole there
+                bool defined = term.Up.Keys.All(x => x.P.Length > 0
+                    || (x.B >= 0 && (x.B == 0 || (x.A + x.B >= 0 && (x.A + x.B) * start + x.B + x.C >= 0))));
+                return vanishes && defined ? start : null;
+            }
+        }
+
+        private static bool InRange(Term term, int n, int from, int u, int v)
+        {
+            var (low, high) = Support(term, n);
+            return low > high || (low >= from && high <= u * n + v);
+        }
+
+        // every term of the support has from <= k <= u n + v
+        private static bool CoversSupport(Term term, int start, int from, int u, int v)
         {
             bool below = false, above = false;
-            foreach (var (a, b, c) in term.Down.Keys)
+            foreach (var (a, b, c, _) in term.Down.Keys.Where(x => x.P.Length == 0))
             {
                 // ceil(-(a n + c) / b) >= from for all n
                 below |= b > 0 && a <= 0 && -(a * start + c) > b * (from - 1);
-                // floor((a n + c) / -b) <= n for all n >= start
-                above |= b < 0 && a <= -b && (a + b) * start + c <= 0;
+                // floor((a n + c) / -b) <= u n + v for all n >= start
+                above |= b < 0 && a + b * u <= 0 && (a + b * u) * start + c + b * (v + 1) < 0;
             }
 
             return below && above;

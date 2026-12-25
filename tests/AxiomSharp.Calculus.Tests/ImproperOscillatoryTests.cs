@@ -180,12 +180,12 @@ public class ImproperOscillatoryTests
     [Fact]
     public void Peak_far_out_is_summed_over_half_periods()
     {
-        // Fujiwara's bound for (x-100)^2+1 is 400, more than 64 half periods.
-        // t = x - 100: I = sin 100 J_c + cos 100 J_s with J_c, J_s the integrals of cos t/(t^2+1), sin t/(t^2+1)
-        // over (-100, inf). The odd sine part cancels on (-100, 100), so J_s = T_s and J_c = pi/e - T_c, where
-        // T_c + i T_s is the integral of g(t) e^(it) over (X, inf), X = 100, g = 1/(t^2+1). Integrating by parts
+        // Fujiwara's bound for (x-200)^2+1 is 800; the sharper bound used far out is still above 64 half periods.
+        // t = x - 200: I = sin 200 J_c + cos 200 J_s with J_c, J_s the integrals of cos t/(t^2+1), sin t/(t^2+1)
+        // over (-200, inf). The odd sine part cancels on (-200, 200), so J_s = T_s and J_c = pi/e - T_c, where
+        // T_c + i T_s is the integral of g(t) e^(it) over (X, inf), X = 200, g = 1/(t^2+1). Integrating by parts
         // repeatedly gives e^(iX) sum i^(k+1) g^(k)(X), with g = Im 1/(t - i), g^(k) = (-1)^k k! Im (t - i)^(-k-1).
-        Rational x = 100, norm = x * x + 1, re = x / norm, im = 1 / norm;       // w = 1/(x - i) = (x + i)/(x^2 + 1)
+        Rational x = 200, norm = x * x + 1, re = x / norm, im = 1 / norm;       // w = 1/(x - i) = (x + i)/(x^2 + 1)
         Rational pr = re, pi = im, factorial = 1, sumRe = Rational.Zero, sumIm = Rational.Zero;
         for (int k = 0; k < 30; k++)
         {
@@ -207,14 +207,65 @@ public class ImproperOscillatoryTests
         var tailCos = cos * sumRe - sin * sumIm;
         var tailSin = cos * sumIm + sin * sumRe;
         var expected = sin * (RationalMath.Pi(60) / RationalMath.E(60) - tailCos) + cos * tailSin;
-        Agrees(expected, Integral(Expression.Sin(X) / ((X - 100) * (X - 100) + 1), 0, null, 20), 19);
+        Agrees(expected, Integral(Expression.Sin(X) / ((X - 200) * (X - 200) + 1), 0, null, 20), 19);
     }
+
+    // Gamma(1/3) (published decimal expansion), 36 places
+    private static readonly Rational GammaThird = Rational.Parse("2678938534707747633655692940974677644")
+        / BigInteger.Pow(10, 36);
+
+    // The integrals of sin(x^3+x) and cos(x^3+x) over (0, inf). On the ray x = r e^(i pi/6) the cube is i r^3, so that
+    // the integral of e^(i(x^3+x)) is e^(i pi/6) times the integral of e^(-r^3) e^(i r e^(i pi/6)). Expanding the second factor,
+    // i e^(i pi/6) = w = e^(2 pi i/3), and the integral of r^k e^(-r^3) is Gamma((k+1)/3)/3: the sum of
+    // e^(i(pi/6 + 2 pi k/3)) Gamma((k+1)/3)/(3 k!). The angle depends on k mod 3 only: pi/6, 5 pi/6, 3 pi/2.
+    private static (Rational Sin, Rational Cos) CubicWithLinearTerm()
+    {
+        var pi = RationalMath.Pi(60);
+        var root3 = RationalMath.Sqrt(3, 60);
+        Rational first = GammaThird, second = 2 * pi / (root3 * GammaThird), third = 1;    // Gamma(1/3), Gamma(2/3), Gamma(1)
+        Rational s0 = 0, s1 = 0, s2 = 0, factorial = 1;                                   // factorial = (3m)!
+        for (int m = 0; m < 40; m++)
+        {
+            s0 += first / factorial / 3;
+            s1 += second / (factorial * (3 * m + 1)) / 3;
+            s2 += third / (factorial * (3 * m + 1) * (3 * m + 2)) / 3;
+            factorial *= (3 * m + 1) * (3 * m + 2) * (3 * m + 3);
+            first *= new Rational(3 * m + 1, 3);
+            second *= new Rational(3 * m + 2, 3);
+            third *= m + 1;
+        }
+
+        return ((s0 + s1) / 2 - s2, root3 / 2 * (s0 - s1));
+    }
+
+    [Fact]
+    public void Cubic_phase_with_a_linear_term()
+    {
+        var (sin, cos) = CubicWithLinearTerm();
+        var phase = X * X * X + X;
+        Agrees(sin, Integral(Expression.Sin(phase), 0, null, 25), 23);
+        // a negative leading coefficient, and x -> -x at the lower infinite end
+        Agrees(cos, Integral(Expression.Cos(-phase), 0, null, 25), 23);
+        Agrees(-sin, Integral(Expression.Sin(phase), null, 0, 25), 23);
+        // addition theorem for the constant term
+        Agrees(RationalMath.Cos(1, 60) * sin + RationalMath.Sin(1, 60) * cos, Integral(Expression.Sin(phase + 1), 0, null, 25), 23);
+        var result = ImproperIntegrals.Evaluate(Expression.Sin(phase), X, 0, null, 25);
+        Assert.True(result.Converges, result.Reason);
+        Agrees(sin, result.Value!.Value, 23);
+    }
+
+    [Fact]
+    public void Shifted_cube_agrees_with_the_monomial_route()
+        // t = x + 1: sin((x+1)^3) over (0, inf) is sin(t^3) over (1, inf), computed through u = t^3
+        => Agrees(Integral(Expression.Sin(X * X * X), 1, null, 25),
+            Integral(Expression.Sin(X * X * X + 3 * X * X + 3 * X + 1), 0, null, 25), 23);
 
     [Theory]
     [InlineData("sine")]
     [InlineData("factor tending to 1")]
     [InlineData("growing factor")]
     [InlineData("growing factor of a square")]
+    [InlineData("growing factor of a cube")]
     [InlineData("peak too far out")]
     public void Divergent_or_unreachable_integrals_are_refused(string name)
     {
@@ -224,6 +275,8 @@ public class ImproperOscillatoryTests
             "factor tending to 1" => X * Expression.Sin(X) / (X + 1),
             "growing factor" => X * Expression.Cos(X),
             "growing factor of a square" => X * Expression.Sin(X * X),
+            // x^2 / (3 x^2 + 1) tends to 1/3, not to 0
+            "growing factor of a cube" => X * X * Expression.Sin(X * X * X + X),
             _ => Expression.Sin(X) / ((X - 100000) * (X - 100000) + 1),
         };
         Assert.Throws<ArithmeticException>(() => Integral(f, 0, null, 20));
