@@ -20,7 +20,7 @@ namespace AxiomSharp.Control;
 /// of $T$, and the delays are $T_k = (\theta + 2\pi k)/\omega$ with $\theta = \arg G(j\omega) + \pi$ reduced to $[0, 2\pi)$. At every such delay a pair of
 /// roots crosses the axis to the right where $\Delta$ increases and to the left where it decreases, which counts the right half plane roots for any $T$.
 /// </remarks>
-public sealed class DelayedTransferFunction
+public sealed partial class DelayedTransferFunction
 {
     internal DelayedTransferFunction(TransferFunction rational, Rational delay)
     {

@@ -39,8 +39,11 @@ public static class FiniteProducts
     /// <para>A factor with parameters is $\prod_{k=m}^{n}(ak+b) = a^{n-m+1}\,\Gamma(n+1+b/a)/\Gamma(m+b/a)$. The value is
     /// valid for $a \ne 0$ and if $m + b/a$ is not one of $0, -1, -2, \dots$ (there a factor vanishes or the gamma quotient
     /// is undefined); parameter values are not checked. These conditions are reported as <see cref="Steps"/>.</para>
+    /// <para>Irreducible factors $p(k)$ and $p(k+s)$ with an integer $s$ telescope for every degree, also with complex zeros:
+    /// $\prod_{k=1}^{n}\frac{k^2+k+1}{k^2-k+1} = n^2+n+1$. A rational function of $k$ and up to four letters is factored first, so
+    /// that $k^2-x^2$ or $\frac{k^2+x}{(k+1)^2+x}$ are read, too.</para>
     /// <para>For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values.</para>
-    /// <para>Returns <c>null</c> for any other factor, for example $k^2+1$ (complex zeros), $k^3-2$ or $2^k + 1$.</para>
+    /// <para>Returns <c>null</c> for any other factor, for example $k^2+1$ (complex zeros without a partner), $k^3-2$ or $2^k + 1$.</para>
     /// </remarks>
     /// <param name="f">The factor.</param>
     /// <param name="variable">The index $k$.</param>
@@ -74,9 +77,38 @@ public static class FiniteProducts
                 term = ProductTerm.Read(parameters.IsEmpty ? f : rest, k.Name, from)?.Reduced();
             }
 
-            var closed = term is null ? null : Solve(term, n, from);
+            if (term is null)
+            {
+                return WithLetters(f, k, n, from);
+            }
+
+            var closed = Solve(term, n, from);
             return closed is null || parameters.IsEmpty ? closed : WithParameters(closed, parameters, n, from);
         }
+    }
+
+    // a rational function whose numerator and denominator are not products of linear factors as written
+    private static ClosedProduct? WithLetters(Expression f, VariableExpression k, VariableExpression n, int from)
+    {
+        ClosedProduct? closed;
+        var conditions = new List<Expression>();
+        using (Steps.Suppress())
+        {
+            closed = InfiniteProducts.LetterProduct.Create(f, k, from)?.Finite(n, term => Solve(term, n, from), conditions);
+        }
+
+        if (closed is not null && Steps.IsRecording)
+        {
+            foreach (var condition in conditions.Where(c => c.GetVariables().Count > 0).Distinct())
+            {
+                Steps.Add("The formula assumes that this is not 0", condition, rule: "condition");
+            }
+
+            Steps.Add("Factor the rational function, cancel factors that differ by a shift of the index and use gamma quotients for the rest",
+                closed.Value, rule: "gamma quotient");
+        }
+
+        return closed;
     }
 
     // the factors a k + b with a parameter in a or b, written as a (k + b/a)
@@ -226,22 +258,103 @@ public static class FiniteProducts
         }
     }
 
-    // the zeros of the irreducible quadratics with a positive discriminant; false if rest has any other factor
-    private static bool TryRealRoots(Poly rest, int sign, List<(Expression Root, int Exponent)> roots)
+    // the monic irreducible factors; false if the degree is too high
+    private static bool TryFactor(Poly rest, int sign, List<(Poly Factor, int Exponent)> factors)
     {
-        if (rest.Degree <= 0)
-        {
-            return true;
-        }
-
         if (rest.Degree > MaxFactoredDegree)
         {
             return false;
         }
 
+        if (rest.Degree > 0)
+        {
+            using (Steps.Suppress())
+            {
+                factors.AddRange(PolynomialRoots.Factor(rest.Coefficients).Factors
+                    .Select(f => (f.Factor.Scale(Rational.One / f.Factor.LeadingCoefficient), sign * f.Multiplicity)));
+            }
+        }
+
+        return true;
+    }
+
+    // Reduces factors p(k), p(k + s) with an integer s to one of them: prod_{k=m}^{n} p(k + s) is prod p(k) times
+    // prod_{j<s} p(n + 1 + j) and a constant. These polynomials in n go to num and den; null if they get too large.
+    private static List<(Poly Factor, int Exponent)>? Telescope(List<(Poly Factor, int Exponent)> factors, ref Poly num, ref Poly den)
+    {
+        var left = new List<(Poly Factor, int Exponent)>();
+        var groups = new List<List<(Poly Factor, int Shift, int Exponent)>>();
         using (Steps.Suppress())
         {
-            foreach (var (factor, multiplicity) in PolynomialRoots.Factor(rest.Coefficients).Factors)
+            foreach (var (factor, exponent) in factors)
+            {
+                if (groups.Find(g => Distance(g[0].Factor, factor) is not null) is { } group)
+                {
+                    group.Add((factor, Distance(group[0].Factor, factor)!.Value, exponent));
+                }
+                else
+                {
+                    groups.Add([(factor, 0, exponent)]);
+                }
+            }
+
+            foreach (var group in groups)
+            {
+                var (p, least, _) = group.MinBy(g => g.Shift);
+                foreach (var (_, shift, e) in group)
+                {
+                    for (int j = 0; j < shift - least; j++)
+                    {
+                        var power = Shift(p, 1 + j).Pow(Math.Abs(e));
+                        (num, den) = e > 0 ? (num * power, den) : (num, den * power);
+                        if (num.Degree > MaxShift || den.Degree > MaxShift)
+                        {
+                            return null;
+                        }
+                    }
+                }
+
+                int total = group.Sum(g => g.Exponent);
+                if (total != 0)
+                {
+                    left.Add((p, total));
+                }
+            }
+        }
+
+        return left;
+    }
+
+    // the integer s with q(k) = p(k + s) for monic p and q, or null
+    private static int? Distance(Poly p, Poly q)
+    {
+        if (p.Degree != q.Degree || (q[p.Degree - 1] - p[p.Degree - 1]) / p.Degree is not { IsInteger: true } s
+            || Rational.Abs(s) > MaxShift)
+        {
+            return null;
+        }
+
+        return Shift(p, (int)s.Numerator) == q ? (int)s.Numerator : null;
+    }
+
+    private static Poly Shift(Poly p, int s)
+    {
+        var x = Polynomial.Of(new Rational(s), Rational.One);
+        var value = Polynomial.Of(p.LeadingCoefficient);
+        for (int j = p.Degree - 1; j >= 0; j--)
+        {
+            value = value * x + Polynomial.Of(p[j]);
+        }
+
+        return value;
+    }
+
+    // the zeros of quadratics with a positive discriminant; false if there is any other factor
+    private static bool TryRealRoots(List<(Poly Factor, int Exponent)> factors, List<(Expression Root, int Exponent)> roots)
+    {
+        using (Steps.Suppress())
+        {
+            foreach (var (factor, exponent) in factors)
             {
                 if (factor.Degree != 2)
                 {
@@ -258,7 +371,7 @@ public static class FiniteProducts
                 var root = Expression.Sqrt(Expression.Constant(discriminant));
                 foreach (int s in (int[])[-1, 1])
                 {
-                    roots.Add((((Expression.Constant(-p) + s * root) / 2).Simplify(), sign * multiplicity));
+                    roots.Add((((Expression.Constant(-p) + s * root) / 2).Simplify(), exponent));
                 }
             }
         }
@@ -287,15 +400,17 @@ public static class FiniteProducts
             (poles, denRest) = term.Den.RationalRootsWithMultiplicity();
         }
 
+        var exponents = zeros.Concat(poles.Select(p => (p.Root, Multiplicity: -p.Multiplicity))).ToList();
+        var num = Polynomial.Of(Rational.One);
+        var den = Polynomial.Of(Rational.One);
+        var factors = new List<(Poly Factor, int Exponent)>();
         var irrational = new List<(Expression Root, int Exponent)>();
-        if (!TryRealRoots(numRest, 1, irrational) || !TryRealRoots(denRest, -1, irrational))
+        if (!TryFactor(numRest, 1, factors) || !TryFactor(denRest, -1, factors)
+            || Telescope(factors, ref num, ref den) is not { } left || !TryRealRoots(left, irrational))
         {
             return null;
         }
 
-        var exponents = zeros.Concat(poles.Select(p => (p.Root, Multiplicity: -p.Multiplicity))).ToList();
-        var num = Polynomial.Of(Rational.One);
-        var den = Polynomial.Of(Rational.One);
         var special = new List<(Expression Value, int Exponent)>();
         var constant = Rational.One;
         var divisors = new List<(Expression Value, int Exponent)>();

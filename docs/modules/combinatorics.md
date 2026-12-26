@@ -305,6 +305,11 @@ $$\prod_{k=1}^{n}(k^2-2) = \frac{\Gamma(n+1-\sqrt2)\,\Gamma(n+1+\sqrt2)}{\Gamma(
 `ValidFrom` is $z$. A pole at an integer $k \ge$ `from` throws an `ArgumentException`. For a parameter $q$ the value
 assumes $q \ne 0$ if $p$ takes negative values.
 
+**Telescoping factors of higher degree.** Irreducible factors $p(k)$ and $p(k+s)$ with an integer $s \gt 0$ are reduced to one of them,
+whatever their zeros are:
+$$\prod_{k=m}^{n}\frac{p(k+s)}{p(k)} = \prod_{j=0}^{s-1}\frac{p(n+1+j)}{p(m+j)}, \qquad\text{for example}\qquad
+\prod_{k=1}^{n}\frac{k^2+k+1}{k^2-k+1} = n^2+n+1, \qquad \prod_{k=2}^{n}\frac{k^3-1}{k^3+1} = \frac{2(n^2+n+1)}{3n(n+1)}.$$
+
 **Parameters.** A linear factor with parameters is written as $a\,(k+b/a)$:
 $$\prod_{k=m}^{n}(ak+b) = a^{n-m+1}\,\frac{\Gamma(n+1+b/a)}{\Gamma(m+b/a)}, \qquad
 a \ne 0, \quad m + \frac ba \notin \{0, -1, -2, \dots\},$$
@@ -312,6 +317,11 @@ the Pochhammer symbol $(m+b/a)_{n-m+1}$ times $a^{n-m+1}$. Parameter values are 
 (they appear in the recorded `Steps`); where $m+b/a$ is a non-positive integer a factor vanishes or the quotient of gamma
 functions is undefined. A shift $b/a$ that simplifies to a number is treated with the rational function, so that its zeros
 and poles are found.
+
+A rational function of $k$ and up to four letters that is not written as such a product is factored over $\mathbb{Q}$ first: $k^2-x^2$ is read as
+$(k-x)(k+x)$, factors with letters telescope as above, as in
+$\prod_{k=1}^{n}\frac{k^2+x}{(k+1)^2+x} = \frac{1+x}{(n+1)^2+x}$, and $k^2-p$ gives gamma values at $\pm\sqrt p$ if the domain of $p$ shows that
+the zeros are real (`Domain.PositiveReals`).
 
 `InfiniteProducts.Evaluate(f, k, from)` treats rational factors $R(k)$. Without a zero factor the product converges to a
 limit other than $0$ exactly if $R(k) = 1 + O(k^{-2})$; otherwise `Behaviour` says whether the partial products tend to
@@ -462,10 +472,11 @@ The module is exact throughout; its size limits and the overlap of the two class
   stays undefined there.
 
 * `FiniteProducts.ClosedForm` returns `null` for factors with complex zeros ($k^2+1$) or with irrational zeros of a factor
-  of degree $3$ or more ($k^3-2$), for sums involving powers ($2^k + 1$), for quadratic or higher factors with parameters
-  ($k^2+x$, unless written as a product of linear ones), factorials in the factor and non-integer exponents; shifts between
+  of degree $3$ or more ($k^3-2$) that do not telescope, for sums involving powers ($2^k + 1$), for irreducible factors with parameters of
+  degree $2$ or more that do not telescope ($k^2+x$; $k^2-x$ without a domain for $x$), also if such a factor contains the upper bound or
+  stands beside a power $q^k$, factorials in the factor and non-integer exponents; shifts between
   zeros and poles are limited to $400$. The conditions on parameters are not part of the returned `ClosedProduct`.
-  Pinned by `ClosedFormProductTests`.
+  Pinned by `ClosedFormProductTests` and `TelescopingProductTests`.
 * `InfiniteProducts.Evaluate` returns `null` for anything but a rational function whose coefficients are rational or contain up to
   four letters. With letters it returns `null`, too, unless the product converges for all their values ($1 + x/k$), and `Value` is
   `null` for irreducible factors of degree $3$ or more and for quadratics whose discriminant has an unknown sign

@@ -53,6 +53,15 @@ public sealed class DiscreteTransferMatrix : IEquatable<DiscreteTransferMatrix>
         }
     }
 
+    /// <summary>A minimal state-space realization, exact; see <see cref="TransferMatrix.ToStateSpace"/>.</summary>
+    /// <exception cref="ArgumentException">An entry is improper, or the companion blocks need more than 32 states.</exception>
+    /// <exception cref="NotSupportedException">The matrix is constant (a model without states).</exception>
+    public DiscreteStateSpace ToStateSpace()
+    {
+        var m = _g.ToStateSpace();
+        return new(m.A, m.B, m.C, m.D, SampleTime);
+    }
+
     /// <summary>The finite poles with their multiplicities, from the Smith–McMillan form (at most 16 inputs and outputs).</summary>
     public ImmutableArray<PolynomialRoot> Poles => _g.Poles;
 

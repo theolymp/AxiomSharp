@@ -137,6 +137,29 @@ polynomial and the angles are computed to the requested precision.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DeadTime)]
 
+`GainMargin(digits)` is the smallest factor $1/|L(j\omega)|$ over **all** phase crossovers. A delay has infinitely many, but once one with the gain $m$
+is known, only frequencies with $|G(j\omega)|\ge m$ can give a smaller factor, and those are bounded by the last root of a polynomial.
+
+**Time responses.** `StepResponse`, `ImpulseResponse` and `Response(U, t)` are those of $G$ shifted by $T$, $y(t)=y_G(t-T)$ for $t\ge T$. The unity
+feedback loop has no closed form for all times, but on a finite range it is an exact finite sum, one term per pass through the loop:
+
+$$
+\frac{L}{1+L}=\sum_{k\ge1}(-1)^{k-1}G(s)^k e^{-skT},\qquad\text{the $k$-th term starts at } t=kT .
+$$
+
+`ClosedLoopStepResponse(t, until)` and `ClosedLoopResponse(U, t, until)` return the terms with $kT \lt$ `until` (at most 64). The formula holds for
+$0\le t \lt$ `until` only.
+
+**Sampling.** `ZeroOrderHold(Ts, digits)` accepts any delay. With $T=dT_s+f$, $0\le f \lt T_s$, the held input switches inside a period,
+
+$$
+x_{k+1}=A_dx_k+\Gamma_1u_{k-d-1}+\Gamma_0u_{k-d},\qquad \Gamma_0=\int_0^{T_s-f}e^{A\tau}d\tau\,B,\quad \Gamma_1=B_d-\Gamma_0 ,
+$$
+
+so the previous input becomes a state and whole periods become $z^{-d}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DeadTimeResponses)]
+
 ## State-space models
 
 `StateSpace(A, B, C, D)` holds the model $\dot x = Ax + Bu$, $y = Cx + Du$ with the `Matrix` type of the LinearAlgebra module (the matrices of
@@ -222,7 +245,7 @@ rank tests.
 
 With several inputs or outputs, `Simulate(x0, u)` takes one input vector per instant, `StepResponse(n, input: j)` and
 `ImpulseResponse(n, input: j)` excite one input, and `ToTransferMatrix()` gives $H(z)=C(zI-A)^{-1}B+D$ as a `DiscreteTransferMatrix`
-(1 to 8 states) with `Evaluate`, `IsStable`, `Poles`, `TransmissionZeros` and `Feedback`. `Feedback(K)` closes the loop $u=r-Ky$ and
+(1 to 32 states) with `Evaluate`, `IsStable`, `Poles`, `TransmissionZeros` and `Feedback`. `Feedback(K)` closes the loop $u=r-Ky$ and
 `Feedback(h)` the loop with a dynamic path $H$ at the same sample time (`positive: true` for $u=r+\ldots$, no argument for unity feedback).
 With $\sigma=\mp1$ (negative or positive feedback) and $D_H$ the feed-through of the path, the algebraic loop is solved through
 $E=(I-\sigma DD_H)^{-1}$: $y=E(Cx+\sigma DC_Hx_H+Dr)$; a singular $I-\sigma DD_H$ throws `InvalidOperationException`. The closed-loop state
@@ -329,6 +352,14 @@ has a pole and a zero at $-1$. Poles and zeros at infinity are not counted; up t
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SmithMcMillan)]
 
+`KalmanDecomposition()` splits the states exactly: the new basis $x=T\hat x$ starts with the controllable and observable states, followed by the
+controllable unobservable, the uncontrollable observable and the remaining ones, with the size of each group. `MinimalRealization()` keeps the first
+group: the same transfer matrix with the fewest states. A mode that it drops can still be unstable inside the full model. In the other direction
+`g.ToStateSpace()` realizes a proper transfer matrix with as many states as its McMillan degree. Both also exist for `DiscreteStateSpace` and
+`DiscreteTransferMatrix`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Realization)]
+
 Transfer matrices connect like scalar blocks. `TransferMatrix.Of` builds one from its entries, `g + h` is the parallel connection,
 `g * h` the series connection in which $H$ acts first (the order matters), and `g.Feedback(h)` the closed loop
 
@@ -381,8 +412,7 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
   `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
 * Multi-rate support is limited to `Resample`, `Lift` and `LiftedFeedback` (a fast forward block with a slow feedback block) at an integer factor. Loops are not assembled from
   blocks at more than two rates, a fast block in the feedback path of a slow one, non-integer ratios, offsets between samplers and periodically
-  time-varying models are not supported and `Resample` does not show the behaviour between the slow instants. `Lift` is limited to 16 stacked inputs and outputs, and `ToTransferMatrix` of a discrete
-  model to 8 states.
+  time-varying models are not supported and `Resample` does not show the behaviour between the slow instants. `Lift` is limited to 16 stacked inputs and outputs.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound). A pole or zero $jb$ on the imaginary axis away
   from the origin appears as a `heaviside` jump of $\pi$ at $\omega=b$. Margins assume a stable open loop; the gain margin is the smallest factor over all
   phase crossovers, also when it is below 1 (conditionally stable loops).
@@ -392,13 +422,13 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
   polynomial dependence, rational coefficients): the region is not solved for, reduced or tested for being empty.
 * In the cases counted without the array (`UsedCauchyIndex`), the returned rows may stop early and do not show the sign changes.
 * `StateSpace.ToTransferFunction` is for single-input single-output models with constant rational matrices; a MIMO model throws
-  `NotSupportedException` there and uses `ToTransferMatrix()` (test `MimoModelsHaveNoScalarTransferFunction`). A transfer matrix cannot be
-  converted back to a state-space model, and its poles and zeros are limited to 16 inputs and outputs. A static gain has no state-space
+  `NotSupportedException` there and uses `ToTransferMatrix()` (test `MimoModelsHaveNoScalarTransferFunction`). Realizations and transfer
+  matrices are limited to 32 states, poles and zeros of a transfer matrix to 16 inputs and outputs. A static gain has no state-space
   realization, and improper transfer functions have none either.
 * A continuous-time delay is not a `TransferFunction`: `DelayedTransferFunction` has frequency response, crossovers, phase and delay margin and
-  right-half-plane counting for unity negative feedback, but no gain margin, no time responses and no connections with other blocks (connect the
-  rational parts first). It needs $|G(\infty)|<1$ for closed-loop questions, `PhaseCrossovers` needs a $G$ without zeros or poles on the imaginary
-  axis other than at the origin and finds crossovers up to the given frequency only, and factors cancelled in $G$ are not seen.
+  right-half-plane counting for unity negative feedback, gain margin, time responses and sampling, but no connections with other blocks (connect the
+  rational parts first). The closed-loop response is a formula for a finite range of at most 64 delays. It needs $|G(\infty)|<1$ for closed-loop questions, `PhaseCrossovers` and `GainMargin` need a $G$ without zeros or poles on the imaginary
+  axis other than at the origin, `PhaseCrossovers` finds crossovers up to the given frequency only, and factors cancelled in $G$ are not seen.
 * The step response of systems with poles that have no exact form stays symbolic.
 
 ## See also

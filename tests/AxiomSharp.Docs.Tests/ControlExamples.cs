@@ -260,6 +260,26 @@ public class ControlExamples
     }
 
     [Fact]
+    public void RealizationExample()
+    {
+        #region Realization
+        var full = new StateSpace(Matrix.Parse("[[-1,0,0],[0,-2,0],[0,0,3]]"), Matrix.Parse("[[1],[1],[0]]"), Matrix.Parse("[[1,0,1]]"));
+        var parts = full.KalmanDecomposition();                   // 1 + 1 + 1 + 0 states; the unstable mode 3 is not controllable
+        var small = full.MinimalRealization();                    // one state, G(s) = 1/(s+1)
+
+        var lag = TransferFunction.Of([1], [1, 1]);
+        var g = TransferMatrix.Of(new[,] { { lag, lag }, { lag, lag } });
+        var model = g.ToStateSpace();                             // one state is enough for all four entries
+        #endregion
+
+        Assert.Equal((1, 1, 1, 0), (parts.ControllableObservable, parts.ControllableUnobservable, parts.UncontrollableObservable, parts.UncontrollableUnobservable));
+        Assert.Equal(1, small.States);
+        Assert.Equal(lag, small.ToTransferFunction());
+        Assert.Equal(1, model.States);
+        Assert.Equal(g, model.ToTransferMatrix());
+    }
+
+    [Fact]
     public void SmithMcMillanExample()
     {
         #region SmithMcMillan
@@ -318,6 +338,28 @@ public class ControlExamples
         Assert.Equal(3, crossovers.Length);
         Assert.True(stable);
         Assert.Equal(4, poles);
+    }
+
+    [Fact]
+    public void DeadTimeResponsesExample()
+    {
+        #region DeadTimeResponses
+        var t = Var.New();
+        var l = TransferFunction.Of([1], [1, 0]).WithDelay(1);     // e^(-s)/s
+        Expression open = l.StepResponse(t);                       // (t - 1) heaviside(t - 1)
+        Expression closed = l.ClosedLoopStepResponse(t, 4);        // unity feedback, exact for 0 <= t < 4
+        Rational atPeak = closed.Evaluate(t.Is(new Rational(5, 2)));           // 3/2 - 1/8 = 11/8
+        Rational? margin = l.GainMargin(20);                       // pi/2
+
+        // a delay of 1/4 with the sample time 1: (3z + 1)/(4z(z - 1))
+        DiscreteTransferFunction h = TransferFunction.Of([1], [1, 0]).WithDelay(new Rational(1, 4)).ZeroOrderHold(1, 20);
+        #endregion
+
+        Assert.Equal(Rational.Zero, open.Evaluate(t.Is(new Rational(1, 2))));
+        Assert.Equal(new Rational(3, 2), open.Evaluate(t.Is(new Rational(5, 2))));
+        Assert.Equal(new Rational(11, 8), atPeak);
+        Assert.Equal(Math.PI / 2, margin!.Value.ToDouble(), 14);
+        Assert.Equal([0, new Rational(3, 4), new Rational(7, 4)], h.StepResponse(3));
     }
 
     [Fact]

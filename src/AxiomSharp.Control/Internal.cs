@@ -187,11 +187,11 @@ internal static class RMat
         return Polynomial.Of(coefficients);
     }
 
-    public static void CheckSize(int n, string name)
+    public static void CheckSize(int n, string name, int limit = Limit)
     {
-        if (n < 1 || n > Limit)
+        if (n < 1 || n > limit)
         {
-            throw new ArgumentException($"Exact computations support 1 to {Limit} states.", name);
+            throw new ArgumentException($"Exact computations support 1 to {limit} states.", name);
         }
     }
 }

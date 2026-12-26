@@ -7,6 +7,24 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.29] - 2026-12-26
+
+### Added
+
+- Combinatorics: `FiniteProducts.ClosedForm` telescopes irreducible factors of any degree ($\prod_{k=1}^{n}\frac{k^2+k+1}{k^2-k+1} = n^2+n+1$,
+  $\prod_{k=2}^{n}\frac{k^3-1}{k^3+1}$), also with letters ($\frac{k^2+x}{(k+1)^2+x}$), and factors expanded products such as $k^2-x^2$. It
+  returned `null` before.
+- Control: `DelayedTransferFunction` has time responses (`StepResponse`, `ImpulseResponse`, `Response`), the exact response of the unity feedback loop on
+  a finite range (`ClosedLoopStepResponse`, `ClosedLoopResponse`), `GainMargin(digits)` over all phase crossovers and
+  `ZeroOrderHold(sampleTime, digits)` for any delay, also one that is not a multiple of the sample time.
+- Control: `StateSpace.KalmanDecomposition` and `MinimalRealization` split and reduce a model exactly, `TransferMatrix.ToStateSpace` returns a minimal
+  realization; `MinimalRealization` and `ToStateSpace` also exist for discrete models. `ToTransferMatrix` accepts 32 states (8 before).
+
+### Changed
+
+- Combinatorics: irrational zeros and poles that differ by an integer, as in $\frac{k^2-2}{(k+1)^2-2}$, cancel to a rational function
+  instead of leaving gamma values.
+
 ## [0.1.0-alpha.28] - 2026-12-26
 
 ### Added
@@ -887,7 +905,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.28...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.29...HEAD
+[0.1.0-alpha.29]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.28...v0.1.0-alpha.29
 [0.1.0-alpha.28]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.27...v0.1.0-alpha.28
 [0.1.0-alpha.27]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.26...v0.1.0-alpha.27
 [0.1.0-alpha.26]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.25...v0.1.0-alpha.26

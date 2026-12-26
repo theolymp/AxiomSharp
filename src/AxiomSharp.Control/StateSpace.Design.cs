@@ -510,11 +510,11 @@ public sealed partial class StateSpace
 
     /// <summary>
     /// The transfer matrix $G(s) = C(sI-A)^{-1}B + D$ ($p \times m$), each entry in lowest terms, from the exact Faddeev–LeVerrier recursion
-    /// $\operatorname{adj}(sI - A) = \sum_k N_k s^{n-1-k}$.
+    /// $\operatorname{adj}(sI - A) = \sum_k N_k s^{n-1-k}$; at most 32 states.
     /// </summary>
     public TransferMatrix ToTransferMatrix()
     {
-        RMat.CheckSize(States, "A");
+        RMat.CheckSize(States, "A", RealizationLimit);
         var (p, adj) = Faddeev();
         var c = ToRational(C); var b = ToRational(B); var d = ToRational(D);
         int n = States;

@@ -103,6 +103,12 @@ public sealed partial class TransferFunction
             return probe.ToTransferFunction();
         }
 
+        return model.ZeroOrderHold(sampleTime, digits + CoefficientGuard(probe)).ToTransferFunction();
+    }
+
+    /// <summary>The additional decimal places that the matrices need so that the coefficients of the transfer function keep their digits.</summary>
+    internal static int CoefficientGuard(DiscreteStateSpace probe)
+    {
         // entry errors eps give coefficient errors of at most max_k n!/(n-k)! k a^(k-1) eps (all minors of size k)
         var ad = RMat.From(probe.A);
         var bd = RMat.From(probe.B);
@@ -134,7 +140,7 @@ public sealed partial class TransferFunction
             guard++;
         }
 
-        return model.ZeroOrderHold(sampleTime, digits + guard).ToTransferFunction();
+        return guard;
     }
 
     private static Rational Larger(Rational a, Rational b) => a > b ? a : b;

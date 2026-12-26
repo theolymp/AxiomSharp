@@ -12,6 +12,7 @@ public static partial class InfiniteProducts
     private const int MaxLetters = 4;
     private const int MaxLetterShift = 400;
     private const int MaxLetterPower = 16;
+    private const int MaxSquare = 30;
 
     private static InfiniteProduct? WithLetters(Expression f, VariableExpression k, int from)
     {
@@ -26,7 +27,7 @@ public static partial class InfiniteProducts
     }
 
     // R = N/D in Q[k, letters]; the variable k has the index 0
-    private sealed class LetterProduct(MultivariatePolynomialRing<Rational> ring, Dictionary<string, VariableExpression> letters, int from)
+    internal sealed partial class LetterProduct(MultivariatePolynomialRing<Rational> ring, Dictionary<string, VariableExpression> letters, int from)
     {
         private MultiPoly _n = ring.One;
         private MultiPoly _d = ring.One;
@@ -121,13 +122,12 @@ public static partial class InfiniteProducts
                 int deg = factor.DegreeIn(0);
                 if (factor.IsUnivariateIn(0))
                 {
-                    var p = Polynomial.Of([.. Enumerable.Range(0, deg + 1).Select(j => Part(factor, j) is { IsZero: false } c ? c.LeadingCoefficient : Rational.Zero)]);
+                    var p = Univariate(factor);
                     if (exponent > 0 && deg == 1 && -p[0] / p[1] is { IsInteger: true } zero && zero >= from)
                     {
                         return new(ProductBehaviour.ZeroFactor, Expression.Constant(Rational.Zero));
                     }
 
-                    p = p.Scale(Rational.One / p.LeadingCoefficient);
                     for (int j = 0; j < Math.Abs(exponent); j++)
                     {
                         (num, den) = exponent > 0 ? (num * p, den) : (num, den * p);
@@ -168,6 +168,13 @@ public static partial class InfiniteProducts
 
                 exponents[monic] = exponents.GetValueOrDefault(monic) + sign * f.Multiplicity;
             }
+        }
+
+        // a factor in k alone, monic
+        private Poly Univariate(MultiPoly factor)
+        {
+            var p = Polynomial.Of([.. Enumerable.Range(0, factor.DegreeIn(0) + 1).Select(j => Number(Part(factor, j)))]);
+            return p.Scale(Rational.One / p.LeadingCoefficient);
         }
 
         private static Rational Number(MultiPoly p) => p.IsZero ? Rational.Zero : p.LeadingCoefficient;
@@ -271,14 +278,25 @@ public static partial class InfiniteProducts
         // a k^2 + b k + c with the zeros -b/2a +- s, s^2 = (b^2 - 4ac)/4a^2
         private bool Quadratic(MultiPoly factor, int exponent)
         {
+            return Ratio(-Part(factor, 1), Part(factor, 2)) is { IsInteger: true } sum && HalfDistance(factor) is var (size, sign)
+                && Pair(size, sign, sum, exponent);
+        }
+
+        // |s| and the sign of s^2 for the zeros -b/2a +- s of a k^2 + b k + c, or null if the sign is open
+        private (Expression Size, int Sign)? HalfDistance(MultiPoly factor)
+        {
             var (a, b, c) = (Part(factor, 2), Part(factor, 1), Part(factor, 0));
-            if (Ratio(-b, a) is not { IsInteger: true } sum)
+            var parts = MultivariatePolynomials.Factor(b * b - a * c * 4);
+            var (unit, whole) = (parts.Unit, Rational.One);
+            for (int j = 2; j <= MaxSquare; j++)
             {
-                return false;
+                while ((unit.Numerator % (j * j)).IsZero && !unit.IsZero)
+                {
+                    (unit, whole) = (unit / (j * j), whole * j);
+                }
             }
 
-            var parts = MultivariatePolynomials.Factor(b * b - a * c * 4);
-            var (square, rest) = (ring.One, ring.Constant(parts.Unit));
+            var (square, rest) = (ring.Constant(whole), ring.Constant(unit));
             foreach (var f in parts.Factors)
             {
                 square *= f.Factor.Power(f.Multiplicity / 2);
@@ -289,11 +307,11 @@ public static partial class InfiniteProducts
             int sign = rest.IsConstant ? (Number(rest).IsNegative ? -1 : 1) : Assumptions.IsPositive(radicand) ? 1 : Assumptions.IsNegative(radicand) ? -1 : 0;
             if (sign == 0)
             {
-                return false;
+                return null;
             }
 
             var root = Expression.Sqrt((sign * radicand).Simplify()).Simplify();
-            return Pair((root * Size(square, a * 2)).Simplify(), sign, sum, exponent);
+            return ((root * Size(square, a * 2)).Simplify(), sign);
         }
 
         // The zeros c +- s with 2c = sum and s^2 = sign * size^2 occur with this exponent. Their gamma values

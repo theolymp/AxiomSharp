@@ -47,9 +47,18 @@ public sealed partial class DiscreteStateSpace
         return Simulate([.. Enumerable.Repeat(Rational.Zero, States)], inputs);
     }
 
-    /// <summary>The transfer matrix $H(z) = C(zI - A)^{-1}B + D$, exact; 1 to 8 states.</summary>
-    /// <exception cref="ArgumentException">The model has more than 8 states.</exception>
+    /// <summary>The transfer matrix $H(z) = C(zI - A)^{-1}B + D$, exact; 1 to 32 states.</summary>
+    /// <exception cref="ArgumentException">The model has more than 32 states.</exception>
     public DiscreteTransferMatrix ToTransferMatrix() => new(_model.ToTransferMatrix(), SampleTime);
+
+    /// <summary>A minimal realization: the controllable and observable part with the same transfer matrix, see <see cref="StateSpace.MinimalRealization"/>.</summary>
+    /// <exception cref="ArgumentException">The model has more than 32 states.</exception>
+    /// <exception cref="NotSupportedException">The transfer matrix is constant (a model without states).</exception>
+    public DiscreteStateSpace MinimalRealization()
+    {
+        var m = _model.MinimalRealization();
+        return new(m.A, m.B, m.C, m.D, SampleTime, IsExact);
+    }
 
     /// <summary>
     /// The closed loop under the static output feedback $u = r - Ky$ ($u = r + Ky$ for positive feedback), with $K$ of size inputs by outputs.

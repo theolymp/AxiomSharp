@@ -286,6 +286,10 @@ public class CombinatoricsExamples
         // real irrational zeros: gamma values at n + 1 -+ sqrt 2
         ClosedProduct surds = FiniteProducts.ClosedForm(k * k - 2, k, 1, n)!;
 
+        // factors of higher degree telescope: n^2 + n + 1 and (1 + a)/((n + 1)^2 + a)
+        ClosedProduct quadratics = FiniteProducts.ClosedForm((k * k + k + 1) / (k * k - k + 1), k, 1, n)!;
+        ClosedProduct letters = FiniteProducts.ClosedForm((k * k + a) / ((k + 1) * (k + 1) + a), k, 1, n)!;
+
         // infinite products: the value 2/pi (Wallis) and a divergent one
         InfiniteProduct wallis = InfiniteProducts.Evaluate(1 - 1 / (4 * k * k), k, 1)!;
         InfiniteProduct divergent = InfiniteProducts.Evaluate(1 + 1 / k, k, 1)!;       // DivergesToInfinity, no value
@@ -297,6 +301,8 @@ public class CombinatoricsExamples
         InfiniteProduct sine = InfiniteProducts.Evaluate(1 - a * a / (k * k), k, 1)!;
         #endregion
 
+        Assert.Equal(new Rational(111), quadratics.Value.Evaluate(n.Is(10)));
+        Assert.Equal(new Rational(3, 102), letters.Value.Evaluate(n.Is(9), a.Is(2)));
         Assert.Equal(2 / Math.PI, sine.Value!.Evaluate(a.Is(new Rational(1, 2))).ToDouble(), 1e-12);
         Assert.Equal(Math.Sinh(Math.PI) / Math.PI, hyperbolic.Value!.Evaluate().ToDouble(), 1e-12);
         Assert.Equal(new Rational(11, 20), telescoping.Value.Evaluate(n.Is(10)));
