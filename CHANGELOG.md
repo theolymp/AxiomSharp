@@ -7,6 +7,13 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.28] - 2026-12-26
+
+### Added
+
+- Combinatorics: `InfiniteProducts.Evaluate` takes letters in the coefficients ($\prod_{k\ge1}(1 - x^2/k^2) = \sin(\pi x)/(\pi x)$, also $\cos$,
+  $\sinh$, $\cosh$ and quotients of gamma values). It returned `null` before. The package now depends on AxiomSharp.AlgebraicStructures.
+
 ## [0.1.0-alpha.27] - 2026-12-26
 
 ### Fixed
@@ -880,7 +887,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.27...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.28...HEAD
+[0.1.0-alpha.28]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.27...v0.1.0-alpha.28
 [0.1.0-alpha.27]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.26...v0.1.0-alpha.27
 [0.1.0-alpha.26]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.25...v0.1.0-alpha.26
 [0.1.0-alpha.25]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.24...v0.1.0-alpha.25

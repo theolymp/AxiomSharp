@@ -41,7 +41,7 @@ public static partial class InfiniteProducts
 
     /// <summary>
     /// Decides the convergence of $\prod_{k=\text{from}}^{\infty} R(k)$ for a rational function $R$ with rational
-    /// coefficients and evaluates it where possible.
+    /// coefficients or letters and evaluates it where possible.
     /// </summary>
     /// <remarks>
     /// <para>Apart from zero factors, the product converges to a limit other than $0$ exactly if
@@ -61,7 +61,13 @@ public static partial class InfiniteProducts
     /// $\lvert\cos \pi s\rvert^2 = (\cosh 2\pi v + \cos 2\pi u)/2$. For example
     /// $\prod_{k\ge1}(1+1/k^2) = \sinh\pi/\pi$. With any other irrational or complex zeros or poles
     /// <see cref="InfiniteProduct.Value"/> is <c>null</c>.</para>
-    /// <para>Returns <c>null</c> if the factor is not a rational function of $k$ with rational coefficients.</para>
+    /// <para>The coefficients may contain up to four letters if $R(k) = 1 + O(k^{-2})$ holds for all their values. The same
+    /// formulas apply to the factors over $\mathbb{Q}$: $\prod_{k\ge1}(1 - x^2/k^2) = \sin(\pi x)/(\pi x)$. Zeros and poles that differ
+    /// by an integer telescope, those with an integer sum are paired by the reflection formula, and other linear factors leave
+    /// <c>gamma</c> values. An irreducible quadratic factor needs a discriminant of known sign, as a square times a number or
+    /// through the domains of the letters. The value belongs to general values of the letters: where it reads $0/0$ (here at
+    /// $x = 0$) the limit is meant, and it does not exist where a factor has a pole.</para>
+    /// <para>Returns <c>null</c> if the factor is not such a rational function of $k$.</para>
     /// </remarks>
     /// <param name="f">The factor.</param>
     /// <param name="variable">The index $k$.</param>
@@ -87,7 +93,7 @@ public static partial class InfiniteProducts
 
             if (term is not { Powers.Count: 0 })
             {
-                return null;
+                return term is null ? WithLetters(f, k, from) : null;
             }
 
             var (num, den) = (term.Num, term.Den);

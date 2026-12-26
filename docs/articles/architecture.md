@@ -13,11 +13,12 @@ and references nothing yet.
 ```mermaid
 graph TD
     Core[AxiomSharp.Core]
-    Core --> Logic & Sets & Combinatorics & NumberTheory & Statistics & Geometry
+    Core --> Logic & Sets & NumberTheory & Statistics & Geometry
     Core --> AlgebraicStructures & AdvancedFunctions & Formulas & Units & Conversion[NumberSystems.Conversion]
     Core --> LinearAlgebra
     LinearAlgebra --> Calculus & GraphTheory & NumericalAnalysis
     Calculus --> Optimization
+    AlgebraicStructures --> Combinatorics
     Formulas --> FunctionalAnalysis
     Statistics --> Visualization
     AdvancedFunctions --> Visualization

@@ -292,8 +292,12 @@ public class CombinatoricsExamples
 
         // complex zeros pair up by the reflection formula: sinh(pi)/pi
         InfiniteProduct hyperbolic = InfiniteProducts.Evaluate(1 + 1 / (k * k), k, 1)!;
+
+        // with a letter: sin(pi a)/(pi a)
+        InfiniteProduct sine = InfiniteProducts.Evaluate(1 - a * a / (k * k), k, 1)!;
         #endregion
 
+        Assert.Equal(2 / Math.PI, sine.Value!.Evaluate(a.Is(new Rational(1, 2))).ToDouble(), 1e-12);
         Assert.Equal(Math.Sinh(Math.PI) / Math.PI, hyperbolic.Value!.Evaluate().ToDouble(), 1e-12);
         Assert.Equal(new Rational(11, 20), telescoping.Value.Evaluate(n.Is(10)));
         Assert.Equal(1024 * 24, mixed.Value.Evaluate(n.Is(4)));

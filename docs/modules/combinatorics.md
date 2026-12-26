@@ -339,6 +339,16 @@ $$\prod_{k\ge1}\Big(1+\frac1{k^2}\Big) = \frac{\sinh\pi}{\pi}, \qquad
 \prod_{k\ge1}\Big(1+\frac1{k^4}\Big) = \frac{\cosh\sqrt2\,\pi - \cos\sqrt2\,\pi}{2\pi^2}.$$
 With any other irrational or complex zeros or poles `Value` is `null`.
 
+**Letters in the coefficients.** Up to four letters may occur if $R(k) = 1 + O(k^{-2})$ holds for all their values. Numerator and
+denominator are factored over $\mathbb{Q}$; zeros and poles with an integer distance telescope, two zeros (or two poles) with an
+integer sum are paired as above, and other linear factors leave gamma values:
+$$\prod_{k\ge1}\Big(1-\frac{x^2}{k^2}\Big) = \frac{\sin\pi x}{\pi x}, \qquad
+\prod_{k\ge1}\Big(1+\frac{4x^2}{(2k-1)^2}\Big) = \cosh\pi x, \qquad
+\prod_{k\ge1}\frac{(k+a)(k+b)}{k\,(k+a+b)} = \frac{\Gamma(1+a+b)}{\Gamma(1+a)\,\Gamma(1+b)}.$$
+An irreducible quadratic factor needs a discriminant of known sign: a square times a number, or a sign that follows from the domains of
+the letters (`Domain.PositiveReals`). The value belongs to general values of the letters: where it reads $0/0$, as at $x = 0$, the limit is
+meant, and there is no product where a factor has a pole.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Products)]
 
 ## Combinatorial probability
@@ -456,7 +466,10 @@ The module is exact throughout; its size limits and the overlap of the two class
   ($k^2+x$, unless written as a product of linear ones), factorials in the factor and non-integer exponents; shifts between
   zeros and poles are limited to $400$. The conditions on parameters are not part of the returned `ClosedProduct`.
   Pinned by `ClosedFormProductTests`.
-* `InfiniteProducts.Evaluate` returns `null` for anything but a rational function with rational coefficients. Gamma values
+* `InfiniteProducts.Evaluate` returns `null` for anything but a rational function whose coefficients are rational or contain up to
+  four letters. With letters it returns `null`, too, unless the product converges for all their values ($1 + x/k$), and `Value` is
+  `null` for irreducible factors of degree $3$ or more and for quadratics whose discriminant has an unknown sign
+  ($1 - x/k^2$ without a domain for $x$). Pinned by `InfiniteLetterProductTests`. Gamma values
   are only simplified by complete sets of the Gauss multiplication formula (the largest first) and by the reflection
   formula; other relations between gamma values are not applied. `Value` is `null` for irrational or complex zeros
   and poles outside the quadratics and quartics [above](#finite-and-infinite-products): a factor of degree $3$, of degree

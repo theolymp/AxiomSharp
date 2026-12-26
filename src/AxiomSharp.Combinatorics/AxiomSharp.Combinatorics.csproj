@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj" />
   </ItemGroup>
 
 </Project>
