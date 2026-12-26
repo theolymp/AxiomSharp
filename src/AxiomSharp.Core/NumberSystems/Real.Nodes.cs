@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using AxiomSharp.Core.Solving;
 using Expression = AxiomSharp.Core.Expressions.Expression;
 
 namespace AxiomSharp.Core.NumberSystems;
@@ -41,6 +42,20 @@ public abstract partial class Real
         }
 
         public override Expression ToExpr() => Expression.E;
+    }
+
+    // a real root of a polynomial with rational coefficients
+    private sealed class RootOfNode(RootOfExpression root) : LazyReal
+    {
+        public RootOfExpression Definition { get; } = root;
+
+        private protected override Iv Compute(int bits)
+        {
+            var (value, error) = Definition.Approximate(Digits(bits));
+            return Round(value.Re - error, value.Re + error, bits + 2);
+        }
+
+        public override Expression ToExpr() => Definition;
     }
 
     private sealed class NegNode(Real a) : LazyReal

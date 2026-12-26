@@ -61,6 +61,25 @@ public class ComplexFunctionsExamples
     }
 
     [Fact]
+    public void LaurentCasesWithLetters()
+    {
+        #region LaurentCases
+        var (z, a, i) = (Expression.Variable("z"), Expression.Variable("a"), Expression.Variable("i"));
+
+        var atZero = LaurentCases(1 / (z * (z - a)), z, 0, minPower: -2, maxPower: 1);  // simple pole for a ≠ 0, 1/z² for a = 0
+        var general = atZero[0].Value.Coefficient(-1);                                  // -1/a
+        int order = atZero.For(a.Is(0)).PoleOrder;                                      // 2
+
+        var atRoot = LaurentCases(1 / (z * z + a * a), z, i * a, minPower: -1, maxPower: 0);
+        var residue = atRoot.For(a.Is(3)).Coefficient(-1);                              // 1/(2ia) = -i/6
+        #endregion
+
+        Assert.Equal(new Rational(-1, 5), general.Real.Evaluate(a.Is(5)));
+        Assert.Equal(2, order);
+        Assert.Equal(new Rational(-1, 6), residue.Imaginary.Evaluate());
+    }
+
+    [Fact]
     public void LaurentSeries()
     {
         #region LaurentSeries

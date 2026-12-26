@@ -1920,6 +1920,13 @@ $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#LaurentSeries)]
 
+**Letters in the function or the centre.** `LaurentCases(f, z, center, minPower, maxPower)` takes real letters, square roots and the
+variable `i` as imaginary unit, also in the centre. With $w = z - z_0$ and $f = \frac{p_0 + p_1 w + \dots}{q_0 + q_1 w + \dots}$ the first
+coefficient $q_k \ne 0$ gives $f = w^{-k}\sum_n s_n w^n$, $s_n = \frac{1}{q_k}\bigl(p_n - \sum_{j=1}^{n} q_{k+j}\,s_{n-j}\bigr)$.
+Where the letters can make $q_k$ zero, another case follows with a pole of higher order:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#LaurentCases)]
+
 An isolated singularity $z_0$ is **removable** if the principal part vanishes, a **pole of order $m$** if $c_{-m} \ne 0$ and
 $c_n = 0$ for $n \lt -m$, and **essential** if infinitely many $c_n$ with $n \lt 0$ are non-zero, as for
 $e^{1/z} = \sum_{n \ge 0}\frac{1}{n!\,z^n}$. A **branch point** ($\sqrt z$, $\ln z$ at $0$) is not an isolated singularity.
@@ -2260,7 +2267,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with coefficients in one field
   $\mathbb{Q}(\sqrt d, i)$ that also contains the poles (so $\frac{1}{z^2 - \sqrt2}$ and $\frac{1}{(z - \sqrt2)(z^2 - 3)}$ are refused,
   `AlgebraicCoefficientResidueTests.Poles_outside_the_coefficient_field_are_rejected`). Letters are accepted by `Residues` and
-  `ResidueCases` only, not mixed with square roots or `i`, and `Laurent` takes none;
+  `ResidueCases` only, not mixed with square roots or `i`; Laurent series with letters come from `LaurentCases`;
   other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
   With a centre and a radius, `Residues`, `ContourIntegral` and `RadiusOfConvergence` also take the quotients of elementary
   functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $e^z - \pi$, $\sin z^2$), poles of
@@ -2341,7 +2348,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   `FindCriticalPoints(a, b)` proves completeness in a cube, but degenerate critical points stay undecided there.
   A continuum of stationary points (for example $(x - y)^{2}$) is not listed.
 * `Laurent` (`LaurentAt` for algebraic centres) needs rational functions with coefficients in $\mathbb{Q}(\sqrt d, i)$ and no
-  letters (same restrictions on the poles as the residues); `ClassifySingularity` falls back to numerically evaluated Taylor
+  letters (same restrictions on the poles as the residues). `LaurentCases` takes letters, but expands only in the punctured disk around
+  the centre, without its radius, and `PoleOrder` belongs to general values of the letters; `ClassifySingularity` falls back to numerically evaluated Taylor
   coefficients for transcendental expressions (at most ten derivatives), returns `Unknown` when summands of equal negative
   order may cancel; at $\infty$ the same applies to $f(1/w)$ (`ClassifySingularityAtInfinity`).
 

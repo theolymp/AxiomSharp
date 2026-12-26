@@ -452,6 +452,30 @@ public class CoreExamples
     }
 
     [Fact]
+    public void SolveTwoRadicalEquations()
+    {
+        #region SolveTwoRadicalEquations
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        // eliminating both roots gives x = 4
+        var squares = solver.Solve(Fn.Sqrt(x + 5) - Fn.Sqrt(x) - 1, x);
+
+        // a square root and a cube root: (x - 4)(x^2 - 21x + 900) = 0, so again x = 4
+        var mixed = solver.Solve(Fn.Sqrt(x) + Expression.Pow(x + 4, new Rational(1, 3)) - 4, x);
+
+        // the only candidate 9/16 does not satisfy the equation: no real solution
+        var none = solver.Solve(Fn.Sqrt(x + 1) - Fn.Sqrt(x) - 2, x);
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        Assert.Equal(new Rational(4), squares.Solutions.Single().Evaluate(ctx));
+        Assert.Equal(new Rational(4), mixed.Solutions.Single().Evaluate(ctx));
+        Assert.Empty(none.Solutions);
+        Assert.True(none.IsExact);
+    }
+
+    [Fact]
     public void SolveRequirementsPerSolution()
     {
         #region SolveRequirementsPerSolution

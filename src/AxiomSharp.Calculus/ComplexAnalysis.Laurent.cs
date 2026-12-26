@@ -335,7 +335,7 @@ internal static class LaurentAnalysis
         }
 
         var r = AlgebraicRationalFunction.TryParse(f, z)
-            ?? throw new NotSupportedException("The function must be a rational function with coefficients in one field Q(√d, i).");
+            ?? throw new NotSupportedException("The function must be a rational function with coefficients in one field Q(√d, i). LaurentCases takes letters.");
         return ([.. r.Num.Coefficients], [.. r.Den.Coefficients], r.Roots);
     }
 

@@ -842,6 +842,24 @@ $\sqrt{e^x + 1} = e^x - 1$ gives $t = 3$ (not $t = 0$), that is $x = \ln 3$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRadicalEquations)]
 
+**Two radicals.** With two different radicals $r = \sqrt[n]{p(t)}$ and $s = \sqrt[m]{q(t)}$, $n m \le 12$, the cleared equation
+is $N(t, r, s) = \sum_{i \lt n,\, j \lt m} c_{ij}(t)\, r^i s^j = 0$. The product of $N$ over all complex values of both roots no
+longer contains a radical,
+
+$$
+P(t) = \prod_{\omega^n = 1} \prod_{\eta^m = 1} N(t, \omega r, \eta s),
+$$
+
+and is computed as the determinant of multiplication by $N$ in the basis $r^i s^j$ (the same polynomial as the iterated
+resultant). Each real root of $P$ is kept only if the radicands of the even roots are $\ge 0$ there and $N$ vanishes with
+the real roots, while the denominator does not. Signs and zeros are proven by [exact real arithmetic](#real-numbers), never
+read off a floating-point value. A second argument settles roots of higher degree: $P$ vanishes at the candidate, so if every
+factor with $(\omega, \eta) \ne (1, 1)$ is proven nonzero there, the factor with the real roots must be zero. In this way
+$\sqrt{x^2 + 1} - \sqrt x = 2$ is solved exactly by the larger real root of
+$(x^2 - x - 3)^2 = 16 x$. If one candidate stays undecided, the whole equation is left to the later methods.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveTwoRadicalEquations)]
+
 **Range of the inner argument.** A periodic family $g(x) = v_0 + P k$ is real only while the right-hand side lies in
 the range of $g$. For a quadratic or even-power $g$, $e^{h}$, an even root and constant multiples or shifts of these, the
 index is shifted (or reversed) so that exactly $k \ge 0$ remains, and `Requirements` states it: $\sin x^2 = \frac12$
@@ -1236,9 +1254,11 @@ multidimensional point sets, not scalar `Domain`s.
   `OverflowException` when it does not fit; parsing and non-trivial conversions (`double`, `decimal`, `Half`) go through
   `Rational` and are slower than the arithmetic. `IntegerMath.Sum` on fixed-width integers wraps like the BCL.
 * **Equation solver.** Non-polynomial equations are solved in closed form only when the variable occurs inside a single
-  invertible function, possibly after the power and angle identities above, with one radical, or in the two-term forms
+  invertible function, possibly after the power and angle identities above, with one or two radicals, or in the two-term forms
   $c_1 a^{F} = c_2 b^{G}$ and $\ln f = \ln g$. A radical equation needs rational polynomials $a$, $b$, $p$ (no
-  parameters) and degree at most 24; two different radicals ($\sqrt{x + 5} - \sqrt x = 1$) are not solved. Other identities are not used
+  parameters) and degree at most 24 after raising to powers or elimination. Three or more different radicals, nested
+  radicals and two radicals with indices $n m \gt 12$ are not eliminated. With two radicals every candidate must be proved or
+  refuted; if the proof needs too many digits, the equation is left to the later methods. Other identities are not used
   (angles that are not integer multiples of one polynomial plus a constant, except for two waves of equal amplitude,
   shifted angles that lead to other forms with irrational coefficients such as $\sin 2(x + 1) + 2 \sin x = 0$, logarithms mixed with other functions
   of $x$ such as $\ln x + x$). A periodic equation in an argument whose

@@ -1,6 +1,7 @@
 #nullable enable
 
 using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.Solving;
 using Expression = AxiomSharp.Core.Expressions.Expression;
 
 namespace AxiomSharp.Core.NumberSystems;
@@ -59,6 +60,7 @@ public abstract partial class Real
             case PowerExpression p: return Pow(FromExpression(p.Left), FromExpression(p.Right));
             case VariableExpression v:
                 throw new InvalidOperationException($"The expression is not closed: it contains the variable '{v}'.");
+            case RootOfExpression { IsReal: true } r: return new RootOfNode(r);
             case FunctionExpression f: return FromFunction(f.FunctionName.ToLowerInvariant(), f.Argument);
             default:
                 throw new NotSupportedException($"{expression.GetType().Name} has no exact real value.");
@@ -163,6 +165,7 @@ public abstract partial class Real
                 return Paren(m.A, 1) + "*" + Paren(m.B, 1);
             case InvNode i: prec = 1; return "1/" + Paren(i.A, 2);
             case SqrtNode sq: prec = 2; return "sqrt(" + Symbolic(sq.A, out _) + ")";
+            case RootOfNode ro: prec = 2; return ro.Definition.ToString();
             case RootNode rt: prec = 2; return $"root({Symbolic(rt.A, out _)}, {rt.K})";
             case ExpNode ex: prec = 2; return "exp(" + Symbolic(ex.A, out _) + ")";
             case LnNode ln: prec = 2; return "ln(" + Symbolic(ln.A, out _) + ")";

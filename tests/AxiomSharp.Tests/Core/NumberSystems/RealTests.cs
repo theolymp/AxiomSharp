@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using AxiomSharp.Core.Solving;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using Xunit;
@@ -603,6 +604,26 @@ public class RealTests
         Assert.Equal("\\pi", Real.Pi.ToLatex());
         Assert.Contains("\\sqrt{2}", (3 * S(2) + 1).ToLatex());
         Assert.Equal("1/3", R(1, 3).ToExpression().ToString());
+    }
+
+    [Fact]
+    public void RootOf_IsAnExactRealNumber()
+    {
+        // t^5 - t - 1 is irreducible with the single real root 1.1673039782...; its value must be proven to be 0, not only small
+        var root = new RootOfExpression([-1, -1, 0, 0, 0, 1], 0);
+        var t = root.ToReal();
+        Assert.True(Real.TryCompare(t * t * t * t * t - t, Real.One, 50, out int sign));
+        Assert.Equal(0, sign);
+        Assert.Equal(1, (t - R(11673, 10000)).Sign);
+        Assert.Equal(-1, (t - R(11674, 10000)).Sign);
+
+        // a difference far below 50 digits is not taken for 0
+        var tiny = Real.Of(new Rational(BigInteger.One, BigInteger.Pow(10, 60)));
+        Assert.Equal(1, (t * t * t * t * t - t - 1 + tiny).Sign);
+
+        // rational coefficients: 2 t^2 = 1 has the root 1/sqrt 2, compared with the surd
+        Assert.True(new RootOfExpression([-1, 0, 2], 1).ToReal() == Real.One / S(2));
+        Assert.Equal(root, t.ToExpression());
     }
 
     #endregion

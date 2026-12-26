@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Numerics;
+using AxiomSharp.Core.Solving;
 
 namespace AxiomSharp.Core.NumberSystems;
 
@@ -43,6 +44,7 @@ public abstract partial class Real
 
         private readonly Dictionary<Real, Entry?> _done = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<(char Kind, int A, int B, Rational Q), int> _ids = [];
+        private readonly Dictionary<RootOfExpression, int> _polynomialRoots = [];
         private readonly HashSet<BigInteger> _surds = [BigInteger.One];     // closed under the product without squares
         private long _turn = 1;                                             // all angles are multiples of 2 pi / _turn
         private double _roots = 1;
@@ -94,6 +96,8 @@ public abstract partial class Real
                         ? new(Id('*', Math.Min(a2.Id, b2.Id), Math.Max(a2.Id, b2.Id)), a2.U + b2.U, a2.L + b2.L) : null;
                 case InvNode n:
                     return Visit(n.A) is { } a3 ? new(Id('/', a3.Id), a3.L, a3.U) : null;
+                case RootOfNode n:
+                    return PolynomialRoot(n.Definition);
                 case SqrtNode n:
                     return Visit(n.A) is { } a4 ? Root(n.A, a4, 2) : null;
                 case RootNode n:
@@ -120,6 +124,27 @@ public abstract partial class Real
             return a.U < a.L && (iv.Lo.Numerator.Sign > 0 || iv.Hi.Numerator.Sign < 0)
                 ? new(id, a.U, ((k - 1) * a.U + a.L) / k)
                 : new(id, (a.U + (k - 1) * a.L) / k, a.L);
+        }
+
+        // for integer coefficients a_n, ..., a_0 the number a_n theta is an algebraic integer, and every conjugate is at most
+        // |a_n| + max |a_i| (Cauchy's bound times |a_n|): theta = U/L with U = a_n theta and L = a_n
+        private Entry PolynomialRoot(RootOfExpression root)
+        {
+            if (!_polynomialRoots.TryGetValue(root, out int number))
+            {
+                _polynomialRoots[root] = number = _polynomialRoots.Count;
+                _roots *= root.Degree;
+            }
+
+            var common = BigInteger.One;
+            foreach (var c in root.Polynomial)
+            {
+                common = common / BigInteger.GreatestCommonDivisor(common, c.Denominator) * c.Denominator;
+            }
+
+            var sizes = root.Polynomial.Select(c => BigInteger.Abs((c * new Rational(common)).Numerator)).ToArray();
+            var leading = sizes[^1];
+            return new(Id('o', number), Log(leading + sizes[..^1].Max()), Log(leading));
         }
 
         private Entry? Surds(SurdReal s)

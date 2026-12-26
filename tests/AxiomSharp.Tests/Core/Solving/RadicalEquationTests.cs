@@ -8,8 +8,8 @@ using Xunit;
 namespace AxiomSharp.Tests.Core.Solving;
 
 /// <summary>
-/// Equations with one radical, also in a substituted function $u = f(x)$. Every reported root is substituted into the
-/// original equation; candidates that squaring adds are expected to be discarded.
+/// Equations with one radical or two different radicals, also in a substituted function $u = f(x)$. Every reported root is
+/// substituted into the original equation; candidates that raising to powers adds are expected to be discarded.
 /// </summary>
 public class RadicalEquationTests
 {
@@ -79,6 +79,88 @@ public class RadicalEquationTests
         var result = new EquationSolver().Solve(Fn.Sqrt(X + 1) + X * X + 2, "x");
         Assert.Empty(result.Solutions);
         Assert.Equal("Radical equation", result.Method);
+    }
+
+    [Fact]
+    public void TwoSquareRoots()
+    {
+        // sqrt(x + 5) = 1 + sqrt x: x + 5 = 1 + 2 sqrt x + x, so sqrt x = 2 and x = 4 (3 - 2 = 1)
+        Check(Fn.Sqrt(X + 5) - Fn.Sqrt(X) - 1, new Rational(4));
+
+        // 2x + 3 = (5 - sqrt(x + 1))^2 gives (x - 23)^2 = 100 (x + 1), x^2 - 146x + 429 = 0: x = 3 (3 + 2 = 5) or
+        // x = 143, where 17 + 12 = 29 is not 5
+        Check(Fn.Sqrt(2 * X + 3) + Fn.Sqrt(X + 1) - 5, new Rational(3));
+
+        // the same with 4 on the right: (x - 14)^2 = 64 (x + 1), x = 46 -+ 8 sqrt 31; x - 14 = -8 sqrt(x + 1) needs x <= 14
+        Check(Fn.Sqrt(2 * X + 3) + Fn.Sqrt(X + 1) - 4, new Rational(46) - new Rational(8) * RationalMath.Sqrt(new Rational(31), 40));
+
+        // 10 + 2 sqrt(25 - x^2) = 16 gives x^2 = 16, both signs: 1 + 3 = 4
+        Check(Fn.Sqrt(5 - X) + Fn.Sqrt(5 + X) - 4, new Rational(-4), new Rational(4));
+
+        // radical in a denominator: sqrt(x + 5) sqrt x = 6 gives x^2 + 5x - 36 = 0, x = 4 or -9 (sqrt of -9 is not real)
+        Check(Fn.Sqrt(X + 5) - 6 / Fn.Sqrt(X), new Rational(4));
+    }
+
+    [Fact]
+    public void SquareRootAndCubeRoot()
+    {
+        // cbrt(x + 4) = 4 - sqrt x gives (11x + 60)^2 = x (x + 48)^2, that is (x - 4)(x^2 - 21x + 900) = 0: only x = 4
+        Check(Fn.Sqrt(X) + Expression.Pow(X + 4, new Rational(1, 3)) - 4, new Rational(4));
+    }
+
+    [Fact]
+    public void TwoCubeRoots()
+    {
+        // a - b = 1 with a^3 - b^3 = 7 gives 3ab = 6, so x (x + 7) = 8: x = 1 (2 - 1) or x = -8 (-1 + 2)
+        Check(Expression.Pow(X + 7, new Rational(1, 3)) - Expression.Pow(X, new Rational(1, 3)) - 1, new Rational(-8), Rational.One);
+    }
+
+    [Theory]
+    [InlineData(2)]     // sqrt(x + 1) = sqrt x + 2 gives sqrt x = -3/4: the candidate 9/16 is extraneous
+    [InlineData(-2)]    // sqrt(x + 1) = sqrt x - 2 gives sqrt x = 5/4, x = 25/16, but sqrt(41/16) is not -3/4
+    public void TwoRadicalsWithoutARealSolution(int difference)
+    {
+        var result = new EquationSolver().Solve(Fn.Sqrt(X + 1) - Fn.Sqrt(X) - difference, "x");
+        Assert.Empty(result.Solutions);
+        Assert.True(result.IsExact);
+        Assert.Equal("Radical equation", result.Method);
+    }
+
+    [Fact]
+    public void TwoRadicalsInASubstitutedExponential()
+    {
+        // t = e^x: sqrt(t + 5) - sqrt t = 1 gives t = 4, so x = ln 4
+        Check(Fn.Sqrt(Fn.Exp(X) + 5) - Fn.Sqrt(Fn.Exp(X)) - 1, RationalMath.Ln(new Rational(4), 40));
+    }
+
+    [Fact]
+    public void TwoRadicalsWithRootsOfHigherDegree()
+    {
+        // Squaring sqrt(x^2 + 1) = 2 + sqrt x twice gives (x^2 - x - 3)^2 = 16 x, irreducible over Q. That quartic has
+        // two real roots, near 0.65 and 3.66; at the smaller one the equation reads 1.19 - 0.81 - 2, so only the larger one solves it.
+        // The solution is bracketed by the sign of the equation itself, independently of the solver.
+        CheckBracketed(Fn.Sqrt(X * X + 1) - Fn.Sqrt(X) - 2, new Rational(3), new Rational(4));
+
+        // increasing left side: sqrt 2 + 3^(1/6) < 3 < 2 + 5^(1/6), so there is exactly one root, between 2 and 4
+        CheckBracketed(Fn.Sqrt(X) + Expression.Pow(X + 1, new Rational(1, 6)) - 3, new Rational(2), new Rational(4));
+    }
+
+    private static void CheckBracketed(Expression f, Rational low, Rational high)
+    {
+        Assert.True(f.Evaluate(Ctx.With("x", low)) < 0 && f.Evaluate(Ctx.With("x", high)) > 0);
+        var result = new EquationSolver().Solve(f, "x");
+        Assert.Equal("Radical equation", result.Method);
+        Assert.True(result.IsExact);
+        var value = Assert.Single(result.Solutions).Evaluate(Ctx);
+        Assert.True(low < value && value < high);
+        Assert.True(Rational.Abs(f.Evaluate(Ctx.With("x", value))) < Tol);
+    }
+
+    [Fact]
+    public void TwoRadicalsWithAParameterAreNotEliminated()
+    {
+        var result = new EquationSolver().Solve(Fn.Sqrt(X + Expression.Variable("a")) - Fn.Sqrt(X) - 1, "x");
+        Assert.NotEqual("Radical equation", result.Method);
     }
 
     [Fact]

@@ -7,6 +7,19 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.26] - 2026-12-26
+
+### Added
+
+- Core: the equation solver solves equations with two different radicals of rational polynomials, also of one function
+  of the variable ($\sqrt{x + 5} - \sqrt x = 1$, $\sqrt x + \sqrt[3]{x + 4} = 4$, $\sqrt[3]{x + 7} - \sqrt[3]x = 1$):
+  both roots are eliminated, and every candidate is proved or refuted exactly. Indices $n m \le 12$, degree at most 24.
+  Candidates of degree four and more are settled too ($\sqrt{x^2 + 1} - \sqrt x = 2$).
+- Core: `ToReal()` accepts real `RootOf` values; equality and signs are proven with a separation bound, as for radicals.
+  It threw `NotSupportedException` before.
+- Calculus: `ComplexAnalysis.LaurentCases` expands rational functions with letters, square roots and `i` in the coefficients or in
+  the centre, with one case per pole order ($\frac{1}{z(z - a)}$ at 0: $a \ne 0$ and $a = 0$; $\frac{1}{z^2 + a^2}$ at $ia$).
+
 ## [0.1.0-alpha.25] - 2026-12-26
 
 ### Added
@@ -858,7 +871,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.25...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.26...HEAD
+[0.1.0-alpha.26]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.25...v0.1.0-alpha.26
 [0.1.0-alpha.25]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.24...v0.1.0-alpha.25
 [0.1.0-alpha.24]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.23...v0.1.0-alpha.24
 [0.1.0-alpha.23]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.22...v0.1.0-alpha.23
