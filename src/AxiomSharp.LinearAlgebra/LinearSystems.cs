@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using BigInteger = System.Numerics.BigInteger;
 namespace AxiomSharp.LinearAlgebra;
 
@@ -441,6 +443,36 @@ public static class LinearSystems
     private static Rational[,]? ToRationalsOrNull(Matrix<Expression> a, EvaluationContext? context)
         => Exact.TryRationals(a, context, out var r) ? r : null;
 
+    private static int RankOf(Rational[,] r)
+    {
+        int rows = r.GetLength(0), cols = r.GetLength(1);
+        if (FractionFreeElimination.TryFullRank([.. r.Cast<Rational>()], rows, cols, out int full))
+        {
+            return full;
+        }
+
+        return TryFast(r, cols, false, out var pivots, out _)
+            ? pivots.Count
+            : Eliminate(r, cols, Fields.Rationals, false, false, -1, "matrix").Rank;
+    }
+
+    // without steps to report, rational matrices are eliminated in integers; false leaves the array unchanged
+    private static bool TryFast(Rational[,] m, int pivotColumns, bool reduced, out List<int> pivots, out Rational det)
+    {
+        int rows = m.GetLength(0), cols = m.GetLength(1);
+        var flat = new Rational[rows * cols];
+        var span = MemoryMarshal.CreateSpan(ref Unsafe.As<byte, Rational>(ref MemoryMarshal.GetArrayDataReference((Array)m)), m.Length);
+        span.CopyTo(flat);
+        pivots = [];
+        if (!FractionFreeElimination.TryRun(flat, rows, cols, pivotColumns, reduced, pivots, out det))
+        {
+            return false;
+        }
+
+        flat.CopyTo(span);
+        return true;
+    }
+
     internal static (int Rank, List<int> Pivots, int Swaps, T PivotProduct) Eliminate<T>(
         T[,] m, int pivotColumns, Field<T> f, bool normalize, bool backward, int separator, string name, bool quiet = false)
     {
@@ -574,7 +606,7 @@ public static class LinearSystems
     {
         using (Steps.Section("Rank by forward elimination"))
         {
-            var rank = Reduce(a, false, context).Rank;
+            var rank = !Steps.IsRecording && ToRationalsOrNull(a, context) is { } r ? RankOf(r) : Reduce(a, false, context).Rank;
             Steps.Add($"The echelon form has {rank} non-zero row(s), so the rank is {rank}");
             return rank;
         }
@@ -599,8 +631,12 @@ public static class LinearSystems
         var r = ToRationalsOrNull(a, context);
         if (r is not null)
         {
-            var (rank, _, swaps, prod) = Eliminate(r, n, Fields.Rationals, false, false, -1, "matrix");
-            var det = rank < n ? Rational.Zero : (swaps % 2 == 0 ? prod : -prod);
+            if (Steps.IsRecording || !TryFast(r, n, false, out _, out var det))
+            {
+                var (rank, _, swaps, prod) = Eliminate(r, n, Fields.Rationals, false, false, -1, "matrix");
+                det = rank < n ? Rational.Zero : (swaps % 2 == 0 ? prod : -prod);
+            }
+
             Steps.AddFormula("Determinant = product of the pivots, with sign $(-1)^s$ for $s$ row exchanges",
                 $@"\det A = {LatexFormatter.Format(det)}", "elimination");
             return Expression.Constant(det);
@@ -634,7 +670,9 @@ public static class LinearSystems
                 for (int j = 0; j < n; j++) { aug[i, j] = r[i, j]; aug[i, n + j] = i == j ? Rational.One : Rational.Zero; }
             }
 
-            var (rank, _, _, _) = Eliminate(aug, n, Fields.Rationals, true, true, n, "(A | I)");
+            int rank = !Steps.IsRecording && TryFast(aug, n, true, out var found, out _)
+                ? found.Count
+                : Eliminate(aug, n, Fields.Rationals, true, true, n, "(A | I)").Rank;
             if (rank < n)
             {
                 throw new InvalidOperationException("Matrix is singular (determinant = 0)");
@@ -709,7 +747,11 @@ public static class LinearSystems
         var rat = ToRationalsOrNull(new Matrix<Expression>(aug), context);
         if (rat is not null)
         {
-            (_, pivots, _, _) = Eliminate(rat, n, Fields.Rationals, true, true, n, "(A | b)");
+            if (Steps.IsRecording || !TryFast(rat, n, true, out pivots, out _))
+            {
+                (_, pivots, _, _) = Eliminate(rat, n, Fields.Rationals, true, true, n, "(A | b)");
+            }
+
             red = Exact.ToArray(Exact.ToMatrix(rat));
         }
         else

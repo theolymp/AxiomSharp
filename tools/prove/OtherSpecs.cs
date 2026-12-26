@@ -93,3 +93,80 @@ static partial class FftKernel
     [Prove]
     static bool PowerOfTwoHasOneBit(int n) => IsPowerOfTwo(n) == (n > 0 && BitOperations.PopCount((uint)n) == 1);
 }
+
+static partial class ResidueKernel
+{
+    // The result is a canonical residue of p = 2^61 - c, for every 128-bit argument.
+    [Prove]
+    static bool ReduceIsBelowThePrime(ulong high, ulong low, ulong c)
+    {
+        Prove.Assume(c > 0 & c < 65536);
+        return Reduce(new UInt128(high, low), c) < (1UL << 61) - c;
+    }
+
+    // A fold subtracts quotient times p = 2^61 - c, so the residue stays. The product with p is written out as two terms.
+    [Prove]
+    static bool FoldSubtractsAMultipleOfThePrime(ulong high, ulong low, ulong c)
+    {
+        Prove.Assume(c > 0 & c < 65536);
+        var x = new UInt128(high, low);
+        UInt128 quotient = x >> 61;
+        return x - Fold(x, c) == (quotient << 61) - quotient * c;
+    }
+
+    [Prove]
+    static bool NegateIsTheAdditiveInverse(ulong x, ulong c)
+    {
+        Prove.Assume(c > 0 & c < 65536);
+        Prove.Assume(x > 0 & x < (1UL << 61) - c);
+        ulong negated = Negate(x, c);
+        return negated < (1UL << 61) - c && negated + x == (1UL << 61) - c;
+    }
+
+    // bounds below 2^24 bits: enough primes, and not one more than needed
+    [Prove]
+    static bool PrimesCoverTheBound(long bits)
+    {
+        Prove.Assume(bits >= 0 & bits < 16777216);
+        long primes = PrimesFor(bits);
+        return primes * 60 >= bits + 1 && (primes - 1) * 60 < bits + 1;
+    }
+}
+
+// Residue arithmetic of the modular Groebner bases: primes below 2^31 (the bounds are stated openly), residues in [0, p).
+static partial class GroebnerResidueKernel
+{
+    [Prove]
+    static bool GroebnerAddModIsTheSum(long a, long b, long p)
+    {
+        Prove.Assume(p > 1 & p < int.MaxValue & a >= 0 & a < p & b >= 0 & b < p);
+        long r = AddMod(a, b, p);
+        return r >= 0 && r < p && (r - (a + b)) % p == 0;
+    }
+
+    [Prove]
+    static bool GroebnerSubModIsTheDifference(long a, long b, long p)
+    {
+        Prove.Assume(p > 1 & p < int.MaxValue & a >= 0 & a < p & b >= 0 & b < p);
+        long r = SubMod(a, b, p);
+        return r >= 0 && r < p && (r - (a - b)) % p == 0;
+    }
+
+    [Prove]
+    static bool GroebnerNegModIsTheInverse(long a, long p)
+    {
+        Prove.Assume(p > 1 & p < int.MaxValue & a >= 0 & a < p);
+        long r = NegMod(a, p);
+        return r >= 0 && r < p && (r + a) % p == 0;
+    }
+
+    // Nonlinear: proved for operands below 8 only (z3 does not decide the 31-bit case); the product of residues below 2^31
+    // fits a long, which the unit tests cover.
+    [Prove]
+    static bool GroebnerMulModSmall(long a, long b, long p)
+    {
+        Prove.Assume(p > 1 & p < 8 & a >= 0 & a < p & b >= 0 & b < p);
+        long r = MulMod(a, b, p);
+        return r >= 0 && r < p && (r - a * b) % p == 0;
+    }
+}

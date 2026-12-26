@@ -56,6 +56,154 @@ public class RationalProductTests
         }
     }
 
+    private static BigInteger Bits(Random random, int bits)
+    {
+        var bytes = new byte[bits / 8 + 1];
+        random.NextBytes(bytes);
+        return (new BigInteger(bytes, isUnsigned: true) % (BigInteger.One << bits)) | (BigInteger.One << (bits - 1));
+    }
+
+    private static BigInteger Signed(Random random, int bits) => random.Next(2) == 0 ? Bits(random, bits) : -Bits(random, bits);
+
+    private static Rational[]? Kernel(Matrix<Rational> a, Matrix<Rational> b)
+        => RationalProduct.TryMultiply(a.AsSpan(), b.AsSpan(), a.Rows, a.Columns, b.Columns);
+
+    [Theory]
+    [InlineData(62)]
+    [InlineData(100)]
+    [InlineData(300)]
+    [InlineData(2000)]
+    public void Large_entries_are_multiplied_over_common_denominators(int bits)
+    {
+        var random = new Random(bits);
+        var shared = Bits(random, bits);
+        foreach (var (m, k, n) in new[] { (1, 1, 1), (3, 7, 2), (8, 8, 8), (5, 1, 6) })
+        {
+            // integers, one shared denominator, unrelated denominators; a zero row in A and a zero column in B
+            foreach (Func<BigInteger> denominator in new Func<BigInteger>[] { () => 1, () => shared, () => Bits(random, bits) })
+            {
+                var a = Matrix<Rational>.FromFunction(m, k, (i, _) => i == 1 ? Rational.Zero : new Rational(Signed(random, bits), denominator()));
+                var b = Matrix<Rational>.FromFunction(k, n, (_, j) => j == 1 ? Rational.Zero : new Rational(Signed(random, bits), denominator()));
+                Assert.NotNull(Kernel(a, b));
+                AgreesWithTheDefinition(a, b);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(8)]    // unrelated 100-bit denominators of 8 entries stay below the limit of dense matrices
+    [InlineData(40)]   // those of 40 entries do not
+    public void Dense_products_fall_back_only_for_huge_common_denominators(int size)
+    {
+        var random = new Random(size);
+        var a = Matrix<Rational>.FromFunction(2, size, (_, _) => new Rational(Signed(random, 100), Bits(random, 100)));
+        var b = Matrix<Rational>.FromFunction(size, 2, (_, _) => new Rational(Signed(random, 100), Bits(random, 100)));
+        Assert.Equal(size == 8, Kernel(a, b) is not null);
+        AgreesWithTheDefinition(a, b);
+    }
+
+    [Theory]
+    [InlineData(2, true)]    // the common denominator of 2 entries with 300 bits each is small enough
+    [InlineData(8, false)]   // that of 8 entries is not: the identity would be scaled to thousands of bits for one term per entry
+    public void Mostly_zero_matrices_fall_back_earlier(int size, bool common)
+    {
+        var random = new Random(size);
+        var identity = Matrix<Rational>.FromFunction(size, size, (i, j) => i == j ? Rational.One : Rational.Zero);
+        var b = Matrix<Rational>.FromFunction(size, size, (_, _) => new Rational(Signed(random, 300), Bits(random, 300)));
+        if (size == 2)
+        {
+            identity = Matrix<Rational>.FromFunction(size, size, (i, j) => i == 0 && j == 0 ? Rational.One : Rational.Zero);
+        }
+
+        Assert.Equal(common, Kernel(identity, b) is not null);
+        AgreesWithTheDefinition(identity, b);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Random_mixtures_agree_with_the_definition(int seed)
+    {
+        var random = new Random(seed);
+        for (int round = 0; round < 60; round++)
+        {
+            var (m, k, n) = (random.Next(1, 7), random.Next(1, 9), random.Next(1, 7));
+            int bits = random.Next(1, 4) switch { 1 => random.Next(55, 70), 2 => random.Next(70, 400), _ => random.Next(1, 30) };
+            int zeros = random.Next(0, 101);
+            var pool = Enumerable.Range(0, random.Next(1, 6)).Select(_ => Bits(random, bits)).ToArray();
+            Rational Entry() => random.Next(100) < zeros ? Rational.Zero
+                : new Rational(Signed(random, bits), random.Next(2) == 0 ? BigInteger.One : pool[random.Next(pool.Length)]);
+            AgreesWithTheDefinition(Matrix<Rational>.FromFunction(m, k, (_, _) => Entry()), Matrix<Rational>.FromFunction(k, n, (_, _) => Entry()));
+        }
+    }
+
+    [Theory]
+    [InlineData(16, 16, 16, 62, 1, true)]     // smallest dimension at the threshold
+    [InlineData(15, 16, 16, 100, 100, false)]
+    [InlineData(16, 15, 16, 100, 100, false)]
+    [InlineData(16, 16, 15, 100, 100, false)]
+    [InlineData(16, 16, 16, 957, 957, true)]  // 32 primes, the most for dimension 16
+    [InlineData(16, 16, 16, 958, 958, false)]
+    [InlineData(64, 64, 64, 3000, 3000, true)]
+    public void Residues_are_used_from_the_measured_sizes_on(int m, int k, int n, int leftBits, int rightBits, bool residues)
+        => Assert.Equal(residues, MultiModularProduct.PrimeCount(m, k, n, leftBits, rightBits) > 0);
+
+    [Theory]
+    [InlineData(16, 16, 16, 27, 27)]      // bound 27 + 27 + 5 + 1 = 60: exactly one prime
+    [InlineData(16, 16, 16, 28, 27)]      // one bit more: two
+    [InlineData(17, 31, 19, 63, 64)]
+    [InlineData(16, 33, 16, 129, 300)]
+    [InlineData(20, 16, 18, 700, 1)]
+    [InlineData(16, 16, 16, 957, 957)]
+    public void Residues_recover_the_integer_product(int m, int k, int n, int leftBits, int rightBits)
+    {
+        var random = new Random(leftBits + k);
+        var left = BigInteger.One << leftBits;
+        var right = BigInteger.One << rightBits;
+        int primes = MultiModularProduct.PrimeCount(m, k, n, leftBits, rightBits);
+        Assert.True(primes > 0);
+        // random entries of both signs, and the extremes: every term of an entry has the largest size and the same sign
+        foreach (var (a, b) in new (Func<int, BigInteger>, Func<int, BigInteger>)[]
+        {
+            (_ => Signed(random, leftBits), _ => Signed(random, rightBits)),
+            (i => i < k ? left - 1 : 1 - left, _ => right - 1),
+            (_ => random.Next(3) - 1, _ => random.Next(3) - 1),
+        })
+        {
+            var x = Enumerable.Range(0, m * k).Select(a).ToArray();
+            var y = Enumerable.Range(0, n * k).Select(b).ToArray(); // the columns of B, one after the other
+            var c = MultiModularProduct.Multiply(x, y, m, k, n, primes);
+            for (int i = 0; i < m; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    var sum = BigInteger.Zero;
+                    for (int t = 0; t < k; t++)
+                    {
+                        sum += x[i * k + t] * y[j * k + t];
+                    }
+
+                    Assert.Equal(sum, c[i * n + j]);
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(63)]
+    [InlineData(300)]
+    public void Large_products_of_residue_size_agree_with_the_definition(int bits)
+    {
+        var random = new Random(bits);
+        var shared = Bits(random, bits);
+        foreach (var (m, k, n) in new[] { (16, 16, 16), (18, 25, 17) })
+        {
+            var a = Matrix<Rational>.FromFunction(m, k, (i, _) => i == 1 ? Rational.Zero : new Rational(Signed(random, bits), shared));
+            var b = Matrix<Rational>.FromFunction(k, n, (_, j) => j == 1 ? Rational.Zero : new Rational(Signed(random, bits), random.Next(2) == 0 ? BigInteger.One : shared));
+            AgreesWithTheDefinition(a, b);
+        }
+    }
+
     [Fact]
     public void Long_dot_products_of_large_integers_do_not_overflow()
     {

@@ -133,7 +133,8 @@ public sealed class WaveletCost
 /// <summary>
 /// Wavelet packet transforms: unlike a multi-level decomposition, every level splits the detail bands as well as
 /// the approximations, giving $2^{\text{levels}}$ bands of length $N/2^{\text{levels}}$. The <see cref="BiorthogonalFamily"/> transforms
-/// are exact over the rationals and take periodic or symmetric boundaries (<see cref="BoundaryExtension"/>); the <see cref="WaveletFamily"/>
+/// are exact over the rationals (<see cref="BiorthogonalFamily.Cdf97"/> rounds its lifting steps to <c>digits</c>, see <see cref="BiorthogonalWavelets"/>)
+/// and take periodic or symmetric boundaries (<see cref="BoundaryExtension"/>); the <see cref="WaveletFamily"/>
 /// transforms are accurate to the requested digits and periodic.
 /// </summary>
 public static class WaveletPackets
@@ -142,18 +143,20 @@ public static class WaveletPackets
     /// <exception cref="ArgumentOutOfRangeException">Levels outside 1 to 20.</exception>
     /// <exception cref="ArgumentException">The length is not a positive multiple of $2^{\text{levels}}$ up to $2^{20}$.</exception>
     /// <example><code>WaveletPackets.Decompose(x, BiorthogonalFamily.Cdf53, 2).Bands   // aa, ad, da, dd</code></example>
-    public static WaveletPacket Decompose(Sequence x, BiorthogonalFamily family, int levels, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    public static WaveletPacket Decompose(Sequence x, BiorthogonalFamily family, int levels, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         Check(x, levels);
-        return Split(x, levels, band => BiorthogonalWavelets.Forward(band, family, boundary));
+        return Split(x, levels, band => BiorthogonalWavelets.Forward(band, family, boundary, digits));
     }
 
-    /// <summary>The exact inverse of <see cref="Decompose(Sequence, BiorthogonalFamily, int, BoundaryExtension)"/> with the same boundary.</summary>
+    /// <summary>The exact inverse of <see cref="Decompose(Sequence, BiorthogonalFamily, int, BoundaryExtension, int)"/> with the same boundary and digits.</summary>
     /// <exception cref="ArgumentException">The number of bands is not a power of two of at least 2, or the bands differ in length.</exception>
-    public static Sequence Reconstruct(WaveletPacket packet, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    public static Sequence Reconstruct(WaveletPacket packet, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         Check(packet);
-        return Merge(packet, (a, d) => BiorthogonalWavelets.Inverse(a, d, family, boundary));
+        return Merge(packet, (a, d) => BiorthogonalWavelets.Inverse(a, d, family, boundary, digits));
     }
 
     /// <summary>
@@ -164,7 +167,8 @@ public static class WaveletPackets
     /// <exception cref="ArgumentOutOfRangeException">Levels outside 1 to 20.</exception>
     /// <exception cref="ArgumentException">The length is not a positive multiple of $2^{\text{levels}}$ up to $2^{20}$.</exception>
     /// <example><code>WaveletPackets.BestBasis(x, BiorthogonalFamily.Cdf53, 3, WaveletCost.Nonzero).Nodes</code></example>
-    public static WaveletPacketBasis BestBasis(Sequence x, BiorthogonalFamily family, int levels, WaveletCost cost, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    public static WaveletPacketBasis BestBasis(Sequence x, BiorthogonalFamily family, int levels, WaveletCost cost, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         ArgumentNullException.ThrowIfNull(cost);
         Check(x, levels);
@@ -174,7 +178,7 @@ public static class WaveletPackets
             x,
             levels,
             (band, _) => cost.Total(band),
-            band => BiorthogonalWavelets.Forward(band, family, boundary),
+            band => BiorthogonalWavelets.Forward(band, family, boundary, digits),
             (a, d) => a + d,
             // both sides carry at most one rounding error per value
             (children, own, band) => children < own - 2 * band.Length * cost.Tolerance,
@@ -184,10 +188,11 @@ public static class WaveletPackets
     }
 
     /// <summary>
-    /// The best basis of the packet tree of an orthogonal family (see <see cref="BestBasis(Sequence, BiorthogonalFamily, int, WaveletCost, BoundaryExtension)"/>).
+    /// The best basis of the packet tree of an orthogonal family (see <see cref="BestBasis(Sequence, BiorthogonalFamily, int, WaveletCost, BoundaryExtension, int)"/>).
     /// The costs use the orthonormal normalisation of <see cref="Decompose(Sequence, WaveletFamily, int, int)"/> (low-pass coefficients
     /// summing to $\sqrt2$), so the energy of every basis is that of the signal. The tree itself is computed exactly: a coefficient at depth
-    /// $L$ is $r\,2^{-L/2}$ with $r \in \mathbb{Q}$ (Haar), $r \in \mathbb{Q}(\sqrt3)$ (Daubechies-4) or $r \in \mathbb{Q}(\sqrt{5+2\sqrt{10}})$ (Daubechies-6), so
+    /// $L$ is $r\,2^{-L/2}$ with $r \in \mathbb{Q}$ (Haar), $r \in \mathbb{Q}(\sqrt3)$ (Daubechies-4), $r \in \mathbb{Q}(\sqrt{5+2\sqrt{10}})$ (Daubechies-6) or $r$ in a field of degree 24
+    /// (Daubechies-8, noticeably slower), so
     /// <see cref="WaveletCost.Nonzero"/>, <see cref="WaveletCost.Above"/> and <see cref="WaveletCost.Magnitude"/> are compared exactly, and
     /// <see cref="WaveletCost.Entropy"/> to its own digits. The coefficients of the nodes and the returned cost are accurate to
     /// <paramref name="digits"/> decimals.
@@ -195,7 +200,7 @@ public static class WaveletPackets
     /// <exception cref="ArgumentOutOfRangeException">Levels outside 1 to 20, digits out of range, or an unknown family.</exception>
     /// <exception cref="ArgumentException">
     /// The length is not a positive multiple of $2^{\text{levels}}$ up to $2^{20}$, or the cost is from <see cref="WaveletCost.Of"/>, whose
-    /// function takes rational values only, or the family is Daubechies-8, whose ties are not decided exactly.
+    /// function takes rational values only.
     /// </exception>
     /// <example><code>WaveletPackets.BestBasis(x, WaveletFamily.Haar, 3, WaveletCost.Magnitude).Nodes</code></example>
     public static WaveletPacketBasis BestBasis(Sequence x, WaveletFamily family, int levels, WaveletCost cost, int digits = RationalMath.DefaultDigits)
@@ -203,11 +208,6 @@ public static class WaveletPackets
         ArgumentNullException.ThrowIfNull(cost);
         Check(x, levels);
         CheckFamily(family);
-        if (family == WaveletFamily.Daubechies8)
-        {
-            throw new ArgumentException("Best-basis selection decides ties exactly and is not offered for Daubechies-8.", nameof(family));
-        }
-
         if (cost.Kind == WaveletCost.CostKind.Custom)
         {
             throw new ArgumentException("A custom cost takes rational values; the coefficients of the orthogonal families are irrational.", nameof(cost));
@@ -215,9 +215,12 @@ public static class WaveletPackets
 
         int work = Wavelets.Work(digits, x, levels);
         using var section = Steps.Section("Wavelet packet best basis");
-        return family == WaveletFamily.Daubechies6
-            ? OrthogonalBasis<Daubechies6Number>(x, family, levels, cost, digits, work)
-            : OrthogonalBasis<Root3Number>(x, family, levels, cost, digits, work);
+        return family switch
+        {
+            WaveletFamily.Daubechies6 => OrthogonalBasis<Daubechies6Number>(x, family, levels, cost, digits, work),
+            WaveletFamily.Daubechies8 => OrthogonalBasis<Daubechies8Number>(x, family, levels, cost, digits, work),
+            _ => OrthogonalBasis<Root3Number>(x, family, levels, cost, digits, work),
+        };
     }
 
     private static WaveletPacketBasis OrthogonalBasis<T>(Sequence x, WaveletFamily family, int levels, WaveletCost cost, int digits, int work)
@@ -272,12 +275,13 @@ public static class WaveletPackets
         }
     }
 
-    /// <summary>The signal of a basis from <see cref="BestBasis(Sequence, BiorthogonalFamily, int, WaveletCost, BoundaryExtension)"/> (or any other basis of the packet tree), exactly.</summary>
+    /// <summary>The signal of a basis from <see cref="BestBasis(Sequence, BiorthogonalFamily, int, WaveletCost, BoundaryExtension, int)"/> (or any other basis of the packet tree), exactly.</summary>
     /// <exception cref="ArgumentException">The nodes do not cover the tree from left to right, or sibling bands differ in length.</exception>
-    public static Sequence Reconstruct(WaveletPacketBasis basis, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    public static Sequence Reconstruct(WaveletPacketBasis basis, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         ArgumentNullException.ThrowIfNull(basis);
-        return Join(basis, (a, d) => BiorthogonalWavelets.Inverse(a, d, family, boundary));
+        return Join(basis, (a, d) => BiorthogonalWavelets.Inverse(a, d, family, boundary, digits));
     }
 
     /// <summary>

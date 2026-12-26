@@ -10,7 +10,7 @@ namespace AxiomSharp.Control;
 /// A discrete-time linear state-space model $x_{k+1} = A x_k + B u_k$, $y_k = C x_k + D u_k$ with sample time $T_s$.
 /// </summary>
 /// <remarks>The matrices are exact; <see cref="IsExact"/> is <c>false</c> when they are rational approximations of a matrix exponential.</remarks>
-public sealed class DiscreteStateSpace
+public sealed partial class DiscreteStateSpace
 {
     private readonly StateSpace _model;
 
@@ -83,51 +83,63 @@ public sealed class DiscreteStateSpace
     /// Simulates a single-input single-output model from the state <paramref name="x0"/> over the input samples: returns the outputs
     /// $y_k = C x_k + D u_k$ by the recursion $x_{k+1} = A x_k + B u_k$.
     /// </summary>
+    /// <exception cref="NotSupportedException">The model has several inputs or outputs; give one input vector per instant then.</exception>
     public Rational[] Simulate(IReadOnlyList<Rational> x0, IReadOnlyList<Rational> input)
     {
         ArgumentNullException.ThrowIfNull(x0); ArgumentNullException.ThrowIfNull(input);
         if (Inputs != 1 || Outputs != 1)
         {
-            throw new NotSupportedException("Only single-input single-output models are simulated.");
+            throw new NotSupportedException("A scalar input sequence needs a single-input single-output model; give one input vector per instant.");
         }
 
+        return [.. Simulate(x0, [.. input.Select(u => (IReadOnlyList<Rational>)[u])]).Select(y => y[0])];
+    }
+
+    /// <summary>
+    /// Simulates a model with any number of inputs and outputs from the state <paramref name="x0"/>: <paramref name="inputs"/>[k] is the
+    /// input vector $u_k$, the result [k] the output vector $y_k = C x_k + D u_k$, by $x_{k+1} = A x_k + B u_k$, exactly. For a lifted model
+    /// (<see cref="Lift"/>) each vector is the stacked block of one slow period.
+    /// </summary>
+    /// <exception cref="ArgumentException">A vector has the wrong length or there are too many samples.</exception>
+    public Rational[][] Simulate(IReadOnlyList<Rational> x0, IReadOnlyList<IReadOnlyList<Rational>> inputs)
+    {
+        ArgumentNullException.ThrowIfNull(x0); ArgumentNullException.ThrowIfNull(inputs);
         if (x0.Count != States)
         {
             throw new ArgumentException("The initial state needs one entry per state.", nameof(x0));
         }
 
-        if (input.Count > DiscreteTransferFunction.MaxSamples)
+        if (inputs.Count > DiscreteTransferFunction.MaxSamples)
         {
-            throw new ArgumentException("Too many samples.", nameof(input));
+            throw new ArgumentException("Too many samples.", nameof(inputs));
         }
 
-        RMat.CheckSize(States, nameof(x0));
-        var a = RMat.From(A); var b = RMat.From(B); var c = RMat.From(C); var d = RMat.From(D)[0, 0];
-        int n = States;
-        var x = x0.ToArray();
-        var y = new Rational[input.Count];
+        if (inputs.Any(u => u is null || u.Count != Inputs))
+        {
+            throw new ArgumentException("Every input vector needs one entry per input.", nameof(inputs));
+        }
+
+        var a = RMat.From(A); var b = RMat.From(B); var c = RMat.From(C); var d = RMat.From(D);
+        var x = new Rational[States, 1];
+        for (int i = 0; i < States; i++)
+        {
+            x[i, 0] = x0[i];
+        }
+
+        var y = new Rational[inputs.Count][];
+        var u = new Rational[Inputs, 1];
         for (int k = 0; k < y.Length; k++)
         {
-            Rational v = d * input[k];
-            for (int i = 0; i < n; i++)
+            for (int j = 0; j < Inputs; j++)
             {
-                v += c[0, i] * x[i];
+                u[j, 0] = inputs[k][j];
             }
 
-            y[k] = v;
-            var next = new Rational[n];
-            for (int i = 0; i < n; i++)
-            {
-                Rational s = b[i, 0] * input[k];
-                for (int j = 0; j < n; j++)
-                {
-                    s += a[i, j] * x[j];
-                }
-
-                next[i] = s;
-            }
-            x = next;
+            var v = RMat.Add(RMat.Mul(c, x), RMat.Mul(d, u));
+            y[k] = [.. v.Cast<Rational>()];
+            x = RMat.Add(RMat.Mul(a, x), RMat.Mul(b, u));
         }
+
         return y;
     }
 
@@ -208,27 +220,16 @@ public sealed class DiscreteStateSpace
         var ld = new Rational[factor * p, factor * m];
         for (int k = 0; k < factor; k++)
         {
-            Place(lb, ab[factor - 1 - k], 0, k * m);
-            Place(lc, ca[k], k * p, 0);
-            Place(ld, d, k * p, k * m);
+            Put(lb, ab[factor - 1 - k], 0, k * m);
+            Put(lc, ca[k], k * p, 0);
+            Put(ld, d, k * p, k * m);
             for (int l = 0; l < k; l++)
             {
-                Place(ld, RMat.Mul(c, ab[k - l - 1]), k * p, l * m);
+                Put(ld, RMat.Mul(c, ab[k - l - 1]), k * p, l * m);
             }
         }
 
         Steps.Add($"Lifting over {factor} periods: A' = A^{factor}, inputs and outputs of one slow period stacked");
         return new DiscreteStateSpace(RMat.ToMatrix(power), RMat.ToMatrix(lb), RMat.ToMatrix(lc), RMat.ToMatrix(ld), SampleTime * factor, IsExact);
-
-        static void Place(Rational[,] target, Rational[,] block, int row, int column)
-        {
-            for (int i = 0; i < block.GetLength(0); i++)
-            {
-                for (int j = 0; j < block.GetLength(1); j++)
-                {
-                    target[row + i, column + j] = block[i, j];
-                }
-            }
-        }
     }
 }

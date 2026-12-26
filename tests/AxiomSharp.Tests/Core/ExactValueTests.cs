@@ -26,13 +26,13 @@ public class ExactValueTests
     [InlineData("tan(pi/6)", "(1/3 * (3^(1/2)))")]
     // inverse functions at the same values: arccos(-1/2) = π/2 - arcsin(-1/2) = π/2 + π/6 = 2π/3,
     // arcsin(√3/2) = π/3 (sin 60° = √3/2), arctan(1/√3) = π/6 (tan 30°), arctan(-√3) = -π/3, arcsin(-√2/2) = -π/4
-    [InlineData("arccos(-1/2)", "(2/3 * pi(1))")]
-    [InlineData("arcsin(sqrt(3)/2)", "(1/3 * pi(1))")]
-    [InlineData("arctan(1/sqrt(3))", "(1/6 * pi(1))")]
-    [InlineData("arctan(-sqrt(3))", "(-1/3 * pi(1))")]
-    [InlineData("arcsin(-sqrt(2)/2)", "(-1/4 * pi(1))")]
-    [InlineData("arccos(0)", "(1/2 * pi(1))")]
-    [InlineData("arccos(-1)", "pi(1)")]
+    [InlineData("arccos(-1/2)", "(2/3 * pi)")]
+    [InlineData("arcsin(sqrt(3)/2)", "(1/3 * pi)")]
+    [InlineData("arctan(1/sqrt(3))", "(1/6 * pi)")]
+    [InlineData("arctan(-sqrt(3))", "(-1/3 * pi)")]
+    [InlineData("arcsin(-sqrt(2)/2)", "(-1/4 * pi)")]
+    [InlineData("arccos(0)", "(1/2 * pi)")]
+    [InlineData("arccos(-1)", "pi")]
     // denesting: 5² - 2²·6 = 1 = 1², so √(5 ± 2√6) = √((5+1)/2) ± √((5-1)/2) = √3 ± √2
     [InlineData("sqrt(5 + 2 sqrt(6))", "((3^(1/2)) + (2^(1/2)))")]
     [InlineData("sqrt(5 - 2 sqrt(6))", "((3^(1/2)) - (2^(1/2)))")]
@@ -42,9 +42,9 @@ public class ExactValueTests
 
     [Theory]
     [InlineData("sqrt(6)", "(6^(1/2))")]
-    [InlineData("tan(pi/2)", "tan((1/2 * pi(1)))")]
-    [InlineData("sin(pi/12)", "sin((1/12 * pi(1)))")]
-    [InlineData("sin(pi/5)", "sin((1/5 * pi(1)))")]
+    [InlineData("tan(pi/2)", "tan((1/2 * pi))")]
+    [InlineData("sin(pi/12)", "sin((1/12 * pi))")]
+    [InlineData("sin(pi/5)", "sin((1/5 * pi))")]
     // arcsin(1/3) is no rational multiple of π; 3² - 2 = 7 is no square, so √(3 + √2) stays nested
     [InlineData("arcsin(1/3)", "arcsin(1/3)")]
     [InlineData("sqrt(3 + sqrt(2))", "(((2^(1/2)) + 3)^(1/2))")]

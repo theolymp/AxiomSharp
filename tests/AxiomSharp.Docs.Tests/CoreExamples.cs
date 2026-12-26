@@ -220,7 +220,7 @@ public class CoreExamples
         Assert.Equal(0.5 - Math.Sqrt(2) / 2, angle.Evaluate(20).ToDouble(), 12);
         Assert.Equal(new Rational(243), cube.Evaluate(Expression.Variable("x").Is(2)));
         // cos(2π/3) = -1/2, and (√3 + √2)² = 5 + 2√6
-        Assert.Equal("(2/3 * pi(1))", inverse.ToString());
+        Assert.Equal("(2/3 * pi)", inverse.ToString());
         Assert.Equal("((3^(1/2)) + (2^(1/2)))", nested.ToString());
     }
 
@@ -364,6 +364,126 @@ public class CoreExamples
         Assert.False(numeric.IsExact);
         Assert.Equal(3, numeric.Solutions.Length);
         Assert.Contains(numeric.Solutions, s => s.Evaluate(ctx).IsZero);
+    }
+
+    [Fact]
+    public void SolveRationalInFunctions()
+    {
+        #region SolveRationalInFunctions
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        // t = sqrt x: 1/(t + 1) = 1/3 gives t = 2, so x = 4
+        var root = solver.Solve(1 / (Fn.Sqrt(x) + 1) - new Rational(1, 3), x);
+
+        // t = e^x: 1/(t + 1) = 1/3 gives t = 2, so x = ln 2
+        var exponential = solver.Solve(1 / (Fn.Exp(x) + 1) - new Rational(1, 3), x);
+
+        // 1/sin x + 1/cos x = 0: x = -pi/4 + k pi
+        var angles = solver.Solve(1 / Fn.Sin(x) + 1 / Fn.Cos(x), x);
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30).With("k", Rational.Zero);
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.Equal(new Rational(4), root.Solutions.Single().Evaluate(ctx));
+        Assert.True(Rational.Abs(exponential.Solutions.Single().Evaluate(ctx) - RationalMath.Ln(new Rational(2), 30)) < tol);
+        Assert.True(Rational.Abs(angles.Solutions.Single().Evaluate(ctx) + RationalMath.Pi(30) / 4) < tol);
+    }
+
+    [Fact]
+    public void SolveShiftedAngles()
+    {
+        #region SolveShiftedAngles
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        // x = pi/4 - 1/2 + k pi
+        var shifted = solver.Solve(Fn.Sin(x + 1) - Fn.Cos(x), x);
+
+        // x = pi/3 + k pi
+        var third = solver.Solve(Fn.Sin(x + Expression.Pi / 3) - Fn.Sin(x), x);
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30).With("k", Rational.Zero);
+        var pi = RationalMath.Pi(30);
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.True(Rational.Abs(shifted.Solutions.Single().Evaluate(ctx) - (pi / 4 - new Rational(1, 2))) < tol);
+        var turns = (third.Solutions.Single().Evaluate(ctx) - pi / 3) / pi;       // any member of pi/3 + k pi
+        Assert.True(Rational.Abs(turns - Rational.Floor(turns + new Rational(1, 2))) < tol);
+    }
+
+    [Fact]
+    public void SolveParameterFamilies()
+    {
+        #region SolveParameterFamilies
+        var x = Expression.Variable("x");
+        var a = Expression.Variable("a");
+        var solver = new EquationSolver();
+
+        // four families; Requirements: -1 <= a <= 1 and a radicand >= 0 for each pair
+        var squares = solver.Solve(Fn.Sin(x * x) - a, x);
+        #endregion
+
+        var half = EvaluationContext.Empty.WithDigits(30).With("a", new Rational(1, 2)).With("k", Rational.Zero);
+        var tooLarge = EvaluationContext.Empty.WithDigits(30).With("a", new Rational(2)).With("k", Rational.Zero);
+        Assert.Equal(4, squares.Solutions.Length);
+        Assert.All(squares.Requirements, r => Assert.True(r.Condition.Holds(half)));
+        Assert.Contains(squares.Requirements, r => r.Reason.Contains("at most 1") && !r.Condition.Holds(tooLarge));
+    }
+
+    [Fact]
+    public void SolveRadicalEquations()
+    {
+        #region SolveRadicalEquations
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        // x + 1 = (x - 1)^2 gives 0 and 3; at x = 0 the two sides are 1 and -1, so only 3 remains
+        var plain = solver.Solve(Fn.Sqrt(x + 1) - (x - 1), x);
+
+        // t = e^x: sqrt(t + 1) = t - 1 gives t = 3, so x = ln 3
+        var exponential = solver.Solve(Fn.Sqrt(Fn.Exp(x) + 1) - (Fn.Exp(x) - 1), x);
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.Equal(new Rational(3), plain.Solutions.Single().Evaluate(ctx));
+        Assert.True(Rational.Abs(exponential.Solutions.Single().Evaluate(ctx) - RationalMath.Ln(new Rational(3), 30)) < tol);
+    }
+
+    [Fact]
+    public void SolveRequirementsPerSolution()
+    {
+        #region SolveRequirementsPerSolution
+        var x = Expression.Variable("x");
+        var a = Expression.Variable("a");
+
+        // four families, each real only while its own radicand is non-negative
+        var result = new EquationSolver().Solve(Fn.Sin(x * x) - a, x);
+        var needed = result.Solutions.Select(result.RequirementsOf).ToList();
+        #endregion
+
+        // at a = -1/2 and k = 0 the radicands are arcsin a = -pi/6 < 0 (two families) and pi + pi/6 > 0 (the other two)
+        var at = EvaluationContext.Empty.WithDigits(30).With("a", new Rational(-1, 2)).With("k", Rational.Zero);
+        Assert.Equal(4, needed.Count);
+        Assert.Equal(2, needed.Count(own => own.All(r => r.Condition.Holds(at))));
+    }
+
+    [Fact]
+    public void SolveEqualWaves()
+    {
+        #region SolveEqualWaves
+        var x = Expression.Variable("x");
+
+        // sin(2x + 2) = sin(-x): x = (2k pi - 2)/3 and x = pi - 2 + 2k pi
+        var f = Fn.Sin(2 * (x + 1)) + Fn.Sin(x);
+        var result = new EquationSolver().Solve(f, x);
+        #endregion
+
+        var at = EvaluationContext.Empty.WithDigits(30).With("k", new Rational(2));
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        Assert.Equal(2, result.Solutions.Length);
+        Assert.All(result.Solutions, s => Assert.True(Rational.Abs(f.Evaluate(at.With("x", s.Evaluate(at)))) < tol));
     }
 
     [Fact]

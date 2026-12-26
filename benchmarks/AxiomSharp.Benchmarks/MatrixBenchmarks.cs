@@ -46,3 +46,71 @@ public class MatrixBenchmarks
     [Benchmark] public double DoubleDet() => _dbl.Det;
     [Benchmark] public Integer IntegerBareissDet() => _int.Det;
 }
+
+/// <summary>The exact product of <c>Matrix&lt;Rational&gt;</c> with large entries: integers, or fractions over one shared denominator.</summary>
+[MemoryDiagnoser]
+public class LargeEntryProductBenchmarks
+{
+    private Matrix<Rational> _a = null!, _b = null!;
+
+    [Params(16, 64)]
+    public int N { get; set; }
+
+    [Params(100, 300)]
+    public int Bits { get; set; }
+
+    [Params(false, true)]
+    public bool Fractions { get; set; }
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var random = new Random(3);
+        System.Numerics.BigInteger Next()
+        {
+            var bytes = new byte[Bits / 8 + 1];
+            random.NextBytes(bytes);
+            var size = System.Numerics.BigInteger.One << Bits;
+            return new System.Numerics.BigInteger(bytes, isUnsigned: true) % size | (size >> 1);
+        }
+
+        var denominator = Fractions ? Next() : System.Numerics.BigInteger.One;
+        Rational Entry() => new(random.Next(2) == 0 ? Next() : -Next(), denominator);
+        _a = Matrix<Rational>.FromFunction(N, N, (_, _) => Entry());
+        _b = Matrix<Rational>.FromFunction(N, N, (_, _) => Entry());
+    }
+
+    [Benchmark] public Matrix<Rational> Multiply() => _a * _b;
+}
+
+/// <summary>Exact determinant, solve and inverse of <c>Matrix&lt;Rational&gt;</c> with large integer entries.</summary>
+[MemoryDiagnoser]
+public class LargeEntryEliminationBenchmarks
+{
+    private Matrix<Rational> _a = null!;
+
+    [Params(16, 32, 64)]
+    public int N { get; set; }
+
+    [Params(100, 300)]
+    public int Bits { get; set; }
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var random = new Random(3);
+        Rational Entry()
+        {
+            var bytes = new byte[Bits / 8 + 1];
+            random.NextBytes(bytes);
+            var size = System.Numerics.BigInteger.One << Bits;
+            var x = new System.Numerics.BigInteger(bytes, isUnsigned: true) % size | (size >> 1);
+            return new Rational(random.Next(2) == 0 ? x : -x);
+        }
+
+        _a = Matrix<Rational>.FromFunction(N, N, (_, _) => Entry());
+    }
+
+    [Benchmark] public Rational Determinant() => _a.Det;
+    [Benchmark] public Matrix<Rational> Inverse() => _a.Inverse();
+}

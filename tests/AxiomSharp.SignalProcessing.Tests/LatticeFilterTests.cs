@@ -93,4 +93,81 @@ public class LatticeFilterTests
         Assert.Throws<ArgumentOutOfRangeException>(() => AdaptiveFilter.LeastSquaresLattice(ones, ones, 1, 2));
         Assert.Throws<ArgumentException>(() => AdaptiveFilter.LeastSquaresLattice(Sequence.Step(2000), Sequence.Step(2000), 1));
     }
+
+    // hand computation with mu = 1/2 and two taps. n=0: f0 = b0 = 1, f1 = 1, b1 = 0, y = 0, g = (1/2, 0).
+    // n=1: f1 = b1 = 1, k = 0 + (1 + 1)/2 = 1, y = 1/2, g = (3/4, 1/4).
+    // n=2: x = 2: f1 = 2 - 1 = 1, b1 = 1 - 2 = -1, k = 1 + (1*1 + (-1)*2)/2 = 1/2, y = 3/2 - 1/4 = 5/4, e = -5/4,
+    // g = (3/4 - 5/4, 1/4 + 5/8) = (-1/2, 7/8).
+    [Fact]
+    public void GradientLatticeFollowsTheHandComputation()
+    {
+        var run = AdaptiveFilter.GradientLattice(Sequence.Of(1, 1, 2), Sequence.Of(1, 1, 0), 2, new Rational(1, 2));
+        Assert.Equal(Sequence.Of(0, new Rational(1, 2), new Rational(5, 4)), run.Output);
+        Assert.Equal(Sequence.Of(1, new Rational(1, 2), new Rational(-5, 4)), run.Error);
+        Assert.Equal(Sequence.Of(new Rational(1, 2)), run.ForwardReflection);
+        Assert.Equal(run.ForwardReflection, run.BackwardReflection);
+        Assert.Equal(Sequence.Of(new Rational(-1, 2), new Rational(7, 8)), run.Regression);
+    }
+
+    // with one tap there is no lattice stage and the recursion is LMS
+    [Fact]
+    public void GradientLatticeWithOneTapIsLms()
+    {
+        var x = Sequence.Of(1, -2, 3, new Rational(1, 2), 4);
+        var d = Sequence.Of(2, 0, -1, 1, 3);
+        var mu = new Rational(1, 7);
+        var lattice = AdaptiveFilter.GradientLattice(x, d, 1, mu);
+        var lms = AdaptiveFilter.Lms(x, d, 1, mu);
+        Assert.Equal(lms.Error, lattice.Error);
+        Assert.Equal(lms.Weights, lattice.Regression);
+    }
+
+    [Fact]
+    public void GradientLatticeRoundingKeepsLongRunsShortAndTheDoubleFormAgrees()
+    {
+        var x = Sequence.From(Enumerable.Range(0, 200).Select(n => new Rational((n * 7) % 11 - 5, 4)).ToArray());
+        var d = Sequence.From(Enumerable.Range(0, 200).Select(n => x[n] - x[n - 1] / 2).ToArray());
+        var rounded = AdaptiveFilter.GradientLattice(x, d, 4, new Rational(1, 64), digits: 30);
+        var floating = AdaptiveFilter.GradientLattice(x.Values.ToArray().Select(v => v.ToDouble()).ToArray(),
+            d.Values.ToArray().Select(v => v.ToDouble()).ToArray(), 4, 1.0 / 64);
+        for (int n = 0; n < x.Length; n++)
+        {
+            Assert.Equal(floating.Error[n], rounded.Error[n].ToDouble(), 10);
+        }
+
+        for (int m = 0; m < 3; m++)
+        {
+            Assert.Equal(floating.ForwardReflection[m], rounded.ForwardReflection[m].ToDouble(), 10);
+        }
+
+        // at most four rounded factors of 124 bits and the quarters of the input meet in one value
+        Assert.All(rounded.Error.Values.ToArray(), e => Assert.True(e.Denominator.GetBitLength() <= 4 * 125 + 8));
+
+        // without digits the exact numbers grow like a power of the sample index and the run is stopped
+        Assert.Throws<InvalidOperationException>(() => AdaptiveFilter.GradientLattice(x, d, 4, new Rational(1, 64)));
+    }
+
+    // the double form against the exact one, also where the input does not determine all weights (constant signal)
+    [Theory]
+    [InlineData(false, 1.0)]
+    [InlineData(false, 0.75)]
+    [InlineData(true, 1.0)]
+    public void DoubleLeastSquaresLatticeAgreesWithTheExactOne(bool constant, double forgetting)
+    {
+        var x = Sequence.From(Enumerable.Range(0, 30).Select(n => (Rational)(constant ? 3 : (n * n) % 7 - 3)).ToArray());
+        var d = Sequence.From(Enumerable.Range(0, 30).Select(n => (Rational)((n * 5) % 9 - 4)).ToArray());
+        var exact = AdaptiveFilter.LeastSquaresLattice(x, d, 3, Rational.FromDouble(forgetting));
+        var run = AdaptiveFilter.LeastSquaresLattice(x.Values.ToArray().Select(v => v.ToDouble()).ToArray(),
+            d.Values.ToArray().Select(v => v.ToDouble()).ToArray(), 3, forgetting);
+        for (int n = 0; n < x.Length; n++)
+        {
+            Assert.Equal(exact.Error[n].ToDouble(), run.Error[n], 8);
+            Assert.Equal(exact.Output[n].ToDouble(), run.Output[n], 8);
+        }
+
+        for (int m = 0; m < 3; m++)
+        {
+            Assert.Equal(exact.Regression[m].ToDouble(), run.Regression[m], 8);
+        }
+    }
 }

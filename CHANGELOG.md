@@ -7,6 +7,70 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.25] - 2026-12-26
+
+### Added
+
+- Calculus: the forward Laplace transform knows $\operatorname{erfc}$, $\operatorname{Si}(at)$, $\operatorname{Ci}(at)$,
+  $\operatorname{Ei}(-at)$, $\lvert\sin at\rvert$, $\lvert\cos at\rvert$, $\operatorname{sign}(\sin at)$ and $\lfloor at\rfloor$.
+- Calculus: `Residues`, `Residue`, `Laurent`, `LaurentAt` and the radius of convergence take rational functions with
+  coefficients in one field $\mathbb{Q}(\sqrt d, i)$ (square roots of rationals, `i` as the imaginary unit), and
+  `Residues` takes letters when the poles are the same for all general values.
+- Control: `TransferFunction.ZeroOrderHold(sampleTime, digits)` samples a transfer function with every coefficient correct to
+  `digits` decimal places.
+- Control: discrete state-space models with several inputs and outputs (also lifted ones) are simulated exactly (`Simulate`
+  with input vectors, `StepResponse` and `ImpulseResponse` per input), have a `DiscreteTransferMatrix`
+  (`ToTransferMatrix`) and close static or dynamic feedback loops (`Feedback`), solving the algebraic loop.
+- Control: `DiscreteStateSpace.LiftedFeedback` assembles the loop of a fast block with a slow controller or held gain at an
+  integer rate ratio.
+- Core: the equation solver solves two sines or cosines of equal amplitude in different linear arguments
+  ($\sin 2(x + 1) + \sin x = 0$, $\cos(x + 1) + \cos 3x = 0$, $\sin x = \sin \sqrt2 x$) through equal sines or cosines.
+- Core: `SolutionResult.RequirementsOf(solution)` (also on `ProblemSolution`, map `SolutionRequirements`) tells which
+  root or family needs which condition. Requirements no longer contain weaker duplicates of a stronger condition on the
+  same expression or conditions that always hold, such as $e^a \ne 0$.
+- Core: the equation solver solves equations with one radical, also of a function of the unknown
+  ($\sqrt{x + 1} = x - 1$ gives $3$, $\sqrt{e^x + 1} = e^x - 1$ gives $\ln 3$): the radical is isolated and raised to
+  its index, and extraneous roots are discarded by exact sign checks.
+- Core: the equation solver solves equations that are rational in a radical of one function of $x$, such as
+  $\frac{1}{\sqrt x + 1} = \frac13$ and $\frac{1}{\sqrt{e^x - 1} + 1} = \frac13$, and discards the roots at poles.
+- Core: the equation solver expands constant shifts of angles with the addition theorems, so that $\sin(x + 1) = \cos x$,
+  $\sin(x + \frac\pi3) = \sin x$ and $\tan(x + 1) = \tan x$ (no solution) are solved with all families.
+- Core: inverse-function solutions with a parameter on the right-hand side state in `Requirements` when they are real:
+  $|a| \le 1$ for $\sin u = a$ and $\cos u = a$, $a \ge 0$ for $\sqrt x = a$, and the range of the inner argument
+  ($\sin x^2 = a$, $\sin\sqrt x = a$, $\sin e^x = a$). Before, these families carried no such condition.
+- SignalProcessing: `BiorthogonalFamily.Cdf97`, the 9/7 wavelet for `BiorthogonalWavelets.Forward`/`Decompose`, `WaveletPackets`
+  and best basis (optional `digits`, default 30). Each lifting step is rounded to `digits` decimals, so reconstruction is exact
+  and denominators do not grow from level to level.
+- SignalProcessing: `AdaptiveFilter.GradientLattice`, the gradient adaptive lattice (exact with a rational step and optional `digits`,
+  and in `double`), and a `double` overload of `LeastSquaresLattice`; both `double` forms return the new `LatticeResult`.
+- SignalProcessing: `Butterworth.BandFactorization` gives the band-pass and band-stop with exact cyclotomic coefficients for rational
+  pre-warped edges; `ChebyshevI.Sections` and `BandSections` give Chebyshev I filters as sections with coefficients in radicals
+  (`FilterSections`, `ToFilter(digits)`).
+- SignalProcessing: `WaveletPackets.BestBasis` now takes `WaveletFamily.Daubechies8` (it threw `ArgumentException` before). Zeros and
+  signs are decided exactly in the field of degree 24 of its filter.
+- AlgebraicStructures: `GroebnerAlgorithm.Modular` computes a reduced Gröbner basis over $\mathbb{Q}$ (graded orders) modulo word
+  primes with Chinese remaindering and rational reconstruction, discards unlucky primes and verifies the result exactly. It is
+  opt-in: it returns the same basis as the exact path but was slower on every system measured.
+- AlgebraicStructures: `PolynomialIdeal.Decompose()` describes positive-dimensional solution sets exactly by cells with free
+  variables, non-vanishing conditions and a parametrisation (`PolynomialSolutionSet`, `PolynomialSolutionCell`). `Solve` is
+  unchanged for zero-dimensional ideals and its error message points to `Decompose`.
+
+### Changed
+
+- Calculus: `ComplexExpression.ToString()` (results of `Transforms.Fourier.Transform` and other complex-valued results) is plain text like `Expression.ToString()`; it was LaTeX, which showed up raw in string concatenation and console output. `ToLatex()` is unchanged.
+- Core: `ToString()` prints the constant π as `pi` instead of `pi(1)` (for example `(2/3 * pi)`). `ToLatex()` and parsing are unchanged.
+- LinearAlgebra: the product of `Matrix<Rational>` also works over one common denominator per row and column when entries
+  exceed 62 bits, accumulating in `BigInteger` or, for large entries from dimension 16 on, by residues modulo several primes
+  and Chinese remaindering; it is many times faster for large fractions with shared denominators and for large matrices, and
+  the results are unchanged.
+- LinearAlgebra: determinant, rank, inverse, linear solves and reduced row echelon forms of rational matrices are computed
+  by fraction-free elimination in integers, several times faster with the same exact results.
+- LinearAlgebra: determinants of large rational, `BigInteger` and `Integer` matrices are computed modulo several primes, and
+  a full rank is certified with one prime; the results are unchanged.
+- LinearAlgebra: linear solves and inverses of large non-singular rational matrices use the same modular computation.
+- SignalProcessing: the Daubechies-8 best basis works on 24 integers over one denominator, multiplies by the filter through integer
+  matrices and reads signs from fixed-point approximations. The results are unchanged and it is about 5 to 50 times faster.
+
 ## [0.1.0-alpha.24] - 2026-12-26
 
 ### Added
@@ -794,7 +858,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.24...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.25...HEAD
+[0.1.0-alpha.25]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.24...v0.1.0-alpha.25
 [0.1.0-alpha.24]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.23...v0.1.0-alpha.24
 [0.1.0-alpha.23]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.22...v0.1.0-alpha.23
 [0.1.0-alpha.22]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.21...v0.1.0-alpha.22

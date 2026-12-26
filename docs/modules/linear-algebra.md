@@ -608,13 +608,81 @@ versus the Expression matrix with the same entries; `benchmarks/AxiomSharp.Bench
 
 The exact determinant is orders of magnitude faster than the symbolic one from $n = 8$ on, and `double` is another factor
 of 30 to 100 faster. The machine was shared, so figures vary by several tens of percent; net11.0 was not measured yet.
+The `Matrix<Rational>` row predates the elimination in integers described below.
 
 **Exact product.** The product of two `Matrix<Rational>` writes every row of $A$ and every column of $B$ over one denominator,
-accumulates the integer dot product in `Int128` and reduces once per entry; if the scaled entries or the denominator of some row or column do not fit into
-62 bits, the whole product is computed term by term. Median times for $16 \times 16$ on a heavily loaded machine, this method against the
-term-by-term loop: integer entries from $-9$ to $9$ 85 µs against 380 µs, fractions with denominators up to 12 90 µs against
-1.9 ms. The product of the Expression `Matrix` is not comparable: it builds the unevaluated entries
-$\sum_t a_{it} b_{tj}$ and does no arithmetic until they are simplified or evaluated.
+accumulates the integer dot product and reduces once per entry: in `Int128` if all scaled entries and denominators fit into
+62 bits, otherwise in `BigInteger`. The whole product is computed term by term only if the common denominator of some row or
+column has more than $256 + 32w$ bits, $w$ the bits of the largest numerator or denominator in it ($256 + 2w$ if more than
+half of the entries of $A$ or of $B$ are zero, where an entry of the product has too few terms to repay the scaling).
+
+For large entries and dimensions the integer product $C = AB$ is computed by residues. Every entry satisfies
+$|c_{ij}| \le k \max|a| \max|b|$ ($k$ the inner dimension), so primes $p_1, \dots, p_s$ with $p_1 \cdots p_s$ above twice
+this bound determine it: the factors are reduced modulo each $p_t = 2^{61} - c_t$, the $s$ products run in machine words, and
+the Chinese remainder theorem recovers $c_{ij}$ as the representative of smallest absolute value. This is used if the
+smallest of the three dimensions is at least 16 and $s$ is at most twice that dimension (and neither factor is mostly zero).
+
+Median times for $16 \times 16$ on a heavily loaded machine, this method against the term-by-term loop: integer entries from
+$-9$ to $9$ 85 µs against 380 µs, fractions with denominators up to 12 90 µs against 1.9 ms. With large entries (fractions
+over one shared denominator of the same size as the numerators):
+
+| Entries | n = 16, 100 bits | n = 16, 300 bits | n = 64, 100 bits | n = 64, 300 bits |
+|---|---|---|---|---|
+| integers, term by term | 1.9 ms | 1.2 ms | 77 ms | 135 ms |
+| integers, this method | 1.4 ms | 0.6 ms | 10 ms | 55 ms |
+| fractions, term by term | 20 ms | 41 ms | 1.7 s | 4.2 s |
+| fractions, this method | 1.8 ms | 1.6 ms | 16 ms | 113 ms |
+
+The load makes single figures uncertain by a factor of two and more. The product of the Expression `Matrix` is not
+comparable: it builds the unevaluated entries $\sum_t a_{it} b_{tj}$ and does no arithmetic until they are simplified or
+evaluated. Matrix powers use this product.
+
+**Exact elimination.** Determinant, rank, inverse, linear solves and the reduced row echelon form of rational matrices are
+computed in integers. Row $i$ is multiplied once by the least common denominator $L_i$ of its entries, and the forward
+elimination is fraction-free: with the pivot $p$ in row $r$, column $c$, and the previous pivot $p'$,
+
+$$a_{ik} \leftarrow \frac{p\,a_{ik} - a_{ic}\,a_{rk}}{p'}$$
+
+divides exactly, because every intermediate entry is a minor of the scaled matrix. The determinant is the signed last pivot
+over $\prod_i L_i$; solutions and inverses follow by back substitution in the integers $d\,x$, $d$ the last pivot. The results
+are the same rationals as before. Elimination stays in rationals if more than half of the entries are zero, if the common
+denominator of a row is far larger than its entries, for matrices of expressions, and while steps are recorded.
+
+Median times on a heavily loaded machine (Release, net10.0, random integer entries), rational elimination against
+elimination in integers:
+
+| Operation | n = 16, 100 bits | n = 16, 300 bits | n = 32, 100 bits | n = 32, 300 bits |
+|---|---|---|---|---|
+| determinant | 11 ms / 2.0 ms | 51 ms / 11 ms | 250 ms / 56 ms | 1.3 s / 0.29 s |
+| linear solve | 30 ms / 3.2 ms | 157 ms / 19 ms | 1.1 s / 94 ms | 4.9 s / 0.43 s |
+| inverse | 79 ms / 10 ms | 381 ms / 54 ms | 1.8 s / 0.23 s | 15 s / 1.5 s |
+
+With entries from $-9$ to $9$ and $n = 16$ the determinant takes 0.05 ms instead of 0.13 ms and the inverse 0.29 ms instead
+of 1.3 ms.
+
+Large matrices go further by residues. The determinant of the scaled matrix is computed modulo enough primes
+$p = 2^{61} - c$ for the Hadamard bound $\lvert\det A\rvert \le \prod_i \lVert a_i\rVert$ (rows or columns, whichever is
+smaller), each by elimination in machine words, and recovered by the Chinese remainder theorem. The rank needs even less:
+if a matrix has the largest possible rank modulo one prime, it has that rank over $\mathbb{Q}$; otherwise it is computed
+exactly. This applies from dimension 12 and three primes on; singular matrices are left to the elimination in integers.
+
+| Operation | n = 16, 100 bits | n = 16, 300 bits | n = 32, 100 bits | n = 32, 300 bits | n = 64, 300 bits |
+|---|---|---|---|---|---|
+| determinant, fraction-free / residues | 3.4 ms / 1.1 ms | 16 ms / 3.1 ms | 79 ms / 6.9 ms | 0.44 s / 23 ms | 17 s / 0.32 s |
+| full rank, fraction-free / one prime | | | | | 14 s / 8.5 ms |
+
+The determinants of `Matrix<BigInteger>` and `Matrix<Integer>` use the residues in the same way.
+
+Linear solves and inverses of large non-singular matrices use them too. Every prime eliminates $(A \mid B)$ to reduced
+form, which gives $\det A$ and $Y = (\det A)\,A^{-1} B$; by Cramer's rule $Y$ is an integer matrix whose entries are
+determinants with one column taken from $B$, so the same bound plus the size of $B$ applies, and $X = Y / \det A$.
+
+| Operation | n = 16, 100 bits | n = 16, 300 bits | n = 32, 100 bits | n = 32, 300 bits | n = 64, 300 bits |
+|---|---|---|---|---|---|
+| solve, fraction-free / residues | 3.5 ms / 1.2 ms | 36 ms / 9.4 ms | 68 ms / 7.7 ms | 0.85 s / 51 ms | 24 s / 0.8 s |
+| inverse, fraction-free / residues | 21 ms / 5.3 ms | 102 ms / 24 ms | 0.30 s / 55 ms | 3.8 s / 0.88 s | 92 s / 11 s |
+
+(Measured on a heavily loaded machine; the ratios are the point.)
 
 ## Exact vs. approximate
 

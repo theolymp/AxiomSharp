@@ -25,6 +25,20 @@ public class FourierTransformTests
     private static ComplexExpression F(Expression f) => Transforms.Fourier.Transform(f, t, w);
 
     [Fact]
+    public void ToString_is_plain_text_and_ToLatex_is_LaTeX()
+    {
+        // 1/t^2 has the real transform -pi |w|; string concatenation (Console output) must not show LaTeX
+        var f = F(1 / (t * t));
+        Assert.Equal(f.Real.Tidy().ToString(), f.ToString());
+        Assert.DoesNotContain("\\", f.ToString());
+        Assert.Contains("\\pi", f.ToLatex());
+
+        // e^{iw} style results with an imaginary part: "re + i*(im)"
+        var c = new ComplexExpression(Expression.Constant(1), Expression.Constant(2));
+        Assert.Equal("1 + i*(2)", c.ToString());
+    }
+
+    [Fact]
     public void Impulses_and_constants()
     {
         // ∫ δ(t) e^{-iωt} dt = 1

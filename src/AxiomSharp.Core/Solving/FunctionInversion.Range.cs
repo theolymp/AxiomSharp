@@ -11,13 +11,37 @@ internal static partial class FunctionInversion
 
     /// <summary>
     /// A family $g(x) = v_0 + P k$ has real roots only while the right-hand side lies in the range of $g$. The index is
-    /// shifted (or reversed) so that exactly $k \ge 0$ remains. A value that still contains a letter is left as it is.
+    /// shifted (or reversed) so that exactly $k \ge 0$ remains. For a value that contains a parameter the bounds of the range
+    /// are added to <paramref name="requirements"/> instead, as conditions on the parameter and $k$.
     /// <c>null</c>: the range of $g$ is not known.
     /// </summary>
     private static Expression? RestrictFamily(Expression g, Expression value, string variable,
-        Action<string, Expression?, string?> add, ref bool restricted)
+        Action<string, Expression?, string?> add, List<Requirement> requirements, ref bool restricted)
     {
         var k = Expression.Variable(PeriodParameter);
+        if (HasParameter(value))
+        {
+            if (RangeOf(g, variable) is not { } bounds)
+            {
+                return null;
+            }
+
+            var reason = $"{g} = {value} is real";
+            if (bounds.Lower is { } low)
+            {
+                var limit = Expression.Constant(low);
+                requirements.Add(new Requirement(bounds.Strict ? value > limit : value >= limit, reason));
+            }
+
+            if (bounds.Upper is { } high)
+            {
+                var limit = Expression.Constant(high);
+                requirements.Add(new Requirement(bounds.Strict ? value < limit : value <= limit, reason));
+            }
+
+            return value;
+        }
+
         Rational first, second;
         try
         {

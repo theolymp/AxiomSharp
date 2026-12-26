@@ -511,6 +511,18 @@ public sealed record ComplexExpression(Expression Real, Expression Imaginary) : 
         return re.IsZero ? imPart : $"{re.ToLatex()} + {imPart}";
     }
 
-    /// <inheritdoc/>
-    public override string ToString() => ToLatex();
+    /// <summary>Plain text $\operatorname{Re} + i\,\operatorname{Im}$ in the notation of <see cref="Expression.ToString()"/>
+    /// (use <see cref="ToLatex"/> for LaTeX).</summary>
+    public override string ToString()
+    {
+        var re = Real.Tidy();
+        var im = Imaginary.Tidy();
+        if (im.IsZero)
+        {
+            return re.ToString();
+        }
+
+        var imPart = im.IsOne ? "i" : $"i*({im})";
+        return re.IsZero ? imPart : $"{re} + {imPart}";
+    }
 }

@@ -49,6 +49,8 @@ internal static partial class FunctionInversion
 
         bool exact = outer.IsExact, periodic = false, restricted = false;
         var roots = new List<Expression>();
+        var requirements = new List<Requirement>();
+        var owners = new RootConditions();
         foreach (var c in outer.Roots)
         {
             if (c.GetVariables().Contains("i"))
@@ -62,9 +64,12 @@ internal static partial class FunctionInversion
                 continue;
             }
 
-            foreach (var (g, value) in Invert(kernel, c, variable, Add, ref periodic))
+            int first = requirements.Count;
+            var pairs = Invert(kernel, c, variable, Add, requirements, ref periodic);
+            var shared = requirements.GetRange(first, requirements.Count - first);
+            foreach (var (g, value) in pairs)
             {
-                if (InvertInner(g, value, variable, Add, ref exact, ref periodic, ref restricted) is not { } inner)
+                if (InvertInner(g, value, variable, Add, ref exact, ref periodic, ref restricted, requirements, owners, shared) is not { } inner)
                 {
                     return null;
                 }
@@ -76,7 +81,8 @@ internal static partial class FunctionInversion
         var distinct = roots.Distinct().ToImmutableArray();
         var kind = kernel is FunctionExpression { FunctionName: "sin" or "cos" or "tan" } ? "trigonometric" : "exponential";
         Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind} equation", null, "inverse function");
-        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic) { Restricted = restricted };
+        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic)
+        { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
 
     // the occurrences of the functions accepted by 'matches' that contain the variable, outermost only
@@ -125,6 +131,15 @@ internal static partial class FunctionInversion
             default: return null;
         }
     }
+
+    /// <summary>The exponent of $e^{g}$ or $a^{g}$ with a positive constant $a$; <c>null</c> for anything else.</summary>
+    internal static Expression? AsExponentialOfAnything(Expression e) => e switch
+    {
+        FunctionExpression { FunctionName: "exp", Argument: var g } => g,
+        PowerExpression { Base: FunctionExpression { FunctionName: "e" }, Exponent: var g } => g,
+        PowerExpression { Base: ConstantExpression { Value.Numerator.Sign: > 0 }, Exponent: var g } when g is not ConstantExpression => g,
+        _ => null,
+    };
 
     /// <summary>Writes $a = r^m$ with $r \gt 1$ that is no perfect power of a rational.</summary>
     internal static (Rational Root, int Multiplicity) PrimitiveBase(Rational a)

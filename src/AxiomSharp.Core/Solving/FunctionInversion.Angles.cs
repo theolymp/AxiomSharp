@@ -19,12 +19,27 @@ internal static partial class FunctionInversion
     /// Equations that are rational in $\sin n u$, $\cos n u$, $\tan n u$ for integers $n$ and one polynomial $u$: the multiple
     /// angles are expanded in $s = \sin u$, $c = \cos u$ (Chebyshev recurrence), $c^2 = 1 - s^2$ leaves $A(s) + c\,B(s) = 0$,
     /// which is factored or, if it does not factor, squared with the sign of $c = -A/B$ kept. Zeros of denominators are
-    /// discarded. <c>null</c>: not of this form.
+    /// discarded. Arguments $n_i u + c_i$ with constants $c_i$ are first written with $\sin n_i u$ and $\cos n_i u$ through the
+    /// addition theorems; coefficients that are then irrational are handled for one function alone, $\sin u$ and $\cos u$
+    /// linearly, or degree two through $2u$. <c>null</c>: not of this form.
     /// </summary>
     public static Outcome? SolveAngles(Expression f, string variable)
     {
         var nodes = Occurrences(f, variable, e => e is FunctionExpression { FunctionName: "sin" or "cos" or "tan" });
-        if (nodes.Count == 0 || CommonAngle([.. nodes.Cast<FunctionExpression>().Select(n => n.Argument)], f, variable) is not var (u, multiples))
+        if (nodes.Count == 0)
+        {
+            return null;
+        }
+
+        List<Expression> arguments = [.. nodes.Cast<FunctionExpression>().Select(n => n.Argument)];
+        Expression?[] shifts = new Expression?[nodes.Count];
+        var common = CommonAngle(arguments, f, variable);
+        if (common is null && SplitShifts(arguments, variable) is var (variableParts, constants))
+        {
+            (common, shifts) = (CommonAngle(variableParts, f, variable), constants);
+        }
+
+        if (common is not var (u, multiples))
         {
             return null;
         }
@@ -39,6 +54,13 @@ internal static partial class FunctionInversion
         {
             var name = ((FunctionExpression)nodes[i]).FunctionName;
             var (sine, cosine) = MultipleAngle(multiples[i], s, c);
+            if (shifts[i] is { } shift)
+            {
+                var sinShift = Expression.Sin(shift).Simplify();
+                var cosShift = Expression.Cos(shift).Simplify();
+                (sine, cosine) = ((sine * cosShift + cosine * sinShift).Simplify(), (cosine * cosShift - sine * sinShift).Simplify());
+            }
+
             if (name == "tan")
             {
                 poles.Add(cosine);
@@ -73,6 +95,17 @@ internal static partial class FunctionInversion
                 + "f((n+1)u) = 2 cos u f(nu) - f((n-1)u)", null, "multiple angle");
         }
 
+        if (shifts.Any(shift => shift is not null))
+        {
+            Add($"Addition theorem with u = {u}: sin(v + c) = sin v cos c + cos v sin c and cos(v + c) = cos v cos c - sin v sin c "
+                + "for the constant shifts " + string.Join(", ", shifts.OfType<Expression>().Distinct()), null, "addition theorem");
+            if (monomials.Count == 0 && poles.Count == 0)
+            {
+                Add("Both sides agree for every angle", null, "identity");
+                return new Outcome([], "Identity", true, [.. steps], false);
+            }
+        }
+
         Add($"Write {sName} = sin({u}), {cName} = cos({u})", fraction.Numerator, "substitution");
 
         bool exact = true;
@@ -103,10 +136,12 @@ internal static partial class FunctionInversion
         var roots = new List<Expression>();
         var k = Expression.Variable(PeriodParameter);
         bool periodic = allowed.Count > 0, restricted = false;
+        var requirements = new List<Requirement>();
+        var owners = new RootConditions();
         foreach (var family in allowed)
         {
             var value = family.Value + (family.Half ? k * Expression.Pi : 2 * k * Expression.Pi);
-            if (InvertInner(u, value.Simplify(), variable, Add, ref exact, ref periodic, ref restricted) is not { } inner)
+            if (InvertInner(u, value.Simplify(), variable, Add, ref exact, ref periodic, ref restricted, requirements, owners, []) is not { } inner)
             {
                 return null;
             }
@@ -116,32 +151,51 @@ internal static partial class FunctionInversion
 
         var distinct = roots.Distinct().ToImmutableArray();
         Add(distinct.IsEmpty ? "No real solution" : "Solutions of the trigonometric equation", null, "inverse function");
-        return new Outcome(distinct, "Inverse function (trigonometric)", exact, [.. steps], periodic) { Restricted = restricted };
+        return new Outcome(distinct, "Inverse function (trigonometric)", exact, [.. steps], periodic)
+        { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
 
-    // the roots of g(x) = value: the variable itself, a polynomial, or another function of the variable
+    // the roots of g(x) = value: the variable itself, a polynomial, or another function of the variable. 'shared' are the
+    // conditions that led to this equation; with those added here they are recorded in 'owners' for every root
     private static List<Expression>? InvertInner(Expression g, Expression value, string variable,
-        Action<string, Expression?, string?> add, ref bool exact, ref bool periodic, ref bool restricted, int depth = 0)
+        Action<string, Expression?, string?> add, ref bool exact, ref bool periodic, ref bool restricted,
+        List<Requirement> requirements, RootConditions owners, List<Requirement> shared, int depth = 0)
     {
         if (g is VariableExpression v && v.Name == variable)
         {
-            return [value.Simplify()];
+            var root = value.Simplify();
+            owners.Add(root, shared);
+            return [root];
         }
 
+        var mine = new List<Requirement>(shared);
         if (value.GetVariables().Contains(PeriodParameter))
         {
-            if (RestrictFamily(g, value, variable, add, ref restricted) is not { } limited)
+            bool renumbered = false;
+            int first = requirements.Count;
+            if (RestrictFamily(g, value, variable, add, requirements, ref renumbered) is not { } limited)
             {
                 return null;
             }
 
             value = limited;
+            restricted |= renumbered;
+            mine.AddRange(requirements.GetRange(first, requirements.Count - first));
+            if (renumbered)
+            {
+                mine.Add(NonNegativeIndex());
+            }
         }
 
         var equation = (g - value).Simplify();
         if (SolveForReals(equation, variable) is { } poly)
         {
             exact &= poly.IsExact;
+            foreach (var root in poly.Roots)
+            {
+                owners.Add(root, mine);
+            }
+
             return [.. poly.Roots];
         }
 
@@ -153,7 +207,60 @@ internal static partial class FunctionInversion
         exact &= nested.IsExact;
         periodic |= nested.Periodic;
         restricted |= nested.Restricted;
+        requirements.AddRange(nested.Requirements);
+        foreach (var root in nested.Roots)
+        {
+            owners.Add(root, [.. mine, .. nested.Owners.GetValueOrDefault(root, [])]);
+        }
+
         return [.. nested.Roots];
+    }
+
+    // every argument as a polynomial in the variable with rational coefficients plus a constant; null: not possible or no constant
+    private static (List<Expression> Variable, Expression?[] Constants)? SplitShifts(List<Expression> arguments, string variable)
+    {
+        var parts = new List<Expression>();
+        var constants = new Expression?[arguments.Count];
+        for (int i = 0; i < arguments.Count; i++)
+        {
+            if (PolynomialSolver.Coefficients(arguments[i], variable) is not { } coefficients)
+            {
+                return null;
+            }
+
+            Expression? part = null;
+            foreach (var (degree, coefficient) in coefficients.OrderByDescending(kv => kv.Key))
+            {
+                var value = coefficient.Simplify();
+                if (degree == 0)
+                {
+                    if (!value.IsZero)
+                    {
+                        if (!value.GetVariables().IsEmpty || ValueOf(value) is null)
+                        {
+                            return null;
+                        }
+
+                        constants[i] = value;
+                    }
+
+                    continue;
+                }
+
+                var x = Expression.Variable(variable);
+                var term = value * (degree == 1 ? x : Expression.Pow(x, Expression.Constant(new Rational(degree))));
+                part = part is null ? term : part + term;
+            }
+
+            if (part is null)
+            {
+                return null;
+            }
+
+            parts.Add(part.Simplify());
+        }
+
+        return constants.All(c => c is null) ? null : (parts, constants);
     }
 
     // arguments n_i u with integers n_i and one polynomial u with rational coefficients
@@ -257,7 +364,7 @@ internal static partial class FunctionInversion
                     return null;
                 }
 
-                if (!value.IsZero)
+                if (!IsNegligible(value))
                 {
                     result[(i, j)] = value;
                 }
@@ -281,7 +388,7 @@ internal static partial class FunctionInversion
         {
             if (q is not ConstantExpression { Value: var value })
             {
-                return null;
+                return IrrationalFamilies(monomials, sName, cName, add, ref exact);
             }
 
             rational.Add((i, j, value));
@@ -452,6 +559,95 @@ internal static partial class FunctionInversion
 
             return sum;
         }
+    }
+
+    private static bool IsNegligible(Expression e)
+        => e.IsZero || (e is not ConstantExpression && ValueOf(e) is { } v && Rational.Abs(v) < Negligible);
+
+    // irrational coefficients: one function alone, or degree two through the double angle
+    private static List<AngleFamily>? IrrationalFamilies(Dictionary<(int C, int S), Expression> monomials, string sName, string cName,
+        Action<string, Expression?, string?> add, ref bool exact)
+    {
+        Expression zero = Expression.Constant(Rational.Zero);
+        Expression Get(int i, int j) => monomials.TryGetValue((i, j), out var q) ? q : zero;
+
+        if (monomials.Keys.All(m => m.C + m.S <= 1))
+        {
+            bool cosine = monomials.ContainsKey((1, 0));
+            var coefficient = cosine ? Get(1, 0) : Get(0, 1);
+            if (coefficient.IsZero)
+            {
+                add($"{Get(0, 0)} = 0 is false: no angle solves the equation", null, "range");
+                return [];
+            }
+
+            var ratio = (-Get(0, 0) / coefficient).Simplify();
+            if (ValueOf(ratio) is not { } value)
+            {
+                return null;
+            }
+
+            if (Rational.Abs(value) > Rational.One + Negligible)
+            {
+                add($"{(cosine ? "cos" : "sin")} u = {ratio} is outside [-1, 1]", ratio, "range");
+                return [];
+            }
+
+            bool extremal = Rational.Abs(Rational.Abs(value) - 1) < Negligible;
+            var inverse = Expression.Function(cosine ? "arccos" : "arcsin", ratio).Simplify();
+            add($"{(cosine ? "cos" : "sin")} u = {ratio}", null, cosine ? "arccosine" : "arcsine");
+            List<AngleFamily> found = [new(inverse, false)];
+            if (!extremal)
+            {
+                found.Add(new(cosine ? (-inverse).Simplify() : (Expression.Pi - inverse).Simplify(), false));
+            }
+
+            return Merge(found);
+        }
+
+        if (!monomials.Keys.All(m => m.C + m.S is 0 or 2))
+        {
+            return null;
+        }
+
+        Expression two = Expression.Constant(new Rational(2));
+        var reduced = new Dictionary<(int C, int S), Expression>();
+        foreach (var (key, q) in new[]
+        {
+            ((0, 1), (Get(1, 1) / two).Simplify()),
+            ((1, 0), ((Get(2, 0) - Get(0, 2)) / two).Simplify()),
+            ((0, 0), ((Get(2, 0) + Get(0, 2)) / two + Get(0, 0)).Simplify()),
+        })
+        {
+            if (!IsNegligible(q))
+            {
+                reduced[key] = q;
+            }
+        }
+
+        if (reduced.Count == 0)
+        {
+            return null;                                      // holds for every angle
+        }
+
+        add("Double angle with v = 2u: sin^2 u = (1 - cos v)/2, sin u cos u = (sin v)/2, cos^2 u = (1 + cos v)/2",
+            null, "multiple angle");
+        if (AngleFamilies(reduced, sName, cName, add, ref exact) is not { } doubled)
+        {
+            return null;
+        }
+
+        var result = new List<AngleFamily>();
+        foreach (var family in doubled)
+        {
+            result.Add(new((family.Value / two).Simplify(), true));
+            if (family.Half)
+            {
+                result.Add(new(((family.Value + Expression.Pi) / two).Simplify(), true));
+            }
+        }
+
+        return result;
     }
 
     // a sin u + b cos u = c as R sin(u + phi) = c with R = sqrt(a^2 + b^2), cos phi = a/R, sin phi = b/R

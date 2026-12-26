@@ -8,7 +8,8 @@ namespace AxiomSharp.Core.Solving;
 
 /// <summary>
 /// Solves equations $f(x) = 0$ in which the variable occurs only inside one function application $u = F(g(x))$ (the same
-/// kernel everywhere): substitute $t = u$, solve the polynomial equation $h(t) = 0$, then invert $F$ for every root $t_i$
+/// kernel everywhere): substitute $t = u$, solve $h(t) = 0$ ($h$ a polynomial, or a fraction whose numerator is solved and whose
+/// poles are discarded), then invert $F$ for every root $t_i$
 /// and solve $g(x) = F^{-1}(t_i)$ recursively.
 /// </summary>
 /// <remarks>
@@ -28,7 +29,43 @@ internal static partial class FunctionInversion
     {
         /// <summary>The families describe the real roots only for $k \ge 0$.</summary>
         public bool Restricted { get; init; }
+
+        /// <summary>Conditions on parameters (and on $k$) under which the roots are real.</summary>
+        public ImmutableArray<Requirement> Requirements { get; init; } = [];
+
+        /// <summary>The conditions of each root, including $k \ge 0$ for a root that was renumbered.</summary>
+        public ImmutableDictionary<Expression, ImmutableArray<Requirement>> Owners { get; init; }
+            = ImmutableDictionary<Expression, ImmutableArray<Requirement>>.Empty;
     }
+
+    // the conditions of each root while the roots are collected
+    private sealed class RootConditions
+    {
+        private readonly Dictionary<Expression, List<Requirement>> _own = [];
+
+        // a root that is reached twice keeps all conditions (which suffices), none if one way needs none
+        public void Add(Expression root, List<Requirement> conditions)
+        {
+            if (!_own.TryGetValue(root, out var known))
+            {
+                _own[root] = [.. conditions.Distinct()];
+            }
+            else if (known.Count == 0 || conditions.Count == 0)
+            {
+                known.Clear();
+            }
+            else
+            {
+                known.AddRange([.. conditions.Where(c => !known.Contains(c))]);
+            }
+        }
+
+        public ImmutableDictionary<Expression, ImmutableArray<Requirement>> ToImmutable()
+            => _own.Where(p => p.Value.Count > 0).ToImmutableDictionary(p => p.Key, p => p.Value.ToImmutableArray());
+    }
+
+    private static Requirement NonNegativeIndex()
+        => new(Expression.Variable(PeriodParameter) >= Expression.Constant(Rational.Zero), "the variable is real");
 
     private static readonly HashSet<string> Invertible = ["exp", "log", "ln", "sin", "cos", "tan"];
 
@@ -89,13 +126,26 @@ internal static partial class FunctionInversion
 
         Add($"Substitute {t} = {kernel}", h, "substitution");
         var outer = PolynomialSolver.Solve(h, t);
+        Expression? denominator = null;
         if (outer is null)
         {
-            return null;
+            // rational in t: the numerator vanishes, and roots at which the denominator vanishes are poles
+            if (EquationSolver.AsFraction(h, t) is not ({ } numerator, { } below)
+                || PolynomialSolver.Coefficients(numerator, t) is not { } coefficients
+                || !coefficients.Any(c => c.Key > 0 && !c.Value.Simplify().IsZero)
+                || PolynomialSolver.Solve(numerator, t) is not { } cleared)
+            {
+                return null;
+            }
+
+            (outer, denominator) = (cleared, below);
+            Add($"Clear the denominators: the numerator in {t} must vanish", numerator, "clear denominators");
         }
 
         bool exact = outer.IsExact, periodic = false, restricted = false;
         var roots = new List<Expression>();
+        var requirements = new List<Requirement>();
+        var owners = new RootConditions();
         foreach (var c in outer.Roots)
         {
             if (c.GetVariables().Contains("i"))
@@ -103,11 +153,19 @@ internal static partial class FunctionInversion
                 continue;      // complex value of the kernel: no real solution
             }
 
-            var inner = Invert(kernel, c, variable, Add, ref periodic);
+            if (denominator is not null && EquationSolver.IsZeroAt(denominator, t, c))
+            {
+                Add($"Discard {t} = {c}: a denominator of the equation vanishes there", c, "domain check");
+                continue;
+            }
+
+            int first = requirements.Count;
+            var inner = Invert(kernel, c, variable, Add, requirements, ref periodic);
+            var shared = requirements.GetRange(first, requirements.Count - first);
             foreach (var (g, value) in inner)
             {
                 // solve g(x) = value: a polynomial in x, or another kernel
-                if (InvertInner(g, value, variable, Add, ref exact, ref periodic, ref restricted, depth) is not { } found)
+                if (InvertInner(g, value, variable, Add, ref exact, ref periodic, ref restricted, requirements, owners, shared, depth) is not { } found)
                 {
                     return null;
                 }
@@ -118,7 +176,8 @@ internal static partial class FunctionInversion
         var distinct = roots.Distinct().ToImmutableArray();
         var kind = KernelKind(f, variable) ?? "function";
         Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind} equation", null, "inverse function");
-        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic) { Restricted = restricted };
+        return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic)
+        { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
     }
 
     /// <summary>
@@ -158,7 +217,7 @@ internal static partial class FunctionInversion
 
     // g with F(g) = c, as pairs (g, F^-1(c)) – several for periodic functions
     private static List<(Expression G, Expression Value)> Invert(Expression kernel, Expression c, string variable,
-        Action<string, Expression?, string?> add, ref bool periodic)
+        Action<string, Expression?, string?> add, List<Requirement> requirements, ref bool periodic)
     {
         var result = new List<(Expression, Expression)>();
         Rational? numeric = TryNumber(c);
@@ -179,6 +238,7 @@ internal static partial class FunctionInversion
                 if (numeric is { } cs && Rational.Abs(cs) > 1) { add($"|sin u| <= 1: sin u = {c} has no solution", null, "range"); break; }
                 add($"sin u = {c}: u = arcsin({c}) + 2k pi or u = pi - arcsin({c}) + 2k pi", null, "arcsine");
                 periodic = true;
+                RequireUnitInterval(c, "sine", requirements);
                 var asin = Expression.Function("arcsin", c);
                 result.Add((g, asin + 2 * k * pi));
                 if (numeric is not { } one || Rational.Abs(one) != 1)
@@ -191,6 +251,7 @@ internal static partial class FunctionInversion
                 if (numeric is { } cc && Rational.Abs(cc) > 1) { add($"|cos u| <= 1: cos u = {c} has no solution", null, "range"); break; }
                 add($"cos u = {c}: u = ± arccos({c}) + 2k pi", null, "arccosine");
                 periodic = true;
+                RequireUnitInterval(c, "cosine", requirements);
                 var acos = Expression.Function("arccos", c);
                 result.Add((g, acos + 2 * k * pi));
                 if (numeric is not { } edge || Rational.Abs(edge) != 1)
@@ -224,6 +285,11 @@ internal static partial class FunctionInversion
                     // g^(p/q) = c  =>  g = c^(q/p); for even q the power is a non-negative root
                     if (!e.Denominator.IsEven || numeric is not { } cn || cn.Numerator.Sign >= 0)
                     {
+                        if (e.Denominator.IsEven && HasParameter(c))
+                        {
+                            requirements.Add(new Requirement(c >= Expression.Constant(Rational.Zero), "an even root is never negative"));
+                        }
+
                         add($"Raise to the power {Rational.One / e}: {g} = ({c})^({Rational.One / e})", null, "power");
                         var inverse = Rational.One / e;
                         var value = numeric is { } exactC && TryExactPower(exactC, inverse) is { } ev ? (Expression)new ConstantExpression(ev) : Expression.Pow(c, new ConstantExpression(inverse));
@@ -243,6 +309,18 @@ internal static partial class FunctionInversion
                 }
         }
         return result;
+    }
+
+    private static bool HasParameter(Expression e) => e.GetVariables().Any(v => v != PeriodParameter && v != "i");
+
+    // sin and cos take only values in [-1, 1]; numbers outside are discarded before this
+    private static void RequireUnitInterval(Expression c, string name, List<Requirement> requirements)
+    {
+        if (HasParameter(c))
+        {
+            requirements.Add(new Requirement(c >= Expression.Constant(Rational.NegativeOne), $"the {name} is at least -1"));
+            requirements.Add(new Requirement(c <= Expression.Constant(Rational.One), $"the {name} is at most 1"));
+        }
     }
 
     // c^r if it is rational (RationalMath.Pow is exact for perfect powers): checked by (c^r)^d = c^n for r = n/d

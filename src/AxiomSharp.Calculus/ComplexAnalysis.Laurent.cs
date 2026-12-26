@@ -87,7 +87,7 @@ public static partial class ComplexAnalysis
         => SymbolIsolation.Distinct(f, z, (e, name) => Laurent(e, name, center, minPower, maxPower, radius));
 
     /// <summary>
-    /// Laurent series of a rational function $f = P/Q$ (rational coefficients) around $z_0$ in the annulus that contains the
+    /// Laurent series of a rational function $f = P/Q$ (coefficients in one field $\mathbb{Q}(\sqrt d, i)$) around $z_0$ in the annulus that contains the
     /// circle $|z - z_0| = \rho$ (<paramref name="radius"/>; default: the punctured disk $0 \lt |z - z_0| \lt r$ around $z_0$).
     /// </summary>
     /// <remarks>
@@ -99,7 +99,7 @@ public static partial class ComplexAnalysis
     /// <para>The annulus is bounded by the distances of the poles nearest to the circle.</para>
     /// </remarks>
     /// <exception cref="ArgumentException">If a pole lies on the circle $|z - z_0| = \rho$.</exception>
-    /// <exception cref="NotSupportedException">If $f$ is not rational or the denominator has unsupported irreducible factors.</exception>
+    /// <exception cref="NotSupportedException">If $f$ is not such a rational function or a pole lies outside the field.</exception>
     public static LaurentSeries Laurent(Expression f, string z, ComplexOf<Rational> center, int minPower, int maxPower, Rational? radius = null)
         => LaurentAt(f, z, AlgebraicNumber.Of(center), minPower, maxPower, radius) with { AlgebraicCenter = null };
 
@@ -126,10 +126,10 @@ public static partial class ComplexAnalysis
             throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
         }
 
-        var (num, den) = LaurentAnalysis.ParseRational(f, z);
+        var (num, den, roots) = LaurentAnalysis.ParseRational(f, z);
         var c = center;
         List<LaurentAnalysis.PoleInfo> poles;
-        try { poles = LaurentAnalysis.Poles(num, den, c); }
+        try { poles = LaurentAnalysis.Poles(roots(), c); }
         catch (InvalidOperationException e) { throw new NotSupportedException("A pole lies in a different quadratic field than the centre.", e); }
         Steps.AddFormula("Function", $"f({z}) = {f.ToLatex()}");
 
@@ -162,14 +162,14 @@ public static partial class ComplexAnalysis
         LaurentAnalysis.Accumulator At(int n) => acc.TryGetValue(n, out var a) ? a : acc[n] = new LaurentAnalysis.Accumulator();
 
         // polynomial part q(z0 + w) = Σ_k (Σ_j q_j C(j,k) z0^{j-k}) w^k
-        var quotient = num.DivRem(den).Quotient;
+        var quotient = Polynomial.Of(num).DivRem(Polynomial.Of(den)).Quotient;
         for (int k = Math.Max(0, minPower); k <= Math.Min(quotient.Degree, maxPower); k++)
         {
             var s = AlgebraicNumber.Zero;
             var cp = AlgebraicNumber.One;
             for (int j = k; j <= quotient.Degree; j++)
             {
-                s += (quotient[j] * (Rational)Binomial(j, k)) * cp;
+                s += (Rational)Binomial(j, k) * quotient[j] * cp;
                 cp *= c;
             }
             At(k).Add(s);
@@ -325,30 +325,22 @@ internal static class LaurentAnalysis
     internal sealed record PoleInfo(AlgebraicNumber Location, int Multiplicity, AlgebraicNumber Delta, AlgebraicNumber DistanceSquared,
         Expression Distance, Rational Approximation, bool AtCenter);
 
-    /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
-
-    public static (Polynomial<Rational> Num, Polynomial<Rational> Den) ParseRational(Expression f, VariableExpression z)
-
-        => ParseRational(f, z.Name);
-
-
-    public static (Polynomial<Rational> Num, Polynomial<Rational> Den) ParseRational(Expression f, string z)
+    /// <summary>The coefficients (lowest first) of a rational $P/Q$ and the roots of $Q$, computed on demand.</summary>
+    public static (AlgebraicNumber[] Num, AlgebraicNumber[] Den, Func<List<AlgebraicRoot>> Roots) ParseRational(Expression f, string z)
     {
-        if (!RationalFunctions.TryParse(f, z, out var num, out var den))
+        if (RationalFunctions.TryParse(f, z, out var num, out var den))
         {
-            throw new NotSupportedException("The function must be a rational function with rational coefficients.");
+            return ([.. num.Coefficients.Select(AlgebraicNumber.Of)], [.. den.Coefficients.Select(AlgebraicNumber.Of)], () => AlgebraicRoots.Of(den)
+                ?? throw new NotSupportedException("The denominator has an irreducible factor whose roots are not supported (only rational roots, quadratic factors and quartic factors with roots in Q(√d, i))."));
         }
 
-        return (num, den);
+        var r = AlgebraicRationalFunction.TryParse(f, z)
+            ?? throw new NotSupportedException("The function must be a rational function with coefficients in one field Q(√d, i).");
+        return ([.. r.Num.Coefficients], [.. r.Den.Coefficients], r.Roots);
     }
 
-    public static List<PoleInfo> Poles(Polynomial<Rational> num, Polynomial<Rational> den, ComplexOf<Rational> center)
-        => Poles(num, den, AlgebraicNumber.Of(center));
-
-    public static List<PoleInfo> Poles(Polynomial<Rational> num, Polynomial<Rational> den, AlgebraicNumber c)
+    public static List<PoleInfo> Poles(List<AlgebraicRoot> roots, AlgebraicNumber c)
     {
-        var roots = AlgebraicRoots.Of(den)
-            ?? throw new NotSupportedException("The denominator has an irreducible factor whose roots are not supported (only rational roots, quadratic factors and quartic factors with roots in Q(√d, i)).");
         var list = new List<PoleInfo>();
         foreach (var root in roots)
         {
@@ -363,18 +355,8 @@ internal static class LaurentAnalysis
         return list;
     }
 
-    /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
-
-    public static List<PoleInfo> PoleDistances(Expression f, VariableExpression z, ComplexOf<Rational> center)
-
-        => PoleDistances(f, z.Name, center);
-
-
     public static List<PoleInfo> PoleDistances(Expression f, string z, ComplexOf<Rational> center)
-    {
-        var (num, den) = ParseRational(f, z);
-        return Poles(num, den, center);
-    }
+        => Poles(ParseRational(f, z).Roots(), AlgebraicNumber.Of(center));
 
     /// <summary>Sum of algebraic numbers from possibly different fields $\mathbb{Q}(\sqrt d, i)$.</summary>
     internal sealed class Accumulator

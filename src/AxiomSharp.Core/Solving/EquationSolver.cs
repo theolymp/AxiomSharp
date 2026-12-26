@@ -46,6 +46,20 @@ public partial class EquationSolver
         /// </summary>
         public ImmutableArray<Requirement> Requirements { get; init; } = ImmutableArray<Requirement>.Empty;
 
+        /// <summary>
+        /// The conditions of <see cref="Requirements"/> that each solution needs, keyed by the solution. Read them through
+        /// <see cref="RequirementsOf"/>.
+        /// </summary>
+        public ImmutableDictionary<Expression, ImmutableArray<Requirement>> SolutionRequirements { get; init; }
+            = ImmutableDictionary<Expression, ImmutableArray<Requirement>>.Empty;
+
+        /// <summary>
+        /// What one of the <see cref="Solutions"/> needs in order to be valid: with $\sin x^2 = a$ the condition on the
+        /// radicand of exactly this family. Empty if it needs nothing.
+        /// </summary>
+        public ImmutableArray<Requirement> RequirementsOf(Expression solution)
+            => SolutionRequirements.TryGetValue(solution, out var own) ? own : [];
+
         /// <summary>Solutions found but discarded because they violate the domain or a required guard of the variable, with the reason.</summary>
         public ImmutableArray<DiscardedSolution> Discarded { get; init; } = ImmutableArray<DiscardedSolution>.Empty;
 
@@ -120,6 +134,9 @@ public partial class EquationSolver
             {
                 Solutions = [.. result.Solutions.Select(names.Back)],
                 Conditions = result.Conditions?.ToImmutableDictionary(c => c.Key, c => names.Back(c.Value)),
+                Requirements = [.. result.Requirements.Select(q => q with { Condition = names.Back(q.Condition) })],
+                SolutionRequirements = result.SolutionRequirements.ToImmutableDictionary(p => names.Back(p.Key),
+                    p => p.Value.Select(q => q with { Condition = names.Back(q.Condition) }).ToImmutableArray()),
             };
         }
         else
@@ -513,10 +530,22 @@ public partial class EquationSolver
             return SolutionMethods.Result(angles);
         }
 
+        // Two waves of equal amplitude in different linear arguments: equal sines or cosines.
+        if (FunctionInversion.SolveTwoWaves(NormalizeEquation(equation), variable) is { } waves)
+        {
+            return SolutionMethods.Result(waves);
+        }
+
         // Logarithms of powers and sums of logarithms.
         if (SolveLogarithms(NormalizeEquation(equation), variable) is { } logarithms)
         {
             return logarithms;
+        }
+
+        // One radical, also of a function of the variable: isolate it, raise to the power and discard extraneous roots.
+        if (FunctionInversion.SolveRadical(NormalizeEquation(equation), variable) is { } radical)
+        {
+            return SolutionMethods.Result(radical);
         }
 
         // Mixed equations such as sin x = x: all real roots by interval arithmetic, if each has a closed form.
@@ -639,7 +668,7 @@ public partial class EquationSolver
     }
 
     // sign of u at the root: exact through Real where possible, else by evaluation; null if undecided
-    private static int? SignAt(Expression u, string variable, Expression root)
+    internal static int? SignAt(Expression u, string variable, Expression root)
     {
         var at = u.Substitute(variable, root);
         try
@@ -1211,9 +1240,10 @@ internal static class SolutionMethods
             ? ImmutableDictionary<string, Expression>.Empty.Add(k, new FunctionExpression("integer", Expression.Variable(k)))
             : null;
         var result = new EquationSolver.SolutionResult(outcome.Roots, outcome.Method, outcome.IsExact, outcome.Steps, conditions);
-        return outcome.Restricted
-            ? result with { Requirements = [new Requirement(Expression.Variable(k) >= Expression.Constant(Rational.Zero), "the variable is real")] }
-            : result;
+        ImmutableArray<Requirement> requirements = outcome.Restricted
+            ? [new Requirement(Expression.Variable(k) >= Expression.Constant(Rational.Zero), "the variable is real"), .. outcome.Requirements]
+            : outcome.Requirements;
+        return requirements.IsEmpty ? result : result with { Requirements = requirements, SolutionRequirements = outcome.Owners };
     }
 }
 

@@ -372,15 +372,36 @@ public class ControlExamples
         var fast = StateSpace.FromTransferFunction(plant).ZeroOrderHold(new Rational(1, 10));
         var slow = fast.Resample(5).ToTransferFunction();                        // (1/2) / (z - 1), Ts = 1/2
         var lifted = fast.Lift(5);                                               // five inputs and outputs per slow period
+        var twoRate = fast.LiftedFeedback(Matrix.Parse("[[3]]"), 5);             // gain 3 computed every 5th sample, held
         var fine = StateSpace.FromTransferFunction(TransferFunction.Of([1], [1, 1]))
             .ZeroOrderHold(1, 30);                                               // Ad = e^-1 to 30 places
         var response = slow.FrequencyResponseAt(1, 30);                          // H(e^(j/2)) to 30 places
+        var lag = TransferFunction.Of([1], [1, 1]).ZeroOrderHold(1, 30);         // (1 - e^-1)/(z - e^-1) to 30 places
         #endregion
         Assert.Equal(DiscreteTransferFunction.Of([1], [2, -2], new Rational(1, 2)), slow);
         Assert.Equal((5, 5), (lifted.Inputs, lifted.Outputs));
         Assert.False(fine.IsExact);
+        Assert.True(twoRate.IsStable);
+        Assert.True(Rational.Abs(lag.Denominator[0] + RationalMath.Exp(-1, 60)) < Rational.Pow(new Rational(1, 10), 30));
         // 1/(z-1) = -1/2 - (j/2) cot(t/2) at z = e^(jt); times 1/2 the real part is -1/4
         Assert.True(Rational.Abs(response.Re + new Rational(1, 4)) < Rational.Pow(new Rational(1, 10), 29));
+    }
+
+    [Fact]
+    public void DiscreteMimoExample()
+    {
+        #region DiscreteMimo
+        var plant = new DiscreteStateSpace(Matrix.Parse("[[1/2,0],[0,1/3]]"), Matrix.Parse("[[1,0],[0,1]]"),
+            Matrix.Parse("[[1,1],[0,1]]"), Matrix.Parse("[[0,0],[0,0]]"), 1);
+        var y = plant.Simulate([0, 0], [[1, 0], [0, 1], [0, 0]]);   // one input vector per instant
+        var step = plant.StepResponse(4, input: 1);                // outputs for a step on the second input
+        var h = plant.ToTransferMatrix();                          // [[1/(z - 1/2), 1/(z - 1/3)], [0, 1/(z - 1/3)]]
+        var closed = plant.Feedback(Matrix.Parse("[[1,0],[0,1]]"));   // u = r - y, exact
+        #endregion
+        Assert.Equal([new Rational(3, 2), 1], y[2]);   // x = (1/2, 1)
+        Assert.Equal(new Rational(13, 9), step[3][0]);
+        Assert.Equal(DiscreteTransferFunction.Of([2], [2, -1], 1), h[0, 0]);
+        Assert.Equal(h.Feedback(), closed.ToTransferMatrix());
     }
 
     [Fact]

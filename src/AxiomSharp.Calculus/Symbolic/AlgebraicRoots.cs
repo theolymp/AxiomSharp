@@ -110,8 +110,12 @@ internal static class AlgebraicRoots
     /// $g_{m-1}$ is the residue of $P/Q$ at $z_0$ and $g_{m-j}$ the coefficient of $1/(z - z_0)^{j}$ in the partial fractions.
     /// </summary>
     public static AlgebraicNumber[] PrincipalPart(Polynomial<Rational> num, Polynomial<Rational> den, AlgebraicNumber z0, int m)
+        => PrincipalPart([.. num.Coefficients.Select(AlgebraicNumber.Of)], [.. den.Coefficients.Select(AlgebraicNumber.Of)], z0, m);
+
+    /// <summary>The same for coefficients (lowest first) in the field of $z_0$.</summary>
+    public static AlgebraicNumber[] PrincipalPart(AlgebraicNumber[] num, AlgebraicNumber[] den, AlgebraicNumber z0, int m)
     {
-        var Q = den.Coefficients.Select(AlgebraicNumber.Of).ToArray();
+        var Q = den;
         // H = Q / (z - z0)^m
         var h = Q;
         for (int k = 0; k < m; k++)
@@ -124,7 +128,7 @@ internal static class AlgebraicRoots
 
             h = q;
         }
-        var P = num.IsZero ? [AlgebraicNumber.Zero] : num.Coefficients.Select(AlgebraicNumber.Of).ToArray();
+        AlgebraicNumber[] P = num.Length == 0 ? [AlgebraicNumber.Zero] : num;
         var pt = TaylorCoefficients(P, z0, m, out _);
         var ht = TaylorCoefficients(h, z0, m, out _);
         if (ht[0].IsZero)

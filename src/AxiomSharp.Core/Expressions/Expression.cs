@@ -1363,5 +1363,6 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitFunction(this);
 
     /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider) => $"{FunctionName}({Argument})";
+    public override string ToString(string? format, IFormatProvider? formatProvider) =>
+        FunctionName == "pi" && Argument is ConstantExpression { Value.IsOne: true } ? "pi" : $"{FunctionName}({Argument})";
 }

@@ -941,6 +941,15 @@ table entry ($a \gt 0$, $c \gt 0$, $p \gt 0$, $J_n$, $I_n$ the Bessel functions)
 | $t^{\nu}\sin at$, $t^{\nu}\cos at$ ($\nu$ not an integer) | $\Gamma(\nu+1)\,\dfrac{\sin\text{ or }\cos\,\bigl((\nu+1)\arctan(a/s)\bigr)}{(s^2+a^2)^{(\nu+1)/2}}$ |
 | $t^{\nu}\ln at$ ($\nu \gt -1$, not an integer) | $\dfrac{\Gamma(\nu+1)}{s^{\nu+1}}\bigl(\psi(\nu+1)-\ln(s/a)\bigr)$ |
 | $\ln^2 at$ | $\dfrac{(\gamma+\ln(s/a))^2+\pi^2/6}{s}$ |
+| $\operatorname{Si}(at)$ | $\dfrac{\arctan(a/s)}{s}$ |
+| $\operatorname{Ci}(at)$ | $-\dfrac{\ln(1+s^2/a^2)}{2s}$ |
+| $\operatorname{Ei}(-at)$ | $-\dfrac{\ln(1+s/a)}{s}$ |
+| $\lvert\sin at\rvert$, $\lvert\cos at\rvert$ | $\dfrac{a\coth\frac{\pi s}{2a}}{s^2+a^2}$, $\dfrac{s+a/\sinh\frac{\pi s}{2a}}{s^2+a^2}$ |
+| $\operatorname{sign}(\sin at)$ | $\dfrac{\tanh\frac{\pi s}{2a}}{s}$ |
+| $\lfloor at\rfloor$ | $\dfrac{1}{s\,(e^{s/a}-1)}$ |
+
+A term with $\operatorname{erfc}$ is transformed as $1-\operatorname{erf}$, for example
+$\mathcal{L}\{\operatorname{erfc}(a/\sqrt t)\} = e^{-2a\sqrt s}/s$.
 
 The Gaussian row takes numbers $p$, $q$, $r$, or letters when $p$ is proven positive (`using var positive = Assumptions.That(a > 0);`
 for $e^{-at^2}$); without that the transform stays an unevaluated integral, because it diverges for $p \lt 0$.
@@ -952,6 +961,8 @@ $\operatorname{erfi}(x) = \frac{2}{\sqrt\pi}\int_0^x e^{u^2}du$; both evaluate t
 $-e^{cs}\operatorname{Ei}(-cs) \mapsto 1/(t+c)$; the images of the other rows with special functions have no inverse rule.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#LaplaceSpecialFunctions)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#LaplaceIntegralsAndPeriodic)]
 
 For a $T$-periodic $f$,
 `Laplace.Periodic(f, t, s, T)` takes $f$ on one period and returns
@@ -1079,6 +1090,17 @@ $$
 * `InverseTransform` returns the function itself if there is only one case, and the symbolic inverse if a sign is open. A domain such as `Domain.PositiveReals` decides signs.
 * Letters without a domain are read as real numbers. Values where different poles coincide, such as $a = b$ in $\frac{1}{(s + a)(s + b)}$, belong to no case: insert them first.
 * `ResidueCalculus.ResidueCases` and `SymbolicMobiusTransformation.FixedPointCases` give poles with residues and fixed points in the same way.
+
+**Residues and Laurent series with other coefficients.** `Residues(f, z)`, `Residue`, `Laurent` and `LaurentAt` also take
+coefficients in one field $\mathbb{Q}(\sqrt d, i)$: square roots of rationals and the variable `i` as the imaginary unit. The poles
+are found through the norm of the denominator $Q$, the product of $Q$ with its conjugates under $\sqrt d \mapsto -\sqrt d$ and
+$i \mapsto -i$. This product has rational coefficients, and for each of its irreducible factors $R$ the common divisor $\gcd(Q, R)$
+holds the poles belonging to $R$. All poles must lie in $\mathbb{Q}(\sqrt d, i)$ with that $d$; otherwise the function is
+rejected. With letters as coefficients, `Residues(f, z)` returns the poles for general values of the letters (different poles stay
+different, leading coefficients do not vanish) if the case analysis has a single case without conditions; where the signs of the
+letters matter, it refers to `ResidueCases`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#ResiduesWithCoefficients)]
 
 ### Fourier series
 
@@ -2235,7 +2257,10 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 
 **Transforms, Fourier series and residues**
 
-* `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with **rational** coefficients;
+* `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with coefficients in one field
+  $\mathbb{Q}(\sqrt d, i)$ that also contains the poles (so $\frac{1}{z^2 - \sqrt2}$ and $\frac{1}{(z - \sqrt2)(z^2 - 3)}$ are refused,
+  `AlgebraicCoefficientResidueTests.Poles_outside_the_coefficient_field_are_rejected`). Letters are accepted by `Residues` and
+  `ResidueCases` only, not mixed with square roots or `i`, and `Laurent` takes none;
   other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
   With a centre and a radius, `Residues`, `ContourIntegral` and `RadiusOfConvergence` also take the quotients of elementary
   functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $e^z - \pi$, $\sin z^2$), poles of
@@ -2271,8 +2296,9 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * The forward Laplace transform leaves terms without a rule as the unevaluated integral, for example products of two special
   functions, special functions of other arguments than the tabulated ones, logarithms and reciprocals of other than linear arguments
   with positive root shift ($1/(t-1)$ has a pole on the path), and $f(t)/t$ whose antiderivative
-  $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. Periodic functions are
-  recognised only through `Laplace.Periodic` (one period given explicitly).
+  $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. Apart from
+  $\lvert\sin at\rvert$, $\lvert\cos at\rvert$, $\operatorname{sign}(\sin at)$ and $\lfloor at\rfloor$, periodic functions are recognised only through
+  `Laplace.Periodic` (one period given explicitly).
 * The Fourier transform covers the table, the rules and rational functions (real poles as principal values, multiple ones as Hadamard finite parts, i.e. in the sense of distributions: $1/t^2 \mapsto -\pi|\omega|$) whose
   denominator factors are supported by the residue calculus; other inputs stay as a pair of integrals
   (`FourierTransformTests.Unsupported_functions_stay_as_integrals`). For $\deg Q = \deg P + 1$ without symmetry the value at
@@ -2314,8 +2340,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   `MultivariableFunction.FindCriticalPoints` falls back to Newton's method from a grid (at most three variables);
   `FindCriticalPoints(a, b)` proves completeness in a cube, but degenerate critical points stay undecided there.
   A continuum of stationary points (for example $(x - y)^{2}$) is not listed.
-* `Laurent` (`LaurentAt` for algebraic centres) needs rational functions with rational coefficients (same
-  restrictions on the denominator as the residues); `ClassifySingularity` falls back to numerically evaluated Taylor
+* `Laurent` (`LaurentAt` for algebraic centres) needs rational functions with coefficients in $\mathbb{Q}(\sqrt d, i)$ and no
+  letters (same restrictions on the poles as the residues); `ClassifySingularity` falls back to numerically evaluated Taylor
   coefficients for transcendental expressions (at most ten derivatives), returns `Unknown` when summands of equal negative
   order may cancel; at $\infty$ the same applies to $f(1/w)$ (`ClassifySingularityAtInfinity`).
 

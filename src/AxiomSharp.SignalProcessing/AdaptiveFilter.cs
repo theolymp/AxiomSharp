@@ -15,7 +15,13 @@ public sealed record ExactAdaptiveResult(Sequence Weights, Sequence Output, Sequ
 public sealed record ExactLatticeResult(Sequence ForwardReflection, Sequence BackwardReflection, Sequence Regression, Sequence Output, Sequence Error);
 
 /// <summary>
-/// Least-mean-squares (LMS), normalised LMS, recursive least-squares and (exact only) least-squares lattice adaptive FIR filters, trained sample by sample on a desired signal:
+/// The result of a lattice run in <c>double</c>: the reflection coefficients of the stages $1 \dots M-1$ and the regression coefficients of
+/// the orders $0 \dots M-1$ after the last sample, and per sample the output and the error $e = d - y$.
+/// </summary>
+public sealed record LatticeResult(double[] ForwardReflection, double[] BackwardReflection, double[] Regression, double[] Output, double[] Error);
+
+/// <summary>
+/// Least-mean-squares (LMS), normalised LMS, recursive least-squares, gradient lattice and least-squares lattice adaptive FIR filters, trained sample by sample on a desired signal:
 /// exact over the rationals with <see cref="Sequence"/> inputs, floating point with <c>double</c> inputs.
 /// </summary>
 /// <remarks>
@@ -288,28 +294,166 @@ public static class AdaptiveFilter
             throw new ArgumentOutOfRangeException(nameof(forgetting), lambda, "The forgetting factor must be in (0, 1].");
         }
 
-        static Rational Ratio(Rational a, Rational b) => b.IsZero ? Rational.Zero : a / b;
+        var (forward, backward, regression, y, e) = LeastSquares<Rational>(input.Values, desired.Values, taps, lambda, Rational.Zero);
+        return new ExactLatticeResult(Sequence.From(forward), Sequence.From(backward), Sequence.From(regression), Sequence.Of(y), Sequence.Of(e));
+    }
 
-        // index m = order; "old" holds the values of the previous sample, "older" the backward energy of the one before
-        var delta = new Rational[taps];
-        var rho = new Rational[taps];
-        var oldF = new Rational[taps];
-        var oldB = new Rational[taps];
-        var older = new Rational[taps];
-        var oldEb = new Rational[taps];
-        var oldGamma = new Rational[taps];
-        var y = new Rational[input.Length];
-        var e = new Rational[input.Length];
+    /// <summary>
+    /// The least-squares lattice in <c>double</c>, the recursion of
+    /// <see cref="LeastSquaresLattice(Sequence, Sequence, int, Rational?)"/>. A prediction-error energy below $10^{-12}$ times the input
+    /// energy counts as 0.
+    /// </summary>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or the work exceeds the limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to 512, or a forgetting factor outside (0, 1].</exception>
+    /// <exception cref="InvalidOperationException">An error became infinite or undefined.</exception>
+    public static LatticeResult LeastSquaresLattice(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double forgetting = 1)
+    {
+        CheckArguments(input, desired, taps, 1);
+        if (!(forgetting > 0 && forgetting <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(forgetting), forgetting, "The forgetting factor must be in (0, 1].");
+        }
+
+        var (forward, backward, regression, y, e) = LeastSquares(input, desired, taps, forgetting, 1e-12);
+        if (e.Any(v => !double.IsFinite(v)))
+        {
+            throw new InvalidOperationException("The lattice recursion produced an infinite or undefined error.");
+        }
+
+        return new LatticeResult(forward, backward, regression, y, e);
+    }
+
+    /// <summary>
+    /// The gradient adaptive lattice: every stage $m$ has one reflection coefficient $k_m$ for both prediction errors,
+    /// $f_m = f_{m-1} - k_m b_{m-1}[n-1]$ and $b_m = b_{m-1}[n-1] - k_m f_{m-1}$ with $f_0 = b_0 = x[n]$, adapted by a gradient step
+    /// $k_m \leftarrow k_m + \mu\,(f_m b_{m-1}[n-1] + b_m f_{m-1})$. The output is $y = \sum_{m=0}^{M-1} g_m b_m$ with
+    /// $g_m \leftarrow g_m + \mu\,e\,b_m$. All coefficients start at 0; with one tap this is <see cref="Lms(Sequence, Sequence, int, Rational)"/>.
+    /// </summary>
+    /// <remarks>
+    /// The step size is not normalised by the signal power, so it has to be small against $1/\sigma_x^2$. Without
+    /// <paramref name="digits"/> every value is exact and its length grows like a power of the sample index (short runs only). With
+    /// <paramref name="digits"/> the coefficients $k_m$ and $g_m$ are rounded to that many decimals after every update, which bounds
+    /// the length of all values; the recursion on the rounded coefficients stays exact.
+    /// </remarks>
+    /// <example><code>AdaptiveFilter.GradientLattice(Sequence.Of(1, 1), Sequence.Of(1, 1), 2, new Rational(1, 2)).Error   // (1, 1/2)</code></example>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or are too long.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to <see cref="MaxRlsTaps"/>, a step size outside (0, 2) or fewer than 1 digit.</exception>
+    /// <exception cref="InvalidOperationException">A coefficient grew beyond 65536 bits: pass <paramref name="digits"/> or reduce the step.</exception>
+    public static ExactLatticeResult GradientLattice(Sequence input, Sequence desired, int taps, Rational stepSize, int? digits = null)
+    {
+        CheckExact(input, desired, taps, stepSize, taps);
+        if (taps > MaxRlsTaps)
+        {
+            throw new ArgumentOutOfRangeException(nameof(taps), taps, $"The number of taps must be between 1 and {MaxRlsTaps}.");
+        }
+
+        if (digits is < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(digits), digits, "At least one digit is required.");
+        }
+
+        Func<Rational, Rational> keep = digits is int places
+            ? v => RationalMath.Round(v, places)
+            : v => v.Numerator.GetBitLength() + v.Denominator.GetBitLength() <= 1 << 16
+                ? v
+                : throw new InvalidOperationException("The exact coefficients grew beyond 65536 bits; pass digits or reduce the step size.");
+        var (reflection, regression, y, e) = Gradient<Rational>(input.Values, desired.Values, taps, stepSize, keep);
+        var k = Sequence.From(reflection);
+        return new ExactLatticeResult(k, k, Sequence.From(regression), Sequence.Of(y), Sequence.Of(e));
+    }
+
+    /// <summary>
+    /// The gradient adaptive lattice in <c>double</c>, the recursion of
+    /// <see cref="GradientLattice(Sequence, Sequence, int, Rational, int?)"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or the work exceeds the limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to 512 or a step size outside (0, 2).</exception>
+    /// <exception cref="InvalidOperationException">The iteration diverged (the error became infinite or undefined).</exception>
+    public static LatticeResult GradientLattice(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double stepSize)
+    {
+        CheckArguments(input, desired, taps, stepSize);
+        var (reflection, regression, y, e) = Gradient(input, desired, taps, stepSize, v => v);
+        if (e.Any(v => !double.IsFinite(v)) || regression.Any(v => !double.IsFinite(v)))
+        {
+            throw new InvalidOperationException("The iteration diverged; reduce the step size.");
+        }
+
+        return new LatticeResult(reflection, [.. reflection], regression, y, e);
+    }
+
+    private static (T[] Reflection, T[] Regression, T[] Output, T[] Error) Gradient<T>(
+        ReadOnlySpan<T> input, ReadOnlySpan<T> desired, int taps, T mu, Func<T, T> keep)
+        where T : struct, System.Numerics.INumber<T>
+    {
+        var k = Enumerable.Repeat(T.Zero, taps - 1).ToArray();
+        var g = Enumerable.Repeat(T.Zero, taps).ToArray();
+        var b = Enumerable.Repeat(T.Zero, taps).ToArray();
+        var old = Enumerable.Repeat(T.Zero, taps).ToArray();
+        var y = new T[input.Length];
+        var e = new T[input.Length];
         for (int n = 0; n < input.Length; n++)
         {
-            var f = new Rational[taps];
-            var b = new Rational[taps];
-            var eb = new Rational[taps];
-            var gamma = new Rational[taps];
+            var f = input[n];
+            b[0] = f;
+            for (int m = 1; m < taps; m++)
+            {
+                var previous = old[m - 1];
+                var next = f - k[m - 1] * previous;
+                b[m] = previous - k[m - 1] * f;
+                k[m - 1] = keep(k[m - 1] + mu * (next * previous + b[m] * f));
+                f = next;
+            }
+
+            var output = T.Zero;
+            for (int m = 0; m < taps; m++)
+            {
+                output += g[m] * b[m];
+            }
+
+            y[n] = output;
+            e[n] = desired[n] - output;
+            var step = mu * e[n];
+            for (int m = 0; m < taps; m++)
+            {
+                g[m] = keep(g[m] + step * b[m]);
+            }
+
+            (old, b) = (b, old);
+        }
+
+        return (k, g, y, e);
+    }
+
+    // the least-squares lattice recursion; a quotient whose denominator is at most tolerance times the input energy counts as 0
+    private static (T[] Forward, T[] Backward, T[] Regression, T[] Output, T[] Error) LeastSquares<T>(
+        ReadOnlySpan<T> input, ReadOnlySpan<T> desired, int taps, T lambda, T tolerance)
+        where T : struct, System.Numerics.INumber<T>
+    {
+        static T[] Zeros(int count) => Enumerable.Repeat(T.Zero, count).ToArray();
+        var floor = T.Zero;
+        T Ratio(T a, T b) => T.Abs(b) <= floor ? T.Zero : a / b;
+
+        // index m = order; "old" holds the values of the previous sample, "older" the backward energy of the one before
+        var delta = Zeros(taps);
+        var rho = Zeros(taps);
+        var oldF = Zeros(taps);
+        var oldB = Zeros(taps);
+        var older = Zeros(taps);
+        var oldEb = Zeros(taps);
+        var oldGamma = Zeros(taps);
+        var y = new T[input.Length];
+        var e = new T[input.Length];
+        for (int n = 0; n < input.Length; n++)
+        {
+            var f = new T[taps];
+            var b = new T[taps];
+            var eb = new T[taps];
+            var gamma = new T[taps];
             var ef = input[n];
             eb[0] = ef;
             f[0] = b[0] = lambda * oldF[0] + ef * ef;
-            gamma[0] = Rational.One;
+            gamma[0] = T.One;
+            floor = tolerance * f[0];
             for (int m = 1; m < taps; m++)
             {
                 var forward = ef - Ratio(delta[m], older[m - 1]) * oldEb[m - 1];
@@ -340,12 +484,12 @@ public static class AdaptiveFilter
             oldGamma = gamma;
         }
 
-        return new ExactLatticeResult(
-            Sequence.From(Enumerable.Range(1, taps - 1).Select(m => Ratio(delta[m], older[m - 1])).ToArray()),
-            Sequence.From(Enumerable.Range(1, taps - 1).Select(m => Ratio(delta[m], oldF[m - 1])).ToArray()),
-            Sequence.From(Enumerable.Range(0, taps).Select(m => Ratio(rho[m], oldB[m])).ToArray()),
-            Sequence.Of(y),
-            Sequence.Of(e));
+        return (
+            [.. Enumerable.Range(1, taps - 1).Select(m => Ratio(delta[m], older[m - 1]))],
+            [.. Enumerable.Range(1, taps - 1).Select(m => Ratio(delta[m], oldF[m - 1]))],
+            [.. Enumerable.Range(0, taps).Select(m => Ratio(rho[m], oldB[m]))],
+            y,
+            e);
     }
 
     private static ExactAdaptiveResult RunExact(Sequence x, Sequence d, int taps, Rational mu, bool normalised, Rational regularization)

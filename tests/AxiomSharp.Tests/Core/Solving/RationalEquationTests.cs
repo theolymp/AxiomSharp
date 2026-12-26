@@ -127,4 +127,78 @@ public class RationalEquationTests
         // (1 + 1/x)^2 = 4  =>  1 + 1/x = 2 or -2  =>  x = 1 or x = -1/3
         Assert.Equal(["-1/3", "1"], Roots(Expression.Pow(1 + 1 / X, 2) - 4));
     }
+
+    private static readonly EvaluationContext Ctx = EvaluationContext.Empty.WithDigits(40);
+    private static readonly Rational Tol = new(1, 1_000_000_000_000_000_000L);
+
+    // the roots at k = 0 are exactly 'expected', and f vanishes at every member k = -2..2
+    private static void CheckFunction(Expression f, params Rational[] expected)
+    {
+        var result = new EquationSolver().Solve(f, "x");
+        Assert.True(result.IsExact, $"{f}: {result.Method}");
+        var values = result.Solutions.Select(s => s.Evaluate(Ctx.With("k", Rational.Zero))).Order().ToList();
+        Assert.True(values.Count == expected.Length, $"{f}: {result.Method} [{string.Join(", ", result.Solutions)}]");
+        foreach (var (value, want) in values.Zip(expected.Order()))
+        {
+            Assert.True(Rational.Abs(value - want) < Tol, $"{f}: {value.ToDouble()} instead of {want.ToDouble()}");
+        }
+
+        foreach (var s in result.Solutions)
+        {
+            for (int k = -2; k <= 2; k++)
+            {
+                var at = s.Evaluate(Ctx.With("k", new Rational(k)));
+                Assert.True(Rational.Abs(f.Evaluate(Ctx.With("x", at))) < Tol, $"{s} (k = {k}) does not solve {f} = 0");
+            }
+        }
+    }
+
+    [Fact]
+    public void Denominators_in_one_exponential_or_trigonometric_function()
+    {
+        // t = e^x: 1/(t + 1) = 1/3 => t = 2 => x = ln 2
+        CheckFunction(1 / (Fn.Exp(X) + 1) - Expression.Constant(new Rational(1, 3)), RationalMath.Ln(2, 40));
+
+        // t = 2^x: t + 1 = 3 (t - 1) => t = 2 => x = 1
+        CheckFunction((Expression.Pow(2, X) + 1) / (Expression.Pow(2, X) - 1) - 3, Rational.One);
+
+        // sin x + cos x = 0 away from the poles => x = -pi/4 + k pi
+        CheckFunction(1 / Fn.Sin(X) + 1 / Fn.Cos(X), -RationalMath.Pi(40) / 4);
+    }
+
+    [Fact]
+    public void Denominators_in_one_radical()
+    {
+        // t = sqrt x: 1/(t + 1) = 1/3 => t = 2 => x = 4
+        CheckFunction(1 / (Fn.Sqrt(X) + 1) - Expression.Constant(new Rational(1, 3)), new Rational(4));
+
+        // t = x^(1/3): 1/(t - 2) = 1 => t = 3 => x = 27
+        var cube = Expression.Pow(X, new Rational(1, 3));
+        CheckFunction(1 / (cube - 2) - 1, new Rational(27));
+
+        // t = sqrt x: 1/t + t = 5/2 => t in {2, 1/2} => x in {4, 1/4}
+        CheckFunction(1 / Fn.Sqrt(X) + Fn.Sqrt(X) - Expression.Constant(new Rational(5, 2)), new Rational(1, 4), new Rational(4));
+    }
+
+    [Fact]
+    public void A_pole_in_the_radical_is_discarded()
+    {
+        // t = sqrt x: (t - 1)(t - 2)/(t - 1) = 0: t = 1 is a pole, t = 2 => x = 4
+        var t = Fn.Sqrt(X);
+        CheckFunction((t - 1) * (t - 2) / (t - 1), new Rational(4));
+
+        // t = sqrt x: 1/(t - 3) = -1 => t = 2 => x = 4; 1/(t + 1) = 2 => t = -1/2 < 0 has no solution
+        CheckFunction(1 / (t - 3) + 1, new Rational(4));
+        Assert.Empty(new EquationSolver().Solve(1 / (t + 1) - 2, "x").Solutions);
+    }
+
+    [Fact]
+    public void Radicals_of_one_function()
+    {
+        // t = sqrt(e^x - 1) = 2 => e^x = 5
+        CheckFunction(Fn.Sqrt(Fn.Exp(X) - 1) - 2, RationalMath.Ln(5, 40));
+
+        // 1/(t + 1) = 1/3 => the same t
+        CheckFunction(1 / (Fn.Sqrt(Fn.Exp(X) - 1) + 1) - Expression.Constant(new Rational(1, 3)), RationalMath.Ln(5, 40));
+    }
 }

@@ -254,6 +254,8 @@ public sealed class Problem
                 Solutions = [.. r.Result.Solutions.Select(names.Back)],
                 Conditions = r.Result.Conditions?.ToImmutableDictionary(c => c.Key, c => names.Back(c.Value)),
                 Requirements = [.. r.Result.Requirements.Select(q => q with { Condition = names.Back(q.Condition) })],
+                SolutionRequirements = r.Result.SolutionRequirements.ToImmutableDictionary(p => names.Back(p.Key),
+                    p => p.Value.Select(q => q with { Condition = names.Back(q.Condition) }).ToImmutableArray()),
                 Discarded = [.. r.Result.Discarded.Select(d => d with { Solution = names.Back(d.Solution) })],
             },
         };
@@ -337,12 +339,22 @@ public sealed class Problem
         }
         // a condition such as 0 < x < 4 leaves finitely many periods
         var requirements = first.Requirements;
+        var owned = first.SolutionRequirements;
         var families = solutions.Where(IsPeriodic).ToList();
         if (families.Count > 0)
         {
             var members = families.Select(f => Members(unknown, f)).ToList();
             if (members.All(m => m is not null))
             {
+                // the members of a family need what the family needs, except for the index
+                for (int i = 0; i < families.Count; i++)
+                {
+                    foreach (var (_, value) in members[i]!)
+                    {
+                        owned = owned.SetItem(value, [.. first.RequirementsOf(families[i])
+                            .Where(r => !r.Condition.Symbols.Any(s => s.Name == FunctionInversion.PeriodParameter))]);
+                    }
+                }
                 solutions = [.. solutions.Where(s => !IsPeriodic(s)).Concat(members.SelectMany(m => m!).OrderBy(m => m.Number).Select(m => m.Value))];
                 requirements = [.. requirements.Where(r => !r.Condition.Symbols.Any(s => s.Name == FunctionInversion.PeriodParameter))];
                 foreach (var s in solutions)
@@ -352,7 +364,7 @@ public sealed class Problem
             }
             requirements = [.. requirements.Where(r => r.Condition.Symbols.Count > 0 || !IsTrue(r.Condition))];
         }
-        var result = first with { Solutions = solutions, Discarded = [.. dropped], Requirements = requirements };
+        var result = first with { Solutions = solutions, Discarded = [.. dropped], Requirements = requirements, SolutionRequirements = owned };
         return new ProblemSolution(this, VariableList.Of(unknown), result,
             [.. solutions.Select(s => Periodic(unknown, s, first.IsExact))], status);
     }
@@ -844,6 +856,9 @@ public sealed record ProblemSolution(Problem Problem, VariableList Unknowns, Equ
 
     /// <summary>Conditions the solutions need (parameters or free unknowns in the solutions).</summary>
     public ImmutableArray<Requirement> Requirements => Result.Requirements;
+
+    /// <summary>What one solution needs, see <see cref="EquationSolver.SolutionResult.RequirementsOf"/>.</summary>
+    public ImmutableArray<Requirement> RequirementsOf(Expression solution) => Result.RequirementsOf(solution);
 
     /// <summary>Plausibility warnings from <see cref="GuardStrength.Expect"/> guards.</summary>
     public ImmutableArray<string> Warnings => Result.Warnings;

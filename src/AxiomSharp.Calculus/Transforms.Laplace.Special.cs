@@ -186,12 +186,49 @@ public static partial class Transforms
                 return null;
             }
 
+            // |sin at| and |cos at| have the period π/a: L{f} = ∫₀^{π/a} e^{-st} f dt / (1 - e^{-sπ/a})
+            if (name == "abs" && nu.IsZero && IsFunction(arg, out var inner, out var angleOf) && inner is "sin" or "cos"
+                && TryMonomial(angleOf, t, out _, out var aq, out var ap) && ap.IsOne)
+            {
+                var a = Root(aq);
+                var half0 = pi * s / (C(2) * a);
+                var numerator = inner == "sin" ? a / Expression.Function("tanh", half0) : s + a / Expression.Function("sinh", half0);
+                return ((numerator / (s * s + C(aq))).Tidy(), inner == "sin"
+                    ? "Table: L{|sin at|} = a coth(πs/(2a))/(s^2+a^2)"
+                    : "Table: L{|cos at|} = (s + a/sinh(πs/(2a)))/(s^2+a^2)");
+            }
+
+            if (name == "sign" && nu.IsZero && IsFunction(arg, out var wave, out var phase) && wave == "sin"
+                && TryMonomial(phase, t, out var ws, out var wq, out var wp) && wp.IsOne)
+            {
+                var square = Expression.Function("tanh", pi * s / (C(2) * Root(wq))) / s;
+                return ((ws < 0 ? -square : square).Tidy(), "Table: L{sign(sin at)} = tanh(πs/(2a))/s");
+            }
+
             if (!TryMonomial(arg, t, out var sign, out var q, out var power))
             {
                 return null;
             }
 
             var root = Root(q);
+            if (nu.IsZero && power.IsOne)
+            {
+                switch (name)
+                {
+                    case "floor" when sign > 0:
+                        // ⌊at⌋ = Σ_{k≥1} u(t - k/a)
+                        return ((One / (s * (Expression.Exp(s / root) - One))).Tidy(), "Table: L{⌊at⌋} = 1/(s (e^{s/a} - 1))");
+                    case "si":
+                        var si = Expression.Atan(root / s) / s;
+                        return ((sign < 0 ? -si : si).Tidy(), "Table: L{Si(at)} = arctan(a/s)/s");
+                    case "ci" when sign > 0:
+                        return ((-Expression.Function("ln", (s * s + C(q)) / C(q)) / (C(2) * s)).Tidy(),
+                            "Table: L{Ci(at)} = -ln(1 + s^2/a^2)/(2s)");
+                    case "ei" when sign < 0:
+                        return ((-Expression.Function("ln", (s + root) / root) / s).Tidy(), "Table: L{Ei(-at)} = -ln(1 + s/a)/s");
+                }
+            }
+
             if (name == "erf" && nu.IsZero && power == -half && sign > 0)
             {
                 return (((One - Expression.Exp((-C(2) * root * Expression.Sqrt(s)).Tidy())) / s).Tidy(),

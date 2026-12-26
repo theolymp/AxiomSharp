@@ -172,8 +172,9 @@ internal readonly record struct Root2Number<T>(T A, T B) where T : struct, ITree
                 return a != 0 ? a : b;
             }
 
-            // opposite signs: compare the squares a^2 and 2 b^2 (sqrt2 is not in the field, so they differ)
-            return (A * A - T.Of(2) * B * B).Sign > 0 ? a : b;
+            // opposite signs: compare the squares a^2 and 2 b^2 (equal squares mean the value 0)
+            int difference = (A * A - T.Of(2) * B * B).Sign;
+            return difference > 0 ? a : difference < 0 ? b : 0;
         }
     }
 
@@ -184,7 +185,8 @@ internal readonly record struct Root2Number<T>(T A, T B) where T : struct, ITree
 
 /// <summary>
 /// The exact packet tree of an orthogonal family without its factors $1/\sqrt2$: one level applies $\sqrt2\,h$ and $\sqrt2\,g$, which are
-/// rational for Haar, $(1, \pm1)$, in $\mathbb{Q}(\sqrt3)$ for Daubechies-4 and in $\mathbb{Q}(\sqrt{5+2\sqrt{10}})$ for Daubechies-6.
+/// rational for Haar, $(1, \pm1)$, in $\mathbb{Q}(\sqrt3)$ for Daubechies-4, in $\mathbb{Q}(\sqrt{5+2\sqrt{10}})$ for Daubechies-6
+/// and in a field of degree 24 (a cubic field with three square roots) for Daubechies-8.
 /// The orthonormal coefficient at depth $L$ is $r\,2^{-L/2}$.
 /// </summary>
 internal sealed class OrthogonalTree<T> where T : struct, ITreeNumber<T>

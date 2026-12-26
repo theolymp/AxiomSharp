@@ -161,6 +161,44 @@ public class TransformsExamples
     }
 
     [Fact]
+    public void ResiduesWithCoefficients()
+    {
+        #region ResiduesWithCoefficients
+        var (z, a, b) = (Expression.Variable("z"), Expression.Variable("a"), Expression.Variable("b"));
+        var (r2, i) = (Expression.Sqrt(2), Expression.Variable("i"));
+
+        var surd = ComplexAnalysis.ResidueCalculus.Residues(1 / ((z - r2) * (z * z - 2)), z);    // ∓1/8 at ±√2
+        var gauss = ComplexAnalysis.ResidueCalculus.Residues(1 / ((z - i) * (z - 1)), z);        // ∓(1 + i)/2
+        var letters = ComplexAnalysis.ResidueCalculus.Residues(1 / ((z - a) * (z - b)), z);     // ±1/(a - b)
+        var series = ComplexAnalysis.Laurent(1 / (z - r2), z, ComplexOf<Rational>.Zero, 0, 2);   // -1/√2 - z/2 - ...
+        #endregion
+
+        Assert.Equal([1, 2], surd.Select(p => p.Order).Order());
+        Assert.Equal(2, gauss.Count);
+        Assert.Equal(2, letters.Count);
+        Assert.Equal(new Rational(-1, 2), series.Coefficient(1).Real.Evaluate());
+    }
+
+    [Fact]
+    public void LaplaceIntegralsAndPeriodic()
+    {
+        #region LaplaceIntegralsAndPeriodic
+        var (s, t) = (Expression.Variable("s"), Expression.Variable("t"));
+
+        var si = Transforms.Laplace.Transform(Expression.Function("Si", t), t, s);                  // arctan(1/s)/s
+        var erfc = Transforms.Laplace.Transform(Expression.Function("erfc", 1 / Expression.Sqrt(t)), t, s);   // e^{-2√s}/s
+        var rectified = Transforms.Laplace.Transform(Expression.Abs(Expression.Sin(t)), t, s);      // coth(πs/2)/(s² + 1)
+        var stairs = Transforms.Laplace.Transform(Expression.Floor(t), t, s);                       // 1/(s (e^s - 1))
+        #endregion
+
+        double At1(Expression f) => f.Evaluate(EvaluationContext.Empty.WithDigits(30).With("s", (Rational)1)).ToDouble();
+        Assert.Equal(Math.PI / 4, At1(si), 12);
+        Assert.Equal(Math.Exp(-2), At1(erfc), 12);
+        Assert.Equal(1 / Math.Tanh(Math.PI / 2) / 2, At1(rectified), 12);
+        Assert.Equal(1 / (Math.E - 1), At1(stairs), 12);
+    }
+
+    [Fact]
     public void ParametersInTransforms()
     {
         #region ParametersInTransforms

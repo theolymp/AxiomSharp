@@ -29,13 +29,18 @@ internal static class DomainFilter
 
         var kept = ImmutableArray.CreateBuilder<Expression>();
         var discarded = ImmutableArray.CreateBuilder<EquationSolver.DiscardedSolution>();
-        var requirements = new List<Requirement>(result.Requirements);
+        // what the solver found for one solution only; without that assignment its conditions concern every solution
+        var owned = result.SolutionRequirements;
+        var common = owned.IsEmpty ? result.Requirements : [];
+        var assigned = owned.Values.SelectMany(v => v).Select(r => r.Condition).ToHashSet();
+        var requirements = new List<Requirement>(result.Requirements.Where(r => !owned.IsEmpty && !assigned.Contains(r.Condition)));
+        var perSolution = ImmutableDictionary.CreateBuilder<Expression, ImmutableArray<Requirement>>();
         var variable = symbol is null ? null : new VariableExpression(symbol);
 
         foreach (var s in result.Solutions)
         {
             string? why = null;
-            var own = new List<Requirement>();
+            var own = new List<Requirement>([.. common, .. result.RequirementsOf(s)]);
 
             if (s.GetVariables().IsEmpty)
             {
@@ -65,7 +70,7 @@ internal static class DomainFilter
                 foreach (var r in own)
                 {
                     var c = r.Condition.Simplify();
-                    if (c is Condition.Constant { Value: true })
+                    if (c is Condition.Constant { Value: true } || IsAlwaysTrue(c))
                     {
                         continue;
                     }
@@ -76,6 +81,11 @@ internal static class DomainFilter
                 if (why is null)
                 {
                     requirements.AddRange(decided);
+                    var mine = Prune(decided);
+                    if (mine.Count > 0)
+                    {
+                        perSolution[s] = [.. mine];
+                    }
                 }
             }
 
@@ -90,13 +100,14 @@ internal static class DomainFilter
             }
         }
 
-        var pruned = Prune(requirements);
+        var pruned = Prune([.. requirements.Select(r => r with { Condition = r.Condition.Simplify() })
+            .Where(r => r.Condition is not Condition.Constant { Value: true } && !IsAlwaysTrue(r.Condition))]);
         foreach (var r in pruned)
         {
             Steps.Add($"Condition: {r}", rule: "domain check");
         }
 
-        if (discarded.Count == 0 && pruned.Count == 0 && warnings.Count == 0)
+        if (discarded.Count == 0 && pruned.Count == 0 && warnings.Count == 0 && result.Requirements.IsEmpty)
         {
             return result;
         }
@@ -117,6 +128,7 @@ internal static class DomainFilter
             Solutions = kept.ToImmutable(),
             TransformationSteps = stepsList,
             Requirements = [.. pruned],
+            SolutionRequirements = perSolution.ToImmutable(),
             Discarded = discarded.ToImmutable(),
             Warnings = warnings.ToImmutable(),
         };
@@ -150,6 +162,7 @@ internal static class DomainFilter
                 Solutions = [result.Solutions[i]],
                 TransformationSteps = [],
                 Requirements = [],
+                SolutionRequirements = ImmutableDictionary<Expression, ImmutableArray<Requirement>>.Empty,
             });
             discarded.AddRange(one.Discarded);
             warnings.AddRange(one.Warnings);
@@ -274,8 +287,9 @@ internal static class DomainFilter
         for (int i = 0; i < distinct.Count; i++)
         {
             var a = distinct[i];
-            bool implied = false;
-            if (OneSymbol(a.Condition) is { } sym)
+            // the same two sides in a stronger relation: u > 0 makes u >= 0 and u != 0 superfluous
+            bool implied = distinct.Any(b => Implies(b.Condition, a.Condition));
+            if (!implied && OneSymbol(a.Condition) is { } sym)
             {
                 var v = new VariableExpression(sym);
                 var sa = a.Condition.ToIntervals(v);
@@ -303,6 +317,26 @@ internal static class DomainFilter
             }
         }
         return result;
+    }
+
+    // b is a strictly stronger relation between the same two expressions as a
+    private static bool Implies(Condition b, Condition a)
+        => b is Condition.Relation s && a is Condition.Relation w && s.Left.Equals(w.Left) && s.Right.Equals(w.Right)
+           && (s.Kind, w.Kind) is (RelationKind.Greater, RelationKind.GreaterOrEqual) or (RelationKind.Greater, RelationKind.NotEqual)
+               or (RelationKind.Less, RelationKind.LessOrEqual) or (RelationKind.Less, RelationKind.NotEqual)
+               or (RelationKind.Equal, RelationKind.GreaterOrEqual) or (RelationKind.Equal, RelationKind.LessOrEqual);
+
+    // an exponential is never zero, and it is positive when its exponent is known to be real
+    private static bool IsAlwaysTrue(Condition c)
+    {
+        if (c is not Condition.Relation { Right: var right, Left: var left, Kind: var kind } || !right.IsZero
+            || FunctionInversion.AsExponentialOfAnything(left) is not { } exponent)
+        {
+            return false;
+        }
+
+        return kind == RelationKind.NotEqual
+            || kind is RelationKind.Greater or RelationKind.GreaterOrEqual && exponent.Range is not null;
     }
 
     private static Symbol? OneSymbol(Condition c) => c.Symbols is [var s] ? s : null;

@@ -53,7 +53,8 @@ public sealed partial class TransferFunction
     /// <summary>
     /// The zero-order-hold discretisation of a proper transfer function: realise it in controllable canonical form and sample the state space
     /// (see <see cref="StateSpace.ZeroOrderHold"/>). For $G = 1/s$ the result is $T_s/(z-1)$; a pole at $-a$ gives the pole $e^{-aT_s}$,
-    /// which is irrational, so the result is then a rational approximation.
+    /// which is irrational, so the result is then a rational approximation (about 15 digits; use
+    /// <see cref="ZeroOrderHold(Rational, int)"/> for more).
     /// </summary>
     /// <exception cref="ArgumentException">The sample time is not positive or the transfer function is improper.</exception>
     public DiscreteTransferFunction ZeroOrderHold(Rational sampleTime)
@@ -70,4 +71,71 @@ public sealed partial class TransferFunction
 
         return StateSpace.FromTransferFunction(this).ZeroOrderHold(sampleTime).ToTransferFunction();
     }
+
+    /// <summary>
+    /// The zero-order-hold discretisation with every numerator and denominator coefficient correct to <paramref name="digits"/> decimal places
+    /// (monic denominator). It is the transfer function of <see cref="StateSpace.ZeroOrderHold(Rational, int)"/> of the controllable canonical form,
+    /// with the working precision raised by a bound on the error that the coefficients inherit from the matrices: with
+    /// $\chi_M(z) = \det(zI - M)$ the denominator is $\chi_{A_d}$ and the numerator $\chi_{A_d - B_dC} + (D-1)\,\chi_{A_d}$, sums of principal
+    /// minors. An eigenvalue $z = 1$ of an integrator stays an exact pole. A static gain and a nilpotent $A$ (integrator chains) give the exact result.
+    /// </summary>
+    /// <param name="sampleTime">The sample time, positive.</param>
+    /// <param name="digits">The decimal places, at least 1.</param>
+    /// <exception cref="ArgumentException">The sample time is not positive, the transfer function is improper or its order exceeds 16.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="digits"/> is not positive.</exception>
+    public DiscreteTransferFunction ZeroOrderHold(Rational sampleTime, int digits)
+    {
+        if (!(sampleTime > Rational.Zero))
+        {
+            throw new ArgumentException("The sample time must be positive.", nameof(sampleTime));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(digits);
+        if (Order == 0 && IsProper)
+        {
+            return new DiscreteTransferFunction(Numerator, Denominator, sampleTime);
+        }
+
+        var model = StateSpace.FromTransferFunction(this);
+        var probe = model.ZeroOrderHold(sampleTime, digits + 2);
+        if (probe.IsExact)
+        {
+            return probe.ToTransferFunction();
+        }
+
+        // entry errors eps give coefficient errors of at most max_k n!/(n-k)! k a^(k-1) eps (all minors of size k)
+        var ad = RMat.From(probe.A);
+        var bd = RMat.From(probe.B);
+        var c = RMat.From(probe.C);
+        var closed = RMat.Add(ad, RMat.Mul(bd, c), subtract: true);
+        Rational largest = Rational.One, largestC = Rational.Zero;
+        foreach (var v in ad.Cast<Rational>().Concat(closed.Cast<Rational>()))
+        {
+            largest = Larger(largest, Rational.Abs(v) + 1);
+        }
+
+        foreach (var v in c)
+        {
+            largestC = Larger(largestC, Rational.Abs(v));
+        }
+
+        Rational bound = Rational.Zero, falling = Rational.One, power = Rational.One;
+        for (int k = 1; k <= probe.States; k++)
+        {
+            falling *= probe.States - k + 1;
+            bound = Larger(bound, falling * k * power);
+            power *= largest;
+        }
+
+        var factor = bound * (1 + largestC) * (1 + Rational.Abs(RMat.From(probe.D)[0, 0] - 1));
+        int guard = 0;
+        for (var p = Rational.One; p < factor; p *= 10)
+        {
+            guard++;
+        }
+
+        return model.ZeroOrderHold(sampleTime, digits + guard).ToTransferFunction();
+    }
+
+    private static Rational Larger(Rational a, Rational b) => a > b ? a : b;
 }

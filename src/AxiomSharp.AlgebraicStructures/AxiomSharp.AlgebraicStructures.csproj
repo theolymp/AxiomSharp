@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AxiomSharp.AlgebraicStructures.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AxiomSharp.Core\AxiomSharp.Core.csproj" />
     <ProjectReference Include="..\AxiomSharp.LinearAlgebra\AxiomSharp.LinearAlgebra.csproj" />
   </ItemGroup>

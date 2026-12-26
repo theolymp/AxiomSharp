@@ -36,6 +36,13 @@ public sealed record ButterworthFactorization(CyclotomicNumber Gain, IReadOnlyLi
 }
 
 /// <summary>
+/// A Butterworth band-pass or band-stop in exact form, $H(z) = B(z^{-1})/A(z^{-1})$ with real coefficients in a cyclotomic field.
+/// </summary>
+/// <param name="Numerator">The coefficients of $B(w)$ in ascending powers of $w = z^{-1}$.</param>
+/// <param name="Denominator">The coefficients of $A(w)$ in ascending powers of $w = z^{-1}$, starting with 1.</param>
+public sealed record ButterworthBandFactorization(IReadOnlyList<CyclotomicNumber> Numerator, IReadOnlyList<CyclotomicNumber> Denominator);
+
+/// <summary>
 /// Butterworth low-pass, high-pass, band-pass and band-stop filters by the bilinear transform $s = (1 - z^{-1})/(1 + z^{-1})$.
 /// </summary>
 /// <remarks>
@@ -122,6 +129,67 @@ public static class Butterworth
         }
 
         return new ButterworthFactorization(new Rational(1, 1 << order) * atPassBand, poles, denominator) { IsHighPass = highPass };
+    }
+
+    /// <summary>
+    /// The band-pass, or with <paramref name="stop"/> the band-stop, of <see cref="BandPassAt(int, Rational, Rational, int)"/> and
+    /// <see cref="BandStopAt(int, Rational, Rational, int)"/> with exact coefficients, for the pre-warped edges
+    /// $t_1 = \tan(\omega_1/2) &lt; t_2 = \tan(\omega_2/2)$. With $w = z^{-1}$, $B = t_2 - t_1$, $\Omega_0^2 = t_1 t_2$ and the prototype poles
+    /// $p_k = e^{j\pi(2k+N-1)/(2N)}$ both filters have the denominator
+    /// $$\prod_{k=1}^{N}\big((1 - w)^2 - B p_k (1 - w^2) + \Omega_0^2 (1 + w)^2\big),$$
+    /// divided by its constant term $D_0$. The numerator is $B^N (1 - w^2)^N / D_0$ (band-pass) or
+    /// $((1-w)^2 + \Omega_0^2 (1+w)^2)^N / D_0$ (band-stop). The gain is exactly 1 at the centre frequency of the band-pass and at
+    /// DC and Nyquist of the band-stop, and $|H|^2 = \tfrac12$ exactly at both edges.
+    /// </summary>
+    /// <param name="order">The order $N$ of the prototype; the filter has order $2N$.</param>
+    /// <param name="lower">The pre-warped lower edge $t_1$.</param>
+    /// <param name="upper">The pre-warped upper edge $t_2$.</param>
+    /// <param name="stop">Whether to build the band-stop.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, or not $10^{-6} \le t_1 &lt; t_2 \le 10^6$.</exception>
+    /// <example><code>Butterworth.BandFactorization(1, new(1, 2), 2).Denominator   // 1, 0, 1/7</code></example>
+    public static ButterworthBandFactorization BandFactorization(int order, Rational lower, Rational upper, bool stop = false)
+    {
+        Check(order);
+        CheckCutoff(lower);
+        CheckCutoff(upper);
+        if (!(lower < upper))
+        {
+            throw new ArgumentOutOfRangeException(nameof(lower), lower, "The edges must satisfy t1 < t2.");
+        }
+
+        using var section = Steps.Section(stop ? "Butterworth band-stop" : "Butterworth band-pass");
+        var width = upper - lower;
+        var square = lower * upper;
+        Steps.AddFormula("Band transform", $@"B = {LatexFormatter.Format(width)},\ \Omega_0^2 = {LatexFormatter.Format(square)}");
+        CyclotomicNumber[] denominator = [CyclotomicNumber.One];
+        CyclotomicNumber[] numerator = [CyclotomicNumber.One];
+        for (int k = 1; k <= order; k++)
+        {
+            var scaled = width * CyclotomicNumber.ExpIPi(new Rational(2 * k + order - 1, 2 * order));
+            var fixedPart = CyclotomicNumber.Of(1 + square);
+            denominator = Product(denominator, [fixedPart - scaled, CyclotomicNumber.Of(2 * square - 2), fixedPart + scaled]);
+            numerator = Product(numerator, stop
+                ? [fixedPart, CyclotomicNumber.Of(2 * square - 2), fixedPart]
+                : [CyclotomicNumber.Of(width), CyclotomicNumber.Zero, CyclotomicNumber.Of(-width)]);
+        }
+
+        var leading = denominator[0];
+        return new ButterworthBandFactorization([.. numerator.Select(c => c / leading)], [.. denominator.Select(c => c / leading)]);
+    }
+
+    private static CyclotomicNumber[] Product(CyclotomicNumber[] x, CyclotomicNumber[] y)
+    {
+        var product = new CyclotomicNumber[x.Length + y.Length - 1];
+        Array.Fill(product, CyclotomicNumber.Zero);
+        for (int i = 0; i < x.Length; i++)
+        {
+            for (int j = 0; j < y.Length; j++)
+            {
+                product[i + j] += x[i] * y[j];
+            }
+        }
+
+        return product;
     }
 
     /// <summary>

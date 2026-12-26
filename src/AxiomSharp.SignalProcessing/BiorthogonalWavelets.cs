@@ -22,6 +22,12 @@ public enum BiorthogonalFamily
 
     /// <summary>Cubic interpolating (Deslauriers-Dubuc) prediction with the four-point update: (4,4).</summary>
     DeslauriersDubuc44,
+
+    /// <summary>
+    /// CDF (4,4), the 9/7 wavelet: four lifting steps and a scaling with irrational constants, the constants and every lifting increment
+    /// rounded to <c>digits</c> decimals (see <see cref="BiorthogonalWavelets"/>).
+    /// </summary>
+    Cdf97,
 }
 
 /// <summary>How a biorthogonal transform continues a finite signal $x_0, \dots, x_{N-1}$ beyond its ends.</summary>
@@ -49,6 +55,14 @@ public enum BoundaryExtension
 /// Where a step reaches beyond the signal, <see cref="BoundaryExtension"/> says which sample it takes. The mirror of <c>Symmetric</c> keeps
 /// even positions even and odd positions odd, so each step still reads only the other half and reconstruction stays exact. The inverse needs
 /// the same extension as the forward transform.
+/// The family <see cref="BiorthogonalFamily.Cdf97"/> has irrational lifting constants, taken from <see cref="Cdf97Lifting(int)"/>. So that its
+/// rationals do not grow from level to level, the amount added by every lifting step is rounded to a dyadic rational accurate to <c>digits</c>
+/// decimals, and the scaling $(s, d) \to (s/K, K d)$ is done by four further such steps. The inverse recomputes the same rounded amounts and
+/// subtracts them, so reconstruction stays exact, and at any depth a denominator divides the common denominator of the signal times one fixed
+/// power of two. The coefficients agree with the CDF 9/7 transform to about <c>digits</c> decimals (absolute error); because of the rounding the
+/// family is only approximately linear and has its vanishing moments only to that accuracy. <see cref="Cdf97Forward"/> rounds nothing but the constants and keeps
+/// the moments exactly, at the price of rationals that grow with every level.
+/// The argument <c>digits</c> (1 to 500, default 30) has no effect on the other families, whose steps are rational and not rounded.
 /// </remarks>
 public static partial class BiorthogonalWavelets
 {
@@ -114,29 +128,32 @@ public static partial class BiorthogonalWavelets
 
     /// <summary>One analysis level: the approximation and the details, each of length $N/2$.</summary>
     /// <exception cref="ArgumentException">The length is zero, odd or exceeds <see cref="MaxLength"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Unknown family or boundary extension, or digits outside 1 to 500.</exception>
     /// <example><code>BiorthogonalWavelets.Forward(Sequence.Of(4, 4, 4, 4), BiorthogonalFamily.Cdf93)  // ((4, 4), (0, 0))</code></example>
-    public static (Sequence Approximation, Sequence Detail) Forward(Sequence x, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    public static (Sequence Approximation, Sequence Detail) Forward(Sequence x, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         ArgumentNullException.ThrowIfNull(x);
-        var steps = Steps(family);
+        var lifting = Lifting(family, digits);
         CheckBoundary(boundary);
         CheckLength(x.Length);
         var (s, d) = Halves(x);
-        foreach (var step in steps)
+        foreach (var step in lifting.Steps)
         {
-            Lift(step, s, d, boundary, subtract: false);
+            Lift(step, s, d, boundary, subtract: false, lifting.Round);
         }
 
         return (Sequence.Of(s), Sequence.Of(d));
     }
 
-    /// <summary>One synthesis level: the exact inverse of <see cref="Forward(Sequence, BiorthogonalFamily, BoundaryExtension)"/>.</summary>
+    /// <summary>One synthesis level: the exact inverse of <see cref="Forward(Sequence, BiorthogonalFamily, BoundaryExtension, int)"/> with the same arguments.</summary>
     /// <exception cref="ArgumentException">The coefficient lengths differ, are zero, or the result exceeds <see cref="MaxLength"/>.</exception>
-    public static Sequence Inverse(Sequence approximation, Sequence detail, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    public static Sequence Inverse(Sequence approximation, Sequence detail, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         ArgumentNullException.ThrowIfNull(approximation);
         ArgumentNullException.ThrowIfNull(detail);
-        var steps = Steps(family);
+        var lifting = Lifting(family, digits);
         CheckBoundary(boundary);
         if (approximation.Length != detail.Length)
         {
@@ -146,9 +163,9 @@ public static partial class BiorthogonalWavelets
         CheckLength(2 * approximation.Length);
         var s = approximation.ToArray();
         var d = detail.ToArray();
-        for (int i = steps.Length - 1; i >= 0; i--)
+        for (int i = lifting.Steps.Length - 1; i >= 0; i--)
         {
-            Lift(steps[i], s, d, boundary, subtract: true);
+            Lift(lifting.Steps[i], s, d, boundary, subtract: true, lifting.Round);
         }
 
         return Interleave(s, d);
@@ -157,7 +174,8 @@ public static partial class BiorthogonalWavelets
     /// <summary>The multi-level decomposition (length divisible by $2^{\text{levels}}$), exact.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Levels outside 1 to 20.</exception>
     /// <exception cref="ArgumentException">The length is not divisible by $2^{\text{levels}}$, or it exceeds <see cref="MaxLength"/>.</exception>
-    public static ExactWaveletDecomposition Decompose(Sequence x, BiorthogonalFamily family, int levels, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    public static ExactWaveletDecomposition Decompose(Sequence x, BiorthogonalFamily family, int levels, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         ArgumentNullException.ThrowIfNull(x);
         CheckLevels(x, levels);
@@ -166,21 +184,22 @@ public static partial class BiorthogonalWavelets
         var approximation = x;
         for (int level = 0; level < levels; level++)
         {
-            (approximation, var d) = Forward(approximation, family, boundary);
+            (approximation, var d) = Forward(approximation, family, boundary, digits);
             details.Add(d);
         }
 
         return new ExactWaveletDecomposition(approximation, details);
     }
 
-    /// <summary>Reconstructs the signal from a decomposition: the exact inverse of <see cref="Decompose(Sequence, BiorthogonalFamily, int, BoundaryExtension)"/>.</summary>
-    public static Sequence Reconstruct(ExactWaveletDecomposition decomposition, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic)
+    /// <summary>Reconstructs the signal from a decomposition: the exact inverse of <see cref="Decompose(Sequence, BiorthogonalFamily, int, BoundaryExtension, int)"/> with the same arguments.</summary>
+    public static Sequence Reconstruct(ExactWaveletDecomposition decomposition, BiorthogonalFamily family, BoundaryExtension boundary = BoundaryExtension.Periodic,
+        int digits = RationalMath.DefaultDigits)
     {
         ArgumentNullException.ThrowIfNull(decomposition);
         var x = decomposition.Approximation;
         for (int level = decomposition.Details.Count - 1; level >= 0; level--)
         {
-            x = Inverse(x, decomposition.Details[level], family, boundary);
+            x = Inverse(x, decomposition.Details[level], family, boundary, digits);
         }
 
         return x;
@@ -228,6 +247,28 @@ public static partial class BiorthogonalWavelets
     // one lifting step: a predict step adds sum_i c[i] s[k + offset + i] to d[k], an update step adds the same form of d to s[k]
     private readonly record struct Step(bool Predict, int Offset, Rational[] Coefficients);
 
+    // the lifting steps of a family and the decimals to which the amount added by a step is rounded (null: exact)
+    private static (Step[] Steps, int? Round) Lifting(BiorthogonalFamily family, int digits)
+    {
+        Precise.CheckDigits(digits);
+        if (family != BiorthogonalFamily.Cdf97)
+        {
+            return (Steps(family), null);
+        }
+
+        // diag(a, 1/a) as four steps: d += s; s += (a - 1) d; d -= s/a; s += (a - a^2) d
+        var k = Cdf97Lifting(digits);
+        var a = 1 / k.Scale;
+        Step[] scaling =
+        [
+            new(true, 0, [1]),
+            new(false, 0, [RationalMath.Round(a - 1, digits)]),
+            new(true, 0, [RationalMath.Round(-k.Scale, digits)]),
+            new(false, 0, [RationalMath.Round(a - a * a, digits)]),
+        ];
+        return ([.. Steps97(k), .. scaling], digits);
+    }
+
     private static Step[] Steps(BiorthogonalFamily family)
     {
         static Rational Q(int n, int d) => new(n, d);
@@ -268,7 +309,7 @@ public static partial class BiorthogonalWavelets
         return (position < 2 * n ? position : period - position) / 2;
     }
 
-    private static void Lift(Step step, Rational[] s, Rational[] d, BoundaryExtension boundary, bool subtract)
+    private static void Lift(Step step, Rational[] s, Rational[] d, BoundaryExtension boundary, bool subtract, int? round = null)
     {
         var (target, source) = step.Predict ? (d, s) : (s, d);
         int n = target.Length;
@@ -278,6 +319,11 @@ public static partial class BiorthogonalWavelets
             for (int i = 0; i < step.Coefficients.Length; i++)
             {
                 sum += step.Coefficients[i] * source[Extend(k + step.Offset + i, n, step.Predict ? 0 : 1, boundary)];
+            }
+
+            if (round is int digits)
+            {
+                sum = RationalMath.Round(sum, digits);
             }
 
             target[k] = subtract ? target[k] - sum : target[k] + sum;

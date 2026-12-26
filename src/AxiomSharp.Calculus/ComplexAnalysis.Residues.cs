@@ -119,11 +119,17 @@ public static partial class ComplexAnalysis
         {
             var roots = AlgebraicRoots.Of(den)
                 ?? throw new NotSupportedException("The denominator has an irreducible factor whose roots are not supported (only rational roots, quadratic factors, simple irreducible cubic factors and quartic factors with roots in Q(√d, i)).");
+            return Compute(roots, (root, m) => AlgebraicRoots.PrincipalPart(num, den, root, m), lambda, z);
+        }
+
+        private static List<Pole> Compute(IEnumerable<AlgebraicRoot> roots, Func<AlgebraicNumber, int, AlgebraicNumber[]> principalPart,
+            AlgebraicNumber lambda, string z)
+        {
             var list = new List<Pole>();
             foreach (var root in roots)
             {
                 int m = root.Multiplicity;
-                var g = AlgebraicRoots.PrincipalPart(num, den, root.Value, m);
+                var g = principalPart(root.Value, m);
                 var sum = AlgebraicNumber.Zero;
                 var power = AlgebraicNumber.One;
                 Rational factorial = Rational.One;
@@ -210,11 +216,24 @@ public static partial class ComplexAnalysis
 
         /// <summary>
         /// All poles of $f(z) = R(z)\,e^{\lambda z}$ with their orders and exact residues (see <see cref="ResidueCalculus"/>).
+        /// The coefficients of $R$ may lie in one field $\mathbb{Q}(\sqrt d, i)$ (square roots of rationals, the variable <c>i</c> as
+        /// the imaginary unit) together with all poles. With letters as coefficients the result holds for general values of the letters,
+        /// if <see cref="ResidueCases"/> has a single case without conditions.
         /// </summary>
-        /// <exception cref="NotSupportedException">If $f$ has another form or the denominator has unsupported irreducible factors.</exception>
+        /// <exception cref="NotSupportedException">If $f$ has another form, a pole lies outside the field of the coefficients, or the poles depend on the signs of letters.</exception>
         public static IReadOnlyList<PoleResidue> Residues(Expression f, string z)
         {
-            var (num, den, lambda) = Parse(f, z);
+            (Polynomial<Rational> Num, Polynomial<Rational> Den, Rational Lambda) parsed;
+            try
+            {
+                parsed = Parse(f, z);
+            }
+            catch (NotSupportedException)
+            {
+                return OtherCoefficients(f, z);
+            }
+
+            var (num, den, lambda) = parsed;
             Steps.AddFormula("Function", $"f({z}) = {f.ToLatex()}");
             var l = AlgebraicNumber.Of(lambda);
             try
@@ -228,6 +247,52 @@ public static partial class ComplexAnalysis
             {
                 return AtRootsOf(num, den);
             }
+        }
+
+        // coefficients in Q(√d, i), or letters with the same poles for all general values
+        private static IReadOnlyList<PoleResidue> OtherCoefficients(Expression f, string z)
+        {
+            var groups = Transforms.SplitByExponential(f, z);
+            if (groups.Count == 1 && groups[0].Kappa.Tidy() is ConstantExpression { Value: var lambda }
+                && AlgebraicRationalFunction.TryParse(groups[0].Part, z) is { } r)
+            {
+                Steps.AddFormula("Function", $"f({z}) = {f.ToLatex()}");
+                AlgebraicNumber[] num = [.. r.Num.Coefficients], den = [.. r.Den.Coefficients];
+                try
+                {
+                    return [.. Compute(r.Roots(), (root, m) => AlgebraicRoots.PrincipalPart(num, den, root, m), AlgebraicNumber.Of(lambda), z)
+                        .Select(p => new PoleResidue(ToComplexExpression(p.Location), p.Order, ToComplexExpression(p)))];
+                }
+                catch (InvalidOperationException e)
+                {
+                    throw new NotSupportedException("The exponential factor and a pole need two different square roots.", e);
+                }
+            }
+
+            // square roots of numbers would be read as independent letters by the case analysis, and i as a real one
+            var letters = f.GetSymbols().Select(s => new VariableExpression(s)).DistinctBy(v => v.Name).ToList();
+            var x = letters.FirstOrDefault(v => v.Name == z);
+            if (x is null || letters.Count == 1 || letters.Any(v => v.Name == "i") || HasNumericRoot(f))
+            {
+                throw new NotSupportedException("The function must be R(z) or R(z)·exp(λz) with a rational function R whose coefficients lie in one field Q(√d, i) "
+                    + "or are real letters, and a rational λ.");
+            }
+
+            var cases = ResidueCases(f, x);
+            if (cases is [var only] && only.Requirements.All(q => q.Condition.Simplify() is Condition.Constant { Value: true } or Condition.Relation { Kind: RelationKind.NotEqual }))
+            {
+                return only.Value;
+            }
+
+            throw new NotSupportedException("The poles depend on the signs of the parameters: use ResidueCases, or declare the signs. Cases: "
+                + string.Join("; ", cases.Select(c => string.Join(", ", c.Requirements.Select(q => q.Condition)))));
+
+            static bool HasNumericRoot(Expression e) => e switch
+            {
+                FunctionExpression { FunctionName: "sqrt" } g when g.Argument.GetVariables().IsEmpty => true,
+                PowerExpression { Right: ConstantExpression { Value.IsInteger: false } } p when p.Left.GetVariables().IsEmpty => true,
+                _ => e.GetChildren().Any(HasNumericRoot),
+            };
         }
 
         /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>
@@ -289,7 +354,7 @@ public static partial class ComplexAnalysis
             => SymbolIsolation.Distinct(f, z, (e, name) => Residue(e, name, point));
 
         /// <summary>
-        /// Exact residue of a rational function $f = P/Q$ at a point $z_0 = a + ib$ with rational $a, b$ (0 if $z_0$ is not a pole).
+        /// Exact residue of a rational function $f = P/Q$ (rational coefficients) at a point $z_0 = a + ib$ with rational $a, b$ (0 if $z_0$ is not a pole).
         /// </summary>
         /// <exception cref="NotSupportedException">If $f$ is not a rational function with rational coefficients.</exception>
         public static ComplexOf<Rational> Residue(Expression f, string z, ComplexOf<Rational> point)

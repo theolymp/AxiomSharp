@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
@@ -90,6 +91,106 @@ public static class ChebyshevI
         BandDesign.CheckEdges(lower, upper);
         return Band(order, Chebyshev.Decibels(rippleDb, 10, nameof(rippleDb)), Rational.FromDouble(lower), Rational.FromDouble(upper),
             stop: true, BandDesign.RoundedDigits).ToRounded();
+    }
+
+    /// <summary>
+    /// The low-pass of <see cref="LowPass(int, Rational, Rational, int)"/>, or with <paramref name="highPass"/> the high-pass, with exact
+    /// coefficients: real sections of first and second order whose coefficients are expressions in radicals and cosines of rational
+    /// multiples of $\pi$. With $\varepsilon = \sqrt{10^{R_p/10} - 1}$, $e = (1/\varepsilon + \sqrt{1/\varepsilon^2 + 1})^{1/N}$,
+    /// $h = (e - 1/e)/2$ and $\theta_k = \pi(2k-1)/(2N)$, a conjugate pair of prototype poles is the factor $s^2 + 2\sigma s + m$ with
+    /// $\sigma = h\sin\theta_k$ and $m = h^2 + \cos^2\theta_k$; an odd order has the factor $s + h$ too. The bilinear map with $s/t$
+    /// (low-pass) or $t/s$ (high-pass) gives the sections. Every section has gain 1 at DC (low-pass) or at Nyquist (high-pass), and the
+    /// overall gain is 1 for odd and $10^{-R_p/20}$ for even orders.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, ripple outside (0, 10] dB, or $t$ outside $[10^{-6}, 10^{6}]$.</exception>
+    /// <example><code>ChebyshevI.Sections(2, 3, 1).ToFilter(20)</code></example>
+    public static FilterSections Sections(int order, Rational rippleDb, Rational t, bool highPass = false)
+    {
+        Chebyshev.Check(order, MaxOrder, t);
+        Chebyshev.CheckDecibels(rippleDb, 10, nameof(rippleDb));
+        using var section = Steps.Section("Chebyshev I exact sections");
+        var h = Chebyshev.Sinh(order, rippleDb);
+        Expression edge = t;
+        Expression two = 2;
+        var sections = new List<FilterSection>();
+        foreach (var (sine, cosine) in Chebyshev.Angles(order))
+        {
+            var sigma = h * sine;
+            var m = h * h + cosine * cosine;
+            // the prototype factor s^2 + 2 sigma s + m at s = (1 - w)/(t (1 + w)), or s = t (1 + w)/(1 - w)
+            var square = highPass ? m : edge * edge * m;
+            var constant = highPass ? edge * edge : 1;
+            var linear = two * sigma * edge;
+            var scale = highPass ? m : edge * edge * m;
+            var sum = constant + square;
+            var middle = two * (highPass ? edge * edge - m : edge * edge * m - 1);
+            sections.Add(new FilterSection(
+                [scale, highPass ? -(two * scale) : two * scale, scale],
+                [sum + linear, middle, sum - linear]));
+        }
+
+        if (order % 2 == 1)
+        {
+            var scale = highPass ? h : edge * h;
+            sections.Add(highPass
+                ? new FilterSection([scale, -scale], [edge + h, edge - h])
+                : new FilterSection([scale, scale], [1 + edge * h, edge * h - 1]));
+        }
+
+        return new FilterSections(Chebyshev.DcGain(order, rippleDb), sections);
+    }
+
+    /// <summary>
+    /// The band-pass, or with <paramref name="stop"/> the band-stop, of <see cref="BandPassAt(int, Rational, Rational, Rational, int)"/> and
+    /// <see cref="BandStopAt(int, Rational, Rational, Rational, int)"/> with exact coefficients, for the pre-warped edges
+    /// $t_1 = \tan(\omega_1/2) &lt; t_2 = \tan(\omega_2/2)$. With $w = z^{-1}$, $B = t_2 - t_1$, $q = (1-w)^2 + t_1 t_2 (1+w)^2$ and
+    /// $r = 1 - w^2$, each pair $s^2 + 2\sigma s + m$ of <see cref="Sections"/> is a section of order four with the denominator
+    /// $q^2 + 2\sigma B q r + m B^2 r^2$ (band-pass) or $m q^2 + 2\sigma B q r + B^2 r^2$ (band-stop) and the numerator $m B^2 r^2$ or $m q^2$;
+    /// an odd order has a section of order two, $(q + hBr)$ under $hBr$ or $(Br + hq)$ under $hq$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, ripple outside (0, 10] dB, or not $10^{-6} \le t_1 &lt; t_2 \le 10^6$.</exception>
+    public static FilterSections BandSections(int order, Rational rippleDb, Rational lower, Rational upper, bool stop = false)
+    {
+        Chebyshev.Check(order, MaxOrder, lower);
+        Chebyshev.Check(order, MaxOrder, upper);
+        Chebyshev.CheckDecibels(rippleDb, 10, nameof(rippleDb));
+        if (!(lower < upper))
+        {
+            throw new ArgumentOutOfRangeException(nameof(lower), lower, "The edges must satisfy t1 < t2.");
+        }
+
+        using var section = Steps.Section("Chebyshev I exact band sections");
+        var h = Chebyshev.Sinh(order, rippleDb);
+        var width = upper - lower;
+        var square = lower * upper;
+        Rational[] q = [1 + square, 2 * square - 2, 1 + square];
+        Rational[] r = [1, 0, -1];
+        // q^2, q r and r^2
+        var qq = Chebyshev.Product(q, q);
+        var qr = Chebyshev.Product(q, r);
+        var rr = Chebyshev.Product(r, r);
+        var sections = new List<FilterSection>();
+        foreach (var (sine, cosine) in Chebyshev.Angles(order))
+        {
+            var sigma = h * sine;
+            var m = h * h + cosine * cosine;
+            var cross = 2 * sigma * width;
+            Expression[] numerator = [.. (stop ? qq : rr).Select(c => m * (stop ? c : c * width * width))];
+            Expression[] denominator = [.. Enumerable.Range(0, 5).Select(i => stop
+                ? m * qq[i] + cross * qr[i] + (Expression)(width * width * rr[i])
+                : qq[i] + cross * qr[i] + m * (width * width * rr[i]))];
+            sections.Add(new FilterSection(numerator, denominator));
+        }
+
+        if (order % 2 == 1)
+        {
+            var scale = h * (Expression)(stop ? 1 : width);
+            sections.Add(new FilterSection(
+                [.. (stop ? q : r).Select(c => scale * c)],
+                [.. Enumerable.Range(0, 3).Select(i => stop ? h * q[i] + (Expression)(width * r[i]) : (Expression)q[i] + h * (width * r[i]))]));
+        }
+
+        return new FilterSections(Chebyshev.DcGain(order, rippleDb), sections);
     }
 
     private static Transfer Band(int order, Rational rippleDb, Rational lower, Rational upper, bool stop, int digits)
@@ -297,6 +398,41 @@ internal static class Chebyshev
 
         Precise.CheckDigits(digits);
         return Precise.Prewarp(frequency, digits + 5);
+    }
+
+    // sinh(arsinh(1/eps)/N) in radicals
+    public static Expression Sinh(int order, Rational rippleDb)
+    {
+        var eps = Expression.Sqrt(Expression.Pow(10, rippleDb / 10) - 1);
+        var e = Expression.Pow(1 / eps + Expression.Sqrt(1 / (eps * eps) + 1), new Rational(1, order));
+        var h = (e - 1 / e) / 2;
+        Steps.AddFormula("Ripple", $@"h = \sinh\frac{{\operatorname{{arsinh}}(1/\varepsilon)}}{{{order}}} = {h.ToLatex()}");
+        return h;
+    }
+
+    // sin and cos of theta_k = pi (2k-1)/(2N) for the pairs of poles
+    public static IEnumerable<(Expression Sine, Expression Cosine)> Angles(int order) =>
+        Enumerable.Range(1, order / 2).Select(k =>
+        {
+            Expression angle = Expression.Pi * new Rational(2 * k - 1, 2 * order);
+            return (Expression.Sin(angle), Expression.Cos(angle));
+        });
+
+    public static Expression DcGain(int order, Rational rippleDb) => order % 2 == 1 ? 1 : Expression.Pow(10, -rippleDb / 20);
+
+    public static Rational[] Product(Rational[] x, Rational[] y)
+    {
+        var product = new Rational[x.Length + y.Length - 1];
+        Array.Fill(product, Rational.Zero);
+        for (int i = 0; i < x.Length; i++)
+        {
+            for (int j = 0; j < y.Length; j++)
+            {
+                product[i + j] += x[i] * y[j];
+            }
+        }
+
+        return product;
     }
 
     // eps = sqrt(10^(Rp/10) - 1)

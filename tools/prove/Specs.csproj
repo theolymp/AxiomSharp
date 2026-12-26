@@ -17,10 +17,12 @@
   <ItemGroup>
     <Kernel Include="IntegerRationalKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/IntegerRationalKernel.cs" Members="Limit31 Limit62 Fits31 Fits62 Gcd AddSmall" />
     <Kernel Include="RoundingKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/Rational.cs" Members="HalfToEven" />
+    <Kernel Include="ResidueKernel" File="$(Src)/AxiomSharp.LinearAlgebra/MultiModularProduct.cs" Members="Mask BitsPerPrime PrimesFor Negate Fold Reduce" />
     <Kernel Include="ModularKernel" File="$(Src)/AxiomSharp.NumberTheory/ModularArithmetic.cs" Members="Mod ModAdd ModSub" />
     <Kernel Include="TheoreticKernel" File="$(Src)/AxiomSharp.NumberTheory/NumberTheoreticFunctions.cs" Members="Magnitude GcdU" />
     <Kernel Include="PlaneKernel" File="$(Src)/AxiomSharp.Geometry/PlaneGeometry.cs" Members="Gcd" />
     <Kernel Include="KarnaughKernel" File="$(Src)/AxiomSharp.Logic/KarnaughMap.cs" Members="Gray" />
+    <Kernel Include="GroebnerResidueKernel" File="$(Src)/AxiomSharp.AlgebraicStructures/GroebnerModular.cs" Members="AddMod SubMod MulMod NegMod" />
     <Kernel Include="SatKernel" File="$(Src)/AxiomSharp.Logic/SatSolver.cs" Members="Code" />
     <Kernel Include="StatisticsKernel" File="$(Src)/AxiomSharp.Statistics/StatisticalTests.cs" Members="NextSameBitCount" />
     <Kernel Include="FftKernel" File="$(Src)/AxiomSharp.SignalProcessing/Fourier.cs" Members="IsPowerOfTwo" />

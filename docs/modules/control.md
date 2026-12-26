@@ -217,7 +217,18 @@ crosses the axis at $K=6$, $s=\pm j\sqrt2$.
 `DiscreteTransferFunction` is $H(z)=N(z)/D(z)$ over $\mathbb{Q}$ with a sample time $T_s$ (reduced like `TransferFunction`). `IsStable` and `Jury()` apply the
 exact Jury test of the SignalProcessing module (all poles strictly inside the unit circle), `DcGain` is $H(1)$, and `StepResponse(n)`,
 `ImpulseResponse(n)` and `Response(u)` run the difference equation $y_k=\sum_j b_{n-j}u_{k-j}-\sum_{j\ge1}a_{n-j}y_{k-j}$ in exact rationals.
-`DiscreteStateSpace` is the model $x_{k+1}=Ax_k+Bu_k$ with `Simulate`, `StepResponse`, `ToTransferFunction` and the same rank tests.
+`DiscreteStateSpace` is the model $x_{k+1}=Ax_k+Bu_k$ with `Simulate`, `StepResponse`, `ImpulseResponse`, `ToTransferFunction` and the same
+rank tests.
+
+With several inputs or outputs, `Simulate(x0, u)` takes one input vector per instant, `StepResponse(n, input: j)` and
+`ImpulseResponse(n, input: j)` excite one input, and `ToTransferMatrix()` gives $H(z)=C(zI-A)^{-1}B+D$ as a `DiscreteTransferMatrix`
+(1 to 8 states) with `Evaluate`, `IsStable`, `Poles`, `TransmissionZeros` and `Feedback`. `Feedback(K)` closes the loop $u=r-Ky$ and
+`Feedback(h)` the loop with a dynamic path $H$ at the same sample time (`positive: true` for $u=r+\ldots$, no argument for unity feedback).
+With $\sigma=\mp1$ (negative or positive feedback) and $D_H$ the feed-through of the path, the algebraic loop is solved through
+$E=(I-\sigma DD_H)^{-1}$: $y=E(Cx+\sigma DC_Hx_H+Dr)$; a singular $I-\sigma DD_H$ throws `InvalidOperationException`. The closed-loop state
+is $(x,x_H)$. All of it is exact over $\mathbb{Q}$ and also works for lifted models.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DiscreteMimo)]
 
 `Delay(d)` adds a pure delay of $d\ge 0$ sampling periods: $z^{-d}H(z)=N(z)/(z^dD(z))$, exact, so the output is the output of $H$ shifted by $d$ samples.
 
@@ -231,6 +242,11 @@ runs $N$ times slower than the plant closes its loop with `Resample(N).ToTransfe
 every $T_s$: inputs and outputs of one slow period are stacked, $\bar B=[A^{N-1}B\ \cdots\ B]$, $\bar C=[C;\ CA;\ \cdots;\ CA^{N-1}]$, and
 $\bar D$ is block lower triangular with $D$ on the diagonal and $CA^{i-l-1}B$ below it.
 
+A loop of a fast block with a slow one is assembled with `LiftedFeedback(controller)`, where the sample time of the controller is $N$ times
+that of the plant. The convention for the instants: at the start $jN$ of a slow period the controller reads $y_{jN}$, and its output $v_j$ is
+held over the $N$ fast periods, $u_{jN+i}=r_{jN+i}-v_j$. The result is the lifted closed loop with the $N$ references and outputs of one slow
+period stacked, so the behaviour between the slow instants is seen. `LiftedFeedback(K, N)` does the same for a static gain.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MultiRate)]
 
 Two discretisations are available on `TransferFunction` and `StateSpace`:
@@ -243,6 +259,10 @@ Two discretisations are available on `TransferFunction` and `StateSpace`:
   `StateSpace.ZeroOrderHold(Ts, digits)` gives every entry correct to `digits` decimal places: the same block matrix, summed by the exact
   matrix series of the AlgebraicStructures module with a proven remainder bound. $A$ need not be invertible; the number of terms grows with
   the norm of $A T_s$ and $B T_s$ (at least twice the largest absolute row sum).
+  `TransferFunction.ZeroOrderHold(Ts, digits)` gives every coefficient of $H(z)$ (monic denominator) correct to `digits` places: the
+  state-space model is sampled with as many extra places as the error bound of its coefficients needs. A pole $z=1$ of an integrator stays exact.
+  Without `digits` only a nilpotent $A$ is exact, and no other rational $A$ can be: an eigenvalue $\lambda\ne0$ of $A$ is algebraic, so
+  $e^{\lambda T_s}$ is transcendental and $e^{AT_s}$ is not a rational matrix.
 * `ZeroOrderHoldSymbolic(Ts)` is exact whenever $\det(sI-A)$ factors over $\mathbb{Q}$ into linear and quadratic factors, and returns `Expression`s as a
   `SymbolicZeroOrderHold`. For $A$ diagonalisable over $\mathbb{Q}$: $A_d=V\,\mathrm{diag}(e^{\lambda_iT_s})\,V^{-1}$ and
   $B_d=V\,\mathrm{diag}\big((e^{\lambda_iT_s}-1)/\lambda_i\big)\,V^{-1}B$ (the entry for $\lambda_i=0$ is $T_s$). Otherwise (defective $A$ such as a double
@@ -355,14 +375,14 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
 
 * Pole placement handles at most 16 states and 16 inputs. With several inputs the gain is not unique and `PlacePoles` does not choose it for
   a small norm or a robust eigenstructure; it can have large entries. Ackermann's formula itself is single-input only.
-* `ZeroOrderHold` is exact only for nilpotent $A$. Without `digits` the other matrices are `double` approximations (about 15 digits);
-  `TransferFunction.ZeroOrderHold` has no `digits` overload. `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
+* `ZeroOrderHold` returns rational matrices and coefficients, so it is exact only for nilpotent $A$. Without `digits` the other results are
+  `double` approximations (about 15 digits), and the discrete transfer function carries no flag saying so. `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
 * Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Closed forms exist only for the scalar problems (`Lqr.Scalar`,
   `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
-* Multi-rate support is limited to `Resample` and `Lift` of one discrete state-space model by an integer factor. Loops are not assembled from
-  blocks at several rates, non-integer ratios, offsets between samplers and periodically time-varying models are not supported, `Resample` does
-  not show the behaviour between the slow instants, and a lifted model has several inputs and outputs, for which there is no simulation,
-  transfer function or closed loop yet. `Lift` is limited to 16 stacked inputs and outputs.
+* Multi-rate support is limited to `Resample`, `Lift` and `LiftedFeedback` (a fast forward block with a slow feedback block) at an integer factor. Loops are not assembled from
+  blocks at more than two rates, a fast block in the feedback path of a slow one, non-integer ratios, offsets between samplers and periodically
+  time-varying models are not supported and `Resample` does not show the behaviour between the slow instants. `Lift` is limited to 16 stacked inputs and outputs, and `ToTransferMatrix` of a discrete
+  model to 8 states.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound). A pole or zero $jb$ on the imaginary axis away
   from the origin appears as a `heaviside` jump of $\pi$ at $\omega=b$. Margins assume a stable open loop; the gain margin is the smallest factor over all
   phase crossovers, also when it is below 1 (conditionally stable loops).

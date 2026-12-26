@@ -113,6 +113,27 @@ public class SignalProcessingExamples
     }
 
     [Fact]
+    public void ExactIirDesigns()
+    {
+        #region ExactIirDesigns
+        Rational t1 = new(1, 2), t2 = 2;
+        var band = Butterworth.BandFactorization(1, t1, t2);
+        var denominator = band.Denominator;                      // 1, 0, 1/7
+        var numerator = band.Numerator;                          // 3/7, 0, -3/7
+        var sections = ChebyshevI.Sections(3, 1, 1);             // 1 dB ripple, cutoff pi/2
+        var a1 = sections.Sections[0].Denominator[1];            // an expression in radicals
+        var filter = sections.ToFilter(20);
+        var pass = ChebyshevI.BandSections(2, 1, t1, t2);        // one section of order four
+        #endregion
+
+        Assert.Equal([1, 0, new(1, 7)], denominator.Select(c => c.ToRational()));
+        Assert.Equal([new(3, 7), 0, new(-3, 7)], numerator.Select(c => c.ToRational()));
+        Assert.True(Rational.Abs(filter.Numerator[0] - ChebyshevI.LowPass(3, (Rational)1, 1, 20).Numerator[0]) < new Rational(1, 1_000_000_000_000));
+        Assert.NotNull(a1);
+        Assert.Equal(5, Assert.Single(pass.Sections).Denominator.Count);
+    }
+
+    [Fact]
     public void FourierTransforms()
     {
         #region Dft
@@ -226,11 +247,14 @@ public class SignalProcessingExamples
         var ladder = AdaptiveFilter.LeastSquaresLattice(Sequence.Of(1, 2, 3, 4), Sequence.Of(2, 5, 8, 11), 2);
         // d[n] = 2 x[n] + x[n-1]: once two samples determine the two weights, the error is exactly 0
         var last = ladder.Error[3];                                              // 0
+        var gradient = AdaptiveFilter.GradientLattice(Sequence.Of(1, 1, 2), Sequence.Of(1, 1, 0), 2, new Rational(1, 2));
+        var error = gradient.Error;                                              // (1, 1/2, -5/4)
         #endregion
 
         Assert.Equal(0, ladder.Error[2]);
         Assert.Equal(0, last);
         Assert.Equal(1, ladder.Regression[1]);
+        Assert.Equal(Sequence.Of(1, new Rational(1, 2), new Rational(-5, 4)), error);
 
         #region Packets
         var samples = Sequence.Of(1, 2, 4, 8, 16, 32, 64, 128);
@@ -251,10 +275,13 @@ public class SignalProcessingExamples
         var alpha = BiorthogonalWavelets.Cdf97Lifting().Alpha;                  // exact, in cube roots
         var (low, high) = BiorthogonalWavelets.Cdf97Forward(samples);           // constants to 30 digits
         var exactly = BiorthogonalWavelets.Cdf97Inverse(low, high);             // the samples again, exactly
+        var bands = WaveletPackets.Decompose(samples, BiorthogonalFamily.Cdf97, 3);       // short rationals at any depth
+        var again = WaveletPackets.Reconstruct(bands, BiorthogonalFamily.Cdf97);          // exactly
         #endregion
 
         Assert.True(Rational.Abs(alpha.Evaluate() - new Rational(-1586134342, 1_000_000_000)) < new Rational(1, 100_000_000));
         Assert.Equal(samples, exactly);
+        Assert.Equal(samples, again);
 
         #region Adaptive
         var input = new double[] { 1, -1, 1, -1 };

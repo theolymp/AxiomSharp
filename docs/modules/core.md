@@ -708,7 +708,8 @@ see [Integration](calculus.md#integration).
 
 **Equations with one invertible function.** If $x$ occurs only inside one function application $u = F(g(x))$
 (the same $u$ everywhere, e.g. $2\sin^2 x - \sin x - 1 = 0$ or $(e^x)^2 - 3e^x + 2 = 0$), the solver substitutes $t = u$,
-solves the polynomial equation in $t$, inverts $F$ for every real root $t_i$ and solves $g(x) = F^{-1}(t_i)$ (again a
+solves the polynomial equation in $t$ (if the equation is rational in $t$, such as $\frac{1}{\sqrt x + 1} = \frac13$, the
+numerator is solved and roots at which a denominator vanishes are discarded), inverts $F$ for every real root $t_i$ and solves $g(x) = F^{-1}(t_i)$ (again a
 polynomial, or another such function). The real inverses, with $k \in \mathbb{Z}$:
 
 $$
@@ -727,6 +728,8 @@ are available as the solution methods `LinearSolutionMethod`, `QuadraticSolution
 (`CanSolve` checks the kind of the single function).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveFunctionEquations)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRationalInFunctions)]
 
 **One function after an identity.** Several different kernels are reduced to one when they are powers of the same function:
 
@@ -770,6 +773,33 @@ $u = \pi - \arcsin \frac cR - \varphi + 2k\pi$. So $\sin x = \cos x$ gives $x = 
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveAngleEquations)]
 
+**Shifted angles.** Arguments $n_i u + c_i$ with constants $c_i$, such as $x + 1$ or $x + \frac\pi3$, are expanded with the
+addition theorems
+
+$$
+\sin(v + c) = \sin v \cos c + \cos v \sin c, \qquad \cos(v + c) = \cos v \cos c - \sin v \sin c, \qquad
+\tan(v + c) = \frac{\sin(v + c)}{\cos(v + c)},
+$$
+
+where $\sin c$ and $\cos c$ stay exact expressions. With irrational coefficients the equation must be in one of the two
+functions alone, linear in both (amplitude-phase form), or of degree two in both without linear terms (solved in $2u$).
+So $\sin(x + 1) = \cos x$ gives $x = \frac\pi4 - \frac12 + k\pi$, and $\tan(x + 1) = \tan x$ has no solution.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveShiftedAngles)]
+
+**Two waves of equal amplitude.** $a f(P) + b g(Q) = 0$ with $f, g \in \{\sin, \cos\}$, rational $|a| = |b|$ and linear
+arguments $P, Q$ with constant coefficients is solved through equal sines or cosines, without expanding the shifts:
+
+$$
+\cos P = \cos Q \iff P = \pm Q + 2\pi k, \qquad
+\sin P = \sin Q \iff P = Q + 2\pi k \ \text{or}\ P = \pi - Q + 2\pi k .
+$$
+
+So $\sin 2(x + 1) + \sin x = 0$ gives $x = \frac{2\pi k - 2}{3}$ and $x = \pi - 2 + 2\pi k$, and
+$\sin x = \sin \sqrt2 x$ is solved as well.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveEqualWaves)]
+
 **Equal sides.** Two more forms with two terms, where $F, G, f, g$ are polynomials with rational coefficients, $a, b$ positive
 rationals or $e$, and $c_1, c_2$ rational factors:
 
@@ -798,12 +828,41 @@ and roots at which some $u_i \le 0$ are dropped (with $K \ne 0$ the equation may
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveLogarithmEquations)]
 
+**Radicals.** With one radical $r = \sqrt[n]{p(t)}$ ($n \le 6$), where $t$ is $x$ or one function $F(x)$ that replaces every
+occurrence of $x$, an equation that reads $a(t) + b(t)\, r^j = 0$ after clearing denominators is solved by raising
+$-a = b\, r^j$ to the power $n$:
+
+$$
+(-a)^n = b^n p^j .
+$$
+
+Raising to a power can add roots, so each one is checked exactly: for even $n$ the radicand must be $\ge 0$, and $b\, r^j$
+must have the sign of $-a$. Then $F$ is inverted. So $\sqrt{x + 1} = x - 1$ gives only $x = 3$, and
+$\sqrt{e^x + 1} = e^x - 1$ gives $t = 3$ (not $t = 0$), that is $x = \ln 3$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRadicalEquations)]
+
 **Range of the inner argument.** A periodic family $g(x) = v_0 + P k$ is real only while the right-hand side lies in
 the range of $g$. For a quadratic or even-power $g$, $e^{h}$, an even root and constant multiples or shifts of these, the
 index is shifted (or reversed) so that exactly $k \ge 0$ remains, and `Requirements` states it: $\sin x^2 = \frac12$
 gives $x = \pm\sqrt{\pi/6 + 2k\pi}$ and $\pm\sqrt{5\pi/6 + 2k\pi}$ with $k \ge 0$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRestrictedFamilies)]
+
+**Parameters on the right-hand side.** If a family contains a letter, the index cannot be shifted; instead `Requirements`
+lists the conditions on the parameter and $k$ under which a member is a real root: $|a| \le 1$ for $\sin u = a$ and
+$\cos u = a$, $c \ge 0$ for an even root equal to $c$, and the bounds of the range of $g$ for every family. So
+$\sin x^2 = a$ gives $x = \pm\sqrt{\arcsin a + 2k\pi}$ and $\pm\sqrt{\pi - \arcsin a + 2k\pi}$, where each pair is real
+only if its radicand is $\ge 0$.
+
+**Which solution needs what.** `Requirements` is the common list of all conditions; `RequirementsOf(solution)` gives
+the ones of a single root or family, so for $\sin x^2 = a$ each of the four families has its own radicand condition to
+check for the member in question. Neither list repeats a condition, keeps a weaker one next to a stronger one on the
+same expression ($u \gt 0$ replaces $u \ne 0$), or keeps one that always holds ($e^{a} \ne 0$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRequirementsPerSolution)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveParameterFamilies)]
 
 ### Mixed transcendental equations
 
@@ -1113,7 +1172,9 @@ multidimensional point sets, not scalar `Domain`s.
   `IFunctionDomain<R>`.
 
 * **Rational equations.** `EquationSolver` clears denominators by their least common multiple if they are polynomials (also with letters), otherwise by their product. Nested fractions
-  such as `1/(1 + 1/x)` are combined into one fraction first. Cleared equations that are not polynomial are not handled this way.
+  such as `1/(1 + 1/x)` are combined into one fraction first. If the cleared equation is not a polynomial in $x$, it is solved only
+  when the equation is rational in one function of $x$ (a root, exponential, logarithm or trigonometric function, also after the
+  identities of the [equation solver](#equation-solving)), so $\frac{1}{x + \sqrt x} = 1$ is not solved.
   Solutions that make a denominator vanish are discarded by the pole check: exactly for rational, simplifiable and surd
   roots (through `Real`), otherwise when the denominator is below $10^{-30}$ at 60 digits.
 * **Truth value of conditions.** A closed `Condition` is decided through `Real` first: exact forms (rationals and
@@ -1175,11 +1236,14 @@ multidimensional point sets, not scalar `Domain`s.
   `OverflowException` when it does not fit; parsing and non-trivial conversions (`double`, `decimal`, `Half`) go through
   `Rational` and are slower than the arithmetic. `IntegerMath.Sum` on fixed-width integers wraps like the BCL.
 * **Equation solver.** Non-polynomial equations are solved in closed form only when the variable occurs inside a single
-  invertible function, possibly after the power and angle identities above, or in the two-term forms
-  $c_1 a^{F} = c_2 b^{G}$ and $\ln f = \ln g$. Other identities are not used
-  (angles that are not integer multiples of one polynomial such as $\sin(x + 1) = \cos x$, logarithms mixed with other functions of $x$ such as $\ln x + x$). A periodic equation in an argument whose
-  range is not known (such as $\sin(\sin x) = \frac12$) is not solved by inversion, and when the right-hand side of a
-  family contains a parameter the index $k$ is not restricted. There is no
+  invertible function, possibly after the power and angle identities above, with one radical, or in the two-term forms
+  $c_1 a^{F} = c_2 b^{G}$ and $\ln f = \ln g$. A radical equation needs rational polynomials $a$, $b$, $p$ (no
+  parameters) and degree at most 24; two different radicals ($\sqrt{x + 5} - \sqrt x = 1$) are not solved. Other identities are not used
+  (angles that are not integer multiples of one polynomial plus a constant, except for two waves of equal amplitude,
+  shifted angles that lead to other forms with irrational coefficients such as $\sin 2(x + 1) + 2 \sin x = 0$, logarithms mixed with other functions
+  of $x$ such as $\ln x + x$). A periodic equation in an argument whose
+  range is not known (such as $\sin(\sin x) = \frac12$) is not solved by inversion. When the right-hand side of a
+  family contains a parameter, the index $k$ is not renumbered (the conditions are in `RequirementsOf`). There is no
   Lambert $W$ form for $x e^x = c$ or $x \ln x = c$ (those are found only as mixed equations). For mixed equations such as $\cos x = x$ see
   [certified real roots](#certified-real-roots): irrational roots without a simple closed form are numbers with 40 digits, multiple roots without one
   stay undecided, and two roots closer than about $10^{-8}$ are not separated. Functions without interval arithmetic

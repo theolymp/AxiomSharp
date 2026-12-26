@@ -514,7 +514,7 @@ complex solutions counted with multiplicity. Normal forms compute in $A$, so the
 $f(\xi)$ at the solutions $\xi$, and for $f = x_i$ it generates the eliminant $I \cap \mathbb{Q}[x_i]$.
 
 **Solving polynomial systems.** `Solve` returns all complex solutions exactly, for a zero-dimensional ideal (otherwise
-`InvalidOperationException`):
+`InvalidOperationException`; `Decompose` below handles positive dimension):
 
 1. *Radical.* If $p_i$ is the eliminant of $x_i$, then $\sqrt I = I + \langle \operatorname{sqf}(p_1)(x_1), \dots, \operatorname{sqf}(p_n)(x_n)\rangle$
    ($\operatorname{sqf}(p) = p/\gcd(p, p')$; Seidenberg's lemma: a zero-dimensional ideal containing a square-free univariate polynomial
@@ -540,6 +540,24 @@ entry is an equation $f = 0$, polynomial in the listed variables).
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraGroebnerExamples.cs#SolvePolynomialSystem)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraGroebnerExamples.cs#SolveAlgebraicSolutions)]
+
+**Positive dimension.** `PolynomialIdeal.Decompose()` describes the solution set of any ideal by a `PolynomialSolutionSet` of
+`PolynomialSolutionCell`s, exactly. A maximal set $U$ of independent variables (no leading monomial of the grevlex basis lies in
+$\mathbb{Q}[U]$) is chosen as the free variables. Over the field $\mathbb{Q}(U)$ the remaining variables form a zero-dimensional system,
+whose lexicographic basis gives the generic cell: its equations, the condition $h \ne 0$ for the product $h$ of the irreducible
+factors of the leading coefficients (in $\mathbb{Q}[U]$) of the basis elements, and a parametrisation $x_i = r_i(U)$ when each dependent
+variable is solved linearly. Where $h = 0$ the ideal gets the generators $f$ of those factors added and is decomposed again, so the
+cells cover the whole set. A cell has `FreeVariables`, `Equations`, `NonZero`, `Dimension` and `Contains`; the set has `Dimension`
+(the largest cell dimension, $-1$ if empty) and `Contains`. The zero-dimensional behaviour of `Solve` is unchanged.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraGroebnerExamples.cs#DecomposePositiveDimension)]
+
+**Modular computation.** `Groebner.Basis(generators, GroebnerAlgorithm.Modular)` over $\mathbb{Q}$ with $\text{grevlex}$ or $\text{grlex}$
+computes the basis modulo word primes $p \lt 2^{31}$, combines the images by Chinese remaindering, reconstructs rationals and
+verifies the result exactly: the generators are homogenised, and a candidate is accepted only if all homogenised generators reduce to 0,
+it passes Buchberger's criterion and it has the leading monomials of the image modulo $p$ (the Hilbert function then shows that both
+ideals agree). Primes whose leading monomials differ from the majority are discarded as unlucky. The reduced basis equals the exact one;
+other orders and recorded worked solutions use the exact path.
 
 **Parameter cases with several parameters.** <xref:AxiomSharp.AlgebraicStructures.ParametricLinearAlgebra> classifies the
 rank of a matrix $A(p_1, \dots, p_m)$ with polynomial entries, and the solvability of $A x = b$, over the whole parameter space
@@ -995,10 +1013,14 @@ These are properties of the design, not open gaps:
   factorisation domain ($x^2 = x \cdot x = (x + 2)(x + 2)$ in $\mathbb{Z}_4[x]$).
 * **Gröbner bases.** Only zero-dimensional ideals are computed by a change of order. A lexicographic or elimination basis of a
   positive-dimensional ideal (also in `Eliminate`) is computed directly and can be very slow through coefficient growth, as can
-  large grevlex computations: coefficients are reduced rationals, without modular methods or F5. An ideal of positive dimension
-  with at least as many generators as variables first costs an additional grevlex computation.
-* **Solving.** `PolynomialIdeal.Solve` needs a zero-dimensional ideal (`InvalidOperationException` otherwise); positive-dimensional
-  solution sets are described implicitly by `Eliminate` and the Gröbner basis.
+  large grevlex computations: the default path works with reduced rationals. `GroebnerAlgorithm.Modular` (graded orders over
+  $\mathbb{Q}$) avoids the growth of intermediate coefficients but was measured slower than the exact path on every system tried
+  (it works on the homogenised system and checks the result exactly), so it is not the default; there is no F5. An ideal of
+  positive dimension with at least as many generators as variables first costs an additional grevlex computation.
+* **Solving.** `PolynomialIdeal.Solve` needs a zero-dimensional ideal (`InvalidOperationException`, which points to `Decompose`).
+  `Decompose` describes positive-dimensional sets by cells with free variables; the cells cover the set but may overlap
+  (a lower-dimensional cell can lie inside a larger one), the open conditions are products of factors over $\mathbb{Q}$ only,
+  and a cell has a closed-form parametrisation only if its dependent variables are linear in themselves over the free ones.
 * **Lie theory.** `Exponential` of a non-nilpotent matrix is a rational approximation within its bound, so the exponential of an
   $\mathfrak{so}_n$ element is orthogonal only up to that bound (`Cayley` gives exact rotations, `ExponentialClosedForm` the exact
   symbolic value, with the eigenvalue restrictions of `MatrixFunctions.Exp`). The Lie-theory code works on the immutable generic `Matrix<Rational>` of [LinearAlgebra](linear-algebra.md#generic-matrices-over-any-ring-or-field) (determinants and inverses by exact elimination).
@@ -1026,7 +1048,7 @@ Open gaps that need substantial new algorithms:
   goes back to the dense recursion.
   The recombination after Hensel lifting is a subset search, exponential in the worst case (images that split much further than
   the polynomial).
-* **Gröbner bases** work over any field with exact coefficients (Buchberger or F4, no modular methods and no F5 signatures); over
+* **Gröbner bases** work over any field with exact coefficients (Buchberger or F4, an opt-in modular variant over $\mathbb{Q}$, no F5 signatures); over
   $\mathbb{Q}$ systems with many variables or high degrees can be slow because of coefficient growth, which also limits
   `ParametricLinearAlgebra` to small matrices. Over $\mathbb{F}_p$ the coefficients stay small, but the generic arithmetic goes
   through the domain interface.

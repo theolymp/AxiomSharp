@@ -73,6 +73,13 @@ public static partial class Transforms
             {
                 return special;
             }
+            if (IsFunction(f, out var complement, out var argument) && complement == "erfc"
+                && Forward(Expression.Function("erf", argument), t, s, depth + 1) is { } erf)
+            {
+                var rest = (One / s - erf).Tidy();
+                Rule("erfc = 1 - erf", f, rest, t);
+                return rest;
+            }
             switch (f)
             {
                 case AddExpression a:

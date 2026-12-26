@@ -161,7 +161,48 @@ public class DaubechiesTests
         {
             Assert.True(Rational.Abs(back[n] - 2) < Tiny(28));
         }
+    }
 
-        Assert.Throws<ArgumentException>(() => WaveletPackets.BestBasis(x, WaveletFamily.Daubechies8, 3, WaveletCost.Nonzero));
+    // as for Daubechies-6: details of a constant are exactly 0, now in the field of degree 24 of the Daubechies-8 filter
+    [Fact]
+    public void Daubechies8BestBasisDecidesZerosExactly()
+    {
+        var x = Sequence.Of(2, 2, 2, 2, 2, 2, 2, 2);
+        var basis = WaveletPackets.BestBasis(x, WaveletFamily.Daubechies8, 3, WaveletCost.Nonzero);
+        Assert.Equal(["aaa", "aad", "ad", "d"], basis.Nodes.Select(n => n.Path));
+        Assert.Equal((Rational)1, basis.Cost);
+        var back = WaveletPackets.Reconstruct(basis, WaveletFamily.Daubechies8);
+        for (int n = 0; n < 8; n++)
+        {
+            Assert.True(Rational.Abs(back[n] - 2) < Tiny(28));
+        }
+    }
+
+    // independent reference: the five bases of a two-level tree with the numeric transform at 60 digits
+    [Fact]
+    public void Daubechies8BestBasisHasTheLeastMagnitude()
+    {
+        var x = Sequence.Of(3, -1, 4, 1, -5, 9, 2, 6, 5, 3, 5, -8, 9, 7, 9, 3);
+        var (a, d) = Wavelets.Forward(x, WaveletFamily.Daubechies8, 60);
+        var (aa, ad) = Wavelets.Forward(a, WaveletFamily.Daubechies8, 60);
+        var (da, dd) = Wavelets.Forward(d, WaveletFamily.Daubechies8, 60);
+        static Rational Cost(params Sequence[] bands) => Sum(bands.SelectMany(b => b.Values.ToArray()).Select(Rational.Abs));
+        var least = new[] { Cost(x), Cost(a, d), Cost(aa, ad, d), Cost(a, da, dd), Cost(aa, ad, da, dd) }.Min();
+        var basis = WaveletPackets.BestBasis(x, WaveletFamily.Daubechies8, 2, WaveletCost.Magnitude);
+        Assert.True(Rational.Abs(basis.Cost - least) < Tiny(28));
+        Assert.True(Rational.Abs(Cost([.. basis.Nodes.Select(n => n.Coefficients)]) - least) < Tiny(28));
+        var back = WaveletPackets.Reconstruct(basis, WaveletFamily.Daubechies8);
+        for (int n = 0; n < x.Length; n++)
+        {
+            Assert.True(Rational.Abs(back[n] - x[n]) < Tiny(27));
+        }
+
+        // the other costs run through the same field arithmetic
+        foreach (var cost in new[] { WaveletCost.Above(3), WaveletCost.Entropy(20) })
+        {
+            var other = WaveletPackets.BestBasis(x, WaveletFamily.Daubechies8, 2, cost);
+            var again = WaveletPackets.Reconstruct(other, WaveletFamily.Daubechies8);
+            Assert.True(Rational.Abs(again[5] - x[5]) < Tiny(27));
+        }
     }
 }

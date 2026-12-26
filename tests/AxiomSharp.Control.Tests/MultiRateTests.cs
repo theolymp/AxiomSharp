@@ -67,3 +67,67 @@ public class MultiRateTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Plant.Lift(17));
     }
 }
+
+public class SlowControllerLoopTests
+{
+    private static Matrix M(string s) => Matrix.Parse(s);
+
+    [Fact]
+    public void DynamicControllerHeldOverThreeFastPeriodsMatchesTheSignals()
+    {
+        // fast plant with feed-through, Ts = 1: x+ = x/2 + u, y = x + u; slow controller, Ts = 3: w+ = w/3 + y, v = w + y/4
+        var plant = new DiscreteStateSpace(M("[[1/2]]"), M("[[1]]"), M("[[1]]"), M("[[1]]"), 1);
+        var controller = new DiscreteStateSpace(M("[[1/3]]"), M("[[1]]"), M("[[1]]"), M("[[1/4]]"), 3);
+        var loop = plant.LiftedFeedback(controller);
+        Assert.Equal((2, 3, 3), (loop.States, loop.Inputs, loop.Outputs));
+        Assert.Equal(3, loop.SampleTime);
+
+        Rational[] r = [1, 0, 2, -1, 3, 0, 4, 1, 1];
+        var lifted = loop.Simulate([0, 0], [.. r.Chunk(3).Select(c => (IReadOnlyList<Rational>)c)]);
+
+        // by hand: the controller reads y at the first fast instant of a period and holds u = r - v for three of them
+        Rational x = 0, w = 0;
+        var expected = new List<Rational>();
+        for (int j = 0; j < 3; j++)
+        {
+            // at that instant y = x + r - v and v = w + y/4, so y = (x + r - w) / (1 + 1/4)
+            Rational y0 = (x + r[3 * j] - w) * new Rational(4, 5);
+            Rational v = w + y0 / 4;
+            for (int i = 0; i < 3; i++)
+            {
+                Rational u = r[3 * j + i] - v;
+                expected.Add(x + u);
+                x = x / 2 + u;
+            }
+
+            w = w / 3 + y0;
+        }
+
+        Assert.Equal(expected, lifted.SelectMany(block => block));
+    }
+
+    [Fact]
+    public void StaticGainHeldAgreesWithResampleAtTheSlowInstants()
+    {
+        // integrator x+ = x + u/10, gain 3 held over 5 periods: the first output of a period follows Resample(5) with feedback 3
+        var plant = new DiscreteStateSpace(M("[[1]]"), M("[[1/10]]"), M("[[1]]"), M("[[0]]"), 1);
+        var loop = plant.LiftedFeedback(M("[[3]]"), 5);
+        var slow = plant.Resample(5).Feedback(M("[[3]]"));
+        Assert.Equal(slow.A.ToString(), loop.A.ToString());
+        Assert.Equal(5, loop.SampleTime);
+        Assert.True(loop.IsStable);
+        Assert.False(plant.LiftedFeedback(M("[[5]]"), 5).IsStable);   // 1 - 5/2 lies outside the unit circle
+    }
+
+    [Fact]
+    public void RatesAndShapesAreChecked()
+    {
+        var plant = new DiscreteStateSpace(M("[[1]]"), M("[[1]]"), M("[[1]]"), M("[[0]]"), 2);
+        var odd = new DiscreteStateSpace(M("[[0]]"), M("[[1]]"), M("[[1]]"), M("[[0]]"), 3);
+        var wide = new DiscreteStateSpace(M("[[0]]"), M("[[1,1]]"), M("[[1]]"), M("[[0,0]]"), 4);
+        Assert.Throws<ArgumentException>(() => plant.LiftedFeedback(odd));
+        Assert.Throws<ArgumentException>(() => plant.LiftedFeedback(wide));
+        Assert.Throws<ArgumentException>(() => plant.LiftedFeedback(M("[[1,1]]"), 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plant.LiftedFeedback(M("[[1]]"), 17));
+    }
+}

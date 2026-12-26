@@ -409,7 +409,9 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>The product $AB$ (columns of $A$ = rows of $B$).</summary>
     /// <remarks>
     /// Rational matrices are multiplied in integers, with one common denominator per row of $A$ and per column of $B$ and one
-    /// reduction per entry. If some row or column does not fit into 62 bits that way, the whole product is computed term by term.
+    /// reduction per entry (in machine words while everything fits into 62 bits, else in <see cref="System.Numerics.BigInteger"/>
+    /// or, for large matrices, by residues modulo several primes).
+    /// If a common denominator is far larger than the entries of its row or column, the whole product is computed term by term.
     /// </remarks>
     public Matrix<TElement> Multiply(Matrix<TElement> other)
     {
@@ -695,6 +697,7 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     // ---- Field algorithms with an explicit witness ----
 
     /// <summary>The determinant by Gaussian elimination over the field of <typeparamref name="TField"/>.</summary>
+    /// <remarks>Rational matrices are eliminated fraction-free in integers, for this and the other field operations.</remarks>
     public TElement Determinant<TField>() where TField : IFieldOps<TElement>
     {
         if (!IsSquare)
@@ -763,6 +766,12 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
     /// <summary>The rank over the field of <typeparamref name="TField"/>.</summary>
     public int RankOver<TField>() where TField : IFieldOps<TElement>
     {
+        if (Elimination.HasExactRationals<TElement, TField>()
+            && FractionFreeElimination.TryFullRank((Rational[])(object)_d, Rows, Columns, out int full))
+        {
+            return full;
+        }
+
         var a = (TElement[])_d.Clone();
         var pivots = new List<int>();
         Elimination.Run<TElement, TField>(a, Rows, Columns, Columns, false, pivots, out _, out _);

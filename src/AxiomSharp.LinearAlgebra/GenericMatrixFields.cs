@@ -10,6 +10,10 @@ namespace AxiomSharp.LinearAlgebra;
 /// <summary>Gauss-Jordan elimination over a field witness (shared by every <see cref="Matrix{TElement}"/> field operation).</summary>
 internal static class Elimination
 {
+    /// <summary>True for <see cref="Rational"/> with one of our own exact witnesses.</summary>
+    public static bool HasExactRationals<T, TF>() where TF : IFieldOps<T>
+        => typeof(T) == typeof(Rational) && (typeof(TF) == typeof(ElementField<Rational>) || typeof(TF) == typeof(FieldOf<Rational>));
+
     /// <summary>
     /// Reduces the row-major <paramref name="rows"/> x <paramref name="cols"/> array in place over the first
     /// <paramref name="pivotCols"/> columns. <paramref name="full"/> gives the reduced row echelon form (pivot rows scaled to 1,
@@ -21,6 +25,14 @@ internal static class Elimination
         where TF : IFieldOps<T>
     {
         scale = 0;
+        // our own exact witnesses for Rational: elimination in integers, the same unique pivots, determinant and reduced form
+        if (HasExactRationals<T, TF>()
+            && FractionFreeElimination.TryRun((Rational[])(object)a, rows, cols, pivotCols, full, pivots, out Rational exact))
+        {
+            det = (T)(object)exact;
+            return;
+        }
+
         if (!TF.IsExact)
         {
             for (int i = 0; i < rows; i++)
@@ -254,7 +266,8 @@ public static class MatrixIntegerExtensions
             => m.ToRational().Solve<FieldOf<Rational>>(Vector<Rational>.Wrap([.. b.AsSpan().ToArray().Select(x => new Rational(BigInteger.CreateChecked(x)))]));
         /// <summary>Short form of <c>Determinant()</c>.</summary>
         public T Det => m.Determinant();
-        /// <summary>The determinant by Bareiss elimination.</summary>
+        /// <summary>The determinant by Bareiss elimination; large <see cref="BigInteger"/> and <see cref="Integer"/> matrices
+        /// by residues modulo several primes.</summary>
         public T Determinant()
         {
             if (!m.IsSquare)
@@ -269,6 +282,13 @@ public static class MatrixIntegerExtensions
             }
 
             var a = m.AsSpan().ToArray();
+            // large matrices of unbounded integers go by residues (fixed widths keep their overflow behaviour)
+            if ((typeof(T) == typeof(BigInteger) || typeof(T) == typeof(Integer)) && n >= ModularElimination.MinDimension
+                && ModularElimination.TrySolve(Array.ConvertAll(a, x => BigInteger.CreateChecked(x)), n, n) is { } residues)
+            {
+                return T.CreateChecked(residues[0]);
+            }
+
             T prev = T.One;
             bool negate = false;
             for (int k = 0; k < n - 1; k++)

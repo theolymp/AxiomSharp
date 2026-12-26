@@ -38,7 +38,7 @@ public class CertifiedRootsTests
     [Fact]
     public void Bounded_ranges_include_their_ends()
     {
-        Assert.Equal("{0, pi(1), (2 * pi(1))}", Roots(Fn.Sin(X), 0, 7));
+        Assert.Equal("{0, pi, (2 * pi)}", Roots(Fn.Sin(X), 0, 7));
         Assert.Equal("{1}", Roots(X * X - 1, 1, 5));
         Assert.Equal("{}", Roots(X * X - 1, new Rational(1001, 1000), 5));
         // double roots without a sign change

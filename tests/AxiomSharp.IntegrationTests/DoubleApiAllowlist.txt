@@ -27,6 +27,7 @@ AxiomSharp.LinearAlgebra.MatrixNumericalEigenExtensions.* | explicitly numeric E
 
 # SignalProcessing
 AxiomSharp.SignalProcessing.AdaptiveResult.* | double samples; exact: ExactAdaptiveResult from the Sequence overloads of AdaptiveFilter
+AxiomSharp.SignalProcessing.LatticeResult.* | double samples; exact: ExactLatticeResult from the Sequence overloads of AdaptiveFilter
 AxiomSharp.SignalProcessing.WaveletDecomposition.* | double samples; exact: ExactWaveletDecomposition from Wavelets.Decompose(Sequence, ...)
 AxiomSharp.SignalProcessing.FrequencyResponseData.* | double samples; exact: ExactFrequencyResponseData from DigitalFilter.FrequencyResponse(points, digits)
 AxiomSharp.SignalProcessing.PowerSpectrum.* | double samples; exact: ExactPowerSpectrum from the Sequence overloads of SpectralEstimation

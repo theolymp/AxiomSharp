@@ -185,4 +185,43 @@ public class LaplaceSpecialFunctionTests
         var F = Transforms.Laplace.Transform(Expression.Parse(text), t, s);
         Assert.IsType<ImproperIntegralExpression>(F);
     }
+
+    // γ + ln x + ∫₀ˣ (g(u) - 1)/u du is Ci(x) for g = cos and Ei(-x) for g(u) = e^{-u}
+    private static double LogIntegral(Func<double, double> g, double x)
+        => 0.5772156649015329 + Math.Log(x) + Gauss(u => (g(u) - 1) / u, 0, x, 60);
+
+    // s F(s) = L{f'} + f(0): 1/s - L{erf} for erfc; arctan(a/s)/s from f' = sin(at)/t; the logarithms from f' = cos(at)/t resp. e^{-at}/t
+    [Fact]
+    public void Complementary_error_function_and_the_trigonometric_and_exponential_integrals()
+    {
+        Check(Expression.Function("erfc", 2 * t), x => 1 - Erf(2 * x));
+        Check(Expression.Function("erfc", Expression.Sqrt(t)), x => 1 - Erf(Math.Sqrt(x)));
+        Check(Expression.Function("erfc", 1 / Expression.Sqrt(t)), x => 1 - Erf(1 / Math.Sqrt(x)));
+        Check(Expression.Function("Si", 2 * t), x => Gauss(u => Math.Sin(u) / u, 0, 2 * x, 60));
+        Check(Expression.Function("Si", -t), x => -Gauss(u => Math.Sin(u) / u, 0, x, 60));
+        Check(Expression.Function("Ci", 2 * t), x => LogIntegral(Math.Cos, 2 * x));
+        Check(Expression.Function("Ei", -3 * t), x => LogIntegral(u => Math.Exp(-u), 3 * x));
+    }
+
+    // the jumps and kinks lie at multiples of the given length, so every piece is integrated by itself
+    private static void CheckPiecewise(Expression f, Func<double, double> reference, double piece)
+    {
+        var F = Transforms.Laplace.Transform(f, t, s);
+        Assert.DoesNotContain("∫", F.ToString());
+        var value = F.Evaluate(EvaluationContext.Empty.WithDigits(30).With("s", (Rational)3)).ToDouble();
+        var expected = Enumerable.Range(0, (int)(12 / piece) + 1)
+            .Sum(k => Gauss(x => Math.Exp(-3 * x) * reference(x), k * piece, (k + 1) * piece, 8));
+        Assert.True(Math.Abs(value - expected) < 1e-9, $"{f}: {F} = {value}, quadrature {expected}");
+    }
+
+    // period formula L{f} = ∫₀ᵀ e^{-st} f dt / (1 - e^{-sT}), and ⌊at⌋ = Σ u(t - k/a)
+    [Fact]
+    public void Periodic_functions_and_the_floor_function()
+    {
+        CheckPiecewise(Expression.Abs(Expression.Sin(2 * t)), x => Math.Abs(Math.Sin(2 * x)), Math.PI / 2);
+        CheckPiecewise(Expression.Abs(Expression.Cos(t)), x => Math.Abs(Math.Cos(x)), Math.PI / 2);
+        CheckPiecewise(Expression.Function("sign", Expression.Sin(2 * t)), x => Math.Sign(Math.Sin(2 * x)), Math.PI / 2);
+        CheckPiecewise(Expression.Function("sign", Expression.Sin(-t)), x => -Math.Sign(Math.Sin(x)), Math.PI);
+        CheckPiecewise(Expression.Floor(2 * t), x => Math.Floor(2 * x), 0.5);
+    }
 }

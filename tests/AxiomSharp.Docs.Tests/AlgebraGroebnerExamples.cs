@@ -55,6 +55,28 @@ public class AlgebraGroebnerExamples
     }
 
     [Fact]
+    public void DecomposePositiveDimension()
+    {
+        #region DecomposePositiveDimension
+        // x y = x z = 0: the plane x = 0 together with the line y = z = 0
+        var ring = new MultivariatePolynomialRing("x", "y", "z");
+        var (x, y, z) = (ring.Variable("x"), ring.Variable("y"), ring.Variable("z"));
+        var set = new PolynomialIdeal(x * y, x * z).Decompose();   // dimension 2, two cells
+
+        // a x = b has x = b / a for a != 0; the cell for a = 0 needs b = 0 and leaves x free
+        var p = new MultivariatePolynomialRing("x", "a", "b");
+        var line = new PolynomialIdeal(p.Variable("a") * p.Variable("x") - p.Variable("b")).Decompose();
+        var xOfAB = line.Cells[0].Parametrisation!["x"];           // b / a
+        #endregion
+
+        Assert.Equal(2, set.Dimension);
+        Assert.True(set.Contains(("x", 0), ("y", 3), ("z", -1)));
+        Assert.True(set.Contains(("x", 5), ("y", 0), ("z", 0)));
+        Assert.False(set.Contains(("x", 1), ("y", 1), ("z", 0)));
+        Assert.Equal(new Rational(3, 2), xOfAB.Evaluate(("a", 2), ("b", 3)));
+    }
+
+    [Fact]
     public void SolvePolynomialSystem()
     {
         #region SolvePolynomialSystem

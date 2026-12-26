@@ -5,6 +5,10 @@ plain Fits62Range proved
 plain Fits62IsSymmetric refuted-as-expected
 plain GcdOfZero proved
 plain HalfToEvenIsNearest proved
+plain ReduceIsBelowThePrime proved
+plain FoldSubtractsAMultipleOfThePrime proved
+plain NegateIsTheAdditiveInverse proved
+plain PrimesCoverTheBound proved
 plain ModAddSmall proved
 plain ModSubSmall proved
 plain MagnitudeIsAbsoluteValue proved
@@ -15,6 +19,10 @@ plain GrayWrapsAround proved
 plain NegationFlipsTheLowBit proved
 plain NextSameBitCountSmall proved
 plain PowerOfTwoHasOneBit proved
+plain GroebnerAddModIsTheSum proved
+plain GroebnerSubModIsTheDifference proved
+plain GroebnerNegModIsTheInverse proved
+plain GroebnerMulModSmall proved
 bits BinaryGcd conditional
 bits TrailingZeros contract-only
 modular AddSmallValue conditional
