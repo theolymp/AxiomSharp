@@ -1090,6 +1090,8 @@ $$
 * `InverseTransform` returns the function itself if there is only one case, and the symbolic inverse if a sign is open. A domain such as `Domain.PositiveReals` decides signs.
 * Letters without a domain are read as real numbers. Values where different poles coincide, such as $a = b$ in $\frac{1}{(s + a)(s + b)}$, belong to no case: insert them first.
 * `ResidueCalculus.ResidueCases` and `SymbolicMobiusTransformation.FixedPointCases` give poles with residues and fixed points in the same way.
+* In `ResidueCases` the variable `i` is the imaginary unit: $\frac{1}{z - ia}$ has its pole at $ia$, and $\frac{1}{(z - ia)(z - i)}$ has the cases $a \ne 1$ and
+  $a = 1$, because the poles meet there. The poles are found through $\lvert Q\rvert^2 = (\operatorname{Re} Q)^2 + (\operatorname{Im} Q)^2$, a real polynomial.
 
 **Residues and Laurent series with other coefficients.** `Residues(f, z)`, `Residue`, `Laurent` and `LaurentAt` also take
 coefficients in one field $\mathbb{Q}(\sqrt d, i)$: square roots of rationals and the variable `i` as the imaginary unit. The poles
@@ -2267,7 +2269,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with coefficients in one field
   $\mathbb{Q}(\sqrt d, i)$ that also contains the poles (so $\frac{1}{z^2 - \sqrt2}$ and $\frac{1}{(z - \sqrt2)(z^2 - 3)}$ are refused,
   `AlgebraicCoefficientResidueTests.Poles_outside_the_coefficient_field_are_rejected`). Letters are accepted by `Residues` and
-  `ResidueCases` only, not mixed with square roots or `i`; Laurent series with letters come from `LaurentCases`;
+  `ResidueCases` only. With `i` beside the letters, the poles must be roots of real factors of degree 1 or 2 ($\frac{1}{z^2 - ia}$ is refused),
+  and every case in which poles meet must be solvable for a letter. Laurent series with letters come from `LaurentCases`;
   other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
   With a centre and a radius, `Residues`, `ContourIntegral` and `RadiusOfConvergence` also take the quotients of elementary
   functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $e^z - \pi$, $\sin z^2$), poles of

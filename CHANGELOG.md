@@ -7,6 +7,15 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.27] - 2026-12-26
+
+### Fixed
+
+- Calculus: `ResidueCases` (and `Residues` with letters) read the variable `i` as a real letter, which gave wrong residues for functions
+  such as $\frac{1}{(z - ia)(z^2 + a^2)}$ and cases such as $ia > 0$. `i` is now the imaginary unit, with a complete list of cases for
+  poles that meet, also with a factor $e^{ibz}$. Denominators such as $z^2 - ia$ are refused.
+- Calculus: `LaurentCases` refuses functions of `i` such as $\sqrt{ia}$ in the coefficients instead of reading them as real numbers.
+
 ## [0.1.0-alpha.26] - 2026-12-26
 
 ### Added
@@ -871,7 +880,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.26...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.27...HEAD
+[0.1.0-alpha.27]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.26...v0.1.0-alpha.27
 [0.1.0-alpha.26]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.25...v0.1.0-alpha.26
 [0.1.0-alpha.25]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.24...v0.1.0-alpha.25
 [0.1.0-alpha.24]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.23...v0.1.0-alpha.24

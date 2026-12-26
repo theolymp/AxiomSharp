@@ -213,6 +213,10 @@ public class TransformsExamples
 
         var poles = ComplexAnalysis.ResidueCalculus.ResidueCases(1 / (z * z + a), z);   // ±i√a or ±√(-a)
         var residue = poles.For(a.Is(-4))[0].Residue;                                   // at z = 2: 1/4
+
+        var i = Expression.Variable("i");                                               // the imaginary unit
+        var meeting = ComplexAnalysis.ResidueCalculus.ResidueCases(1 / ((z - i * a) * (z - i)), z);
+        var order = meeting.For(a.Is(1))[0].Order;                                      // a double pole for a = 1
         #endregion
 
         Assert.Equal((b * Expression.Exp(-a * t)).Tidy(), decay);
@@ -220,6 +224,7 @@ public class TransformsExamples
         Assert.Equal(3, cases.Count);
         Assert.Equal((Expression.Sin(2 * t) / 2).Tidy(), oscillation);
         Assert.Equal(new Rational(1, 4), residue.Real.Evaluate());
+        Assert.Equal((2, 2), (meeting.Count, order));
     }
 
     [Fact]

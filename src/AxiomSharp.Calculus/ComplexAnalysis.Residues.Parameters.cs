@@ -11,6 +11,7 @@ public static partial class ComplexAnalysis
         /// The poles and residues of $R(z)\,e^{\lambda z + c}$ with a rational $R$ whose coefficients, like $\lambda$ and $c$, contain real parameters, one list per case. For a quadratic factor
         /// $(z - h)^2 - \delta$ with the fractions $\frac{B_l(z - h) + C_l}{((z-h)^2 - \delta)^l}$ the residues at $h \pm w$, $w = \sqrt\delta$, are
         /// $\frac{B_1}{2} \pm \sum_l C_l\,\frac{(-1)^{l-1}}{(2w)^{2l-1}}\binom{2l-2}{l-1}$. The order of a pole belongs to general values: it is lower where the numerator vanishes, too.
+        /// The variable <c>i</c> is the imaginary unit; all other letters are real. With <c>i</c> the poles have to be roots of real factors of degree 1 or 2, such as $ia$ and $1 \pm i$.
         /// With the exponential factor the principal part $\sum_j a_{-j}(z - z_0)^{-j}$ gives $\operatorname{Res}_{z_0} = e^{\lambda z_0 + c}\sum_j a_{-j}\frac{\lambda^{j-1}}{(j-1)!}$.
         /// </summary>
         /// <exception cref="NotSupportedException">$f$ has another form, or a factor with parameters has a degree above 3 (with a letter in $\lambda$: any factor of degree above 2).</exception>
@@ -46,6 +47,11 @@ public static partial class ComplexAnalysis
             }
 
             var (rational, lambda, shift) = SplitExponential(f, z);
+            if (f.DependsOn("i"))
+            {
+                return new(ComplexResidues.Run(rational, lambda, shift, z), static (poles, g) => [.. poles.Select(p => p with { Location = Both(p.Location, g), Residue = Both(p.Residue, g) })]);
+            }
+
             PoleList Exponential(ParametricFractions.Term p)
             {
                 // the terms of (2w + t)^{-l} (B (w + t) + C) around t = 0 for both signs of w
