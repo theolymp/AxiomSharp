@@ -7,7 +7,7 @@ using AxiomSharp.LinearAlgebra;
 namespace AxiomSharp.Control;
 
 /// <summary>A matrix of discrete transfer functions $H(z)$ (outputs by inputs) with a common sample time, the discrete <see cref="TransferMatrix"/>.</summary>
-public sealed class DiscreteTransferMatrix : IEquatable<DiscreteTransferMatrix>
+public sealed partial class DiscreteTransferMatrix : IEquatable<DiscreteTransferMatrix>
 {
     // the entries read as functions of z
     private readonly TransferMatrix _g;

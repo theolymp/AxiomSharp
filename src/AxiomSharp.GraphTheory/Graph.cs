@@ -355,6 +355,12 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
     }
 
     /// <summary>
+    /// The edge from <paramref name="source"/> to <paramref name="target"/> with its weight, or <c>null</c> if there is none.
+    /// In an undirected graph the order of the two vertices does not matter.
+    /// </summary>
+    public Edge<TVertex>? GetEdge(TVertex source, TVertex target) => GetEdges(source).FirstOrDefault(e => e.Target.Equals(target));
+
+    /// <summary>
     /// Creates the adjacency matrix representation
     /// </summary>
     public Rational[,] GetAdjacencyMatrix()

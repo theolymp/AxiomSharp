@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.Core.Expressions;
@@ -229,7 +230,10 @@ public static class FunctionRegistry
 
     /// <summary>Looks up a function by (case-insensitive) name.</summary>
     public static bool TryGet(string name, [MaybeNullWhen(false)] out Func<Rational, EvaluationContext, Rational> function)
-        => _functions.TryGetValue(name.ToLowerInvariant(), out function);
+    {
+        var key = name.ToLowerInvariant();
+        return _functions.TryGetValue(key, out function) || (Modules.Value && _functions.TryGetValue(key, out function));
+    }
 
     /// <summary>Identity of the current registry contents: changes whenever a function is registered (for caches of evaluated values).</summary>
     internal static object Snapshot => _functions;
@@ -238,10 +242,44 @@ public static class FunctionRegistry
         => BuiltInFunctions.TryGetValue(key, out var builtIn) && _functions.TryGetValue(key, out var current) && builtIn == current;
 
     /// <summary>Returns true if a function with this name is registered.</summary>
-    public static bool Contains(string name) => _functions.ContainsKey(name.ToLowerInvariant());
+    public static bool Contains(string name) => TryGet(name, out _);
 
     /// <summary>Names of all registered functions.</summary>
-    public static IEnumerable<string> Names => _functions.Keys;
+    public static IEnumerable<string> Names => Modules.Value ? _functions.Keys : [];
+
+    // The runtime runs a referenced module only when one of its types is used, but an expression can name a special function
+    // without that. The modules that register functions are therefore asked for by name before a function counts as unknown.
+    private static readonly Lazy<bool> Modules = new(LoadModules);
+
+    private static bool LoadModules()
+    {
+        var before = _functions;
+        // literal names, so that trimming keeps the types
+        Run(Type.GetType("AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration, AxiomSharp.AdvancedFunctions", throwOnError: false));
+        Run(Type.GetType("AxiomSharp.Calculus.Transforms, AxiomSharp.Calculus", throwOnError: false));
+
+        // a function that the user registered earlier stays; the lock is not held above because the modules register on their own
+        lock (Gate)
+        {
+            var merged = new Dictionary<string, Func<Rational, EvaluationContext, Rational>>(_functions);
+            foreach (var (name, function) in before)
+            {
+                merged[name] = function;
+            }
+
+            _functions = merged.ToFrozenDictionary();
+        }
+
+        return true;
+
+        static void Run(Type? type)
+        {
+            if (type is not null)
+            {
+                RuntimeHelpers.RunModuleConstructor(type.Module.ModuleHandle);
+            }
+        }
+    }
 
     private static Dictionary<string, Func<Rational, EvaluationContext, Rational>> BuiltIns()
     {

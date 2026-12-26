@@ -360,6 +360,34 @@ group: the same transfer matrix with the fewest states. A mode that it drops can
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Realization)]
 
+### Connections, Gramians and norms
+
+`StateSpace` and `DiscreteStateSpace` are connected like transfer functions: `g + h` and `g - h` in parallel, `g * h` in series ($H$ acts first) and
+`g.Feedback(h)` or `g.Feedback(k)` with a gain matrix. The state of the result is $(x_G, x_H)$. Nothing is cancelled, so `IsStable` of the loop also sees an
+unstable mode that the transfer function has lost: with $G=\frac{s-1}{s+1}\cdot\frac{1}{s-1}$ the closed loop looks stable as a transfer function and is not.
+Discrete blocks must have the same sample time.
+
+`Lyapunov.Continuous(a, q)` solves $AX + XA^{T} + Q = 0$ and `Lyapunov.Discrete(a, q)` solves $AXA^{T} - X + Q = 0$ exactly for symmetric $Q$. The equation
+has a unique solution unless two eigenvalues add up to 0 (continuous) or multiply to 1 (discrete); then both throw. For a stable model they give
+
+* the Gramians $W_c = \int_0^\infty e^{At}BB^{T}e^{A^{T}t}\,dt$ (`ControllabilityGramian`) and $W_o = \int_0^\infty e^{A^{T}t}C^{T}Ce^{At}\,dt$
+  (`ObservabilityGramian`), in discrete time the corresponding sums,
+* the $H_2$ norm $\|G\|_2^2 = \operatorname{tr}(CW_cC^{T})$, a rational number (`H2NormSquared`), infinite for a continuous model with $D\neq0$; a discrete model adds
+  $\operatorname{tr}(DD^{T})$,
+* the Hankel singular values $\sqrt{\lambda_i(W_cW_o)}$, which do not depend on the choice of the state and show which states hardly matter.
+
+`TransferFunction.PeakGain(digits)` returns the $H_\infty$ norm $\sup_\omega|G(j\omega)|$ with its frequency (`null` if the value is only approached for
+$\omega\to\infty$). In $u=\omega^2$ the squared gain is $P(u)/Q(u)$, so only $u=0$, $u\to\infty$ and the positive roots of $P'Q-PQ'$ matter. A Sturm sequence for
+$\gamma^2Q-P$ then proves that no frequency exceeds the result.
+
+With several inputs or outputs the gain is the largest singular value, $\|G\|_\infty = \sup_\omega\sigma_{\max}(G(j\omega))$. `PeakGain(digits)` and
+`HInfinityNorm(digits)` of a `TransferMatrix` or `StateSpace` raise a level $\gamma$ until $\det(\gamma^2I - G^{*}G)$, a rational function of $u$, has no positive
+zero; a Sturm sequence counts them exactly. The discrete models have the same methods: $z = \frac{1+s}{1-s}$ maps the unit circle to the imaginary axis.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Norms)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MatrixNorm)]
+
 Transfer matrices connect like scalar blocks. `TransferMatrix.Of` builds one from its entries, `g + h` is the parallel connection,
 `g * h` the series connection in which $H$ acts first (the order matters), and `g.Feedback(h)` the closed loop
 
@@ -420,6 +448,9 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
   `Routh.StabilityConditions`, not as coefficients of `TransferFunction`.
 * `StabilityRange` solves for the set of one symbol $K$. Several symbols get the inequalities of `StabilityConditions` (degree at most 12,
   polynomial dependence, rational coefficients): the region is not solved for, reduced or tested for being empty.
+* Lyapunov equations, Gramians, $H_2$ norms and Hankel singular values are limited to 16 states. The $H_\infty$ norm of a
+  transfer matrix needs at most 8 inputs or at most 8 outputs; its frequency is one at which the gain agrees with the norm to the digits asked for, so it has fewer correct
+  digits itself.
 * In the cases counted without the array (`UsedCauchyIndex`), the returned rows may stop early and do not show the sign changes.
 * `StateSpace.ToTransferFunction` is for single-input single-output models with constant rational matrices; a MIMO model throws
   `NotSupportedException` there and uses `ToTransferMatrix()` (test `MimoModelsHaveNoScalarTransferFunction`). Realizations and transfer

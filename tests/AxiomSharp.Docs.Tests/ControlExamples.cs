@@ -260,6 +260,46 @@ public class ControlExamples
     }
 
     [Fact]
+    public void Norms()
+    {
+        #region Norms
+        var g = TransferFunction.Of([1], [1, 1, 1]);              // 1/(s^2+s+1)
+        StateSpace model = g;
+        var wc = model.ControllabilityGramian();                  // exact solution of A W + W A^T + B B^T = 0
+        var energy = g.H2NormSquared();                           // 1/2, the energy of the impulse response
+        var peak = g.PeakGain(20);                                // 2/sqrt(3) at omega = 1/sqrt(2)
+        var hankel = model.HankelSingularValues(20);              // two values, largest first
+
+        StateSpace lag = TransferFunction.Of([1], [1, 2]);
+        var loop = (model * lag).Feedback();                      // series, then unity feedback, three states
+        #endregion
+
+        Assert.Equal((2, 2), (wc.Rows, wc.Columns));
+        Assert.Equal(new Rational(1, 2), energy);
+        Assert.Equal(2 / Math.Sqrt(3), peak.Gain.ToDouble(), 14);
+        Assert.Equal(1 / Math.Sqrt(2), peak.Frequency!.Value.ToDouble(), 14);
+        Assert.Equal(0.5, (hankel[0] - hankel[1]).ToDouble(), 14); // half the DC gain
+        Assert.Equal(3, loop.States);
+        // 1/((s^2+s+1)(s+2) + 1)
+        Assert.Equal(TransferFunction.Of([1], [1, 3, 3, 3]), loop.ToTransferFunction());
+    }
+
+    [Fact]
+    public void MatrixNorm()
+    {
+        #region MatrixNorm
+        var a = TransferFunction.Of([1], [1, 1]);                 // 1/(s+1)
+        var b = TransferFunction.Of([1], [1, 1, 1]);              // 1/(s^2+s+1)
+        var g = TransferMatrix.Of(new[,] { { a, b }, { b, a } }); // singular values |a + b| and |a - b|
+        var norm = g.HInfinityNorm(20);                           // the largest gain over all frequencies and input directions
+        var peak = g.PeakGain(20);                                // with a frequency
+        #endregion
+
+        Assert.Equal((a + b).PeakGain(20).Gain, norm);            // here |a + b| is the larger one
+        Assert.Equal(norm, peak.Gain);
+    }
+
+    [Fact]
     public void RealizationExample()
     {
         #region Realization

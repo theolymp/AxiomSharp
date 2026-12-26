@@ -177,6 +177,15 @@ public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFuncti
         return y;
     }
 
+    /// <summary>The $H_\infty$ norm $\max_\omega|H(e^{j\omega T_s})|$ to <paramref name="digits"/> decimal places, the gain of <see cref="PeakGain(int)"/>.</summary>
+    /// <exception cref="InvalidOperationException">The transfer function is not stable or not proper.</exception>
+    public Rational HInfinityNorm(int digits) => PeakGain(digits).Gain;
+
+    /// <summary>The largest gain over $0\le\omega\le\pi/T_s$ and its frequency to <paramref name="digits"/> decimal places; see <see cref="DiscreteTransferMatrix.PeakGain(int)"/>.</summary>
+    /// <exception cref="InvalidOperationException">The transfer function is not stable or not proper.</exception>
+    public PeakGain PeakGain(int digits)
+        => new DiscreteTransferMatrix(TransferMatrix.Of(new[,] { { new TransferFunction(Numerator, Denominator) } }), SampleTime).PeakGain(digits);
+
     /// <summary>The Jury test of the denominator, with the conditions checked.</summary>
     public JuryResult Jury() => SignalProcessing.Jury.Analyze(Denominator);
 

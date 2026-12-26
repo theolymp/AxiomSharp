@@ -56,8 +56,7 @@ public sealed partial class DiscreteStateSpace
     /// <exception cref="NotSupportedException">The transfer matrix is constant (a model without states).</exception>
     public DiscreteStateSpace MinimalRealization()
     {
-        var m = _model.MinimalRealization();
-        return new(m.A, m.B, m.C, m.D, SampleTime, IsExact);
+        return Wrap(_model.MinimalRealization(), IsExact);
     }
 
     /// <summary>
@@ -186,38 +185,10 @@ public sealed partial class DiscreteStateSpace
         return (hold, sample);
     }
 
-    private DiscreteStateSpace Close(Rational[,] a2, Rational[,] b2, Rational[,] c2, Rational[,] d2, bool positive, bool exact)
-    {
-        var a1 = RMat.From(A); var b1 = RMat.From(B); var c1 = RMat.From(C); var d1 = RMat.From(D);
-        var sign = positive ? Rational.One : -Rational.One;
-        var loop = RMat.Add(RMat.Identity(Outputs), RMat.Scale(RMat.Mul(d1, d2), sign), subtract: true);
-        var e = RMat.Inverse(loop) ?? throw new InvalidOperationException("The algebraic loop through the feed-through matrices has no solution.");
+    private DiscreteStateSpace Close(Rational[,] a2, Rational[,] b2, Rational[,] c2, Rational[,] d2, bool positive, bool exact) =>
+        Wrap(_model.Close(a2, b2, c2, d2, positive), exact);
 
-        // y = Y1 x + Y2 x2 + Yr r and u = U1 x + U2 x2 + Ur r
-        var sc2 = RMat.Scale(c2, sign);
-        var sd2 = RMat.Scale(d2, sign);
-        var y1 = RMat.Mul(e, c1);
-        var y2 = RMat.Mul(e, RMat.Mul(d1, sc2));
-        var yr = RMat.Mul(e, d1);
-        var u1 = RMat.Mul(sd2, y1);
-        var u2 = RMat.Add(sc2, RMat.Mul(sd2, y2));
-        var ur = RMat.Add(RMat.Identity(Inputs), RMat.Mul(sd2, yr));
-
-        int n1 = States, n2 = a2.GetLength(0);
-        var a = new Rational[n1 + n2, n1 + n2];
-        var b = new Rational[n1 + n2, Inputs];
-        var c = new Rational[Outputs, n1 + n2];
-        Put(a, RMat.Add(a1, RMat.Mul(b1, u1)), 0, 0);
-        Put(a, RMat.Mul(b1, u2), 0, n1);
-        Put(a, RMat.Mul(b2, y1), n1, 0);
-        Put(a, RMat.Add(a2, RMat.Mul(b2, y2)), n1, n1);
-        Put(b, RMat.Mul(b1, ur), 0, 0);
-        Put(b, RMat.Mul(b2, yr), n1, 0);
-        Put(c, y1, 0, 0);
-        Put(c, y2, 0, n1);
-        Steps.Add("Closed loop: the algebraic loop y = C x + D u, u = r -/+ y_H solved for y, state (x, x_H)");
-        return new DiscreteStateSpace(RMat.ToMatrix(a), RMat.ToMatrix(b), RMat.ToMatrix(c), RMat.ToMatrix(yr), SampleTime, exact);
-    }
+    private DiscreteStateSpace Wrap(StateSpace m, bool exact) => new(m.A, m.B, m.C, m.D, SampleTime, exact);
 
     private static void Put(Rational[,] target, Rational[,] block, int row, int column)
     {

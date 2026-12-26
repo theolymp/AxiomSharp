@@ -7,6 +7,28 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.30] - 2026-12-26
+
+### Added
+
+- Control: `StateSpace` and `DiscreteStateSpace` have `+`, `-` and `*` for parallel and series connections, and `StateSpace` has `Feedback`. Modes that
+  cancel in the transfer function stay in the model.
+- Control: `Lyapunov.Continuous` and `Lyapunov.Discrete` solve Lyapunov equations exactly; built on them are `ControllabilityGramian`,
+  `ObservabilityGramian`, `H2NormSquared`, `H2Norm(digits)` and `HankelSingularValues(digits)` for continuous and discrete models.
+- Control: `TransferFunction.PeakGain(digits)` and `HInfinityNorm(digits)` return the largest gain over all frequencies, with a Sturm sequence as proof.
+  They also exist for `TransferMatrix` and `StateSpace` (largest singular value) and for the discrete models.
+- Graph theory: `MinimumCostFlow`, `TravellingSalesman` (up to 18 vertices), `RouteInspection` (shortest closed walk over all edges, undirected or directed) and
+  `GlobalMinimumCut`, all with exact weights.
+- Graph theory: `SpanningTreeCount`, `SpanningTreeWeightSum`, `ArborescenceCount`, `ChromaticPolynomial`, `MaximalCliques`, `MaximumClique`,
+  `MaximumIndependentSet`, `MinimumVertexCover`, `FindIsomorphism`, `AreIsomorphic` and `AutomorphismCount`.
+- Graph theory: `BetweennessCentrality`, `ClosenessCentrality` and `PageRank` as exact fractions; `Graph.GetEdge(u, v)` looks up one edge.
+
+### Fixed
+
+- Core: expressions with `gamma`, `erf`, `zeta`, `heaviside` and the other special functions evaluate as soon as the module is referenced. Before, the
+  evaluation threw `NotSupportedException` until some type of `AxiomSharp.AdvancedFunctions` or `AxiomSharp.Calculus` had been used. A function
+  registered by the user under such a name is no longer replaced when the module is loaded for this.
+
 ## [0.1.0-alpha.29] - 2026-12-26
 
 ### Added
@@ -905,7 +927,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.29...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.30...HEAD
+[0.1.0-alpha.30]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.29...v0.1.0-alpha.30
 [0.1.0-alpha.29]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.28...v0.1.0-alpha.29
 [0.1.0-alpha.28]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.27...v0.1.0-alpha.28
 [0.1.0-alpha.27]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.26...v0.1.0-alpha.27

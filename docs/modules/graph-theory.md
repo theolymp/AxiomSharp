@@ -268,6 +268,47 @@ max-flow min-cut theorem its capacity equals $\lvert f \rvert$. Capacities are e
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphTheoryExamples.cs#MaxFlow)]
 
+## Minimum-cost flow, tours and cuts
+
+* `MinimumCostFlow(arcs, source, sink, amount)` takes arcs `(from, to, capacity, cost)` and sends the amount (without it: as much as
+  possible) at the least total cost $\sum_a f(a)\,c(a)$. Every augmentation follows a cheapest path of the residual network, so the flow is
+  a cheapest one of its amount at any time. Costs may be negative; a cycle of negative cost is an error. The result is `null` if the network
+  cannot carry the amount.
+* `TravellingSalesman(g)` finds a shortest tour through all vertices. With $L(S, v)$ the length of a shortest path from the start through
+  exactly the vertices of $S$ that ends in $v$, $L(S, v) = \min_{u \in S \setminus \{v\}} \bigl( L(S \setminus \{v\}, u) + w(u, v) \bigr)$.
+* `RouteInspection(g)` finds a shortest closed walk over all *edges*. Edges must be repeated so that every degree becomes even: the vertices
+  of odd degree are paired by a perfect matching of least total distance, and the graph with the doubled paths has an Eulerian circuit.
+  In a directed graph every vertex must be left as often as it is entered; the cheapest arcs to repeat are a minimum-cost flow.
+* `GlobalMinimumCut(g)` finds the cheapest edges that separate the graph into two parts, without naming a source and a sink. In an order that
+  always takes the vertex most strongly tied to those already taken, the edges at the last vertex are a minimum cut between the last two
+  vertices; merging these two and repeating covers every cut.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphInvariantExamples.cs#Routing)]
+
+## Counting trees and colourings, cliques, isomorphism
+
+* *Spanning trees.* With the degree matrix $D$ and the adjacency matrix $A$, every cofactor of $D - A$ is the number of spanning trees:
+  `SpanningTreeCount`. `SpanningTreeWeightSum` uses the weights and adds up the products of the tree weights, `ArborescenceCount(g, root)`
+  counts the trees of a directed graph that lead away from a root.
+* *Chromatic polynomial.* `ChromaticPolynomial(g)` is the polynomial $P(k)$ that counts the proper colourings with $k$ colours. The vertices are
+  coloured one by one; a vertex may take one of the $b$ colours in use near it or one of the $k - b$ others. Only the vertices with uncoloured
+  neighbours have to be remembered, so long thin graphs are quick whatever their size.
+* *Cliques.* `MaximalCliques` lists the cliques that cannot be extended, `MaximumClique` finds a largest one. `MaximumIndependentSet` is a
+  largest clique of the complement, `MinimumVertexCover` the rest of the vertices.
+* *Isomorphism.* `FindIsomorphism(g, h)` returns a map between the vertices that preserves all edges, or `null` if there is none;
+  `compareWeights: true` compares the weights too. `AutomorphismCount` counts the symmetries as a product of orbit sizes, without listing them.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphInvariantExamples.cs#Invariants)]
+
+## Centrality
+
+`BetweennessCentrality` adds up, over all pairs of other vertices, the share of their shortest paths that pass through a vertex;
+`ClosenessCentrality` is the inverse mean distance to the reachable vertices, times the share of vertices that are reachable. Both count edges, or use
+the weights with `weighted: true`. `PageRank` is the stationary distribution of a random walk that follows an arc with probability $d$ (by default
+$\frac{17}{20}$) and jumps to a random vertex otherwise; it is solved as a linear system. All three return exact fractions.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphInvariantExamples.cs#Centrality)]
+
 ## Multigraphs
 
 A *multigraph* allows several edges between the same pair of vertices and several loops; an edge is no longer
@@ -319,7 +360,11 @@ sentinel `GraphAlgorithms.Infinity` $= 2^{31} - 1$.
 
 ## Limitations and known issues
 
-No open limitations: graphs with parallel edges are handled by `Multigraph<TVertex>` (see [Multigraphs](#multigraphs)).
+* `TravellingSalesman` accepts at most 18 vertices; its time and memory grow like $2^n$.
+* `ChromaticPolynomial` throws `NotSupportedException` when more than 200000 partial colourings have to be kept at a time, which happens for large dense graphs.
+* `RouteInspection` handles undirected and directed graphs, but no mixture of both.
+
+Graphs with parallel edges are handled by `Multigraph<TVertex>` (see [Multigraphs](#multigraphs)).
 
 ## See also
 

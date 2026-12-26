@@ -180,7 +180,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 
 | Topic | Status | Module / type |
 |---|---|---|
-| Graph theory | ✅ | [GraphTheory](../modules/graph-theory.md): shortest paths, spanning trees, flows, exact planarity, Euler/Hamilton, colourings, bipartite and general (blossom) matching, multigraphs (parallel edges, loops, Euler tours over edge ids, walk counts) |
+| Graph theory | ✅ | [GraphTheory](../modules/graph-theory.md): shortest paths, spanning trees, flows, exact planarity, Euler/Hamilton, colourings, bipartite and general (blossom) matching, multigraphs (parallel edges, loops, Euler tours over edge ids, walk counts), minimum-cost flow, travelling salesman, route inspection, global minimum cut, spanning tree counts, chromatic polynomial, cliques, isomorphism, centrality |
 
 ## FunctionalAnalysis
 
@@ -207,7 +207,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 |---|---|---|
 | Transfer functions, poles and zeros, series/parallel/feedback algebra | ✅ | [Control](../modules/control.md): `TransferFunction` over $\mathbb{Q}$ with exact cancellation, exact poles and zeros, DC gain, closed loop |
 | Routh–Hurwitz stability | ✅ | [Control](../modules/control.md): `Routh` with zero-pivot and zero-row rules, stability range of one symbolic gain as an `IntervalSet`, Hurwitz inequalities for several parameters |
-| State-space models, controllability and observability | ✅ | [Control](../modules/control.md): `StateSpace`, ranks of the controllability and observability matrices, conversion to and from transfer functions |
+| State-space models, controllability and observability | ✅ | [Control](../modules/control.md): `StateSpace`, ranks of the controllability and observability matrices, conversion to and from transfer functions, connections, Gramians, $H_2$ and $H_\infty$ norms |
 | Step and impulse responses | ✅ | [Control](../modules/control.md): exact time-domain expressions by partial fractions and inverse Laplace transform |
 | Frequency response, Bode and Nyquist data, gain and phase margins, Nyquist criterion | ✅ | [Control](../modules/control.md): exact $G(j\omega)$, magnitude and phase expressions, crossover polynomials in $\omega^2$, closed-loop right-half-plane poles through Routh; dead time with delay margin and Padé approximation |
 | Root locus basics | ✅ | [Control](../modules/control.md): asymptotes, centroid, breakaway points, imaginary-axis crossing gain |
