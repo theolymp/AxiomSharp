@@ -66,6 +66,7 @@ public abstract partial record Expression
             "sqrt", "cbrt", "abs", "sign", "sgn", "floor", "ceil", "ceiling", "exp", "ln", "log", "lg", "ld", "lb", "gamma",
             "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "arccot", "asin", "acos", "atan", "acot",
             "sinh", "cosh", "tanh", "coth", "sech", "csch", "arsinh", "arcosh", "artanh", "arcsinh", "arccosh", "arctanh", "asinh", "acosh", "atanh",
+            "lambertw", "lambertwm",
         ];
 
         private static readonly string[] Greek = ["alpha", "beta", "delta", "epsilon", "theta", "lambda", "rho", "sigma", "tau", "phi", "psi", "omega"];

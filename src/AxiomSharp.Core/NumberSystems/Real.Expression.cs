@@ -102,6 +102,8 @@ public abstract partial class Real
             "arcsin" or "asin" => Asin(x),
             "arccos" or "acos" => Acos(x),
             "arctan" or "atan" => Atan(x),
+            "lambertw" => LambertW(x),
+            "lambertwm" => LambertWm1(x),
             "arccot" or "acot" => Pi / two - Atan(x),
             "sinh" => Sinh(x),
             "cosh" => Cosh(x),

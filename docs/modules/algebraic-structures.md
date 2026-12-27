@@ -878,8 +878,19 @@ digits, so the total error $2^s\varepsilon_s + \sum_k 2^k \varepsilon_k$ stays b
 * `Pow(a, p/q)` is $\exp(\tfrac pq \log A)$. Integer exponents are exact products, $\tfrac12$ is `Sqrt`, and powers of unipotent
   matrices are exact. With $L = \log A$, its approximation $\tilde L$, $M = \tfrac pq \tilde L$ and
   $\eta \ge |\tfrac pq|\,\|L - \tilde L\|_\infty$, the error is at most $\eta\, e^{\|M\|_\infty + \eta}$ plus the bound of the series
-  for $e^M$. The logarithm is computed with enough extra digits to make up for the factor. Exact rational roots of other
-  matrices, such as $\operatorname{diag}(8, 27)^{1/3}$, are approximated, not detected.
+  for $e^M$. The logarithm is computed with enough extra digits to make up for the factor.
+* `Pow(a, p/q)` is also **exact whenever $A^{p/q}$ is a rational matrix**, within the limits below. With $p/q$ in lowest terms
+  and $up + vq = 1$ one has $A^{1/q} = (A^{p/q})^u A^v$, so it is enough to look for a rational $X = A^{1/q}$ and return $X^p$.
+  It can only exist if $\det A = (\det X)^q$ is the $q$-th power of a rational number; other matrices cost no extra work. The
+  entries of an approximation of $X$ are replaced by simple fractions (continued fractions). The candidate is accepted only
+  after two exact checks: $X^q = A$, and every eigenvalue $\mu$ of $X$ has $|\arg \mu| \lt \pi/q$, which singles out the
+  principal root. For $q \ge 3$ the second check takes a rational $t \lt \tan(\pi/q)$, verified by
+  $\operatorname{Im}(1 + it)^j \gt 0$ for $j \le q$, and shows with a Routh array that all roots of
+  $\chi_X\bigl(w/(t+i)\bigr) \chi_X\bigl(w/(t-i)\bigr)$ have positive real part, that is,
+  $|\operatorname{Im} \mu| \lt t \operatorname{Re} \mu$. For $p/2$ with $p \ne 1$ the result of `Sqrt` is raised to the power
+  $p$ when it is exact. **Limits:** the result stays approximate (with its bound) if $q \gt 64$, if a denominator of $X$
+  exceeds the working precision (chosen from the size of $A$, at most about $10^{100}$), or if an eigenvalue has an argument
+  within about $2^{-60}$ of $\pi/q$; `Pow(a, 1/2)` is `Sqrt`, which recovers only roots visible at its own precision.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresTensorExamples.cs#MatrixFunctionsWithBound)]
 

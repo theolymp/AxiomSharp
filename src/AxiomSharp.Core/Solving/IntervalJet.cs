@@ -159,8 +159,8 @@ internal readonly record struct Bounds(double Lo, double Hi)
 
     // ---- elementary functions: point values by RationalMath (absolute error below 10^-Digits), monotone pieces between them ----
 
-    private const int Digits = 25;
-    private const double Error = 1e-25;
+    internal const int Digits = 25;
+    internal const double Error = 1e-25;
     public static readonly Bounds Pi = Around(RationalMath.Pi(Digits), Error);
 
     public Bounds Monotone(Func<double, Bounds> f) => new(f(Lo).Lo, f(Hi).Hi);
@@ -556,6 +556,51 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
         return new(c, smooth && u.Smooth);
     }
 
+    // W' = e^(-W)/(1+W): the coefficient k of W needs those of W' below k only
+    private static IntervalJet? Lambert(IntervalJet u, bool lower)
+    {
+        double branch = -Bounds.ExpAt(-1).Hi;
+        double lo = Math.Max(u.C[0].Lo, branch), hi = lower ? Math.Min(u.C[0].Hi, 0) : u.C[0].Hi;
+        if (lo > hi || lower && lo >= 0)
+        {
+            return null;
+        }
+
+        Bounds At(double v) => double.IsPositiveInfinity(v) ? new(v, v)
+            : lower && v >= 0 ? new(double.NegativeInfinity, double.NegativeInfinity)
+            : Bounds.Around(RationalMath.Lambert(Bounds.Exact(v)!.Value, Bounds.Digits, lower, clamp: true), Bounds.Error);
+        var domain = new Bounds(lo, hi);
+        int order = u.C.Length - 1;
+        var w = Rough(lower ? domain.Falling(At) : domain.Monotone(At), order, u.Smooth && u.C[0] == domain);
+        Array.Fill(w.C, Bounds.Zero, 1, order);
+        for (int k = 1; k <= order; k++)
+        {
+            var negated = w with { C = Array.ConvertAll(w.C, v => -v) };
+            if (Inverse(Sum(Constant(Bounds.One, order), w)) is not { } inverse || Sum(Constant(Bounds.One, order), w).C[0].HasZero)
+            {
+                // infinite slope at the branch point; W_0 increases and W_-1 decreases
+                var rough = Rough(w.C[0], order, w.Smooth);
+                if (u.C[1].Sign != 0)
+                {
+                    var factor = lower ? new Bounds(double.NegativeInfinity, 0) : new Bounds(0, double.PositiveInfinity);
+                    rough.C[1] = factor * u.C[1];
+                }
+
+                return rough;
+            }
+
+            var slope = Product(Exp(negated), inverse);
+            for (int i = 1; i <= k; i++)
+            {
+                w.C[k] += new Bounds(i, i) * u.C[i] * slope.C[k - i];
+            }
+
+            w.C[k] *= Bounds.Around(new Rational(1, k));
+        }
+
+        return w;
+    }
+
     private static (IntervalJet Sin, IntervalJet Cos) SinCos(IntervalJet u)
     {
         Bounds[] s = new Bounds[u.C.Length], c = new Bounds[u.C.Length];
@@ -638,6 +683,7 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
                     return Integrated(u.C[0].Monotone(v => double.IsInfinity(v) ? new(Math.Sign(v), Math.Sign(v)) : Bounds.One - new Bounds(2, 2) * (Edge(Math.Clamp(2 * v, -700, 709)) + Bounds.One).Reciprocal()!.Value).Meet(new(-1, 1))!.Value,
                         u, Inverse(Power(cosh, 2))!, true);
                 }
+            case "lambertw" or "lambertwm": return Lambert(u, name == "lambertwm");
             case "arctan" or "atan": return Integrated(u.C[0].Monotone(Bounds.AtanAt), u, Inverse(Sum(one, Power(u, 2)))!, true);
             case "arcsin" or "asin" or "arccos" or "acos":
                 {

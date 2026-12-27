@@ -503,6 +503,12 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <summary>Euler's number $e$ (symbolic constant, exact until evaluated).</summary>
     public static Expression E => new FunctionExpression("e", Constant(Rational.One));
 
+    /// <summary>Principal branch $W_0$ of the Lambert $W$ function ($w e^w = x$, $w \ge -1$, $x \ge -1/e$).</summary>
+    public static Expression LambertW(Expression argument) => new FunctionExpression("lambertw", argument);
+
+    /// <summary>Lower real branch $W_{-1}$ of the Lambert $W$ function ($w e^w = x$, $w \le -1$, $-1/e \le x \lt 0$).</summary>
+    public static Expression LambertWm1(Expression argument) => new FunctionExpression("lambertwm", argument);
+
     /// <summary>Arc sine $\arcsin x$.</summary>
     public static Expression Asin(Expression argument) => new FunctionExpression("asin", argument);
 
@@ -1281,7 +1287,7 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
         // Functions come from the evaluation context and the global FunctionRegistry (sqrt, abs, ln, sin, arcsin,
         // sinh, pi, … and functions registered by other modules); exact where the result is rational.
         var context = EvaluationContext.For(variables);
-        var argValue = Argument.Evaluate(context);
+        var argValue = EvaluationContext.IsLambert(FunctionName) ? context.LambertArgument(Argument) : Argument.Evaluate(context);
         return context.CallFunction(FunctionName, argValue);
     }
 
@@ -1350,6 +1356,7 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
             "ln" when argument is FunctionExpression { FunctionName: "e" } => new ConstantExpression(Rational.One), // ln(e) = 1
             "arcsin" or "asin" or "arctan" or "atan" or "sinh" or "tanh" or "abs" when argument.IsZero
                 => new ConstantExpression(Rational.Zero), // odd functions vanish at 0
+            "lambertw" or "lambertwm" when LambertValue(FunctionName.ToLowerInvariant(), argument) is { } w => new ConstantExpression(w),
             "cosh" when argument.IsZero => new ConstantExpression(Rational.One), // cosh(0) = 1
             "arccos" or "acos" when argument.IsOne => new ConstantExpression(Rational.Zero), // arccos(1) = 0
             "arcsin" or "asin" or "arccos" or "acos" or "arctan" or "atan" when Simplification.RadicalReduction.InverseSpecialAngle(FunctionName.ToLowerInvariant(), argument) is { } inverse => inverse,
@@ -1358,6 +1365,11 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
             _ => new FunctionExpression(FunctionName, argument)
         };
     }
+
+    // W(r e^r) = r for a rational r on the range of the branch
+    private static Rational? LambertValue(string name, Expression argument)
+        => Solving.ExponentialForm.Split(argument) is var (q, t) && t.Simplify() is ConstantExpression { Value: var r } && q == r
+           && (name == "lambertw" ? r >= -Rational.One : r <= -Rational.One) ? r : null;
 
     /// <inheritdoc/>
     public override T Accept<T>(IExpressionVisitor<T> visitor) => visitor.VisitFunction(this);

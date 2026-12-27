@@ -407,6 +407,9 @@ public static partial class Antiderivatives
             "sech" => 2 * Expression.Atan(Expression.Tanh(u / 2)),
             "asin" or "arcsin" => u * Expression.Asin(u) + Expression.Sqrt(one - Expression.Pow(u, 2)),
             "acos" or "arccos" => u * Expression.Acos(u) - Expression.Sqrt(one - Expression.Pow(u, 2)),
+            // with u = w e^w: ∫W du = u W - u + e^W on both branches
+            "lambertw" => u * Expression.LambertW(u) - u + Expression.Exp(Expression.LambertW(u)),
+            "lambertwm" => u * Expression.LambertWm1(u) - u + Expression.Exp(Expression.LambertWm1(u)),
             "atan" or "arctan" => u * Expression.Atan(u) - Expression.Ln(one + Expression.Pow(u, 2)) / 2,
             "arsinh" or "asinh" or "arcsinh" => u * new FunctionExpression("arsinh", u) - Expression.Sqrt(Expression.Pow(u, 2) + one),
             "artanh" or "atanh" or "arctanh" => u * new FunctionExpression("artanh", u) + Expression.Ln(one - Expression.Pow(u, 2)) / 2,

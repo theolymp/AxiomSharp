@@ -197,6 +197,107 @@ public class MatrixFunctionTests
         Assert.Equal(M(1, new Rational(1, 3), 0, 1), unipotent.Value);
     }
 
+    private static Matrix<Rational> Power(Matrix<Rational> x, int k) => MatrixSeries.Pow(x, k).Value;
+
+    private static void Exact(Matrix<Rational> expected, MatrixSeriesResult actual)
+    {
+        Assert.True(actual.IsExact, $"bound {actual.ErrorBound.ToDouble()}");
+        Assert.Equal(expected, actual.Value);
+    }
+
+    [Fact]
+    public void RationalRootsOfDiagonalisableMatricesAreExact()
+    {
+        var third = new Rational(1, 3);
+        // diag(8, 27) = diag(2, 3)^3, and the same carried through the similarity; 2 and 3 are positive, hence principal
+        Exact(M(2, 0, 0, 3), MatrixSeries.Pow(M(8, 0, 0, 27), third));
+        Exact(Similar(2, 3), MatrixSeries.Pow(Similar(8, 27), third, D20));
+        // p/q gives X^p: (A^(1/3))^2 and (A^(1/3))^(-2)
+        Exact(Similar(4, 9), MatrixSeries.Pow(Similar(8, 27), new Rational(2, 3)));
+        Exact(Similar(new Rational(1, 4), new Rational(1, 9)), MatrixSeries.Pow(Similar(8, 27), new Rational(-2, 3)));
+        // 2^5 = 32 and 3^5 = 243
+        Exact(Similar(8, 27), MatrixSeries.Pow(Similar(32, 243), new Rational(3, 5)));
+        // 1x1: (1/16)^(1/4) = 1/2
+        Exact(new(new Rational[,] { { new Rational(1, 2) } }),
+            MatrixSeries.Pow(new(new Rational[,] { { new Rational(1, 16) } }), new Rational(1, 4)));
+    }
+
+    [Fact]
+    public void RationalRootsWithJordanBlocksAndFractionalEntriesAreExact()
+    {
+        var third = new Rational(1, 3);
+        // [[2,1],[0,2]]^3 = [[8, 3*4],[0, 8]]
+        Exact(M(2, 1, 0, 2), MatrixSeries.Pow(M(8, 12, 0, 8), third));
+        Exact(M(4, 4, 0, 4), MatrixSeries.Pow(M(8, 12, 0, 8), new Rational(2, 3)));
+        // fractional entries, powers formed by multiplication
+        var x = M(new Rational(3, 7), new Rational(1, 5), new Rational(-1, 11), new Rational(5, 4));
+        Exact(x, MatrixSeries.Pow(Power(x, 3), third));
+        // the root has the denominator 7, its cube [[1, 1],[0, 8]] has none: (2^3 - 1)/7 = 1
+        Exact(M(1, new Rational(1, 7), 0, 2), MatrixSeries.Pow(M(1, 1, 0, 8), third));
+    }
+
+    [Fact]
+    public void RationalRootsWithComplexEigenvaluesAreExact()
+    {
+        // [[2,-1],[1,2]] has the eigenvalues 2 +- i with |arg| = atan(1/2), about 26.6 degrees < 180/q for q = 3 to 6
+        var x = M(2, -1, 1, 2);
+        for (int q = 3; q <= 6; q++)
+        {
+            Exact(x, MatrixSeries.Pow(Power(x, q), new Rational(1, q), D20));
+        }
+
+        // eigenvalues 4 +- 7i, arg = atan(7/4), about 60.3 degrees: just outside the sector of q = 3, inside that of q = 2
+        var steep = M(4, -7, 7, 4);
+        Exact(Power(steep, 3), MatrixSeries.Pow(Power(steep, 2), new Rational(3, 2), D20));
+        // eigenvalues 4 +- 6.9i: tan of the argument is 69/40 = 1.725, just below tan 60 deg = 1.732...
+        var near = M(4, new Rational(-69, 10), new Rational(69, 10), 4);
+        Exact(near, MatrixSeries.Pow(Power(near, 3), new Rational(1, 3), D20));
+    }
+
+    [Fact]
+    public void ARationalRootThatIsNotPrincipalIsNotReturned()
+    {
+        // X = [[-1,-1],[1,-1]] has the eigenvalues -1 +- i = sqrt 2 e^(+-135 i deg), so X^3 = [[2,-2],[2,2]] has
+        // 2 sqrt 2 e^(+-45 i deg); its principal cube root has sqrt 2 e^(+-15 i deg): irrational
+        var x = M(-1, -1, 1, -1);
+        var a = M(2, -2, 2, 2);
+        Assert.Equal(a, Power(x, 3));
+        var result = MatrixSeries.Pow(a, new Rational(1, 3), D20);
+        Assert.False(result.IsExact);
+        var (re, im) = (RationalMath.Sqrt(2, 60) * RationalMath.Cos(RationalMath.Pi(60) / 12, 60),
+            RationalMath.Sqrt(2, 60) * RationalMath.Sin(RationalMath.Pi(60) / 12, 60));
+        Within(M(re, -im, im, re), result, Slack);
+        // 4 + 8i has arg atan 2 > 60 degrees: its cube has the principal root (4 + 8i) e^(-120 i deg), which is irrational
+        var y = M(4, -8, 8, 4);
+        Assert.False(MatrixSeries.Pow(Power(y, 3), new Rational(1, 3), D20).IsExact);
+    }
+
+    [Fact]
+    public void HalfIntegerPowersUseTheExactSquareRoot()
+    {
+        // [[2,1],[0,3]]^2 = [[4,5],[0,9]]
+        var x = M(2, 1, 0, 3);
+        var a = M(4, 5, 0, 9);
+        Exact(Power(x, 3), MatrixSeries.Pow(a, new Rational(3, 2)));
+        Exact(MatrixSeries.Pow(x, -1).Value, MatrixSeries.Pow(a, new Rational(-1, 2)));
+        Exact(Power(x, 5), MatrixSeries.Pow(a, new Rational(5, 2)));
+    }
+
+    [Fact]
+    public void IrrationalPowersStayApproximate()
+    {
+        // det [[2,1],[1,1]] = 1 is a cube, but the eigenvalues (3 +- sqrt 5)/2 have irrational cube roots
+        var result = MatrixSeries.Pow(M(2, 1, 1, 1), new Rational(1, 3), D20);
+        Assert.False(result.IsExact);
+        Assert.True(result.ErrorBound < Tiny);
+        // det diag(2, 4) = 8 is a cube, the roots are not rational
+        Within(M(RationalMath.Root(2, 3, 60), 0, 0, RationalMath.Root(4, 3, 60)),
+            MatrixSeries.Pow(M(2, 0, 0, 4), new Rational(1, 3), D20), Slack);
+        // det diag(2, 8) = 16 is a square, the root of 2 is not rational: 2^(3/2) = 2 sqrt 2, 8^(3/2) = 16 sqrt 2
+        var r = RationalMath.Sqrt(2, 60);
+        Within(M(2 * r, 0, 0, 16 * r), MatrixSeries.Pow(M(2, 0, 0, 8), new Rational(3, 2), D20), 16 * Slack);
+    }
+
     [Fact]
     public void RootsReproduceTheMatrix()
     {

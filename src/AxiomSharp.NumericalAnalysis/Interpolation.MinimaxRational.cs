@@ -14,7 +14,7 @@ public static partial class Interpolation
     /// <param name="LowerBound">No $p/q$ of these degrees with $q&gt;0$ at the points has a smaller maximal error than this number.</param>
     /// <param name="AlternationPoints">Increasing points at which the error has alternating signs and nearly the size of <paramref name="Error"/>.</param>
     /// <param name="PoleFree">Whether $q$ has no zero between the first and the last point (proved with a Sturm sequence).</param>
-    public sealed record MinimaxRationalResult(
+    public sealed partial record MinimaxRationalResult(
         Polynomial<Rational> Numerator, Polynomial<Rational> Denominator, Rational Error, Rational LowerBound,
         IReadOnlyList<Rational> AlternationPoints, bool PoleFree)
     {
@@ -102,13 +102,15 @@ public static partial class Interpolation
     }
 
     /// <summary>A rational function with a small maximal error on $[a,b]$ for a symbolic function.</summary>
+    /// <remarks><see cref="MinimaxRationalResult.ProveError(int, CancellationToken)"/> of the result proves an upper bound of the error on the whole interval.</remarks>
     public static MinimaxRationalResult MinimaxRational(
         Expression function, Expression variable, Rational a, Rational b, int numeratorDegree, int denominatorDegree,
         EvaluationContext? context = null)
     {
         var own = context ?? EvaluationContext.Empty;
         return MinimaxRational(
-            NumericHelpers.Func1(function, variable, own.WithDigits(2 * own.Digits)), a, b, numeratorDegree, denominatorDegree, own);
+                NumericHelpers.Func1(function, variable, own.WithDigits(2 * own.Digits)), a, b, numeratorDegree, denominatorDegree, own)
+            .For(function, NumericHelpers.AsVariable(variable).Name, a, b);
     }
 
     // Differential correction on a working set of the points; points that violate the level of the set are added.

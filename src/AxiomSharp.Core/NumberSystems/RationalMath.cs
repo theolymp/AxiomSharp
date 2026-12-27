@@ -768,6 +768,122 @@ public static class RationalMath
 
     #endregion
 
+    #region Lambert W
+
+    /// <summary>
+    /// Principal branch $W_0$ of the Lambert $W$ function: the solution $w \ge -1$ of $w e^w = x$ for $x \ge -1/e$.
+    /// </summary>
+    /// <remarks>
+    /// Halley's iteration on $w e^w = x$, or Newton's iteration on $w + \ln w = \ln x$ for $x \gt 3$. An argument within
+    /// $10^{-(2d+5)}$ of $-1/e$ (relative to $e x + 1$) counts as $-1/e$, where $W = -1$: a rounded $-e^{-1}$ stays in the domain.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">$x \lt -1/e$.</exception>
+    public static Rational LambertW(Rational x, int digits = DefaultDigits) => Lambert(x, digits, lower: false, clamp: false);
+
+    /// <summary>
+    /// Lower real branch $W_{-1}$ of the Lambert $W$ function: the solution $w \le -1$ of $w e^w = x$ for $-1/e \le x \lt 0$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">$x \lt -1/e$ or $x \ge 0$.</exception>
+    public static Rational LambertWm1(Rational x, int digits = DefaultDigits) => Lambert(x, digits, lower: true, clamp: false);
+
+    // clamp: an argument below -1/e counts as -1/e (lower ends of enclosures)
+    internal static Rational Lambert(Rational x, int digits, bool lower, bool clamp)
+    {
+        _ = Bits(digits);
+        if (lower && !x.IsNegative)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "lambertwm requires -1/e <= x < 0.");
+        }
+
+        if (x.IsZero)
+        {
+            return Rational.Zero;
+        }
+
+        var quarter = new Rational(-1, 4);
+        int work = Math.Min(MaxDigits, digits + 10);
+        long zeros = Math.Max(0, (long)((x.Denominator.GetBitLength() - BigInteger.Abs(x.Numerator).GetBitLength()) * 0.30103));
+        Rational w;
+        if (x < quarter)
+        {
+            // the branch point has square-root behaviour: the distance to it needs twice the digits
+            int twice = Math.Min(MaxDigits - 10, 2 * digits + 20);
+            var g = E(twice + 5) * x + 1;
+            var tolerance = new Rational(1, BigInteger.Pow(10, Math.Max(1, twice - 15)));
+            if (g < -tolerance && !clamp)
+            {
+                throw new ArgumentOutOfRangeException(nameof(x), "The Lambert W function has real values only for x >= -1/e.");
+            }
+
+            if (g <= tolerance)
+            {
+                return -Rational.One;
+            }
+
+            work = twice;
+            var p = Sqrt(RoundRelative(2 * g, 20), 20);
+            w = -1 + (lower ? -p : p) - p * p / 3;
+        }
+        else if (lower || x > 3)
+        {
+            // w + ln|w| = ln|x|, well conditioned away from the branch point, also for tiny and huge |x|
+            var magnitude = Rational.Abs(x);
+            var target = Ln(magnitude, work);
+            var start = Ln(magnitude, 20);
+            w = start - Ln(Rational.Abs(start), 20);
+            var stop = new Rational(1, BigInteger.Pow(10, work - 2));
+            for (int i = 0; i < 200; i++)
+            {
+                var step = (w + Ln(Rational.Abs(w), work) - target) * w / (w + 1);
+                w = Round(w - step, work);
+                if (Rational.Abs(step) < stop)
+                {
+                    return RoundRelative(w, digits);
+                }
+            }
+
+            throw new ArithmeticException("The iteration for the Lambert W function did not converge.");
+        }
+        else
+        {
+            if (zeros > digits + 5)
+            {
+                return RoundRelative(x, digits); // W(x) = x - x^2 + ...
+            }
+
+            work = (int)Math.Min(MaxDigits, work + zeros);
+            w = Round(x / (1 + x), 20);
+            if (w.IsZero)
+            {
+                w = x;
+            }
+        }
+
+        // Halley on f(w) = w e^w - x
+        var goal = new Rational(1, BigInteger.Pow(10, (int)Math.Min(MaxDigits, digits + 8 + zeros)));
+        for (int i = 0; i < 500; i++)
+        {
+            var exp = Exp(w, work);
+            var f = w * exp - x;
+            if (f.IsZero)
+            {
+                return RoundRelative(w, digits);
+            }
+
+            var step = f / (exp * (w + 1) - (w + 2) * f / (2 * w + 2));
+            step = RoundRelative(step, 20);
+            w = Round(w - step, work);
+            if (Rational.Abs(step) < goal)
+            {
+                return RoundRelative(w, digits);
+            }
+        }
+
+        throw new ArithmeticException("The iteration for the Lambert W function did not converge.");
+    }
+
+    #endregion
+
     #region Hyperbolic functions
 
     /// <summary>Hyperbolic sine $\sinh x = \frac{e^x - e^{-x}}{2}$.</summary>

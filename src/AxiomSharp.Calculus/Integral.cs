@@ -45,7 +45,11 @@ public record DefiniteIntegral : Expression
             RequireContinuousNear(Integrand, Variable, LowerBound, UpperBound);
         }
 
-        var antiderivative = ComputeAntiderivative(Integrand, Variable);
+        // an elliptic antiderivative holds on one interval between roots: take the one of the limits
+        var antiderivative = (LowerBound is ConstantExpression l && UpperBound is ConstantExpression u
+                ? Antiderivatives.EllipticOnInterval(Integrand, Variable.Name, l.Value, u.Value)
+                : null)
+            ?? ComputeAntiderivative(Integrand, Variable);
         // without a closed form there is nothing to put the limits into: F(b) - F(a) of two unevaluated integrals would cancel to 0
         if (OdeSolver.HasIntegral(antiderivative))
         {

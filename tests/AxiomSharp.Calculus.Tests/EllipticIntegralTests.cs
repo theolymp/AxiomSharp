@@ -206,8 +206,8 @@ public class EllipticIntegralTests(ITestOutputHelper output)
     [Fact]
     public void Non_standard_forms_stay_unevaluated()
     {
-        // a cubic, and a quartic with complex roots in x², are outside the slice
-        Assert.True(Antiderivatives.TryIntegrate(1 / Expression.Sqrt(x * x * x + 1), "x") is null);
+        // a cubic with irrational roots, and a quartic with complex roots in x², are outside the slice
+        Assert.True(Antiderivatives.TryIntegrate(1 / Expression.Sqrt(x * x * x - 3 * x + 1), "x") is null);
         Assert.True(Antiderivatives.TryIntegrate(1 / Expression.Sqrt(Expression.Pow(x, 4) + 1), "x") is null);
     }
 

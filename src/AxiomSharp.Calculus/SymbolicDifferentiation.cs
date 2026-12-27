@@ -385,6 +385,7 @@ public static class SymbolicDifferentiation
             "asin" or "arcsin" => one / Expression.Sqrt(one - Sq(u)),
             "acos" or "arccos" => -(one / Expression.Sqrt(one - Sq(u))),
             "atan" or "arctan" => one / (one + Sq(u)),
+            "lambertw" or "lambertwm" => Expression.Exp(-new FunctionExpression(name.ToLowerInvariant(), u)) / (one + new FunctionExpression(name.ToLowerInvariant(), u)),
             "acot" or "arccot" => -(one / (one + Sq(u))),
             "asec" or "arcsec" => one / (Expression.Abs(u) * Expression.Sqrt(Sq(u) - one)),
             "acsc" or "arccsc" => -(one / (Expression.Abs(u) * Expression.Sqrt(Sq(u) - one))),

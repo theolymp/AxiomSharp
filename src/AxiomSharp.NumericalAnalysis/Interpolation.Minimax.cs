@@ -11,7 +11,7 @@ public static partial class Interpolation
     /// <param name="Error">The largest $|f(x)-p(x)|$ that was found.</param>
     /// <param name="LowerBound">No polynomial of this degree has a smaller maximal error than this number.</param>
     /// <param name="AlternationPoints">$n+2$ increasing points at which the error has alternating signs and at least the size of <paramref name="LowerBound"/>.</param>
-    public sealed record MinimaxResult(Polynomial<Rational> Polynomial, Rational Error, Rational LowerBound, IReadOnlyList<Rational> AlternationPoints);
+    public sealed partial record MinimaxResult(Polynomial<Rational> Polynomial, Rational Error, Rational LowerBound, IReadOnlyList<Rational> AlternationPoints);
 
     /// <summary>
     /// The polynomial $p$ of degree $\le n$ that minimises $\max_i|y_i-p(x_i)|$ over the given points, exactly.
@@ -121,11 +121,13 @@ public static partial class Interpolation
     }
 
     /// <summary>The polynomial of degree $\le n$ with the smallest maximal error on $[a,b]$ for a symbolic function (Remez algorithm).</summary>
+    /// <remarks><see cref="MinimaxResult.ProveError(int, CancellationToken)"/> of the result proves an upper bound of the error on the whole interval.</remarks>
     public static MinimaxResult MinimaxPolynomial(
         Expression function, Expression variable, Rational a, Rational b, int degree, EvaluationContext? context = null)
     {
         var own = context ?? EvaluationContext.Empty;
-        return MinimaxPolynomial(NumericHelpers.Func1(function, variable, own.WithDigits(2 * own.Digits)), a, b, degree, own);
+        return MinimaxPolynomial(NumericHelpers.Func1(function, variable, own.WithDigits(2 * own.Digits)), a, b, degree, own)
+            .For(function, NumericHelpers.AsVariable(variable).Name, a, b);
     }
 
     // Exchange algorithm on the points; refine proposes a further point near a local maximum of the error.

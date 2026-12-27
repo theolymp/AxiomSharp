@@ -7,6 +7,32 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.33] - 2026-12-27
+
+### Added
+
+- Calculus: $\int (A + Bx)/\sqrt{P}\,dx$ for a cubic $P$ with three rational roots, and $\int A/\sqrt{P}\,dx$ for a quartic with four rational roots or a cubic with
+  one rational root and a complex pair, reduce to the Legendre integrals $F$ and $E$; definite integrals may end at a root or at infinity, such as
+  $\int_1^\infty dx/\sqrt{x^3 - x} = \Gamma(1/4)^2/(2\sqrt{2\pi})$.
+- Core: `EquationSolver` solves equations with several rational powers of one polynomial, such as $x^{2/3} - x^{1/3} = 1$, also with letters, such as
+  $a/(x + \sqrt x) = 1$, and returns the conditions on the letters.
+- NumericalAnalysis: `ProveError` of a `MinimaxPolynomial` or `MinimaxRational` result for an `Expression` returns a proved upper bound of the error on the whole
+  interval, or `null` if none can be proved.
+- Core: the real branches of the Lambert W function, `Fn.LambertW` (`lambertw`) and `Fn.LambertWm1` (`lambertwm`), with any number of digits
+  (`RationalMath.LambertW`, `RationalMath.LambertWm1`, `Real.LambertW`, `Real.LambertWm1`), derivatives, antiderivative and simplification rules.
+- Core: `EquationSolver` solves $(ax + b)e^{kx} = c$, $x \ln x = c$, $a^x = bx + d$ and $x^x = c$ ($x > 0$) exactly with the Lambert W function.
+
+### Changed
+
+- AlgebraicStructures: `MatrixSeries.Pow(a, p/q)` returns an exact result when the principal power is a rational matrix, for example the cube root of the
+  cube of a rational matrix, and takes $p/2$ through the exact square root. The root is accepted only after exact checks that it is the principal one.
+- Core: equations such as $e^x + x = 2$, which were only solved numerically, now return an exact solution with `lambertw`.
+
+### Fixed
+
+- Core: a solution whose condition on a letter no real value satisfies is discarded instead of being returned.
+- Core: `EquationSolver` no longer reports "no real solution" for equations in $x^x$ such as $x^x = 4$.
+
 ## [0.1.0-alpha.32] - 2026-12-27
 
 ### Added
@@ -974,7 +1000,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.32...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.33...HEAD
+[0.1.0-alpha.33]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.32...v0.1.0-alpha.33
 [0.1.0-alpha.32]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.31...v0.1.0-alpha.32
 [0.1.0-alpha.31]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.30...v0.1.0-alpha.31
 [0.1.0-alpha.30]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.29...v0.1.0-alpha.30

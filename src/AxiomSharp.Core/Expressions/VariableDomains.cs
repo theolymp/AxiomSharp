@@ -219,6 +219,10 @@ internal static class DefinitionAnalysis
                     case "ln" or "log": into.Add(new(f.Argument.NotEqualTo(0), $"argument of {f.FunctionName}")); break;
                     case "arcsin" or "asin" or "arccos" or "acos" when real:
                         into.Add(new(f.Argument.IsIn(-1, 1), $"argument of {f.FunctionName}")); break;
+                    case "lambertw" when real: into.Add(new(f.Argument >= -(Expression.Constant(Rational.One) / Expression.E), "argument of lambertw")); break;
+                    case "lambertwm" when real:
+                        into.Add(new(f.Argument >= -(Expression.Constant(Rational.One) / Expression.E), "argument of lambertwm"));
+                        into.Add(new(f.Argument < 0, "argument of lambertwm")); break;
                 }
                 break;
         }

@@ -794,7 +794,8 @@ public sealed class CompiledExpression
                 {
                     open.Push(((NegateExpression)e).Operand);
                 }
-                else if (t == typeof(FunctionExpression) && context.IsBuiltIn(((FunctionExpression)e).FunctionName))
+                else if (t == typeof(FunctionExpression) && context.IsBuiltIn(((FunctionExpression)e).FunctionName)
+                    && !EvaluationContext.IsLambert(((FunctionExpression)e).FunctionName))
                 {
                     open.Push(((FunctionExpression)e).Argument);
                 }
@@ -842,7 +843,7 @@ public sealed class CompiledExpression
             int digits = ctx.Digits;
             return a => RationalMath.Pow(b(a), x(a), digits);
         }
-        if (t == typeof(FunctionExpression))
+        if (t == typeof(FunctionExpression) && !EvaluationContext.IsLambert(((FunctionExpression)e).FunctionName))
         {
             var f = (FunctionExpression)e;
             var arg = Build(f.Argument, index);

@@ -406,6 +406,16 @@ public class ComplexAnalysisTests
     }
 
     [Fact]
+    public void RealLambertW_agrees_with_the_complex_one()
+    {
+        // on -1/e < u < 0 the branches 0 and -1 are real: two independent algorithms give the same value
+        var u = new Rational(-1, 4);
+        var tol = new Rational(1, BigInteger.Pow(10, 15));
+        Close(new ComplexOf<Rational>(RationalMath.LambertW(u, 30)), SpecialComplexFunctions.LambertW(u), tol);
+        Close(new ComplexOf<Rational>(RationalMath.LambertWm1(u, 30)), SpecialComplexFunctions.LambertW(u, branch: -1), tol);
+    }
+
+    [Fact]
     public void Weierstrass_p_satisfies_its_differential_equation()
     {
         // ℘'² = 4℘³ - g₂℘ - g₃, ℘' by the five-point difference quotient (error O(h⁴))

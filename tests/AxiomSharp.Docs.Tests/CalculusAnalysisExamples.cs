@@ -124,9 +124,9 @@ public class CalculusAnalysisExamples
         // ∫_1^∞ dx/x diverges: ln x → ∞
         ImproperIntegralResult harmonic = ImproperIntegrals.Evaluate(1 / x, x, 1, null);
 
-        // ∫_0^∞ dx/√(x³+1): no antiderivative, but the integrand ~ x^{-3/2} (p = 3/2 > 1) converges;
+        // ∫_0^∞ dx/√(x⁵+1): no antiderivative, but the integrand ~ x^{-5/2} (p = 5/2 > 1) converges;
         // the value comes from double-exponential quadrature
-        ImproperIntegralResult compared = ImproperIntegrals.Evaluate(1 / Expression.Sqrt(x * x * x + 1), x, 0, null);
+        ImproperIntegralResult compared = ImproperIntegrals.Evaluate(1 / Expression.Sqrt(Expression.Pow(x, 5) + 1), x, 0, null);
 
         // ∫_0^∞ ln x/(1+x²) dx: |f| ~ |ln x| at 0 and ~ x^{-2} ln x at ∞ converge; x = 1/u turns the integral into its negative
         ImproperIntegralResult symmetric = ImproperIntegrals.Evaluate(Expression.Ln(x) / (1 + x * x), x, 0, null);
@@ -137,8 +137,8 @@ public class CalculusAnalysisExamples
         Assert.Equal(Convergence.Divergent, harmonic.Convergence);
         Assert.Equal(Convergence.Convergent, compared.Convergence);
         Assert.False(compared.IsExact);
-        // Γ(1/6)Γ(1/3)/(3√π) = 2.80436... (substitute t = x³ and use the beta integral)
-        Assert.True(Rational.Abs(compared.Value!.Value - new Rational(2804364, 1_000_000)) < new Rational(1, 100_000));
+        // Γ(1/5)Γ(3/10)/(5√π) = 1.54970... (substitute t = x⁵ and use the beta integral)
+        Assert.True(Rational.Abs(compared.Value!.Value - new Rational(1549696, 1_000_000)) < new Rational(1, 100_000));
         Assert.True(symmetric.IsExact);
         Assert.Equal(Rational.Zero, symmetric.Value);
     }

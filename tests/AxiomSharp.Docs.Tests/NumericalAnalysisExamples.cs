@@ -529,12 +529,17 @@ public class NumericalAnalysisExamples
         var x = Expression.Variable("x");
         var cubic = Interpolation.MinimaxPolynomial(Expression.Exp(x), x, -1, 1, degree: 3);
         var alternation = cubic.AlternationPoints;   // 5 points
+
+        // a proved bound of the error at every point of [-1, 1], not only at those that were searched
+        var bound = cubic.ProveError(digits: 4);     // a rational number close to 0.00553
         #endregion
 
         Assert.Equal([-1, 3], p.Coefficients.AsEnumerable());
         Assert.Equal(1, e);
         Assert.Equal(0.00553, cubic.Error.ToDouble(), 5);
         Assert.Equal(5, alternation.Count);
+        Assert.NotNull(bound);
+        Assert.Equal(0.00553, bound.Value.ToDouble(), 5);
     }
 
     [Fact]

@@ -290,6 +290,8 @@ public static class LatexFormatter
             case "heaviside" or "step": return MathNode.Row(new MathIdentifier("u"), Paren(body));
             case "delta": return MathNode.Row(new MathIdentifier("δ"), Paren(body));
             case "elliptick" or "elliptice" or "ellipticf" or "ellipticpi": return MathNode.Row(FunctionName(name), Paren(body));
+            case "lambertw": return MathNode.Row(new MathScripts(new MathIdentifier("W"), new MathNumber("0"), null), Paren(body));
+            case "lambertwm": return MathNode.Row(new MathScripts(new MathIdentifier("W"), new MathNumber("-1"), null), Paren(body));
             case "kronecker": return MathNode.Row(new MathIdentifier("δ"), new MathFenced("[", body, "]"));
         }
 

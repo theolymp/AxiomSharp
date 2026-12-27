@@ -34,9 +34,12 @@ public class MixedEquationAndCancellationTests
     [Fact]
     public void MonotoneWithoutRationalRoot_IsNumericalAndUnique()
     {
-        // f = e^x + x - 2 is increasing (f' = e^x + 1 > 0); its only root 0.4428544010023885... is irrational
+        // f = e^x + x - 2 is increasing (f' = e^x + 1 > 0); its only root 0.4428544010023885... is irrational,
+        // exactly 2 - W(e^2): then e^x = e^2 / e^W(e^2) = W(e^2) = 2 - x
         var solver = new EquationSolver();
-        Assert.Empty(solver.Solve(Expression.Exp(X) + X - 2, "x").Solutions);
+        var exact = solver.Solve(Expression.Exp(X) + X - 2, "x");
+        Assert.True(exact.IsExact && exact.IsComplete);
+        Assert.Contains("lambertw(", Assert.Single(exact.Solutions).ToString());
         var r = solver.Solve(Expression.Exp(X) + X - 2, "x", EquationSolver.SolutionGoal.NumericalSolution);
         Assert.False(r.IsExact);
         var root = Assert.Single(r.Solutions);

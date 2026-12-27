@@ -11,9 +11,13 @@ public static partial class Antiderivatives
     /// $\int\frac{dg}{\sqrt{1 - k^2\sin^2 g}}$ and $\int\sqrt{1 - k^2\sin^2 g}\,dg$ for a linear $g$,
     /// $\int\frac{dx}{\sqrt{c_4x^4 + c_2x^2 + c_0}}$ with rational roots of the quartic in $x^2$ (scaled to $(1 - t^2)(1 - K t^2)$ with $x = pt$;
     /// a negative $K = -m$ uses the imaginary-modulus transformation $F(\varphi, ik) = \frac{1}{\sqrt{1 + k^2}}F(\theta, \frac{k}{\sqrt{1 + k^2}})$) and
-    /// $\int\frac{\sqrt{1 - k^2x^2}}{\sqrt{1 - x^2}}\,dx$; the modulus may be a letter. A further factor $1/(1 - n\sin^2 g)$ or $1/(1 - nx^2)$ in the first-kind forms gives the third kind $\Pi(n; \varphi, k)$ (<c>EllipticPi</c>). The result is verified like every antiderivative.
+    /// $\int\frac{\sqrt{1 - k^2x^2}}{\sqrt{1 - x^2}}\,dx$; the modulus may be a letter. A further factor $1/(1 - n\sin^2 g)$ or $1/(1 - nx^2)$ in the first-kind forms gives the third kind $\Pi(n; \varphi, k)$ (<c>EllipticPi</c>).
+    /// Cubics and quartics with rational roots that have none of these shapes are reduced at their roots (see <c>RootForm</c>). The result is verified like every antiderivative.
     /// </summary>
-    internal static Expression? TryElliptic(Expression f, string x)
+    internal static Expression? TryElliptic(Expression f, string x) => TryLegendre(f, x) ?? EllipticAtRoots(f, x);
+
+    // the forms that are read off the integrand: Legendre integrands and quartics in x²
+    private static Expression? TryLegendre(Expression f, string x)
     {
         try { return Elliptic(f, x) is { } F && VerifyElliptic(F, f, x) ? F : null; }
         catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException or KeyNotFoundException)

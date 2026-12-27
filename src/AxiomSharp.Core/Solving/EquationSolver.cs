@@ -548,10 +548,22 @@ public partial class EquationSolver
             return SolutionMethods.Result(radical);
         }
 
+        // Several powers p^(k/n) of one polynomial, or letters next to them: rational in t = p^(1/n).
+        if (FunctionInversion.SolveRationalPowers(NormalizeEquation(equation), variable) is { } powers)
+        {
+            return SolutionMethods.Result(powers);
+        }
+
         // Mixed equations such as sin x = x: all real roots by interval arithmetic, if each has a closed form.
         if (SolveMixedTranscendental(NormalizeEquation(equation), variable, allowNumerical: false) is { } unique)
         {
             return unique;
+        }
+
+        // x e^x = c and its relatives: exact solutions with the real branches of the Lambert W function.
+        if (goal != SolutionGoal.NumericalSolution && SolveLambertW(NormalizeEquation(equation), variable) is { } lambert)
+        {
+            return lambert;
         }
 
         // Fractions such as 1/(ln x + ln(x + 1)) = 1: the numerator, which has no denominators, with the methods above.

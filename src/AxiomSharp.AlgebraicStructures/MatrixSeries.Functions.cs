@@ -163,13 +163,25 @@ public static partial class MatrixSeries
 
     /// <summary>
     /// The principal power $A^{p/q} = \exp\bigl(\tfrac pq \log A\bigr)$ with a proven error below $10^{-d}$,
-    /// $d$ = <see cref="EvaluationContext.Digits"/>. Integer exponents are exact products (negative ones need an invertible
-    /// $A$), $A^{1/2}$ is <see cref="Sqrt"/>, and powers of a unipotent $A$ are exact.
+    /// $d$ = <see cref="EvaluationContext.Digits"/>. Exact (bound $0$) for integer exponents (negative ones need an invertible
+    /// $A$), unipotent $A$, and when $A^{p/q}$ is a rational matrix that is recovered from an approximation (see the remarks).
+    /// $A^{1/2}$ is <see cref="Sqrt"/>.
     /// </summary>
     /// <remarks>
-    /// With $L = \log A$, its approximation $\tilde L$, $r = p/q$, $M = r \tilde L$ and $\eta \ge |r| \, \|L - \tilde L\|_\infty$
-    /// ($n$ times the entrywise bound of <see cref="Log"/>): $\|e^{M} - e^{rL}\|_\infty \le \eta \, e^{\|M\|_\infty + \eta}$. The
-    /// exponential of $M$ is summed with its own bound, and $e$ is replaced by a larger rational number.
+    /// <para><b>Exact roots.</b> With $p/q$ in lowest terms and $up + vq = 1$, the principal root is
+    /// $A^{1/q} = (A^{p/q})^u A^v$, so $A^{p/q}$ is rational exactly when $X = A^{1/q}$ is. Then $\det X^q = \det A$, so
+    /// $\det A$ must be the $q$-th power of a rational number; only then is $X$ looked for. The entries of an approximation of
+    /// $X$ are replaced by simple fractions, and the candidate is accepted if exact arithmetic proves both $X^q = A$ and that
+    /// every eigenvalue $\mu$ of $X$ has $|\arg \mu| \lt \pi/q$, which makes it the principal root. For the latter a rational
+    /// $t \lt \tan(\pi/q)$ is chosen (checked by $\operatorname{Im}(1 + it)^j \gt 0$ for $j \le q$), and a Routh array shows
+    /// that all roots of $\chi_X\bigl(w/(t+i)\bigr) \chi_X\bigl(w/(t-i)\bigr)$ lie in $\operatorname{Re} w \gt 0$, that is,
+    /// $|\operatorname{Im} \mu| \lt t \operatorname{Re} \mu$. Then $p/q$ gives $X^p$, exactly.</para>
+    /// <para>A root is not found, and the result is approximate, if $q \gt 64$, if a denominator of $X$ is too large for the
+    /// working precision (about $10^{100}$ at most), or if an eigenvalue has an argument within about $2^{-60}$ of $\pi/q$.</para>
+    /// <para><b>Error bound.</b> With $L = \log A$, its approximation $\tilde L$, $r = p/q$, $M = r \tilde L$ and
+    /// $\eta \ge |r| \, \|L - \tilde L\|_\infty$ ($n$ times the entrywise bound of <see cref="Log"/>):
+    /// $\|e^{M} - e^{rL}\|_\infty \le \eta \, e^{\|M\|_\infty + \eta}$. The exponential of $M$ is summed with its own bound,
+    /// and $e$ is replaced by a larger rational number.</para>
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// The exponent is not an integer and $A$ is singular or has a real eigenvalue $\lt 0$; or the exponent is a negative integer
@@ -178,7 +190,6 @@ public static partial class MatrixSeries
     public static MatrixSeriesResult Pow(Matrix<Rational> a, Rational exponent, EvaluationContext? context = null)
     {
         RequireSquare(a);
-        int n = a.Rows;
         if (exponent.IsInteger)
         {
             return new MatrixSeriesResult(IntegerPower(a, exponent.Numerator), Rational.Zero, 0);
@@ -189,10 +200,27 @@ public static partial class MatrixSeries
             return Sqrt(a, context);
         }
 
+        var (p, q) = (exponent.Numerator, exponent.Denominator);
+        if (q == 2 && DeterminantIsPower(a, 2, out _))
+        {
+            var root = Sqrt(a, context);
+            if (root.IsExact)
+            {
+                return root with { Value = IntegerPower(root.Value, p) };
+            }
+        }
+
+        var log = Log(a, context);
+        if (!log.IsExact && q <= MaxRootIndex && DeterminantIsPower(a, (int)q, out var determinant)
+            && RationalRoot(a, (int)q, determinant, log, context) is { } exact)
+        {
+            return exact with { Value = IntegerPower(exact.Value, p) };
+        }
+
+        int n = a.Rows;
         var digits = Digits(context);
         var ten = new Rational(10);
         var absolute = Rational.Abs(exponent);
-        var log = Log(a, context);
         if (!log.IsExact)
         {
             // request enough more digits of the logarithm to make up for the factor |r| n e^||M||
@@ -222,6 +250,142 @@ public static partial class MatrixSeries
             $@"\text{{error}} \le {LatexFormatter.Format(RationalMath.Round(total, digits + 10))}", rule: "error propagation",
             approximate: true);
         return new MatrixSeriesResult(series.Value.Map(v => RationalMath.Round(v, digits + 3)), total, log.Terms + series.Terms);
+    }
+
+    private const int MaxRootIndex = 64;
+
+    /// <summary>True if $\det A$ is the $k$-th power of a positive rational number (or $0$), returned in <paramref name="root"/>.</summary>
+    private static bool DeterminantIsPower(Matrix<Rational> a, int k, out Rational root)
+    {
+        var chi = a.CharacteristicPolynomial();
+        var determinant = chi[0] / chi.LeadingCoefficient * (a.Rows % 2 == 0 ? 1 : -1);
+        root = Rational.Zero;
+        if (determinant.Numerator.Sign < 0)
+        {
+            return false;
+        }
+
+        root = new Rational(RationalMath.IntegerRoot(determinant.Numerator, k), RationalMath.IntegerRoot(determinant.Denominator, k));
+        return Rational.Pow(root, k) == determinant;
+    }
+
+    /// <summary>
+    /// The principal $q$-th root of $A$ if it is found to be a rational matrix, proved by exact arithmetic (see the remarks of
+    /// <see cref="Pow"/>); <c>null</c> otherwise. <paramref name="determinant"/> is the $q$-th root of $\det A$.
+    /// </summary>
+    private static MatrixSeriesResult? RationalRoot(Matrix<Rational> a, int q, Rational determinant, MatrixSeriesResult log,
+        EvaluationContext? context)
+    {
+        // twice the number of digits expected in a denominator of the root, from the size of A
+        BigInteger denominator = 1;
+        for (int i = 0; i < a.Rows; i++)
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                denominator *= a[i, j].Denominator / BigInteger.GreatestCommonDivisor(denominator, a[i, j].Denominator);
+            }
+        }
+
+        int height = DecimalDigits(new Rational(denominator)) + (a.Rows * DecimalDigits(RowSumNorm(a)));
+        int digits = Math.Clamp((2 * height) + 12, 20, 200);
+        // the logarithm at hand usually suffices: a candidate is verified exactly, its precision only decides whether it is found
+        var scale = new Rational(1, q);
+        int needed = digits + (int)Rational.Ceiling(new Rational(4343, 10000) * (RowSumNorm(log.Value) * scale + 1)).Numerator
+            + DecimalDigits(a.Rows) + 2;
+        if (needed > Digits(context))
+        {
+            log = Log(a, (context ?? EvaluationContext.Empty).WithDigits(needed));
+        }
+
+        var approximation = Series(Matrix<Rational>.Identity(a.Rows), log.Value.ScalarMultiply(scale), k => k, true, digits + 1,
+            "exponential");
+        var tolerance = Rational.Pow(new Rational(10), -digits);
+        var candidate = approximation.Value.Map(v => Simplest(v, tolerance));
+
+        // the determinant is compared first: it rejects a wrong candidate before its large powers are formed
+        var chi = candidate.CharacteristicPolynomial();
+        if (chi[0] / chi.LeadingCoefficient * (a.Rows % 2 == 0 ? 1 : -1) != determinant
+            || !IsPrincipalRootSpectrum(candidate, q)
+            || !IntegerPower(candidate, q).Equals(a))
+        {
+            return null;
+        }
+
+        Steps.Add($"The rational matrix X recovered from the approximation satisfies X^{q} = A exactly and has its eigenvalues in |arg| < π/{q}",
+            rule: "exact root");
+        return new MatrixSeriesResult(candidate, Rational.Zero, approximation.Terms);
+    }
+
+    /// <summary>True if it is proved that every eigenvalue $\mu$ of <paramref name="x"/> has $|\arg \mu| \lt \pi/q$, $q \ge 2$.</summary>
+    private static bool IsPrincipalRootSpectrum(Matrix<Rational> x, int q)
+    {
+        if (q == 2)
+        {
+            return EigenvaluesRightOf(x, Rational.Zero);
+        }
+
+        // bisection towards tan(pi/q) <= sqrt(3) from below; a sector inside the one of angle pi/q is enough
+        Rational low = Rational.Zero, high = new(2);
+        for (int step = 1; step <= 64; step++)
+        {
+            var mid = (low + high) / 2;
+            if (IsBelowTan(mid, q))
+            {
+                low = mid;
+            }
+            else
+            {
+                high = mid;
+            }
+
+            if (step % 8 == 0 && !low.IsZero && EigenvaluesInSector(x, low))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // for 0 < t < 2 the argument a of 1 + it is below pi/2, so q a < pi exactly when (1 + it)^j, j <= q, all lie above the axis
+    private static bool IsBelowTan(Rational t, int q)
+    {
+        Rational re = Rational.One, im = Rational.Zero;
+        for (int j = 1; j <= q; j++)
+        {
+            (re, im) = (re - (im * t), im + (re * t));
+            if (im.Numerator.Sign <= 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// True if every eigenvalue $\mu$ of <paramref name="x"/> has $|\operatorname{Im}\mu| \lt t \operatorname{Re}\mu$: with
+    /// $\chi_X(w/(t+i))(t+i)^n = P(w) + iQ(w)$, all roots of $P^2 + Q^2$ (the numbers $\mu(t+i)$ and their conjugates) lie in
+    /// the open right half-plane.
+    /// </summary>
+    private static bool EigenvaluesInSector(Matrix<Rational> x, Rational t)
+    {
+        var ring = RationalPolynomials.Ring;
+        var chi = x.CharacteristicPolynomial();
+        var real = new Rational[chi.Degree + 1];
+        var imaginary = new Rational[chi.Degree + 1];
+        Rational re = Rational.One, im = Rational.Zero;     // (t + i)^(n - k)
+        for (int k = chi.Degree; k >= 0; k--)
+        {
+            (real[k], imaginary[k]) = (chi[k] * re, chi[k] * im);
+            (re, im) = ((re * t) - im, re + (im * t));
+        }
+
+        var p = ring.Create(real);
+        var s = ring.Create(imaginary);
+        var product = ring.Add(ring.Multiply(p, p), ring.Multiply(s, s));
+        // w -> -w turns the right half-plane into the left one
+        return IsHurwitz(ring.Create(product.Coefficients.Select((c, k) => k % 2 == 0 ? c : -c)));
     }
 
     private static int Digits(EvaluationContext? context) => (context ?? EvaluationContext.Empty).Digits;
@@ -368,6 +532,12 @@ public static partial class MatrixSeries
             q = ring.Add(ring.Multiply(q, argument), ring.Create(new[] { chi[k] }));
         }
 
+        return IsHurwitz(q);
+    }
+
+    /// <summary>True if every root of <paramref name="q"/> lies in the open left half-plane, by the exact Routh array.</summary>
+    private static bool IsHurwitz(Polynomial<Rational> q)
+    {
         // rows of the Routh array: coefficients of every second power, highest first
         int degree = q.Degree;
         var upper = Enumerable.Range(0, (degree / 2) + 1).Select(i => q[degree - (2 * i)]).ToArray();

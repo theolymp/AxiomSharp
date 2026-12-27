@@ -530,6 +530,39 @@ $\int\frac{dx}{(1 - nx^2)\sqrt{(1 - x^2)(1 - k^2x^2)}} = \Pi(n; \arcsin x, k)$ (
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#EllipticIntegrals)]
 
+##### Cubics and quartics at their roots
+
+$\int (A + Bx)/\sqrt{P}\,dx$ with rational $A$, $B$ and a squarefree $P$ with rational coefficients is brought to Legendre form by a substitution that sends roots of $P$ to
+the ends of the amplitude. Write $\sigma$ for the sign of the leading coefficient $a$.
+
+**Three rational roots.** Order them as $e_1, e_2, e_3$, descending for $a \gt 0$ and ascending for $a \lt 0$, and set $h = a(e_1 - e_3) \gt 0$, $k^2 = \frac{e_2 - e_3}{e_1 - e_3}$.
+
+* Unbounded interval, beyond $e_1$: $\sin^2\varphi = \frac{e_1 - e_3}{x - e_3}$ and
+  $\int\frac{A + Bx}{\sqrt P}\,dx = -\frac{2\sigma}{\sqrt h}\bigl[(A + Be_1)F(\varphi, k) - B(e_1 - e_3)E(\varphi, k)\bigr] + \frac{2B\sqrt P}{a(x - e_3)}$.
+* Bounded interval, between $e_3$ and $e_2$: $\sin^2\varphi = \frac{x - e_3}{e_2 - e_3}$ and
+  $\int\frac{A + Bx}{\sqrt P}\,dx = \frac{2\sigma}{\sqrt h}\bigl[(A + Be_1)F(\varphi, k) - B(e_1 - e_3)E(\varphi, k)\bigr]$.
+
+**Four rational roots** ($B = 0$). For a cyclic order $(e_1, e_2, e_3, e_4)$ of the roots, $\sin^2\varphi = \frac{(e_2 - e_4)(x - e_1)}{(e_1 - e_4)(x - e_2)}$,
+$k^2 = \frac{(e_2 - e_3)(e_1 - e_4)}{(e_1 - e_3)(e_2 - e_4)}$ and $\int\frac{A}{\sqrt P}\,dx = \frac{2A}{\sqrt{a(e_1 - e_3)(e_2 - e_4)}}F(\varphi, k)$.
+With the roots $r_1 \gt r_2 \gt r_3 \gt r_4$:
+
+| $a$ | interval | $(e_1, e_2, e_3, e_4)$ |
+| --- | --- | --- |
+| $\gt 0$ | $x \gt r_1$ or $x \lt r_4$ (default) | $(r_1, r_2, r_3, r_4)$ |
+| $\gt 0$ | $(r_3, r_2)$ | $(r_3, r_4, r_1, r_2)$ |
+| $\lt 0$ | $(r_2, r_1)$ (default) | $(r_2, r_3, r_4, r_1)$ |
+| $\lt 0$ | $(r_4, r_3)$ | $(r_4, r_1, r_2, r_3)$ |
+
+**One rational root $r$ and a complex pair**, $P = a(x - r)(x^2 + bx + c)$, $B = 0$: with $s = \sqrt{r^2 + br + c}$, $d = \sigma(x - r)$, $\cos\varphi = \frac{s - d}{s + d}$ and
+$k^2 = \frac12 - \frac{\sigma(2r + b)}{4s}$, one has $\int\frac{A}{\sqrt P}\,dx = \frac{\sigma A}{\sqrt{|a|s}}F(\varphi, k)$ for all $d \gt 0$.
+
+**Validity.** $P \gt 0$ on up to two intervals (up to three pieces for a quartic), and one formula does not serve all of them. `Integrate` returns the form of the unbounded
+interval (for a cubic beyond $e_1$; for a quartic with $a \lt 0$ the interval $(r_2, r_1)$), names the interval in the worked steps, and its amplitude is not real on the
+other bounded interval, so evaluating there fails instead of giving a wrong number. Definite integrals (`DefiniteIntegral`, `ImproperIntegrals.Evaluate`) with rational or
+infinite bounds take the form of the interval that contains the bounds; the ends may be roots of $P$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#EllipticIntegralsAtRoots)]
+
 ### Numerical integration
 
 <xref:AxiomSharp.Calculus.NumericalIntegration> works on `Rational` bounds and returns a
@@ -2197,7 +2230,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   of $\ln(t - \alpha)$ over the roots of $d$); otherwise they stay `Undecided` (with parameters see above). Undecided, too, are limited integration over a transcendental
   coefficient field and the cancellation cases of the Risch differential equation above $\mathbb{Q}(x)$
   (`RischIntegrationTests.Unsupported_inputs_are_undecided`).
-* Elliptic integrals are found only in the Legendre forms above (first and second kind with a linear amplitude or the amplitude $\arcsin x$); the third kind $\Pi$ only with a pole $1/(1 - nx^2)$ or $1/(1 - n\sin^2 g)$ on the first-kind forms (no second-kind or imaginary-modulus variants), other moduli such as $K \gt 1$, a quartic whose roots in $x^2$ are irrational or complex, a letter quartic that is not a product of factors $\alpha - \beta x^2$ with rational $\beta$ and non-standard combinations stay unevaluated.
+* Elliptic integrals are found only in the Legendre forms above (first and second kind with a linear amplitude or the amplitude $\arcsin x$); the third kind $\Pi$ only with a pole $1/(1 - nx^2)$ or $1/(1 - n\sin^2 g)$ on the first-kind forms (no second-kind or imaginary-modulus variants), other moduli such as $K \gt 1$, a quartic whose roots in $x^2$ are irrational or complex, a letter quartic that is not a product of factors $\alpha - \beta x^2$ with rational $\beta$ and non-standard combinations stay unevaluated. For cubics and quartics without an even-power form, only the cases of "Cubics and quartics at their roots" are reduced: no irrational roots beyond one complex pair of a cubic, no third kind (so no $x/\sqrt{P}$ for a quartic), no second kind with a complex pair and no quartic with complex roots; letter coefficients are not covered.
 * Genus 2 ($y^2 = P$, $\deg P \in \{5, 6\}$): third kind decided by the torsion criterion for rational poles and rational residues at infinity; poles over irrational points, a non-square leading coefficient with residue at infinity, coefficients with letters and searches beyond 60 unknowns stay `Undecided` (`HyperellipticReductionTests`).
 * $R(x, \sqrt{ax^2 + bx + c})$ is always decided when the conic has a rational point (square $a$ or $c$, or a rational root). Without one, common cases are
   decided too (for example $\frac{1}{\sqrt{2x^2+3}}$ and $\frac{1}{(x^2+1)\sqrt{2x^2+3}}$), but that is not guaranteed; the same holds for several different radicals.

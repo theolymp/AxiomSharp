@@ -140,6 +140,7 @@ public class AlgebraicStructuresTensorExamples
         // exact where possible
         var exact = MatrixSeries.Sqrt(a * a);                       // a again, IsExact
         var inverse = MatrixSeries.Pow(a, -2);                      // exact
+        var third = MatrixSeries.Pow(a * a * a, 1.Over(3));         // a again, IsExact
         #endregion
 
         Assert.True(root.ErrorBound < Rational.Pow(10, -20) && cube.ErrorBound < Rational.Pow(10, -20));
@@ -151,6 +152,8 @@ public class AlgebraicStructuresTensorExamples
         Assert.True(Rational.Abs(cube.Value[1, 0] - (RationalMath.Root(6, 3, 40) - 1) / 5) <= 2 * cube.ErrorBound);
         Assert.True(exact.IsExact);
         Assert.Equal(a, exact.Value);
+        Assert.True(third.IsExact);
+        Assert.Equal(a, third.Value);
         Assert.Equal(Matrix<Rational>.Identity(2), inverse.Value * a * a);
     }
 

@@ -97,6 +97,7 @@ public partial class EquationSolver
                         "sqrt" => Expression.Constant(new Rational(1, 2)) / fn,
                         "arcsin" or "asin" => Expression.Constant(Rational.One) / Expression.Sqrt(Expression.Constant(Rational.One) - u * u),
                         "arccos" or "acos" => Expression.Constant(-Rational.One) / Expression.Sqrt(Expression.Constant(Rational.One) - u * u),
+                        "lambertw" or "lambertwm" => Expression.Exp(-fn) / (Expression.Constant(Rational.One) + fn),
                         "arctan" or "atan" => Expression.Constant(Rational.One) / (Expression.Constant(Rational.One) + u * u),
                         _ => null
                     };

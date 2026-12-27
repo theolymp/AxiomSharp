@@ -103,7 +103,9 @@ internal static partial class FunctionInversion
         }
 
         var kernel = FindKernel(f, variable);
-        if (kernel is null)
+        // u^v with the variable in both (x^x) has no inverse by logarithms alone
+        if (kernel is null || kernel is PowerExpression power
+            && power.Base.GetVariables().Contains(variable) && power.Exponent.GetVariables().Contains(variable))
         {
             return null;
         }

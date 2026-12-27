@@ -240,6 +240,22 @@ public abstract partial class Real
         public override Expression ToExpr() => Expression.Log(A.ToExpression());
     }
 
+    // W_0 increases and W_-1 decreases; an end of the enclosure below -1/e is moved to the branch point
+    private sealed class LambertNode(Real a, bool lower) : LazyReal
+    {
+        private protected override Iv Compute(int bits) => Refine(bits, 8, cb =>
+        {
+            var c = a.Enclose(cb);
+            int d = Digits(bits + 2);
+            var e = Eps(d);
+            var left = RationalMath.Lambert(c.Lo, d, lower, clamp: true);
+            var right = RationalMath.Lambert(c.Hi, d, lower, clamp: false);
+            return lower ? Round(right - e, left + e, bits + 2) : Round(left - e, right + e, bits + 2);
+        });
+
+        public override Expression ToExpr() => lower ? Expression.LambertWm1(a.ToExpression()) : Expression.LambertW(a.ToExpression());
+    }
+
     // smooth bounded functions with Lipschitz constant 1
     private abstract class LipschitzNode(Real a, bool bounded) : LazyReal
     {
@@ -290,6 +306,20 @@ public abstract partial class Real
     }
 
     #region Functions
+
+    /// <summary>Principal branch $W_0$ of the Lambert $W$ function for $x \ge -1/e$.</summary>
+    public static Real LambertW(Real x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return x is RationalReal { Q.IsZero: true } ? x : new LambertNode(x, lower: false);
+    }
+
+    /// <summary>Lower real branch $W_{-1}$ of the Lambert $W$ function for $-1/e \le x \lt 0$.</summary>
+    public static Real LambertWm1(Real x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        return new LambertNode(x, lower: true);
+    }
 
     private static readonly Rational s_half = Rational.Half;
 

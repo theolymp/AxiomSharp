@@ -189,6 +189,11 @@ public record DerivativeExpression : Expression
                           (Expression.Constant(Rational.One) + argument * argument);
                 break;
 
+            case "lambertw" or "lambertwm":
+                var w = new FunctionExpression(func.FunctionName, argument);
+                functionDerivative = new FunctionExpression("exp", -w) / (Expression.Constant(Rational.One) + w);
+                break;
+
             // Exponential and logarithmic functions
             case "exp":
                 functionDerivative = new FunctionExpression("exp", argument);

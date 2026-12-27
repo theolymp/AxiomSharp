@@ -842,6 +842,14 @@ $\sqrt{e^x + 1} = e^x - 1$ gives $t = 3$ (not $t = 0$), that is $x = \ln 3$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRadicalEquations)]
 
+**Powers of one polynomial.** Several radicals $p(x)^{k_i/n_i}$ of the same $p$ are integer powers of one $t = \sqrt[n]{p}$, where $n \le 12$ is the least
+common multiple of the $n_i$. If $x$ also occurs outside the radicals, $p = c x + d$ is needed and $x = (t^n - d)/c$. So $x^{2/3} - x^{1/3} = 1$ becomes
+$t^2 - t = 1$ and gives $x = 2 \pm \sqrt 5$. For even $n$ negative $t$ are dropped. Letters are allowed: $\frac{a}{x + \sqrt x} = 1$ becomes $t^2 + t = a$
+and gives $x = \frac14 (\sqrt{4a + 1} - 1)^2$; `RequirementsOf` returns the conditions, here $\sqrt{4a + 1} \ge 1$ and that the denominator is not zero.
+A solution whose condition no real $a$ satisfies is discarded.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveRationalPowers)]
+
 **Two radicals.** With two different radicals $r = \sqrt[n]{p(t)}$ and $s = \sqrt[m]{q(t)}$, $n m \le 12$, the cleared equation
 is $N(t, r, s) = \sum_{i \lt n,\, j \lt m} c_{ij}(t)\, r^i s^j = 0$. The product of $N$ over all complex values of both roots no
 longer contains a radical,
@@ -930,6 +938,34 @@ Every step is reported through `Steps` (see [Evaluation](../articles/evaluation.
 to get the worked solution, with the rule or formula of each step:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SolveWithSteps)]
+
+### Lambert W
+
+The Lambert $W$ function is the inverse of $w \mapsto w e^w$. It has two real branches, both built in:
+
+| Name | Factory | Domain | Range |
+|---|---|---|---|
+| `lambertw` ($W_0$) | `Fn.LambertW` | $u \ge -\frac1e$ | $w \ge -1$ |
+| `lambertwm` ($W_{-1}$) | `Fn.LambertWm1` | $-\frac1e \le u < 0$ | $w \le -1$ |
+
+`RationalMath.LambertW(u, digits)` and `RationalMath.LambertWm1(u, digits)` compute them with any number of digits. An argument within
+$10^{-2d}$ of $-\frac1e$ (with $d$ digits) counts as $-\frac1e$, so a rounded $-e^{-1}$ stays in the domain.
+`Simplify` knows $W_0(0) = 0$, $W_0(e) = 1$, $W_0(-e^{-1}) = W_{-1}(-e^{-1}) = -1$ and $W(r e^r) = r$ on the range of the branch.
+The derivative is $\frac{e^{-W(u)}}{1 + W(u)}$ and an antiderivative is $u W(u) - u + e^{W(u)}$.
+
+The solver uses the branches for equations in one unknown with numeric coefficients:
+
+* $(a x + b) e^{k x} = c$,
+* $x \ln x = c$,
+* $a^x = b x + d$, such as $e^x + x = c$,
+* $x^x = c$, for $x > 0$ only.
+
+Each is reduced to $w e^w = u$: there is no real solution for $u < -\frac1e$, one for $u = -\frac1e$ (a double root) or $u \ge 0$, and two
+for $-\frac1e < u < 0$. The position of $u$ is proved with exact arithmetic; if it cannot be proved, the equation is left to the other
+methods. For $x^x = c$ the result has `IsComplete = false`, because a negative integer $x$ can solve it too
+($(-2)^{-2} = \frac14$). A simple exact value is preferred to a $W$ form ($x e^x = e$ gives $1$). Equations with other letters are not solved this way.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#LambertW)]
 
 ## Polynomials of any degree
 
@@ -1192,7 +1228,8 @@ multidimensional point sets, not scalar `Domain`s.
 * **Rational equations.** `EquationSolver` clears denominators by their least common multiple if they are polynomials (also with letters), otherwise by their product. Nested fractions
   such as `1/(1 + 1/x)` are combined into one fraction first. If the cleared equation is not a polynomial in $x$, the numerator
   goes to the other methods of the [equation solver](#equation-solving), so $\frac{1}{x + \sqrt x} = 1$ and
-  $\frac{1}{\ln x + \ln(x + 1)} = 1$ are solved. With a letter next to a radical, as in $\frac{a}{x + \sqrt x} = 1$, no solution is found.
+  $\frac{1}{\ln x + \ln(x + 1)} = 1$ are solved. Letters next to a radical are allowed
+  if every radical is a power of one polynomial, as in $\frac{a}{x + \sqrt x} = 1$.
   Solutions that make a denominator vanish are discarded by the pole check: exactly for rational, simplifiable and surd
   roots (through `Real`), otherwise when the denominator is below $10^{-30}$ at 60 digits.
 * **Truth value of conditions.** A closed `Condition` is decided through `Real` first: exact forms (rationals and
@@ -1263,8 +1300,8 @@ multidimensional point sets, not scalar `Domain`s.
   shifted angles that lead to other forms with irrational coefficients such as $\sin 2(x + 1) + 2 \sin x = 0$, logarithms mixed with other functions
   of $x$ such as $\ln x + x$). A periodic equation in an argument whose
   range is not known (such as $\sin(\sin x) = \frac12$) is not solved by inversion. When the right-hand side of a
-  family contains a parameter, the index $k$ is not renumbered (the conditions are in `RequirementsOf`). There is no
-  Lambert $W$ form for $x e^x = c$ or $x \ln x = c$ (those are found only as mixed equations). For mixed equations such as $\cos x = x$ see
+  family contains a parameter, the index $k$ is not renumbered (the conditions are in `RequirementsOf`). The
+  [Lambert $W$](#lambert-w) forms need numeric coefficients, and $x^x = c$ is solved for $x > 0$ only. For mixed equations such as $\cos x = x$ see
   [certified real roots](#certified-real-roots): irrational roots without a simple closed form are numbers with 40 digits, multiple roots without one
   stay undecided, and two roots closer than about $10^{-8}$ are not separated. Functions without interval arithmetic
   (`erf`, `Gamma`, ...) fall back to the secant method from the starting points $0, \pm 1, \pm 10$.

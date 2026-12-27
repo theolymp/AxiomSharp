@@ -38,6 +38,12 @@ public static class Fn
     /// <summary>$\arctan x$.</summary>
     public static Expression Atan(Expression x) => Expression.Atan(x);
 
+    /// <summary>Lambert $W_0(x)$, the principal branch of $w e^w = x$.</summary>
+    public static Expression LambertW(Expression x) => Expression.LambertW(x);
+
+    /// <summary>Lambert $W_{-1}(x)$, the lower real branch of $w e^w = x$.</summary>
+    public static Expression LambertWm1(Expression x) => Expression.LambertWm1(x);
+
     /// <summary>$\sinh x$.</summary>
     public static Expression Sinh(Expression x) => Expression.Sinh(x);
 

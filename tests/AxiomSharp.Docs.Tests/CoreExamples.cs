@@ -324,6 +324,28 @@ public class CoreExamples
     }
 
     [Fact]
+    public void SolveLambertW()
+    {
+        #region LambertW
+        var x = Expression.Variable("x");
+        var solver = new EquationSolver();
+
+        Rational omega = RationalMath.LambertW(1, 30);                  // 0.567143290409783872999968662210...
+        Rational lower = RationalMath.LambertWm1(new Rational(-1, 4), 30);   // -2.15329236411...
+
+        var two = solver.Solve(x * Expression.Exp(x) + Expression.Constant(new Rational(1, 4)), x);  // W-1(-1/4), W0(-1/4)
+        var mixed = solver.Solve(Expression.Exp(x) + x - 2, x);         // 2 - W0(e^2)
+        var power = solver.Solve(Expression.Pow(x, x) - 4, x);          // 2
+        #endregion
+
+        Assert.True(Rational.Abs(omega * RationalMath.Exp(omega, 40) - 1) < new Rational(1, 1_000_000_000_000L));
+        Assert.True(lower < -2);
+        Assert.Equal(["lambertwm(-1/4)", "lambertw(-1/4)"], two.Solutions.Select(s => s.ToString()));
+        Assert.Contains("lambertw(", mixed.Solutions[0].ToString());
+        Assert.Equal("2", power.Solutions.Single().ToString());
+    }
+
+    [Fact]
     public void SolveFunctionEquations()
     {
         #region SolveFunctionEquations
@@ -449,6 +471,33 @@ public class CoreExamples
         var tol = new Rational(1, 1_000_000_000_000_000L);
         Assert.Equal(new Rational(3), plain.Solutions.Single().Evaluate(ctx));
         Assert.True(Rational.Abs(exponential.Solutions.Single().Evaluate(ctx) - RationalMath.Ln(new Rational(3), 30)) < tol);
+    }
+
+    [Fact]
+    public void SolveRationalPowers()
+    {
+        #region SolveRationalPowers
+        var x = Expression.Variable("x");
+        var a = Expression.Variable("a");
+        var solver = new EquationSolver();
+
+        // t = x^(1/3): t^2 - t = 1, so x = t^3 = 2 + sqrt 5 or 2 - sqrt 5
+        var powers = solver.Solve(Expression.Pow(x, new Rational(2, 3)) - Expression.Pow(x, new Rational(1, 3)) - 1, x);
+
+        // t = sqrt x: t^2 + t = a, so x = (sqrt(4a + 1) - 1)^2 / 4 with conditions on a
+        var letter = solver.Solve(a / (x + Fn.Sqrt(x)) - 1, x);
+        var conditions = letter.RequirementsOf(letter.Solutions[0]);
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        var tol = new Rational(1, 1_000_000_000_000_000L);
+        var root = RationalMath.Sqrt(5, 30);
+        Assert.Equal(2, powers.Solutions.Length);
+        Assert.All(powers.Solutions, s => Assert.True(Rational.Abs(Rational.Abs(s.Evaluate(ctx) - 2) - root) < tol));
+
+        // a = 6: t = 2, x = 4
+        Assert.Equal(new Rational(4), letter.Solutions.Single().Evaluate(ctx.With("a", new Rational(6))));
+        Assert.True(conditions.All(c => c.Condition.Holds(ctx.With("a", new Rational(6)))));
     }
 
     [Fact]

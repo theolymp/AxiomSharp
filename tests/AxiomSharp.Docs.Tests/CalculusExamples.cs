@@ -484,4 +484,22 @@ public class CalculusExamples
         Assert.Equal("EllipticE(asin(x), k)", second.ToString());
         Assert.Equal("EllipticPi(1/3, asin(x), k)", third.ToString());
     }
+
+    [Fact]
+    public void EllipticIntegralsAtRoots()
+    {
+        #region EllipticIntegralsAtRoots
+        var x = Expression.Variable("x");
+        var cubic = Expression.Sqrt(x * x * x - x);
+
+        var first = (1 / cubic).Integrate(x);    // -√2 F(asin(√(2/(x + 1))), 1/√2), valid for x > 1
+        var second = (x / cubic).Integrate(x);   // second kind and an algebraic term
+        var lemniscate = ImproperIntegrals.Evaluate(1 / cubic, x, 1, null);   // √2 K(1/√2) = Γ(1/4)²/(2√(2π))
+        #endregion
+
+        Assert.Contains("EllipticF(asin(", first.ToString());
+        Assert.Contains("EllipticE(asin(", second.ToString());
+        Assert.Equal(Convergence.Convergent, lemniscate.Convergence);
+        Assert.Equal(2.6220575542921198, lemniscate.Value!.Value.ToDouble(), 12);
+    }
 }

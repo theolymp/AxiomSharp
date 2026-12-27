@@ -144,6 +144,24 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
             $"Function '{name}' is not known. Register it with FunctionRegistry.Register or EvaluationContext.WithFunction.");
     }
 
+    internal static bool IsLambert(string name) => name is "lambertw" or "lambertwm";
+
+    // The Lambert W functions lose half the digits at -1/e, and an argument next to 0 needs relative accuracy.
+    internal Rational LambertArgument(Expression argument)
+    {
+        int digits = Math.Min(RationalMath.MaxDigits, 2 * Digits + 15);
+        int limit = Math.Max(digits, Math.Min(RationalMath.MaxDigits, 8 * digits + 500));
+        var value = argument.Evaluate(WithDigits(digits));
+        while (digits < limit && argument is not (ConstantExpression or VariableExpression)
+               && Rational.Abs(value) < new Rational(1, System.Numerics.BigInteger.Pow(10, digits - Digits - 5)))
+        {
+            digits = Math.Min(limit, 2 * digits);
+            value = argument.Evaluate(WithDigits(digits));
+        }
+
+        return value;
+    }
+
     /// <summary>True if the name stands for the built-in function (replaced neither here nor in the registry).</summary>
     internal bool IsBuiltIn(string name)
     {
@@ -322,6 +340,8 @@ public static class FunctionRegistry
             ["coth"] = (x, c) => Inv(RationalMath.Tanh(x, c.Digits + 10), "coth"),
             ["sech"] = (x, c) => Inv(RationalMath.Cosh(x, c.Digits + 10), "sech"),
             ["csch"] = (x, c) => Inv(RationalMath.Sinh(x, c.Digits + 10), "csch"),
+            ["lambertw"] = (x, c) => RationalMath.LambertW(x, c.Digits),
+            ["lambertwm"] = (x, c) => RationalMath.LambertWm1(x, c.Digits),
             // area functions: arsinh x = ln(x + √(x²+1)), arcosh x = ln(x + √(x²-1)), artanh x = ½ ln((1+x)/(1-x))
             ["arsinh"] = (x, c) => RationalMath.Ln(x + RationalMath.Sqrt(x * x + 1, c.Digits + 10), c.Digits),
             ["arcosh"] = (x, c) => x < 1 ? throw new ArgumentOutOfRangeException(nameof(x), "arcosh requires x ≥ 1.")

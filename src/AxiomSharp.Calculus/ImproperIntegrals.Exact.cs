@@ -75,6 +75,13 @@ public static partial class ImproperIntegrals
             return known;
         }
 
+        // (A + Bx)/√P between roots of P or up to infinity: the values of F and E at the ends
+        if (Antiderivatives.Quiet(() => Antiderivatives.EllipticDefinite(f, x, lower, upper)) is { } elliptic && LimitAlgebra.Approximate(elliptic) is { } number)
+        {
+            Steps.AddFormula("Value", $"\\int = {elliptic.ToLatex()}");
+            return new(Convergence.Convergent, elliptic, number, "elliptic integral at the roots of the radicand");
+        }
+
         if (InnerSingularities(f, variable, lower, upper) is not { } inner)
         {
             return new(Convergence.Undecided, null, null, "irrational singular point inside the interval");

@@ -75,7 +75,7 @@ internal static class DomainFilter
                         continue;
                     }
 
-                    if (c is Condition.Constant { Value: false }) { why = r.Reason.Length == 0 ? r.Condition.ToString() : $"{r.Condition} ({r.Reason})"; break; }
+                    if (c is Condition.Constant { Value: false } || IsNeverTrue(c)) { why = r.Reason.Length == 0 ? r.Condition.ToString() : $"{r.Condition} ({r.Reason})"; break; }
                     decided.Add(new(c, r.Reason));
                 }
                 if (why is null)
@@ -338,6 +338,10 @@ internal static class DomainFilter
         return kind == RelationKind.NotEqual
             || kind is RelationKind.Greater or RelationKind.GreaterOrEqual && exponent.Range is not null;
     }
+
+    // a condition on one letter that no real value satisfies, such as sqrt(4a + 1) <= -1
+    private static bool IsNeverTrue(Condition c)
+        => OneSymbol(c) is { } symbol && c.ToIntervals(new VariableExpression(symbol)) is { IsEmpty: true };
 
     private static Symbol? OneSymbol(Condition c) => c.Symbols is [var s] ? s : null;
 }
