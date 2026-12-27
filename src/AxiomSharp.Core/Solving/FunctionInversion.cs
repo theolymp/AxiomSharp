@@ -292,7 +292,8 @@ internal static partial class FunctionInversion
 
                         add($"Raise to the power {Rational.One / e}: {g} = ({c})^({Rational.One / e})", null, "power");
                         var inverse = Rational.One / e;
-                        var value = numeric is { } exactC && TryExactPower(exactC, inverse) is { } ev ? (Expression)new ConstantExpression(ev) : Expression.Pow(c, new ConstantExpression(inverse));
+                        // only an exact constant: 'numeric' of a surd is an approximation, and its integer powers would pass as exact
+                        var value = c.Simplify() is ConstantExpression { Value: var exactC } && TryExactPower(exactC, inverse) is { } ev ? (Expression)new ConstantExpression(ev) : Expression.Pow(c, new ConstantExpression(inverse));
                         result.Add((g, value));
                         // even numerator: g^(2m/q) = c also for g = -c^(q/p)
                         if (e.Numerator.IsEven && (numeric is not { } z || !z.IsZero))

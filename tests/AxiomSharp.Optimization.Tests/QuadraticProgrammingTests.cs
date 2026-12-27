@@ -128,4 +128,128 @@ public class QuadraticProgrammingTests
 
         static Rational Dot(Rational[] u, Rational[] v) => u.Zip(v).Aggregate(Rational.Zero, (s, p) => s + p.First * p.Second);
     }
+
+    [Fact]
+    public void Global_minimum_by_hand()
+    {
+        // -x^2 - y^2 + x on the square [-1, 2] x [-1, 1]: concave, so the minimum is at a corner. x = -1 gives -1 - 1 - 1 = -3, x = 2 gives -4 - 1 + 2 = -3
+        var (x, y) = (Expression.Variable("x"), Expression.Variable("y"));
+        Constraint[] box = [new(x - 2, Inequality), new(-x - 1, Inequality), new(y - 1, Inequality), new(-y - 1, Inequality)];
+        Assert.Throws<ArgumentException>(() => QuadraticProgramming.Minimize(-x * x - y * y + x, box, [x, y]));
+        Assert.Equal(-3, QuadraticProgramming.MinimizeGlobally(-x * x - y * y + x, box, [x, y]).ObjectiveValue);
+
+        // xy + 5 on x + y = 1 in the same box: x(1 - x) is least at x = 2 (value -2); x = -1 needs y = 2
+        var line = QuadraticProgramming.MinimizeGlobally(x * y + 5, [.. box, new(x + y - 1, Equality)], [x, y]);
+        Assert.Equal([2, -1], line.Point);
+        Assert.Equal(3, line.ObjectiveValue);
+
+        Assert.Equal("Infeasible", QuadraticProgramming.MinimizeGlobally(x * y, [.. box, new(x - 3, Equality)], [x, y]).Status);
+        Assert.Throws<ArgumentException>(() => QuadraticProgramming.MinimizeGlobally(x * y, [new(x, Inequality)], [x, y]));
+
+        // convex problems may have an unbounded feasible set
+        Assert.Equal(1, QuadraticProgramming.MinimizeGlobally(x * x + 1, [], [x, y]).ObjectiveValue);
+    }
+
+    [Fact]
+    public void Largest_clique_from_a_quadratic_program()
+    {
+        // Motzkin and Straus: the maximum of x'Ax over the simplex is 1 - 1/w for the adjacency matrix A and the clique number w.
+        // The wheel with a rim of 5 vertices has w = 3, so the minimum of -x'Ax is -2/3
+        int n = 6;
+        var q = Enumerable.Range(0, n).Select(i => Enumerable.Range(0, n)
+            .Select(j => i != j && (i == 5 || j == 5 || (i - j + 5) % 5 is 1 or 4) ? new Rational(-2) : 0).ToArray()).ToArray();
+        var minus = Enumerable.Range(0, n).Select(i => Enumerable.Range(0, n).Select(j => new Rational(i == j ? -1 : 0)).ToArray()).ToArray();
+        var r = QuadraticProgramming.MinimizeGlobally(M(q), V(new Rational[n]), M(minus), V(new Rational[n]), M([[1, 1, 1, 1, 1, 1]]), V(1));
+        Assert.Equal(new Rational(-2, 3), r.ObjectiveValue);
+    }
+
+    [Fact]
+    public void Global_minima_match_the_enumeration_of_the_faces()
+    {
+        // on a box every minimum is a stationary point of the objective on some face: each variable is at its lower bound 0, at its upper bound or free.
+        // A free block whose equations are singular is skipped: its minimum is also attained on a smaller face
+        var random = new Random(3);
+        for (int run = 0; run < 25; run++)
+        {
+            int n = 1 + run % 4;
+            var q = new Rational[n][];
+            for (int i = 0; i < n; i++)
+            {
+                q[i] = new Rational[n];
+                for (int j = 0; j <= i; j++)
+                {
+                    q[i][j] = q[j][i] = random.Next(-5, 6);
+                }
+            }
+
+            Rational[] c = [.. Enumerable.Range(0, n).Select(_ => new Rational(random.Next(-6, 7), 2))];
+            Rational[] top = [.. Enumerable.Range(0, n).Select(_ => new Rational(random.Next(1, 5)))];
+            Rational[][] rows = [.. Enumerable.Range(0, 2 * n).Select(i => Enumerable.Range(0, n).Select(j => new Rational(i % n != j ? 0 : i < n ? 1 : -1)).ToArray())];
+            var r = QuadraticProgramming.MinimizeGlobally(M(q), V(c), M(rows), V([.. top, .. new Rational[n]]));
+
+            Rational? least = null;
+            for (int code = 0; code < (int)Math.Pow(3, n); code++)
+            {
+                int[] kind = [.. Enumerable.Range(0, n).Select(i => code / (int)Math.Pow(3, i) % 3)];
+                var x = kind.Select((t, i) => t == 1 ? top[i] : Rational.Zero).ToArray();
+                int[] free = [.. Enumerable.Range(0, n).Where(i => kind[i] == 2)];
+                if (free.Length > 0)
+                {
+                    var block = free.Select(i => free.Select(j => q[i][j]).ToArray()).ToArray();
+                    if (Solve(block, [.. free.Select(i => -c[i] - Enumerable.Range(0, n).Aggregate(Rational.Zero, (s, j) => s + q[i][j] * x[j]))]) is not { } inner)
+                    {
+                        continue;
+                    }
+
+                    for (int i = 0; i < free.Length; i++)
+                    {
+                        x[free[i]] = inner[i];
+                    }
+                }
+
+                if (x.Zip(top).All(p => p.First >= 0 && p.First <= p.Second))
+                {
+                    var value = Value(x);
+                    least = least is { } old && old <= value ? old : value;
+                }
+            }
+
+            Assert.Equal(least, r.ObjectiveValue);
+            Assert.Equal(least, Value(r.Point));
+            for (int i = 0; i < n; i++)
+            {
+                var slope = c[i] + Enumerable.Range(0, n).Aggregate(Rational.Zero, (s, j) => s + q[i][j] * r.Point[j]);
+                Assert.Equal(Rational.Zero, slope + r.Multipliers[i] - r.Multipliers[n + i]);
+            }
+
+            Rational Value(Rational[] x) => Enumerable.Range(0, n).Aggregate(Rational.Zero, (s, i) =>
+                s + x[i] * (c[i] + Enumerable.Range(0, n).Aggregate(Rational.Zero, (t, j) => t + q[i][j] * x[j]) / 2));
+        }
+
+        static Rational[]? Solve(Rational[][] a, Rational[] b)
+        {
+            int n = b.Length;
+            for (int k = 0; k < n; k++)
+            {
+                int p = Array.FindIndex(a, k, r => !r[k].IsZero);
+                if (p < 0)
+                {
+                    return null;
+                }
+
+                (a[k], a[p], b[k], b[p]) = (a[p], a[k], b[p], b[k]);
+                for (int i = 0; i < n; i++)
+                {
+                    var f = a[i][k] / a[k][k];
+                    if (i != k)
+                    {
+                        a[i] = [.. a[i].Zip(a[k], (u, v) => u - f * v)];
+                        b[i] -= f * b[k];
+                    }
+                }
+            }
+
+            return [.. b.Select((v, i) => v / a[i][i])];
+        }
+    }
 }

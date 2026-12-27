@@ -595,6 +595,9 @@ entrywise error bound below $10^{-d}$, $d$ = `context.Digits` (exact for nilpote
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresTensorExamples.cs#MatrixSeriesDigits)]
 
+The same class has `Sin`, `Cos`, `Sinh`, `Cosh`, the principal `Sqrt` and `Pow(a, p/q)` with the same kind of bound, see
+[matrix functions](algebraic-structures.md#lie-theory).
+
 **Performance** (BenchmarkDotNet, net10.0, `--inProcess`, short job, random integer entries, $n \times n$; generic
 versus the Expression matrix with the same entries; `benchmarks/AxiomSharp.Benchmarks/MatrixBenchmarks.cs`):
 
@@ -704,8 +707,10 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   $n\varepsilon\max|a_{ij}|$, so a matrix that differs from a singular one by one machine epsilon counts as singular
   (`ApproximateRankUsesTheDocumentedTolerance`). Of the matrix
   functions, the closed forms of `MatrixFunctions` take the symbolic `Matrix` or `Matrix<Expression>` with rational
-  entries; for a `Matrix<Rational>` only $e^A$ and the principal $\log A$ exist, to a chosen number of digits, in
-  [AlgebraicStructures](algebraic-structures.md) (`MatrixSeries`); there are none for other element types;
+  entries; for a `Matrix<Rational>` there are $e^A$, the principal $\log A$, $\sin$, $\cos$, $\sinh$, $\cosh$, the principal square
+  root and rational powers, to a chosen number of digits, in [AlgebraicStructures](algebraic-structures.md)
+  (`MatrixSeries`; the square root and fractional powers need an invertible matrix, large norms or sizes are slow, and a $9 \times 9$ logarithm or third root takes about a minute);
+  there are none for other element types;
   the product is the $O(n^3)$ scheme (SIMD only for `double`, `float`, `int`, `long`).
 
 * **Generic decompositions:** the exact `QR` is unnormalised and throws `InvalidOperationException` when a non-zero orthogonalised column has

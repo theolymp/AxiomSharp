@@ -7,6 +7,34 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.32] - 2026-12-27
+
+### Added
+
+- GraphTheory: `GraphAlgorithms.RouteInspection(streets, oneWay)` finds a shortest closed walk over all two-way and one-way streets of a mixed graph,
+  exactly, by branch and bound over minimum-cost flows.
+- AlgebraicStructures: `MatrixSeries.Sin`, `Cos`, `Sinh`, `Cosh`, `Sqrt` and `Pow` compute functions of a rational matrix to a chosen number of digits with a
+  proven error bound, exactly for nilpotent or unipotent arguments, rational square roots and integer powers. `MatrixSeries.Log` now also checks that every
+  square root it takes belongs to the principal branch.
+- NumericalAnalysis: `Interpolation.MinimaxRational` finds a rational function with the smallest maximal error for given points or on an interval, with
+  exact linear programs, a proved lower bound and a check for poles.
+- Optimization: `QuadraticProgramming.MinimizeGlobally` finds and proves the global minimum of a quadratic program that is not convex, for small problems with a
+  bounded feasible set.
+- Control: balanced realisation and balanced truncation. `Balance(digits)` and `BalancedTruncation(order, digits)` of `StateSpace` and `DiscreteStateSpace` reduce a
+  stable model, also with several inputs and outputs, and return the Hankel singular values and an upper bound on the $H_\infty$ error.
+- Core: `EquationSolver` solves fractions whose numerator needs another method, such as $1/(\ln x + \ln(x + 1)) = 1$.
+
+### Changed
+
+- Optimization: the exact simplex method updates the reduced costs instead of computing them again in every step; the results are the same.
+- NumericalAnalysis: `QuasiMonteCarloIntegration` has no limit of 20 dimensions any more and is more accurate in many dimensions, because the digits of the Halton
+  points are permuted at random. The same seed therefore gives other numbers than before.
+
+### Fixed
+
+- Core: `EquationSolver` returned a fraction close to the root, marked as exact, when a root or power of an expression had an irrational value, for example for
+  $1/(\sqrt{x + 1} - 1) = \sqrt{x + 1}$. The result is now the exact surd.
+
 ## [0.1.0-alpha.31] - 2026-12-27
 
 ### Added
@@ -21,6 +49,10 @@ with a pre-release suffix while the API is still settling. Every change that rea
   tells infeasible from unbounded problems.
 - GraphTheory: `TravellingSalesman` has no limit of 18 vertices any more. Larger graphs are solved exactly by branch and bound (60 points in the plane take
   seconds), and a `CancellationToken` can stop the search.
+
+### Fixed
+
+- Core: a function of a module replaces the built-in function of the same name as soon as the modules are loaded; functions that you registered yourself stay (already in 0.1.0-alpha.31).
 
 ## [0.1.0-alpha.30] - 2026-12-26
 
@@ -942,7 +974,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.31...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.32...HEAD
+[0.1.0-alpha.32]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.31...v0.1.0-alpha.32
 [0.1.0-alpha.31]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.30...v0.1.0-alpha.31
 [0.1.0-alpha.30]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.29...v0.1.0-alpha.30
 [0.1.0-alpha.29]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.28...v0.1.0-alpha.29

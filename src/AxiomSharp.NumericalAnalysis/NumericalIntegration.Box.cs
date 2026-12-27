@@ -5,9 +5,33 @@ namespace AxiomSharp.NumericalAnalysis;
 
 public static partial class NumericalIntegration
 {
-    private const int MaxHaltonDimension = 20;
+    private static int[] FirstPrimes(int count)
+    {
+        var primes = new List<int>(count);
+        for (int n = 2; primes.Count < count; n++)
+        {
+            if (primes.TakeWhile(p => (long)p * p <= n).All(p => n % p != 0))
+            {
+                primes.Add(n);
+            }
+        }
 
-    private static readonly int[] HaltonBases = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71];
+        return [.. primes];
+    }
+
+    // one random permutation of 0..radix-1 per digit of the numbers up to largest
+    private static int[][] DigitPermutations(Random random, int radix, int largest)
+    {
+        var permutations = new List<int[]>();
+        for (int rest = largest; rest > 0; rest /= radix)
+        {
+            int[] permutation = [.. Enumerable.Range(0, radix)];
+            random.Shuffle(permutation);
+            permutations.Add(permutation);
+        }
+
+        return [.. permutations];
+    }
 
     /// <summary>Monte Carlo integration over the box $\prod_k [l_k, u_k]$ with a standard error.</summary>
     /// <remarks>
@@ -75,12 +99,13 @@ public static partial class NumericalIntegration
     /// <remarks>
     /// The $i$-th Halton point has as $k$-th coordinate the radical inverse of $i$ in the $k$-th prime base $b$:
     /// if $i = \sum_j d_j b^j$ then $\phi_b(i) = \sum_j d_j b^{-j-1}$. These points fill the unit cube evenly, so for integrands of
-    /// bounded variation the error falls like $O((\ln N)^d / N)$ instead of $O(1/\sqrt N)$. To estimate it, the point set is moved
-    /// $R$ times by a random vector $\delta_r$ (modulo $1$): each $Q_r = \frac VN\sum_i f(l + (u - l)\{\phi(i) + \delta_r\})$ is an unbiased
+    /// bounded variation the error falls like $O((\ln N)^d / N)$ instead of $O(1/\sqrt N)$. To estimate it, the point set is randomised
+    /// $R$ times: a random permutation of $0,\dots,b-1$ replaces the digits at every place, which removes the correlation between coordinates with
+    /// large bases, and a random vector $\delta_r$ moves the points (modulo $1$). Each $Q_r = \frac VN\sum_i f(l + (u - l)\{\phi(i) + \delta_r\})$ is an unbiased
     /// estimate, <c>Value</c> is their mean and <c>Error</c> the standard error $\sqrt{\frac{\sum_r (Q_r - \bar Q)^2}{R(R-1)}}$.
     /// The evaluation count is $NR$. The same seed gives the same result.
     /// </remarks>
-    /// <param name="function">The integrand; receives one value per dimension (at most 20).</param>
+    /// <param name="function">The integrand; receives one value per dimension.</param>
     /// <param name="lower">Lower limits.</param>
     /// <param name="upper">Upper limits.</param>
     /// <param name="points">Number of Halton points $N$.</param>
@@ -91,12 +116,12 @@ public static partial class NumericalIntegration
         int points = 1024, int shifts = 8, int seed = 0, EvaluationContext? context = null)
     {
         var volume = CheckBox(function, lower, upper);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(lower.Length, MaxHaltonDimension, nameof(lower));
         ArgumentOutOfRangeException.ThrowIfLessThan(points, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(shifts, 2);
 
         var random = new Random(seed);
         int bits = NumericHelpers.Bits(context);
+        int[] bases = FirstPrimes(lower.Length);
         var estimates = new Rational[shifts];
         var shift = new Rational[lower.Length];
         var point = new Rational[lower.Length];
@@ -107,12 +132,13 @@ public static partial class NumericalIntegration
                 shift[k] = new Rational(random.Next(1_000_000), 1_000_000);
             }
 
+            int[][][] permutations = [.. bases.Select(b => DigitPermutations(random, b, points))];
             var sum = Rational.Zero;
             for (int i = 1; i <= points; i++)
             {
                 for (int k = 0; k < point.Length; k++)
                 {
-                    var t = RadicalInverse(i, HaltonBases[k]) + shift[k];
+                    var t = RadicalInverse(i, permutations[k]) + shift[k];
                     if (t >= 1)
                     {
                         t -= 1;
@@ -158,7 +184,7 @@ public static partial class NumericalIntegration
 
     /// <summary>Randomised quasi-Monte Carlo integration of a symbolic integrand over a box.</summary>
     /// <param name="function">The integrand.</param>
-    /// <param name="variables">Its variables, in the order of the limits (at most 20).</param>
+    /// <param name="variables">Its variables, in the order of the limits.</param>
     /// <param name="lower">Lower limits.</param>
     /// <param name="upper">Upper limits.</param>
     /// <param name="points">Number of Halton points.</param>
@@ -203,13 +229,16 @@ public static partial class NumericalIntegration
         return point => compiled.Invoke(point);
     }
 
-    private static Rational RadicalInverse(int index, int radix)
+    // leading zeros are digits, too, because a permutation can move them
+    private static Rational RadicalInverse(int index, int[][] permutations)
     {
         long numerator = 0, denominator = 1;
-        for (int i = index; i > 0; i /= radix)
+        foreach (int[] permutation in permutations)
         {
-            numerator = numerator * radix + i % radix;
+            int radix = permutation.Length;
+            numerator = numerator * radix + permutation[index % radix];
             denominator *= radix;
+            index /= radix;
         }
 
         return new Rational(numerator, denominator);

@@ -283,11 +283,22 @@ max-flow min-cut theorem its capacity equals $\lvert f \rvert$. Capacities are e
 * `RouteInspection(g)` finds a shortest closed walk over all *edges*. Edges must be repeated so that every degree becomes even: the vertices
   of odd degree are paired by a perfect matching of least total distance, and the graph with the doubled paths has an Eulerian circuit.
   In a directed graph every vertex must be left as often as it is entered; the cheapest arcs to repeat are a minimum-cost flow.
+* `RouteInspection(streets, oneWay)` does the same for a mixed graph: an undirected graph of two-way streets and a directed graph of one-way
+  streets. With $x_{uv}, x_{vu} \ge 0$ traversals of an edge and $x_a \ge 1$ of an arc it minimises $\sum w x$ such that $x_{uv} + x_{vu} \ge 1$ and every
+  vertex is left as often as it is entered. A walk exists exactly if the streets connect every vertex that has one with every other one, following the arcs.
+  The problem is NP-hard and solved by branch and bound. Without the demand that $x$ is whole, an edge costs $w \max(1, |x_{uv} - x_{vu}|)$, which is a
+  minimum-cost flow and a lower bound. An edge with $x_{uv} = x_{vu}$ in the flow is not covered; the two branches demand $x_{uv} \ge 1$ and
+  $x_{vu} \ge 1$. If every vertex has an even number of streets, the first solution is already optimal and the time is polynomial.
+  A vertex pair may carry an edge and arcs at once, and each has to be used; a step of the walk between the two vertices can then stand for any of them.
 * `GlobalMinimumCut(g)` finds the cheapest edges that separate the graph into two parts, without naming a source and a sink. In an order that
   always takes the vertex most strongly tied to those already taken, the edges at the last vertex are a minimum cut between the last two
   vertices; merging these two and repeating covers every cut.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphInvariantExamples.cs#Routing)]
+
+Streets and one-way streets together:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphInvariantExamples.cs#MixedRouting)]
 
 ## Counting trees and colourings, cliques, isomorphism
 
@@ -367,7 +378,10 @@ sentinel `GraphAlgorithms.Infinity` $= 2^{31} - 1$.
 * `TravellingSalesman` takes seconds for 60 points in the plane or 40 vertices with random directed weights, but the problem is NP-hard: the time depends on the
   weights and can grow exponentially.
 * `ChromaticPolynomial` throws `NotSupportedException` when more than 200000 partial colourings have to be kept at a time, which happens for large dense graphs.
-* `RouteInspection` handles undirected and directed graphs, but no mixture of both.
+* `RouteInspection` for mixed graphs is practical for small networks only. In measurements with random weights from 1 to 10, five graphs with
+  25 two-way and 25 one-way streets on 15 vertices took up to 1.3 seconds each, while 60 two-way and 50 one-way streets on 30 vertices did not finish
+  within 30 seconds; with all weights 1 the search is slower still (20 vertices and 40 two-way streets: 11 seconds or more). Graphs in which every
+  vertex has an even number of streets are solved in polynomial time. A `CancellationToken` stops a search that takes too long.
 
 Graphs with parallel edges are handled by `Multigraph<TVertex>` (see [Multigraphs](#multigraphs)).
 

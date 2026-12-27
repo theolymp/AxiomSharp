@@ -45,10 +45,21 @@ public class BoxIntegrationTests
     }
 
     [Fact]
-    public void Halton_dimension_and_box_are_checked()
+    public void Halton_points_in_many_dimensions()
     {
-        var zero = new Rational[21];
-        Assert.Throws<ArgumentOutOfRangeException>(() => NumericalIntegration.QuasiMonteCarloIntegration(p => p[0], zero, zero));
+        // the sum of 12 (x_k - 1/2)(x_{k+1} - 1/2) over 39 neighbouring pairs has the integral 0 and the variance 39, so 2048 random points have the standard error 0.138.
+        // Without the permutations of the digits the large bases are correlated and the error is about 0.8
+        int n = 40;
+        Rational[] zero = new Rational[n], one = [.. Enumerable.Repeat(Rational.One, n)];
+        var r = NumericalIntegration.QuasiMonteCarloIntegration(
+            p => Enumerable.Range(0, n - 1).Aggregate(Rational.Zero, (s, k) => s + 12 * (p[k] - new Rational(1, 2)) * (p[k + 1] - new Rational(1, 2))), zero, one, points: 256);
+        Assert.True(Rational.Abs(r.Value) < new Rational(3, 10));
+        Assert.True(r.Error < new Rational(3, 10));
+    }
+
+    [Fact]
+    public void The_box_is_checked()
+    {
         Assert.Throws<ArgumentException>(() => NumericalIntegration.MonteCarloIntegration(p => p[0], [0], [1, 1]));
         Assert.Throws<ArgumentException>(() => NumericalIntegration.MonteCarloIntegration(X * Y, [X], [0, 0], [1, 1]));
     }

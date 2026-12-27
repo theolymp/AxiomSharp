@@ -554,6 +554,12 @@ public partial class EquationSolver
             return unique;
         }
 
+        // Fractions such as 1/(ln x + ln(x + 1)) = 1: the numerator, which has no denominators, with the methods above.
+        if (await SolveNumeratorAsync(NormalizeEquation(equation), variable, cancellationToken) is { } fraction)
+        {
+            return fraction;
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         // Fall back to numerical methods if exact solution not found
@@ -569,6 +575,22 @@ public partial class EquationSolver
             false,
             steps.ToImmutableArray()
         );
+    }
+
+    // N/D = 0 with a numerator N that is not a polynomial. The caller discards the poles, which it can decide only for numbers,
+    // so solutions with letters (periodic families, parameters) are not accepted.
+    private async Task<SolutionResult?> SolveNumeratorAsync(Expression equation, string variable, CancellationToken cancellationToken)
+    {
+        if (AsFraction(equation, variable) is not ({ } numerator, not null) || !numerator.GetVariables().Contains(variable))
+        {
+            return null;
+        }
+
+        Steps.Add("Combine the fractions; the numerator must vanish", numerator, rule: "clear denominators");
+        var result = await SolveCoreAsync(numerator, variable, SolutionGoal.IsolateVariable, cancellationToken).ConfigureAwait(false);
+        return result.IsExact && result.Solutions.All(s => s.GetVariables().IsEmpty)
+            ? result with { TransformationSteps = result.TransformationSteps.Insert(0, $"Combine the fractions; the numerator must vanish: {numerator} = 0") }
+            : null;
     }
 
     /// <summary>

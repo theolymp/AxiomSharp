@@ -52,10 +52,16 @@ public static class LinearProgramming
 
         public void Pivot(int r, int c)
         {
+            // only the columns with an entry in the pivot row change
             var p = T[r, c];
+            var columns = new List<int>(N + 1);
             for (int j = 0; j <= N; j++)
             {
-                T[r, j] /= p;
+                if (!T[r, j].IsZero)
+                {
+                    T[r, j] /= p;
+                    columns.Add(j);
+                }
             }
 
             for (int i = 0; i < M; i++)
@@ -66,11 +72,12 @@ public static class LinearProgramming
                 }
 
                 var f = T[i, c];
-                for (int j = 0; j <= N; j++)
+                foreach (int j in columns)
                 {
                     T[i, j] -= f * T[r, j];
                 }
             }
+
             Basis[r] = c;
         }
 
@@ -100,6 +107,12 @@ public static class LinearProgramming
     private static Outcome RunPrimal(Tableau t, Rational[] cost, int allowed, int n, int maxIterations, ref int iteration, string phase)
     {
         int degenerate = 0;
+        var reduced = new Rational[allowed];
+        for (int j = 0; j < allowed; j++)
+        {
+            reduced[j] = t.Reduced(cost, j);
+        }
+
         while (true)
         {
             int enter = -1;
@@ -107,12 +120,8 @@ public static class LinearProgramming
             bool bland = degenerate > t.M + 5;
             for (int j = 0; j < allowed; j++)
             {
-                if (t.Basis.Contains(j))
-                {
-                    continue;
-                }
-
-                var r = t.Reduced(cost, j);
+                // zero for the basic variables
+                var r = reduced[j];
                 if (r >= Rational.Zero)
                 {
                     continue;
@@ -149,8 +158,16 @@ public static class LinearProgramming
             }
 
             var leavingVar = t.Basis[leave];
-            var enteringCost = t.Reduced(cost, enter);
+            var enteringCost = reduced[enter];
             t.Pivot(leave, enter);
+            for (int j = 0; j < allowed; j++)
+            {
+                if (!t.T[leave, j].IsZero)
+                {
+                    reduced[j] -= enteringCost * t.T[leave, j];
+                }
+            }
+
             iteration++;
             degenerate = minRatio.IsZero ? degenerate + 1 : 0;
             if (Steps.IsRecording)
@@ -195,7 +212,7 @@ public static class LinearProgramming
     public static LPResult SimplexMethod(Vector c, Matrix A, Vector b, int maxIterations = 1000) =>
         SimplexCore(ToArray(c, null), ToArray(A, null), ToArray(b, null), maxIterations);
 
-    private static LPResult SimplexCore(Rational[] c, Rational[,] A, Rational[] b, int maxIterations)
+    internal static LPResult SimplexCore(Rational[] c, Rational[,] A, Rational[] b, int maxIterations)
     {
         int m = A.GetLength(0), n = A.GetLength(1);
         var t = BuildPhaseOne(A, b, out var sign, n, m);

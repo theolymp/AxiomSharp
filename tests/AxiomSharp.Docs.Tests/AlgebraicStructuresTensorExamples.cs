@@ -128,6 +128,33 @@ public class AlgebraicStructuresTensorExamples
     }
 
     [Fact]
+    public void MatrixFunctionsWithBounds()
+    {
+        #region MatrixFunctionsWithBound
+        var context = EvaluationContext.Empty.WithDigits(20);
+        Matrix<Rational> a = [[5, 4], [1, 2]];                      // eigenvalues 6 and 1
+        var root = MatrixSeries.Sqrt(a, context);                   // within root.ErrorBound < 10^-20
+        var cube = MatrixSeries.Pow(a, 1.Over(3), context);         // principal third root
+        var cos = MatrixSeries.Cos(a, context);                     // also Sin, Sinh, Cosh
+
+        // exact where possible
+        var exact = MatrixSeries.Sqrt(a * a);                       // a again, IsExact
+        var inverse = MatrixSeries.Pow(a, -2);                      // exact
+        #endregion
+
+        Assert.True(root.ErrorBound < Rational.Pow(10, -20) && cube.ErrorBound < Rational.Pow(10, -20));
+        // on the eigenvector (1, -1) the eigenvalue is 1, on (4, 1) it is 6: f(A) = (f(1) [[1,-4],[-1,4]] + f(6) [[4,4],[1,1]])/5
+        var one = RationalMath.Cos(1, 40);
+        var six = RationalMath.Cos(6, 40);
+        Assert.True(Rational.Abs(cos.Value[0, 0] - (one + 4 * six) / 5) <= 2 * cos.ErrorBound);
+        Assert.True(Rational.Abs(root.Value[0, 1] - 4 * (RationalMath.Sqrt(6, 40) - 1) / 5) <= 2 * root.ErrorBound);
+        Assert.True(Rational.Abs(cube.Value[1, 0] - (RationalMath.Root(6, 3, 40) - 1) / 5) <= 2 * cube.ErrorBound);
+        Assert.True(exact.IsExact);
+        Assert.Equal(a, exact.Value);
+        Assert.Equal(Matrix<Rational>.Identity(2), inverse.Value * a * a);
+    }
+
+    [Fact]
     public void TensorAlgebraNormalForm()
     {
         #region TensorAlgebraNormalForm

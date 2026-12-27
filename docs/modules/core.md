@@ -1190,9 +1190,9 @@ multidimensional point sets, not scalar `Domain`s.
   `IFunctionDomain<R>`.
 
 * **Rational equations.** `EquationSolver` clears denominators by their least common multiple if they are polynomials (also with letters), otherwise by their product. Nested fractions
-  such as `1/(1 + 1/x)` are combined into one fraction first. If the cleared equation is not a polynomial in $x$, it is solved only
-  when the equation is rational in one function of $x$ (a root, exponential, logarithm or trigonometric function, also after the
-  identities of the [equation solver](#equation-solving)), so $\frac{1}{x + \sqrt x} = 1$ is not solved.
+  such as `1/(1 + 1/x)` are combined into one fraction first. If the cleared equation is not a polynomial in $x$, the numerator
+  goes to the other methods of the [equation solver](#equation-solving), so $\frac{1}{x + \sqrt x} = 1$ and
+  $\frac{1}{\ln x + \ln(x + 1)} = 1$ are solved. With a letter next to a radical, as in $\frac{a}{x + \sqrt x} = 1$, no solution is found.
   Solutions that make a denominator vanish are discarded by the pole check: exactly for rational, simplifiable and surd
   roots (through `Real`), otherwise when the denominator is below $10^{-30}$ at 60 digits.
 * **Truth value of conditions.** A closed `Condition` is decided through `Real` first: exact forms (rationals and

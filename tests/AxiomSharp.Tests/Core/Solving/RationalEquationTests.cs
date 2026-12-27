@@ -51,6 +51,47 @@ public class RationalEquationTests
     }
 
     [Fact]
+    public void Irrational_value_of_a_root_is_inverted_exactly()
+    {
+        // u = sqrt(x + 1): 1/(u - 1) = u  <=>  u^2 - u - 1 = 0 with u >= 0  =>  u = phi, x = phi^2 - 1 = phi.
+        // The root must be the surd, not a fraction close to it.
+        var u = Fn.Sqrt(X + 1);
+        var r = new EquationSolver().Solve(1 / (u - 1) - u, "x");
+        Assert.True(r.IsExact);
+        var root = Assert.Single(r.Solutions);
+        Assert.True((root * root - root - 1).ToReal() is { IsExact: true, IsZero: true });
+    }
+
+    [Fact]
+    public void Denominator_with_a_radical()
+    {
+        // x + sqrt x = 1: s = sqrt x solves s^2 + s - 1 = 0, s = (sqrt5 - 1)/2, x = 1 - s = (3 - sqrt5)/2, a root of x^2 - 3x + 1
+        var r = new EquationSolver().Solve(1 / (X + Fn.Sqrt(X)) - 1, "x");
+        var root = Assert.Single(r.Solutions);
+        Assert.True((root * root - 3 * root + 1).ToReal() is { IsExact: true, IsZero: true });
+        Assert.True(root.Evaluate() < Rational.One);
+    }
+
+    [Fact]
+    public void Denominator_with_a_sum_of_logarithms()
+    {
+        // ln x + ln(x + 1) = 1  <=>  x^2 + x = e with x > 0
+        var r = new EquationSolver().Solve(1 / (Fn.Ln(X) + Fn.Ln(X + 1)) - 1, "x");
+        var root = Assert.Single(r.Solutions).Evaluate(EvaluationContext.Empty.WithDigits(40));
+        Assert.True(root > Rational.Zero);
+        Assert.True(Rational.Abs(root * root + root - RationalMath.Exp(Rational.One, 40)) < new Rational(1, 1_000_000_000_000_000_000L));
+    }
+
+    [Fact]
+    public void Root_of_the_numerator_that_is_a_pole_is_discarded()
+    {
+        // ln x + ln(x + 1) = 0  <=>  x^2 + x = 1 with x > 0, but there the denominator x^2 + x - 1 vanishes
+        var r = new EquationSolver().Solve((Fn.Ln(X) + Fn.Ln(X + 1)) / (X * X + X - 1), "x");
+        Assert.True(r.IsExact);
+        Assert.Empty(r.Solutions);
+    }
+
+    [Fact]
     public void Two_different_denominators_are_cleared()
     {
         // 1/x + 1/(x+1) = 5/6  <=>  6(2x + 1) = 5x(x + 1)  <=>  5x^2 - 7x - 6 = 0  =>  x = 2 or x = -3/5

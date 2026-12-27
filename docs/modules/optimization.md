@@ -235,6 +235,13 @@ tolerance. The status is `"Optimal"`, `"Infeasible"` or `"Unbounded"`. The probl
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#QuadraticProgram)]
 
+If $Q$ is not positive semidefinite, there can be many local minima. `QuadraticProgramming.MinimizeGlobally` finds the global one and proves it, provided that the
+constraints leave a bounded set. The conditions above still hold at a minimum, and at every point that satisfies them the objective is the linear function
+$\tfrac12(c^{\top}x-b^{\top}\lambda-d^{\top}\mu)$. Branch and bound decides for one inequality after the other whether $\lambda_i=0$ or $(b-Ax)_i=0$, with exact linear programs
+as lower bounds.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#GlobalQuadraticProgram)]
+
 ## Exact vs. approximate
 
 * All iterates are exact `Rational`s: Newton on a quadratic is exact, conjugate gradients on a quadratic form
@@ -254,7 +261,7 @@ tolerance. The status is `"Optimal"`, `"Infeasible"` or `"Unbounded"`. The probl
 | 3 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 4 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |
 | 5 | `SimulatedAnnealing` | stochastic heuristic without convergence test; polish with a local method |
-| 6 | `QuadraticProgramming` | convex problems only; the number of pivots can grow exponentially with the size in the worst case |
+| 6 | `QuadraticProgramming` | the number of pivots of `Minimize` can grow exponentially in the worst case; `MinimizeGlobally` is meant for small problems (up to about eight variables in a box), because its time can double with every inequality |
 | 7 | Non-smooth objectives | gradient-based methods need derivatives; use `NelderMead` or `Powell` |
 
 The skipped tests and pinning tests of earlier versions (constrained solvers failing on `Vector.Zero(0)`, the

@@ -17,8 +17,8 @@ public sealed record MatrixSeriesResult(Matrix<Rational> Value, Rational ErrorBo
 }
 
 /// <summary>
-/// Exponential and logarithm of rational square matrices by their power series, exact when the series terminates and
-/// otherwise with a proven error bound.
+/// Functions of rational square matrices (exponential, logarithm, trigonometric and hyperbolic functions, principal square
+/// root and powers), exact where the method terminates and otherwise with a proven error bound.
 /// </summary>
 /// <remarks>
 /// <para>The bounds use the maximum row sum norm $\|A\|_\infty = \max_i \sum_j |a_{ij}|$, which is submultiplicative
@@ -50,10 +50,12 @@ public sealed record MatrixSeriesResult(Matrix<Rational> Value, Rational ErrorBo
 /// <para>Each logarithm on the right is the atanh series above, computed to
 /// $d + \lceil \log_{10}(2^{s+1}(s+1)) \rceil + 2$ digits, so that the total error stays below $10^{-d}$; the result is rounded
 /// to $d + 3$ digits (included in the bound).</para>
+/// <para>For a root $Y$ with $\kappa = \|C - I\|_\infty$ it is checked exactly (Routh array) that every eigenvalue of $Y$ has
+/// real part above $\kappa \|Y\|_\infty$, so that the sum is the principal logarithm and not another branch.</para>
 /// <para>For an exact closed form of $e^{At}$ with irrational entries ($e^{\alpha t}$, $\cos\beta t$, …) use
 /// <see cref="GeneralLinearGroup.ExponentialClosedForm"/>, which applies the Jordan decomposition of the LinearAlgebra module.</para>
 /// </remarks>
-public static class MatrixSeries
+public static partial class MatrixSeries
 {
     /// <summary>The maximum row sum norm $\|A\|_\infty$.</summary>
     public static Rational RowSumNorm(Matrix<Rational> a)
@@ -233,70 +235,30 @@ public static class MatrixSeries
         }
 
         var identity = Matrix<Rational>.Identity(n);
-        var powers = new Matrix<Rational>[n];
-        powers[0] = identity;
-        for (int k = 1; k < n; k++)
-        {
-            powers[k] = powers[k - 1].Multiply(a);
-        }
-
-        Matrix<Rational> Eval(Polynomial<Rational> p)
-        {
-            var m = new Matrix<Rational>(n, n);
-            for (int k = 0; k <= p.Degree; k++)
-            {
-                if (!p[k].IsZero)
-                {
-                    m = m.Add(powers[k].ScalarMultiply(p[k]));
-                }
-            }
-
-            return m;
-        }
-        Polynomial<Rational> Mod(Polynomial<Rational> p) => ring.DivideWithRemainder(p, chi).Remainder;
-        Polynomial<Rational> Inv(Polynomial<Rational> p)
-        {
-            var (g, s, _) = ring.ExtendedGcd(p, chi);
-            if (g.Degree != 0)
-            {
-                throw new ArgumentException("A square-root iterate is singular.", nameof(a));
-            }
-
-            return Mod(ring.Scale(1 / g[0], s));
-        }
+        var algebra = new PolynomialsIn(a, chi);
         using var section = Steps.Section("Inverse scaling and squaring: log A = Σ 2^k log C_k + 2^s log B_s");
         // rounding the coefficients of a polynomial in A is amplified by the powers of A: if a correction factor is not
         // close to I, repeat with more guard digits
         for (int work = digits + 10, attempt = 0; ; work *= 2, attempt++)
         {
-            Polynomial<Rational> Round(Polynomial<Rational> p) => ring.Create(p.Coefficients.Select(c => RationalMath.Round(c, work)));
-            var tolerance = Rational.Pow(new Rational(10), -(work - 4));
             var half = new Rational(1, 2);
-            var b = Mod(ring.X);
+            var b = algebra.Mod(ring.X);
             var corrections = new List<Matrix<Rational>>();
             var accurate = true;
-            while (accurate && RowSumNorm(Eval(b).Subtract(identity)) > half)
+            while (accurate && RowSumNorm(algebra.Eval(b).Subtract(identity)) > half)
             {
                 if (corrections.Count == 64)
                 {
                     throw new ArgumentException("The square-root iteration did not approach I.", nameof(a));
                 }
 
-                // Denman–Beavers: Y_{j+1} = (Y_j + Z_j^{-1})/2, Z_{j+1} = (Z_j + Y_j^{-1})/2 -> B^{1/2}, B^{-1/2}
-                Polynomial<Rational> y = b, z = ring.One;
-                for (int j = 0; j < 200; j++)
-                {
-                    var yNext = Round(ring.Scale(half, ring.Add(y, Inv(z))));
-                    var zNext = Round(ring.Scale(half, ring.Add(z, Inv(y))));
-                    bool done = ring.Subtract(yNext, y).Coefficients.All(c => Rational.Abs(c) < tolerance);
-                    (y, z) = (yNext, zNext);
-                    if (done)
-                    {
-                        break;
-                    }
-                }
-                var c = Eval(Mod(ring.Multiply(b, Inv(Mod(ring.Multiply(y, y))))));
-                accurate = RowSumNorm(c.Subtract(identity)) < half;
+                var (y, _) = algebra.SquareRoot(b, work);
+                var c = algebra.Eval(algebra.Mod(ring.Multiply(b, algebra.Inverse(algebra.Mod(ring.Multiply(y, y))))));
+                // B = C Y^2. If every eigenvalue of Y has real part above kappa ||Y|| with kappa = ||C - I||, then Y is the principal
+                // root of Y^2, |arg y| < pi/2 - kappa and |arg c| <= asin(kappa) < 2 kappa, so log B = log C + 2 log Y is principal
+                var kappa = RowSumNorm(c.Subtract(identity));
+                var root2 = algebra.Eval(y);
+                accurate = kappa < half && EigenvaluesRightOf(root2, RoundUp(kappa * RowSumNorm(root2), work));
                 corrections.Add(c);
                 b = y;
                 Steps.Add($"Square root {corrections.Count} by the Denman–Beavers iteration; exact correction C = B / (B^(1/2))^2 ≈ I", rule: "inverse scaling and squaring");
@@ -315,7 +277,7 @@ public static class MatrixSeries
             int s = corrections.Count;
             var weight = BigInteger.Pow(2, s);
             int extra = (int)Math.Ceiling(BigInteger.Log10(weight * 2 * (s + 1))) + 2;
-            var root = LogNearIdentity(Eval(b), digits + extra);
+            var root = LogNearIdentity(algebra.Eval(b), digits + extra);
             var value = root.Value.ScalarMultiply(new Rational(weight));
             var bound = root.ErrorBound * new Rational(weight);
             int terms = root.Terms;

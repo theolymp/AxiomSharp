@@ -75,7 +75,17 @@ public static partial class Interpolation
             count *= 2;
         }
 
-        // t^2 (3 - 2t) maps equidistant points to points that are dense at both ends, as the extrema of the error are
+        var points = Samples(function, a, b, count, bits);
+        var delta = (b - a) / Rational.Pow(10, Math.Max(2, digits / 3));
+        return Exchange(points, degree, Refine, 2 * bits, Rational.One / Rational.Pow(10, Math.Max(2, digits / 2)));
+
+        (Rational X, Rational Y)? Refine(Rational x, Rational y, Polynomial<Rational> p) =>
+            Newton(function, p.Evaluate, a, b, delta, bits, x, y) is { } next ? (next, function(next)) : null;
+    }
+
+    // t^2 (3 - 2t) maps equidistant points to points that are dense at both ends, as the extrema of the error are
+    private static SortedList<Rational, Rational> Samples(Func<Rational, Rational> function, Rational a, Rational b, int count, int bits)
+    {
         var points = new SortedList<Rational, Rational>();
         for (int i = 0; i <= count; i++)
         {
@@ -84,29 +94,30 @@ public static partial class Interpolation
             points[x] = function(x);
         }
 
-        var delta = (b - a) / Rational.Pow(10, Math.Max(2, digits / 3));
-        return Exchange(points, degree, Refine, 2 * bits, Rational.One / Rational.Pow(10, Math.Max(2, digits / 2)));
+        return points;
+    }
 
-        // one Newton step for the zero of the derivative of the error
-        (Rational X, Rational Y)? Refine(Rational x, Rational y, Polynomial<Rational> p)
+    // one Newton step for the zero of the derivative of the error, from difference quotients of width delta
+    private static Rational? Newton(
+        Func<Rational, Rational> function, Func<Rational, Rational> approximant, Rational a, Rational b, Rational delta, int bits,
+        Rational x, Rational y)
+    {
+        if (x - delta < a || x + delta > b)
         {
-            if (x - delta < a || x + delta > b)
-            {
-                return null;
-            }
-
-            var middle = y - p.Evaluate(x);
-            var left = function(x - delta) - p.Evaluate(x - delta);
-            var right = function(x + delta) - p.Evaluate(x + delta);
-            var curvature = left - 2 * middle + right;
-            if (curvature.IsZero)
-            {
-                return null;
-            }
-
-            var next = NumericHelpers.Limit(x - delta * (right - left) / (2 * curvature), bits);
-            return next <= a || next >= b || next == x ? null : (next, function(next));
+            return null;
         }
+
+        var middle = y - approximant(x);
+        var left = function(x - delta) - approximant(x - delta);
+        var right = function(x + delta) - approximant(x + delta);
+        var curvature = left - 2 * middle + right;
+        if (curvature.IsZero)
+        {
+            return null;
+        }
+
+        var next = NumericHelpers.Limit(x - delta * (right - left) / (2 * curvature), bits);
+        return next <= a || next >= b || next == x ? null : next;
     }
 
     /// <summary>The polynomial of degree $\le n$ with the smallest maximal error on $[a,b]$ for a symbolic function (Remez algorithm).</summary>

@@ -859,6 +859,30 @@ digits, so the total error $2^s\varepsilon_s + \sum_k 2^k \varepsilon_k$ stays b
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresTensorExamples.cs#LieLogarithmFarFromIdentity)]
 
+**Other matrix functions.** <xref:AxiomSharp.AlgebraicStructures.MatrixSeries> also has `Sin`, `Cos`, `Sinh`, `Cosh`,
+`Sqrt` and `Pow`. They return the same result type: the matrix, an entrywise error bound below $10^{-d}$, and `IsExact`.
+
+* `Sin`, `Cos`, `Sinh`, `Cosh` sum the Taylor series $T_k = T_{k-1} S / p_k$ with $S = \mp A^2$. Nilpotent arguments are exact.
+  Otherwise each term is rounded. With $b = \|S\|_\infty$ and $\delta$ a bound for one rounding error, the error of the
+  computed $T_k$ is at most $e_k = e_{k-1} b / p_k + \delta$, the exact term is at most $u_k = u_{k-1} b / p_k$, and once
+  $p_{N+2} \ge 2b$ the tail is at most $u_{N+1}/(1 - b/p_{N+2})$. The bound is $\sum_{k \le N} e_k$, plus the tail, plus the
+  final rounding. There is no scaling and squaring: large norms are paid for with more terms and more guard digits.
+* `Sqrt` returns the principal square root (eigenvalues with positive real part). It exists for invertible $A$ without a real
+  eigenvalue $\lt 0$, which is decided with a Sturm sequence; otherwise `ArgumentException`. **Singular matrices are
+  rejected**, also those that have a square root. The Denman–Beavers iteration gives a polynomial $Y$ in $A$, which is then
+  checked exactly: with $R = Y^2 - A$, $M = (2Y)^{-1}$, $\eta = \|RM\|_\infty$ and $4 \|M\|_\infty \eta \lt 1$, the map
+  $E \mapsto RM + E^2 M$ is a contraction of the ball $\|E\|_\infty \le 2\eta$ of $\mathbb{C}[A]$. Its fixed point gives a root
+  $Y - E$ within $2\eta$ of $Y$. It is the principal root because a Routh array shows that all eigenvalues of $Y$ have real
+  part above $2\eta$. The root is exact (bound $0$) for unipotent $A$, and when the rational matrix recovered from $Y$ by
+  continued fractions squares to $A$.
+* `Pow(a, p/q)` is $\exp(\tfrac pq \log A)$. Integer exponents are exact products, $\tfrac12$ is `Sqrt`, and powers of unipotent
+  matrices are exact. With $L = \log A$, its approximation $\tilde L$, $M = \tfrac pq \tilde L$ and
+  $\eta \ge |\tfrac pq|\,\|L - \tilde L\|_\infty$, the error is at most $\eta\, e^{\|M\|_\infty + \eta}$ plus the bound of the series
+  for $e^M$. The logarithm is computed with enough extra digits to make up for the factor. Exact rational roots of other
+  matrices, such as $\operatorname{diag}(8, 27)^{1/3}$, are approximated, not detected.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresTensorExamples.cs#MatrixFunctionsWithBound)]
+
 The exponential of a skew-symmetric matrix is orthogonal but irrational. The **Cayley transform**
 $Q = (I - A)^{-1}(I + A)$ is a rational alternative: for $A^{\mathsf T} = -A$ the matrix $I - A$ is invertible (the eigenvalues
 of $A$ are imaginary), and since $I \pm A$ commute and $(I + A)^{\mathsf T} = I - A$,

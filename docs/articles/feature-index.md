@@ -237,6 +237,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Matrix Lie algebras gl, sl, so, sp | Brackets, bases, adjoint representation, Killing form | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `AdjointMatrix`, `Basis` |
 | Matrix Lie groups GL, SL, O, SO | Group membership and operations over Q | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `MatrixSeries` |
 | Matrix exponential and logarithm with error bounds | Series with proven bounds, exact for nilpotent matrices | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `MatrixSeries.ExponentialWithBound`, `LogarithmWithBound` |
+| Sine, cosine, square root and fractional powers of a matrix | Matrix functions to a chosen number of digits with proven error bounds | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `MatrixSeries.Sin`, `Cosh`, `Sqrt`, `Pow` |
 | Closed-form matrix exponential e^{At} | Exact symbolic exponential via Jordan decomposition | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `ExponentialClosedForm` |
 | Inverse scaling and squaring, Denman-Beavers iteration | Principal matrix logarithm far from identity and matrix square roots | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `MatrixSeries.LogarithmWithBound` |
 | Cayley transform | Rational parametrisation of rotations | [Lie theory](../modules/algebraic-structures.md#lie-theory) · `Cayley` |
@@ -631,6 +632,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Linear (piecewise) interpolation | Piecewise linear interpolant | [Interpolation](../modules/numerical-analysis.md#interpolation) · `LinearSplineInterpolation` |
 | Chebyshev nodes interpolation | Avoids the Runge phenomenon | [Interpolation](../modules/numerical-analysis.md#interpolation) · `ChebyshevInterpolation` |
 | Best polynomial approximation (minimax, Remez) | Smallest maximal error, exact for given points | [Interpolation](../modules/numerical-analysis.md#interpolation) · `MinimaxPolynomial` |
+| Best rational approximation (minimax) | $p/q$ with a proved bracket for the smallest maximal error | [Interpolation](../modules/numerical-analysis.md#interpolation) · `MinimaxRational` |
 | Pade approximation | Rational approximant of a power series | [Interpolation](../modules/numerical-analysis.md#interpolation) · `Interpolation` |
 | Rational interpolation | Rational function through given points, poles allowed | [Interpolation](../modules/numerical-analysis.md#interpolation) · `RationalInterpolation` |
 | Trapezoid, midpoint rules | Newton-Cotes rules of order 2 | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
@@ -677,6 +679,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Interior-point method (primal-dual path following) | Approximate LP solver with simplex fallback | [Linear programming](../modules/optimization.md#linear-programming) · `InteriorPointMethod` |
 | LP duality and shadow prices | Dual variables from inequality-form LPs | [Linear programming](../modules/optimization.md#linear-programming) · `SolveInequalityForm` |
 | Convex quadratic programs | Exact minimum with multipliers by complementary pivoting (Lemke) | [Quadratic programming](../modules/optimization.md#quadratic-programming) · `QuadraticProgramming` |
+| Quadratic programs that are not convex | Global minimum with proof by branch and bound | [Quadratic programming](../modules/optimization.md#quadratic-programming) · `QuadraticProgramming.MinimizeGlobally` |
 
 ## NumberTheory
 
@@ -755,6 +758,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Edmonds' blossom algorithm | Maximum weight and cardinality matching in general graphs | [Matchings in general graphs (blossoms)](../modules/graph-theory.md#matchings-in-general-graphs-blossoms) · `MaximumWeightMatching`, `MaximumCardinalityMatching` |
 | Planarity test (path addition, Kuratowski, Euler bounds) | Exact planarity decision via blocks and fragments | [Planarity](../modules/graph-theory.md#planarity) · `IsPlanar` |
 | Maximum flow (Edmonds-Karp, max-flow min-cut) | Maximum flow and minimum cut | [Maximum flow](../modules/graph-theory.md#maximum-flow) · `GraphAlgorithms.MaxFlow` |
+| Route inspection (Chinese postman), also in mixed graphs with one-way streets | Shortest closed walk over every edge and arc, exact | [Minimum-cost flow, tours and cuts](../modules/graph-theory.md#minimum-cost-flow-tours-and-cuts) · `GraphAlgorithms.RouteInspection` |
 | Multigraphs (parallel edges, loops) | Edge ids, multiplicity, adapters to simple graphs | [Multigraphs](../modules/graph-theory.md#multigraphs) · `Multigraph<TVertex>` |
 | Walk counting by adjacency matrix powers | Number of walks of length k | [Multigraphs](../modules/graph-theory.md#multigraphs) · `CountWalks` |
 | Euler tours in multigraphs (Konigsberg bridges) | Edge-sequence tours over edge ids | [Multigraphs](../modules/graph-theory.md#multigraphs) · `Multigraph<TVertex>.FindEulerianCircuit` |
@@ -922,6 +926,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Series, parallel and feedback connection | `*`, `+`, `-`, `/` and the closed loop $G/(1+GH)$ | [Transfer functions](../modules/control.md#transfer-functions) · `TransferFunction.Feedback` |
 | Routh–Hurwitz test | Routh array, right-half-plane root count, zero-pivot ($\varepsilon$) and zero-row (auxiliary polynomial) rules | [Routh–Hurwitz stability](../modules/control.md#routhhurwitz-stability) · `Routh.Analyze` |
 | Stability range of a gain | Set of $K$ with a stable polynomial, exact endpoints | [A symbolic gain](../modules/control.md#a-symbolic-gain) · `Routh.StabilityRange`, `TransferFunction.StableGainRange` |
+| Balanced truncation | Balanced realization and model reduction of stable state-space models with Hankel singular values and an $H_\infty$ error bound, also MIMO and discrete time | [Balanced truncation](../modules/control.md#balanced-truncation) · `StateSpace.BalancedTruncation`, `Balance` |
 | State-space models | Controllability and observability matrices and ranks, poles, stability | [State-space models](../modules/control.md#state-space-models) · `StateSpace` |
 | State space and transfer function | $C(sI-A)^{-1}B+D$ exactly, controllable canonical form | [State-space models](../modules/control.md#state-space-models) · `StateSpace.ToTransferFunction`, `FromTransferFunction` |
 | Step and impulse response | Exact time-domain expressions by inverse Laplace transform | [Step and impulse response](../modules/control.md#step-and-impulse-response) · `TransferFunction.StepResponse` |

@@ -538,6 +538,28 @@ public class NumericalAnalysisExamples
     }
 
     [Fact]
+    public void BestRationalApproximation()
+    {
+        #region MinimaxRational
+        // 1/(1 + x) plus 1/8, minus 1/8, plus 1/8 at 0, 1, 2: the best p/q with deg p = 0 and deg q <= 1 is 1/(1 + x)
+        var best = Interpolation.MinimaxRational([0, 1, 2], [9.Over(8), 3.Over(8), 11.Over(24)], numeratorDegree: 0, denominatorDegree: 1);
+        var at3 = best.Evaluate(3);                  // 1/4
+        var bracket = (best.LowerBound, best.Error); // both 1/8 up to 1e-15
+
+        // e^x on [-1, 1] with degrees (2, 2): the largest error is 0.000087, the best quartic polynomial has 0.00055
+        var x = Expression.Variable("x");
+        var exp = Interpolation.MinimaxRational(Expression.Exp(x), x, -1, 1, numeratorDegree: 2, denominatorDegree: 2);
+        var poleFree = exp.PoleFree;                 // true
+        #endregion
+
+        Assert.Equal(0.25, at3.ToDouble(), 10);
+        Assert.Equal(0.125, bracket.LowerBound.ToDouble(), 12);
+        Assert.Equal(0.125, bracket.Error.ToDouble(), 12);
+        Assert.Equal(0.000087, exp.Error.ToDouble(), 6);
+        Assert.True(poleFree);
+    }
+
+    [Fact]
     public void GaussQuadrature()
     {
         #region GaussLegendre

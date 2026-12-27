@@ -30,10 +30,10 @@ public class NumericalComplexExamples
         #region QuasiMonteCarlo
         var x = Expression.Variable("x");
         var y = Expression.Variable("y");
-        // ∫₀¹∫₀¹ e^(xy) dy dx: random points and shifted Halton points, both with a standard error
+        // ∫₀¹∫₀¹ e^(xy) dy dx: random points and randomised Halton points, both with a standard error
         var random = NumericalIntegration.MonteCarloIntegration(Fn.Exp(x * y), [x, y], [0, 0], [1, 1], samples: 2048, seed: 1);
         var halton = NumericalIntegration.QuasiMonteCarloIntegration(Fn.Exp(x * y), [x, y], [0, 0], [1, 1], points: 256);
-        // same number of evaluations, halton.Error is about six times smaller
+        // same number of evaluations, halton.Error is several times smaller
         #endregion
 
         // term by term: ∫∫ Σ (xy)ⁿ/n! = Σ 1/(n! (n+1)²)
@@ -45,7 +45,7 @@ public class NumericalComplexExamples
         }
 
         Assert.Equal(random.FunctionEvaluations, halton.FunctionEvaluations);
-        Assert.True(halton.Error < random.Error);
+        Assert.True(3 * halton.Error < random.Error);
         Assert.True(Rational.Abs(halton.Value - exact) < new Rational(1, 200));
     }
 }

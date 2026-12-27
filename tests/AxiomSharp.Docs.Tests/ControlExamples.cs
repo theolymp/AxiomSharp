@@ -317,6 +317,22 @@ public class ControlExamples
     }
 
     [Fact]
+    public void BalancedTruncationExample()
+    {
+        #region BalancedTruncation
+        var g = new StateSpace(Matrix.Parse("[[-1,0,0],[0,-2,0],[0,0,-20]]"),   // three channels 1/(s+1), 1/(s+2), 1/(s+20)
+            Matrix.Identity(3), Matrix.Identity(3));
+        var result = g.BalancedTruncation(2);                     // the state with the smallest Hankel singular value goes
+        var error = (g - result.Model).HInfinityNorm(6);          // 1/20, the bound is 2 * 1/40
+        #endregion
+
+        Assert.Equal(0.025, result.HankelSingularValues[2].ToDouble(), 12);
+        Assert.Equal(2, result.Model.States);
+        Assert.Equal(0.05, error.ToDouble(), 5);
+        Assert.True(error <= result.ErrorBound);
+    }
+
+    [Fact]
     public void RealizationExample()
     {
         #region Realization

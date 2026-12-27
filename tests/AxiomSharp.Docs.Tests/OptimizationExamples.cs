@@ -279,6 +279,24 @@ public class OptimizationExamples
     }
 
     [Fact]
+    public void GlobalQuadraticProgramExample()
+    {
+        #region GlobalQuadraticProgram
+        // x * y + 5 on the segment x + y = 1, -1 <= x <= 2
+        var (x, y) = (Expression.Variable("x"), Expression.Variable("y"));
+        var least = QuadraticProgramming.MinimizeGlobally(x * y + 5,
+            [
+                new(x + y - 1, ConstrainedOptimization.ConstraintType.Equality),
+                new(x - 2, ConstrainedOptimization.ConstraintType.Inequality),
+                new(-x - 1, ConstrainedOptimization.ConstraintType.Inequality),
+            ], [x, y]);
+        var value = least.ObjectiveValue;            // 3, at (2, -1) and (-1, 2)
+        #endregion
+
+        Assert.Equal(3, value);
+    }
+
+    [Fact]
     public void SimplexStepsPerPivot()
     {
         #region SimplexSteps

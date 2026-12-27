@@ -14,7 +14,7 @@ namespace AxiomSharp.Optimization;
 /// $Qx+c+A^{\top}\lambda+E^{\top}\mu=0$ and $\lambda_i(b-Ax)_i=0$. These conditions form a linear complementarity problem, which Lemke's pivoting method
 /// solves in finitely many exact steps; the lexicographic ratio test excludes cycles. The number of pivots can grow exponentially with the size in the worst case.
 /// </remarks>
-public static class QuadraticProgramming
+public static partial class QuadraticProgramming
 {
     /// <summary>The result of a quadratic program.</summary>
     /// <param name="Status">"Optimal", "Infeasible" (no point satisfies the constraints) or "Unbounded".</param>
@@ -41,13 +41,16 @@ public static class QuadraticProgramming
     /// <param name="E">The matrix of the equations, or <c>null</c>.</param>
     /// <param name="d">The right-hand sides of the equations, or <c>null</c>.</param>
     /// <exception cref="ArgumentException">The sizes do not match, or $Q$ is not positive semidefinite, so that the problem is not convex.</exception>
-    public static QPResult Minimize(Matrix Q, Vector c, Matrix? A = null, Vector? b = null, Matrix? E = null, Vector? d = null)
+    public static QPResult Minimize(Matrix Q, Vector c, Matrix? A = null, Vector? b = null, Matrix? E = null, Vector? d = null) =>
+        Minimize(Read(Q, c, A, b, E, d));
+
+    private static Program Read(Matrix Q, Vector c, Matrix? A, Vector? b, Matrix? E, Vector? d)
     {
         ArgumentNullException.ThrowIfNull(Q);
         ArgumentNullException.ThrowIfNull(c);
         var cost = ToArray(c, null);
         int n = cost.Length;
-        return Minimize(ToArray(Q, null), cost, Rows(A, n), Side(b), Rows(E, n), Side(d));
+        return Checked(ToArray(Q, null), cost, Rows(A, n), Side(b), Rows(E, n), Side(d), Rational.Zero);
 
         static Rational[,] Rows(Matrix? m, int n) => m is null ? new Rational[0, n] : ToArray(m, null);
         static Rational[] Side(Vector? v) => v is null ? [] : ToArray(v, null);
@@ -58,7 +61,10 @@ public static class QuadraticProgramming
     /// <param name="constraints">Constraints with linear functions: $g(x)\le0$ or $h(x)=0$.</param>
     /// <param name="variables">The unknowns, in the order of the solution.</param>
     /// <exception cref="ArgumentException">The objective is not a convex quadratic polynomial, or a constraint is not linear.</exception>
-    public static QPResult Minimize(Expression objective, IReadOnlyList<ConstrainedOptimization.Constraint> constraints, Expression[] variables)
+    public static QPResult Minimize(Expression objective, IReadOnlyList<ConstrainedOptimization.Constraint> constraints, Expression[] variables) =>
+        Minimize(Read(objective, constraints, variables));
+
+    private static Program Read(Expression objective, IReadOnlyList<ConstrainedOptimization.Constraint> constraints, Expression[] variables)
     {
         ArgumentNullException.ThrowIfNull(objective);
         ArgumentNullException.ThrowIfNull(constraints);
@@ -66,14 +72,13 @@ public static class QuadraticProgramming
         int n = variables.Length;
         var ring = new MultivariatePolynomialRing([.. variables.Select(v => v is VariableExpression x
             ? x.Name : throw new ArgumentException("The unknowns must be plain variables.", nameof(variables)))]);
-        var (q, c, constant) = Read(objective, 2, "The objective is not a polynomial of degree at most 2.");
-        var split = constraints.ToLookup(g => g.Type, g => Read(g.Function, 1, "The constraints must be linear."));
+        var (q, c, constant) = Form(objective, 2, "The objective is not a polynomial of degree at most 2.");
+        var split = constraints.ToLookup(g => g.Type, g => Form(g.Function, 1, "The constraints must be linear."));
         var (a, b) = System([.. split[ConstrainedOptimization.ConstraintType.Inequality]]);
         var (e, d) = System([.. split[ConstrainedOptimization.ConstraintType.Equality]]);
-        var result = Minimize(q, c, a, b, e, d);
-        return result.Optimal ? result with { ObjectiveValue = result.ObjectiveValue + constant } : result;
+        return Checked(q, c, a, b, e, d, constant);
 
-        (Rational[,] Q, Rational[] C, Rational Constant) Read(Expression f, int degree, string message)
+        (Rational[,] Q, Rational[] C, Rational Constant) Form(Expression f, int degree, string message)
         {
             var p = ring.FromExpression(f);
             if (p.TotalDegree > degree)
@@ -114,7 +119,13 @@ public static class QuadraticProgramming
         }
     }
 
-    private static QPResult Minimize(Rational[,] q, Rational[] c, Rational[,] a, Rational[] b, Rational[,] e, Rational[] d)
+    // minimise x'Qx/2 + c'x + Constant subject to Ax <= b and Ex = d, with symmetric Q
+    private sealed record Program(Rational[,] Q, Rational[] C, Rational[,] A, Rational[] B, Rational[,] E, Rational[] D, Rational Constant)
+    {
+        public Rational Value(Rational[] x) => Dot(MatVec(Q, x), x) / 2 + Dot(C, x) + Constant;
+    }
+
+    private static Program Checked(Rational[,] q, Rational[] c, Rational[,] a, Rational[] b, Rational[,] e, Rational[] d, Rational constant)
     {
         int n = c.Length;
         if (q.GetLength(0) != n || q.GetLength(1) != n || a.GetLength(1) != n || e.GetLength(1) != n || a.GetLength(0) != b.Length || e.GetLength(0) != d.Length)
@@ -131,9 +142,16 @@ public static class QuadraticProgramming
             }
         }
 
+        return new(s, c, a, b, e, d, constant);
+    }
+
+    private static QPResult Minimize(Program program)
+    {
+        var (s, c, a, b, e, d, _) = program;
+        int n = c.Length;
         if (!IsPositiveSemidefinite(s))
         {
-            throw new ArgumentException("The quadratic form is not positive semidefinite, so the problem is not convex.");
+            throw new ArgumentException("The quadratic form is not positive semidefinite, so the problem is not convex; MinimizeGlobally solves such problems.");
         }
 
         if (Steps.IsRecording)
@@ -151,9 +169,9 @@ public static class QuadraticProgramming
         }
 
         var x = z[..n];
-        var value = Dot(MatVec(s, x), x) / 2 + Dot(c, x);
+        var value = program.Value(x);
         Values("Minimum point", "x", x);
-        Value("Minimal value", @"\tfrac12x^{\top}Qx+c^{\top}x", value);
+        Value("Minimal value", "f(x)", value);
         return new QPResult("Optimal", ToVector(x), value, z[n..(n + b.Length)], z[(n + b.Length)..], pivots);
     }
 

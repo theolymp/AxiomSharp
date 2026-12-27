@@ -37,6 +37,20 @@ public class GraphInvariantExamples
     }
 
     [Fact]
+    public void MixedRouting()
+    {
+        #region MixedRouting
+        var twoWay = Graph<string>.Undirected(("A", "C", 5));
+        var oneWay = Graph<string>.Directed(("A", "B", 1), ("B", "C", 1), ("C", "A", 1));
+        var round = GraphAlgorithms.RouteInspection(twoWay, oneWay)!;    // length 9: A B C A C A in some rotation
+        #endregion
+
+        Assert.Equal(new Rational(9), round.Length);
+        Assert.Equal(6, round.Walk.Count);
+        Assert.Equal(round.Walk[0], round.Walk[^1]);
+    }
+
+    [Fact]
     public void Routing()
     {
         #region Routing

@@ -231,6 +231,15 @@ found, and the two agree to half of the digits.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#Minimax)]
 
+`MinimaxRational` does the same with rational functions $p/q$, $\deg p\le m$, $\deg q\le n$, $q>0$. A level $E$ can be undercut exactly if there are
+$p,q$ with $|y_iq(x_i)-p(x_i)|<E\,q(x_i)$, a linear condition; differential correction solves a sequence of exact linear programs. The optimum is in
+general irrational, so the result is a proved bracket: `LowerBound` cannot be beaten, `Error` is the exactly computed error of the returned function,
+and the two agree to half of the digits. A best approximation need not exist (the infimum is then approached with $q(x_i)\to0$). For a function on
+$[a,b]$ the points are refined as in the Remez algorithm and $q$ is proved to have no zero on the interval; for given points `PoleFree` tells whether
+this also holds between them.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#MinimaxRational)]
+
 ## Numerical integration
 
 Closed Newton-Cotes rules for $\int_a^b f(x)\,dx$ with $n$ subintervals of width $h=\frac{b-a}{n}$:
@@ -329,8 +338,9 @@ rate does not depend on the dimension.
 **Quasi-Monte Carlo.** `QuasiMonteCarloIntegration` replaces the random points by Halton points, which fill the box
 evenly: coordinate $k$ of point $i$ is the radical inverse $\phi_b(i)=\sum_j d_jb^{-j-1}$ of $i=\sum_j d_jb^j$ in the
 $k$-th prime $b$ (base 2: $\frac12,\frac14,\frac34,\dots$). For integrands of bounded variation the error is
-$O((\ln N)^d/N)$. A deterministic point set has no standard error, so the set is shifted $R$ times (default $8$) by a
-random vector $\delta_r$ modulo $1$,
+$O((\ln N)^d/N)$. A deterministic point set has no standard error, so the set is randomised $R$ times (default $8$): a
+random permutation replaces the digits $d_j$ at every place, which keeps coordinates with large bases from being correlated,
+and a random vector $\delta_r$ shifts the points modulo $1$,
 
 $$
 Q_r=\frac VN\sum_{i=1}^N f\bigl(l+(u-l)\{\phi(i)+\delta_r\}\bigr),\qquad \bar Q=\frac1R\sum_{r=1}^R Q_r,\qquad
@@ -494,8 +504,8 @@ on a rectangle.
 | 1 | `MullerComplex` | the expression overload evaluates only the functions listed [above](#root-finding) at non-real points (test `A_function_without_complex_evaluation_is_rejected_at_a_non_real_point`; other functions: pass a `Func<ComplexOf<Rational>, ComplexOf<Rational>>`); `MullerMethod` itself stays real |
 | 2 | `FindAllRootsInInterval` | complete for symbolic functions whose roots [are proved](core.md#certified-real-roots); for delegates, roots without a sign change and several roots inside one subinterval are missed |
 | 3 | `ChebyshevInterpolation` | nodes are rational approximations of the cosines; the polynomial interpolates exactly at them |
-| 4 | `MinimaxPolynomial` | for a function on an interval, `Error` is the largest error at the sample points and the extrema found from them, not a proved bound; polynomials only, no rational functions |
-| 5 | `MonteCarloIntegration`, `QuasiMonteCarloIntegration` | `Error` is a statistical estimate, not a bound; pseudo-random points and shifts lie on a grid of $10^{-6}$; Halton points only up to 20 dimensions (test `Halton_dimension_and_box_are_checked`) |
+| 4 | `MinimaxPolynomial`, `MinimaxRational` | for a function on an interval, `Error` is the largest error at the sample points and the extrema found from them, not a proved bound; `MinimaxRational` is meant for small degrees: the exact linear programs take seconds to minutes from degrees (4, 4) on |
+| 5 | `MonteCarloIntegration`, `QuasiMonteCarloIntegration` | `Error` is a statistical estimate, not a bound; pseudo-random points and shifts lie on a grid of $10^{-6}$ |
 | 6 | ODE solvers | not part of this module; see [Calculus](calculus.md) (`OrdinaryDifferentialEquations`) |
 | 7 | `ParabolicEquations`, `WaveEquations`, `EllipticEquations` | nonlinear through a source $f(u)$ (in the plane explicit in $f$) and, for heat, a diffusion coefficient $a(u)$; heat, wave and elliptic equations also on rectangles with Dirichlet conditions (in the plane: $a$ independent of $t$) (exact series solutions: [Calculus](calculus.md#partial-differential-equations)) |
 

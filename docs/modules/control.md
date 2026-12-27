@@ -430,6 +430,26 @@ The $H_\infty$ norm of the difference is the largest error over all frequencies.
 
 `DiscreteTransferFunction` has the same methods with moments at $z=1$; `ReduceOrder` also keeps the gain $H(-1)$ at the Nyquist frequency instead of $H(\infty)$.
 
+### Balanced truncation
+
+`StateSpace` and `DiscreteStateSpace` models, also with several inputs and outputs, are reduced by their states. `Balance(digits)` changes the
+coordinates so that both Gramians become the same diagonal matrix $\operatorname{diag}(\sigma_1,\dots,\sigma_r)$ of the Hankel singular values, largest
+first; states that cannot be reached or observed are removed before. `BalancedTruncation(order, digits)` keeps the first `order` of these states and
+returns the reduced `Model`, all `HankelSingularValues` and the `ErrorBound`
+
+$$
+\|G - G_r\|_\infty \le 2\sum\sigma_i \quad(\text{sum over the distinct discarded values}),
+$$
+
+rounded upwards. The reduced model of a stable one is stable (checked exactly with the Routh or Jury test), but unlike `ReduceOrder` it does not keep
+the DC gain. With $\sigma_r = \sigma_{r+1}$ the states to keep are not determined and an `ArgumentException` is thrown.
+
+The Gramians are exact. Square roots and eigenvectors are irrational, so they are computed with rational arithmetic well beyond `digits` decimal places
+(30 by default) and the matrices are rounded to `digits + 10` places. The bound is that of the exact truncation; it holds for the returned model up to this
+rounding. In discrete time the reduced model is not exactly balanced.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#BalancedTruncation)]
+
 ## Exact vs. approximate
 
 Everything is exact over $\mathbb{Q}$: polynomial arithmetic, the Routh array, ranks, the transfer function of a state-space model. Poles
@@ -471,7 +491,9 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
 * Lyapunov equations, Gramians, $H_2$ norms and Hankel singular values are limited to 16 states. The $H_\infty$ norm of a
   transfer matrix needs at most 8 inputs or at most 8 outputs; its frequency is one at which the gain agrees with the norm to the digits asked for, so it has fewer correct
   digits itself.
-* Model reduction is for scalar transfer functions; balanced truncation is not included. The Routh approximation needs a stable model, so split off an integrator first.
+* `ReduceOrder` and `MatchMoments` are for scalar transfer functions. They and balanced truncation need a stable model, so split off an integrator first.
+  Balanced truncation allows minimal realizations of up to 16 states (tridiagonal examples: 10 states below a second, 16 states several seconds) and
+  returns rounded matrices.
 * In the cases counted without the array (`UsedCauchyIndex`), the returned rows may stop early and do not show the sign changes.
 * `StateSpace.ToTransferFunction` is for single-input single-output models with constant rational matrices; a MIMO model throws
   `NotSupportedException` there and uses `ToTransferMatrix()` (test `MimoModelsHaveNoScalarTransferFunction`). Realizations and transfer
