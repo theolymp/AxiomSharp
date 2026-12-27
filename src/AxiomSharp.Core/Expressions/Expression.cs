@@ -511,6 +511,85 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     public static Expression LambertWm1(Expression argument) => new FunctionExpression("lambertwm", argument);
 
     /// <summary>
+    /// The binomial coefficient $\binom nk$, built from the existing operations: there is no node of its own.
+    /// </summary>
+    /// <remarks>
+    /// <para>A constant integer lower argument gives $0$ for $k \lt 0$, the exact number if $n$ is a rational constant, and for
+    /// $k \le 100$ the polynomial $n(n-1)\cdots(n-k+1)/k!$, which is exact for every rational $n$.</para>
+    /// <para>Otherwise the result is the quotient $\frac{n!}{k!\,(n-k)!}$. It is defined where the three factorials are: for
+    /// $0 \le k \le n$ in integers. Outside this range (for example $k \gt n$) its evaluation throws instead of returning $0$,
+    /// unless a module with the gamma function is referenced and no argument is a pole.</para>
+    /// </remarks>
+    /// <param name="n">The upper argument.</param>
+    /// <param name="k">The lower argument.</param>
+    /// <exception cref="ArgumentException">$k$ is a constant that is not an integer.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">$n$ and $k$ are constants and $k \gt 10000$.</exception>
+    /// <exception cref="NotSupportedException">$n$ is a negative integer constant and $k$ is symbolic.</exception>
+    public static Expression Binomial(Expression n, Expression k)
+    {
+        ArgumentNullException.ThrowIfNull(n);
+        ArgumentNullException.ThrowIfNull(k);
+        var upper = n.GetVariables().IsEmpty && n.Simplify() is ConstantExpression { Value: var u } ? u : (Rational?)null;
+        if (k.GetVariables().IsEmpty && k.Simplify() is ConstantExpression { Value: var j })
+        {
+            if (!j.IsInteger)
+            {
+                throw new ArgumentException($"The lower argument of a binomial coefficient must be an integer, not {j}.", nameof(k));
+            }
+
+            if (j < 0)
+            {
+                return Constant(Rational.Zero);
+            }
+
+            if (upper is { } value)
+            {
+                // C(m, j) = C(m, m - j) for an integer m >= j
+                if (value.IsInteger && value >= j && value - j < j)
+                {
+                    j = value - j;
+                }
+
+                if (value.IsInteger && value >= 0 && value < j)
+                {
+                    return Constant(Rational.Zero);
+                }
+
+                ArgumentOutOfRangeException.ThrowIfGreaterThan(j, 10_000, nameof(k));
+                var product = Rational.One;
+                for (int i = 1; i <= (int)j.Numerator; i++)
+                {
+                    product = product * (value - i + 1) / i;
+                }
+
+                return Constant(product);
+            }
+
+            if (j <= 100)
+            {
+                Expression falling = Constant(Rational.One);
+                var factorial = System.Numerics.BigInteger.One;
+                for (int i = 0; i < (int)j.Numerator; i++)
+                {
+                    var factor = i == 0 ? n : n - i;
+                    falling = i == 0 ? factor : falling * factor;
+                    factorial *= i + 1;
+                }
+
+                return factorial.IsOne ? falling : falling / Constant(new Rational(factorial));
+            }
+        }
+
+        if (upper is { IsInteger: true } negative && negative < 0)
+        {
+            throw new NotSupportedException(
+                "A negative upper argument with a symbolic lower argument has no factorial form; use (-1)^k binom(k - n - 1, k).");
+        }
+
+        return Function("factorial", n) / (Function("factorial", k) * Function("factorial", n - k));
+    }
+
+    /// <summary>
     /// The polylogarithm $\operatorname{Li}_s(x) = \sum_{k\ge1} x^k/k^s$ of integer order $s$. Orders $s \le 1$ are returned in elementary
     /// form ($-\ln(1-x)$ and rational functions); $s \ge 2$ is the function <c>polylog{s}</c>, evaluated for real $x \le 1$.
     /// </summary>
@@ -543,6 +622,35 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
         }
 
         return numerator / Expression.Pow(1 - argument, new ConstantExpression(1 - order));
+    }
+
+    /// <summary>
+    /// The polylogarithm of rational order $s$; an integer $s$ gives <see cref="PolyLog(int, Expression)"/>, otherwise the function
+    /// <c>polylog{s}</c> (for example <c>polylog3/2</c>), evaluated as <see cref="RationalMath.PolyLog(Rational, Rational, int)"/>.
+    /// </summary>
+    public static Expression PolyLog(Rational order, Expression argument)
+    {
+        ArgumentNullException.ThrowIfNull(argument);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Rational.Abs(order), 1000, nameof(order));
+        return order.IsInteger
+            ? PolyLog((int)order.Numerator, argument)
+            : new FunctionExpression("polylog" + order.Numerator.ToString(CultureInfo.InvariantCulture) + "/"
+                + order.Denominator.ToString(CultureInfo.InvariantCulture), argument);
+    }
+
+    // "polylog-3/2" -> -3/2
+    internal static bool IsFractionalPolyLog(string name, out Rational order)
+    {
+        order = Rational.Zero;
+        if (!name.StartsWith("polylog", StringComparison.OrdinalIgnoreCase) || name.IndexOf('/') is var slash && slash < 0
+            || !int.TryParse(name.AsSpan(7, slash - 7), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var p)
+            || !int.TryParse(name.AsSpan(slash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var q) || q < 2)
+        {
+            return false;
+        }
+
+        order = new Rational(p, q);
+        return !order.IsInteger;
     }
 
     // "polylog3" -> 3

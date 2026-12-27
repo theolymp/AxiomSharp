@@ -129,6 +129,18 @@ public class CalculusLimitsExamples
     }
 
     [Fact]
+    public void AlternatingPolePairSeries()
+    {
+        #region AlternatingPolePairSeries
+        var n = Expression.Variable("n");
+        var sum = SeriesAnalysis.Sum(Expression.Pow(-1, n) / (n * n + 1), n, 0);   // 1/2 + π/(2 sinh π)
+        #endregion
+
+        var value = sum!.Evaluate(EvaluationContext.Empty.WithDigits(30)).ToDouble();
+        Assert.True(Math.Abs(value - (0.5 + Math.PI / (2 * Math.Sinh(Math.PI)))) < 1e-15);
+    }
+
+    [Fact]
     public void LaplaceDivisionLogPeriodic()
     {
         #region LaplaceDivisionLogPeriodic

@@ -898,7 +898,56 @@ public static partial class Decompositions
                 Steps.AddFormula("Quartic as two quadratics", $@"(\mu^2 + ({LatexFormatter.Format(alpha)})\mu + {LatexFormatter.Format(beta)})(\mu^2 - ({LatexFormatter.Format(alpha)})\mu + {LatexFormatter.Format(gamma)}),\; \lambda = {LatexFormatter.Format(mean)} + \mu", "resolvent cubic");
                 return true;
             }
-            return TryFerrari(c, mean, p, q, r, into);
+            return TryShiftedPalindromic(c, mean, into) || TryFerrari(c, mean, p, q, r, into);
+        }
+
+        // lambda = s + mu with mu^4 + d3 mu^3 + d2 mu^2 + d3 k mu + k^2: w = mu + k/mu is a root of w^2 + d3 w + (d2 - 2k).
+        // The shifts that are tried are 0, the mean, small integers, and plus or minus each parameter.
+        bool TryShiftedPalindromic(List<Expression> c, Expression mean, List<Expression> into)
+        {
+            var shifts = new List<Expression> { zero, mean };
+            foreach (var name in c.SelectMany(x => x.GetVariables()).Distinct().Where(v => v != "i").Order(StringComparer.Ordinal))
+            {
+                var v = Expression.Variable(name);
+                shifts.Add(v);
+                shifts.Add(N(-v));
+            }
+
+            foreach (int n in (int[])[1, -1, 2, -2])
+            {
+                shifts.Add(C(new Rational(n)));
+            }
+
+            static bool Divides(Expression e) => e is DivideExpression || e.GetChildren().Any(Divides);
+            foreach (var shift in shifts)
+            {
+                var d = Shift(c, shift);
+                if (Exact.IsZero(d[3], context))
+                {
+                    continue;
+                }
+
+                var k = N(d[1] / d[3]);
+                if (Divides(k) || !Exact.IsZero(N(d[0] - k * k), context))
+                {
+                    continue;
+                }
+
+                int start = into.Count;
+                var two = C(new Rational(2));
+                var four = C(new Rational(4));
+                var wd = Sq(N(d[3] * d[3] - four * (d[2] - two * k)));
+                foreach (var w in new[] { N((-d[3] - wd) / two), N((-d[3] + wd) / two) })
+                {
+                    var sw = Sq(N(w * w - four * k));
+                    into.Add(N(shift + (w - sw) / two));
+                    into.Add(N(shift + (w + sw) / two));
+                }
+                groups?.Add(new IrreducibleGroup(into.Skip(start).ToList(), [.. c]));
+                Steps.AddFormula("Palindromic quartic after a shift", $@"\lambda = {LatexFormatter.Format(shift)} + \mu,\; w = \mu + \frac{{{LatexFormatter.Format(k)}}}{{\mu}}:\; w^2 + ({LatexFormatter.Format(d[3])})w + ({LatexFormatter.Format(N(d[2] - two * k))})", "palindromic");
+                return true;
+            }
+            return false;
         }
 
         // General quartic (last resort): mu^4 + p mu^2 + q mu + r with q != 0. A = alpha^2 is a root of the resolvent cubic

@@ -356,6 +356,11 @@ public static class LatexFormatter
             return new MathScripts(new MathIdentifier("Li"), new MathNumber(weight.ToString(System.Globalization.CultureInfo.InvariantCulture)), null);
         }
 
+        if (Expression.IsFractionalPolyLog(key, out var fraction))
+        {
+            return new MathScripts(new MathIdentifier("Li"), new MathNumber(fraction.ToString()), null);
+        }
+
         if (key is "digamma" or "psi")
         {
             return new MathIdentifier("ψ");

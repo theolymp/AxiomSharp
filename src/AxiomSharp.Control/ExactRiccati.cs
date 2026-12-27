@@ -9,7 +9,7 @@ using AxiomSharp.LinearAlgebra;
 
 namespace AxiomSharp.Control;
 
-/// <summary>Solution of a discrete Riccati equation to a requested accuracy: cost matrix $P$ and gain $K$.</summary>
+/// <summary>Rational solution of a Riccati equation, exact or to a requested accuracy: cost matrix $P$ and gain $K$.</summary>
 public sealed record RationalLqrResult(Matrix P, Matrix K);
 
 /// <summary>Riccati solvers in rational arithmetic with rounding: doubling (discrete) and matrix sign function (continuous).</summary>

@@ -388,7 +388,6 @@ public static partial class FiniteSums
                 int left = t.FactorialN + (rising ? 1 : -e);
                 if (left != 0)
                 {
-                    RegisterFactorial();
                     var factorial = Expression.Function("factorial", n);
                     var power = Math.Abs(left) == 1 ? factorial : Expression.Pow(factorial, Math.Abs(left));
                     sum = left > 0 ? sum * power : sum / power;
@@ -610,7 +609,6 @@ public static partial class FiniteSums
                 return null;
             }
 
-            RegisterFactorial();
             var twice = Expression.Function("factorial", 2 * n + 1);
             var once = Expression.Function("factorial", n);
             var parts = new List<Expression>();
@@ -696,7 +694,6 @@ public static partial class FiniteSums
             var lead = Rational.One / den.LeadingCoefficient;
             num = num.Scale(lead);
             den = den.Scale(lead);
-            RegisterFactorial();
             Expression value = Expression.Function("factorial", 2 * n) / Expression.Pow(Expression.Function("factorial", n), 2);
             value *= num.ToExpression(n);
             if (den.Degree > 0)
@@ -717,7 +714,6 @@ public static partial class FiniteSums
         // sum_{k=0}^{n} (-1)^k C(n,k)^2 is (-1)^m C(2m,m) for n = 2m and 0 for odd n: the coefficient of x^n in (1-x^2)^n
         private static Expression Alternating(Rational factor, VariableExpression n)
         {
-            RegisterFactorial();
             var half = Expression.Floor(n / 2);
             var even = (1 + Expression.Pow(Expression.Constant(-Rational.One), n)) / 2;
             return Expression.Constant(factor) * even * Expression.Pow(Expression.Constant(-Rational.One), half)

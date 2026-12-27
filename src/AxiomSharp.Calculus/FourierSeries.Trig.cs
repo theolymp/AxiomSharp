@@ -7,7 +7,7 @@ public sealed partial class FourierSeriesResult
     /// <summary>
     /// A term $c\,x^me^{ax}$, $c\,x^me^{ax}\cos(bx+d)$ or $c\,x^me^{ax}\sin(bx+d)$ (<see cref="Trig"/> <c>null</c>, <c>cos</c>, <c>sin</c>).
     /// </summary>
-    private readonly record struct TrigTerm(Expression C, int M, string? Trig, Expression B, Expression D, Expression A);
+    internal readonly record struct TrigTerm(Expression C, int M, string? Trig, Expression B, Expression D, Expression A);
 
     private List<(FourierPiece Piece, List<TrigTerm> Terms)>? _trigTerms;
 
@@ -34,82 +34,19 @@ public sealed partial class FourierSeriesResult
             var terms = new List<TrigTerm>();
             foreach (var term in Summands(piece.Function.TrigReduce().Tidy()))
             {
-                Expression c = One, a = Zero, b = Zero, d = Zero;
-                int m = 0;
-                string? trig = null;
-                bool Factor(Expression e, bool inverse)
-                {
-                    if (!e.DependsOn(Variable))
-                    {
-                        c = inverse ? c / e : c * e;
-                        return true;
-                    }
-
-                    if (inverse)
-                    {
-                        return false;
-                    }
-
-                    switch (e)
-                    {
-                        case MultiplyExpression mul:
-                            return Factor(mul.Left, false) && Factor(mul.Right, false);
-                        case DivideExpression div:
-                            return Factor(div.Left, false) && Factor(div.Right, true);
-                        case NegateExpression neg:
-                            c = -c;
-                            return Factor(neg.Operand, false);
-                        case VariableExpression:
-                            m++;
-                            return true;
-                        case PowerExpression { Base: VariableExpression, Exponent: ConstantExpression { Value: var k } }
-                            when k.IsInteger && !k.IsNegative && k < 64:
-                            m += (int)k.Numerator;
-                            return true;
-                        case FunctionExpression { FunctionName: "exp" } exp when exp.GetType() == typeof(FunctionExpression):
-                            if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(exp.Argument), Variable) is not { Count: <= 2 } al
-                                || al.Any(x => x.DependsOn(Variable)))
-                            {
-                                return false;
-                            }
-
-                            if (al.Count == 2)
-                            {
-                                a = (a + al[1]).Tidy();
-                            }
-
-                            if (al.Count >= 1 && !PolynomialSystems.IsZero(al[0]))
-                            {
-                                c *= Expression.Exp(al[0]);
-                            }
-
-                            return true;
-                        case FunctionExpression { FunctionName: "sin" or "cos" } f when f.GetType() == typeof(FunctionExpression) && trig is null:
-                            if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(f.Argument), Variable) is not { Count: 2 } cl
-                                || cl.Any(x => x.DependsOn(Variable)))
-                            {
-                                return false;
-                            }
-
-                            (trig, b, d) = (f.FunctionName, cl[1].Tidy(), cl[0].Tidy());
-                            return true;
-                        default:
-                            return false;
-                    }
-                }
-
-                if (!Factor(term, false))
+                if (!TryParseTrigTerm(term, Variable, out var parsed))
                 {
                     return false;
                 }
 
+                var (_, _, trig, b, _, a) = parsed;
                 // with a != 0 the denominators a^2 + omega^2 never vanish: only a pure frequency can be resonant
                 if (trig is not null && (PolynomialSystems.IsZero(a) ? !AddResonance(b, resonant) : !IsSurelyNonzero(a)))
                 {
                     return false;
                 }
 
-                terms.Add(new TrigTerm(c.Tidy(), m, trig, b, d, a));
+                terms.Add(parsed);
             }
 
             result.Add((piece, terms));
@@ -120,8 +57,87 @@ public sealed partial class FourierSeriesResult
         return true;
     }
 
+    /// <summary>
+    /// Reads a product $c\,x^me^{ax}$, possibly times one $\sin(bx+d)$ or $\cos(bx+d)$, in <paramref name="variable"/>.
+    /// </summary>
+    internal static bool TryParseTrigTerm(Expression term, string variable, out TrigTerm result)
+    {
+        result = default;
+        Expression c = One, a = Zero, b = Zero, d = Zero;
+        int m = 0;
+        string? trig = null;
+        bool Factor(Expression e, bool inverse)
+        {
+            if (!e.DependsOn(variable))
+            {
+                c = inverse ? c / e : c * e;
+                return true;
+            }
+
+            if (inverse)
+            {
+                return false;
+            }
+
+            switch (e)
+            {
+                case MultiplyExpression mul:
+                    return Factor(mul.Left, false) && Factor(mul.Right, false);
+                case DivideExpression div:
+                    return Factor(div.Left, false) && Factor(div.Right, true);
+                case NegateExpression neg:
+                    c = -c;
+                    return Factor(neg.Operand, false);
+                case VariableExpression:
+                    m++;
+                    return true;
+                case PowerExpression { Base: VariableExpression, Exponent: ConstantExpression { Value: var k } }
+                    when k.IsInteger && !k.IsNegative && k < 64:
+                    m += (int)k.Numerator;
+                    return true;
+                case FunctionExpression { FunctionName: "exp" } exp when exp.GetType() == typeof(FunctionExpression):
+                    if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(exp.Argument), variable) is not { Count: <= 2 } al
+                        || al.Any(x => x.DependsOn(variable)))
+                    {
+                        return false;
+                    }
+
+                    if (al.Count == 2)
+                    {
+                        a = (a + al[1]).Tidy();
+                    }
+
+                    if (al.Count >= 1 && !PolynomialSystems.IsZero(al[0]))
+                    {
+                        c *= Expression.Exp(al[0]);
+                    }
+
+                    return true;
+                case FunctionExpression { FunctionName: "sin" or "cos" } f when f.GetType() == typeof(FunctionExpression) && trig is null:
+                    if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(f.Argument), variable) is not { Count: 2 } cl
+                        || cl.Any(x => x.DependsOn(variable)))
+                    {
+                        return false;
+                    }
+
+                    (trig, b, d) = (f.FunctionName, cl[1].Tidy(), cl[0].Tidy());
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        if (!Factor(term, false))
+        {
+            return false;
+        }
+
+        result = new TrigTerm(c.Tidy(), m, trig, b, d, a);
+        return true;
+    }
+
     /// <summary>A rate with letters (generic) or a constant that is clearly not zero.</summary>
-    private static bool IsSurelyNonzero(Expression a)
+    internal static bool IsSurelyNonzero(Expression a)
         => !a.GetVariables().IsEmpty || PolynomialSystems.Normal(a) is ConstantExpression
             || (LimitAlgebra.Approximate(a) is { } value && Rational.Abs(value) > new Rational(1, 1_000_000_000));
 

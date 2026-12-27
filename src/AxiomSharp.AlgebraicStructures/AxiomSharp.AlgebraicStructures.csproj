@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Groups, rings, fields, vector spaces, modules, Lie algebras and categories with axiom checking and exact computation.</Description>
-    <PackageTags>$(PackageTags);abstract-algebra;groups;rings;fields;modules;lie-algebra</PackageTags>
+    <Description>Groups (Schreier-Sims), rings, finite fields and number fields, polynomial factorisation, Groebner bases (Buchberger, F4), modules, Lie and Clifford algebras and categories, with axiom checking and exact computation.</Description>
+    <PackageTags>$(PackageTags);abstract-algebra;groups;rings;fields;finite-field;groebner-basis;polynomial-factorization;lie-algebra</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

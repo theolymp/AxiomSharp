@@ -235,13 +235,16 @@ found, and the two agree to half of the digits.
 exact rational. It halves $[a,b]$ and encloses $e=f-p$ on each piece $X$ with midpoint $m$ by the Taylor form
 
 $$
-e(x)\in\sum_{j<k}\frac{e^{(j)}(m)}{j!}(x-m)^j+\frac{e^{(k)}(X)}{k!}(x-m)^k,\qquad k\le 4,
+e(x)\in\sum_{j<k}\frac{e^{(j)}(m)}{j!}(x-m)^j+\frac{e^{(k)}(X)}{k!}(x-m)^k,\qquad k\le 4\ (\text{or } 12),
 $$
 
 with the outward-rounded interval arithmetic of the [certified root finder](core.md#certified-real-roots) for $f$ and the exact values of $p$ at $m$.
 It stops when the bound is within $10^{-d}$ (`digits`, default 3) of an error that is proved to occur. The result is `null` if nothing can be proved:
 the approximation was made from a delegate or from data, $f$ contains a function without an interval enclosure, $f$ is not proved continuous and
 bounded on $[a,b]$, or $q$ has a zero there (checked with a Sturm sequence).
+
+If the error is below about $10^{-11}|f|$ and these enclosures are not sharp, the subdivision is repeated with the coefficients of $f$ at $m$ in
+rational interval arithmetic (60 digits) and $k\le 12$, so that an error of $10^{-18}$ is proved as sharply as one of $10^{-5}$.
 
 `MinimaxRational` does the same with rational functions $p/q$, $\deg p\le m$, $\deg q\le n$, $q>0$. A level $E$ can be undercut exactly if there are
 $p,q$ with $|y_iq(x_i)-p(x_i)|<E\,q(x_i)$, a linear condition; differential correction solves a sequence of exact linear programs. The optimum is in
@@ -516,7 +519,7 @@ on a rectangle.
 | 1 | `MullerComplex` | the expression overload evaluates only the functions listed [above](#root-finding) at non-real points (test `A_function_without_complex_evaluation_is_rejected_at_a_non_real_point`; other functions: pass a `Func<ComplexOf<Rational>, ComplexOf<Rational>>`); `MullerMethod` itself stays real |
 | 2 | `FindAllRootsInInterval` | complete for symbolic functions whose roots [are proved](core.md#certified-real-roots); for delegates, roots without a sign change and several roots inside one subinterval are missed |
 | 3 | `ChebyshevInterpolation` | nodes are rational approximations of the cosines; the polynomial interpolates exactly at them |
-| 4 | `MinimaxPolynomial`, `MinimaxRational` | for a function on an interval, `Error` is the largest error at the sample points and the extrema found from them, not a proved bound; `ProveError` proves one for an `Expression` only, with `double` intervals, so it is not sharp for errors near $10^{-15}\|f\|$ and below, and it gives `null` where $f$ is only proved continuous on a slightly larger interval (for example $\sqrt{x-1/3}$ from $1/3$) or has odd roots of negative numbers; `MinimaxRational` is meant for small degrees: the exact linear programs take seconds to minutes from degrees (4, 4) on |
+| 4 | `MinimaxPolynomial`, `MinimaxRational` | for a function on an interval, `Error` is the largest error at the sample points and the extrema found from them, not a proved bound; `ProveError` proves one for an `Expression` only; for errors near $10^{-15}\|f\|$ and below it is sharp only for $f$ built from $+,-,\cdot,/$, powers, roots, exp, ln, sin, cos, tan, the hyperbolic functions and atan; it gives `null` where $f$ is only proved continuous on a slightly larger interval (for example $\sqrt{x-1/3}$ from $1/3$) or has odd roots of negative numbers; `MinimaxRational` is meant for small degrees: the exact linear programs take seconds to minutes from degrees (4, 4) on |
 | 5 | `MonteCarloIntegration`, `QuasiMonteCarloIntegration` | `Error` is a statistical estimate, not a bound; pseudo-random points and shifts lie on a grid of $10^{-6}$ |
 | 6 | ODE solvers | not part of this module; see [Calculus](calculus.md) (`OrdinaryDifferentialEquations`) |
 | 7 | `ParabolicEquations`, `WaveEquations`, `EllipticEquations` | nonlinear through a source $f(u)$ (in the plane explicit in $f$) and, for heat, a diffusion coefficient $a(u)$; heat, wave and elliptic equations also on rectangles with Dirichlet conditions (in the plane: $a$ independent of $t$) (exact series solutions: [Calculus](calculus.md#partial-differential-equations)) |

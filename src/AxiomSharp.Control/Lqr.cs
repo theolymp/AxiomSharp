@@ -14,19 +14,19 @@ namespace AxiomSharp.Control;
 public sealed record LqrResult(double[,] P, double[,] K, Complex[] ClosedLoopPoles, bool IsStable);
 
 /// <summary>An exact LQR solution in closed form (entries may contain square roots).</summary>
-/// <param name="P">The scalar Riccati solution, or <c>null</c> in the $2 \times 2$ case (see <see cref="RiccatiMatrix"/>).</param>
+/// <param name="P">The scalar Riccati solution, or <c>null</c> for matrix solutions (see <see cref="RiccatiMatrix"/>).</param>
 /// <param name="K">The gain $K$ (one row) for $u = -Kx$.</param>
 /// <param name="ClosedLoopPolynomial">The monic closed-loop characteristic polynomial, coefficients in descending powers of $s$.</param>
 public sealed record ExactLqrResult(Expression? P, Expression[] K, Expression[] ClosedLoopPolynomial)
 {
-    /// <summary>The symmetric $2 \times 2$ Riccati solution of <see cref="Lqr.TwoByTwo"/>; <c>null</c> for the scalar problems, which use <see cref="P"/>.</summary>
+    /// <summary>The symmetric Riccati solution of <see cref="Lqr.TwoByTwo"/> and <see cref="Lqr.Continuous(StateSpace, Matrix, Rational)"/>; <c>null</c> for the scalar problems, which use <see cref="P"/>.</summary>
     public Matrix? RiccatiMatrix { get; init; }
 }
 
 /// <summary>
 /// Linear-quadratic regulator design: minimise $\int_0^\infty (x^T Q x + u^T R u)\,dt$ (continuous) or $\sum_k (x_k^T Q x_k + u_k^T R u_k)$ (discrete).
 /// </summary>
-public static class Lqr
+public static partial class Lqr
 {
     /// <summary>The largest number of doubling or Newton iterations.</summary>
     public const int MaxIterations = 10000;
@@ -183,33 +183,56 @@ public static class Lqr
     }
 
     /// <summary>
-    /// $P$ from the gain: the unknowns $p_{11}, p_{12}, p_{22}$ satisfy $B^T P = r K$ (two equations) and $A^T P + P A = r K^T K - Q$
-    /// (three equations), all linear with rational coefficients. Exact elimination picks three independent ones.
+    /// $P$ from the gain: the entries $p_{ij}$, $i \le j$, satisfy $B^T P = r K$ ($n$ equations) and $A^T P + P A = r K^T K - Q$,
+    /// all linear with rational coefficients. Exact elimination picks independent ones.
     /// </summary>
     private static Matrix SolveRiccatiEntries(Rational[,] a, Rational[,] b, Rational[,] q, Rational r, Expression[] k)
     {
-        Rational two = 2, zero = Rational.Zero;
-        Rational[][] coefficients =
-        [
-            [b[0, 0], b[1, 0], zero],
-            [zero, b[0, 0], b[1, 0]],
-            [two * a[0, 0], two * a[1, 0], zero],
-            [a[0, 1], a[0, 0] + a[1, 1], a[1, 0]],
-            [zero, two * a[0, 1], two * a[1, 1]],
-        ];
-        Expression Right(int i, int j) => Expression.Constant(r) * k[i] * k[j] - Expression.Constant(q[i, j]);
-        Expression[] right = [Expression.Constant(r) * k[0], Expression.Constant(r) * k[1], Right(0, 0), Right(0, 1), Right(1, 1)];
+        int n = a.GetLength(0), unknowns = n * (n + 1) / 2, equations = n + unknowns;
+        int Index(int i, int j) => i <= j ? i * n - i * (i - 1) / 2 + j - i : Index(j, i);
+        var coefficients = new Rational[equations][];
+        var right = new Expression[equations];
+        for (int e = 0; e < equations; e++)
+        {
+            coefficients[e] = new Rational[unknowns];
+            Array.Fill(coefficients[e], Rational.Zero);
+        }
+
+        for (int j = 0; j < n; j++)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                coefficients[j][Index(i, j)] += b[i, 0];
+            }
+
+            right[j] = Expression.Constant(r) * k[j];
+        }
+
+        int row = n;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = i; j < n; j++, row++)
+            {
+                for (int l = 0; l < n; l++)
+                {
+                    coefficients[row][Index(l, j)] += a[l, i];
+                    coefficients[row][Index(i, l)] += a[l, j];
+                }
+
+                right[row] = Expression.Constant(r) * k[i] * k[j] - Expression.Constant(q[i, j]);
+            }
+        }
 
         // Gauss-Jordan over Q; row operations act on the symbolic right-hand sides too
-        for (int column = 0; column < 3; column++)
+        for (int column = 0; column < unknowns; column++)
         {
             int pivot = column;
-            while (pivot < 5 && coefficients[pivot][column].IsZero)
+            while (pivot < equations && coefficients[pivot][column].IsZero)
             {
                 pivot++;
             }
 
-            if (pivot == 5)
+            if (pivot == equations)
             {
                 throw new InvalidOperationException("The Riccati solution is not determined by the gain.");
             }
@@ -219,19 +242,29 @@ public static class Lqr
             var scale = Rational.One / coefficients[column][column];
             coefficients[column] = [.. coefficients[column].Select(c => c * scale)];
             right[column] = (Expression.Constant(scale) * right[column]).Tidy();
-            for (int row = 0; row < 5; row++)
+            for (int other = 0; other < equations; other++)
             {
-                var factor = coefficients[row][column];
-                if (row == column || factor.IsZero)
+                var factor = coefficients[other][column];
+                if (other == column || factor.IsZero)
                 {
                     continue;
                 }
 
-                coefficients[row] = [.. coefficients[row].Select((c, j) => c - factor * coefficients[column][j])];
-                right[row] = (right[row] - Expression.Constant(factor) * right[column]).Tidy();
+                coefficients[other] = [.. coefficients[other].Select((c, j) => c - factor * coefficients[column][j])];
+                right[other] = (right[other] - Expression.Constant(factor) * right[column]).Tidy();
             }
         }
-        return new Matrix(new Expression[,] { { right[0], right[1] }, { right[1], right[2] } });
+
+        var p = new Expression[n, n];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                p[i, j] = right[Index(i, j)];
+            }
+        }
+
+        return new Matrix(p);
     }
 
     /// <summary>
@@ -350,8 +383,10 @@ public static class Lqr
 
     /// <summary>
     /// Discrete-time LQR to about <paramref name="digits"/> decimal places: the doubling iteration in rational arithmetic,
-    /// then $K = (R + B^{T}PB)^{-1}B^{T}PA$ with the rounded $P$.
+    /// then $K = (R + B^{T}PB)^{-1}B^{T}PA$ with the rounded $P$. Before returning, the Riccati residual is checked and the closed loop
+    /// $A - BK$ with the returned $K$ passes Jury's test.
     /// </summary>
+    /// <exception cref="InvalidOperationException">No stabilising solution, or the requested accuracy was not reached.</exception>
     public static RationalLqrResult Discrete(StateSpace system, Matrix q, Matrix r, int digits)
     {
         ArgumentNullException.ThrowIfNull(system); ArgumentNullException.ThrowIfNull(q); ArgumentNullException.ThrowIfNull(r);
@@ -367,7 +402,25 @@ public static class Lqr
         var inverse = RMat.Inverse(RMat.Add(rm, RMat.Mul(RMat.Mul(bt, p), b)))
             ?? throw new InvalidOperationException("R + B^T P B is singular.");
         var k = RMat.Mul(inverse, RMat.Mul(RMat.Mul(bt, p), a));
-        return new RationalLqrResult(RMat.ToMatrix(ExactRiccati.Round(p, digits)), RMat.ToMatrix(ExactRiccati.Round(k, digits)));
+
+        // verify what is returned: P = A^T P (A - B K) + Q, and the returned gain stabilises
+        var qm = RMat.From(q);
+        var residual = RMat.Add(p, RMat.Add(qm, RMat.Mul(RMat.Mul(RMat.Transpose(a), p), RMat.Add(a, RMat.Mul(b, k), subtract: true))), subtract: true);
+        var norm = (Rational[,] x) => x.Cast<Rational>().Aggregate(Rational.Zero, (sum, v) => sum + Rational.Abs(v));
+        var bound = Rational.Pow(new Rational(1, 10), digits + 1) * (1 + norm(qm) + (1 + norm(a) * norm(a)) * (1 + norm(p)));
+        if (norm(residual) > bound)
+        {
+            throw new InvalidOperationException("The Riccati residual is too large: ask for more digits, or there is no stabilising solution.");
+        }
+
+        var rounded = ExactRiccati.Round(k, digits);
+        var closed = RMat.ToMatrix(RMat.Add(a, RMat.Mul(b, rounded), subtract: true));
+        if (!new DiscreteStateSpace(closed, system.B, system.C, system.D, Rational.One, true).IsStable)
+        {
+            throw new InvalidOperationException("The closed loop is not stable: there is no stabilising Riccati solution, or more digits are needed.");
+        }
+
+        return new RationalLqrResult(RMat.ToMatrix(ExactRiccati.Round(p, digits)), RMat.ToMatrix(rounded));
     }
 
     internal static double[,] SolveDare(double[,] a, double[,] b, double[,] q, double[,] r, double tolerance, int maxIterations)

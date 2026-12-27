@@ -436,6 +436,28 @@ public class SymbolicEigenvaluesTests
     }
 
     [Fact]
+    public void Quartic_PalindromicAfterAShift_IsSolvedBySquareRoots()
+    {
+        var (a, b, c) = (V("a"), V("b"), V("c"));
+        // a I + companion(mu^4 + b mu^3 + c mu^2 + b mu + 1): lambda = a + mu, so the roots are those of the previous test moved by a
+        var companion = Companion(C(1), b, c, b);
+        var entries = new Expression[4, 4];
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = 0; j < 4; j++)
+            {
+                entries[i, j] = i == j ? (companion[i, j] + a).Simplify() : companion[i, j];
+            }
+        }
+
+        var m = new Matrix(entries);
+
+        AssertSolved(m, [("a", 3), ("b", 5), ("c", 8)], [("a", -2), ("b", 7), ("c", 12)]);
+        // square roots only, no cube roots of Ferrari's formula
+        Assert.DoesNotContain(Decompositions.SymbolicEigenvalues(m).Eigenvalues, e => e.ToString()!.Contains("cbrt"));
+    }
+
+    [Fact]
     public void Quartic_TwoIrreducibleQuadratics_AreFoundThroughTheResolventCubic()
     {
         var a = V("a");

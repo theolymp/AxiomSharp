@@ -50,13 +50,35 @@ public sealed partial class StateSpace
     {
         private const int MaxBits = 1 << 15;
 
+        private static bool IsStable(StateSpace g, bool discrete) =>
+            discrete ? new DiscreteStateSpace(g.A, g.B, g.C, g.D, Rational.One).IsStable : g.IsStable;
+
+        // truncate the stable part and keep the rest exactly; a hidden mode that is not stable is rejected, not dropped
+        private static BalancedTruncationResult<StateSpace> Split(StateSpace full, int order, int digits, bool discrete)
+        {
+            var (stable, rest) = full.Decompose(discrete);
+            if (stable is null || rest!.KalmanDecomposition().ControllableObservable != rest.States)
+            {
+                throw new InvalidOperationException("Balancing needs a stable model, or a stable part beside a minimal part that is kept.");
+            }
+
+            if (order <= rest.States)
+            {
+                throw new InvalidOperationException(
+                    $"The part that is not stable has {rest.States} states and is kept, so the order must be larger.");
+            }
+
+            var result = Reduce(stable, order - rest.States, digits, discrete);
+            return new BalancedTruncationResult<StateSpace>(result.Model + rest, result.HankelSingularValues, result.ErrorBound);
+        }
+
         public static BalancedTruncationResult<StateSpace> Reduce(StateSpace full, int order, int digits, bool discrete)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(order, 1);
             ArgumentOutOfRangeException.ThrowIfLessThan(digits, 1);
-            if (!(discrete ? new DiscreteStateSpace(full.A, full.B, full.C, full.D, Rational.One).IsStable : full.IsStable))
+            if (!IsStable(full, discrete))
             {
-                throw new InvalidOperationException("Balancing needs a stable model.");
+                return order == int.MaxValue ? throw new InvalidOperationException("Balancing needs a stable model.") : Split(full, order, digits, discrete);
             }
 
             // without uncontrollable and unobservable states both Gramians are positive definite

@@ -71,6 +71,23 @@ The multinomial coefficient $\binom{n}{k_1,\dots,k_m} = \frac{n!}{k_1!\cdots k_m
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#BinomialCoefficients)]
 
+### Binomial coefficients in expressions
+
+`Expression.Binomial(n, k)` writes $\binom nk$ with the existing operations; there is no separate node, so it prints, differentiates
+and substitutes like any other expression. A constant integer $k$ gives $0$ for $k < 0$, the exact number for a rational $n$,
+and for $k \le 100$ the polynomial
+
+$$
+\binom nk = \frac{n(n-1)\cdots(n-k+1)}{k!},
+$$
+
+which holds for every rational $n$. A symbolic $k$ gives $\frac{n!}{k!\,(n-k)!}$, which is defined for integers $0 \le k \le n$;
+evaluating it outside this range throws instead of returning $0$ (with `AxiomSharp.AdvancedFunctions` the factorial is the
+gamma function, so non-integer arguments evaluate approximately). A constant $k$ that is not an integer and a negative $n$ with a
+symbolic $k$ are rejected. `ClosedForm`, `Telescope` and `FiniteProducts` read the result as the polynomial or the factorials.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#BinomialExpression)]
+
 ## Enumeration
 
 `Permutations.Generate`, `Variations.GenerateWithoutRepetition/GenerateWithRepetition` and
@@ -192,6 +209,9 @@ integers. The methods are:
   states $a_i \ne 0$, and $s \ne t$ for poles $-s$, $-t$ that coincide only for particular values (as for
   $\frac{k}{(k+a)(k+1)}$ at $a = 1$). The infinite series of such a term is summed by `SeriesAnalysis.Sum`
   ([Calculus](calculus.md)) if it converges;
+* the same for such denominators written expanded, if they split over the parameters into powers of factors linear in
+  $k$: $k^2+2ak+a^2 = (k+a)^2$ or $k^2+(a+b)k+ab = (k+a)(k+b)$. A repeated factor is found at any degree up to $21$;
+  what is left must be of degree at most $2$ in $k$ with a square discriminant;
 * definite sums over binomial coefficients and creative telescoping, see below.
 
 The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$. A summand
@@ -252,6 +272,13 @@ denominator must not vanish. At particular values the leading coefficient $c_J$ 
 $\binom nk x^k$ it does not, $c_1 = 1$), and the recurrence then does not determine $S(n+J)$. Factorials with
 parameters do not bound the support, so the other factorials must.
 
+**Letters in exponents.** A power $x^{ak}$ or $x^{an}$ with a letter $a$ is read with a new parameter `w1` for $x^a$.
+`Substitutions` lists these names with their values and `Coefficient(j)` gives $c_j$ with the values inserted, so that
+$\sum_k\binom nk x^{ak}$ satisfies $S(n+1) = (1+x^a)\,S(n)$. This reads $x^{ak}$ as $(x^a)^k$: $a$ is an integer or
+$x$ is positive.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#ExpandedAndLetters)]
+
 **Method.** $F(n+j,k) = H(n,k)\,p_j(n,k)$ with one hypergeometric term $H$ and polynomials $p_j$. The term ratio of $H$
 in $k$ splits into linear factors, which gives Gosper's form
 $\dfrac{H(k+1)}{H(k)} = \dfrac{a(k)\,c(k+1)}{b(k)\,c(k)}$. The equation
@@ -265,6 +292,13 @@ The result is returned only after this equation has been checked as a polynomial
 range of $k$. This is proved from sufficient conditions on the factorial arguments; if the proof fails, the result is
 `null`. For example $\binom nk \frac{1}{k+1}$ does not qualify (its limit at $k=-1$ is $\frac1{n+1}$), while
 $\frac{n!}{(k+1)!\,(n-k)!}$ does, and its sum includes $k=-1$.
+
+**Sums over the range of the denominators.** For $\binom{n-k}{k} = \frac{(n-k)!}{k!\,(n-2k)!}$ the Gamma limit is not zero
+for $k \gt n$. If the denominator arguments confine $k$ to a finite range $[L(n), U(n)]$ on which no numerator argument is
+negative, $S(n)$ is the sum over that range, here $0 \le k \le n/2$. The recurrence is returned only if the certificate
+identity telescopes on this range, that is, if $a(U) = 0$, $b(L-1) = 0$ and $c$ has no zero in $[L, U]$, for every $n$ from
+`ValidFrom` on. This gives $S(n+2) = S(n+1) + S(n)$ for the Fibonacci sum $\sum_k\binom{n-k}k$. Factorials with parameters
+are not supported in this case.
 
 **Closed forms.** When a recurrence exists, every term of the sum has $\text{from} \le k \le n$ and the
 coefficients split into linear factors with roots whose denominators are $1$, $2$, $3$ or $4$, `FiniteSums.ClosedForm`
@@ -309,7 +343,7 @@ $q^{p(k)}$ with an integer-valued polynomial $p$, and integer powers of linear f
 $b$. The zeros and poles of the rational function are rational or zeros of quadratics with a positive discriminant. It
 uses $\prod_{k=m}^{n}(k-r) = \Gamma(n+1-r)/\Gamma(m-r)$; gamma values whose arguments differ by integers cancel to a
 rational function (telescoping), integer and half-integer $r$ are written with `factorial`, other rational $r$ with
-`gamma` (reference `AxiomSharp.AdvancedFunctions` to evaluate it). An irrational real $r$ keeps its own two gamma values,
+`gamma` (reference `AxiomSharp.AdvancedFunctions` to evaluate it). An irrational real $r$ (a zero of a quadratic, of a cubic with three real zeros, written with cosines, or of a quartic that is biquadratic after a shift and has four real zeros) keeps its own two gamma values,
 as in
 $$\prod_{k=1}^{n}(k^2-2) = \frac{\Gamma(n+1-\sqrt2)\,\Gamma(n+1+\sqrt2)}{\Gamma(1-\sqrt2)\,\Gamma(1+\sqrt2)}.$$
 `ValidFrom` is `from - 1`, the empty product, unless a factor vanishes at $k = z \ge$ `from`: then `Value` is $0$ and
@@ -461,21 +495,24 @@ The module is exact throughout; its size limits and the overlap of the two class
 * `ClosedForm` of a definite sum covers the binomial families above sums with a recurrence of order one (with or
   without parameters) and sums without parameters whose recurrence of order at most $4$ has enough solutions that are
   hypergeometric over $\mathbb{Q}$. It returns `null` for the others ($\sum_k\binom nk^3$, or $\sum_k\binom n{2k}5^k$ with its
-  irrational ratios), for definite sums whose bounds are not proved
-  to contain the whole support (partial sums such as $\sum_{k=0}^{n-1}\binom nk$), and for binomial coefficients not
-  written with `factorial` (the expression system has no binomial function). With parameters it also returns `null` if a
+  irrational ratios) and for definite sums whose bounds are not proved
+  to contain the whole support (partial sums such as $\sum_{k=0}^{n-1}\binom nk$). With parameters it also returns `null` if a
   factorial with a parameter has no partner in the summand ($\sum_k\binom nk/(a+k)!$) or a coefficient of the recurrence
   has a factor in $n$ that is not of the form $an+t$; gamma quotients can be undefined where the sum is defined.
   For higher orders the polynomial $c$ is searched up to degree $30$, at most $1024$ choices of $a$ and $b$ are tried, and
   the roots of $a$ and $b$ must be integers, halves, thirds or quarters. A failing search for a recurrence of order up to
   $4$ can take noticeably longer than one of order one. Pinned by `HypergeometricClosedFormTests`.
-* `Telescope` accepts at most four parameters, no parameter as a multiple of $n$ or $k$ inside a factorial or in an
-  exponent ($x^{a k}$, $(ak)!$), no other rational factors than linear ones that fit factorials, and only natural bounds. Large
-  systems are abandoned with `null`. The order is at most $4$. The test for natural bounds is
-  sufficient, not necessary, so it may reject a summand with finite support. The minimality of the order is relative to
+* `Telescope` accepts at most four parameters, no parameter as a multiple of $n$ or $k$ inside a factorial
+  ($(ak)!$ with a letter $a$; numbers such as $(3k)!$ are fine), no letter in an exponent other than a linear multiple
+  $x^{ak}$, $x^{2an}$ of $n$ or $k$ ($x^{abk}$, $x^{ak^2}$), no other rational factors than linear
+  ones that fit factorials, and only natural bounds or a finite range of the denominators on which no numerator argument
+  is negative (then without parameters in factorials). Large systems are abandoned with `null`. The order is at most $4$,
+  so $\sum_k(-1)^k\binom nk\binom{ck}n = (-c)^n$, for which this method needs order $c-1$, is found only up to $c=5$. The
+  tests for the bounds are sufficient, not necessary, so they may reject a summand with finite support. `ClosedForm` of a
+  definite sum uses natural bounds only. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: factorials times a parameter base ($x^k/k!$),
-  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), denominator factors with parameters that are not written as powers of linear factors in $k$ ($k/(k^2+a)$, or $k/(k^2+2ak+a^2)$), and results that need other
+  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), denominator factors with parameters that do not split into powers of linear factors in $k$ ($k/(k^2+a)$, or $1/(k^2+2ak+b)$), expanded products of three or more different linear factors ($1/((k+a)(k+b)(k+c))$ multiplied out), and results that need other
   functions than harmonic numbers, digamma and polygamma ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
 * Terms with different $q$, factorials or constant factors $c$ are summed separately, so factorial or $q^k$ terms that
   only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result
@@ -488,7 +525,7 @@ The module is exact throughout; its size limits and the overlap of the two class
   stays undefined there.
 
 * `FiniteProducts.ClosedForm` returns `null` for factors with complex zeros ($k^2+1$) or with irrational zeros of a factor
-  of degree $3$ or more ($k^3-2$) that do not telescope, for sums involving powers ($2^k + 1$), for irreducible factors with parameters of
+  of degree $3$ or more other than the cubics and biquadratic quartics above ($k^3-2$) that do not telescope, for sums involving powers ($2^k + 1$), for irreducible factors with parameters of
   degree $2$ or more that do not telescope ($k^2+x$; $k^2-x$ without a domain for $x$), also if such a factor contains the upper bound or
   stands beside a power $q^k$, factorials in the factor and non-integer exponents; shifts between
   zeros and poles are limited to $400$. The conditions on parameters are not part of the returned `ClosedProduct`.

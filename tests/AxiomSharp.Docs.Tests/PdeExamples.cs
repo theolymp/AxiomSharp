@@ -19,6 +19,49 @@ public class PdeExamples
     private static bool Close(Rational a, Rational b, int digits = 12) => Rational.Abs(a - b) < Rational.Pow(10, -digits);
 
     [Fact]
+    public void TimeDependentData()
+    {
+        #region TimeDependentData
+        var (x, t) = (Expression.Variable("x"), Expression.Variable("t"));
+        var fixedEnd = EndCondition.Dirichlet(0);
+
+        // u_t = u_xx + e^{-t} sin x from rest: the forcing is resonant, u = t e^{-t} sin x
+        SeparatedSolution heated = BoundaryValueProblems.HeatEquation(0, x, t, 1, Expression.Pi, fixedEnd, fixedEnd,
+            source: Expression.Exp(-t) * Expression.Sin(x), terms: 2);
+
+        // a string whose left end is moved: u(0, t) = sin t, u(π, t) = 0
+        SeparatedSolution shaken = BoundaryValueProblems.WaveEquation(0, 0, x, t, 1, Expression.Pi,
+            EndCondition.Dirichlet(Expression.Sin(t)), fixedEnd, terms: 3);
+        #endregion
+
+        var one = Rational.One;
+        Assert.True(Close(RationalMath.Exp(-one, 40) * RationalMath.Sin(one, 40), Value(heated.PartialSum, ("x", one), ("t", one))));
+        Assert.True(Close(RationalMath.Sin(one, 40), Value(shaken.PartialSum, ("x", 0), ("t", one))));
+    }
+
+    [Fact]
+    public void PoissonEquation()
+    {
+        #region PoissonEquation
+        var (x, y) = (Expression.Variable("x"), Expression.Variable("y"));
+        var (r, theta) = (Expression.Variable("r"), Expression.Variable("θ"));
+
+        // Δu = -2 sin x on [0, π] × [0, 1] with u = 0 on the boundary
+        SeparatedSolution plate = BoundaryValueProblems.PoissonRectangle(-2 * Expression.Sin(x), 0, 0, 0, 0,
+            x, y, Expression.Pi, 1, terms: 3);
+
+        // Δu = 4 in the unit disk, u(1, θ) = sin θ: u = r² - 1 + r sin θ
+        SeparatedSolution disk = BoundaryValueProblems.PoissonDisk(4, Expression.Sin(theta), theta, r, 1, terms: 3);
+        #endregion
+
+        var one = Rational.One;
+        var half = new Rational(1, 2);
+        Rational Sinh(Rational v) => (RationalMath.Exp(v, 40) - RationalMath.Exp(-v, 40)) / 2;
+        Assert.True(Close((2 - 4 * Sinh(half) / Sinh(one)) * RationalMath.Sin(one, 40), Value(plate.PartialSum, ("x", one), ("y", half))));
+        Assert.True(Close(half * half - 1 + half * RationalMath.Sin(one, 40), Value(disk.PartialSum, ("r", half), ("θ", one))));
+    }
+
+    [Fact]
     public void InhomogeneousBoundaryValues()
     {
         #region InhomogeneousBoundaryValues
@@ -207,6 +250,21 @@ public class PdeExamples
         Assert.Equal(new Rational(-1, 2), c);
         Assert.Equal(new Rational(-3, 64), b4);
         Assert.Equal(new Rational(-3, 128), k0.Coefficients[4]);
+    }
+
+    [Fact]
+    public void AnalyticFrobeniusCoefficients()
+    {
+        #region AnalyticFrobeniusCoefficients
+        var x = Expression.Variable("x");
+
+        // y'' - e^x y' - e^x y = 0, written as x²y'' + x p y' + q y = 0; y = exp(e^x - 1) has the Bell numbers over n!
+        var solutions = BoundaryValueProblems.Frobenius(-x * Expression.Exp(x), -(x * x) * Expression.Exp(x), x, 4);
+        IReadOnlyList<Rational> a = solutions[0].Coefficients;    // r = 1: 1, 1/2, 1/2, ...
+        IReadOnlyList<Rational> b = solutions[1].Coefficients;    // r = 0: 1, 0, 1/2, ...
+        #endregion
+
+        Assert.Equal(new Rational(5, 6), b[3] + a[2]);
     }
 
     [Fact]

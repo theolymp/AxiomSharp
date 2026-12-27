@@ -134,6 +134,21 @@ public class SignalProcessingExamples
     }
 
     [Fact]
+    public void ExactStopbandDesigns()
+    {
+        #region ExactStopbandDesigns
+        var cheby = ChebyshevII.Sections(3, 30, 1);               // 30 dB stopband from pi/2, coefficients in radicals
+        var ell = EllipticFilter.Sections(2, 1, 20, 1);           // order 2, 1 dB ripple, 20 dB stopband, passband to pi/2
+        var coefficients = ell.ToFilter(20);
+        var band = EllipticFilter.BandSections(2, 1, 40, new(1, 2), 2);
+        #endregion
+
+        Assert.Equal(2, cheby.Sections.Count);
+        Assert.Equal(2, coefficients.Order);
+        Assert.Equal(5, Assert.Single(band.Sections).Denominator.Count);
+    }
+
+    [Fact]
     public void FourierTransforms()
     {
         #region Dft

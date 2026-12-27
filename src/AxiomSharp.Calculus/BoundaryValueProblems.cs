@@ -104,9 +104,11 @@ public static partial class BoundaryValueProblems
     /// real solutions $x^a(\dots\cos(\beta\ln x) + \dots\sin(\beta\ln x))$); their <see cref="SeriesSolution.Exponent"/> is $a$ and
     /// <see cref="SeriesSolution.Coefficients"/> are the parts $u_k$ and $v_k$ of $c_k = u_k + v_k\omega$.
     /// Rational $p$, $q$ are allowed: the equation is multiplied by their common denominator, and the series converge at least up
-    /// to the nearest (complex) pole of $p$ and $q$.
+    /// to the nearest (complex) pole of $p$ and $q$. Other coefficients analytic at $0$ with a rational Taylor series
+    /// (built from $\exp$, $\sin$, $\cos$, $\ln(1 + x)$, roots, quotients, ...) are expanded to the order needed, and the
+    /// series converge at least up to their nearest singularity.
     /// </summary>
-    /// <exception cref="NotSupportedException">$p$ or $q$ is not a rational function with rational coefficients that is finite at $0$.</exception>
+    /// <exception cref="NotSupportedException">$p$ or $q$ has no rational Taylor series at $0$ that can be expanded.</exception>
     public static IReadOnlyList<SeriesSolution> Frobenius(Expression p, Expression q, Expression x, int terms = 8)
     {
         var eq = FrobeniusEquation.Read(p, q, x);

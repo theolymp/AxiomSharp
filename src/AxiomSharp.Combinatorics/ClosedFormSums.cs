@@ -126,7 +126,8 @@ public static partial class FiniteSums
 
             var poles = new List<(Expression Numerator, Expression Shift, int Order)>();
             var slopes = new List<Expression>();
-            var remaining = ParameterPoles(f, k.Name, from, poles, slopes);
+            var factored = FactorDenominators(f, k.Name);
+            var remaining = ParameterPoles(factored, k.Name, from, poles, slopes);
             if (poles.Count > 0)
             {
                 return WithParameterPoles(remaining, poles, k, n, from) is { } sum
@@ -137,7 +138,7 @@ public static partial class FiniteSums
             List<SummandTerm>? terms;
             using (Steps.Suppress())
             {
-                terms = new SummandReader(k, from).Read(f);
+                terms = new SummandReader(k, from).Read(factored);
             }
 
             return terms is null ? null : Summation.Solve(terms, k, n, from);

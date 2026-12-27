@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Permutations, combinations, factorials, binomial coefficients and counting formulas with exact big-integer results.</Description>
-    <PackageTags>$(PackageTags);combinatorics;permutations;combinations;binomial</PackageTags>
+    <Description>Exact combinatorics: permutations, combinations, partitions and generating functions, closed forms and recurrences of finite sums (hypergeometric summation, creative telescoping), finite and infinite products.</Description>
+    <PackageTags>$(PackageTags);combinatorics;permutations;combinations;binomial;partitions;generating-functions;summation</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Elementary and analytic geometry: points, lines, planes, polygons, conics, solids and transformations with exact arithmetic.</Description>
-    <PackageTags>$(PackageTags);geometry;analytic-geometry;conics;polygons</PackageTags>
+    <Description>Plane, solid, spherical and analytic geometry with exact arithmetic: points, lines, planes, polygons, conics, quadrics, solids, trigonometry, tensors and transformations.</Description>
+    <PackageTags>$(PackageTags);geometry;analytic-geometry;conics;quadrics;polygons;trigonometry</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

@@ -307,6 +307,61 @@ public static class ChebyshevII
             stop: true, BandDesign.RoundedDigits).ToRounded();
     }
 
+    /// <summary>
+    /// The low-pass of <see cref="LowPass(int, Rational, Rational, int)"/>, or with <paramref name="highPass"/> the high-pass, with exact
+    /// coefficients: real sections of first and second order whose coefficients are expressions in radicals and cosines of rational
+    /// multiples of $\pi$. With $e = (10^{A_s/20} + \sqrt{10^{A_s/10} - 1})^{1/N}$, $h = (e - 1/e)/2$, $\theta_k = \pi(2k-1)/(2N)$,
+    /// $\sigma = h\sin\theta_k$, $c = \cos\theta_k$ and $m = h^2 + c^2$, a pair of the unit-edge prototype is
+    /// $(c^2 s^2 + 1)/(m s^2 + 2\sigma s + 1)$, and an odd order has $1/(h s + 1)$ too. The bilinear map with $s/t$ (low-pass) or
+    /// $t/s$ (high-pass) gives the sections. Every section and the whole filter have gain 1 at DC (low-pass) or at Nyquist (high-pass).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, attenuation outside (0, 100] dB, or $t$ outside $[10^{-6}, 10^{6}]$.</exception>
+    /// <example><code>ChebyshevII.Sections(2, 20, 1).ToFilter(20)</code></example>
+    public static FilterSections Sections(int order, Rational stopbandDb, Rational t, bool highPass = false)
+    {
+        Chebyshev.Check(order, MaxOrder, t);
+        Chebyshev.CheckDecibels(stopbandDb, 100, nameof(stopbandDb));
+        using var section = Steps.Section("Chebyshev II exact sections");
+        return SectionTransform.LowHigh(1, Prototype(order, stopbandDb), order, t, highPass);
+    }
+
+    /// <summary>
+    /// The band-pass, or with <paramref name="stop"/> the band-stop, of <see cref="BandPassAt(int, Rational, Rational, Rational, int)"/> and
+    /// <see cref="BandStopAt(int, Rational, Rational, Rational, int)"/> with exact coefficients, for the pre-warped stopband edges
+    /// $t_1 = \tan(\omega_1/2) &lt; t_2 = \tan(\omega_2/2)$. The sections of <see cref="Sections"/> are taken at
+    /// $s = q/(Br)$ (band-pass) or $s = Br/q$ (band-stop) with $q = (1-w)^2 + t_1 t_2 (1+w)^2$, $r = 1 - w^2$, $B = t_2 - t_1$ and $w = z^{-1}$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Order outside 1 to 8, attenuation outside (0, 100] dB, or not $10^{-6} \le t_1 &lt; t_2 \le 10^6$.</exception>
+    public static FilterSections BandSections(int order, Rational stopbandDb, Rational lower, Rational upper, bool stop = false)
+    {
+        Chebyshev.Check(order, MaxOrder, lower);
+        Chebyshev.CheckDecibels(stopbandDb, 100, nameof(stopbandDb));
+        using var section = Steps.Section("Chebyshev II exact band sections");
+        return SectionTransform.Band(1, Prototype(order, stopbandDb), order, lower, upper, stop);
+    }
+
+    // the unit-edge prototype in radicals: 1/eps = sqrt(10^(As/10) - 1) and sqrt(1/eps^2 + 1) = 10^(As/20)
+    private static List<SectionTransform.Analog> Prototype(int order, Rational stopbandDb)
+    {
+        var e = Expression.Pow(
+            Expression.Pow(10, stopbandDb / 20) + Expression.Sqrt(Expression.Pow(10, stopbandDb / 10) - 1), new Rational(1, order));
+        var h = (e - 1 / e) / 2;
+        Steps.AddFormula("Attenuation", $@"h = \sinh\frac{{\operatorname{{arsinh}}(1/\varepsilon)}}{{{order}}} = {h.ToLatex()}");
+        Expression two = 2;
+        var sections = new List<SectionTransform.Analog>();
+        foreach (var (sine, cosine) in Chebyshev.Angles(order))
+        {
+            sections.Add(new SectionTransform.Analog([1, 0, cosine * cosine], [1, two * h * sine, h * h + cosine * cosine]));
+        }
+
+        if (order % 2 == 1)
+        {
+            sections.Add(new SectionTransform.Analog([1], [1, h]));
+        }
+
+        return sections;
+    }
+
     private static Transfer Band(int order, Rational stopbandDb, Rational lower, Rational upper, bool stop, int digits)
     {
         Chebyshev.Check(order, MaxOrder, Rational.One);

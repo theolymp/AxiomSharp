@@ -232,6 +232,16 @@ public class ControlExamples
         Assert.Equal((1 + Math.Sqrt(5)) / 2, discrete.P[0, 0], 10);
         Assert.Equal(2 + Math.Sqrt(5), discreteExact.P!.ToReal().ToDouble(), 10);
 
+        #region ExactLqr
+        var chain = new StateSpace(Matrix.Parse("[[0,1,0],[0,0,1],[0,0,0]]"), Matrix.Parse("[[0],[0],[1]]"), Matrix.Parse("[[1,0,0]]"));
+        var cubic = Lqr.Continuous(chain, Matrix.Parse("[[1,0,0],[0,0,0],[0,0,0]]"), 1);   // K = [1, 2, 2] with the exact P
+        var two = new StateSpace(Matrix.Parse("[[0,1],[0,0]]"), Matrix.Parse("[[1,0],[0,1]]"), Matrix.Parse("[[1,0]]"), Matrix.Parse("[[0,0]]"));
+        var mimo = Lqr.ContinuousRational(two, Matrix.Parse("[[5,2],[2,3]]"), Matrix.Parse("[[1,0],[0,1]]"));   // P = K = [[2,1],[1,2]]
+        #endregion
+
+        Assert.Equal(2, cubic.K[2].ToReal().ToDouble(), 10);
+        Assert.Equal(Matrix.Parse("[[2,1],[1,2]]").ToString(), mimo!.P.ToString());
+
         #region Kalman
         double[,] one = { { 1 } };
         var (gain, prior) = KalmanFilter.SteadyState(one, one, one, one);   // x' = x, y = x, Q = R = 1
@@ -314,6 +324,61 @@ public class ControlExamples
         Assert.Equal(g.Moments(4).AsEnumerable(), close.Moments(4).AsEnumerable());
         Assert.True(close.IsStable);
         Assert.True(error < (g - stable).HInfinityNorm(6));
+    }
+
+    [Fact]
+    public void ReductionWithIntegratorAndSeveralChannels()
+    {
+        #region SplitReduction
+        var g = TransferFunction.Of([1], [1, 0]) + TransferFunction.Of([6], [1, 6, 11, 6]);   // integrator + poles -1, -2, -3
+        var (stable, kept) = g.AdditiveDecomposition();             // 6/((s+1)(s+2)(s+3)) and 1/s
+        var reduced = g.ReduceOrder(3);                             // order 2 for the stable part, the integrator stays
+
+        var plant = TransferMatrix.Of(new[,] { { g }, { TransferFunction.Of([1], [1, 4]) } });
+        var smaller = plant.ReduceOrder(3);                         // one input, two outputs
+        var model = plant.ToStateSpace().MatchMoments(3);           // 3 states, the integrator among them
+        #endregion
+        Assert.Equal(TransferFunction.Of([6], [1, 6, 11, 6]), stable);
+        Assert.Equal(TransferFunction.Of([1], [1, 0]), kept);
+        Assert.Equal(3, reduced.Order);
+        Assert.Equal(stable.ReduceOrder(2) + kept, reduced);
+        Assert.Equal(reduced.Order, smaller[0, 0].Order);
+        Assert.Equal(3, model.States);
+    }
+
+    [Fact]
+    public void SymbolicHoldWithInputDelay()
+    {
+        #region SymbolicDelayedHold
+        var lag = TransferFunction.Of([1], [1, 1]).WithDelay(new Rational(13, 10));
+        var model = lag.ZeroOrderHoldSymbolic(1);        // d = 1, f = 3/10
+        var older = model.Gamma1[0, 0];                  // e^(-7/10) - e^(-1)
+        var newer = model.Gamma0[0, 0];                  // 1 - e^(-7/10)
+        #endregion
+        Assert.Equal(1, model.WholePeriods);
+        Assert.Equal(new Rational(3, 10), model.Fraction);
+        Assert.Equal(Math.Exp(-0.7) - Math.Exp(-1), older.EvaluateDouble(), 12);
+        Assert.Equal(1 - Math.Exp(-0.7), newer.EvaluateDouble(), 12);
+        Assert.Equal(3, model.A.Rows);                   // x, u(k-2), u(k-1)
+    }
+
+    [Fact]
+    public void TransferFunctionWithParameters()
+    {
+        #region Parametric
+        var s = Expression.Variable("s");
+        var k = Expression.Variable("k");
+        var T = Expression.Variable("T");
+        var plant = new ParametricTransferFunction(1, s * (T * s + 1), s);
+        var loop = (k * plant).Feedback();                  // k / (T s^2 + s + k)
+        var dc = loop.DcGain();                             // 1
+        var stable = loop.StabilityConditions().Condition;  // on k and T
+        var numeric = loop.At(("k", 4), ("T", 2));
+        #endregion
+        Assert.Equal("1", dc.ToString());
+        Assert.True(stable.Substitute("k", 4).Substitute("T", 2).Decide());
+        Assert.False(stable.Substitute("k", -4).Substitute("T", 2).Decide());
+        Assert.Equal(TransferFunction.Of([4], [2, 1, 4]), numeric);
     }
 
     [Fact]
@@ -528,6 +593,25 @@ public class ControlExamples
         Assert.Equal((6, 3, 3, 2), (loop.SampleTime, loop.Inputs, loop.Outputs, loop.States));
         Assert.Equal(3, shifted.States);                             // the held controller output
         Assert.True(loop.IsStable && shifted.IsStable);
+    }
+
+    [Fact]
+    public void MultiRateNetworkExample()
+    {
+        #region MultiRateNetwork
+        DiscreteStateSpace Block(string a, string c, string d, Rational time) =>
+            new(Matrix.Parse(a), Matrix.Parse("[[1]]"), Matrix.Parse(c), Matrix.Parse(d), time);
+        var controller = Block("[[1/3]]", "[[1/4]]", "[[1/2]]", new(3, 4));
+        var plant = Block("[[1/2]]", "[[1/4]]", "[[0]]", new(1, 2));
+        var sensor = Block("[[1/5]]", "[[1]]", "[[0]]", 1);
+        // u = K y + E r: controller input r - sensor, plant input controller, sensor input plant; output w = plant
+        var loop = DiscreteStateSpace.LiftedNetwork(
+            [new(controller), new(plant), new(sensor)],
+            Matrix.Parse("[[0,0,-1],[1,0,0],[0,1,0]]"), Matrix.Parse("[[1],[0],[0]]"), Matrix.Parse("[[0,1,0]]"),
+            inputSampleTime: new(1, 2), outputSampleTime: new(1, 2));
+        #endregion
+        Assert.Equal(((Rational)3, 6, 6), (loop.SampleTime, loop.Inputs, loop.Outputs));
+        Assert.True(loop.IsStable);
     }
 
     [Fact]

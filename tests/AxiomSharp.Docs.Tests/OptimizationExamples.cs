@@ -195,6 +195,23 @@ public class OptimizationExamples
     }
 
     [Fact]
+    public void EveryKktPointWithItsVerdict()
+    {
+        #region EveryKktPoint
+        var x = Expression.Variable("x");
+        var y = Expression.Variable("y");
+        var circle = new ConstrainedOptimization.Constraint(x * x + y * y - 2, ConstrainedOptimization.ConstraintType.Equality);
+
+        var points = ConstrainedOptimization.KktPoints(x * y, [circle], x, y)!;   // f = -1, -1, 1, 1
+        var verdict = points[0].Verdict;                                          // Minimum
+        #endregion
+
+        // x y >= -(x^2 + y^2) / 2 = -1 and <= 1
+        Assert.Equal([-1, -1, 1, 1], points.Select(p => p.Value.Evaluate()));
+        Assert.Equal(SecondOrderVerdict.Minimum, verdict);
+    }
+
+    [Fact]
     public void SequentialQuadraticProgramming()
     {
         #region SQP

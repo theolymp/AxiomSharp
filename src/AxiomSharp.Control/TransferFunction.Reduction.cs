@@ -50,7 +50,8 @@ public sealed partial class TransferFunction
     /// </summary>
     /// <param name="order">The order $r \ge 1$; from the order of this model on, the model itself is returned.</param>
     /// <param name="at">The expansion point $s_0$, 0 by default.</param>
-    /// <exception cref="InvalidOperationException">$s_0$ is a pole, the model is not proper, or no model of exactly this order has these moments.</exception>
+    /// <exception cref="InvalidOperationException">The model is not proper, no model of exactly this order has these moments, or $s_0$ is a pole that
+    /// <see cref="AdditiveDecomposition"/> cannot set aside. A pole at $s_0$ in the part that is not stable is split off and kept.</exception>
     public TransferFunction MatchMoments(int order, Rational at = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(order, 1);
@@ -58,6 +59,16 @@ public sealed partial class TransferFunction
         if (order >= Order)
         {
             return this;
+        }
+
+        if (Denominator.Evaluate(at).IsZero)
+        {
+            var (stable, rest) = AdditiveDecomposition();
+            if (rest.Order > 0 && !stable.Denominator.Evaluate(at).IsZero && !rest.Numerator.IsZero)
+            {
+                RequireRoom(order, rest.Order);
+                return stable.MatchMoments(order - rest.Order, at) + rest;
+            }
         }
 
         // the part without feedthrough is P/Q with deg P < r; the coefficients r ... 2r-1 of Q * sum m_k x^k vanish, with q_0 = 1
@@ -97,24 +108,40 @@ public sealed partial class TransferFunction
     /// too. The largest error over all frequencies is <c>(g - reduced).HInfinityNorm(digits)</c>.
     /// </remarks>
     /// <param name="order">The order $r \ge 1$; from the order of this model on, the model itself is returned.</param>
-    /// <exception cref="InvalidOperationException">The model is not stable or not proper.</exception>
+    /// <exception cref="InvalidOperationException">The model is not proper, or <paramref name="order"/> does not exceed the order of the part that is not
+    /// stable (<see cref="AdditiveDecomposition"/>), which is split off and kept exactly.</exception>
     public TransferFunction ReduceOrder(int order)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(order, 1);
         RequireProper();
-        if (!IsStable)
-        {
-            throw new InvalidOperationException("The Routh approximation needs a stable model.");
-        }
-
         if (order >= Order)
         {
             return this;
         }
 
+        if (!IsStable)
+        {
+            var (stable, rest) = AdditiveDecomposition();
+            RequireRoom(order, rest.Order);
+            return stable.ReduceOrder(order - rest.Order) + rest;
+        }
+
+        var denominator = RouthDenominator(Denominator, order);
+        var feedthrough = Numerator[Order];
+        var m = Moments(order).ToArray();
+        m[0] -= feedthrough;
+        var result = Gain(feedthrough) + new TransferFunction(Leading(denominator, m, order), denominator);
+        Steps.AddFormula($"Routh approximation of order {order}", result.ToLatex());
+        return result;
+    }
+
+    // the denominator of the Routh approximation of a stable d with degree above order
+    internal static Polynomial<Rational> RouthDenominator(Polynomial<Rational> d, int order)
+    {
+        int n = d.Degree;
         var alpha = new Rational[order];
-        var upper = Enumerable.Range(0, Order / 2 + 1).Select(i => Denominator[2 * i]).ToArray();
-        var lower = Enumerable.Range(0, Order / 2 + 1).Select(i => Denominator[2 * i + 1]).ToArray();
+        var upper = Enumerable.Range(0, n / 2 + 1).Select(i => d[2 * i]).ToArray();
+        var lower = Enumerable.Range(0, n / 2 + 1).Select(i => d[2 * i + 1]).ToArray();
         for (int k = 0; k < order; k++)
         {
             alpha[k] = upper[0] / lower[0];
@@ -135,13 +162,16 @@ public sealed partial class TransferFunction
             (x, y) = (x.Scale(alpha[k]) + Polynomial.X * y, Polynomial.X * x);
         }
 
-        var denominator = x + y;
-        var feedthrough = Numerator[Order];
-        var m = Moments(order).ToArray();
-        m[0] -= feedthrough;
-        var result = Gain(feedthrough) + new TransferFunction(Leading(denominator, m, order), denominator);
-        Steps.AddFormula($"Routh approximation of order {order}", result.ToLatex());
-        return result;
+        return x + y;
+    }
+
+    private static void RequireRoom(int order, int kept)
+    {
+        if (order <= kept)
+        {
+            throw new InvalidOperationException(
+                $"The part with poles outside the stable region has order {kept} and is kept, so the order must be larger than {kept}; a fully unstable model cannot be reduced.");
+        }
     }
 
     private void RequireProper()
@@ -153,7 +183,7 @@ public sealed partial class TransferFunction
     }
 
     /// <summary>The first <paramref name="count"/> coefficients of the product of a polynomial and a power series.</summary>
-    private static Polynomial<Rational> Leading(Polynomial<Rational> p, Rational[] series, int count)
+    internal static Polynomial<Rational> Leading(Polynomial<Rational> p, Rational[] series, int count)
     {
         var c = new Rational[count];
         for (int k = 0; k < count; k++)

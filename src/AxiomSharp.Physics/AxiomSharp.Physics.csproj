@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Classical physics formulas, constants and vector quantities with dimension-checked units.</Description>
-    <PackageTags>$(PackageTags);physics;constants;mechanics;units</PackageTags>
+    <Description>Physics formula catalogue on top of dimension-checked units: solve a formula for any of its quantities, with constants and vector quantities.</Description>
+    <PackageTags>$(PackageTags);physics;constants;mechanics;units;formulas</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <!-- built on Quantity<T> -->

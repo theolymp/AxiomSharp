@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Core.Solving;
@@ -83,6 +84,65 @@ public sealed partial class DiscreteTransferMatrix : IEquatable<DiscreteTransfer
 
         return new DiscreteTransferMatrix(_g.Feedback(feedback?._g, positive), SampleTime);
     }
+
+    /// <summary><see cref="TransferMatrix.AdditiveDecomposition"/> with the unit circle: all poles of the first part lie inside it.</summary>
+    /// <exception cref="InvalidOperationException">An entry is improper.</exception>
+    public (DiscreteTransferMatrix Stable, DiscreteTransferMatrix NotStable) AdditiveDecomposition()
+    {
+        var (stable, rest) = _g.AdditiveDecompositionBy(Schur);
+        return (new(stable, SampleTime), new(rest, SampleTime));
+    }
+
+    /// <summary>
+    /// The common-denominator Routh approximation of <see cref="TransferMatrix.ReduceOrder"/> through $z = (1+s)/(1-s)$. A stable matrix
+    /// stays stable; poles on or outside the unit circle are split off, kept exactly and counted in <paramref name="order"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An entry is improper, or <paramref name="order"/> does not exceed the degree of the kept part.</exception>
+    public DiscreteTransferMatrix ReduceOrder(int order)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(order, 1);
+        var (good, rest) = _g.AdditiveDecompositionBy(Schur);
+        Polynomial<Rational> d = TransferMatrix.Common(good), kept = TransferMatrix.Common(rest);
+        if (order >= d.Degree + kept.Degree)
+        {
+            return this;
+        }
+
+        if (order <= kept.Degree)
+        {
+            throw new InvalidOperationException(
+                $"The part that is not stable has a denominator of degree {kept.Degree} and is kept, so the order must be larger than that.");
+        }
+
+        var entries = new TransferFunction[Rows, Columns];
+        for (int i = 0; i < Rows; i++)
+        {
+            for (int j = 0; j < Columns; j++)
+            {
+                entries[i, j] = new DiscreteTransferFunction(good[i, j].Numerator, good[i, j].Denominator, SampleTime).ToHalfPlane();
+            }
+        }
+
+        var half = TransferMatrix.Of(entries);
+        var reduced = TransferMatrix.Approximate(half, TransferMatrix.Common(half), order - kept.Degree);
+        var u = Polynomial.Of(-Rational.One, Rational.One);
+        var v = Polynomial.Of(Rational.One, Rational.One);
+        var back = new TransferFunction[Rows, Columns];
+        for (int i = 0; i < Rows; i++)
+        {
+            for (int j = 0; j < Columns; j++)
+            {
+                var g = reduced[i, j];
+                int n = g.Order;
+                back[i, j] = new TransferFunction(
+                    TransferFunction.SubstituteFraction(g.Numerator, n, u, v), TransferFunction.SubstituteFraction(g.Denominator, n, u, v)) + rest[i, j];
+            }
+        }
+
+        return new(TransferMatrix.Of(back), SampleTime);
+    }
+
+    private bool Schur(Polynomial<Rational> f) => new DiscreteTransferFunction(Polynomial.Of(Rational.One), f, SampleTime).IsStable;
 
     /// <inheritdoc />
     public bool Equals(DiscreteTransferMatrix? other) => other is not null && SampleTime == other.SampleTime && _g == other._g;

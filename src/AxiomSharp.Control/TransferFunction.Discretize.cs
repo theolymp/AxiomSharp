@@ -52,7 +52,7 @@ public sealed partial class TransferFunction
 
     /// <summary>
     /// The zero-order-hold discretisation of a proper transfer function: realise it in controllable canonical form and sample the state space
-    /// (see <see cref="StateSpace.ZeroOrderHold"/>). For $G = 1/s$ the result is $T_s/(z-1)$; a pole at $-a$ gives the pole $e^{-aT_s}$,
+    /// (see <see cref="StateSpace.ZeroOrderHold(Rational)"/>). For $G = 1/s$ the result is $T_s/(z-1)$; a pole at $-a$ gives the pole $e^{-aT_s}$,
     /// which is irrational, so the result is then a rational approximation (about 15 digits; use
     /// <see cref="ZeroOrderHold(Rational, int)"/> for more).
     /// </summary>

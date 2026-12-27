@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Topology and geometry of spaces: finite topological spaces, metric spaces, simplicial homology and Riemannian curvature.</Description>
-    <PackageTags>$(PackageTags);topology;homology;curvature;riemannian;metric-space</PackageTags>
+    <Description>Topology: finite topological and metric spaces, simplicial and cubical homology, cohomology, triangulated manifolds and Riemannian curvature.</Description>
+    <PackageTags>$(PackageTags);topology;homology;cohomology;curvature;riemannian;metric-space</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

@@ -6,31 +6,31 @@ AxiomSharp is split into separate assemblies, each covering one area. All except
 
 | Module | Content | Area |
 |---|---|---|
-| [Core](core.md) | Expressions, exact `Rational`, `ComplexOf<Rational>`, fixed-point types, simplification, equation solving, output as LaTeX, Typst and MathML | Number systems, arithmetic, equations |
-| [NumberSystems.Conversion](number-systems-conversion.md) | Positional (polyadic) number systems, BCD | Number systems |
-| [Logic](logic.md) | Propositional and predicate logic, normal forms | Logic |
-| [Sets](sets.md) | Set expressions, algebra of sets, fuzzy sets | Sets |
-| [AlgebraicStructures](algebraic-structures.md) | Groups, rings, fields, vector spaces, Lie theory, categories | Algebra |
-| [Geometry](geometry.md) | Plane and solid geometry, conic sections, trigonometry, tensors | Elementary and analytic geometry, trigonometry |
-| [LinearAlgebra](linear-algebra.md) | Symbolic matrices and vectors, determinants, vector geometry | Linear algebra, vectors |
-| [AdvancedFunctions](advanced-functions.md) | Special functions (Gamma, Bessel, ...) | Functions |
-| [Formulas](formulas.md) | Formula catalogue | Functions, calculus |
-| [Calculus](calculus.md) | Differentiation, integration, series, transforms, ODEs/PDEs, vector calculus | Calculus, differential equations, series and transforms |
-| [Statistics](statistics.md) | Descriptive statistics, distributions, hypothesis tests, Bayesian inference | Statistics and probability |
-| [Combinatorics](combinatorics.md) | Permutations, combinations, discrete structures | Arithmetic (counting) |
-| [NumericalAnalysis](numerical-analysis.md) | Root finding, interpolation, numerical integration | Numerics |
-| [Optimization](optimization.md) | Unconstrained and constrained optimization, linear programming | Numerics |
-| [NumberTheory](number-theory.md) | Primes, modular arithmetic, arithmetic functions | Discrete mathematics |
-| [GraphTheory](graph-theory.md) | Graphs, shortest paths, spanning trees | Discrete mathematics |
-| [FunctionalAnalysis](functional-analysis.md) | Normed spaces, linear operators | Analysis |
-| [Units](units.md) | Physical quantities and unit conversion | Applications |
-| [Physics](physics.md) | Physical formulas built on Units and Core | Applications |
-| [Quantum](quantum.md) | Exact qubit simulation: states, gates, density matrices, Deutsch–Jozsa, Grover | Applications |
-| [Control](control.md) | Transfer functions, Routh–Hurwitz stability with a symbolic gain, state space, step and impulse responses | Applications |
-| [SignalProcessing](signal-processing.md) | Exact sequences, convolution and correlation, digital filters with Jury stability, windows, FIR and Butterworth design, exact DFT, FFT and Hilbert transform | Applications |
-| [Topology](topology.md) | Finite topologies, metric spaces, simplicial homology, Riemannian curvature | Geometry |
-| [Algorithms](algorithms.md) | Sorting: vectorised networks, about forty comparison sorts, radix and fractal sort, sorting permutations, top-k | Algorithms |
-| [Visualization](visualization.md) | Plotting and expression rendering | Output |
+| [Core](core.md) | Expression trees, exact `Rational`/`ComplexOf<Rational>`, number fields and cyclotomic numbers, simplification, equation and inequality solving, `RationalMath` to any precision, worked solutions, LaTeX, Typst and MathML | Number systems, arithmetic, equations |
+| [NumberSystems.Conversion](number-systems-conversion.md) | Positional systems, Roman numerals, BCD, bit-exact IEEE 754 binary and decimal formats | Number systems |
+| [Logic](logic.md) | Propositional and predicate logic, normal forms, Quine–McCluskey, resolution with paramodulation | Logic |
+| [Sets](sets.md) | Set expressions and algebra, structural membership and inclusion, fuzzy sets | Sets |
+| [AlgebraicStructures](algebraic-structures.md) | Groups (Schreier–Sims), rings, finite and number fields, polynomial factorisation (LLL, multivariate, over number fields), Gröbner bases (Buchberger, F4), Lie and Clifford algebras, categories | Algebra |
+| [Geometry](geometry.md) | Plane, solid and spherical geometry, exact conics and quadrics, trigonometry, tensors | Elementary and analytic geometry, trigonometry |
+| [LinearAlgebra](linear-algebra.md) | Symbolic and exact matrices, determinants, exact eigenvalues, singular values and Jordan form, matrix functions, parametric systems | Linear algebra, vectors |
+| [AdvancedFunctions](advanced-functions.md) | Gamma, Beta, Bessel (complex order and argument), hypergeometric, elliptic integrals, zeta and more | Functions |
+| [Formulas](formulas.md) | Formula catalogue: areas, volumes, definite and multiple integrals | Functions, calculus |
+| [Calculus](calculus.md) | Limits, derivatives, integrals (rule-based, Risch, algebraic and elliptic), sums and series, Fourier/Laplace/Z transforms, residues, ODEs and PDEs, vector analysis in any coordinate system | Calculus, differential equations, series and transforms |
+| [Statistics](statistics.md) | Descriptive statistics, distributions, exact and asymptotic tests, regression, ARIMA, Bayesian inference | Statistics and probability |
+| [Combinatorics](combinatorics.md) | Permutations, combinations, partitions, generating functions, closed forms and recurrences of finite sums, finite and infinite products | Arithmetic (counting) |
+| [NumericalAnalysis](numerical-analysis.md) | Root finding, interpolation, quadrature, ODE solvers to arbitrary precision | Numerics |
+| [Optimization](optimization.md) | Newton, BFGS, trust region, SQP, barrier methods, exact KKT points, simplex and interior point | Numerics |
+| [NumberTheory](number-theory.md) | Primality proofs with certificates (n ∓ 1 and elliptic curves), Pollard, ECM and quadratic sieve, discrete logarithms, CRT | Discrete mathematics |
+| [GraphTheory](graph-theory.md) | Shortest paths, spanning trees, flows, planarity, colourings, blossom matching, centrality, isomorphism, multigraphs | Discrete mathematics |
+| [FunctionalAnalysis](functional-analysis.md) | Real and complex function spaces, operators, spectral theorem, certified spectra of integral operators | Analysis |
+| [Units](units.md) | Dimension-checked quantities, exact conversions, Buckingham π | Applications |
+| [Physics](physics.md) | Formula catalogue on top of Units, solving for any quantity | Applications |
+| [Quantum](quantum.md) | Exact qubit simulation, gates, density matrices, QFT, Grover, Shor | Applications |
+| [Control](control.md) | Transfer functions, Routh–Hurwitz stability with symbolic parameters, dead time, state space, margins, Gramians and norms, model reduction, multirate networks, pole placement, LQR, Kalman filter | Applications |
+| [SignalProcessing](signal-processing.md) | Exact sequences and convolution, digital filters with Jury stability, FIR, Butterworth, Chebyshev and elliptic design, multirate processing, wavelets, adaptive filters, spectral estimation, exact DFT and FFT | Applications |
+| [Topology](topology.md) | Finite topologies, simplicial and cubical homology, cohomology, triangulated manifolds, Riemannian geometry | Geometry |
+| [Algorithms](algorithms.md) | Sorting: vectorised networks, about forty comparison sorts from merge sort to driftsort, radix and fractal sort, smallest and largest values | Algorithms |
+| [Visualization](visualization.md) | SVG/PNG plots, contours, interactive pages, expression rendering | Output |
 
 Every formula on these pages is validated with the KaTeX parser and every code sample is compiled and
 executed as a unit test (see [Writing Documentation](../articles/writing-docs.md)).

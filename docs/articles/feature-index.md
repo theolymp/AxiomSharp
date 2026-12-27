@@ -68,7 +68,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Global optima of one-variable extremum problems | Eliminates side conditions, compares stationary points, end points and limits | [Largest and smallest values](solving.md#largest-and-smallest-values) · `Solver.Minimize`, `Solver.Maximize` |
 | Systems of linear Diophantine equations | All integer solutions by unimodular elimination, finite lists under bounds | [Integer unknowns](solving.md#integer-unknowns) · `Solver.Solve` |
 | Lambert W function (both real branches) and equations such as $x e^x = c$ | $W_0$ and $W_{-1}$ with any number of digits; exact solutions of exponential equations | [Lambert W](../modules/core.md#lambert-w) · `Fn.LambertW`, `Fn.LambertWm1` |
-| Polylogarithm of integer order | $\mathrm{Li}_s(x)$ for real $x \le 1$ with any number of digits, derivative and the values at $0$, $\pm1$, $\frac12$ | [Polylogarithm](../modules/core.md#polylogarithm) · `Fn.PolyLog`, `RationalMath.PolyLog` |
+| Alternating series over conjugate poles | $\sum (-1)^n P(n)/Q(n)$ with factors $(n-c)^2+\omega^2$ in $\sinh$ and $\cosh$ form | [Calculus](../modules/calculus.md) · `SeriesAnalysis.Sum` |
+| Polylogarithm | $\mathrm{Li}_s(x)$ of integer order for real $x \le 1$ (rational order in stated ranges) to a requested number of digits, derivative and the values at $0$, $\pm1$, $\frac12$ | [Polylogarithm](../modules/core.md#polylogarithm) · `Fn.PolyLog`, `RationalMath.PolyLog`, `Real.PolyLog` |
 | Pluggable solution methods | Linear, quadratic, polynomial, exponential, logarithmic, trigonometric strategies | [Equation solving](../modules/core.md#equation-solving) · `LinearSolutionMethod`, `PolynomialSolutionMethod` |
 | Mixed transcendental equations (monotonicity proof, secant method) | Inspection of small roots, uniqueness by interval-arithmetic derivative bounds, secant fallback | [Mixed transcendental equations](../modules/core.md#mixed-transcendental-equations) · `EquationSolver.Solve` |
 | Square-free decomposition (Yun's algorithm) | Splits a polynomial into square-free coprime factors by multiplicity | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots` |
@@ -358,6 +359,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | QR algorithm, Schur form | Eigenvalues and eigenvectors of general real and complex matrices | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<double>.Eigen, Schur` |
 | LDL-transpose decomposition | Square-root-free Cholesky variant with symmetric pivoting, definiteness test, inertia | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<T>.Ldlt` |
 | One-sided Jacobi SVD | Numerical thin SVD, singular values, rank, condition number | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<double>.SVD` |
+| Exact SVD of a rational matrix | Square-root singular values and vectors of `Matrix<Rational>`, `null` without closed forms | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<Rational>.SVD` |
 | Squared singular values (exact) | Exact rational eigen-system of A-transpose A | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<Rational>.SquaredSingularValues` |
 | Generic characteristic polynomial | Berkowitz over any ring | [Generic LU, QR, characteristic polynomial and eigenvalues](../modules/linear-algebra.md#generic-lu-qr-characteristic-polynomial-and-eigenvalues) · `Matrix<T>.CharacteristicPolynomial` |
 
@@ -586,6 +588,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Permutations (with and without repetition) | Counts n! and multiset arrangements | [Counting arrangements](../modules/combinatorics.md#counting-arrangements) · `Permutations.WithoutRepetition` |
 | Variations (k-permutations, falling factorial) | Ordered selections | [Counting arrangements](../modules/combinatorics.md#counting-arrangements) · `Variations.WithoutRepetition` |
 | Combinations (with and without repetition) | Unordered selections, stars and bars | [Counting arrangements](../modules/combinatorics.md#counting-arrangements) · `Combinations.WithoutRepetition` |
+| Binomial coefficient in expressions | $\binom nk$ as a polynomial or a factorial quotient, accepted by the closed-form methods | [Binomial coefficients in expressions](../modules/combinatorics.md#binomial-coefficients-in-expressions) · `Expression.Binomial` |
 | Binomial coefficient | Multiplicative formula with symmetry | [Binomial coefficients and Pascal's triangle](../modules/combinatorics.md#binomial-coefficients-and-pascals-triangle) · `BinomialCoefficient` |
 | Multinomial coefficient | Counts partitions into labelled groups | [Binomial coefficients and Pascal's triangle](../modules/combinatorics.md#binomial-coefficients-and-pascals-triangle) · `MultinomialCoefficient` |
 | Pascal's triangle | Rows of binomial coefficients | [Binomial coefficients and Pascal's triangle](../modules/combinatorics.md#binomial-coefficients-and-pascals-triangle) · `PascalsTriangle` |
@@ -676,6 +679,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Powell's method | Derivative-free conjugate direction search | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `Powell` |
 | Simulated annealing | Seeded global stochastic heuristic | [Unconstrained optimization](../modules/optimization.md#unconstrained-optimization) · `SimulatedAnnealing` |
 | Lagrange multipliers | Equality-constrained stationary points via Newton | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `LagrangeMultipliers` |
+| All KKT points | Complete list of KKT points of a polynomial problem with multipliers and second-order verdict | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `KktPoints` |
 | KKT conditions | Optimality conditions with inequalities and multipliers | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `ConstrainedOptimization` |
 | Penalty method | Quadratic penalty with growing weight | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `PenaltyMethod` |
 | Barrier (interior-point) method | Logarithmic barrier (phase I finds the interior) | [Constrained optimization](../modules/optimization.md#constrained-optimization) · `BarrierMethod` |
@@ -939,6 +943,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 |---|---|---|
 | Transfer functions | Exact rational $N(s)/D(s)$ with cancellation, poles, zeros, DC gain | [Transfer functions](../modules/control.md#transfer-functions) · `TransferFunction` |
 | Series, parallel and feedback connection | `*`, `+`, `-`, `/` and the closed loop $G/(1+GH)$ | [Transfer functions](../modules/control.md#transfer-functions) · `TransferFunction.Feedback` |
+| Transfer functions with parameters | Connections, DC gain and stability conditions with letters as coefficients | [Transfer functions with letters](../modules/control.md#transfer-functions-with-letters) · `ParametricTransferFunction` |
 | Routh–Hurwitz test | Routh array, right-half-plane root count, zero-pivot ($\varepsilon$) and zero-row (auxiliary polynomial) rules | [Routh–Hurwitz stability](../modules/control.md#routhhurwitz-stability) · `Routh.Analyze` |
 | Stability range of a gain | Set of $K$ with a stable polynomial, exact endpoints | [A symbolic gain](../modules/control.md#a-symbolic-gain) · `Routh.StabilityRange`, `TransferFunction.StableGainRange` |
 | Balanced truncation | Balanced realization and model reduction of stable state-space models with Hankel singular values and an $H_\infty$ error bound, also MIMO and discrete time | [Balanced truncation](../modules/control.md#balanced-truncation) · `StateSpace.BalancedTruncation`, `Balance` |
@@ -951,13 +956,16 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Discrete-time transfer function | $H(z)$ over $\mathbb{Q}$, Jury stability, DC gain, step response by recursion | [Discrete time](../modules/control.md#discrete-time) · `DiscreteTransferFunction` |
 | Tustin and zero-order-hold discretisation | Exact bilinear transform; ZOH through the matrix exponential (exact for nilpotent $A$) | [Discrete time](../modules/control.md#discrete-time) · `TransferFunction.Tustin`, `StateSpace.ZeroOrderHold` |
 | Pole placement and observers | Ackermann's formula over $\mathbb{Q}$, verified closed-loop poles, observer by duality, gains of small norm with several inputs | [State feedback and observers](../modules/control.md#state-feedback-and-observers) · `StateSpace.Ackermann`, `PlaceObserver` |
-| LQR | Exact scalar and $2\times2$ solutions, numeric Riccati (sign function, doubling) | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `Lqr` |
+| LQR | Exact single-input solutions in radicals (up to 8 states), rational MIMO solutions, Riccati to any number of digits or in `double` | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `Lqr` |
 | Kalman filter | Predict/update steps, steady-state gain through the dual Riccati equation | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `KalmanFilter` |
 | MIMO transfer matrix | $C(sI-A)^{-1}B+D$ as a matrix of rational functions | [Multi-input multi-output models](../modules/control.md#multi-input-multi-output-models) · `StateSpace.ToTransferMatrix` |
 | Stability conditions in several parameters | Inequalities for a stable polynomial with letters | [Several parameters](../modules/control.md#several-parameters) · `Routh.StabilityConditions` |
 | Dead time and Padé approximation | Loops with $e^{-sT}$: margins, closed-loop poles, step response | [Dead time](../modules/control.md#dead-time) · `TransferFunction.PadeDelay`, `DelayMargin` |
+| Symbolic zero-order hold with input delay | Exact discrete model for any rational delay, with symbolic exponentials | [Dead time](../modules/control.md#dead-time) · `StateSpace.ZeroOrderHoldSymbolic` |
 | Gramians, Lyapunov equations, $H_\infty$ norm | Exact Gramians, peak gain to any number of digits | [Connections, Gramians and norms](../modules/control.md#connections-gramians-and-norms) · `Lyapunov.Continuous`, `HInfinityNorm` |
-| Moment matching | Reduced transfer functions with the same leading moments | [Model reduction](../modules/control.md#model-reduction) · `MatchMoments`, `ReduceOrder` |
+| Moment matching | Reduced transfer functions, transfer matrices and state-space models with the same leading moments | [Model reduction](../modules/control.md#model-reduction) · `MatchMoments`, `ReduceOrder` |
+| Additive decomposition | Exact split into a stable part and the integrators and unstable poles, used by the reductions | [Model reduction](../modules/control.md#model-reduction) · `AdditiveDecomposition` |
+| Multi-rate networks | Exact lifted model of series, parallel and feedback networks of blocks with rational sample times | [Discrete time](../modules/control.md#discrete-time) · `DiscreteStateSpace.LiftedNetwork` |
 
 ## Signal processing
 
@@ -974,6 +982,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Butterworth low-pass | Bilinear transform with rational pre-warped cutoff, exact squared magnitude | [Butterworth filters](../modules/signal-processing.md#butterworth-filters) · `Butterworth` |
 | Discrete Fourier transform | Exact for up to 8 points with cyclotomic numbers, direct numeric sum | [Fourier transforms](../modules/signal-processing.md#fourier-transforms) · `Dft` |
 | FFT and Hilbert transform | Radix-2 FFT, analytic signal, envelope | [Fourier transforms](../modules/signal-processing.md#fourier-transforms) · `Fft`, `Hilbert` |
+| Exact Chebyshev II and elliptic coefficients | Gain and sections in radicals for pre-warped edges, low-, high-, band-pass and band-stop; elliptic for orders 1, 2 and 4 | [Exact coefficients](../modules/signal-processing.md#exact-band-pass-band-stop-and-chebyshev-i-coefficients) · `ChebyshevII.Sections`, `EllipticFilter.Sections`, `BandSections` |
 | Chebyshev filters (type I and II) | Low-pass and high-pass via the bilinear transform | [Chebyshev filters](../modules/signal-processing.md#chebyshev-filters) · `ChebyshevI`, `ChebyshevII` |
 | Multirate processing | Down- and upsampling, decimation, interpolation, rational resampling | [Multirate processing](../modules/signal-processing.md#multirate-processing) · `Multirate` |
 | Periodogram and Welch | Power spectrum estimates with windows | [Spectral estimation](../modules/signal-processing.md#spectral-estimation) · `SpectralEstimation` |

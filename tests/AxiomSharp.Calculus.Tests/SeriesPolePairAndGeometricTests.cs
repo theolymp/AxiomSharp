@@ -87,6 +87,30 @@ public class SeriesPolePairAndGeometricTests
         Close((pi * (e + 1) / (e - 1) - 1) / 8, SeriesAnalysis.Sum(1 / (K * K * K * K + 4), K, 1));
     }
 
+    // Poles x0 ± iω and 1 - x0 ± iω with a rational x0: the reflection formula gives the sum when the numerators are mirrored
+    [Fact]
+    public void MirroredPolePairs()
+    {
+        var a = Expression.Pow(K + new Rational(1, 4), 2) + 1;
+        var b = Expression.Pow(K + new Rational(3, 4), 2) + 1;
+        var c = Expression.Pow(3 * K + 1, 2) + 6;
+        var d = Expression.Pow(3 * K + 2, 2) + 6;
+        foreach (var (f, start) in new (Expression, int)[]
+        {
+            (1 / a + 1 / b, 0), (1 / a + 1 / b, 3), (1 / Expression.Pow(a, 2) + 1 / Expression.Pow(b, 2), 0),
+            (1 / Expression.Pow(c, 3) + 1 / Expression.Pow(d, 3), 1),
+        })
+        {
+            var sum = SeriesAnalysis.Sum(f.Simplify(), K, start);
+            Assert.DoesNotContain("RootSum", sum!.ToString());
+            Assert.DoesNotContain("gamma", sum.ToString());
+            Close(Extrapolated(f, start), sum);
+        }
+
+        // one of the two alone keeps a digamma value
+        Assert.Contains("RootSum", SeriesAnalysis.Sum(1 / a, K, 0)!.ToString());
+    }
+
     [Fact]
     public void PolePairsWithoutAClosedForm()
     {
@@ -146,9 +170,8 @@ public class SeriesPolePairAndGeometricTests
         Assert.Null(SeriesAnalysis.Sum(Expression.Pow(2, K) / K, K, 1));      // diverges
         Assert.Null(SeriesAnalysis.Sum(Expression.Pow(-1, K) * K / (K + 1), K, 1)); // terms do not tend to 0
         Assert.Null(SeriesAnalysis.Sum(H(1, 2) / Expression.Pow(3 * K + 1, 2), K, 0));   // a Lerch function
-        Assert.Null(SeriesAnalysis.Sum(H(-1, 2) / (4 * K + 1), K, 0));        // fourth root of a negative number
         Assert.Null(SeriesAnalysis.Sum(H(1, 2) / (K * K + 1), K, 1));         // complex poles
-        Assert.Null(SeriesAnalysis.Sum(H(1, 2) / (13 * K + 1), K, 0));        // denominator of the shift above 12
+        Assert.Null(SeriesAnalysis.Sum(H(1, 2) / (61 * K + 1), K, 0));        // denominator of the shift above 60
     }
 
     [Fact]

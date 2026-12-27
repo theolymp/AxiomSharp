@@ -573,6 +573,10 @@ The same extension-member style gives the factorizations of $m \times n$ matrice
   singular values; columns of $U$ for zero singular values are completed orthonormally); `SvdResult` offers `Rank(tolerance)`
   (default $\max(m,n)\,\varepsilon\,\sigma_1$), `ConditionNumber` and `Sigma`; `A.SingularValues()` and `A.ConditionNumber()` are shortcuts.
   For `Matrix<Rational>`, `A.SquaredSingularValues()` is the exact rational eigen-system of $A^{\mathsf T}A$ (the $\sigma_i^2$, no square roots).
+  `A.SVD()` is the exact decomposition with square $U$ and $V$ as expressions, where the square roots of rationals and of
+  elements of $\mathbb{Q}(\sqrt d)$ stay exact; it is `null` if the eigenvalues have no exact closed form.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#ExactRationalSvd)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericAlgebraExamples.cs#GenericDecompositions)]
 
@@ -718,9 +722,10 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   `Eigenspaces` (the others come from `NonRationalEigenvalues()`, approximate for irreducible factors of degree $\ge 3$ except
   quartics that split over some $\mathbb{Q}(\sqrt d, i)$, with eigenvectors exact over $\mathbb{Q}(\theta)$ only if the factor is
   proven irreducible); the numerical `Eigen()` has no error bound, and a multiple eigenvalue with a single eigenvector is accurate to about half
-  of the digits only, as for every algorithm in `double`; there is no
-  exact SVD of a `Matrix<Rational>` (square roots), only `SquaredSingularValues` (whose irrational
-  eigenvalues stay in `Remainder`, `SquaredSingularValuesAreExactRationals`); `SVD` and `ConditionNumber` exist only for
+  of the digits only, as for every algorithm in `double`; `SVD()` of a
+  `Matrix<Rational>` returns `null` if some eigenvalue of $A^{\mathsf T}A$ has no exact closed form (only
+  `SquaredSingularValues`, whose irrational eigenvalues stay in `Remainder`, is left then); the thin SVD by rotations and
+  `ConditionNumber()` exist only for
   the IEEE 754 types `double`, `float` and `Half` (`decimal` is not IEEE 754).
 
 * **Literals and conversions:** `Matrix`/`Vector` collection expressions need element type `Expression` (so `int`,
@@ -729,7 +734,7 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
 
 * **Symbolic eigenvalues** of $4\times 4$ and larger matrices (`SymbolicEigenvalues`) are found only where the matrix is block-triangular
   or the characteristic polynomial splits into linear factors that are rational in the parameters, a factor that is rational after a shift
-  $\lambda = s + \mu$, quadratic factors and irreducible cubic factors (the real trigonometric form $t/3 + 2\sqrt{-p/3}\cos(\tfrac13\arccos(\dots) - 2\pi k/3)$ for a real symmetric block, where all roots are real, or where the discriminant is a constant $\le 0$; otherwise Cardano's form, valid only where its discriminant is nonnegative, with a complex pair written with `i`). A symbolic quartic factor is solved only if it is biquadratic (after the shift to the mean), palindromic, or splits into two quadratics over the parameters with a resolvent-cubic root $A = \alpha^2$ built from the factors of the linear coefficient; every other quartic is solved in Ferrari's form via the resolvent cubic (nested radicals; the root choice is verified numerically at sample values, the formula is an algebraic identity but its radicals follow the branch of the Cardano form, so evaluate with complex arithmetic, keeping real numbers exactly real under integer powers), unless the numeric check fails; then it is returned unsolved as `Remainder`. Where $p, q, r$ are long (more than 60 characters together) the nested radicals are **not simplified**, so these roots and their eigenvectors are very large expressions (tens of thousands of characters for a companion matrix with four letters). Degree $\ge 5$ has no formula in radicals. `Eigenvalues` (with
+  $\lambda = s + \mu$, quadratic factors and irreducible cubic factors (the real trigonometric form $t/3 + 2\sqrt{-p/3}\cos(\tfrac13\arccos(\dots) - 2\pi k/3)$ for a real symmetric block, where all roots are real, or where the discriminant is a constant $\le 0$; otherwise Cardano's form, valid only where its discriminant is nonnegative, with a complex pair written with `i`). A symbolic quartic factor is solved by square roots if it is biquadratic (after the shift to the mean), palindromic, splits into two quadratics over the parameters with a resolvent-cubic root $A = \alpha^2$ built from the factors of the linear coefficient, or is palindromic up to a scale after a shift ($\lambda = s+\mu$, $w = \mu + k/\mu$, where $s$ is $0$, the mean, $\pm1$, $\pm2$ or plus or minus a parameter and $k$ has no denominator); every other quartic is solved in Ferrari's form via the resolvent cubic (nested radicals; the root choice is verified numerically at sample values, the formula is an algebraic identity but its radicals follow the branch of the Cardano form, so evaluate with complex arithmetic, keeping real numbers exactly real under integer powers), unless the numeric check fails; then it is returned unsolved as `Remainder`. Where $p, q, r$ are long (more than 60 characters together) the nested radicals are **not simplified**, so these roots and their eigenvectors are very large expressions (tens of thousands of characters for a companion matrix with four letters). Degree $\ge 5$ has no formula in radicals. `Eigenvalues` (with
   eigenvectors) works for symbolic $n \ge 4$ only when the spectrum is complete. An eigenvalue from a cubic or quartic factor, or from a factor found by the shift $\lambda = s + \mu$ to rational coefficients, gets its eigenvector modulo that factor $g$; a cofactor row or a pivot is used only if it is coprime to $g$ over $\mathbb{Q}$ at several sample values of the parameters (so no vector vanishes at a root, even if $g$ is reducible). A column that has nonzero entries but no coprime one (a reducible $g$ whose roots behave differently), or an unlucky sample, gives a `NotSupportedException`, never a zero vector (for a multiple eigenvalue of a $2\times 2$ or $3\times 3$ matrix it instead gives `IsComplete` false and no `Eigenspaces`). Multiplicities, chains and blocks of a parametric matrix are those for generic parameter values; `Conditions` are sufficient, not necessary.
 * A factor of the characteristic polynomial that could not be proven irreducible (`FactorPower<Polynomial<Rational>>.IsIrreducible == false`,
   only for very large coefficients) gets a single eigenvector by inverse iteration, and `Jordan` rejects it when it is multiple.

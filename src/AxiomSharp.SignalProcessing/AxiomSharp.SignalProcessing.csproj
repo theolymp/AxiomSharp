@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Signal processing: exact discrete sequences, convolution and correlation, z-transform bridging, digital filters over the rationals with Jury stability test, window functions, FIR and Butterworth design, exact and fast Fourier transforms.</Description>
-    <PackageTags>$(PackageTags);signal-processing;dsp;fft;digital-filter;convolution;z-transform</PackageTags>
+    <Description>Signal processing with exact arithmetic: sequences, convolution and correlation, z-transform bridging, digital filters with the Jury stability test, FIR, Butterworth, Chebyshev and elliptic design, windows, multirate processing, wavelets, adaptive filters, spectral estimation, exact DFT and FFT.</Description>
+    <PackageTags>$(PackageTags);signal-processing;dsp;fft;digital-filter;convolution;z-transform;wavelets;filter-design</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

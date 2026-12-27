@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Linear control systems: transfer functions, Routh-Hurwitz stability with a symbolic gain, state-space models, controllability and observability, step and impulse responses.</Description>
-    <PackageTags>$(PackageTags);control;transfer-function;routh-hurwitz;state-space;controllability</PackageTags>
+    <Description>Linear control systems with exact arithmetic: transfer functions, also with symbolic parameters, Routh-Hurwitz stability, dead time, state space with several inputs and outputs, margins, Gramians and norms, model reduction, multirate networks, pole placement, LQR and Kalman filter.</Description>
+    <PackageTags>$(PackageTags);control;transfer-function;routh-hurwitz;state-space;controllability;lqr;kalman-filter;model-reduction</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

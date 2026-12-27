@@ -45,10 +45,8 @@ See the [module overview](modules/index.md) and the [mathematical scope](article
 ## Get started
 
 ```bash
-git clone https://github.com/theolymp/AxiomSharp.git
-cd AxiomSharp
-dotnet build
-dotnet test
+dotnet add package AxiomSharp --prerelease
 ```
 
+This installs every module; [Installation](articles/installation.md) lists the single packages and shows how to build from source.
 Continue with [Getting Started](articles/getting-started.md).

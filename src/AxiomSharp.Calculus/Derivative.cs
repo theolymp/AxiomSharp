@@ -193,6 +193,10 @@ public record DerivativeExpression : Expression
                 functionDerivative = Expression.PolyLog(order - 1, argument) / argument;
                 break;
 
+            case var li when Expression.IsFractionalPolyLog(li, out var fraction):
+                functionDerivative = Expression.PolyLog(fraction - 1, argument) / argument;
+                break;
+
             case "lambertw" or "lambertwm":
                 var w = new FunctionExpression(func.FunctionName, argument);
                 functionDerivative = new FunctionExpression("exp", -w) / (Expression.Constant(Rational.One) + w);

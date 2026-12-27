@@ -107,6 +107,15 @@ with `Holds`. The minors are not factorised or reduced: an inequality may be imp
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#StabilityConditions)]
 
+### Transfer functions with letters
+
+`ParametricTransferFunction` is $N/D$ with coefficients that are polynomials in parameters. It cancels common factors, connects in series
+(`*`, also with a gain expression), in parallel (`+`, `-`) and in a loop (`Feedback`), gives the `DcGain()` (valid where $D(0) \ne 0$)
+and the inequalities of [several parameters](#several-parameters) for its denominator, and returns the numeric `TransferFunction` with
+`At`. The conditions assume the full degree of $D$; values that lower it, or that give $N$ and $D$ a common root, need `At`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Parametric)]
+
 ## Dead time
 
 A delay $e^{-sT}$ is not a rational function, so it is not a `TransferFunction`. Two things are offered.
@@ -159,6 +168,20 @@ $$
 so the previous input becomes a state and whole periods become $z^{-d}$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DeadTimeResponses)]
+
+**Symbolic hold with a delay.** `ZeroOrderHoldSymbolic(Ts, delay)` of a `StateSpace` (or `ZeroOrderHoldSymbolic(Ts)` of a
+`DelayedTransferFunction`) keeps the exponentials. With $T = dT_s + f$, $0 \le f < T_s$, the state gets one input sample per period of
+delay and
+
+$$
+x_{k+1} = e^{AT_s}x_k + \Gamma_1u_{k-d-1} + \Gamma_0u_{k-d}, \quad \Gamma_0 = \int_0^{T_s-f}e^{A\tau}d\tau\,B, \quad
+\Gamma_1 = \int_{T_s-f}^{T_s}e^{A\tau}d\tau\,B,
+$$
+
+and $y_k = Cx_k + Du(kT_s - T)$. The result holds $\Gamma_0$, $\Gamma_1$ and the augmented matrices; all inputs share the delay, at most
+64 sample times.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SymbolicDelayedHold)]
 
 ## State-space models
 
@@ -280,6 +303,13 @@ at the same instant close an algebraic loop, which is solved exactly; a block th
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#GeneralRates)]
 
+Any series, parallel and feedback network of blocks with rational sample times and offsets is assembled with
+`DiscreteStateSpace.LiftedNetwork`. With the stacked block inputs $u$ and outputs $y$, the external input $r$ and output $w$, the wiring is
+$u = Ky + Er$, $w = Fy + Gr$; $r$ is sampled every $T_r$, $w$ read every $T_w$, and every signal is held in between. Blocks that sample at the
+same instant are solved together, the others hold, and the result has the common period of all sample times:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MultiRateNetwork)]
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MultiRate)]
 
 Two discretisations are available on `TransferFunction` and `StateSpace`:
@@ -302,7 +332,7 @@ Two discretisations are available on `TransferFunction` and `StateSpace`:
   $\mathcal{L}^{-1}\{(sI-A)^{-1}B/s\}$ are read at $t=T_s$. A factor $f$ of degree 3 or more over $\mathbb{Q}$ contributes a sum over its roots,
   $\sum_{f(\alpha)=0}q(\alpha)e^{\alpha T_s}$ with $q\in\mathbb{Q}[\alpha]/(f)$ (the residues of the partial fraction, also for repeated factors), as a
   `RootSumExpression`. It has no closed form in elementary functions and is evaluated to the digits of the `EvaluationContext`, for example
-  `zoh.Ad[0, 0].Evaluate(EvaluationContext.Empty.WithDigits(40))`. At most 8 states.
+  `zoh.Ad[0, 0].Evaluate(EvaluationContext.Empty.WithDigits(40))`. Any number of inputs, at most 16 states.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DiscreteTime)]
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SymbolicZeroOrderHold)]
@@ -347,7 +377,17 @@ For $a=2$, $b=q=r=1$: $p=2+\sqrt5$.
 $\varphi=s^2+\alpha s+\beta$, so $\beta=\sqrt{c_0}$, $\alpha=\sqrt{2\beta-c_2}$ and $K$ follows from Ackermann (double integrator, $Q=I$, $R=1$: $K=[1,\sqrt3]$).
 `RiccatiMatrix` holds the exact $P$, from the linear equations $B^TP=RK$ and $A^TP+PA=K^TRK-Q$ (same example:
 $P=\begin{bmatrix}\sqrt3&1\\1&\sqrt3\end{bmatrix}$); its entries are exact but nested radicals are not denested.
-`Lqr.Continuous` (up to 16 states, `double`) finds the stable subspace of the Hamiltonian with the matrix sign function and returns $P$, $K$, the
+`Lqr.Continuous(system, Q, r)` solves single-input problems with up to 8 states exactly. $\det(sI-H)=(-1)^n\varphi(s)\varphi(-s)$ is factored over
+$\mathbb{Q}$, and the factors with their roots in the left half plane make up the closed-loop polynomial $\varphi$; this works when each factor is linear,
+quadratic, of the form $s^4+c_2s^2+c_0$, or has all roots on one side of the imaginary axis, and throws `NotSupportedException` otherwise (four
+integrators with $Q=\mathrm{diag}(1,0,0,0)$ give the irreducible $s^8+1$). Then $K=e_n^TW_c^{-1}\varphi(A)$ with the controllability matrix $W_c$, and
+$P$ follows from the same linear equations as above (chain of three integrators, $Q=\mathrm{diag}(1,0,0)$: $\varphi=s^3+2s^2+2s+1$, $K=[1,2,2]$).
+`Lqr.ContinuousRational(system, Q, R)` covers several inputs when $\varphi$ has rational coefficients: the stable subspace is the kernel of
+$\varphi(H)$, so $\varphi(H)\begin{bmatrix}I\\P\end{bmatrix}=0$ gives a rational $P$; the Riccati equation and the Routh test of $A-BK$ are checked
+exactly. It returns `null` when $\varphi$ is irrational. With `digits`, `Lqr.Continuous` and `Lqr.Discrete` return rational matrices of the requested
+accuracy for up to 16 states after checking the Riccati residual and the stability of $A-BK$ (Routh or Jury).
+
+`Lqr.Continuous` without `digits` (up to 16 states, `double`) finds the stable subspace of the Hamiltonian with the matrix sign function and returns $P$, $K$, the
 closed-loop poles and `IsStable`; `Lqr.Discrete` solves the discrete equation by the doubling algorithm with a tolerance and an iteration cap and throws
 `InvalidOperationException` when it does not converge (scalar $a=b=q=r=1$: $p^2-p-1=0$, $p=(1+\sqrt5)/2$).
 
@@ -356,6 +396,8 @@ and `ScalarSteadyState` is exact: for $x'=x$, $y=x$, $Q=R=1$ the prior variance 
 $K=p/(p+1)=(\sqrt5-1)/2$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Lqr)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#ExactLqr)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Kalman)]
 
@@ -380,8 +422,8 @@ rank has as many zeros as poles when both are counted with those at infinity. Up
 `KalmanDecomposition()` splits the states exactly: the new basis $x=T\hat x$ starts with the controllable and observable states, followed by the
 controllable unobservable, the uncontrollable observable and the remaining ones, with the size of each group. `MinimalRealization()` keeps the first
 group: the same transfer matrix with the fewest states. A mode that it drops can still be unstable inside the full model. In the other direction
-`g.ToStateSpace()` realizes a proper transfer matrix with as many states as its McMillan degree. Both also exist for `DiscreteStateSpace` and
-`DiscreteTransferMatrix`.
+`g.ToStateSpace()` realizes a proper transfer matrix with as many states as its McMillan degree. `DiscreteStateSpace` has both state methods
+and `DiscreteTransferMatrix.ToStateSpace()` the realization.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Realization)]
 
@@ -452,6 +494,20 @@ The $H_\infty$ norm of the difference is the largest error over all frequencies.
 
 `DiscreteTransferFunction` has the same methods with moments at $z=1$; `ReduceOrder` also keeps the gain $H(-1)$ at the Nyquist frequency instead of $H(\infty)$.
 
+**Integrators and unstable poles.** `AdditiveDecomposition()` splits $G = G_s + G_r$ exactly, where $G_s$ has all poles in the open left
+half-plane (inside the unit circle in discrete time) and keeps $G(\infty)$, and $G_r$ holds the rest. The denominator is factored over
+$\mathbb{Q}$; an irreducible factor with any root that is not stable goes to $G_r$ as a whole. `ReduceOrder` reduces only $G_s$ and adds $G_r$
+back unchanged, so the order asked for must be larger than the order of $G_r$. `MatchMoments` does the same when there is a pole at the
+expansion point, where $G$ itself has no moments. Both parts are reported as steps.
+
+**Several inputs and outputs.** `TransferMatrix.ReduceOrder(r)` replaces the common denominator of the stable part by its Routh approximation
+of degree $r$ minus the degree of the kept part, and keeps the first moments and $G(\infty)$ of every entry. The McMillan degree of the result
+can exceed $r$. `StateSpace.MatchMoments(r)` returns a model with $r$ states by an exact two-sided Krylov projection, which matches the first
+$\lfloor r/m\rfloor + \lfloor r/p\rfloor$ block moments $C(s_0I-A)^{-k}B$ for $m$ inputs and $p$ outputs (stability not guaranteed);
+`TransferMatrix.MatchMoments` applies it to the minimal realization. `DiscreteTransferMatrix` and `DiscreteStateSpace` have the same methods.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SplitReduction)]
+
 ### Balanced truncation
 
 `StateSpace` and `DiscreteStateSpace` models, also with several inputs and outputs, are reduced by their states. `Balance(digits)` changes the
@@ -469,6 +525,10 @@ the DC gain. With $\sigma_r = \sigma_{r+1}$ the states to keep are not determine
 The Gramians are exact. Square roots and eigenvectors are irrational, so they are computed with rational arithmetic well beyond `digits` decimal places
 (30 by default) and the matrices are rounded to `digits + 10` places. The bound is that of the exact truncation; it holds for the returned model up to this
 rounding. In discrete time the reduced model is not exactly balanced.
+
+A model that is not stable is split first: the states of the stable part are truncated, the other part is kept exactly and counts towards
+`order`, and the singular values and the bound belong to the stable part. `Balance` still needs a stable model, and so does a model whose
+part that is not stable has uncontrollable or unobservable states.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#BalancedTruncation)]
 
@@ -499,23 +559,28 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
   not aim at a robust eigenstructure. Ackermann's formula itself is single-input only.
 * `ZeroOrderHold` returns rational matrices and coefficients, so it is exact only for nilpotent $A$. Without `digits` the other results are
   `double` approximations (about 15 digits), and the discrete transfer function carries no flag saying so. The sums over roots of `ZeroOrderHoldSymbolic` (factors of $\det(sI-A)$ of degree 3 or more) are not reduced to radicals.
-* Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Closed forms exist only for the scalar problems (`Lqr.Scalar`,
-  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits.
-* Multi-rate support is limited to `Resample`, `Lift` and `LiftedFeedback` (two blocks, one in the forward and one in the feedback path, at any
-  rational ratio and with offsets). Loops are not assembled from blocks at more than two rates (nor from two series blocks at different rates),
-  periodically time-varying models and samplers with a jittering or irrational offset are not supported, the common period holds at most 1000 base
-  steps, and `Resample` does not show the behaviour between the slow instants. `Lift` and `LiftedFeedback` are limited to 16 stacked inputs and outputs.
+* Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Exact closed forms exist for the
+  scalar problems, for single-input continuous models with up to 8 states whose stable Hamiltonian polynomial needs only the square roots listed under
+  [LQR and Kalman filter](#lqr-and-kalman-filter) (test `ExactLqrRejectsWhatItCannotSolve`), and, with any number of inputs, when that polynomial is
+  rational (`ContinuousRational`). Irrational solutions with several inputs, discrete problems with more than one state and Kalman filters have $P$ only
+  to a requested number of digits.
+* Multi-rate support is `Resample`, `Lift`, `LiftedFeedback` and `LiftedNetwork`. All signals are held between their samples (no
+  interpolation or computation delay), times are rational numbers, the common period may hold at most 1000 base steps, and `Resample` does
+  not show the behaviour between the slow instants. `Lift`, `LiftedFeedback` and `LiftedNetwork` are limited to 16 stacked inputs and outputs.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound). A pole or zero $jb$ on the imaginary axis away
   from the origin appears as a `heaviside` jump of $\pi$ at $\omega=b$. Margins assume a stable open loop; the gain margin is the smallest factor over all
   phase crossovers, also when it is below 1 (conditionally stable loops).
-* Transfer functions have rational coefficients; symbolic parameters are supported only through `Routh.StabilityRange`, `StableGainRange` and
-  `Routh.StabilityConditions`, not as coefficients of `TransferFunction`.
+* `TransferFunction` has rational coefficients. Parameters are supported by `ParametricTransferFunction` (connections, DC gain, stability
+  conditions; no poles, time or frequency responses or discretisation before `At`), by polynomial dependence only, and by `Routh.StabilityRange`,
+  `StableGainRange` and `Routh.StabilityConditions`.
 * `StabilityRange` solves for the set of one symbol $K$. Several symbols get the inequalities of `StabilityConditions` (degree at most 12,
   polynomial dependence, rational coefficients): the region is not solved for, reduced or tested for being empty.
 * Lyapunov equations, Gramians, $H_2$ norms and Hankel singular values are limited to 16 states. The $H_\infty$ norm of a
   transfer matrix needs at most 8 inputs or at most 8 outputs; its frequency is one at which the gain agrees with the norm to the digits asked for, so it has fewer correct
   digits itself.
-* `ReduceOrder` and `MatchMoments` are for scalar transfer functions. They and balanced truncation need a stable model, so split off an integrator first.
+* The split into a stable and a kept part is over $\mathbb{Q}$: a factor that is irreducible there and has both stable and other roots is kept
+  whole, including its stable roots. `TransferMatrix.ReduceOrder` bounds the degree of the common denominator, not the McMillan degree.
+  State-space moment matching removes uncontrollable and unobservable modes, stable or not, and allows 32 states.
   Balanced truncation allows minimal realizations of up to 16 states (tridiagonal examples: 10 states below a second, 16 states several seconds) and
   returns rounded matrices.
 * In the cases counted without the array (`UsedCauchyIndex`), the returned rows may stop early and do not show the sign changes.

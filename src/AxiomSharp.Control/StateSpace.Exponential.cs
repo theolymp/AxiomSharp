@@ -8,7 +8,7 @@ using AxiomSharp.LinearAlgebra;
 namespace AxiomSharp.Control;
 
 /// <summary>
-/// The zero-order-hold pair $A_d$, $B_d$ with symbolic exponentials $e^{\lambda_i T_s}$ (see <see cref="StateSpace.ZeroOrderHoldSymbolic"/>).
+/// The zero-order-hold pair $A_d$, $B_d$ with symbolic exponentials $e^{\lambda_i T_s}$ (see <see cref="StateSpace.ZeroOrderHoldSymbolic(Rational)"/>).
 /// </summary>
 /// <param name="Ad">$A_d = e^{AT_s}$.</param>
 /// <param name="Bd">$B_d = \int_0^{T_s} e^{A\tau}\,d\tau\,B$.</param>
@@ -28,7 +28,7 @@ public sealed partial class StateSpace
     /// The entries are symbolic (exponentials, sines, cosines, roots and sums over roots), so they are exact and evaluate to any number of digits.
     /// </summary>
     /// <param name="sampleTime">The sample time, positive.</param>
-    /// <exception cref="ArgumentException">The sample time is not positive, or the model has more than 8 states.</exception>
+    /// <exception cref="ArgumentException">The sample time is not positive, or the model has more than 16 states.</exception>
     /// <exception cref="NotSupportedException">The model has no states.</exception>
     public SymbolicZeroOrderHold ZeroOrderHoldSymbolic(Rational sampleTime)
     {
@@ -43,7 +43,11 @@ public sealed partial class StateSpace
             throw new NotSupportedException("The model has no states.");
         }
 
-        RMat.CheckSize(n, nameof(sampleTime));
+        if (n > DMat.Limit)
+        {
+            throw new ArgumentException($"At most {DMat.Limit} states are supported.");
+        }
+
         var a = RMat.From(A); var b = RMat.From(B);
         using var section = Steps.Section("Exact zero-order hold through the eigen-decomposition");
 

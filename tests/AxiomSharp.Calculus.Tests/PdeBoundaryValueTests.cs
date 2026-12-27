@@ -88,8 +88,12 @@ public class PdeBoundaryValueTests
         // u_tt = u_xx + sin x from rest: u = (1 - cos t) sin x
         var loaded = BoundaryValueProblems.WaveEquation(0, 0, x, t, 1, Expression.Pi, zero, zero, source: Expression.Sin(x), terms: 3);
         Close((1 - RationalMath.Cos(2, 40)) * RationalMath.Sin(1, 40), At(loaded.PartialSum, ("x", 1), ("t", 2)));
-        Assert.Throws<NotSupportedException>(() =>
-            BoundaryValueProblems.HeatEquation(0, x, t, 1, Expression.Pi, zero, zero, source: t, terms: 3));
+        // a source that depends on t: u_t = u_xx + t from rest. 1 = sum 4 sin(mx)/(m pi) over odd m, and
+        // T' + m² T = 4t/(m pi), T(0) = 0 gives T = 4/(m pi) (t/m² - (1 - e^{-m² t})/m⁴)
+        var growing = BoundaryValueProblems.HeatEquation(0, x, t, 1, Expression.Pi, zero, zero, source: t, terms: 3);
+        Close(4 / Pi * (2 - (1 - RationalMath.Exp(-2, 40))) * RationalMath.Sin(1, 40)
+              + 4 / (3 * Pi) * (new Rational(2, 9) - (1 - RationalMath.Exp(-18, 40)) / 81) * RationalMath.Sin(3, 40),
+            At(growing.PartialSum, ("x", 1), ("t", 2)));
     }
 
     [Fact]
@@ -391,10 +395,11 @@ public class PdeBoundaryValueTests
     }
 
     [Fact]
-    public void Frobenius_rejects_coefficients_that_are_not_rational_or_not_finite_at_zero()
+    public void Frobenius_rejects_coefficients_not_finite_at_zero_and_expands_analytic_ones()
     {
         Assert.Throws<NotSupportedException>(() => BoundaryValueProblems.Frobenius(1 / x, 0, x));
-        Assert.Throws<NotSupportedException>(() => BoundaryValueProblems.Frobenius(0, Expression.Sin(x), x));
+        // q = sin x = x - x³/6 + ...: roots 1 and 0, and the root 0 needs a logarithm (q1 ≠ 0), so one solution
+        Assert.Equal(1, Assert.Single(BoundaryValueProblems.Frobenius(0, Expression.Sin(x), x)).Exponent);
     }
 
     [Fact]

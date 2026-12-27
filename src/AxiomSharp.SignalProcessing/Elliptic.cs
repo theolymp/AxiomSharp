@@ -1,4 +1,5 @@
 using System.Numerics;
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
@@ -163,6 +164,131 @@ public static class EllipticFilter
     {
         Precise.CheckDigits(digits);
         return PlanBand(rippleDb, stopbandDb, passLower, passUpper, stopLower, stopUpper, stop: true, Work(digits)).Order;
+    }
+
+    /// <summary>
+    /// The low-pass, or with <paramref name="highPass"/> the high-pass, of a given order 1, 2 or 4 with exact coefficients in radicals,
+    /// for the pre-warped passband edge $t = \tan(\omega_p/2)$. The selectivity $k$ is fitted to the order, the ripple and the attenuation
+    /// as in <see cref="LowPassAt(Rational, Rational, Rational, Rational, int)"/>, so the stopband starts at the pre-warped edge $t/k$
+    /// (low-pass) or $tk$ (high-pass). With $d = \sqrt{(10^{R_p/10}-1)/(10^{A_s/10}-1)}$ the moduli are $\kappa_0 = d$,
+    /// $\kappa_i = 2\sqrt{\kappa_{i-1}}/(1+\kappa_{i-1})$ (Landen transformation) and $k = \kappa_m$ for $N = 2^m$ ($N \le 4$: at order 8 the nested radicals take minutes to evaluate). The elliptic
+    /// rational function is the composition of $x \mapsto (2x^2 - 1 - \kappa_{i-1})/(1 + \kappa_{i-1} - 2\kappa_{i-1}x^2)$,
+    /// which is inverted step by step in real radicals for the poles and zeros. The gain is $10^{-R_p/20}$ at DC (low-pass) or
+    /// Nyquist (high-pass) for orders 2 and 4, and 1 for order 1.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation or $t$ is out of range.</exception>
+    /// <exception cref="NotSupportedException">Orders 3 and 5 to 8 (no radical form is offered for them);
+    /// use <see cref="LowPassAt(Rational, Rational, Rational, Rational, int)"/> with <c>digits</c>.</exception>
+    /// <example><code>EllipticFilter.Sections(2, 1, 20, 1).ToFilter(20)</code></example>
+    public static FilterSections Sections(int order, Rational rippleDb, Rational stopbandDb, Rational t, bool highPass = false)
+    {
+        CheckExact(order, rippleDb, stopbandDb);
+        Chebyshev.Check(order, MaxOrder, t);
+        using var section = Steps.Section("Elliptic exact sections");
+        var (gain, prototype) = ExactPrototype(order, rippleDb, stopbandDb);
+        return SectionTransform.LowHigh(gain, prototype, order, t, highPass);
+    }
+
+    /// <summary>
+    /// The band-pass, or with <paramref name="stop"/> the band-stop, of order 1, 2 or 4 (the filter has twice that order) with exact
+    /// coefficients, for the pre-warped passband edges $t_1 &lt; t_2$. The prototype of <see cref="Sections"/> is taken at
+    /// $s = q/(Br)$ (band-pass) or $s = Br/q$ (band-stop) with $q = (1-w)^2 + t_1 t_2 (1+w)^2$, $r = 1 - w^2$, $B = t_2 - t_1$ and $w = z^{-1}$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The order, ripple, attenuation or edges are out of range.</exception>
+    /// <exception cref="NotSupportedException">Orders 3 and 5 to 8.</exception>
+    public static FilterSections BandSections(int order, Rational rippleDb, Rational stopbandDb, Rational lower, Rational upper, bool stop = false)
+    {
+        CheckExact(order, rippleDb, stopbandDb);
+        Chebyshev.Check(order, MaxOrder, lower);
+        using var section = Steps.Section("Elliptic exact band sections");
+        var (gain, prototype) = ExactPrototype(order, rippleDb, stopbandDb);
+        return SectionTransform.Band(gain, prototype, order, lower, upper, stop);
+    }
+
+    private static void CheckExact(int order, Rational rippleDb, Rational stopbandDb)
+    {
+        CheckSpecification(rippleDb, stopbandDb);
+        if (order < 1 || order > MaxOrder)
+        {
+            throw new ArgumentOutOfRangeException(nameof(order), order, $"The order must be between 1 and {MaxOrder}.");
+        }
+
+        if (order is not (1 or 2 or 4))
+        {
+            throw new NotSupportedException($"Exact elliptic coefficients are offered for the orders 1, 2 and 4, not for {order}.");
+        }
+
+        if (!(rippleDb < stopbandDb))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stopbandDb), stopbandDb, "The stopband attenuation is too small for the passband ripple.");
+        }
+    }
+
+    // the unit-edge prototype of order 2^m in radicals
+    private static (Expression Gain, List<SectionTransform.Analog> Sections) ExactPrototype(int order, Rational rippleDb, Rational stopbandDb)
+    {
+        var eps = Expression.Sqrt(Expression.Pow(10, rippleDb / 10) - 1);
+        if (order == 1)
+        {
+            return (1, [new SectionTransform.Analog([1], [1, eps])]);
+        }
+
+        int layers = System.Numerics.BitOperations.Log2((uint)order);
+        var kappa = new Expression[layers];
+        kappa[0] = eps / Expression.Sqrt(Expression.Pow(10, stopbandDb / 10) - 1);
+        for (int i = 1; i < layers; i++)
+        {
+            kappa[i] = 2 * Expression.Sqrt(kappa[i - 1]) / (1 + kappa[i - 1]);
+        }
+
+        Steps.AddFormula("Discrimination", $@"d = {kappa[0].ToLatex()}");
+
+        // the squared poles: solve R(x) = j/eps from the outermost layer inwards; x^2 = (1 + kappa)(1 + y)/(2 (1 + kappa y))
+        var d = kappa[0];
+        Expression two = 2;
+        var inverse = 1 / eps;
+        var common = (1 + d) / (two * (1 + d * d * inverse * inverse));
+        List<(Expression Re, Expression Im)> squares = [(common * (1 + d * inverse * inverse), common * (inverse * (1 - d)))];
+        // the zeros: R(x) has its poles where the outermost layer has x^2 = (1 + d)/(2 d)
+        List<Expression> zeros = [(1 + d) / (two * d)];
+        for (int i = 1; i < layers; i++)
+        {
+            var k = kappa[i];
+            var next = new List<(Expression, Expression)>();
+            foreach (var (re, im) in squares)
+            {
+                // the principal root u + j v of the square; the sign of v is the sign of the imaginary part
+                var modulus = Expression.Sqrt(re * re + im * im);
+                var u = Expression.Sqrt((modulus + re) / 2);
+                var v = im / (two * u);
+                foreach (var sign in (ReadOnlySpan<int>)[1, -1])
+                {
+                    var (x, y) = (sign * u, sign * v);
+                    var scale = (1 + k) / (two * ((1 + k * x) * (1 + k * x) + k * k * y * y));
+                    next.Add((scale * ((1 + x) * (1 + k * x) + k * y * y), scale * (y * (1 - k))));
+                }
+            }
+
+            squares = next;
+            zeros = [.. zeros.SelectMany(z =>
+            {
+                var root = Expression.Sqrt(z);
+                return new[] { (1 + k) * (1 + root) / (two * (1 + k * root)), (1 + k) * (root - 1) / (two * (k * root - 1)) };
+            })];
+        }
+
+        var sections = new List<SectionTransform.Analog>(squares.Count);
+        for (int i = 0; i < squares.Count; i++)
+        {
+            var (re, im) = squares[i];
+            // s^2 = -x^2 gives s^2 + 2 sigma s + m with m = |x^2| and sigma^2 = (m - Re x^2)/2
+            var m = Expression.Sqrt(re * re + im * im);
+            var sigma = Expression.Sqrt((m - re) / 2);
+            var zero = zeros[i];
+            sections.Add(new SectionTransform.Analog([m * zero, 0, m], [zero * m, zero * two * sigma, zero]));
+        }
+
+        return (Expression.Pow(10, -rippleDb / 20), sections);
     }
 
     // double arguments are read as their shortest decimal form (decibels) or as Rational.FromDouble reads them (edges)

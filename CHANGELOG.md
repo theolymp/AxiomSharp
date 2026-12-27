@@ -7,6 +7,54 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.35] - 2026-12-27
+
+### Added
+
+- Control: `DiscreteStateSpace.LiftedNetwork`, the exact lifted model of any series, parallel and feedback network of blocks with rational
+  sample times and offsets.
+- Control: `ParametricTransferFunction`, transfer functions with symbolic coefficients: connections, closed loop, DC gain, stability
+  conditions, and the numeric `TransferFunction` at parameter values.
+- Control: exact symbolic zero-order hold with a continuous input delay of any rational size
+  (`StateSpace.ZeroOrderHoldSymbolic(sampleTime, delay)`, `DelayedTransferFunction.ZeroOrderHoldSymbolic(sampleTime)`).
+- Control: model reduction for several inputs and outputs (`TransferMatrix.ReduceOrder`/`MatchMoments`, `StateSpace.MatchMoments`, also
+  discrete), and `AdditiveDecomposition()` into a stable part and the rest. `ReduceOrder`, `MatchMoments` (with a pole at the expansion
+  point) and `BalancedTruncation` now reduce the stable part of a model with integrators or unstable poles and keep the rest, instead of
+  throwing. `DiscreteStateSpace.KalmanDecomposition()`.
+- Calculus: `SeriesAnalysis.Sum` handles shift denominators up to 60 (was 12), even ones for negative ratios, and alternating sums over conjugate
+  poles; `SeriesAnalysis.Test` decides sums of terms part by part.
+- Calculus: `SeriesAnalysis.Sum` gives elementary values for mirrored conjugate pole pairs with any rational real part, such as
+  $\sum_n \bigl(\frac{1}{(n+1/4)^2+1} + \frac{1}{(n+3/4)^2+1}\bigr)$.
+- Combinatorics: `FiniteSums.Telescope` finds recurrences for sums such as $\sum_k (-1)^k \binom nk \binom{2k}n$ (all matchings of the
+  factorials are tried for natural bounds) and sums over the range of the denominators, such as the Fibonacci sum $\sum_k \binom{n-k}k$.
+- Combinatorics: `FiniteProducts.ClosedForm` handles irreducible cubics with three real zeros and biquadratic quartics with four.
+- Core: `Expression.Binomial(n, k)`, the binomial coefficient as a polynomial or a factorial quotient, and a built-in `factorial` for
+  integers from 0 to 100000.
+- Combinatorics: `FiniteSums.ClosedForm` accepts parametric denominators written expanded, such as `k/(k^2+2ak+a^2)`.
+- Combinatorics: `FiniteSums.Telescope` accepts `x^(a k)` with a letter `a` (`SumRecurrence.Substitutions`, `Coefficient`).
+- Optimization: `ConstrainedOptimization.KktPoints`, the complete list of KKT points of a polynomial problem with multipliers and a
+  second-order verdict per point, or `null` if completeness cannot be proved.
+- LinearAlgebra: `Matrix<Rational>.SVD()`, the exact singular value decomposition (`null` without exact singular values).
+- LinearAlgebra: symbolic quartic factors that are palindromic after a shift are solved by square roots instead of Ferrari's formula.
+- NumericalAnalysis: `ProveError` also proves errors far below $10^{-15}|f|$ sharply (rational enclosures at the midpoints, higher Taylor order).
+- Core: the polylogarithm of rational order for real arguments, `RationalMath.PolyLog(s, x, digits)` and
+  `Expression.PolyLog(s, x)` with a proven error bound.
+- Core: `Real.PolyLog(s, x)`, the polylogarithm for the constructive reals; `Real.FromExpression` accepts `polylog{s}`.
+- Control: exact continuous LQR for single-input models with up to 8 states (`Lqr.Continuous(system, q, r)`), rational solutions for several inputs
+  (`Lqr.ContinuousRational`); `Lqr.Discrete(..., digits)` now checks the Riccati residual and the stability of the closed loop;
+  `StateSpace.ZeroOrderHoldSymbolic` takes up to 16 states (was 8).
+- SignalProcessing: exact coefficients in radicals for Chebyshev II filters (`ChebyshevII.Sections`, `BandSections`, orders 1 to 8) and elliptic
+  filters (`EllipticFilter.Sections`, `BandSections`, orders 1, 2 and 4).
+- Calculus: `Residues` also finds poles that are square roots outside the field of the coefficients, such as those of `1/((z - √2)(z² - 3))` and `1/(z² - √2)`.
+- Calculus: forward Laplace transform of higher powers of sine and cosine and of periodic waves written with `floor`, `abs`, `sign`, `asin(sin)`, `acos(cos)` and `atan(tan)`.
+- Calculus: `LaurentCases` reports the radius of convergence of each case (`PoleDistances`, `OuterRadius`).
+- Calculus: `Frobenius`, `FrobeniusRadical` and `FrobeniusSecondSolution` accept coefficients analytic at 0 with a
+  rational Taylor series (exp, sin, cos, ln(1+x), roots, quotients).
+- Calculus: `PoissonRectangle` and `PoissonDisk` solve the Poisson equation (stationary source) exactly with the boundary
+  data of the Laplace solvers.
+- Calculus: heat and wave equation on an interval with a time-dependent source q(x,t) and time-dependent Dirichlet or
+  Neumann boundary values (lifting function and Duhamel's principle per mode, resonant modes included).
+
 ## [0.1.0-alpha.34] - 2026-12-27
 
 ### Added
@@ -1067,7 +1115,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.34...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.35...HEAD
+[0.1.0-alpha.35]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.34...v0.1.0-alpha.35
 [0.1.0-alpha.34]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.33...v0.1.0-alpha.34
 [0.1.0-alpha.33]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.32...v0.1.0-alpha.33
 [0.1.0-alpha.32]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.31...v0.1.0-alpha.32

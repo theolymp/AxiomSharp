@@ -19,6 +19,23 @@ public static partial class ComplexAnalysis
     /// <param name="Terms">The non-zero terms in increasing order of the power.</param>
     public sealed record ParametricLaurentSeries(ComplexExpression Center, int PoleOrder, int MinPower, int MaxPower, ImmutableArray<LaurentTerm> Terms)
     {
+        /// <summary>
+        /// The distances from $z_0$ to the other poles, for general values of the letters: the radius of convergence of the punctured
+        /// disk is their minimum. Empty if there is no other pole (the series converges everywhere), <c>null</c> if the poles are not
+        /// determined (an irreducible factor of degree three or more, or a quadratic one whose roots depend on signs of the letters).
+        /// </summary>
+        public ImmutableArray<Expression>? PoleDistances { get; init; }
+
+        /// <summary>
+        /// The radius of convergence (outer radius of the punctured disk) if it is a single expression: only one distance in
+        /// <see cref="PoleDistances"/>, or only rational ones. <c>null</c> if it is infinite, not determined or a minimum of
+        /// several expressions with letters.
+        /// </summary>
+        public Expression? OuterRadius => PoleDistances is not { Length: > 0 } d ? null
+            : d.Length == 1 ? d[0]
+            : d.All(e => e is ConstantExpression) ? d.MinBy(e => ((ConstantExpression)e).Value)
+            : null;
+
         /// <summary>The coefficient $c_n$.</summary>
         /// <exception cref="ArgumentOutOfRangeException">The power was not computed.</exception>
         public ComplexExpression Coefficient(int n)
@@ -43,6 +60,7 @@ public static partial class ComplexAnalysis
         internal ParametricLaurentSeries Map(Func<Expression, Expression> f) => this with
         {
             Center = new(f(Center.Real), f(Center.Imaginary)),
+            PoleDistances = PoleDistances is { } distances ? [.. distances.Select(d => f(d).Tidy())] : null,
             Terms = [.. Terms.Select(t => t with { Coefficient = new(f(t.Coefficient.Real), f(t.Coefficient.Imaginary)) }).Where(t => !(t.Coefficient.Real.IsZero && t.Coefficient.Imaginary.IsZero))],
         };
     }
@@ -116,6 +134,13 @@ public static partial class ComplexAnalysis
             var (p, q) = (Shift(whole.N, z0), Shift(whole.D, z0));
             var center = new ComplexExpression(Back(z0.Re), Back(z0.Im));
 
+            // the irreducible factors of the denominator that the numerator does not cancel, in powers of w
+            var top = Factors(whole.N).ToList();
+            var factors = Factors(whole.D)
+                .Where(f => !top.Any(t => t.Factor.Equals(f.Factor) && t.Multiplicity >= f.Multiplicity))
+                .Where(f => f.Factor.DegreeIn(0) > 0)
+                .Select(f => Shift(f.Factor, z0)).ToList();
+
             var cases = new List<ParameterCase<ParametricLaurentSeries>>();
             for (int k = 0; k < q.Length; k++)
             {
@@ -126,8 +151,8 @@ public static partial class ComplexAnalysis
 
                 var here = needs.ToList();
                 bool open = AssumeNonZero(q[k], here);
-                cases.Add(new(Series(p, q, k, min, max, center), [.. here]));
-                if (!open || !AssumeZero(q[k], needs, ref p, ref q))
+                cases.Add(new(Series(p, q, k, min, max, center) with { PoleDistances = Distances(factors) }, [.. here]));
+                if (!open || !AssumeZero(q[k], needs, ref p, ref q, ref factors))
                 {
                     break;
                 }
@@ -167,6 +192,81 @@ public static partial class ComplexAnalysis
             return new(center, first < 0 ? 0 : Math.Max(0, k - first), min, max, [.. terms]);
         }
 
+        // the distances |w| of the roots w != 0 of the factors, or null if one is not determined
+        private ImmutableArray<Expression>? Distances(List<Pair[]> factors)
+        {
+            var result = new List<Expression>();
+            foreach (var f in factors)
+            {
+                int low = System.Array.FindIndex(f, c => !Vanishes(c)), high = System.Array.FindLastIndex(f, c => !Vanishes(c));
+                if (low < 0 || high - low > 2)
+                {
+                    return null;
+                }
+
+                if (high - low == 1)
+                {
+                    result.Add(Modulus(f[low] / f[high]));
+                }
+                else if (high - low == 2 && Vanishes(f[low + 1]))
+                {
+                    result.Add(Expression.Sqrt(Modulus(f[low] / f[high])).Tidy());
+                }
+                else if (high - low == 2)
+                {
+                    // w^2 + b w + c with real numbers: conjugate roots have |w|^2 = c, real roots are (-b +- sqrt(b^2 - 4c)) / 2
+                    var (b, c) = (f[low + 1] / f[high], f[low] / f[high]);
+                    var discriminant = b.Re * b.Re - (c.Re + c.Re + c.Re + c.Re);
+                    if (!Vanishes(b.Im) || !Vanishes(c.Im) || Sign(Back(b.Re)) is not { } bs || Sign(Back(c.Re)) is not { } cs
+                        || Sign(Back(discriminant)) is not { } ds)
+                    {
+                        return null;
+                    }
+
+                    if (ds < 0)
+                    {
+                        result.Add(Expression.Sqrt(Back(c.Re)).Tidy());
+                    }
+                    else
+                    {
+                        // the root of smaller modulus
+                        var small = (bs < 0 ? -Back(b.Re) : Back(b.Re)) - Expression.Sqrt(Back(discriminant));
+                        result.Add(((cs < 0 ? -small : small) / 2).Tidy());
+                    }
+                }
+            }
+
+            return [.. result.Distinct()];
+        }
+
+        // the sign of a real number without letters (zero is decided exactly by the caller's ratios), otherwise null
+        private static int? Sign(Expression e)
+        {
+            if (e is ConstantExpression { Value: var exact })
+            {
+                return exact.IsZero ? 0 : exact.IsNegative ? -1 : 1;
+            }
+
+            if (e.GetSymbols().Any())
+            {
+                return null;
+            }
+
+            var value = e.Evaluate(EvaluationContext.Empty.WithDigits(40));
+            return Rational.Abs(value) < Rational.Pow(10, -30) ? null : value.IsNegative ? -1 : 1;
+        }
+
+        private Expression Modulus(Pair c)
+        {
+            if (!Vanishes(c.Im))
+            {
+                return Expression.Sqrt(Back(c.Re * c.Re + c.Im * c.Im)).Tidy();
+            }
+
+            var value = Back(c.Re);
+            return value is ConstantExpression { Value: var v } ? Expression.Constant(Rational.Abs(v)) : Expression.Abs(value).Tidy();
+        }
+
         // the factors that can be 0 under the conditions so far
         private List<Poly> Open(Poly p, List<Requirement> needs) => [.. Factors(p).Select(f => f.Factor).Where(f =>
         {
@@ -176,7 +276,7 @@ public static partial class ComplexAnalysis
         })];
 
         // adds the condition c = 0; false if it contradicts the others. A condition linear in a letter eliminates that letter.
-        private bool AssumeZero(Pair c, List<Requirement> needs, ref Pair[] p, ref Pair[] q)
+        private bool AssumeZero(Pair c, List<Requirement> needs, ref Pair[] p, ref Pair[] q, ref List<Pair[]> factors)
         {
             foreach (bool imaginary in new[] { false, true })
             {
@@ -201,6 +301,7 @@ public static partial class ComplexAnalysis
                 try
                 {
                     (p, q) = ([.. p.Select(Insert)], [.. q.Select(Insert)]);
+                    factors = [.. factors.Select(f => f.Select(Insert).ToArray())];
                     c = Insert(c);
                 }
                 catch (DivideByZeroException)

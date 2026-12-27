@@ -386,7 +386,8 @@ the names of the `double` methods. `HankelH1`/`HankelH2` and `HurwitzZeta` also 
   complex arguments integrates along the path in Taylor steps: it takes about a second at $30$ digits and much longer
   than $F$ and $E$ when the amplitude is very close to a singularity of the integrand. A pole $1 - n\sin^2\theta = 0$ on
   the path throws `ArgumentException` (no principal values).
-* The polylogarithm has integer order only.
+* The polylogarithm has integer order for complex arguments; real arguments also take a rational order (see
+  [Polylogarithm](core.md#polylogarithm) for the ranges).
 * The functions of complex arguments repeat each computation with more digits until both results agree; this is a very
   strong check, not a proof of the error bound. Inputs near the limits, especially with many digits, take long.
 

@@ -54,10 +54,11 @@ public class AlgebraicCoefficientResidueTests
     }
 
     [Fact]
-    public void Poles_outside_the_coefficient_field_are_rejected()
+    public void Square_root_poles_outside_the_coefficient_field_are_found()
     {
-        Assert.Throws<NotSupportedException>(() => ResidueCalculus.Residues(1 / ((z - r2) * (z * z - 3)), z));
-        Assert.Throws<NotSupportedException>(() => ResidueCalculus.Residues(1 / (z * z - r2), z));
+        // poles √2 and ±√3 of the first, ±2^{1/4} of the second function; the residues are checked in SquareRootPoleTests
+        Assert.Equal(3, ResidueCalculus.Residues(1 / ((z - r2) * (z * z - 3)), z).Count);
+        Assert.Equal(2, ResidueCalculus.Residues(1 / (z * z - r2), z).Count);
     }
 
     [Fact]

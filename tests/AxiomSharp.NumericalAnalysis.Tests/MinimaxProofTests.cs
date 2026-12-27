@@ -131,6 +131,43 @@ public class MinimaxProofTests
     }
 
     [Fact]
+    public void An_error_below_the_rounding_of_double_is_proved()
+    {
+        // degree 5 on [0, h]: the best error is about e^(h/2) h^6 / (6! 2^11), the leading Chebyshev term; for h = 1/64 that is 9.95e-18
+        var result = Interpolation.MinimaxPolynomial(Expression.Exp(X), X, 0, new Rational(1, 64), degree: 5);
+
+        var bound = result.ProveError();
+
+        Assert.NotNull(bound);
+        Assert.True(bound >= result.LowerBound);
+        Assert.InRange(bound.Value.ToDouble(), 9.9e-18, 1.01e-17);
+    }
+
+    public static TheoryData<string> Functions => new() { "sin", "cos", "tan", "sqrt", "ln", "sinh", "cosh", "tanh", "atan", "power", "quotient" };
+
+    [Theory]
+    [MemberData(nameof(Functions))]
+    public void Tiny_errors_are_proved_for_elementary_functions(string name)
+    {
+        var u = X + 1;
+        var f = name switch
+        {
+            "power" => new PowerExpression(u, Expression.Constant(new Rational(-3))) * new PowerExpression(u, Expression.Constant(new Rational(2, 3))),
+            "quotient" => Expression.Exp(X * X) / (u * u),
+            "sqrt" => Expression.Sqrt(u),
+            _ => Expression.Function(name, u),
+        };
+        var result = Interpolation.MinimaxPolynomial(f, X, 0, new Rational(1, 256), degree: 5);
+
+        var bound = result.ProveError();
+
+        // LowerBound is an error that occurs (from the exchange algorithm, computed independently of the proof); the proof must not be far above it
+        Assert.NotNull(bound);
+        Assert.True(result.LowerBound < Rational.Pow(10, -13));
+        Assert.InRange((bound.Value / result.LowerBound).ToDouble(), 1, 1.01);
+    }
+
+    [Fact]
     public void Cancellation_and_digits_are_checked()
     {
         var result = Interpolation.MinimaxPolynomial(Expression.Exp(X), X, 0, 1, degree: 1);

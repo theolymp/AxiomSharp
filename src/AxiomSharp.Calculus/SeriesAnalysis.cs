@@ -6,7 +6,8 @@ namespace AxiomSharp.Calculus;
 
 /// <summary>Result of a convergence test for a series $\sum_{n \ge k} a_n$.</summary>
 /// <param name="Convergence">The decision.</param>
-/// <param name="Absolute">True if the series converges absolutely (meaningful for <see cref="Convergence.Convergent"/>).</param>
+/// <param name="Absolute">True if the series is known to converge absolutely (meaningful for <see cref="Convergence.Convergent"/>). It is
+/// <c>false</c>, too, for a sum of several conditionally convergent parts, where the absolute convergence of the whole stays open.</param>
 /// <param name="Test">The test that decided.</param>
 public sealed record SeriesTestResult(Convergence Convergence, bool Absolute, string Test);
 
@@ -164,7 +165,62 @@ public static partial class SeriesAnalysis
                 return new(integral.Convergence, integral.Converges, "integral test");
             }
         }
-        return new(Convergence.Undecided, false, "no test decides");
+        return Termwise(term, n, start) ?? new(Convergence.Undecided, false, "no test decides");
+    }
+
+    // a sum of convergent series and at most one divergent one; two divergent parts may cancel, so they decide nothing
+    private static SeriesTestResult? Termwise(Expression term, string n, int start)
+    {
+        var parts = new List<Expression>();
+        Summands(term, false, parts);
+        if (parts.Count < 2)
+        {
+            return null;
+        }
+
+        int divergent = 0, conditional = 0;
+        foreach (var part in parts)
+        {
+            var result = TestCore(part.Tidy(), n, start);
+            if (result.Convergence == Convergence.Undecided || (result.Convergence == Convergence.Divergent && ++divergent > 1))
+            {
+                return null;
+            }
+
+            if (result.Convergence == Convergence.Convergent && !result.Absolute)
+            {
+                conditional++;
+            }
+        }
+
+        const string test = "termwise comparison";
+        Steps.Add(divergent == 1
+            ? "One part of the sum diverges and all others converge: the series diverges"
+            : "Every part of the sum converges: so does the series", null, test);
+        return divergent == 1
+            ? new(Convergence.Divergent, false, test)
+            : new(Convergence.Convergent, conditional == 0, test);
+
+        static void Summands(Expression e, bool negated, List<Expression> list)
+        {
+            switch (e)
+            {
+                case AddExpression a when a.GetType() == typeof(AddExpression):
+                    Summands(a.Left, negated, list);
+                    Summands(a.Right, negated, list);
+                    break;
+                case SubtractExpression s when s.GetType() == typeof(SubtractExpression):
+                    Summands(s.Left, negated, list);
+                    Summands(s.Right, !negated, list);
+                    break;
+                case NegateExpression g:
+                    Summands(g.Operand, !negated, list);
+                    break;
+                default:
+                    list.Add(negated ? -e : e);
+                    break;
+            }
+        }
     }
 
     // b_n eventually decreasing: the derivative of b is eventually negative (its limit sign or leading term)

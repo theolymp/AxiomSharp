@@ -228,7 +228,6 @@ public static partial class FiniteSums
                 return null;
             }
 
-            RegisterFactorial();
             Expression? total = null;
             foreach (var group in factorials.GroupBy(x => (x.A, x.C)))
             {

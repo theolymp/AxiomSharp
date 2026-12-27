@@ -178,6 +178,19 @@ public class ClosedFormProductTests
         Assert.Null(FiniteProducts.ClosedForm((K * K - 2) * (K * K + 1), K, 1, N));
     }
 
+    // k^3 - 3k + 1 has the zeros 2 cos(2 pi j/9), j = 1, 2, 4, and k^4 - 5k^2 + 5 the zeros +-sqrt((5 +- sqrt 5)/2)
+    [Fact]
+    public void RealIrrationalZerosOfHigherDegree()
+    {
+        CheckGamma(K * K * K - 3 * K + 1, 1, 5);
+        CheckGamma(1 / (K * K * K + K * K - 2 * K - 1), 1, 5);
+        CheckGamma(K * K * K * K - 5 * K * K + 5, 1, 5);
+        CheckGamma(Expression.Pow(K + 1, 4) - 5 * Expression.Pow(K + 1, 2) + 5, 2, 4);
+        // a cubic with one real zero, and a quartic with two
+        Assert.Null(FiniteProducts.ClosedForm(K * K * K + K + 1, K, 1, N));
+        Assert.Null(FiniteProducts.ClosedForm(K * K * K * K - K * K - 1, K, 1, N));
+    }
+
     // reference: a long partial product, whose relative error is of order 1/terms
     private static void CheckInfinite(Expression f, int from, double expected)
     {

@@ -193,7 +193,19 @@ The Chebyshev I poles contain $h = \sinh\big(\operatorname{arsinh}(1/\varepsilon
 $\theta_k = \pi(2k-1)/(2N)$; `ToFilter(digits)` evaluates and multiplies them. A pole pair of the prototype is the factor $s^2 + 2h\sin\theta_k\, s + h^2 + \cos^2\theta_k$,
 and an odd order also has $s + h$.
 
+Chebyshev II has the same form of exact result: `ChebyshevII.Sections(N, As, t, highPass)` and `ChebyshevII.BandSections(N, As, t1, t2, stop)`, with
+$t$ the pre-warped stopband edge. With $h = \sinh\big(\operatorname{arsinh}(1/\varepsilon)/N\big)$, $1/\varepsilon = \sqrt{10^{A_s/10}-1}$ and $c_k = \cos\theta_k$ a pair of the
+prototype is $(c_k^2 s^2 + 1)/\big((h^2 + c_k^2)s^2 + 2h\sin\theta_k\, s + 1\big)$, and an odd order also has $1/(hs+1)$.
+
+`EllipticFilter.Sections(N, Rp, As, t, highPass)` and `EllipticFilter.BandSections(N, Rp, As, t1, t2, stop)` are exact for the orders 1, 2 and 4, with $t$
+the pre-warped passband edge. The selectivity $k$ follows from the order: with $d = \sqrt{(10^{R_p/10}-1)/(10^{A_s/10}-1)}$ it is $d$ for $N = 1$, $2\sqrt d/(1+d)$
+for $N = 2$, and one more such Landen step for $N = 4$. The stopband starts at the pre-warped edge $t/k$ (low-pass) or $tk$ (high-pass), and the poles and
+zeros are nested real square roots. The other orders are available to any number of digits from the frequency edges (`LowPassAt` and its siblings).
+
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ExactIirDesigns)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#ExactStopbandDesigns)]
 
 ## Multirate processing
 
@@ -391,7 +403,7 @@ Floating point only: the FFT, for long signals.
 
 ## Limitations and known issues
 
-* **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`). Exact forms exist beside them for a rational $t$ only: the poles of the Butterworth low-pass and high-pass (`Butterworth.Factorization`), the coefficients of the Butterworth band designs (`BandFactorization`) and Chebyshev I sections (`ChebyshevI.Sections`, `BandSections`, without a pole list); none for Chebyshev II or elliptic filters. The band forms take the pre-warped edges, not frequencies, and orthogonal wavelet families beyond
+* **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`). Exact forms exist beside them for a rational $t$ only: the poles of the Butterworth low-pass and high-pass (`Butterworth.Factorization`), the coefficients of the Butterworth band designs (`BandFactorization`) and the Chebyshev I, Chebyshev II and elliptic sections (`Sections`, `BandSections`, without a pole list), the elliptic ones for the orders 1, 2 and 4 only (test `ExactStopbandSectionsCheckTheirArguments`). The band forms take the pre-warped edges, not frequencies, and orthogonal wavelet families beyond
   Daubechies-8 (from five vanishing moments on, $P$ has degree four or more). `Cdf97Forward` and `Cdf97Decompose` keep the constants exact in every step, so their rationals grow with the level
   (test `Cdf97FamilyDenominatorsStayBoundedAndAgreeWithCdf97Forward`); `BiorthogonalFamily.Cdf97` rounds instead. The frequency-domain form exists for block LMS only (no per-bin step normalisation, no unconstrained variant). The exact gradient lattice needs `digits` beyond short runs,
   because its rationals grow from sample to sample.

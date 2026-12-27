@@ -22,8 +22,9 @@ public static partial class Interpolation
         /// Branch and bound over $[a,b]$: on every piece $f-p$ is enclosed by its Taylor form with midpoint $m$,
         /// $e(x)\in\sum_{j&lt;k}c_j(m)(x-m)^j+C_k(X)(x-m)^k$, where the derivatives of $f$ come from the outward-rounded interval arithmetic of the certified
         /// root finder and those of $p$ at $m$ are exact. Pieces are halved until the bound is within $10^{-d}$ (relative) of an error that is proved to occur.
-        /// The bound is always valid; it can be less sharp if the error is close to the rounding of <c>double</c> intervals (about $10^{-15}|f|$) or after
-        /// 4000 pieces. <c>null</c> for a result that was not made from an <see cref="Expression"/>, for a part of $f$ without an interval enclosure, and if
+        /// The bound is always valid. If the error is below about $10^{-11}|f|$ and the <c>double</c> enclosures are not sharp, the subdivision is
+        /// repeated with rational enclosures of the values at the midpoints (60 digits; for $+,-,\cdot,/$, powers, roots, exp, ln, sin, cos, tan, the
+        /// hyperbolic functions and atan). The bound can be less sharp after 4000 pieces or for a smaller error with other functions. <c>null</c> for a result that was not made from an <see cref="Expression"/>, for a part of $f$ without an interval enclosure, and if
         /// $f$ is not proved to be continuous and bounded on $[a,b]$.
         /// </remarks>
         /// <param name="digits">The relative sharpness $d$ aimed at, from 1 to 12.</param>
@@ -51,6 +52,7 @@ public static partial class Interpolation
     }
 
     private const int TaylorOrder = 4;
+    private const int PreciseOrder = 12;
     private const int PieceLimit = 4000;
     private const int DepthLimit = 60;
 
@@ -66,6 +68,24 @@ public static partial class Interpolation
             return null;
         }
 
+        var (bound, sharp, small) = Subdivide(f, x, a, b, p, q, digits, false, cancellationToken);
+        if (sharp || !small || PointJet.Of(f, x, (a + b) / 2, 0) is null)
+        {
+            return bound;
+        }
+
+        // the rounding of double intervals hides the error: once more with rational enclosures at the midpoints
+        var precise = Subdivide(f, x, a, b, p, q, digits, true, cancellationToken).Bound;
+        return precise is { } finer && (bound is not { } rough || finer < rough) ? finer : bound;
+    }
+
+    // Sharp: the bound is within the asked factor of an error that occurs. Small: that error is below about 1e-11 |f|.
+    private static (Rational? Bound, bool Sharp, bool Small) Subdivide(
+        Expression f, string x, Rational a, Rational b, Polynomial<Rational> p, Polynomial<Rational> q, int digits, bool precise,
+        CancellationToken cancellationToken)
+    {
+        int order = precise ? PreciseOrder : TaylorOrder;
+        var noise = Rational.Pow(2, precise ? 180 : 48);
         var ratio = Horner(p, x) / Horner(q, x);
         var sharpness = Rational.One / Rational.Pow(10, digits);
         var (reached, scale) = (Rational.Zero, Rational.Zero);
@@ -82,14 +102,14 @@ public static partial class Interpolation
                 cancellationToken.ThrowIfCancellationRequested();
                 var (lo, hi, depth, bound) = pieces.Peek();
                 if (bound is { } top && (count >= PieceLimit || depth >= DepthLimit
-                    || top - reached <= reached * sharpness + scale / Rational.Pow(2, 48)))
+                    || top - reached <= reached * sharpness + scale / noise))
                 {
-                    return RoundUp(top);
+                    return (RoundUp(top), top - reached <= reached * sharpness, reached * Rational.Pow(2, 36) <= scale);
                 }
 
                 if (bound is null && (count >= PieceLimit || depth >= DepthLimit))
                 {
-                    return null;
+                    return (null, false, reached * Rational.Pow(2, 36) <= scale);
                 }
 
                 pieces.Dequeue();
@@ -100,7 +120,7 @@ public static partial class Interpolation
         }
         catch (NotSupportedException)
         {
-            return null;    // no interval enclosure for a part of f
+            return (null, false, false);    // no interval enclosure for a part of f
         }
 
         void Add(Rational lo, Rational hi, int depth)
@@ -112,18 +132,47 @@ public static partial class Interpolation
         // an error that occurs: the distance of the enclosure of f(t) - p(t)/q(t) from 0
         void At(Rational t)
         {
-            if (IntervalJet.Of(f, x, Bounds.Around(t), 0) is { Smooth: true } j && Difference(j.C[0], p.Evaluate(t) / q.Evaluate(t)) is var (low, high))
+            if (Middle(t, 0) is [var j] && j is var (lo, hi))
             {
+                var value = p.Evaluate(t) / q.Evaluate(t);
+                var (low, high) = (lo - value, hi - value);
                 reached = Larger(reached, low.IsPositive ? low : high.IsNegative ? -high : Rational.Zero);
-                scale = Larger(scale, Larger(Rational.Abs(Bounds.Exact(j.C[0].Lo)!.Value), Rational.Abs(Bounds.Exact(j.C[0].Hi)!.Value)));
+                scale = Larger(scale, Larger(Rational.Abs(lo), Rational.Abs(hi)));
             }
+        }
+
+        // enclosures of the Taylor coefficients of f at t
+        (Rational Lo, Rational Hi)[]? Middle(Rational t, int top)
+        {
+            if (precise)
+            {
+                return PointJet.Of(f, x, t, top) is { } point ? Array.ConvertAll(point, v => (v.Lo, v.Hi)) : null;
+            }
+
+            if (IntervalJet.Of(f, x, Bounds.Around(t), top) is not { Smooth: true } jet)
+            {
+                return null;
+            }
+
+            var result = new (Rational, Rational)[top + 1];
+            for (int k = 0; k <= top; k++)
+            {
+                if (Bounds.Exact(jet.C[k].Lo) is not { } lo || Bounds.Exact(jet.C[k].Hi) is not { } hi)
+                {
+                    return k == 0 ? null : result[..k];
+                }
+
+                result[k] = (lo, hi);
+            }
+
+            return result;
         }
 
         Rational? Enclose(Rational lo, Rational hi)
         {
             var whole = new Bounds(Bounds.Around(lo).Lo, Bounds.Around(hi).Hi);
-            if (IntervalJet.Of(f, x, whole, TaylorOrder) is not { Smooth: true } over
-                || IntervalJet.Of(ratio, x, whole, TaylorOrder) is not { } approximation)
+            if (IntervalJet.Of(f, x, whole, order) is not { Smooth: true } over
+                || IntervalJet.Of(ratio, x, whole, order) is not { } approximation)
             {
                 return null;
             }
@@ -134,20 +183,16 @@ public static partial class Interpolation
 
             // on the whole piece without any expansion
             var best = Size(over.C[0], approximation.C[0]);
-            if (IntervalJet.Of(f, x, Bounds.Around(m), TaylorOrder - 1) is not { Smooth: true } middle)
+            if (Middle(m, order - 1) is not { } middle)
             {
                 return best;
             }
 
-            var exact = Coefficients(p, q, m, TaylorOrder);
+            var exact = Coefficients(p, q, m, order);
             var (sum, power) = (Rational.Zero, Rational.One);
-            for (int k = 1; k <= TaylorOrder; k++)
+            for (int k = 1; k <= middle.Length; k++)
             {
-                if (Difference(middle.C[k - 1], exact[k - 1]) is not var (low, high))
-                {
-                    break;
-                }
-
+                var (low, high) = (middle[k - 1].Lo - exact[k - 1], middle[k - 1].Hi - exact[k - 1]);
                 sum += Larger(Rational.Abs(low), Rational.Abs(high)) * power;
                 power *= h;
                 if (Size(over.C[k], approximation.C[k]) is { } rest && (best is not { } old || sum + rest * power < old))
@@ -161,10 +206,6 @@ public static partial class Interpolation
     }
 
     private static Rational Larger(Rational a, Rational b) => a >= b ? a : b;
-
-    // [bounds] - value, exactly; null if the bounds are not finite
-    private static (Rational Low, Rational High)? Difference(Bounds bounds, Rational value) =>
-        Bounds.Exact(bounds.Lo) is { } lo && Bounds.Exact(bounds.Hi) is { } hi ? (lo - value, hi - value) : null;
 
     // the largest |u - v| for u and v in the two intervals
     private static Rational? Size(Bounds u, Bounds v) =>

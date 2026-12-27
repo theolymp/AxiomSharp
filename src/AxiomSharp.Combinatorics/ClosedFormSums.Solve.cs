@@ -398,7 +398,6 @@ public static partial class FiniteSums
 
             foreach (var ((a, _), e) in term.Factorials)
             {
-                RegisterFactorial();
                 var factorial = Expression.Function("factorial", a == 1 ? next : a * next);
                 var power = Math.Abs(e) == 1 ? factorial : Expression.Pow(factorial, Math.Abs(e));
                 antidifference = e > 0 ? antidifference * power : antidifference / power;
@@ -628,16 +627,6 @@ public static partial class FiniteSums
             }
 
             return Polynomial.Of(solution);
-        }
-    }
-
-    internal static void RegisterFactorial()
-    {
-        if (!FunctionRegistry.Contains("factorial"))
-        {
-            FunctionRegistry.Register("factorial", (x, _) => x.IsInteger && x >= 0 && x <= 100_000
-                ? new Rational(Combinatorics.Factorial((int)x.Numerator))
-                : throw new ArgumentException("factorial needs an integer from 0 to 100000 (reference AxiomSharp.AdvancedFunctions for other arguments)"));
         }
     }
 }

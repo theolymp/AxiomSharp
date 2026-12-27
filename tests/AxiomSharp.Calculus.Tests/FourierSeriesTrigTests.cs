@@ -106,6 +106,20 @@ public class FourierSeriesTrigTests
         Check(series, t => t * t * Math.Exp(t / 2) * Math.Cos(2 * t) + t * Math.Sin(t), 5);
     }
 
+    // two pieces with their own exponential factors; only the term sin 2x without one divides by zero, at n = 2.
+    // The expected values are midpoint-rule integrals; 0 is a cell boundary, so the jump does not spoil the rule.
+    [Fact]
+    public void Piecewise_products_with_exponentials_have_closed_forms()
+    {
+        var series = FourierSeries.Compute(
+        [
+            new FourierPiece(-Expression.Pi, 0, Expression.Exp(x) * Expression.Sin(x) + Expression.Sin(2 * x)),
+            new FourierPiece(0, Expression.Pi, x * Expression.Exp(x) * Expression.Cos(x)),
+        ], x, Expression.Pi);
+        Assert.Equal([2], series.ResonantIndices);
+        Check(series, t => t < 0 ? Math.Exp(t) * Math.Sin(t) + Math.Sin(2 * t) : t * Math.Exp(t) * Math.Cos(t), 5);
+    }
+
     [Fact]
     public void A_quotient_has_no_closed_form()
     {

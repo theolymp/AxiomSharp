@@ -347,7 +347,15 @@ public class CombinatoricsExamples
         var m = Expression.Variable("m");
         var choose = Factorial(m) / (Factorial(n - k) * Factorial(m - n + k));
         ClosedSum chu = FiniteSums.ClosedForm(binomial * choose, k, 0, n)!;
+
+        // Fibonacci: the sum of C(n-k,k) over the range 0 <= k <= n/2 satisfies S(n+2) = S(n+1) + S(n)
+        var diagonal = Factorial(n - k) / (Factorial(k) * Factorial(n - 2 * k));
+        SumRecurrence fibonacci = FiniteSums.Telescope(diagonal, k, n)!;
         #endregion
+
+        Assert.Equal(2, fibonacci.Order);
+        Assert.Equal(-fibonacci.Coefficients[2], fibonacci.Coefficients[1]);
+        Assert.Equal(-fibonacci.Coefficients[2], fibonacci.Coefficients[0]);
 
         // (n+2)^2 S(n+2) = (7n^2 + 21n + 16) S(n+1) + 8 (n+1)^2 S(n)
         Assert.Equal(2, franel.Order);
@@ -383,5 +391,43 @@ public class CombinatoricsExamples
         Assert.Equal(new Rational(121), even.Value.Evaluate(new Dictionary<string, Rational> { ["n"] = 5 }));
         Assert.Null(none);
         Assert.Equal(2, recurrence.Order);
+    }
+
+    [Fact]
+    public void BinomialExpression()
+    {
+        #region BinomialExpression
+        var n = Expression.Variable("n");
+        var k = Expression.Variable("k");
+
+        var third = Expression.Binomial(n, 3);                       // n (n-1) (n-2) / 6
+        var half = Expression.Binomial(1.Over(2), 2);                // -1/8
+        var row = FiniteSums.ClosedForm(Expression.Binomial(n, k), k, 0, n);   // 2^n
+        #endregion
+
+        Assert.Equal(35.Over(16), third.Evaluate(n.Is(7.Over(2))));
+        Assert.Equal(Expression.Constant(-1.Over(8)), half);
+        Assert.Equal(32, row!.Value.Evaluate(n.Is(5)));
+    }
+
+    [Fact]
+    public void ExpandedAndLetters()
+    {
+        #region ExpandedAndLetters
+        var n = Expression.Variable("n");
+        var k = Expression.Variable("k");
+        var a = Expression.Variable("a");
+        var x = Expression.Variable("x");
+
+        // the denominator is (k + a)^2: digamma and trigamma terms
+        var sum = FiniteSums.ClosedForm(k / (Expression.Pow(k, 2) + 2 * a * k + Expression.Pow(a, 2)), k, 1, n);
+
+        // S(n+1) = (1 + x^a) S(n)
+        var r = FiniteSums.Telescope(Expression.Binomial(n, k) * Expression.Pow(x, a * k), k, n)!;
+        var ratio = -r.Coefficient(0).Evaluate(x.Is(2), a.Is(3), n.Is(0)) / r.Coefficient(1).Evaluate(x.Is(2), a.Is(3), n.Is(0));
+        #endregion
+
+        Assert.NotNull(sum);
+        Assert.Equal(9, ratio);
     }
 }

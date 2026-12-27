@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Set theory: finite and symbolic sets, relations, functions, set operations and identities.</Description>
-    <PackageTags>$(PackageTags);sets;set-theory;relations</PackageTags>
+    <Description>Set theory: finite and symbolic sets, set expressions and identities, membership and inclusion, relations, functions and fuzzy sets.</Description>
+    <PackageTags>$(PackageTags);sets;set-theory;relations;fuzzy-sets</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

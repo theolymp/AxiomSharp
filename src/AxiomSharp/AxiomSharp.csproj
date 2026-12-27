@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Meta-package: installs every AxiomSharp module (core, algebra, calculus, statistics, geometry, physics and more) with a single reference.</Description>
+    <Description>Meta-package: installs every AxiomSharp module (core, algebra, calculus, linear algebra, statistics, number theory, control, signal processing, geometry, physics and more), the analyzers and the source generator with a single reference.</Description>
     <PackageTags>$(PackageTags);meta-package</PackageTags>
     <!-- No code of its own: the package only carries dependencies on all modules. -->
     <IncludeBuildOutput>false</IncludeBuildOutput>

@@ -33,6 +33,26 @@ public sealed record SumRecurrence(IReadOnlyList<Poly> Coefficients, Expression 
     /// </summary>
     public IReadOnlyList<MultivariatePolynomial<Rational>> ParameterCoefficients { get; init; } = [];
 
+    /// <summary>
+    /// Parameters that stand for an expression: for a summand with $x^{ak}$ and a letter $a$, a parameter <c>w1</c> with the
+    /// value $x^a$. <see cref="ParameterCoefficients"/> are polynomials in these parameters; <see cref="Coefficient"/> inserts
+    /// the values. The <see cref="Certificate"/> has them inserted already. Empty otherwise.
+    /// </summary>
+    public IReadOnlyList<(string Parameter, Expression Value)> Substitutions { get; init; } = [];
+
+    /// <summary>$c_j$ as an expression, with the <see cref="Substitutions"/> inserted.</summary>
+    /// <param name="j">The index $0 \le j \le J$.</param>
+    public Expression Coefficient(int j)
+    {
+        var coefficient = ParameterCoefficients[j].ToExpression();
+        foreach (var (parameter, value) in Substitutions)
+        {
+            coefficient = coefficient.Substitute(parameter, value);
+        }
+
+        return coefficient;
+    }
+
     /// <summary>The order $J$.</summary>
     public int Order => ParameterCoefficients.Count - 1;
 }
@@ -51,7 +71,8 @@ public static partial class FiniteSums
     /// everything but the polynomial.</para>
     /// <para>At most four further variables are parameters: $p$ is a combination of them with integer coefficients, the
     /// bases $x, y$ are rational functions of them and the polynomial may contain them, as in $\binom nk x^k$ or
-    /// $\binom ak\binom b{n-k}$. A constant part of an exponent, as in $x^{k-1}$, is split off as a factor free of $n$
+    /// $\binom ak\binom b{n-k}$. A power $x^{ak}$ or $x^{an}$ with a letter $a$ is read with a new parameter for $x^a$, see
+    /// <see cref="SumRecurrence.Substitutions"/> (it assumes $x^{ak} = (x^a)^k$: an integer $a$ or a positive $x$). A constant part of an exponent, as in $x^{k-1}$, is split off as a factor free of $n$
     /// and $k$. The recurrence then holds identically in the parameters, for all values at which every
     /// $S(n+j)$ is defined when a quotient such as $a!/(a-k)!$ is read as the product $a(a-1)\cdots(a-k+1)$ (and
     /// $0^0 = 1$): a base or a linear factor in a denominator must not vanish. At particular values the leading
@@ -60,6 +81,10 @@ public static partial class FiniteSums
     /// <para>The bounds must be natural: the factorials alone must make $F(n,k)$ vanish outside a finite range of $k$,
     /// in the sense of a limit of Gamma functions. For example $\binom nk/(k+1)$ written as a quotient does not qualify,
     /// since its limit at $k=-1$ is not zero.</para>
+    /// <para>Where the Gamma limit does not vanish outside the range of the denominators, as for
+    /// $\binom{n-k}{k} = \dfrac{(n-k)!}{k!\,(n-2k)!}$, the sum is taken over the range of $k$ where all denominator arguments
+    /// are not negative, provided the range is finite, every numerator argument is not negative on it and the summand has
+    /// no parameters in factorials. A recurrence is then only returned if $G$ is proven to vanish at both ends.</para>
     /// <para>The result is checked as a polynomial identity before it is returned. <c>null</c> means that the summand is
     /// not of this form, the bounds are not natural, or no recurrence of the allowed order was found.</para>
     /// </remarks>
@@ -83,10 +108,12 @@ public static partial class FiniteSums
         using (Steps.Section("Creative telescoping"))
         {
             Telescoping.Result? result;
+            var exponents = new LetterExponents(k.Name, n.Name, f.GetVariables());
             using (Steps.Suppress())
             {
+                f = exponents.Rewrite(f);
                 result = Telescoping.For(f, k, n) is { } telescoping && telescoping.Read(f) is { } term
-                    ? telescoping.Find(term, maxOrder) : null;
+                    ? telescoping.Find(term, maxOrder, ranged: true) : null;
             }
 
             if (result is null)
@@ -95,12 +122,23 @@ public static partial class FiniteSums
             }
 
             var recurrence = result.Recurrence;
+            if (exponents.Substitutions.Count > 0)
+            {
+                var certificate = recurrence.Certificate;
+                foreach (var (parameter, value) in exponents.Substitutions)
+                {
+                    certificate = certificate.Substitute(parameter, value);
+                }
+
+                recurrence = recurrence with { Certificate = certificate, Substitutions = exponents.Substitutions };
+            }
+
             if (Steps.IsRecording)
             {
                 for (int j = 0; j <= recurrence.Order; j++)
                 {
                     var coefficient = recurrence.Parameters.Count == 0 ? recurrence.Coefficients[j].ToExpression(n)
-                        : recurrence.ParameterCoefficients[j].ToExpression();
+                        : recurrence.Coefficient(j);
                     Steps.Add($"Coefficient of S({n.Name}+{j}) in the recurrence", coefficient,
                         rule: "creative telescoping");
                 }

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Descriptive statistics, probability distributions, hypothesis tests and regression.</Description>
-    <PackageTags>$(PackageTags);statistics;probability;distributions;hypothesis-testing;regression</PackageTags>
+    <Description>Descriptive statistics, probability distributions, exact and asymptotic hypothesis tests, regression, time series (ARIMA) and Bayesian inference.</Description>
+    <PackageTags>$(PackageTags);statistics;probability;distributions;hypothesis-testing;regression;arima;bayesian</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

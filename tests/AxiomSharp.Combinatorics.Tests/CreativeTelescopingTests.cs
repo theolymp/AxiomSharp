@@ -215,6 +215,32 @@ public class CreativeTelescopingTests
         Assert.Null(FiniteSums.Telescope(C(n, k) * Pow(x, k + a), k, n));
     }
 
+    [Fact]
+    public void ALetterAsAMultipleInAnExponentIsANewParameter()
+    {
+        // binomial theorem: sum_k C(n,k) x^(ak) = (1 + x^a)^n, so S(n+1) = (1 + x^a) S(n);
+        // with x^(2ak+1) it is x (1 + x^(2a))^n. Checked at x = 2/5 and a = 3.
+        (Expression, Rational)[] cases =
+        [
+            (C(n, k) * Pow(x, a * k), 1 + Rational.Pow(2.Over(5), 3)),
+            (C(n, k) * Pow(x, 2 * a * k + 1), 1 + Rational.Pow(2.Over(5), 6)),
+        ];
+        foreach (var (f, ratio) in cases)
+        {
+            var r = FiniteSums.Telescope(f, k, n)!;
+            Assert.Equal(1, r.Order);
+            var (parameter, value) = Assert.Single(r.Substitutions);
+            Assert.Contains(parameter, r.Parameters); // x itself too where a factor x is left, as for x^(2ak+1)
+            Assert.Equal(Pow(x, a), value);
+            Binding[] at = [x.Is(2.Over(5)), a.Is(3), n.Is(4)];
+            Assert.Equal(-ratio, r.Coefficient(0).Evaluate(at) / r.Coefficient(1).Evaluate(at));
+        }
+
+        // a numeric base: sum_k C(n,k) 2^(ak) = (1 + 2^a)^n, the ratio is 9 at a = 3
+        var two = FiniteSums.Telescope(C(n, k) * Pow(2, a * k), k, n)!;
+        Assert.Equal(-9, two.Coefficient(0).Evaluate(a.Is(3)) / two.Coefficient(1).Evaluate(a.Is(3)));
+    }
+
     private static readonly VariableExpression m = Expression.Variable("m");
 
     // the parameter values: integers, negative and fractional ones; (u, v) stands for (a, b) and (m, x)
@@ -337,5 +363,33 @@ public class CreativeTelescopingTests
         Assert.Null(FiniteSums.Telescope(f, k, n, maxOrder: 3));
         CheckRecurrence(f, 4, j => Sum(j / 4, i => new Rational(B(j, 4 * i)) * Rational.Pow(2, i)));
         Assert.Equal([-1, -4, 6, -4, 1], FiniteSums.Telescope(f, k, n)!.Coefficients.Select(c => c.Evaluate(0)));
+    }
+
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    public void MultipleOfTheIndexInAFactorial(int c, int order)
+        => CheckRecurrence(Pow(-1, k) * C(n, k) * C(c * k, n), order,
+            // sum_k (-1)^k binom(n, k) binom(ck, n) = (-c)^n
+            m => Rational.Pow(-c, m));
+
+    [Fact]
+    public void SumOverTheRangeOfTheDenominators()
+    {
+        // sum_{0 <= k <= n/2} binom(n - k, k) = F(n + 1), a Fibonacci number
+        CheckRecurrence(C(n - k, k), 2, m => Sum(m / 2, i => B(m - i, i)));
+        // sum_{0 <= k <= n/2} binom(n - k, k) 2^k = (2^(n+1) + (-1)^n)/3
+        CheckRecurrence(C(n - k, k) * Pow(2, k), 2, m => (Rational.Pow(2, m + 1) + Rational.Pow(-1, m)) / 3);
+        // sum_{0 <= k <= n/3} binom(n - 2k, k): S(n + 3) = S(n + 2) + S(n)
+        CheckRecurrence(C(n - 2 * k, k), 3, m => Sum(m / 3, i => B(m - 2 * i, i)));
+    }
+
+    [Fact]
+    public void RangeWithoutVanishingBoundaryIsRejected()
+    {
+        // without the factor at the upper end the certificate does not vanish there
+        Assert.Null(FiniteSums.Telescope(F(n - k) / F(n - 2 * k), k, n));
+        Assert.Null(FiniteSums.Telescope(C(n - k, k) / (k + 1), k, n));
     }
 }

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Dimensional analysis and unit-safe quantities, including absolute temperatures, with exact conversion.</Description>
-    <PackageTags>$(PackageTags);units;dimensional-analysis;si;quantities</PackageTags>
+    <Description>Dimension-checked quantities with exact unit conversion, absolute temperatures and dimensional analysis (Buckingham pi).</Description>
+    <PackageTags>$(PackageTags);units;dimensional-analysis;si;quantities;buckingham-pi</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>

@@ -56,7 +56,7 @@ public static partial class Transforms
             }
         }
 
-        private static Expression? Forward(Expression f, string t, VariableExpression s, int depth)
+        private static Expression? ForwardRules(Expression f, string t, VariableExpression s, int depth)
         {
             if (depth > 16)
             {

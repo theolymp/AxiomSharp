@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Primes, modular arithmetic, gcd, Diophantine equations and number-theoretic functions on big integers.</Description>
-    <PackageTags>$(PackageTags);number-theory;primes;modular-arithmetic;diophantine</PackageTags>
+    <Description>Number theory on big integers: primality proofs with certificates, factoring (Pollard, ECM, quadratic sieve), discrete logarithms, modular arithmetic, Chinese remainders, Diophantine equations and number-theoretic functions.</Description>
+    <PackageTags>$(PackageTags);number-theory;primes;factorization;modular-arithmetic;diophantine;discrete-logarithm</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Normed, Banach and Hilbert spaces, linear functionals and operators for the AxiomSharp framework.</Description>
-    <PackageTags>$(PackageTags);functional-analysis;banach;hilbert;operators</PackageTags>
+    <Description>Functional analysis: normed, Banach and Hilbert spaces, real and complex function spaces, linear functionals and operators, the spectral theorem and certified spectra of integral operators.</Description>
+    <PackageTags>$(PackageTags);functional-analysis;banach;hilbert;operators;spectral-theorem</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

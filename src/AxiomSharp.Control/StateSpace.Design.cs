@@ -310,7 +310,7 @@ public sealed partial class StateSpace
     /// $\exp\!\left(\begin{bmatrix} A &amp; B \\ 0 &amp; 0 \end{bmatrix} T_s\right) = \begin{bmatrix} A_d &amp; B_d \\ 0 &amp; I \end{bmatrix}$.
     /// If $A$ is nilpotent the series ends and the result is exact (<see cref="DiscreteStateSpace.IsExact"/>). No other rational $A$ has a
     /// rational $e^{AT_s}$: an eigenvalue $\lambda \ne 0$ is algebraic, so $e^{\lambda T_s}$ is transcendental (see
-    /// <see cref="ZeroOrderHoldSymbolic"/> for the closed form); the entries are then irrational and the matrices are rational approximations (about 15 digits; use
+    /// <see cref="ZeroOrderHoldSymbolic(Rational)"/> for the closed form); the entries are then irrational and the matrices are rational approximations (about 15 digits; use
     /// <see cref="ZeroOrderHold(Rational, int)"/> for more).
     /// </summary>
     /// <exception cref="ArgumentException">The sample time is not positive or there are more than 16 states.</exception>

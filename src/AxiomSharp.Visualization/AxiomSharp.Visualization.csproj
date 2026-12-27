@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Plotting of functions, graphs and statistical data to SVG and bitmaps (SkiaSharp).</Description>
-    <PackageTags>$(PackageTags);visualization;plotting;charts;svg;skia</PackageTags>
+    <Description>Plots of functions, contours, graphs and statistical data as SVG, PNG and interactive pages, and rendering of expressions.</Description>
+    <PackageTags>$(PackageTags);visualization;plotting;charts;contour;svg;skia</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

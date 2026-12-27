@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Special functions (gamma, beta, Bessel, elliptic, hypergeometric) and orthogonal polynomials with exact or bounded-error evaluation.</Description>
-    <PackageTags>$(PackageTags);special-functions;bessel;gamma;orthogonal-polynomials;elliptic</PackageTags>
+    <Description>Special functions to any number of digits: gamma, beta, Bessel (complex order and argument), hypergeometric, elliptic, zeta, polylogarithms and orthogonal polynomials, exact where a closed form exists.</Description>
+    <PackageTags>$(PackageTags);special-functions;bessel;gamma;hypergeometric;zeta;orthogonal-polynomials;elliptic</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

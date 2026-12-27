@@ -28,7 +28,7 @@ public static partial class BoundaryValueProblems
     /// For $N \gt 0$, $F(r_2 + N) = F(r_1) = 0$ and $d_0 = F'(r_1) = N$ determine $c = -S_N/N$ ($S_N$ the sum at $k = N$) and
     /// leave $b_N$ free ($b_N = 0$ is chosen); for $N = 0$, $c = 1$ and $b_0 = 0$.
     /// </remarks>
-    /// <exception cref="NotSupportedException">$p$ or $q$ is not a rational function finite at $0$, or the roots are not rational or do not differ by an integer.</exception>
+    /// <exception cref="NotSupportedException">$p$ or $q$ has no rational Taylor series at $0$, or the roots are not rational or do not differ by an integer.</exception>
     public static LogarithmicSeriesSolution FrobeniusSecondSolution(Expression p, Expression q, Expression x, int terms = 8)
     {
         var eq = FrobeniusEquation.Read(p, q, x);
@@ -240,17 +240,12 @@ public static partial class BoundaryValueProblems
 }
 
 /// <summary>
-/// $x^2Dy'' + xPy' + Qy = 0$ with polynomials and $D(0) = 1$: the equation $x^2y'' + x\,p\,y' + q\,y = 0$ with rational
-/// $p$, $q$ multiplied by their common denominator $D$.
+/// $x^2Dy'' + xPy' + Qy = 0$ with $D(0) = 1$, given by the Taylor coefficients at $0$: for rational $p$, $q$ the equation
+/// $x^2y'' + x\,p\,y' + q\,y = 0$ multiplied by their common denominator $D$ (polynomials), otherwise $D = 1$ and the series
+/// of $p$ and $q$.
 /// </summary>
-internal sealed record FrobeniusEquation(Polynomial<Rational> Leading, Polynomial<Rational> First, Polynomial<Rational> Zeroth)
+internal sealed record FrobeniusEquation(Func<int, Rational> D, Func<int, Rational> P, Func<int, Rational> Q)
 {
-    public Rational D(int j) => j <= Leading.Degree ? Leading[j] : Rational.Zero;
-
-    public Rational P(int j) => j <= First.Degree ? First[j] : Rational.Zero;
-
-    public Rational Q(int j) => j <= Zeroth.Degree ? Zeroth[j] : Rational.Zero;
-
     /// <summary>$F_j(s) = d_js(s - 1) + p_js + q_j$, the factor of $a_k$ in the coefficient of $x^{r+k+j}$ ($s = r + k$).</summary>
     public Rational F(int j, Rational s) => D(j) * s * (s - 1) + P(j) * s + Q(j);
 
@@ -263,8 +258,16 @@ internal sealed record FrobeniusEquation(Polynomial<Rational> Leading, Polynomia
     public static FrobeniusEquation Read(Expression p, Expression q, Expression x)
     {
         var xv = VariableNames.Of(x);
-        var (pn, pd) = Quotient(p, xv);
-        var (qn, qd) = Quotient(q, xv);
+        var (tp, tq) = (p.Tidy(), q.Tidy());
+        if (Quotient(tp, xv) is not { } rp || Quotient(tq, xv) is not { } rq)
+        {
+            var sp = Series(tp, xv);
+            var sq = Series(tq, xv);
+            return new FrobeniusEquation(j => j == 0 ? Rational.One : Rational.Zero, j => sp[j], j => sq[j]);
+        }
+
+        var (pn, pd) = rp;
+        var (qn, qd) = rq;
         Polynomial<Rational> common;
         using (Steps.Suppress())
         {
@@ -280,19 +283,23 @@ internal sealed record FrobeniusEquation(Polynomial<Rational> Leading, Polynomia
         }
 
         var scale = 1 / d0;
-        return new FrobeniusEquation(scale * d, scale * (pn * cofactor), scale * (qn * pd.DivRem(common).Quotient));
+        return new FrobeniusEquation(Coefficient(scale * d), Coefficient(scale * (pn * cofactor)),
+            Coefficient(scale * (qn * pd.DivRem(common).Quotient)));
     }
 
-    private static (Polynomial<Rational> Numerator, Polynomial<Rational> Denominator) Quotient(Expression e, string x)
+    private static Func<int, Rational> Coefficient(Polynomial<Rational> p) => j => j <= p.Degree ? p[j] : Rational.Zero;
+
+    private static PowerSeries<Rational> Series(Expression e, string x)
+        => RationalTaylor.TryExpand(e, x)
+           ?? throw new NotSupportedException($"{e} has no Taylor series at 0 with rational coefficients that can be expanded.");
+
+    private static (Polynomial<Rational> Numerator, Polynomial<Rational> Denominator)? Quotient(Expression e, string x)
     {
-        var tidy = e.Tidy();
-        if (Polynomial.TryFrom(tidy, x, out var polynomial))
+        if (Polynomial.TryFrom(e, x, out var polynomial))
         {
             return (polynomial, Polynomial.Of(1));
         }
 
-        return RationalFunctions.TryParse(tidy, x, out var n, out var d)
-            ? (n, d)
-            : throw new NotSupportedException("p and q must be rational functions with rational coefficients.");
+        return RationalFunctions.TryParse(e, x, out var n, out var d) ? (n, d) : null;
     }
 }

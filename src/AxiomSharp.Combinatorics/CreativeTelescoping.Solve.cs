@@ -25,6 +25,7 @@ public static partial class FiniteSums
         private const int MaxCheckedBelow = 50;
         private const int MaxParameters = 4;
         private const int MaxTerms = 2000;
+        private const int MaxMatchings = 1000;
 
         // the argument A n + B k + C + (parameter part) of a factorial; P holds the integer coefficients of the
         // parameters joined by commas and is empty if there is no parameter part
@@ -496,57 +497,168 @@ public static partial class FiniteSums
             var needy = up.Where(g => g.B != 0).ToList();
             var owner = new int[down.Count];
             Array.Fill(owner, -1);
-            bool Assign(int g, bool[] seen)
+            int tried = 0;
+
+            // Every matching of the numerator arguments is a sufficient proof, so all of them are tried (up to a limit)
+            // until one has a witness for every matched denominator.
+            int? Match(int g)
             {
-                for (int d = 0; d < down.Count; d++)
+                if (g == needy.Count)
                 {
-                    if (!seen[d] && down[d].B != 0 && Implies(down[d], needy[g]) is not null)
+                    return ++tried > MaxMatchings ? null : Witnessed();
+                }
+
+                // later denominators stay unmatched preferably, so that equal factorials split into matched and unmatched ones
+                for (int d = 0; d < down.Count && tried <= MaxMatchings; d++)
+                {
+                    if (owner[d] < 0 && down[d].B != 0 && Implies(down[d], needy[g]) is not null)
                     {
-                        seen[d] = true;
-                        if (owner[d] < 0 || Assign(owner[d], seen))
+                        owner[d] = g;
+                        var found = Match(g + 1);
+                        owner[d] = -1;
+                        if (found is not null)
                         {
-                            owner[d] = g;
-                            return true;
+                            return found;
                         }
                     }
                 }
 
-                return false;
+                return null;
             }
 
-            // later denominators stay unmatched preferably, so that equal factorials split into matched and unmatched ones
-            for (int g = 0; g < needy.Count; g++)
+            int? Witnessed()
             {
-                if (!Assign(g, new bool[down.Count]))
+                int from = start;
+                var spare = down.Where((d, i) => owner[i] < 0 && d.B != 0).ToList();
+                for (int i = 0; i < down.Count; i++)
+                {
+                    if (down[i].B == 0)
+                    {
+                        continue;
+                    }
+
+                    if (owner[i] >= 0)
+                    {
+                        from = Math.Max(from, Implies(down[i], needy[owner[i]])!.Value);
+                    }
+
+                    // spare >= 0 implies down[i] >= 0
+                    var witness = spare.Select(s => Implies(s, down[i])).Where(x => x is not null).Min();
+                    if (witness is null)
+                    {
+                        return null;
+                    }
+
+                    from = Math.Max(from, witness.Value);
+                }
+
+                return from;
+            }
+
+            return Match(0);
+        }
+
+        // A number n0 from which the term can be summed over the range of k where all denominator arguments are not negative:
+        // the range is finite and every numerator argument is not negative on it. Outside the range the Gamma limit need not
+        // vanish, as in binomial(n - k, k), so the recurrence also needs BoundaryVanishes.
+        private static int? RangedFrom(Term term, int order)
+        {
+            if (term.Up.Keys.Concat(term.Down.Keys).Any(a => a.P.Length != 0))
+            {
+                return null;
+            }
+
+            // the arguments of the common hypergeometric factor H of F(n, k), ..., F(n + order, k)
+            var up = term.Up.Keys.Select(a => a with { C = a.C + Math.Min(0, a.A * order) }).ToList();
+            var down = term.Down.Keys.Select(a => a with { C = a.C + Math.Max(0, a.A * order) }).ToList();
+            if (!down.Any(d => d.B > 0) || !down.Any(d => d.B < 0))
+            {
+                return null;
+            }
+
+            int start = 0;
+            foreach (var f in term.Up.Keys.Concat(term.Down.Keys).Where(f => f.B == 0))
+            {
+                if (f.A < 0 || (f.A == 0 && f.C < 0))
                 {
                     return null;
                 }
+
+                start = Math.Max(start, f.C >= 0 ? 0 : (-f.C + f.A - 1) / f.A);
             }
 
-            var spare = down.Where((d, i) => owner[i] < 0 && d.B != 0).ToList();
-            for (int i = 0; i < down.Count; i++)
+            foreach (var g in up.Where(g => g.B != 0))
             {
-                if (down[i].B == 0)
-                {
-                    continue;
-                }
-
-                if (owner[i] >= 0)
-                {
-                    start = Math.Max(start, Implies(down[i], needy[owner[i]])!.Value);
-                }
-
-                // spare >= 0 implies down[i] >= 0
-                var witness = spare.Select(s => Implies(s, down[i])).Where(x => x is not null).Min();
-                if (witness is null)
+                var from = down.Where(d => d.B != 0).Select(d => Implies(d, g)).Where(x => x is not null).Min();
+                if (from is null)
                 {
                     return null;
                 }
 
-                start = Math.Max(start, witness.Value);
+                start = Math.Max(start, from.Value);
             }
 
             return start;
+        }
+
+        // For the sum over the range of RangedFrom: G(U + 1) = 0 = G(L) at its ends L and U, that is, a(U) = 0 and
+        // b(L - 1) = 0 for the Gosper form, and c has no zero in [L, U]. Returns the n from which this holds, or null.
+        private int? BoundaryVanishes(Term term, int order, List<(Rational S, MPoly T)> top, List<(Rational S, MPoly T)> bottom,
+            List<(Rational S, MPoly T)> gosper)
+        {
+            var down = term.Down.Keys.Where(a => a.B != 0).Select(a => a with { C = a.C + Math.Max(0, a.A * order) }).ToList();
+            foreach (var (a, b, c, _) in down)
+            {
+                // the end of the range given by this argument: A n + B k + C = r with 0 <= r < |B|
+                for (int r = 0; r < Math.Abs(b); r++)
+                {
+                    if ((c - r) % (int)BigInteger.GreatestCommonDivisor(a, b) != 0)
+                    {
+                        continue;
+                    }
+
+                    var s = new Rational(a, b);
+                    var t = new Rational(c - r, b) + (b > 0 ? 1 : 0);
+                    if (!(b > 0 ? bottom : top).Any(f => f.S == s && f.T.Equals(Number(t))))
+                    {
+                        return null;
+                    }
+                }
+            }
+
+            // a zero k = -S n - T of c lies outside the range if some argument is negative there
+            int from = 0;
+            foreach (var (s, t) in gosper)
+            {
+                if (!t.IsConstant)
+                {
+                    return null;
+                }
+
+                var shift = t.IsZero ? Rational.Zero : t.LeadingCoefficient;
+                int? outside = null;
+                foreach (var (a, b, c, _) in down)
+                {
+                    var slope = a - b * s;
+                    var constant = c - b * shift;
+                    int? first = slope.IsZero ? (constant < 0 ? 0 : null)
+                        : slope < 0 ? (constant < 0 ? 0 : (int)Rational.Floor(constant / -slope).Numerator + 1)
+                        : null;
+                    if (first is { } x && (outside is null || x < outside))
+                    {
+                        outside = x;
+                    }
+                }
+
+                if (outside is null)
+                {
+                    return null;
+                }
+
+                from = Math.Max(from, outside.Value);
+            }
+
+            return from;
         }
 
         // the range of k outside which the term vanishes
@@ -611,9 +723,16 @@ public static partial class FiniteSums
 
         // ---- parametrised Gosper
 
-        internal Result? Find(Term term, int maxOrder)
+        // ranged also allows the sum over the range of the denominators, see RangedFrom
+        internal Result? Find(Term term, int maxOrder, bool ranged = false)
         {
-            if (term.Polynomial.Length == 0 || NaturalFrom(term) is not { } start || start > MaxCheckedBelow)
+            if (term.Polynomial.Length == 0)
+            {
+                return null;
+            }
+
+            var natural = NaturalFrom(term);
+            if (natural is null && !ranged)
             {
                 return null;
             }
@@ -622,7 +741,17 @@ public static partial class FiniteSums
             {
                 for (int order = 1; order <= maxOrder; order++)
                 {
-                    if (Solve(term, order, start) is { } recurrence)
+                    if ((natural ?? RangedFrom(term, order)) is not { } start || start > MaxCheckedBelow)
+                    {
+                        if (natural is not null)
+                        {
+                            return null;
+                        }
+
+                        continue;
+                    }
+
+                    if (Solve(term, order, start, natural is null) is { } recurrence)
                     {
                         return new Result(recurrence, term, start);
                     }
@@ -636,7 +765,7 @@ public static partial class FiniteSums
             return null;
         }
 
-        private SumRecurrence? Solve(Term term, int order, int start)
+        private SumRecurrence? Solve(Term term, int order, int start, bool ranged)
         {
             // F(n+j, k) = H(n, k) p_j(k) / YDen^order with a common hypergeometric H and polynomials p_j
             var shifted = new MPoly[order + 1][];
@@ -692,6 +821,7 @@ public static partial class FiniteSums
 
             // H(k+1)/H(k) = a(k) c(k+1) / (b(k) c(k)) with gcd(a(k), b(k+h)) = 1 for all integers h >= 0
             var c0 = Scalar(Rational.One);
+            var gosper = new List<(Rational S, MPoly T)>();
             var pairs = from x in top.Distinct()
                         from y in bottom.Distinct()
                         let difference = x.T - y.T
@@ -715,6 +845,7 @@ public static partial class FiniteSums
                     for (int i = 1; i <= h; i++)
                     {
                         c0 = Multiply(c0, Monic(x.S, x.T - Number(i)));
+                        gosper.Add((x.S, x.T - Number(i)));
                     }
                 }
             }
@@ -784,6 +915,17 @@ public static partial class FiniteSums
                 return null;
             }
 
+            int boundary = start;
+            if (ranged)
+            {
+                if (BoundaryVanishes(term, order, top, bottom, gosper) is not { } first || first > MaxCheckedBelow)
+                {
+                    return null;
+                }
+
+                boundary = Math.Max(start, first);
+            }
+
             // common factors of the coefficients; what the solution does not share becomes a denominator of the certificate
             var common = coefficients.Aggregate(Zero, Gcd);
             coefficients = [.. coefficients.Select(p => Divide(p, common))];
@@ -805,13 +947,13 @@ public static partial class FiniteSums
 
             // Where the denominator vanishes identically in the parameters, that is, where its content in them vanishes, the
             // derivation says nothing about n: without parameters those n are checked directly.
-            int validFrom = start;
+            int validFrom = boundary;
             var content = denominator.Terms
                 .GroupBy(t => new Monomial([0, .. t.Monomial.Exponents.Skip(1)]))
                 .Select(g => _ring.Create(g.Select(t => (OnlyBound(t.Monomial), t.Coefficient))).ToUnivariate(0))
                 .Aggregate((x, y) => PolyMath.Gcd(x, y));
             var roots = content.Degree > 0
-                ? content.RationalRoots().Where(r => r.IsInteger && r >= start).ToList()
+                ? content.RationalRoots().Where(r => r.IsInteger && r >= boundary).ToList()
                 : [];
             if (roots.Count > 0)
             {
@@ -822,13 +964,18 @@ public static partial class FiniteSums
                 }
 
                 validFrom = (int)largest.Numerator + 1;
-                if (!HasParameters && validFrom - start <= MaxCheckedBelow)
+                if (!HasParameters && !ranged && validFrom - start <= MaxCheckedBelow)
                 {
                     while (validFrom > start && Holds(term, coefficients, validFrom - 1))
                     {
                         validFrom--;
                     }
                 }
+            }
+
+            if (ranged && !HasParameters && !Enumerable.Range(validFrom, 6).All(n => Holds(term, coefficients, n)))
+            {
+                return null;
             }
 
             // R = b(k-1) x(k) / (w(n) c(k) p_0(k))

@@ -980,7 +980,18 @@ For $x^x = c$ the result has `IsComplete = false`, because a negative integer $x
 `Fn.PolyLog(s, u)` (or `Expression.PolyLog`) is $\operatorname{Li}_s(u) = \sum_{k \ge 1} u^k/k^s$ for an integer order $s$, continued to all real $u \le 1$. Orders $s \le 1$
 are elementary and returned in that form; $s \ge 2$ is the function `polylog{s}`, evaluated to any number of digits by `RationalMath.PolyLog(s, u, digits)`,
 differentiated by $\operatorname{Li}_s' = \operatorname{Li}_{s-1}/u$ and typeset as $\mathrm{Li}_s(u)$. `Simplify` gives the classical values at $0$, $\pm1$ (even powers of $\pi$,
-otherwise `zeta(s)`) and, for $s = 2, 3$, at $\frac12$. There is no real value for $u \gt 1$.
+otherwise `zeta(s)`) and, for $s = 2, 3$, at $\frac12$. There is no real value for $u \gt 1$. `Real.PolyLog(s, u)` is the same function for the constructive reals: orders $s \le 1$ are composed
+from logarithm and field operations, $s \ge 2$ is enclosed to whatever precision a comparison or `ToString(digits)` asks for, and
+`Real.FromExpression` accepts `polylog{s}`. An argument that cannot be told apart from $1$ counts as $1$.
+
+**Rational orders.** `RationalMath.PolyLog(s, u, digits)` and `Expression.PolyLog(s, u)` also take a non-integer rational $s$ (the function
+`polylog{p}/{q}`, for example `polylog3/2`). For $s \gt 0$ the argument satisfies $-1000 \le u \le 1$ ($u = 1$ needs $s \gt 1$, where the value is
+$\zeta(s)$), for $s \lt 0$ $|u| \le \frac34$; $|s| \le 100$, the denominator is at most $100$. The error bound is proven: for small $|u|$ the series
+with a geometric tail bound, for $u = -M \lt -\frac12$ the representation $\operatorname{Li}_s(-M) = -M\int_0^M \frac{d\mu(t)}{1+t}$ with the
+positive measure $\mu$ that has the moments $M^k/(k+1)^s$, evaluated with weights from the Chebyshev polynomial $T_n(1 - 2t/M)$ (error at most
+$M/T_n(1 + 2/M)$), and for $u \gt \frac12$ the duplication formula $\operatorname{Li}_s(u) = 2^{1-s}\operatorname{Li}_s(u^2) - \operatorname{Li}_s(-u)$.
+The degree $n$ grows like the number of digits times $\sqrt M$ and is limited to $4000$; outside these ranges a `NotSupportedException` is thrown.
+`Real.PolyLog` and `Simplify` handle integer orders only.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#PolyLog)]
 

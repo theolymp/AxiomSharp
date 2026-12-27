@@ -593,5 +593,44 @@ public static class MatrixSpdExtensions
         /// <see cref="RationalEigenSystem.NonRationalEigenvalues"/>). No square roots are taken.
         /// </summary>
         public RationalEigenSystem SquaredSingularValues() => (m.Transpose() * m).Eigen();
+
+        /// <summary>
+        /// The exact SVD $A = U \Sigma V^{\mathsf T}$ with square $U$ and $V$, singular values descending, or <c>null</c> if some
+        /// eigenvalue of $A^{\mathsf T}A$ has no exact closed form here (roots of an irreducible cubic, for example).
+        /// </summary>
+        /// <remarks>
+        /// The singular values are square roots of rationals, of elements of $\mathbb{Q}(\sqrt d)$ or of roots of biquadratic
+        /// quartics. This is <see cref="Decompositions.SingularValueDecomposition"/> of the same matrix with the case without exact
+        /// eigenvalues refused.
+        /// </remarks>
+        /// <param name="context">Evaluation settings for the simplifications.</param>
+        public Decompositions.SVDecomposition? SVD(Core.Expressions.EvaluationContext? context = null)
+        {
+            var gram = m.Transpose() * m;
+            var rationals = new Rational[gram.Rows, gram.Columns];
+            for (int i = 0; i < gram.Rows; i++)
+            {
+                for (int j = 0; j < gram.Columns; j++)
+                {
+                    rationals[i, j] = gram[i, j];
+                }
+            }
+
+            if (!Spectral.Eigen(rationals, context ?? Core.Expressions.EvaluationContext.Empty).Eigenvalues.All(e => e.IsExact))
+            {
+                return null;
+            }
+
+            var entries = new Core.Expressions.Expression[m.Rows, m.Columns];
+            for (int i = 0; i < m.Rows; i++)
+            {
+                for (int j = 0; j < m.Columns; j++)
+                {
+                    entries[i, j] = Core.Expressions.Expression.Constant(m[i, j]);
+                }
+            }
+
+            return Decompositions.SingularValueDecomposition(new Matrix(entries), context);
+        }
     }
 }

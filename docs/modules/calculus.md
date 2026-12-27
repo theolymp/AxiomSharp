@@ -829,10 +829,10 @@ $\sum_{n\ge0}\frac{1}{(3n+1)^2} = \frac19\psi^{(1)}(\tfrac13)$). Examples:
 $\sum_{n\ge1}\frac{1}{n(2n+1)} = \psi(\tfrac32) - \psi(1) = 2 - 2\ln 2$ and
 $\sum_{n\ge0}\frac{1}{(3n+1)(3n+2)} = \frac13\bigl(\psi(\tfrac23) - \psi(\tfrac13)\bigr) = \frac{\pi}{3\sqrt3}$.
 
-An irreducible quadratic factor $(n - x)^2 + \omega^2$ with $x \in \frac12\mathbb{Z}$ (integer linear coefficient), of multiplicity up to $8$,
+An irreducible quadratic factor $(n - x)^2 + \omega^2$ with rational $x$ and $\omega^2$, of multiplicity up to $8$,
 has the pole pair $x \pm i\omega$. A term $c_j(n - x + i\omega)^{-j}$ and its conjugate sum to
 $2\operatorname{Re}\bigl(c_j\frac{(-1)^j}{(j-1)!}\,\psi^{(j-1)}(k - x + i\omega)\bigr)$, and the recurrence moves the argument to $x_0 + i\omega$,
-$x_0 \in \{0, \tfrac12\}$. The reflection formula $\psi(1 - z) - \psi(z) = \pi\cot\pi z$ gives
+$x_0 \in [0, 1)$. The reflection formula $\psi(1 - z) - \psi(z) = \pi\cot\pi z$ gives
 
 $$
 \operatorname{Im}\psi(i\omega) = \frac{1}{2\omega} + \frac\pi2\coth\pi\omega, \qquad
@@ -841,7 +841,10 @@ $$
 
 and the derivatives in $\omega$ give $\operatorname{Im}\psi^{(m)}$ for even $m$ and $\operatorname{Re}\psi^{(m)}$ for odd $m$ at these points. The other
 parts have no closed form, so `Sum` returns an elementary value exactly when their coefficients cancel between all poles with
-the same $\omega$, $x_0$ and $m$. So $\sum_{n\ge1}\frac{1}{n^2 + 1} = \frac{\pi\coth\pi - 1}{2}$,
+the same $\omega$, $x_0$ and $m$. For $x_0 \notin \{0, \tfrac12\}$ the reflection formula relates the points $x_0 + i\omega$ and
+$1 - x_0 + i\omega$: with the coefficients $K$ and $K'$ of $\psi^{(m)}$ there, the sum is elementary if $K = -(-1)^m\overline{K'}$, and then
+contains $\cot\bigl(\pi(x_0 - i\omega)\bigr)$, written with sine, cosine, $\sinh$ and $\cosh$, as for
+$\sum_{n\ge0}\Bigl(\frac{1}{(n+1/4)^2+1} + \frac{1}{(n+3/4)^2+1}\Bigr)$. So $\sum_{n\ge1}\frac{1}{n^2 + 1} = \frac{\pi\coth\pi - 1}{2}$,
 $\sum_{n\ge0}\frac{1}{n^2 + n + 1} = \frac{\pi}{\sqrt3}\tanh\frac{\pi\sqrt3}{2}$, $\sum_{n\ge1}\frac{1}{n^4 + 4} = \frac{\pi\coth\pi - 1}{8}$ and
 $\sum_{n\ge1}\frac{1}{(n^2+1)^2}$ are elementary. In $\sum\frac{1}{n(n^2 + 1)}$ the value $\operatorname{Re}\psi(1 + i)$ remains, and the poles may have no
 simple form either ($\sum\frac{1}{n^3 + n + 1}$). Then `Sum` returns an exact sum over the poles (a
@@ -871,7 +874,8 @@ $$
 $$
 
 written with real logarithms and arctangents; for $x = -1$ the same sum runs over the roots of $\zeta^q = -1$. This covers every
-$q \le 12$ for $x \gt 0$, $x = -1$ and odd $q$, and $q = 2$ for $-1 \lt x \lt 0$ (an arctangent). For example
+$q \le 60$. For even $q$ and $-1 \lt x \lt 0$ no root $t$ is real; the roots $re^{\pm i\theta}$ with $r^q = |x|$, $\theta = \frac{(2j+1)\pi}{q}$ are then paired
+(for $q = 2$ this is one arctangent). For example
 $\sum_{n\ge1}\frac{(1/2)^n}{n(n+1)} = 1 - \ln 2$ and $\sum_{n\ge0}\frac{(-1)^n}{3n+1} = \frac13\Bigl(\ln 2 + \frac{\pi}{\sqrt3}\Bigr)$.
 
 A pole of order $m \ge 2$ (up to $21$) needs $\sum_{i\ge0}x^i/(i+b)^m$. For $b = 1$ it is $\operatorname{Li}_m(x)/x$ (see
@@ -880,6 +884,12 @@ $x = -1$ it is a difference of Hurwitz zeta values for every $b$: `zeta` and pow
 $\sum_{n\ge0}\frac{(-1)^n}{(2n+1)^3} = \frac{\pi^3}{32}$), otherwise `polygamma` values (Catalan's constant for the exponent $2$).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#GeometricPoleSeries)]
+
+**Alternating sums over conjugate poles.** For $x = -1$ simple factors $(n - c)^2 + \omega^2$ with $\omega^2 \gt 0$ are allowed in two cases, from
+$\sum_{m\ge0}\frac{(-1)^m}{m^2+\omega^2} = \frac{1}{2\omega^2}+\frac{\pi}{2\omega\sinh\pi\omega}$ (integer $c$, constant numerator over the factor) and
+$\sum_{m\ge0}\frac{(-1)^m(m+1/2)}{(m+1/2)^2+\omega^2} = \frac{\pi}{2\cosh\pi\omega}$ (half-integer $c$, numerator a multiple of $n - c$):
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#AlternatingPolePairSeries)]
 
 With parameters in the denominator, `Sum` also takes a term $P(n)/\prod_i(a_in+b_i)^{m_i}$ with $\deg Q \ge \deg P + 2$:
 partial fractions over the parameters, then `digamma` and `polygamma` values, for example
@@ -983,6 +993,12 @@ Here $u(t)$ is the unit step (`Transforms.Heaviside`, $u(t) = 1$ for $t \ge 0$, 
 $\frac12(e^{u} \mp e^{-u})$. Results that are rational in $s$ are returned as one fraction with a factored denominator.
 The derivative, integral, shift, scaling and convolution theorems are also available as functions of $F$
 (`OfDerivative`, `OfIntegral`, `TimeShift`, `FrequencyShift`, `TimeScaling`, `Convolution`).
+
+Powers $\sin^n$, $\cos^n$ are first written with multiple angles. Periodic waves that are polynomials between their jumps are
+recognised when written with $\lfloor at+b\rfloor$ (rational $a$, $b$), $\lvert\cdot\rvert$, $\operatorname{sign}$ or
+$(-1)^{\lfloor at+b\rfloor}$, as are $\arcsin(\sin at)$, $\arccos(\cos at)$, $\arctan(\tan at)$ and $\operatorname{sign}(\cos at)$
+with rational $a$. With the period $T$ and integration by parts on every piece,
+$F(s) = \int_0^T e^{-st}f(t)\,dt \,/\, (1 - e^{-sT})$ in closed form.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#LaplaceRules)]
 
@@ -1193,8 +1209,9 @@ $$
 coefficients in one field $\mathbb{Q}(\sqrt d, i)$: square roots of rationals and the variable `i` as the imaginary unit. The poles
 are found through the norm of the denominator $Q$, the product of $Q$ with its conjugates under $\sqrt d \mapsto -\sqrt d$ and
 $i \mapsto -i$. This product has rational coefficients, and for each of its irreducible factors $R$ the common divisor $\gcd(Q, R)$
-holds the poles belonging to $R$. All poles must lie in $\mathbb{Q}(\sqrt d, i)$ with that $d$; otherwise the function is
-rejected. With letters as coefficients, `Residues(f, z)` returns the poles for general values of the letters (different poles stay
+holds the poles belonging to $R$. Where a pole lies outside $\mathbb{Q}(\sqrt d, i)$, `Residues` tries the case analysis of
+`ResidueCases` and accepts its result if every location is built from square roots, as for $\frac{1}{z^2 - \sqrt2}$ (poles
+$\pm\sqrt[4]{2}$) and $\frac{1}{(z - \sqrt2)(z^2 - 3)}$; otherwise the function is rejected. With letters as coefficients, `Residues(f, z)` returns the poles for general values of the letters (different poles stay
 different, leading coefficients do not vanish) if the case analysis has a single case without conditions; where the signs of the
 letters matter, it refers to `ResidueCases`.
 
@@ -1423,7 +1440,8 @@ The exact series solutions are in <xref:AxiomSharp.Calculus.BoundaryValueProblem
   [LinearAlgebra](linear-algebra.md) (`MatrixFunctions.Exp`);
 * the Frobenius method for $x^{2}y'' + x\,p(x)\,y' + q(x)\,y = 0$ with polynomials or rational functions $p$, $q$ finite at $0$
   (the equation is multiplied by the common denominator, and the series converge at least up to the nearest complex pole
-  of $p$ and $q$): $y = x^{r}\sum a_k x^{k}$,
+  of $p$ and $q$; other coefficients analytic at $0$, such as $\sin x$, $e^{x}$, $\ln(1 + x)$ or $\frac{\sin x}{x}$, are
+  expanded into their exact Taylor series, see below): $y = x^{r}\sum a_k x^{k}$,
   the indicial equation $r(r-1) + p_0 r + q_0 = 0$ ($p_0 = p(0)$, $q_0 = q(0)$) and, for polynomials, the recurrence
   $a_k F(r+k) = -\sum_{j=1}^{k} a_{k-j}\bigl((r+k-j)p_j + q_j\bigr)$; when the roots differ by an integer the smaller
   one is returned only if its series needs no logarithm (`FrobeniusSecondSolution` below). `LegendreSeries` and
@@ -1437,7 +1455,8 @@ The exact series solutions are in <xref:AxiomSharp.Calculus.BoundaryValueProblem
   eigenfunction $1$ for $n = 0$ and the double eigenvalue with $\cos k_n x$ and $\sin k_n x$ for $n \ge 1$;
 * a source $q(x)$ in $u_t = \alpha^2 u_{xx} + q$ or $u_{tt} = c^2 u_{xx} + q$ (last argument before `terms` of
   `HeatEquation`/`WaveEquation` with two `EndCondition`s): with $Q'' = -q/\alpha^2$ (or $-q/c^2$) the difference $u - Q$
-  solves the problem without source and with the end values reduced by those of $Q$ (of $Q'$ at Neumann ends);
+  solves the problem without source and with the end values reduced by those of $Q$ (of $Q'$ at Neumann ends); a source
+  $q(x, t)$ and time-dependent end values are handled by Duhamel's principle (see below);
 * separation of variables $u = X(x)\,T(t)$ with the sine coefficients $b_n = \frac2L\int_0^L f\sin\frac{n\pi x}{L}\,dx$
   (closed form in $n$ for polynomial data, otherwise computed for each $n$):
 
@@ -1471,6 +1490,15 @@ is chosen; $b_0 = 1$); $c = 0$ means that no logarithm is needed. For a double r
 `FrobeniusSecondSolution` computes $c$ and the $b_k$ exactly:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#LogarithmicFrobeniusSolution)]
+
+**Analytic coefficients.** If $p$ or $q$ is not a rational function, both are expanded into Taylor series
+$p = \sum p_kx^k$, $q = \sum q_kx^k$ as far as the recurrence needs them; the same recurrences then hold with infinitely many
+$p_k$, $q_k$, and the series of $y$ converge at least up to the nearest singularity of $p$ and $q$. The coefficients must be
+rational: sums, products, quotients (removable zeros of the denominator cancel), integer powers, roots of series with
+constant term $1$, $\exp$, $\sin$, $\cos$, $\tan$, the hyperbolic functions, $\arctan$ and $\arcsin$ of a series vanishing at
+$0$, and $\ln$ of a series with constant term $1$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#AnalyticFrobeniusCoefficients)]
 
 **Irrational and complex indicial roots.** The roots of $F(r) = r^2 + (p_0 - 1)r + q_0$ are $r = a \pm \omega$ with
 $a = \frac{1 - p_0}{2}$ and $\omega^2 = m = a^2 - q_0$. If $m$ is not a rational square, the coefficients lie in the field
@@ -1628,6 +1656,24 @@ $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#InhomogeneousBoundaryValues)]
 
+**Time-dependent sources and boundary values.** The source $q(x, t)$ and the end values $A(t)$, $B(t)$ may depend on the time
+(same `HeatEquation`/`WaveEquation` overloads with two `EndCondition`s). The lifting function $w$ is the one above with
+$A(t)$, $B(t)$ and without the $t$-terms of the insulated case, and $v = u - w = \sum T_n(t)X_n(x)$ has homogeneous end
+conditions and the forcing $F = q - w_t + \alpha^2w_{xx}$ (heat) or $F = q - w_{tt} + c^2w_{xx}$ (wave) with the coefficients
+$F_n(t)$. Duhamel's principle gives each mode:
+
+$$
+T_n = c_ne^{-\alpha^2k_n^2t} + \int_0^t e^{-\alpha^2k_n^2(t-s)}F_n(s)\,ds, \qquad
+T_n = c_n\cos ck_nt + \frac{d_n}{ck_n}\sin ck_nt + \int_0^t\frac{\sin ck_n(t-s)}{ck_n}F_n(s)\,ds .
+$$
+
+The integrals are exact when $q$ is a sum of products $g(t)h(x)$ (an exponential, sine or cosine of a linear combination of
+$x$ and $t$ is split) and $g$, $A$, $B$ are sums of $c\,t^me^{at}$, possibly times one sine or cosine of $bt + d$. A forcing
+at an eigenfrequency ($a = -\alpha^2k_n^2$ for heat, $b = \pm ck_n$ for the wave) is detected and integrated separately; the
+result then has no `GeneralTerm`, only the partial sum. Other time dependence is refused.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#TimeDependentData)]
+
 **Laplace equation on a rectangle and on a disk.** With data on all four sides of $[0, a]\times[0, b]$ the problem is the sum of four
 problems with data on one side ($k_n = \frac{n\pi}{a}$, $m_n = \frac{n\pi}{b}$, $\beta_n$ the sine coefficients of the respective data):
 
@@ -1647,6 +1693,22 @@ $$
 the value at the centre is the mean $\frac{a_0}{2}$ of the boundary values.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#LaplaceRectangleAndDisk)]
+
+**Poisson equation.** `PoissonRectangle` and `PoissonDisk` solve $\Delta u = q$ (the stationary state of
+$u_t = \alpha^2\Delta u + s$ has $q = -s/\alpha^2$) with the same boundary data. On the rectangle the solution is the
+Laplace solution plus $\sum Y_n(y)\sin k_nx$, $k_n = \frac{n\pi}{a}$, where
+
+$$
+Y_n'' - k_n^2Y_n = q_n(y), \quad Y_n(0) = Y_n(b) = 0, \qquad
+Y_n = P_n(y) - P_n(b)\frac{\sinh k_ny}{\sinh k_nb}, \quad P_n(y) = \int_0^y\frac{\sinh k_n(y - s)}{k_n}q_n(s)\,ds,
+$$
+
+exact for a source that is a sum of products $g(x)h(y)$ with $h$ built from $y^me^{\alpha y}$, sine and cosine. On the disk
+$q$ is a sum of products of a polynomial in $r$ and a trigonometric polynomial in $\theta$; each term $r^p\cos m\theta$ has
+the particular solution $\frac{r^{p+2}\cos m\theta}{(p+2)^2 - m^2}$, or $\frac{r^m\ln r\cos m\theta}{2m}$ for $m = p + 2$,
+and the harmonic remainder is `LaplaceDisk` with the data $f - w(R, \theta)$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#PoissonEquation)]
 
 ### Special-function equations
 
@@ -2021,7 +2083,11 @@ $$
 **Letters in the function or the centre.** `LaurentCases(f, z, center, minPower, maxPower)` takes real letters, square roots and the
 variable `i` as imaginary unit, also in the centre. With $w = z - z_0$ and $f = \frac{p_0 + p_1 w + \dots}{q_0 + q_1 w + \dots}$ the first
 coefficient $q_k \ne 0$ gives $f = w^{-k}\sum_n s_n w^n$, $s_n = \frac{1}{q_k}\bigl(p_n - \sum_{j=1}^{n} q_{k+j}\,s_{n-j}\bigr)$.
-Where the letters can make $q_k$ zero, another case follows with a pole of higher order:
+Where the letters can make $q_k$ zero, another case follows with a pole of higher order. Each case also reports
+`PoleDistances`, the distances from $z_0$ to the other poles for general values of the letters (their minimum is the radius of
+convergence; empty: no other pole; `null`: not determined, as for an irreducible cubic factor or a quadratic one in $z - z_0$
+with letters in its linear coefficient), and `OuterRadius` when the
+radius is a single expression:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#LaurentCases)]
 
@@ -2359,18 +2425,22 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 **Series and sequences**
 
 * `SeriesAnalysis` needs the term as a formula in $n$; non-rational terms need one of the listed closed forms.
-* `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational or complex poles (no real closed form), irrational or
-  parametric $x$, shift denominators above $12$, even shift denominators above $2$ for $-1 \lt x \lt 0$, and for repeated poles with a
-  shift that is not a whole number, except half-integers with $x \gt 0$ and every shift for $x = -1$ (the others are Lerch functions).
-* Pole pairs of rational series are only reduced to hyperbolic functions for $x \pm i\omega$ with $x \in \frac12\mathbb{Z}$ and rational $\omega^2$; real parts
-  which cancel only through relations between different $\omega$ are not found.
+* `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational poles, irrational or parametric $x$, shift denominators above $60$, and for
+  repeated poles with a shift that is not a whole number, except half-integers with $x \gt 0$ and every shift for $x = -1$. Complex poles are
+  summed only for $x = -1$, simple factors $(n-c)^2+\omega^2$ with $2c \in \mathbb{Z}$ and the numerators described above, and for $x = 1$ by the
+  rational series rules; the other cases are Lerch functions of complex arguments (test `WithoutAnElementaryFormThereIsNoValue`).
+* `Test` decides a sum of terms from its parts only when at most one part diverges and all others converge.
+* Pole pairs of rational series are only reduced to elementary functions for $x \pm i\omega$ with rational $x$ and $\omega^2$ (for
+  $x \notin \frac12\mathbb{Z}$ only together with the mirrored pair at $1 - x$ modulo $1$); irrational $\omega^2$ and real parts which cancel
+  only through relations between different $\omega$ are not found.
 * Finite sums such as $\sum_{k=1}^{n} 2^k/k$ have no elementary closed form and stay unevaluated.
 
 **Transforms, Fourier series and residues**
 
 * `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with coefficients in one field
-  $\mathbb{Q}(\sqrt d, i)$ that also contains the poles (so $\frac{1}{z^2 - \sqrt2}$ and $\frac{1}{(z - \sqrt2)(z^2 - 3)}$ are refused,
-  `AlgebraicCoefficientResidueTests.Poles_outside_the_coefficient_field_are_rejected`). Letters are accepted by `Residues` and
+  $\mathbb{Q}(\sqrt d, i)$ that also contains the poles. `Residues` (not `Residue` or `Laurent`) also finds further square-root
+  poles, but refuses cube roots and functions whose different square roots share a pole, such as
+  $\frac{1}{(z - \sqrt3)(z - \sqrt2)(z^2 - 3)}$. Letters are accepted by `Residues` and
   `ResidueCases` only. With `i` beside the letters, the poles must be roots of real factors of degree 1 or 2 ($\frac{1}{z^2 - ia}$ is refused),
   and every case in which poles meet must be solvable for a letter. Laurent series with letters come from `LaurentCases`;
   other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
@@ -2408,16 +2478,18 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * The forward Laplace transform leaves terms without a rule as the unevaluated integral, for example products of two special
   functions, special functions of other arguments than the tabulated ones, logarithms and reciprocals of other than linear arguments
   with positive root shift ($1/(t-1)$ has a pole on the path), and $f(t)/t$ whose antiderivative
-  $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. Apart from
-  $\lvert\sin at\rvert$, $\lvert\cos at\rvert$, $\operatorname{sign}(\sin at)$ and $\lfloor at\rfloor$, periodic functions are recognised only through
+  $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. Other periodic
+  functions than $\lvert\sin at\rvert$, $\lvert\cos at\rvert$, $\operatorname{sign}(\sin at)$, $\lfloor at\rfloor$ and the waves of the
+  Laplace section (for example $\lfloor t \rfloor$ under a sine, or jumps at irrational points) are recognised only through
   `Laplace.Periodic` (one period given explicitly).
 * The Fourier transform covers the table, the rules and rational functions (real poles as principal values, multiple ones as Hadamard finite parts, i.e. in the sense of distributions: $1/t^2 \mapsto -\pi|\omega|$) whose
   denominator factors are supported by the residue calculus; other inputs stay as a pair of integrals
   (`FourierTransformTests.Unsupported_functions_stay_as_integrals`). For $\deg Q = \deg P + 1$ without symmetry the value at
   the jump $\omega = 0$ is the right-hand limit.
-* Fourier series have a closed form in $n$ for exponential polynomials and for polynomials times one sine or cosine (after
-  reducing products) with a linear argument. Other pieces (for example $e^x\sin x$ or $\sin x^2$) are integrated for each $n$
-  and need $L$ to be a rational multiple of $\pi$ and an antiderivative the engine finds.
+* Fourier series have a closed form in $n$ for sums of terms $c\,x^me^{ax}$, possibly times one sine or cosine of a linear
+  argument (products and powers of sines and cosines are reduced first), piece by piece. Other pieces (for example $\sin x^2$,
+  $\frac{1}{x+4}$ or $\sinh x\sin x$ written with `sinh`) are integrated for each $n$ and need $L$ to be a rational multiple of $\pi$
+  and an antiderivative the engine finds.
 
 **Differential equations**
 
@@ -2425,11 +2497,12 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   constant coefficients $p$, $q$, $r$. `SturmLiouvilleCertified` takes variable ones that are smooth inside the interval. A singular end must be a regular singular point of
   rational coefficients with a rational exponent $s$ (`CertifiedEigenvaluesTests.Singular_or_rough_coefficients_are_rejected`), and only the bounded solution is possible there; at an infinite
   end the coefficients must be polynomials and $-q$ must grow beyond the eigenvalues (no continuous spectrum). Its bounds are limited by double precision; the eigenfunction bounds hold at the nodes only and need a regular left end. Periodic conditions with variable coefficients (`SturmLiouvillePeriodicCertified`) give double eigenvalues only to about $10^{-8}$, since $\Delta - 2$ is of second order there.
-* `Frobenius` and `FrobeniusRadical` need $p$, $q$ that are rational functions with rational coefficients and finite at
-  $0$ (the indicial roots may be rational, irrational or complex); transcendental coefficients are not expanded.
+* `Frobenius` and `FrobeniusRadical` need $p$, $q$ analytic at $0$ with rational Taylor coefficients (the indicial roots
+  may be rational, irrational or complex); coefficients such as $e^{1 + x}$ or $\pi x$ are refused.
 * Separation of variables covers constant boundary values (Dirichlet/Neumann in any combination, Robin ends with a rational
-  $L$), the rectangle and the disk; time-dependent boundary values and time-dependent sources are not supported, and a source $q(x)$ only for the heat and
-  wave equation on an interval (not on the rectangle or the disk). With Robin ends a source needs a letter-free $q$ and speed and
+  $L$), the rectangle and the disk; time-dependent boundary values and sources only for Dirichlet/Neumann ends (not Robin) and only for data of the form
+  $\sum g(t)h(x)$ with $g$ built from $t^me^{at}$, sine and cosine; a stationary source on the rectangle or the disk goes through
+  `PoissonRectangle` and `PoissonDisk` (Dirichlet data only). With Robin ends a source needs a letter-free $q$ and speed and
   end conditions for which $k = 0$ is not an eigenvalue (Neumann at both ends with a source: use the `EndCondition` overloads). For Dirichlet/Neumann
   ends $L$ must be rational or a rational multiple of $\pi$, and non-polynomial data need an antiderivative of each term times
   $\sin$/$\cos$. `DAlembert` needs an antiderivative of $g$.

@@ -23,15 +23,20 @@ public class TransformsExamples
         // multiplication by t: L{t sin t} = -d/ds 1/(s^2+1) = 2s/(s^2+1)^2
         Expression ramp = Transforms.Laplace.Transform(t * Expression.Sin(t), t, s);
 
+        // a triangle wave of period 2: the distance from t to the nearest even number
+        Expression triangle = Transforms.Laplace.Transform(Expression.Function("abs", t - 2 * Expression.Function("floor", (t + 1) / 2)), t, s);
+
         // second shifting theorem: L{u(t-1) t} = e^{-s} (s+1)/s^2
         Expression switched = Transforms.Laplace.Transform(Transforms.Heaviside(t - 1) * t, t, s);
 
         Rational d = damped.Evaluate(s.Is(1));          // 2/8 = 1/4
         Rational r = ramp.Evaluate(s.Is(1));            // 2/4 = 1/2
+        Rational w = triangle.Evaluate(s.Is(1));        // tanh(1/2) = 0.462...
         #endregion
 
         Assert.Equal(new Rational(1, 4), d);
         Assert.Equal(new Rational(1, 2), r);
+        Assert.Equal(0.4621171572600098, w.ToDouble(), 12);
         var e1 = RationalMath.Exp(-1, 40);
         Assert.True(Close(2 * e1, switched.Evaluate(EvaluationContext.Empty.WithDigits(40).With("s", 1))));
     }

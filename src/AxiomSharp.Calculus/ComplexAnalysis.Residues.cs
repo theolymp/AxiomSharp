@@ -263,8 +263,18 @@ public static partial class ComplexAnalysis
                     return [.. Compute(r.Roots(), (root, m) => AlgebraicRoots.PrincipalPart(num, den, root, m), AlgebraicNumber.Of(lambda), z)
                         .Select(p => new PoleResidue(ToComplexExpression(p.Location), p.Order, ToComplexExpression(p)))];
                 }
-                catch (InvalidOperationException e)
+                catch (Exception e) when (e is InvalidOperationException or NotSupportedException)
                 {
+                    if (AtSquareRoots(f, z) is { } roots)
+                    {
+                        return roots;
+                    }
+
+                    if (e is NotSupportedException)
+                    {
+                        throw;
+                    }
+
                     throw new NotSupportedException("The exponential factor and a pole need two different square roots.", e);
                 }
             }
@@ -286,6 +296,33 @@ public static partial class ComplexAnalysis
 
             throw new NotSupportedException("The poles depend on the signs of the parameters: use ResidueCases, or declare the signs. Cases: "
                 + string.Join("; ", cases.Select(c => string.Join(", ", c.Requirements.Select(q => q.Condition)))));
+
+            // poles that are square roots outside the field of the coefficients, without letters: found by the case analysis
+            static IReadOnlyList<PoleResidue>? AtSquareRoots(Expression f, string z)
+            {
+                var symbols = f.GetSymbols().Select(s => new VariableExpression(s)).DistinctBy(v => v.Name).ToList();
+                if (symbols is not [var variable] || variable.Name != z)
+                {
+                    return null;
+                }
+
+                try
+                {
+                    return ResidueCases(f, variable) is [var only]
+                           && only.Requirements.All(q => q.Condition.Simplify() is Condition.Constant { Value: true } or Condition.Relation { Kind: RelationKind.NotEqual })
+                           && only.Value.All(p => SquareRootsOnly(p.Location.Real) && SquareRootsOnly(p.Location.Imaginary))
+                        ? only.Value
+                        : null;
+                }
+                catch (Exception e) when (e is InvalidOperationException or NotSupportedException)
+                {
+                    return null;
+                }
+            }
+
+            static bool SquareRootsOnly(Expression e)
+                => (e is not PowerExpression { Right: ConstantExpression { Value: { IsInteger: false } k } } || k == new Rational(1, 2))
+                   && e.GetChildren().All(SquareRootsOnly);
 
             static bool HasNumericRoot(Expression e) => e switch
             {

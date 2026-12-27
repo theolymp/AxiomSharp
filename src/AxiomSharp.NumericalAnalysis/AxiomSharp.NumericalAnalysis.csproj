@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Root finding, interpolation, numerical integration and differentiation with error bounds.</Description>
-    <PackageTags>$(PackageTags);numerical-analysis;root-finding;interpolation;quadrature</PackageTags>
+    <Description>Numerical analysis with exact or arbitrary-precision arithmetic: root finding, interpolation, minimax approximation, quadrature, differentiation, solvers for ordinary differential equations and grid methods for partial differential equations.</Description>
+    <PackageTags>$(PackageTags);numerical-analysis;root-finding;interpolation;quadrature;approximation;ode;pde</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

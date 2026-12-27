@@ -152,6 +152,15 @@ public sealed partial class DelayedTransferFunction
     }
 
     /// <summary>
+    /// The exact zero-order hold as a state-space model with symbolic entries, for a delay of any rational size: the controllable canonical
+    /// realization of the rational part, see <see cref="StateSpace.ZeroOrderHoldSymbolic(Q, Q)"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">The rational part is improper, the order exceeds 16, or the delay is longer than 64 sample times.</exception>
+    /// <exception cref="NotSupportedException">The rational part is a constant.</exception>
+    public DelayedZeroOrderHold ZeroOrderHoldSymbolic(Q sampleTime) =>
+        StateSpace.FromTransferFunction(Rational).ZeroOrderHoldSymbolic(sampleTime, Delay);
+
+    /// <summary>
     /// The zero-order-hold discretisation of $G(s)\,e^{-sT}$ with every coefficient correct to <paramref name="digits"/> decimal places. The delay may be any
     /// number, not only a multiple of the sample time.
     /// </summary>

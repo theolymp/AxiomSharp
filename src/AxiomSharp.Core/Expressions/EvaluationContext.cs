@@ -140,6 +140,11 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
             return g(argument, this);
         }
 
+        if (Expression.IsFractionalPolyLog(key, out var fraction))
+        {
+            return RationalMath.PolyLog(fraction, argument, Digits);
+        }
+
         if (Expression.IsPolyLog(key, out var order))
         {
             return RationalMath.PolyLog(order, argument, Digits);
@@ -313,6 +318,22 @@ public static class FunctionRegistry
         }
     }
 
+    private static Rational Factorial(Rational x)
+    {
+        if (!x.IsInteger || x < 0 || x > 100_000)
+        {
+            throw new ArgumentException("factorial needs an integer from 0 to 100000 (reference AxiomSharp.AdvancedFunctions for other arguments)");
+        }
+
+        var product = System.Numerics.BigInteger.One;
+        for (int i = 2; i <= (int)x.Numerator; i++)
+        {
+            product *= i;
+        }
+
+        return new Rational(product);
+    }
+
     private static Dictionary<string, Func<Rational, EvaluationContext, Rational>> BuiltIns()
     {
         static Rational Inv(Rational v, string name) => v.IsZero ? throw new DivideByZeroException($"{name} is undefined here.") : v.Reciprocal();
@@ -320,6 +341,8 @@ public static class FunctionRegistry
         var f = new Dictionary<string, Func<Rational, EvaluationContext, Rational>>
         {
             ["sqrt"] = (x, c) => RationalMath.Sqrt(x, c.Digits),
+            // integers only; AxiomSharp.AdvancedFunctions replaces it by the gamma function
+            ["factorial"] = (x, _) => Factorial(x),
             ["cbrt"] = (x, c) => RationalMath.Root(x, 3, c.Digits),
             ["abs"] = (x, _) => Rational.Abs(x),
             ["sign"] = (x, _) => x.Numerator.Sign,

@@ -27,32 +27,32 @@ dotnet add package AxiomSharp --prerelease
 
 | Package | Contents |
 |---|---|
-| `AxiomSharp` | Meta-package: installs every AxiomSharp module (core, algebra, calculus, statistics, geometry, physics and more) with a single reference. |
-| `AxiomSharp.AdvancedFunctions` | Special functions (gamma, beta, Bessel, elliptic, hypergeometric) and orthogonal polynomials with exact or bounded-error evaluation. |
-| `AxiomSharp.AlgebraicStructures` | Groups, rings, fields, vector spaces, modules, Lie algebras and categories with axiom checking and exact computation. |
-| `AxiomSharp.Calculus` | Symbolic differentiation and integration, limits, series, Taylor expansions, ODEs, Fourier and Laplace transforms. |
-| `AxiomSharp.Combinatorics` | Permutations, combinations, factorials, binomial coefficients and counting formulas with exact big-integer results. |
-| `AxiomSharp.Core` | Core of AxiomSharp: exact Rational and Complex numbers, immutable expression trees, simplification, evaluation and worked-solution steps. |
+| `AxiomSharp` | Meta-package: installs every AxiomSharp module (core, algebra, calculus, linear algebra, statistics, number theory, control, signal processing, geometry, physics and more), the analyzers and the source generator with a single reference. |
+| `AxiomSharp.AdvancedFunctions` | Special functions to any number of digits: gamma, beta, Bessel (complex order and argument), hypergeometric, elliptic, zeta, polylogarithms and orthogonal polynomials, exact where a closed form exists. |
+| `AxiomSharp.AlgebraicStructures` | Groups (Schreier-Sims), rings, finite fields and number fields, polynomial factorisation, Groebner bases (Buchberger, F4), modules, Lie and Clifford algebras and categories, with axiom checking and exact computation. |
+| `AxiomSharp.Calculus` | Symbolic calculus: limits, derivatives, integrals (rule-based, Risch, algebraic and elliptic), sums and series, Fourier, Laplace and Z transforms, residues, ordinary and partial differential equations, and vector analysis. |
+| `AxiomSharp.Combinatorics` | Exact combinatorics: permutations, combinations, partitions and generating functions, closed forms and recurrences of finite sums (hypergeometric summation, creative telescoping), finite and infinite products. |
+| `AxiomSharp.Core` | Core of AxiomSharp: exact rational and complex numbers, exact reals, number fields, immutable expression trees, simplification, equation and inequality solving, evaluation to any precision, worked solutions, and output as LaTeX, Typst and MathML. |
 | `AxiomSharp.Formulas` | Library of named engineering and science formulas built on the AxiomSharp expression system. |
-| `AxiomSharp.FunctionalAnalysis` | Normed, Banach and Hilbert spaces, linear functionals and operators for the AxiomSharp framework. |
-| `AxiomSharp.Geometry` | Elementary and analytic geometry: points, lines, planes, polygons, conics, solids and transformations with exact arithmetic. |
-| `AxiomSharp.GraphTheory` | Graph data structures and algorithms: traversal, shortest paths, spanning trees, flows, matchings and colouring. |
-| `AxiomSharp.LinearAlgebra` | Exact vectors and matrices: determinants, inverses, decompositions, eigenvalues, linear systems and vector geometry. |
-| `AxiomSharp.Logic` | Propositional and predicate logic: Boolean expressions, truth tables, normal forms and satisfiability. |
-| `AxiomSharp.NumberSystems.Conversion` | Conversion between number systems and representations: radix, fixed-point, rational and continued fractions. |
-| `AxiomSharp.NumberTheory` | Primes, modular arithmetic, gcd, Diophantine equations and number-theoretic functions on big integers. |
-| `AxiomSharp.NumericalAnalysis` | Root finding, interpolation, numerical integration and differentiation with error bounds. |
-| `AxiomSharp.Optimization` | Unconstrained and constrained optimization and linear programming for the AxiomSharp framework. |
-| `AxiomSharp.Physics` | Classical physics formulas, constants and vector quantities with dimension-checked units. |
-| `AxiomSharp.Quantum` | Exact quantum computing: qubit states, gates, density matrices, entanglement measures and small quantum algorithms. |
-| `AxiomSharp.Sets` | Set theory: finite and symbolic sets, relations, functions, set operations and identities. |
-| `AxiomSharp.Statistics` | Descriptive statistics, probability distributions, hypothesis tests and regression. |
-| `AxiomSharp.Control` | Linear control systems: transfer functions, Routh–Hurwitz stability with a symbolic gain, state-space models, controllability and observability, step and impulse responses. |
-| `AxiomSharp.SignalProcessing` | Signal processing: exact discrete sequences, convolution and correlation, z-transform bridging, digital filters over the rationals with Jury stability test, window functions, FIR and Butterworth design, exact and fast Fourier transforms. |
-| `AxiomSharp.Topology` | Topology and geometry of spaces: finite topological spaces, metric spaces, simplicial homology and Riemannian curvature. |
-| `AxiomSharp.Algorithms` | Fast general algorithms on spans: vectorised sorting networks, sorting permutations and top-k. Needs no other package. |
-| `AxiomSharp.Units` | Dimensional analysis and unit-safe quantities, including absolute temperatures, with exact conversion. |
-| `AxiomSharp.Visualization` | Plotting of functions, graphs and statistical data to SVG and bitmaps (SkiaSharp). |
+| `AxiomSharp.FunctionalAnalysis` | Functional analysis: normed, Banach and Hilbert spaces, real and complex function spaces, linear functionals and operators, the spectral theorem and certified spectra of integral operators. |
+| `AxiomSharp.Geometry` | Plane, solid, spherical and analytic geometry with exact arithmetic: points, lines, planes, polygons, conics, quadrics, solids, trigonometry, tensors and transformations. |
+| `AxiomSharp.GraphTheory` | Graph structures and algorithms: shortest paths, spanning trees, flows, matchings, planarity, colourings, centrality, isomorphism and multigraphs. |
+| `AxiomSharp.LinearAlgebra` | Symbolic and exact vectors and matrices: determinants, inverses, decompositions, exact eigenvalues, singular values and Jordan form, matrix functions, linear systems with parameters and vector geometry. |
+| `AxiomSharp.Logic` | Propositional and predicate logic: Boolean expressions, truth tables, normal forms, Quine-McCluskey minimisation, satisfiability, and resolution with paramodulation. |
+| `AxiomSharp.NumberSystems.Conversion` | Conversion between number representations: positional systems of any radix, Roman numerals, BCD, and bit-exact IEEE 754 binary and decimal formats. |
+| `AxiomSharp.NumberTheory` | Number theory on big integers: primality proofs with certificates, factoring (Pollard, ECM, quadratic sieve), discrete logarithms, modular arithmetic, Chinese remainders, Diophantine equations and number-theoretic functions. |
+| `AxiomSharp.NumericalAnalysis` | Numerical analysis with exact or arbitrary-precision arithmetic: root finding, interpolation, minimax approximation, quadrature, differentiation, solvers for ordinary differential equations and grid methods for partial differential equations. |
+| `AxiomSharp.Optimization` | Optimization: Newton, BFGS, trust region, SQP, barrier and penalty methods, Lagrange multipliers, complete lists of KKT points, quadratic programming, and linear programming by simplex and interior point. |
+| `AxiomSharp.Physics` | Physics formula catalogue on top of dimension-checked units: solve a formula for any of its quantities, with constants and vector quantities. |
+| `AxiomSharp.Quantum` | Exact quantum computing: qubit states, gates, density matrices, entanglement measures, the quantum Fourier transform, and the algorithms of Grover and Shor. |
+| `AxiomSharp.Sets` | Set theory: finite and symbolic sets, set expressions and identities, membership and inclusion, relations, functions and fuzzy sets. |
+| `AxiomSharp.Statistics` | Descriptive statistics, probability distributions, exact and asymptotic hypothesis tests, regression, time series (ARIMA) and Bayesian inference. |
+| `AxiomSharp.Control` | Linear control systems with exact arithmetic: transfer functions, also with symbolic parameters, Routh-Hurwitz stability, dead time, state space with several inputs and outputs, margins, Gramians and norms, model reduction, multirate networks, pole placement, LQR and Kalman filter. |
+| `AxiomSharp.SignalProcessing` | Signal processing with exact arithmetic: sequences, convolution and correlation, z-transform bridging, digital filters with the Jury stability test, FIR, Butterworth, Chebyshev and elliptic design, windows, multirate processing, wavelets, adaptive filters, spectral estimation, exact DFT and FFT. |
+| `AxiomSharp.Topology` | Topology: finite topological and metric spaces, simplicial and cubical homology, cohomology, triangulated manifolds and Riemannian curvature. |
+| `AxiomSharp.Algorithms` | Fast general algorithms on spans: vectorised sorting networks for numbers (AVX-512, AVX2, ARM and portable), comparison sorts from merge sort to driftsort, radix, bucket and fractal sort, sorting permutations and top-k. |
+| `AxiomSharp.Units` | Dimension-checked quantities with exact unit conversion, absolute temperatures and dimensional analysis (Buckingham pi). |
+| `AxiomSharp.Visualization` | Plots of functions, contours, graphs and statistical data as SVG, PNG and interactive pages, and rendering of expressions. |
 
 ## Building the packages locally
 

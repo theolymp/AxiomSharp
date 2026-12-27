@@ -43,7 +43,9 @@ public static class FiniteProducts
     /// $\prod_{k=1}^{n}\frac{k^2+k+1}{k^2-k+1} = n^2+n+1$. A rational function of $k$ and up to four letters is factored first, so
     /// that $k^2-x^2$ or $\frac{k^2+x}{(k+1)^2+x}$ are read, too.</para>
     /// <para>For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values.</para>
-    /// <para>Returns <c>null</c> for any other factor, for example $k^2+1$ (complex zeros without a partner), $k^3-2$ or $2^k + 1$.</para>
+    /// <para>Returns <c>null</c> for any other factor, for example $k^2+1$ (complex zeros without a partner), $k^3-2$ or $2^k + 1$.
+    /// Irrational zeros are supported for irreducible quadratics with real zeros, cubics with three real zeros (written with
+    /// cosines) and quartics that are biquadratic after a shift and have four real zeros.</para>
     /// </remarks>
     /// <param name="f">The factor.</param>
     /// <param name="variable">The index $k$.</param>
@@ -350,33 +352,82 @@ public static class FiniteProducts
     }
 
     // the zeros of quadratics with a positive discriminant; false if there is any other factor
+    // The zeros of irreducible factors all of whose zeros are real and have an explicit form: quadratics with a nonnegative
+    // discriminant, cubics with three real zeros (cosines) and biquadratic quartics with four (nested square roots).
     private static bool TryRealRoots(List<(Poly Factor, int Exponent)> factors, List<(Expression Root, int Exponent)> roots)
     {
         using (Steps.Suppress())
         {
             foreach (var (factor, exponent) in factors)
             {
-                if (factor.Degree != 2)
+                if (RealRoots(factor) is not { } real)
                 {
                     return false;
                 }
 
-                var p = factor[1] / factor[2];
-                var discriminant = p * p - 4 * factor[0] / factor[2];
-                if (discriminant.IsNegative)
-                {
-                    return false;
-                }
-
-                var root = Expression.Sqrt(Expression.Constant(discriminant));
-                foreach (int s in (int[])[-1, 1])
-                {
-                    roots.Add((((Expression.Constant(-p) + s * root) / 2).Simplify(), exponent));
-                }
+                roots.AddRange(real.Select(r => (r.Simplify(), exponent)));
             }
         }
 
         return true;
+    }
+
+    private static Expression[]? RealRoots(Poly factor)
+    {
+        static Expression C(Rational value) => Expression.Constant(value);
+        static Expression[] Quadratic(Rational p, Rational discriminant)
+        {
+            var root = Expression.Sqrt(C(discriminant));
+            return [(C(-p) - root) / 2, (C(-p) + root) / 2];
+        }
+
+        var lead = factor[factor.Degree];
+        if (factor.Degree == 2)
+        {
+            var p = factor[1] / lead;
+            var discriminant = p * p - 4 * factor[0] / lead;
+            return discriminant.IsNegative ? null : Quadratic(p, discriminant);
+        }
+
+        if (factor.Degree == 3)
+        {
+            // k = t - a/3 gives t^3 + p t + q
+            Rational a = factor[2] / lead, b = factor[1] / lead, c = factor[0] / lead;
+            var p = b - a * a / 3;
+            var q = 2 * a * a * a / 27 - a * b / 3 + c;
+            if (-4 * p * p * p - 27 * q * q <= 0)
+            {
+                return null;
+            }
+
+            // t_j = 2 sqrt(-p/3) cos((acos(3q/(2p) sqrt(-3/p)) - 2 pi j)/3), with p < 0
+            var radius = 2 * Expression.Sqrt(C(-p / 3));
+            var angle = Expression.Acos(C(3 * q / (2 * p)) * Expression.Sqrt(C(-3 / p)));
+            return [.. Enumerable.Range(0, 3).Select(j => radius * Expression.Cos((angle - 2 * j * Expression.Pi) / 3) - C(a / 3))];
+        }
+
+        if (factor.Degree == 4)
+        {
+            // k = t - a/4 gives t^4 + p t^2 + q t + r; only q = 0 is handled
+            Rational a = factor[3] / lead, b = factor[2] / lead, c = factor[1] / lead, d = factor[0] / lead;
+            var p = b - 3 * a * a / 8;
+            var q = c - a * b / 2 + a * a * a / 8;
+            var r = d - a * c / 4 + a * a * b / 16 - 3 * a * a * a * a / 256;
+            var discriminant = p * p - 4 * r;
+            // four real zeros iff both values of t^2 are positive
+            if (!q.IsZero || discriminant <= 0 || p >= 0 || r <= 0)
+            {
+                return null;
+            }
+
+            return [.. Quadratic(p, discriminant).SelectMany(u => new[]
+            {
+                -Expression.Sqrt(u) - C(a / 4),
+                Expression.Sqrt(u) - C(a / 4),
+            })];
+        }
+
+        return null;
     }
 
     private static ClosedProduct? Solve(ProductTerm term, VariableExpression n, int from)
@@ -464,14 +515,12 @@ public static class FiniteProducts
 
             if (fraction.IsZero)
             {
-                FiniteSums.RegisterFactorial();
                 special.Add((Expression.Function("factorial", Shifted(n, -reference)), total));
                 constant /= Rational.Pow(new Rational(Combinatorics.Factorial((int)(from - 1 - reference).Numerator)), total);
             }
             else if (fraction == new Rational(1, 2))
             {
                 // Gamma(M + 1/2) is proportional to (2M)! / (4^M M!)
-                FiniteSums.RegisterFactorial();
                 var half = new Rational(1, 2);
                 var m = Shifted(n, half - reference);
                 special.Add((Expression.Function("factorial", 2 * m)

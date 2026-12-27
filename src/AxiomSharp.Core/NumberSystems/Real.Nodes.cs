@@ -256,6 +256,29 @@ public abstract partial class Real
         public override Expression ToExpr() => lower ? Expression.LambertWm1(a.ToExpression()) : Expression.LambertW(a.ToExpression());
     }
 
+    // Li_s increases on (-inf, 1] for s >= 2; an end of the enclosure above 1 is moved to the branch point
+    private sealed class PolyLogNode(int order, Real a) : MonotoneNode(a)
+    {
+        private static ArgumentOutOfRangeException NoRealValue(Real x) =>
+            new(nameof(x), "The polylogarithm has real values only for x <= 1.");
+
+        protected override Rational F(Rational x, int digits) => RationalMath.PolyLog(order, x, digits);
+
+        protected override Rational Domain(Rational x) => x > Rational.One ? Rational.One : x;
+
+        private protected override Iv Compute(int bits)
+        {
+            if (A.Enclose(bits + 8).Lo > Rational.One)
+            {
+                throw NoRealValue(A);
+            }
+
+            return base.Compute(bits);
+        }
+
+        public override Expression ToExpr() => Expression.PolyLog(order, A.ToExpression());
+    }
+
     // smooth bounded functions with Lipschitz constant 1
     private abstract class LipschitzNode(Real a, bool bounded) : LazyReal
     {
@@ -319,6 +342,55 @@ public abstract partial class Real
     {
         ArgumentNullException.ThrowIfNull(x);
         return new LambertNode(x, lower: true);
+    }
+
+    /// <summary>
+    /// The polylogarithm $\operatorname{Li}_s(x)=\sum_{k\ge1}x^k/k^s$ of integer order for real $x\le1$ ($x\lt1$ for $s\le1$).
+    /// $s=1$ is $-\ln(1-x)$ and $s\le0$ is the rational function $x A_n(x)/(1-x)^{n+1}$ with $n=-s$ and the Eulerian polynomial $A_n$,
+    /// both composed from the other operations; $s\ge2$ is enclosed with <see cref="RationalMath.PolyLog"/> to the precision asked for.
+    /// An argument that cannot be told apart from $1$ is taken as $1$.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">$x\gt1$, $x=1$ with $s\le1$, or $s$ outside $-100\ldots1000$.</exception>
+    public static Real PolyLog(int order, Real x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 1000);
+        ArgumentOutOfRangeException.ThrowIfLessThan(order, -100);
+        var rest = One - x;
+        var sign = TrySignCore(rest);
+        if (sign < 0 || (sign == 0 && order <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "The polylogarithm has real values only for x <= 1 (x < 1 for orders below 2).");
+        }
+
+        if (x is RationalReal { Q.IsZero: true })
+        {
+            return Zero;
+        }
+
+        if (order >= 2)
+        {
+            return new PolyLogNode(order, x);
+        }
+
+        if (order == 1)
+        {
+            return -Ln(rest);
+        }
+
+        if (order == 0)
+        {
+            return x / rest;
+        }
+
+        var row = RationalMath.EulerianNumbers(-order);
+        var value = Zero;
+        for (int m = row.Length - 1; m >= 0; m--)
+        {
+            value = value * x + Of(new Rational(row[m]));
+        }
+
+        return x * value / Pow(rest, 1 - order);
     }
 
     private static readonly Rational s_half = Rational.Half;

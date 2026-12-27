@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Symbolic differentiation and integration, limits, series, Taylor expansions, ODEs, Fourier and Laplace transforms.</Description>
-    <PackageTags>$(PackageTags);calculus;differentiation;integration;ode;taylor-series;laplace</PackageTags>
+    <Description>Symbolic calculus: limits, derivatives, integrals (rule-based, Risch, algebraic and elliptic), sums and series, Fourier, Laplace and Z transforms, residues, ordinary and partial differential equations, and vector analysis.</Description>
+    <PackageTags>$(PackageTags);calculus;differentiation;integration;ode;pde;taylor-series;laplace;fourier;residues</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <!-- UnitCalculus and IntegralApplications use Quantity<T> -->

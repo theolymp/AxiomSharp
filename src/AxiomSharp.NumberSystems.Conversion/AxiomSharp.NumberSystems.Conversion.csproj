@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Conversion between number systems and representations: radix, fixed-point, rational and continued fractions.</Description>
-    <PackageTags>$(PackageTags);number-systems;radix;base-conversion;fixed-point</PackageTags>
+    <Description>Conversion between number representations: positional systems of any radix, Roman numerals, BCD, and bit-exact IEEE 754 binary and decimal formats.</Description>
+    <PackageTags>$(PackageTags);number-systems;radix;base-conversion;bcd;ieee754;roman-numerals</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

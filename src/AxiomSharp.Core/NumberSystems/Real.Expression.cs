@@ -104,6 +104,7 @@ public abstract partial class Real
             "arctan" or "atan" => Atan(x),
             "lambertw" => LambertW(x),
             "lambertwm" => LambertWm1(x),
+            _ when Expression.IsPolyLog(name, out var order) => PolyLog(order, x),
             "arccot" or "acot" => Pi / two - Atan(x),
             "sinh" => Sinh(x),
             "cosh" => Cosh(x),

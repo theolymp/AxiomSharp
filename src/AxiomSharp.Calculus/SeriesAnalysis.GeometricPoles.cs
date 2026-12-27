@@ -1,15 +1,16 @@
 using AxiomSharp.Core.Algebra;
+using AxiomSharp.Core.Solving;
 
 namespace AxiomSharp.Calculus;
 
 public static partial class SeriesAnalysis
 {
-    private const int MaxShiftDenominator = 12;
+    private const int MaxShiftDenominator = 60;
     private const int MaxPoleOrder = 21;            // polygamma functions are registered up to order 20
 
     /// <summary>
     /// $\sum_{n\ge k} \frac{P(n)}{Q(n)}\,x^n$ for rational $-1 \le x \lt 1$, where $Q$ splits into rational linear factors after cancelling
-    /// ($\deg P \lt \deg Q$ for $x = -1$). <c>null</c> for every other term, a pole in the range
+    /// ($\deg P \lt \deg Q$ for $x = -1$; for $x = -1$ also simple factors $(n-c)^2+\omega^2$, see <see cref="AlternatingPolePair"/>). <c>null</c> for every other term, a pole in the range
     /// and a shift without a real closed form here.
     /// </summary>
     /// <remarks>
@@ -36,7 +37,7 @@ public static partial class SeriesAnalysis
 
         var (p, q) = RationalFunctions.Reduce(numerator, denominator);
         var (roots, rest) = q.RationalRootsWithMultiplicity();
-        if (rest.Degree > 0 || roots.Any(r => r.Multiplicity > MaxPoleOrder) || (x == -1 && p.Degree >= q.Degree))
+        if ((rest.Degree > 0 && x != -1) || roots.Any(r => r.Multiplicity > MaxPoleOrder) || (x == -1 && p.Degree >= q.Degree))
         {
             return null;
         }
@@ -98,6 +99,24 @@ public static partial class SeriesAnalysis
         }
 
         Expression total = C(scale * constant);
+        if (rest.Degree > 0)
+        {
+            foreach (var (factor, multiplicity) in PolynomialRoots.Factor(rest.Coefficients).Factors)
+            {
+                if (factor.Degree == 0)
+                {
+                    continue;
+                }
+
+                if (factor.Degree != 2 || multiplicity != 1
+                    || AlternatingPolePair(remainder, q, factor.MakeMonic(), start) is not { } pair)
+                {
+                    return null;
+                }
+
+                total += C(scale) * pair;
+            }
+        }
         foreach (var ((order, b), c) in phi)
         {
             if (c.IsZero)
@@ -123,6 +142,65 @@ public static partial class SeriesAnalysis
             $"\\sum_{{m \\ge 0}} \\frac{{x^{{m}}}}{{m + p/q}} = -t^{{-p}} \\sum_{{\\omega^{{q}} = 1}} \\omega^{{-p}} \\ln(1 - \\omega t), \\quad t^{{q}} = x = {LatexFormatter.Format(x)}",
             "logarithmic series");
         return total.Tidy();
+    }
+
+    /// <summary>
+    /// The part $\sum_{n\ge k}(-1)^n\frac{\alpha(n-c)+\gamma}{(n-c)^2+\omega^2}$ of the sum, or <c>null</c> without an elementary value. With
+    /// $\sum_{m\ge0}\frac{(-1)^m}{m^2+\omega^2} = \frac{1}{2\omega^2}+\frac{\pi}{2\omega\sinh\pi\omega}$ (integer $c$, $\alpha=0$) and
+    /// $\sum_{m\ge0}\frac{(-1)^m(m+1/2)}{(m+1/2)^2+\omega^2} = \frac{\pi}{2\cosh\pi\omega}$ (half-integer $c$, $\gamma=0$) only finitely many terms remain.
+    /// </summary>
+    private static Expression? AlternatingPolePair(Polynomial<Rational> remainder, Polynomial<Rational> q, Polynomial<Rational> factor, int start)
+    {
+        var c = -factor[1] / 2;
+        var squared = factor[0] - c * c;                        // ω²
+        if (!(2 * c).IsInteger || !squared.IsPositive || Rational.Abs(c) > 1000)
+        {
+            return null;
+        }
+
+        // the numerator over this factor is remainder / (q / factor) modulo the factor, computed with u = n - c, u² = -ω²
+        var (_, h) = remainder.DivRem(factor);
+        var (_, g) = q.DivRem(factor).Quotient.DivRem(factor);
+        Rational h1 = h.Degree > 0 ? h[1] : Rational.Zero, h0 = (h.IsZero ? Rational.Zero : h[0]) + h1 * c;
+        Rational g1 = g.Degree > 0 ? g[1] : Rational.Zero, g0 = (g.IsZero ? Rational.Zero : g[0]) + g1 * c;
+        var norm = g0 * g0 + g1 * g1 * squared;
+        var alpha = (h1 * g0 - h0 * g1) / norm;
+        var gamma = (h0 * g0 + h1 * g1 * squared) / norm;
+
+        bool whole = c.IsInteger;
+        if (whole ? !alpha.IsZero : !gamma.IsZero)
+        {
+            return null;                                        // that part is a digamma function of a complex argument
+        }
+
+        var offset = whole ? Rational.Zero : Rational.Half;
+        var first = (int)(start - c - offset).Numerator;       // m = n - c - offset runs from here
+        int sign = (int)(c + offset).Numerator % 2 == 0 ? 1 : -1;
+        var omega = Expression.Sqrt(C(squared)).Tidy();
+        var coefficient = whole ? gamma : alpha;
+        Rational finite = Rational.Zero;
+        for (int m = Math.Min(first, 0); m < Math.Max(first, 0); m++)
+        {
+            var u = m + offset;
+            var value = (m % 2 == 0 ? 1 : -1) * (whole ? Rational.One : u) / (u * u + squared);
+            finite += first > 0 ? -value : value;
+        }
+
+        Expression infinite;
+        if (whole)
+        {
+            finite += 1 / (2 * squared);
+            infinite = Expression.Pi / (2 * omega * Expression.Function("sinh", (Expression.Pi * omega).Tidy()));
+        }
+        else
+        {
+            infinite = Expression.Pi / (2 * Expression.Function("cosh", (Expression.Pi * omega).Tidy()));
+        }
+
+        Steps.AddFormula("Alternating sum over a pair of conjugate poles",
+            whole ? @"\sum_{m \ge 0} \frac{(-1)^m}{m^2 + \omega^2} = \frac{1}{2\omega^2} + \frac{\pi}{2\omega \sinh \pi\omega}"
+                : @"\sum_{m \ge 0} \frac{(-1)^m (m + 1/2)}{(m + 1/2)^2 + \omega^2} = \frac{\pi}{2 \cosh \pi\omega}", "partial fractions");
+        return C(sign * coefficient) * (C(finite) + infinite);
     }
 
     /// <summary>$\sum_{i\ge0} x^i/(i+b)^m$, $m \ge 2$, $-1 \le x \lt 1$, $x \ne 0$, $0 \lt b \le 1$, or <c>null</c>.</summary>
@@ -236,13 +314,24 @@ public static partial class SeriesAnalysis
             return total.Simplify().Tidy();
         }
 
-        if (x.IsNegative && q % 2 == 0)
+        if (x.IsNegative && q % 2 == 0 && q > 2)
         {
-            if (q != 2)
+            // no t^q = x is real: the roots z = r e^(±iθ), θ = (2j+1)π/q, pair into real logarithms and arctangents
+            var r = Expression.Pow(C(-x), C(new Rational(1, q))).Tidy();
+            total = C(0);
+            for (int j = 1; j < q; j += 2)
             {
-                return null;                        // t is not real and the logarithms do not pair into real ones
+                var theta = C(new Rational(j, q)) * pi;
+                var phi = C(new Rational((long)j * p, q)) * pi;
+                total += -Expression.Cos(phi) * Expression.Function("ln", (1 - 2 * r * Expression.Cos(theta) + r * r).Tidy())
+                    + 2 * Expression.Sin(phi) * Expression.Function("atan", (r * Expression.Sin(theta) / (1 - r * Expression.Cos(theta))).Tidy());
             }
 
+            return (total.Simplify() * Expression.Pow(r, C(-p))).Tidy();
+        }
+
+        if (x.IsNegative && q % 2 == 0)
+        {
             var s = Expression.Sqrt(C(-x));
             return (2 * Expression.Function("atan", s) / s).Tidy();
         }

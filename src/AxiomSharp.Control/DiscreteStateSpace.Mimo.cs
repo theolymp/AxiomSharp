@@ -4,6 +4,11 @@ using AxiomSharp.LinearAlgebra;
 
 namespace AxiomSharp.Control;
 
+/// <summary>The <see cref="KalmanDecomposition"/> of a discrete model: $x = T\hat x$ and the four state counts in the same order.</summary>
+public sealed record DiscreteKalmanDecomposition(
+    Matrix T, DiscreteStateSpace System, int ControllableObservable, int ControllableUnobservable,
+    int UncontrollableObservable, int UncontrollableUnobservable);
+
 public sealed partial class DiscreteStateSpace
 {
     /// <summary>The unit impulse response of a single-input single-output model from the zero state ($D$, then $CA^{k-1}B$).</summary>
@@ -50,6 +55,31 @@ public sealed partial class DiscreteStateSpace
     /// <summary>The transfer matrix $H(z) = C(zI - A)^{-1}B + D$, exact; 1 to 32 states.</summary>
     /// <exception cref="ArgumentException">The model has more than 32 states.</exception>
     public DiscreteTransferMatrix ToTransferMatrix() => new(_model.ToTransferMatrix(), SampleTime);
+
+    /// <summary>
+    /// <see cref="StateSpace.AdditiveDecomposition"/> with the unit circle: the first part has all eigenvalues inside it.
+    /// </summary>
+    /// <returns>The parts; a part without states is <c>null</c>.</returns>
+    public (DiscreteStateSpace? Stable, DiscreteStateSpace? NotStable) AdditiveDecomposition()
+    {
+        var (stable, rest) = _model.Decompose(discrete: true);
+        return (stable is null ? null : Wrap(stable, IsExact), rest is null ? null : Wrap(rest, IsExact));
+    }
+
+    /// <summary>
+    /// <see cref="StateSpace.MatchMoments(int, Rational)"/> at $z = 1$ (the discrete DC moments); poles at $z = 1$ are split off and kept.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No such projection of this order exists.</exception>
+    public DiscreteStateSpace MatchMoments(int order) => Wrap(_model.Match(order, Rational.One, discrete: true), IsExact);
+
+    /// <summary>The Kalman decomposition, see <see cref="StateSpace.KalmanDecomposition()"/>.</summary>
+    /// <exception cref="ArgumentException">The model has more than 32 states.</exception>
+    public DiscreteKalmanDecomposition KalmanDecomposition()
+    {
+        var k = _model.KalmanDecomposition();
+        return new(k.T, Wrap(k.System, IsExact), k.ControllableObservable, k.ControllableUnobservable, k.UncontrollableObservable,
+            k.UncontrollableUnobservable);
+    }
 
     /// <summary>A minimal realization: the controllable and observable part with the same transfer matrix, see <see cref="StateSpace.MinimalRealization"/>.</summary>
     /// <exception cref="ArgumentException">The model has more than 32 states.</exception>

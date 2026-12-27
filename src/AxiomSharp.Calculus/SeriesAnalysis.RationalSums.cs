@@ -192,14 +192,14 @@ public static partial class SeriesAnalysis
             Rational lead = f.Factor.Coefficients[2], b = f.Factor.Coefficients[1] / lead, c0 = f.Factor.Coefficients[0] / lead;
             var x = -b / 2;
             var w = c0 - x * x;                                                           // ω²
-            if (!w.IsPositive || !b.IsInteger || Rational.Abs(start - x) > 100_000)
+            if (!w.IsPositive || Rational.Abs(start - x) > 100_000)
             {
                 return null;
             }
 
             var coefficients = Laurent(p, q, f.Multiplicity, f.Factor);
             var a = start - x;                                                            // X = k - x
-            var x0 = a - Rational.Floor(a);                                               // 0 or 1/2
+            var x0 = a - Rational.Floor(a);                                               // in [0, 1)
             var shift = (int)(a - x0).Numerator;
             Rational factorial = 1;                                                       // (j - 1)!
             for (int j = 1; j <= f.Multiplicity; j++)
@@ -234,6 +234,24 @@ public static partial class SeriesAnalysis
         Expression total = C(0);
         foreach (var ((w, x0, m), (re, im)) in classes)
         {
+            if (!x0.IsZero && 2 * x0 != 1)
+            {
+                // the points x0 + iω and 1 - x0 + iω are related by the reflection formula
+                var partner = classes.GetValueOrDefault((w, 1 - x0, m), (Rational.Zero, Rational.Zero));
+                var sign = m % 2 == 0 ? 1 : -1;
+                if (re != -sign * partner.Item1 || im != sign * partner.Item2)
+                {
+                    return null;
+                }
+
+                if (2 * x0 < 1)
+                {
+                    total += ReflectedPolygamma(w, x0, m, partner.Item1, partner.Item2);
+                }
+
+                continue;
+            }
+
             // Re(K ψ^(m)) = Re K · Re ψ^(m) - Im K · ω · Im ψ^(m); only one of the two parts is elementary
             var even = m % 2 == 0;
             if (!(even ? re : im).IsZero)
@@ -299,6 +317,47 @@ public static partial class SeriesAnalysis
         }
 
         return total;
+    }
+
+    // (-1)^m Re(K d^m/dz^m (π cot πz)) at z = y - iω for K = re + im·iω: what remains of
+    // Re(K' ψ^(m)(y + iω)) + Re(K ψ^(m)(1 - y + iω)) if K' = -(-1)^m conj(K)
+    private static Expression ReflectedPolygamma(Rational w, Rational y, int m, Rational re, Rational im)
+    {
+        if (re.IsZero && im.IsZero)
+        {
+            return C(0);
+        }
+
+        var omega = AxiomSharp.Core.Solving.PolynomialRoots.IsSquare(w, out var s) ? C(s) : Expression.Sqrt(C(w));
+        // cot(π(y - iω)) = (sin 2πy + i sinh 2πω)/(cosh 2πω - cos 2πy)
+        var twoPiOmega = C(2) * Expression.Pi * omega;
+        var angle = C(2 * y) * Expression.Pi;
+        var denominator = Expression.Function("cosh", twoPiOmega) - Expression.Cos(angle);
+        var cr = Expression.Function("sin", angle) / denominator;
+        var ci = Expression.Function("sinh", twoPiOmega) / denominator;
+
+        // d^m/dz^m cot πz = π^m P_m(cot πz) with P_0 = t and P_{m+1} = -(1 + t²) P_m'
+        var polynomial = new List<Rational> { Rational.Zero, Rational.One };
+        for (int i = 0; i < m; i++)
+        {
+            var next = Enumerable.Repeat(Rational.Zero, polynomial.Count + 1).ToList();
+            for (int d = 1; d < polynomial.Count; d++)
+            {
+                next[d - 1] -= d * polynomial[d];
+                next[d + 1] -= d * polynomial[d];
+            }
+
+            polynomial = next;
+        }
+
+        Expression pr = C(0), pi = C(0);
+        for (int d = polynomial.Count - 1; d >= 0; d--)
+        {
+            (pr, pi) = ((pr * cr - pi * ci + C(polynomial[d])).Simplify(), (pr * ci + pi * cr).Simplify());
+        }
+
+        var real = C(re) * pr - C(im) * omega * pi;
+        return C(m % 2 == 0 ? 1 : -1) * (m == 0 ? Expression.Pi : Expression.Pow(Expression.Pi, C(m + 1))) * real;
     }
 
     /// <summary>Coefficients $c_m$ of $\frac{c_m}{(n-r)^m}$, $m = 1..M$, in the partial fraction decomposition of $P/Q$ at the root $r$ of order $M$.</summary>

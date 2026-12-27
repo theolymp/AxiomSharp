@@ -2,10 +2,10 @@ namespace AxiomSharp.Calculus;
 
 /// <summary>
 /// A boundary condition with a prescribed value at one end of an interval: $u = v$ (Dirichlet) or $u_x = v$ (Neumann), where
-/// $v$ does not depend on $x$ or $t$.
+/// $v$ does not depend on $x$ (it may depend on the time $t$).
 /// </summary>
 /// <param name="Kind">Dirichlet ($u$ prescribed) or Neumann ($u_x$ prescribed).</param>
-/// <param name="Value">The prescribed value $v$ (a constant expression).</param>
+/// <param name="Value">The prescribed value $v$: a constant or a function of the time.</param>
 public sealed record EndCondition(BoundaryCondition Kind, Expression Value)
 {
     /// <summary>$u = v$ at this end.</summary>
@@ -132,7 +132,7 @@ public static partial class BoundaryValueProblems
         ArgumentNullException.ThrowIfNull(end);
         if (end.Value.DependsOn(x) || end.Value.DependsOn(t))
         {
-            throw new NotSupportedException($"The {name} boundary value must not depend on {x} or {t}.");
+            throw new NotSupportedException($"The {name} boundary value must not depend on {x}.");
         }
 
         return end.Value;
@@ -211,7 +211,14 @@ public static partial class BoundaryValueProblems
     /// With $Q'' = -q/\alpha^2$ the difference $u - Q$ solves the problem without source and with the end values $A - Q(0)$,
     /// $B - Q(L)$ (Dirichlet) or $A - Q'(0)$, $B - Q'(L)$ (Neumann).
     /// </summary>
-    /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked).</param>
+    /// <remarks>
+    /// If the source or an end value depends on $t$, the end values are carried by a lifting function $w(x, t)$ (linear or
+    /// quadratic in $x$) and $v = u - w$ is expanded in the eigenfunctions, $v = \sum T_n(t)X_n(x)$, with
+    /// $T_n = c_ne^{-\alpha^2k_n^2t} + \int_0^t e^{-\alpha^2k_n^2(t-s)}F_n(s)\,ds$, $F = q - w_t + \alpha^2w_{xx}$. Then $q$
+    /// must be a sum of products $g(t)h(x)$ and $g$, $A$, $B$ sums of $c\,t^me^{at}$, possibly times one sine or cosine of
+    /// $bt + d$.
+    /// </remarks>
+    /// <param name="source">The source $q(x, t)$, continuous on $[0, L]$ (not checked).</param>
     /// <param name="f">The initial value $u(x, 0)$.</param>
     /// <param name="x">The space variable.</param>
     /// <param name="t">The time variable.</param>
@@ -220,7 +227,8 @@ public static partial class BoundaryValueProblems
     /// <param name="left">The condition at $x = 0$.</param>
     /// <param name="right">The condition at $x = L$.</param>
     /// <param name="terms">The number of series terms.</param>
-    /// <exception cref="NotSupportedException">The source depends on $t$, or no second antiderivative of it is found.</exception>
+    /// <exception cref="NotSupportedException">No second antiderivative of a time-independent source is found, or the time
+    /// dependence has another form than the one above.</exception>
     public static SeparatedSolution HeatEquation(Expression f, Expression x, Expression t, Expression alpha, Expression length,
         EndCondition left, EndCondition right, Expression source, int terms = 5)
         => Heat(f, x, t, alpha, length, left, right, source, terms);
@@ -230,6 +238,11 @@ public static partial class BoundaryValueProblems
     {
         ArgumentNullException.ThrowIfNull(f);
         var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
+        if (IsTimeDependent(source, left, right, tn))
+        {
+            return TimeDependent(f, null, x, t, alpha, length, left, right, source, terms);
+        }
+
         var a = ConstantValue(left, xn, tn, "left");
         var b = ConstantValue(right, xn, tn, "right");
         var (w, v0) = Shift(f, source, left, right, a, b, x, t, alpha, length, wave: false);
@@ -273,7 +286,13 @@ public static partial class BoundaryValueProblems
     /// With $Q'' = -q/c^2$ the difference $u - Q$ solves the problem without source and with the end values $A - Q(0)$,
     /// $B - Q(L)$ (Dirichlet) or $A - Q'(0)$, $B - Q'(L)$ (Neumann).
     /// </summary>
-    /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked).</param>
+    /// <remarks>
+    /// If the source or an end value depends on $t$, $v = u - w$ with a lifting function $w$ and
+    /// $v = \sum T_n(t)X_n(x)$, $T_n = c_n\cos ck_nt + \frac{d_n}{ck_n}\sin ck_nt + \int_0^t\frac{\sin ck_n(t-s)}{ck_n}F_n(s)\,ds$,
+    /// $F = q - w_{tt} + c^2w_{xx}$; the forms of $q$, $A$, $B$ are those of the heat equation. A forcing at an eigenfrequency
+    /// gives terms growing with $t$.
+    /// </remarks>
+    /// <param name="source">The source $q(x, t)$, continuous on $[0, L]$ (not checked).</param>
     /// <param name="f">The initial value $u(x, 0)$.</param>
     /// <param name="g">The initial velocity $u_t(x, 0)$.</param>
     /// <param name="x">The space variable.</param>
@@ -283,7 +302,8 @@ public static partial class BoundaryValueProblems
     /// <param name="left">The condition at $x = 0$.</param>
     /// <param name="right">The condition at $x = L$.</param>
     /// <param name="terms">The number of series terms.</param>
-    /// <exception cref="NotSupportedException">The source depends on $t$, or no second antiderivative of it is found.</exception>
+    /// <exception cref="NotSupportedException">No second antiderivative of a time-independent source is found, or the time
+    /// dependence has another form than the one above.</exception>
     public static SeparatedSolution WaveEquation(Expression f, Expression g, Expression x, Expression t, Expression c, Expression length,
         EndCondition left, EndCondition right, Expression source, int terms = 5)
         => Wave(f, g, x, t, c, length, left, right, source, terms);
@@ -294,6 +314,11 @@ public static partial class BoundaryValueProblems
         ArgumentNullException.ThrowIfNull(f);
         ArgumentNullException.ThrowIfNull(g);
         var (xn, tn) = (VariableNames.Of(x), VariableNames.Of(t));
+        if (IsTimeDependent(source, left, right, tn))
+        {
+            return TimeDependent(f, g, x, t, c, length, left, right, source, terms);
+        }
+
         var a = ConstantValue(left, xn, tn, "left");
         var b = ConstantValue(right, xn, tn, "right");
         var (w, f0) = Shift(f, source, left, right, a, b, x, t, c, length, wave: true);

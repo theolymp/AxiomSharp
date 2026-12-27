@@ -1014,9 +1014,15 @@ public class CoreExamples
         var half = Fn.PolyLog(2, Expression.Constant(Rational.Half)).Simplify();   // π²/12 - ln²2/2
         var value = li.Evaluate(EvaluationContext.Of(("x", -5)).WithDigits(40));   // any real x ≤ 1
         var slope = AxiomSharp.Calculus.SymbolicDifferentiation.Differentiate(li, "x");   // -ln(1 - x)/x
+        var real = Real.PolyLog(2, (3 - Real.Sqrt(5)) / 2).ToString(30);             // π²/15 - ln²φ
+        var zeta = RationalMath.PolyLog(new Rational(3, 2), 1, 30);                  // rational orders: ζ(3/2)
         #endregion
 
+        Assert.Equal(2.6123753486854883, zeta.ToDouble(), 1e-15);
+
         Assert.DoesNotContain("polylog", half.ToString());
+        var log = Real.Ln((1 + Real.Sqrt(5)) / 2);
+        Assert.Equal((Real.Pi * Real.Pi / 15 - log * log).ToString(30), real);
         Assert.Equal(RationalMath.PolyLog(2, -5, 40), value);
         Assert.Equal(RationalMath.Ln(2, 30) * 2, slope.Evaluate(EvaluationContext.Of(("x", Rational.Half)).WithDigits(30)));
     }

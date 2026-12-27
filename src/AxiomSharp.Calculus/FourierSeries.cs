@@ -612,7 +612,7 @@ public sealed partial class FourierSeriesResult
     #region Exponential-polynomial pieces
 
     /// <summary>The summands of a sum, signs moved into the terms.</summary>
-    private static IEnumerable<Expression> Summands(Expression e) => e switch
+    internal static IEnumerable<Expression> Summands(Expression e) => e switch
     {
         AddExpression a => Summands(a.Left).Concat(Summands(a.Right)),
         SubtractExpression s => Summands(s.Left).Concat(Summands(s.Right).Select(t => -t)),
@@ -713,7 +713,7 @@ public sealed partial class FourierSeriesResult
     }
 
     /// <summary>The real and imaginary part $U$, $V$ of $(a - ik)^p = U + iV$.</summary>
-    private static (Expression U, Expression V) ConjugatePower(Expression a, Expression k, int p)
+    internal static (Expression U, Expression V) ConjugatePower(Expression a, Expression k, int p)
     {
         Expression u = Zero, v = Zero;
         for (int r = 0; r <= p; r++)
@@ -744,7 +744,7 @@ public sealed partial class FourierSeriesResult
         return v;
     }
 
-    private static Rational Falling(int m, int j)
+    internal static Rational Falling(int m, int j)
     {
         Rational v = Rational.One;
         for (int i = 0; i < j; i++)

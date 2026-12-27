@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Unconstrained and constrained optimization and linear programming for the AxiomSharp framework.</Description>
-    <PackageTags>$(PackageTags);optimization;linear-programming;gradient-descent;simplex</PackageTags>
+    <Description>Optimization: Newton, BFGS, trust region, SQP, barrier and penalty methods, Lagrange multipliers, complete lists of KKT points, quadratic programming, and linear programming by simplex and interior point.</Description>
+    <PackageTags>$(PackageTags);optimization;linear-programming;quadratic-programming;gradient-descent;simplex;interior-point</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

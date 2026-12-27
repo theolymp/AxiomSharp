@@ -361,4 +361,20 @@ public class LinearAlgebraExamples
         Assert.Equal("mat(delim: \"(\", frac(1, 2), a; 0, 3)", typst);
         Assert.Contains("<mtable>", mathMl);
     }
+
+    [Fact]
+    public void ExactRationalSvd()
+    {
+        #region ExactRationalSvd
+        Matrix<Rational> a = [[3, 0], [4, 5]];
+
+        var (u, sigma, v) = a.SVD()!;          // sigma = diag(3 sqrt 5, sqrt 5)
+        #endregion
+
+        // A^T A = [[25, 20], [20, 25]] has the eigenvalues 45 and 5
+        Assert.Equal(45, (sigma[0, 0] * sigma[0, 0]).Evaluate().ToDouble(), 10);
+        Assert.Equal(5, (sigma[1, 1] * sigma[1, 1]).Evaluate().ToDouble(), 10);
+        Assert.Equal(2, u.Rows);
+        Assert.Equal(2, v.Rows);
+    }
 }

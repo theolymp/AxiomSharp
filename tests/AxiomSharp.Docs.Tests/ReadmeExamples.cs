@@ -202,6 +202,25 @@ public class ReadmeExamples
     }
 
     /// <summary>
+    /// The package list of the installation page shows the NuGet description of every package, word for word, so the two
+    /// cannot drift apart. The analyzers and the generator are not packages of their own.
+    /// </summary>
+    [Fact]
+    public void InstallationPageListsThePackageDescriptions()
+    {
+        string root = FindRepositoryRoot();
+        string page = File.ReadAllText(Path.Combine(root, "docs", "articles", "installation.md"));
+        foreach (string project in Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            string name = Path.GetFileNameWithoutExtension(project);
+            if (name is "AxiomSharp.Analyzers" or "AxiomSharp.Generators") continue;
+            var description = Regex.Match(File.ReadAllText(project), "<Description>([^<]*)</Description>");
+            Assert.True(description.Success, $"{name} has no description");
+            Assert.Contains($"| `{name}` | {description.Groups[1].Value} |", page);
+        }
+    }
+
+    /// <summary>
     /// Facts in the README text that change with the repository: the module table and the number of modules follow
     /// <c>docs/modules</c>, and while the version has a pre-release suffix every install command needs <c>--prerelease</c>
     /// (without it NuGet finds no version).

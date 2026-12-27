@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Exact vectors and matrices: determinants, inverses, decompositions, eigenvalues, linear systems and vector geometry.</Description>
-    <PackageTags>$(PackageTags);linear-algebra;matrix;vector;eigenvalues;decomposition</PackageTags>
+    <Description>Symbolic and exact vectors and matrices: determinants, inverses, decompositions, exact eigenvalues, singular values and Jordan form, matrix functions, linear systems with parameters and vector geometry.</Description>
+    <PackageTags>$(PackageTags);linear-algebra;matrix;vector;eigenvalues;jordan-form;decomposition</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
