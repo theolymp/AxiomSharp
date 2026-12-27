@@ -11,8 +11,8 @@ namespace AxiomSharp.AdvancedFunctions;
 /// <see cref="Expression.Evaluate(ReadOnlySpan{Binding})"/> at the accuracy of the <see cref="EvaluationContext"/>.
 /// </summary>
 /// <remarks>
-/// Registration happens automatically when the assembly is loaded (module initializer); calling
-/// <see cref="EnsureRegistered"/> is only needed when nothing else from this assembly has been used yet.
+/// Registration happens automatically, at the latest when an expression names a function that is not known yet; calling
+/// <see cref="EnsureRegistered"/> is not necessary.
 /// Registered names (case-insensitive): <c>gamma</c>, <c>lngamma</c>/<c>loggamma</c>/<c>ln_gamma</c>,
 /// <c>digamma</c>/<c>psi</c>, <c>factorial</c> ($\Gamma(x+1)$), <c>erf</c>, <c>erfc</c>, <c>erfi</c>, <c>ei</c>, <c>zeta</c>,
 /// <c>elliptick</c>, <c>elliptice</c>, and the Bessel functions of integer order $0 \le n \le 20$ as

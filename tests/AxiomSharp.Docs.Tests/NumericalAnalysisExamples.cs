@@ -517,6 +517,27 @@ public class NumericalAnalysisExamples
     }
 
     [Fact]
+    public void BestApproximation()
+    {
+        #region Minimax
+        // the best line for x^2 at the points 0, 1, 2, 3 is 3x - 1: the errors are 1, -1, -1, 1
+        var line = Interpolation.MinimaxPolynomial([0, 1, 2, 3], [0, 1, 4, 9], degree: 1);
+        var p = line.Polynomial;                     // 3x - 1
+        var e = line.Error;                          // 1, exactly
+
+        // e^x on [-1, 1] by a cubic: the largest error is 0.00553, the Taylor polynomial has 0.0516
+        var x = Expression.Variable("x");
+        var cubic = Interpolation.MinimaxPolynomial(Expression.Exp(x), x, -1, 1, degree: 3);
+        var alternation = cubic.AlternationPoints;   // 5 points
+        #endregion
+
+        Assert.Equal([-1, 3], p.Coefficients.AsEnumerable());
+        Assert.Equal(1, e);
+        Assert.Equal(0.00553, cubic.Error.ToDouble(), 5);
+        Assert.Equal(5, alternation.Count);
+    }
+
+    [Fact]
     public void GaussQuadrature()
     {
         #region GaussLegendre

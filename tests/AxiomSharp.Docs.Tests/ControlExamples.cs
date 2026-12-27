@@ -300,6 +300,23 @@ public class ControlExamples
     }
 
     [Fact]
+    public void ReductionExample()
+    {
+        #region Reduction
+        var g = TransferFunction.Of([3, 200], [1, 18, 97, 180, 100]); // poles -1, -2, -5, -10
+        var stable = g.ReduceOrder(2);                                // (3s + 200)/(87s^2 + 180s + 100), always stable
+        var close = g.MatchMoments(2);                                // four moments instead of two, stability not guaranteed
+        var error = (g - close).HInfinityNorm(6);                     // the largest error over all frequencies, proven
+        #endregion
+
+        Assert.Equal(TransferFunction.Of([3, 200], [87, 180, 100]), stable);
+        Assert.Equal(g.DcGain, stable.DcGain);
+        Assert.Equal(g.Moments(4).AsEnumerable(), close.Moments(4).AsEnumerable());
+        Assert.True(close.IsStable);
+        Assert.True(error < (g - stable).HInfinityNorm(6));
+    }
+
+    [Fact]
     public void RealizationExample()
     {
         #region Realization
@@ -328,12 +345,16 @@ public class ControlExamples
         var form = plant.ToTransferMatrix().SmithMcMillan();      // diag(1/((s+1)(s+2)), 1)
         var poles = form.Poles;                                   // -2 and -1
         var degree = form.McMillanDegree;                         // 2
+        var check = form.Left * plant.ToTransferMatrix() * form.Right; // the diagonal form again
+        var atInfinity = form.ZerosAtInfinity;                    // 2: both channels fall like 1/s
         #endregion
 
         Assert.Equal(TransferFunction.Of([1], [1, 3, 2]), form.Diagonal[0]);
         Assert.Equal(TransferFunction.Gain(1), form.Diagonal[1]);
         Assert.Equal(2, poles.Length);
         Assert.Equal(2, degree);
+        Assert.Equal(form.Diagonal[0], check[0, 0]);
+        Assert.Equal(2, atInfinity);
     }
 
     [Fact]

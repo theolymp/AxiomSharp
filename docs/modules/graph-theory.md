@@ -274,8 +274,12 @@ max-flow min-cut theorem its capacity equals $\lvert f \rvert$. Capacities are e
   possible) at the least total cost $\sum_a f(a)\,c(a)$. Every augmentation follows a cheapest path of the residual network, so the flow is
   a cheapest one of its amount at any time. Costs may be negative; a cycle of negative cost is an error. The result is `null` if the network
   cannot carry the amount.
-* `TravellingSalesman(g)` finds a shortest tour through all vertices. With $L(S, v)$ the length of a shortest path from the start through
+* `TravellingSalesman(g)` finds a shortest tour through all vertices and proves that it is one. Up to 12 vertices, with $L(S, v)$ the length of a shortest path from the start through
   exactly the vertices of $S$ that ends in $v$, $L(S, v) = \min_{u \in S \setminus \{v\}} \bigl( L(S \setminus \{v\}, u) + w(u, v) \bigr)$.
+  Larger graphs use branch and bound: a tour is a spanning tree on all vertices but one, plus two edges at that vertex, with degree 2 everywhere. Adding
+  a multiplier $\pi_v$ to every edge at $v$ makes each tour longer by $2\pi_v$, so for every choice of $\pi$ the shortest such tree with its two edges, minus
+  $2\sum_v\pi_v$, is a lower bound. The multipliers are raised where the degree is too high; edges that cannot be part of a shorter tour are dropped. The
+  bounds are exact whole numbers. A `CancellationToken` stops a search that takes too long.
 * `RouteInspection(g)` finds a shortest closed walk over all *edges*. Edges must be repeated so that every degree becomes even: the vertices
   of odd degree are paired by a perfect matching of least total distance, and the graph with the doubled paths has an Eulerian circuit.
   In a directed graph every vertex must be left as often as it is entered; the cheapest arcs to repeat are a minimum-cost flow.
@@ -360,7 +364,8 @@ sentinel `GraphAlgorithms.Infinity` $= 2^{31} - 1$.
 
 ## Limitations and known issues
 
-* `TravellingSalesman` accepts at most 18 vertices; its time and memory grow like $2^n$.
+* `TravellingSalesman` takes seconds for 60 points in the plane or 40 vertices with random directed weights, but the problem is NP-hard: the time depends on the
+  weights and can grow exponentially.
 * `ChromaticPolynomial` throws `NotSupportedException` when more than 200000 partial colourings have to be kept at a time, which happens for large dense graphs.
 * `RouteInspection` handles undirected and directed graphs, but no mixture of both.
 

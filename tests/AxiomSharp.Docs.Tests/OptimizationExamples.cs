@@ -253,6 +253,32 @@ public class OptimizationExamples
     }
 
     [Fact]
+    public void QuadraticProgramExample()
+    {
+        #region QuadraticProgram
+        // the point of the triangle x + y <= 1, x, y >= 0 closest to (1, 2)
+        var (x, y) = (Expression.Variable("x"), Expression.Variable("y"));
+        var nearest = QuadraticProgramming.Minimize((x - 1) * (x - 1) + (y - 2) * (y - 2),
+            [
+                new(x + y - 1, ConstrainedOptimization.ConstraintType.Inequality),
+                new(-x, ConstrainedOptimization.ConstraintType.Inequality),
+                new(-y, ConstrainedOptimization.ConstraintType.Inequality),
+            ], [x, y]);
+        var point = nearest.Point;                   // (0, 1)
+        var squared = nearest.ObjectiveValue;        // 2
+
+        // smallest x^2 + 2y^2 + 3z^2 with x + y + z = 1, as matrices
+        var split = QuadraticProgramming.Minimize(Matrix.Parse("[[2,0,0],[0,4,0],[0,0,6]]"), Pt(0, 0, 0),
+            E: Matrix.Parse("[[1,1,1]]"), d: Pt(1));
+        var shares = split.Point;                    // 6/11, 3/11, 2/11
+        #endregion
+
+        Assert.Equal([0, 1], point);
+        Assert.Equal(2, squared);
+        Assert.Equal([new Rational(6, 11), new Rational(3, 11), new Rational(2, 11)], shares);
+    }
+
+    [Fact]
     public void SimplexStepsPerPivot()
     {
         #region SimplexSteps

@@ -36,25 +36,12 @@ public sealed partial class DiscreteTransferMatrix
                     throw new InvalidOperationException("The peak gain needs stable and proper transfer functions.");
                 }
 
-                int n = h.Denominator.Degree;
-                entries[i, j] = new TransferFunction(Substitute(h.Numerator, n), Substitute(h.Denominator, n));
+                entries[i, j] = h.ToHalfPlane();
             }
         }
 
         var peak = TransferMatrix.Of(entries).PeakGain(digits);
         var angle = peak.Frequency is { } v ? 2 * RationalMath.Atan(v, digits + 6) : RationalMath.Pi(digits + 6);
         return peak with { Frequency = RationalMath.Round(angle / SampleTime, digits) };
-
-        // (1 - s)^n p((1 + s)/(1 - s))
-        static Polynomial<Rational> Substitute(Polynomial<Rational> p, int n)
-        {
-            var sum = Polynomial.Of(Rational.Zero);
-            for (int k = 0; k <= p.Degree; k++)
-            {
-                sum += (Polynomial.Of(Rational.One, Rational.One).Pow(k) * Polynomial.Of(Rational.One, -Rational.One).Pow(n - k)).Scale(p[k]);
-            }
-
-            return sum;
-        }
     }
 }

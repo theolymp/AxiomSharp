@@ -14,7 +14,7 @@ namespace AxiomSharp.Control;
 /// Stability is decided exactly by the Jury test (all poles strictly inside the unit circle); the step response is computed by the
 /// difference equation $y_k = \sum_{j=0}^{n} b_{n-j} u_{k-j} - \sum_{j=1}^{n} a_{n-j} y_{k-j}$ (exact rational samples).
 /// </remarks>
-public sealed class DiscreteTransferFunction : IEquatable<DiscreteTransferFunction>
+public sealed partial class DiscreteTransferFunction : IEquatable<DiscreteTransferFunction>
 {
     /// <summary>The largest number of samples a response may have.</summary>
     public const int MaxSamples = 10000;

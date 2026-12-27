@@ -258,13 +258,16 @@ public static class FunctionRegistry
         Run(Type.GetType("AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration, AxiomSharp.AdvancedFunctions", throwOnError: false));
         Run(Type.GetType("AxiomSharp.Calculus.Transforms, AxiomSharp.Calculus", throwOnError: false));
 
-        // a function that the user registered earlier stays; the lock is not held above because the modules register on their own
+        // a function that the user registered earlier stays, a built-in gives way to a module; the lock is not held above because the modules register on their own
         lock (Gate)
         {
             var merged = new Dictionary<string, Func<Rational, EvaluationContext, Rational>>(_functions);
             foreach (var (name, function) in before)
             {
-                merged[name] = function;
+                if (!BuiltInFunctions.TryGetValue(name, out var builtIn) || builtIn != function)
+                {
+                    merged[name] = function;
+                }
             }
 
             _functions = merged.ToFrozenDictionary();

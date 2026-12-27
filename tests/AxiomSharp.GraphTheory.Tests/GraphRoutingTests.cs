@@ -47,6 +47,122 @@ public class GraphRoutingTests
         }
     }
 
+    [Theory]
+    [InlineData(false, 4)]
+    [InlineData(true, 4)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    public void LargerToursMatchTheSearchOverAllSubsets(bool isDirected, int density)
+    {
+        // 13 and 14 vertices use branch and bound; the reference is the recursion over all subsets, written here independently.
+        // Few edges (density 1) also give graphs without a tour; every third run has large weights with different denominators.
+        var random = new Random(5);
+        int without = 0;
+        for (int run = 0; run < 24; run++)
+        {
+            int n = 13 + run % 2;
+            var g = new Graph<int>(isDirected);
+            for (int i = 0; i < n; i++)
+            {
+                g.AddVertex(i);
+                for (int j = isDirected ? 0 : i + 1; j < n; j++)
+                {
+                    if (i != j && random.Next(5 + 5 * (4 - density) / 3) < density + 1)
+                    {
+                        g.AddEdge(i, j, run % 3 == 0 ? new Rational(random.NextInt64(1L << 60), random.Next(1, 50)) : new Rational(random.Next(-5, 30), 2));
+                    }
+                }
+            }
+
+            var expected = Reference(g, n);
+            var tour = GraphAlgorithms.TravellingSalesman(g);
+            Assert.Equal(expected, tour?.Length);
+            without += tour is null ? 1 : 0;
+            if (tour is not null)
+            {
+                Assert.Equal((n + 1, n, tour.Walk[0]), (tour.Walk.Count, tour.Walk.Distinct().Count(), tour.Walk[^1]));
+                Assert.Equal(tour.Length, Length(g, tour.Walk));
+            }
+        }
+
+        Assert.True(density > 1 || without > 0);
+
+        static Rational? Reference(Graph<int> g, int n)
+        {
+            var weight = new Rational?[n, n];
+            foreach (var e in g.Vertices.SelectMany(g.GetEdges))
+            {
+                weight[e.Source, e.Target] = e.Weight;
+            }
+
+            var paths = new Rational?[1 << n, n];
+            paths[1, 0] = Rational.Zero;
+            for (int set = 1; set < 1 << n; set += 2)
+            {
+                for (int v = 0; v < n; v++)
+                {
+                    for (int w = 1; paths[set, v] is { } length && w < n; w++)
+                    {
+                        if ((set >> w & 1) == 0 && weight[v, w] is { } arc && (paths[set | 1 << w, w] is not { } old || length + arc < old))
+                        {
+                            paths[set | 1 << w, w] = length + arc;
+                        }
+                    }
+                }
+            }
+
+            return Enumerable.Range(1, n - 1).Select(v => paths[(1 << n) - 1, v] + weight[v, 0]).Min();
+        }
+    }
+
+    [Fact]
+    public void ToursThroughManyVertices()
+    {
+        // a 6 x 8 grid with squared distances: a tour of unit steps exists and every step costs at least 1, so 48 is optimal
+        var grid = new Graph<(int X, int Y)>();
+        (int X, int Y)[] points = [.. Enumerable.Range(0, 48).Select(k => (k % 6, k / 6))];
+        for (int i = 0; i < points.Length; i++)
+        {
+            for (int j = 0; j < i; j++)
+            {
+                var (dx, dy) = (points[i].X - points[j].X, points[i].Y - points[j].Y);
+                grid.AddEdge(points[i], points[j], dx * dx + dy * dy);
+            }
+        }
+
+        Assert.Equal(48, GraphAlgorithms.TravellingSalesman(grid)!.Length);
+
+        // a directed ring of 30 vertices with chords that only go back: the ring is the only tour
+        var ring = new Graph<int>(isDirected: true);
+        for (int i = 0; i < 30; i++)
+        {
+            ring.AddEdge(i, (i + 1) % 30, 7);
+            for (int j = 1; j < i; j++)
+            {
+                ring.AddEdge(i, j, 1);
+            }
+        }
+
+        Assert.Equal(210, GraphAlgorithms.TravellingSalesman(ring)!.Length);
+
+        // two complete graphs that share one vertex have no tour
+        var pair = new Graph<int>();
+        for (int i = 0; i <= 10; i++)
+        {
+            for (int j = 0; j < i; j++)
+            {
+                pair.AddEdge(i, j, 1);
+                pair.AddEdge(i + 10, j + 10, 1);
+            }
+        }
+
+        Assert.Null(GraphAlgorithms.TravellingSalesman(pair));
+
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => GraphAlgorithms.TravellingSalesman(grid, stop.Token));
+    }
+
     [Fact]
     public void TravellingSalesmanMatchesBruteForce()
     {

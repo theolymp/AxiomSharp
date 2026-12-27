@@ -6,8 +6,8 @@ namespace AxiomSharp.GraphTheory;
 
 public static partial class GraphAlgorithms
 {
-    /// <summary>The largest number of vertices of <see cref="TravellingSalesman{TVertex}"/>.</summary>
-    internal const int TourLimit = 18;
+    // up to this number of vertices a tour is found over all subsets, above by branch and bound
+    private const int SubsetTourLimit = 12;
 
     /// <summary>A closed walk with its length.</summary>
     /// <param name="Walk">The visited vertices; the first one is repeated at the end.</param>
@@ -127,20 +127,21 @@ public static partial class GraphAlgorithms
     // ------------------------------------------------------------------ Tours
 
     /// <summary>
-    /// A shortest tour that visits every vertex exactly once and returns to the start (Held–Karp, $O(2^n n^2)$), or <c>null</c> if there is no Hamiltonian cycle. Weights
-    /// may be negative, directed graphs are allowed.
+    /// A shortest tour that visits every vertex exactly once and returns to the start, or <c>null</c> if there is no Hamiltonian cycle. Weights
+    /// may be negative, directed graphs are allowed. The result is proved to be the shortest.
     /// </summary>
-    /// <exception cref="ArgumentException">The graph has more than 18 vertices.</exception>
-    public static TourResult<TVertex>? TravellingSalesman<TVertex>(Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
+    /// <remarks>
+    /// Up to 12 vertices by the shortest paths through every subset (Held–Karp, $O(2^n n^2)$). Above that by branch and bound: a spanning tree without the first vertex
+    /// plus two edges at that vertex is never longer than the shortest tour, and multipliers at the vertices raise this bound until few edges are left to decide. All
+    /// bounds are whole numbers, so nothing is rounded. The problem is NP-hard: the time depends on the weights and can grow exponentially.
+    /// </remarks>
+    /// <param name="graph">The graph.</param>
+    /// <param name="cancellationToken">Stops a search that takes too long.</param>
+    public static TourResult<TVertex>? TravellingSalesman<TVertex>(Graph<TVertex> graph, CancellationToken cancellationToken = default) where TVertex : IEquatable<TVertex>
     {
         ArgumentNullException.ThrowIfNull(graph);
         var vertices = graph.Vertices.ToList();
         int n = vertices.Count;
-        if (n > TourLimit)
-        {
-            throw new ArgumentException($"At most {TourLimit} vertices are supported.", nameof(graph));
-        }
-
         if (n < (graph.IsDirected ? 2 : 3))
         {
             return null;
@@ -151,6 +152,14 @@ public static partial class GraphAlgorithms
         foreach (var edge in graph.Vertices.SelectMany(graph.GetEdges))
         {
             weight[index[edge.Source], index[edge.Target]] = edge.Weight;
+        }
+
+        if (n > SubsetTourLimit)
+        {
+            return TourByBranchAndBound(weight, graph.IsDirected, cancellationToken) is not { } order
+                ? null
+                : new([.. order.Select(v => vertices[v]), vertices[order[0]]],
+                    order.Select((v, k) => weight[v, order[(k + 1) % n]]!.Value).Aggregate(Rational.Zero, (sum, w) => sum + w));
         }
 
         // best[S, v]: the shortest path from the last vertex through all of S to v in S; S over the other vertices

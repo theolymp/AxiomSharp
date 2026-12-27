@@ -48,4 +48,60 @@ public class SmithMcMillanTests
         Assert.Equal(Polynomial.Of(9, 7, 1), withFeedthrough.ZeroPolynomial);
         Assert.Equal(Polynomial.Of(2, 3, 1), withFeedthrough.PolePolynomial);
     }
+
+    [Fact]
+    public void TransformationsReproduceTheForm()
+    {
+        var one = TransferFunction.Of([1], [1]);
+        var zero = TransferFunction.Of([0], [1]);
+        var a = TransferFunction.Of([1], [1, 1]);
+        var b = TransferFunction.Of([1, 3], [1, 3, 2]);
+        var c = TransferFunction.Of([1, 0], [1]);
+        foreach (var g in new[]
+        {
+            TransferMatrix.Of(new[,] { { a, b }, { b, a } }),
+            TransferMatrix.Of(new[,] { { a, b, c }, { one, zero, b } }),
+            TransferMatrix.Of(new[,] { { a, a }, { b, b }, { zero, zero } }),
+        })
+        {
+            var form = g.SmithMcMillan();
+            var m = form.Left * g * form.Right;
+            for (int i = 0; i < g.Rows; i++)
+            {
+                for (int j = 0; j < g.Columns; j++)
+                {
+                    Assert.Equal(i == j && i < form.Rank ? form.Diagonal[i] : zero, m[i, j]);
+                }
+            }
+
+            // unimodular: polynomial entries, no poles and no zeros
+            foreach (var t in new[] { form.Left, form.Right })
+            {
+                var own = t.SmithMcMillan();
+                Assert.Equal(t.Rows, own.Rank);
+                Assert.True(own.PolePolynomial.IsConstant && own.ZeroPolynomial.IsConstant);
+            }
+        }
+    }
+
+    [Fact]
+    public void OrdersAtInfinity()
+    {
+        var one = TransferFunction.Of([1], [1]);
+        var zero = TransferFunction.Of([0], [1]);
+        var s = TransferFunction.Of([1, 0], [1]);
+        var lag = TransferFunction.Of([1], [1, 1]);
+
+        // [[1, s], [0, 1]] is unimodular and has no finite pole or zero, but for w = 1/s it is [[1, 1/w], [0, 1]]: orders -1 and 1
+        var shear = TransferMatrix.Of(new[,] { { one, s }, { zero, one } }).SmithMcMillan();
+        Assert.Equal([-1, 1], shear.OrdersAtInfinity.AsEnumerable());
+        Assert.Equal((1, 1), (shear.PolesAtInfinity, shear.ZerosAtInfinity));
+
+        // a square matrix of full rank has as many zeros as poles, both counted with those at infinity
+        var g = TransferMatrix.Of(new[,] { { lag, TransferFunction.Of([1], [1, 2]) }, { lag * lag, one } }).SmithMcMillan();
+        Assert.Equal([0, 1], g.OrdersAtInfinity.AsEnumerable());
+        Assert.Equal(g.PolePolynomial.Degree + g.PolesAtInfinity, g.ZeroPolynomial.Degree + g.ZerosAtInfinity);
+        Assert.Equal([3], TransferMatrix.Of(new[,] { { lag * lag * lag } }).SmithMcMillan().OrdersAtInfinity.AsEnumerable());
+        Assert.Empty(TransferMatrix.Of(new[,] { { zero } }).SmithMcMillan().OrdersAtInfinity);
+    }
 }

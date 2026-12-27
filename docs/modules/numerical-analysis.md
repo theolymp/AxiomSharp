@@ -36,7 +36,7 @@ using AxiomSharp.NumericalAnalysis;       // RootFinding, Interpolation, Numeric
 | Type | Content |
 |---|---|
 | <xref:AxiomSharp.NumericalAnalysis.RootFinding> | bisection, Newton, secant, regula falsi, fixed point, Müller (real and complex), Brent, Ridders, scan for all roots |
-| <xref:AxiomSharp.NumericalAnalysis.Interpolation> | Lagrange, Newton, Hermite, natural/clamped/linear splines, barycentric, Chebyshev, Padé, rational |
+| <xref:AxiomSharp.NumericalAnalysis.Interpolation> | Lagrange, Newton, Hermite, natural/clamped/linear splines, barycentric, Chebyshev, Padé, rational, best (minimax) approximation |
 | <xref:AxiomSharp.NumericalAnalysis.NumericalIntegration> | trapezoid, midpoint, Simpson, Simpson 3/8, Romberg, Gauss-Legendre, Gauss-Kronrod, Clenshaw-Curtis, double-exponential, adaptive Simpson, Monte Carlo |
 | <xref:AxiomSharp.NumericalAnalysis.AdvancedNumericalMethods> | finite differences, nonlinear systems, golden section, Nelder-Mead |
 | <xref:AxiomSharp.NumericalAnalysis.ParabolicEquations> | finite differences with the Crank-Nicolson step for $u_t = a\,u_{xx} + b\,u_x + c\,u + f$ |
@@ -222,6 +222,14 @@ $p/q$ with $\deg p\le m$, $\deg q\le n$ through $m+n+1$ points from the homogene
 $p(x_i)-y_iq(x_i)=0$; poles are allowed.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#Pade)]
+
+**Best approximation.** `MinimaxPolynomial` finds the polynomial $p$ of degree $\le n$ with the smallest maximal error. It is characterised by $n+2$
+points at which the error has its largest size $E$ with alternating signs. The exchange algorithm solves $p(x_i)+(-1)^ih=f(x_i)$ on $n+2$ points
+and then moves to points with a larger error. For given points and values the result is exact. For a function on $[a,b]$ (Remez algorithm) the extrema of
+the error are located to the digits of the context: `LowerBound` $=|h|$ is a bound that no polynomial of degree $n$ can beat, `Error` is the largest error
+found, and the two agree to half of the digits.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#Minimax)]
 
 ## Numerical integration
 
@@ -486,9 +494,10 @@ on a rectangle.
 | 1 | `MullerComplex` | the expression overload evaluates only the functions listed [above](#root-finding) at non-real points (test `A_function_without_complex_evaluation_is_rejected_at_a_non_real_point`; other functions: pass a `Func<ComplexOf<Rational>, ComplexOf<Rational>>`); `MullerMethod` itself stays real |
 | 2 | `FindAllRootsInInterval` | complete for symbolic functions whose roots [are proved](core.md#certified-real-roots); for delegates, roots without a sign change and several roots inside one subinterval are missed |
 | 3 | `ChebyshevInterpolation` | nodes are rational approximations of the cosines; the polynomial interpolates exactly at them |
-| 4 | `MonteCarloIntegration`, `QuasiMonteCarloIntegration` | `Error` is a statistical estimate, not a bound; pseudo-random points and shifts lie on a grid of $10^{-6}$; Halton points only up to 20 dimensions (test `Halton_dimension_and_box_are_checked`) |
-| 5 | ODE solvers | not part of this module; see [Calculus](calculus.md) (`OrdinaryDifferentialEquations`) |
-| 6 | `ParabolicEquations`, `WaveEquations`, `EllipticEquations` | nonlinear through a source $f(u)$ (in the plane explicit in $f$) and, for heat, a diffusion coefficient $a(u)$; heat, wave and elliptic equations also on rectangles with Dirichlet conditions (in the plane: $a$ independent of $t$) (exact series solutions: [Calculus](calculus.md#partial-differential-equations)) |
+| 4 | `MinimaxPolynomial` | for a function on an interval, `Error` is the largest error at the sample points and the extrema found from them, not a proved bound; polynomials only, no rational functions |
+| 5 | `MonteCarloIntegration`, `QuasiMonteCarloIntegration` | `Error` is a statistical estimate, not a bound; pseudo-random points and shifts lie on a grid of $10^{-6}$; Halton points only up to 20 dimensions (test `Halton_dimension_and_box_are_checked`) |
+| 6 | ODE solvers | not part of this module; see [Calculus](calculus.md) (`OrdinaryDifferentialEquations`) |
+| 7 | `ParabolicEquations`, `WaveEquations`, `EllipticEquations` | nonlinear through a source $f(u)$ (in the plane explicit in $f$) and, for heat, a diffusion coefficient $a(u)$; heat, wave and elliptic equations also on rectangles with Dirichlet conditions (in the plane: $a$ independent of $t$) (exact series solutions: [Calculus](calculus.md#partial-differential-equations)) |
 
 The skipped tests and pinning tests of earlier versions (wrong Gauss-Legendre nodes, Müller without the square
 root, Brent returning NaN, equidistant "Chebyshev" nodes, a spline with $c_i=0$, Padé without the denominator,

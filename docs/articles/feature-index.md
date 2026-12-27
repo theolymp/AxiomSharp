@@ -630,6 +630,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Cubic splines (natural, clamped) | C2 piecewise cubics via tridiagonal (Thomas algorithm) system | [Interpolation](../modules/numerical-analysis.md#interpolation) · `NaturalSpline`, `ClampedSpline` |
 | Linear (piecewise) interpolation | Piecewise linear interpolant | [Interpolation](../modules/numerical-analysis.md#interpolation) · `LinearSplineInterpolation` |
 | Chebyshev nodes interpolation | Avoids the Runge phenomenon | [Interpolation](../modules/numerical-analysis.md#interpolation) · `ChebyshevInterpolation` |
+| Best polynomial approximation (minimax, Remez) | Smallest maximal error, exact for given points | [Interpolation](../modules/numerical-analysis.md#interpolation) · `MinimaxPolynomial` |
 | Pade approximation | Rational approximant of a power series | [Interpolation](../modules/numerical-analysis.md#interpolation) · `Interpolation` |
 | Rational interpolation | Rational function through given points, poles allowed | [Interpolation](../modules/numerical-analysis.md#interpolation) · `RationalInterpolation` |
 | Trapezoid, midpoint rules | Newton-Cotes rules of order 2 | [Numerical integration](../modules/numerical-analysis.md#numerical-integration) · `NumericalIntegration` |
@@ -675,6 +676,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Dual simplex method | Repairs primal infeasibility from a dual-feasible basis | [Linear programming](../modules/optimization.md#linear-programming) · `DualSimplex` |
 | Interior-point method (primal-dual path following) | Approximate LP solver with simplex fallback | [Linear programming](../modules/optimization.md#linear-programming) · `InteriorPointMethod` |
 | LP duality and shadow prices | Dual variables from inequality-form LPs | [Linear programming](../modules/optimization.md#linear-programming) · `SolveInequalityForm` |
+| Convex quadratic programs | Exact minimum with multipliers by complementary pivoting (Lemke) | [Quadratic programming](../modules/optimization.md#quadratic-programming) · `QuadraticProgramming` |
 
 ## NumberTheory
 

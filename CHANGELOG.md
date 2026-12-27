@@ -7,6 +7,21 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.31] - 2026-12-27
+
+### Added
+
+- Control: model reduction for `TransferFunction` and `DiscreteTransferFunction`. `ReduceOrder(order)` (Routh approximation) keeps stability and the DC
+  gain, `MatchMoments(order)` (Padé approximation) keeps twice as many moments, and `Moments(count)` returns them; all exact.
+- Control: `SmithMcMillanForm` has the unimodular matrices of the transformation (`Left`, `Right`) and counts the poles and zeros at infinity
+  (`OrdersAtInfinity`, `PolesAtInfinity`, `ZerosAtInfinity`).
+- NumericalAnalysis: `Interpolation.MinimaxPolynomial` finds the polynomial with the smallest maximal error, exactly for given points and with the Remez
+  algorithm for a function on an interval.
+- Optimization: `QuadraticProgramming.Minimize` solves convex quadratic programs with linear inequalities and equations exactly, with multipliers, and
+  tells infeasible from unbounded problems.
+- GraphTheory: `TravellingSalesman` has no limit of 18 vertices any more. Larger graphs are solved exactly by branch and bound (60 points in the plane take
+  seconds), and a `CancellationToken` can stop the search.
+
 ## [0.1.0-alpha.30] - 2026-12-26
 
 ### Added
@@ -927,7 +942,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.30...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.31...HEAD
+[0.1.0-alpha.31]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.30...v0.1.0-alpha.31
 [0.1.0-alpha.30]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.29...v0.1.0-alpha.30
 [0.1.0-alpha.29]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.28...v0.1.0-alpha.29
 [0.1.0-alpha.28]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.27...v0.1.0-alpha.28

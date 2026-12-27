@@ -14,7 +14,7 @@ when the denominator grows beyond the working accuracy of the
 using AxiomSharp.Core.Expressions;      // Expression, EvaluationContext, Steps
 using AxiomSharp.Core.NumberSystems;    // Rational
 using AxiomSharp.LinearAlgebra;         // Vector, Matrix
-using AxiomSharp.Optimization;          // UnconstrainedOptimization, ConstrainedOptimization, LinearProgramming
+using AxiomSharp.Optimization;          // UnconstrainedOptimization, ConstrainedOptimization, LinearProgramming, QuadraticProgramming
 ```
 
 By default the coordinates of the objective are the variables `x0`, `x1`, ... (one per component of the start point):
@@ -221,10 +221,24 @@ Linear programs can be written with expressions and conditions instead of matric
 Unknowns may be negative unless a condition forbids it, integer unknowns use branch and bound, and strict inequalities are
 handled exactly. See [Largest and smallest values](../articles/solving.md#largest-and-smallest-values).
 
+## Quadratic programming
+
+`QuadraticProgramming.Minimize` solves convex quadratic programs exactly: minimise $\tfrac12x^{\top}Qx+c^{\top}x$ subject to $Ax\le b$ and $Ex=d$ with a
+positive semidefinite $Q$ (checked exactly). A point is a minimum exactly if there are multipliers $\lambda\ge0$ and $\mu$ with
+
+$$
+Qx+c+A^{\top}\lambda+E^{\top}\mu=0,\qquad \lambda_i\,(b-Ax)_i=0 .
+$$
+
+These conditions are a linear complementarity problem, which Lemke's method solves by pivoting like the simplex method, in finitely many steps and without a
+tolerance. The status is `"Optimal"`, `"Infeasible"` or `"Unbounded"`. The problem can be given by matrices or by expressions.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#QuadraticProgram)]
+
 ## Exact vs. approximate
 
 * All iterates are exact `Rational`s: Newton on a quadratic is exact, conjugate gradients on a quadratic form
-  terminate in $n$ steps with the exact minimiser and the simplex methods give exact vertices. For non-quadratic
+  terminate in $n$ steps with the exact minimiser, and the simplex methods and `QuadraticProgramming` give exact optima. For non-quadratic
   objectives the sizes of the fractions would grow quickly, therefore iterates are rounded to the working accuracy of
   the context once their denominators exceed it.
 * The convergence test compares $\|\nabla f\|^2$ with $\text{tol}^2$ exactly (no square root).
@@ -240,7 +254,8 @@ handled exactly. See [Largest and smallest values](../articles/solving.md#larges
 | 3 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 4 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |
 | 5 | `SimulatedAnnealing` | stochastic heuristic without convergence test; polish with a local method |
-| 6 | Non-smooth objectives | gradient-based methods need derivatives; use `NelderMead` or `Powell` |
+| 6 | `QuadraticProgramming` | convex problems only; the number of pivots can grow exponentially with the size in the worst case |
+| 7 | Non-smooth objectives | gradient-based methods need derivatives; use `NelderMead` or `Powell` |
 
 The skipped tests and pinning tests of earlier versions (constrained solvers failing on `Vector.Zero(0)`, the
 `default(Rational)` simplex tableau, `abs` in the penalty method, conjugate gradients not terminating in $n$ steps, missing

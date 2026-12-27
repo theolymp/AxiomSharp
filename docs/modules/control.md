@@ -348,7 +348,10 @@ $p\times m$ matrix $G(s)=C(sI-A)^{-1}B+D$ of `TransferFunction` entries in lowes
 by unimodular row and column operations over $\mathbb{Q}[s]$: the Smith form of $dG$ with the least common denominator $d$, divided by $d$. The pole
 polynomial $\prod\psi_i$ gives the poles of the matrix and the McMillan degree (the order of a minimal realization), the zero polynomial
 $\prod\varepsilon_i$ the transmission zeros. Both can differ from what the entries suggest: $\operatorname{diag}\left(\frac{1}{s+1}, \frac{s+1}{s+2}\right)$
-has a pole and a zero at $-1$. Poles and zeros at infinity are not counted; up to 16 inputs and outputs.
+has a pole and a zero at $-1$. `Left` and `Right` are the polynomial matrices of the operations, $\operatorname{diag}(\varepsilon_i/\psi_i) = U G V$;
+their determinants are nonzero numbers. The form does not show what happens for $s\to\infty$: `OrdersAtInfinity` has one order $k_i$ per unit of rank,
+with which $G$ behaves like $\operatorname{diag}(s^{-k_i})$ there, and `ZerosAtInfinity` and `PolesAtInfinity` count them. A square matrix of full
+rank has as many zeros as poles when both are counted with those at infinity. Up to 16 inputs and outputs.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SmithMcMillan)]
 
@@ -410,6 +413,23 @@ $\mathcal{H}_\infty$ norm from below. Up to 16 inputs and outputs. An entry with
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MimoDesign)]
 
+### Model reduction
+
+A model of high order is replaced by one with $r$ poles that behaves the same for slow signals. The measure is the moments, the Taylor
+coefficients $G(s) = \sum_k m_k s^k$ (`Moments(count)`), of which $m_0$ is the DC gain. Both methods are exact and keep $G(\infty)$:
+
+* `ReduceOrder(r)`, the Routh approximation, keeps $r$ moments, and the result of a stable model is always stable. The even part $E$ and the odd
+  part $O$ of the denominator have the continued fraction
+  $\frac{E}{O} = \frac{\alpha_1}{s} + \cfrac{1}{\frac{\alpha_2}{s} + \cdots}$ with positive $\alpha_i$ for a stable model; the new denominator uses the first $r$ of them.
+* `MatchMoments(r)`, the Padé approximation, keeps $2r$ moments, also around another point $s_0$ (`MatchMoments(r, at)`). It is usually closer, but it can be
+  unstable: $\frac{4s+1}{(s+1)^3}$ becomes $\frac{1}{1-s}$.
+
+The $H_\infty$ norm of the difference is the largest error over all frequencies.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Reduction)]
+
+`DiscreteTransferFunction` has the same methods with moments at $z=1$; `ReduceOrder` also keeps the gain $H(-1)$ at the Nyquist frequency instead of $H(\infty)$.
+
 ## Exact vs. approximate
 
 Everything is exact over $\mathbb{Q}$: polynomial arithmetic, the Routh array, ranks, the transfer function of a state-space model. Poles
@@ -437,7 +457,7 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
 * `ZeroOrderHold` returns rational matrices and coefficients, so it is exact only for nilpotent $A$. Without `digits` the other results are
   `double` approximations (about 15 digits), and the discrete transfer function carries no flag saying so. `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
 * Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Closed forms exist only for the scalar problems (`Lqr.Scalar`,
-  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits. The Smith–McMillan form of a transfer matrix does not return the unimodular matrices and counts no poles or zeros at infinity.
+  `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits.
 * Multi-rate support is limited to `Resample`, `Lift` and `LiftedFeedback` (a fast forward block with a slow feedback block) at an integer factor. Loops are not assembled from
   blocks at more than two rates, a fast block in the feedback path of a slow one, non-integer ratios, offsets between samplers and periodically
   time-varying models are not supported and `Resample` does not show the behaviour between the slow instants. `Lift` is limited to 16 stacked inputs and outputs.
@@ -451,6 +471,7 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
 * Lyapunov equations, Gramians, $H_2$ norms and Hankel singular values are limited to 16 states. The $H_\infty$ norm of a
   transfer matrix needs at most 8 inputs or at most 8 outputs; its frequency is one at which the gain agrees with the norm to the digits asked for, so it has fewer correct
   digits itself.
+* Model reduction is for scalar transfer functions; balanced truncation is not included. The Routh approximation needs a stable model, so split off an integrator first.
 * In the cases counted without the array (`UsedCauchyIndex`), the returned rows may stop early and do not show the sign changes.
 * `StateSpace.ToTransferFunction` is for single-input single-output models with constant rational matrices; a MIMO model throws
   `NotSupportedException` there and uses `ToTransferMatrix()` (test `MimoModelsHaveNoScalarTransferFunction`). Realizations and transfer
