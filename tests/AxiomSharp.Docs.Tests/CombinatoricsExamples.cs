@@ -362,4 +362,26 @@ public class CombinatoricsExamples
         Assert.Equal(-3, binomialTheorem.ParameterCoefficients[0].ToExpression().Evaluate(x.Is(2)));
         Assert.Equal(1, binomialTheorem.ParameterCoefficients[1].ToExpression().Evaluate(x.Is(2)));
     }
+
+    [Fact]
+    public void HypergeometricClosedForm()
+    {
+        #region HypergeometricClosedForm
+        var n = Expression.Variable("n");
+        var k = Expression.Variable("k");
+        static Expression F(Expression a) => Expression.Function("factorial", a);
+
+        // sum_k binom(n, 2k) 4^k has a recurrence of order two: (3^n + (-1)^n)/2
+        var even = FiniteSums.ClosedForm(F(n) / (F(2 * k) * F(n - 2 * k)) * Expression.Pow(4, k), k, 0, n)!;
+
+        // Franel numbers: a recurrence of order two, but no hypergeometric solution
+        var cubes = Expression.Pow(F(n) / (F(k) * F(n - k)), 3);
+        var none = FiniteSums.ClosedForm(cubes, k, 0, n);          // null
+        var recurrence = FiniteSums.Telescope(cubes, k, n)!;       // order 2
+        #endregion
+
+        Assert.Equal(new Rational(121), even.Value.Evaluate(new Dictionary<string, Rational> { ["n"] = 5 }));
+        Assert.Null(none);
+        Assert.Equal(2, recurrence.Order);
+    }
 }

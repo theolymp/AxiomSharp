@@ -14,9 +14,11 @@ public class IntegralRulesSpecialFunctionTests
     public void Markers_keep_all_arguments()
     {
         // every parameter of the special function must survive in the marker (previously Li(0) and Beta(p + q))
-        var li = Assert.IsType<MultiArgFunctionExpression>(IntegralRules.SpecialFunctions.Polylogarithm(C(3), x));
+        var s = Expression.Variable("s");
+        var li = Assert.IsType<MultiArgFunctionExpression>(IntegralRules.SpecialFunctions.Polylogarithm(s, x));
         Assert.Equal("polylog", li.FunctionName);
-        Assert.Equal(new[] { C(3), x }, li.Args.ToArray());
+        Assert.Equal(new[] { s, x }, li.Args.ToArray());
+        Assert.Equal(Expression.PolyLog(3, x), IntegralRules.SpecialFunctions.Polylogarithm(C(3), x));   // integer order: the function of Core
         Assert.NotEqual(IntegralRules.SpecialFunctions.BetaFunction(C(2), C(3)), IntegralRules.SpecialFunctions.BetaFunction(C(1), C(4)));
         Assert.NotEqual(IntegralRules.SpecialFunctions.IncompleteGamma(C(1), x), IntegralRules.SpecialFunctions.IncompleteGamma(C(2), x));
         Assert.NotEqual(IntegralRules.SpecialFunctions.UpperIncompleteGamma(C(1), x), IntegralRules.SpecialFunctions.UpperIncompleteGamma(C(2), x));

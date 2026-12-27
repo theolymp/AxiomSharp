@@ -351,6 +351,11 @@ public static class LatexFormatter
             return new MathScripts(new MathIdentifier("H"), null, Paren(new MathNumber(power.ToString(System.Globalization.CultureInfo.InvariantCulture))));
         }
 
+        if (key.StartsWith("polylog", StringComparison.Ordinal) && int.TryParse(key.AsSpan(7), out int weight))
+        {
+            return new MathScripts(new MathIdentifier("Li"), new MathNumber(weight.ToString(System.Globalization.CultureInfo.InvariantCulture)), null);
+        }
+
         if (key is "digamma" or "psi")
         {
             return new MathIdentifier("ψ");

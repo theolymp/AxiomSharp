@@ -316,6 +316,17 @@ the work (samples times taps) to $2^{24}$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Adaptive)]
 
+`AdaptiveFilter.BlockLms(x, d, taps, blockSize, mu)` is block LMS: the weights are fixed over $L$ samples and then updated once with the summed
+gradient, $w \leftarrow w + \mu\sum_{n\in\text{block}} e[n]\,u[n]$. Each block needs one convolution of the weights with the last $M-1+L$
+input samples and one correlation of that segment with the errors (overlap-save). The `double` overload computes both with FFTs, the
+frequency-domain form of the algorithm with a constrained gradient; with `Sequence` inputs the same two convolutions are formed directly, so
+the result is exact and equals the sample-by-sample definition. With `digits` the weights are rounded after each block, signals up to
+$2^{20}/M$ samples are accepted and weights, outputs and errors are within $10^{-\text{digits}}$ of the exact values: a weight error grows per
+block by at most $\max(1, \mu\,\mathrm{tr}R_k - 1)$, $R_k=\sum u[n]u[n]^{\mathsf T}$, and the working precision is chosen from that bound.
+If $\mu\,\mathrm{tr}R_k > 2$ the bound grows geometrically and a long signal is rejected with `ArgumentException`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#BlockAdaptive)]
+
 `AdaptiveFilter.Rls(x, d, taps, forgetting, delta)` is recursive least squares: the exact least-squares solution of the exponentially weighted problem, updated per sample with the inverse correlation matrix $P$ (starting at $I/\delta$). With forgetting factor $\lambda = 1$ and constant input 1 it gives the running mean $w_n = n/(n+1)$ for desired value 1. The cost per sample is quadratic in the taps (at most 64).
 
 `AdaptiveFilter.LeastSquaresLattice(x, d, taps, forgetting)` solves the same weighted least-squares problem in lattice form, exactly and with work linear
@@ -382,11 +393,13 @@ Floating point only: the FFT, for long signals.
 
 * **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`). Exact forms exist beside them for a rational $t$ only: the poles of the Butterworth low-pass and high-pass (`Butterworth.Factorization`), the coefficients of the Butterworth band designs (`BandFactorization`) and Chebyshev I sections (`ChebyshevI.Sections`, `BandSections`, without a pole list); none for Chebyshev II or elliptic filters. The band forms take the pre-warped edges, not frequencies, and orthogonal wavelet families beyond
   Daubechies-8 (from five vanishing moments on, $P$ has degree four or more). `Cdf97Forward` and `Cdf97Decompose` keep the constants exact in every step, so their rationals grow with the level
-  (test `Cdf97FamilyDenominatorsStayBoundedAndAgreeWithCdf97Forward`); `BiorthogonalFamily.Cdf97` rounds instead. Adaptive filters have no frequency-domain form. The exact gradient lattice needs `digits` beyond short runs,
+  (test `Cdf97FamilyDenominatorsStayBoundedAndAgreeWithCdf97Forward`); `BiorthogonalFamily.Cdf97` rounds instead. The frequency-domain form exists for block LMS only (no per-bin step normalisation, no unconstrained variant). The exact gradient lattice needs `digits` beyond short runs,
   because its rationals grow from sample to sample.
 * The multirate resampler is exact and limited to $2^{20}$ products of taps and nonzero samples per call (test `ResamplerBoundCountsOnlyTheProductsWithSamples`); the spectral estimators accept any segment length up to $2^{20}$ (non-power-of-two lengths up to $2^{18}$, see the FFT).
 * The frequencies of the unit-circle zeros of band-stop, Chebyshev II and elliptic numerators are approximate where their cosines are irrational
-  (the zeros stay on the circle, with their multiplicities). The `double` edge overloads keep exact only the zeros at $z = \pm 1$ and a rational
+  In the designs with `Rational` edges and `digits` only the frequencies are approximate: every zero pair is a factor $1 - 2c\,z^{-1} + z^{-2}$ with a
+  rational $|c| < 1$, and the numerator is their exact product, so the zeros lie exactly on the circle with their multiplicities (an $N$-fold
+  band-stop centre is one factor to the power $N$). The `double` edge overloads keep exact only the zeros at $z = \pm 1$ and a rational
   band-stop centre; the product of all other factors is rounded to `double` coefficient by coefficient, so those zeros, and multiple zeros in particular
   (an irrational band-stop centre), are only approximate and not exactly on the circle.
 * Wavelet packet bands are in natural order. Symmetric boundaries are offered for the biorthogonal families only; Haar and Daubechies are periodic. The symmetric extension is the whole-sample one for every family, also for the non-symmetric `Cdf13`, and lengths must still be divisible by $2^{\text{levels}}$. For Haar and Daubechies best-basis selection takes no custom cost (`WaveletCost.Of` throws), and the chosen coefficients are rounded to `digits` because they are irrational. Daubechies-8 decides in a field of degree 24, on integer coefficient vectors; it is the slowest family, and the digits of its tree grow with the level.

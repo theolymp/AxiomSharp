@@ -266,9 +266,18 @@ range of $k$. This is proved from sufficient conditions on the factorial argumen
 `null`. For example $\binom nk \frac{1}{k+1}$ does not qualify (its limit at $k=-1$ is $\frac1{n+1}$), while
 $\frac{n!}{(k+1)!\,(n-k)!}$ does, and its sum includes $k=-1$.
 
-**Closed forms.** When a recurrence of order one exists, every term of the sum has $\text{from} \le k \le n$ and the
+**Closed forms.** When a recurrence exists, every term of the sum has $\text{from} \le k \le n$ and the
 coefficients split into linear factors with roots whose denominators are $1$, $2$, $3$ or $4$, `FiniteSums.ClosedForm`
-solves it from one value of the sum and returns factorials, as in $\sum_k \binom nk\binom{2n}{k} = \binom{3n}{n}$.
+solves a recurrence of order one from one value of the sum and returns factorials, as in $\sum_k \binom nk\binom{2n}{k} = \binom{3n}{n}$.
+
+**Recurrences of higher order** (without parameters) are searched for hypergeometric solutions with Petkovšek's algorithm
+over $\mathbb{Q}$: every such solution has $y(n+1)/y(n) = z\,\frac{a(n)}{b(n)}\frac{c(n+1)}{c(n)}$, where $a$ divides the
+first coefficient $c_0(n)$, $b$ divides the shifted last one $c_J(n-J+1)$, $z$ is a root of a polynomial given by the
+leading terms and $c$ is a polynomial. A combination of the solutions that agrees with the sum at $J$ consecutive $n$,
+from where $c_J$ has no zero, agrees with it from there on; that is the closed form, such as
+$\sum_k\binom n{2k}4^k = \frac{3^n + (-1)^n}{2}$. A result of `null` means that no combination was found: for the Franel
+numbers $\sum_k\binom nk^3$ there is no hypergeometric solution. The recurrence itself is always available from
+`Telescope`.
 
 Recurrences of order one with parameters are solved the same way. The coefficients must split into factors $an+t$ with
 $t$ linear in the parameters with integer coefficients, times factors without $n$. A factor with a parameter becomes a
@@ -282,6 +291,8 @@ example where $a+b$ is an integer below $n$, although the sum is $0$ there), and
 must not vanish.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Telescoping)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#HypergeometricClosedForm)]
 
 **Upper bounds $an+b$.** `FiniteSums.ClosedForm` also takes $an+b$ with integers $1 \le a \le 12$,
 $\lvert b\rvert \le 30$ as the upper bound; the value is an expression in $n$, and `Upper` holds the bound. A summand
@@ -447,12 +458,17 @@ means) are approximations to `EvaluationContext.Digits` digits, while the compar
 
 The module is exact throughout; its size limits and the overlap of the two classes are described above.
 
-* `ClosedForm` of a definite sum covers the binomial families above and sums with a recurrence of order one, with or
-  without parameters. It returns `null` for sums that need a higher order ($\sum_k\binom nk^3$), for definite sums whose bounds are not proved
+* `ClosedForm` of a definite sum covers the binomial families above sums with a recurrence of order one (with or
+  without parameters) and sums without parameters whose recurrence of order at most $4$ has enough solutions that are
+  hypergeometric over $\mathbb{Q}$. It returns `null` for the others ($\sum_k\binom nk^3$, or $\sum_k\binom n{2k}5^k$ with its
+  irrational ratios), for definite sums whose bounds are not proved
   to contain the whole support (partial sums such as $\sum_{k=0}^{n-1}\binom nk$), and for binomial coefficients not
   written with `factorial` (the expression system has no binomial function). With parameters it also returns `null` if a
   factorial with a parameter has no partner in the summand ($\sum_k\binom nk/(a+k)!$) or a coefficient of the recurrence
   has a factor in $n$ that is not of the form $an+t$; gamma quotients can be undefined where the sum is defined.
+  For higher orders the polynomial $c$ is searched up to degree $30$, at most $1024$ choices of $a$ and $b$ are tried, and
+  the roots of $a$ and $b$ must be integers, halves, thirds or quarters. A failing search for a recurrence of order up to
+  $4$ can take noticeably longer than one of order one. Pinned by `HypergeometricClosedFormTests`.
 * `Telescope` accepts at most four parameters, no parameter as a multiple of $n$ or $k$ inside a factorial or in an
   exponent ($x^{a k}$, $(ak)!$), no other rational factors than linear ones that fit factorials, and only natural bounds. Large
   systems are abandoned with `null`. The order is at most $4$. The test for natural bounds is

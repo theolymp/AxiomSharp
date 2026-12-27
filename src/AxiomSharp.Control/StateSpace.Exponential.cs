@@ -18,16 +18,18 @@ public sealed record SymbolicZeroOrderHold(Matrix Ad, Matrix Bd, Rational Sample
 public sealed partial class StateSpace
 {
     /// <summary>
-    /// The exact zero-order hold when the characteristic polynomial of $A$ factors over $\mathbb{Q}$ into linear and quadratic factors.
+    /// The exact zero-order hold.
     /// For $A$ diagonalisable over $\mathbb{Q}$, with $A = V\Lambda V^{-1}$, $A_d = e^{AT_s} = V\,\operatorname{diag}(e^{\lambda_i T_s})\,V^{-1}$ and
     /// $B_d = \int_0^{T_s} e^{A\tau}\,d\tau\,B = V\,\operatorname{diag}\!\big((e^{\lambda_i T_s}-1)/\lambda_i\big)\,V^{-1}B$.
     /// Otherwise (defective $A$, complex or irrational pairs) the entries are read at $t = T_s$ from
     /// $e^{At} = \mathcal{L}^{-1}\{(sI-A)^{-1}\}$ and $\mathcal{L}^{-1}\{(sI-A)^{-1}B/s\}$.
-    /// The entries are symbolic (exponentials, sines, cosines and roots), so they are exact.
+    /// A factor $f$ of degree 3 or more in the denominator of an entry, $f^k \mid D$, contributes the sum of the residues at its roots,
+    /// $\sum_{f(\alpha)=0} q(\alpha) e^{\alpha T_s}$ with $q \in \mathbb{Q}[\alpha]/(f)$ (a <see cref="Core.Solving.RootSumExpression"/>).
+    /// The entries are symbolic (exponentials, sines, cosines, roots and sums over roots), so they are exact and evaluate to any number of digits.
     /// </summary>
     /// <param name="sampleTime">The sample time, positive.</param>
     /// <exception cref="ArgumentException">The sample time is not positive, or the model has more than 8 states.</exception>
-    /// <exception cref="NotSupportedException">The model has no states, or $\det(sI-A)$ has an irreducible factor of degree 3 or more.</exception>
+    /// <exception cref="NotSupportedException">The model has no states.</exception>
     public SymbolicZeroOrderHold ZeroOrderHoldSymbolic(Rational sampleTime)
     {
         if (!(sampleTime > Rational.Zero))
@@ -131,12 +133,6 @@ public sealed partial class StateSpace
     // Covers defective matrices and quadratic factors (complex or irrational pairs), which have no rational eigenvector basis.
     private SymbolicZeroOrderHold ZeroOrderHoldByResolvent(Rational sampleTime)
     {
-        var characteristic = CharacteristicPolynomial;
-        if (PolynomialRoots.Factor(characteristic.Coefficients).Factors.Any(f => f.Factor.Degree > 2))
-        {
-            throw new NotSupportedException("The characteristic polynomial of A has an irreducible factor of degree 3 or more; e^(A Ts) has no exact form here.");
-        }
-
         Steps.Add("No rational eigenvector basis: Ad = L^-1{(sI - A)^-1} and Bd = L^-1{(sI - A)^-1 B / s}, both at t = Ts");
         var identity = Matrix.Identity(States);
         var resolvent = new StateSpace(A, identity, identity).ToTransferMatrix();
@@ -145,9 +141,49 @@ public sealed partial class StateSpace
         var integrator = new TransferFunction(Polynomial.Of(1), Polynomial.Of(0, 1));
 
         Expression AtSampleTime(TransferFunction g)
-            => g.Numerator.IsZero
-                ? Expression.Constant(Rational.Zero)
-                : g.ImpulseResponse(t).Substitute(t.Name, Expression.Constant(sampleTime)).Tidy();
+        {
+            if (g.Numerator.IsZero)
+            {
+                return Expression.Constant(Rational.Zero);
+            }
+
+            var factors = PolynomialRoots.Factor(g.Denominator.Coefficients).Factors;
+            if (factors.All(f => f.Factor.Degree <= 2))
+            {
+                return Inverse(g);
+            }
+
+            // partial fractions: each factor of degree 3 or more by its residues, the others through the inverse Laplace transform
+            var leading = g.Denominator.LeadingCoefficient;
+            var numerator = g.Numerator * Polynomial.Of(Rational.One / leading);
+            var denominator = g.Denominator * Polynomial.Of(Rational.One / leading);
+            Expression sum = Expression.Constant(Rational.Zero);
+            foreach (var factor in factors)
+            {
+                var f = factor.Factor.MakeMonic();
+                var power = Polynomial.Of(1);
+                for (int k = 0; k < factor.Multiplicity; k++)
+                {
+                    power *= f;
+                }
+
+                if (f.Degree > 2)
+                {
+                    sum += ResidueSum(numerator, denominator, f, factor.Multiplicity, sampleTime);
+                    continue;
+                }
+
+                var part = numerator * InverseModulo(denominator / power, power) % power;
+                if (!part.IsZero)
+                {
+                    sum += Inverse(new TransferFunction(part, power));
+                }
+            }
+
+            return sum;
+        }
+
+        Expression Inverse(TransferFunction g) => g.ImpulseResponse(t).Substitute(t.Name, Expression.Constant(sampleTime)).Tidy();
 
         var ad = new Expression[States, States];
         var bd = new Expression[States, Inputs];
@@ -165,6 +201,90 @@ public sealed partial class StateSpace
         }
 
         return new SymbolicZeroOrderHold(new Matrix(ad), new Matrix(bd), sampleTime);
+    }
+
+    /// <summary>
+    /// The sum over the roots $\alpha$ of $f$ of the residues of $N(s)e^{sT}/D(s)$, where $f^k$ is the full power of $f$ in $D$. With
+    /// $D(\alpha+\varepsilon) = \varepsilon^k H(\varepsilon)$ the residue is the coefficient of $\varepsilon^{k-1}$ in
+    /// $N(\alpha+\varepsilon)e^{(\alpha+\varepsilon)T}/H(\varepsilon)$, that is $e^{\alpha T}\sum_j T^j c_{k-1-j}(\alpha)/j!$ with the series
+    /// coefficients $c_l$ of $N(\alpha+\varepsilon)/H(\varepsilon)$, computed in $\mathbb{Q}[\alpha]/(f)$.
+    /// </summary>
+    private static Expression ResidueSum(Polynomial<Rational> n, Polynomial<Rational> d, Polynomial<Rational> f, int k, Rational t)
+    {
+        // the coefficient of e^j in p(alpha + e), reduced modulo f
+        Polynomial<Rational> Taylor(Polynomial<Rational> p, int j)
+        {
+            var c = new Rational[Math.Max(1, p.Degree - j + 1)];
+            Rational binomial = 1;
+            for (int i = j; i <= p.Degree; i++)
+            {
+                c[i - j] = binomial * p[i];
+                binomial = binomial * (i + 1) / (i + 1 - j);
+            }
+
+            return Polynomial.Of(c) % f;
+        }
+
+        var h = new Polynomial<Rational>[k];
+        for (int j = 0; j < k; j++)
+        {
+            h[j] = Taylor(d, k + j);
+        }
+
+        var inverse = InverseModulo(h[0], f);
+        var series = new Polynomial<Rational>[k];
+        for (int l = 0; l < k; l++)
+        {
+            var rest = Taylor(n, l);
+            for (int i = 1; i <= l; i++)
+            {
+                rest -= h[i] * series[l - i] % f;
+            }
+
+            series[l] = rest * inverse % f;
+        }
+
+        var q = Polynomial.Of(0);
+        Rational weight = 1;
+        for (int j = 0; j < k; j++)
+        {
+            q += series[k - 1 - j] * Polynomial.Of(weight);
+            weight = weight * t / (j + 1);
+        }
+
+        if (q.IsZero)
+        {
+            return Expression.Constant(Rational.Zero);
+        }
+
+        Steps.Add($"Factor of degree {f.Degree}: sum of the residues over its roots");
+        return new RootSumExpression(f.Coefficients, alpha =>
+        {
+            Expression value = Expression.Constant(q[q.Degree]);
+            for (int i = q.Degree - 1; i >= 0; i--)
+            {
+                value = value * alpha + Expression.Constant(q[i]);
+            }
+
+            return value * Expression.Exp(alpha * Expression.Constant(t));
+        });
+    }
+
+    // a^-1 modulo m for coprime polynomials, by the extended Euclidean algorithm
+    private static Polynomial<Rational> InverseModulo(Polynomial<Rational> a, Polynomial<Rational> m)
+    {
+        var (r0, r1) = (m, a % m);
+        var (s0, s1) = (Polynomial.Of(0), Polynomial.Of(1));
+        while (r1.Degree > 0)
+        {
+            var (quotient, remainder) = r0.DivRem(r1);
+            (r0, r1) = (r1, remainder);
+            (s0, s1) = (s1, s0 - quotient * s1);
+        }
+
+        return r1.IsZero
+            ? throw new InvalidOperationException("The polynomials are not coprime.")
+            : s1 * Polynomial.Of(Rational.One / r1[0]) % m;
     }
 
     /// <summary>A basis of the rational null space of a matrix, by Gauss–Jordan elimination.</summary>

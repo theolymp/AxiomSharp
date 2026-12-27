@@ -709,7 +709,7 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   functions, the closed forms of `MatrixFunctions` take the symbolic `Matrix` or `Matrix<Expression>` with rational
   entries; for a `Matrix<Rational>` there are $e^A$, the principal $\log A$, $\sin$, $\cos$, $\sinh$, $\cosh$, the principal square
   root and rational powers, to a chosen number of digits, in [AlgebraicStructures](algebraic-structures.md)
-  (`MatrixSeries`; the square root and fractional powers need an invertible matrix, large norms or sizes are slow, and a $9 \times 9$ logarithm or third root takes about a minute);
+  (`MatrixSeries`; the square root and fractional powers need an invertible matrix, large norms or sizes are slow; a $9 \times 9$ logarithm or third root with small integer entries takes about a second);
   there are none for other element types;
   the product is the $O(n^3)$ scheme (SIMD only for `double`, `float`, `int`, `long`).
 

@@ -7,9 +7,9 @@ _layout: landing
 **Exact symbolic mathematics for .NET 10 and .NET 11.**
 
 AxiomSharp implements the mathematics that engineers and scientists use every day – logic, algebra, geometry,
-linear algebra, calculus, transforms, differential equations and statistics – as a C# library: expressions are immutable trees, numbers are exact rationals
-$\frac{p}{q} \in \mathbb{Q}$ with arbitrary precision, and results are only rounded when you ask for a
-`double`.
+linear algebra, calculus, transforms, differential equations and statistics – as a C# library: expressions are immutable trees, numbers are exact by default (rationals
+$\frac{p}{q} \in \mathbb{Q}$ and integers of any size, exact reals, complex numbers and finite fields), and irrational
+values are only approximated to the number of digits you ask for.
 
 **Try it in the browser:** the [playground](playground/index.md) runs AxiomSharp client-side. Type `integrate x^2 sin x`,
 `solve x^2 - 5x + 6 = 0` or `limit (1 + 1/x)^x as x -> infinity`, or write C# cells in its notebook.
@@ -35,7 +35,8 @@ See the [module overview](modules/index.md) and the [mathematical scope](article
   holds exactly, no floating-point error accumulates.
 * **Typography built in** – every expression, matrix, solution set and worked solution is written as [LaTeX, Typst or MathML](modules/core.md#latex-typst-and-mathml)
   (`ToLatex()`, `ToTypst()`, `ToMathMl()`). All three come from one notation tree, and readers for LaTeX and Typst convert between them.
-* **Generic math** – `Rational` implements `INumber<Rational>`, so it plugs into any generic .NET algorithm.
+* **Generic math** – `Rational` implements `INumber<Rational>`, so it plugs into any generic .NET algorithm, and
+  polynomials, matrices and expressions work over other [number types](articles/generic-numerics.md).
 * **Fast** – word-sized fractions take a 128-bit fast path; see [Performance](articles/performance.md).
 * **Modern .NET** – multi-targets `net10.0` (LTS) and `net11.0`; see [.NET 10 and .NET 11](articles/dotnet-10-11.md).
 * **Verified documentation** – every formula on this site is checked by the KaTeX parser and every code
@@ -45,7 +46,7 @@ See the [module overview](modules/index.md) and the [mathematical scope](article
 
 ```bash
 git clone https://github.com/theolymp/AxiomSharp.git
-cd axiom-sharp
+cd AxiomSharp
 dotnet build
 dotnet test
 ```

@@ -10,7 +10,7 @@ of them. All packages multi-target `net10.0` and `net11.0` and ship XML document
 
 ## Choosing packages
 
-Most modules depend on `AxiomSharp.Core` only, and NuGet restores sibling dependencies automatically, so you
+NuGet restores the [dependencies between the modules](architecture.md#module-dependencies) automatically, so you
 normally install just the module you need:
 
 ```bash

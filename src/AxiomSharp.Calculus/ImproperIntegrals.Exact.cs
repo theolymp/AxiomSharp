@@ -75,6 +75,13 @@ public static partial class ImproperIntegrals
             return known;
         }
 
+        if (Antiderivatives.Quiet(() => Antiderivatives.EllipticDiverges(f, x, lower, upper)))
+        {
+            const string why = "the integrand behaves like a multiple of 1/x at infinity or of 1/(x - p) at its pole";
+            Steps.Add("The integral diverges", null, why);
+            return new(Convergence.Divergent, null, null, why);
+        }
+
         // (A + Bx)/√P between roots of P or up to infinity: the values of F and E at the ends
         if (Antiderivatives.Quiet(() => Antiderivatives.EllipticDefinite(f, x, lower, upper)) is { } elliptic && LimitAlgebra.Approximate(elliptic) is { } number)
         {

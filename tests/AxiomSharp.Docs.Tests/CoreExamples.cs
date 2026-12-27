@@ -336,6 +336,11 @@ public class CoreExamples
         var two = solver.Solve(x * Expression.Exp(x) + Expression.Constant(new Rational(1, 4)), x);  // W-1(-1/4), W0(-1/4)
         var mixed = solver.Solve(Expression.Exp(x) + x - 2, x);         // 2 - W0(e^2)
         var power = solver.Solve(Expression.Pow(x, x) - 4, x);          // 2
+
+        // Letters are parameters: each solution carries the conditions on them.
+        var a = Expression.Variable("a");
+        var general = solver.Solve(x * Expression.Exp(x) - a, x);       // W-1(a) and W0(a)
+        var conditions = general.RequirementsOf(general.Solutions[0]);  // a >= -1/e and a < 0
         #endregion
 
         Assert.True(Rational.Abs(omega * RationalMath.Exp(omega, 40) - 1) < new Rational(1, 1_000_000_000_000L));
@@ -343,6 +348,8 @@ public class CoreExamples
         Assert.Equal(["lambertwm(-1/4)", "lambertw(-1/4)"], two.Solutions.Select(s => s.ToString()));
         Assert.Contains("lambertw(", mixed.Solutions[0].ToString());
         Assert.Equal("2", power.Solutions.Single().ToString());
+        Assert.Equal(["lambertwm(a)", "lambertw(a)"], general.Solutions.Select(s => s.ToString()));
+        Assert.Equal(2, conditions.Length);
     }
 
     [Fact]
@@ -995,5 +1002,22 @@ public class CoreExamples
         Assert.StartsWith("<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfrac>", mathml);
         Assert.Equal("sum_(k = 1)^n k^2", sum);
         Assert.Equal("(-2, 2)", interval);
+    }
+
+    [Fact]
+    public void Polylogarithms()
+    {
+        #region PolyLog
+        var x = Expression.Variable("x");
+        var li = Fn.PolyLog(2, x);
+
+        var half = Fn.PolyLog(2, Expression.Constant(Rational.Half)).Simplify();   // π²/12 - ln²2/2
+        var value = li.Evaluate(EvaluationContext.Of(("x", -5)).WithDigits(40));   // any real x ≤ 1
+        var slope = AxiomSharp.Calculus.SymbolicDifferentiation.Differentiate(li, "x");   // -ln(1 - x)/x
+        #endregion
+
+        Assert.DoesNotContain("polylog", half.ToString());
+        Assert.Equal(RationalMath.PolyLog(2, -5, 40), value);
+        Assert.Equal(RationalMath.Ln(2, 30) * 2, slope.Evaluate(EvaluationContext.Of(("x", Rational.Half)).WithDigits(30)));
     }
 }

@@ -183,10 +183,8 @@ public class EllipticRootTests(ITestOutputHelper output)
     {
         // x/√(x³ - x) behaves like 1/√x at infinity
         Assert.Equal(Convergence.Divergent, ImproperIntegrals.Evaluate(x / Root(x * x * x - x), x, 1, null).Convergence);
-        // third kind (x over a quartic), irrational roots, the second kind with a complex pair, degree 2 in the numerator
-        Assert.Null(Antiderivatives.TryIntegrate(x / Root(x * (x - 1) * (x - 2) * (x - 4)), "x"));
+        // irrational roots, a pole that is no rational number
         Assert.Null(Antiderivatives.TryIntegrate(1 / Root(x * x * x - 3 * x + 1), "x"));
-        Assert.Null(Antiderivatives.TryIntegrate(x / Root(x * x * x + 1), "x"));
-        Assert.Null(Antiderivatives.TryIntegrate(x * x / Root(x * x * x - x), "x"));
+        Assert.Null(Antiderivatives.TryIntegrate(1 / ((x * x + 1) * Root(x * x * x - x)), "x"));
     }
 }

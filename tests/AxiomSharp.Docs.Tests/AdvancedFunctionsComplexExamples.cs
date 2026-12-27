@@ -32,6 +32,78 @@ public class AdvancedFunctionsComplexExamples
     }
 
     [Fact]
+    public void PreciseComplexBessel()
+    {
+        #region PreciseComplexBessel
+        var i = ComplexOf<Rational>.I;
+        var z = 1 + 10 * i;
+        var nu = (ComplexOf<Rational>)1.Over(3);
+        var j = RationalSpecialFunctions.BesselJ(nu, z, 40);   // 40 decimals in both parts
+        var y = RationalSpecialFunctions.BesselY(nu, z, 40);
+        var k = RationalSpecialFunctions.BesselK(2, (ComplexOf<Rational>)(-3), 40); // on the cut: from above
+        var jNext = RationalSpecialFunctions.BesselJ(nu + 1, z, 40);
+        var yNext = RationalSpecialFunctions.BesselY(nu + 1, z, 40);
+        var wronskian = jNext * y - j * yNext;                 // = 2/(πz)
+        #endregion
+
+        var error = wronskian - 2 / (RationalMath.Pi(60) * z);
+        var bound = new Rational(1, System.Numerics.BigInteger.Pow(10, 30));
+        Assert.True(error.NormSquared < bound * bound);
+        // K_n(x e^{i pi}) = (-1)^n K_n(x) - i pi I_n(x), here n = 2, x = 3
+        var expected = RationalSpecialFunctions.BesselK(2, (Rational)3, 40) - i * RationalMath.Pi(60) * RationalSpecialFunctions.BesselI(2, (Rational)3, 40);
+        Assert.True((k - expected).NormSquared < bound * bound);
+    }
+
+    [Fact]
+    public void PreciseComplexHypergeometric()
+    {
+        #region PreciseComplexHypergeometric
+        var i = ComplexOf<Rational>.I;
+        // on the cut x > 1 the value is the limit from below: 2F1(1,1;2;2) = -iπ/2
+        var f = RationalSpecialFunctions.GaussHypergeometric2F1(1, 1, 2, (ComplexOf<Rational>)2, 40);
+        // e^{iπ/3}: none of the classical transformations converges quickly, the equation is continued numerically
+        var g = RationalSpecialFunctions.GaussHypergeometric2F1(1.Over(3), 1.Over(2), 1 + i, 1.Over(2) + i * 866.Over(1000), 40);
+        var m = RationalSpecialFunctions.ConfluentHypergeometric1F1(1, 2, 10 * i, 40);    // (e^{10i} - 1)/(10i)
+        var u = RationalSpecialFunctions.TricomiU(1.Over(2), 3.Over(2), (ComplexOf<Rational>)(-4), 40); // (-4)^{-1/2}
+        #endregion
+
+        var bound = new Rational(1, System.Numerics.BigInteger.Pow(10, 38));
+        bool Close(ComplexOf<Rational> a, ComplexOf<Rational> b) => (a - b).NormSquared < bound * bound;
+        Assert.True(Close(f, -i * RationalMath.Pi(60) / 2));
+        Assert.True(Close(u, -i / 2));
+        var e = new ComplexOf<Rational>(RationalMath.Cos(10, 60), RationalMath.Sin(10, 60));
+        Assert.True(Close(m, (e - 1) / (10 * i)));
+        var more = RationalSpecialFunctions.GaussHypergeometric2F1(1.Over(3), 1.Over(2), 1 + i, 1.Over(2) + i * 866.Over(1000), 60);
+        Assert.True(Close(g, more));
+    }
+
+    [Fact]
+    public void PreciseComplexGammaFamily()
+    {
+        #region PreciseComplexGammaFamily
+        var i = ComplexOf<Rational>.I;
+        var z = 1 + 2 * i;
+        var g = RationalSpecialFunctions.Gamma(z, 40);
+        var lg = RationalSpecialFunctions.LnGamma(z, 40);
+        var psi = RationalSpecialFunctions.Digamma(z, 40);
+        var erf = RationalSpecialFunctions.Erf(z, 40);
+        var e1 = RationalSpecialFunctions.E1(z, 40);
+        var upper = RationalSpecialFunctions.UpperIncompleteGamma(0, z, 40);  // = E1(z)
+        var li = RationalSpecialFunctions.Polylogarithm(2, -1, 40);           // = -π²/12
+        #endregion
+
+        var bound = new Rational(1, System.Numerics.BigInteger.Pow(10, 37));
+        bool Close(ComplexOf<Rational> a, ComplexOf<Rational> b) => (a - b).NormSquared < bound * bound;
+        Assert.True(Close(RationalSpecialFunctions.Gamma(z + 1, 40), z * g));
+        var turn = new ComplexOf<Rational>(RationalMath.Cos(lg.Im, 60), RationalMath.Sin(lg.Im, 60));
+        Assert.True(Close(RationalMath.Exp(lg.Re, 60) * turn, g));
+        Assert.True(Close(RationalSpecialFunctions.Digamma(z + 1, 40), psi + 1 / z));
+        Assert.True(Close(RationalSpecialFunctions.Erf(-z, 40), -erf));
+        Assert.True(Close(upper, e1));
+        Assert.True(Close(li, -(ComplexOf<Rational>)(RationalMath.Pi(60) * RationalMath.Pi(60) / 12)));
+    }
+
+    [Fact]
     public void RationalHypergeometric()
     {
         #region RationalHypergeometric
@@ -65,5 +137,22 @@ public class AdvancedFunctionsComplexExamples
         Assert.True(Rational.Abs(h.Re - amplitude * RationalMath.Sin(3, 60)) < eps);
         Assert.True(Rational.Abs(z - RationalMath.Pi(60) * RationalMath.Pi(60) / 2) < eps);
         Assert.InRange(c.Re.ToDouble(), 0.02, 0.03);     // zeta(1/2 + 14i) = 0.0222... - 0.1032...i, next to a zero
+    }
+
+    [Fact]
+    public void PreciseComplexZetaElliptic()
+    {
+        #region PreciseComplexZetaElliptic
+        var i = new ComplexOf<Rational>(0, 1);
+        var zeta = RationalSpecialFunctions.Zeta(i, 40);                  // on the line Re s = 0
+        var beta = RationalSpecialFunctions.Beta(i, 1 - i, 40);           // pi / sin(pi i)
+        var k = RationalSpecialFunctions.EllipticK((ComplexOf<Rational>)2, 40);       // on the cut
+        var pi = RationalSpecialFunctions.EllipticPi(i, 1, i, 30);        // n = k = i, phi = 1
+        #endregion
+
+        Assert.InRange(zeta.Re.ToDouble(), 0.0033, 0.0034);
+        Assert.InRange(beta.Im.ToDouble(), -0.273, -0.272);   // -pi / sinh(pi) = -0.2720...
+        Assert.InRange(k.Im.ToDouble(), -1.08, -1.07);        // -K(sqrt(3)/2)/2 = -1.0782...
+        Assert.True(pi.Re > 0);
     }
 }

@@ -28,6 +28,31 @@ public class MatrixFunctionTests
 
     private static Rational Slack => Rational.Pow(10, -40);
 
+    // checked against the inverse operations, which are computed independently: the exact cube of the root, and the
+    // exponential series of the logarithm; ||A|| < 30, so the amplification of the errors stays far below 10^10
+    [Fact]
+    public void NineByNineLogarithmAndThirdRootInvert()
+    {
+        var entries = new Rational[9, 9];
+        for (int i = 0; i < 9; i++)
+        {
+            for (int j = 0; j < 9; j++)
+            {
+                entries[i, j] = (((i * 5) + (j * 3) + (i * j)) % 7) - 3 + (i == j ? 14 : 0);
+            }
+        }
+
+        var a = new Matrix<Rational>(entries);
+        var log = MatrixSeries.Log(a, D20);
+        var root = MatrixSeries.Pow(a, new Rational(1, 3), D20);
+        Assert.True(log.ErrorBound < Tiny && root.ErrorBound < Tiny);
+
+        var cube = MatrixSeries.Pow(root.Value, 3).Value;
+        Assert.True(MatrixSeries.RowSumNorm(cube.Subtract(a)) < Rational.Pow(10, -15));
+        var back = MatrixSeries.Exp(log.Value, EvaluationContext.Empty.WithDigits(30)).Value;
+        Assert.True(MatrixSeries.RowSumNorm(back.Subtract(a)) < Rational.Pow(10, -10));
+    }
+
     public static TheoryData<string> Names => new() { "sin", "cos", "sinh", "cosh" };
 
     private static (Func<Matrix<Rational>, EvaluationContext, MatrixSeriesResult> Matrix, Func<Rational, Rational> Scalar) Function(string name) =>

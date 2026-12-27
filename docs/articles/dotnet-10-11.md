@@ -18,7 +18,8 @@ build `net11.0`.
 
 ## Where .NET 11 is used
 
-Currently nowhere. `Rational.Floor`, `Ceiling` and `Round` used
+Only for the generic `System.Numerics.Complex<T>`, which exists from .NET 11 on: conversions with `ComplexOf<T>`, the
+witness `ApproxComplexField<T>` and matrices over it. There are no speed-only paths. `Rational.Floor`, `Ceiling` and `Round` used
 `IBinaryInteger<T>.DivRem(a, b, DivisionRounding.Floor)` on .NET 11; for `BigInteger` that generic path
 measured about 20 % slower (≈ 150 ns vs. ≈ 125 ns for a 160-bit by 72-bit division) than the truncating
 `BigInteger.DivRem` plus a sign correction, so both targets now use the latter.

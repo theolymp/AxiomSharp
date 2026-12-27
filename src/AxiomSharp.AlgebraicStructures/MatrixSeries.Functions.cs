@@ -232,6 +232,7 @@ public static partial class MatrixSeries
 
         var scaled = log.Value.ScalarMultiply(exponent);
         var series = Series(Matrix<Rational>.Identity(n), scaled, k => k, true, digits + 1, "exponential");
+
         if (log.IsExact && series.IsExact)
         {
             return series;
@@ -457,20 +458,31 @@ public static partial class MatrixSeries
         var tolerance = Rational.Pow(ten, -digits) / 2;
         // the terms grow like e^b (exponential) or e^sqrt(b) before they decay
         var growth = exponential ? b.ToDouble() : Math.Sqrt(b.ToDouble());
+        var (s, denominator) = OverCommonDenominator(step);
         for (int work = digits + 10 + (int)Math.Ceiling(0.4343 * growth); ; work += 20 + (work / 2))
         {
+            // fixed point with a unit of at most 10^-work
+            var one = BigInteger.One << (int)Math.Ceiling(work * 3.321928094887363);
             var delta = n * Rational.Pow(ten, -work);
-            Matrix<Rational> Round(Matrix<Rational> v) => v.Map(c => RationalMath.Round(c, work));
-            var term = Round(first);
-            var sum = term;
+            var (start, common) = OverCommonDenominator(first);
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    start[i, j] = start[i, j] * one / common;
+                }
+            }
+
+            var term = start;
+            var sum = (BigInteger[,])start.Clone();
             var error = delta;
             var errors = delta;
             var size = RoundUp(RowSumNorm(first), work);
             for (int k = 1; ; k++)
             {
                 var factor = new Rational(1, divisor(k));
-                term = term.Multiply(step).Map(c => RationalMath.Round(c * factor, work));
-                sum = sum.Add(term);
+                term = Quotient(Product(term, s), denominator * divisor(k));
+                AddTo(sum, term);
                 error = RoundUp((error * b * factor) + delta, work);
                 errors += error;
                 size = RoundUp(size * b * factor, work);
@@ -491,7 +503,7 @@ public static partial class MatrixSeries
                     Steps.AddFormula($"Series of the {name}, {k + 1} terms",
                         $@"\text{{error}} \le {LatexFormatter.Format(RationalMath.Round(bound, digits + 5))}",
                         rule: "remainder bound", approximate: true);
-                    return new MatrixSeriesResult(sum.Map(v => RationalMath.Round(v, digits + 3)), bound, k + 1);
+                    return new MatrixSeriesResult(FromFixed(sum, one).Map(v => RationalMath.Round(v, digits + 3)), bound, k + 1);
                 }
             }
         }
@@ -593,16 +605,57 @@ public static partial class MatrixSeries
 
         public Polynomial<Rational> Mod(Polynomial<Rational> p) => RationalPolynomials.Ring.DivideWithRemainder(p, _chi).Remainder;
 
+        /// <summary>
+        /// The inverse of $p$ modulo $\chi_A$: the linear system $\sum_j u_j \, t^j p \equiv 1$, cleared of denominators and
+        /// solved exactly by fraction-free (Bareiss) Gauss-Jordan elimination. Unlike the extended Euclidean algorithm over
+        /// $\mathbb{Q}$ its intermediate integers are minors of the system, so they stay small.
+        /// </summary>
         public Polynomial<Rational> Inverse(Polynomial<Rational> p)
         {
             var ring = RationalPolynomials.Ring;
-            var (g, s, _) = ring.ExtendedGcd(p, _chi);
-            if (g.Degree != 0)
+            int n = _chi.Degree;
+            var reduced = Mod(p);
+            var column = new Rational[n];
+            for (int i = 0; i < n; i++)
+            {
+                column[i] = reduced[i];
+            }
+
+            var system = new Rational[n, n];
+            BigInteger common = 1;
+            for (int j = 0; j < n; j++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    system[i, j] = column[i];
+                    common *= column[i].Denominator / BigInteger.GreatestCommonDivisor(common, column[i].Denominator);
+                }
+
+                // column := t * column modulo chi
+                var lead = column[n - 1] / _chi.LeadingCoefficient;
+                for (int i = n - 1; i >= 0; i--)
+                {
+                    column[i] = (i > 0 ? column[i - 1] : Rational.Zero) - lead * _chi[i];
+                }
+            }
+
+            var m = new BigInteger[n][];
+            for (int i = 0; i < n; i++)
+            {
+                m[i] = new BigInteger[n + 1];
+                for (int j = 0; j < n; j++)
+                {
+                    m[i][j] = system[i, j].Numerator * (common / system[i, j].Denominator);
+                }
+            }
+
+            m[0][n] = common;
+            if (!Eliminate(m))
             {
                 throw new ArgumentException("A square-root iterate is singular.");
             }
 
-            return Mod(ring.Scale(1 / g[0], s));
+            return ring.Create(Enumerable.Range(0, n).Select(i => new Rational(m[i][n], m[i][i])));
         }
 
         /// <summary>

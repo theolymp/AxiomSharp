@@ -385,6 +385,8 @@ public static class SymbolicDifferentiation
             "asin" or "arcsin" => one / Expression.Sqrt(one - Sq(u)),
             "acos" or "arccos" => -(one / Expression.Sqrt(one - Sq(u))),
             "atan" or "arctan" => one / (one + Sq(u)),
+            var li when li.StartsWith("polylog", StringComparison.Ordinal) && int.TryParse(li.AsSpan(7), out var order) && order >= 2
+                => Expression.PolyLog(order - 1, u) / u,
             "lambertw" or "lambertwm" => Expression.Exp(-new FunctionExpression(name.ToLowerInvariant(), u)) / (one + new FunctionExpression(name.ToLowerInvariant(), u)),
             "acot" or "arccot" => -(one / (one + Sq(u))),
             "asec" or "arcsec" => one / (Expression.Abs(u) * Expression.Sqrt(Sq(u) - one)),

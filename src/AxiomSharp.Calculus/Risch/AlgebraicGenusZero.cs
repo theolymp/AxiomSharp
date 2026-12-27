@@ -33,7 +33,7 @@ internal static class AlgebraicGenusZero
         {
             var F = (Antiderivatives.Quiet(() => Rationalization.TryIntegrate(f, x, SolveWithRisch)) is { } a && Verified(a, f, x) ? a : null)
                     ?? Euler(f, x)
-                    ?? (Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(f, Expression.Variable(x))) is { } b && Verified(b, f, x) ? b : null);
+                    ?? (Antiderivatives.Quiet(() => Antiderivatives.TryIntegrate(f, Expression.Variable(x))) is { } b && !Antiderivatives.HasEllipticFunction(b) && Verified(b, f, x) ? b : null);
             if (F is null)
             {
                 return null;

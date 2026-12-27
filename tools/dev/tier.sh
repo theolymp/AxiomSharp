@@ -42,6 +42,9 @@ case "$MODE" in
     if [[ -n "$F" ]]; then FILTER=(--filter "$F"); else FILTER=(--filter "FullyQualifiedName!~OwnSymbolTests"); fi
     OPTS=(-p:DevTfm=net10.0 -p:AxiomNoAnalyzers=true -p:AxiomFast=true -p:AxiomArtifacts="$ART")
     dotnet build "$P" -v q -nologo "${OPTS[@]}" 2>&1 | grep -E " error |rror\(s\)" | sed -E 's/ \[.*//' | sort -u
+    built=${PIPESTATUS[0]}
+    # without this check the tests would run the previous build and report success
+    [[ $built == 0 ]] || { echo "BUILD FAILED, tests not run"; exit "$built"; }
     LOG=(); TRX="$LOGS/$(basename "${2%/}").trx"
     if [[ -n "${AXIOM_SLOWEST:-}" ]]; then rm -f "$TRX"; LOG=(--logger "trx;LogFileName=$TRX"); fi
     dotnet test "$P" --no-build -v q "${OPTS[@]}" -f net10.0 "${FILTER[@]}" "${LOG[@]}" 2>&1 | summary
@@ -50,6 +53,8 @@ case "$MODE" in
     A10="$ART/net10"; A11="$ART/net11"; AD="$ART/docfx"
     echo "== build solution (analyzers on, net10.0 + net11.0)"
     dotnet build AxiomSharp.slnx -v q -nologo -nodeReuse:false 2>&1 | grep -E " error |warning AXS|rror\(s\)" | sed -E 's/ \[.*//' | sort -u
+    built=${PIPESTATUS[0]}
+    [[ $built == 0 ]] || { echo "BUILD FAILED, tests not run"; exit "$built"; }
     echo "== net10 tests, net11 tests, docfx (concurrent)"
     ( dotnet test AxiomSharp.slnx --no-build -f net10.0 -v q > "$LOGS/net10.full.log" 2>&1; grep -E "Passed!|Failed!" "$LOGS/net10.full.log" > "$LOGS/net10.log" ) &
     ( dotnet test AxiomSharp.slnx --no-build -f net11.0 -v q > "$LOGS/net11.full.log" 2>&1; grep -E "Passed!|Failed!" "$LOGS/net11.full.log" > "$LOGS/net11.log" ) &

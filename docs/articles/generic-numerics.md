@@ -1,7 +1,7 @@
 # Generic numerics and the number tower
 
-Every algorithm in AxiomSharp is written once, against the weakest algebraic structure it needs, and works with every
-type that has that structure: BCL types (`double`, `BigInteger`, `Complex`), the library's own exact types
+The generic algorithms of AxiomSharp are written once, against the weakest algebraic structure they need, and work with
+every type that has that structure: BCL types (`double`, `BigInteger`, `Complex`), the library's own exact types
 (`Rational`, `Integer`, `Real`, `GF<P>`, `ComplexOf<T>`) and third-party types. This page explains how that is built and
 why. The user-facing samples are in [Core](../modules/core.md#generic-algebra-witnesses-euclid-gfp) and
 [LinearAlgebra](../modules/linear-algebra.md).
@@ -67,8 +67,9 @@ run it with a tolerance. A type added later, also by a third party, gets the che
 * A type without the BCL operator interfaces (for example `Complex` before .NET 11's `Complex<T>`) needs its own witness
   and its own extension block; a single block cannot serve both `double` and exact fields, because C# does not rank
   extension blocks by their constraints.
-* `Expression` itself is not a number type with structural identities; generic algorithms use `Expression<R>` or retract
-  to a typed domain first.
+* `Expression` implements the operator interfaces and has the witness `ExpressionField`, but its zero test is
+  simplification and therefore only as strong as the rewrite rules; `Expression<R>` or a typed domain decide zero exactly.
+* Not every API is generic: the constants of an `Expression` are `Rational`s and many module APIs take `Rational`.
 
 See also: [Polynomials](polynomials.md), [Expressions over a coefficient domain](expressions-over-rings.md),
 [Architecture](architecture.md).

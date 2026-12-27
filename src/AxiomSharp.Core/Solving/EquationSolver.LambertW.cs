@@ -35,12 +35,14 @@ public partial class EquationSolver
 
     /// <summary>
     /// Equations that reduce to $w e^w = u$: $(a x + b)e^{kx} = c$, $x \ln x = c$, $a^x = b x + d$ and $x^x = c$ for $x \gt 0$,
-    /// with numbers or exact constants as parameters. There is no real $w$ for $u \lt -1/e$, exactly one for $u = -1/e$ or
+    /// with numbers, exact constants or letters as parameters. With numbers, there is no real $w$ for $u \lt -1/e$, exactly one for $u = -1/e$ or
     /// $u \ge 0$, and two ($W_0$, $W_{-1}$) in between. <c>null</c>: not of these forms, or the case could not be decided.
+    /// Letters are parameters: the solutions then carry the conditions under which they are real roots.
     /// </summary>
     private static SolutionResult? SolveLambertW(Expression f, string variable)
     {
-        if (!f.GetVariables().SetEquals([variable]) || LambertTerms(f, variable) is not { } terms)
+        var letters = f.GetVariables();
+        if (!letters.Contains(variable) || letters.Contains("i") || LambertTerms(f, variable) is not { } terms)
         {
             return null;
         }
@@ -66,11 +68,16 @@ public partial class EquationSolver
         var rest = grouped.Where(g => !(g is { Degree: 0, Kind: LambertKind.Power } && g.Rate.IsZero)).ToList();
         Expression k;
         Expression t0 = zero;
+        // what the reduction itself needs; with letters these become conditions on the solutions
+        var reduction = new List<Requirement>();
+        var degenerate = new List<Requirement>();
+        void NonZero(Expression c) => degenerate.Add(new(c.NotEqualTo(zero), "the reduction to w e^w = u divides by it"));
         Func<Expression, Expression> back;
         Func<Expression, Expression> forward;
         string form;
         if (rest is [{ Kind: LambertKind.Logarithm, Degree: 1 } log] && log.Rate.IsZero)
         {
+            NonZero(log.Coefficient);
             k = (-constant / log.Coefficient).Simplify();
             back = w => Expression.Exp(w);
             forward = root => Expression.Log(root);
@@ -79,7 +86,12 @@ public partial class EquationSolver
         else if (rest is [{ Kind: LambertKind.SelfPower, Degree: 0 } self] && self.Rate.IsZero)
         {
             var c = (-constant / self.Coefficient).Simplify();
-            if (SignOfConstant(c) is not > 0)
+            NonZero(self.Coefficient);
+            if (!c.GetVariables().IsEmpty)
+            {
+                reduction.Add(new(c > zero, $"{variable} > 0 makes {variable}^{variable} positive"));
+            }
+            else if (SignOfConstant(c) is not > 0)
             {
                 return null;
             }
@@ -94,6 +106,12 @@ public partial class EquationSolver
         {
             var (a, s) = (lead.Coefficient, lead.Rate);
             var b = rest.FirstOrDefault(g => g.Degree == 0)?.Coefficient ?? zero;
+            NonZero(a);
+            if (!constant.IsZero)
+            {
+                NonZero(s);     // with 0 on the right the exponential just cancels
+            }
+
             k = (-constant * s / a).Simplify();
             t0 = (s * b / a).Simplify();
             back = w => w / s - b / a;
@@ -104,6 +122,8 @@ public partial class EquationSolver
                  && rest.FirstOrDefault(g => g.Degree == 0 && !g.Rate.IsZero) is { } power)
         {
             var (alpha, beta, s) = (power.Coefficient, linear.Coefficient, power.Rate);
+            NonZero(beta);
+            NonZero(s);
             k = (s * alpha / beta).Simplify();
             t0 = (-s * constant / beta).Simplify();
             back = w => -w / s - constant / beta;
@@ -115,19 +135,37 @@ public partial class EquationSolver
             return null;
         }
 
-        if (SignOfConstant(k) is not { } sign)
+        // the number of branches is decided only if u is a number; otherwise each branch carries its condition on u
+        bool parametric = !k.IsZero && !(k.GetVariables().IsEmpty && t0.GetVariables().IsEmpty);
+        int sign = 0;
+        if (!parametric)
         {
-            return null;
+            if (SignOfConstant(k) is not { } known)
+            {
+                return null;
+            }
+
+            sign = known;
         }
 
         bool selfPower = rest is [{ Kind: LambertKind.SelfPower }];
         var u = t0.IsZero ? k : (k * Expression.Exp(t0)).Simplify();
 
         // u against -1/e: equality is shown symbolically, the two inequalities with certified enclosures
-        bool tangent = sign < 0 && ExponentialForm.Split(k) is var (factor, shift) && factor == -Rational.One
+        bool tangent = !parametric && sign < 0 && ExponentialForm.Split(k) is var (factor, shift) && factor == -Rational.One
                        && (shift + t0 + one).Simplify().IsZero;
         var branches = new List<Expression>();
-        if (tangent)
+        var lowest = -(one / Expression.E);
+        var onBranch = new List<Requirement[]>();
+        if (parametric)
+        {
+            Requirement real = new(u >= lowest, "the real branches of W need u >= -1/e");
+            branches.Add(Expression.LambertWm1(u).Simplify());
+            onBranch.Add([real, new(u < zero, "W_-1 needs u < 0")]);
+            branches.Add(Expression.LambertW(u).Simplify());
+            onBranch.Add([real]);
+        }
+        else if (tangent)
         {
             branches.Add(Expression.Constant(-Rational.One));
         }
@@ -153,7 +191,7 @@ public partial class EquationSolver
         {
             form,
             $"w e^w = u with u = {u}",
-            branches.Count switch
+            parametric ? "W_0 if u >= -1/e, also W_-1 if -1/e <= u < 0" : branches.Count switch
             {
                 0 => selfPower ? $"u < -1/e: there is no solution with {variable} > 0" : "u < -1/e: there is no real solution",
                 2 => "-1/e < u < 0: two real branches, W_0 and W_-1",
@@ -163,7 +201,8 @@ public partial class EquationSolver
 
         var solutions = branches.Select(w => back(w).Simplify()).ToList();
         ImmutableArray<RealRoot> certified = [];
-        if (solutions.Count > 0)
+        bool numeric = letters.Count == 1;
+        if (solutions.Count > 0 && numeric)
         {
             try
             {
@@ -176,7 +215,7 @@ public partial class EquationSolver
         }
 
         var values = new List<Rational>();
-        for (int i = 0; i < solutions.Count; i++)
+        for (int i = 0; numeric && i < solutions.Count; i++)
         {
             Rational value;
             try { value = solutions[i].Evaluate(40); }
@@ -194,14 +233,34 @@ public partial class EquationSolver
             values.Add(value);
         }
 
-        solutions = [.. solutions.Zip(values).OrderBy(p => p.Second).Select(p => p.First)];
+        if (numeric)
+        {
+            solutions = [.. solutions.Zip(values).OrderBy(p => p.Second).Select(p => p.First)];
+        }
+
         steps.AddRange(solutions.Select(s => $"{variable} = {s}"));
         foreach (var s in steps)
         {
             Steps.Add(s, rule: "Lambert W");
         }
 
-        return new SolutionResult([.. solutions], "Lambert W function", true, [.. steps]) { IsComplete = !selfPower };   // x^x = c may also hold for negative integers x
+        var result = new SolutionResult([.. solutions], "Lambert W function", true, [.. steps])
+        {
+            // x^x = c may also hold for negative integers x; a letter that may vanish leaves a case open
+            IsComplete = !selfPower && degenerate.All(r => r.Condition.Simplify() is Condition.Constant { Value: true }),
+        };
+        if (numeric)
+        {
+            return result;
+        }
+
+        var owners = solutions.Select((x, i) => (x, Needs: (ImmutableArray<Requirement>)
+            [.. degenerate, .. reduction, .. parametric ? onBranch[i] : []])).ToList();
+        return result with
+        {
+            Requirements = [.. owners.SelectMany(o => o.Needs).Distinct()],
+            SolutionRequirements = owners.ToImmutableDictionary(o => o.x, o => o.Needs),
+        };
     }
 
     // the sign of a constant, or null if it is not proved within 200 digits

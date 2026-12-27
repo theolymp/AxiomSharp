@@ -197,14 +197,10 @@ internal static class PreciseComplexMath
                 };
             }
         }
-        double re = r.Re.ToDouble(), im = r.Im.ToDouble();
-        double toZero = Math.Min(Math.Abs(re - Math.Round(re)), Math.Abs(re - 0.5 - Math.Round(re - 0.5)));
-        double dist = Math.Sqrt(toZero * toZero + im * im);
-        int guard = dist > 0 ? Math.Max(0, (int)Math.Ceiling(-Math.Log10(dist))) : 0;
-        if (dist == 0)
-        {
-            guard = (int)Math.Ceiling(-Math.Min(PreciseComplex.Log10Abs(r.Re - Rational.Round(2 * r.Re) / 2), 0)) + 2;
-        }
+        // the zeros of sine and cosine are the multiples of 1/2; the distance is measured exactly, it may be far below
+        // the range of a double
+        var offset = r with { Re = r.Re - Rational.Round(2 * r.Re) / 2 };
+        int guard = Math.Max(0, (int)Math.Ceiling(-offset.Log10Magnitude));
 
         int work = digits + guard + 5;
         var pi = RationalMath.Pi(work + 3);
@@ -264,7 +260,7 @@ internal static class PreciseComplexMath
     }
 
     // ln Γ(w) = (w - 1/2) Ln w - w + ln(2π)/2 + Σ B_2k / (2k (2k-1) w^(2k-1)), Re w large
-    private static PreciseComplex LnGammaStirling(PreciseComplex w, int digits)
+    internal static PreciseComplex LnGammaStirling(PreciseComplex w, int digits)
     {
         int scale = (int)Math.Ceiling(Math.Max(0, w.Log10Magnitude));
         int work = digits + scale + 5;

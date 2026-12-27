@@ -293,6 +293,23 @@ public class SignalProcessingExamples
     }
 
     [Fact]
+    public void BlockAdaptiveExample()
+    {
+        #region BlockAdaptive
+        var input = Sequence.Of(1, -1, 1, -1);
+        var desired = input * new Rational(1, 2);
+        var block = AdaptiveFilter.BlockLms(input, desired, 1, 2, new Rational(1, 4));               // one update per two samples
+        var rounded = AdaptiveFilter.BlockLms(input, desired, 1, 2, new Rational(1, 4), digits: 30);  // longer signals
+        var fast = AdaptiveFilter.BlockLms([1, -1, 1, -1], [0.5, -0.5, 0.5, -0.5], 1, 2, 0.25);       // FFT overlap-save
+        #endregion
+
+        // each block moves the weight from w to w + (1/4) * 2 * (1/2 - w): 0, 1/4, 3/8
+        Assert.Equal(new Rational(3, 8), block.Weights[0]);
+        Assert.Equal(new Rational(3, 8), rounded.Weights[0]);
+        Assert.Equal(0.375, fast.Weights[0], 12);
+    }
+
+    [Fact]
     public void BestBasis()
     {
         #region BestBasis

@@ -495,9 +495,16 @@ public class CalculusExamples
         var first = (1 / cubic).Integrate(x);    // -√2 F(asin(√(2/(x + 1))), 1/√2), valid for x > 1
         var second = (x / cubic).Integrate(x);   // second kind and an algebraic term
         var lemniscate = ImproperIntegrals.Evaluate(1 / cubic, x, 1, null);   // √2 K(1/√2) = Γ(1/4)²/(2√(2π))
+        // higher powers and poles are reduced first: F, E, Π and √P times a rational function
+        var reduced = (x * x / Expression.Sqrt(x * x * x + 1)).Integrate(x);
+        var pole = ImproperIntegrals.Evaluate(1 / ((x - 3) * cubic), x, 4, null);   // a pole in the range would be reported as divergent
         #endregion
 
         Assert.Contains("EllipticF(asin(", first.ToString());
+        var at = new Rational(2);
+        var error = reduced.Differentiate("x").Evaluate(EvaluationContext.Of(("x", at)).WithDigits(30)) - new Rational(4, 3);   // 2²/√9
+        Assert.True(Rational.Abs(error) < 1 / Rational.Pow(10, 20));
+        Assert.Equal(Convergence.Convergent, pole.Convergence);
         Assert.Contains("EllipticE(asin(", second.ToString());
         Assert.Equal(Convergence.Convergent, lemniscate.Convergence);
         Assert.Equal(2.6220575542921198, lemniscate.Value!.Value.ToDouble(), 12);

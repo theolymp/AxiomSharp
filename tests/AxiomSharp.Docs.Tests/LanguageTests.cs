@@ -40,6 +40,34 @@ public partial class LanguageTests
         Assert.True(found.Count == 0, string.Join('\n', found));
     }
 
+    // "\tan" or "\frac" written through a tool that reads the escapes leaves a tab or a form feed and broken formulas
+    [Fact]
+    public void Sources_have_no_control_characters_inside_lines()
+    {
+        var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..", ".."));
+        var found = new List<string>();
+        foreach (var file in ((string[])["src", "docs", "samples", "tests", "benchmarks"]).SelectMany(f => Files(Path.Combine(root, f))))
+        {
+            if (Path.GetExtension(file) is not (".cs" or ".md"))
+            {
+                continue;
+            }
+
+            int number = 0;
+            foreach (var line in File.ReadAllText(file).Split('\n'))
+            {
+                number++;
+                var text = line.EndsWith('\r') ? line[..^1] : line;
+                if (text.TrimStart(' ', '\t').Any(char.IsControl))
+                {
+                    found.Add($"{Path.GetRelativePath(root, file)}:{number}");
+                }
+            }
+        }
+
+        Assert.True(found.Count == 0, string.Join('\n', found));
+    }
+
     // without build output and the generated API pages (docs/api), which come from the comments
     private static IEnumerable<string> Files(string folder)
         => Directory.EnumerateFiles(folder).Concat(Directory.EnumerateDirectories(folder).Where(d => Path.GetFileName(d) is not ("obj" or "bin" or "api" or "BenchmarkDotNet.Artifacts")).SelectMany(Files));

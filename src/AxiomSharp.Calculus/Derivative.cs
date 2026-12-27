@@ -189,6 +189,10 @@ public record DerivativeExpression : Expression
                           (Expression.Constant(Rational.One) + argument * argument);
                 break;
 
+            case var li when li.StartsWith("polylog", StringComparison.Ordinal) && int.TryParse(li.AsSpan(7), out var order) && order >= 2:
+                functionDerivative = Expression.PolyLog(order - 1, argument) / argument;
+                break;
+
             case "lambertw" or "lambertwm":
                 var w = new FunctionExpression(func.FunctionName, argument);
                 functionDerivative = new FunctionExpression("exp", -w) / (Expression.Constant(Rational.One) + w);

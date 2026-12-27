@@ -265,10 +265,20 @@ runs $N$ times slower than the plant closes its loop with `Resample(N).ToTransfe
 every $T_s$: inputs and outputs of one slow period are stacked, $\bar B=[A^{N-1}B\ \cdots\ B]$, $\bar C=[C;\ CA;\ \cdots;\ CA^{N-1}]$, and
 $\bar D$ is block lower triangular with $D$ on the diagonal and $CA^{i-l-1}B$ below it.
 
-A loop of a fast block with a slow one is assembled with `LiftedFeedback(controller)`, where the sample time of the controller is $N$ times
-that of the plant. The convention for the instants: at the start $jN$ of a slow period the controller reads $y_{jN}$, and its output $v_j$ is
+A loop of two blocks at different rates is assembled with `plant.LiftedFeedback(controller)`. When the sample time of the controller is $N$
+times that of the plant, the convention for the instants: at the start $jN$ of a slow period the controller reads $y_{jN}$, and its output $v_j$ is
 held over the $N$ fast periods, $u_{jN+i}=r_{jN+i}-v_j$. The result is the lifted closed loop with the $N$ references and outputs of one slow
 period stacked, so the behaviour between the slow instants is seen. `LiftedFeedback(K, N)` does the same for a static gain.
+
+The same call covers any positive rational ratio $T_s/T_H$ and either order of fast and slow. Each block reads its input at its own instants
+and holds its output until the next one. The result is the closed loop lifted to the common period $T=\operatorname{lcm}(T_s,T_H)$: the input
+stacks the references at the $T/T_s$ instants of the forward block, the output its outputs at those instants. Samplers need not start together:
+`LiftedFeedback(controller, offset, controllerOffset)` puts the instants at $\tau+kT_s$ and $\tau_H+kT_H$ with exact rational offsets below the
+sample times. A block with a positive offset holds its output across the period boundary, so that held value is an extra state: the order is
+$(x,x_H)$, then the held output of the forward block, then that of the feedback block, each only when the offset is positive. Blocks that sample
+at the same instant close an algebraic loop, which is solved exactly; a block that samples alone reads the value the other one holds.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#GeneralRates)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#MultiRate)]
 
@@ -286,11 +296,13 @@ Two discretisations are available on `TransferFunction` and `StateSpace`:
   state-space model is sampled with as many extra places as the error bound of its coefficients needs. A pole $z=1$ of an integrator stays exact.
   Without `digits` only a nilpotent $A$ is exact, and no other rational $A$ can be: an eigenvalue $\lambda\ne0$ of $A$ is algebraic, so
   $e^{\lambda T_s}$ is transcendental and $e^{AT_s}$ is not a rational matrix.
-* `ZeroOrderHoldSymbolic(Ts)` is exact whenever $\det(sI-A)$ factors over $\mathbb{Q}$ into linear and quadratic factors, and returns `Expression`s as a
-  `SymbolicZeroOrderHold`. For $A$ diagonalisable over $\mathbb{Q}$: $A_d=V\,\mathrm{diag}(e^{\lambda_iT_s})\,V^{-1}$ and
+* `ZeroOrderHoldSymbolic(Ts)` is exact and returns `Expression`s as a `SymbolicZeroOrderHold`. For $A$ diagonalisable over $\mathbb{Q}$: $A_d=V\,\mathrm{diag}(e^{\lambda_iT_s})\,V^{-1}$ and
   $B_d=V\,\mathrm{diag}\big((e^{\lambda_iT_s}-1)/\lambda_i\big)\,V^{-1}B$ (the entry for $\lambda_i=0$ is $T_s$). Otherwise (defective $A$ such as a double
   integrator, complex or irrational eigenvalue pairs) the entries of $e^{At}=\mathcal{L}^{-1}\{(sI-A)^{-1}\}$ and
-  $\mathcal{L}^{-1}\{(sI-A)^{-1}B/s\}$ are read at $t=T_s$. An irreducible factor of degree 3 or more throws `NotSupportedException`; at most 8 states.
+  $\mathcal{L}^{-1}\{(sI-A)^{-1}B/s\}$ are read at $t=T_s$. A factor $f$ of degree 3 or more over $\mathbb{Q}$ contributes a sum over its roots,
+  $\sum_{f(\alpha)=0}q(\alpha)e^{\alpha T_s}$ with $q\in\mathbb{Q}[\alpha]/(f)$ (the residues of the partial fraction, also for repeated factors), as a
+  `RootSumExpression`. It has no closed form in elementary functions and is evaluated to the digits of the `EvaluationContext`, for example
+  `zoh.Ad[0, 0].Evaluate(EvaluationContext.Empty.WithDigits(40))`. At most 8 states.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DiscreteTime)]
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SymbolicZeroOrderHold)]
@@ -312,6 +324,16 @@ $(I,Bk)$ is controllable. `PlaceObserver` accepts several outputs through the sa
 $n\times p$ gain.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#PolePlacement)]
+
+With several inputs the gain is not unique, and `PlacePoles(poles, PlacementGain.SmallNorm)` (also `PlaceObserver`) uses the freedom to keep it
+small. Every gain with $A-BF=X\Lambda X^{-1}$, where $\Lambda$ is a real matrix with the requested poles, is $F=F_1+GX^{-1}$ with
+$(A-BF_1)X-X\Lambda=BG$ and a free $G$; $F_1=0$ unless a requested pole is already an eigenvalue of $A$. A repeated pole is tried semisimple and as
+one Jordan chain. The search for $G$ is a numerical local search with fixed starting points, but each candidate is rounded to rationals, $F$ is
+computed exactly and $\det(sI-A+BF)=\varphi(s)$ is verified, and the exact Frobenius norms are compared, the gain of `PlacePoles(poles)`
+included. So the result is never larger in norm than the default, but it is not claimed to be the minimum. For $A=0$, $B=I$ and the poles
+$-1,-2$ no gain has a squared norm below $1+4=5$, and the search reaches it to within rounding.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SmallNormPlacement)]
 
 ## LQR and Kalman filter
 
@@ -472,15 +494,17 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
 
 ## Limitations and known issues
 
-* Pole placement handles at most 16 states and 16 inputs. With several inputs the gain is not unique and `PlacePoles` does not choose it for
-  a small norm or a robust eigenstructure; it can have large entries. Ackermann's formula itself is single-input only.
+* Pole placement handles at most 16 states and 16 inputs. With several inputs the gain is not unique; `PlacePoles(poles)` does not choose it for a
+  small norm and it can have large entries. `PlacementGain.SmallNorm` searches for a small Frobenius norm locally, with no optimality claim, and does
+  not aim at a robust eigenstructure. Ackermann's formula itself is single-input only.
 * `ZeroOrderHold` returns rational matrices and coefficients, so it is exact only for nilpotent $A$. Without `digits` the other results are
-  `double` approximations (about 15 digits), and the discrete transfer function carries no flag saying so. `ZeroOrderHoldSymbolic` needs $\det(sI-A)$ to split over $\mathbb{Q}$ into linear and quadratic factors.
+  `double` approximations (about 15 digits), and the discrete transfer function carries no flag saying so. The sums over roots of `ZeroOrderHoldSymbolic` (factors of $\det(sI-A)$ of degree 3 or more) are not reduced to radicals.
 * Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Closed forms exist only for the scalar problems (`Lqr.Scalar`,
   `Lqr.DiscreteScalar`, `KalmanFilter.ScalarSteadyState`) and the single-input $2\times2$ continuous case are exact. Larger models and several inputs have $P$ only to a requested number of digits.
-* Multi-rate support is limited to `Resample`, `Lift` and `LiftedFeedback` (a fast forward block with a slow feedback block) at an integer factor. Loops are not assembled from
-  blocks at more than two rates, a fast block in the feedback path of a slow one, non-integer ratios, offsets between samplers and periodically
-  time-varying models are not supported and `Resample` does not show the behaviour between the slow instants. `Lift` is limited to 16 stacked inputs and outputs.
+* Multi-rate support is limited to `Resample`, `Lift` and `LiftedFeedback` (two blocks, one in the forward and one in the feedback path, at any
+  rational ratio and with offsets). Loops are not assembled from blocks at more than two rates (nor from two series blocks at different rates),
+  periodically time-varying models and samplers with a jittering or irrational offset are not supported, the common period holds at most 1000 base
+  steps, and `Resample` does not show the behaviour between the slow instants. `Lift` and `LiftedFeedback` are limited to 16 stacked inputs and outputs.
 * Phase expressions use rational roots as given (irrational roots carry the `PolynomialRoot` error bound). A pole or zero $jb$ on the imaginary axis away
   from the origin appears as a `heaviside` jump of $\pi$ at $\omega=b$. Margins assume a stable open loop; the gain margin is the smallest factor over all
   phase crossovers, also when it is below 1 (conditionally stable loops).

@@ -507,6 +507,30 @@ public class ControlExamples
     }
 
     [Fact]
+    public void SmallNormPlacementExample()
+    {
+        #region SmallNormPlacement
+        var plant = new StateSpace(Matrix.Parse("[[0,0],[0,0]]"), Matrix.Parse("[[1,0],[0,1]]"), Matrix.Parse("[[1,0]]"));
+        var f = plant.PlacePoles([-1, -2], PlacementGain.SmallNorm);   // exact rational gain, squared norm close to 5
+        #endregion
+        Assert.Equal(Polynomial.Of(2, 3, 1), plant.ClosedLoop(f).CharacteristicPolynomial);
+    }
+
+    [Fact]
+    public void GeneralRatesExample()
+    {
+        #region GeneralRates
+        var plant = new DiscreteStateSpace(Matrix.Parse("[[1/2]]"), Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"), Matrix.Parse("[[0]]"), 2);
+        var controller = new DiscreteStateSpace(Matrix.Parse("[[1/4]]"), Matrix.Parse("[[1]]"), Matrix.Parse("[[1/3]]"), Matrix.Parse("[[0]]"), 3);
+        var loop = plant.LiftedFeedback(controller);                 // common period 6: three plant samples
+        var shifted = plant.LiftedFeedback(controller, 0, 1);        // the controller samples at 1, 4, 7, ...
+        #endregion
+        Assert.Equal((6, 3, 3, 2), (loop.SampleTime, loop.Inputs, loop.Outputs, loop.States));
+        Assert.Equal(3, shifted.States);                             // the held controller output
+        Assert.True(loop.IsStable && shifted.IsStable);
+    }
+
+    [Fact]
     public void DiscreteMimoExample()
     {
         #region DiscreteMimo
@@ -533,7 +557,14 @@ public class ControlExamples
         var rotation = oscillator.ZeroOrderHoldSymbolic(1);           // Ad = [[cos 1, sin 1], [-sin 1, cos 1]]
         var discreteTransfer = DiscreteTransferFunction.Of([1], [1, new Rational(-1, 2)], Rational.One);   // 1/(z - 1/2)
         var gainAtNyquist = discreteTransfer.FrequencyResponseAt(Math.PI);   // -2/3
+        // det(sI - A) = s^3 - s - 1 has no rational factor: the entries are sums over its three roots
+        var cubic = new StateSpace(Matrix.Parse("[[0,1,0],[0,0,1],[1,1,0]]"), Matrix.Parse("[[0],[0],[1]]"), Matrix.Parse("[[1,0,0]]"));
+        var entry = cubic.ZeroOrderHoldSymbolic(1).Ad[0, 0].Evaluate(EvaluationContext.Empty.WithDigits(30));
         #endregion
+
+        // the series of e^A with its remainder bound is an independent route
+        var series = cubic.ZeroOrderHold(1, 30).A[0, 0].Evaluate(EvaluationContext.Empty);
+        Assert.True(Rational.Abs(entry - series) < Rational.Pow(10, -27));
 
         var exact = zoh.Ad[0, 0].EvaluateDouble();
         Assert.Equal(Math.Exp(-0.5), exact, 12);

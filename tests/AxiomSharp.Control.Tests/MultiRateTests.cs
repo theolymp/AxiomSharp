@@ -125,9 +125,125 @@ public class SlowControllerLoopTests
         var plant = new DiscreteStateSpace(M("[[1]]"), M("[[1]]"), M("[[1]]"), M("[[0]]"), 2);
         var odd = new DiscreteStateSpace(M("[[0]]"), M("[[1]]"), M("[[1]]"), M("[[0]]"), 3);
         var wide = new DiscreteStateSpace(M("[[0]]"), M("[[1,1]]"), M("[[1]]"), M("[[0,0]]"), 4);
-        Assert.Throws<ArgumentException>(() => plant.LiftedFeedback(odd));
+        // T = lcm(2, 3) = 6 holds three instants of the plant
+        Assert.Equal((3, 3), (plant.LiftedFeedback(odd).Inputs, (int)plant.LiftedFeedback(odd).SampleTime.Numerator / 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plant.LiftedFeedback(odd, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => plant.LiftedFeedback(odd, 0, -1));
         Assert.Throws<ArgumentException>(() => plant.LiftedFeedback(wide));
         Assert.Throws<ArgumentException>(() => plant.LiftedFeedback(M("[[1,1]]"), 2));
         Assert.Throws<ArgumentOutOfRangeException>(() => plant.LiftedFeedback(M("[[1]]"), 17));
+    }
+}
+
+public class GeneralRateLoopTests
+{
+    private static Matrix M(string s) => Matrix.Parse(s);
+
+    // the original loop of two scalar first-order blocks, walked instant by instant on the grid 'step'
+    private static List<Rational> Walk(
+        (Rational A, Rational B, Rational C, Rational D, Rational Period, Rational Offset) g,
+        (Rational A, Rational B, Rational C, Rational D, Rational Period, Rational Offset) h,
+        Rational step, Rational[] reference, int sigma)
+    {
+        Rational x = 0, xh = 0, y = 0, v = 0;
+        var outputs = new List<Rational>();
+        int used = 0;
+        for (int t = 0; used < reference.Length; t++)
+        {
+            var time = t * step;
+            bool own = time >= g.Offset && ((time - g.Offset) / g.Period).IsInteger;
+            bool other = time >= h.Offset && ((time - h.Offset) / h.Period).IsInteger;
+            if (own && other)
+            {
+                // y = C x + D (r + s (C_H x_H + D_H y)), solved for y
+                y = (g.C * x + g.D * (reference[used] + sigma * h.C * xh)) / (1 - sigma * g.D * h.D);
+                v = h.C * xh + h.D * y;
+                x = g.A * x + g.B * (reference[used] + sigma * v);
+                xh = h.A * xh + h.B * y;
+            }
+            else if (own)
+            {
+                var u = reference[used] + sigma * v;
+                y = g.C * x + g.D * u;
+                x = g.A * x + g.B * u;
+            }
+            else if (other)
+            {
+                v = h.C * xh + h.D * y;
+                xh = h.A * xh + h.B * y;
+            }
+
+            if (own)
+            {
+                outputs.Add(y);
+                used++;
+            }
+        }
+
+        return outputs;
+    }
+
+    private static DiscreteStateSpace Block((Rational A, Rational B, Rational C, Rational D, Rational Period, Rational Offset) s) =>
+        new(M($"[[{s.A}]]"), M($"[[{s.B}]]"), M($"[[{s.C}]]"), M($"[[{s.D}]]"), s.Period);
+
+    private static void Check(
+        (Rational A, Rational B, Rational C, Rational D, Rational Period, Rational Offset) g,
+        (Rational A, Rational B, Rational C, Rational D, Rational Period, Rational Offset) h,
+        Rational step, int samples, bool positive = false)
+    {
+        var loop = Block(g).LiftedFeedback(Block(h), g.Offset, h.Offset, positive);
+        int block = loop.Inputs, periods = 4;
+        Rational[] r = [.. Enumerable.Range(0, block * periods).Select(k => (Rational)((k * 7 % 5) - 2 + (k % 3)))];
+        var lifted = loop.Simulate([.. Enumerable.Repeat(Rational.Zero, loop.States)], [.. r.Chunk(block).Select(c => (IReadOnlyList<Rational>)c)]);
+        Assert.Equal(samples, block);
+        Assert.Equal(Walk(g, h, step, r, positive ? 1 : -1), lifted.SelectMany(o => o));
+    }
+
+    private static Rational Q(int n, int d) => new(n, d);
+
+    [Fact]
+    public void FastBlockInTheFeedbackPathOfASlowOne() =>
+        // the forward block has period 3, the feedback block period 1: one sample of the forward block per common period
+        Check((Q(1, 2), 1, 1, Q(1, 3), 3, 0), (Q(1, 4), 1, 2, Q(1, 5), 1, 0), 1, samples: 1);
+
+    [Fact]
+    public void RationalRatioIsLiftedToTheCommonPeriod() =>
+        // periods 2 and 3 meet every 6: three samples of the first block, two of the second
+        Check((Q(1, 2), 1, 1, Q(1, 3), 2, 0), (Q(1, 4), 1, 2, Q(1, 5), 3, 0), 1, samples: 3);
+
+    [Fact]
+    public void FractionalRatioWithPositiveFeedback() =>
+        // periods 3/4 and 1/2 meet every 3/2
+        Check((Q(1, 2), 1, 1, Q(1, 3), Q(3, 4), 0), (Q(1, 4), 1, 1, Q(1, 5), Q(1, 2), 0), Q(1, 4), samples: 2, positive: true);
+
+    [Fact]
+    public void OffsetsBetweenTheSamplers()
+    {
+        // both offsets positive: both held outputs cross the period boundary
+        Check((Q(1, 2), 1, 1, Q(1, 3), 2, Q(1, 2)), (Q(1, 4), 1, 2, Q(1, 5), 3, 1), Q(1, 2), samples: 3);
+        // only the feedback block is shifted; the instants never coincide
+        Check((Q(1, 2), 1, 1, 1, 2, 0), (Q(1, 4), 1, 2, 1, 2, 1), 1, samples: 1);
+        // only the forward block is shifted
+        Check((Q(1, 2), 1, 1, Q(1, 3), 3, 2), (Q(1, 4), 1, 2, Q(1, 5), 1, 0), 1, samples: 1);
+    }
+
+    [Fact]
+    public void HeldOutputsBecomeStates()
+    {
+        var g = Block((Q(1, 2), 1, 1, 0, 2, 0));
+        var h = Block((Q(1, 4), 1, 2, 0, 3, 0));
+        Assert.Equal(2, g.LiftedFeedback(h).States);
+        Assert.Equal(3, g.LiftedFeedback(h, 1).States);
+        Assert.Equal(4, g.LiftedFeedback(h, 1, 1).States);
+    }
+
+    [Fact]
+    public void PeriodsAreChecked()
+    {
+        var g = Block((1, 1, 1, 0, 1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => g.LiftedFeedback(Block((1, 1, 1, 0, 17, 0))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => g.LiftedFeedback(Block((1, 1, 1, 0, 2, 0)), Q(1, 1009)));
+        // D D_H = -1 with negative feedback leaves y = ... - y * (-1): no solution
+        Assert.Throws<InvalidOperationException>(() => Block((1, 1, 1, 1, 1, 0)).LiftedFeedback(Block((1, 1, 1, -1, 2, 0))));
     }
 }

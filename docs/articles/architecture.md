@@ -7,36 +7,54 @@ infrastructure, and the rule-based simplification engine. The mathematics behind
 
 ## Module dependencies
 
-Every module references `AxiomSharp.Core`; a few build on each other. `AxiomSharp.Physics` is an empty shell
-and references nothing yet.
+Every library except `AxiomSharp.Algorithms`, which needs no other package, depends on `AxiomSharp.Core`, directly or
+through another module.
 
 ```mermaid
 graph TD
     Core[AxiomSharp.Core]
-    Core --> Logic & Sets & NumberTheory & Statistics & Geometry
-    Core --> AlgebraicStructures & AdvancedFunctions & Formulas & Units & Conversion[NumberSystems.Conversion]
-    Core --> LinearAlgebra
-    LinearAlgebra --> Calculus & GraphTheory & NumericalAnalysis
-    Calculus --> Optimization
-    AlgebraicStructures --> Combinatorics
-    Formulas --> FunctionalAnalysis
+    Core --> Logic & Sets & NumberTheory & Statistics & LinearAlgebra & AdvancedFunctions & Units & Conversion[NumberSystems.Conversion]
+    LinearAlgebra --> AlgebraicStructures & Geometry & GraphTheory & Quantum & Physics
+    Units --> Physics & Calculus
+    AlgebraicStructures --> Calculus & Combinatorics
+    AdvancedFunctions --> Calculus & Visualization
     Statistics --> Visualization
-    AdvancedFunctions --> Visualization
+    Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology
+    Logic --> Optimization
+    SignalProcessing --> Control
+    Formulas --> FunctionalAnalysis
+    NumericalAnalysis --> FunctionalAnalysis
+    Algorithms[Algorithms]
 ```
 
-The arrows are `ProjectReference`s (`A --> B`: B references A). Because every module speaks the same
-`Expression` and `Rational` types, results of one module can be fed into another without conversion.
+`A --> B` means that B depends on A. Every arrow is a `ProjectReference`; references that already follow from a chain
+of arrows are left out (a unit test compares the diagram with the project files). The meta-package `AxiomSharp`
+references all modules, the analyzers and the source generator, which are not shown.
 
 ## Numbers
 
+The library is generic over its number types where an algorithm only needs the operations of a ring or a field:
+
 | Type | Role | Exactness |
 |---|---|---|
-| `Rational` | $\mathbb{Q}$ as a reduced `BigInteger` fraction; implements `INumber<Rational>` | exact |
-| `ComplexOf<Rational>` | $\mathbb{C}$ with `Rational` real and imaginary part | exact for $+,-,\cdot,/$ |
+| `Integer` | $\mathbb{Z}$, a machine word that grows into `BigInteger` | exact |
+| `Rational`; `Rational<T>`, `Rational<TNum, TDen>` | $\mathbb{Q}$ as a reduced fraction, over `BigInteger` or over a chosen integer type | exact; a fixed-width `T` can overflow |
+| `Real` | computable reals such as $\sqrt2$, $\pi$, $e$ | digits on demand; [comparison](../modules/core.md) of non-exact values stops at a digit limit |
+| `ComplexOf<T>` | complex numbers over `Rational`, `Real`, `double` and other component types | that of `T` |
+| `NumberField`, `CyclotomicNumber` | algebraic extensions of $\mathbb{Q}$ | exact |
+| `GF<P>` | finite prime fields | exact |
 | `FixedPoint32/64/128` | decimal fixed point $r/10^d$ on `int`, `long`, `BigInteger` | exact for $+,-$, truncating for $\cdot,/$ |
 
-`Rational` is the currency of the whole library: `Expression.Evaluate` returns a `Rational`, domain checks take a
-`Rational`, and most module APIs accept and return one. The record structs are immutable and equality is
+Generic algorithms are constrained on the BCL generic-math interfaces and take the meaning of the operations from
+*witnesses* (`IRingOps<T>`, `IFieldOps<T>`, ...) or from a domain value (`ICoefficientRing<T>`), so they also run on
+BCL types such as `double` and `BigInteger`. `Polynomial<T>`, `MultivariatePolynomial<R>`, `Matrix<T>`,
+`PowerSeries<R>`, `Quantity<T>` and `Expression<R>` take their element type as a parameter; see
+[Generic numerics](generic-numerics.md).
+
+`Rational` is the default of the symbolic layer, not the only number type: the constants of an `Expression` are
+`Rational`s (other domains enter through [`Expression<R>`](expressions-over-rings.md)), `Expression.Evaluate` returns a
+`Rational` (irrational values to the `digits` of the `EvaluationContext`), `Expression.ToReal()` gives an exact `Real` for
+a closed expression, and many module APIs take and return `Rational`. The record structs are immutable and equality is
 structural. `default(Rational)` is zero, like `Rational.Zero`.
 
 ## The expression tree
@@ -64,9 +82,13 @@ classDiagram
     BinaryExpression <|-- DivideExpression
     BinaryExpression <|-- PowerExpression
     Expression <|-- DomainAwareExpression
+    Expression <|-- IndexedExpression
+    Expression <|-- ScalarExpression~R~
 ```
 
 * Building a tree with `+ - * /`, `Expression.Pow` or the function factories computes nothing.
+* Modules derive further nodes, for example matrices, vectors, sets, predicates, shapes, derivatives and integrals.
+* `ScalarExpression<R>` is a constant of another coefficient domain, `IndexedExpression` a member of a symbolic family.
 * `Evaluate` walks the tree with a dictionary of variable values and returns an exact `Rational`.
 * `Simplify` and `Expand` are implemented *inside* the nodes (`SimplifyInternal`, `ExpandInternal`) and cached
   in the static `ExpressionCache` (weak references; entries are looked up by hash code and confirmed by structural equality).
@@ -109,18 +131,20 @@ every successful application it starts over with the new expression until no rul
 
 ## Equation solving and domains
 
-`EquationSolver` takes an expression $f$ meaning $f(x)=0$, solves polynomial equations directly
-(linear, quadratic, cubic, quartic, rational roots, with worked steps), inverts a single function of the variable and otherwise
-searches numerically; see the [limitations](../modules/core.md#limitations-and-known-issues).
+`EquationSolver` takes an expression $f$ meaning $f(x)=0$: polynomials (radicals up to degree four, rational and
+algebraic roots, with worked steps), invertible functions, radical, exponential, logarithmic and Lambert $W$ forms;
+what has no closed form goes to certified real root finding or a numerical search. `Solver` and `Problem` build systems,
+inequalities, optimisation, integer unknowns and differential equations on top, see
+[Solving problems](solving.md) and the [limitations](../modules/core.md#limitations-and-known-issues).
 
 Domains (`Domain`, `IDomain<T>`) describe admissible values. `DomainAwareEvaluator` evaluates an expression
 after checking the variable domains and the arguments of partial functions ($\ln$, $\sqrt{\ }$, $\arcsin$,
-division).
+division). Symbols carry domains and guards of their own, see [Domains, guards and assumptions](domains.md).
 
 ## Design principles
 
-* **Exact first.** Anything that can be done in $\mathbb{Q}$ is done in $\mathbb{Q}$; irrational functions go
-  through `double` and are converted back to a rational approximation.
+* **Exact first.** Anything that can be done exactly is done exactly. Irrational values are computed with
+  `RationalMath` to the requested number of digits, or kept as exact `Real`s or symbolic expressions.
 * **Immutable data.** Numbers and expressions never change; operations return new values.
 * **Executable documentation.** Every code sample in these pages is a unit test in
   `tests/AxiomSharp.Docs.Tests` (see [Writing Documentation](writing-docs.md)).

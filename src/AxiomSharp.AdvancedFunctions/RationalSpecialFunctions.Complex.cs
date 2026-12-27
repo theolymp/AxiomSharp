@@ -13,7 +13,8 @@ public static partial class RationalSpecialFunctions
 
     /// <summary>
     /// Hankel function $H^{(1)}_\nu(z) = J_\nu(z) + iY_\nu(z)$ for complex order $\nu$ and argument $z \ne 0$ (principal branch).
-    /// Real and imaginary part have an absolute error below $10^{-d}$, $d$ = <paramref name="digits"/>.
+    /// Real and imaginary part have an absolute error below $10^{-d}$, $d$ = <paramref name="digits"/>; limits as for
+    /// <see cref="BesselJ(CQ, CQ, int)"/>.
     /// Example: $H^{(1)}_{1/2}(z) = -i\sqrt{2/(\pi z)}\,e^{iz}$; <c>HankelH1(new Rational(1, 2), 3, 50)</c>.
     /// </summary>
     public static CQ HankelH1(CQ nu, CQ z, int digits = RationalMath.DefaultDigits) => Hankel3(nu, z, digits, first: true);
@@ -21,16 +22,8 @@ public static partial class RationalSpecialFunctions
     /// <summary>Hankel function $H^{(2)}_\nu(z) = J_\nu(z) - iY_\nu(z)$, $z \ne 0$; accuracy as <see cref="HankelH1"/>.</summary>
     public static CQ HankelH2(CQ nu, CQ z, int digits = RationalMath.DefaultDigits) => Hankel3(nu, z, digits, first: false);
 
-    private static CQ Hankel3(CQ nu, CQ z, int digits, bool first)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(digits, 1);
-        PC order = new(nu.Re, nu.Im), argument = new(z.Re, z.Im);
-        // the kernel has relative accuracy: a first run finds the number of digits before the point
-        var rough = ComplexBessel.H(order, argument, 8, first);
-        int size = rough.IsZero ? 0 : Math.Max(0, (int)Math.Ceiling(rough.Log10Magnitude));
-        var value = ComplexBessel.H(order, argument, digits + size + 3, first).Round(digits + 3);
-        return new CQ(value.Re, value.Im);
-    }
+    private static CQ Hankel3(CQ nu, CQ z, int digits, bool first) =>
+        Bessel(nu, z, digits, (order, argument, w) => ComplexBessel.H(order, argument, w, first));
 
     #endregion
 

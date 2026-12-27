@@ -114,42 +114,179 @@ public sealed partial class DiscreteStateSpace
     }
 
     /// <summary>
-    /// The loop of this fast block with a slow feedback block at an integer rate ratio $N = T_H / T_s$. Convention: at the start $jN$ of each
-    /// slow period $H$ reads $y_{jN}$, and its output $v_j$ is held over the $N$ fast periods, $u_{jN+i} = r_{jN+i} - v_j$ ($+$ for positive
-    /// feedback). The result is the lifted closed loop (<see cref="Lift"/>) at the sample time $T_H$: input the $N$ stacked references, output the
-    /// $N$ stacked outputs, so the behaviour between the slow instants is seen. The algebraic loop at $jN$ is solved exactly.
+    /// The loop of this block with a feedback block $H$ at another sample time, $u = r - y_H$ ($r + y_H$ for positive feedback). Each block
+    /// reads its input only at its own sample instants and holds its output until its next one; a block that samples at the same instant as the
+    /// other closes an algebraic loop through the two $D$ matrices, which is solved exactly, and otherwise it reads the held value. This block may be
+    /// the fast or the slow one and the ratio of the sample times may be any positive rational: the result is the lifted closed loop at the
+    /// common period $T = \operatorname{lcm}(T_s, T_H)$. Its input stacks the references at the $T/T_s$ instants of this block in one period, its
+    /// output the outputs of this block at those instants (which is the whole held output signal). Without offsets the state is $(x, x_H)$.
     /// </summary>
-    /// <param name="slow">The slow block, outputs of this model as inputs and inputs of this model as outputs.</param>
+    /// <param name="slow">The feedback block, outputs of this model as inputs and inputs of this model as outputs.</param>
     /// <param name="positive">Positive instead of negative feedback.</param>
-    /// <exception cref="ArgumentException">The sizes do not fit or the sample time of <paramref name="slow"/> is no integer multiple.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The ratio is beyond the limit of <see cref="Lift"/>.</exception>
+    /// <exception cref="ArgumentException">The sizes do not fit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// $T/T_s$ times the number of inputs or outputs is above 16, or one common period has more than <see cref="MaxResampleFactor"/> base instants.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The algebraic loop has no solution.</exception>
-    public DiscreteStateSpace LiftedFeedback(DiscreteStateSpace slow, bool positive = false)
+    public DiscreteStateSpace LiftedFeedback(DiscreteStateSpace slow, bool positive = false) =>
+        MultiRateLoop(slow, Rational.Zero, Rational.Zero, positive);
+
+    /// <summary>
+    /// The loop of <see cref="LiftedFeedback(DiscreteStateSpace, bool)"/> with offsets between the samplers: this block samples at
+    /// $\tau + kT_s$, the feedback block at $\tau_H + kT_H$. Until its first instant a block holds the output of the period before. A block
+    /// with a positive offset therefore adds its held output to the state, after the states of both blocks: $(x, x_H, v, v_H)$ with
+    /// $v$ present only for $\tau > 0$ and $v_H$ only for $\tau_H > 0$. All held values start as any other state (zero for a system at rest).
+    /// Offsets are exact rationals with $0 \le \tau &lt; T_s$ and $0 \le \tau_H &lt; T_H$.
+    /// </summary>
+    /// <param name="other">The feedback block.</param>
+    /// <param name="offset">The offset $\tau$ of the first instant of this block.</param>
+    /// <param name="otherOffset">The offset $\tau_H$ of the first instant of the feedback block.</param>
+    /// <param name="positive">Positive instead of negative feedback.</param>
+    /// <exception cref="ArgumentOutOfRangeException">An offset is negative or not below its sample time, or the period is too long (see above).</exception>
+    public DiscreteStateSpace LiftedFeedback(DiscreteStateSpace other, Rational offset, Rational otherOffset = default, bool positive = false) =>
+        MultiRateLoop(other, offset, otherOffset, positive);
+
+    private DiscreteStateSpace MultiRateLoop(DiscreteStateSpace other, Rational offset, Rational otherOffset, bool positive)
     {
-        ArgumentNullException.ThrowIfNull(slow);
-        if (slow.Inputs != Outputs || slow.Outputs != Inputs)
+        ArgumentNullException.ThrowIfNull(other);
+        if (other.Inputs != Outputs || other.Outputs != Inputs)
         {
-            throw new ArgumentException($"The slow block needs {Outputs} inputs and {Inputs} outputs.", nameof(slow));
+            throw new ArgumentException($"The feedback block needs {Outputs} inputs and {Inputs} outputs.", nameof(other));
         }
 
-        var ratio = slow.SampleTime / SampleTime;
-        if (!ratio.Denominator.IsOne)
+        if (offset.IsNegative || offset >= SampleTime)
         {
-            throw new ArgumentException("The slow sample time must be an integer multiple of the fast one.", nameof(slow));
+            throw new ArgumentOutOfRangeException(nameof(offset), offset, "The offset must be at least 0 and below the sample time.");
         }
 
-        int n = ratio > 16 ? 17 : (int)ratio.Numerator;
-        var lifted = Lift(n);
-        var (hold, sample) = HoldAndSample(n);
-        var held = new DiscreteStateSpace(
-            slow.A,
-            RMat.ToMatrix(RMat.Mul(RMat.From(slow.B), sample)),
-            RMat.ToMatrix(RMat.Mul(hold, RMat.From(slow.C))),
-            RMat.ToMatrix(RMat.Mul(hold, RMat.Mul(RMat.From(slow.D), sample))),
-            slow.SampleTime,
-            slow.IsExact);
-        return lifted.Feedback(held, positive);
+        if (otherOffset.IsNegative || otherOffset >= other.SampleTime)
+        {
+            throw new ArgumentOutOfRangeException(nameof(otherOffset), otherOffset, "The offset must be at least 0 and below the sample time.");
+        }
+
+        // all instants are multiples of the base step, the greatest common divisor of the periods and offsets
+        var step = Gcd(Gcd(SampleTime, other.SampleTime), Gcd(offset, otherOffset));
+        var period = SampleTime * other.SampleTime / Gcd(SampleTime, other.SampleTime);
+        var ticksExact = period / step;
+        var own = period / SampleTime;
+        int m = Inputs, p = Outputs;
+        int maxInstants = 16 / Math.Max(m, p);
+        if (own > maxInstants || ticksExact > MaxResampleFactor)
+        {
+            throw new ArgumentOutOfRangeException(nameof(other),
+                $"The common period may hold at most {maxInstants} instants of this block and {MaxResampleFactor} base steps.");
+        }
+
+        int ticks = (int)ticksExact.Numerator, count = (int)own.Numerator;
+        int every = (int)(SampleTime / step).Numerator, otherEvery = (int)(other.SampleTime / step).Numerator;
+        int first = (int)(offset / step).Numerator, otherFirst = (int)(otherOffset / step).Numerator;
+
+        int n = States, nh = other.States;
+        int held = first > 0 ? p : 0, otherHeld = otherFirst > 0 ? m : 0;
+        int states = n + nh + held + otherHeld;
+        int width = states + count * m;
+
+        var a = RMat.From(A); var b = RMat.From(B); var c = RMat.From(C); var d = RMat.From(D);
+        var ah = RMat.From(other.A); var bh = RMat.From(other.B); var ch = RMat.From(other.C); var dh = RMat.From(other.D);
+        var sigma = positive ? Rational.One : -Rational.One;
+
+        // every signal is a matrix over (state at the start of the period, stacked references)
+        Rational[,] Unit(int rows, int from)
+        {
+            var r = new Rational[rows, width];
+            for (int i = 0; i < rows; i++)
+            {
+                r[i, from + i] = Rational.One;
+            }
+
+            return r;
+        }
+
+        var x = Unit(n, 0);
+        var xh = Unit(nh, n);
+        var v = held > 0 ? Unit(p, n + nh) : new Rational[p, width];
+        var vh = otherHeld > 0 ? Unit(m, n + nh + held) : new Rational[m, width];
+        var rows = new Rational[count * p, width];
+        Rational[,]? loop = null;
+        int sample = 0;
+        for (int t = 0; t < ticks; t++)
+        {
+            bool now = t >= first && (t - first) % every == 0;
+            bool otherNow = t >= otherFirst && (t - otherFirst) % otherEvery == 0;
+            Rational[,]? reference = now ? Unit(m, states + sample * m) : null;
+            if (now && otherNow)
+            {
+                // y = C x + D (r + s (C_H x_H + D_H y))
+                loop ??= RMat.Inverse(RMat.Add(RMat.Identity(p), RMat.Scale(RMat.Mul(d, dh), sigma), subtract: true))
+                    ?? throw new InvalidOperationException("The algebraic loop has no solution: I - s D D_H is singular.");
+                var free = RMat.Mul(ch, xh);
+                var y = RMat.Mul(loop, RMat.Add(RMat.Mul(c, x), RMat.Mul(d, RMat.Add(reference!, RMat.Scale(free, sigma)))));
+                vh = RMat.Add(free, RMat.Mul(dh, y));
+                var u = RMat.Add(reference!, RMat.Scale(vh, sigma));
+                v = y;
+                x = RMat.Add(RMat.Mul(a, x), RMat.Mul(b, u));
+                xh = RMat.Add(RMat.Mul(ah, xh), RMat.Mul(bh, y));
+            }
+            else if (now)
+            {
+                var u = RMat.Add(reference!, RMat.Scale(vh, sigma));
+                v = RMat.Add(RMat.Mul(c, x), RMat.Mul(d, u));
+                x = RMat.Add(RMat.Mul(a, x), RMat.Mul(b, u));
+            }
+            else if (otherNow)
+            {
+                vh = RMat.Add(RMat.Mul(ch, xh), RMat.Mul(dh, v));
+                xh = RMat.Add(RMat.Mul(ah, xh), RMat.Mul(bh, v));
+            }
+
+            if (now)
+            {
+                Put(rows, v, sample * p, 0);
+                sample++;
+            }
+        }
+
+        var next = new Rational[states, width];
+        Put(next, x, 0, 0);
+        Put(next, xh, n, 0);
+        if (held > 0)
+        {
+            Put(next, v, n + nh, 0);
+        }
+
+        if (otherHeld > 0)
+        {
+            Put(next, vh, n + nh + held, 0);
+        }
+
+        Steps.Add($"Lifting over the common period {period}: {count} samples of this block, {(int)(period / other.SampleTime).Numerator} of the feedback block");
+        return new DiscreteStateSpace(
+            RMat.ToMatrix(Slice(next, 0, states)),
+            RMat.ToMatrix(Slice(next, states, count * m)),
+            RMat.ToMatrix(Slice(rows, 0, states)),
+            RMat.ToMatrix(Slice(rows, states, count * m)),
+            period,
+            IsExact && other.IsExact);
     }
+
+    private static Rational[,] Slice(Rational[,] source, int column, int columns)
+    {
+        var r = new Rational[source.GetLength(0), columns];
+        for (int i = 0; i < r.GetLength(0); i++)
+        {
+            for (int j = 0; j < columns; j++)
+            {
+                r[i, j] = source[i, column + j];
+            }
+        }
+
+        return r;
+    }
+
+    // the greatest common divisor of two non-negative rationals: the largest number of which both are integer multiples
+    private static Rational Gcd(Rational x, Rational y) => new(
+        System.Numerics.BigInteger.GreatestCommonDivisor(x.Numerator * y.Denominator, y.Numerator * x.Denominator),
+        x.Denominator * y.Denominator);
 
     /// <summary>
     /// The same loop for a static gain $K$ computed every <paramref name="factor"/> fast periods and held in between:

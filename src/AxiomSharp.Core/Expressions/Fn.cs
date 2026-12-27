@@ -44,6 +44,9 @@ public static class Fn
     /// <summary>Lambert $W_{-1}(x)$, the lower real branch of $w e^w = x$.</summary>
     public static Expression LambertWm1(Expression x) => Expression.LambertWm1(x);
 
+    /// <summary>The polylogarithm $\operatorname{Li}_s(x)$ of integer order, see <see cref="Expression.PolyLog"/>.</summary>
+    public static Expression PolyLog(int order, Expression x) => Expression.PolyLog(order, x);
+
     /// <summary>$\sinh x$.</summary>
     public static Expression Sinh(Expression x) => Expression.Sinh(x);
 

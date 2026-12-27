@@ -2,10 +2,8 @@
 
 `AxiomSharp.Formulas` is a small, self-contained facade for **calculus on `Expression` trees** with exact
 `Rational` results: symbolic differentiation, indefinite and definite integration
-and iterated integrals. It depends on `AxiomSharp.Core` and uses the rule engine of
-[Calculus](calculus.md) (`Antiderivatives`, the table of derivatives). The project also contains empty
-`Physics` and `Trigonometry` folders that are reserved for future formula collections; no types are
-defined there yet.
+and iterated integrals. It depends on `AxiomSharp.Core` and `AxiomSharp.Calculus` and uses the rule engine of
+[Calculus](calculus.md) (`Antiderivatives`, the table of derivatives).
 
 The module is a small facade over [Calculus](calculus.md): it throws `NotSupportedException` instead of returning
 unevaluated placeholders, and it rejects improper definite integrals. Use it when predictable behaviour (a result

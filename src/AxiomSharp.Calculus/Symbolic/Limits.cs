@@ -213,14 +213,8 @@ public static class Limits
 
     private static LimitValue Finite(Rational v, string method, bool exact = true) => new(v, 0, true, method, exact);
 
-    private static Rational? TryEval(Expression e, string x, Rational at)
-    {
-        try { return e.Evaluate(EvaluationContext.Empty.WithDigits(Digits).With(x, at)); }
-        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException or OverflowException)
-        { return null; }
-    }
+    private static Rational? TryEval(Expression e, string x, Rational at) => LimitAlgebra.ValueAt(e, x, at, Digits, flushTiny: true);
 
-    // the value at a when substituting and tidying gives a rational constant (cos 0 = 1, e^0 = 1, sin(pi/6) = 1/2)
     private static Rational? ExactAt(Expression f, string x, Rational a)
     {
         try { return f.Substitute(x, Expression.Constant(a)).Tidy() is ConstantExpression c ? c.Value : null; }
@@ -515,6 +509,13 @@ public static class Limits
 
             var row = new Rational[k + 1];
             row[0] = RationalMath.Round(v, Digits);
+            // geometric or faster decay: the extrapolation would only mix the large first samples back in
+            if (k > 0 && Rational.Abs(v) < new Rational(1, BigInteger.Pow(10, 30)) && Rational.Abs(row[0]) * 1_000_000 <= Rational.Abs(table[k - 1][0])
+                && !table[k - 1][0].IsZero)
+            {
+                return Finite(Rational.Zero, "numerical extrapolation", false);
+            }
+
             for (int j = 1; j <= k; j++)
             {
                 var pow = new Rational(BigInteger.One << j);

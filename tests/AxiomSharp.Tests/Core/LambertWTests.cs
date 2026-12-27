@@ -269,14 +269,6 @@ public class LambertWTests
     }
 
     [Fact]
-    public void Solve_LettersAreNotSupported()
-    {
-        var a = Expression.Variable("a");
-        var r = new EquationSolver().Solve(X * Expression.Exp(X) - a, "x");
-        Assert.Empty(r.Solutions);
-    }
-
-    [Fact]
     public void Derivative_AndNumericalGoal()
     {
         // W'(x) = e^(-W)/(1 + W), 1 at 0

@@ -953,7 +953,7 @@ $10^{-2d}$ of $-\frac1e$ (with $d$ digits) counts as $-\frac1e$, so a rounded $-
 `Simplify` knows $W_0(0) = 0$, $W_0(e) = 1$, $W_0(-e^{-1}) = W_{-1}(-e^{-1}) = -1$ and $W(r e^r) = r$ on the range of the branch.
 The derivative is $\frac{e^{-W(u)}}{1 + W(u)}$ and an antiderivative is $u W(u) - u + e^{W(u)}$.
 
-The solver uses the branches for equations in one unknown with numeric coefficients:
+The solver uses the branches for equations in one unknown:
 
 * $(a x + b) e^{k x} = c$,
 * $x \ln x = c$,
@@ -962,10 +962,27 @@ The solver uses the branches for equations in one unknown with numeric coefficie
 
 Each is reduced to $w e^w = u$: there is no real solution for $u < -\frac1e$, one for $u = -\frac1e$ (a double root) or $u \ge 0$, and two
 for $-\frac1e < u < 0$. The position of $u$ is proved with exact arithmetic; if it cannot be proved, the equation is left to the other
-methods. For $x^x = c$ the result has `IsComplete = false`, because a negative integer $x$ can solve it too
-($(-2)^{-2} = \frac14$). A simple exact value is preferred to a $W$ form ($x e^x = e$ gives $1$). Equations with other letters are not solved this way.
+methods.
+
+Other letters are parameters. Then both branches are returned, and `RequirementsOf` gives for each the conditions under which it is a root:
+$u \ge -\frac1e$ for $W_0$, $-\frac1e \le u < 0$ for $W_{-1}$, and what the reduction needs, such as $a \ne 0$ and $k \ne 0$ for
+$(a x + b) e^{k x} = c$ or $a \ne 0$ for $e^x = a x + b$. At $u = -\frac1e$ both are the same root $w = -1$. Assumptions on the letters remove
+branches that can never hold. If a case such as $a = 0$ is left open, the result has `IsComplete = false`. The base of $a^x$ must be a number
+or an exact constant.
+
+For $x^x = c$ the result has `IsComplete = false`, because a negative integer $x$ can solve it too
+($(-2)^{-2} = \frac14$). Without letters, a simple exact value is preferred to a $W$ form ($x e^x = e$ gives $1$).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#LambertW)]
+
+### Polylogarithm
+
+`Fn.PolyLog(s, u)` (or `Expression.PolyLog`) is $\operatorname{Li}_s(u) = \sum_{k \ge 1} u^k/k^s$ for an integer order $s$, continued to all real $u \le 1$. Orders $s \le 1$
+are elementary and returned in that form; $s \ge 2$ is the function `polylog{s}`, evaluated to any number of digits by `RationalMath.PolyLog(s, u, digits)`,
+differentiated by $\operatorname{Li}_s' = \operatorname{Li}_{s-1}/u$ and typeset as $\mathrm{Li}_s(u)$. `Simplify` gives the classical values at $0$, $\pm1$ (even powers of $\pi$,
+otherwise `zeta(s)`) and, for $s = 2, 3$, at $\frac12$. There is no real value for $u \gt 1$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#PolyLog)]
 
 ## Polynomials of any degree
 
@@ -1285,8 +1302,9 @@ multidimensional point sets, not scalar `Domain`s.
   clear the simplification cache; shared by-name variables take no domain or guards. Unit-derived default guards
   (`Length<T>`, section 10 of the design) are not wired; `scope.Length/Count/Probability` are the current defaults.
 * **Generic numerics.** `Rational` itself still stores `BigInteger` parts (public `Numerator`/`Denominator` are
-  `BigInteger`); `Rational<Integer>` is the Integer-backed type and converts to and from it; its add, multiply, divide and compare use allocation-free 64-bit / `Int128` kernels (`IntegerRationalKernel`). On .NET 10 add and multiply take 0.6 times the time of `Rational` for small values and compare 1.2 times; on .NET 11 add is 0.8 times, multiply 1.3 times and compare 1.1 times (3.4 times inside a full benchmark class run, a JIT effect, see [.NET 10 and .NET 11](../articles/dotnet-10-11.md)); `Rational<long>` is about 1.3 to 2.1 times faster for small values. Values at or above $2^{62}$ leave the kernels and use the general `BigInteger` path. The rest of the library
-  (Expression constants, LinearAlgebra, Geometry, ...) is not yet generic over the numeric type. `Rational<TNum, TDen>`
+  `BigInteger`); `Rational<Integer>` is the Integer-backed type and converts to and from it; its add, multiply, divide and compare use allocation-free 64-bit / `Int128` kernels (`IntegerRationalKernel`). On .NET 10 add and multiply take 0.6 times the time of `Rational` for small values and compare 1.2 times; on .NET 11 add is 0.8 times, multiply 1.3 times and compare 1.1 times (3.4 times inside a full benchmark class run, a JIT effect, see [.NET 10 and .NET 11](../articles/dotnet-10-11.md)); `Rational<long>` is about 1.3 to 2.1 times faster for small values. Values at or above $2^{62}$ leave the kernels and use the general `BigInteger` path. Outside the generic types
+  (`Polynomial<T>`, `Matrix<T>`, `Expression<R>`, ...) the library is not generic over the numeric type: `Expression`
+  constants and many module APIs (Geometry, GraphTheory, ...) take `Rational`. `Rational<TNum, TDen>`
   with different types converts the denominator to the numerator type for the gcd and therefore throws
   `OverflowException` when it does not fit; parsing and non-trivial conversions (`double`, `decimal`, `Half`) go through
   `Rational` and are slower than the arithmetic. `IntegerMath.Sum` on fixed-width integers wraps like the BCL.
@@ -1301,7 +1319,7 @@ multidimensional point sets, not scalar `Domain`s.
   of $x$ such as $\ln x + x$). A periodic equation in an argument whose
   range is not known (such as $\sin(\sin x) = \frac12$) is not solved by inversion. When the right-hand side of a
   family contains a parameter, the index $k$ is not renumbered (the conditions are in `RequirementsOf`). The
-  [Lambert $W$](#lambert-w) forms need numeric coefficients, and $x^x = c$ is solved for $x > 0$ only. For mixed equations such as $\cos x = x$ see
+  [Lambert $W$](#lambert-w) forms do not cover a letter as base of $a^x$ or as divisor of the whole term, and $x^x = c$ is solved for $x > 0$ only. For mixed equations such as $\cos x = x$ see
   [certified real roots](#certified-real-roots): irrational roots without a simple closed form are numbers with 40 digits, multiple roots without one
   stay undecided, and two roots closer than about $10^{-8}$ are not separated. Functions without interval arithmetic
   (`erf`, `Gamma`, ...) fall back to the secant method from the starting points $0, \pm 1, \pm 10$.

@@ -84,6 +84,7 @@ public class ClosedFormSumTests
         Check(K * Fact(K), from: 0);
         Check((K + 1) * Fact(K + 1));
         Assert.Null(FiniteSums.ClosedForm(K * Fact(K + 1), K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(Expression.Pow(2, K) / K, K, 1, N));          // no elementary closed form
         Check((K * K + 1) * Fact(K));
         Check(K / Fact(K + 1), from: 0);
         Check(Expression.Pow(2, K) * (K - 1) / (K * (K + 1)));

@@ -68,6 +68,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Global optima of one-variable extremum problems | Eliminates side conditions, compares stationary points, end points and limits | [Largest and smallest values](solving.md#largest-and-smallest-values) · `Solver.Minimize`, `Solver.Maximize` |
 | Systems of linear Diophantine equations | All integer solutions by unimodular elimination, finite lists under bounds | [Integer unknowns](solving.md#integer-unknowns) · `Solver.Solve` |
 | Lambert W function (both real branches) and equations such as $x e^x = c$ | $W_0$ and $W_{-1}$ with any number of digits; exact solutions of exponential equations | [Lambert W](../modules/core.md#lambert-w) · `Fn.LambertW`, `Fn.LambertWm1` |
+| Polylogarithm of integer order | $\mathrm{Li}_s(x)$ for real $x \le 1$ with any number of digits, derivative and the values at $0$, $\pm1$, $\frac12$ | [Polylogarithm](../modules/core.md#polylogarithm) · `Fn.PolyLog`, `RationalMath.PolyLog` |
 | Pluggable solution methods | Linear, quadratic, polynomial, exponential, logarithmic, trigonometric strategies | [Equation solving](../modules/core.md#equation-solving) · `LinearSolutionMethod`, `PolynomialSolutionMethod` |
 | Mixed transcendental equations (monotonicity proof, secant method) | Inspection of small roots, uniqueness by interval-arithmetic derivative bounds, secant fallback | [Mixed transcendental equations](../modules/core.md#mixed-transcendental-equations) · `EquationSolver.Solve` |
 | Square-free decomposition (Yun's algorithm) | Splits a polynomial into square-free coprime factors by multiplicity | [Polynomials of any degree](../modules/core.md#polynomials-of-any-degree) · `PolynomialRoots` |
@@ -385,6 +386,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Spherical Bessel (half-integer order) | Closed forms for half-integer orders | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `BesselJ` |
 | Hankel asymptotic expansion | Large-argument expansion for Bessel functions | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `RationalSpecialFunctions.BesselJ` |
 | Complex-order, complex-argument Bessel and Hankel functions | J, Y, I, K, H1, H2 on the complex plane with branch cut | [Elliptic integrals and Bessel functions](../modules/advanced-functions.md#elliptic-integrals-and-bessel-functions) · `SpecialFunctions.HankelH1`, `HankelH2` |
+| Zeta, beta, erfi and elliptic integrals of complex arguments | Any precision, with documented branch cuts | [Zeta, beta, erfi and elliptic integrals of complex arguments](../modules/advanced-functions.md#zeta-beta-erfi-and-elliptic-integrals-of-complex-arguments) · `RationalSpecialFunctions` |
+| Special functions of complex arguments in arbitrary precision | Bessel, ${}_1F_1$, $U$, ${}_2F_1$, gamma family, erf, Ei, incomplete gamma, polylogarithm to a requested number of decimals | [Gamma family of complex arguments](../modules/advanced-functions.md#gamma-family-exponential-integrals-and-polylogarithm-of-complex-arguments) · `RationalSpecialFunctions.GaussHypergeometric2F1`, `Polylogarithm` |
 | Error function and complementary error function | erf, erfc and inverse error function | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions.ErrorFunction`, `InverseErrorFunction` |
 | Complete elliptic integral E | Second-kind complete elliptic integral | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions.EllipticE` |
 | Riemann zeta and Hurwitz zeta (Borwein acceleration) | Zeta functions with functional equation for negative s | [Error function, zeta functions, digamma](../modules/advanced-functions.md#error-function-zeta-functions-digamma) · `SpecialFunctions.RiemannZeta` |
@@ -615,6 +618,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Finite probability spaces | Events, expectation, variance, product spaces, mutual independence | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `FiniteProbabilitySpace<T>` |
 | Closed forms of finite sums (symbolic upper bound) | Closed form of $\sum_{k=a}^{n} f(k)$ with the range where it holds | [Closed forms with a symbolic upper bound](../modules/combinatorics.md#closed-forms-with-a-symbolic-upper-bound) · `FiniteSums.ClosedForm` |
 | Creative telescoping (Zeilberger) | Recurrence in $n$ for a definite hypergeometric sum | [Recurrences for definite sums (creative telescoping)](../modules/combinatorics.md#recurrences-for-definite-sums-creative-telescoping) · `FiniteSums.Telescope` |
+| Hypergeometric solutions of recurrences (Petkovšek) | Closed form of a definite sum whose recurrence has order two to four, such as $\sum_k \binom{n}{2k}4^k$ | [Recurrences for definite sums (creative telescoping)](../modules/combinatorics.md#recurrences-for-definite-sums-creative-telescoping) · `FiniteSums.ClosedForm` |
 
 ## NumericalAnalysis
 
@@ -946,7 +950,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Root locus basics | Asymptotes, centroid, breakaway points, imaginary-axis crossing gain | [Root locus](../modules/control.md#root-locus) · `TransferFunction.RootLocus` |
 | Discrete-time transfer function | $H(z)$ over $\mathbb{Q}$, Jury stability, DC gain, step response by recursion | [Discrete time](../modules/control.md#discrete-time) · `DiscreteTransferFunction` |
 | Tustin and zero-order-hold discretisation | Exact bilinear transform; ZOH through the matrix exponential (exact for nilpotent $A$) | [Discrete time](../modules/control.md#discrete-time) · `TransferFunction.Tustin`, `StateSpace.ZeroOrderHold` |
-| Pole placement and observers | Ackermann's formula over $\mathbb{Q}$, verified closed-loop poles, observer by duality | [State feedback and observers](../modules/control.md#state-feedback-and-observers) · `StateSpace.Ackermann`, `PlaceObserver` |
+| Pole placement and observers | Ackermann's formula over $\mathbb{Q}$, verified closed-loop poles, observer by duality, gains of small norm with several inputs | [State feedback and observers](../modules/control.md#state-feedback-and-observers) · `StateSpace.Ackermann`, `PlaceObserver` |
 | LQR | Exact scalar and $2\times2$ solutions, numeric Riccati (sign function, doubling) | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `Lqr` |
 | Kalman filter | Predict/update steps, steady-state gain through the dual Riccati equation | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `KalmanFilter` |
 | MIMO transfer matrix | $C(sI-A)^{-1}B+D$ as a matrix of rational functions | [Multi-input multi-output models](../modules/control.md#multi-input-multi-output-models) · `StateSpace.ToTransferMatrix` |
@@ -977,6 +981,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | LMS and normalized LMS | Adaptive FIR filters | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter` |
 | Elliptic (Cauer) filters | Sharpest transition for a given order, low-, high-, band-pass and band-stop | [Elliptic filters](../modules/signal-processing.md#elliptic-filters) · `EllipticFilter` |
 | Recursive least squares and lattice filters | Exact weighted least squares per sample, gradient lattice | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter.Rls`, `LeastSquaresLattice`, `GradientLattice` |
+| Block (frequency-domain) LMS | Overlap-save form, exact or to a number of digits | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter.BlockLms` |
 
 ## Topology
 

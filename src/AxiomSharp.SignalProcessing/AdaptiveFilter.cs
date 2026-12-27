@@ -1,3 +1,4 @@
+using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
@@ -21,7 +22,7 @@ public sealed record ExactLatticeResult(Sequence ForwardReflection, Sequence Bac
 public sealed record LatticeResult(double[] ForwardReflection, double[] BackwardReflection, double[] Regression, double[] Output, double[] Error);
 
 /// <summary>
-/// Least-mean-squares (LMS), normalised LMS, recursive least-squares, gradient lattice and least-squares lattice adaptive FIR filters, trained sample by sample on a desired signal:
+/// Least-mean-squares (LMS), normalised LMS, block LMS, recursive least-squares, gradient lattice and least-squares lattice adaptive FIR filters, trained sample by sample on a desired signal:
 /// exact over the rationals with <see cref="Sequence"/> inputs, floating point with <c>double</c> inputs.
 /// </summary>
 /// <remarks>
@@ -528,7 +529,212 @@ public static class AdaptiveFilter
         return new ExactAdaptiveResult(Sequence.Of(w), Sequence.Of(y), Sequence.Of(e));
     }
 
-    private static void CheckExact(Sequence input, Sequence desired, int taps, Rational stepSize, long costPerSample)
+    /// <summary>The largest block length of the block filters.</summary>
+    public const int MaxBlockSize = 1 << 16;
+
+    // bound on samples times taps of the block filter with digits
+    private const long MaxRoundedWork = 1L << 20;
+
+    // bound on the guard digits of the block filter with digits
+    private const int MaxGuardDigits = 2000;
+
+    /// <summary>
+    /// The block LMS filter: the weights are fixed over a block of $L$ samples and then updated once with the sum of the gradients,
+    /// $w \leftarrow w + \mu \sum_{n \in \text{block}} e[n]\,u[n]$. With $L = 1$ this is <see cref="Lms(Sequence, Sequence, int, Rational)"/>;
+    /// a shorter last block updates with the samples it has.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The outputs of a block and the gradient are two linear convolutions of a segment of $M-1$ old and $L$ new input samples
+    /// (overlap-save), the form that is computed with FFTs in the frequency domain (constrained frequency-domain LMS). Over the rationals the
+    /// convolutions are formed directly, so every value equals that of the sample-by-sample definition above.
+    /// </para>
+    /// <para>
+    /// With <paramref name="digits"/> the weights are rounded after every block and longer signals are accepted. Every returned weight, output
+    /// and error is within $10^{-\text{digits}}$ of the exact value. The working precision follows from a bound on the propagated rounding
+    /// error: with $R_k = \sum u[n]u[n]^T$ over block $k$, a weight error is multiplied by at most
+    /// $\lVert I - \mu R_k \rVert_2 \le \max(1, \mu\,\mathrm{tr}\,R_k - 1)$. The bound grows slowly while
+    /// $\mu\,\mathrm{tr}\,R_k \le 2$ and geometrically beyond that.
+    /// </para>
+    /// </remarks>
+    /// <example><code>AdaptiveFilter.BlockLms(Sequence.Of(1, 1), Sequence.Of(1, 1), 1, 2, new Rational(1, 4)).Weights   // (1/2)</code></example>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty or too long, or the error bound needs too many digits.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to 512, a block length outside 1 to <see cref="MaxBlockSize"/>, a step size outside (0, 2) or digits out of range.</exception>
+    public static ExactAdaptiveResult BlockLms(Sequence input, Sequence desired, int taps, int blockSize, Rational stepSize, int? digits = null)
+    {
+        CheckBlockSize(blockSize);
+        if (digits is int requested)
+        {
+            Precise.CheckDigits(requested);
+            CheckExact(input, desired, taps, stepSize, taps, Sequence.MaxLength, MaxRoundedWork);
+        }
+        else
+        {
+            CheckExact(input, desired, taps, stepSize, taps);
+        }
+
+        var x = input.Values;
+        int places = digits is int wanted ? wanted + GuardDigits(x, taps, blockSize, stepSize) + 1 : 0;
+        var w = new Rational[taps];
+        var y = new Rational[input.Length];
+        var e = new Rational[input.Length];
+        for (int start = 0; start < input.Length; start += blockSize)
+        {
+            int length = Math.Min(blockSize, input.Length - start);
+            var segment = new Rational[taps - 1 + length];
+            for (int i = 0; i < segment.Length; i++)
+            {
+                int n = start - (taps - 1) + i;
+                segment[i] = n < 0 ? Rational.Zero : x[n];
+            }
+
+            var filtered = Sequence.Of(segment).Convolve(Sequence.Of(w));
+            var errors = new Rational[length];
+            for (int j = 0; j < length; j++)
+            {
+                var output = filtered[taps - 1 + j];
+                errors[j] = desired[start + j] - output;
+                y[start + j] = digits is int d ? RationalMath.Round(output, d) : output;
+                e[start + j] = digits is int f ? RationalMath.Round(errors[j], f) : errors[j];
+            }
+
+            // gradient[i] = sum_j errors[j] x[start + j - i]: index length - 1 + i of the reversed segment convolved with the errors
+            Array.Reverse(segment);
+            var gradient = Sequence.Of(segment).Convolve(Sequence.Of(errors));
+            for (int i = 0; i < taps; i++)
+            {
+                var next = w[i] + stepSize * gradient[length - 1 + i];
+                w[i] = digits is null ? next : RationalMath.Round(next, places);
+            }
+        }
+
+        if (digits is int last)
+        {
+            for (int i = 0; i < taps; i++)
+            {
+                w[i] = RationalMath.Round(w[i], last);
+            }
+        }
+
+        return new ExactAdaptiveResult(Sequence.Of(w), Sequence.Of(y), Sequence.Of(e));
+    }
+
+    /// <summary>
+    /// The block LMS filter of <see cref="BlockLms(Sequence, Sequence, int, int, Rational, int?)"/> in <c>double</c>, computed in the
+    /// frequency domain (overlap-save with FFTs of the next power of two of at least $M + L - 1$ points).
+    /// </summary>
+    /// <exception cref="ArgumentException">The signals differ in length, are empty, or the work exceeds the limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Taps outside 1 to 512, a block length outside 1 to <see cref="MaxBlockSize"/>, or a step size outside (0, 2).</exception>
+    /// <exception cref="InvalidOperationException">The iteration diverged (the error became infinite or undefined).</exception>
+    public static AdaptiveResult BlockLms(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, int blockSize, double stepSize)
+    {
+        CheckArguments(input, desired, taps, stepSize);
+        CheckBlockSize(blockSize);
+        int block = Math.Min(blockSize, input.Length);
+        int size = (int)BitOperations.RoundUpToPowerOf2((uint)(taps + block - 1));
+        var w = new double[taps];
+        var y = new double[input.Length];
+        var e = new double[input.Length];
+        var segment = new Complex[size];
+        var other = new Complex[size];
+        for (int start = 0; start < input.Length; start += block)
+        {
+            int length = Math.Min(block, input.Length - start);
+            Array.Clear(segment);
+            for (int i = 0; i < taps - 1 + length; i++)
+            {
+                int n = start - (taps - 1) + i;
+                segment[i] = n < 0 ? 0 : input[n];
+            }
+
+            var spectrum = Fft.Transform(segment);
+            Array.Clear(other);
+            for (int i = 0; i < taps; i++)
+            {
+                other[i] = w[i];
+            }
+
+            var weights = Fft.Transform(other);
+            for (int k = 0; k < size; k++)
+            {
+                weights[k] *= spectrum[k];
+            }
+
+            // the first taps - 1 samples of the cyclic convolution are wrapped around and are discarded
+            var filtered = Fft.Inverse(weights);
+            Array.Clear(other);
+            for (int j = 0; j < length; j++)
+            {
+                y[start + j] = filtered[taps - 1 + j].Real;
+                e[start + j] = desired[start + j] - y[start + j];
+                if (!double.IsFinite(e[start + j]))
+                {
+                    throw new InvalidOperationException($"The adaptive iteration diverged at sample {start + j}; reduce the step size.");
+                }
+
+                other[taps - 1 + j] = e[start + j];
+            }
+
+            // cross-correlation of the errors with the segment: the first taps lags are free of wrap-around
+            var correlation = Fft.Transform(other);
+            for (int k = 0; k < size; k++)
+            {
+                correlation[k] *= Complex.Conjugate(spectrum[k]);
+            }
+
+            var gradient = Fft.Inverse(correlation);
+            for (int i = 0; i < taps; i++)
+            {
+                w[i] += stepSize * gradient[i].Real;
+            }
+        }
+
+        return new AdaptiveResult(w, y, e);
+    }
+
+    private static void CheckBlockSize(int blockSize)
+    {
+        if (blockSize < 1 || blockSize > MaxBlockSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(blockSize), blockSize, $"The block length must be between 1 and {MaxBlockSize}.");
+        }
+    }
+
+    // decimal digits of (bound of the weight error in units of the last place) times (bound of the regressor norm)
+    private static int GuardDigits(ReadOnlySpan<Rational> x, int taps, int blockSize, Rational mu)
+    {
+        var limit = BigInteger.Pow(10, MaxGuardDigits);
+        BigInteger bound = 0, rounding = 1;
+        while (rounding * rounding < taps)
+        {
+            rounding++;
+        }
+
+        Rational energy = 0, trace = 0, largest = 0;
+        for (int n = 0; n < x.Length; n++)
+        {
+            energy += x[n] * x[n] - (n >= taps ? x[n - taps] * x[n - taps] : Rational.Zero);
+            trace += energy;
+            largest = energy > largest ? energy : largest;
+            if ((n + 1) % blockSize == 0 || n == x.Length - 1)
+            {
+                var growth = mu * trace > 2 ? mu * trace - 1 : Rational.One;
+                bound = (bound * growth.Numerator + growth.Denominator - 1) / growth.Denominator + rounding;
+                trace = 0;
+                if (bound >= limit)
+                {
+                    throw new ArgumentException($"The error bound needs more than {MaxGuardDigits} guard digits; reduce the step size or shorten the signal.", nameof(x));
+                }
+            }
+        }
+
+        // an integer upper bound of the largest regressor norm
+        var norm = (BigInteger.One << (int)(((largest.Numerator / largest.Denominator + 1).GetBitLength() + 1) / 2)) + 1;
+        return (bound * norm).ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+    }
+
+    private static void CheckExact(
+        Sequence input, Sequence desired, int taps, Rational stepSize, long costPerSample, int maxSamples = MaxExactSamples, long maxWork = MaxExactWork)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(desired);
@@ -552,9 +758,9 @@ public static class AdaptiveFilter
             throw new ArgumentOutOfRangeException(nameof(stepSize), stepSize, "The step size must be in (0, 2).");
         }
 
-        if (input.Length > MaxExactSamples || input.Length * costPerSample > MaxExactWork)
+        if (input.Length > maxSamples || input.Length * costPerSample > maxWork)
         {
-            throw new ArgumentException($"The exact filters are limited to {MaxExactSamples} samples and {MaxExactWork} weight updates; use the double overloads.", nameof(input));
+            throw new ArgumentException($"The exact filters are limited to {maxSamples} samples and {maxWork} weight updates; use the double overloads.", nameof(input));
         }
     }
 

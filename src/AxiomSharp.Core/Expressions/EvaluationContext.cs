@@ -140,6 +140,17 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
             return g(argument, this);
         }
 
+        if (Expression.IsPolyLog(key, out var order))
+        {
+            return RationalMath.PolyLog(order, argument, Digits);
+        }
+
+        // without AxiomSharp.AdvancedFunctions: ζ at the integers, as the special values of the polylogarithm need it
+        if (key == "zeta" && argument.IsInteger && argument >= 2 && argument <= 1000)
+        {
+            return RationalMath.Round(RationalMath.ZetaInteger((int)argument.Numerator, Digits + 5), Digits);
+        }
+
         throw new NotSupportedException(
             $"Function '{name}' is not known. Register it with FunctionRegistry.Register or EvaluationContext.WithFunction.");
     }

@@ -25,7 +25,7 @@ namespace AxiomSharp.Core.NumberSystems;
 /// $\arctan$ by argument halving $\arctan x = 2\arctan\frac{x}{1+\sqrt{1+x^2}}$.
 /// </para>
 /// </remarks>
-public static class RationalMath
+public static partial class RationalMath
 {
     /// <summary>Default accuracy in decimal digits (absolute error $\lt 10^{-30}$).</summary>
     public const int DefaultDigits = 30;
@@ -894,8 +894,10 @@ public static class RationalMath
             return Rational.Zero;
         }
 
-        var e = Exp(x, digits + 4);
-        return Round((e - e.Reciprocal()) / 2, digits);
+        // the large one of e^x and e^-x is computed: the small one may round to zero
+        var e = Exp(Rational.Abs(x), digits + 4);
+        var sinh = Round((e - e.Reciprocal()) / 2, digits);
+        return x.IsNegative ? -sinh : sinh;
     }
 
     /// <summary>Hyperbolic cosine $\cosh x = \frac{e^x + e^{-x}}{2}$.</summary>
@@ -906,7 +908,7 @@ public static class RationalMath
             return Rational.One;
         }
 
-        var e = Exp(x, digits + 4);
+        var e = Exp(Rational.Abs(x), digits + 4);
         return Round((e + e.Reciprocal()) / 2, digits);
     }
 

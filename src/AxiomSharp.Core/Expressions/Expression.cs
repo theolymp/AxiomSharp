@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
 
@@ -508,6 +509,49 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
 
     /// <summary>Lower real branch $W_{-1}$ of the Lambert $W$ function ($w e^w = x$, $w \le -1$, $-1/e \le x \lt 0$).</summary>
     public static Expression LambertWm1(Expression argument) => new FunctionExpression("lambertwm", argument);
+
+    /// <summary>
+    /// The polylogarithm $\operatorname{Li}_s(x) = \sum_{k\ge1} x^k/k^s$ of integer order $s$. Orders $s \le 1$ are returned in elementary
+    /// form ($-\ln(1-x)$ and rational functions); $s \ge 2$ is the function <c>polylog{s}</c>, evaluated for real $x \le 1$.
+    /// </summary>
+    public static Expression PolyLog(int order, Expression argument)
+    {
+        ArgumentNullException.ThrowIfNull(argument);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 1000);
+        ArgumentOutOfRangeException.ThrowIfLessThan(order, -100);
+        if (order >= 2)
+        {
+            return new FunctionExpression("polylog" + order.ToString(CultureInfo.InvariantCulture), argument);
+        }
+
+        if (order == 1)
+        {
+            return -new FunctionExpression("ln", 1 - argument);
+        }
+
+        if (order == 0)
+        {
+            return argument / (1 - argument);
+        }
+
+        // x A(x)/(1 - x)^(n+1) with the Eulerian polynomial A of degree n - 1
+        var row = RationalMath.EulerianNumbers(-order);
+        Expression numerator = argument;
+        for (int m = 1; m < row.Length; m++)
+        {
+            numerator += new ConstantExpression(new Rational(row[m])) * Expression.Pow(argument, new ConstantExpression(m + 1));
+        }
+
+        return numerator / Expression.Pow(1 - argument, new ConstantExpression(1 - order));
+    }
+
+    // "polylog3" -> 3
+    internal static bool IsPolyLog(string name, out int order)
+    {
+        order = 0;
+        return name.StartsWith("polylog", StringComparison.OrdinalIgnoreCase)
+               && int.TryParse(name.AsSpan(7), NumberStyles.None, CultureInfo.InvariantCulture, out order) && order is >= 2 and <= 1000;
+    }
 
     /// <summary>Arc sine $\arcsin x$.</summary>
     public static Expression Asin(Expression argument) => new FunctionExpression("asin", argument);
@@ -1362,8 +1406,63 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
             "arcsin" or "asin" or "arccos" or "acos" or "arctan" or "atan" when Simplification.RadicalReduction.InverseSpecialAngle(FunctionName.ToLowerInvariant(), argument) is { } inverse => inverse,
             // simplifications that are only valid under assumptions about the symbols (domains, guards, Assumptions.That)
             "sqrt" or "abs" or "ln" or "exp" when Assumptions.Active && AssumptionRules.Function(FunctionName.ToLowerInvariant(), argument) is { } r => r,
+            _ when IsPolyLog(FunctionName, out var s) && PolyLogValue(s, argument) is { } value => value,
             _ => new FunctionExpression(FunctionName, argument)
         };
+    }
+
+    // Li_s at 0, ±1 and, for s = 2 and 3, at 1/2
+    private static Expression? PolyLogValue(int s, Expression argument)
+    {
+        if (argument is not ConstantExpression { Value: var x })
+        {
+            return null;
+        }
+
+        if (x.IsZero)
+        {
+            return new ConstantExpression(Rational.Zero);
+        }
+
+        if (x.IsOne)
+        {
+            return Zeta(s);
+        }
+
+        if (x == -Rational.One)
+        {
+            var factor = 1 - new Rational(1, System.Numerics.BigInteger.One << (s - 1));
+            return (new ConstantExpression(-factor) * Zeta(s)).Simplify();
+        }
+
+        if (x != Rational.Half || s > 3)
+        {
+            return null;
+        }
+
+        var ln2 = new FunctionExpression("ln", new ConstantExpression(2));
+        var squared = Expression.Pow(Expression.Pi, new ConstantExpression(2));
+        return (s == 2
+            ? squared / 12 - Expression.Pow(ln2, new ConstantExpression(2)) / 2
+            : new ConstantExpression(new Rational(7, 8)) * Zeta(3) - squared * ln2 / 12 + Expression.Pow(ln2, new ConstantExpression(3)) / 6).Simplify();
+    }
+
+    // ζ(2n) = |B_2n| (2π)^(2n)/(2 (2n)!), odd values stay as zeta(s)
+    private static Expression Zeta(int s)
+    {
+        if (s % 2 == 1 || s > 60)
+        {
+            return new FunctionExpression("zeta", new ConstantExpression(s));
+        }
+
+        var factorial = System.Numerics.BigInteger.One;
+        for (int i = 2; i <= s; i++)
+        {
+            factorial *= i;
+        }
+
+        var coefficient = Rational.Abs(RationalMath.EvenBernoulli(s / 2)[s / 2 - 1]) * (System.Numerics.BigInteger.One << (s - 1)) / factorial;
+        return (new ConstantExpression(coefficient) * Expression.Pow(Expression.Pi, new ConstantExpression(s))).Simplify();
     }
 
     // W(r e^r) = r for a rational r on the range of the branch

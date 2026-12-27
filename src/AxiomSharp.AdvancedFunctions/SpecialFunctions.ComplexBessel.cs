@@ -330,13 +330,16 @@ internal static class ComplexBessel
     /// </summary>
     private static PC BesselSum(PC nu, PC q, int d, Func<int, Rational>? weight)
     {
-        var nud = nu.ToComplex();
         double lq = q.Log10Magnitude;
+        // log10 |k + nu| from the exact value: next to a negative integer order it may be far below the range of a double
+        double Factor(int k) => new PC(k + nu.Re, nu.Im).Log10Magnitude;
+        // the terms only decrease for good once k is past -Re nu
+        double past = Math.Max(0, -nu.Re.ToDouble()) + 1;
         double logT = 0, maxLog = 0;
         int terms = 0;
         for (int k = 1; k < 1_000_000; k++)
         {
-            double ratio = lq - Math.Log10(k) - Math.Log10((k + nud).Magnitude);
+            double ratio = lq - Math.Log10(k) - Factor(k);
             logT += ratio;
             if (logT > maxLog)
             {
@@ -344,7 +347,7 @@ internal static class ComplexBessel
             }
 
             terms = k;
-            if (ratio < -0.3 && logT < maxLog - (d + 10))
+            if (k > past && ratio < -0.3 && logT < maxLog - (d + 10))
             {
                 break;
             }
@@ -359,8 +362,8 @@ internal static class ComplexBessel
             term = (term * q / den).RoundRelative(work);
             var t = weight is null ? term : term * weight(k);
             sum += t;
-            double ratio = lq - Math.Log10(k) - Math.Log10((k + nud).Magnitude);
-            if (ratio < -0.3 && t.Log10Magnitude < stop)
+            double ratio = lq - Math.Log10(k) - Factor(k);
+            if (k > past && ratio < -0.3 && t.Log10Magnitude < stop)
             {
                 break;
             }
@@ -516,23 +519,34 @@ internal static class ComplexBessel
 
     // ---- helpers ----
 
+    /// <summary>Most digits that cancellation may cost before a combination is given up.</summary>
+    private const int MaxLostDigits = 800;
+
     /// <summary>
     /// Evaluates a combination with working precision $w$ and, if the result is much smaller than its largest part
-    /// (cancellation), recomputes it with the lost digits added.
+    /// (cancellation), recomputes it with the lost digits added. After two attempts the precision at least doubles, since a
+    /// result that is still only rounding noise says little about the number of digits lost.
     /// </summary>
+    /// <exception cref="NotSupportedException">More than <see cref="MaxLostDigits"/> digits cancel.</exception>
     private static PC Adaptive(int d, Func<int, (PC Value, double Scale)> f)
     {
-        int w = d + 5;
+        int w = d + 5, limit = d + MaxLostDigits;
         for (int attempt = 0; ; attempt++)
         {
             var (value, scale) = f(w);
             double loss = value.IsZero ? w : scale - value.Log10Magnitude;
-            if (loss <= w - d - 3 || attempt >= 6 || w > d + 800)
+            if (loss <= w - d - 3)
             {
                 return value.RoundRelative(d + 2);
             }
 
-            w = Math.Max(w + 10, d + 8 + (int)Math.Ceiling(loss));
+            if (w >= limit)
+            {
+                throw new NotSupportedException($"More than {MaxLostDigits} digits cancel in this Bessel function; the value cannot be computed accurately.");
+            }
+
+            int next = Math.Max(w + 10, d + 8 + (int)Math.Ceiling(loss));
+            w = Math.Min(limit, attempt < 2 ? next : Math.Max(next, 2 * w));
         }
     }
 

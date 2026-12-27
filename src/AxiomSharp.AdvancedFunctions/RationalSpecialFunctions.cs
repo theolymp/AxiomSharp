@@ -1053,7 +1053,7 @@ public static partial class RationalSpecialFunctions
             {
                 var e2 = dx * dy - dz * dz;
                 var e3 = dx * dy * dz;
-                var series = 1 + (e2 / 24 - new Rational(1, 10) - new Rational(3, 44) * e3) * e3 + e2 / 14;
+                var series = 1 + (e2 / 24 - new Rational(1, 10) - new Rational(3, 44) * e3) * e2 + e3 / 14;
                 return RationalMath.Round(series / RationalMath.Sqrt(a, work + 5), work + 5);
             }
         }

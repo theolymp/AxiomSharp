@@ -658,7 +658,7 @@ public static class IntegralRules
         /// </summary>
         public static Expression Dilogarithm(Expression x)
         {
-            return new FunctionExpression("Li2", x);
+            return Expression.PolyLog(2, x);
         }
 
         /// <summary>
@@ -666,7 +666,9 @@ public static class IntegralRules
         /// </summary>
         public static Expression Polylogarithm(Expression n, Expression x)
         {
-            return new MultiArgFunctionExpression("polylog", [n, x]);
+            return n is ConstantExpression { Value: var s } && s.IsInteger && s >= -100 && s <= 1000
+                ? Expression.PolyLog((int)s.Numerator, x)
+                : new MultiArgFunctionExpression("polylog", [n, x]);
         }
 
         /// <summary>

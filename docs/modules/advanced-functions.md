@@ -22,7 +22,8 @@ using Complex = System.Numerics.Complex; // gamma, beta, zeta, hypergeometric fu
 
 The `double`/`Complex` functions are static members of <xref:AxiomSharp.AdvancedFunctions.SpecialFunctions>; the
 arbitrary-precision versions (`Gamma`, `LnGamma`, `Beta`, `Digamma`, `EulerGamma`, `Bernoulli`, `Harmonic`, `Erf`,
-`Erfc`, `Erfi`, `Ei`, `BesselJ/Y/I/K`, `EllipticK/E`, `Zeta`, `HurwitzZeta`, `HankelH1/H2`, `ConfluentHypergeometric1F1`, `GaussHypergeometric2F1`) are in <xref:AxiomSharp.AdvancedFunctions.RationalSpecialFunctions>
+`Erfc`, `Erfi`, `Ei`, `BesselJ/Y/I/K`, `EllipticK/E`, `Zeta`, `HurwitzZeta`, `HankelH1/H2`, `ConfluentHypergeometric1F1`, `TricomiU`, `GaussHypergeometric2F1`, `E1`, `UpperIncompleteGamma`,
+`LowerIncompleteGamma`, `Polylogarithm`) are in <xref:AxiomSharp.AdvancedFunctions.RationalSpecialFunctions>
 and take an optional `digits` argument (default 30).
 
 <xref:AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration> registers the real functions with Core's
@@ -156,9 +157,64 @@ the largest term and uses Kummer's transformation for $x \lt 0$. ${}_2F_1$ is re
   $\log_2\frac{1}{2(1-x)}$ steps and works unchanged in the logarithmic cases $c - a - b \in \mathbb{Z}$;
 * $x = 1$: Gauss's theorem for $c - a - b \gt 0$.
 
-For $x \gt 1$ the value is complex (the branch cut) and only the `Complex` version applies.
+For $x \gt 1$ the value is complex (the branch cut): the real overload does not apply there, the `Complex` and
+`ComplexOf<Rational>` ones do.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#RationalHypergeometric)]
+
+**Complex parameters and argument.** With `ComplexOf<Rational>` arguments, `ConfluentHypergeometric1F1(a, b, z, digits)`,
+`TricomiU(a, b, z, digits)` (Tricomi's $U$) and `GaussHypergeometric2F1(a, b, c, z, digits)` return real and imaginary
+part with an absolute error below $10^{-\text{digits}}$.
+
+- ${}_2F_1$ is evaluated in the whole plane: a power series after one of the maps $z$, $z/(z-1)$, $1-z$, $1/z$,
+  $1/(1-z)$, $1-1/z$, and near $e^{\pm i\pi/3}$, where none of them is small, by Taylor continuation of the
+  differential equation from $1/2$. The cut is $z \gt 1$; on the cut the value is the limit from
+  $\operatorname{Im} z \lt 0$, as for the `double` function.
+- $U$ is cut along the negative real axis; on the cut the value is the limit from $\operatorname{Im} z \gt 0$.
+- The degenerate (logarithmic) cases, integer $b - a$ or $c - a - b$ for ${}_2F_1$ and integer $b$ for $U$, are computed
+  as limits: the parameter is moved by a tiny exact amount and the working precision is doubled.
+- Limits (beyond them `NotSupportedException`): $\text{digits} \le 1000$; $|a|, |b|, |z| \le 1000$ for $M$ and $U$;
+  $|a|, |b|, |c| \le 200$, $|z| \le 10^{100}$ and polynomial degree $\le 10000$ for ${}_2F_1$. Large limits together
+  with many digits take long.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#PreciseComplexHypergeometric)]
+
+### Gamma family, exponential integrals and polylogarithm of complex arguments
+
+`RationalSpecialFunctions` evaluates these at `ComplexOf<Rational>` arguments to a requested number of decimals
+(real and imaginary part, absolute error below $10^{-\\text{digits}}$, $\\text{digits} \\le 1000$):
+
+| Function | Branch | Limits |
+|---|---|---|
+| `Gamma(z)`, `Digamma(z)`, `Polygamma(m, z)` | single valued, poles at $0, -1, -2, \\dots$ | $\\lvert z \\rvert \\le 1000$, $m \\le 100$ |
+| `LnGamma(z)` (`LogGamma`) | analytic logarithm, cut $z \\lt 0$, value from above | $\\lvert z \\rvert \\le 1000$ |
+| `Erf(z)`, `Erfc(z)` | entire | $\\lvert z \\rvert \\le 50$ |
+| `Ei(z)`, `E1(z)` | principal logarithm, cut $z \\lt 0$, value from above | $\\lvert z \\rvert \\le 1000$ |
+| `UpperIncompleteGamma(s, z)`, `LowerIncompleteGamma(s, z)` | cut $z \\lt 0$, value from above | $\\lvert s \\rvert \\le 999$, $\\lvert z \\rvert \\le 1000$ |
+| `Polylogarithm(n, z)`, integer $n$ | cut $z \\gt 1$ for $n \\ge 1$, value from below | $-100 \\le n \\le 100$, $\\lvert z \\rvert \\le 10^{100}$ |
+
+On the negative real axis `Ei` of a complex argument differs from the real `Ei(x)` by $i\\pi$: the real function is
+the principal value.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#PreciseComplexGammaFamily)]
+
+### Zeta, beta, erfi and elliptic integrals of complex arguments
+
+`RationalSpecialFunctions.Zeta(s)`, `Beta(a, b)`, `Erfi(z)`, `EllipticK(k)`, `EllipticE(k)`, `EllipticF(phi, k)`,
+`EllipticE(phi, k)` and `EllipticPi(n, phi, k)` take and return `ComplexOf<Rational>` with a number of decimals. $k$ is
+the modulus, as in the real functions. `Zeta` is defined everywhere except at the pole $s=1$: for
+$\operatorname{Re}s \ge \frac12$ it sums by Euler-Maclaurin and otherwise uses the functional equation.
+`Beta` is $\Gamma(a)\Gamma(b)/\Gamma(a+b)$ and throws at the poles of $a$ and $b$.
+
+Branch cuts of the elliptic integrals (principal roots):
+
+* $K(k)$ and $E(k)$: $k^2 \in [1,\infty)$, that is real $k$ with $|k| \ge 1$; on the cut the value is the limit from
+  $\operatorname{Im}k^2 \lt 0$. $K(\pm1)$ is a pole, $E(\pm1) = 1$.
+* $F$, $E$, $\Pi$ with an amplitude: $k^2\sin^2\varphi \in [1,\infty)$, and for such arguments jumps across
+  $\operatorname{Re}\varphi = (m+\frac12)\pi$; for $|\operatorname{Re}\varphi| \le \frac\pi2$ the integral runs along the
+  straight path from $0$ to $\sin\varphi$, and $F(\varphi + m\pi, k) = F(\varphi, k) + 2mK(k)$ (the same for $E$, $\Pi$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#PreciseComplexZetaElliptic)]
 
 ### Elliptic integrals and Bessel functions
 
@@ -263,6 +319,17 @@ complex $\nu$, and the recurrences in $\nu$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#ComplexBessel)]
 
+**Arbitrary precision.** `RationalSpecialFunctions.BesselJ/Y/I/K(nu, z, digits)` take the order and the argument as
+`ComplexOf<Rational>` (integers convert implicitly) and return real and imaginary part with an absolute error below
+$10^{-\text{digits}}$. The branch is the principal one, cut along the negative real axis; on the cut the value is the
+limit from $\operatorname{Im} z \gt 0$. The computation is repeated with more digits until two runs agree, so that
+cancellation costs time, not accuracy. Limits (beyond them a `NotSupportedException`, or an
+`ArgumentOutOfRangeException` for the digits): $\text{digits} \le 1000$, $|\nu| \le 500$, $|z| \le 5000$; beyond
+$|z| = 1000$ only Hankel's expansion is used, which needs $|z|$ well above the number of digits and
+$|\nu|^2 \le 4|z|$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AdvancedFunctionsComplexExamples.cs#PreciseComplexBessel)]
+
 **Any precision.** `RationalSpecialFunctions.HankelH1/H2(nu, z, digits)` take and return `ComplexOf<Rational>`; real and
 imaginary part have an absolute error below $10^{-d}$ (a first run of low precision finds the size of the value).
 `RationalSpecialFunctions.HurwitzZeta(s, a, digits)` sums by Euler-Maclaurin in exact arithmetic for real or complex $s \ne 1$
@@ -311,10 +378,17 @@ the names of the `double` methods. `HankelH1`/`HankelH2` and `HurwitzZeta` also 
 
 ## Limitations and known issues
 
-* Apart from the Hankel functions and the Hurwitz zeta function, the arbitrary-precision functions of
-  `RationalSpecialFunctions` take real (rational) arguments; complex arguments
-  (complex Bessel functions J, Y, I, K, ${}_2F_1$ and ${}_1F_1$ with complex parameters or argument, ${}_2F_1$ on the cut $x \gt 1$) are
-  available in double precision only (`SpecialFunctions`).
+* Complex arguments in arbitrary precision are available for the Bessel and Hankel functions, ${}_1F_1$, $U$,
+  ${}_2F_1$, the Hurwitz and Riemann zeta functions, `Beta`, `Erfi`, the elliptic integrals and the functions listed under
+  "Gamma family" above. The orthogonal polynomials of `RationalSpecialFunctions` take real arguments.
+* Limits of the complex overloads: $|s| \le 1000$ for `Zeta`, $|z| \le 50$ for `Erfi`, $|k|, |n|, |\operatorname{Re}\varphi|
+  \le 1000$ and $|\operatorname{Im}\varphi| \le 100$ for the elliptic integrals, at most $1000$ digits. `EllipticPi` of
+  complex arguments integrates along the path in Taylor steps: it takes about a second at $30$ digits and much longer
+  than $F$ and $E$ when the amplitude is very close to a singularity of the integrand. A pole $1 - n\sin^2\theta = 0$ on
+  the path throws `ArgumentException` (no principal values).
+* The polylogarithm has integer order only.
+* The functions of complex arguments repeat each computation with more digits until both results agree; this is a very
+  strong check, not a proof of the error bound. Inputs near the limits, especially with many digits, take long.
 
 ## See also
 

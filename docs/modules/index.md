@@ -1,7 +1,7 @@
 # Modules
 
-AxiomSharp is split into independent assemblies. Each one depends on `AxiomSharp.Core` (expressions and
-exact numbers) and covers one area. The page
+AxiomSharp is split into separate assemblies, each covering one area. All except `AxiomSharp.Algorithms` build on
+`AxiomSharp.Core` (expressions and exact numbers); see the [dependency diagram](../articles/architecture.md#module-dependencies). The page
 [Mathematical Scope](../articles/scope.md) lists the topics in detail.
 
 | Module | Content | Area |

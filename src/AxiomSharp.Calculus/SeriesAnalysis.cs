@@ -350,7 +350,7 @@ public static partial class SeriesAnalysis
         // ratio of a high degree denominator is by far the most expensive step
         bool rational = RationalFunctions.TryParse(term, v, out var numerator, out _) && !numerator.IsZero;
         var s = (rational ? null : PolynomialGeometric(term, v, start) ?? Geometric(term, v, start)) ?? Telescoping(term, v, start) ?? Known(term, v, start, rational)
-            ?? RationalSum(term, v, start) ?? ParameterRationalSum(term, v, start);
+            ?? (rational ? null : LinearPolesGeometric(term, v, start)) ?? RationalSum(term, v, start) ?? ParameterRationalSum(term, v, start);
         if (s is not null)
         {
             Steps.AddFormula("Sum", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()} = {s.ToLatex()}");
@@ -366,11 +366,8 @@ public static partial class SeriesAnalysis
     // Σ P(n) r^n with a polynomial P of positive degree, and Σ r^n / n, for rational |r| < 1
     private static Expression? PolynomialGeometric(Expression term, string n, int start)
     {
-        var ratio = Rational.One;
-        var scale = Rational.One;
-        var numerator = Polynomial.Of(Rational.One);
-        var denominator = Polynomial.Of(Rational.One);
-        if (start < 0 || !Split(term, 1) || ratio.IsZero || Rational.Abs(ratio) >= 1 || denominator.Degree > 1 || numerator.Degree > 24)
+        if (start < 0 || !TrySplitGeometric(term, n, out var ratio, out var scale, out var numerator, out var denominator)
+            || ratio.IsZero || Rational.Abs(ratio) >= 1 || denominator.Degree > 1)
         {
             return null;
         }
@@ -430,8 +427,18 @@ public static partial class SeriesAnalysis
 
         Steps.AddFormula("Arithmetic-geometric series", $"\\sum_{{n \\ge 0}} n^{{k}} r^{{n}} = \\left(r \\frac{{d}}{{dr}}\\right)^{{k}} \\frac{{1}}{{1 - r}}, \\quad r = {latexRatio}", "arithmetic-geometric series");
         return C(scale * total / denominator[0]);
+    }
 
-        // term = scale * numerator / denominator * ratio^n
+    // term = scale * numerator(n) / denominator(n) * ratio^n
+    private static bool TrySplitGeometric(Expression term, string n, out Rational ratio, out Rational scale,
+        out Polynomial<Rational> numerator, out Polynomial<Rational> denominator)
+    {
+        var (x, sc) = (Rational.One, Rational.One);
+        var (num, den) = (Polynomial.Of(Rational.One), Polynomial.Of(Rational.One));
+        var ok = Split(term, 1);
+        (ratio, scale, numerator, denominator) = (x, sc, num, den);
+        return ok;
+
         bool Split(Expression e, int sign)
         {
             switch (e)
@@ -441,7 +448,7 @@ public static partial class SeriesAnalysis
                 case DivideExpression d when d.GetType() == typeof(DivideExpression):
                     return Split(d.Left, sign) && Split(d.Right, -sign);
                 case NegateExpression g:
-                    scale = -scale;
+                    sc = -sc;
                     return Split(g.Operand, sign);
                 case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } k } } pw when k.Numerator >= -24 && k.Numerator <= 24:
                     for (int i = 0; i < Math.Abs((int)k.Numerator); i++)
@@ -461,8 +468,8 @@ public static partial class SeriesAnalysis
                         return false;
                     }
 
-                    scale *= Rational.Pow(b, sign * (int)exponent[0].Numerator);
-                    ratio *= Rational.Pow(b, sign * (int)exponent[1].Numerator);
+                    sc *= Rational.Pow(b, sign * (int)exponent[0].Numerator);
+                    x *= Rational.Pow(b, sign * (int)exponent[1].Numerator);
                     return true;
                 default:
                     if (!Polynomial.TryFrom(e, n, out var poly) || poly.IsZero || poly.Degree > 24)
@@ -472,14 +479,14 @@ public static partial class SeriesAnalysis
 
                     if (sign > 0)
                     {
-                        numerator *= poly;
+                        num *= poly;
                     }
                     else
                     {
-                        denominator *= poly;
+                        den *= poly;
                     }
 
-                    return numerator.Degree <= 24 && denominator.Degree <= 24;
+                    return num.Degree <= 24 && den.Degree <= 24;
             }
         }
     }

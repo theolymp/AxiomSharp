@@ -31,10 +31,12 @@ public sealed record MatrixSeriesResult(Matrix<Rational> Value, Rational ErrorBo
 /// $\log(I + X) = \sum_{k \ge 1} (-1)^{k+1} X^k / k$ is then finite. Otherwise it is evaluated in the atanh form
 /// $\log A = 2\,\operatorname{atanh} W = 2 \sum_{k \ge 0} W^{2k+1}/(2k+1)$ with $W = (A - I)(A + I)^{-1}$ (computed exactly).
 /// For $q = \|X\|_\infty \le \tfrac12$ one has $W = X(2I + X)^{-1}$ and $\|W\|_\infty \le q/(2 - q) \le \tfrac13$. $W$ and the
-/// powers are rounded; with $\tilde W$ the rounded $W$, $\delta$ a bound for the norm of one rounding error and
+/// powers are kept in fixed point (integers over one power of two, no gcd per operation); $W$ is solved exactly for $A$
+/// rounded two places beyond the working precision, which moves it by less than the rounding. With $\tilde W$ the computed
+/// $W$ (within $2\delta$ of $W$), $\delta$ a bound for the norm of one rounding error and
 /// $r = \|\tilde W\|_\infty$:
 /// $\|\operatorname{atanh}W - \operatorname{atanh}\tilde W\|_\infty \le \|W - \tilde W\|_\infty/(1 - \rho^2)$ with
-/// $\rho = r + \delta$; every computed power is within $2\delta$ of the exact power of $\tilde W$, so $N$ terms add at most
+/// $\rho = r + 2\delta$; every computed power is within $2\delta$ of the exact power of $\tilde W$, so $N$ terms add at most
 /// $2N\delta$; and the tail after $\tilde W^{2N+1}/(2N+1)$ is at most $r^{2N+3}/((2N+3)(1 - r^2))$.</para>
 /// <para><b>Logarithm far from $I$.</b> For $\|A - I\|_\infty \gt \tfrac12$ the principal logarithm (eigenvalues of $\log A$ with
 /// imaginary part in $(-\pi, \pi)$) exists when $A$ has no real eigenvalue $\le 0$, which is checked exactly with a Sturm
@@ -180,20 +182,46 @@ public static partial class MatrixSeries
     private static MatrixSeriesResult LogNearIdentity(Matrix<Rational> b, int digits)
     {
         int n = b.Rows;
-        var identity = Matrix<Rational>.Identity(n);
-        var exact = b.Subtract(identity).Multiply(b.Add(identity).Inverse());
         var tolerance = Rational.Pow(new Rational(10), -digits);
-        // guard digits for the accumulated rounding errors: 2 (N + 1) delta with N <= 2 d terms and delta = n 10^-work
+        // guard digits for the accumulated rounding errors: 2 (N + 2) delta with N <= 2 d terms and delta = n 10^-work
         int work = digits + 2 + (int)Math.Ceiling(Math.Log10(8.0 * Math.Max(n, 1) * (digits + 1)));
         var delta = new Rational(n) * Rational.Pow(new Rational(10), -work);
-        Matrix<Rational> Round(Matrix<Rational> m) => m.Map(v => RationalMath.Round(v, work));
+        // fixed point with a unit of at most 10^-work
+        var one = BigInteger.One << (int)Math.Ceiling(work * 3.321928094887363);
 
-        var w = Round(exact);
-        var r = RationalMath.Round(RowSumNorm(w), work) + delta;
+        // W = (B' + I)^(-1) (B' - I), solved exactly for B' = B rounded to work + 2 places: ||(B + I)^(-1)|| <= 2/3, so
+        // ||W(B') - W(B)|| <= ||B' - B||, and with the truncation of W the computed W is within 2 delta of W(B)
+        var (m, common) = OverCommonDenominator(b.Map(v => RationalMath.Round(v, work + 2)));
+        var system = new BigInteger[n][];
+        for (int i = 0; i < n; i++)
+        {
+            system[i] = new BigInteger[2 * n];
+            for (int j = 0; j < n; j++)
+            {
+                system[i][j] = i == j ? m[i, j] + common : m[i, j];
+                system[i][n + j] = i == j ? m[i, j] - common : m[i, j];
+            }
+        }
+
+        if (!Eliminate(system))
+        {
+            throw new ArgumentException("B + I is singular.", nameof(b));
+        }
+
+        var w = new BigInteger[n, n];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                w[i, j] = system[i][n + j] * one / system[i][i];
+            }
+        }
+
+        var r = RationalMath.Round(new Rational(LargestRowSum(w), one), work) + 2 * delta;
         var rSquared = r * r;
-        var square = Round(w.Multiply(w));
+        var square = Quotient(Product(w, w), one);
         var power = w;
-        var sum = w;
+        var sum = (BigInteger[,])w.Clone();
         var rPower = r * rSquared;     // r^(2N+3) for the current N, rounded up
         for (int k = 1; ; k++)
         {
@@ -201,16 +229,15 @@ public static partial class MatrixSeries
             if (tail < tolerance / 4)
             {
                 // k - 1 = N terms after the first
-                var error = 2 * (delta / (1 - rSquared) + new Rational(2 * k) * delta + tail);
+                var error = 2 * (2 * delta / (1 - rSquared) + new Rational(2 * k) * delta + tail);
                 Steps.AddFormula($"Series of atanh W with W = (B − I)(B + I)^(−1), {k} terms",
                     $@"\text{{error}} \le {LatexFormatter.Format(RationalMath.Round(error, digits + 5))}",
                     rule: "remainder bound", approximate: true);
-                return new MatrixSeriesResult(sum.ScalarMultiply(new Rational(2)), error, k);
+                return new MatrixSeriesResult(FromFixed(sum, one).ScalarMultiply(new Rational(2)), error, k);
             }
 
-            power = Round(power.Multiply(square));
-            var term = new Rational(1, 2 * k + 1);
-            sum = sum.Add(power.Map(v => RationalMath.Round(v * term, work)));
+            power = Quotient(Product(power, square), one);
+            AddTo(sum, Quotient(power, 2 * k + 1));
             rPower = RationalMath.Round(rPower * rSquared, work) + delta / n;
         }
     }
@@ -252,7 +279,7 @@ public static partial class MatrixSeries
                     throw new ArgumentException("The square-root iteration did not approach I.", nameof(a));
                 }
 
-                var (y, _) = algebra.SquareRoot(b, work);
+                var (y, its) = algebra.SquareRoot(b, work);
                 var c = algebra.Eval(algebra.Mod(ring.Multiply(b, algebra.Inverse(algebra.Mod(ring.Multiply(y, y))))));
                 // B = C Y^2. If every eigenvalue of Y has real part above kappa ||Y|| with kappa = ||C - I||, then Y is the principal
                 // root of Y^2, |arg y| < pi/2 - kappa and |arg c| <= asin(kappa) < 2 kappa, so log B = log C + 2 log Y is principal
@@ -289,12 +316,12 @@ public static partial class MatrixSeries
                 bound += part.ErrorBound * w;
                 terms += part.Terms;
             }
+
             Steps.AddFormula($"{s} square roots", $@"\log A = 2^{{{s}}} \log B_{{{s}}} + \sum_{{k<{s}}} 2^k \log C_k", rule: "inverse scaling and squaring",
                 approximate: true);
             return new MatrixSeriesResult(value, bound, terms);
         }
     }
-
 
     /// <summary>True if $p$ has a real root in $(-\infty, 0]$ (Sturm sequence of the square-free part).</summary>
     private static bool HasNonPositiveRealRoot(Polynomial<Rational> p)

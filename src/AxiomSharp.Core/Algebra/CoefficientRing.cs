@@ -30,7 +30,7 @@ public interface ICoefficientRing<T> : IRingValues<T>
     long Cardinality => 0;
     /// <summary>
     /// All elements of a finite domain (finite-field algorithms enumerate them); the default lists $0, 1, \dots, p - 1$ for a
-    /// prime field ($	ext{Cardinality} = 	ext{Characteristic} = p$).
+    /// prime field ($\text{Cardinality} = \text{Characteristic} = p$).
     /// </summary>
     /// <exception cref="NotSupportedException">The domain is infinite or not enumerable.</exception>
     IEnumerable<T> Elements => Cardinality > 0 && Cardinality == Characteristic

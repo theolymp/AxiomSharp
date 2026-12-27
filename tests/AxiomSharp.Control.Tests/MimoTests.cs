@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Control;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.NumberSystems;
@@ -129,12 +130,32 @@ public class MimoTests
         Assert.Equal(Math.Sinh(r) / r, Evaluate(hyperbolic.Bd[1, 0]), 10);
     }
 
-    [Fact]
-    public void SymbolicZeroOrderHoldRejectsIrreducibleCubicSpectra()
+    [Theory]
+    // det(sI - A) = s^3 - s - 1: irreducible, one real and two complex roots
+    [InlineData("[[0,1,0],[0,0,1],[1,1,0]]", "[[0],[0],[1]]", 3)]
+    // (s^3 + s + 1)^2 as a block Jordan form, so the residues are those of double poles
+    [InlineData("[[0,1,0,1,0,0],[0,0,1,0,1,0],[-1,-1,0,0,0,1],[0,0,0,0,1,0],[0,0,0,0,0,1],[0,0,0,-1,-1,0]]", "[[0],[0],[0],[0],[0],[1]]", 6)]
+    // (s^3 - 2)(s + 1)(s^2 + 1): a sum over roots next to a linear and a quadratic factor
+    [InlineData("[[0,1,0,1,0,0],[0,0,1,0,0,0],[2,0,0,0,0,0],[0,0,0,-1,1,0],[0,0,0,0,0,1],[0,0,0,0,-1,0]]", "[[0],[0],[1],[0],[0],[1]]", 6)]
+    public void SymbolicZeroOrderHoldWithSumsOverRootsAgreesWithTheMatrixSeries(string a, string b, int n)
     {
-        // det(sI - A) = s^3 - s - 1 is irreducible over Q.
-        var model = new StateSpace(M("[[0,1,0],[0,0,1],[1,1,0]]"), M("[[0],[0],[1]]"), M("[[1,0,0]]"));
-        Assert.Throws<NotSupportedException>(() => model.ZeroOrderHoldSymbolic(Rational.One));
+        // independent: ZeroOrderHold(Ts, digits) sums the matrix exponential series with a remainder bound
+        var c = "[[" + string.Join(",", Enumerable.Range(0, n).Select(i => i == 0 ? "1" : "0")) + "]]";
+        var plant = new StateSpace(M(a), M(b), M(c));
+        var t = new Rational(3, 4);
+        var symbolic = plant.ZeroOrderHoldSymbolic(t);
+        var series = plant.ZeroOrderHold(t, 30);
+        var context = EvaluationContext.Empty.WithDigits(30);
+        var tolerance = Rational.Pow(10, -27);
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                Assert.True(Rational.Abs(symbolic.Ad[i, j].Evaluate(context) - series.A[i, j].Evaluate(context)) < tolerance, $"Ad[{i},{j}]");
+            }
+
+            Assert.True(Rational.Abs(symbolic.Bd[i, 0].Evaluate(context) - series.B[i, 0].Evaluate(context)) < tolerance, $"Bd[{i}]");
+        }
     }
 
     [Fact]

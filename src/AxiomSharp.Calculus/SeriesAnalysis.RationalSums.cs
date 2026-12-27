@@ -35,10 +35,9 @@ public static partial class SeriesAnalysis
         }
 
         Expression? quadraticPart = null;
-        Rational quadraticResidueSum = Rational.Zero;
         if (rest.Degree > 0)
         {
-            quadraticPart = QuadraticFactorSum(p, q, rest, start, out quadraticResidueSum);
+            quadraticPart = QuadraticFactorSum(p, q, rest, start);
             if (quadraticPart is null)
             {
                 return DigammaSum(p, q, start);
@@ -94,7 +93,7 @@ public static partial class SeriesAnalysis
                 }
             }
         }
-        if (!(digamma.Values.Aggregate(Rational.Zero, (s, c) => s + c) - quadraticResidueSum).IsZero)
+        if (!digamma.Values.Aggregate(Rational.Zero, (s, c) => s + c).IsZero)
         {
             return null;   // would diverge
         }
@@ -167,88 +166,139 @@ public static partial class SeriesAnalysis
     }
 
     /// <summary>
-    /// The contribution of simple irreducible quadratic factors $n^2 + bn + c$ ($b$ an integer, complex roots $r, \bar r$,
-    /// $r = -\frac b2 + i\omega$) to $\sum_{n\ge k} P/Q$: with the residue $\gamma i = P(r)/Q'(r)$ (it must be purely imaginary, otherwise
-    /// $\operatorname{Re}\psi$ at a complex point would remain), $-\bigl(i\gamma\,\psi(k - r) - i\gamma\,\psi(k - \bar r)\bigr) =
-    /// -2\gamma\operatorname{Im}\psi(x + i\omega)$ with $x = k + \frac b2 \in \frac12\mathbb{Z}$, and
-    /// $\operatorname{Im}\psi(i\omega) = \frac{1}{2\omega} + \frac\pi2\coth\pi\omega$,
-    /// $\operatorname{Im}\psi(\frac12 + i\omega) = \frac\pi2\tanh\pi\omega$ (reflection formula), shifted by
-    /// $\operatorname{Im}\frac{1}{x + i\omega} = -\frac{\omega}{x^2 + \omega^2}$. <c>null</c> if a factor does not have this form.
+    /// The contribution of the irreducible quadratic factors $(n - x)^2 + \omega^2$ ($2x$ an integer, $\omega^2 \gt 0$ rational, any
+    /// multiplicity) to $\sum_{n\ge k} P/Q$, when it is elementary. A pole pair $x \pm i\omega$ of order $j$ gives
+    /// $2\operatorname{Re}\bigl(c_j\frac{(-1)^j}{(j-1)!}\,\psi^{(j-1)}(k - x + i\omega)\bigr)$; the argument is moved to $x_0 + i\omega$ with
+    /// $x_0 \in \{0, \frac12\}$ by the recurrence (rational corrections). By the reflection formula
+    /// $\operatorname{Im}\psi(i\omega) = \frac{1}{2\omega} + \frac\pi2\coth\pi\omega$ and
+    /// $\operatorname{Im}\psi(\frac12 + i\omega) = \frac\pi2\tanh\pi\omega$, so their derivatives in $\omega$ give
+    /// $\operatorname{Im}\psi^{(m)}$ for even $m$ and $\operatorname{Re}\psi^{(m)}$ for odd $m$. The other parts have no closed form:
+    /// their coefficients must cancel between all poles with the same $\omega$, $x_0$ and $m$, otherwise the result is <c>null</c>,
+    /// as it is for a factor of another form.
     /// </summary>
-    private static Expression? QuadraticFactorSum(Polynomial<Rational> p, Polynomial<Rational> q, Polynomial<Rational> rest, int start,
-        out Rational realResidueSum)
+    private static Expression? QuadraticFactorSum(Polynomial<Rational> p, Polynomial<Rational> q, Polynomial<Rational> rest, int start)
     {
-        realResidueSum = Rational.Zero;
         var factorization = Antiderivatives.Quiet(() => AxiomSharp.Core.Solving.PolynomialRoots.Factor(rest.Coefficients));
-        var dq = q.Derivative();
-        Expression total = C(0);
+        // coefficient K = Re + Im·iω of ψ^(m)(x0 + iω), and the rational part collected on the way
+        var classes = new Dictionary<(Rational W, Rational X0, int M), (Rational Re, Rational Im)>();
+        var rational = Rational.Zero;
         foreach (var f in factorization.Factors)
         {
-            if (f.Degree != 2 || f.Multiplicity != 1)
+            if (f.Degree != 2 || f.Multiplicity > 8)
             {
                 return null;
             }
 
-            Rational b = f.Factor.Coefficients[1] / f.Factor.Coefficients[2], c0 = f.Factor.Coefficients[0] / f.Factor.Coefficients[2];
-            var d4 = 4 * c0 - b * b;
-            if (!d4.IsPositive || !b.IsInteger)
+            Rational lead = f.Factor.Coefficients[2], b = f.Factor.Coefficients[1] / lead, c0 = f.Factor.Coefficients[0] / lead;
+            var x = -b / 2;
+            var w = c0 - x * x;                                                           // ω²
+            if (!w.IsPositive || !b.IsInteger || Rational.Abs(start - x) > 100_000)
             {
                 return null;
             }
 
-            bool square = AxiomSharp.Core.Solving.PolynomialRoots.IsSquare(d4, out var s);
-            var root = square
-                ? AlgebraicNumber.Gaussian(-b / 2, s / 2)
-                : new AlgebraicNumber(-b / 2, Rational.Zero, Rational.Zero, new Rational(1, 2), d4);
-            AlgebraicNumber Eval(Polynomial<Rational> poly)
+            var coefficients = Laurent(p, q, f.Multiplicity, f.Factor);
+            var a = start - x;                                                            // X = k - x
+            var x0 = a - Rational.Floor(a);                                               // 0 or 1/2
+            var shift = (int)(a - x0).Numerator;
+            Rational factorial = 1;                                                       // (j - 1)!
+            for (int j = 1; j <= f.Multiplicity; j++)
             {
-                var acc = AlgebraicNumber.Zero;
-                for (int i = poly.Degree; i >= 0; i--)
+                var m = j - 1;
+                factorial *= Math.Max(m, 1);
+                // c_j at the pole α = x - iω (so that k - α = X + iω): c_j = u + v·iω
+                var c = coefficients[j];
+                var (u, v) = (c[0] + c[1] * x, -c[1]);
+                var scale = (j % 2 == 0 ? 2 : -2) / factorial;
+                var (re, im) = (scale * u, scale * v);
+                // ψ^(m)(X + iω) = ψ^(m)(x0 + iω) + (-1)^m m! Σ_{l<L} (x0 + l + iω)^{-j}, with L < 0: minus the sum over L ≤ l < 0
+                for (int l = Math.Min(shift, 0); l < Math.Max(shift, 0); l++)
                 {
-                    acc = acc * root + AlgebraicNumber.Of(poly[i]);
+                    var y = x0 + l;
+                    var (zr, zi) = (Rational.One, Rational.Zero);                          // (y - iω)^j
+                    for (int i = 0; i < j; i++)
+                    {
+                        (zr, zi) = (zr * y + zi * w, zi * y - zr);
+                    }
+
+                    var term = (re * zr - im * zi * w) / Rational.Pow(y * y + w, j);
+                    rational += (shift > 0 ? 1 : -1) * (m % 2 == 0 ? 1 : -1) * factorial * term;
                 }
 
-                return acc;
-            }
-            var residue = Eval(p) / Eval(dq);
-            if (!(residue.A.IsZero && residue.B.IsZero))
-            {
-                return null;                     // Re ψ at a complex point has no closed form
-            }
-
-            var gamma = AlgebraicNumber.Make(residue.C, residue.E, Rational.Zero, Rational.Zero, residue.D).RealExpression();
-            var omega = square ? C(s / 2) : Expression.Sqrt(C(d4)) / C(2);
-            var x = start + b / 2;
-            var x0 = x - Rational.Floor(x);                                               // 0 or 1/2
-            var pi = Expression.Pi;
-            Expression im = x0.IsZero
-                ? 1 / (C(2) * omega) + pi / C(2) * Expression.Function("coth", pi * omega)
-                : pi / C(2) * Expression.Function("tanh", pi * omega);
-            Rational shift = Rational.Zero;                                               // Σ 1/(j² + ω²), ω·shift is added
-            for (var j = x0; j < x; j += 1)
-            {
-                shift -= 1 / (j * j + d4 / 4);
-            }
-
-            for (var j = x; j < x0; j += 1)
-            {
-                shift += 1 / (j * j + d4 / 4);
-            }
-
-            if (!shift.IsZero)
-            {
-                im += C(shift) * omega;
-            }
-
-            total += C(-2) * gamma * im;
-            if (Steps.IsRecording)
-            {
-                Steps.AddFormula("Irreducible quadratic factor: imaginary part of the digamma function (reflection formula)",
-                    $"\\operatorname{{Res}}_{{r}} = {(gamma * Expression.Variable("i")).Tidy().ToLatex()},\\quad -2\\gamma\\,\\operatorname{{Im}}\\psi({LatexFormatter.Format(x)} + i\\omega) = {(C(-2) * gamma * im).Tidy().ToLatex()}",
-                    "digamma function");
+                var key = (w, x0, m);
+                var old = classes.GetValueOrDefault(key, (Rational.Zero, Rational.Zero));
+                classes[key] = (old.Item1 + re, old.Item2 + im);
             }
         }
-        return total.Tidy();
+
+        Expression total = C(0);
+        foreach (var ((w, x0, m), (re, im)) in classes)
+        {
+            // Re(K ψ^(m)) = Re K · Re ψ^(m) - Im K · ω · Im ψ^(m); only one of the two parts is elementary
+            var even = m % 2 == 0;
+            if (!(even ? re : im).IsZero)
+            {
+                return null;
+            }
+
+            // the elementary part is (-1)^⌊m/2⌋ F^(m)(ω) with F(ω) = Im ψ(x0 + iω)
+            var coefficient = (even ? -im : re) * (m / 2 % 2 == 0 ? 1 : -1);
+            if (coefficient.IsZero)
+            {
+                continue;
+            }
+
+            var square = AxiomSharp.Core.Solving.PolynomialRoots.IsSquare(w, out var s);
+            var omega = square ? C(s) : Expression.Sqrt(C(w));
+            if (x0.IsZero)
+            {
+                // (-1)^m m!/(2ω^(m+1)), times ω for even m: the power of ω is even, so this part is rational
+                Rational derivative = even ? Rational.One / 2 : -Rational.One / 2;
+                for (int i = 2; i <= m; i++)
+                {
+                    derivative *= i;
+                }
+
+                rational += coefficient * derivative / Rational.Pow(w, even ? m / 2 : (m + 1) / 2);
+            }
+
+            // d^m/dω^m of (π/2) t with t = coth πω or tanh πω: in both cases t' = π (1 - t²)
+            var polynomial = new List<Rational> { Rational.Zero, Rational.One };
+            for (int i = 0; i < m; i++)
+            {
+                var next = Enumerable.Repeat(Rational.Zero, polynomial.Count + 1).ToList();
+                for (int d = 1; d < polynomial.Count; d++)
+                {
+                    next[d - 1] += d * polynomial[d];
+                    next[d + 1] -= d * polynomial[d];
+                }
+
+                polynomial = next;
+            }
+
+            var t = Expression.Function(x0.IsZero ? "coth" : "tanh", Expression.Pi * omega);
+            Expression derivativeOfT = C(0);
+            for (int d = 0; d < polynomial.Count; d++)
+            {
+                if (!polynomial[d].IsZero)
+                {
+                    derivativeOfT += d == 0 ? C(polynomial[d]) : C(polynomial[d]) * (d == 1 ? t : Expression.Pow(t, C(d)));
+                }
+            }
+
+            Expression factor = even ? omega : C(1);
+            total += C(coefficient / 2) * factor * (m == 0 ? Expression.Pi : Expression.Pow(Expression.Pi, C(m + 1))) * derivativeOfT;
+        }
+
+        total = (C(rational) + total).Tidy();
+        if (Steps.IsRecording)
+        {
+            Steps.AddFormula("Irreducible quadratic factors: digamma values at complex points by the reflection formula",
+                $"\\operatorname{{Im}}\\psi(i\\omega) = \\frac{{1}}{{2\\omega}} + \\frac{{\\pi}}{{2}}\\coth\\pi\\omega,\\quad \\operatorname{{Im}}\\psi(\\tfrac12 + i\\omega) = \\frac{{\\pi}}{{2}}\\tanh\\pi\\omega;\\quad \\text{{pole part}} = {total.ToLatex()}",
+                "digamma function");
+        }
+
+        return total;
     }
 
     /// <summary>Coefficients $c_m$ of $\frac{c_m}{(n-r)^m}$, $m = 1..M$, in the partial fraction decomposition of $P/Q$ at the root $r$ of order $M$.</summary>

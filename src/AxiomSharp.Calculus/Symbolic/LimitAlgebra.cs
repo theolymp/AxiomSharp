@@ -147,9 +147,11 @@ internal static partial class LimitAlgebra
             Rational? value = null;
             foreach (var t in ap.Samples())
             {
-                Rational v;
-                try { v = f.Evaluate(Ctx.WithDigits(80).With(x, t)); }
-                catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException) { return f; }
+                if (ValueAt(f, x, t, 80) is not { } v)
+                {
+                    return f;
+                }
+
                 if (value is { } first && first != v)
                 {
                     return f;
@@ -449,7 +451,7 @@ internal static partial class LimitAlgebra
         public int CoefficientSign => Approx.Numerator.Sign;
     }
 
-    /// <summary>The leading term $c\,x^p$ of <paramref name="e"/> for $x	o+\infty$ (sums, products, quotients, rational powers,
+    /// <summary>The leading term $c\,x^p$ of <paramref name="e"/> for $x\to+\infty$ (sums, products, quotients, rational powers,
     /// absolute values, and exponential, trigonometric and hyperbolic functions of an argument tending to 0), or <c>null</c> if it cannot be found without cancellation.</summary>
     internal static Lead? Leading(Expression e, string x)
     {
@@ -1247,10 +1249,11 @@ internal static partial class LimitAlgebra
         int sign = 2;
         foreach (var t in ap.Samples())
         {
-            Rational v;
-            try { v = e.Evaluate(Ctx.WithDigits(80).With(x, t)); }
-            catch (Exception ex) when (ex is ArithmeticException or ArgumentException or NotSupportedException or KeyNotFoundException) { return 0; }
-            int s = v.Numerator.Sign;
+            if (SignAt(e, x, t) is not { } s)
+            {
+                return 0;
+            }
+
             if (sign == 2)
             {
                 sign = s;

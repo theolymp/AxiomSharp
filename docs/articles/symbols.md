@@ -1,7 +1,7 @@
 # Symbols: names, identity and kinds
 
 A variable in AxiomSharp is a reference to a **symbol** (`Symbol`). The symbol carries a structured name, a
-declared *kind* (scalar, vector, matrix, ...) and, in a later stage, a domain. This page explains how symbols are
+declared *kind* (scalar, vector, matrix, ...) and, optionally, a [domain and guards](domains.md). This page explains how symbols are
 created, why two variables called `x` can be different, and how formulas render and bind them.
 
 ## Variables know their name

@@ -22,7 +22,9 @@ public static partial class FiniteSums
             using (Steps.Suppress())
             {
                 telescoping = For(f, k, n);
-                result = telescoping?.Read(f) is { } read ? telescoping.Find(read, 1) : null;
+                // order one first; with parameters only order one is solved
+                result = telescoping?.Read(f) is { } read
+                    ? telescoping.Find(read, telescoping.HasParameters ? 1 : MaxTelescopingOrder) : null;
             }
 
             if (telescoping is null || result is null || !CoversSupport(result.Term, result.Start, from, u, v))
@@ -33,6 +35,11 @@ public static partial class FiniteSums
             if (telescoping.HasParameters)
             {
                 return telescoping.ParametricClosedForm(result, n, from, u, v);
+            }
+
+            if (result.Recurrence.Order > 1)
+            {
+                return Telescoping.HypergeometricClosedForm(result, n, from, u, v);
             }
 
             ClosedSum sum;

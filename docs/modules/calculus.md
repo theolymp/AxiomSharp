@@ -532,8 +532,11 @@ $\int\frac{dx}{(1 - nx^2)\sqrt{(1 - x^2)(1 - k^2x^2)}} = \Pi(n; \arcsin x, k)$ (
 
 ##### Cubics and quartics at their roots
 
-$\int (A + Bx)/\sqrt{P}\,dx$ with rational $A$, $B$ and a squarefree $P$ with rational coefficients is brought to Legendre form by a substitution that sends roots of $P$ to
-the ends of the amplitude. Write $\sigma$ for the sign of the leading coefficient $a$.
+$\int R(x)\,P^{h/2}\,dx$ with a squarefree cubic or quartic $P$ with rational coefficients, odd $|h| \le 5$ (such as $R/\sqrt P$, $R\sqrt P$ or $R/P^{3/2}$) and a rational function
+$R$ whose denominator splits into linear factors over $\mathbb{Q}$ is brought to Legendre form. A reduction modulo derivatives leaves a polynomial of low degree and simple poles:
+$(x^m\sqrt P)'$ lowers the degree, and with $P = \sum_j b_j(x - p)^j$ the derivative $\bigl(\sqrt P\,(x - p)^{-m}\bigr)' = \sum_j b_j\bigl(\tfrac j2 - m\bigr)(x - p)^{j - m - 1}/\sqrt P$
+lowers the order of a pole (at a root of $P$ even a simple pole disappears). What remains is integrated by a substitution that sends roots of $P$ to
+the ends of the amplitude. The formulas below are for $(A + Bx)/\sqrt P$; the other numerators and the poles give $F$, $E$, $\Pi$, logarithms, arctangents and $\sqrt P$ times a rational function. Write $\sigma$ for the sign of the leading coefficient $a$.
 
 **Three rational roots.** Order them as $e_1, e_2, e_3$, descending for $a \gt 0$ and ascending for $a \lt 0$, and set $h = a(e_1 - e_3) \gt 0$, $k^2 = \frac{e_2 - e_3}{e_1 - e_3}$.
 
@@ -542,7 +545,7 @@ the ends of the amplitude. Write $\sigma$ for the sign of the leading coefficien
 * Bounded interval, between $e_3$ and $e_2$: $\sin^2\varphi = \frac{x - e_3}{e_2 - e_3}$ and
   $\int\frac{A + Bx}{\sqrt P}\,dx = \frac{2\sigma}{\sqrt h}\bigl[(A + Be_1)F(\varphi, k) - B(e_1 - e_3)E(\varphi, k)\bigr]$.
 
-**Four rational roots** ($B = 0$). For a cyclic order $(e_1, e_2, e_3, e_4)$ of the roots, $\sin^2\varphi = \frac{(e_2 - e_4)(x - e_1)}{(e_1 - e_4)(x - e_2)}$,
+**Four rational roots.** First $B = 0$. For a cyclic order $(e_1, e_2, e_3, e_4)$ of the roots, $\sin^2\varphi = \frac{(e_2 - e_4)(x - e_1)}{(e_1 - e_4)(x - e_2)}$,
 $k^2 = \frac{(e_2 - e_3)(e_1 - e_4)}{(e_1 - e_3)(e_2 - e_4)}$ and $\int\frac{A}{\sqrt P}\,dx = \frac{2A}{\sqrt{a(e_1 - e_3)(e_2 - e_4)}}F(\varphi, k)$.
 With the roots $r_1 \gt r_2 \gt r_3 \gt r_4$:
 
@@ -553,12 +556,51 @@ With the roots $r_1 \gt r_2 \gt r_3 \gt r_4$:
 | $\lt 0$ | $(r_2, r_1)$ (default) | $(r_2, r_3, r_4, r_1)$ |
 | $\lt 0$ | $(r_4, r_3)$ | $(r_4, r_1, r_2, r_3)$ |
 
-**One rational root $r$ and a complex pair**, $P = a(x - r)(x^2 + bx + c)$, $B = 0$: with $s = \sqrt{r^2 + br + c}$, $d = \sigma(x - r)$, $\cos\varphi = \frac{s - d}{s + d}$ and
+**Third kind: $B \ne 0$ or a pole, four rational roots** (with three rational roots a pole gives $\Pi$ in the same way). With the same substitution $x = e_2 + \frac{e_1 - e_2}{1 - n\sin^2\varphi}$, $n = \frac{e_1 - e_4}{e_2 - e_4}$, so with
+$c = \frac{2}{\sqrt{a(e_1 - e_3)(e_2 - e_4)}}$
+
+$$\int\frac{A + Bx}{\sqrt P}\,dx = c\bigl[(A + Be_2)F(\varphi, k) + B(e_1 - e_2)\,\Pi(n; \varphi, k)\bigr].$$
+
+For a rational $p$ with $P(p) \ne 0$ write $N = A + Bp$ and $m = n\frac{e_2 - p}{e_1 - p}$; then
+
+$$\int\frac{A + Bx}{(x - p)\sqrt P}\,dx = c\Bigl[\Bigl(B + \frac{N}{e_2 - p}\Bigr)F(\varphi, k) - \frac{N(e_1 - e_2)}{(e_1 - p)(e_2 - p)}\,\Pi(m; \varphi, k)\Bigr].$$
+
+$\Pi$ is used only where its characteristic times $\sin^2\varphi$ is below $1$. Where one formula would pass such a point (infinity for $B \ne 0$ and $a \gt 0$, or the pole $p$),
+the other side has its own form, built from the far end with the roots in reverse order $(e_4, e_3, e_2, e_1)$ and $-c$; $k$ is the same.
+
+* $B \ne 0$, no pole: the integrand behaves like $1/x$ at infinity, so integrals up to $\pm\infty$ are reported as divergent.
+* A pole in the range of integration (or at one of its ends): divergent; no principal value is taken.
+* A pole elsewhere: the integral up to infinity converges and is evaluated.
+* If the integrand has an elementary antiderivative (such as $x/\sqrt P$ for an even $P$, or a pseudo-elliptic integrand), that one is returned instead (for definite integrals only tried
+  for cubics and for quartics with four rational roots, with simple poles).
+
+**One rational root $r$ and a complex pair**, $P = a(x - r)(x^2 + bx + c)$ (formula for $B = 0$): with $s = \sqrt{r^2 + br + c}$, $d = \sigma(x - r)$, $\cos\varphi = \frac{s - d}{s + d}$ and
 $k^2 = \frac12 - \frac{\sigma(2r + b)}{4s}$, one has $\int\frac{A}{\sqrt P}\,dx = \frac{\sigma A}{\sqrt{|a|s}}F(\varphi, k)$ for all $d \gt 0$.
+
+**Two rational roots and a complex pair** (formula for $B = 0$), $P = a(x - r_1)(x - r_2)q(x)$ with $r_1 \gt r_2$ and $q = x^2 + bx + c$: put $\alpha = \sqrt{q(r_1)}$, $\beta = \sqrt{q(r_2)}$,
+$M = r_1r_2 + \frac b2(r_1 + r_2) + c$ and
+$\cos\varphi = \frac{\alpha(x - r_2) - \sigma\beta(x - r_1)}{\alpha(x - r_2) + \sigma\beta(x - r_1)}$. Then $\int\frac{A}{\sqrt P}\,dx = \frac{\sigma A}{\sqrt{|a|\alpha\beta}}F(\varphi, k)$ with
+$k^2 = \frac12 + \frac{\sigma M}{2\alpha\beta}$, one formula for all of $P \gt 0$ (for $a \gt 0$ both outer pieces, with the same value at $\pm\infty$).
+
+**Two complex pairs** (formulas for $B = 0$; $a \gt 0$, so $P \gt 0$ on the whole line). Each form is continuous for every real $x$, so definite integrals need no splitting.
+
+* $P = a(x^4 + ex^2 + r^2)$ with $|e| \lt 2r$: $x = \sqrt r\tan\frac\varphi2$ gives $\int\frac{A}{\sqrt P}\,dx = \frac{A}{2\sqrt{ar}}F\bigl(2\arctan\tfrac{x}{\sqrt r}, k\bigr)$,
+  $k^2 = \frac12 - \frac{e}{4r}$. For example $\int_0^\infty\frac{dx}{\sqrt{x^4 + 1}} = K\bigl(\tfrac{1}{\sqrt2}\bigr)$.
+* $P = a(x^2 + b_1x + c_1)(x^2 + b_2x + c_2)$ with rational factors (or $P = a(x^2 + s_1)(x^2 + s_2)$ with irrational $s_i \gt 0$) and $b_1 = b_2 = b$: with $t = x + \frac b2$ the factors are
+  $t^2 + q^2$ and $t^2 + p^2$, $q \lt p$, and $\int\frac{A}{\sqrt P}\,dx = \frac{A}{p\sqrt a}F\bigl(\arctan\tfrac tq, k\bigr)$, $k^2 = 1 - \frac{q^2}{p^2}$.
+* $b_1 \gt b_2$: take the real roots $\alpha \lt \beta$ of $(b_1 - b_2)z^2 + 2(c_1 - c_2)z + b_2c_1 - b_1c_2$. The substitution $x = \frac{\alpha + \beta t}{1 + t}$ turns the factors into
+  $q_i(\beta)(t^2 + \mu_i)$, $\mu_i = \frac{q_i(\alpha)}{q_i(\beta)}$, $\mu_1 \lt \mu_2$. With $q = \sqrt{\mu_1}$ the amplitude
+  $\varphi = \arctan q + \arctan\frac{x(1 + q^2) - \alpha - q^2\beta}{q(\beta - \alpha)}$ is continuous in $x$ (it has no jump at $x = \beta$, where $t$ has its pole), and
+  $\int\frac{A}{\sqrt P}\,dx = \frac{A(\beta - \alpha)}{\sqrt{\mu_2\,a\,q_1(\beta)q_2(\beta)}}F(\varphi, k)$, $k^2 = 1 - \frac{\mu_1}{\mu_2}$. Over the whole line the integral is this factor times $2K(k)$.
+
+**Numerators and poles with complex roots.** With one or two rational roots, $x$ and $1/(x - p)$ are Möbius functions of $\cos\varphi$, so they give $F$, $E$ or $\Pi$ plus a logarithm or an
+arctangent. With two complex pairs the substitution $t = q\tan\varphi$ does the same, and every form stays continuous on each interval between the poles. For $a(x^4 + ex^2 + r^2)$ with
+$|e| \lt 2r$ only polynomial numerators are reduced, not poles.
 
 **Validity.** $P \gt 0$ on up to two intervals (up to three pieces for a quartic), and one formula does not serve all of them. `Integrate` returns the form of the unbounded
 interval (for a cubic beyond $e_1$; for a quartic with $a \lt 0$ the interval $(r_2, r_1)$), names the interval in the worked steps, and its amplitude is not real on the
-other bounded interval, so evaluating there fails instead of giving a wrong number. Definite integrals (`DefiniteIntegral`, `ImproperIntegrals.Evaluate`) with rational or
+other bounded interval, so evaluating there fails instead of giving a wrong number. With a third kind the returned form may hold on a part of that interval only (for $B \ne 0$
+and $a \gt 0$ beyond $r_1$; with a pole up to the pole), and beyond that part evaluating fails too. The forms with complex roots cover every point where $P \gt 0$. Definite integrals (`DefiniteIntegral`, `ImproperIntegrals.Evaluate`) with rational or
 infinite bounds take the form of the interval that contains the bounds; the ends may be roots of $P$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#EllipticIntegralsAtRoots)]
@@ -747,7 +789,7 @@ $\sum \frac{(2n)!}{n^{2n}}$ has $A = 0$ and $B = 2\ln 2 - 2 < 0$ and converges, 
 ($\sum f(n)$ and $\int^\infty f\,dx$ converge together for positive decreasing $f$, decided by the improper integrals
 above). Limits are taken with the algebra of limits; $(n+1)! = (n+1)\,n!$ and $c^{n+1} = c\cdot c^n$ are shifted
 exactly before $a_{n+1}/a_n$ is simplified. `Sum` knows the geometric series, the arithmetic-geometric series
-$\sum P(n)\,r^n$ (polynomial $P$, rational $|r| \lt 1$), $\sum r^n/n = -\ln(1 - r)$, telescoping rational series (partial
+$\sum P(n)\,r^n$ (polynomial $P$, rational $|r| \lt 1$), $\sum r^n/n = -\ln(1 - r)$, geometric terms over linear factors (below), telescoping rational series (partial
 fractions $\sum_j \frac{c_j}{n + a_j}$ with $\sum_j c_j = 0$ and integer differences $a_i - a_j$), and
 
 $$
@@ -787,20 +829,22 @@ $\sum_{n\ge0}\frac{1}{(3n+1)^2} = \frac19\psi^{(1)}(\tfrac13)$). Examples:
 $\sum_{n\ge1}\frac{1}{n(2n+1)} = \psi(\tfrac32) - \psi(1) = 2 - 2\ln 2$ and
 $\sum_{n\ge0}\frac{1}{(3n+1)(3n+2)} = \frac13\bigl(\psi(\tfrac23) - \psi(\tfrac13)\bigr) = \frac{\pi}{3\sqrt3}$.
 
-A simple irreducible quadratic factor $n^2 + bn + c$ with integer $b$ and complex roots $r, \bar r = -\frac b2 \pm i\omega$ contributes
-$-\bigl(c_r\,\psi(k - r) + \bar c_r\,\psi(k - \bar r)\bigr)$. If the residue $c_r = P(r)/Q'(r) = i\gamma$ is purely imaginary, this is
-$-2\gamma\operatorname{Im}\psi(x + i\omega)$ with $x = k + \frac b2 \in \frac12\mathbb{Z}$, and the reflection formula
-$\psi(1 - z) - \psi(z) = \pi\cot\pi z$ gives
+An irreducible quadratic factor $(n - x)^2 + \omega^2$ with $x \in \frac12\mathbb{Z}$ (integer linear coefficient), of multiplicity up to $8$,
+has the pole pair $x \pm i\omega$. A term $c_j(n - x + i\omega)^{-j}$ and its conjugate sum to
+$2\operatorname{Re}\bigl(c_j\frac{(-1)^j}{(j-1)!}\,\psi^{(j-1)}(k - x + i\omega)\bigr)$, and the recurrence moves the argument to $x_0 + i\omega$,
+$x_0 \in \{0, \tfrac12\}$. The reflection formula $\psi(1 - z) - \psi(z) = \pi\cot\pi z$ gives
 
 $$
 \operatorname{Im}\psi(i\omega) = \frac{1}{2\omega} + \frac\pi2\coth\pi\omega, \qquad
-\operatorname{Im}\psi\bigl(\tfrac12 + i\omega\bigr) = \frac\pi2\tanh\pi\omega, \qquad
-\operatorname{Im}\psi(z + 1) = \operatorname{Im}\psi(z) - \frac{\omega}{x^2 + \omega^2} .
+\operatorname{Im}\psi\bigl(\tfrac12 + i\omega\bigr) = \frac\pi2\tanh\pi\omega,
 $$
 
-So $\sum_{n\ge1}\frac{1}{n^2 + 1} = \frac{\pi\coth\pi - 1}{2}$ and $\sum_{n\ge0}\frac{1}{n^2 + n + 1} = \frac{\pi}{\sqrt3}\tanh\frac{\pi\sqrt3}{2}$.
-A residue with a real part leaves $\operatorname{Re}\psi$ at a complex point, which has no closed form (for example $\sum\frac{1}{n(n^2 + 1)}$), and the poles may have no simple
-form either ($\sum\frac{1}{n^3 + n + 1}$). Then `Sum` returns an exact sum over the poles (a
+and the derivatives in $\omega$ give $\operatorname{Im}\psi^{(m)}$ for even $m$ and $\operatorname{Re}\psi^{(m)}$ for odd $m$ at these points. The other
+parts have no closed form, so `Sum` returns an elementary value exactly when their coefficients cancel between all poles with
+the same $\omega$, $x_0$ and $m$. So $\sum_{n\ge1}\frac{1}{n^2 + 1} = \frac{\pi\coth\pi - 1}{2}$,
+$\sum_{n\ge0}\frac{1}{n^2 + n + 1} = \frac{\pi}{\sqrt3}\tanh\frac{\pi\sqrt3}{2}$, $\sum_{n\ge1}\frac{1}{n^4 + 4} = \frac{\pi\coth\pi - 1}{8}$ and
+$\sum_{n\ge1}\frac{1}{(n^2+1)^2}$ are elementary. In $\sum\frac{1}{n(n^2 + 1)}$ the value $\operatorname{Re}\psi(1 + i)$ remains, and the poles may have no
+simple form either ($\sum\frac{1}{n^3 + n + 1}$). Then `Sum` returns an exact sum over the poles (a
 <xref:AxiomSharp.Core.Solving.RootSumExpression>, evaluable to any number of digits). For simple poles the residues add up to $0$ and
 
 $$
@@ -817,6 +861,25 @@ $$
 $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#RationalSeriesSums)]
+
+**Geometric terms over linear factors.** For $\sum_{n\ge k}\frac{P(n)}{Q(n)}\,x^n$ with rational $-1 \le x \lt 1$, where $Q$ splits into rational linear
+factors (and $\deg P \lt \deg Q$ for $x = -1$), division with remainder and partial fractions leave geometric moments and
+$\Phi(b) = \sum_{m\ge0}\frac{x^m}{m + b}$ with $b = \frac pq \in (0, 1]$. With $t^q = x$ and $\omega = e^{2\pi i/q}$,
+
+$$
+\Phi\Bigl(\frac pq\Bigr) = -t^{-p}\sum_{j=0}^{q-1}\omega^{-jp}\ln(1 - \omega^j t),
+$$
+
+written with real logarithms and arctangents; for $x = -1$ the same sum runs over the roots of $\zeta^q = -1$. This covers every
+$q \le 12$ for $x \gt 0$, $x = -1$ and odd $q$, and $q = 2$ for $-1 \lt x \lt 0$ (an arctangent). For example
+$\sum_{n\ge1}\frac{(1/2)^n}{n(n+1)} = 1 - \ln 2$ and $\sum_{n\ge0}\frac{(-1)^n}{3n+1} = \frac13\Bigl(\ln 2 + \frac{\pi}{\sqrt3}\Bigr)$.
+
+A pole of order $m \ge 2$ (up to $21$) needs $\sum_{i\ge0}x^i/(i+b)^m$. For $b = 1$ it is $\operatorname{Li}_m(x)/x$ (see
+[Polylogarithm](core.md#polylogarithm)), for $b = \frac12$ and $x \gt 0$ it is $2^{m-1}\bigl(\operatorname{Li}_m(\sqrt x) - \operatorname{Li}_m(-\sqrt x)\bigr)/\sqrt x$, and for
+$x = -1$ it is a difference of Hurwitz zeta values for every $b$: `zeta` and powers of $\pi$ where they exist (such as
+$\sum_{n\ge0}\frac{(-1)^n}{(2n+1)^3} = \frac{\pi^3}{32}$), otherwise `polygamma` values (Catalan's constant for the exponent $2$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#GeometricPoleSeries)]
 
 With parameters in the denominator, `Sum` also takes a term $P(n)/\prod_i(a_in+b_i)^{m_i}$ with $\deg Q \ge \deg P + 2$:
 partial fractions over the parameters, then `digamma` and `polygamma` values, for example
@@ -2230,7 +2293,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   of $\ln(t - \alpha)$ over the roots of $d$); otherwise they stay `Undecided` (with parameters see above). Undecided, too, are limited integration over a transcendental
   coefficient field and the cancellation cases of the Risch differential equation above $\mathbb{Q}(x)$
   (`RischIntegrationTests.Unsupported_inputs_are_undecided`).
-* Elliptic integrals are found only in the Legendre forms above (first and second kind with a linear amplitude or the amplitude $\arcsin x$); the third kind $\Pi$ only with a pole $1/(1 - nx^2)$ or $1/(1 - n\sin^2 g)$ on the first-kind forms (no second-kind or imaginary-modulus variants), other moduli such as $K \gt 1$, a quartic whose roots in $x^2$ are irrational or complex, a letter quartic that is not a product of factors $\alpha - \beta x^2$ with rational $\beta$ and non-standard combinations stay unevaluated. For cubics and quartics without an even-power form, only the cases of "Cubics and quartics at their roots" are reduced: no irrational roots beyond one complex pair of a cubic, no third kind (so no $x/\sqrt{P}$ for a quartic), no second kind with a complex pair and no quartic with complex roots; letter coefficients are not covered.
+* Elliptic integrals are found only in the Legendre forms above (first and second kind with a linear amplitude or the amplitude $\arcsin x$); the third kind $\Pi$ only with a pole $1/(1 - nx^2)$ or $1/(1 - n\sin^2 g)$ on the first-kind forms (no second-kind or imaginary-modulus variants), other moduli such as $K \gt 1$, a letter quartic that is not a product of factors $\alpha - \beta x^2$ with rational $\beta$ and non-standard combinations stay unevaluated. For cubics and quartics without an even-power form, only the cases of "Cubics and quartics at their roots" are reduced: the real roots of $P$ must be rational (and a quartic without real roots must factor over $\mathbb{Q}$ or be even), the poles must be rational (no irreducible quadratic factor in the denominator), no poles for an even quartic with two non-rational complex factors, $|h| \le 5$, degrees of numerator and denominator at most 16; letter coefficients are not covered. The forms with complex roots are large expression trees: the search for an elementary antiderivative before them can take minutes for repeated poles.
 * Genus 2 ($y^2 = P$, $\deg P \in \{5, 6\}$): third kind decided by the torsion criterion for rational poles and rational residues at infinity; poles over irrational points, a non-square leading coefficient with residue at infinity, coefficients with letters and searches beyond 60 unknowns stay `Undecided` (`HyperellipticReductionTests`).
 * $R(x, \sqrt{ax^2 + bx + c})$ is always decided when the conic has a rational point (square $a$ or $c$, or a rational root). Without one, common cases are
   decided too (for example $\frac{1}{\sqrt{2x^2+3}}$ and $\frac{1}{(x^2+1)\sqrt{2x^2+3}}$), but that is not guaranteed; the same holds for several different radicals.
@@ -2296,6 +2359,12 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 **Series and sequences**
 
 * `SeriesAnalysis` needs the term as a formula in $n$; non-rational terms need one of the listed closed forms.
+* `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational or complex poles (no real closed form), irrational or
+  parametric $x$, shift denominators above $12$, even shift denominators above $2$ for $-1 \lt x \lt 0$, and for repeated poles with a
+  shift that is not a whole number, except half-integers with $x \gt 0$ and every shift for $x = -1$ (the others are Lerch functions).
+* Pole pairs of rational series are only reduced to hyperbolic functions for $x \pm i\omega$ with $x \in \frac12\mathbb{Z}$ and rational $\omega^2$; real parts
+  which cancel only through relations between different $\omega$ are not found.
+* Finite sums such as $\sum_{k=1}^{n} 2^k/k$ have no elementary closed form and stay unevaluated.
 
 **Transforms, Fourier series and residues**
 

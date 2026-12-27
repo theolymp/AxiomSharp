@@ -102,8 +102,8 @@ public class DomainAwareEvaluator
             case "sqrt":
                 ValidateSqrtDomain(func.Argument, variables);
                 break;
-            case "asin":
-            case "acos":
+            case "asin" or "arcsin":
+            case "acos" or "arccos":
                 ValidateInverseTrigDomain(func.Argument, variables);
                 break;
         }

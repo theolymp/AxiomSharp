@@ -7,6 +7,73 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.34] - 2026-12-27
+
+### Added
+
+- AdvancedFunctions: `RationalSpecialFunctions.Zeta`, `Beta`, `Erfi`, `EllipticK`, `EllipticE`, `EllipticF` and
+  `EllipticPi` for complex arguments in arbitrary precision.
+- Combinatorics: `FiniteSums.ClosedForm` solves definite sums whose recurrence has order two to four, when its
+  hypergeometric solutions over $\mathbb{Q}$ (Petkovšek's algorithm) match the sum, such as
+  $\sum_k\binom n{2k}4^k = (3^n+(-1)^n)/2$. Sums that returned `null` before can now have a closed form, and a `null`
+  result can take longer to compute.
+- AdvancedFunctions: `Gamma`, `LnGamma`, `Digamma`, `Polygamma`, `Erf`, `Erfc`, `Ei`, `E1`, `UpperIncompleteGamma`,
+  `LowerIncompleteGamma` and `Polylogarithm` (integer order) for complex arguments in arbitrary precision.
+- AdvancedFunctions: `ConfluentHypergeometric1F1`, `TricomiU` and `GaussHypergeometric2F1` for complex parameters and
+  argument in arbitrary precision, including the logarithmic cases, the values on the cut and the neighbourhood of
+  $e^{\pm i\pi/3}$.
+- AdvancedFunctions: `RationalSpecialFunctions.BesselJ/Y/I/K(nu, z, digits)` for complex order and argument in arbitrary
+  precision. Series orders very close to a negative integer no longer lose their accuracy.
+- Core: `EquationSolver` solves the Lambert W forms also with letters, such as $x e^x = a$ or $e^x = ax + b$, and returns for each solution
+  the conditions on the letters (`RequirementsOf`).
+- Calculus: $\int A/\sqrt{P}\,dx$ reduces to $F$ also for a quartic with two rational roots and a complex pair, and for two complex pairs (factors over $\mathbb{Q}$,
+  or $ax^4 + bx^2 + c$), such as $1/\sqrt{x^4 + 1}$; with two pairs the antiderivative is continuous on the whole line, and definite integrals may run from
+  $-\infty$ to $\infty$.
+- Calculus: for a quartic $P$ with four rational roots, $\int (A + Bx)/\sqrt{P}\,dx$ with $B \ne 0$ and $\int (A + Bx)/((x - p)\sqrt{P})\,dx$ with a rational $p$
+  that is not a root reduce to $F$ and $\Pi$; definite integrals that diverge (to infinity with $B \ne 0$, or through the pole) are reported as divergent.
+- Calculus: $\int R(x)\,P^{h/2}\,dx$ for a squarefree cubic or quartic $P$, odd $h$ and a rational $R$ with rational poles (also repeated ones and poles at
+  roots of $P$) reduces to $F$, $E$, $\Pi$ and elementary terms, for cubics with one or three rational roots and quartics with two or four rational roots or two
+  complex pairs. Divergence at a pole or at infinity is decided before anything is evaluated.
+- Core: the polylogarithm of integer order, `Fn.PolyLog` / `RationalMath.PolyLog`: any number of digits for real $x \le 1$, derivative, typography and
+  the classical special values. `IntegralRules.SpecialFunctions.Polylogarithm` with an integer order and `Dilogarithm` now build it.
+- Calculus: `SeriesAnalysis.Sum` sums $\sum x^n P(n)/Q(n)$ with repeated rational poles through polylogarithms, and alternating series through
+  zeta, powers of $\pi$ and polygamma values.
+- Calculus: `SeriesAnalysis.Sum` sums $x^n P(n)/Q(n)$ for rational $-1 \le x \lt 1$ and simple rational poles with logarithms and arctangents, such as
+  $\sum (1/2)^n/(n(n+1)) = 1 - \ln 2$ and $\sum (-1)^n/(3n+1)$.
+- Calculus: series of rational functions with complex-conjugate poles return hyperbolic closed forms also for repeated quadratic factors and for poles
+  whose real digamma parts cancel, such as $\sum 1/(n^4 + 4) = (\pi\coth\pi - 1)/8$ and $\sum 1/(n^2 + 1)^2$.
+- Control: `DiscreteStateSpace.LiftedFeedback` closes loops at any rational rate ratio, also with the fast block in the feedback path, and takes
+  offsets between the two samplers; the result is lifted to the common period. A ratio that is not an integer no longer throws.
+- Control: `PlacePoles` and `PlaceObserver` take `PlacementGain.SmallNorm`, which searches the free parameters of a gain with several inputs for a
+  small Frobenius norm and returns an exact rational gain with verified closed-loop poles.
+- Control: `ZeroOrderHoldSymbolic` also handles factors of det(sI-A) of degree 3 and higher, as exact sums over their roots (it threw
+  `NotSupportedException` before).
+- SignalProcessing: `AdaptiveFilter.BlockLms` (block LMS, overlap-save): exact over the rationals, with `digits` and a proven error
+  bound for longer signals, and in `double` with FFTs.
+
+### Changed
+
+- AlgebraicStructures: `MatrixSeries` computes with integers over common denominators (fraction-free elimination instead
+  of the extended Euclidean algorithm over $\mathbb{Q}$, fixed-point series). A $9 \times 9$ logarithm and third root are
+  about ten times faster. The number of guaranteed digits is unchanged; error bounds and digits beyond them differ slightly.
+
+### Fixed
+
+- AdvancedFunctions: `RationalSpecialFunctions.EllipticF`, `EllipticE` and `EllipticPi` of real arguments returned only
+  about a third to a half of the requested decimals (two terms of the series in Carlson's $R_F$ were exchanged). Results
+  beyond those decimals change.
+- AdvancedFunctions: `BesselY`, `BesselK` and `HankelH1/H2` of complex arguments no longer return a wrong value (such as
+  $0$) for an order so close to an integer that more than about $170$ digits cancel, such as $\nu = 10^{-200}$; they
+  compute up to $800$ cancelling digits and throw `NotSupportedException` beyond that. Orders below about $10^{-308}$
+  in modulus no longer fail with `ArgumentOutOfRangeException`.
+- Core: `DomainAwareEvaluator` checks the argument of `arcsin` and `arccos`, not only of `asin` and `acos`.
+- Docs: the architecture page (module diagram, number types, expression nodes, solving) and other pages with outdated statements now match the code.
+- Docs: README, package README and feature index describe the current state: installation from nuget.org with `--prerelease`, playground, roadmap,
+  module highlights and 15 features that were missing from the index.
+- Calculus: `SeriesAnalysis.Sum` and `Test` no longer run for minutes and exhaust memory on terms such as $n^2 (1/2)^n/(n+1)$.
+- Core: `RationalMath.Sinh` and `Cosh` failed with a division by zero, or lost accuracy, for large negative arguments.
+- Calculus: limits and convergence tests with geometric summands such as $k^2 2^{-k} + 1/k - 3^{-k}$ no longer run out of memory: powers with a variable exponent are sampled with a bounded mantissa and a separate exponent.
+
 ## [0.1.0-alpha.33] - 2026-12-27
 
 ### Added
@@ -1000,7 +1067,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.33...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.34...HEAD
+[0.1.0-alpha.34]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.33...v0.1.0-alpha.34
 [0.1.0-alpha.33]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.32...v0.1.0-alpha.33
 [0.1.0-alpha.32]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.31...v0.1.0-alpha.32
 [0.1.0-alpha.31]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.30...v0.1.0-alpha.31

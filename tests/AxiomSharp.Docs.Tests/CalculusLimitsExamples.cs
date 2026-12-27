@@ -108,6 +108,27 @@ public class CalculusLimitsExamples
     }
 
     [Fact]
+    public void GeometricPoleSeries()
+    {
+        #region GeometricPoleSeries
+        var n = Expression.Variable("n");
+        var half = Expression.Pow(new Rational(1, 2), n);
+        var logs = SeriesAnalysis.Sum(half / (n * (n + 1)), n);                              // 1 - ln 2
+        var thirds = SeriesAnalysis.Sum(Expression.Pow(-1, n) / (3 * n + 1), n, 0);          // (ln 2 + π/√3)/3
+        var pairs = SeriesAnalysis.Sum(1 / (n * n * n * n + 4), n);                          // (π coth π - 1)/8
+        var dilog = SeriesAnalysis.Sum(half / (n * n), n);                                   // π²/12 - ln²2/2
+        var beta = SeriesAnalysis.Sum(Expression.Pow(-1, n) / Expression.Pow(2 * n + 1, 3), n, 0);   // π³/32
+        #endregion
+
+        var ctx = EvaluationContext.Empty.WithDigits(30);
+        Assert.True(Math.Abs(logs!.Evaluate(ctx).ToDouble() - (1 - Math.Log(2))) < 1e-15);
+        Assert.True(Math.Abs(thirds!.Evaluate(ctx).ToDouble() - (Math.Log(2) + Math.PI / Math.Sqrt(3)) / 3) < 1e-15);
+        Assert.True(Math.Abs(dilog!.Evaluate(ctx).ToDouble() - (Math.PI * Math.PI / 12 - Math.Log(2) * Math.Log(2) / 2)) < 1e-15);
+        Assert.True(Math.Abs(beta!.Evaluate(ctx).ToDouble() - Math.Pow(Math.PI, 3) / 32) < 1e-15);
+        Assert.True(Math.Abs(pairs!.Evaluate(ctx).ToDouble() - (Math.PI / Math.Tanh(Math.PI) - 1) / 8) < 1e-15);
+    }
+
+    [Fact]
     public void LaplaceDivisionLogPeriodic()
     {
         #region LaplaceDivisionLogPeriodic
