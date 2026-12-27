@@ -201,6 +201,29 @@ public class ReadmeExamples
         Assert.Equal(expected, block.Value);
     }
 
+    /// <summary>
+    /// Facts in the README text that change with the repository: the module table and the number of modules follow
+    /// <c>docs/modules</c>, and while the version has a pre-release suffix every install command needs <c>--prerelease</c>
+    /// (without it NuGet finds no version).
+    /// </summary>
+    [Fact]
+    public void ReadmeTextMatchesTheRepository()
+    {
+        string root = FindRepositoryRoot();
+        string readme = File.ReadAllText(Path.Combine(root, "README.md"));
+        string[] modules = Directory.GetFiles(Path.Combine(root, "docs", "modules"), "*.md")
+            .Select(f => Path.GetFileNameWithoutExtension(f)!).Where(m => m != "index").ToArray();
+
+        Assert.All(modules, m => Assert.Matches($@"(?m)^\| \[[\w.]+\]\(https://theolymp\.github\.io/AxiomSharp/modules/{Regex.Escape(m)}\.html\) \|", readme));
+        Assert.Contains($" {modules.Length} modules:", readme);
+
+        bool isPrerelease = Regex.IsMatch(File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props")), "<VersionSuffix[^>]*>[^<]+</VersionSuffix>");
+        string packageReadme = File.ReadAllText(Path.Combine(root, "src", "PACKAGE_README.md"));
+        MatchCollection installs = Regex.Matches(readme + "\n" + packageReadme, @"(?m)^dotnet add package .*$");
+        Assert.NotEmpty(installs);
+        Assert.All(installs, i => Assert.Equal(isPrerelease, i.Value.Contains("--prerelease", StringComparison.Ordinal)));
+    }
+
     private static string FeatureBlock(string index)
     {
         var lines = new List<string>();

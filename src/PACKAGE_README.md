@@ -9,12 +9,15 @@ build on (almost all on `AxiomSharp.Core`), so you can install just what you nee
 `AxiomSharp` meta-package to get every module at once.
 
 ```bash
-dotnet add package AxiomSharp.Core
-dotnet add package AxiomSharp          # all modules
+dotnet add package AxiomSharp.Core --prerelease
+dotnet add package AxiomSharp --prerelease       # all modules
 ```
 
-* Documentation and API reference: https://github.com/theolymp/AxiomSharp (see `docs/`)
-* Package list and installation: `docs/articles/installation.md`
+* Documentation and API reference: https://theolymp.github.io/AxiomSharp/
+* Try it in the browser: https://theolymp.github.io/AxiomSharp/playground/
+* Package list and installation: https://theolymp.github.io/AxiomSharp/articles/installation.html
+* Changelog: https://github.com/theolymp/AxiomSharp/blob/main/CHANGELOG.md
+* Source: https://github.com/theolymp/AxiomSharp
 * Status: alpha - the API may still change before 1.0.
 * License: Business Source License 1.1 (each version becomes MIT four years after its publication). Free for
   development and testing, and in production for individuals, education, research, non-profits, open-source projects

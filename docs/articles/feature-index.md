@@ -520,6 +520,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Real integrals by residues | Integrals of rational functions and Fourier-type integrals over the real line | [Residues](../modules/calculus.md#residues) · `RealIntegral, FourierIntegral` |
 | Worked solutions (steps) | Step recording for derivatives, integrals, limits, transforms, ODEs, residues | [Worked solutions (steps)](../modules/calculus.md#worked-solutions-steps) · `Steps.Capture` |
 | Core compatibility layer | N-ary views and factories for Core expressions | [Core compatibility layer](../modules/calculus.md#core-compatibility-layer) · `CoreCompat` |
+| Hyperelliptic integrals (genus 2) | Elementary or proved not elementary through the torsion criterion on the curve | [Hyperelliptic integrands of genus 2](../modules/calculus.md#hyperelliptic-integrands-of-genus-2) · `RischIntegration.Integrate` |
+| Elliptic integrals in Legendre form | Antiderivatives with $F$, $E$ and $\Pi$, also for cubics and quartics at their roots | [Elliptic integrals in Legendre form](../modules/calculus.md#elliptic-integrals-in-legendre-form) · `Integrate`, `EllipticF`, `EllipticE`, `EllipticPi` |
 
 ## Statistics
 
@@ -611,6 +613,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Urn models (with and without replacement, multivariate hypergeometric, multinomial) | Draw probabilities | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `UrnWithoutReplacement` |
 | Birthday problem | Probability of a shared birthday | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `Probability.SharedBirthday` |
 | Finite probability spaces | Events, expectation, variance, product spaces, mutual independence | [Combinatorial probability](../modules/combinatorics.md#combinatorial-probability) · `FiniteProbabilitySpace<T>` |
+| Closed forms of finite sums (symbolic upper bound) | Closed form of $\sum_{k=a}^{n} f(k)$ with the range where it holds | [Closed forms with a symbolic upper bound](../modules/combinatorics.md#closed-forms-with-a-symbolic-upper-bound) · `FiniteSums.ClosedForm` |
+| Creative telescoping (Zeilberger) | Recurrence in $n$ for a definite hypergeometric sum | [Recurrences for definite sums (creative telescoping)](../modules/combinatorics.md#recurrences-for-definite-sums-creative-telescoping) · `FiniteSums.Telescope` |
 
 ## NumericalAnalysis
 
@@ -729,6 +733,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Periodic continued fraction of sqrt(D) | Integer-only expansion with period | [Continued fractions](../modules/number-theory.md#continued-fractions) · `ExpandSquareRoot` |
 | Linear Diophantine equation | General integer solution of ax+by=c | [Diophantine equations](../modules/number-theory.md#diophantine-equations) · `DiophantineEquations.SolveLinear` |
 | Pell's equation (positive and negative) | Fundamental solution and all solutions | [Diophantine equations](../modules/number-theory.md#diophantine-equations) · `SolvePell`, `SolveNegativePell`, `PellSolutions` |
+| Elliptic-curve primality proof (ECPP) | Certificate chain over elliptic curves when $n \mp 1$ cannot be factored | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `ProvePrime` |
 
 ## GraphTheory
 
@@ -763,6 +768,11 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Multigraphs (parallel edges, loops) | Edge ids, multiplicity, adapters to simple graphs | [Multigraphs](../modules/graph-theory.md#multigraphs) · `Multigraph<TVertex>` |
 | Walk counting by adjacency matrix powers | Number of walks of length k | [Multigraphs](../modules/graph-theory.md#multigraphs) · `CountWalks` |
 | Euler tours in multigraphs (Konigsberg bridges) | Edge-sequence tours over edge ids | [Multigraphs](../modules/graph-theory.md#multigraphs) · `Multigraph<TVertex>.FindEulerianCircuit` |
+| Counting spanning trees, chromatic polynomial | Matrix-tree theorem and exact colouring counts | [Counting trees and colourings, cliques, isomorphism](../modules/graph-theory.md#counting-trees-and-colourings-cliques-isomorphism) · `SpanningTreeCount`, `ChromaticPolynomial` |
+| Maximum clique, independent set, vertex cover | Exact search | [Counting trees and colourings, cliques, isomorphism](../modules/graph-theory.md#counting-trees-and-colourings-cliques-isomorphism) · `MaximumClique`, `MaximumIndependentSet`, `MinimumVertexCover` |
+| Graph isomorphism and automorphisms | A mapping between two graphs, number of automorphisms | [Counting trees and colourings, cliques, isomorphism](../modules/graph-theory.md#counting-trees-and-colourings-cliques-isomorphism) · `FindIsomorphism`, `AutomorphismCount` |
+| Centrality and PageRank | Betweenness, closeness and PageRank | [Centrality](../modules/graph-theory.md#centrality) · `BetweennessCentrality`, `ClosenessCentrality`, `PageRank` |
+
 ## FunctionalAnalysis
 
 | Feature / algorithm | What it does | Where |
@@ -940,6 +950,10 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | LQR | Exact scalar and $2\times2$ solutions, numeric Riccati (sign function, doubling) | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `Lqr` |
 | Kalman filter | Predict/update steps, steady-state gain through the dual Riccati equation | [LQR and Kalman filter](../modules/control.md#lqr-and-kalman-filter) · `KalmanFilter` |
 | MIMO transfer matrix | $C(sI-A)^{-1}B+D$ as a matrix of rational functions | [Multi-input multi-output models](../modules/control.md#multi-input-multi-output-models) · `StateSpace.ToTransferMatrix` |
+| Stability conditions in several parameters | Inequalities for a stable polynomial with letters | [Several parameters](../modules/control.md#several-parameters) · `Routh.StabilityConditions` |
+| Dead time and Padé approximation | Loops with $e^{-sT}$: margins, closed-loop poles, step response | [Dead time](../modules/control.md#dead-time) · `TransferFunction.PadeDelay`, `DelayMargin` |
+| Gramians, Lyapunov equations, $H_\infty$ norm | Exact Gramians, peak gain to any number of digits | [Connections, Gramians and norms](../modules/control.md#connections-gramians-and-norms) · `Lyapunov.Continuous`, `HInfinityNorm` |
+| Moment matching | Reduced transfer functions with the same leading moments | [Model reduction](../modules/control.md#model-reduction) · `MatchMoments`, `ReduceOrder` |
 
 ## Signal processing
 
@@ -961,6 +975,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Periodogram and Welch | Power spectrum estimates with windows | [Spectral estimation](../modules/signal-processing.md#spectral-estimation) · `SpectralEstimation` |
 | Discrete wavelet transform | Haar and Daubechies-4, inverse and multi-level | [Wavelets](../modules/signal-processing.md#wavelets) · `Wavelets` |
 | LMS and normalized LMS | Adaptive FIR filters | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter` |
+| Elliptic (Cauer) filters | Sharpest transition for a given order, low-, high-, band-pass and band-stop | [Elliptic filters](../modules/signal-processing.md#elliptic-filters) · `EllipticFilter` |
+| Recursive least squares and lattice filters | Exact weighted least squares per sample, gradient lattice | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter.Rls`, `LeastSquaresLattice`, `GradientLattice` |
 
 ## Topology
 
