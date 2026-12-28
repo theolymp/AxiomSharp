@@ -16,6 +16,28 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - Statistics: channel capacity (binary symmetric, erasure, Z and symmetric channels exact, proven bounds for general channels) and arithmetic coding with exact rational intervals.
 - Algebraic structures: cyclic codes, BCH and Reed-Solomon codes with decoding of errors and erasures, cyclotomic cosets and parameterised CRCs.
 - Algebraic structures: linear block codes over finite fields (dual code, exact minimum distance, weight enumerator, MacWilliams identity, syndrome decoding, Hamming codes) and the Singleton, Hamming and Gilbert-Varshamov bounds.
+- Signal processing: comb filter notch and peak frequencies (`CombFilter`) and speaker delay alignment (`SpeakerAlignment`).
+- Signal processing: reverberation time after Sabine and Eyring, room modes, critical distance, mode overlap frequency, sound
+  pressure from sound power and travel times (`RoomAcoustics`, `RectangularRoom`).
+- Signal processing: uniform quantisers, quantisation noise and sine SNR, rectangular and triangular dither, and error-feedback
+  noise shaping (`Quantizer`, `NoiseShaper`).
+- Signal processing: THD, THD+N, SNR, SINAD and effective number of bits (`Distortion`, `ToneAnalysis`), exact harmonics of
+  clipped and polynomially shaped sines, and intermodulation (`Intermodulation`).
+  `EffectiveNumberOfBitsAtFullScale` refers the effective bits to the full-scale amplitude; intermodulation from a
+  spectrum rejects overlapping bands.
+- Signal processing: static compressor, limiter, expander and gate curves with soft knee and make-up gain (`DynamicsCurve`),
+  attack and release coefficients and processing of measured samples.
+- Signal processing: Linkwitz-Riley (order 2, 4, 8) and odd-order Butterworth crossovers, analog and digital, with an exact
+  proof that the sum of the ways is all-pass (`Crossover.IsSumAllPass`).
+- Signal processing: parametric equaliser (`EqualizerBand`, `Equalizer`): peaking, shelving, low-, high- and band-pass, notch and
+  all-pass bands with exact analog prototypes and pre-warped digital biquads, cascades and a proof of the gain at the centre frequency.
+  The rounded digital forms keep at least the requested decimals, more for small values, and are stable;
+  symbolic frequencies report $f < f_s/2$.
+
+### Fixed
+
+- Signal processing: `FilterSections.ToFilter(digits)` rounded all numerator coefficients to zero at very low edges and could
+  lose stability for narrow bands; it now keeps more decimals where they are needed.
 
 ## [0.1.0-alpha.40] - 2026-12-28
 
