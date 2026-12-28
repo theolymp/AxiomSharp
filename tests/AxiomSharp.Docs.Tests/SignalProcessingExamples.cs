@@ -365,4 +365,96 @@ public class SignalProcessingExamples
         Assert.Equal(1 - Math.Sqrt(2) / 2, butter.Numerator[0].ToDouble(), 12);
         Assert.Equal(new Rational(3, 4), weights[0]);
     }
+
+    [Fact]
+    public void DecibelLevels()
+    {
+        #region Decibels
+        // exact: a power ratio of 100 is 20 dB, a field ratio of 100 is 40 dB
+        Assert.Equal((Rational)20, Levels.Power((Rational)100).Evaluate());
+        Assert.Equal((Rational)40, Levels.Field((Rational)100).Evaluate());
+
+        var line = Levels.Dbu(1);                                   // 1 V RMS in dBu, 10 log10(5/3)
+        Assert.Equal(2.2185, line.ToDouble(), 4);
+
+        var full = Levels.Dbfs(new Rational(1, 2), DbfsConvention.SineIsZero);    // full-scale sine
+        Assert.Equal((Rational)0, full.Evaluate());
+
+        var two = Levels.SumUncorrelated(60, 60);                   // two equal sources: 63.01 dB
+        Assert.Equal(63.0103, two.ToDouble(), 4);
+        Assert.True(Levels.Power(0).IsNegativeInfinity);
+        #endregion
+    }
+
+    [Fact]
+    public void RmsAndCrestFactor()
+    {
+        #region RmsMeasures
+        var sine = Sequence.Of(0, 1, 0, -1);
+        var rms = sine.Rms();                                      // sqrt(1/2), kept symbolic
+        Assert.Equal(Math.Sqrt(0.5), rms.Evaluate(EvaluationContext.Empty).ToDouble(), 12);
+        Assert.Equal((Rational)1, sine.Peak);
+
+        var spectrum = SpectralEstimation.Periodogram(sine, 48000);  // sum of P df is the mean square
+        Assert.Equal(sine.MeanSquare, spectrum.BandMeanSquare());
+
+        var t = Expression.Variable("t");
+        var saw = Rms.OfPeriodic(t, t, Expression.Constant(1))!;   // 1/sqrt(3)
+        Assert.Equal(0.57735, saw.Evaluate(EvaluationContext.Empty).ToDouble(), 5);
+        #endregion
+    }
+
+    [Fact]
+    public void FrequencyWeightingCurves()
+    {
+        #region Weighting
+        Assert.Equal((Rational)0, Weighting.Gain(FrequencyWeighting.A, 1000).Evaluate());     // exactly 0 dB at 1 kHz
+        Assert.Equal(-19.1, Weighting.Gain(FrequencyWeighting.A, 100).ToDouble(), 1);
+        Assert.Equal(-3.0, Weighting.Gain(FrequencyWeighting.C, new Rational(63, 2)).ToDouble(), 1);
+
+        var tone = SpectralEstimation.Periodogram(Sequence.Of(0, 1, 0, -1), 4000);             // a 1 kHz tone
+        var level = tone.TotalLevel(FrequencyWeighting.A, referenceMeanSquare: 1);
+        Assert.Equal(-3.0103, level.ToDouble(), 4);
+        #endregion
+    }
+
+    [Fact]
+    public void OctaveAndThirdOctaveBands()
+    {
+        #region OctaveBands
+        var band = OctaveBand.Containing(BandWidth.ThirdOctave, 1100);
+        Assert.Equal((Rational)1000, band.Nominal);
+
+        var spectrum = SpectralEstimation.Periodogram(Sequence.Of(0, 1, 0, -1), 4000);   // 1 kHz tone
+        var levels = spectrum.Bands(OctaveBand.Range(BandWidth.Octave, -2, 2), 1);
+        Assert.Equal(new Rational(1, 2), levels[2].MeanSquare);
+        Assert.Equal(-3.0103, levels.Total(1).ToDouble(), 4);
+        #endregion
+    }
+
+    [Fact]
+    public void LoudnessOfASine()
+    {
+        #region Loudness
+        // a full-scale 997 Hz sine in one front channel: -3.01 LUFS
+        var exact = Loudness.Of(KWeighting.PowerGain(997, 48000) / 2);
+        Assert.Equal(-3.01, exact.ToDouble(), 2);
+
+        double[] x = [.. Enumerable.Range(0, 96000).Select(n => 0.1 * Math.Sin(2 * Math.PI * 997 * n / 48000))];
+        var report = LoudnessMeter.Measure(x, 48000);
+        Assert.Equal(-23.01, report.Integrated, 2);
+        Assert.Equal(0.01, report.GainTo(-23)!.Value, 2);            // LU to the EBU R 128 target
+        #endregion
+    }
+
+    [Fact]
+    public void IntervalsAndNotes()
+    {
+        #region PitchScales
+        Assert.Equal((Rational)1200, PitchScales.Cents(440, 880, 20));
+        Assert.Equal((Rational)220, PitchScales.MidiFrequency(57, 440, 20));
+        Assert.Equal(261.626, PitchScales.MidiFrequency(60, 440, 20).ToDouble(), 3);
+        Assert.Equal((Rational)1000, PitchScales.FrequencyFromBark(PitchScales.Bark(1000)));
+        #endregion
+    }
 }

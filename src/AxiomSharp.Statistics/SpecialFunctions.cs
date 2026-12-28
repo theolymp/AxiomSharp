@@ -63,7 +63,7 @@ public static class SpecialFunctions
     private static readonly object BernoulliLock = new();
 
     // BernoulliCache[k] = B_{2k} through the recurrence sum_{j=0}^{m} C(m+1, j) B_j = 0.
-    private static Rational Bernoulli2k(int k)
+    internal static Rational Bernoulli2k(int k)
     {
         lock (BernoulliLock)
         {

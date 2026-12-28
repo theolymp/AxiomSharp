@@ -12,7 +12,7 @@ namespace AxiomSharp.SignalProcessing;
 /// so convolution is polynomial multiplication: <c>x * y</c> is the convolution. Filters that keep the length
 /// (<see cref="MovingAverage"/>, <see cref="Difference"/>, <see cref="Cumulate"/>) assume zero input before $n = 0$.
 /// </remarks>
-public sealed class Sequence : IEquatable<Sequence>, IMathFormattable
+public sealed partial class Sequence : IEquatable<Sequence>, IMathFormattable
 {
     /// <summary>The longest sequence accepted by any operation (<c>1 &lt;&lt; 20</c> values).</summary>
     public const int MaxLength = 1 << 20;

@@ -13,8 +13,8 @@ through another module.
 ```mermaid
 graph TD
     Core[AxiomSharp.Core]
-    Core --> Logic & Sets & NumberTheory & Statistics & LinearAlgebra & AdvancedFunctions & Units & Conversion[NumberSystems.Conversion]
-    LinearAlgebra --> AlgebraicStructures & Geometry & GraphTheory & Quantum & Physics
+    Core --> Logic & Sets & NumberTheory & LinearAlgebra & AdvancedFunctions & Units & Conversion[NumberSystems.Conversion]
+    LinearAlgebra --> AlgebraicStructures & Geometry & GraphTheory & Quantum & Physics & Statistics
     Units --> Physics & Calculus
     AlgebraicStructures --> Calculus & Combinatorics
     AdvancedFunctions --> Calculus & Visualization

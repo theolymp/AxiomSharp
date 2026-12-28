@@ -371,6 +371,102 @@ three are computed to `digits` decimals as the circular convolution with $h[d] =
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Dft)]
 
+## Levels in decibels
+
+`Levels` keeps the two kinds of quantities apart: `Power(r)` is $10\log_{10} r$ (power, intensity, mean square),
+`Field(r)` is $20\log_{10} r$ (voltage, pressure, amplitude). The result is a `Level`, an exact expression (a rational
+constant when the ratio is a power of ten); a ratio of 0 is $-\infty$ (`IsNegativeInfinity`, `Value == null`), never a number.
+`Evaluate(digits)`, or the overloads with `digits`, give numbers.
+
+| Level | Reference (read as exact) |
+|---|---|
+| `Dbu` | $\sqrt{0.6}$ V RMS |
+| `Dbv` | 1 V RMS |
+| `Dbm` | 1 mW; from a voltage with the load you give |
+| `SoundPressureLevel` | $20\,\mu$Pa |
+| `Dbfs` | sample value 1 = full scale, convention required |
+
+For RMS levels in dBFS there are two conventions, and the argument has no default: `DbfsConvention.SineIsZero` (AES17:
+a full-scale sine is 0 dBFS, a full-scale square wave $+3.01$) and `DbfsConvention.SquareIsZero` (a full-scale sine is
+$-3.01$ dBFS). dBFS and dBu are related only by an alignment level of your equipment, given as `LevelAlignment`.
+
+`SumUncorrelated` adds powers, $10\log_{10}\sum 10^{L_i/10}$; `SumCoherent` adds the field quantities of sources in
+phase, $20\log_{10}\sum 10^{L_i/20}$; `Equivalent` is the time average $L_{eq}$; `AtDistance` is the free-field law
+($-6.02$ dB per doubled distance for a point source, $-3.01$ dB for a line source). `NepersFromDecibels` uses
+$L_{Np} = L_{dB}\ln 10/20$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Decibels)]
+
+## RMS, peak and crest factor
+
+A `Sequence` has `Mean`, `MeanSquare`, `Peak` (exact rationals), `Rms()` and `CrestFactor()` (exact, the square root stays
+symbolic) and overloads with `digits`. `Rms.OfPeriodic(f, t, period)` is $\sqrt{\frac1T\int_0^T f(t)^2\,dt}$ and returns
+`null` when the integral has no closed form.
+
+Parseval links the time and frequency domains. For the two-sided DFT, `Rms.MeanSquareOfDft(X)` is
+$\frac1{N^2}\sum_k\lvert X_k\rvert^2$. The spectra of `SpectralEstimation` are one-sided densities that already contain
+the factor 2 and the window power $\sum w_n^2$, so `BandMeanSquare(low, high)` $= \sum P_k\,\Delta f$ over the bins in the
+band, and over all bins it is the mean square (for a window, the $w_n^2$-weighted one). `Rms.Of`, `Rms.Peak` and
+`Rms.CrestFactor` on `ReadOnlySpan<double>` are the entry points for measured data.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#RmsMeasures)]
+
+## Frequency and time weighting
+
+`Weighting` provides A and C (IEC 61672-1), the historical B (IEC 60651) and D (IEC 537) and the flat Z. The squared
+magnitude is a rational function of $f^2$, so `PowerGain(w, f)` is an exact rational relative to 1 kHz, and every curve is
+exactly 0 dB at 1 kHz (instead of the rounded offsets such as $+2.00$ dB). The pole frequencies are the published decimals,
+read as exact rationals: $f_1=20.598997$, $f_2=107.65265$, $f_3=737.86223$, $f_4=12194.217$ and for B $f_5=158.48932$ Hz.
+These are definitions of the curves, not a statement of conformity of a measuring instrument.
+
+`Gain(w, f)` is a `Level`; `AnalogTransfer(w, s)` is $H(s)$; `Weighted(spectrum)` multiplies each bin by the power gain and
+`TotalLevel(spectrum, w, reference)` sums them, for dB(A) of a pressure signal in pascals with the reference
+$(2\cdot10^{-5})^2$. `Digital(w, sampleRate)` is the bilinear transform of $H(s)$ and `Apply(w, samples, sampleRate)` the same
+filter as a cascade of sections for measured data. The bilinear transform pulls the gain below the analog curve near the
+Nyquist frequency: for A at 48 kHz about 0.04 dB at 4 kHz, 1.2 dB at 10 kHz and 6.4 dB at 16 kHz.
+
+Time weighting (`TimeWeighting.Fast` 125 ms, `Slow` 1 s) averages the squared signal with the pole
+$\alpha=e^{-1/(f_s\tau)}$: `ExponentialAveraging.Filter` (a `DigitalFilter`) and `ExponentialAveraging.MeanSquares` for samples.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Weighting)]
+
+## Octave and third-octave bands
+
+`OctaveBand` is a base-10 band (IEC 61260-1): third-octave mid frequencies $1000\cdot10^{x/10}$ Hz with edges
+$f_m\cdot10^{\mp1/20}$, octaves $1000\cdot10^{3k/10}$ Hz with edges $f_m\cdot10^{\mp3/20}$. `Mid`, `Lower` and `Upper` are exact
+expressions, `Nominal` is the label (31.5, 40, ..., 1250, ...), and `Containing` and `Contains` decide exactly. A power
+spectrum gives `Bands(bands, reference)` (mean square and `Level` per band; the measured form is `BandMeanSquares`), and
+`Total(reference)` adds the bands.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#OctaveBands)]
+
+## Loudness
+
+The loudness after ITU-R BS.1770 is $L_K=-0.691+10\log_{10}\sum_i G_i z_i$ with the mean square $z_i$ of the K-weighted
+channel $i$; the weights are 1 for the front channels, 1.41 for the surround channels and 0 for the LFE channel
+(`ChannelWeights`). LUFS and LU are separate types: `Loudness` is an absolute value, `LoudnessUnits` a difference or gain
+(`a - b`, `loudness + 3`, `GainTo(-23)`, `SampleFactor()`). `Loudness.EbuR128Target` is $-23$ LUFS; streaming targets such as
+$-14$ LUFS are choices of the platform that you pass yourself.
+
+`KWeighting` holds the two filters (published 48 kHz coefficients read as exact decimals; other rates derived by the bilinear
+transform from prototype parameters used by open-source meters, which are not part of the standard; the high-pass keeps its numerator, so low
+rates read slightly higher: 0.09 dB at 16 kHz and 0.21 dB at 8 kHz), the exact response and the
+exact loudness of short sequences. `LoudnessGating` computes exactly from block powers: integrated loudness (400 ms blocks,
+75 % overlap, absolute gate $-70$ LUFS, relative gate $-10$ LU) and the loudness range of EBU Tech 3342 (3 s windows, gates
+$-70$ LUFS and $-20$ LU, 10th to 95th percentile). `LoudnessMeter` is the floating-point entry point for audio: momentary,
+short-term and integrated loudness ($-\infty$ for signals shorter than one 400 ms block), range and true peak (4-fold oversampling with its own windowed sinc, in dBTP). This
+implements these definitions; it is not a certified meter and was not checked against the compliance test signals.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Loudness)]
+
+## Intervals, notes and perceptual scales
+
+`PitchScales.Cents` and `Octaves` give $1200\log_2(f_2/f_1)$ and $\log_2(f_2/f_1)$, `MidiFrequency(n, tuning)` the equal-tempered
+$f_{A4}\cdot2^{(n-69)/12}$ (440 Hz by default), `MidiFrequency(n, tuning, digits)` as a decimal number. `Mel` uses $m=2595\log_{10}(1+f/700)$, one of several mel formulas in use, and
+`Bark` uses Traunmüller's $z=26.81f/(1960+f)-0.53$ without its corrections at the ends of the range.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#PitchScales)]
+
 ## Exact vs. approximate
 
 Sequences, filters, responses, the Jury test, the squared magnitude and `Dft.Exact` are exact. Designs and transforms that need irrational numbers have a
@@ -424,6 +520,13 @@ Floating point only: the FFT, for long signals.
   with every row, so it is practical only up to about order 10. `IsStable` uses the fraction-free form and is fast (test `EllipticAndBandDesignsKeepTheirDigits`).
 * The exact adaptive filters are limited to 1024 samples and $2^{14}$ weight updates (the number of digits grows with every sample; test `AdaptiveFiltersAreExact`).
 * Sequences are causal and start at $n = 0$; filters are causal ($a_0 \ne 0$). Exact IIR output grows in digit count with the length, so `ImpulseResponse(count)` is limited to 65536 samples.
+- Levels are limited to ±10000 dB. The distance law assumes a free field without air absorption or reflections.
+- `Rms.OfPeriodic` takes the period as given and does not check it; the integral must have a closed form.
+- A band is made of whole spectral bins, so a tone near a band edge is assigned by its bin frequencies, and window leakage counts where it falls.
+- The digital weighting filters have no correction of the bilinear frequency warping; at 48 kHz they are low at high frequencies.
+- Band values from a spectrum sum whole bins; this is not a band filter bank, and low bands need long signals.
+- Exact K-weighting is limited to 512 samples (the recursion grows the rationals); longer audio goes through `LoudnessMeter` (`double`).
+- The true peak is an estimate by 4-fold oversampling; peaks between those points can be slightly higher. The meter works on whole arrays, not on a stream.
 
 ## See also
 

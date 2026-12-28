@@ -613,6 +613,14 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | ARIMA exact maximum likelihood (innovations algorithm) | Exact Gaussian likelihood estimation with stationarity constraint | [Time series](../modules/statistics.md#time-series) · `ARIMAEstimationMethod.ExactMaximumLikelihood` |
 | ARIMA forecasting and prediction intervals (psi weights) | Forecasts with plug-in normal intervals | [Time series](../modules/statistics.md#time-series) · `ForecastARIMAIntervals` |
 | Schur-Cohn stationarity and invertibility test | Exact check of AR/MA roots | [Time series](../modules/statistics.md#time-series) · `IsStationaryAR`, `IsInvertibleMA` |
+| Further distributions | Negative binomial, discrete uniform, multinomial, triangular, Weibull, Pareto, log-normal, Cauchy, Laplace, logistic; missing moments throw | [Distributions](../modules/statistics.md#more-distributions) · `WeibullDistribution` |
+| Moments and generating functions | Raw and central moments, skewness, excess kurtosis, MGF and PGF as exact expressions with domain | [Moments](../modules/statistics.md#moments-and-generating-functions) · `ProbabilityDistribution.RawMoment` |
+| Markov chains | Classes, periods, all stationary distributions, absorption, hitting and return times, exact | [Markov chains](../modules/statistics.md#markov-chains) · `MarkovChain` |
+| Continuous-time chains and queues | Generator matrix, birth-death chains, M/M/1, M/M/c, M/M/1/K, exact | [Queues](../modules/statistics.md#continuous-time-chains-and-queues) · `Queues.MMc` |
+| ANOVA and regression inference | One-way and balanced two-way tables, coefficient covariance, overall F test | [ANOVA](../modules/statistics.md#regression-inference-and-anova-tables) · `Anova.TwoWay` |
+| Order statistics | $k$-th of $n$ for uniform, exponential and finite samples; finite distributions | [Order statistics](../modules/statistics.md#order-statistics) · `FiniteDistribution.OrderStatistic` |
+| Information measures | Entropy, mutual information, Kullback-Leibler divergence as exact expressions; Huffman code | [Information](../modules/statistics.md#information-measures) · `InformationMeasures.Entropy` |
+| Maximum likelihood | Closed-form estimators with their conditions on the data | [Maximum likelihood](../modules/statistics.md#maximum-likelihood) · `MaximumLikelihood.Normal` |
 
 ## Combinatorics
 
@@ -1063,6 +1071,16 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Elliptic (Cauer) filters | Sharpest transition for a given order, low-, high-, band-pass and band-stop | [Elliptic filters](../modules/signal-processing.md#elliptic-filters) · `EllipticFilter` |
 | Recursive least squares and lattice filters | Exact weighted least squares per sample, gradient lattice | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter.Rls`, `LeastSquaresLattice`, `GradientLattice` |
 | Block (frequency-domain) LMS | Overlap-save form, exact or to a number of digits | [Adaptive filters](../modules/signal-processing.md#adaptive-filters) · `AdaptiveFilter.BlockLms` |
+| Decibel levels | power and field ratios, dBu, dBV, dBm, dB SPL, dBFS, $-\infty$ for 0 | [link](../modules/signal-processing.md#levels-in-decibels) · `Levels.Dbu` |
+| Sums and means of levels | uncorrelated and coherent sources, $L_{eq}$, distance law | [link](../modules/signal-processing.md#levels-in-decibels) · `Levels.SumUncorrelated` |
+| RMS and crest factor | exact for sequences and periodic expressions | [link](../modules/signal-processing.md#rms-peak-and-crest-factor) · `Sequence.Rms` |
+| Band RMS | RMS of a frequency band from a one-sided or two-sided spectrum | [link](../modules/signal-processing.md#rms-peak-and-crest-factor) · `PowerSpectrum.BandRms` |
+| Frequency weighting | A, B, C, D, Z: exact gain, $H(s)$, digital filter, dB(A) of a spectrum | [link](../modules/signal-processing.md#frequency-and-time-weighting) · `Weighting.Gain` |
+| Time weighting | Fast 125 ms and Slow 1 s | [link](../modules/signal-processing.md#frequency-and-time-weighting) · `ExponentialAveraging.Filter` |
+| Octave bands | base-10 octave and third-octave bands, band levels and total | [link](../modules/signal-processing.md#octave-and-third-octave-bands) · `OctaveBand.Containing` |
+| Loudness (LUFS) | K-weighting, gating, momentary, short-term, integrated, range | [link](../modules/signal-processing.md#loudness) · `LoudnessMeter.Measure` |
+| True peak | 4-fold oversampled peak in dBTP | [link](../modules/signal-processing.md#loudness) · `LoudnessMeter.TruePeak` |
+| Intervals and pitch scales | cents, octaves, MIDI notes, mel, Bark | [link](../modules/signal-processing.md#intervals-notes-and-perceptual-scales) · `PitchScales.Cents` |
 
 ## Topology
 

@@ -35,6 +35,15 @@ AxiomSharp.SignalProcessing.Fft.* | the fast machine-number transform for long s
 AxiomSharp.SignalProcessing.WindowFunctions.Create | exact: WindowFunctions.Exact(type, length, digits)
 AxiomSharp.SignalProcessing.WindowFunctions.Rectangular | short form of Create; exact: WindowFunctions.Exact(WindowType.Rectangular, length)
 AxiomSharp.SignalProcessing.WindowFunctions.Bartlett | short form of Create; exact: WindowFunctions.Exact(WindowType.Bartlett, length)
+AxiomSharp.SignalProcessing.BandAnalysis.BandMeanSquares | measured spectrum; exact: BandAnalysis.Bands(ExactPowerSpectrum, ...)
+AxiomSharp.SignalProcessing.ExponentialAveraging.MeanSquares | measured samples; exact: ExponentialAveraging.Filter(...).Apply(Sequence) on the squares
+AxiomSharp.SignalProcessing.LoudnessMeter.* | loudness and true peak of measured audio; exact: KWeighting and LoudnessGating
+AxiomSharp.SignalProcessing.LoudnessReport.* | double results of LoudnessMeter; exact: Loudness and LoudnessUnits
+AxiomSharp.SignalProcessing.Rms.CrestFactor | measured samples; exact: Sequence.CrestFactor()
+AxiomSharp.SignalProcessing.Rms.MeanSquare | measured samples; exact: Sequence.MeanSquare
+AxiomSharp.SignalProcessing.Rms.Of | measured samples; exact: Sequence.Rms()
+AxiomSharp.SignalProcessing.Rms.Peak | measured samples; exact: Sequence.Peak
+AxiomSharp.SignalProcessing.Weighting.Apply | measured samples; exact: Weighting.Digital(w, sampleRate).Apply(Sequence)
 AxiomSharp.SignalProcessing.WindowFunctions.Hann | short form of Create; exact: WindowFunctions.Exact(WindowType.Hann, length)
 AxiomSharp.SignalProcessing.WindowFunctions.Hamming | short form of Create; exact: WindowFunctions.Exact(WindowType.Hamming, length)
 AxiomSharp.SignalProcessing.WindowFunctions.Blackman | short form of Create; exact: WindowFunctions.Exact(WindowType.Blackman, length)

@@ -29,6 +29,8 @@ using AxiomSharp.Statistics;           // everything in this module
 | <xref:AxiomSharp.Statistics.TimeSeriesAnalysis> | decomposition, ACF, AR/MA fits, differencing, Dickey-Fuller test |
 | <xref:AxiomSharp.Statistics.Regression> | straight-line, polynomial and multiple least squares through the exact normal equations |
 | <xref:AxiomSharp.Statistics.ConfidenceIntervals> | intervals for the mean, a proportion and the variance |
+| <xref:AxiomSharp.Statistics.MarkovChain>, <xref:AxiomSharp.Statistics.ContinuousTimeMarkovChain>, <xref:AxiomSharp.Statistics.Queues> | Markov chains in discrete and continuous time, queues |
+| <xref:AxiomSharp.Statistics.Anova>, <xref:AxiomSharp.Statistics.MaximumLikelihood>, <xref:AxiomSharp.Statistics.InformationMeasures> | ANOVA tables, estimators, entropy and Huffman codes |
 | <xref:AxiomSharp.Statistics.SpecialFunctions> | $\Gamma$, $B$, erf, regularised incomplete Gamma and Beta functions |
 
 ## Descriptive statistics
@@ -162,6 +164,111 @@ with $p=10^{-80}$ is $10^{-40}$, not $0$. Quantiles below $10^{-2000}$ are $0$. 
 For $d_1 = 1$ ($F$), $k=1$ ($\chi^2$) or shapes below $1$ the density is unbounded at $0$ and `ProbabilityDensity(0)` throws `ArithmeticException`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExamples.cs#ContinuousDistributions)]
+
+### More distributions
+
+| Type | Support | Exact | Without a number |
+|---|---|---|---|
+| <xref:AxiomSharp.Statistics.NegativeBinomialDistribution> $(r,p)$: trials up to the $r$-th success | $k \ge r$ | everything | |
+| <xref:AxiomSharp.Statistics.DiscreteUniformDistribution> $(a,b)$ | $a,\dots,b$ | everything | |
+| <xref:AxiomSharp.Statistics.MultinomialDistribution> $(n,p_1,\dots,p_m)$ | counts with sum $n$ | mass, mean, covariance, binomial marginals | |
+| <xref:AxiomSharp.Statistics.TriangularDistribution> $(a,b,c)$ | $[a,b]$ | density, distribution function, moments | |
+| <xref:AxiomSharp.Statistics.WeibullDistribution> (shape, scale) | $x \ge 0$ | digits | |
+| <xref:AxiomSharp.Statistics.ParetoDistribution> $(x_m,\alpha)$ | $x \ge x_m$ | probabilities for integral $\alpha$, moments | mean for $\alpha \le 1$, variance for $\alpha \le 2$ |
+| <xref:AxiomSharp.Statistics.LogNormalDistribution> $(\mu,\sigma)$ | $x \gt 0$ | digits | |
+| <xref:AxiomSharp.Statistics.CauchyDistribution> $(x_0,\gamma)$ | all reals | digits | mean and variance never exist |
+| <xref:AxiomSharp.Statistics.LaplaceDistribution> $(\mu,b)$ | all reals | moments | |
+| <xref:AxiomSharp.Statistics.LogisticDistribution> $(\mu,s)$ | all reals | mean | |
+
+A moment that does not exist throws `InvalidOperationException`. Quantiles use the closed forms
+($\lambda(-\ln(1-p))^{1/k}$, $x_m(1-p)^{-1/\alpha}$, $x_0+\gamma\tan(\pi(p-\tfrac12))$, $\mu+s\ln\frac{p}{1-p}$, ...).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#MoreDistributions)]
+
+### Moments and generating functions
+
+Every distribution of one variable has `RawMoment(k)` $=E[X^k]$, `CentralMoment(k)`, `Skewness` and `ExcessKurtosis`
+as exact expressions; `MomentGeneratingFunction(t)` $=E[e^{tX}]$ and, for discrete distributions,
+`ProbabilityGeneratingFunction(s)` $=E[s^X]$ return a `GeneratingFunction` with `Value` and `Domain`, the condition
+under which the expectation is finite and the formula applies. A removable singularity is excluded from the domain
+(uniform and triangular at $t=0$, where the value is $1$).
+
+- A moment that does not exist throws `InvalidOperationException`: Cauchy (all), Student $t$ for $k\ge\nu$, $F$ for $2k\ge d_2$, Pareto for $k\ge\alpha$.
+- No moment generating function near $0$: Cauchy, Student $t$, $F$, Pareto, log-normal (`InvalidOperationException`).
+- No closed form implemented: beta and Weibull (`NotSupportedException`).
+- Weibull moments are $\lambda^k\,\Gamma(1+k/\text{shape})$; Gamma values at integers and half-integers are resolved, others stay as
+  `gamma(...)`, which evaluates once the special functions of the AdvancedFunctions module are registered.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#DistributionMoments)]
+
+## Markov chains
+
+<xref:AxiomSharp.Statistics.MarkovChain> takes a rational transition matrix $P$ (square, non-negative, rows summing to $1$).
+All results are exact.
+
+| Member | Content |
+|---|---|
+| `TransitionProbabilities(n)`, `DistributionAfter(initial, n)` | $P^n$ and $\pi_0P^n$ |
+| `Classes`, `ClassOf`, `IsIrreducible`, `RecurrentStates`, `TransientStates` | communicating classes; closed classes are recurrent; period (`null` without any cycle) |
+| `StationaryDistributions` | one $\pi=\pi P$ per recurrent class; all others are their convex combinations |
+| `AbsorptionProbabilities()`, `ExpectedAbsorptionTimes()` | $(I-Q)B=R$ and $(I-Q)t=1$ on the transient states |
+| `HittingProbabilities(targets)` | minimal non-negative solution of $h_i=\sum_jP_{ij}h_j$, $h=1$ on the targets |
+| `ExpectedHittingTimes(targets)` | `null` where the targets are missed with positive probability |
+| `MeanReturnTime(i)` | $1/\pi_i$; `null` for a transient state |
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#MarkovChains)]
+
+## Continuous-time chains and queues
+
+<xref:AxiomSharp.Statistics.ContinuousTimeMarkovChain> takes a rational generator $Q$ (jump rates off the diagonal, rows
+summing to $0$) and gives one stationary distribution $\pi Q=0$ per recurrent class, expected hitting times and the
+embedded jump chain; `BirthDeath(births, deaths)` builds a finite birth-death chain.
+<xref:AxiomSharp.Statistics.Queues> gives the steady state of `MM1`, `MMc` and `MM1K` (capacity $K$ includes the customer in
+service): utilization, $P_0$, waiting probability (Erlang C for `MMc`), blocking probability, effective arrival rate,
+$L$, $L_q$, $W$, $W_q$. An unlimited queue with $\lambda\ge c\mu$ has no steady state and throws
+`InvalidOperationException`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#Queues)]
+
+## Regression inference and ANOVA tables
+
+A <xref:AxiomSharp.Statistics.RegressionResult> also carries `CoefficientCovariance` $=s^2(X^\top X)^{-1}$ and the overall
+`FStatistic` with `FPValue` (`null` without slopes, without residual degrees of freedom or for an exact fit). Linearly
+dependent predictors throw `ArgumentException`. <xref:AxiomSharp.Statistics.Anova> returns tables of source, sum of squares,
+degrees of freedom, mean square, $F$ and p-value: `OneWay(groups)`, `TwoWay(table)` with one observation per cell and
+`TwoWay(cells)` for a balanced design with interaction. Unbalanced two-way designs are not supported.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#AnovaTables)]
+
+## Order statistics
+
+For the $k$-th smallest of $n$ independent values: <xref:AxiomSharp.Statistics.UniformOrderStatistic> (density, distribution
+function and moments exact), <xref:AxiomSharp.Statistics.ExponentialOrderStatistic> (moments exact by Rényi's representation,
+density and distribution function to `context.Digits` digits) and, for finitely many rational values,
+`FiniteDistribution.OrderStatistic(k, n)`, which is exact and again a <xref:AxiomSharp.Statistics.FiniteDistribution>.
+Samples of more than $1000$ values are not supported.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#OrderStatistics)]
+
+## Information measures
+
+<xref:AxiomSharp.Statistics.InformationMeasures> returns exact expressions for `Entropy`, `JointEntropy`,
+`ConditionalEntropy` $H(Y\mid X)$ ($X$ in the rows), `MutualInformation` and `KullbackLeibler`, to the base $2$ or any other
+positive constant $b\ne1$. A zero probability contributes $0$; the divergence reports `IsInfinite` when $q_i=0<p_i$.
+Logarithms are collected per prime factor up to $10^5$; a larger cofactor keeps one logarithm of its own.
+`HuffmanCode` gives a binary prefix code of minimal expected length.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#Information)]
+
+## Maximum likelihood
+
+<xref:AxiomSharp.Statistics.MaximumLikelihood> gives the closed-form estimators: Bernoulli, binomial (known $n$), Poisson,
+geometric, negative binomial (known $r$), multinomial, discrete and continuous uniform, normal (variance with $1/n$),
+exponential, gamma rate (known shape), Weibull scale (known integer shape), Pareto, log-normal and Laplace. Data without an
+estimate (outside the support, or all equal where the likelihood is unbounded) throw `ArgumentException`. Cauchy, logistic
+and triangular distributions, and the shapes of the gamma, beta and Weibull distributions, have no closed form.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsModelsExamples.cs#MaximumLikelihood)]
 
 ## Hypothesis tests
 
@@ -431,7 +538,8 @@ $$
 which is solved *exactly* by Gauss-Jordan elimination, so coefficients, residuals, $SS_E=\sum e_i^2$, $SS_T=\sum(y_i-\bar y)^2$ and
 $R^2=1-SS_E/SS_T$ are exact rationals. For a straight line $b=S_{xy}/S_{xx}$ and $a=\bar y-b\bar x$. The standard errors
 $\sqrt{s^2[(X^{\top}X)^{-1}]_{jj}}$ with $s^2=SS_E/(n-m)$, the $t$ statistics and two-sided p-values of $H_0:\beta_j=0$ are provided
-for $n\gt m$ (square roots to 30 digits). Linearly dependent predictors raise `ArgumentException`.
+for $n\gt m$ (square roots to 30 digits). If the model fits the data exactly ($SS_E=0$), all standard errors are 0 and $t$, $F$ and their
+p-values are undefined: `TStatistics` and `PValues` are empty and `FStatistic` is `null`. Linearly dependent predictors raise `ArgumentException`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExamples.cs#LinearRegressionWithSteps)]
 
@@ -615,6 +723,9 @@ $-\theta_j$; a fitted `ARIMAModel` has the properties `IsStationary` and `IsInve
 ## Limitations and known issues
 
 - Values below $10^{-2000}$ are returned as $0$.
+- Markov chains are finite and solved by exact elimination; the cost grows quickly with the number of states.
+- Order statistics exist for uniform, exponential and finite samples of at most $1000$ values.
+- Two-way ANOVA needs a balanced design.
 
 ## See also
 

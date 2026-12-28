@@ -16,7 +16,7 @@ namespace AxiomSharp.Statistics;
 /// Quantiles (inverse distribution functions) are found by a safeguarded Newton iteration on the distribution function and
 /// follow the same rule for the digits.
 /// </remarks>
-public abstract class ProbabilityDistribution
+public abstract partial class ProbabilityDistribution
 {
     internal static int DigitsOf(EvaluationContext? context) => (context ?? EvaluationContext.Empty).Digits;
 
@@ -72,7 +72,7 @@ public abstract class ProbabilityDistribution
 /// <summary>
 /// Discrete probability distribution base class
 /// </summary>
-public abstract class DiscreteDistribution : ProbabilityDistribution
+public abstract partial class DiscreteDistribution : ProbabilityDistribution
 {
     /// <summary>
     /// Probability mass function
@@ -147,7 +147,7 @@ public abstract class DiscreteDistribution : ProbabilityDistribution
 /// <summary>
 /// Bernoulli distribution (0-1 distribution)
 /// </summary>
-public class BernoulliDistribution : DiscreteDistribution
+public partial class BernoulliDistribution : DiscreteDistribution
 {
     /// <summary>
     /// Success probability $p \in [0,1]$.
@@ -219,7 +219,7 @@ public class BernoulliDistribution : DiscreteDistribution
 /// <summary>
 /// Binomial distribution
 /// </summary>
-public class BinomialDistribution : DiscreteDistribution
+public partial class BinomialDistribution : DiscreteDistribution
 {
     /// <summary>
     /// Number of trials $n$.
@@ -351,7 +351,7 @@ public class BinomialDistribution : DiscreteDistribution
 /// <summary>
 /// Poisson distribution
 /// </summary>
-public class PoissonDistribution : DiscreteDistribution
+public partial class PoissonDistribution : DiscreteDistribution
 {
     /// <summary>
     /// Rate parameter $\lambda \gt 0$ (mean and variance).
@@ -448,7 +448,7 @@ public class PoissonDistribution : DiscreteDistribution
 /// <summary>
 /// Geometric distribution
 /// </summary>
-public class GeometricDistribution : DiscreteDistribution
+public partial class GeometricDistribution : DiscreteDistribution
 {
     /// <summary>
     /// Success probability $p \in (0,1]$ of a single trial.
@@ -537,7 +537,7 @@ public class GeometricDistribution : DiscreteDistribution
 /// Hypergeometric distribution: number of marked items in a sample of size $n$ drawn without replacement
 /// from a population of $N$ items of which $K$ are marked.
 /// </summary>
-public class HypergeometricDistribution : DiscreteDistribution
+public partial class HypergeometricDistribution : DiscreteDistribution
 {
     /// <summary>Population size $N$.</summary>
     public int PopulationSize { get; }
@@ -654,7 +654,7 @@ public class HypergeometricDistribution : DiscreteDistribution
 /// <summary>
 /// Continuous probability distribution base class
 /// </summary>
-public abstract class ContinuousDistribution : ProbabilityDistribution
+public abstract partial class ContinuousDistribution : ProbabilityDistribution
 {
     /// <summary>
     /// Probability density function
@@ -820,7 +820,7 @@ public abstract class ContinuousDistribution : ProbabilityDistribution
 /// <summary>
 /// Uniform distribution
 /// </summary>
-public class UniformDistribution : ContinuousDistribution
+public partial class UniformDistribution : ContinuousDistribution
 {
     /// <summary>
     /// Lower bound $a$ of the support.
@@ -900,7 +900,7 @@ public class UniformDistribution : ContinuousDistribution
 /// <summary>
 /// Exponential distribution
 /// </summary>
-public class ExponentialDistribution : ContinuousDistribution
+public partial class ExponentialDistribution : ContinuousDistribution
 {
     /// <summary>
     /// Rate parameter $\lambda \gt 0$.
@@ -993,7 +993,7 @@ public class ExponentialDistribution : ContinuousDistribution
 /// <summary>
 /// Normal (Gaussian) distribution
 /// </summary>
-public class NormalDistribution : ContinuousDistribution
+public partial class NormalDistribution : ContinuousDistribution
 {
     /// <summary>
     /// Mean $\mu$.
@@ -1102,7 +1102,7 @@ public class NormalDistribution : ContinuousDistribution
 /// <summary>
 /// Chi-squared distribution
 /// </summary>
-public class ChiSquaredDistribution : ContinuousDistribution
+public partial class ChiSquaredDistribution : ContinuousDistribution
 {
     /// <summary>
     /// Degrees of freedom $k \ge 1$.
@@ -1197,7 +1197,7 @@ public class ChiSquaredDistribution : ContinuousDistribution
 /// <summary>
 /// Student's t-distribution
 /// </summary>
-public class StudentTDistribution : ContinuousDistribution
+public partial class StudentTDistribution : ContinuousDistribution
 {
     /// <summary>
     /// Degrees of freedom $\nu \gt 0$ (a whole number except for Welch's test).
@@ -1307,7 +1307,7 @@ public class StudentTDistribution : ContinuousDistribution
 /// <summary>
 /// F-distribution (Fisher-Snedecor)
 /// </summary>
-public class FDistribution : ContinuousDistribution
+public partial class FDistribution : ContinuousDistribution
 {
     /// <summary>
     /// Numerator degrees of freedom $d_1 \ge 1$.
@@ -1439,7 +1439,7 @@ public class FDistribution : ContinuousDistribution
 /// <summary>
 /// Gamma distribution with shape $\alpha$ and rate $\beta$ (density $\frac{\beta^\alpha}{\Gamma(\alpha)}x^{\alpha-1}e^{-\beta x}$).
 /// </summary>
-public class GammaDistribution : ContinuousDistribution
+public partial class GammaDistribution : ContinuousDistribution
 {
     /// <summary>Shape $\alpha \gt 0$.</summary>
     public Rational Shape { get; }
@@ -1514,7 +1514,7 @@ public class GammaDistribution : ContinuousDistribution
 /// <summary>
 /// Beta distribution on $[0,1]$ with shape parameters $a,b$ (density $\frac{x^{a-1}(1-x)^{b-1}}{B(a,b)}$).
 /// </summary>
-public class BetaDistribution : ContinuousDistribution
+public partial class BetaDistribution : ContinuousDistribution
 {
     /// <summary>Shape $a \gt 0$.</summary>
     public Rational A { get; }

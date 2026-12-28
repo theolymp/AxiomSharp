@@ -3,10 +3,78 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>A one-sided power spectral density: <c>Power[k]</c> at <c>Frequency[k]</c>, $k = 0, \dots, N/2$.</summary>
-public sealed record PowerSpectrum(double[] Frequency, double[] Power);
+public sealed record PowerSpectrum(double[] Frequency, double[] Power)
+{
+    /// <summary>
+    /// The mean square of the signal within the band, $\sum_{f_{lo}\le f_k\le f_{hi}} P_k\,\Delta f$; over all frequencies it is the
+    /// mean square of the signal (weighted with $w_n^2$ for a window). The spectrum needs at least two bins.
+    /// </summary>
+    public double BandMeanSquare(double low = 0, double high = double.PositiveInfinity)
+    {
+        if (!(low <= high))
+        {
+            throw new ArgumentException("The band limits must be ordered.", nameof(low));
+        }
+
+        double step = Step();
+        double sum = 0;
+        for (int k = 0; k < Power.Length; k++)
+        {
+            if (Frequency[k] >= low && Frequency[k] <= high)
+            {
+                sum += Power[k];
+            }
+        }
+
+        return sum * step;
+    }
+
+    /// <summary>The RMS within the band, the square root of <see cref="BandMeanSquare"/>.</summary>
+    public double BandRms(double low = 0, double high = double.PositiveInfinity) => Math.Sqrt(BandMeanSquare(low, high));
+
+    internal double Step() => Frequency.Length >= 2 && Frequency.Length == Power.Length
+        ? Frequency[1] - Frequency[0]
+        : throw new InvalidOperationException("The spectrum needs at least two bins.");
+}
 
 /// <summary>A one-sided power spectral density of a rational signal: <c>Power[k]</c> at <c>Frequency[k]</c>, $k = 0, \dots, \lfloor N/2 \rfloor$.</summary>
-public sealed record ExactPowerSpectrum(Sequence Frequency, Sequence Power);
+public sealed record ExactPowerSpectrum(Sequence Frequency, Sequence Power)
+{
+    /// <summary>
+    /// The mean square of the signal within the band, $\sum_{f_{lo}\le f_k\le f_{hi}} P_k\,\Delta f$ (all frequencies by default).
+    /// It is as accurate as the values of the spectrum (exact where they are). The spectrum needs at least two bins.
+    /// </summary>
+    public Rational BandMeanSquare(Rational? low = null, Rational? high = null)
+    {
+        if (low is { } a && high is { } b && a > b)
+        {
+            throw new ArgumentException("The band limits must be ordered.", nameof(low));
+        }
+
+        var step = Step();
+        var sum = Rational.Zero;
+        for (int k = 0; k < Power.Length; k++)
+        {
+            if ((low is null || Frequency[k] >= low) && (high is null || Frequency[k] <= high))
+            {
+                sum += Power[k];
+            }
+        }
+
+        return sum * step;
+    }
+
+    /// <summary>The RMS within the band to <paramref name="digits"/> decimals.</summary>
+    public Rational BandRms(int digits, Rational? low = null, Rational? high = null)
+    {
+        Precise.CheckDigits(digits);
+        return RationalMath.Sqrt(BandMeanSquare(low, high), digits);
+    }
+
+    internal Rational Step() => Frequency.Length >= 2 && Frequency.Length == Power.Length
+        ? Frequency[1] - Frequency[0]
+        : throw new InvalidOperationException("The spectrum needs at least two bins.");
+}
 
 /// <summary>
 /// Power spectral density estimates (rational, or floating point with the FFT) with the FFT and the windows of <see cref="WindowFunctions"/>.
@@ -235,7 +303,7 @@ public static class SpectralEstimation
         {
             double p = spectrum[k].Real * spectrum[k].Real + spectrum[k].Imaginary * spectrum[k].Imaginary;
             power[k] = p / (sampleRate * u);
-            if (k > 0 && k < n / 2)
+            if (k > 0 && 2 * k < n)
             {
                 power[k] *= 2;
             }

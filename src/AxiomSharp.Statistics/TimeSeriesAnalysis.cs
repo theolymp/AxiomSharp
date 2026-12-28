@@ -486,6 +486,11 @@ public static partial class TimeSeriesAnalysis
             fit = Regression.Multiple(design, response, true, context);
         }
 
+        if (fit.TStatistics.Count == 0)
+        {
+            throw new ArgumentException("The regression fits the series exactly, so the Dickey-Fuller statistic is undefined", nameof(timeSeries));
+        }
+
         var testStatistic = fit.TStatistics[1];                     // coefficient of y_{t-1}
         Steps.AddFormula("Test statistic", $@"\tau = \frac{{\hat\gamma}}{{\mathrm{{SE}}(\hat\gamma)}} = {StatSteps.Num(fit.Coefficients[1])}\big/{StatSteps.Num(fit.StandardErrors[1])} = {StatSteps.Decimal(testStatistic, 4)}", "Dickey-Fuller tau", approximate: true);
 

@@ -142,8 +142,11 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Descriptive statistics (location, spread, shape, correlation) | ✅ | [Statistics](../modules/statistics.md): `DescriptiveStatistics` (exact roots where rational, steps) |
-| Probability distributions | ✅ | [Statistics](../modules/statistics.md): normal, $t$, $\chi^2$, F, gamma, beta, exponential, Poisson, binomial, hypergeometric, uniform with PDF, CDF, quantile |
-| Estimation, confidence intervals | ✅ | [Statistics](../modules/statistics.md): `ConfidenceIntervals` (mean, proportion, variance) |
+| Probability distributions | ✅ | [Statistics](../modules/statistics.md): normal, $t$, $\chi^2$, F, gamma, beta, exponential, Poisson, binomial, hypergeometric, uniform, negative binomial, multinomial, triangular, Weibull, Pareto, log-normal, Cauchy, Laplace and logistic with PDF, CDF, quantile |
+| Moments, generating functions and order statistics | ✅ | [Statistics](../modules/statistics.md): raw and central moments, `MomentGeneratingFunction` with its domain, `FiniteDistribution`, `UniformOrderStatistic`, `ExponentialOrderStatistic` |
+| Markov chains and queues | ✅ | [Statistics](../modules/statistics.md): exact stationary distributions, absorption, hitting and return times; continuous-time chains, birth-death chains, M/M/1, M/M/c and M/M/1/K |
+| Entropy, mutual information, Huffman codes | ✅ | [Statistics](../modules/statistics.md): exact expressions and numeric values to any number of digits |
+| Estimation, confidence intervals | ✅ | [Statistics](../modules/statistics.md): `ConfidenceIntervals` (mean, proportion, variance); closed-form maximum likelihood estimators |
 | Hypothesis tests (t, $\chi^2$, ANOVA, non-parametric) | ✅ | [Statistics](../modules/statistics.md): `StatisticalTests`, `AdvancedHypothesisTesting` with p-values, critical values and steps; Shapiro–Wilk, sign test, Pearson/Spearman correlation tests (exact Spearman for $n \le 16$, Edgeworth beyond), Kruskal–Wallis with tie correction |
 | Regression | ✅ | [Statistics](../modules/statistics.md): `Regression` (simple, polynomial, multiple; exact normal equations) |
 | Bayesian inference, time series | ✅ | [Statistics](../modules/statistics.md): `BayesianInference`, `TimeSeriesAnalysis` (ARIMA by conditional least squares or exact maximum likelihood, forecasts with prediction intervals, exact stationarity test) |
@@ -234,6 +237,8 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Periodogram and Welch power spectral density | ✅ | [SignalProcessing](../modules/signal-processing.md): `SpectralEstimation` with the FFT and the window functions |
 | Discrete wavelet transform (Haar, Daubechies-4/6/8, CDF 5/3 and 9/7), multi-level | ✅ | [SignalProcessing](../modules/signal-processing.md): `Wavelets`, orthogonal with periodic boundaries; CDF 5/3 and 9/7 by exact lifting |
 | LMS, normalised LMS and RLS adaptive filters | ✅ | [SignalProcessing](../modules/signal-processing.md): `AdaptiveFilter`; RLS |
+| Decibel levels, RMS, weightings A to D, octave bands | ✅ | [SignalProcessing](../modules/signal-processing.md): `Levels` (dBu, dBV, dBm, dB SPL, dBFS), `Sequence.Rms`, `Weighting`, `OctaveBand` with exact gains and edges |
+| Loudness (LUFS), pitch and critical-band scales | ✅ | [SignalProcessing](../modules/signal-processing.md): `KWeighting`, `LoudnessGating`, `LoudnessMeter` for measured audio (true peak is an estimate); `PitchScales` |
 
 ## Visualization
 

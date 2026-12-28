@@ -14,8 +14,8 @@ namespace AxiomSharp.Statistics;
 /// <param name="DegreesOfFreedom">$n-m$.</param>
 /// <param name="ResidualVariance">$s^2=SS_E/(n-m)$ (exact).</param>
 /// <param name="StandardErrors">$\sqrt{s^2\,[(X^\top X)^{-1}]_{jj}}$ (accurate to <c>context.Digits</c> digits); empty if $n=m$.</param>
-/// <param name="TStatistics">$\beta_j/\mathrm{SE}_j$; empty if $n=m$.</param>
-/// <param name="PValues">Two-sided p-values of $H_0:\beta_j=0$ from the Student t distribution; empty if $n=m$.</param>
+/// <param name="TStatistics">$\beta_j/\mathrm{SE}_j$; empty if $n=m$ or if the fit is exact ($SS_E=0$: every standard error is 0 and the quotient is undefined).</param>
+/// <param name="PValues">Two-sided p-values of $H_0:\beta_j=0$ from the Student t distribution; empty whenever <paramref name="TStatistics"/> is.</param>
 public sealed record RegressionResult(
     IReadOnlyList<Rational> Coefficients,
     IReadOnlyList<Rational> Residuals,
@@ -29,6 +29,18 @@ public sealed record RegressionResult(
     IReadOnlyList<Rational> TStatistics,
     IReadOnlyList<Rational> PValues)
 {
+    /// <summary>Estimated covariance matrix $s^2(X^\top X)^{-1}$ of the coefficients (exact); <c>null</c> if $n=m$.</summary>
+    public Rational[,]? CoefficientCovariance { get; init; }
+
+    /// <summary>
+    /// Overall $F=\frac{(SS_T-SS_E)/q}{SS_E/(n-m)}$ for the hypothesis that all $q$ slope coefficients vanish ($q=m-1$
+    /// with an intercept, else $m$ and the uncentred $SS_T$); exact. <c>null</c> if $q=0$, $n=m$ or $SS_E=0$.
+    /// </summary>
+    public Rational? FStatistic { get; init; }
+
+    /// <summary>Upper tail probability of <see cref="FStatistic"/>, accurate to <c>context.Digits</c> digits.</summary>
+    public Rational? FPValue { get; init; }
+
     /// <summary>The model value $\hat{y}=\beta_0+\sum_j\beta_jx_j$ for the predictors <paramref name="x"/> (intercept fits only).</summary>
     public Rational Predict(params ReadOnlySpan<Rational> x)
     {
@@ -246,7 +258,11 @@ public static class Regression
                 var variance = s2 * inverse[j, j];
                 var sej = StatSteps.Sqrt(variance, digits);
                 se.Add(sej);
-                if (sej.IsZero) { ts.Add(Rational.Zero); ps.Add(Rational.One); continue; }
+                if (sse.IsZero)
+                {
+                    continue; // exact fit: beta/0 is undefined, so no statistic is reported
+                }
+
                 var tj = beta[j] / sej;
                 ts.Add(tj);
                 ps.Add(StatSteps.Min(Rational.One, new Rational(2) * t.SurvivalProbability(Rational.Abs(tj), context)));
@@ -254,7 +270,34 @@ public static class Regression
             Steps.AddFormula("Standard errors", $@"\mathrm{{SE}}_j = \sqrt{{s^2\,[(X^\top X)^{{-1}}]_{{jj}}}},\quad s^2 = \frac{{SS_E}}{{n-m}} = {StatSteps.Num(s2)}", "coefficient standard errors", approximate: true);
         }
 
-        return new RegressionResult(beta, residuals, sse, reference, rSquared, adjusted, df, s2, se, ts, ps) { HasIntercept = intercept };
+        Rational[,]? covariance = null;
+        if (df > 0)
+        {
+            covariance = new Rational[m, m];
+            for (int j = 0; j < m; j++)
+            {
+                for (int k = 0; k < m; k++)
+                {
+                    covariance[j, k] = s2 * inverse[j, k];
+                }
+            }
+        }
+
+        Rational? f = null, fp = null;
+        if (p > 0 && df > 0 && !sse.IsZero)
+        {
+            var value = (reference - sse) / p / s2;
+            f = value;
+            fp = new FDistribution(p, df).SurvivalProbability(value, context);
+        }
+
+        return new RegressionResult(beta, residuals, sse, reference, rSquared, adjusted, df, s2, se, ts, ps)
+        {
+            HasIntercept = intercept,
+            CoefficientCovariance = covariance,
+            FStatistic = f,
+            FPValue = fp,
+        };
     }
 
     // Gauss-Jordan inverse with exact pivoting (any non-zero pivot); throws for singular matrices.

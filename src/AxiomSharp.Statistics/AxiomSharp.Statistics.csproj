@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Descriptive statistics, probability distributions, exact and asymptotic hypothesis tests, regression, time series (ARIMA) and Bayesian inference.</Description>
+    <Description>Descriptive statistics, probability distributions with moments and generating functions, order statistics, Markov chains and queues, exact and asymptotic hypothesis tests, ANOVA, regression, maximum likelihood estimators, entropy and information measures, time series (ARIMA) and Bayesian inference.</Description>
     <PackageTags>$(PackageTags);statistics;probability;distributions;hypothesis-testing;regression;arima;bayesian</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
   </ItemGroup>
 
 </Project>
