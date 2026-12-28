@@ -759,7 +759,7 @@ public static partial class GraphAlgorithms
     }
 
     /// <summary>Path-addition embedding of a biconnected graph; true iff it is planar.</summary>
-    private static bool PlanarBiconnected(List<int>[] adj, int edgeCount)
+    private static bool PlanarBiconnected(List<int>[] adj, int edgeCount, List<List<int>>? embedding = null)
     {
         int n = adj.Length;
         static long Key(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
@@ -801,7 +801,8 @@ public static partial class GraphAlgorithms
             inH[cycle[i]] = true;
             hEdges.Add(Key(cycle[i], cycle[(i + 1) % cycle.Count]));
         }
-        var faces = new List<List<int>> { new(cycle), new(cycle) };
+        // the two sides of the initial cycle run in opposite directions, and splitting a face keeps its direction
+        var faces = new List<List<int>> { new(cycle), Enumerable.Reverse(cycle).ToList() };
 
         while (hEdges.Count < edgeCount)
         {
@@ -956,6 +957,7 @@ public static partial class GraphAlgorithms
                 inH[v] = true;
             }
         }
+        embedding?.AddRange(faces);
         return true;
     }
 }

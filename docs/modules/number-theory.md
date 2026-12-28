@@ -532,6 +532,48 @@ $(1\,766\,319\,049,\ 226\,153\,980)$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryBigExamples.cs#Diophantine)]
 
+## Roots modulo n
+
+`ModularArithmetic.ModularRoots(a, k, m)` returns every $x\in[0,m)$ with $x^k\equiv a \pmod m$, using the factorization of $m$ and the Chinese remainder theorem.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryExtensionExamples.cs#ModularRoots)]
+
+## Sums of squares
+
+`SumsOfSquares.R2`, `R4` and `R8` count the representations (signs and order included); `TwoSquares`, `ThreeSquares` and `FourSquares` return one representation, or `null` if none exists.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryExtensionExamples.cs#SumsOfSquaresSample)]
+
+## Binary quadratic forms
+
+`BinaryQuadraticForm(a, b, c)` is $ax^2+bxy+cy^2$: reduction (definite, indefinite and square discriminant) with the transforming matrix, `EquivalenceTo`, Dirichlet composition, `ReducedForms`, `ClassGroupOf` (negative discriminants) and `Represent`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryExtensionExamples.cs#QuadraticForms)]
+
+## Lattice reduction
+
+`LatticeReduction.Lll` reduces linearly independent rational rows exactly and returns the unimodular matrix. `FindIntegerRelation` searches small integers $c_i$ with $\sum c_iv_i\approx0$; unless `IsExact` is true the result is only a candidate.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryExtensionExamples.cs#Lattices)]
+
+## Dirichlet characters
+
+`DirichletGroup(n)` lists the characters modulo $n$; values and Gauss sums are exact cyclotomic numbers, with `Conductor`, `IsPrimitive`, products and conjugates.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryExtensionExamples.cs#DirichletCharacters)]
+
+## p-adic numbers and Hilbert symbols
+
+`PAdicNumber` is a $p$-adic number of finite precision (field operations, valuation, `Sqrt`, all `Roots` of a polynomial by Hensel lifting). `TernaryForms.HilbertSymbol` gives the local symbols and `Solve` a non-zero rational solution of $ax^2+by^2=cz^2$, or `null` if only zero solves it.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryExtensionExamples.cs#PAdics)]
+
+## Fraction and number representations
+
+`Representations` covers Farey sequences, Stern–Brocot paths, greedy Egyptian fractions, Zeckendorf representations and the Frobenius number of any number of coins.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumberTheoryExtensionExamples.cs#RepresentationSamples)]
+
 ## Exact vs. approximate
 
 Everything is exact integer arithmetic. The `long` functions whose result can exceed the `long` range ($\sigma$,
@@ -551,6 +593,13 @@ $4n$-byte divisor-sum table for $n \le 5 \cdot 10^7$ and factorizes each candida
 
 ## Limitations and known issues
 
+* `FareySequence` is limited to order 5000, `EgyptianFraction` to $0\le x\le 4$ (greedy, not shortest), `FrobeniusNumber` to a smallest coin of at most $10^6$.
+* A `PAdicNumber` is known only to its precision; a value that is zero to that precision is not proved to be zero. `Roots` needs $p\le 10^5$ and throws `NotSupportedException` when separating very close roots needs more than $2\cdot10^7$ residue steps. `TernaryForms.Solve` factors the coefficients.
+* Dirichlet groups are built for moduli up to $10^6$; Gauss sums are limited to level $10^4$.
+* LLL needs linearly independent rows. `FindIntegerRelation` gives no proof that no relation exists when it returns `null`, and a relation with `IsExact == false` is a numerical candidate.
+* Class groups are listed for $|D|\le 10^8$; reduction cycles of indefinite forms are limited to $10^6$ forms; composition needs positive definite forms for $D<0$ and is not defined for $D=0$.
+* The counts `R2`, `R4`, `R8` factor $n$. For large $n$, `ThreeSquares` and `FourSquares` search for summands of a prime shape and throw `NotSupportedException` after 200000 attempts.
+* `ModularRoots` factors the modulus; it throws `NotSupportedException` when more than `maxSolutions` (default 10000) roots exist, or when $p\mid k$ for a prime $p>10^6$ dividing the modulus.
 * **Primality proofs are practical up to about 150 digits.** Above $3.317 \cdot 10^{24}$, `ProvePrime` uses a factored part of
   $n - 1$ or $n + 1$ and otherwise the elliptic-curve search, which reliably finds chains up to roughly 150 digits and sometimes
   fails at 200 digits (the table of class numbers up to 28 yields no order with a probable-prime cofactor, or the 600-curve

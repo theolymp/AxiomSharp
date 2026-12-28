@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Number theory on big integers: primality proofs with certificates, factoring (Pollard, ECM, quadratic sieve), discrete logarithms, modular arithmetic, Chinese remainders, Diophantine equations and number-theoretic functions.</Description>
+    <Description>Number theory on big integers: primality proofs with certificates, factoring (Pollard, ECM, quadratic sieve), discrete logarithms, modular arithmetic, Chinese remainders, Diophantine equations, number-theoretic functions, quadratic forms and class groups, Dirichlet characters, p-adic numbers and LLL lattice reduction.</Description>
     <PackageTags>$(PackageTags);number-theory;primes;factorization;modular-arithmetic;diophantine;discrete-logarithm</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

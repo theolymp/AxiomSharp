@@ -7,6 +7,38 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.39] - 2026-12-28
+
+### Added
+
+- Geometry: exact convex hulls in the plane (`ConvexHull.Of`) and in space (`ConvexHull.OfSpace`).
+- Geometry: `PolygonGeometry` with signed area, centroid, second moments, simplicity test, point location, Pick lattice counts and ear-clipping triangulation.
+- Geometry: `PolygonBoolean` union, intersection and difference of simple polygons, results with holes.
+- Geometry: `PlaneCircle` and `CircleGeometry` (inversion, power, radical axis and centre, circle of Apollonius).
+- Geometry: exact Delaunay triangulation and Voronoi diagram (`Delaunay`).
+- Geometry: `Proximity` with smallest enclosing circle, diameter, width, closest pair, Minkowski sum of convex polygons and Hausdorff distance.
+- Geometry: `BezierCurve` (with implicit equation and line intersection) and `BSplineCurve` with rational knots.
+- GraphTheory: `GomoryHuTree` with minimum cut queries for all pairs.
+- GraphTheory: `Dominators` (dominator tree and dominance frontiers).
+- GraphTheory: `TransitiveReduction` for acyclic and general directed graphs.
+- GraphTheory: `TreeDecomposition` and `Treewidth`, exact up to 20 vertices, proven bounds beyond.
+- GraphTheory: `Chordality` with certificates; cliques, colouring, independent set and clique tree of chordal graphs.
+- GraphTheory: `Girth`, `MinimumCycleBasis` and `EarDecomposition`.
+- GraphTheory: `StableMatching` (incomplete lists, capacities) and `BlockingPairs`.
+- GraphTheory: degree sequences (`IsGraphicalDegreeSequence`, `HavelHakimi`), `PruferCode`, `TreeFromPruferCode`, `LineGraph`.
+- GraphTheory: exact `SteinerTree`, `MinimumDominatingSet` and `MinimumFeedbackVertexSet` with size limits.
+- GraphTheory: `Planarity` returns a combinatorial embedding or a Kuratowski subgraph.
+- `ModularArithmetic.ModularRoots`: all k-th roots modulo any integer; no root for one prime power gives `[]` even above the solution limit.
+- `SumsOfSquares`: $r_2$, $r_4$, $r_8$ and representations as two, three or four squares.
+- `BinaryQuadraticForm`: reduction, equivalence, composition, class groups and representation of integers.
+- `LatticeReduction`: exact LLL with transformation matrix and integer relation candidates (`null` is no proof).
+- `DirichletGroup` / `DirichletCharacter`: exact values, conductor, primitivity and Gauss sums.
+- `PAdicNumber` and `TernaryForms`: $p$-adic arithmetic and roots (close roots are separated by refinement, with a work limit), Hilbert symbol, $ax^2+by^2=cz^2$.
+- `Representations`: Farey, Stern–Brocot, Egyptian fractions (values up to 4), Zeckendorf, Frobenius number.
+- `AngularMomentum`: Clebsch–Gordan, $3j$, $6j$, coupling and spin matrices, exact.
+- `StabilizerState`, `PauliString`, `StabilizerCode`: Clifford simulation and error correction; `MeasureSyndrome` projects and samples undetermined outcomes.
+- `Entanglement`: partial transpose, PPT test and two-qubit concurrence (positive semidefinite input required).
+
 ## [0.1.0-alpha.38] - 2026-12-28
 
 ### Added
@@ -1232,7 +1264,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.38...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.39...HEAD
+[0.1.0-alpha.39]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.38...v0.1.0-alpha.39
 [0.1.0-alpha.38]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.37...v0.1.0-alpha.38
 [0.1.0-alpha.37]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.36...v0.1.0-alpha.37
 [0.1.0-alpha.36]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.35...v0.1.0-alpha.36

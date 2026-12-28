@@ -68,6 +68,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Spherical trigonometry | ✅ | [Geometry](../modules/geometry.md): `SphericalTrigonometry` (cosine laws, law of sines, excess, area, great-circle distance) |
 | Conic sections (circle, ellipse, parabola, hyperbola) | ✅ | [Geometry](../modules/geometry.md): `ConicSections` (exact `Contains`, degenerate classification) |
 | Quadric surfaces | ✅ | [Geometry](../modules/geometry.md): `GeneralConic`, `GeneralQuadric` – exact classification by invariants, principal-axis form (exact also for irrational eigenvalues, in $\mathbb{Q}(\sqrt d)$ or $\mathbb{Q}(\theta)$), foci, directrices, asymptotes, tangents |
+| Computational geometry | ✅ | [Geometry](../modules/geometry.md): `ConvexHull` (plane and space), `PolygonGeometry`, `PolygonBoolean`, Delaunay triangulation and Voronoi diagram, proximity queries, `CircleGeometry`, Bézier and B-spline curves |
 | Coordinate transformations | ✅ | [Geometry](../modules/geometry.md): `CoordinateTransform3D` (rotation, translation, polar, cylindrical, spherical) |
 
 ## LinearAlgebra
@@ -174,13 +175,14 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 
 | Topic | Status | Module / type |
 |---|---|---|
-| Number theory (primes, modular arithmetic, factorisation) | ✅ | [NumberTheory](../modules/number-theory.md): BigInteger primality (Miller–Rabin, Baillie–PSW, n − 1 proofs with certificates) and Pollard–Brent, elliptic-curve (ECM) and quadratic-sieve (SIQS) factorisation, CRT, discrete log (Pohlig–Hellman, index calculus for large prime factors), continued fractions, linear and Pell equations |
+| Number theory (primes, modular arithmetic, factorisation) | ✅ | [NumberTheory](../modules/number-theory.md): BigInteger primality (Miller–Rabin, Baillie–PSW, n − 1 proofs with certificates) and Pollard–Brent, elliptic-curve (ECM) and quadratic-sieve (SIQS) factorisation, CRT, discrete log (Pohlig–Hellman, index calculus for large prime factors), continued fractions, linear and Pell equations, modular roots, sums of squares, quadratic forms and class groups, Dirichlet characters and Gauss sums, p-adic numbers, ternary quadratic equations, LLL reduction |
+| Quantum computing | ✅ | [Quantum](../modules/quantum.md): states, gates, circuits, density matrices, quantum Fourier transform, Grover, Shor, stabilizer simulation and codes, entanglement measures, Clebsch–Gordan coefficients, Wigner 3j and 6j symbols, spin matrices |
 
 ## GraphTheory
 
 | Topic | Status | Module / type |
 |---|---|---|
-| Graph theory | ✅ | [GraphTheory](../modules/graph-theory.md): shortest paths, spanning trees, flows, exact planarity, Euler/Hamilton, colourings, bipartite and general (blossom) matching, multigraphs (parallel edges, loops, Euler tours over edge ids, walk counts), minimum-cost flow, travelling salesman, route inspection, global minimum cut, spanning tree counts, chromatic polynomial, cliques, isomorphism, centrality |
+| Graph theory | ✅ | [GraphTheory](../modules/graph-theory.md): shortest paths, spanning trees, flows, exact planarity, Euler/Hamilton, colourings, bipartite and general (blossom) matching, multigraphs (parallel edges, loops, Euler tours over edge ids, walk counts), minimum-cost flow, travelling salesman, route inspection, global minimum cut, spanning tree counts, chromatic polynomial, cliques, isomorphism, centrality, Gomory–Hu tree, dominators, transitive reduction, treewidth, chordal graphs, minimum cycle basis, stable matching, Prüfer codes, Steiner trees, planarity certificates |
 
 ## FunctionalAnalysis
 

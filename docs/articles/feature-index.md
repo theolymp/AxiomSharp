@@ -305,6 +305,24 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Einstein tensor | Einstein field-equation tensor from curvature | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `EinsteinEquations` |
 | Covariant derivative | Derivative of a vector field with connection terms | [Tensor analysis](../modules/geometry.md#tensor-analysis) · `CovariantDerivative` |
 | Exact geometric predicates | Parallel, containment and on-curve decisions without tolerances | [Exact vs. approximate](../modules/geometry.md#exact-vs-approximate) · `IsParallelTo`, `Contains` |
+| Convex hull in the plane | Extreme points counter-clockwise, degenerate input defined | [Convex hulls](../modules/geometry.md#convex-hulls) · `ConvexHull` |
+| Convex hull in space | Facets as index polygons, dimension of degenerate input | [Convex hulls](../modules/geometry.md#convex-hulls) · `SpatialHull` |
+| Polygon moments | Signed area, orientation, centroid and second moments, exact | [Simple polygons](../modules/geometry.md#simple-polygons) · `PolygonGeometry` |
+| Simplicity and point location | Simple-polygon test; inside, boundary or outside | [Simple polygons](../modules/geometry.md#simple-polygons) · `PolygonGeometry` |
+| Lattice points and triangulation | Pick's theorem and ear clipping | [Simple polygons](../modules/geometry.md#simple-polygons) · `PolygonGeometry` |
+| Polygon union, intersection, difference | Exact Boolean operations with holes, degenerate contacts included | [Boolean operations of polygons](../modules/geometry.md#boolean-operations-of-polygons) · `PolygonBoolean` |
+| Inversion in a circle | Images of points, circles and lines | [Circle geometry](../modules/geometry.md#circle-geometry) · `CircleGeometry` |
+| Radical axis and centre | Power of a point, radical axis and centre | [Circle geometry](../modules/geometry.md#circle-geometry) · `CircleGeometry` |
+| Circle of Apollonius | Locus of a constant distance ratio | [Circle geometry](../modules/geometry.md#circle-geometry) · `CircleGeometry` |
+| Delaunay triangulation | Exact in-circle test, cocircular and collinear input | [Delaunay triangulation and Voronoi diagram](../modules/geometry.md#delaunay-triangulation-and-voronoi-diagram) · `Delaunay` |
+| Voronoi diagram | Vertices, segments, rays and cells | [Delaunay triangulation and Voronoi diagram](../modules/geometry.md#delaunay-triangulation-and-voronoi-diagram) · `VoronoiDiagram` |
+| Smallest enclosing circle | Exact centre and squared radius | [Extremal and proximity queries](../modules/geometry.md#extremal-and-proximity-queries) · `Proximity` |
+| Diameter and width | Rotating calipers, squared values | [Extremal and proximity queries](../modules/geometry.md#extremal-and-proximity-queries) · `Proximity` |
+| Closest pair | Divide and conquer | [Extremal and proximity queries](../modules/geometry.md#extremal-and-proximity-queries) · `Proximity` |
+| Minkowski sum | Convex polygons by edge merging | [Extremal and proximity queries](../modules/geometry.md#extremal-and-proximity-queries) · `Proximity` |
+| Hausdorff distance | Squared, of finite point sets | [Extremal and proximity queries](../modules/geometry.md#extremal-and-proximity-queries) · `Proximity` |
+| Bézier curves | Evaluation, splitting, elevation, derivative, implicit equation, line intersection | [Bézier and B-spline curves](../modules/geometry.md#bézier-and-b-spline-curves) · `BezierCurve` |
+| B-spline curves | de Boor, knot insertion, Bézier pieces | [Bézier and B-spline curves](../modules/geometry.md#bézier-and-b-spline-curves) · `BSplineCurve` |
 
 ## LinearAlgebra
 
@@ -763,6 +781,16 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Linear Diophantine equation | General integer solution of ax+by=c | [Diophantine equations](../modules/number-theory.md#diophantine-equations) · `DiophantineEquations.SolveLinear` |
 | Pell's equation (positive and negative) | Fundamental solution and all solutions | [Diophantine equations](../modules/number-theory.md#diophantine-equations) · `SolvePell`, `SolveNegativePell`, `PellSolutions` |
 | Elliptic-curve primality proof (ECPP) | Certificate chain over elliptic curves when $n \mp 1$ cannot be factored | [Integers of any size](../modules/number-theory.md#integers-of-any-size) · `ProvePrime` |
+| k-th roots modulo n | All solutions of $x^k\equiv a$, prime or composite modulus | [Roots modulo n](../modules/number-theory.md#roots-modulo-n) · `ModularArithmetic.ModularRoots` |
+| Sums of squares | Counts $r_2, r_4, r_8$ and explicit representations | [Sums of squares](../modules/number-theory.md#sums-of-squares) · `SumsOfSquares` |
+| Binary quadratic forms | Reduction, equivalence, composition, representation | [Binary quadratic forms](../modules/number-theory.md#binary-quadratic-forms) · `BinaryQuadraticForm` |
+| Class group of a negative discriminant | Reduced forms and cyclic decomposition | [Binary quadratic forms](../modules/number-theory.md#binary-quadratic-forms) · `BinaryQuadraticForm` |
+| LLL lattice reduction | Exact, with the unimodular transformation | [Lattice reduction](../modules/number-theory.md#lattice-reduction) · `LatticeReduction` |
+| Integer relations | Candidates from rational approximations, flagged when exact | [Lattice reduction](../modules/number-theory.md#lattice-reduction) · `LatticeReduction` |
+| Dirichlet characters and Gauss sums | Exact roots of unity, conductor, primitivity | [Dirichlet characters](../modules/number-theory.md#dirichlet-characters) · `DirichletGroup` |
+| p-adic numbers | Finite precision arithmetic, square roots, Hensel lifting | [p-adic numbers and Hilbert symbols](../modules/number-theory.md#p-adic-numbers-and-hilbert-symbols) · `PAdicNumber`, `TernaryForms` |
+| Hilbert symbol and ternary equations | Local solvability and a rational solution | [p-adic numbers and Hilbert symbols](../modules/number-theory.md#p-adic-numbers-and-hilbert-symbols) · `PAdicNumber`, `TernaryForms` |
+| Farey, Stern-Brocot, Egyptian, Zeckendorf, Frobenius | Classical representations of fractions and integers | [Fraction and number representations](../modules/number-theory.md#fraction-and-number-representations) · `Representations` |
 
 ## GraphTheory
 
@@ -802,6 +830,20 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Maximum clique, independent set, vertex cover | Exact search | [Counting trees and colourings, cliques, isomorphism](../modules/graph-theory.md#counting-trees-and-colourings-cliques-isomorphism) · `MaximumClique`, `MaximumIndependentSet`, `MinimumVertexCover` |
 | Graph isomorphism and automorphisms | A mapping between two graphs, number of automorphisms | [Counting trees and colourings, cliques, isomorphism](../modules/graph-theory.md#counting-trees-and-colourings-cliques-isomorphism) · `FindIsomorphism`, `AutomorphismCount` |
 | Centrality and PageRank | Betweenness, closeness and PageRank | [Centrality](../modules/graph-theory.md#centrality) · `BetweennessCentrality`, `ClosenessCentrality`, `PageRank` |
+| Gomory-Hu tree | Minimum cuts between all pairs from n - 1 maximum flows | [Cut trees](../modules/graph-theory.md#cut-trees) · `GomoryHuTree` |
+| Dominator tree and dominance frontiers | Immediate dominators of a flow graph | [Dominators](../modules/graph-theory.md#dominators) · `Dominators` |
+| Transitive reduction | Fewest arcs with the same reachability | [Transitive reduction](../modules/graph-theory.md#transitive-reduction) · `TransitiveReduction` |
+| Tree decomposition and treewidth | Exact for small graphs, bounds beyond | [Tree decompositions](../modules/graph-theory.md#tree-decompositions) · `TreeDecomposition`, `Treewidth` |
+| Chordal graphs | Perfect elimination ordering or chordless cycle, cliques, colouring, clique tree | [Chordal graphs](../modules/graph-theory.md#chordal-graphs) · `Chordality` |
+| Girth and minimum weight cycle basis | Shortest cycle; cheapest generators of the cycle space | [Cycles and ears](../modules/graph-theory.md#cycles-and-ears) · `Girth`, `MinimumCycleBasis` |
+| Ear decomposition | Chains of a 2-edge-connected graph, or the bridges | [Cycles and ears](../modules/graph-theory.md#cycles-and-ears) · `EarDecomposition` |
+| Stable matching (Gale-Shapley) | Incomplete lists, capacities, stability check | [Stable matching](../modules/graph-theory.md#stable-matching) · `StableMatching`, `BlockingPairs` |
+| Degree sequences (Erdos-Gallai, Havel-Hakimi) | Test and construction | [Degree sequences, tree codes and line graphs](../modules/graph-theory.md#degree-sequences-tree-codes-and-line-graphs) · `IsGraphicalDegreeSequence`, `HavelHakimi` |
+| Prufer code | Labelled trees and words, both directions | [Degree sequences, tree codes and line graphs](../modules/graph-theory.md#degree-sequences-tree-codes-and-line-graphs) · `PruferCode`, `TreeFromPruferCode` |
+| Line graph | Edges as vertices | [Degree sequences, tree codes and line graphs](../modules/graph-theory.md#degree-sequences-tree-codes-and-line-graphs) · `LineGraph` |
+| Steiner tree (Dreyfus-Wagner) | Cheapest tree through terminals | [Steiner trees, domination and feedback vertex sets](../modules/graph-theory.md#steiner-trees-domination-and-feedback-vertex-sets) · `SteinerTree` |
+| Minimum dominating set and feedback vertex set | Exact search with size limits | [Steiner trees, domination and feedback vertex sets](../modules/graph-theory.md#steiner-trees-domination-and-feedback-vertex-sets) · `MinimumDominatingSet`, `MinimumFeedbackVertexSet` |
+| Planar embedding and Kuratowski subgraph | Certificates for both answers of the planarity test | [Planarity certificates](../modules/graph-theory.md#planarity-certificates) · `Planarity` |
 
 ## FunctionalAnalysis
 
@@ -958,6 +1000,11 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Quantum order finding | Exact distribution of the counting register | [Shor's algorithm](../modules/quantum.md#shors-algorithm) · `QuantumAlgorithms.OrderFinding` |
 | Continued-fraction post-processing of measurement outcomes | Recovers the order from a measured phase | [Shor's algorithm](../modules/quantum.md#shors-algorithm) · `QuantumAlgorithms.Shor` |
 | Scope of exact quantum simulation | Size limits and excluded algorithms (QAOA, thermal states) | [Scope of the exact simulation](../modules/quantum.md#scope-of-the-exact-simulation) · `QuantumState` |
+| Clebsch-Gordan and Wigner symbols | Exact signed square roots | [Angular momentum](../modules/quantum.md#angular-momentum) · `AngularMomentum` |
+| Spin matrices and coupling | Any spin $j$ | [Angular momentum](../modules/quantum.md#angular-momentum) · `AngularMomentum` |
+| Stabilizer (Clifford) simulation | Tableau with exact probabilities | [Stabilizer circuits and codes](../modules/quantum.md#stabilizer-circuits-and-codes) · `StabilizerState`, `StabilizerCode` |
+| 3-, 5- and 7-qubit codes | Syndrome measurement and correction | [Stabilizer circuits and codes](../modules/quantum.md#stabilizer-circuits-and-codes) · `StabilizerState`, `StabilizerCode` |
+| PPT test and concurrence | Exact entanglement tests on density matrices | [Entanglement measures](../modules/quantum.md#entanglement-measures) · `Entanglement` |
 
 ## Control
 

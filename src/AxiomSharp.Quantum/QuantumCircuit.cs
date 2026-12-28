@@ -18,6 +18,8 @@ public sealed class QuantumCircuit
         NumQubits = numQubits;
     }
 
+    internal IReadOnlyList<(QuantumGate Gate, int[] Qubits)> Operations => _ops;
+
     /// <summary>Number of qubits.</summary>
     public int NumQubits { get; }
 

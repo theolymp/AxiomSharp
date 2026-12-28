@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Graph structures and algorithms: shortest paths, spanning trees, flows, matchings, planarity, colourings, centrality, isomorphism and multigraphs.</Description>
+    <Description>Graph structures and algorithms: shortest paths, spanning trees, flows, matchings, planarity with certificates, colourings, centrality, isomorphism, multigraphs, dominators, treewidth, chordal graphs, stable matching and Steiner trees.</Description>
     <PackageTags>$(PackageTags);graph-theory;graphs;shortest-path;spanning-tree;max-flow;matching;planarity</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

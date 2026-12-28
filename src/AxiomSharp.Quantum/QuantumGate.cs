@@ -84,6 +84,8 @@ public sealed class QuantumGate
     /// <summary>Matrix element $U_{ij}$.</summary>
     public CyclotomicNumber this[int row, int column] => _m[row, column];
 
+    internal bool SameAs(QuantumGate other) => NumQubits == other.NumQubits && _m.Cast<CyclotomicNumber>().SequenceEqual(other._m.Cast<CyclotomicNumber>());
+
     private static CyclotomicNumber[,] M(CyclotomicNumber[][] rows)
     {
         var n = rows.Length;

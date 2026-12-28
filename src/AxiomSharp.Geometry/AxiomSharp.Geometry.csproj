@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Plane, solid, spherical and analytic geometry with exact arithmetic: points, lines, planes, polygons, conics, quadrics, solids, trigonometry, tensors and transformations.</Description>
+    <Description>Plane, solid, spherical and analytic geometry with exact arithmetic: points, lines, planes, conics, quadrics, solids, trigonometry, tensors and transformations; convex hulls, polygon boolean operations, Delaunay and Voronoi, Bézier and B-spline curves.</Description>
     <PackageTags>$(PackageTags);geometry;analytic-geometry;conics;quadrics;polygons;trigonometry</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

@@ -402,6 +402,79 @@ symbolic expressions, the Topology module's `RiemannianMetric` differentiates it
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GeometryExamples.cs#HigherRankTensor)]
 
+### Convex hulls
+
+`ConvexHull.Of` takes points with rational coordinates and returns the extreme points counter-clockwise from the smallest one;
+points inside edges and repeated points are dropped, no point gives an empty list, one point itself and collinear points the two
+ends (monotone chain, $O(n \log n)$). `ConvexHull.OfSpace` returns a `SpatialHull` with the `Dimension` ($-1$ to $3$), the vertex
+indices and the facets as polygons of indices, counter-clockwise from outside; coplanar triangles are merged ($O(nf)$ for $f$
+facets). As everywhere in this group of functions, every decision is the sign of a rational determinant.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComputationalGeometryExamples.cs#ConvexHulls)]
+
+### Simple polygons
+
+`PolygonGeometry` works on vertex lists of either orientation: `SignedArea`, `Orientation`, `IsSimple` (also detects edges folding
+back onto each other), `Centroid`, `SecondMoments` (about the origin or the centroid), `Locate` (inside, boundary, outside),
+`LatticePoints` (Pick's theorem, integer vertices) and `Triangulate` (ear clipping, $O(n^2)$). Area, location and second moments
+are $O(n)$ apart from the simplicity check, which is $O(n^2)$ in the worst case. Functions that need a simple polygon throw
+`ArgumentException` otherwise; `Locate` does not check and applies the even-odd rule.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComputationalGeometryExamples.cs#SimplePolygons)]
+
+### Boolean operations of polygons
+
+`PolygonBoolean.Union`, `Intersection` and `Difference` of two simple polygons return a list of `PolygonRegion`s (outer boundary
+counter-clockwise, holes clockwise). Shared edges, touching vertices and identical polygons are handled by the same exact rule.
+The operations are regularised: an intersection consisting of an edge or a point is empty. Loops are simple and may touch each
+other in single points, where a vertex of one coincides with a vertex of the other or lies inside one of its edges (the square
+$[0,4]^2$ minus the triangle $(2,0), (3,2), (1,2)$); collinear vertices are removed. $O(nm)$ for the intersection points plus $O((c + h)(n + m + k))$ for $c$
+non-crossing contacts, $h$ holes and $k$ intersection points. Only two simple polygons can be combined: a result with holes or
+several regions cannot be fed back in as one operand.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComputationalGeometryExamples.cs#PolygonBooleans)]
+
+### Circle geometry
+
+A `PlaneCircle` stores its centre and squared radius. `CircleGeometry.Invert` maps points, circles and lines (the result is a
+`CircleOrLine`), `PlaneCircle.Power` and `Locate` give the power of a point, `RadicalAxis` and `RadicalCenter` return `null` for
+concentric circles or collinear centres, and `Apollonius(a, b, k)` is the circle $|pa|^2 = k\,|pb|^2$ (the bisector for $k = 1$).
+All are $O(1)$. The circles of Apollonius' tangency problem (touching three given circles) are not provided: their radii are in
+general irrational.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComputationalGeometryExamples.cs#CircleGeometrySample)]
+
+### Delaunay triangulation and Voronoi diagram
+
+`Delaunay.Triangulate` returns counter-clockwise index triples with empty circumcircles; for four or more cocircular points one
+of the possible triangulations, for collinear input no triangle (`IsCollinear`). `Delaunay.Voronoi` returns vertices (each once),
+edges (segments, rays with `Start` and `Direction`, lines through `Through` for collinear sites) and one cell per distinct site,
+with `StartRay` and `EndRay` for unbounded cells. Points are inserted in lexicographic order and repaired by edge flips:
+$O(n \log n)$ plus the flips, which are $O(n^2)$ in the worst case (points on a convex curve).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComputationalGeometryExamples.cs#DelaunayVoronoi)]
+
+### Extremal and proximity queries
+
+`Proximity` returns squared distances: `SmallestEnclosingCircle` (Welzl, expected $O(n)$), `Diameter` and `SquaredWidth`
+(rotating calipers, $O(n \log n)$), `ClosestPair` ($O(n \log^2 n)$), `MinkowskiSum` of the convex hulls of two point sets
+(edge merging) and `SquaredHausdorffDistance` of two finite point sets ($O(nm)$ worst case). The Hausdorff distance is between the
+given points, not between the areas they span.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComputationalGeometryExamples.cs#ProximitySample)]
+
+### Bézier and B-spline curves
+
+`BezierCurve` has rational control points: `Evaluate` (de Casteljau), `Split`, `Elevate`, `Derivative`, `ToPolynomials` and
+`FromPolynomials` (all at most $O(n^2)$ or $O(n^3)$ rational operations), `ImplicitEquation` (resultant; the equation of the whole
+algebraic curve, a power of the minimal one for a repeated parametrisation; if one coordinate is constant, $x(t) = c$, it returns the line
+$x - c = 0$ and not the power) and `Intersect` with a line for $t \in [0, 1]$.
+A parameter is exact where the root is rational or expressible by square roots as `PolynomialRoots` finds them; otherwise only an
+isolating interval is returned. `BSplineCurve` offers `Evaluate` (de Boor), `InsertKnot` (Boehm) and `ToBezierPieces` for
+rational knots; weights (NURBS) are not supported.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComputationalGeometryExamples.cs#Curves)]
+
 ## Exact vs. approximate
 
 Square roots, $\pi$ and trigonometric functions stay symbolic expressions. `Evaluate` returns an exact `Rational` whenever the
@@ -430,8 +503,10 @@ contraction and metric inverse):
 
 ## Limitations and known issues
 
-No open limitations: conics and quadrics are analysed exactly for every rational equation (including irrational eigenvalues), and the
+Conics and quadrics have no open limitations: they are analysed exactly for every rational equation (including irrational eigenvalues), and the
 conventions above describe the remaining by-design behaviour.
+
+Apollonius' tangency problem (circles touching three given circles) is not implemented.
 
 ## See also
 

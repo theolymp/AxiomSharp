@@ -332,6 +332,102 @@ $\frac{17}{20}$) and jumps to a random vertex otherwise; it is solved as a linea
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphInvariantExamples.cs#Centrality)]
 
+## Cut trees
+
+`GomoryHuTree(g)` builds a weighted tree on the vertices of an undirected graph with non-negative weights such that for
+all $u \ne v$ the lightest edge on the tree path has the weight of a minimum $u$-$v$ cut, and removing it splits the
+vertices into the two sides (`tree.MinimumCut(u, v)`). Gusfield's method needs $n - 1$ maximum flows. The single
+cheapest cut of the whole graph is `GlobalMinimumCut`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#CutTree)]
+
+## Dominators
+
+In a directed graph with entry vertex $r$, $a$ *dominates* $b$ if every path from $r$ to $b$ passes through $a$.
+`Dominators(g, r)` returns the immediate dominators, the test `Dominates(a, b)` and the dominance frontiers
+$DF(x) = \{y : x \text{ dominates a predecessor of } y \text{ but not strictly } y\}$, by the iterative method of Cooper,
+Harvey and Kennedy. Vertices that $r$ does not reach take no part; undirected graphs are rejected.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#Dominators)]
+
+## Transitive reduction
+
+`TransitiveReduction(g)` returns a directed graph with the same reachability relation and as few arcs as possible. For an
+acyclic graph it is the unique subgraph without shortcut arcs. Otherwise each strongly connected component becomes one
+cycle through its vertices (arcs of weight $1$ that need not occur in $g$) and each arc of the reduced condensation is
+represented by one arc of $g$; loops are dropped. The opposite operation is `TransitiveClosure`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#TransitiveReduction)]
+
+## Tree decompositions
+
+A *tree decomposition* is a tree of vertex sets (bags) that covers every vertex and edge, such that the bags containing a
+vertex are connected; its width is the largest bag size minus $1$, and the treewidth is the least width.
+`TreeDecomposition(g)` is optimal up to $20$ vertices (dynamic programming over subsets, $O(2^n n^2)$). Beyond that the
+width of the min-fill heuristic is an upper bound and the minor-min-width value a proven lower bound;
+`IsOptimal` says whether they meet. `Treewidth(g)` only returns a proven value, and `IsValidFor(g)` checks a
+decomposition.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#Treewidth)]
+
+## Chordal graphs
+
+A graph is *chordal* if every cycle of length at least $4$ has a chord. `Chordality(g)` returns a perfect elimination
+ordering (maximum cardinality search) or a chordless cycle as certificate. For chordal graphs the result also gives the
+maximal cliques, an optimal colouring, a maximum independent set and a clique tree, all in polynomial time.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#Chordal)]
+
+## Cycles and ears
+
+* `Girth(g)` is the number of edges of a shortest (directed) cycle, `null` without cycles.
+* `MinimumCycleBasis(g)` returns $m - n + c$ cycles of least total weight that generate the cycle space over
+  $\mathrm{GF}(2)$ (method of de Pina), for non-negative weights.
+* `EarDecomposition(g)` exists exactly for 2-edge-connected graphs: a cycle followed by paths or cycles attached at
+  their ends (Schmidt's chains); loops come last as ears of their own and do not count for `IsOpen`. Otherwise `Ears` is `null` and `Bridges` or `IsConnected` say why. All ears after the
+  first are open paths exactly when no vertex separates the graph (for at least three vertices).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#Cycles)]
+
+## Stable matching
+
+`StableMatching(proposers, acceptors, capacities)` is the deferred acceptance method of Gale and Shapley. Lists may be
+incomplete (only mutually listed pairs can be matched), and acceptors may have several places. The result is the best
+stable matching for every proposer. `BlockingPairs` lists the pairs that would rather be together; a matching is stable
+exactly when there is none.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#StableMatching)]
+
+## Degree sequences, tree codes and line graphs
+
+* `IsGraphicalDegreeSequence(d)` applies the Erdős–Gallai inequalities, `HavelHakimi(d)` constructs a simple graph with
+  these degrees or returns `null`.
+* `PruferCode(tree)` and `TreeFromPruferCode(code)` are the bijection between labelled trees on $n \ge 2$ vertices and
+  words of length $n - 2$, which proves Cayley's formula $n^{n-2}$.
+* `LineGraph(g)` has the edges of $g$ as vertices; they are adjacent when they share an end (directed: head to tail).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#DegreeSequences)]
+
+## Steiner trees, domination and feedback vertex sets
+
+These problems are NP-hard; the algorithms are exact and refuse large instances with `NotSupportedException`.
+
+* `SteinerTree(g, terminals)`: a cheapest tree connecting the terminals (Dreyfus–Wagner, at most $13$ terminals and
+  $3^k n \le 5 \cdot 10^7$), `null` if they are not connected.
+* `MinimumDominatingSet(g)`: every vertex is in the set or next to it (at most $50$ vertices, each component solved on its own).
+* `MinimumFeedbackVertexSet(g)`: meets every cycle, directed cycles in directed graphs (at most $30$ vertices).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#SteinerAndCovering)]
+
+## Planarity certificates
+
+`Planarity(g)` justifies the answer of `IsPlanar`. For a planar graph it returns a combinatorial embedding: the cyclic order
+of the neighbours of every vertex and the boundary walks of the faces, which satisfy Euler's formula $V - E + F = 2$ in
+every component. For a non-planar graph it returns the edges of a subdivision of $K_5$ or $K_{3,3}$ (Kuratowski), found
+by deleting every edge whose removal keeps the graph non-planar.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphAlgorithmExamples.cs#PlanarityCertificate)]
+
 ## Multigraphs
 
 A *multigraph* allows several edges between the same pair of vertices and several loops; an edge is no longer
@@ -383,6 +479,8 @@ sentinel `GraphAlgorithms.Infinity` $= 2^{31} - 1$.
 
 ## Limitations and known issues
 
+* `SteinerTree` (13 terminals and $3^k n \le 5 \cdot 10^7$), `MinimumDominatingSet` (50 vertices) and `MinimumFeedbackVertexSet` (30 vertices) are exponential and throw `NotSupportedException` beyond these limits. Within them the time depends on the structure: about half a minute was measured for the dominating set of a chain of 5-cycles with 50 vertices and 10 s for the feedback vertex set of random graphs with 30; unfavourable graphs can take longer.
+* `Treewidth` is exact for every graph only up to 20 vertices; beyond that it throws `NotSupportedException` unless the heuristic bounds meet.
 * `TravellingSalesman` takes seconds for 60 points in the plane or 40 vertices with random directed weights, but the problem is NP-hard: the time depends on the
   weights and can grow exponentially.
 * `ChromaticPolynomial` throws `NotSupportedException` when more than 200000 partial colourings have to be kept at a time, which happens for large dense graphs.

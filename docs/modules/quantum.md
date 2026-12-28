@@ -207,10 +207,32 @@ variational angles are arbitrary reals) and thermal states $e^{-\beta H}/Z$ (tra
 accept a number of decimal places and then return `Rational` values (Jacobi rotations in rational arithmetic);
 `RelativeEntropy` returns `null` when the entropy is infinite.
 
+## Angular momentum
+
+`AngularMomentum` gives Clebsch–Gordan coefficients and Wigner $3j$/$6j$ symbols as signed square roots of rationals, coupled states of two spins and the spin matrices for any spin $j$ (Condon–Shortley phases, $\hbar=1$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/QuantumExtensionExamples.cs#AngularMomentumSample)]
+
+## Stabilizer circuits and codes
+
+`StabilizerState` simulates Clifford circuits on thousands of qubits with a tableau (probabilities are $0$, $1$ or powers of $\tfrac12$); it also runs a `QuantumCircuit` made of Clifford gates. `StabilizerCode` offers the 3-, 5- and 7-qubit codes with syndrome decoding. `MeasureSyndrome` projects the state; outside the code space undetermined outcomes are random.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/QuantumExtensionExamples.cs#Stabilizers)]
+
+## Entanglement measures
+
+`Entanglement.PartialTranspose` and `PptTest`: a negative partial transpose proves entanglement in every dimension; a positive one proves separability only for $2\times2$ and $2\times3$. `Concurrence` returns an exact expression for two qubits, or `null`. Both reject matrices that are not positive semidefinite.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/QuantumExtensionExamples.cs#EntanglementMeasures)]
+
 ## Limitations and known issues
 
-No open limitations within the exact model; its size limits and the deliberately excluded algorithms are described under
+Size limits of the circuit simulation and the deliberately excluded algorithms are described under
 *Scope of the exact simulation*.
+
+* Angular momentum symbols accept spins up to 500, spin matrices up to $j=25$.
+* `StabilizerState` accepts only Clifford gates and at most $10^4$ qubits. The decoders correct one single-qubit error (the 3-qubit code only bit flips).
+* The PPT test is limited to total dimension 16. `Concurrence` is exact only if at most two eigenvalues of $\rho\tilde\rho$ are non-zero or all of them are rational; otherwise it returns `null`.
 
 ## See also
 
