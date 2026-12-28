@@ -7,6 +7,16 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- Optimization: matrix games, Nash equilibria of bimatrix games, dominance elimination and the Shapley value.
+- Statistics: principal components of exact data, and logistic regression to `digits` that detects separable data (`Statistics` now depends on `Optimization`).
+- Statistics: exact bootstrap distributions with seeded resampling for larger samples, and power and sample size for z, t and proportion tests.
+- Statistics: hidden Markov models with exact probabilities (forward, backward, smoothing, Viterbi with ties, one Baum-Welch step).
+- Statistics: channel capacity (binary symmetric, erasure, Z and symmetric channels exact, proven bounds for general channels) and arithmetic coding with exact rational intervals.
+- Algebraic structures: cyclic codes, BCH and Reed-Solomon codes with decoding of errors and erasures, cyclotomic cosets and parameterised CRCs.
+- Algebraic structures: linear block codes over finite fields (dual code, exact minimum distance, weight enumerator, MacWilliams identity, syndrome decoding, Hamming codes) and the Singleton, Hamming and Gilbert-Varshamov bounds.
+
 ## [0.1.0-alpha.40] - 2026-12-28
 
 ### Added
