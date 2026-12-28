@@ -7,6 +7,35 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.38] - 2026-12-28
+
+### Added
+
+- `RestrictedPartitions`: counts and generating functions of partitions and compositions with restricted parts, and the
+  quasi-polynomial for parts from a finite set.
+- `InfiniteProducts.Evaluate` handles telescoping trigonometric, hyperbolic and dyadic families such as cos(x/2^k) and
+  1 + x^(2^k), with `InfiniteProduct.Requirements` for the convergence condition.
+- Statistics: `ExactTests.Kendall`, the exact test of Kendall's rank correlation, ties included.
+- Statistics: exact one- and two-sample Kolmogorov-Smirnov distribution and tests (`ExactTests.KolmogorovSmirnovTail`, `ExactTests.KolmogorovSmirnov`).
+- Statistics: `ExactTests.Permutation` (difference of means), `ExactTests.Binomial` and `ExactTests.McNemar` with exact rational p-values.
+- Statistics: `ExactTests.KruskalWallis` and `ExactTests.Friedman` with exact rational p-values, ties included.
+- Control: `Routh.StabilityRegion` for two parameters (real, infinite and complex root boundaries, exact point test).
+- Control: `ParametricTransferFunction.H2NormSquared()` (ISE with letters) and `MinimizeH2Norm()` for one parameter, including
+  parameter values at which the degree of the denominator drops.
+- Control: `Lyapunov.ContinuousSymbolic`/`DiscreteSymbolic` and `H2NormSquaredSymbolic()` for state-space models with
+  letters (up to 4 states), with uniqueness and stability conditions; eliminations that grow beyond 1000 terms in one entry
+  are rejected with `NotSupportedException`.
+- Control: exact steady-state Kalman filters `KalmanFilter.Continuous`, `KalmanFilter.Discrete` (one output) and
+  `KalmanFilter.ContinuousRational`.
+- Control: `Lqr.Discrete(system, Q, r)`, the exact discrete regulator for one input and up to 4 states.
+
+### Fixed
+
+- Core: `Condition.Simplify` no longer calls a product nonzero when one factor can be 0 and the range of the other factor is an
+  open interval. For real $x$, $\pi x^2 \ne 0$ and $\pi x^2 \gt 0$ were simplified to true although $x = 0$ gives 0.
+- Control: `Lqr.Continuous` and `Lqr.ContinuousRational` throw `InvalidOperationException` when the Hamiltonian has the root 0
+  (before: `NotSupportedException` and `null`).
+
 ## [0.1.0-alpha.37] - 2026-12-28
 
 ### Added
@@ -1203,7 +1232,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.37...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.38...HEAD
+[0.1.0-alpha.38]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.37...v0.1.0-alpha.38
 [0.1.0-alpha.37]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.36...v0.1.0-alpha.37
 [0.1.0-alpha.36]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.35...v0.1.0-alpha.36
 [0.1.0-alpha.35]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.34...v0.1.0-alpha.35

@@ -132,6 +132,19 @@ $n$-set, and $C_n$ for example the binary trees with $n$ nodes and the Dyck path
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#InclusionExclusionWithSteps)]
 
+**Restricted partitions and compositions.** `RestrictedPartitions` counts partitions of $n$ into parts from a set
+(repeated or distinct), into distinct parts, into at most $k$ parts, and compositions with parts from a set. The generating
+functions are exact expressions:
+
+$$\prod_{a\in S}\frac1{1-x^a}, \qquad \prod_{a\in S}(1+x^a), \qquad \prod_{i=1}^{k}\frac1{1-x^i}, \qquad
+\frac1{1-\sum_{a\in S}x^a}.$$
+
+For a finite set $S$, `Formula` returns the quasi-polynomial: one polynomial of degree at most $\lvert S\rvert-1$ for every
+residue of $n$ modulo $L = \operatorname{lcm} S$, valid for all $n \ge 0$, since the generating function is
+$N(x)/(1-x^L)^{\lvert S\rvert}$ with $\deg N \lt \lvert S\rvert L$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#RestrictedPartitionCounts)]
+
 ## Recurrences, lattice paths and generating functions
 
 `SolveLinearRecurrence(n, initialValues, coefficients)` evaluates $a_n = c_1 a_{n-1} + c_2 a_{n-2} + \dots + c_k a_{n-k}$
@@ -422,6 +435,28 @@ meant, and there is no product where a factor has a pole.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#Products)]
 
+**Telescoping families.** Some products of transcendental or doubly exponential factors have partial products in closed form.
+With $\theta_k = a r^k$ and $\theta = \theta_m$ for a product from $k = m$:
+
+| factor | $r$ | value |
+|---|---|---|
+| $\cos\theta_k$, $\cosh\theta_k$ | $\tfrac12$ | $\sin 2\theta/2\theta$, $\sinh 2\theta/2\theta$ |
+| $2\cos\theta_k - 1$, $2\cosh\theta_k - 1$ | $\tfrac12$ | $(2\cos 2\theta + 1)/3$, $(2\cosh 2\theta + 1)/3$ |
+| $1 - \tfrac43\sin^2\theta_k$, $1 + \tfrac43\sinh^2\theta_k$ | $\tfrac13$ | $\sin 3\theta/3\theta$, $\sinh 3\theta/3\theta$ |
+| $1 - \tan^2\theta_k$, $1 + \tanh^2\theta_k$ | $\tfrac12$ | $2\theta/\tan 2\theta$, $2\theta/\tanh 2\theta$ |
+
+With $y_k = x^{b^k}$, $y = x^{b^m}$, an integer $b \ge 2$, $m \ge 0$ and the convergence condition $\lvert x\rvert \lt 1$,
+
+$$\prod_{k\ge m}\big(1 + y_k + \dots + y_k^{b-1}\big) = \frac1{1-y}, \qquad
+\prod_{k\ge m}\big(1 - y_k + y_k^2\big) = \frac1{1+y+y^2} \quad (b = 2).$$
+
+`Requirements` lists what a letter must satisfy: the formula is defined and no factor is zero, so the limit is not $0$
+(for example $\sin 2\theta \ne 0$ for $\cos\theta_k$, $\cos 2\theta \ne -\tfrac12$ for $2\cos\theta_k - 1$). A rational $x$ outside $\lvert x\rvert \lt 1$ is classified (diverges, zero
+factor, or a limit at $x = \pm1$), and so is a zero factor at a rational multiple of $\pi$. The $\tan^2$ product with a letter
+is stated for $\lvert\theta\rvert \lt \pi/2$; other numbers than rationals and rational multiples of $\pi$ give `null`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#TelescopingFamilies)]
+
 ## Combinatorial probability
 
 A *random experiment* has a finite sample space $\Omega$ of outcomes; an *event* is a subset $A \subseteq \Omega$.
@@ -548,8 +583,15 @@ The module is exact throughout; its size limits and the overlap of the two class
   stands beside a power $q^k$, factorials in the factor and non-integer exponents; shifts between
   zeros and poles are limited to $400$. The conditions on parameters are not part of the returned `ClosedProduct`.
   Pinned by `ClosedFormProductTests` and `TelescopingProductTests`.
-* `InfiniteProducts.Evaluate` returns `null` for anything but a rational function whose coefficients are rational or contain up to
-  four letters. With letters it returns `null`, too, unless the product converges for all their values ($1 + x/k$), and `Value` is
+* `RestrictedPartitions` accepts at most $1000$ different parts (from at most $100000$ items) and $n$ times their number up to
+  $5\cdot10^7$. It also throws if the table of counts (or, for compositions, the last $\max S$ counts) would need more than
+  about $500$ MB, or if the additions for compositions are too long (parts $1, 2$: $n$ up to about $350000$); `Formula`
+  needs $\operatorname{lcm}S\cdot\lvert S\rvert \le 100000$ and at most $60$ parts, and throws otherwise. There is no
+  formula for distinct parts or compositions. Pinned by `RestrictedPartitionTests`.
+* `InfiniteProducts.Evaluate` returns `null` for anything but the telescoping families above and a rational function whose
+  coefficients are rational or contain up to four letters. The families are matched in the written form (ratio $\frac12$ or
+  $\frac13$, one power base $x$), with $\lvert m\rvert \le 1000$ and $b^m \le 10^6$; a base $x$ that is an irrational number
+  gives `null`. Pinned by `TelescopingFamilyProductTests`. With letters it returns `null`, too, unless the product converges for all their values ($1 + x/k$), and `Value` is
   `null` for irreducible factors of degree $3$ or more and for quadratics whose discriminant has an unknown sign
   ($1 - x/k^2$ without a domain for $x$). Pinned by `InfiniteLetterProductTests`. Gamma values
   are only simplified by complete sets of the Gauss multiplication formula (the largest first) and by the reflection

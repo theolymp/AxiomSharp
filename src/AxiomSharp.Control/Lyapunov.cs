@@ -4,7 +4,7 @@ using AxiomSharp.LinearAlgebra;
 namespace AxiomSharp.Control;
 
 /// <summary>Lyapunov equations with rational matrices, solved exactly as a linear system for the $n(n+1)/2$ entries of the symmetric solution.</summary>
-public static class Lyapunov
+public static partial class Lyapunov
 {
     /// <summary>The largest number of rows.</summary>
     internal const int Limit = 16;

@@ -391,6 +391,20 @@ accuracy for up to 16 states after checking the Riccati residual and the stabili
 closed-loop poles and `IsStable`; `Lqr.Discrete` solves the discrete equation by the doubling algorithm with a tolerance and an iteration cap and throws
 `InvalidOperationException` when it does not converge (scalar $a=b=q=r=1$: $p^2-p-1=0$, $p=(1+\sqrt5)/2$).
 
+`Lqr.Discrete(system, Q, r)` is the exact discrete solution for a controllable single-input model with up to 4 states. The closed-loop polynomial
+$\varphi$ is the spectral factor of $F(z)=r\,a(z)a(z^{-1})+v(z^{-1})^TQ\,v(z)=\rho\,\varphi(z)\varphi(z^{-1})$, where $a(z)=\det(zI-A)$,
+$v(z)=\operatorname{adj}(zI-A)\,b$ and $\rho=r+b^TPb$. $F$ is reciprocal, so it is a polynomial $G$ in $x=z+z^{-1}$; $G$ is factored over $\mathbb{Q}$
+and each root $x$ gives the root of $z^2-xz+1$ inside the unit circle. Then $K=e_n^TW_c^{-1}\varphi(A)$ and $P$ solves the linear equations
+$P-A^TPA=Q-\rho K^TK$, $b^TPA=\rho K$, $b^TPb=\rho-r$. Irreducible factors of $G$ of degree 1 or 2 give square roots (nested for complex
+$x$); a factor of higher degree with only real roots is kept as `RootOfExpression`, one with complex roots throws `NotSupportedException`.
+A root of $G$ with $x\in[-2,2]$ means a pole on the unit circle: there is no stabilising solution (`InvalidOperationException`).
+
+`KalmanFilter.Continuous(system, Q, r)` (one output, up to 8 states) and `KalmanFilter.Discrete(system, Q, r)` (one output, up to 4 states) are
+the exact steady-state filters by duality: the filter of $(A,C)$ is the regulator of $(A^T,C^T)$. In continuous time $L=PC^T/r$ with
+$AP+PA^T-PC^Tr^{-1}CP+Q=0$ and error matrix $A-LC$. In discrete time `Covariance` is the prior covariance $P$, `Gain` is $M=PC^T/(CPC^T+r)$ of the
+measurement update and `ErrorPolynomial` is the characteristic polynomial of $A-AMC$. `KalmanFilter.ContinuousRational(system, Q, R)` covers
+several outputs when the solution is rational. The models must be observable.
+
 `KalmanFilter` runs the discrete `Predict()` / `Update(z)` steps on `double` matrices. `KalmanFilter.SteadyState(F, H, Q, R)` solves the dual Riccati equation,
 and `ScalarSteadyState` is exact: for $x'=x$, $y=x$, $Q=R=1$ the prior variance satisfies $p=p/(p+1)+1$, so $p=(1+\sqrt5)/2$ and the gain is
 $K=p/(p+1)=(\sqrt5-1)/2$.
@@ -400,6 +414,46 @@ $K=p/(p+1)=(\sqrt5-1)/2$.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#ExactLqr)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#Kalman)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#ExactSteadyState)]
+
+## Lyapunov equations and H2 norms with letters
+
+`Lyapunov.ContinuousSymbolic(A, Q)` solves $AX+XA^T+Q=0$ and `Lyapunov.DiscreteSymbolic(A, Q)` solves $AXA^T-X+Q=0$ for up to 4 states when the
+entries are polynomials in letters. The linear system for the entries of $X$ is solved by fraction-free elimination; `Determinant` is its
+determinant and `Uniqueness` the condition $\det\neq0$. A vanishing determinant for all values throws `InvalidOperationException`.
+
+The cost grows fast with the number of independent letters. An elimination entry with more than 1000 terms throws
+`NotSupportedException`. With 4 states and a fully filled $A$, four letters take some ten seconds and five about a minute; six or more are
+rejected. Three states with nine letters take under a second. Sparse or companion forms stay cheap.
+
+`H2NormSquaredSymbolic()` on `StateSpace` and `DiscreteStateSpace` returns $\operatorname{tr}(CPC^T)$ (discrete: plus $\operatorname{tr}(DD^T)$)
+together with `Stability`: the Hurwitz condition of $\det(sI-A)$, or in discrete time the Jury condition, obtained from the Hurwitz condition of
+$(1-s)^n\det\bigl(\tfrac{1+s}{1-s}I-A\bigr)$. The value is the norm only where the condition holds. A continuous model needs $D=0$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SymbolicNorm)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#ParametricNorm)]
+
+`ParametricTransferFunction.H2NormSquared()` gives $\|G\|_2^2=\int_0^\infty g(t)^2\,dt$ of a strictly proper $G=N/D$ with letters (degree up to 8), with
+the Hurwitz condition of $D$: the polynomial $B$ of lower degree with $D(s)B(-s)+D(-s)B(s)=N(s)N(-s)$ gives $\|G\|_2^2=b_{n-1}/d_n$. When $G$ is the
+Laplace transform of an error signal this is the integral of the squared error (ISE). With one parameter `MinimizeH2Norm()` returns the exact
+minimiser over the stabilising values: a stationary point, or a value at which the leading coefficient of $D$ vanishes (the degree drops and $G$
+is judged with its lower degree), whose value is not larger than that of any other such point and of the limits at the ends of the stability
+set. All these points are exact algebraic numbers. The condition of `H2NormSquared()` excludes the values with a degree drop; use `At` there.
+It returns `null` when the infimum is not attained, the norm is constant or no value is stabilising. For the unit
+step error of $1/(s^2+2zs+1)$, $E=(s+2z)/(s^2+2zs+1)$, the ISE is $z+1/(4z)$ and the minimum is at $z=1/2$.
+
+## Stability region for two parameters
+
+`Routh.StabilityRegion(p, s, k1, k2)` describes the set of $(k_1,k_2)$ for which $p(s;k_1,k_2)$ is stable. A root can leave the left half plane only
+through $s=0$ (`RealRootBoundary`, $a_0=0$), through infinity (`InfiniteRootBoundary`, $a_n=0$) or through $\pm j\omega$ with $\omega>0$
+(`RealPart` $=0$ and `ImaginaryPart` $=0$, where $p(j\omega)=\mathrm{Re}+j\omega\,\mathrm{Im}$). When $p$ is affine in the parameters and the
+determinant of the two equations is not identically zero, `ComplexRootBoundary` gives $k_1(\omega)$ and $k_2(\omega)$ with the condition
+determinant $\neq0$. `Contains(k1, k2)` decides a rational point exactly by the Routh table; a degree drop counts as not stable. For
+$s^3+2s^2+k_1s+k_2$ the boundary is $(\omega^2, 2\omega^2)$, so the region is $k_2>0$, $2k_1>k_2$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#StabilityRegion)]
 
 ## Multi-input multi-output models
 
@@ -561,9 +615,10 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
   `double` approximations (about 15 digits), and the discrete transfer function carries no flag saying so. The sums over roots of `ZeroOrderHoldSymbolic` (factors of $\det(sI-A)$ of degree 3 or more) are not reduced to radicals.
 * Without `digits`, `Lqr.Continuous`/`Lqr.Discrete` and `KalmanFilter.SteadyState` are numeric (`double`, at most 16 states). Exact closed forms exist for the
   scalar problems, for single-input continuous models with up to 8 states whose stable Hamiltonian polynomial needs only the square roots listed under
-  [LQR and Kalman filter](#lqr-and-kalman-filter) (test `ExactLqrRejectsWhatItCannotSolve`), and, with any number of inputs, when that polynomial is
-  rational (`ContinuousRational`). Irrational solutions with several inputs, discrete problems with more than one state and Kalman filters have $P$ only
-  to a requested number of digits.
+  [LQR and Kalman filter](#lqr-and-kalman-filter) (test `ExactLqrRejectsWhatItCannotSolve`), for single-input discrete models with up to 4 states
+  under the condition stated there, for the Kalman filters with one output that are dual to these, and, with any number of inputs or outputs, for
+  continuous models whose polynomial is rational (`ContinuousRational`). Irrational solutions with several inputs or outputs and discrete problems
+  with several inputs have $P$ only to a requested number of digits.
 * Multi-rate support is `Resample`, `Lift`, `LiftedFeedback` and `LiftedNetwork`. All signals are held between their samples (no
   interpolation or computation delay), times are rational numbers, the common period may hold at most 1000 base steps, and `Resample` does
   not show the behaviour between the slow instants. `Lift`, `LiftedFeedback` and `LiftedNetwork` are limited to 16 stacked inputs and outputs.
@@ -574,8 +629,13 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
   conditions; no poles, time or frequency responses or discretisation before `At`), by polynomial dependence only, and by `Routh.StabilityRange`,
   `StableGainRange` and `Routh.StabilityConditions`.
 * `StabilityRange` solves for the set of one symbol $K$. Several symbols get the inequalities of `StabilityConditions` (degree at most 12,
-  polynomial dependence, rational coefficients): the region is not solved for, reduced or tested for being empty.
-* Lyapunov equations, Gramians, $H_2$ norms and Hankel singular values are limited to 16 states. The $H_\infty$ norm of a
+  polynomial dependence, rational coefficients): the region is not solved for, reduced or tested for being empty. For two parameters `StabilityRegion` gives the boundary curves and a point
+  test; it does not list the stable cells, and lines of the complex root boundary at single frequencies (vanishing determinant) are only given
+  implicitly.
+* Lyapunov equations, Gramians, $H_2$ norms and Hankel singular values are limited to 16 states; with letters, Lyapunov equations and $H_2$ norms are limited to 4 states and
+  polynomial entries, an elimination with letters stops with `NotSupportedException` above 1000 terms in one entry, and Gramians and Hankel
+  singular values need numbers.
+* `MinimizeH2Norm` takes one parameter; with several the norm and its conditions are returned but not minimised. The $H_\infty$ norm of a
   transfer matrix needs at most 8 inputs or at most 8 outputs; its frequency is one at which the gain agrees with the norm to the digits asked for, so it has fewer correct
   digits itself.
 * The split into a stable and a kept part is over $\mathbb{Q}$: a factor that is irreducible there and has both stable and other roots is kept

@@ -96,14 +96,10 @@ internal readonly record struct Iv(Ext Lo, bool LoC, Ext Hi, bool HiC)
                 return (p, false);
             }
 
-            if (x.IsFinite && x.V.IsZero && !(y.IsFinite))
+            // An attained zero makes the product zero, whatever the other factor does at its end.
+            if (p.V.IsZero)
             {
-                return (p, xc);
-            }
-
-            if (y.IsFinite && y.V.IsZero && !(x.IsFinite))
-            {
-                return (p, yc);
+                return (p, (x.IsFinite && x.V.IsZero && xc) || (y.IsFinite && y.V.IsZero && yc));
             }
 
             return (p, xc && yc);

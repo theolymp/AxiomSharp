@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -31,7 +32,14 @@ public enum ProductBehaviour
 /// The limit: $0$ for <see cref="ProductBehaviour.ZeroFactor"/> and <see cref="ProductBehaviour.DivergesToZero"/>, the
 /// exact value of a convergent product, and <c>null</c> if there is no finite limit or no exact value is proven.
 /// </param>
-public sealed record InfiniteProduct(ProductBehaviour Behaviour, Expression? Value);
+public sealed record InfiniteProduct(ProductBehaviour Behaviour, Expression? Value)
+{
+    /// <summary>
+    /// What has to hold for <see cref="Behaviour"/> and <see cref="Value"/> (empty for most products): $\lvert x\rvert \lt 1$
+    /// or $y \ne 0$ for the trigonometric and dyadic families with a letter.
+    /// </summary>
+    public ImmutableArray<Requirement> Requirements { get; init; } = [];
+}
 
 /// <summary>Infinite products of rational functions.</summary>
 public static partial class InfiniteProducts
@@ -67,7 +75,16 @@ public static partial class InfiniteProducts
     /// <c>gamma</c> values. An irreducible quadratic factor needs a discriminant of known sign, as a square times a number or
     /// through the domains of the letters. The value belongs to general values of the letters: where it reads $0/0$ (here at
     /// $x = 0$) the limit is meant, and it does not exist where a factor has a pole.</para>
-    /// <para>Returns <c>null</c> if the factor is not such a rational function of $k$.</para>
+    /// <para>Besides rational functions, these telescoping families are recognised. With $\theta_k = a\,r^k$ (for example
+    /// $x/2^k$, with $\theta = \theta_{\text{from}}$): $r = \tfrac12$ gives $\prod\cos\theta_k = \sin 2\theta/2\theta$,
+    /// $\prod(2\cos\theta_k - 1) = (2\cos 2\theta + 1)/3$, $\prod(1 - \tan^2\theta_k) = 2\theta/\tan 2\theta$, and $r = \tfrac13$
+    /// gives $\prod(1 - \tfrac43\sin^2\theta_k) = \sin 3\theta/3\theta$; the hyperbolic versions (with $+$ for the last two) hold
+    /// in the same way. With $y_k = x^{b^k}$, $\lvert x\rvert \lt 1$, an integer $b \ge 2$ and $y = x^{b^{\text{from}}}$:
+    /// $\prod (1 + y_k + \dots + y_k^{b-1}) = 1/(1-y)$ and, for $b = 2$, $\prod(1 - y_k + y_k^2) = 1/(1 + y + y^2)$.
+    /// What a letter must satisfy so that the value is defined and no factor is zero is stated in
+    /// <see cref="InfiniteProduct.Requirements"/>; the $\tan^2$ product with a letter is stated for
+    /// $\lvert\theta\rvert \lt \pi/2$, where no factor has a pole.</para>
+    /// <para>Returns <c>null</c> if the factor is neither.</para>
     /// </remarks>
     /// <param name="f">The factor.</param>
     /// <param name="variable">The index $k$.</param>
@@ -85,6 +102,11 @@ public static partial class InfiniteProducts
 
         using (Steps.Section("Infinite product"))
         {
+            if (Telescoping(f, k.Name, from) is { } special)
+            {
+                return special;
+            }
+
             ProductTerm? term;
             using (Steps.Suppress())
             {

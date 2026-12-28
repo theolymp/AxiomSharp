@@ -208,8 +208,8 @@ p-values for at most 20 observations without ties and a tie-corrected normal app
 | Kolmogorov-Smirnov, Anderson-Darling normality | `KolmogorovSmirnovTest`, `AndersonDarlingNormalityTest` |
 | Mann-Whitney, Wilcoxon, sign test, Kruskal-Wallis | `MannWhitneyUTest`, `WilcoxonSignedRankTest`, `SignTest`, `KruskalWallisTest` |
 | Shapiro-Wilk normality | `ShapiroWilkTest`, `ShapiroWilkCoefficients`, `ShapiroWilkExactCoefficients`, `ShapiroWilkMonteCarloPValue` |
-| independence in $r \times c$ tables, rank tests with ties (exact) | `ExactTests.Fisher`, `ExactTests.MannWhitney`, `ExactTests.WilcoxonSignedRank` |
-| correlation $\rho = 0$ (Pearson, Spearman) | `PearsonCorrelationTest`, `SpearmanCorrelationTest`, `SpearmanExactTest`, `SpearmanEdgeworthTest` |
+| independence in $r \times c$ tables, rank tests with ties (exact) | `ExactTests.Fisher`, `ExactTests.MannWhitney`, `ExactTests.WilcoxonSignedRank`, `ExactTests.KruskalWallis`, `ExactTests.Friedman`, `ExactTests.Permutation`, `ExactTests.Binomial`, `ExactTests.McNemar`, `ExactTests.KolmogorovSmirnov` |
+| correlation $\rho = 0$ (Pearson, Spearman, Kendall) | `ExactTests.Kendall`, `PearsonCorrelationTest`, `SpearmanCorrelationTest`, `SpearmanExactTest`, `SpearmanEdgeworthTest` |
 
 **Exact tests for small samples.** `ExactTests` computes conditional (permutation) p-values as exact fractions.
 
@@ -220,8 +220,34 @@ p-values for at most 20 observations without ties and a tie-corrected normal app
   observations). Two-sided means $P(|S - E[S]| \ge |s - E[S]|)$.
 - `ConfidenceIntervals.ProportionClopperPearson(k, n)` inverts the two binomial tails; its coverage is at least the
   confidence level for every $p$. The limits have `digits` correct digits and are rounded outwards ($n \le 2000$).
+- `KruskalWallis(groups)` and `Friedman(blocks)` give $p = P(H \ge h)$ and $P(Q \ge q)$ exactly, ties included: the rank sums
+  are counted by dynamic programming over all assignments of the pooled mid-ranks to the groups, respectively over all
+  orderings within each block. Limits: 80 observations (Kruskal-Wallis), seven treatments (Friedman) and a million
+  intermediate states, otherwise an `ArgumentException`.
+- `Permutation(x, y)` is the permutation test for the difference of means of rational data: all $\binom{n_1+n_2}{n_1}$
+  splits are counted through their sums (80 observations, two million different partial sums).
+- `Binomial(k, n, p0)` is the exact binomial test with a rational $p_0$; two-sided sums the outcomes not more probable
+  than $k$ (for $p_0 = \frac12$ twice the smaller tail, capped at $1$: the sign test, `AdvancedHypothesisTesting.SignTest`). `McNemar(b, c)` applies it to
+  the discordant pairs with $p_0 = \frac12$ ($n \le 10000$).
+- `KolmogorovSmirnovTail(n, d)` is the exact $P(D_n \ge d)$ (or $P(D_n^+ \ge d)$) of a continuous null distribution for a
+  rational $d$ ($n \le 200$); `KolmogorovSmirnov(x, F)` computes $D_n$ from a rational distribution function $F$, and
+  `KolmogorovSmirnov(x, y)` is the two-sample test by counting lattice paths (2000 observations, tied data conditionally).
+  For a transcendental $F$ (normal, exponential) there is no exact statistic; use `StatisticalTests.KolmogorovSmirnovTest`.
+- `Kendall(x, y)` is the exact test of Kendall's rank correlation with the statistic $S$ (concordant minus discordant
+  pairs): without ties $\tau = 2S/(n(n-1))$ and $n \le 200$; ties in both variables are exact too if, for one of the variables, the product of (tie group size $+1$) over its distinct values
+  is at most $65536$ and a work limit of $10^7$ steps is kept: few distinct values in one variable work up to $200$ pairs,
+  two almost tie-free variables only up to about $n = 15$.
+  Spearman's $\rho$ has `SpearmanExactTest` [below](#correlation-tests).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExactExamples.cs#ExactSmallSampleTests)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExactExamples.cs#ExactGroupTests)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExactExamples.cs#ExactCountTests)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExactExamples.cs#ExactKolmogorovSmirnov)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExactExamples.cs#ExactKendall)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExamples.cs#OneWayAnova)]
 

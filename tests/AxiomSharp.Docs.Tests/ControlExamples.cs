@@ -242,6 +242,51 @@ public class ControlExamples
         Assert.Equal(2, cubic.K[2].ToReal().ToDouble(), 10);
         Assert.Equal(Matrix.Parse("[[2,1],[1,2]]").ToString(), mimo!.P.ToString());
 
+        #region SymbolicNorm
+        var (k, a) = (Expression.Variable("k"), Expression.Variable("a"));
+        var oscillator = new StateSpace(new Matrix(new Expression[,] { { 0, 1 }, { -k, -a } }),
+            Matrix.Parse("[[0],[1]]"), Matrix.Parse("[[1,0]]"));
+        var norm = oscillator.H2NormSquaredSymbolic();             // 1/(2 a k), stable for a > 0, k > 0
+        #endregion
+
+        Assert.Equal(new Rational(1, 12), norm.Value.Evaluate(("a", 2), ("k", 3)));
+        Assert.True(norm.Stability.Holds(new Dictionary<string, Rational> { ["a"] = 2, ["k"] = 3 }));
+
+        #region ParametricNorm
+        var (t, z) = (Expression.Variable("s"), Expression.Variable("z"));
+        var error = new ParametricTransferFunction(t + 2 * z, t * t + 2 * z * t + 1, t);   // E(s) of the unit step
+        var ise = error.H2NormSquared();                           // z + 1/(4z), stable for z > 0
+        var best = error.MinimizeH2Norm()!;                        // z = 1/2, ISE = 1
+        #endregion
+
+        Assert.Equal(new Rational(5, 4), ise.Value.Evaluate(("z", 1)));
+        Assert.Equal(0.5, best.Parameter.ToReal().ToDouble(), 12);
+        Assert.Equal(1.0, best.NormSquared.ToReal().ToDouble(), 12);
+
+        #region StabilityRegion
+        var (v, k1, k2) = (Expression.Variable("s"), Expression.Variable("k1"), Expression.Variable("k2"));
+        var region = Routh.StabilityRegion(v * v * v + 2 * v * v + k1 * v + k2, v, k1, k2);
+        var curve = region.ComplexRootBoundary!;                   // k1 = omega^2, k2 = 2 omega^2
+        var inside = region.Contains(2, 1);                        // true
+        #endregion
+
+        Assert.True(inside);
+        Assert.False(region.Contains(1, 2));
+        Assert.Equal(new Rational(9), curve.First.Evaluate(("omega", 3)));
+        Assert.Equal(new Rational(18), curve.Second.Evaluate(("omega", 3)));
+
+        #region ExactSteadyState
+        var position = new StateSpace(Matrix.Parse("[[0,1],[0,0]]"), Matrix.Parse("[[0],[1]]"), Matrix.Parse("[[1,0]]"));
+        var observer = KalmanFilter.Continuous(position, Matrix.Parse("[[0,0],[0,1]]"), 1);   // L = [sqrt 2, 1]
+        var walk = new StateSpace(Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"), Matrix.Parse("[[1]]"));
+        var steady = KalmanFilter.Discrete(walk, Matrix.Parse("[[1]]"), 1);       // P = (1 + sqrt 5)/2, M = (sqrt 5 - 1)/2
+        var regulator = Lqr.Discrete(walk, Matrix.Parse("[[1]]"), 1);             // P = (1 + sqrt 5)/2
+        #endregion
+
+        Assert.Equal(Math.Sqrt(2), observer.Gain[0].ToReal().ToDouble(), 10);
+        Assert.Equal((Math.Sqrt(5) - 1) / 2, steady.Gain[0].ToReal().ToDouble(), 10);
+        Assert.Equal((1 + Math.Sqrt(5)) / 2, regulator.RiccatiMatrix![0, 0].ToReal().ToDouble(), 10);
+
         #region Kalman
         double[,] one = { { 1 } };
         var (gain, prior) = KalmanFilter.SteadyState(one, one, one, one);   // x' = x, y = x, Q = R = 1

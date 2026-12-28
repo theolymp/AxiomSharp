@@ -456,4 +456,44 @@ public class CombinatoricsExamples
         Assert.Equal(expected, sum.Value.Evaluate(at).ToDouble(), 9);
         Assert.Equal(new Rational(15), both.Value.Evaluate(at.With("x", 0)));
     }
+
+    [Fact]
+    public void TelescopingFamilies()
+    {
+        #region TelescopingFamilies
+        var k = Expression.Variable("k");
+        var x = Expression.Variable("x");
+        var halved = x / Fn.Pow(2, k);
+
+        InfiniteProduct cosines = InfiniteProducts.Evaluate(Fn.Cos(halved), k, 1)!;   // sin(x)/x, sin(x) != 0
+        InfiniteProduct powers = InfiniteProducts.Evaluate(1 + Fn.Pow(x, Fn.Pow(2, k)), k, 0)!;   // 1/(1-x), |x| < 1
+        #endregion
+
+        Assert.Equal(Math.Sin(2) / 2, cosines.Value!.Evaluate(("x", 2)).ToDouble(), 12);
+        Assert.Equal(2, cosines.Requirements.Length);   // 2x != 0 and sin(2x) != 0
+        Assert.Equal(new Rational(3), powers.Value!.Evaluate(("x", new Rational(2, 3))));
+        Assert.Equal(2, powers.Requirements.Length);
+    }
+
+    [Fact]
+    public void RestrictedPartitionCounts()
+    {
+        #region RestrictedPartitionCounts
+        var x = Expression.Variable("x");
+
+        var ways = RestrictedPartitions.Count(100, [1, 2, 5]);          // 541
+        var odd = RestrictedPartitions.DistinctCount(10);              // 10
+        var ordered = RestrictedPartitions.CompositionCount(10, [1, 2]); // 89
+        Expression generating = RestrictedPartitions.GeneratingFunction([1, 2, 5], x);
+        QuasiPolynomial formula = RestrictedPartitions.Formula([1, 2, 3]);   // period 6, degree 2
+        var large = formula[1_000_000];                                 // 83333833334
+        #endregion
+
+        Assert.Equal(541, ways);
+        Assert.Equal(10, odd);
+        Assert.Equal(89, ordered);
+        Assert.Equal(6, formula.Period);
+        Assert.Equal(83333833334, large);
+        Assert.Equal(new Rational(256, 93), generating.Evaluate(("x", new Rational(1, 2))));
+    }
 }

@@ -112,4 +112,67 @@ public class StatisticsExactExamples
         Assert.True(Math.Abs(lower - (158.0 / 63 - 1.959963984540054 * Math.Sqrt(299.0 / 504))) < 1e-12);
         Assert.False(TimeSeriesAnalysis.IsStationaryAR([new Rational(1, 2), new Rational(1, 2)]));   // root z = 1
     }
+
+    [Fact]
+    public void ExactGroupTests()
+    {
+        #region ExactGroupTests
+        // Kruskal-Wallis: two completely separated groups of three, H = 27/7
+        var kw = ExactTests.KruskalWallis([[1, 2, 3], [4, 5, 6]]);          // p = 2/C(6,3) = 1/10
+        // Friedman: four blocks that rank three treatments identically, Q = 8
+        Rational[][] blocks = [[1, 2, 3], [4, 6, 9], [2, 3, 5], [1, 5, 7]];
+        var friedman = ExactTests.Friedman(blocks);                        // p = 6/6^4 = 1/216
+        #endregion
+
+        Assert.Equal((new Rational(27, 7), new Rational(1, 10)), (kw.TestStatistic, kw.PValue));
+        Assert.Equal((new Rational(8), new Rational(1, 216)), (friedman.TestStatistic, friedman.PValue));
+    }
+
+    [Fact]
+    public void ExactCountTests()
+    {
+        #region ExactCountTests
+        // permutation test for the difference of means: only the observed split is as large as -3
+        var mean = ExactTests.Permutation([1, 2, 3], [4, 5, 6], Alternative.Less);   // difference -3, p = 1/20
+        // binomial test of p0 = 1/3 with 3 successes in 5 trials
+        var binomial = ExactTests.Binomial(3, 5, new Rational(1, 3), Alternative.Greater);
+        // McNemar: 9 pairs changed from yes to no, 2 from no to yes
+        var mcNemar = ExactTests.McNemar(9, 2);
+        #endregion
+
+        Assert.Equal((new Rational(-3), new Rational(1, 20)), (mean.TestStatistic, mean.PValue));
+        Assert.Equal(new Rational(17, 81), binomial.PValue);
+        Assert.Equal(new Rational(67, 1024), mcNemar.PValue);
+    }
+
+    [Fact]
+    public void ExactKolmogorovSmirnov()
+    {
+        #region ExactKolmogorovSmirnov
+        // P(D_2 >= 3/10) for two observations from a continuous distribution
+        Rational tail = ExactTests.KolmogorovSmirnovTail(2, new Rational(3, 10));       // 49/50
+        // one sample against the uniform distribution on [0, 1], F(x) = x
+        var uniform = ExactTests.KolmogorovSmirnov(
+            [new Rational(1, 10), new Rational(1, 5)], x => x);                        // D = 4/5, p = 2 (1/5)^2
+        // two samples that do not overlap
+        var two = ExactTests.KolmogorovSmirnov([1, 2, 3], [4, 5, 6]);                  // D = 1, p = 1/10
+        #endregion
+
+        Assert.Equal(new Rational(49, 50), tail);
+        Assert.Equal((new Rational(4, 5), new Rational(2, 25)), (uniform.TestStatistic, uniform.PValue));
+        Assert.Equal((Rational.One, new Rational(1, 10)), (two.TestStatistic, two.PValue));
+    }
+
+    [Fact]
+    public void ExactKendall()
+    {
+        #region ExactKendall
+        // 5 pairs with one swapped neighbour pair: S = 9 - 1 = 8
+        var kendall = ExactTests.Kendall([1, 2, 3, 4, 5], [1, 2, 3, 5, 4], Alternative.Greater);   // p = (1 + 4)/5!
+        var tied = ExactTests.Kendall([1, 1, 2, 2], [1, 2, 3, 3]);                                   // ties in both
+        #endregion
+
+        Assert.Equal((new Rational(8), new Rational(1, 24)), (kendall.TestStatistic, kendall.PValue));
+        Assert.Equal(new Rational(4), tied.TestStatistic);
+    }
 }

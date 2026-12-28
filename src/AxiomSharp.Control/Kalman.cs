@@ -12,7 +12,7 @@ namespace AxiomSharp.Control;
 /// $\hat x = \hat x^- + K(z - H\hat x^-)$ and $P = (I - KH)P^-$. The state, covariance and the work buffers are allocated once;
 /// only the small inverse of the innovation covariance allocates. The matrices are limited to 16 states.
 /// </remarks>
-public sealed class KalmanFilter
+public sealed partial class KalmanFilter
 {
     private readonly double[,] _f, _h, _q, _r;
     private readonly int _n, _m;

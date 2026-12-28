@@ -16,7 +16,7 @@ namespace AxiomSharp.Control;
 /// </para>
 /// <para>As with <see cref="TransferFunction"/>, a cancelled factor is gone: stability is that of the input-output behaviour.</para>
 /// </remarks>
-public sealed class ParametricTransferFunction : IEquatable<ParametricTransferFunction>
+public sealed partial class ParametricTransferFunction : IEquatable<ParametricTransferFunction>
 {
     private readonly string _s;
 

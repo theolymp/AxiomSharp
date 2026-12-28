@@ -258,6 +258,11 @@ public static partial class Lqr
                 continue;
             }
 
+            if (factor[0].IsZero)
+            {
+                throw new InvalidOperationException("The Hamiltonian has the root 0: there is no stabilising solution.");
+            }
+
             var mirror = Polynomial.Of([.. Enumerable.Range(0, degree + 1).Select(i => (degree - i) % 2 == 0 ? factor[i] : -factor[i])]);
             if (factor.Equals(mirror))
             {
@@ -274,11 +279,6 @@ public static partial class Lqr
                 }
 
                 continue;
-            }
-
-            if (factor[0].IsZero)
-            {
-                throw new InvalidOperationException("The Hamiltonian has the root 0: there is no stabilising solution.");
             }
 
             if (done.Contains(mirror.ToString()!))

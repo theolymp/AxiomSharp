@@ -5,7 +5,7 @@ namespace AxiomSharp.Statistics;
 /// <summary>
 /// Conditional (permutation) tests for small samples: every p-value is an exact fraction, ties included.
 /// </summary>
-public static class ExactTests
+public static partial class ExactTests
 {
     private const int MaxRankObservations = 80;
     private const int MaxTables = 2_000_000;
