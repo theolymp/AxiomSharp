@@ -19,9 +19,9 @@ public class AudioLimitTests
     public void TheLargestNumberOfDigitsIsAccepted()
     {
         // a power ratio of 4 is a sample factor of 2; sqrt(3/5) * 10^(4/20) = 1.22765... V
-        Assert.Equal(2, new LoudnessUnits(Levels.Power(4)).SampleFactor(500).ToDouble(), 12);
-        Assert.Equal(1.2276530, Levels.VoltsFromDbu(4, 500).ToDouble(), 6);
-        Assert.Equal(KWeighting.PowerGain(997, 44100, 30).ToDouble(), KWeighting.PowerGain(997, 44100, 500).ToDouble(), 12);
+        Assert.Equal(2, new LoudnessUnits(Levels.Power(4)).SampleFactor(500).ToDouble(), 1e-12);
+        Assert.Equal(1.2276530, Levels.VoltsFromDbu(4, 500).ToDouble(), 1e-6);
+        Assert.Equal(KWeighting.PowerGain(997, 44100, 30).ToDouble(), KWeighting.PowerGain(997, 44100, 500).ToDouble(), 1e-12);
         Assert.Throws<ArgumentOutOfRangeException>(() => new LoudnessUnits(Levels.Power(4)).SampleFactor(501));
         Assert.Throws<ArgumentOutOfRangeException>(() => Levels.PowerRatio(3, 501));
         Assert.Throws<ArgumentOutOfRangeException>(() => KWeighting.PowerGain(997, 44100, 0));

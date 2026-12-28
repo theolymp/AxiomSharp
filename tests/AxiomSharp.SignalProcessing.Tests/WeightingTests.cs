@@ -36,8 +36,8 @@ public class WeightingTests
         foreach (int f in new[] { 20, 100, 500, 4000, 10000, 20000 })
         {
             double expected = 20 * Math.Log10(Magnitude(w, f) / Magnitude(w, 1000));
-            Assert.Equal(expected, Weighting.Gain(w, (Rational)f).ToDouble(), 9);
-            Assert.Equal(expected, Weighting.Gain(w, (double)f), 9);
+            Assert.Equal(expected, Weighting.Gain(w, (Rational)f).ToDouble(), 1e-9);
+            Assert.Equal(expected, Weighting.Gain(w, (double)f), 1e-9);
         }
     }
 
@@ -45,9 +45,9 @@ public class WeightingTests
     public void KnownBehaviourAndInput()
     {
         // usual rounded values: A(100 Hz) = -19.1 dB, A(20 kHz) = -9.3 dB, C(31.5 Hz) = -3.0 dB
-        Assert.Equal(-19.1, Weighting.Gain(FrequencyWeighting.A, 100.0), 1);
-        Assert.Equal(-9.3, Weighting.Gain(FrequencyWeighting.A, 20000.0), 1);
-        Assert.Equal(-3.0, Weighting.Gain(FrequencyWeighting.C, 31.5), 1);
+        Assert.Equal(-19.1, Weighting.Gain(FrequencyWeighting.A, 100.0), 1e-1);
+        Assert.Equal(-9.3, Weighting.Gain(FrequencyWeighting.A, 20000.0), 1e-1);
+        Assert.Equal(-3.0, Weighting.Gain(FrequencyWeighting.C, 31.5), 1e-1);
         Assert.Equal((Rational)1, Weighting.PowerGain(FrequencyWeighting.Z, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Weighting.PowerGain(FrequencyWeighting.A, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Weighting.Digital(FrequencyWeighting.A, 2000));
@@ -73,7 +73,7 @@ public class WeightingTests
             FrequencyWeighting.C => x * x / (Math.Pow(x + p1, 2) * Math.Pow(x + p4, 2)),
             _ => x * (x * x + 1039.6 * x + 1037918.48) / ((x + 282.7) * (x + 1160) * (x * x + 3424 * x + 9837328)),
         };
-        Assert.Equal(real / Magnitude(w, 1000), value.ToDouble(), 9);
+        Assert.Equal(real / Magnitude(w, 1000), value.ToDouble(), 1e-9);
     }
 
     [Theory]
@@ -91,7 +91,7 @@ public class WeightingTests
         {
             double warped = 48000 / Math.PI * Math.Tan(Math.PI * f / 48000);
             double warpedRef = 48000 / Math.PI * Math.Tan(Math.PI * 1000 / 48000);
-            Assert.Equal(Magnitude(w, warped) / Magnitude(w, warpedRef), Gain(f), 5);
+            Assert.Equal(Magnitude(w, warped) / Magnitude(w, warpedRef), Gain(f), 1e-5);
         }
 
         // the floating-point cascade and the rational recursion give the same impulse response
@@ -101,7 +101,7 @@ public class WeightingTests
         var cascade = Weighting.Apply(w, impulse, 48000);
         for (int n = 0; n < 40; n++)
         {
-            Assert.Equal(exact[n].ToDouble(), cascade[n], 9);
+            Assert.Equal(exact[n].ToDouble(), cascade[n], 1e-9);
         }
     }
 
@@ -110,18 +110,18 @@ public class WeightingTests
     {
         var spectrum = SpectralEstimation.Periodogram(Sequence.Of(0, 1, 0, -1), 4000);   // 1 kHz tone
         Assert.Equal(spectrum.BandMeanSquare(), spectrum.Weighted(FrequencyWeighting.A).BandMeanSquare());
-        Assert.Equal(10 * Math.Log10(0.5), spectrum.TotalLevel(FrequencyWeighting.C, 1).ToDouble(), 12);
+        Assert.Equal(10 * Math.Log10(0.5), spectrum.TotalLevel(FrequencyWeighting.C, 1).ToDouble(), 1e-12);
         var measured = SpectralEstimation.Periodogram(new double[] { 0, 1, 0, -1 }, 4000);
-        Assert.Equal(10 * Math.Log10(0.5), measured.TotalLevel(FrequencyWeighting.A, 1.0), 9);
+        Assert.Equal(10 * Math.Log10(0.5), measured.TotalLevel(FrequencyWeighting.A, 1.0), 1e-9);
         Assert.Throws<ArgumentOutOfRangeException>(() => spectrum.TotalLevel(FrequencyWeighting.A, 0));
 
         // a unit step reaches 1 - 1/e of its final value after one time constant
         var x = new double[1000];
         Array.Fill(x, 1.0);
         var fast = ExponentialAveraging.MeanSquares(x, TimeWeighting.Fast, 8000);
-        Assert.Equal(1 - Math.Exp(-1), fast[999], 9);
+        Assert.Equal(1 - Math.Exp(-1), fast[999], 1e-9);
         var filter = ExponentialAveraging.Filter(TimeWeighting.Fast, 8000, 30);
-        Assert.Equal(fast[9], filter.StepResponse(10)[9].ToDouble(), 12);
+        Assert.Equal(fast[9], filter.StepResponse(10)[9].ToDouble(), 1e-12);
         Assert.Equal(Math.Exp(-1.0 / 8000), ExponentialAveraging.Pole(TimeWeighting.Slow, 8000)
             .Evaluate(EvaluationContext.Empty).ToDouble(), 12);
         Assert.Throws<ArgumentOutOfRangeException>(() => ExponentialAveraging.Filter(TimeWeighting.Slow, 0));

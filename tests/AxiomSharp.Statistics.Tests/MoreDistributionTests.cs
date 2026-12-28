@@ -29,8 +29,8 @@ public class MoreDistributionTests
             }
         }
 
-        Assert.Equal(D(d.Mean), mean, 9);
-        Assert.Equal(D(d.Variance), second - mean * mean, 7);
+        Assert.Equal(D(d.Mean), mean, 1e-9);
+        Assert.Equal(D(d.Variance), second - mean * mean, 1e-7);
         var geometric = new GeometricDistribution(new Rational(2, 5));
         var one = new NegativeBinomialDistribution(1, new Rational(2, 5));
         Assert.Equal(geometric.ProbabilityMass(4), one.ProbabilityMass(4));
@@ -118,12 +118,12 @@ public class MoreDistributionTests
     {
         // Weibull(2, 1): mean sqrt(pi)/2, variance 1 - pi/4
         var w = new WeibullDistribution(2, 1);
-        Assert.Equal(Math.Sqrt(Math.PI) / 2, D(w.Mean), 14);
-        Assert.Equal(1 - Math.PI / 4, D(w.Variance), 14);
+        Assert.Equal(Math.Sqrt(Math.PI) / 2, D(w.Mean), 1e-14);
+        Assert.Equal(1 - Math.PI / 4, D(w.Variance), 1e-14);
         var l = new LogNormalDistribution(0, 1);
-        Assert.Equal(Math.Exp(0.5), D(l.Mean), 14);
-        Assert.Equal((Math.E - 1) * Math.E, D(l.Variance), 12);
-        Assert.Equal(Math.PI * Math.PI / 3, D(new LogisticDistribution(0, 1).Variance), 14);
+        Assert.Equal(Math.Exp(0.5), D(l.Mean), 1e-14);
+        Assert.Equal((Math.E - 1) * Math.E, D(l.Variance), 1e-12);
+        Assert.Equal(Math.PI * Math.PI / 3, D(new LogisticDistribution(0, 1).Variance), 1e-14);
     }
 
     [Fact]

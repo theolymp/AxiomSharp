@@ -14,16 +14,16 @@ public class LoudnessTests
     {
         // a full-scale 997 Hz sine in one front channel reads -3.01 LUFS; once from the filter response, once from samples
         var power = KWeighting.PowerGain(997, 48000, 30) / 2;
-        Assert.Equal(-3.01, Loudness.Of(power).ToDouble(), 2);
+        Assert.Equal(-3.01, Loudness.Of(power).ToDouble(), 1e-2);
         var report = LoudnessMeter.Measure(Sine(1, 997, 5), 48000);
-        Assert.Equal(Loudness.Of(power).ToDouble(), report.Integrated, 2);
-        Assert.Equal(report.Integrated, report.MaxMomentary!.Value, 2);
-        Assert.Equal(report.Integrated, report.MaxShortTerm!.Value, 2);
-        Assert.Equal(0, report.Range!.Value, 3);
-        Assert.Equal(-23 - report.Integrated, report.GainTo(-23)!.Value, 12);
+        Assert.Equal(Loudness.Of(power).ToDouble(), report.Integrated, 1e-2);
+        Assert.Equal(report.Integrated, report.MaxMomentary!.Value, 1e-2);
+        Assert.Equal(report.Integrated, report.MaxShortTerm!.Value, 1e-2);
+        Assert.Equal(0, report.Range!.Value, 1e-3);
+        Assert.Equal(-23 - report.Integrated, report.GainTo(-23)!.Value, 1e-12);
         // two channels: 3.01 LU more; the LFE of 5.1 is left out
         var x = Sine(1, 997, 2);
-        Assert.Equal(report.Integrated + 10 * Math.Log10(2), LoudnessMeter.Measure([x, x], 48000).Integrated, 2);
+        Assert.Equal(report.Integrated + 10 * Math.Log10(2), LoudnessMeter.Measure([x, x], 48000).Integrated, 1e-2);
         var silent = new double[x.Length];
         Assert.Equal(double.NegativeInfinity, LoudnessMeter.Measure([silent, silent, silent, x, silent, silent], 48000).Integrated);
     }
@@ -34,8 +34,8 @@ public class LoudnessTests
     public void OtherSampleRates(int fs)
     {
         var report = LoudnessMeter.Measure(Sine(1, 997, 2, fs), fs);
-        Assert.Equal(-3.01, report.Integrated, 1);
-        Assert.Equal(Loudness.Of(KWeighting.PowerGain(997, fs, 30) / 2).ToDouble(), report.Integrated, 2);
+        Assert.Equal(-3.01, report.Integrated, 1e-1);
+        Assert.Equal(Loudness.Of(KWeighting.PowerGain(997, fs, 30) / 2).ToDouble(), report.Integrated, 1e-2);
     }
 
     [Fact]
@@ -46,8 +46,8 @@ public class LoudnessTests
         var derived = KWeighting.Shelf(new Rational(48000000001, 1000000), 30);
         for (int i = 0; i < 3; i++)
         {
-            Assert.Equal(table.Numerator[i].ToDouble(), derived.Numerator[i].ToDouble(), 6);
-            Assert.Equal(table.Denominator[i].ToDouble(), derived.Denominator[i].ToDouble(), 6);
+            Assert.Equal(table.Numerator[i].ToDouble(), derived.Numerator[i].ToDouble(), 1e-6);
+            Assert.Equal(table.Denominator[i].ToDouble(), derived.Denominator[i].ToDouble(), 1e-6);
             Assert.Equal(KWeighting.HighPass(48000).Denominator[i].ToDouble(),
                 KWeighting.HighPass(new Rational(48000000001, 1000000), 30).Denominator[i].ToDouble(), 6);
         }
@@ -82,10 +82,10 @@ public class LoudnessTests
 
         for (int n = 0; n < 64; n++)
         {
-            Assert.Equal(filtered[n].ToDouble(), y[n], 9);
+            Assert.Equal(filtered[n].ToDouble(), y[n], 1e-9);
         }
 
-        Assert.Equal(-0.691 + 10 * Math.Log10(y.Sum(v => v * v) / 64), exact.ToDouble(), 9);
+        Assert.Equal(-0.691 + 10 * Math.Log10(y.Sum(v => v * v) / 64), exact.ToDouble(), 1e-9);
         Assert.True(KWeighting.Loudness([Sequence.Of(0, 0)], ChannelWeights.Mono).IsSilent);
         Assert.Throws<ArgumentException>(() => KWeighting.Apply(Sequence.Of(new Rational[513]), 48000));
     }
@@ -106,17 +106,17 @@ public class LoudnessTests
         Assert.False(LoudnessGating.Integrated([new Rational(11726, 100_000_000_000)]).IsSilent);
         // range: half at p, half at 4p is 6.02 LU
         Rational[] windows = [.. Enumerable.Repeat(loud, 10), .. Enumerable.Repeat(4 * loud, 10)];
-        Assert.Equal(20 * Math.Log10(2), LoudnessGating.Range(windows)!.ToDouble(), 12);
+        Assert.Equal(20 * Math.Log10(2), LoudnessGating.Range(windows)!.ToDouble(), 1e-12);
         Assert.Null(LoudnessGating.Range([Rational.Zero]));
         // LUFS and LU
         var a = Loudness.Of(4 * loud);
         var b = Loudness.Of(loud);
-        Assert.Equal(10 * Math.Log10(4), (a - b).ToDouble(), 12);
-        Assert.Equal(-23 - b.ToDouble(), b.GainTo(-23)!.ToDouble(), 12);
-        Assert.Equal(b.ToDouble() - 3, (b + (Rational)(-3)).ToDouble(), 12);
+        Assert.Equal(10 * Math.Log10(4), (a - b).ToDouble(), 1e-12);
+        Assert.Equal(-23 - b.ToDouble(), b.GainTo(-23)!.ToDouble(), 1e-12);
+        Assert.Equal(b.ToDouble() - 3, (b + (Rational)(-3)).ToDouble(), 1e-12);
         Assert.Null(Loudness.Silence.GainTo(-23));
         Assert.Throws<InvalidOperationException>(() => a - Loudness.Silence);
-        Assert.Equal(Math.Pow(10, b.GainTo(-23)!.ToDouble() / 20), b.GainTo(-23)!.SampleFactor(20).ToDouble(), 12);
+        Assert.Equal(Math.Pow(10, b.GainTo(-23)!.ToDouble() / 20), b.GainTo(-23)!.SampleFactor(20).ToDouble(), 1e-12);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class LoudnessTests
     {
         double[] x = [.. Sine(0.1, 997, 10), .. new double[48000 * 10]];
         var report = LoudnessMeter.Measure(x, 48000);
-        Assert.Equal(-23.01, report.Integrated, 0);
+        Assert.Equal(-23.01, report.Integrated, 1e-0);
         Assert.Equal(double.NegativeInfinity, report.Momentary[^1]);
     }
 
@@ -139,8 +139,8 @@ public class LoudnessTests
             x[n] = fade * Math.Sin(Math.PI / 2 * n + Math.PI / 4);
         }
 
-        Assert.Equal(Math.Sqrt(0.5), Rms.Peak(x), 12);
-        Assert.Equal(0, LoudnessMeter.TruePeak(x), 1);
+        Assert.Equal(Math.Sqrt(0.5), Rms.Peak(x), 1e-12);
+        Assert.Equal(0, LoudnessMeter.TruePeak(x), 1e-1);
         Assert.Equal(double.NegativeInfinity, LoudnessMeter.TruePeak(new double[10]));
         Assert.Equal(double.NegativeInfinity, LoudnessMeter.TruePeak([]));
     }
@@ -152,7 +152,7 @@ public class LoudnessTests
         Assert.Equal(double.NegativeInfinity, one.Integrated);
         Assert.Null(one.MaxMomentary);
         Assert.Null(one.Range);
-        Assert.Equal(0, one.TruePeak, 1);
+        Assert.Equal(0, one.TruePeak, 1e-1);
         Assert.Null(one.GainTo(-23));
         Assert.Equal(double.NegativeInfinity, LoudnessMeter.Measure([], 48000).TruePeak);
         Assert.Throws<ArgumentOutOfRangeException>(() => LoudnessMeter.Measure([1.0], 0));

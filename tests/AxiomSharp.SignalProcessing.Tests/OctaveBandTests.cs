@@ -13,14 +13,14 @@ public class OctaveBandTests
     public void MidFrequenciesEdgesAndLabels()
     {
         var reference = OctaveBand.At(BandWidth.ThirdOctave, 0);
-        Assert.Equal(1000, Value(reference.Mid), 9);
-        Assert.Equal(1000 * Math.Pow(10, -0.05), Value(reference.Lower), 9);
-        Assert.Equal(1000 * Math.Pow(10, 0.05), Value(reference.Upper), 9);
+        Assert.Equal(1000, Value(reference.Mid), 1e-9);
+        Assert.Equal(1000 * Math.Pow(10, -0.05), Value(reference.Lower), 1e-9);
+        Assert.Equal(1000 * Math.Pow(10, 0.05), Value(reference.Upper), 1e-9);
         var octave = OctaveBand.At(BandWidth.Octave, 1);
-        Assert.Equal(1000 * Math.Pow(10, 0.3), Value(octave.Mid), 9);      // 1995.26 Hz, labelled 2000
+        Assert.Equal(1000 * Math.Pow(10, 0.3), Value(octave.Mid), 1e-9);      // 1995.26 Hz, labelled 2000
         Assert.Equal((Rational)2000, octave.Nominal);
         // neighbouring bands share an edge
-        Assert.Equal(Value(OctaveBand.At(BandWidth.ThirdOctave, 1).Lower), Value(reference.Upper), 9);
+        Assert.Equal(Value(OctaveBand.At(BandWidth.ThirdOctave, 1).Lower), Value(reference.Upper), 1e-9);
         Rational[] labels = [new(63, 2), 40, 50, 63, 80, 100, 125, 160, 200, 250];
         Assert.Equal(labels, OctaveBand.Range(BandWidth.ThirdOctave, -15, -6).Select(b => b.Nominal));
         Assert.Equal("31.5 Hz", OctaveBand.At(BandWidth.Octave, -5).ToString());
@@ -49,10 +49,10 @@ public class OctaveBandTests
         var levels = spectrum.Bands(bands, 1);
         Assert.Equal(new Rational(1, 2), levels[3].MeanSquare);
         Assert.True(levels[0].Level.IsNegativeInfinity);
-        Assert.Equal(-10 * Math.Log10(2), levels.Total(1).ToDouble(), 12);
+        Assert.Equal(-10 * Math.Log10(2), levels.Total(1).ToDouble(), 1e-12);
         var measured = SpectralEstimation.Periodogram(new double[] { 0, 1, 0, -1 }, 4000).BandMeanSquares(bands);
-        Assert.Equal(0.5, measured[3], 12);
-        Assert.Equal(0.5, measured.Sum(), 12);
+        Assert.Equal(0.5, measured[3], 1e-12);
+        Assert.Equal(0.5, measured.Sum(), 1e-12);
         Assert.Throws<ArgumentOutOfRangeException>(() => spectrum.Bands(bands, 0));
     }
 }
