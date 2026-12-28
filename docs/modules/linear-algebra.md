@@ -222,7 +222,8 @@ Projection and reflection use $\mathbf{n}\cdot\mathbf{n}$ instead of a normalise
 `OrthogonalQR(A)` returns a square orthogonal $Q$ ($Q^{\mathsf T}Q = I$) and an $m\times n$ row echelon $R$ with $A = QR$, the entries
 being exact with square roots. `Polar(A)` (at least as many rows as columns) returns $A = UH$ with $U^{\mathsf T}U = I$ and $H$
 symmetric positive semidefinite: a closed formula for invertible $2\times 2$ matrices, spectral projectors where the eigenvalues
-of $A^{\mathsf T}A$ are rational, else the singular value decomposition.
+of $A^{\mathsf T}A$ are rational, else the singular value decomposition. A $2\times 2$ matrix of polynomials in letters, which are
+assumed real, gets the same closed formula with $\sigma=\det A/|\det A|$; `Conditions` lists $\det A$, which must not vanish.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#OrthogonalQrAndPolar)]
 
@@ -332,6 +333,9 @@ and get eigenvectors as well:
 
 * $sI + uv^{\mathsf T}$ (including $aI + bJ$): $s$ with multiplicity $n-1$ and $s + v^{\mathsf T}u$ (no eigenvectors if $v^{\mathsf T}u = 0$),
 * circulant matrices: $\lambda_k = \sum_m c_m\omega^{mk}$ with $\omega = e^{2\pi i/n}$ and eigenvectors $(\omega^{jk})_j$,
+* skew-circulant matrices (the entries below the diagonal change sign): the same sum and eigenvectors with the roots of $\omega^n=-1$,
+* symmetric arrowhead (bordered diagonal) matrices $\begin{pmatrix}c&b^{\mathsf T}\\b&dI\end{pmatrix}$, head first or last: $d$ with multiplicity $n-2$ and $\tfrac12\bigl(c+d\mp\sqrt{(c-d)^2+4b^{\mathsf T}b}\bigr)$,
+* symmetric block circulant matrices with $2\times2$ blocks: the eigenvalues of $H_k=\sum_m C_m\omega^{mk}$, two per root $\omega^k$ (non-symmetric block circulants are not recognised),
 * tridiagonal Toeplitz matrices from size 6: $a + 2\sqrt{bc}\cos\frac{k\pi}{n+1}$ (sizes 4 and 5 keep their radical forms),
 * Kronecker sums $X\otimes I + I\otimes Y$ and products $X\otimes Y$: all $\mu + \nu$, or $\mu\nu$, of the factors.
 
@@ -726,7 +730,7 @@ generator $\theta$ of $\mathbb{Q}[x]/(f)$ (with exact eigenvectors over that fie
 numerical value is an approximation with a guaranteed error bound (`EigenvalueInfo.ErrorBound`). Roots (`Magnitude`, QR, Cholesky, SVD) and inverse trigonometric functions stay symbolic
 expressions, which `Evaluate` turns into a `Rational` that is exact when the value is rational and accurate to
 `EvaluationContext.Digits` decimals otherwise. Zero tests never compare expression trees structurally: they evaluate,
-or for unbound symbols test at several sample points, so `x + 0` equals `x` and $2x - 2x$ is zero.
+or for unbound symbols compare the coefficients of a polynomial and test any other expression at several sample points, so `x + 0` equals `x` and $2x - 2x$ is zero.
 
 ## Limitations and known issues
 
@@ -756,6 +760,7 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
 
 * `OrthogonalQR` takes rational matrices only; `Polar` needs at least as many rows as columns and throws
   `NotSupportedException` where the eigenvalues of $A^{\mathsf T}A$ have no exact closed form (except invertible $2\times 2$ matrices).
+  With letters only $2\times 2$ polynomial matrices with a determinant that is not identically zero are supported.
 
 * **Literals and conversions:** `Matrix`/`Vector` collection expressions need element type `Expression` (so `int`,
   `Rational`, `Expression`; no `double`), `A.Rank` returns an `Expression` constant (use

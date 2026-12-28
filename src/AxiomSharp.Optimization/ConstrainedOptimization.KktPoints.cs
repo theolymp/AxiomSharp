@@ -36,7 +36,8 @@ public static partial class ConstrainedOptimization
     /// <para>$\nabla f + \sum_i \lambda_i \nabla h_i + \sum_j \mu_j \nabla g_j = 0$ with $\mu_j \ge 0$ and $\mu_j g_j = 0$. Every set of
     /// active inequalities is solved exactly. The result is <c>null</c> for non-polynomial problems, degree above $4$, more than
     /// $4$ variables, and if one of the systems has infinitely many solutions or cannot be solved completely (roots without
-    /// radicals need <c>AxiomSharp.AlgebraicStructures</c>). An empty list proves that there is no KKT point. A minimum at a
+    /// radicals need <c>AxiomSharp.AlgebraicStructures</c>), also for a variable whose declared domain is smaller than
+    /// $\mathbb{R}$: state its range as an inequality. An empty list proves that there is no KKT point. A minimum at a
     /// point where the constraint gradients are dependent need not be a KKT point.</para>
     /// <para>The verdict uses the Hessian of the Lagrangian on the tangent space of the active constraints, exactly at rational
     /// points and with $60$ digits otherwise, where a pivot below $10^{-30}$ counts as zero.</para>
@@ -48,6 +49,11 @@ public static partial class ConstrainedOptimization
         if (inconsistent)
         {
             return [];
+        }
+
+        if (!variables.OfType<VariableExpression>().All(IsWholeLine))
+        {
+            return null;
         }
 
         if (redundant.Count > 0)

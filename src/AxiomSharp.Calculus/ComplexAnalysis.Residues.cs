@@ -11,7 +11,7 @@ public static partial class ComplexAnalysis
     /// </summary>
     /// <remarks>
     /// <para>The poles are the roots $z_0$ of $Q$ (after cancelling common factors), computed exactly in fields
-    /// $\mathbb{Q}(\sqrt d, i)$. At a pole of order $m$ the residue is</para>
+    /// $\mathbb{Q}(\sqrt d, i)$ or as radicals (binomial and simple irreducible cubic factors). At a pole of order $m$ the residue is</para>
     /// <para>$\operatorname{Res}_{z_0} f = \frac{1}{(m-1)!}\lim_{z\to z_0}\frac{d^{m-1}}{dz^{m-1}}\left[(z-z_0)^m f(z)\right]$,</para>
     /// <para>evaluated as the coefficient of $(z-z_0)^{m-1}$ in the Taylor expansion of $(z-z_0)^m f(z)$ (exact polynomial
     /// arithmetic, no limits needed). The residue theorem $\oint_C f\,dz = 2\pi i\sum \operatorname{Res}$ then gives contour
@@ -72,36 +72,48 @@ public static partial class ComplexAnalysis
                     ? "Simple poles at the roots of an irreducible cubic factor q: Res = N(ρ)/q'(ρ) = r(ρ) with r = N·(q')⁻¹ mod q"
                     : $"Poles of order {part.Multiplicity} at the roots of an irreducible cubic factor q: Res = Σ_l a_(-l)(ρ) λ^(l-1)/(l-1)! from the principal part in Q(ρ)", rule: "residue");
                 // residue of Σ_l a_{-l}(z - ρ)^{-l} · e^{λρ} Σ_k λ^k (z - ρ)^k/k! is e^{λρ} Σ_l a_{-l} λ^{l-1}/(l-1)!
-                var combined = Polynomial.Of();
-                Rational lam = lambda.A, power = Rational.One, fact = Rational.One;
+                var (combinedRe, combinedIm) = (Polynomial.Of(), Polynomial.Of());
+                AlgebraicNumber power = AlgebraicNumber.One;
+                Rational fact = Rational.One;
                 for (int l = 1; l <= part.Multiplicity; l++)
                 {
-                    if (l > 1) { power *= lam; fact *= l - 1; }
-                    combined = combined + (power / fact) * part.PrincipalPart[l - 1];
+                    if (l > 1) { power *= lambda; fact *= l - 1; }
+                    combinedRe = combinedRe + (power.A / fact) * part.PrincipalPart[l - 1];
+                    combinedIm = combinedIm + (power.C / fact) * part.PrincipalPart[l - 1];
                 }
                 var roots = CubicFormula.Roots(part.Factor.Coefficients);
                 for (int index = 0; index < roots.Length; index++)
                 {
                     var root = roots[index];
-                    var (re, im) = root.IsReal
-                        ? (Transforms.AtRoot(combined, root.RealPart), Zero)
-                        : Transforms.AtComplexRoot(combined, root.RealPart, root.ImaginaryPart);
+                    (Expression Re, Expression Im) At(Polynomial<Rational> p) => root.IsReal
+                        ? (Transforms.AtRoot(p, root.RealPart), Zero)
+                        : Transforms.AtComplexRoot(p, root.RealPart, root.ImaginaryPart);
+                    var (re, im) = At(combinedRe);
+                    if (!lambda.C.IsZero)
+                    {
+                        var (u, v) = At(combinedIm);
+                        (re, im) = (re - v, im + u);
+                    }
+
                     if (!lambda.IsZero)
                     {
-                        // e^{λρ} = e^{λσ}(cos λω + i sin λω) for a rational λ
-                        var l = Expression.Constant(lambda.A);
-                        var e = Expression.Exp((l * root.RealPart).Tidy());
-                        if (root.IsReal)
+                        // e^{λρ} with λ = a + ib, ρ = σ + iω: e^{aσ - bω}(cos(aω + bσ) + i sin(aω + bσ))
+                        var (a, b) = (Expression.Constant(lambda.A), Expression.Constant(lambda.C));
+                        var size = (a * root.RealPart - b * (root.IsReal ? Zero : root.ImaginaryPart)).Tidy();
+                        var angle = (a * (root.IsReal ? Zero : root.ImaginaryPart) + b * root.RealPart).Tidy();
+                        var e = Expression.Exp(size);
+                        if (angle.IsZero)
                         {
-                            (re, im) = (re * e, Zero);
+                            (re, im) = (re * e, im * e);
                         }
                         else
                         {
-                            var c = Expression.Cos((l * root.ImaginaryPart).Tidy());
-                            var sn = Expression.Sin((l * root.ImaginaryPart).Tidy());
+                            var c = Expression.Cos(angle);
+                            var sn = Expression.Sin(angle);
                             (re, im) = (e * (re * c - im * sn), e * (re * sn + im * c));
                         }
                     }
+
                     var residue = new ComplexExpression(re.Tidy(), im.Tidy());
                     poles.Add(new CubicPole(part.Factor.Coefficients, index, root, residue, part.Multiplicity));
                     if (Steps.IsRecording)
@@ -217,7 +229,7 @@ public static partial class ComplexAnalysis
         /// <summary>
         /// All poles of $f(z) = R(z)\,e^{\lambda z}$ with their orders and exact residues (see <see cref="ResidueCalculus"/>).
         /// The coefficients of $R$ may lie in one field $\mathbb{Q}(\sqrt d, i)$ (square roots of rationals, the variable <c>i</c> as
-        /// the imaginary unit) together with all poles. With letters as coefficients the result holds for general values of the letters,
+        /// the imaginary unit); the poles may lie in it or be radicals, such as the roots of $z^3 - 2$. With letters as coefficients the result holds for general values of the letters,
         /// if <see cref="ResidueCases"/> has a single case without conditions.
         /// </summary>
         /// <exception cref="NotSupportedException">If $f$ has another form, a pole lies outside the field of the coefficients, or the poles depend on the signs of letters.</exception>
@@ -230,12 +242,53 @@ public static partial class ComplexAnalysis
             }
             catch (NotSupportedException)
             {
-                return OtherCoefficients(f, z);
+                if (ParseComplexExponent(f, z) is { } turned)
+                {
+                    Steps.AddFormula("Function", $"f({z}) = {f.ToLatex()}");
+                    return OfRationalCoefficients(turned.Num, turned.Den, turned.Lambda, z);
+                }
+
+                try
+                {
+                    return OtherCoefficients(f, z);
+                }
+                catch (NotSupportedException)
+                {
+                    if (RadicalPoles.TryResidues(f, z) is { } radical)
+                    {
+                        return radical;
+                    }
+
+                    throw;
+                }
             }
 
             var (num, den, lambda) = parsed;
             Steps.AddFormula("Function", $"f({z}) = {f.ToLatex()}");
-            var l = AlgebraicNumber.Of(lambda);
+            return OfRationalCoefficients(num, den, AlgebraicNumber.Of(lambda), z);
+        }
+
+        // R(z) e^{(a + ib)z} with rational a, b != 0 and rational coefficients of R
+        private static (Polynomial<Rational> Num, Polynomial<Rational> Den, AlgebraicNumber Lambda)? ParseComplexExponent(Expression f, string z)
+        {
+            var (rational, lambda, shift) = (Zero, Zero, Zero);
+            try
+            {
+                (rational, lambda, shift) = SplitExponential(f, z);
+            }
+            catch (NotSupportedException)
+            {
+                return null;
+            }
+
+            return !lambda.IsZero && shift.IsZero && TryLinearExponent(lambda * Expression.Variable(z), z, out var a, out var b, out _)
+                && !b.IsZero && RationalFunctions.TryParse(rational, z, out var num, out var den)
+                ? (num, den, new AlgebraicNumber(a, Rational.Zero, b, Rational.Zero, Rational.One))
+                : null;
+        }
+
+        private static List<PoleResidue> OfRationalCoefficients(Polynomial<Rational> num, Polynomial<Rational> den, AlgebraicNumber l, string z)
+        {
             try
             {
                 var (n0, d0, cubic) = SplitCubic(num, den, l);
@@ -243,9 +296,9 @@ public static partial class ComplexAnalysis
                     .Select(p => new PoleResidue(ToComplexExpression(p.Location), p.Order, ToComplexExpression(p))),
                     .. cubic.Select(p => new PoleResidue(new ComplexExpression(p.Root.RealPart, p.Root.ImaginaryPart), p.Order, p.Residue))];
             }
-            catch (NotSupportedException) when (lambda.IsZero || HasOnlyLinearAndBinomialFactors(den))
+            catch (NotSupportedException) when (l.IsZero || HasOnlyLinearAndBinomialFactors(den))
             {
-                return AtRootsOf(num, den, lambda);
+                return AtRootsOf(num, den, l.A, l.C);
             }
         }
 

@@ -14,7 +14,7 @@ public static partial class Interpolation
     {
         private ProofSource? Source { get; init; }
 
-        // degree + 2 at the creation; Polynomial can have a smaller degree
+        // degree + 2 at the creation; Polynomial can have a smaller degree, and after `with` a larger one
         private int References { get; init; }
 
         internal MinimaxResult For(Expression function, string variable, Rational a, Rational b, int degree) =>
@@ -43,14 +43,19 @@ public static partial class Interpolation
         /// comes from sampled values and is not a proof. <c>null</c> for a result that was not made from an <see cref="Expression"/>, for
         /// functions without a rational enclosure (see <see cref="ProveError(int, CancellationToken)"/>) and where a sign is not decided.
         /// </remarks>
-        public Rational? ProveLowerBound() => ProvedLowerBound(Source, Polynomial, AlternationPoints, References);
+        public Rational? ProveLowerBound() => ProvedLowerBound(Source, Polynomial, AlternationPoints, Math.Max(References, Polynomial.Degree + 2));
     }
 
-    private static Rational? ProvedLowerBound(ProofSource? source, Polynomial<Rational> p, IReadOnlyList<Rational> points, int references)
+    private static Rational? ProvedLowerBound(ProofSource? source, Polynomial<Rational> p, IReadOnlyList<Rational> points, int references) =>
+        ProvedLowerBound(source, p, Polynomial.Of(Rational.One), points, references);
+
+    // the smallest |f - p/q| at alternating points, if there are at least references of them and q has no zero on [a, b]
+    private static Rational? ProvedLowerBound(
+        ProofSource? source, Polynomial<Rational> p, Polynomial<Rational> q, IReadOnlyList<Rational> points, int references)
     {
-        // the theorem needs at least degree + 2 increasing points of the interval
+        // the theorem needs that many increasing points of the interval
         if (source is not var (f, x, a, b) || points.Count < references || points[0] < a || points[^1] > b
-            || Enumerable.Range(1, points.Count - 1).Any(i => points[i - 1] >= points[i]))
+            || Enumerable.Range(1, points.Count - 1).Any(i => points[i - 1] >= points[i]) || !HasNoZero(q, a, b))
         {
             return null;
         }
@@ -74,7 +79,7 @@ public static partial class Interpolation
                 return null;
             }
 
-            var fitted = p.Evaluate(t);
+            var fitted = p.Evaluate(t) / q.Evaluate(t);
             var (low, high) = (value.Lo - fitted, value.Hi - fitted);
             var sign = low.IsPositive ? 1 : high.IsNegative ? -1 : 0;
             if (sign == 0 || sign == previous)
@@ -94,8 +99,48 @@ public static partial class Interpolation
     {
         private ProofSource? Source { get; init; }
 
-        internal MinimaxRationalResult For(Expression function, string variable, Rational a, Rational b) =>
-            this with { Source = new(function, variable, a, b) };
+        // the degrees m and n asked for; Numerator and Denominator can have smaller ones
+        private int NumeratorBound { get; init; }
+
+        private int DenominatorBound { get; init; }
+
+        internal MinimaxRationalResult For(Expression function, string variable, Rational a, Rational b, int m, int n) =>
+            this with { Source = new(function, variable, a, b), NumeratorBound = m, DenominatorBound = n };
+
+        /// <summary>A proved lower bound of the best error $E^*$ of these degrees on $[a,b]$, or <c>null</c> if none can be proved.</summary>
+        /// <remarks>
+        /// <para>De la Vallee Poussin for rational functions: let $p/q$ be reduced, $q\ne0$ on $[a,b]$, and let $d=\min(m-\deg p,\,n-\deg q)$ be its
+        /// defect ($d=n$ for $p=0$). If $f-p/q$ has alternating signs at $m+n+2-d$ points, every $r=u/v$ with $\deg u\le m$, $\deg v\le n$
+        /// without a pole on $[a,b]$ has a maximal error of at least the smallest distance of the values from $0$: otherwise $p/q-r$ would have
+        /// $m+n+1-d$ zeros, but its numerator $pv-uq$ has a degree of at most $m+n-d$.</para>
+        /// <para>The values are enclosed at the points of <see cref="MinimaxRationalResult.AlternationPoints"/>, and the absence of zeros of $q$ is
+        /// proved with a Sturm sequence. <c>null</c> for a result that was not made from an <see cref="Expression"/>, with fewer points than
+        /// needed, with a pole, for functions without a rational enclosure and where a sign is not decided.</para>
+        /// </remarks>
+        public Rational? ProveLowerBound()
+        {
+            // both over the same coefficient domain, which the arithmetic needs
+            var p = Polynomial.Of([.. Numerator.Coefficients]);
+            var q = Polynomial.Of([.. Denominator.Coefficients]);
+            if (q.IsZero)
+            {
+                return null;
+            }
+
+            if (p.IsZero)
+            {
+                q = Polynomial.Of(Rational.One);
+            }
+            else
+            {
+                var common = Polynomial.QuietGcd(p, q);
+                (p, q) = (p / common, q / common);
+            }
+
+            // the largest degree of the numerator of p/q - u/v, plus 2
+            var references = (p.IsZero ? NumeratorBound : Math.Max(p.Degree + DenominatorBound, NumeratorBound + q.Degree)) + 2;
+            return ProvedLowerBound(Source, p, q, AlternationPoints, references);
+        }
 
         /// <summary>A proved upper bound of $\max_{a\le x\le b}|f(x)-p(x)/q(x)|$, or <c>null</c> if none can be proved.</summary>
         /// <remarks>

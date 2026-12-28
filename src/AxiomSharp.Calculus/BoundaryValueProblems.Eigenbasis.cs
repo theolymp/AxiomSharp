@@ -100,7 +100,7 @@ public static partial class BoundaryValueProblems
         var h = (a1 - 1) / 2;
         if (left != right && !h.IsZero)
         {
-            throw new NotSupportedException("With one Dirichlet and one Neumann end the eigenvalues have a closed form only for alpha = 1.");
+            throw new NotSupportedException("With one Dirichlet and one Neumann end the eigenvalues have a closed form only for alpha = 1; pass digits for enclosed eigenvalues.");
         }
 
         var xn = VariableNames.Of(x);

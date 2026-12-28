@@ -1,5 +1,7 @@
 using System.Numerics;
 using AxiomSharp.Calculus;
+using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Expressions;
 using static AxiomSharp.Calculus.ComplexAnalysis;
 
 namespace AxiomSharp.Docs.Tests;
@@ -146,6 +148,43 @@ public class ComplexFunctionsExamples
         Assert.Equal(new Rational(1, 2), half!.Evaluate());
         Assert.Equal(new Rational(-1), minusOne!.Evaluate());
         Assert.Equal(new Rational(1, 12), bernoulli![2].Evaluate());
+    }
+
+    [Fact]
+    public void RadicalPoleResidues()
+    {
+        #region RadicalPoleResidues
+        var z = Expression.Variable("z");
+        var cbrt2 = Expression.Pow(2, new Rational(1, 3));
+
+        // the pole is given as a radical; the residue of 1/(z - 2^(1/3)) there is 1
+        var single = ResidueCalculus.Residues(1 / (z - cbrt2), "z");
+
+        // √3 is also a root of z² - 3: one pole of order 2, not two simple ones
+        var shared = ResidueCalculus.Residues(1 / ((z - Expression.Sqrt(3)) * (z * z - 3)), "z");
+
+        // a complex exponent: the three poles of e^{iz}/(z³ - 2)
+        var waves = ResidueCalculus.Residues(Expression.Exp(Expression.Variable("i") * z) / (z * z * z - 2), "z");
+        #endregion
+        Assert.Equal(1.0, single.Single().Residue.Real.Evaluate(EvaluationContext.Empty).ToDouble(), 12);
+        Assert.Equal([1, 2], shared.Select(p => p.Order).Order());
+        Assert.Equal(3, waves.Count);
+    }
+
+    [Fact]
+    public void PrincipalValues()
+    {
+        #region PrincipalValues
+        var x = Expression.Variable("x");
+
+        // real line: PV ∫ cos x/(x - 1) dx = -π sin 1
+        var line = ResidueCalculus.CauchyPrincipalValue(Expression.Cos(x) / (x - 1), "x");
+
+        // finite interval: PV ∫_{-1}^{2} dx/x = ln 2
+        var interval = ResidueCalculus.CauchyPrincipalValue(1 / x, "x", -1, 2);
+        #endregion
+        Assert.Equal(-Math.PI * Math.Sin(1), line.Evaluate(EvaluationContext.Empty).ToDouble(), 10);
+        Assert.Equal(Math.Log(2), interval.Evaluate(EvaluationContext.Empty).ToDouble(), 10);
     }
 
     [Fact]

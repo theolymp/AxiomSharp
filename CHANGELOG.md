@@ -7,6 +7,43 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.37] - 2026-12-28
+
+### Added
+
+- Calculus: `BoundaryValueProblems.HeatEquation` with time-dependent data for Robin ends of different ratios (overload with
+  `digits`): eigenvalues enclosed with error bounds, truncated series without error bounds.
+- Calculus: `SeriesAnalysis.SumCases` accepts simple shifts with a denominator up to 12 (logarithms and arctangents in
+  $x^{1/q}$ with the condition $0 \lt x \lt 1$).
+- Calculus: `BoundaryValueProblems.SturmLiouvilleCauchyEuler` with `digits` for one Dirichlet and one Neumann end and
+  $\alpha \ne 1$: the eigenvalue equation and eigenvalues enclosed with error bounds.
+- Calculus: `ResidueCalculus.CauchyPrincipalValue` over the real line and over finite intervals for rational functions, also
+  times $\cos ax$ and $\sin ax$, with simple real poles.
+- Calculus: `ResidueCalculus.Residues` for poles given by radicals such as $1/(z - \sqrt[3]2)$, factors with different square
+  roots that share a pole, and complex exponents $e^{(a + ib)z}$ such as $e^{iz}/(z^3 - 2)$.
+- LinearAlgebra: `Decompositions.Polar` handles 2x2 matrices of polynomials in real letters;
+  `PolarDecomposition.Conditions` lists the determinant.
+- LinearAlgebra: structured symbolic eigenvalues and eigenvectors for skew-circulant matrices, symmetric arrowhead matrices
+  with equal diagonal entries and symmetric block circulant matrices with 2x2 blocks.
+- Optimization: `ConstrainedOptimization.CriticalSet` handles irrational algebraic critical values and inequality constraints
+  (active sets with exact multiplier signs). `CriticalComponent.Inequalities` lists restrictions of a set.
+- Numerical analysis: `MinimaxRationalResult.ProveLowerBound`, a proved lower bound of the best rational approximation error
+  (de la Vallée Poussin with the defect of the degrees).
+
+### Changed
+
+- Optimization (breaking): `CriticalComponent.Value` is an `Expression` (was `Rational`), because critical values can be irrational.
+- Optimization: `KktPoints` returns `null` for a variable whose declared domain is smaller than the real line. It ignored the
+  range, so an empty list was no proof; state the range as an inequality.
+
+### Fixed
+
+- Linear algebra: a polynomial entry is zero only if its coefficients are. Before, a polynomial that vanishes at the seven sample
+  points of the zero test counted as zero. Circulant and tridiagonal Toeplitz matrices are recognised only where the equality of
+  the entries is proved, so constants that differ by less than the tolerance no longer count as equal.
+- Calculus: `BoundaryValueProblems.SturmLiouville` with Robin ends no longer loops for an eigenvalue too close to zero for the
+  working precision; it throws and asks for more digits.
+
 ## [0.1.0-alpha.36] - 2026-12-28
 
 ### Added
@@ -1166,7 +1203,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.36...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.37...HEAD
+[0.1.0-alpha.37]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.36...v0.1.0-alpha.37
 [0.1.0-alpha.36]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.35...v0.1.0-alpha.36
 [0.1.0-alpha.35]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.34...v0.1.0-alpha.35
 [0.1.0-alpha.34]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.33...v0.1.0-alpha.34

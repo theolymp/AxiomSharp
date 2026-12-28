@@ -102,7 +102,8 @@ public static partial class Interpolation
     }
 
     /// <summary>A rational function with a small maximal error on $[a,b]$ for a symbolic function.</summary>
-    /// <remarks><see cref="MinimaxRationalResult.ProveError(int, CancellationToken)"/> of the result proves an upper bound of the error on the whole interval.</remarks>
+    /// <remarks><see cref="MinimaxRationalResult.ProveError(int, CancellationToken)"/> of the result proves an upper bound of the error on the whole interval
+    /// and <see cref="MinimaxRationalResult.ProveLowerBound"/> a lower bound of the best error.</remarks>
     public static MinimaxRationalResult MinimaxRational(
         Expression function, Expression variable, Rational a, Rational b, int numeratorDegree, int denominatorDegree,
         EvaluationContext? context = null)
@@ -110,7 +111,7 @@ public static partial class Interpolation
         var own = context ?? EvaluationContext.Empty;
         return MinimaxRational(
                 NumericHelpers.Func1(function, variable, own.WithDigits(2 * own.Digits)), a, b, numeratorDegree, denominatorDegree, own)
-            .For(function, NumericHelpers.AsVariable(variable).Name, a, b);
+            .For(function, NumericHelpers.AsVariable(variable).Name, a, b, numeratorDegree, denominatorDegree);
     }
 
     // Differential correction on a working set of the points; points that violate the level of the set are added.

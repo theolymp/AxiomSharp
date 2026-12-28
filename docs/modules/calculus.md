@@ -887,7 +887,8 @@ $\sum_{n\ge0}\frac{(-1)^n}{(2n+1)^3} = \frac{\pi^3}{32}$), otherwise `polygamma`
 
 **A ratio with letters or irrational constants.** `SeriesAnalysis.SumCases` returns $\sum_{n\ge k}\frac{P(n)}{Q(n)}x^n$ together with
 its conditions, for simple roots of $Q$ that are integers below $k$ (logarithm $\ln(1-x)$, $-1 \lt x \lt 1$) or half-integers
-($\ln\frac{1+\sqrt x}{1-\sqrt x}$, $0 \lt x \lt 1$), with $x \ne 0$ where the formula divides by $x$. An irrational constant $x$ is
+($\ln\frac{1+\sqrt x}{1-\sqrt x}$, $0 \lt x \lt 1$) or other fractions with a denominator $q \le 12$ (logarithms and arctangents in
+$x^{1/q}$, $0 \lt x \lt 1$; a negative constant $x$ is refused for $q \gt 2$), with $x \ne 0$ where the formula divides by $x$. An irrational constant $x$ is
 checked against $|x| \lt 1$ and needs no condition, so `Sum` returns it too ($x \lt 0$ with half-integer roots gives an arctangent).
 Double roots lead to dilogarithms and are not covered.
 
@@ -1701,7 +1702,12 @@ $-(py')' - qy = \lambda ry$ (constant coefficients, Dirichlet or Neumann ends) w
 $c_n = \int_0^L f\,y_n\,r\,dx$ of a function and the partial sum $\sum c_ny_n$. `SturmLiouvilleCauchyEuler` does the same for
 $x^2y'' + \alpha xy' + (c + \lambda)y = 0$ on $[a, b]$, $0 \lt a \lt b$, with the weight $x^{\alpha-2}$: with $t = \ln(x/a)$,
 $L = \ln(b/a)$ and $h = (\alpha-1)/2$ the eigenvalues are $\lambda_n = (n\pi/L)^2 + h^2 - c$. Two Neumann ends add the constant
-function with $\lambda_0 = -c$. One Dirichlet and one Neumann end are accepted only for $\alpha = 1$.
+function with $\lambda_0 = -c$. One Dirichlet and one Neumann end have a closed form only for $\alpha = 1$. For $\alpha \ne 1$ the overload with `digits`
+returns the equation $\theta\cos\theta = \mu\sin\theta$ ($\theta = k\ln\frac ba$, $\mu = \pm\frac{\alpha-1}2\ln\frac ba$), eigenvalues
+$\lambda = k^2 + \left(\frac{\alpha-1}2\right)^2 - c$ enclosed with error bounds, and eigenfunctions with approximated $k$; for
+$\mu \gt 1$ the lowest mode is hyperbolic. No expansion coefficients are computed there.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#CauchyEulerMixedEnds)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#SturmLiouvilleBasis)]
 
@@ -1712,6 +1718,17 @@ $u_x - hu$ given at both ends. Then $X_n = k_n\cos k_nx + h\sin k_nx$ with $k_n 
 end values $A, B$ of $u_x - hu$, and each mode of $u - w$ solves $T_n' + \alpha^2\lambda_nT_n = F_n$. Pass the two end values as a tuple.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#EqualRobinHeat)]
+
+**Different ratios (heat equation).** The eigenvalues then solve a transcendental equation. The overload with `digits` returns a
+`RobinHeatSolution`: the spectrum (equation and eigenvalues, as for `SturmLiouville` with Robin conditions) and the series
+$u = w + \sum_{n\le N} T_n(t)X_n(x)$, where $w$ is a polynomial in $x$ taking the end values and $T_n$ follows from Duhamel's
+principle. The Prüfer angle counts the eigenvalues below any $\lambda$, so none is missed or listed twice; negative and zero
+eigenvalues are included. What is proved: each eigenvalue lies within its `ErrorBound` ($\le 10^{-d}$ for `digits` $= d$). What is
+not: the eigenfunctions and coefficients use the rational approximations of the eigenvalues, and neither their errors nor the
+tail after $N$ terms are bounded. A forcing rate that cannot be separated from $-a^2\lambda_n$, letters in the data and a
+projection without an antiderivative are refused.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#UnequalRobinHeat)]
 
 The wave equation takes the same data and an initial velocity: $T_n'' + c^2\lambda_nT_n = F_n$ with $F = q - w_{tt}$, so the modes
 $n \ge 1$ oscillate with $ck_n$, while $X_0 = e^{hx}$ grows and decays,
@@ -2209,6 +2226,23 @@ $\operatorname{Res}_{z_k}\frac{z}{(z^4 - 3)^2} = -\frac{1}{72}z_k^2$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#BinomialResidues)]
 
+Poles may also be given by radicals of positive rationals. All radicals are placed in one number field, so equal poles
+written differently are merged and cancelled factors are recognised exactly. A complex rational exponent
+$e^{(a + ib)z}$ is accepted with rational coefficients.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#RadicalPoleResidues)]
+
+### Cauchy principal values
+
+For $f = R$, $R\cos ax$ or $R\sin ax$ with simple real poles, `ResidueCalculus.CauchyPrincipalValue(f, x)` is
+
+$$\operatorname{PV}\int_{-\infty}^{\infty} f = 2\pi i \sum_{\operatorname{Im} z_k \gt 0} \operatorname{Res} + \pi i \sum_{\operatorname{Im} z_k = 0} \operatorname{Res}$$
+
+(with $e^{i|a|z}$ for the trigonometric factor), and `CauchyPrincipalValue(f, x, from, to)` integrates over a finite interval.
+`RealIntegral`, `FourierIntegral` and `ImproperIntegrals` never return a principal value.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#PrincipalValues)]
+
 #### Logarithm and powers
 
 With the principal argument $\operatorname{Arg} z \in (-\pi, \pi]$ (branch cut along the negative real axis) the
@@ -2514,7 +2548,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 
 * `SeriesAnalysis` needs the term as a formula in $n$; non-rational terms need one of the listed closed forms.
 * `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational poles, for irrational or parametric $x$ unless all poles are simple integers or
-  half-integers (`SumCases`), for shift denominators above $60$, and for
+  half-integers, or fractions with a denominator up to $12$ for $0 \lt x \lt 1$ (`SumCases`), for shift denominators above $60$, and for
   repeated poles with a shift that is not a whole number, except half-integers with $x \gt 0$ and every shift for $x = -1$. Complex poles are
   summed only for $x = -1$, simple factors $(n-c)^2+\omega^2$ with $2c \in \mathbb{Z}$ and the numerators described above, and for $x = 1$ by the
   rational series rules; the other cases are Lerch functions of complex arguments (test `WithoutAnElementaryFormThereIsNoValue`).
@@ -2526,10 +2560,17 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 
 **Transforms, Fourier series and residues**
 
+* `CauchyPrincipalValue` needs rational coefficients, a rational frequency and simple real poles (a pole of odd order above 1,
+  where the symmetric limit can exist, is refused too). On finite intervals the poles inside must be roots of factors of
+  degree 1 or 2; with $\cos ax$ or $\sin ax$ all poles must be rational and simple, and the functions `Ci` and `Si` in the
+  result have no built-in numeric evaluation.
 * `Residues(f, z)` (all poles) and `Laurent` (with radii) need rational functions with coefficients in one field
   $\mathbb{Q}(\sqrt d, i)$ that also contains the poles. `Residues` (not `Residue` or `Laurent`) also finds further square-root
-  poles, but refuses cube roots and functions whose different square roots share a pole, such as
-  $\frac{1}{(z - \sqrt3)(z - \sqrt2)(z^2 - 3)}$. Letters are accepted by `Residues` and
+  poles and radicals of positive rationals written in the
+  factors, such as $\frac{1}{(z - \sqrt[3]2)(z - \sqrt3)(z^2 - 3)}$; there the factors with radicals must be linear in $z$ (or
+  quadratic with square-root discriminant), the others split over $\mathbb{Q}$ into degrees 1 and 2, and the radicals generate
+  a field of degree at most 16. So $\frac{1}{(z - \sqrt[3]2)(z^3 - 2)}$, $\frac{1}{z^3 - \sqrt2}$ and nested radicals are refused.
+  A complex rational exponent $e^{(a + ib)z}$ needs rational coefficients and factors of degree at most 3 or binomials. Letters are accepted by `Residues` and
   `ResidueCases` only. With `i` beside the letters, the poles must be roots of real factors of degree 1 or 2 ($\frac{1}{z^2 - ia}$ is refused),
   and every case in which poles meet must be solvable for a letter. Laurent series with letters come from `LaurentCases`;
   other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
@@ -2590,8 +2631,9 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   may be rational, irrational or complex); coefficients such as $e^{1 + x}$ or $\pi x$ are refused.
 * Separation of variables covers constant boundary values (Dirichlet/Neumann in any combination, Robin ends with a rational
   $L$), the rectangle and the disk; `SturmLiouvilleBasis` needs constant $p, q, r$ and Dirichlet or Neumann ends, and variable
-  coefficients other than Cauchy–Euler ones have certified numerical eigenvalues only; time-dependent boundary values and sources only for Robin ends of equal ratio $\alpha_0/\beta_0 = \alpha_1/\beta_1$ besides
-  Dirichlet/Neumann ends (other Robin ratios are not covered) and only for data of the form
+  coefficients other than Cauchy–Euler ones have certified numerical eigenvalues only; time-dependent boundary values and sources in closed form only for Robin ends of equal ratio $\alpha_0/\beta_0 = \alpha_1/\beta_1$ besides
+  Dirichlet/Neumann ends; other ratios are covered for the heat equation only (not the wave equation), with enclosed eigenvalues
+  but no error bound for the coefficients or the truncation. Data must have the form
   $\sum g(t)h(x)$ with $g$ built from $t^me^{at}$, sine and cosine; a stationary source on the rectangle or the disk goes through
   `PoissonRectangle` and `PoissonDisk` (Dirichlet data only). With Robin ends a source needs a letter-free $q$ and speed and
   end conditions for which $k = 0$ is not an eigenvalue (Neumann at both ends with a source: use the `EndCondition` overloads). For Dirichlet/Neumann

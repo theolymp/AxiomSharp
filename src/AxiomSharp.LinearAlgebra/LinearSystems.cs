@@ -48,7 +48,8 @@ internal static class Exact
 
     /// <summary>
     /// Zero test: exact for rational arithmetic; for expressions with roots or transcendental functions the value is
-    /// zero when it vanishes within the evaluation accuracy; for unbound symbols the simplified expression is compared with 0.
+    /// zero when it vanishes within the evaluation accuracy. With unbound symbols a polynomial is decided by its coefficients,
+    /// any other expression by its values at sample points.
     /// </summary>
     internal static bool IsZero(Expression e, EvaluationContext? context = null)
     {
@@ -109,7 +110,10 @@ internal static class Exact
 
             vanished++;
         }
-        return vanished >= 2;
+
+        // a polynomial in free letters is decided by its coefficients, since it can vanish at every sample point
+        return vanished >= 2
+            && (vars.Count != e.GetVariables().Count || Decompositions.PolynomialEntries(new Matrix(new[,] { { e } })) is not { } p || p.Entries[0, 0].IsZero);
     }
 
     private static readonly Rational[] Samples =

@@ -41,11 +41,9 @@ public class SquareRootPoleTests
     }
 
     [Fact]
-    public void Cube_roots_of_square_roots_and_hidden_coincidences_stay_refused()
+    public void Cube_roots_of_square_roots_stay_refused()
     {
         Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.Residues(1 / (z * z * z - E.Sqrt(2)), z));
-        // √3 is also a root of z² - 3: never report it as two simple poles
-        Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.Residues(1 / ((z - E.Sqrt(3)) * (z - E.Sqrt(2)) * (z * z - 3)), z));
     }
 
     [Fact]

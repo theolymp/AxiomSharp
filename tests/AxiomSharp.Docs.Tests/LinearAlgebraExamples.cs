@@ -297,8 +297,11 @@ public class LinearAlgebraExamples
         var a = new Matrix(new Expression[,] { { 1, 2 }, { 2, 4 } });// rank 1: the thin QR refuses it
         var (q, r) = Decompositions.OrthogonalQR(a);             // Q orthogonal with sqrt(5), R = [[sqrt5, 2 sqrt5], [0, 0]]
         var polar = Decompositions.Polar(new Matrix(new Expression[,] { { 1, 1 }, { 0, 1 } }));   // U = [[2, 1], [-1, 2]] / sqrt5
+        var t = Expression.Variable("t");                          // a real letter
+        var letters = Decompositions.Polar(new Matrix(new Expression[,] { { t, 1 }, { 0, 1 } }));   // Conditions: det = t
         #endregion
 
+        Assert.Equal("t", Assert.Single(letters.Conditions).ToString());
         var tol = Rational.Pow(10, -20);
         var root5 = RationalMath.Sqrt(5, 40);
         Assert.True(Rational.Abs(r[0, 1].Evaluate() - 2 * root5) < tol);
@@ -314,10 +317,14 @@ public class LinearAlgebraExamples
         var (a, b) = (Expression.Variable("a"), Expression.Variable("b"));
         var m = new Matrix(new[,] { { a, b, b, b, b }, { b, a, b, b, b }, { b, b, a, b, b }, { b, b, b, a, b }, { b, b, b, b, a } });
         var eigen = Decompositions.Eigenvalues(m);        // a - b (four times) and a + 4b, with eigenvectors
+
+        var skew = new Matrix(new[,] { { a, b, 0, 0 }, { 0, a, b, 0 }, { 0, 0, a, b }, { -b, 0, 0, a } });
+        var turned = Decompositions.SymbolicEigenvalues(skew);   // a + b w over the four roots of w^4 = -1
         #endregion
 
         var values = Enumerable.Range(0, 5).Select(k => eigen.Eigenvalues[k].Evaluate(("a", 7), ("b", 2))).Order().ToList();
         Assert.Equal([5, 5, 5, 5, 15], values);
+        Assert.Equal(4, turned.Eigenvalues.Length);
     }
 
     [Fact]

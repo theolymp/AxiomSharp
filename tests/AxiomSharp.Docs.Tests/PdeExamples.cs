@@ -97,6 +97,41 @@ public class PdeExamples
     }
 
     [Fact]
+    public void UnequalRobinHeat()
+    {
+        #region UnequalRobinHeat
+        // u_t = u_xx on [0, 1], u_x - u = sin t at x = 0, u_x + 2u = 1 + t at x = 1, u(x, 0) = 1
+        Expression x = Expression.Variable("x"), t = Expression.Variable("t");
+        var solution = BoundaryValueProblems.HeatEquation(1, x, t, 1, 1, new RobinCondition(-1, 1), new RobinCondition(2, 1),
+            (Expression.Sin(t), 1 + t), source: null, terms: 4, digits: 15);
+
+        var lowest = solution.Spectrum.Eigenpairs[0];        // Eigenvalue ± ErrorBound
+        var u = solution.Solution.PartialSum;                // lifting + 4 modes, coefficients approximate
+        #endregion
+
+        Assert.Equal(4, solution.Spectrum.Eigenpairs.Count);
+        Assert.True(lowest.ErrorBound <= Rational.Pow(10, -15));
+        // the end condition holds term by term
+        var left = (u.Differentiate("x") - u).Substitute("x", Expression.Constant(0)).Substitute("t", Expression.Constant(1));
+        Assert.Equal(Math.Sin(1), left.Evaluate(EvaluationContext.Empty.WithDigits(40)).ToDouble(), 9);
+    }
+
+    [Fact]
+    public void CauchyEulerMixedEnds()
+    {
+        #region CauchyEulerMixedEnds
+        // (x³y')' + λxy = 0 on [1, 2], y(1) = 0, y'(2) = 0: λ = k² + 1 with θ cos θ = (ln 2) sin θ, θ = k ln 2
+        var spectrum = BoundaryValueProblems.SturmLiouvilleCauchyEuler(Expression.Variable("x"), 1, 2,
+            BoundaryCondition.Dirichlet, BoundaryCondition.Neumann, alpha: 3, c: 0, count: 3, digits: 12);
+
+        var first = spectrum.Eigenpairs[0];    // Eigenvalue ± ErrorBound
+        #endregion
+        double theta = Math.Sqrt(first.Eigenvalue.ToDouble() - 1) * Math.Log(2);
+        Assert.Equal(theta * Math.Cos(theta), Math.Log(2) * Math.Sin(theta), 9);
+        Assert.True(first.ErrorBound.ToDouble() < 1e-10);
+    }
+
+    [Fact]
     public void SturmLiouvilleBasisExample()
     {
         #region SturmLiouvilleBasis

@@ -164,10 +164,17 @@ $$
 
 `IsSecondOrderSufficient(objective, constraints, point, multipliers)` tests the second-order sufficient condition: with $H=\nabla^2 f+\sum_i\lambda_i\nabla^2 h_i$ and a basis $Z$ of the tangent space $\{d : \nabla h(x)\,d = 0\}$, the reduced matrix $Z^{\top}HZ$ must be positive definite. The basis comes from exact row reduction and definiteness from exact pivots. A true result means a strict local minimum; the curvature of the constraints enters through $\lambda_i\nabla^2 h_i$.
 
-**Whole curves of critical points.** Where the critical points are not finitely many, `CriticalSet(objective, equalities, variables)`
+**Whole curves of critical points.** Where the critical points are not finitely many, `CriticalSet(objective, constraints, variables)`
 returns them grouped by the exact critical value: polynomial equations of the set, its complex dimension and one exact real
 point of it. It eliminates from $\nabla f+\sum_i\lambda_i\nabla h_i=0$, $h=0$, $f=t$ first everything but $t$, then, per real value,
 $\lambda$. On the sphere $x^2+y^2+z^2=1$ the function $x^2+y^2$ has the value $1$ on the equator and $0$ at the poles.
+An irrational value is a square root or a `RootOf`, and the equations contain it.
+
+Inequalities $g_j\le0$ are treated by every set of active constraints with the Karush-Kuhn-Tucker signs $\mu_j\ge0$ of a minimum,
+which must be the same on the whole set of a value (a multiplier takes finitely many values there). The inactive inequalities that
+cut the set are listed in `Inequalities`. On $x^2+y^2\le1$ the function $x+y$ therefore has the single value $-\sqrt2$; the
+maximum is the negated smallest value for $-f$. The range of a variable has to be stated as an inequality: with a declared
+domain smaller than $\mathbb{R}$ both `CriticalSet` and `KktPoints` return `null`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#CriticalSet)]
 
@@ -272,7 +279,7 @@ as lower bounds.
 
 | # | Where | Limitation |
 |---|---|---|
-| 1 | `LagrangeMultipliers` | complete only for polynomial problems (degree $\le4$, $\le4$ variables) whose systems have finitely many solutions; otherwise Newton's method from the start point, so a KKT point can be missed (also with constraint gradients that are dependent only at the solution, or dependent non-polynomial equalities). At most 10 inequalities. `LagrangeMultipliers` returns one point; `KktPoints` returns the list under the same restrictions (and `null` beyond them), its verdict at irrational points uses 60 digits and counts pivots below $10^{-30}$ as zero. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle. `CriticalSet` (equality constraints) handles infinitely many solutions, but returns `null` for irrational critical values, for dependent constraint gradients at any complex point of the constraint set, and where no real point of a set has a small rational coordinate choice; its sets are not split into connected components |
+| 1 | `LagrangeMultipliers` | complete only for polynomial problems (degree $\le4$, $\le4$ variables) whose systems have finitely many solutions; otherwise Newton's method from the start point, so a KKT point can be missed (also with constraint gradients that are dependent only at the solution, or dependent non-polynomial equalities). At most 10 inequalities. `LagrangeMultipliers` returns one point; `KktPoints` returns the list under the same restrictions (and `null` beyond them), its verdict at irrational points uses 60 digits and counts pivots below $10^{-30}$ as zero. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle. `CriticalSet` handles infinitely many solutions, but returns `null` for critical values of degree above 6, for dependent gradients of the active constraints at any complex point, for a multiplier whose sign changes or varies on a set, with more than 6 inequalities, and where no real point of a set has a small rational coordinate choice; its sets are not split into connected components, and the sets of different active constraints can overlap |
 | 2 | `BarrierMethod` | equality constraints must be linear; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
 | 3 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 4 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |

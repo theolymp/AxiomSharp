@@ -28,7 +28,7 @@ public static partial class ComplexAnalysis
         /// $\varrho e^{i\varphi_k}$ with $\varrho = \sqrt[n]{|c|}$ and $\varphi_k = 2\pi k/n$ ($c \gt 0$) or $\pi(2k+1)/n$
         /// ($c \lt 0$); roots of other factors are $\operatorname{RootOf}(g, k)$ (only for $\lambda = 0$).
         /// </summary>
-        private static IReadOnlyList<PoleResidue> AtRootsOf(Polynomial<Rational> num, Polynomial<Rational> den, Rational lambda)
+        private static List<PoleResidue> AtRootsOf(Polynomial<Rational> num, Polynomial<Rational> den, Rational lambda, Rational twist = default)
         {
             (num, den) = RationalFunctions.Reduce(num, den);
             var result = new List<PoleResidue>();
@@ -36,31 +36,46 @@ public static partial class ComplexAnalysis
             {
                 var (g, m) = (factor.Factor, factor.Multiplicity);
                 var principal = SeriesAnalysis.Laurent(num, den, m, g);
-                var combined = Polynomial.Of();
-                Rational power = Rational.One, factorial = Rational.One;
+                var (combined, turned) = (Polynomial.Of(), Polynomial.Of());
+                Rational power = Rational.One, swung = Rational.Zero, factorial = Rational.One;    // power + i swung = λ^(l-1)
                 for (int l = 1; l <= m; l++)
                 {
-                    if (l > 1) { power *= lambda; factorial *= l - 1; }
+                    if (l > 1) { (power, swung) = (power * lambda - swung * twist, power * twist + swung * lambda); factorial *= l - 1; }
                     combined = combined + (power / factorial) * principal[l];
+                    turned = turned + (swung / factorial) * principal[l];
                 }
-                var residue = combined.Coefficients;
+                var (residue, imaginary) = (combined.Coefficients, turned.Coefficients);
                 if (g.Degree == 1)
                 {
                     var at = -g[0] / g[1];
                     Expression value = Expression.Constant(Polynomial.Of([.. residue]).Evaluate(at));
+                    Expression side = Expression.Constant(Polynomial.Of([.. imaginary]).Evaluate(at));
                     if (!lambda.IsZero && !at.IsZero)
                     {
-                        value = (value * Expression.Exp(Expression.Constant(lambda * at))).Tidy();
+                        var e = Expression.Exp(Expression.Constant(lambda * at));
+                        (value, side) = ((value * e).Tidy(), (side * e).Tidy());
                     }
 
-                    result.Add(new PoleResidue(new ComplexExpression(Expression.Constant(at), Zero), m, new ComplexExpression(value, Zero)));
+                    if (!twist.IsZero && !at.IsZero)
+                    {
+                        var angle = Expression.Constant(twist * at);
+                        var (cos, sin) = (Expression.Cos(angle), Expression.Sin(angle));
+                        (value, side) = ((value * cos - side * sin).Tidy(), (value * sin + side * cos).Tidy());
+                    }
+
+                    result.Add(new PoleResidue(new ComplexExpression(Expression.Constant(at), Zero), m, new ComplexExpression(value, side)));
                     continue;
                 }
                 if (IsBinomial(g))
                 {
-                    result.AddRange(AtBinomialRoots(-g[0] / g[g.Degree], g.Degree, m, residue, lambda));
+                    result.AddRange(AtBinomialRoots(-g[0] / g[g.Degree], g.Degree, m, residue, imaginary, lambda, twist));
                     continue;
                 }
+                if (!twist.IsZero)
+                {
+                    throw new NotSupportedException("A complex exponent needs poles that have a closed form.");
+                }
+
                 foreach (var root in RootOfExpression.AllRoots(g.Coefficients))
                 {
                     result.Add(new PoleResidue(Part(root, [Rational.Zero, Rational.One]), m, Part(root, residue)));
@@ -74,7 +89,8 @@ public static partial class ComplexAnalysis
                 : new(new AlgebraicPartExpression(root, c, false), new AlgebraicPartExpression(root, c, true));
         }
 
-        private static IEnumerable<PoleResidue> AtBinomialRoots(Rational c, int n, int m, IReadOnlyList<Rational> residue, Rational lambda)
+        private static IEnumerable<PoleResidue> AtBinomialRoots(Rational c, int n, int m, IReadOnlyList<Rational> residue,
+            IReadOnlyList<Rational> imaginary, Rational lambda, Rational twist)
         {
             var size = Rational.Abs(c);
             Expression Radius(int j)
@@ -109,8 +125,29 @@ public static partial class ComplexAnalysis
                     re += scaled * CosPi(j * angle);
                     im += scaled * SinPi(j * angle);
                 }
+                for (int j = 0; j < imaginary.Count; j++)
+                {
+                    if (imaginary[j].IsZero)
+                    {
+                        continue;
+                    }
+
+                    var scaled = Expression.Constant(imaginary[j]) * Radius(j);
+                    re -= scaled * SinPi(j * angle);
+                    im += scaled * CosPi(j * angle);
+                }
                 (re, im) = (re.Tidy(), im.Tidy());
-                if (!lambda.IsZero)
+                if (!twist.IsZero)
+                {
+                    // e^{(λ + iμ)z} = e^{λx - μy}(cos(λy + μx) + i sin(λy + μx))
+                    var (l, u) = (Expression.Constant(lambda), Expression.Constant(twist));
+                    var growth = (l * location.Real - u * location.Imaginary).Tidy();
+                    var phase = (l * location.Imaginary + u * location.Real).Tidy();
+                    var e = growth.IsZero ? Expression.Constant(Rational.One) : Expression.Exp(growth);
+                    var (cos, sin) = phase.IsZero ? (Expression.Constant(Rational.One), Zero) : (Expression.Cos(phase), Expression.Sin(phase));
+                    (re, im) = ((e * (re * cos - im * sin)).Tidy(), (e * (re * sin + im * cos)).Tidy());
+                }
+                else if (!lambda.IsZero)
                 {
                     // e^{λz} = e^{λ Re z}(cos(λ Im z) + i sin(λ Im z))
                     var l = Expression.Constant(lambda);

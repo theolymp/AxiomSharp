@@ -152,10 +152,17 @@ public class OptimizationExamples
         var sphere = new ConstrainedOptimization.Constraint(x * x + y * y + z * z - 1, ConstrainedOptimization.ConstraintType.Equality);
         var set = ConstrainedOptimization.CriticalSet(x * x + y * y, [sphere], x, y, z)!;
         // value 0 at two points (dimension 0), value 1 on a circle (dimension 1)
+
+        // on the disc x^2 + y^2 <= 1: the value -1 on the whole circle, with an irrational value in the next line
+        var disc = new ConstrainedOptimization.Constraint(x * x + y * y - 1, ConstrainedOptimization.ConstraintType.Inequality);
+        var onDisc = ConstrainedOptimization.CriticalSet(-(x * x) - y * y, [disc], x, y)!;
+        var line = ConstrainedOptimization.CriticalSet(x + y, [disc], x, y)!;   // only the minimum -sqrt(2)
         #endregion
 
         Assert.Equal([0, 1], set.Select(c => c.Value));
         Assert.Equal([0, 1], set.Select(c => c.Dimension));
+        Assert.Equal([-1, 0], onDisc.Select(c => c.Value.Evaluate()));
+        Assert.Equal(-Math.Sqrt(2), Assert.Single(line).Value.Evaluate().ToDouble(), 12);
     }
 
     [Fact]

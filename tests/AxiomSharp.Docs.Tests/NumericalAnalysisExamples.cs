@@ -559,6 +559,9 @@ public class NumericalAnalysisExamples
         var x = Expression.Variable("x");
         var exp = Interpolation.MinimaxRational(Expression.Exp(x), x, -1, 1, numeratorDegree: 2, denominatorDegree: 2);
         var poleFree = exp.PoleFree;                 // true
+
+        // proved: no p/q of these degrees without a pole on [-1, 1] has a smaller error
+        var floor = exp.ProveLowerBound();
         #endregion
 
         Assert.Equal(0.25, at3.ToDouble(), 10);
@@ -566,6 +569,7 @@ public class NumericalAnalysisExamples
         Assert.Equal(0.125, bracket.Error.ToDouble(), 12);
         Assert.Equal(0.000087, exp.Error.ToDouble(), 6);
         Assert.True(poleFree);
+        Assert.InRange(floor!.Value.ToDouble(), 0.999 * exp.Error.ToDouble(), exp.Error.ToDouble());
     }
 
     [Fact]

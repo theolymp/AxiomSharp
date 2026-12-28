@@ -7,13 +7,13 @@ public static partial class Decompositions
 {
     // Eigenvalues (with multiplicity) of a matrix of a known shape; Vectors[k] belongs to Values[k], null if no basis is known.
     // The vectors are a basis where none of the Conditions vanishes.
-    private sealed record StructuredSpectrum(List<Expression> Values, List<Expression[]>? Vectors)
+    internal sealed record StructuredSpectrum(List<Expression> Values, List<Expression[]>? Vectors)
     {
         public IReadOnlyList<Expression> Conditions { get; init; } = [];
     }
 
     // Recognises symbolic matrices of size >= 4 whose spectrum is given by a theorem, for every size; null for any other matrix.
-    private static StructuredSpectrum? Structured(Matrix<Expression> a, EvaluationContext? context, bool vectors)
+    internal static StructuredSpectrum? Structured(Matrix<Expression> a, EvaluationContext? context, bool vectors)
     {
         if (a.Rows < 4 || !a.IsSquare || Exact.TryRationals(a, context, out _))
         {
@@ -22,9 +22,12 @@ public static partial class Decompositions
 
         var ring = PolynomialEntries(a);
         return (ring is { } r ? RankOneUpdate(a.Rows, r.Ring, r.Entries, vectors) : null)
-            ?? Circulant(a, context, vectors)
+            ?? Circulant(a, context, vectors, skew: false)
+            ?? Circulant(a, context, vectors, skew: true)
             ?? TridiagonalToeplitz(a, context, vectors)
-            ?? (ring is { } k ? Kronecker(k.Ring, k.Entries, context, vectors) : null);
+            ?? (ring is { } h ? Arrowhead(a.Rows, h.Ring, h.Entries, vectors) : null)
+            ?? (ring is { } k ? Kronecker(k.Ring, k.Entries, context, vectors) : null)
+            ?? SymmetricBlockCirculant(a, context, vectors);
     }
 
     private static EigenDecomposition StructuredDecomposition(StructuredSpectrum spectrum, List<Expression[]> vectors, EvaluationContext? context)
@@ -86,7 +89,21 @@ public static partial class Decompositions
         return new EigenDecomposition(new Vector([.. values]), new Matrix(columns)) { Eigenspaces = [.. spaces], Conditions = [.. conditions] };
     }
 
-    private static (MultivariatePolynomialRing<Rational> Ring, Poly[,] Entries)? PolynomialEntries(Matrix<Expression> a)
+    // Proved equality for recognising a structure: Exact.IsEqual tests irrational constants with a tolerance
+    // and non-polynomial expressions at sample points.
+    private static bool Same(Expression a, Expression b)
+    {
+        if (a.Equals(b))
+        {
+            return true;
+        }
+
+        var difference = (a - b).Simplify();
+        return difference is ConstantExpression c ? c.Value.IsZero
+            : PolynomialEntries(new Matrix(new[,] { { difference } })) is { } p && p.Entries[0, 0].IsZero;
+    }
+
+    internal static (MultivariatePolynomialRing<Rational> Ring, Poly[,] Entries)? PolynomialEntries(Matrix<Expression> a)
     {
         var symbols = new SortedSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < a.Rows; i++)
@@ -211,15 +228,17 @@ public static partial class Decompositions
         return 2 * m > n ? (-sine).Simplify() : sine;
     }
 
-    // a_ij = c_{(j - i) mod n}: lambda_k = sum_m c_m w^{mk} with w = e^{2 pi i / n} and eigenvector (w^{jk})_j
-    private static StructuredSpectrum? Circulant(Matrix<Expression> a, EvaluationContext? context, bool vectors)
+    // a_ij = c_{j-i} for j >= i and c_{n+j-i} (negated if skew) below the diagonal: lambda_k = sum_m c_m z^m with eigenvector (z^j)_j,
+    // where z runs through the n-th roots of 1, or of -1 if skew
+    private static StructuredSpectrum? Circulant(Matrix<Expression> a, EvaluationContext? context, bool vectors, bool skew)
     {
         int n = a.Rows;
         for (int i = 1; i < n; i++)
         {
             for (int j = 0; j < n; j++)
             {
-                if (!Exact.IsEqual(a[i, j], a[0, (j - i + n) % n], context))
+                var expected = j >= i ? a[0, j - i] : skew ? (-a[0, n + j - i]).Simplify() : a[0, n + j - i];
+                if (!Same(a[i, j], expected))
                 {
                     return null;
                 }
@@ -231,29 +250,216 @@ public static partial class Decompositions
         var basis = new List<Expression[]>();
         for (int k = 0; k < n; k++)
         {
+            // z = exp(2 pi i step / size)
+            var (step, size) = skew ? (2 * k + 1, 2 * n) : (k, n);
             Expression real = a[0, 0], imaginary = Expression.Constant(Rational.Zero);
             for (int m = 1; 2 * m <= n; m++)
             {
                 if (2 * m == n)
                 {
-                    real += a[0, m] * Expression.Constant(k % 2 == 0 ? Rational.One : -Rational.One);
+                    // z^(n/2) is (-1)^k, or i (-1)^k if skew
+                    var term = a[0, m] * Expression.Constant(k % 2 == 0 ? Rational.One : -Rational.One);
+                    if (skew)
+                    {
+                        imaginary += term;
+                    }
+                    else
+                    {
+                        real += term;
+                    }
+
                     continue;
                 }
 
-                real += (a[0, m] + a[0, n - m]).Simplify() * CosTurn(m * k, n);
-                imaginary += (a[0, m] - a[0, n - m]).Simplify() * SinTurn(m * k, n);
+                // z^(n-m) is the conjugate of z^m, negated if skew
+                var sum = (a[0, m] + a[0, n - m]).Simplify();
+                var difference = (a[0, m] - a[0, n - m]).Simplify();
+                real += (skew ? difference : sum) * CosTurn(m * step, size);
+                imaginary += (skew ? sum : difference) * SinTurn(m * step, size);
             }
 
             imaginary = imaginary.Simplify();
             values.Add(Exact.IsZero(imaginary, context) ? real.Simplify() : (real + imaginary * unit).Simplify());
             if (vectors)
             {
-                basis.Add([.. Enumerable.Range(0, n).Select(j => (CosTurn(j * k, n) + SinTurn(j * k, n) * unit).Simplify())]);
+                basis.Add([.. Enumerable.Range(0, n).Select(j => (CosTurn(j * step, size) + SinTurn(j * step, size) * unit).Simplify())]);
             }
         }
 
-        Steps.Add($"Circulant matrix of size {n}: eigenvalues sum_m c_m w^(mk) with w = exp(2 pi i / {n}), eigenvectors (w^(jk))", rule: "circulant");
+        var name = skew ? "skew-circulant" : "circulant";
+        Steps.Add($"{(skew ? "Skew-circulant" : "Circulant")} matrix of size {n}: eigenvalues sum_m c_m w^m and eigenvectors (w^j) over the {n} solutions of w^{n} = {(skew ? -1 : 1)}", rule: name);
         return new(values, vectors ? basis : null);
+    }
+
+    // A = [[c, b^T], [b, d I]], with the head first or last: d (n - 2 times) and (c + d -+ sqrt((c - d)^2 + 4 b^T b)) / 2
+    private static StructuredSpectrum? Arrowhead(int n, MultivariatePolynomialRing<Rational> ring, Poly[,] a, bool vectors)
+    {
+        foreach (int head in new[] { 0, n - 1 })
+        {
+            int[] tail = [.. Enumerable.Range(0, n).Where(i => i != head)];
+            var d = a[tail[0], tail[0]];
+            if (!tail.All(i => (a[i, i] - d).IsZero && (a[head, i] - a[i, head]).IsZero && tail.All(j => i == j || a[i, j].IsZero)))
+            {
+                continue;
+            }
+
+            var square = tail.Aggregate(ring.Zero, (t, i) => t + a[head, i] * a[head, i]);
+            var border = tail.Where(i => !a[head, i].IsZero).ToArray();
+            if (square.IsZero || border.Length == 0)
+            {
+                return null;
+            }
+
+            var c = a[head, head];
+            var discriminant = (c - d) * (c - d) + 4 * ring.One * square;
+            var trace = (c + d).ToExpression();
+            var root = Expression.Sqrt(discriminant.ToExpression());
+            var half = Expression.Constant(new Rational(1, 2));
+            Expression[] pair = [((trace - root) * half).Simplify(), ((trace + root) * half).Simplify()];
+            var value = d.ToExpression();
+            var values = new List<Expression>(Enumerable.Repeat(value, n - 2)) { pair[0], pair[1] };
+            Steps.Add($"Arrowhead matrix with equal diagonal entries d: d ({n - 2} times) and the roots of (x - c)(x - d) = b^T b",
+                rule: "arrowhead");
+            if (!vectors)
+            {
+                return new(values, null);
+            }
+
+            // the pivot is a constant entry of the border if there is one
+            int p = border.FirstOrDefault(i => a[head, i].TotalDegree == 0, border[0]);
+            var zero = Expression.Constant(Rational.Zero);
+            var basis = new List<Expression[]>();
+            foreach (int j in tail.Where(j => j != p))
+            {
+                basis.Add([.. Enumerable.Range(0, n).Select(i => i == j ? a[head, p].ToExpression() : i == p ? (-a[head, j]).ToExpression() : zero)]);
+            }
+
+            foreach (var lambda in pair)
+            {
+                basis.Add([.. Enumerable.Range(0, n).Select(i => i == head ? (lambda - value).Simplify() : a[head, i].ToExpression())]);
+            }
+
+            return new(values, basis) { Conditions = [a[head, p].ToExpression(), square.ToExpression()] };
+        }
+
+        return null;
+    }
+
+    // A = circ(C_0, ..., C_{n-1}) with 2x2 blocks and A = A^T: the eigenvalues of the matrices H_k = sum_m C_m w^(mk),
+    // with eigenvectors (w^(jk) v)_j for H_k v = lambda v. H_k = [[p, x + i y], [x - i y, r]], which needs no assumption on the letters.
+    private static StructuredSpectrum? SymmetricBlockCirculant(Matrix<Expression> a, EvaluationContext? context, bool vectors)
+    {
+        if (a.Rows % 2 != 0 || Enumerable.Range(0, a.Rows).Any(i => Enumerable.Range(0, a.Rows).Any(j => a[i, j].GetVariables().Contains("i"))))
+        {
+            return null;
+        }
+
+        int size = a.Rows, n = size / 2;
+        for (int i = 0; i < size; i++)
+        {
+            for (int j = 0; j < size; j++)
+            {
+                if (!Same(a[i, j], a[j, i]) || !Same(a[i, j], a[i % 2, 2 * ((j / 2 - i / 2 + n) % n) + j % 2]))
+                {
+                    return null;
+                }
+            }
+        }
+
+        var unit = Expression.Variable("i");
+        var half = Expression.Constant(new Rational(1, 2));
+        var values = new Expression[size];
+        var basis = new Expression[size][];
+        var checks = new List<(Expression P, Expression R, Expression Square, int K)>();
+        var conditions = new List<Expression>();
+        for (int k = 0; 2 * k <= n; k++)
+        {
+            Expression p = Expression.Constant(Rational.Zero), r = p, x = p, y = p;
+            for (int m = 0; m < n; m++)
+            {
+                var cosine = CosTurn(m * k, n);
+                p += a[0, 2 * m] * cosine;
+                r += a[1, 2 * m + 1] * cosine;
+                x += a[0, 2 * m + 1] * cosine;
+                y += a[0, 2 * m + 1] * SinTurn(m * k, n);
+            }
+
+            (p, r, x, y) = (p.Simplify(), r.Simplify(), x.Simplify(), y.Simplify());
+            var square = (x * x + y * y).Simplify();
+            var diagonal = Exact.IsZero(x, context) && Exact.IsZero(y, context);
+            Expression[] pair;
+            if (diagonal)
+            {
+                pair = [p, r];
+            }
+            else
+            {
+                var root = Expression.Sqrt(((p - r) * (p - r) + Expression.Constant(new Rational(4)) * square).Simplify());
+                pair = [((p + r - root) * half).Simplify(), ((p + r + root) * half).Simplify()];
+                conditions.Add(square);
+            }
+
+            checks.Add((p, r, diagonal ? Expression.Constant(Rational.Zero) : square, k));
+            foreach (int copy in k == 0 || 2 * k == n ? new[] { k } : [k, n - k])
+            {
+                for (int t = 0; t < 2; t++)
+                {
+                    values[2 * copy + t] = pair[t];
+                    if (!vectors)
+                    {
+                        continue;
+                    }
+
+                    // H_(n-k) has -y in place of y; v holds the real and imaginary parts
+                    Expression zero = Expression.Constant(Rational.Zero), one = Expression.Constant(Rational.One);
+                    (Expression Re, Expression Im)[] v = diagonal
+                        ? [(t == 0 ? one : zero, zero), (t == 0 ? zero : one, zero)]
+                        : [(x, copy == k ? y : (-y).Simplify()), ((pair[t] - p).Simplify(), zero)];
+                    basis[2 * copy + t] = [.. Enumerable.Range(0, size).Select(j =>
+                    {
+                        var (cos, sin) = (CosTurn(j / 2 * copy, n), SinTurn(j / 2 * copy, n));
+                        var (re, im) = v[j % 2];
+                        var real = (cos * re - sin * im).Simplify();
+                        var imaginary = (cos * im + sin * re).Simplify();
+                        return Exact.IsZero(imaginary, context) ? real : (real + imaginary * unit).Simplify();
+                    })];
+                }
+            }
+        }
+
+        Steps.Add($"Symmetric block circulant matrix with 2x2 blocks: the eigenvalues of H_k = sum_m C_m w^(mk), w = exp(2 pi i / {n})",
+            rule: "block circulant");
+
+        // equal values or a vanishing off-diagonal entry that the exact test does not see would give a wrong basis
+        return new([.. values], vectors && SeparatedAsTested(a, checks, values, context) ? [.. basis] : null) { Conditions = conditions };
+    }
+
+    // At one rational point of the letters: no vanishing |q|^2 and no equal values beyond those that the exact test finds.
+    private static bool SeparatedAsTested(Matrix<Expression> a, List<(Expression P, Expression R, Expression Square, int K)> blocks,
+        Expression[] values, EvaluationContext? context)
+    {
+        var letters = Enumerable.Range(0, a.Rows).SelectMany(i => Enumerable.Range(0, a.Rows).SelectMany(j => a[i, j].GetVariables()))
+            .Distinct().Order(StringComparer.Ordinal).ToArray();
+        var point = EvaluationContext.From(letters.Select((v, i) => (v, (Rational)new Rational(101 + 37 * i * i + 13 * i, 97))).ToDictionary(p => p.v, p => p.Item2))
+            .WithDigits(50);
+        var small = Rational.Pow(10, -30);
+        var numbers = new List<(Rational Value, Expression Exact)>();
+        foreach (var (p, r, square, k) in blocks)
+        {
+            Rational x = p.Evaluate(point), y = r.Evaluate(point), q = square.Evaluate(point);
+            if (!square.Equals(Expression.Constant(Rational.Zero)) && Rational.Abs(q) < small)
+            {
+                return false;
+            }
+
+            var root = Expression.Sqrt(Expression.Constant(Rational.Abs((x - y) * (x - y) + 4 * q))).Evaluate(point);
+            var diagonal = square.Equals(Expression.Constant(Rational.Zero));
+            numbers.Add((diagonal ? x : (x + y - root) / 2, values[2 * k]));
+            numbers.Add((diagonal ? y : (x + y + root) / 2, values[2 * k + 1]));
+        }
+
+        return numbers.All(u => numbers.All(v => Rational.Abs(u.Value - v.Value) >= small
+            || u.Exact.Equals(v.Exact) || Exact.IsZero((u.Exact - v.Exact).Simplify(), context)));
     }
 
     // diagonal a, super-diagonal b, sub-diagonal c: lambda_k = a + 2 sqrt(bc) cos(k pi / (n + 1))
@@ -273,10 +479,10 @@ public static partial class Decompositions
             {
                 bool fits = (j - i) switch
                 {
-                    0 => Exact.IsEqual(a[i, j], diagonal, context),
-                    1 => Exact.IsEqual(a[i, j], up, context),
-                    -1 => Exact.IsEqual(a[i, j], down, context),
-                    _ => Exact.IsZero(a[i, j], context),
+                    0 => Same(a[i, j], diagonal),
+                    1 => Same(a[i, j], up),
+                    -1 => Same(a[i, j], down),
+                    _ => Same(a[i, j], Expression.Constant(Rational.Zero)),
                 };
                 if (!fits)
                 {
@@ -292,7 +498,7 @@ public static partial class Decompositions
 
         // the set of values does not depend on the branch of the root, since k and n + 1 - k give opposite cosines
         var product = (up * down).Expand().Simplify();
-        var root = Exact.IsEqual(up, down, context) ? up
+        var root = Same(up, down) ? up
             : product is ConstantExpression { Value.IsNegative: true } negative
                 ? Expression.Sqrt(Expression.Constant(-negative.Value)).Simplify() * Expression.Variable("i")
                 : Expression.Sqrt(product);

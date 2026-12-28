@@ -58,6 +58,11 @@ public class MinimaxProofTests
         Assert.Null((line with { AlternationPoints = [1] }).ProveLowerBound());
         Assert.Null((line with { AlternationPoints = [0, 1, 1] }).ProveLowerBound());
         Assert.Null((line with { AlternationPoints = [0, 1, 2] }).ProveLowerBound());
+
+        // two points say nothing about lines, also when the result was made for constants: x itself has the error 0
+        var constant = Interpolation.MinimaxPolynomial(X, X, -1, 1, degree: 0);
+        var steep = Interpolation.MinimaxPolynomial(100 * X, X, -1, 1, degree: 1).Polynomial;
+        Assert.Null((constant with { Polynomial = steep, AlternationPoints = [-1, 1] }).ProveLowerBound());
     }
 
     [Fact]
@@ -208,5 +213,56 @@ public class MinimaxProofTests
 
         Assert.Throws<OperationCanceledException>(() => result.ProveError(3, new CancellationToken(canceled: true)));
         Assert.Throws<ArgumentOutOfRangeException>(() => result.ProveError(0));
+    }
+
+    [Fact]
+    public void The_rational_lower_bound_encloses_the_best_error()
+    {
+        var result = Interpolation.MinimaxRational(Expression.Exp(X), X, -1, 1, numeratorDegree: 2, denominatorDegree: 2);
+        var (low, high) = (result.ProveLowerBound()!.Value, result.ProveError(6)!.Value);
+        Assert.True(low <= high);
+        // independent: the exchange brackets the optimum by a linear program
+        Assert.True(low.ToDouble() > 0.999 * result.LowerBound.ToDouble());
+        Assert.True(high.ToDouble() < 1.001 * low.ToDouble());
+        Assert.Null((result with { AlternationPoints = [.. result.AlternationPoints.Take(5)] }).ProveLowerBound());
+    }
+
+    [Fact]
+    public void The_rational_lower_bound_counts_the_defect()
+    {
+        // e^x on [0, 1] by a constant: E = (e - 1)/2
+        var constant = Interpolation.MinimaxRational(Expression.Exp(X), X, 0, 1, numeratorDegree: 0, denominatorDegree: 0);
+        double best = (Math.E - 1) / 2;
+        Assert.InRange(constant.ProveLowerBound()!.Value.ToDouble(), best - 1e-6, best + 1e-12);
+
+        // x^2 on [-1, 1] by a line: the constant 1/2 with the error 1/2; its defect for (1, 0) is 0, 3 points are needed
+        var line = Interpolation.MinimaxRational(X * X, X, -1, 1, numeratorDegree: 1, denominatorDegree: 0);
+        Assert.InRange(line.ProveLowerBound()!.Value.ToDouble(), 0.5 - 1e-6, 0.5);
+
+        // a pole in the interval proves nothing
+        Assert.Null((line with { Denominator = AxiomSharp.Core.Algebra.Polynomial.Of<Rational>(0, 1) }).ProveLowerBound());
+    }
+
+    [Fact]
+    public void The_rational_lower_bound_cancels_common_factors()
+    {
+        var result = Interpolation.MinimaxRational(Expression.Exp(X), X, 0, 1, numeratorDegree: 1, denominatorDegree: 1);
+        static AxiomSharp.Core.Algebra.Polynomial<Rational> Twice(AxiomSharp.Core.Algebra.Polynomial<Rational> p)
+        {
+            var c = p.Coefficients.ToArray();
+            return AxiomSharp.Core.Algebra.Polynomial.Of([.. Enumerable.Range(0, c.Length + 1)
+                .Select(k => (k < c.Length ? 2 * c[k] : Rational.Zero) + (k > 0 ? c[k - 1] : Rational.Zero))]);
+        }
+
+        var expanded = result with { Numerator = Twice(result.Numerator), Denominator = Twice(result.Denominator) };
+        Assert.Equal(result.ProveLowerBound(), expanded.ProveLowerBound());
+        Assert.NotNull(result.ProveLowerBound());
+    }
+
+    [Fact]
+    public void A_delegate_gives_no_rational_lower_bound()
+    {
+        var result = Interpolation.MinimaxRational(t => t * t, 0, 1, numeratorDegree: 1, denominatorDegree: 0);
+        Assert.Null(result.ProveLowerBound());
     }
 }

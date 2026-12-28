@@ -109,7 +109,7 @@ public static partial class BoundaryValueProblems
         if (dirichlet0 || dirichlet1 || left.ValueCoefficient / left.DerivativeCoefficient != right.ValueCoefficient / right.DerivativeCoefficient)
         {
             throw new NotSupportedException(
-                "With time-dependent data the eigenvalues have a closed form only for Dirichlet or Neumann ends and for Robin ends with the same ratio.");
+                "With time-dependent data the eigenvalues have a closed form only for Dirichlet or Neumann ends and for Robin ends with the same ratio; for the heat equation pass digits for enclosed eigenvalues.");
         }
 
         var h = -left.ValueCoefficient / left.DerivativeCoefficient;

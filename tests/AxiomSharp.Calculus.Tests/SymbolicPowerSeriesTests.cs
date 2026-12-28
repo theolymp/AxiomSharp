@@ -81,7 +81,7 @@ public class SymbolicPowerSeriesTests
         Assert.Null(SeriesAnalysis.Sum(Expression.Pow(a, n) / n, n, 1));                        // needs a condition
         Assert.Null(SeriesAnalysis.Sum(Expression.Pow(Expression.Sqrt(2), n) / n, n, 1));       // diverges
         Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / (n * n), n, 1));             // dilogarithm
-        Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / (3 * n + 1), n, 0));
+        Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / (13 * n + 1), n, 0));
         Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / (n - 3), n, 1));             // pole in the range
     }
 }

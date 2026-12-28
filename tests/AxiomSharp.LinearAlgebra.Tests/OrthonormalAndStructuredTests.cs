@@ -124,6 +124,40 @@ public class OrthonormalAndStructuredTests
     }
 
     [Fact]
+    public void PolarOfASymbolicTwoByTwoMatrix()
+    {
+        var (a, b) = (Expression.Variable("a"), Expression.Variable("b"));
+        var matrix = Build(2, 2, (i, j) => i == 0 ? (j == 0 ? a : b) : j == 0 ? C(1) : a + b);
+        var polar = Decompositions.Polar(matrix);
+        Assert.Single(polar.Conditions);
+        var tolerance = Rational.Pow(10, -30);
+
+        // determinants of both signs
+        foreach (var (x, y) in new[] { (2, 1), (1, 5), (-3, 1), (0, -2) })
+        {
+            var at = EvaluationContext.Empty.With("a", x).With("b", y).WithDigits(50);
+            Rational U(int i, int j) => polar.U[i, j].Evaluate(at);
+            Rational H(int i, int j) => polar.H[i, j].Evaluate(at);
+            for (int i = 0; i < 2; i++)
+            {
+                for (int j = 0; j < 2; j++)
+                {
+                    Assert.True(Rational.Abs(U(i, 0) * H(0, j) + U(i, 1) * H(1, j) - matrix[i, j].Evaluate(at)) < tolerance);
+                    Assert.True(Rational.Abs(U(0, i) * U(0, j) + U(1, i) * U(1, j) - (i == j ? 1 : 0)) < tolerance);
+                }
+            }
+
+            Assert.True(Rational.Abs(H(0, 1) - H(1, 0)) < tolerance);
+            Assert.True(H(0, 0) > 0 && H(0, 0) * H(1, 1) - H(0, 1) * H(1, 0) > 0);
+        }
+
+        // a determinant that vanishes identically, and a complex letter
+        Assert.Throws<NotSupportedException>(() => Decompositions.Polar(Build(2, 2, (_, _) => a)));
+        var z = new SymbolScope().Variable("z", Domain.Complexes);
+        Assert.Throws<NotSupportedException>(() => Decompositions.Polar(Build(2, 2, (i, j) => i == j ? z : C(0))));
+    }
+
+    [Fact]
     public void PolarAndOrthogonalQrRefuseWhatTheyCannotDo()
     {
         Assert.Throws<ArgumentException>(() => Decompositions.Polar(Rationals(new[,] { { 1, 2 } })));
@@ -150,7 +184,8 @@ public class OrthonormalAndStructuredTests
 
     private static Matrix Small(int offset) => Build(2, 2, (i, j) => Letters[offset + 2 * i + j]);
 
-    public static TheoryData<string> Shapes => new() { "circulant4", "circulant5", "circulant6", "symmetric", "tridiagonal6", "tridiagonal7", "identityPlusOnes", "rankOne", "sum", "product" };
+    public static TheoryData<string> Shapes => new() { "circulant4", "circulant5", "circulant6", "symmetric", "tridiagonal6", "tridiagonal7", "identityPlusOnes", "rankOne", "sum", "product",
+        "skew4", "skew5", "arrow4", "arrowLast5", "blockCirculant6", "blockCirculant8" };
 
     private static Matrix Shape(string name)
     {
@@ -163,10 +198,20 @@ public class OrthonormalAndStructuredTests
             "rankOne" => Build(5, 5, (i, j) => (i == j ? a : C(0)) + Letters[i + 1] * Letters[(j + 2) % 5 + 1]),
             "sum" => Build(4, 4, (i, j) => (i % 2 == j % 2 ? Small(0)[i / 2, j / 2] : C(0)) + (i / 2 == j / 2 ? Small(4)[i % 2, j % 2] : C(0))),
             "product" => MatrixOperations.KroneckerProduct(Small(0), Small(4)),
+            "skew4" or "skew5" => Build(name[^1] - '0', name[^1] - '0', (i, j) => j >= i ? Letters[j - i] : (-Letters[name[^1] - '0' + j - i]).Simplify()),
+            "arrow4" or "arrowLast5" => Arrow(name[^1] - '0', name == "arrow4" ? 0 : name[^1] - '1'),
+            "blockCirculant6" => BlockCirculant([[[a, b], [b, c]], [[Letters[3], Letters[4]], [Letters[5], a]], [[Letters[3], Letters[5]], [Letters[4], a]]]),
+            "blockCirculant8" => BlockCirculant([[[a, b], [b, c]], [[c, a], [b, b]], [[b, a], [a, b]], [[c, b], [a, b]]]),
             _ when name.StartsWith("circulant") => Build(name[^1] - '0', name[^1] - '0', (i, j) => Letters[(j - i + name[^1] - '0') % (name[^1] - '0')]),
             _ => Build(name[^1] - '0', name[^1] - '0', (i, j) => i == j ? a : j == i + 1 ? b : i == j + 1 ? c : C(0)),
         };
     }
+
+    private static Matrix Arrow(int n, int head) => Build(n, n, (i, j) =>
+        i == head && j == head ? Letters[0] : i == j ? Letters[1] : i == head || j == head ? Letters[2 + (i + j - head) % 3] : C(0));
+
+    private static Matrix BlockCirculant(Expression[][][] blocks) =>
+        Build(2 * blocks.Length, 2 * blocks.Length, (i, j) => blocks[(j / 2 - i / 2 + blocks.Length) % blocks.Length][i % 2][j % 2]);
 
     // complex values: the imaginary unit is kept as a letter and reduced by i^2 = -1 through real and imaginary parts
     private static (Rational Re, Rational Im) Value(Expression e)
@@ -238,6 +283,26 @@ public class OrthonormalAndStructuredTests
         Assert.Empty(decomposition.Conditions);
     }
 
+    [Theory]
+    [InlineData("skew5", "skew-circulant")]
+    [InlineData("arrowLast5", "arrowhead")]
+    [InlineData("blockCirculant8", "block circulant")]
+    public void TheShapeIsRecognisedByItsTheorem(string name, string rule)
+    {
+        var solution = Steps.Capture(() => Decompositions.SymbolicEigenvalues(Shape(name)));
+        Assert.Contains(solution.Steps, step => step.Rule == rule);
+    }
+
+    [Fact]
+    public void AnArrowheadOfAnySizeNamesItsPivot()
+    {
+        // head 0, border b: the eigenvalues are d and the two roots of (x - a)(x - d) = b^T b
+        var decomposition = Decompositions.Eigenvalues(Arrow(14, 0));
+        Assert.True(decomposition.IsComplete);
+        Assert.Equal([1, 1, 12], decomposition.Eigenspaces.Select(s => s.AlgebraicMultiplicity).Order());
+        Assert.Contains(decomposition.Conditions, c => c.ToString() == "c" || c.ToString() == "d" || c.ToString() == "e");
+    }
+
     [Fact]
     public void StructuredEigenvectorsNameTheirConditions()
     {
@@ -253,6 +318,44 @@ public class OrthonormalAndStructuredTests
         {
             Assert.Contains(toeplitz.Conditions, c => c.ToString() == letter);
         }
+    }
+
+    [Theory]
+    [InlineData("circulant5", 4, 0, "circulant")]
+    [InlineData("skew4", 3, 0, "skew-circulant")]
+    [InlineData("blockCirculant8", 7, 0, "block circulant")]
+    [InlineData("tridiagonal6", 5, 0, "tridiagonal Toeplitz")]
+    public void AnEntryThatOnlyLooksEqualBreaksTheStructure(string name, int row, int column, string rule)
+    {
+        // p vanishes at the sample points of the numeric zero test, but it is not the zero polynomial; 10^-45 is below its tolerance
+        Expression t = Expression.Variable("t"), p = C(1);
+        foreach (var r in new Rational[] { new(7, 3), new(-11, 5), new(13, 2), new(17), new(-19, 7), new(23, 11), new(29, 4) })
+        {
+            p *= t - Expression.Constant(r);
+        }
+
+        var shape = Shape(name);
+        Assert.Contains(rule, Rules(shape));
+        foreach (var error in new[] { p, Expression.Sqrt(C(2)) * Expression.Constant(Rational.Pow(10, -45)) })
+        {
+            Assert.DoesNotContain(rule, Rules(Build(shape.Rows, shape.Columns, (i, j) =>
+                (i, j) == (row, column) || (name.StartsWith("block", StringComparison.Ordinal) && (j, i) == (row, column)) ? shape[i, j] + error : shape[i, j])));
+        }
+
+        static IEnumerable<string?> Rules(Matrix m) => Steps.Capture(() => Decompositions.Structured(m, null, false)).Steps.Select(step => step.Rule);
+    }
+
+    [Fact]
+    public void AnEntryThatVanishesAtTheSamplePointsIsNotZero()
+    {
+        Expression t = Expression.Variable("t"), p = C(1);
+        foreach (var r in new Rational[] { new(7, 3), new(-11, 5), new(13, 2), new(17), new(-19, 7), new(23, 11), new(29, 4) })
+        {
+            p *= t - Expression.Constant(r);
+        }
+
+        Assert.False(Exact.IsZero(p));
+        Assert.True(Exact.IsZero(p - p.Expand()));
     }
 
     [Fact]

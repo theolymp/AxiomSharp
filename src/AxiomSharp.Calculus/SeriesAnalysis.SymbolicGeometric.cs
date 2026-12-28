@@ -7,15 +7,17 @@ public static partial class SeriesAnalysis
 {
     /// <summary>
     /// $\sum_{n\ge k}\frac{P(n)}{Q(n)}x^n$ for a ratio $x$ with letters or irrational constants, together with the conditions under
-    /// which the value holds. $Q$ must have simple roots that are integers below $k$ or half-integers. <c>null</c> where no closed
+    /// which the value holds. $Q$ must have simple roots that are integers below $k$ or fractions with a denominator up to $12$. <c>null</c> where no closed
     /// form is proved.
     /// </summary>
     /// <remarks>
     /// Division with remainder and partial fractions reduce the sum to $\sum_{m\ge0}m^jx^m = \frac{N_j(x)}{(1-x)^{j+1}}$ with
     /// $N_j = x\sum_{i\lt j}\binom ji N_i(1-x)^{j-1-i}$, to $\sum_{j\ge1}\frac{x^j}{j} = -\ln(1-x)$ for an integer root, and for a
     /// half-integer root to $\sum_{m\ge0}\frac{x^m}{m+1/2} = \frac{1}{s}\ln\frac{1+s}{1-s}$, $s = \sqrt x$, $x \gt 0$
-    /// ($\frac{2}{s}\arctan s$ with $s = \sqrt{-x}$ for a constant $x \lt 0$). The conditions are $-1 \lt x \lt 1$ ($0 \lt x \lt 1$ for
-    /// half-integer roots with letters) and $x \ne 0$ where the formula divides by $x$; the ends $\pm1$ are not covered. A constant
+    /// ($\frac{2}{s}\arctan s$ with $s = \sqrt{-x}$ for a constant $x \lt 0$). For $0 \lt b = \frac pq \lt 1$, $t = x^{1/q}$ and
+    /// $\omega = e^{2\pi i/q}$ the series is $\sum_{m\ge0}\frac{x^m}{m+b} = -t^{-p}\sum_{j\lt q}\omega^{-jp}\ln(1-\omega^jt)$, written with
+    /// real logarithms and arctangents ($x \gt 0$ only). The conditions are $-1 \lt x \lt 1$ ($0 \lt x \lt 1$ for
+    /// fractional roots with letters) and $x \ne 0$ where the formula divides by $x$; the ends $\pm1$ are not covered. A constant
     /// $x$ is checked here and needs no condition.
     /// </remarks>
     /// <param name="term">The term $\frac{P(n)}{Q(n)}x^n$, possibly with factors free of $n$; $x$ may be any expression free of $n$.</param>
@@ -31,13 +33,13 @@ public static partial class SeriesAnalysis
         }
 
         var (roots, rest) = den.RationalRootsWithMultiplicity();
-        if (rest.Degree > 0 || roots.Any(r => r.Multiplicity > 1 || r.Root.Denominator > 2
+        if (rest.Degree > 0 || roots.Any(r => r.Multiplicity > 1 || r.Root.Denominator > 12
             || (r.Root.IsInteger && r.Root >= start) || Rational.Abs(r.Root) > 100))
         {
             return null;
         }
 
-        bool half = roots.Any(r => !r.Root.IsInteger);
+        bool fractional = roots.Any(r => !r.Root.IsInteger);    // needs a root x^(1/q), real for x > 0
         bool constant = x.GetVariables().IsEmpty;
         int sign = 0;
         if (constant)
@@ -49,6 +51,10 @@ public static partial class SeriesAnalysis
             }
 
             sign = value.IsNegative ? -1 : 1;
+            if (sign < 0 && roots.Any(r => r.Root.Denominator > 2))
+            {
+                return null;
+            }
         }
 
         Expression one = C(Rational.One);
@@ -133,7 +139,7 @@ public static partial class SeriesAnalysis
                     dividesByX |= start - order + j < 0;
                 }
             }
-            else
+            else if (a.Denominator == 2)
             {
                 if (sign < 0)
                 {
@@ -163,6 +169,45 @@ public static partial class SeriesAnalysis
                 sum += Power(x, start - steps) * phi;
                 dividesByX = true;
             }
+            else
+            {
+                // a = b + steps with 0 < b = p/q < 1; with t = x^(1/q) and ω = e^(2πi/q):
+                // Σ_m x^m/(m + b) = -t^(-p) Σ_{j<q} ω^(-jp) ln(1 - ω^j t)
+                int q = (int)a.Denominator;
+                var b = a - Rational.Floor(a);
+                int p = (int)b.Numerator, steps = (int)(a - b).Numerator;
+                var t = Expression.Pow(x, C(new Rational(1, q)));
+                var logs = Expression.Function("ln", one - t);
+                if (q % 2 == 0)
+                {
+                    logs += C(p % 2 == 0 ? 1 : -1) * Expression.Function("ln", one + t);
+                }
+
+                for (int j = 1; 2 * j < q; j++)
+                {
+                    var theta = C(new Rational(2 * j, q)) * Expression.Pi;
+                    var phase = C(new Rational(2 * (j * p % q), q)) * Expression.Pi;
+                    var cos = Expression.Cos(theta).Tidy();
+                    logs += Expression.Cos(phase).Tidy() * Expression.Function("ln", one - C(2) * t * cos + Expression.Pow(t, C(2)))
+                        - C(2) * Expression.Sin(phase).Tidy()
+                            * Expression.Function("arctan", t * Expression.Sin(theta).Tidy() / (one - t * cos));
+                }
+
+                for (int i = 0; i < steps; i++)
+                {
+                    sum -= Power(x, start + i - steps) / C(b + i);
+                    dividesByX |= start + i - steps < 0;
+                }
+
+                for (int i = 0; i < -steps; i++)
+                {
+                    sum += Power(x, start + i) / C(a + i);
+                    dividesByX |= start + i < 0;
+                }
+
+                sum -= Power(x, start - steps) * logs / Expression.Pow(x, C(b));
+                dividesByX = true;
+            }
 
             total += C(c) * sum;
         }
@@ -170,9 +215,9 @@ public static partial class SeriesAnalysis
         var conditions = ImmutableArray.CreateBuilder<Requirement>();
         if (!constant)
         {
-            if (half)
+            if (fractional)
             {
-                conditions.Add(new Requirement(x > C(Rational.Zero), "convergence and real square root"));
+                conditions.Add(new Requirement(x > C(Rational.Zero), "convergence and real root"));
             }
             else
             {

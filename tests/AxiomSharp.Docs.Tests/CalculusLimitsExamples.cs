@@ -14,6 +14,7 @@ public class CalculusLimitsExamples
         var a = Expression.Variable("a");
         var n = Expression.Variable("n");
 
+        var thirds = SeriesAnalysis.SumCases(Expression.Pow(a, n) / (3 * n + 1), n, 0)!;  // logarithm and arctangent in a^(1/3), 0 < a < 1
         var log = SeriesAnalysis.SumCases(Expression.Pow(a, n) / n, n)!;               // -ln(1 - a) for -1 < a < 1
         var x = Expression.Sqrt(2) - 1;
         var value = SeriesAnalysis.Sum(Expression.Pow(x, n) / (n * (n + 2)), n);       // |x| < 1 is checked
@@ -25,6 +26,8 @@ public class CalculusLimitsExamples
         Assert.True(Rational.Abs(log.Value.Evaluate(digits.With("a", half)) - expected) < Rational.Pow(10, -20));
         Assert.Equal(2, log.Requirements.Length);
         Assert.NotNull(value);
+        var at = thirds.Value.Evaluate(digits.With("a", half));
+        Assert.Equal(Enumerable.Range(0, 80).Sum(k => Math.Pow(0.5, k) / (3 * k + 1)), at.ToDouble(), 12);
     }
 
     [Fact]

@@ -233,6 +233,11 @@ public static partial class BoundaryValueProblems
     {
         for (int i = 1; f(x) is null; i++)
         {
+            if (i > 60)
+            {
+                throw new InvalidOperationException("The eigenvalues could not be separated at the working precision; ask for more digits.");
+            }
+
             x += shift / (7 * i + 3);
         }
 
@@ -259,12 +264,17 @@ public static partial class BoundaryValueProblems
         }
         if (depth > 400)
         {
-            throw new InvalidOperationException("The eigenvalues could not be separated at the working precision; increase context.Digits.");
+            throw new InvalidOperationException("The eigenvalues could not be separated at the working precision; ask for more digits.");
         }
 
         var mid = (a + b) / 2;
         for (int i = 1; f(mid) is null; i++)
         {
+            if (i > 60)
+            {
+                throw new InvalidOperationException("The eigenvalues could not be separated at the working precision; ask for more digits.");
+            }
+
             mid = (a + b) / 2 + (b - a) / (4 * i + 3);
         }
 

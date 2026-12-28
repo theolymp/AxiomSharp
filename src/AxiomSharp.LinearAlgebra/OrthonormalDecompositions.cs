@@ -1,3 +1,5 @@
+using AxiomSharp.Core.Algebra;
+
 namespace AxiomSharp.LinearAlgebra;
 
 public static partial class Decompositions
@@ -16,7 +18,11 @@ public static partial class Decompositions
     /// <summary>A polar decomposition $A = UH$, see <see cref="Polar"/>.</summary>
     /// <param name="U">A matrix with orthonormal columns.</param>
     /// <param name="H">The symmetric positive semidefinite square root of $A^{\mathsf T}A$.</param>
-    public sealed record PolarDecomposition(Matrix U, Matrix H);
+    public sealed record PolarDecomposition(Matrix U, Matrix H)
+    {
+        /// <summary>Expressions that must not vanish; empty for a rational matrix.</summary>
+        public IReadOnlyList<Expression> Conditions { get; init; } = [];
+    }
 
     /// <summary>
     /// The full QR decomposition $A = QR$ of a rational $m\times n$ matrix of any rank: $Q$ is an orthogonal $m\times m$ matrix and $R$ an
@@ -103,7 +109,77 @@ public static partial class Decompositions
     /// <exception cref="NotSupportedException">An entry is not rational, or an eigenvalue of $A^{\mathsf T}A$ has no exact closed form.</exception>
     public static PolarDecomposition Polar(Matrix a, EvaluationContext? context = null) => Polar((Matrix<Expression>)a, context);
 
-    /// <summary>The same for a generic matrix of expressions.</summary>
+    // U = (A + sign(det) cof A) / s and H = (A^T A + |det| I) / s for real letters; null for any other matrix
+    private static PolarDecomposition? SymbolicPolar(Matrix<Expression> a, EvaluationContext? context)
+    {
+        var entries = Build(a, context);
+        if (PolynomialEntries(entries) is not { } polynomials)
+        {
+            return null;
+        }
+
+        var (_, p) = polynomials;
+        var det = p[0, 0] * p[1, 1] - p[0, 1] * p[1, 0];
+        var letters = new[] { entries[0, 0], entries[0, 1], entries[1, 0], entries[1, 1] }.SelectMany(e => e.GetVariables()).ToHashSet();
+        if (det.IsZero || letters.Count == 0 || Enumerable.Range(0, 2).Any(i => Enumerable.Range(0, 2).Any(j => HasComplexLetter(entries[i, j]))))
+        {
+            return null;
+        }
+
+        Expression[,] e = { { p[0, 0].ToExpression(), p[0, 1].ToExpression() }, { p[1, 0].ToExpression(), p[1, 1].ToExpression() } };
+        var delta = det.ToExpression();
+        var size = det.TotalDegree == 0 ? Expression.Constant(Rational.Abs(delta.Evaluate())) : Expression.Abs(delta);
+        var sign = det.TotalDegree == 0 ? Expression.Constant(delta.Evaluate().IsNegative ? -Rational.One : Rational.One) : delta / size;
+        var normal = new Expression[2, 2];
+        for (int i = 0; i < 2; i++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                normal[i, j] = (p[0, i] * p[0, j] + p[1, i] * p[1, j]).ToExpression();
+            }
+        }
+
+        var s = Expression.Sqrt((normal[0, 0] + normal[1, 1] + Expression.Constant(new Rational(2)) * size).Simplify());
+        Expression[,] cofactor = { { e[1, 1], (-e[1, 0]).Simplify() }, { (-e[0, 1]).Simplify(), e[0, 0] } };
+        var rotation = new Expression[2, 2];
+        var stretch = new Expression[2, 2];
+        for (int i = 0; i < 2; i++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                rotation[i, j] = (e[i, j] + sign * cofactor[i, j]) / s;
+                stretch[i, j] = (i == j ? normal[i, j] + size : normal[i, j]) / s;
+            }
+        }
+
+        Steps.Add("Polar decomposition of a 2x2 matrix with real letters from A, its cofactor matrix and the sign of det A", rule: "polar decomposition");
+        return new PolarDecomposition(new Matrix(rotation), new Matrix(stretch)) { Conditions = det.TotalDegree == 0 ? [] : [delta] };
+    }
+
+    private static Matrix<Expression> Build(Matrix<Expression> a, EvaluationContext? context)
+    {
+        var entries = new Expression[a.Rows, a.Columns];
+        for (int i = 0; i < a.Rows; i++)
+        {
+            for (int j = 0; j < a.Columns; j++)
+            {
+                entries[i, j] = context is null
+                    ? a[i, j]
+                    : context.Aggregate(a[i, j], (x, value) => x.Substitute(value.Key, Expression.Constant(value.Value)));
+            }
+        }
+
+        return new Matrix(entries);
+    }
+
+    // a letter that was declared as a complex number
+    private static bool HasComplexLetter(Expression e) => e is VariableExpression v
+        ? Assumptions.DomainOf(v) is { IsReal: false, IsDynamic: false }
+        : e.GetChildren().Any(HasComplexLetter);
+
+    /// <summary>The same for a generic matrix of expressions, and for a $2\times 2$ matrix of polynomials in real letters.</summary>
+    /// <remarks>With letters, $\sigma = \delta/|\delta|$ for $\delta = \det A$, which must not vanish (see
+    /// <see cref="PolarDecomposition.Conditions"/>); then $H$ is positive definite and the decomposition is the only one.</remarks>
     public static PolarDecomposition Polar(Matrix<Expression> a, EvaluationContext? context = null)
     {
         int m = a.Rows, n = a.Columns;
@@ -114,7 +190,12 @@ public static partial class Decompositions
 
         if (!Exact.TryRationals(a, context, out var r))
         {
-            throw new NotSupportedException("The polar decomposition needs a matrix with rational entries.");
+            if (m == 2 && n == 2 && SymbolicPolar(a, context) is { } symbolic)
+            {
+                return symbolic;
+            }
+
+            throw new NotSupportedException("The polar decomposition needs rational entries, or a 2x2 matrix of polynomials in real letters with a determinant that is not zero.");
         }
 
         var ata = new Rational[n, n];
