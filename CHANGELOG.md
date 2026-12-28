@@ -7,6 +7,34 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- Signal processing: musical intervals in cents and octaves, MIDI note frequencies and the mel and Bark scales.
+- Signal processing: loudness after ITU-R BS.1770 and EBU R 128: K-weighting, momentary, short-term and integrated loudness with
+  gating, loudness range, true peak, LUFS and LU and the gain to a target.
+- Signal processing: base-10 octave and third-octave bands with exact mid and edge frequencies and nominal labels, band levels
+  from power spectra and totals.
+- Signal processing: frequency weightings A, B, C, D and Z (exact gain, analog transfer function, digital filters, weighted
+  spectra and total levels) and the Fast and Slow time weightings.
+- Signal processing: mean, mean square, RMS, peak and crest factor of sequences (exact) and of measured samples, the RMS of
+  periodic expressions, RMS within a band of a power spectrum and Parseval for the two-sided DFT.
+- Signal processing: decibel levels (`Levels`, `Level`) for power and field quantities with references dBu, dBV, dBm, dB SPL and
+  dBFS (two explicit conventions), nepers, sums of uncorrelated and coherent sources, the equivalent continuous level and the
+  distance law.
+- Statistics: negative binomial, discrete uniform, multinomial, triangular, Weibull, Pareto, log-normal, Cauchy, Laplace and logistic distributions.
+- Statistics: raw and central moments, skewness, excess kurtosis, moment and probability generating functions with their domain for the distributions.
+- Statistics: finite Markov chains with exact n-step probabilities, classes, periods, stationary distributions, absorption, hitting and return times.
+- Statistics: continuous-time Markov chains, birth-death chains and the queues M/M/1, M/M/c and M/M/1/K with exact key figures.
+- Statistics: coefficient covariance and overall F test of a regression; one-way and two-way ANOVA tables.
+- Statistics: distributions on finitely many rational values and order statistics of uniform, exponential and finite samples.
+- Statistics: entropy, conditional entropy, mutual information, Kullback-Leibler divergence and Huffman codes.
+- Statistics: closed-form maximum likelihood estimators.
+
+### Fixed
+
+- **Behaviour change:** a regression that fits the data exactly has empty `TStatistics` and `PValues` (before: $t=0$, $p=1$, which read as "not significant"); the Dickey-Fuller test throws `ArgumentException` for such a series.
+- Signal processing: the one-sided spectrum of an odd-length signal now doubles the highest bin too (it is not the Nyquist bin).
+
 ## [0.1.0-alpha.39] - 2026-12-28
 
 ### Added
