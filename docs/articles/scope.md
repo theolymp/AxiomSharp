@@ -226,7 +226,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Frequency response of digital filters | ✅ | [SignalProcessing](../modules/signal-processing.md): exact $\lvert H\rvert^2$ as a rational function of $\cos\omega$, numeric samples of magnitude and phase |
 | Window functions and FIR design | ✅ | [SignalProcessing](../modules/signal-processing.md): `WindowFunctions`, `FirDesign` (low-, high-, band-pass by windowed sinc) |
 | Butterworth low-pass design | ✅ | [SignalProcessing](../modules/signal-processing.md): bilinear transform, coefficients to any number of digits, exact squared magnitude, order up to 8 |
-| Discrete Fourier transform, FFT, Hilbert transform | ✅ | [SignalProcessing](../modules/signal-processing.md): `Dft.Exact` with cyclotomic numbers for $N \le 24$, `Fft` (radix-2 and Bluestein for any length), `Hilbert` analytic signal |
+| Discrete Fourier transform, FFT, Hilbert transform | ✅ | [SignalProcessing](../modules/signal-processing.md): `Dft.Exact` with cyclotomic numbers for $N \le 128$, `Fft` (radix-2 and Bluestein for any length), `Hilbert` analytic signal |
 | Chebyshev type I and II low- and high-pass design | ✅ | [SignalProcessing](../modules/signal-processing.md): `ChebyshevI`, `ChebyshevII` by the bilinear transform, ripple and stopband attenuation in dB |
 | Multirate: downsampling, upsampling, decimation, interpolation, rational resampling | ✅ | [SignalProcessing](../modules/signal-processing.md): `Multirate`, exact polyphase resampler over $\mathbb{Q}$ |
 | Periodogram and Welch power spectral density | ✅ | [SignalProcessing](../modules/signal-processing.md): `SpectralEstimation` with the FFT and the window functions |

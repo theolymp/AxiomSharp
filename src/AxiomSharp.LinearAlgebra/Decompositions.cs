@@ -185,6 +185,11 @@ public static partial class Decompositions
             var values = !cubic.Factored.IsEmpty ? cubic.Factored : cubic.IsSymmetric ? cubic.Trigonometric : cubic.Cardano;
             return Complete(a, values, Eigenvectors3(a, values), []);
         }
+        if (Structured(a, context, true) is { Vectors: { } known } structured)
+        {
+            return StructuredDecomposition(structured, known, context);
+        }
+
         var groups = new List<IrreducibleGroup>();
         var spectrum = SymbolicEigenvaluesCore(a, context, groups);
         if (!spectrum.IsComplete)
@@ -666,6 +671,11 @@ public static partial class Decompositions
                     groups?.AddRange(own);
                     continue;
                 }
+            }
+            if (block.Length >= 4 && !Exact.TryRationals(m, context, out _) && Structured(m, context, false) is { } structured)
+            {
+                found.AddRange(structured.Values);
+                continue;
             }
             if (block.Length <= 3 || Exact.TryRationals(m, context, out _))
             {

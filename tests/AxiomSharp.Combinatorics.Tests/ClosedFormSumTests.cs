@@ -109,7 +109,7 @@ public class ClosedFormSumTests
         Assert.Null(FiniteSums.ClosedForm(1 / Fact(K), K, 0, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(2, K) / K, K, 1, N));
         Assert.Null(FiniteSums.ClosedForm(Expression.Pow(X, K) / K, K, 1, N));
-        Assert.Null(FiniteSums.ClosedForm(Fn.Sin(K), K, 1, N));
+        Assert.Null(FiniteSums.ClosedForm(Fn.Sin(K * K), K, 1, N));
     }
 
     [Fact]

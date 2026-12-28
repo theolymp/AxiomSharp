@@ -62,6 +62,61 @@ public class PdeExamples
     }
 
     [Fact]
+    public void EqualRobinHeat()
+    {
+        #region EqualRobinHeat
+        var x = Expression.Variable("x");
+        var t = Expression.Variable("t");
+
+        // u_t = u_xx, u_x - u = t at x = 0 and = 1 at x = 1, u(x, 0) = 0
+        var cooling = new RobinCondition(-1, 1);
+        var u = BoundaryValueProblems.HeatEquation(Expression.Constant(new Rational(0)), x, t, Expression.Constant(new Rational(1)),
+            1, cooling, cooling, (t, Expression.Constant(new Rational(1))), terms: 3);
+        #endregion
+
+        var boundary = u.PartialSum.Differentiate("x") - u.PartialSum;
+        Assert.True(Close(Value(boundary, ("x", 0), ("t", new Rational(1, 2))), new Rational(1, 2)));
+        Assert.True(Close(Value(boundary, ("x", 1), ("t", new Rational(1, 2))), 1));
+    }
+
+    [Fact]
+    public void EqualRobinWave()
+    {
+        #region EqualRobinWave
+        var x = Expression.Variable("x");
+        var t = Expression.Variable("t");
+
+        // u_tt = u_xx, u_x - u = t at x = 0 and = 1 at x = 1, u(x, 0) = u_t(x, 0) = 0
+        var cooling = new RobinCondition(-1, 1);
+        var u = BoundaryValueProblems.WaveEquation(0, 0, x, t, 1, 1, cooling, cooling, (t, 1), terms: 3);
+        #endregion
+
+        var boundary = u.PartialSum.Differentiate("x") - u.PartialSum;
+        Assert.True(Close(Value(boundary, ("x", 0), ("t", new Rational(1, 2))), new Rational(1, 2)));
+        Assert.True(Close(Value(boundary, ("x", 1), ("t", new Rational(1, 2))), 1));
+    }
+
+    [Fact]
+    public void SturmLiouvilleBasisExample()
+    {
+        #region SturmLiouvilleBasis
+        var x = Expression.Variable("x");
+
+        // -y'' = λy, y(0) = y(2) = 0: y_n = sin(nπx/2), already of norm one
+        var sine = BoundaryValueProblems.SturmLiouvilleBasis(x, 2, BoundaryCondition.Dirichlet, BoundaryCondition.Dirichlet, 3);
+        IReadOnlyList<Expression> c = sine.Coefficients(x);        // 4/π, -2/π, 4/(3π)
+
+        // x^2 y'' + x y' + λ y = 0 on [1, 2]: λ_n = (nπ/ln 2)^2
+        var euler = BoundaryValueProblems.SturmLiouvilleCauchyEuler(x, 1, 2, BoundaryCondition.Dirichlet, BoundaryCondition.Dirichlet, count: 2);
+        Expression partial = euler.Expansion(x);
+        #endregion
+
+        Assert.True(Close(Value(c[0]), 4 / RationalMath.Pi(40)));
+        Assert.True(Close(Value(c[1]), -2 / RationalMath.Pi(40)));
+        Assert.True(Close(Value(partial, ("x", 1)), 0));
+    }
+
+    [Fact]
     public void InhomogeneousBoundaryValues()
     {
         #region InhomogeneousBoundaryValues

@@ -422,12 +422,38 @@ public class CombinatoricsExamples
         // the denominator is (k + a)^2: digamma and trigamma terms
         var sum = FiniteSums.ClosedForm(k / (Expression.Pow(k, 2) + 2 * a * k + Expression.Pow(a, 2)), k, 1, n);
 
+        // three factors (k + a)(k + a + 1)(k + a + 2), written expanded
+        var cubic = Expression.Pow(k, 3) + (3 * a + 3) * Expression.Pow(k, 2) + (3 * a * a + 6 * a + 2) * k + a * (a + 1) * (a + 2);
+        var three = FiniteSums.ClosedForm(1 / cubic, k, 1, n);
+
         // S(n+1) = (1 + x^a) S(n)
         var r = FiniteSums.Telescope(Expression.Binomial(n, k) * Expression.Pow(x, a * k), k, n)!;
         var ratio = -r.Coefficient(0).Evaluate(x.Is(2), a.Is(3), n.Is(0)) / r.Coefficient(1).Evaluate(x.Is(2), a.Is(3), n.Is(0));
         #endregion
 
         Assert.NotNull(sum);
+        Assert.NotNull(three);
+        Assert.Equal(1.0 / 24, three.Value.Evaluate(("n", 1), ("a", 1)).ToDouble(), 12);
         Assert.Equal(9, ratio);
+    }
+
+    [Fact]
+    public void TrigonometricSums()
+    {
+        #region TrigonometricSums
+        var k = Expression.Variable("k");
+        var n = Expression.Variable("n");
+        var x = Expression.Variable("x");
+
+        ClosedSum sum = FiniteSums.ClosedForm(k * Fn.Sin(k * x) + 3 * Fn.Cos(2 * k * x), k, 1, n)!;
+
+        // the formula divides by sin(x/2) and sin(x); the cases cover x, 2x or both being multiples of 2 pi
+        SumAngleCase both = sum.AngleCases.Single(c => c.Frequencies.Count == 2);   // 3 n
+        #endregion
+
+        var at = EvaluationContext.Empty.WithDigits(30).With("n", 5).With("x", new Rational(1, 2));
+        var expected = Enumerable.Range(1, 5).Sum(i => i * Math.Sin(i * 0.5) + 3 * Math.Cos(i));
+        Assert.Equal(expected, sum.Value.Evaluate(at).ToDouble(), 9);
+        Assert.Equal(new Rational(15), both.Value.Evaluate(at.With("x", 0)));
     }
 }

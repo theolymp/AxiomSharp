@@ -12,16 +12,16 @@ namespace AxiomSharp.SignalProcessing;
 public static class Dft
 {
     /// <summary>The longest sequence of the exact transform.</summary>
-    public const int MaxExactLength = 24;
+    public const int MaxExactLength = 128;
 
     /// <summary>The longest sequence of the direct $O(N^2)$ floating-point transform (use <see cref="Fft"/> beyond).</summary>
     public const int MaxDirectLength = 1 << 13;
 
     /// <summary>
-    /// The exact DFT of a rational sequence of length 1 to 24: <c>Dft.Exact([1, 2, 3, 4])</c> is $[10, -2+2j, -2, -2-2j]$.
+    /// The exact DFT of a rational sequence of length 1 to 128: <c>Dft.Exact([1, 2, 3, 4])</c> is $[10, -2+2j, -2, -2-2j]$.
     /// Roots of unity of any order are cyclotomic numbers, so the sum is exact for every length in this range.
     /// </summary>
-    /// <exception cref="ArgumentException">Length outside 1 to 24.</exception>
+    /// <exception cref="ArgumentException">Length outside 1 to 128.</exception>
     public static CyclotomicNumber[] Exact(ReadOnlySpan<Rational> x)
     {
         CheckExact(x.Length);
@@ -41,7 +41,7 @@ public static class Dft
         return result;
     }
 
-    /// <summary>The exact inverse DFT $x[n] = \frac{1}{N}\sum_k X[k]\,e^{2\pi j kn/N}$ (length 1 to 24).</summary>
+    /// <summary>The exact inverse DFT $x[n] = \frac{1}{N}\sum_k X[k]\,e^{2\pi j kn/N}$ (length 1 to 128).</summary>
     /// <remarks>A collection expression of integers such as <c>Dft.Inverse([4, 0, 0, 0])</c> selects the floating-point overload.</remarks>
     [OverloadResolutionPriority(-1)]
     public static CyclotomicNumber[] Inverse(ReadOnlySpan<CyclotomicNumber> spectrum)
@@ -75,7 +75,7 @@ public static class Dft
 
     /// <summary>
     /// The DFT of a rational sequence with real and imaginary parts to <paramref name="digits"/> decimals, for lengths up to 2048.
-    /// Lengths 1, 2 and 4 are exact; <see cref="Exact"/> gives cyclotomic numbers up to length 24.
+    /// Lengths 1, 2 and 4 are exact; <see cref="Exact"/> gives cyclotomic numbers up to length 128.
     /// </summary>
     /// <exception cref="ArgumentException">The sequence is empty or longer than 2048.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Digits outside 1 to 500.</exception>

@@ -397,13 +397,14 @@ public sealed partial class SimplicialComplex
         k.Dimension >= 0 && k.IntegerHomology().Select((g, i) => i == 0 ? g.Rank == 1 && g.Torsion.IsEmpty : g.IsTrivial).All(b => b);
 
     /// <summary>
-    /// True for a <em>combinatorial manifold</em> (possibly with boundary) of dimension $n \le 3$: pure, and the link of every vertex is a
-    /// triangulated $(n-1)$-sphere or $(n-1)$-ball. Spheres and balls of dimension $d \le 2$ are recognised exactly: a $d$-sphere is a
-    /// connected closed combinatorial $d$-manifold with the homology of $S^d$, a $d$-ball a connected combinatorial $d$-manifold with
-    /// trivial reduced homology whose boundary is a $(d-1)$-sphere (for $d \le 2$ this decides the type by the classification of curves
-    /// and surfaces). For $n \ge 4$ the vertex links are 3-dimensional and recognising the 3-sphere is beyond this check
-    /// (<see cref="NotSupportedException"/>; use <see cref="IsHomologyManifold"/>).
+    /// True for a <em>combinatorial manifold</em> (possibly with boundary) of dimension $n$: pure, and the link of every vertex is a
+    /// triangulated $(n-1)$-sphere or $(n-1)$-ball. For $n \le 3$ this is decided: spheres and balls of dimension $d \le 2$ are
+    /// recognised exactly (a $d$-sphere is a connected closed combinatorial $d$-manifold with the homology of $S^d$, a $d$-ball a
+    /// connected combinatorial $d$-manifold with trivial reduced homology whose boundary is a $(d-1)$-sphere). For $n \ge 4$ the
+    /// answer is <c>true</c> only if bistellar moves prove every link (coned off along its boundary) to be a PL sphere, and
+    /// <c>false</c> if a link fails to be a pseudomanifold with the homology of a sphere or ball.
     /// </summary>
+    /// <exception cref="NotSupportedException">$n \ge 4$ and the links could neither be proved nor disproved.</exception>
     public bool IsCombinatorialManifold()
     {
         var n = Dimension;
@@ -412,14 +413,14 @@ public sealed partial class SimplicialComplex
             return false;
         }
 
-        if (n >= 4)
-        {
-            throw new NotSupportedException("Recognising combinatorial 3-spheres as vertex links (dimension >= 4) is not implemented; use IsHomologyManifold.");
-        }
-
         if (!IsPure())
         {
             return false;
+        }
+
+        if (n >= 4)
+        {
+            return HasCertifiedManifoldLinks(n);
         }
 
         foreach (var v in Simplices(0))

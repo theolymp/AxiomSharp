@@ -291,6 +291,50 @@ public class LinearAlgebraExamples
     }
 
     [Fact]
+    public void OrthogonalQrAndPolarExample()
+    {
+        #region OrthogonalQrAndPolar
+        var a = new Matrix(new Expression[,] { { 1, 2 }, { 2, 4 } });// rank 1: the thin QR refuses it
+        var (q, r) = Decompositions.OrthogonalQR(a);             // Q orthogonal with sqrt(5), R = [[sqrt5, 2 sqrt5], [0, 0]]
+        var polar = Decompositions.Polar(new Matrix(new Expression[,] { { 1, 1 }, { 0, 1 } }));   // U = [[2, 1], [-1, 2]] / sqrt5
+        #endregion
+
+        var tol = Rational.Pow(10, -20);
+        var root5 = RationalMath.Sqrt(5, 40);
+        Assert.True(Rational.Abs(r[0, 1].Evaluate() - 2 * root5) < tol);
+        Assert.True(Rational.Abs(q[1, 0].Evaluate() - 2 / root5) < tol);
+        Assert.True(Rational.Abs(polar.U[0, 1].Evaluate() - 1 / root5) < tol);
+        Assert.True(Rational.Abs(polar.H[1, 1].Evaluate() - 3 / root5) < tol);
+    }
+
+    [Fact]
+    public void StructuredEigenvaluesExample()
+    {
+        #region StructuredEigenvalues
+        var (a, b) = (Expression.Variable("a"), Expression.Variable("b"));
+        var m = new Matrix(new[,] { { a, b, b, b, b }, { b, a, b, b, b }, { b, b, a, b, b }, { b, b, b, a, b }, { b, b, b, b, a } });
+        var eigen = Decompositions.Eigenvalues(m);        // a - b (four times) and a + 4b, with eigenvectors
+        #endregion
+
+        var values = Enumerable.Range(0, 5).Select(k => eigen.Eigenvalues[k].Evaluate(("a", 7), ("b", 2))).Order().ToList();
+        Assert.Equal([5, 5, 5, 5, 15], values);
+    }
+
+    [Fact]
+    public void SymbolicLeastSquaresExample()
+    {
+        #region SymbolicLeastSquares
+        var t = Expression.Variable("t");
+        var a = new Matrix(new Expression[,] { { 1, 0 }, { 1, 1 }, { 1, t } });   // fit a line at x = 0, 1, t
+        var x = LinearSystems.LeastSquares(a, new Vector(new Expression[] { 1, 3, 2 * t + 1 }));
+        #endregion
+
+        // y = 2x + 1 goes through all three points
+        Assert.Equal(1, x[0].Evaluate(("t", 5)));
+        Assert.Equal(2, x[1].Evaluate(("t", 5)));
+    }
+
+    [Fact]
     public void SymbolicDefectiveExample()
     {
         #region SymbolicDefective

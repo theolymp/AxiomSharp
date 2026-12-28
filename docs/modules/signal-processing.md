@@ -5,7 +5,7 @@
 difference-equation evaluation, impulse and step responses, poles and zeros and the **Jury stability test**, and the exact squared magnitude as a
 rational function of $\cos\omega$. Designs that need irrational numbers are computed in rational arithmetic to any number of digits (`digits`, default 30):
 **window functions**, **FIR design** by windowed sinc, **Butterworth**, **Chebyshev** (types I and II) and **elliptic** (Cauer) low-, high-, band-pass and band-stop filters, the **discrete Fourier transform**
-(exact for up to 24 points), the **FFT**, the **Hilbert transform**, **multirate** processing (exact, polyphase resampling), **power spectral density**
+(exact for up to 128 points), the **FFT**, the **Hilbert transform**, **multirate** processing (exact, polyphase resampling), **power spectral density**
 estimates (periodogram and Welch), **orthogonal wavelets** (Haar and Daubechies-4, multi-level), **biorthogonal wavelets** (exact lifting, including the CDF 5/3), **wavelet packets** and **LMS, NLMS, RLS, gradient and least-squares lattice adaptive filters**.
 Operations report worked steps (`Steps.Capture`).
 
@@ -361,7 +361,7 @@ below $10^{-12}$ times the input energy as zero.
 
 ## Fourier transforms
 
-The discrete Fourier transform is $X[k] = \sum_{n=0}^{N-1} x[n]\,e^{-2\pi j kn/N}$. `Dft.Exact(x)` computes it for $N \le 24$ with the roots of unity as exact
+The discrete Fourier transform is $X[k] = \sum_{n=0}^{N-1} x[n]\,e^{-2\pi j kn/N}$. `Dft.Exact(x)` computes it for $N \le 128$ with the roots of unity as exact
 cyclotomic numbers (`Dft.Inverse` of those numbers inverts it, again exactly; a collection expression of integers selects the floating-point inverse); for $x = (1, 2, 3, 4)$ the result is $(10, -2+2j, -2, -2-2j)$, for $(1, 0, 0, 0)$ all ones, for $(1, 1, 1, 1)$ it is $(4, 0, 0, 0)$.
 `Dft.Transform(Sequence, digits)` gives real and imaginary parts to `digits` decimals for up to 2048 samples,
 `Dft.Transform` of `double` or `Complex` spans is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the FFT: iterative radix-2 for lengths that are powers of two up to $2^{20}$, Bluestein's chirp method for any other length up to $2^{18}$ (`Fft.MaxArbitraryLength`).
@@ -386,7 +386,7 @@ primary path in rational arithmetic with a requested accuracy; `double` overload
 | CDF 9/7 wavelet | `BiorthogonalWavelets.Cdf97Lifting` (exact radicals); `Cdf97Forward`, `Cdf97Decompose` on `Sequence` (constants to `digits`, exactly invertible); `BiorthogonalFamily.Cdf97` (bounded denominators, packets and best basis) | none |
 | LMS, NLMS, RLS, gradient and least-squares lattice | `AdaptiveFilter` on `Sequence` (exact rationals) | `double` spans |
 | Frequency response | `ResponseAt(omega, digits)`, `FrequencyResponse(points, digits)` | without `digits` |
-| DFT and Hilbert transform | `Dft.Exact` (up to 24), `Dft.Transform` and `Hilbert` on `Sequence` (up to 2048) | `double` spans, `Fft` |
+| DFT and Hilbert transform | `Dft.Exact` (up to 128), `Dft.Transform` and `Hilbert` on `Sequence` (up to 2048) | `double` spans, `Fft` |
 | Periodogram and Welch | `SpectralEstimation` on `Sequence` | `double` spans |
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#RationalPaths)]
@@ -419,7 +419,7 @@ Floating point only: the FFT, for long signals.
   filter (first side lobe about $-13$ dB); pass `AntiAliasFilter(M)` to `Resample` for more suppression. Above $M = 511$ the 4095 taps of
   `AntiAliasFilter` widen its transition band.
 * Causal filters delay the output; `Multirate.Resample`, `Decimate` and `Interpolate` compensate it (`compensateDelay`) only for symmetric FIR taps of odd length; IIR anti-alias filters keep their phase.
-* `Dft.Exact` is limited to $N \le 24$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
+* `Dft.Exact` is limited to $N \le 128$ (about $N^2$ products of cyclotomic numbers of degree $\varphi(\operatorname{lcm}(N,4))$; near the limit a prime length takes about a second forward and ten seconds back; test `ExactDftAgreesWithTheNumericOne`). The floating-point FFT of other lengths uses Bluestein's method with floating-point rounding (test `FftOfAnyLengthMatchesTheDirectSum`); lengths above $2^{18}$ that are not powers of two are rejected (test `FftChecksTheLength`).
 * A filter with 30-digit coefficients is much more expensive to analyse exactly (poles, zeros and the Jury table of `Jury()`) than one rounded to `double`: the table entries double in size
   with every row, so it is practical only up to about order 10. `IsStable` uses the fraction-free form and is fast (test `EllipticAndBandDesignsKeepTheirDigits`).
 * The exact adaptive filters are limited to 1024 samples and $2^{14}$ weight updates (the number of digits grows with every sample; test `AdaptiveFiltersAreExact`).

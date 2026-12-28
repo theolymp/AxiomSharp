@@ -12,6 +12,21 @@ public class ComplexFunctionsExamples
     private static Rational Value(Expression e) => e.Evaluate(EvaluationContext.Empty.WithDigits(40));
 
     [Fact]
+    public void EssentialResidue()
+    {
+        #region EssentialResidue
+        var z = Expression.Variable("z");
+        var f = z * z * Expression.Exp(1 / z);
+
+        var residue = ComplexAnalysis.ResidueCalculus.ResidueAt(f, z, 0);          // 1/6
+        var principal = ComplexAnalysis.LaurentCoefficients(f, z, 0, -3, -1);      // 1/120, 1/24, 1/6
+        #endregion
+
+        Assert.Equal("1/6", residue!.ToString());
+        Assert.Equal(["1/120", "1/24", "1/6"], principal!.Select(c => c.ToString()));
+    }
+
+    [Fact]
     public void CauchyRiemann()
     {
         #region CauchyRiemann
@@ -131,6 +146,45 @@ public class ComplexFunctionsExamples
         Assert.Equal(new Rational(1, 2), half!.Evaluate());
         Assert.Equal(new Rational(-1), minusOne!.Evaluate());
         Assert.Equal(new Rational(1, 12), bernoulli![2].Evaluate());
+    }
+
+    [Fact]
+    public void BinomialResidues()
+    {
+        #region BinomialResidues
+        var z = Expression.Variable("z");
+
+        // poles ±3^(1/4), ±i 3^(1/4)
+        var poles = ResidueCalculus.Residues(z / Expression.Pow(Expression.Pow(z, 4) - 3, 2), "z");
+
+        // e^z/(z^4 + 2) at the four roots 2^(1/4) e^(iπ(2k+1)/4)
+        var exponential = ResidueCalculus.Residues(Expression.Exp(z) / (Expression.Pow(z, 4) + 2), "z");
+        #endregion
+
+        Assert.Equal(4, poles.Count);
+        Assert.Equal(4, exponential.Count);
+        // with w = z^2 the residue is -1/(24 sqrt(3)) at z = 3^(1/4)
+        var first = poles[0].Residue.Real.Evaluate(EvaluationContext.Empty.WithDigits(20)).ToDouble();
+        Assert.Equal(-1 / (24 * Math.Sqrt(3)), first, 12);
+    }
+
+    [Fact]
+    public void PeriodicIntegrals()
+    {
+        #region PeriodicIntegrals
+        var x = Expression.Variable("x");
+        var a = Expression.Variable("a");
+
+        Expression value = ResidueCalculus.PeriodicIntegral(1 / (2 + Expression.Cos(x)), x);          // 2π/√3
+        var cases = ResidueCalculus.PeriodicIntegralCases(1 / (a + Expression.Cos(x)), x);           // ±2π/√(a² - 1)
+
+        var line = ImproperIntegrals.Evaluate(x * Expression.Sin(2 * x) / (x * x + 1), x, null, null); // π e^(-2)
+        #endregion
+
+        var at = EvaluationContext.Empty.WithDigits(30);
+        Assert.Equal(2 * Math.PI / Math.Sqrt(3), value.Evaluate(at).ToDouble(), 12);
+        Assert.Equal(2 * Math.PI / Math.Sqrt(8), cases.For(a.Is(3)).Evaluate(at.With("a", 3)).ToDouble(), 12);
+        Assert.Equal(Math.PI * Math.Exp(-2), line.Exact!.Evaluate(at).ToDouble(), 12);
     }
 
     [Fact]

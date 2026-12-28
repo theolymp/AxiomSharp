@@ -205,4 +205,25 @@ public class GraphTheoryExamples
         Assert.True(sourceSide);
         Assert.DoesNotContain("t", flow.MinCut);
     }
+
+    [Fact]
+    public void TuttePolynomialExample()
+    {
+        #region Tutte
+        var k4 = Graph<int>.Undirected((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3));
+        var t = GraphAlgorithms.TuttePolynomial(k4);      // x^3 + y^3 + 3*x^2 + 4*x*y + 3*y^2 + 2*x + 2*y
+        var trees = t.SpanningTreeCount;                   // 16
+        var forests = t.ForestCount;                       // 38
+        var acyclic = t.AcyclicOrientationCount;           // 24
+        var value = t.Evaluate(3, 3);                      // any rational point
+        var flows = t.FlowPolynomial();                    // (k - 1)(k - 2)(k - 3)
+        #endregion
+
+        Assert.Equal("x^3 + y^3 + 3*x^2 + 4*x*y + 3*y^2 + 2*x + 2*y", t.ToString());
+        Assert.Equal(16, (int)trees);
+        Assert.Equal(38, (int)forests);
+        Assert.Equal(24, (int)acyclic);
+        Assert.Equal(t.Evaluate(3, 3), value);
+        Assert.Equal(6, (int)flows.Evaluate(4).Numerator);
+    }
 }

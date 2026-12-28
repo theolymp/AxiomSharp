@@ -78,7 +78,7 @@ public class MeromorphicResidueTests
     public void Unsupported_inputs_give_null()
     {
         // essential singularity, branch point, unsupported centre, sine at a rational non-zero point, different exponentials
-        Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(1 / z), z, 0));
+        Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(Expression.Exp(1 / z)), z, 0));
         Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Ln(z), z, 0));
         Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(1 / z, z, Expression.Sqrt(2)));
         Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(1 / Expression.Sin(z), z, 1));

@@ -885,6 +885,14 @@ $\sum_{n\ge0}\frac{(-1)^n}{(2n+1)^3} = \frac{\pi^3}{32}$), otherwise `polygamma`
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#GeometricPoleSeries)]
 
+**A ratio with letters or irrational constants.** `SeriesAnalysis.SumCases` returns $\sum_{n\ge k}\frac{P(n)}{Q(n)}x^n$ together with
+its conditions, for simple roots of $Q$ that are integers below $k$ (logarithm $\ln(1-x)$, $-1 \lt x \lt 1$) or half-integers
+($\ln\frac{1+\sqrt x}{1-\sqrt x}$, $0 \lt x \lt 1$), with $x \ne 0$ where the formula divides by $x$. An irrational constant $x$ is
+checked against $|x| \lt 1$ and needs no condition, so `Sum` returns it too ($x \lt 0$ with half-integer roots gives an arctangent).
+Double roots lead to dilogarithms and are not covered.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#ParametricPowerSeries)]
+
 **Alternating sums over conjugate poles.** For $x = -1$ simple factors $(n - c)^2 + \omega^2$ with $\omega^2 \gt 0$ are allowed in two cases, from
 $\sum_{m\ge0}\frac{(-1)^m}{m^2+\omega^2} = \frac{1}{2\omega^2}+\frac{\pi}{2\omega\sinh\pi\omega}$ (integer $c$, constant numerator over the factor) and
 $\sum_{m\ge0}\frac{(-1)^m(m+1/2)}{(m+1/2)^2+\omega^2} = \frac{\pi}{2\cosh\pi\omega}$ (half-integer $c$, numerator a multiple of $n - c$):
@@ -1312,6 +1320,38 @@ unevaluated integrals $\int f\cos\omega t\,dt$ and $-\int f\sin\omega t\,dt$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierTransformPairs)]
 
+**Further closed forms.** All in the convention above, as distributions where the integral does not converge:
+
+| $f(t)$ | $F(\omega)$ |
+|---|---|
+| $\lvert t\rvert^n$, $n$ odd | $\dfrac{2\,(-1)^{(n+1)/2}\,n!}{\omega^{n+1}}$ (Hadamard finite part) |
+| $\operatorname{sgn}(t)\,e^{-a\lvert t\rvert}$ | $\dfrac{-2i\omega}{a^2+\omega^2}$ |
+| $P(t)/Q(t)$, $\deg P \ge \deg Q$ | transform of the polynomial part (derivatives of $\delta$) plus that of the proper remainder |
+| $\sin$, $\cos$ (and their powers) over a polynomial | modulation of the rational function, e.g. $\sin t/t \mapsto \pi\operatorname{rect}(\omega/2)$ written with $\operatorname{sgn}$ |
+
+**Hyperbolic functions, $1/\lvert t\rvert$ and $\ln\lvert t\rvert$.** These also take a linear argument $at+b$ and a constant numerator.
+
+| $f(t)$ | $F(\omega)$ | meaning |
+|---|---|---|
+| $\operatorname{sech} t$ | $\pi\operatorname{sech}(\pi\omega/2)$ | ordinary integral |
+| $\tanh t$ | $-i\pi\operatorname{csch}(\pi\omega/2)$ | distribution: principal value at $\omega = 0$ |
+| $\operatorname{sech}^2 t$ | $\pi\omega\operatorname{csch}(\pi\omega/2)$ | ordinary integral; the value at $\omega = 0$ is the limit $2$ |
+| $1/\sinh t$ | $-i\pi\tanh(\pi\omega/2)$ | principal value |
+| $1/\lvert t\rvert$ | $-2\ln\lvert\omega\rvert - 2\gamma$ | finite part |
+| $\ln\lvert t\rvert$ | $-\pi/\lvert\omega\rvert - 2\pi\gamma\,\delta(\omega)$ | $1/\lvert\omega\rvert$ as finite part |
+
+$1/\lvert t\rvert$ is not integrable at $0$; the finite part used here pairs it with a test function $\varphi$ as
+$\int_{\lvert t\rvert\lt1}\frac{\varphi(t)-\varphi(0)}{\lvert t\rvert}\,dt + \int_{\lvert t\rvert\gt1}\frac{\varphi(t)}{\lvert t\rvert}\,dt$. Another cut adds a multiple of
+$\delta(t)$, that is a constant to the transform. $1/\lvert at+b\rvert$ means $\frac{1}{\lvert a\rvert}\cdot\frac{1}{\lvert t+b/a\rvert}$ with this cut. $\operatorname{sgn}(t)/t$ is the same as $1/\lvert t\rvert$, and $\ln (at+b)^2 = 2\ln\lvert at+b\rvert$. Euler's constant $\gamma$ is written as
+$-\operatorname{digamma}(1)$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSpecialPairs)]
+
+A power $|t|^k$ (integer $k \le 11$) beside other factors is rewritten as $t^k$ or $t^k\operatorname{sgn}t$. Away from the jumps the
+sign and absolute value forms give the value of $F$; impulses are written as $\delta(\omega)$ terms.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierFurtherPairs)]
+
 **Rational functions (residue theorem).** Every other rational $R = P/Q$ with $\deg Q \ge \deg P + 1$ and no real poles is
 transformed symbolically in $\omega$. For $\omega \gt 0$ the factor $e^{-i\omega z}$ decays in the lower half-plane, for $\omega \lt 0$
 in the upper one, so by Jordan's lemma
@@ -1655,6 +1695,30 @@ u(x, t) = \frac{f(x - ct) + f(x + ct)}{2} + \frac{1}{2c}\int_{x - ct}^{x + ct} g
 $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#InhomogeneousBoundaryValues)]
+
+**Orthonormal eigenfunctions and expansions.** `SturmLiouvilleBasis` returns the eigenfunctions of
+$-(py')' - qy = \lambda ry$ (constant coefficients, Dirichlet or Neumann ends) with $\int_0^L y_n^2\,r\,dx = 1$, the coefficients
+$c_n = \int_0^L f\,y_n\,r\,dx$ of a function and the partial sum $\sum c_ny_n$. `SturmLiouvilleCauchyEuler` does the same for
+$x^2y'' + \alpha xy' + (c + \lambda)y = 0$ on $[a, b]$, $0 \lt a \lt b$, with the weight $x^{\alpha-2}$: with $t = \ln(x/a)$,
+$L = \ln(b/a)$ and $h = (\alpha-1)/2$ the eigenvalues are $\lambda_n = (n\pi/L)^2 + h^2 - c$. Two Neumann ends add the constant
+function with $\lambda_0 = -c$. One Dirichlet and one Neumann end are accepted only for $\alpha = 1$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#SturmLiouvilleBasis)]
+
+**Robin ends with time-dependent data.** For $\alpha_0u + \beta_0u_x = a(t)$ at $0$ and $\alpha_1u + \beta_1u_x = b(t)$ at $L$ the
+eigenvalues have a closed form for Dirichlet or Neumann ends and for equal ratios $\alpha_0/\beta_0 = \alpha_1/\beta_1 = -h$, that is
+$u_x - hu$ given at both ends. Then $X_n = k_n\cos k_nx + h\sin k_nx$ with $k_n = n\pi/L$ together with $X_0 = e^{hx}$
+($\lambda_0 = -h^2$) is an orthogonal basis, the line $w = c_0(t) + c_1(t)x$ with $c_1 = (A - B)/(hL)$, $c_0 = (c_1 - A)/h$ carries the
+end values $A, B$ of $u_x - hu$, and each mode of $u - w$ solves $T_n' + \alpha^2\lambda_nT_n = F_n$. Pass the two end values as a tuple.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#EqualRobinHeat)]
+
+The wave equation takes the same data and an initial velocity: $T_n'' + c^2\lambda_nT_n = F_n$ with $F = q - w_{tt}$, so the modes
+$n \ge 1$ oscillate with $ck_n$, while $X_0 = e^{hx}$ grows and decays,
+$T_0 = c_0\cosh cht + \frac{d_0}{ch}\sinh cht + \int_0^t\frac{\sinh ch(t-s)}{ch}F_0(s)\,ds$. A forcing rate $\pm ck_n$ (oscillating) or
+$\pm ch$ (exponential) is resonant and gives a factor $t$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#EqualRobinWave)]
 
 **Time-dependent sources and boundary values.** The source $q(x, t)$ and the end values $A(t)$, $B(t)$ may depend on the time
 (same `HeatEquation`/`WaveEquation` overloads with two `EndCondition`s). The lifting function $w$ is the one above with
@@ -2100,6 +2164,15 @@ function ($e^w$, $\sin$, $\cos$, $\sinh$, $\cosh$) of an argument with a pole ha
 an analytic sum whose terms may cancel ($e^z - 1$, $\sin z - z$) is the index of the first non-zero Taylor coefficient
 $f^{(k)}(z_0)/k!$, evaluated to 30 digits (`IsExact` is then `false`).
 
+**Residues at essential singularities.** At $z_0 = 0$, `ResidueAt` and `LaurentCoefficients` also take finite sums
+$P(z) + \sum_j Q_j(z)\,g_j(c_j z^{-k_j})$ with Laurent polynomials $P, Q_j$, rational $c_j \ne 0$, $k_j \ge 1$ and
+$g_j \in \{\exp, \sin, \cos\}$. Each coefficient is a finite sum, for example
+$\operatorname{Res}_{z=0} z^m e^{c/z} = c^{m+1}/(m+1)!$ for $m \ge -1$; the principal part is infinite, so you ask for the powers
+you need. Every other essential singularity (products of two such functions, a denominator like $1 - z$,
+$\sin(z + 1/z)$, $\tan(1/z)$) gives `null`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#EssentialResidue)]
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#Singularities)]
 
 **The point at infinity.** $f$ is classified at $\infty$ through $g(w) = f(1/w)$ at $w = 0$
@@ -2120,6 +2193,21 @@ The result is `null` for essential singularities and branch points, for trigonom
 a multiple of $\frac\pi2$ (hyperbolic ones: not $0$), and for sums of terms with different constant factors $e^{u(z_0)}$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#MeromorphicResidues)]
+
+**Integrals over a period.** For a rational $R$ without a pole on the circle, $t = \tan(x/2)$ turns
+$\int_0^{2\pi}R(\cos x, \sin x)\,dx$ into the real-line integral
+$\int_{-\infty}^{\infty}R\bigl(\frac{1-t^2}{1+t^2}, \frac{2t}{1+t^2}\bigr)\frac{2\,dt}{1+t^2}$, summed by residues (`PeriodicIntegral`, and
+`PeriodicIntegralCases` with letters). On the real line `ImproperIntegrals.Evaluate` also uses residues (Jordan's lemma) for
+$R(x)\cos ax$ and $R(x)\sin ax$ with a rational $a \ne 0$, $\deg Q \gt \deg P$ and no real pole. No principal value is taken there.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#PeriodicIntegrals)]
+
+**Roots of binomials.** The poles from an irreducible factor $z^n - c$ (degree at most 24) are
+$z_k = \sqrt[n]{|c|}\,e^{i\varphi_k}$, with $\varphi_k = 2\pi k/n$ for $c \gt 0$ and $\pi(2k+1)/n$ for $c \lt 0$. `Residues` writes them
+with radicals and cosines, for repeated poles and with a factor $e^{\lambda z}$, such as
+$\operatorname{Res}_{z_k}\frac{z}{(z^4 - 3)^2} = -\frac{1}{72}z_k^2$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#BinomialResidues)]
 
 #### Logarithm and powers
 
@@ -2425,7 +2513,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 **Series and sequences**
 
 * `SeriesAnalysis` needs the term as a formula in $n$; non-rational terms need one of the listed closed forms.
-* `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational poles, irrational or parametric $x$, shift denominators above $60$, and for
+* `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational poles, for irrational or parametric $x$ unless all poles are simple integers or
+  half-integers (`SumCases`), for shift denominators above $60$, and for
   repeated poles with a shift that is not a whole number, except half-integers with $x \gt 0$ and every shift for $x = -1$. Complex poles are
   summed only for $x = -1$, simple factors $(n-c)^2+\omega^2$ with $2c \in \mathbb{Z}$ and the numerators described above, and for $x = 1$ by the
   rational series rules; the other cases are Lerch functions of complex arguments (test `WithoutAnElementaryFormThereIsNoValue`).
@@ -2451,9 +2540,9 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   thousand candidate points. Inverse transforms (Laplace and Z) need rational
   coefficients or coefficients in one quadratic field $\mathbb{Q}(\sqrt d)$ (several independent roots, such as $\sqrt2$ and $\sqrt3$
   together, are not split). The inverse transforms handle irreducible factors of any degree and multiplicity (from degree 4 on as a sum over the roots).
-  Residues at roots of other irreducible factors (for example of $\frac{1}{z^4 + 2}$ or $\frac{1}{z^5 - z - 1}$) come as polynomials $r(\theta)$ in
+  Residues at roots of other irreducible factors that are not binomials (for example of $\frac{1}{z^5 - z - 1}$) come as polynomials $r(\theta)$ in
   $\theta = \operatorname{RootOf}(g, k)$, non-real ones as $\operatorname{Re} r(\theta)$ and $\operatorname{Im} r(\theta)$ (<xref:AxiomSharp.Core.Solving.AlgebraicPartExpression>,
-  evaluable to any accuracy), without an exponential factor $e^{\lambda z}$ only. When the circle of `ContourIntegral` separates the roots of such a factor,
+  evaluable to any accuracy), without an exponential factor $e^{\lambda z}$ only (binomial factors up to degree 24, which have radical and trigonometric forms, also take $e^{\lambda z}$). When the circle of `ContourIntegral` separates the roots of such a factor,
   the residues are taken at the roots inside it, also with $e^{\lambda z}$: with the principal part $\sum_j c_j(\theta)(z - \theta)^{-j}$ the residue is
   $C(\theta)e^{\lambda\theta}$, $C = \sum_j c_j\frac{\lambda^{j-1}}{(j-1)!}$, split into real and imaginary parts by $\theta = a + ib$. The Fourier transform of a function with
   a real pole at a root without simple form is not supported. `Laurent`/`LaurentAt` expand
@@ -2483,7 +2572,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   Laplace section (for example $\lfloor t \rfloor$ under a sine, or jumps at irrational points) are recognised only through
   `Laplace.Periodic` (one period given explicitly).
 * The Fourier transform covers the table, the rules and rational functions (real poles as principal values, multiple ones as Hadamard finite parts, i.e. in the sense of distributions: $1/t^2 \mapsto -\pi|\omega|$) whose
-  denominator factors are supported by the residue calculus; other inputs stay as a pair of integrals
+  denominator factors are supported by the residue calculus; other inputs, such as $\operatorname{sech}^3 t$, $\tanh^2 t$, $\ln(t^2+1)$ or $1/\sqrt{\lvert t\rvert}\,\ln\lvert t\rvert$, stay as a pair of integrals
   (`FourierTransformTests.Unsupported_functions_stay_as_integrals`). For $\deg Q = \deg P + 1$ without symmetry the value at
   the jump $\omega = 0$ is the right-hand limit.
 * Fourier series have a closed form in $n$ for sums of terms $c\,x^me^{ax}$, possibly times one sine or cosine of a linear
@@ -2500,7 +2589,9 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * `Frobenius` and `FrobeniusRadical` need $p$, $q$ analytic at $0$ with rational Taylor coefficients (the indicial roots
   may be rational, irrational or complex); coefficients such as $e^{1 + x}$ or $\pi x$ are refused.
 * Separation of variables covers constant boundary values (Dirichlet/Neumann in any combination, Robin ends with a rational
-  $L$), the rectangle and the disk; time-dependent boundary values and sources only for Dirichlet/Neumann ends (not Robin) and only for data of the form
+  $L$), the rectangle and the disk; `SturmLiouvilleBasis` needs constant $p, q, r$ and Dirichlet or Neumann ends, and variable
+  coefficients other than Cauchy–Euler ones have certified numerical eigenvalues only; time-dependent boundary values and sources only for Robin ends of equal ratio $\alpha_0/\beta_0 = \alpha_1/\beta_1$ besides
+  Dirichlet/Neumann ends (other Robin ratios are not covered) and only for data of the form
   $\sum g(t)h(x)$ with $g$ built from $t^me^{at}$, sine and cosine; a stationary source on the rectangle or the disk goes through
   `PoissonRectangle` and `PoissonDisk` (Dirichlet data only). With Robin ends a source needs a letter-free $q$ and speed and
   end conditions for which $k = 0$ is not an eigenvalue (Neumann at both ends with a source: use the `EndCondition` overloads). For Dirichlet/Neumann

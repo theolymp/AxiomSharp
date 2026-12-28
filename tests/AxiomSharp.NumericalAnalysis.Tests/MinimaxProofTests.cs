@@ -34,6 +34,40 @@ public class MinimaxProofTests
     }
 
     [Fact]
+    public void The_lower_bound_is_proved_and_close_to_the_upper_one()
+    {
+        // for x^2 on [0, 1] the best line has the error 1/8 exactly
+        var square = Interpolation.MinimaxPolynomial(X * X, X, 0, 1, degree: 1);
+        var lower = square.ProveLowerBound();
+        Assert.True(lower <= new Rational(1, 8) && lower > new Rational(1, 8) - Rational.Pow(10, -6));
+
+        // for e^x on [0, 1] the best line has E = (2 - e + (e - 1) ln(e - 1)) / 2
+        var exp = Interpolation.MinimaxPolynomial(Expression.Exp(X), X, 0, 1, degree: 1);
+        double e = Math.E, best = (2 - e + (e - 1) * Math.Log(e - 1)) / 2;
+        var (low, high) = (exp.ProveLowerBound()!.Value, exp.ProveError(6)!.Value);
+        Assert.True(low <= high);
+        Assert.InRange(low.ToDouble(), best - 1e-6, best + 1e-12);
+        Assert.InRange(high.ToDouble(), best - 1e-12, best + 1e-6);
+    }
+
+    [Fact]
+    public void Changed_alternation_points_prove_nothing()
+    {
+        // one point, or a repeated one, says nothing about lines: the best line for x on [0, 1] is x itself
+        var line = Interpolation.MinimaxPolynomial(X * X, X, 0, 1, degree: 1);
+        Assert.Null((line with { AlternationPoints = [1] }).ProveLowerBound());
+        Assert.Null((line with { AlternationPoints = [0, 1, 1] }).ProveLowerBound());
+        Assert.Null((line with { AlternationPoints = [0, 1, 2] }).ProveLowerBound());
+    }
+
+    [Fact]
+    public void Points_give_no_lower_bound_proof()
+    {
+        var result = Interpolation.MinimaxPolynomial([0, 1, 2, 3], [0, 1, 4, 9], degree: 1);
+        Assert.Null(result.ProveLowerBound());
+    }
+
+    [Fact]
     public void The_line_for_the_exponential()
     {
         // the slope is e - 1, the inner extremum is at ln(e - 1), and equal heights give E = (2 - e + (e - 1) ln(e - 1)) / 2

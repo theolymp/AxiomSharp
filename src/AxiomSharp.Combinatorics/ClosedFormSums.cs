@@ -30,6 +30,12 @@ public sealed record ClosedSum(Expression Value, VariableExpression UpperBound, 
     /// </summary>
     public ImmutableArray<Requirement> Requirements { get; init; } = [];
 
+    /// <summary>
+    /// For sine and cosine terms with symbolic frequencies: the cases in which <see cref="Value"/> divides by
+    /// $\sin(f/2) = 0$, one for every non-empty set of the distinct symbolic frequencies. Empty otherwise.
+    /// </summary>
+    public IReadOnlyList<SumAngleCase> AngleCases { get; init; } = [];
+
     /// <summary>The upper bound of the sum: <see cref="UpperBound"/> or $an+b$.</summary>
     public Expression Upper
     {
@@ -44,6 +50,14 @@ public sealed record ClosedSum(Expression Value, VariableExpression UpperBound, 
 /// </param>
 /// <param name="Value">The sum in this case.</param>
 public sealed record SumCase(IReadOnlyList<Expression> Bases, Expression Value);
+
+/// <summary>A case of a trigonometric sum in which the general formula of a <see cref="ClosedSum"/> does not apply.</summary>
+/// <param name="Frequencies">
+/// Frequencies $f$ of terms $\sin(fk+p)$ or $\cos(fk+p)$. The case applies when exactly these frequencies, of all symbolic
+/// frequencies, are integer multiples of $2\pi$.
+/// </param>
+/// <param name="Value">The sum in this case.</param>
+public sealed record SumAngleCase(IReadOnlyList<Expression> Frequencies, Expression Value);
 
 public static partial class FiniteSums
 {
@@ -82,6 +96,11 @@ public static partial class FiniteSums
     /// with $k$ in $N$ or several factors, is first divided in $k$ and decomposed into partial fractions over the parameters;
     /// <see cref="ClosedSum.Requirements"/> states $a_i \ne 0$ and that poles which differ for general parameters do
     /// differ.</para>
+    /// <para>Terms $c\,k^d$ times sines and cosines of $fk+p$ (with $c$, $f$, $p$ free of $k$), also their products and powers,
+    /// are summed through $\sum p(k)e^{ifk}$ and finite differences of $p$. The formula divides by $\sin(f/2)$. A frequency
+    /// that is a rational number, a rational multiple of a square root or of $\pi$ is classified exactly (a multiple of $2\pi$
+    /// is summed as a polynomial); for a frequency with letters <see cref="ClosedSum.AngleCases"/> gives the values at
+    /// $f \in 2\pi\mathbb{Z}$. Other constant frequencies give <c>null</c>.</para>
     /// <para>The upper bound may be $an+b$ with integers $1 \le a \le 12$, $\lvert b\rvert \le 30$; the value is then an
     /// expression in $n$. A summand without a factorial of both $k$ and $n$ is summed up to $m$ and $m = an+b$ is
     /// substituted. Otherwise the summand is read with $1/j! = 0$ for negative $j$, and the bounds must be proved to
@@ -119,6 +138,11 @@ public static partial class FiniteSums
 
         using (Steps.Section("Closed form of a finite sum"))
         {
+            if (HasTrigonometric(f, k.Name))
+            {
+                return Trigonometric(f, k, n, from);
+            }
+
             if (HasMixedFactorial(f, k.Name, n.Name))
             {
                 return Summation.Binomial(f, k, n, from) ?? Telescoping.ClosedForm(f, k, n, from);

@@ -126,6 +126,20 @@ bottle's form is not alternating while the torus's is.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TopologyExamples.cs#CupProduct)]
 
+### Čech cohomology of a cover
+
+The nerve of a cover $U_0, \dots, U_{n-1}$ has the vertex $i$ for $U_i$ and a simplex for every set of members with a common
+point; the Čech cohomology of the cover is the cohomology of this complex. `SimplicialComplex.Nerve` builds it from any
+family of finite sets. It computes the cohomology of the space only if the cover is good, which is a property of the space
+and not of the point sets, so `Nerve` cannot check it.
+
+For a cover of a complex $K$ by subcomplexes `K.CechNerve(cover)` proves it: the members cover $K$ and every non-empty
+intersection has the integral homology of a point. By Leray's theorem $H^*(K;\mathbb{Z})$ is then the cohomology of the
+nerve, so `IntegerCohomology`, `BettiNumbers` and `CupProductTable` of the result answer for $K$. Otherwise an
+`ArgumentException` names the reason. A vertex may lie in at most $16$ members.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TopologyExamples.cs#CechNerve)]
+
 ### Cubical homology
 
 Pixel and voxel images are unions of unit squares and cubes; <xref:AxiomSharp.Topology.CubicalComplex> takes them as they are, without a triangulation.
@@ -143,13 +157,19 @@ The *link* of a simplex $\sigma$ is $\operatorname{lk}\sigma = \{\tau \in K : \t
 
 * a **pseudomanifold** (`IsPseudomanifold`) if every $(n-1)$-simplex lies in one or two $n$-simplices and any two $n$-simplices are
   connected through $(n-1)$-faces; the $(n-1)$-simplices in only one $n$-simplex generate the *boundary* $\partial K$ (`BoundaryComplex`);
-* a **combinatorial manifold** (`IsCombinatorialManifold`, $n \le 3$) if the link of every vertex is a triangulated $(n-1)$-sphere
+* a **combinatorial manifold** (`IsCombinatorialManifold`) if the link of every vertex is a triangulated $(n-1)$-sphere
   (interior vertex) or $(n-1)$-ball (boundary vertex). For link dimension $d \le 2$ spheres and balls are recognised exactly: a
   $d$-sphere is a connected closed combinatorial $d$-manifold with the homology of $S^d$, a $d$-ball one with trivial reduced homology
   whose boundary is a $(d-1)$-sphere (for curves and surfaces the classification makes this decisive). From $n = 4$ on the
-  links are 3-dimensional: deciding whether a triangulated 3-manifold is $S^3$ is possible in principle (by normal-surface
-  theory) but needs a large algorithm, and for links of dimension $d \ge 5$ recognising $S^d$ is algorithmically undecidable
-  (it would decide the triviality of finitely presented groups), so a general recognition cannot exist in high dimension;
+  links have dimension at least $3$ and the answer needs a certificate. A *bistellar move* replaces $A * \partial B$ by
+  $\partial A * B$ for a face $A$ and a missing face $B$ and does not change the PL type, so a link that such moves turn into
+  the boundary of a simplex is a PL sphere (a link with boundary is coned off first). `false` is returned if a link is not a
+  pseudomanifold with the homology of a sphere or ball, `true` if the moves succeed on every link, and otherwise
+  `NotSupportedException`: the search is a heuristic with a fixed random sequence and a bounded number of moves, the
+  3-sphere recognition by normal-surface theory is not implemented, and for links of dimension $d \ge 5$ recognising $S^d$
+  is algorithmically undecidable.
+
+  [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TopologyExamples.cs#FourManifold)]
 * a **homology manifold** (`IsHomologyManifold`, any $n$) if the link of every $k$-simplex has the integral homology of $S^{n-k-1}$
   or of a point.
 
@@ -254,11 +274,12 @@ the Jacobian is singular and an `ArithmeticException` is thrown.
 
 ## Limitations and known issues
 
-* **Combinatorial 4-manifolds:** recognising them needs 3-sphere recognition for the vertex links (see *Triangulated
-  manifolds*); this decidable but large algorithm is not implemented, so `IsCombinatorialManifold` throws
-  `NotSupportedException` for $n \ge 4$, while `IsHomologyManifold` works in every dimension (test `ManifoldChecks`).
-* Čech and de Rham cohomology and singular homology are not available (simplicial and cubical homology, integral cohomology
-  and the cup product are).
+* **Combinatorial manifolds of dimension $n \ge 4$:** `IsCombinatorialManifold` proves sphere links by bistellar moves
+  only; if a link has the homology of a sphere but the moves fail, it throws `NotSupportedException` (there is no decision
+  procedure for the 3-sphere here), while `IsHomologyManifold` works in every dimension.
+* Čech cohomology is computed for finite covers through their nerve, with constant coefficients; there is no sheaf
+  cohomology. De Rham cohomology and singular homology are not available (simplicial and cubical homology, integral
+  cohomology and the cup product are).
 
 ## See also
 

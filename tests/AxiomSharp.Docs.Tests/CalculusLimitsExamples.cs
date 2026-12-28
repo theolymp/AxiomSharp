@@ -8,6 +8,26 @@ public class CalculusLimitsExamples
     private static readonly Expression x = Expression.Variable("x");
 
     [Fact]
+    public void ParametricPowerSeries()
+    {
+        #region ParametricPowerSeries
+        var a = Expression.Variable("a");
+        var n = Expression.Variable("n");
+
+        var log = SeriesAnalysis.SumCases(Expression.Pow(a, n) / n, n)!;               // -ln(1 - a) for -1 < a < 1
+        var x = Expression.Sqrt(2) - 1;
+        var value = SeriesAnalysis.Sum(Expression.Pow(x, n) / (n * (n + 2)), n);       // |x| < 1 is checked
+        #endregion
+
+        var digits = EvaluationContext.Empty.WithDigits(30);
+        var half = new Rational(1, 2);
+        var expected = RationalMath.Ln(2, 30);
+        Assert.True(Rational.Abs(log.Value.Evaluate(digits.With("a", half)) - expected) < Rational.Pow(10, -20));
+        Assert.Equal(2, log.Requirements.Length);
+        Assert.NotNull(value);
+    }
+
+    [Fact]
     public void DirichletIntegral()
     {
         #region DirichletIntegral

@@ -81,4 +81,17 @@ public class ExpressionParserTests
         Assert.Contains(part, e.Message, StringComparison.Ordinal);
         Assert.False(TryParse(text, out _));
     }
+
+    [Theory]
+    [InlineData("(-1)^n")]
+    [InlineData("(1/2)^n")]
+    [InlineData("(-2/3)^(n + 1)")]
+    [InlineData("2^n")]
+    public void PowersOfConstantsKeepTheirBaseInText(string text)
+    {
+        // the text of (-1)^n must not read as -(1^n), nor (1/2)^n as 1/(2^n)
+        var e = Expression.Parse(text).Simplify();
+        var context = EvaluationContext.Empty.With("n", 3);
+        Assert.Equal(e.Evaluate(context), Expression.Parse(e.ToString()).Evaluate(context));
+    }
 }

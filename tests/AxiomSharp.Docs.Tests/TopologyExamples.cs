@@ -223,4 +223,32 @@ public class TopologyExamples
         Assert.True(Math.Abs(length - Math.Acosh(1.5)) <= 10 * error + 1e-13);
         Assert.Equal(Math.Acos(Math.Cos(1) * Math.Cos(1.5) + Math.Sin(1) * Math.Sin(1.5) * Math.Cos(1)), s.Length.ToDouble(), 8);
     }
+
+    [Fact]
+    public void CechNerveExample()
+    {
+        #region CechNerve
+        // a hexagon covered by three arcs that meet in single points
+        static SimplicialComplex Arc(int a, int b, int c) => SimplicialComplex.FromFacets([a, b], [b, c]);
+        var circle = SimplicialComplex.FromFacets([0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]);
+
+        SimplicialComplex nerve = circle.CechNerve(Arc(0, 1, 2), Arc(2, 3, 4), Arc(4, 5, 0));   // a triangle's boundary
+        var cohomology = nerve.IntegerCohomology();                                             // Z, Z
+        #endregion
+
+        Assert.Equal(["Z", "Z"], cohomology.Select(h => h.ToString()));
+    }
+
+    [Fact]
+    public void FourManifoldExample()
+    {
+        #region FourManifold
+        bool sphere = SimplicialComplex.Sphere(4).IsCombinatorialManifold();            // true: links reduce to a simplex boundary
+        var bouquet = SimplicialComplex.FromFacets([0, 1, 2, 3, 4], [0, 5, 6, 7, 8]);   // two 4-simplices with one common vertex
+        bool singular = bouquet.IsCombinatorialManifold();                              // false
+        #endregion
+
+        Assert.True(sphere);
+        Assert.False(singular);
+    }
 }

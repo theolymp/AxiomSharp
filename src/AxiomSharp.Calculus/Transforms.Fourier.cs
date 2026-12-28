@@ -91,6 +91,77 @@ public static partial class Transforms
         public static ComplexExpression InverseTransform(Expression transform, VariableExpression omega, VariableExpression t)
             => InverseTransform(ComplexExpression.FromReal(transform), omega, t);
 
+        private static bool HasTrig(Expression e, string t) => e switch
+        {
+            FunctionExpression g when g.FunctionName is "sin" or "cos" => g.Argument.DependsOn(t),
+            PowerExpression p => HasTrig(p.Left, t),
+            MultiplyExpression m => HasTrig(m.Left, t) || HasTrig(m.Right, t),
+            AddExpression a => HasTrig(a.Left, t) || HasTrig(a.Right, t),
+            SubtractExpression d => HasTrig(d.Left, t) || HasTrig(d.Right, t),
+            NegateExpression n => HasTrig(n.Operand, t),
+            _ => false,
+        };
+
+        private static bool IsAbsoluteOf(Expression e, string t)
+            => IsFunction(e, out var name, out var argument) && name == "abs" && argument is VariableExpression v && v.Name == t;
+
+        /// <summary>Replaces $|t|^k$ (integer $1 \le k \le 11$) by $t^k$ or $t^k\operatorname{sgn}t$; <c>null</c> if nothing changes.</summary>
+        private static Expression? UnfoldAbsolute(Expression f, string t)
+        {
+            var found = false;
+            var T = Expression.Variable(t);
+            Expression Walk(Expression e)
+            {
+                if (IsAbsoluteOf(e, t))
+                {
+                    found = true;
+                    return T * Expression.Sign(T);
+                }
+
+                return e switch
+                {
+                    PowerExpression { Left: var b, Right: ConstantExpression { Value: var k } } when IsAbsoluteOf(b, t) && k.IsInteger && k.IsPositive && k <= 11
+                        => Unfold((int)k.Numerator),
+                    MultiplyExpression m => Walk(m.Left) * Walk(m.Right),
+                    DivideExpression d when !d.Right.DependsOn(t) => Walk(d.Left) / d.Right,
+                    AddExpression a => Walk(a.Left) + Walk(a.Right),
+                    SubtractExpression s => Walk(s.Left) - Walk(s.Right),
+                    NegateExpression n => -Walk(n.Operand),
+                    _ => e,
+                };
+            }
+
+            Expression Unfold(int k)
+            {
+                found = true;
+                Expression power = k == 1 ? T : Expression.Pow(T, C(new Rational(k)));
+                return k % 2 == 0 ? power : power * Expression.Sign(T);
+            }
+
+            var result = Walk(f);
+            return found ? result : null;
+        }
+
+        /// <summary>Whether <paramref name="u"/> is $-a|t|$ with a rational $a \gt 0$.</summary>
+        private static bool TryAbsoluteDecay(Expression u, string t, out Rational a)
+        {
+            a = Rational.Zero;
+            var factors = Factors(u, t);
+            if (factors.Count(x => IsAbsoluteOf(x, t)) != 1)
+            {
+                return false;
+            }
+
+            var constant = Product(factors.Where(x => !IsAbsoluteOf(x, t))).Tidy();
+            if (!IsRational(constant, out var c) || !c.IsNegative)
+            {
+                return false;
+            }
+
+            a = -c;
+            return true;
+        }
+
         private static void Rule(string rule, Expression f, ComplexExpression F)
         {
             if (Steps.IsRecording)
@@ -114,6 +185,98 @@ public static partial class Transforms
         }
 
         private static Expression AbsValue(Expression a) => IsRational(a, out var v) ? C(Rational.Abs(v)) : Expression.Abs(a);
+
+        /// <summary>
+        /// $\operatorname{sech}(at+b)$, $\tanh(at+b)$, $1/|at+b|$ and $\ln|at+b|$, possibly with a constant numerator; <c>null</c>
+        /// for every other term.
+        /// </summary>
+        private static ComplexExpression? SpecialPair(Expression f, string t, VariableExpression omega)
+        {
+            var (factor, core) = f switch
+            {
+                DivideExpression d when !d.Left.DependsOn(t) && IsFunction(d.Right, out var n, out var u) && n is "cosh" or "abs"
+                    => (d.Left, Expression.Function(n == "cosh" ? "sech" : "reciprocal_abs", u)),
+                DivideExpression d when !d.Left.DependsOn(t) && IsFunction(d.Right, out var n, out var u) && n == "sinh"
+                    => (d.Left, Expression.Function("csch", u)),
+                DivideExpression { Right: PowerExpression { Exponent: ConstantExpression { Value: var two } } p } d
+                    when two == 2 && !d.Left.DependsOn(t) && IsFunction(p.Base, out var n, out var u) && n == "cosh"
+                    => (d.Left, Expression.Function("sech2", u)),
+                // sgn(u)/u = 1/|u|
+                DivideExpression d when IsFunction(d.Left, out var n, out var u) && n is "sign" or "sgn" && u.Equals(d.Right)
+                    => (One, Expression.Function("reciprocal_abs", u)),
+                _ => (One, f),
+            };
+            if (!IsFunction(core, out var name, out var argument) || name is not ("sech" or "sech2" or "csch" or "tanh" or "reciprocal_abs" or "ln" or "log"))
+            {
+                return null;
+            }
+
+            if (name is "ln" or "log")
+            {
+                // ln(u^2) = 2 ln|u|
+                if (argument is PowerExpression { Exponent: ConstantExpression { Value: var square } } p && square == 2)
+                {
+                    (factor, argument) = ((factor * 2).Tidy(), p.Base);
+                }
+                else if (!(IsFunction(argument, out var abs, out argument) && abs == "abs"))
+                {
+                    return null;
+                }
+            }
+
+            if (!TryLinear(argument, t, out var a, out var b) || a.IsZero)
+            {
+                return null;
+            }
+
+            Expression w = omega;
+            var shift = (-b / a).Tidy();
+            var digamma = Expression.Function("digamma", One);      // -γ, Euler's constant
+            ComplexExpression result;
+            string rule;
+            switch (name)
+            {
+                case "sech":
+                    result = Linear(Real(Expression.Pi / Expression.Function("cosh", Expression.Pi * w / 2)), w, omega.Name, a, b);
+                    rule = "Table: F{sech t} = π sech(πω/2)";
+                    break;
+                case "sech2":
+                    result = Linear(Real(Expression.Pi * w / Expression.Function("sinh", Expression.Pi * w / 2)), w, omega.Name, a, b);
+                    rule = "Table: F{sech² t} = πω csch(πω/2)";
+                    break;
+                case "csch":
+                    result = Linear(new ComplexExpression(Zero, -(Expression.Pi * Expression.Tanh(Expression.Pi * w / 2))),
+                        w, omega.Name, a, b);
+                    rule = "Table (principal value): F{csch t} = -iπ tanh(πω/2)";
+                    break;
+                case "tanh":
+                    result = Linear(new ComplexExpression(Zero, -(Expression.Pi / Expression.Function("sinh", Expression.Pi * w / 2))),
+                        w, omega.Name, a, b);
+                    rule = "Table (principal value): F{tanh t} = -iπ csch(πω/2)";
+                    break;
+                case "reciprocal_abs":
+                    // fp 1/|t| pairs with φ as ∫_{|t|<1} (φ - φ(0))/|t| + ∫_{|t|>1} φ/|t|
+                    result = Phase(w, shift) * Real(C(new Rational(-2)) * Expression.Function("ln", Expression.Abs(w)) + C(new Rational(2)) * digamma);
+                    result = (One / AbsValue(a)).Tidy() * result;
+                    rule = "Table (finite part): F{1/|t|} = -2 ln|ω| - 2γ";
+                    break;
+                default:
+                    // the impulse sits at ω = 0, where every phase is 1
+                    var scale = IsRational(a, out var v) && Rational.Abs(v).IsOne ? Zero : Expression.Function("ln", AbsValue(a));
+                    result = Phase(w, shift) * Real(-(Expression.Pi / Expression.Abs(w)))
+                             + Real((C(new Rational(2)) * Expression.Pi * (digamma + scale) * Delta(w)).Tidy());
+                    rule = "Table (finite part): F{ln|t|} = -π/|ω| - 2πγ δ(ω)";
+                    break;
+            }
+
+            if (!factor.IsOne)
+            {
+                result = factor * result;
+            }
+
+            Rule(rule, f, result);
+            return result;
+        }
 
         /// <summary>$g(at + b) \mapsto \frac{1}{|a|}e^{i\omega b/a}G(\omega/a)$ for a transform $G$ of $g(u)$ given in the variable $\omega$.</summary>
         private static ComplexExpression Linear(ComplexExpression G, Expression omega, string omegaName, Expression a, Expression b)
@@ -164,6 +327,43 @@ public static partial class Transforms
                 }
             }
 
+            if (SpecialPair(f, t, omega) is { } special)
+            {
+                return special;
+            }
+
+            // |t|^k = t^k sgn(t)^k
+            if (UnfoldAbsolute(f, t) is { } unfolded)
+            {
+                Rule("|t| = t sgn t", f, Real(unfolded));
+                return Forward(unfolded, t, omega, depth + 1);
+            }
+
+            // P/Q with deg P ≥ deg Q: polynomial part plus a proper remainder
+            if (RationalFunctions.TryParse(f, t, out var pn, out var pd) && pd.Degree >= 1 && pn.Degree >= pd.Degree)
+            {
+                var (quotient, remainder) = pn.DivRem(pd);
+                var T0 = Expression.Variable(t);
+                var whole = Forward(quotient.ToExpression(T0).Tidy(), t, omega, depth + 1);
+                var proper = remainder.IsZero ? Real(Zero)
+                    : Forward((remainder.ToExpression(T0) / pd.ToExpression(T0)).Tidy(), t, omega, depth + 1);
+                return whole is null || proper is null ? null : whole + proper;
+            }
+
+            // sin, cos over a polynomial: modulation of the rational function, term by term
+            if (f is DivideExpression { Left: var top, Right: var bottom } && top.DependsOn(t) && HasTrig(top, t)
+                && RationalFunctions.TryParse(bottom, t, out var bn, out var bd) && bd.Degree == 0 && bn.Degree >= 1)
+            {
+                ComplexExpression? total = Real(Zero);
+                foreach (var summand in FourierSeriesResult.Summands(top.TrigReduce().Tidy()))
+                {
+                    var part = Forward(summand * (One / bottom), t, omega, depth + 1);
+                    total = part is null || total is null ? null : total + part;
+                }
+
+                return total;
+            }
+
             // any other rational function without real poles: residues, symbolically in ω
             if (RationalFunctions.TryParse(f, t, out var qn, out var qd) && qd.Degree >= 1
                 && RationalTransform(qn, qd, t, w) is { } rational)
@@ -193,6 +393,15 @@ public static partial class Transforms
                 var r = Product(constants).Tidy() * inner;
                 Rule("Linearity (constant factor)", f, r);
                 return r;
+            }
+
+            // sgn(t) e^{-a|t|}
+            if (others.Count == 2 && others.FindIndex(x => IsFunction(x, out var n0, out var a0) && n0 is "sign" or "sgn" && a0 is VariableExpression u && u.Name == t) is var si && si >= 0
+                && IsFunction(others[1 - si], out var en0, out var exponent) && en0 == "exp" && TryAbsoluteDecay(exponent, t, out var rate))
+            {
+                var res = new ComplexExpression(Zero, (C(new Rational(-2)) * w / (C(rate * rate) + w * w)).Tidy());
+                Rule("Table: F{sgn t e^{-a|t|}} = -2iω/(a² + ω²)", f, res);
+                return res;
             }
 
             // impulses

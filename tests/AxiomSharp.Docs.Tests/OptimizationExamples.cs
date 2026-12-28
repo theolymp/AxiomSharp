@@ -145,6 +145,20 @@ public class OptimizationExamples
     }
 
     [Fact]
+    public void CriticalSetOnASphere()
+    {
+        #region CriticalSet
+        var (x, y, z) = (Expression.Variable("x"), Expression.Variable("y"), Expression.Variable("z"));
+        var sphere = new ConstrainedOptimization.Constraint(x * x + y * y + z * z - 1, ConstrainedOptimization.ConstraintType.Equality);
+        var set = ConstrainedOptimization.CriticalSet(x * x + y * y, [sphere], x, y, z)!;
+        // value 0 at two points (dimension 0), value 1 on a circle (dimension 1)
+        #endregion
+
+        Assert.Equal([0, 1], set.Select(c => c.Value));
+        Assert.Equal([0, 1], set.Select(c => c.Dimension));
+    }
+
+    [Fact]
     public void LagrangeMultipliersDirectly()
     {
         #region LagrangeMultipliers

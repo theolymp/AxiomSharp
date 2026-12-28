@@ -6,6 +6,24 @@ namespace AxiomSharp.Docs.Tests;
 public class StatisticsExactExamples
 {
     [Fact]
+    public void ExactSmallSampleTests()
+    {
+        #region ExactSmallSampleTests
+        var fisher = ExactTests.Fisher(new[,] { { 3, 1 }, { 1, 3 } });              // p = 17/35
+
+        Rational[] x = [1, 2, 2, 5], y = [2, 3, 3, 4, 6];
+        var ranks = ExactTests.MannWhitney(x, y, Alternative.Less);                  // ties are handled exactly
+
+        var interval = ConfidenceIntervals.ProportionClopperPearson(0, 10);          // 0 .. 0.3085...
+        #endregion
+
+        Assert.Equal(new Rational(17, 35), fisher.PValue);
+        Assert.True(ranks.PValue > 0 && ranks.PValue < 1);
+        Assert.Equal(Rational.Zero, interval.Lower);
+        Assert.True(Math.Abs((double)interval.Upper.Numerator / (double)interval.Upper.Denominator - 0.308497) < 1e-5);
+    }
+
+    [Fact]
     public void SpearmanExact()
     {
         #region SpearmanExact

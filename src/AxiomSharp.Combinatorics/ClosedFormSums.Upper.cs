@@ -46,6 +46,7 @@ public static partial class FiniteSums
                 [.. inner.Exceptions.Select(x => x with { Value = At(x.Value) })])
             {
                 Requirements = inner.Requirements,
+                AngleCases = [.. inner.AngleCases.Select(x => x with { Value = At(x.Value) })],
                 Upper = upper,
             };
             Steps.Add($"Substitute the upper bound for {name}", sum.Value, rule: "substitution");

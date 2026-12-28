@@ -243,9 +243,9 @@ public static partial class ComplexAnalysis
                     .Select(p => new PoleResidue(ToComplexExpression(p.Location), p.Order, ToComplexExpression(p))),
                     .. cubic.Select(p => new PoleResidue(new ComplexExpression(p.Root.RealPart, p.Root.ImaginaryPart), p.Order, p.Residue))];
             }
-            catch (NotSupportedException) when (lambda.IsZero)
+            catch (NotSupportedException) when (lambda.IsZero || HasOnlyLinearAndBinomialFactors(den))
             {
-                return AtRootsOf(num, den);
+                return AtRootsOf(num, den, lambda);
             }
         }
 
@@ -353,37 +353,6 @@ public static partial class ComplexAnalysis
             ArgumentNullException.ThrowIfNull(f);
             return radius.IsPositive ? ElementaryQuotient.Parse(f, z).Inside(center, radius)
                 : throw new ArgumentOutOfRangeException(nameof(radius), "The radius must be positive.");
-        }
-
-        /// <summary>
-        /// Poles and residues of $P/Q$ at the roots $\theta = \operatorname{RootOf}(g, k)$ of every irreducible factor $g$ of $Q$ (multiplicity $m$):
-        /// the residue is the coefficient $c_1$ of the principal part, a polynomial in $\theta$ (see <c>SeriesAnalysis</c>); non-real values are
-        /// given by their real and imaginary parts (<see cref="AlgebraicPartExpression"/>).
-        /// </summary>
-        private static IReadOnlyList<PoleResidue> AtRootsOf(Polynomial<Rational> num, Polynomial<Rational> den)
-        {
-            var result = new List<PoleResidue>();
-            foreach (var factor in PolynomialRoots.Factor(den.Coefficients).Factors)
-            {
-                var (g, m) = (factor.Factor, factor.Multiplicity);
-                var residue = SeriesAnalysis.Laurent(num, den, m, g)[1].Coefficients;
-                if (g.Degree == 1)
-                {
-                    var at = -g[0] / g[1];
-                    result.Add(new PoleResidue(new ComplexExpression(Expression.Constant(at), Zero), m, new ComplexExpression(Expression.Constant(Polynomial.Of([.. residue]).Evaluate(at)), Zero)));
-                    continue;
-                }
-                foreach (var root in RootOfExpression.AllRoots(g.Coefficients))
-                {
-                    result.Add(new PoleResidue(Part(root, [Rational.Zero, Rational.One]), m, Part(root, residue)));
-                }
-            }
-            Steps.Add($"Residues at the roots of the irreducible factors as polynomials in RootOf: {result.Count} poles", rule: "residue");
-            return result;
-
-            static ComplexExpression Part(RootOfExpression root, IReadOnlyList<Rational> c) => root.IsReal
-                ? new(Polynomial.Of([.. c]).ToExpression(root).Tidy(), Zero)
-                : new(new AlgebraicPartExpression(root, c, false), new AlgebraicPartExpression(root, c, true));
         }
 
         /// <summary>Typed-variable form of the overload that takes the variable by name.</summary>

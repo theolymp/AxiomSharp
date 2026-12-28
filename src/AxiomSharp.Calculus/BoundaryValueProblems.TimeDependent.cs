@@ -121,11 +121,7 @@ public static partial class BoundaryValueProblems
                 foreach (var term in sources[i].Time)
                 {
                     int sign = index is { } m && resonant.TryGetValue(term, out var r) && r.M == m ? r.Sign : 0;
-                    // sin w(t - s) / w = (e^{iw(t-s)} - e^{-iw(t-s)}) / (2iw)
-                    var plus = Duhamel(term, t, zero, omega, sign > 0);
-                    var minus = Duhamel(term, t, zero, PolynomialSystems.Normal(-omega), sign < 0);
-                    var kernel = (Re: (plus.Im - minus.Im) / (2 * omega), Im: (minus.Re - plus.Re) / (2 * omega));
-                    total += coefficients[i] * Part(term, kernel);
+                    total += coefficients[i] * Part(term, OscillatorKernel(term, t, omega, sign));
                 }
             }
 
@@ -172,6 +168,18 @@ public static partial class BoundaryValueProblems
         var result = Combine(modes, PolynomialSystems.Normal(w + mean));
         Steps.AddFormula("Solution", $"u = {result.PartialSum.ToLatex()} + \\dots", "superposition");
         return result;
+    }
+
+    /// <summary>
+    /// Duhamel's integral of $T'' + \omega^2T$ for a forcing term; <paramref name="sign"/> is that of the frequency $\pm\omega$
+    /// of a resonant term, $0$ otherwise. $\sin\omega(t-s)/\omega = (e^{i\omega(t-s)} - e^{-i\omega(t-s)})/(2i\omega)$.
+    /// </summary>
+    private static (Expression Re, Expression Im) OscillatorKernel(TrigTerm term, Expression t, Expression omega, int sign)
+    {
+        Expression zero = C(Rational.Zero);
+        var plus = Duhamel(term, t, zero, omega, sign > 0);
+        var minus = Duhamel(term, t, zero, PolynomialSystems.Normal(-omega), sign < 0);
+        return ((plus.Im - minus.Im) / (2 * omega), (minus.Re - plus.Re) / (2 * omega));
     }
 
     private static bool IsPolynomialTerm(TrigTerm term)

@@ -208,7 +208,20 @@ p-values for at most 20 observations without ties and a tie-corrected normal app
 | Kolmogorov-Smirnov, Anderson-Darling normality | `KolmogorovSmirnovTest`, `AndersonDarlingNormalityTest` |
 | Mann-Whitney, Wilcoxon, sign test, Kruskal-Wallis | `MannWhitneyUTest`, `WilcoxonSignedRankTest`, `SignTest`, `KruskalWallisTest` |
 | Shapiro-Wilk normality | `ShapiroWilkTest`, `ShapiroWilkCoefficients`, `ShapiroWilkExactCoefficients`, `ShapiroWilkMonteCarloPValue` |
+| independence in $r \times c$ tables, rank tests with ties (exact) | `ExactTests.Fisher`, `ExactTests.MannWhitney`, `ExactTests.WilcoxonSignedRank` |
 | correlation $\rho = 0$ (Pearson, Spearman) | `PearsonCorrelationTest`, `SpearmanCorrelationTest`, `SpearmanExactTest`, `SpearmanEdgeworthTest` |
+
+**Exact tests for small samples.** `ExactTests` computes conditional (permutation) p-values as exact fractions.
+
+- `Fisher(table)` is Fisher's exact test for an $r \times c$ table: with fixed margins a table has the probability
+  $\prod_i r_i!\,\prod_j c_j! \big/ (N!\,\prod_{ij} n_{ij}!)$; the two-sided p-value sums all tables not more probable than the
+  observed one. One-sided alternatives need a $2\times2$ table. Limits: 1000 observations, two million tables.
+- `MannWhitney(x, y)` and `WilcoxonSignedRank(x, m0)` use the mid-ranks of the data, so ties are exact too (at most 80
+  observations). Two-sided means $P(|S - E[S]| \ge |s - E[S]|)$.
+- `ConfidenceIntervals.ProportionClopperPearson(k, n)` inverts the two binomial tails; its coverage is at least the
+  confidence level for every $p$. The limits have `digits` correct digits and are rounded outwards ($n \le 2000$).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExactExamples.cs#ExactSmallSampleTests)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExamples.cs#OneWayAnova)]
 

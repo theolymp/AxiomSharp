@@ -232,7 +232,8 @@ found, and the two agree to half of the digits.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/NumericalAnalysisExamples.cs#Minimax)]
 
 `Error` comes from a search. `ProveError` of a result for an `Expression` returns a proved upper bound of $\max_{[a,b]}|f-p|$ (or of $|f-p/q|$), as an
-exact rational. It halves $[a,b]$ and encloses $e=f-p$ on each piece $X$ with midpoint $m$ by the Taylor form
+exact rational. `ProveLowerBound` of a minimax polynomial encloses $f-p$ at the alternation points and returns a proved lower bound of the
+best error (de la Vallee Poussin), so that both together enclose it; `LowerBound` itself comes from sampled values. The upper proof halves $[a,b]$ and encloses $e=f-p$ on each piece $X$ with midpoint $m$ by the Taylor form
 
 $$
 e(x)\in\sum_{j<k}\frac{e^{(j)}(m)}{j!}(x-m)^j+\frac{e^{(k)}(X)}{k!}(x-m)^k,\qquad k\le 4\ (\text{or } 12),

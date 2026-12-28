@@ -164,6 +164,15 @@ $$
 
 `IsSecondOrderSufficient(objective, constraints, point, multipliers)` tests the second-order sufficient condition: with $H=\nabla^2 f+\sum_i\lambda_i\nabla^2 h_i$ and a basis $Z$ of the tangent space $\{d : \nabla h(x)\,d = 0\}$, the reduced matrix $Z^{\top}HZ$ must be positive definite. The basis comes from exact row reduction and definiteness from exact pivots. A true result means a strict local minimum; the curvature of the constraints enters through $\lambda_i\nabla^2 h_i$.
 
+**Whole curves of critical points.** Where the critical points are not finitely many, `CriticalSet(objective, equalities, variables)`
+returns them grouped by the exact critical value: polynomial equations of the set, its complex dimension and one exact real
+point of it. It eliminates from $\nabla f+\sum_i\lambda_i\nabla h_i=0$, $h=0$, $f=t$ first everything but $t$, then, per real value,
+$\lambda$. On the sphere $x^2+y^2+z^2=1$ the function $x^2+y^2$ has the value $1$ on the equator and $0$ at the poles.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#CriticalSet)]
+
+`null` is returned where this cannot be proved (see the limitations).
+
 **All KKT points.** `KktPoints(objective, constraints, variables)` returns every KKT point of a polynomial problem, ordered by
 the objective value, each with its exact coordinates (rational, radicals, or polynomials in a root), one multiplier per
 constraint and a `SecondOrderVerdict`: `Minimum` or `Maximum` (strict, local), `Saddle` or `Undecided`. An empty list proves
@@ -263,7 +272,7 @@ as lower bounds.
 
 | # | Where | Limitation |
 |---|---|---|
-| 1 | `LagrangeMultipliers` | complete only for polynomial problems (degree $\le4$, $\le4$ variables) whose systems have finitely many solutions; otherwise Newton's method from the start point, so a KKT point can be missed (also with constraint gradients that are dependent only at the solution, or dependent non-polynomial equalities). At most 10 inequalities. `LagrangeMultipliers` returns one point; `KktPoints` returns the list under the same restrictions (and `null` beyond them), its verdict at irrational points uses 60 digits and counts pivots below $10^{-30}$ as zero. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle |
+| 1 | `LagrangeMultipliers` | complete only for polynomial problems (degree $\le4$, $\le4$ variables) whose systems have finitely many solutions; otherwise Newton's method from the start point, so a KKT point can be missed (also with constraint gradients that are dependent only at the solution, or dependent non-polynomial equalities). At most 10 inequalities. `LagrangeMultipliers` returns one point; `KktPoints` returns the list under the same restrictions (and `null` beyond them), its verdict at irrational points uses 60 digits and counts pivots below $10^{-30}$ as zero. `IsSecondOrderSufficient` decides the sufficient condition for a strict local minimum exactly, but a `false` result does not prove a saddle. `CriticalSet` (equality constraints) handles infinitely many solutions, but returns `null` for irrational critical values, for dependent constraint gradients at any complex point of the constraint set, and where no real point of a set has a small rational coordinate choice; its sets are not split into connected components |
 | 2 | `BarrierMethod` | equality constraints must be linear; a phase I finds the interior point, and an empty interior is reported by an exception (not by a proof for every case: the phase I stops after its own iteration limit) |
 | 3 | `SQP` | active-set QP solver for the local problem; non-convex Lagrangian Hessians are regularised by $\tau I$; no global convergence guarantee |
 | 4 | `InteriorPointMethod` | approximate (rounded iterates); infeasibility, unboundedness and rank-deficient $A$ are decided by the exact simplex fallback only after the interior iteration has failed (cost of both methods) |

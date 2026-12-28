@@ -392,11 +392,78 @@ internal static class ExpressionDecompositions
         return new Decompositions.SVDecomposition(new Matrix(u), new Matrix(sigma), new Matrix(v));
     }
 
+    // a part without letters such as sqrt(-2) that has no real value
+    private static bool HasNonRealConstant(Expression e)
+    {
+        if (e.GetVariables().Any())
+        {
+            return e.GetChildren().Any(HasNonRealConstant);
+        }
+
+        try
+        {
+            e.Evaluate(EvaluationContext.Empty);
+            return false;
+        }
+        catch (Exception ex) when (ex is ArithmeticException or ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    // letters: (A^T A)^-1 A^T or A^T (A A^T)^-1 where A has full rank for general values of the real parameters
+    private static Matrix<Expression> FullRankPseudoInverse(Matrix<Expression> a, EvaluationContext? context)
+    {
+        int m = a.Rows, n = a.Columns;
+        for (int i = 0; i < m; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                if (a[i, j].GetVariables().Contains("i") || HasNonRealConstant(a[i, j]))
+                {
+                    throw new NotSupportedException("The pseudo-inverse of complex entries is not implemented.");
+                }
+            }
+        }
+
+        var transposed = new Expression[n, m];
+        for (int i = 0; i < m; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                transposed[j, i] = a[i, j];
+            }
+        }
+
+        var t = new Matrix<Expression>(transposed);
+        bool tall = m >= n;
+        var gram = tall ? t * a : a * t;
+        if (LinearSystems.Rank((Matrix)gram, context) < Math.Min(m, n))
+        {
+            throw new NotSupportedException("The pseudo-inverse of a matrix with letters needs full rank.");
+        }
+
+        var inverse = LinearSystems.Inverse(gram, context);
+        var result = tall ? inverse * t : t * inverse;
+        var entries = new Expression[n, m];
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < m; j++)
+            {
+                entries[i, j] = Exact.Fold(result[i, j], context);
+            }
+        }
+
+        Steps.Add(tall ? "A^+ = (A^T A)^-1 A^T, valid where the real parameters make det(A^T A) non-zero"
+            : "A^+ = A^T (A A^T)^-1, valid where the real parameters make det(A A^T) non-zero", rule: "pseudo-inverse");
+        return new Matrix<Expression>(entries);
+    }
+
     internal static Matrix<Expression> PseudoInverse(Matrix<Expression> a, EvaluationContext? context = null)
     {
         if (!Exact.TryRationals(a, context, out var r))
         {
-            throw new NotSupportedException("The pseudo-inverse needs a matrix with rational entries.");
+            return FullRankPseudoInverse(a, context);
         }
 
         int m = a.Rows, n = a.Columns;

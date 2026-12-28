@@ -532,6 +532,7 @@ public class NumericalAnalysisExamples
 
         // a proved bound of the error at every point of [-1, 1], not only at those that were searched
         var bound = cubic.ProveError(digits: 4);     // a rational number close to 0.00553
+        var floor = cubic.ProveLowerBound();         // proved: no cubic has a smaller error than this
         #endregion
 
         Assert.Equal([-1, 3], p.Coefficients.AsEnumerable());
@@ -540,6 +541,9 @@ public class NumericalAnalysisExamples
         Assert.Equal(5, alternation.Count);
         Assert.NotNull(bound);
         Assert.Equal(0.00553, bound.Value.ToDouble(), 5);
+        Assert.NotNull(floor);
+        Assert.True(floor <= bound);
+        Assert.Equal(0.00553, floor.Value.ToDouble(), 5);
     }
 
     [Fact]

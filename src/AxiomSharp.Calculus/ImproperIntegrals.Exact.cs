@@ -55,6 +55,78 @@ public static partial class ImproperIntegrals
     /// </remarks>
     public static ImproperIntegralResult Evaluate(Expression f, Expression variable, Rational? lower, Rational? upper)
     {
+        var result = EvaluateByRules(f, variable, lower, upper);
+        return result.Exact is null && result.Convergence != Convergence.Divergent && lower is null && upper is null
+            && ByResidues(f.Tidy(), VariableNames.Of(variable)) is { } residues ? residues : result;
+    }
+
+    /// <summary>
+    /// $\int_{-\infty}^{\infty} R(x)\cos ax\,dx$ and with $\sin ax$ for a rational $a \ne 0$ and a rational function $R = P/Q$ with
+    /// $\deg Q \gt \deg P$ and no real zero of $Q$: convergent (Dirichlet's test), by Jordan's lemma the real or imaginary part of
+    /// $\int R(x)e^{iax}dx$.
+    /// </summary>
+    private static ImproperIntegralResult? ByResidues(Expression f, string x)
+    {
+        var numerator = new List<Expression>();
+        var denominator = new List<Expression>();
+        FunctionExpression? wave = null;
+        bool Walk(Expression e, bool below)
+        {
+            switch (e)
+            {
+                case MultiplyExpression m: return Walk(m.Left, below) && Walk(m.Right, below);
+                case DivideExpression d: return Walk(d.Left, below) && Walk(d.Right, !below);
+                case FunctionExpression g when g.FunctionName is "cos" or "sin" && g.Argument.DependsOn(x):
+                    if (below || wave is not null) { return false; }
+                    wave = g;
+                    return true;
+                default: (below ? denominator : numerator).Add(e); return true;
+            }
+        }
+
+        if (!Walk(f, false) || wave is null)
+        {
+            return null;
+        }
+
+        Expression one = Expression.Constant(Rational.One);
+        var rational = numerator.Aggregate(one, (a, b) => a * b) / denominator.Aggregate(one, (a, b) => a * b);
+        if (!RationalFunctions.TryParse(rational.Tidy(), x, out var p, out var q) || q.Degree <= p.Degree
+            || !RationalFunctions.TryParse(wave.Argument, x, out var ap, out var aq) || aq.Degree != 0 || ap.Degree != 1 || !ap[0].IsZero)
+        {
+            return null;
+        }
+
+        var frequency = ap[1] / aq[0];
+        using (Steps.Suppress())
+        {
+            if (PolynomialRoots.Factor(q.Coefficients).Factors.Any(factor => RootOfExpression.AllRoots(factor.Factor.Coefficients).Any(r => r.IsReal)))
+            {
+                return null;
+            }
+        }
+
+        try
+        {
+            var both = ComplexAnalysis.ResidueCalculus.FourierIntegral(rational.Tidy(), x, frequency);
+            var exact = (wave.FunctionName == "cos" ? both.Real : both.Imaginary).Tidy();
+            if (LimitAlgebra.Approximate(exact) is not { } value)
+            {
+                return null;
+            }
+
+            const string why = "rational function times a sine or cosine: residues and Jordan's lemma";
+            Steps.AddFormula("Value", $"\\int = {exact.ToLatex()}", why);
+            return new(Convergence.Convergent, exact, value, why);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static ImproperIntegralResult EvaluateByRules(Expression f, Expression variable, Rational? lower, Rational? upper)
+    {
         ArgumentNullException.ThrowIfNull(f);
         var x = VariableNames.Of(variable);
         f = f.Tidy();

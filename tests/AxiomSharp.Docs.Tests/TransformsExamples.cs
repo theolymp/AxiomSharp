@@ -11,6 +11,23 @@ public class TransformsExamples
     private static bool Close(Rational a, Rational b) => Rational.Abs(a - b) < Tol;
 
     [Fact]
+    public void FourierSpecialPairs()
+    {
+        #region FourierSpecialPairs
+        var t = Expression.Variable("t");
+        var w = Expression.Variable("w");
+
+        var pulse = Transforms.Fourier.Transform(1 / Expression.Cosh(t), t, w);        // π / cosh(πω/2)
+        var log = Transforms.Fourier.Transform(Expression.Ln(Expression.Abs(t)), t, w); // -π/|ω| - 2πγ δ(ω)
+        #endregion
+
+        var digits = EvaluationContext.Empty.WithDigits(30).With("w", 2);
+        var expected = Math.PI / Math.Cosh(Math.PI);
+        Assert.True(Math.Abs(pulse.Real.Evaluate(digits).ToDouble() - expected) < 1e-12);
+        Assert.Contains("delta", log.Real.ToString());
+    }
+
+    [Fact]
     public void LaplaceRules()
     {
         #region LaplaceRules
@@ -403,5 +420,23 @@ public class TransformsExamples
         Assert.True(Close(sinh2 / (1 + 4 * pi * pi), a2.Evaluate(ctx)));
         Assert.True(Close(-sinh2 / (1 + pi * pi), an.Evaluate(ctx.With("n", 1))));
         Assert.True(Close(RationalMath.Exp(RationalMath.Sqrt(2, 40), 40), f.Evaluate(ctx.With("t", 1))));
+    }
+
+    [Fact]
+    public void FourierFurtherPairs()
+    {
+        #region FourierFurtherPairs
+        var t = Expression.Variable("t");
+        var w = Expression.Variable("w");
+
+        ComplexExpression hat = Transforms.Fourier.Transform(Expression.Abs(t), t, w);                  // -2/w^2
+        ComplexExpression band = Transforms.Fourier.Transform(Expression.Sin(t) / t, t, w);             // π for |w| < 1, else 0
+        ComplexExpression shifted = Transforms.Fourier.Transform(Expression.Cos(2 * t) / (1 + t * t), t, w);
+        #endregion
+
+        var at = EvaluationContext.Empty.WithDigits(30).With("w", new Rational(1, 2));
+        Assert.Equal(-8.0, hat.Real.Evaluate(at).ToDouble(), 12);
+        Assert.Equal(Math.PI, band.Real.Evaluate(at).ToDouble(), 12);
+        Assert.Equal(Math.PI / 2 * (Math.Exp(-1.5) + Math.Exp(-2.5)), shifted.Real.Evaluate(at).ToDouble(), 12);
     }
 }

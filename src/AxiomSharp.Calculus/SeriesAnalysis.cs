@@ -394,7 +394,8 @@ public static partial class SeriesAnalysis
     /// </summary>
     /// <remarks>
     /// The term is simplified first, so common factors cancel: a removable singularity such as $(n-1)/((n-1)n^2)$
-    /// at $n=1$ takes its limit instead of being reported as a pole.
+    /// at $n=1$ takes its limit instead of being reported as a pole. A ratio with letters gives a value only under conditions:
+    /// use <see cref="SumCases(Expression, Expression, int)"/>.
     /// </remarks>
     public static Expression? Sum(Expression term, Expression n, int start = 1)
     {
@@ -406,7 +407,8 @@ public static partial class SeriesAnalysis
         // ratio of a high degree denominator is by far the most expensive step
         bool rational = RationalFunctions.TryParse(term, v, out var numerator, out _) && !numerator.IsZero;
         var s = (rational ? null : PolynomialGeometric(term, v, start) ?? Geometric(term, v, start)) ?? Telescoping(term, v, start) ?? Known(term, v, start, rational)
-            ?? (rational ? null : LinearPolesGeometric(term, v, start)) ?? RationalSum(term, v, start) ?? ParameterRationalSum(term, v, start);
+            ?? (rational ? null : LinearPolesGeometric(term, v, start)) ?? RationalSum(term, v, start) ?? ParameterRationalSum(term, v, start)
+            ?? (!rational && SumCases(term, n, start) is { Requirements.IsEmpty: true } proved ? proved.Value : null);
         if (s is not null)
         {
             Steps.AddFormula("Sum", $"\\sum_{{{v}={start}}}^{{\\infty}} {term.ToLatex()} = {s.ToLatex()}");

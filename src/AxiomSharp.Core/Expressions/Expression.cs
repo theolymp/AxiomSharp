@@ -1341,7 +1341,10 @@ public record PowerExpression(Expression Base, Expression Exponent) : BinaryExpr
 
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider) =>
-        Exponent is ConstantExpression { Value: var e } && (!e.IsInteger || e.IsNegative) ? $"({Base}^({Exponent}))" : $"({Base}^{Exponent})";
+        Exponent is ConstantExpression { Value: var e } && (!e.IsInteger || e.IsNegative) ? $"({BaseText}^({Exponent}))" : $"({BaseText}^{Exponent})";
+
+    // -1^n and 1/2^n would read as -(1^n) and 1/(2^n)
+    private string BaseText => Base is ConstantExpression { Value: var b } && (!b.IsInteger || b.IsNegative) ? $"({Base})" : Base.ToString();
 }
 
 /// <summary>

@@ -211,7 +211,9 @@ integers. The methods are:
   ([Calculus](calculus.md)) if it converges;
 * the same for such denominators written expanded, if they split over the parameters into powers of factors linear in
   $k$: $k^2+2ak+a^2 = (k+a)^2$ or $k^2+(a+b)k+ab = (k+a)(k+b)$. A repeated factor is found at any degree up to $21$;
-  what is left must be of degree at most $2$ in $k$ with a square discriminant;
+  what is left of degree $3$ to $6$ is split
+  by roots that are affine in the parameters, such as $-a$, $-a-1$ or $-a/2$, until a factor of degree at most $2$ with a
+  square discriminant remains: $k^3+(3a+3)k^2+(3a^2+6a+2)k+a(a+1)(a+2) = (k+a)(k+a+1)(k+a+2)$;
 * definite sums over binomial coefficients and creative telescoping, see below.
 
 The result is `null` when no formula is found, for example for $\sum k!$, $\sum 2^k/k$. A summand
@@ -334,6 +336,20 @@ without a factorial of both $k$ and $n$ is summed up to $m$, then $m = an+b$ is 
 with $1/j! = 0$ for negative $j$, and the bounds must be proved to contain every non-zero term, as in
 $\sum_{k=0}^{2n}\binom nk = 2^n$ or $\sum_{k=0}^{2n}(-1)^k\binom{2n}{k}^3 = (-1)^n\frac{(3n)!}{n!^3}$. A bound that
 cuts the support, such as $\sum_{k=0}^{n-1}\binom nk$, gives `null`.
+
+**Sines and cosines.** `FiniteSums.ClosedForm` sums terms $c\,k^d$ times sines and cosines of $fk+p$, with $c$, $f$ and $p$
+free of $k$, also their products and powers (product-to-sum identities) and together with other summands the method can
+close. It uses $\sum p(k)e^{ifk}$ and the finite differences of $p$, so the value divides by powers of $2\sin(f/2)$:
+
+$$\sum_{k=1}^{n}\cos kx = \frac{\sin\big((n+\tfrac12)x\big) - \sin\frac x2}{2\sin\frac x2}, \qquad x\notin 2\pi\mathbb{Z}.$$
+
+For a frequency with letters the excluded values are returned as cases: `AngleCases` holds one value for every non-empty
+set of the symbolic frequencies that are multiples of $2\pi$ (up to $4$ frequencies). A frequency without letters must be
+a rational number, a rational multiple of a square root or of $\pi$; multiples of $2\pi$ are then summed as polynomials.
+Frequencies such as $\pi+1$ give `null`, as do $\sin k/k$, $\sin k^2$ and $2^k\sin k$. Weights have degree at most $30$
+and the expanded summand at most $64$ terms.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#TrigonometricSums)]
 
 ### Finite and infinite products
 
@@ -512,7 +528,7 @@ The module is exact throughout; its size limits and the overlap of the two class
   definite sum uses natural bounds only. The minimality of the order is relative to
   this method. Pinned by `CreativeTelescopingTests`.
 * Indefinite summands: factorials times a parameter base ($x^k/k!$),
-  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), denominator factors with parameters that do not split into powers of linear factors in $k$ ($k/(k^2+a)$, or $1/(k^2+2ak+b)$), expanded products of three or more different linear factors ($1/((k+a)(k+b)(k+c))$ multiplied out), and results that need other
+  poles beyond $5000$ or of order above $21$ (above that no polygamma function is registered), denominator factors with parameters that do not split into powers of linear factors in $k$ ($k/(k^2+a)$, or $1/(k^2+2ak+b)$), expanded denominators with more than two different linear factors if their number exceeds six or all but two of them do not have roots affine in the parameters ($-a^2$, $-1/a$), and results that need other
   functions than harmonic numbers, digamma and polygamma ($\sum 2^k/k$) give `null`. Pinned by `ClosedFormSumTests.Limitations`.
 * Terms with different $q$, factorials or constant factors $c$ are summed separately, so factorial or $q^k$ terms that
   only telescope across such groups give `null`. For rational summands the harmonic numbers then stay in the result
@@ -524,6 +540,8 @@ The module is exact throughout; its size limits and the overlap of the two class
 * `ValidFrom` concerns the index only: a factor free of $k$ that is undefined at some $n$, as in $\sum k/n$ at $n = 0$,
   stays undefined there.
 
+* Trigonometric sums with symbolic frequencies and another summand whose closed form has exceptional parameter values
+  give `null` (one list of cases per result). Pinned by `TrigonometricSumTests.Unsupported`.
 * `FiniteProducts.ClosedForm` returns `null` for factors with complex zeros ($k^2+1$) or with irrational zeros of a factor
   of degree $3$ or more other than the cubics and biquadratic quartics above ($k^3-2$) that do not telescope, for sums involving powers ($2^k + 1$), for irreducible factors with parameters of
   degree $2$ or more that do not telescope ($k^2+x$; $k^2-x$ without a domain for $x$), also if such a factor contains the upper bound or

@@ -656,7 +656,7 @@ internal sealed class PolynomialOptimizer : IProblemOptimizer
             (new Monomial([.. Enumerable.Range(0, unknowns.Count).Select(k => t.Monomial[k] - (k == i ? 1 : 0))]), t.Coefficient * t.Monomial[i]))))];
 
     // all minors with as many columns as there are rows: zero exactly if the rows are linearly dependent
-    private static IEnumerable<Poly> Minors(Poly[][] rows, int n)
+    internal static IEnumerable<Poly> Minors(Poly[][] rows, int n)
     {
         if (rows.Length > n)
         {

@@ -308,12 +308,20 @@ Streets and one-way streets together:
 * *Chromatic polynomial.* `ChromaticPolynomial(g)` is the polynomial $P(k)$ that counts the proper colourings with $k$ colours. The vertices are
   coloured one by one; a vertex may take one of the $b$ colours in use near it or one of the $k - b$ others. Only the vertices with uncoloured
   neighbours have to be remembered, so long thin graphs are quick whatever their size.
+* *Tutte polynomial.* `TuttePolynomial(g)` is
+  $T(x,y) = \sum_{A \subseteq E} (x-1)^{r(E)-r(A)} (y-1)^{\lvert A\rvert - r(A)}$ with the rank $r(A) = n - c(A)$, $c(A)$ the number of
+  components of $(V,A)$, for graphs and multigraphs with loops. It gives the maximal spanning forests $T(1,1)$, the forests $T(2,1)$,
+  the spanning subgraphs with as few components as $G$, $T(1,2)$, the acyclic orientations $T(2,0)$, the totally cyclic ones
+  $T(0,2)$, the chromatic polynomial $(-1)^{n-c} k^c\, T(1-k, 0)$ and the flow polynomial $(-1)^{m-n+c}\, T(0, 1-k)$. The edges
+  are deleted or kept one after the other, and partial solutions with the same partition of the unfinished vertices are merged.
 * *Cliques.* `MaximalCliques` lists the cliques that cannot be extended, `MaximumClique` finds a largest one. `MaximumIndependentSet` is a
   largest clique of the complement, `MinimumVertexCover` the rest of the vertices.
 * *Isomorphism.* `FindIsomorphism(g, h)` returns a map between the vertices that preserves all edges, or `null` if there is none;
   `compareWeights: true` compares the weights too. `AutomorphismCount` counts the symmetries as a product of orbit sizes, without listing them.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphInvariantExamples.cs#Invariants)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GraphTheoryExamples.cs#Tutte)]
 
 ## Centrality
 
@@ -378,6 +386,8 @@ sentinel `GraphAlgorithms.Infinity` $= 2^{31} - 1$.
 * `TravellingSalesman` takes seconds for 60 points in the plane or 40 vertices with random directed weights, but the problem is NP-hard: the time depends on the
   weights and can grow exponentially.
 * `ChromaticPolynomial` throws `NotSupportedException` when more than 200000 partial colourings have to be kept at a time, which happens for large dense graphs.
+* `TuttePolynomial` takes at most 200 edges and 25000 partial partitions of the unfinished vertices, otherwise it throws
+  `NotSupportedException`: ladders, wheels, grids up to 8 by 8 and simple graphs with up to 9 vertices fit, `K10` does not.
 * `RouteInspection` for mixed graphs is practical for small networks only. In measurements with random weights from 1 to 10, five graphs with
   25 two-way and 25 one-way streets on 15 vertices took up to 1.3 seconds each, while 60 two-way and 50 one-way streets on 30 vertices did not finish
   within 30 seconds; with all weights 1 the search is slower still (20 vertices and 40 two-way streets: 11 seconds or more). Graphs in which every

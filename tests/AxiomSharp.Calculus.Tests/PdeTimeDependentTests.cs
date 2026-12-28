@@ -114,6 +114,39 @@ public class PdeTimeDependentTests
         }
     }
 
+    // h = 1 or -1 on [0, 1]: X_1 = pi cos(pi x) + h sin(pi x), X_2 = 2 pi cos(2 pi x) + h sin(2 pi x) and X_0 = e^{hx}. With
+    // c = 2 the data are exact with three modes; sin(2 pi t) X_1 is resonant (ck = 2 pi) and e^{2t} X_0 is resonant (|ch| = 2).
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void Wave_with_equal_robin_ratio_satisfies_equation_ends_and_initial_data(int h)
+    {
+        Expression a = t * t, b = Expression.Sin(t), sigma = h, pi = Expression.Pi;
+        var mode0 = Expression.Exp(sigma * x);
+        var mode1 = pi * Expression.Cos(pi * x) + sigma * Expression.Sin(pi * x);
+        var mode2 = 2 * pi * Expression.Cos(2 * pi * x) + sigma * Expression.Sin(2 * pi * x);
+        var c1 = (a - b) / sigma;
+        var w = (c1 - a) / sigma + c1 * x;
+        var q = w.Differentiate("t").Differentiate("t")
+                + (Expression.Exp(2 * t) + Expression.Cos(t)) * mode0 + Expression.Sin(2 * pi * t) * mode1;
+        var f = w.Substitute("t", zero) + 3 * mode0 + mode2;
+        var g = w.Differentiate("t").Substitute("t", zero) + mode1 - mode0;
+        var robin = new RobinCondition(-h, 1);
+        var u = BoundaryValueProblems.WaveEquation(f, g, x, t, 2, Rational.One, robin, robin, (a, b), q, terms: 3).PartialSum;
+
+        var residual = u.Differentiate("t").Differentiate("t") - 4 * u.Differentiate("x").Differentiate("x") - q;
+        var end = u.Differentiate("x") - sigma * u;
+        var velocity = u.Differentiate("t");
+        foreach (var (xv, tv) in new (Rational, Rational)[] { (new(1, 3), new(1, 2)), (new(4, 5), new(7, 4)) })
+        {
+            Close(0, At(residual, xv, tv));
+            Close(At(a, 0, tv), At(end, 0, tv));
+            Close(At(b, 0, tv), At(end, 1, tv));
+            Close(At(f, xv, 0), At(u, xv, 0));
+            Close(At(g, xv, 0), At(velocity, xv, 0));
+        }
+    }
+
     [Fact]
     public void Unsupported_time_dependence_is_refused()
     {

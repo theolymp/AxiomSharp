@@ -8,7 +8,7 @@ public static partial class ComplexAnalysis
     {
         /// <summary>
         /// Exact residue of a meromorphic quotient at a real point $z_0$, for example of $e^z/z^3$ at $0$, $1/\sin z$ at $\pi$ or
-        /// $z/(e^z-1)$ at $0$, through exact Laurent expansion (<see cref="ComplexAnalysis.LaurentCoefficients(Expression, VariableExpression, Expression, int, int)"/>).
+        /// $z/(e^z-1)$ at $0$, or at the essential singularity of $z^2 e^{1/z}$ at $0$, through exact Laurent expansion (<see cref="ComplexAnalysis.LaurentCoefficients(Expression, VariableExpression, Expression, int, int)"/>).
         /// </summary>
         /// <returns>The coefficient of $(z-z_0)^{-1}$, or <c>null</c> if the expansion is not supported.</returns>
         public static Expression? ResidueAt(Expression f, VariableExpression z, Expression point)
@@ -31,6 +31,9 @@ public static partial class ComplexAnalysis
     /// divided after the first non-zero coefficient of the denominator.</para>
     /// <para>Trigonometric functions need an argument with value $k\pi/2$ at $z_0$, hyperbolic functions an argument with value
     /// $0$; $\exp$ keeps its constant $e^{u(z_0)}$ as a common factor, and terms with different constants cannot be added.</para>
+    /// <para>At the essential singularity $z_0 = 0$ the finite sums $P(z) + \sum_j Q_j(z)\,g_j(c_j z^{-k_j})$ are covered, with
+    /// Laurent polynomials $P, Q_j$, rational $c_j \ne 0$, $k_j \ge 1$ and $g_j \in \{\exp, \sin, \cos\}$: every coefficient is a
+    /// finite sum.</para>
     /// </remarks>
     /// <param name="f">The function.</param>
     /// <param name="z">Variable.</param>
@@ -38,7 +41,7 @@ public static partial class ComplexAnalysis
     /// <param name="minPower">$m$.</param>
     /// <param name="maxPower">$M$.</param>
     /// <returns>The coefficients for the powers $m, \dots, M$ (zeros included), or <c>null</c> if $f$ or $z_0$ is outside the
-    /// supported class, $z_0$ is an essential singularity, or a denominator has no non-zero coefficient among the first
+    /// supported class, $z_0$ is an essential singularity of another form, or a denominator has no non-zero coefficient among the first
     /// computed ones.</returns>
     public static IReadOnlyList<Expression>? LaurentCoefficients(Expression f, string z, Expression center, int minPower, int maxPower)
     {
@@ -56,6 +59,11 @@ public static partial class ComplexAnalysis
 
         if (MeromorphicSeries.Constant(center) is not { } z0 || MeromorphicSeries.Expand(f, z, z0) is not { } series)
         {
+            if (center is ConstantExpression { Value.IsZero: true } && EssentialSeries.Coefficients(f, z, minPower, maxPower) is { } essential)
+            {
+                return essential;
+            }
+
             Steps.Add("No exact Laurent expansion for this function and point");
             return null;
         }

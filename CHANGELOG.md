@@ -7,6 +7,57 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.36] - 2026-12-28
+
+### Added
+
+- Calculus: `BoundaryValueProblems.WaveEquation` with time-dependent sources and end values for Robin ends of equal ratio,
+  including the mode $e^{hx}$ that grows and decays with $\cosh$ and $\sinh$.
+- Calculus: `SeriesAnalysis.SumCases` for $\sum x^nP(n)/Q(n)$ with a parametric ratio, in logarithms with the conditions of
+  convergence; `Sum` also answers irrational ratios such as $\sqrt2 - 1$.
+- Calculus: Fourier transforms of $\operatorname{sech}$, $\tanh$, $1/|t|$, $\ln|t|$, $\operatorname{sech}^2$, $1/\sinh$, $\operatorname{sgn}(t)/t$ and $\ln t^2$ with linear
+  arguments.
+- Calculus: exact residue and Laurent coefficients at the essential singularity $0$ of $e^{c/z^k}$, $\sin(c/z^k)$ and
+  $\cos(c/z^k)$ times Laurent polynomials.
+- Statistics: `ExactTests` with Fisher's exact test for $r \times c$ tables and exact Mann-Whitney and Wilcoxon signed-rank
+  tests with ties; `ConfidenceIntervals.ProportionClopperPearson`.
+- Topology: `IsCombinatorialManifold` answers in dimension 4 and higher where the vertex links can be proved to be PL
+  spheres or balls by bistellar moves, or disproved by their pseudomanifold property or homology; it throws otherwise.
+- Combinatorics: `FiniteSums.ClosedForm` also splits expanded denominators of degree 3 to 6 whose further roots are affine
+  in the parameters, such as `(k + a)(k + a + 1)(k + a + 2)` multiplied out.
+- Graph theory: `GraphAlgorithms.TuttePolynomial` of graphs and multigraphs (at most 200 edges), with the counts of
+  spanning trees, forests, spanning subgraphs and orientations and the chromatic and flow polynomials derived from it.
+- Topology: `SimplicialComplex.Nerve` of a family of finite sets and `CechNerve` of a cover by subcomplexes, which proves that
+  every intersection is acyclic, so that the cohomology and cup products of the nerve are those of the space.
+- Combinatorics: `FiniteSums.ClosedForm` sums sines and cosines with polynomial weights and different frequencies, also their
+  products; `ClosedSum.AngleCases` gives the values where a symbolic frequency is a multiple of 2π.
+  Odd multiples of π give powers of −1.
+- Calculus: `ResidueCalculus.PeriodicIntegral` and `PeriodicIntegralCases` for rational functions of $\cos x$, $\sin x$ over a period;
+  `ImproperIntegrals.Evaluate` gives exact values for rational functions times $\cos ax$ or $\sin ax$ over the real line.
+- Calculus: the Fourier transform handles odd powers of $\lvert t\rvert$, $\operatorname{sgn}(t)e^{-a\lvert t\rvert}$, rational functions with
+  $\deg P \ge \deg Q$, and sines and cosines over polynomials such as $\sin t/t$ and $\cos 2t/(1+t^2)$.
+- Calculus: `BoundaryValueProblems.SturmLiouvilleBasis` and `SturmLiouvilleCauchyEuler` give orthonormal eigenfunctions with exact
+  eigenvalues, expansion coefficients and partial sums of a given function.
+- Calculus: `BoundaryValueProblems.HeatEquation` takes time-dependent sources and end values for Robin ends with the same ratio
+  $\alpha_0/\beta_0 = \alpha_1/\beta_1$ (end values as a tuple).
+- Calculus: `ResidueCalculus.Residues` writes the poles and residues of binomial factors $z^n - c$ (degree at most 24) with radicals and
+  cosines instead of `RootOf`, and takes a factor $e^{\lambda z}$ there.
+- Linear algebra: `PseudoInverse` and `LeastSquares` also take matrices with letters of full row or column rank.
+- Signal processing: `Dft.Exact` and its inverse take up to 128 points instead of 24.
+- Optimization: `ConstrainedOptimization.CriticalSet` gives the critical points of polynomial problems with equality
+  constraints also where they form curves or surfaces, with the exact objective value on each set.
+- Numerical analysis: `MinimaxResult.ProveLowerBound` proves the de la Vallee Poussin lower bound, so that with `ProveError`
+  the best polynomial error of an `Expression` function is enclosed.
+- Linear algebra: `Decompositions.OrthogonalQR` (exact full QR, also rank-deficient) and `Decompositions.Polar` (exact $A = UH$)
+  for rational matrices.
+- Linear algebra: eigenvalues and eigenvectors of symbolic circulant, tridiagonal Toeplitz, rank-one update and Kronecker sum or
+  product matrices of size 4 and larger.
+
+### Fixed
+
+- Core: `ToString` of a power writes a negative or fractional base in parentheses, `(-1)^n` and `(1/2)^n`; before, the text
+  `-1^n` or `1/2^n` read as a different value.
+
 ## [0.1.0-alpha.35] - 2026-12-27
 
 ### Added
@@ -1115,7 +1166,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.35...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.36...HEAD
+[0.1.0-alpha.36]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.35...v0.1.0-alpha.36
 [0.1.0-alpha.35]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.34...v0.1.0-alpha.35
 [0.1.0-alpha.34]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.33...v0.1.0-alpha.34
 [0.1.0-alpha.33]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.32...v0.1.0-alpha.33

@@ -55,7 +55,7 @@ public class TriangulatedManifoldTests
         Assert.Throws<InvalidOperationException>(() => book.IsOrientable());
         // dimension 4: only the homology check is available
         Assert.True(SimplicialComplex.Sphere(4).IsHomologyManifold());
-        Assert.Throws<NotSupportedException>(() => SimplicialComplex.Sphere(4).IsCombinatorialManifold());
+        Assert.True(SimplicialComplex.Sphere(4).IsCombinatorialManifold());
     }
 
     [Fact]

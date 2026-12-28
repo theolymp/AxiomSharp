@@ -842,7 +842,7 @@ public class RischIntegrationTests(ITestOutputHelper output)
         "Elementary | ln(abs(ln(x))) | 4 steps",
         "Elementary | (((x * ln(((x^2) + 1))) + (-2 * x)) + (2 * atan(x))) | 6 steps",
         "Elementary | ln(abs(ln(ln(x)))) | 4 steps",
-        "Elementary | ((1/2 * ((1/2^(1/2)) * ln(abs((x + (-2 * (1/2^(1/2)))))))) + (-1/2 * ((1/2^(1/2)) * ln(abs((x + (2 * (1/2^(1/2))))))))) | 4 steps",
+        "Elementary | ((1/2 * (((1/2)^(1/2)) * ln(abs((x + (-2 * ((1/2)^(1/2)))))))) + (-1/2 * (((1/2)^(1/2)) * ln(abs((x + (2 * ((1/2)^(1/2))))))))) | 4 steps",
         "Elementary | ((atan((((1/2 * (x^5)) + (-3/2 * (x^3))) + (1/2 * x))) + atan((x^3))) + atan(x)) | 4 steps",
         "Elementary | (((1/8 * ((2^(1/2)) * ln((((x^2) + 1) + ((2^(1/2)) * x))))) + (1/4 * ((2^(1/2)) * atan(((x + (1/2 * (2^(1/2)))) / (1/2 * (2^(1/2)))))))) + ((-1/8 * ((2^(1/2)) * ln((((x^2) + 1) - ((2^(1/2)) * x))))) + (-1/4 * ((2^(1/2)) * atan(((x + (-1/2 * (2^(1/2)))) / (-1/2 * (2^(1/2))))))))) | 4 steps",
         "Elementary | (ln(abs(x)) + (-1/2 * ln(abs(((x^2) + 1))))) | 5 steps",

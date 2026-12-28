@@ -218,6 +218,14 @@ Projection and reflection use $\mathbf{n}\cdot\mathbf{n}$ instead of a normalise
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#LuAndRank)]
 
+**Full QR and polar decomposition.** `QR` is the thin form and needs independent columns. For rational matrices of any rank,
+`OrthogonalQR(A)` returns a square orthogonal $Q$ ($Q^{\mathsf T}Q = I$) and an $m\times n$ row echelon $R$ with $A = QR$, the entries
+being exact with square roots. `Polar(A)` (at least as many rows as columns) returns $A = UH$ with $U^{\mathsf T}U = I$ and $H$
+symmetric positive semidefinite: a closed formula for invertible $2\times 2$ matrices, spectral projectors where the eigenvalues
+of $A^{\mathsf T}A$ are rational, else the singular value decomposition.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#OrthogonalQrAndPolar)]
+
 ### Eigenvalues and eigenvectors
 
 A `Matrix` offers `A.Eigenvalues()` (with algebraic multiplicities), `A.CharacteristicPolynomial()` (an expression in `lambda`)
@@ -318,6 +326,19 @@ by the quadratic formula, a quartic factor that is biquadratic after the shift t
 and `IsComplete`. All eigenvalues are valid for all values of the variables; `Eigenvalues(A)` with eigenvectors also works for $n \ge 4$ whenever the spectrum is complete: per distinct eigenvalue it takes a basis of the null space of $A - \lambda I$ (division-free elimination, so entries stay polynomial in the parameters and radicals and zero tests are exact; the vectors are not normalised); where that basis is too small because the exact zero test cannot decide the pivots (eigenvalues from cubic or quartic closed forms with radicals) the eigenvector is a row of the cofactor matrix of $A - LI$ ($L$ a symbol), reduced modulo the factor of the characteristic polynomial that $L$ is a root of (exact polynomial arithmetic over the parameters, no zero test of radicals), with the closed-form eigenvalue substituted only at the end. A **multiple** eigenvalue of such a factor $g$ (for example of two equal diagonal blocks) gets a basis of the null space of $A - LI$ over $\mathbb{Q}(\text{parameters})[L]/(g)$, again by division-free elimination, with pivots that are coprime to $g$ (a defective one gets Jordan chains, see above); an incomplete spectrum throws `NotSupportedException`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#SymbolicEigenvaluesLarge)]
+
+**Structured matrices with letters** of size $4\times 4$ and larger are recognised before the characteristic polynomial is factored,
+and get eigenvectors as well:
+
+* $sI + uv^{\mathsf T}$ (including $aI + bJ$): $s$ with multiplicity $n-1$ and $s + v^{\mathsf T}u$ (no eigenvectors if $v^{\mathsf T}u = 0$),
+* circulant matrices: $\lambda_k = \sum_m c_m\omega^{mk}$ with $\omega = e^{2\pi i/n}$ and eigenvectors $(\omega^{jk})_j$,
+* tridiagonal Toeplitz matrices from size 6: $a + 2\sqrt{bc}\cos\frac{k\pi}{n+1}$ (sizes 4 and 5 keep their radical forms),
+* Kronecker sums $X\otimes I + I\otimes Y$ and products $X\otimes Y$: all $\mu + \nu$, or $\mu\nu$, of the factors.
+
+The eigenvectors are a basis for generic values of the letters; `Conditions` lists what must not vanish, such as $v^{\mathsf T}u$, $b$ and $c$,
+and the differences of distinct eigenvalues.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#StructuredEigenvalues)]
 
 ### Diagonalisation
 
@@ -489,6 +510,11 @@ A^+ = F^{\mathsf T}(FF^{\mathsf T})^{-1}(C^{\mathsf T}C)^{-1}C^{\mathsf T}, \qqu
 $$
 
 $x = A^+b$ minimises $\|Ax - b\|_2$ and, among all minimisers, $\|x\|_2$ (`LinearSystems.LeastSquares`).
+
+Matrices with letters (real parameters) of full row or column rank are taken through $(A^{\mathsf T}A)^{-1}A^{\mathsf T}$ or
+$A^{\mathsf T}(AA^{\mathsf T})^{-1}$; the result holds where that determinant is not zero.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LinearAlgebraExamples.cs#SymbolicLeastSquares)]
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#SingularValuesAndPseudoInverse)]
 
@@ -728,11 +754,15 @@ or for unbound symbols test at several sample points, so `x + 0` equals `x` and 
   `ConditionNumber()` exist only for
   the IEEE 754 types `double`, `float` and `Half` (`decimal` is not IEEE 754).
 
+* `OrthogonalQR` takes rational matrices only; `Polar` needs at least as many rows as columns and throws
+  `NotSupportedException` where the eigenvalues of $A^{\mathsf T}A$ have no exact closed form (except invertible $2\times 2$ matrices).
+
 * **Literals and conversions:** `Matrix`/`Vector` collection expressions need element type `Expression` (so `int`,
   `Rational`, `Expression`; no `double`), `A.Rank` returns an `Expression` constant (use
   `A.ComputeRank()` for the `int`), and there is no backslash operator (`A.Solve(b)` instead). Tuple conversions to `Vector` cover dimensions 2 to 7 (use a collection expression beyond that).
 
-* **Symbolic eigenvalues** of $4\times 4$ and larger matrices (`SymbolicEigenvalues`) are found only where the matrix is block-triangular
+* **Symbolic eigenvalues** of $4\times 4$ and larger matrices (`SymbolicEigenvalues`) are found only for the structured matrices listed
+  under [Eigenvalues and eigenvectors](#eigenvalues-and-eigenvectors), where the matrix is block-triangular
   or the characteristic polynomial splits into linear factors that are rational in the parameters, a factor that is rational after a shift
   $\lambda = s + \mu$, quadratic factors and irreducible cubic factors (the real trigonometric form $t/3 + 2\sqrt{-p/3}\cos(\tfrac13\arccos(\dots) - 2\pi k/3)$ for a real symmetric block, where all roots are real, or where the discriminant is a constant $\le 0$; otherwise Cardano's form, valid only where its discriminant is nonnegative, with a complex pair written with `i`). A symbolic quartic factor is solved by square roots if it is biquadratic (after the shift to the mean), palindromic, splits into two quadratics over the parameters with a resolvent-cubic root $A = \alpha^2$ built from the factors of the linear coefficient, or is palindromic up to a scale after a shift ($\lambda = s+\mu$, $w = \mu + k/\mu$, where $s$ is $0$, the mean, $\pm1$, $\pm2$ or plus or minus a parameter and $k$ has no denominator); every other quartic is solved in Ferrari's form via the resolvent cubic (nested radicals; the root choice is verified numerically at sample values, the formula is an algebraic identity but its radicals follow the branch of the Cardano form, so evaluate with complex arithmetic, keeping real numbers exactly real under integer powers), unless the numeric check fails; then it is returned unsolved as `Remainder`. Where $p, q, r$ are long (more than 60 characters together) the nested radicals are **not simplified**, so these roots and their eigenvectors are very large expressions (tens of thousands of characters for a companion matrix with four letters). Degree $\ge 5$ has no formula in radicals. `Eigenvalues` (with
   eigenvectors) works for symbolic $n \ge 4$ only when the spectrum is complete. An eigenvalue from a cubic or quartic factor, or from a factor found by the shift $\lambda = s + \mu$ to rational coefficients, gets its eigenvector modulo that factor $g$; a cofactor row or a pivot is used only if it is coprime to $g$ over $\mathbb{Q}$ at several sample values of the parameters (so no vector vanishes at a root, even if $g$ is reducible). A column that has nonzero entries but no coprime one (a reducible $g$ whose roots behave differently), or an unlucky sample, gives a `NotSupportedException`, never a zero vector (for a multiple eigenvalue of a $2\times 2$ or $3\times 3$ matrix it instead gives `IsComplete` false and no `Eigenspaces`). Multiplicities, chains and blocks of a parametric matrix are those for generic parameter values; `Conditions` are sufficient, not necessary.
@@ -743,8 +773,8 @@ Design notes. A root of an irreducible factor of degree $\ge 4$ that does not sp
 $\lambda^4 - 2$ or $\lambda^5 - \lambda - 1$) is represented exactly as $\theta \in \mathbb{Q}[x]/(f)$ with exact `FieldEigenvectors`; `Value`,
 `Eigenvectors`, Jordan chains and spectral coefficients are its rounded images (degree $\ge 5$ has no solution by radicals in
 general, and the quartic formula is not used). A nested root $\sqrt{a + b\sqrt d}$ of the SVD without rational $u, v$ (for example
-$\sqrt{2 + \sqrt 2} = 2\cos\frac\pi8$) is kept nested and evaluates to any accuracy; SVD, pseudo-inverse and least squares need
-rational matrices. `Matrix.Evaluate` returns the trace (square) or the sum of all entries and `Vector.Evaluate` the magnitude,
+$\sqrt{2 + \sqrt 2} = 2\cos\frac\pi8$) is kept nested and evaluates to any accuracy; SVD needs rational matrices; pseudo-inverse and least squares need rational
+entries or, with letters, full rank. `Matrix.Evaluate` returns the trace (square) or the sum of all entries and `Vector.Evaluate` the magnitude,
 since the `Expression` contract needs a scalar, and `Accept` returns `default` (there is no visitor method for matrices). The 3D
 predicates need all variables bound (through the `EvaluationContext`) or identically zero; they never use a tolerance.
 

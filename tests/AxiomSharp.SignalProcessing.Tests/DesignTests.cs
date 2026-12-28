@@ -311,6 +311,12 @@ public class FourierTests
         Assert.Throws<ArgumentException>(() => Fft.Transform(new double[Fft.MaxArbitraryLength + 1]));
         Assert.Throws<ArgumentException>(() => Hilbert.AnalyticSignal(new double[1]));
         Assert.Throws<ArgumentException>(() => Dft.Exact(new Rational[Dft.MaxExactLength + 1]));
+
+        // a prime length beyond the former limit: there and back is exact, and X[0] is the sum 0 + ... + 60
+        var signal = Enumerable.Range(0, 61).Select(n => new Rational(n)).ToArray();
+        var spectrum = Dft.Exact(signal);
+        Assert.Equal(new Rational(1830), spectrum[0]);
+        Assert.Equal(signal.Select(v => (AxiomSharp.Core.NumberSystems.CyclotomicNumber)v), Dft.Inverse(spectrum));
     }
 
     [Fact]

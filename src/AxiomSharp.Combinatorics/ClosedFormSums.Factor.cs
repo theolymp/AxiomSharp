@@ -1,6 +1,7 @@
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Core.Solving;
 using MPoly = AxiomSharp.Core.Algebra.MultivariatePolynomial<AxiomSharp.Core.NumberSystems.Rational>;
 
 namespace AxiomSharp.Combinatorics;
@@ -79,8 +80,11 @@ public static partial class FiniteSums
         var k = Expression.Variable(index);
         Expression? product = null;
         var rest = p;
-        foreach (var factor in factors)
+        foreach (var candidate in factors)
         {
+            // k + a + 2 rather than 2k + 2a + 4, so that shifts that differ by integers are recognised
+            var lead = CoefficientOfIndex(ring, candidate, 1);
+            var factor = lead.IsConstant ? candidate * (1 / lead.LeadingCoefficient) : candidate;
             int order = 0;
             while (rest.DegreeIn(0) > 0 && MultivariateGcd.DivideExact(rest, factor) is { } quotient)
             {
@@ -109,7 +113,8 @@ public static partial class FiniteSums
         return rest.IsConstant && rest.LeadingCoefficient == Rational.One ? product : rest.ToExpression() * product;
     }
 
-    // the factors of a squarefree polynomial of degree 1 or 2 in the index, or null
+    // the factors of a squarefree polynomial in the index, or null: any degree up to 2, and up to MaxAffineDegree as long as
+    // the further roots are affine in the parameters
     private static List<MPoly>? LinearFactors(MultivariatePolynomialRing<Rational> ring, MPoly p)
     {
         if (p.DegreeIn(0) == 1)
@@ -119,7 +124,14 @@ public static partial class FiniteSums
 
         if (p.DegreeIn(0) != 2)
         {
-            return null;
+            if (p.DegreeIn(0) is < 1 or > MaxAffineDegree || AffineFactor(ring, p) is not { } factor
+                || MultivariateGcd.DivideExact(p, factor) is not { } quotient || LinearFactors(ring, quotient) is not { } others)
+            {
+                return null;
+            }
+
+            others.Add(factor);
+            return others;
         }
 
         var a = CoefficientOfIndex(ring, p, 2);
@@ -143,6 +155,100 @@ public static partial class FiniteSums
         }
 
         return factors;
+    }
+
+    private const int MaxAffineDegree = 6;
+
+    // A factor k - (c_0 + c_1 a_1 + ... + c_m a_m) with rational c_i, cleared of denominators, or null. The candidates come
+    // from the rational roots at a base point and at its neighbours in every parameter; each is confirmed by exact division.
+    private static MPoly? AffineFactor(MultivariatePolynomialRing<Rational> ring, MPoly p)
+    {
+        var parameters = ring.Variables.Count - 1;
+        var point = new Rational[parameters + 1];
+        for (int v = 1; v <= parameters; v++)
+        {
+            point[v] = 89 + 112 * v * v;
+        }
+
+        var bases = RationalRootsAt(p, point);
+        var steps = new List<Rational>[parameters + 1];
+        for (int v = 1; v <= parameters; v++)
+        {
+            point[v] += 1;
+            steps[v] = RationalRootsAt(p, point);
+            point[v] -= 1;
+        }
+
+        foreach (var root in bases)
+        {
+            IEnumerable<Rational[]> candidates = [new Rational[parameters + 1]];
+            for (int v = 1; v <= parameters; v++)
+            {
+                int parameter = v;
+                candidates = candidates.SelectMany(c => steps[parameter].Select(moved =>
+                {
+                    var next = (Rational[])c.Clone();
+                    next[parameter] = moved - root;
+                    return next;
+                }));
+            }
+
+            foreach (var c in candidates)
+            {
+                c[0] = root;
+                var denominator = System.Numerics.BigInteger.One;
+                for (int v = 1; v <= parameters; v++)
+                {
+                    c[0] -= c[v] * point[v];
+                }
+
+                foreach (var x in c)
+                {
+                    denominator *= x.Denominator / System.Numerics.BigInteger.GreatestCommonDivisor(denominator, x.Denominator);
+                }
+
+                var scale = new Rational(denominator, System.Numerics.BigInteger.One);
+                var linear = ring.Variable(0) * scale - ring.One * (c[0] * scale);
+                for (int v = 1; v <= parameters; v++)
+                {
+                    linear -= ring.Variable(v) * (c[v] * scale);
+                }
+
+                if (MultivariateGcd.DivideExact(p, linear) is not null)
+                {
+                    return linear;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static List<Rational> RationalRootsAt(MPoly p, Rational[] point)
+    {
+        var coefficients = new Rational[p.DegreeIn(0) + 1];
+        Array.Fill(coefficients, Rational.Zero);
+        foreach (var (monomial, coefficient) in p.Terms)
+        {
+            var term = coefficient;
+            for (int v = 1; v < point.Length; v++)
+            {
+                for (int i = 0; i < monomial[v]; i++)
+                {
+                    term *= point[v];
+                }
+            }
+
+            coefficients[monomial[0]] += term;
+        }
+
+        if (Array.FindLastIndex(coefficients, c => !c.IsZero) < 1)
+        {
+            return [];
+        }
+
+        return [.. PolynomialRoots.Factor(coefficients).Factors.Where(f => f.Factor.Degree == 1)
+            .Select(f => -f.Factor.Coefficients[0] / f.Factor.Coefficients[1])];
     }
 
     // the square root of a polynomial that is a square, term by term from the leading one

@@ -14,8 +14,11 @@ public static partial class Interpolation
     {
         private ProofSource? Source { get; init; }
 
-        internal MinimaxResult For(Expression function, string variable, Rational a, Rational b) =>
-            this with { Source = new(function, variable, a, b) };
+        // degree + 2 at the creation; Polynomial can have a smaller degree
+        private int References { get; init; }
+
+        internal MinimaxResult For(Expression function, string variable, Rational a, Rational b, int degree) =>
+            this with { Source = new(function, variable, a, b), References = degree + 2 };
 
         /// <summary>A proved upper bound of $\max_{a\le x\le b}|f(x)-p(x)|$, or <c>null</c> if none can be proved.</summary>
         /// <remarks>
@@ -31,6 +34,60 @@ public static partial class Interpolation
         /// <param name="cancellationToken">Stops the subdivision.</param>
         public Rational? ProveError(int digits = 3, CancellationToken cancellationToken = default) =>
             ProvedError(Source, Polynomial, AxiomSharp.Core.Algebra.Polynomial.Of(Rational.One), digits, cancellationToken);
+
+        /// <summary>A proved lower bound of the best error $E^*$ of this degree on $[a,b]$, or <c>null</c> if none can be proved.</summary>
+        /// <remarks>
+        /// De la Vallee Poussin: $f-p$ is enclosed at the $n+2$ points of <see cref="MinimaxResult.AlternationPoints"/> with rational
+        /// intervals; if the signs alternate, every polynomial of degree $\le n$ has a maximal error of at least the smallest distance of
+        /// these intervals from $0$. With <see cref="ProveError(int, CancellationToken)"/> this encloses $E^*$. <c>LowerBound</c> itself
+        /// comes from sampled values and is not a proof. <c>null</c> for a result that was not made from an <see cref="Expression"/>, for
+        /// functions without a rational enclosure (see <see cref="ProveError(int, CancellationToken)"/>) and where a sign is not decided.
+        /// </remarks>
+        public Rational? ProveLowerBound() => ProvedLowerBound(Source, Polynomial, AlternationPoints, References);
+    }
+
+    private static Rational? ProvedLowerBound(ProofSource? source, Polynomial<Rational> p, IReadOnlyList<Rational> points, int references)
+    {
+        // the theorem needs at least degree + 2 increasing points of the interval
+        if (source is not var (f, x, a, b) || points.Count < references || points[0] < a || points[^1] > b
+            || Enumerable.Range(1, points.Count - 1).Any(i => points[i - 1] >= points[i]))
+        {
+            return null;
+        }
+
+        Rational? smallest = null;
+        var previous = 0;
+        foreach (var t in points)
+        {
+            (Rational Lo, Rational Hi) value;
+            try
+            {
+                if (PointJet.Of(f, x, t, 0) is not [var point, ..])
+                {
+                    return null;
+                }
+
+                value = (point.Lo, point.Hi);
+            }
+            catch (NotSupportedException)
+            {
+                return null;
+            }
+
+            var fitted = p.Evaluate(t);
+            var (low, high) = (value.Lo - fitted, value.Hi - fitted);
+            var sign = low.IsPositive ? 1 : high.IsNegative ? -1 : 0;
+            if (sign == 0 || sign == previous)
+            {
+                return null;
+            }
+
+            previous = sign;
+            var distance = sign > 0 ? low : -high;
+            smallest = smallest is { } s && s < distance ? s : distance;
+        }
+
+        return smallest;
     }
 
     public sealed partial record MinimaxRationalResult

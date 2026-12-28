@@ -127,7 +127,7 @@ public static partial class Interpolation
     {
         var own = context ?? EvaluationContext.Empty;
         return MinimaxPolynomial(NumericHelpers.Func1(function, variable, own.WithDigits(2 * own.Digits)), a, b, degree, own)
-            .For(function, NumericHelpers.AsVariable(variable).Name, a, b);
+            .For(function, NumericHelpers.AsVariable(variable).Name, a, b, degree);
     }
 
     // Exchange algorithm on the points; refine proposes a further point near a local maximum of the error.
