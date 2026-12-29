@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.41] - 2026-12-29
+
 ### Added
 
 - Optimization: matrix games, Nash equilibria of bimatrix games, dominance elimination and the Shapley value.
@@ -1326,7 +1328,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.40...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.41...HEAD
+[0.1.0-alpha.41]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.40...v0.1.0-alpha.41
 [0.1.0-alpha.40]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.39...v0.1.0-alpha.40
 [0.1.0-alpha.39]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.38...v0.1.0-alpha.39
 [0.1.0-alpha.38]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.37...v0.1.0-alpha.38
