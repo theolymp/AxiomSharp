@@ -30,6 +30,13 @@ with a pre-release suffix while the API is still settling. Every change that rea
   functions; `heaviside`, `step`, `rect` and `kronecker` have them built in (Calculus).
 - Core: `NumericCompileOptions.Fast` opts in to fused multiply-add, Horner form and reciprocal division.
 - Calculus: `CompileWithGradient<T>` compiles a function together with its symbolic gradient.
+- Core: `Compile<decimal>` evaluates arithmetic, integer powers, `abs` and `sign` in `decimal`; constants are rounded once,
+  other functions are rejected at compile time, overflow and division by zero throw.
+- Core: `RunningRecursion<T>.Ramp` moves parameters linearly over a number of samples while running.
+- Streaming: `Dither` adds reproducible, seeded dither in the conversions into integer formats; `DitherKind` moved into
+  this assembly (namespace unchanged, forwarded from SignalProcessing).
+- Streaming: `BlockPipeline<T>` runs stored samples through a block processor between streams, pipes, channels of
+  `PooledBlock` and async sequences.
 
 ### Fixed
 
