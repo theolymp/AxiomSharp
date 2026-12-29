@@ -7,6 +7,29 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- Streaming: new module with sample format conversions (integers, float, double) with defined rounding and saturation, and a block processor interface.
+- Audio: new module with planar audio buffers (exact sample rate and duration) and signal generators.
+- Audio: editing — cut, insert, mix, channel mapping, fades, crossfade, normalising, silence detection.
+- Audio: WAV (PCM, float, extensible, RF64) reading and writing, AIFF reading, exact integer samples.
+- Audio: sample rate conversion by polyphase FIR filters, exact for rational sequences, and by arbitrary ratios; streaming.
+- Audio: real-time biquad cascades with click-free coefficient changes.
+- Core: `Compile<double>`, `Compile<float>` and `Compile<Half>` compile expressions to fast floating-point functions without
+  allocation per call; `CompiledFunction.Create<T>` compiles several outputs with shared subexpressions.
+- Core: `CompiledFunction<T>.InvokeBlock` and `InvokePlanar` evaluate whole blocks in vectorised chunks, also in place.
+- Core: `FunctionRegistry.RegisterNumeric<T>` and `EvaluationContext.WithNumericFunction<T>` add floating-point versions of user
+  functions; `heaviside`, `step`, `rect` and `kronecker` have them built in (Calculus).
+- Core: `NumericCompileOptions.Fast` opts in to fused multiply-add, Horner form and reciprocal division.
+- Calculus: `CompileWithGradient<T>` compiles a function together with its symbolic gradient.
+
+### Fixed
+
+- Core: converting a `Rational` to `float` or `Half` rounds once, ties to even; rounding through `double` could miss by one unit.
+- Core: `ExpressionOptimizer` and the `PowerOfPower` rule of `SimplificationEngine` no longer rewrite $(x^2)^{1/2}$ to $x$ (wrong for $x<0$):
+  powers are combined only for an integer outer exponent and a root of odd degree. $e^{\ln x}$, $\ln a+\ln b$ and $0^x$ are
+  rewritten only where the form shows that the arguments are positive.
+
 ## [0.1.0-alpha.41] - 2026-12-29
 
 ### Added
