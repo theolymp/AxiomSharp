@@ -1014,6 +1014,27 @@ identity of a set that was not added (such as $T(X)$) on the fly.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresTensorExamples.cs#MaybeMonad)]
 
+### Error-correcting codes
+
+A linear $[n, k]$ code over $\mathrm{GF}(q)$ is a $k$-dimensional subspace of $\mathrm{GF}(q)^n$. `LinearCode<T>` works over
+`FiniteField` and `GaloisField`: generator and parity-check matrix, dual code, exact minimum distance, weight
+distribution and enumerator $W_C(x, y) = \sum_w A_w x^{n-w} y^w$, and syndrome decoding to a nearest codeword (which says
+whether the nearest codeword is unique). `CodeBounds` has the Singleton, Hamming and Gilbert-Varshamov bounds and the
+MacWilliams identity $W_{C^\perp}(x, y) = |C|^{-1} W_C(x + (q-1)y, x - y)$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CodingTheoryExamples.cs#LinearCodes)]
+
+#### Cyclic, BCH and Reed-Solomon codes, CRC
+
+`CyclicCode<T>` consists of the multiples of a divisor $g$ of $x^n - 1$. `BchCode` (over a prime field $\mathbb{F}_p$) takes its
+roots $\alpha, \dots, \alpha^{\delta-1}$ from the cyclotomic cosets (`CyclotomicCosets`), and `ReedSolomonCode<T>` (any field of
+at most $2^{16}$ elements, $n \mid q-1$) has $d = n-k+1$. Both decode $\nu$ errors and $f$ erasures when
+$2\nu + f \le \delta - 1$ (Berlekamp-Massey, Chien search, Forney) and check the syndromes of the result; otherwise the answer is
+null. A word with more errors than that can lie within the radius of another codeword, which no decoder can detect. `Crc`
+computes parameterised cyclic redundancy checks of up to 64 bits.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CodingTheoryExamples.cs#CyclicCodes)]
+
 ## Exact vs. approximate
 
 Everything is exact: residues are `int`, matrices hold `Rational`, so there is no floating-point error.
@@ -1090,6 +1111,11 @@ Open gaps that need substantial new algorithms:
 * **Category theory.** Toposes and abelian categories are not modelled. Pushouts and limits of general diagrams are computed for
   finite sets only (`SetConstructions.Pushout` and `Limit`, the latter by backtracking over the product); in other categories
   `Pushout`, `Limit`, `Pullback` and `Equalizer` take the universal morphism as a delegate.
+
+* **Codes** are decoded and their weights counted by enumeration: the code or its dual, and the error patterns tried by
+  `SyndromeDecode`, are limited to $2^{22}$ words (beyond that an exception is thrown).
+
+* **BCH codes** are narrow-sense and over prime fields only, with a splitting field of at most $2^{16}$ elements.
 
 ## See also
 

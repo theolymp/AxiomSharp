@@ -14,40 +14,27 @@ public sealed record FilterSection(IReadOnlyList<Expression> Numerator, IReadOnl
 /// <param name="Sections">The sections $H_k$.</param>
 public sealed record FilterSections(Expression Gain, IReadOnlyList<FilterSection> Sections)
 {
-    /// <summary>The filter with every coefficient evaluated and the sections multiplied out, to about <paramref name="digits"/> decimals.</summary>
+    /// <summary>The conditions on the letters under which the sections are valid, such as <c>f &gt; 0</c>; empty for numbers.</summary>
+    public IReadOnlyList<string> Requirements { get; init; } = [];
+
+    /// <summary>
+    /// The filter with every coefficient evaluated and the sections multiplied out. The coefficients keep at least
+    /// <paramref name="digits"/> decimals, and more where small values or poles close to the unit circle need them.
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Digits outside 1 to 500.</exception>
     public DigitalFilter ToFilter(int digits = RationalMath.DefaultDigits)
     {
         Precise.CheckDigits(digits);
-        // guard digits for the cancellation in the product of the sections
-        var context = EvaluationContext.Empty.WithDigits(digits + 20);
-        Rational[] numerator = [Gain.Evaluate(context)];
-        Rational[] denominator = [1];
-        foreach (var section in Sections)
-        {
-            numerator = Product(numerator, [.. section.Numerator.Select(c => c.Evaluate(context))]);
-            denominator = Product(denominator, [.. section.Denominator.Select(c => c.Evaluate(context))]);
-        }
-
-        var lead = denominator[0];
-        return new DigitalFilter(
-            Polynomial.Of([.. numerator.Select(v => RationalMath.Round(v / lead, digits))]),
-            Polynomial.Of([.. denominator.Select(v => RationalMath.Round(v / lead, digits))]));
+        return AnalogPrototype.ToFilter(Evaluate, digits, digits + 40);
     }
 
-    private static Rational[] Product(Rational[] x, Rational[] y)
+    private (Rational Gain, IEnumerable<(Rational[] B, Rational[] A)> Sections) Evaluate(int work)
     {
-        var product = new Rational[x.Length + y.Length - 1];
-        Array.Fill(product, Rational.Zero);
-        for (int i = 0; i < x.Length; i++)
-        {
-            for (int j = 0; j < y.Length; j++)
-            {
-                product[i + j] += x[i] * y[j];
-            }
-        }
+        var context = EvaluationContext.Empty.WithDigits(work);
+        return (Gain.Evaluate(context), Sections.Select(s => (Values(s.Numerator), Values(s.Denominator))));
 
-        return product;
+        Rational[] Values(IReadOnlyList<Expression> coefficients) =>
+            [.. coefficients.Select(c => RationalMath.Round(c.Evaluate(context), work))];
     }
 }
 

@@ -707,6 +707,43 @@ $-\theta_j$; a fitted `ARIMAModel` has the properties `IsStationary` and `IsInve
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/StatisticsExactExamples.cs#ArimaIntervals)]
 
+## Channel capacity and arithmetic coding
+
+`ChannelCapacity` gives exact expressions for the binary symmetric ($1 - H(p)$), binary erasure ($1 - \varepsilon$) and Z-channel
+($\log_2(1 + (1-p)p^{p/(1-p)})$) and for weakly symmetric channels ($\log|Y| - H(\text{row})$). For any other channel matrix
+`Bounds` returns a proven lower and upper bound at most $10^{-digits}$ apart, from
+$\sum_x r_x D(W(\cdot|x)\|q) \le C \le \max_x D(W(\cdot|x)\|q)$. `ArithmeticCoding` encodes a message as an exact rational
+interval and the shortest bit string inside it, and decodes it again.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InformationCodingExamples.cs#ChannelCapacity)]
+
+## Hidden Markov models
+
+`HiddenMarkovModel` works with exact rational probabilities: `Forward`, `Backward`, `Likelihood`, `Smooth`
+($P(s_t = i \mid o_1 \dots o_T)$), `Viterbi` (with the number of equally probable paths, so ties are visible) and one
+`BaumWelchStep`, which never decreases the likelihood.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InformationCodingExamples.cs#HiddenMarkov)]
+
+## Bootstrap and power analysis
+
+`Bootstrap.ExactMean` and `ExactMedian` give the exact distribution of the statistic over all resamples of a small sample;
+`Resample` simulates any statistic with a seed. `PowerAnalysis` computes power and sample size of the z-test and the t-test
+(noncentral t distribution) to `digits`, the exact power of the binomial test, and the sample size for comparing two
+proportions in the usual normal approximation (named as such).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InformationCodingExamples.cs#BootstrapPower)]
+
+## Principal components and logistic regression
+
+`PrincipalComponents.Of` decomposes the exact sample covariance matrix: eigenvalues are exact where a closed form exists and
+approximations to `digits` otherwise (`IsExact` says which). `LogisticRegression.Fit` runs Newton's method to `digits`. A
+finite maximum of the likelihood does not exist if a hyperplane separates the classes (also with points on it); this is decided
+by an exact linear program before the iteration, and `Fit` throws instead of diverging. A fit keeps its precision:
+`Probability` gives at most `digits` places of the fit, fewer far away from the data, and throws if more are asked for.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InformationCodingExamples.cs#PcaLogistic)]
+
 ## Exact vs. approximate
 
 * **Exact (`Rational`):** means, variances, covariance, quantiles of data, ranks, binomial/geometric/hypergeometric/uniform probabilities,
@@ -726,6 +763,22 @@ $-\theta_j$; a fitted `ARIMAModel` has the properties `IsStationary` and `IsInve
 - Markov chains are finite and solved by exact elimination; the cost grows quickly with the number of states.
 - Order statistics exist for uniform, exponential and finite samples of at most $1000$ values.
 - Two-way ANOVA needs a balanced design.
+
+* **Channel capacity bounds** are found by an iteration that may fail to converge for nearly degenerate channels (an exception);
+  `digits` is at most 100.
+
+* **Hidden Markov models** have no rescaling: exact numbers grow with the sequence (at most 1000 symbols), and Baum-Welch
+  takes a single sequence.
+
+* **Power analysis**: the t-test needs a noncentrality of at most 20, the exact binomial test at most 2000 observations; its
+  power is not monotone in $n$, and the reported size is the first that reaches the target. A t-test size beyond that
+  noncentrality is returned only if it is the first such size and a lower bound of the power reaches the target.
+
+* **Principal components** are computed from the covariance matrix (not from the correlation matrix); directions are not
+  normalised, and those of a repeated variance are not made orthogonal. Explained shares are to `digits` places, variances to
+  `digits` places (beyond the leading one of a total variance below 1).
+* **Logistic regression**: two classes, no penalty; coefficients are rounded values. The exact separability test grows quickly
+  with the number of observations.
 
 ## See also
 

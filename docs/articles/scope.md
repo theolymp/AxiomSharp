@@ -57,6 +57,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 |---|---|---|
 | Algebraic structures: groups, rings, fields | ✅ | [AlgebraicStructures](../modules/algebraic-structures.md): `PolynomialRing<T>`, factorisation over $\mathbb{Z}_p$, $\mathbb{Q}$ (Zassenhaus with LLL/van Hoeij recombination) and number fields (Trager), multivariate gcd and factorisation (Hensel lifting), ideals and Gröbner bases (Buchberger, F4; membership, elimination, exact solving with algebraic solutions), `GaloisField` (Conway polynomials), permutation groups (Schreier–Sims) and Cayley-table groups, cosets, quotients, $\mathbb{Z}_n$ |
 | Tensor, Lie and category theory | ✅ | [AlgebraicStructures](../modules/algebraic-structures.md): index notation, Levi-Civita, metric raising/lowering, Lie exp/log exact or with proven bound (log far from $I$ by inverse scaling and squaring), tensor algebra normal form, typed categories, monads and adjunctions on finite data |
+| Error-correcting codes | ✅ | [AlgebraicStructures](../modules/algebraic-structures.md): linear, cyclic, BCH and Reed-Solomon codes over finite fields with decoding of errors and erasures, code bounds, CRCs |
 
 ## Geometry
 
@@ -146,6 +147,10 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Moments, generating functions and order statistics | ✅ | [Statistics](../modules/statistics.md): raw and central moments, `MomentGeneratingFunction` with its domain, `FiniteDistribution`, `UniformOrderStatistic`, `ExponentialOrderStatistic` |
 | Markov chains and queues | ✅ | [Statistics](../modules/statistics.md): exact stationary distributions, absorption, hitting and return times; continuous-time chains, birth-death chains, M/M/1, M/M/c and M/M/1/K |
 | Entropy, mutual information, Huffman codes | ✅ | [Statistics](../modules/statistics.md): exact expressions and numeric values to any number of digits |
+| Channel capacity and arithmetic coding | ✅ | [Statistics](../modules/statistics.md): exact capacity of the standard channels, proven bounds for general channels, arithmetic coding with exact rationals |
+| Hidden Markov models | ✅ | [Statistics](../modules/statistics.md): forward, backward, smoothing, Viterbi and one Baum-Welch step with exact probabilities |
+| Bootstrap, power and sample size | ✅ | [Statistics](../modules/statistics.md): exact bootstrap distributions, seeded resampling, power of z, t and proportion tests |
+| Principal components, logistic regression | ✅ | [Statistics](../modules/statistics.md): components of exact data, logistic fits to any number of digits with exact detection of separable data |
 | Estimation, confidence intervals | ✅ | [Statistics](../modules/statistics.md): `ConfidenceIntervals` (mean, proportion, variance); closed-form maximum likelihood estimators |
 | Hypothesis tests (t, $\chi^2$, ANOVA, non-parametric) | ✅ | [Statistics](../modules/statistics.md): `StatisticalTests`, `AdvancedHypothesisTesting` with p-values, critical values and steps; Shapiro–Wilk, sign test, Pearson/Spearman correlation tests (exact Spearman for $n \le 16$, Edgeworth beyond), Kruskal–Wallis with tie correction |
 | Regression | ✅ | [Statistics](../modules/statistics.md): `Regression` (simple, polynomial, multiple; exact normal equations) |
@@ -173,6 +178,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Optimization, linear programming | ✅ | [Optimization](../modules/optimization.md): Newton, BFGS, L-BFGS, trust region, conjugate gradients; SQP, barrier, augmented Lagrangian; exact convex quadratic programs; simplex, dual, revised, interior point; exact second-order sufficiency test `IsSecondOrderSufficient` |
+| Game theory | ✅ | [Optimization](../modules/optimization.md): exact matrix games, Nash equilibria of bimatrix games, dominance, Shapley value |
 
 ## NumberTheory
 
@@ -239,6 +245,12 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | LMS, normalised LMS and RLS adaptive filters | ✅ | [SignalProcessing](../modules/signal-processing.md): `AdaptiveFilter`; RLS |
 | Decibel levels, RMS, weightings A to D, octave bands | ✅ | [SignalProcessing](../modules/signal-processing.md): `Levels` (dBu, dBV, dBm, dB SPL, dBFS), `Sequence.Rms`, `Weighting`, `OctaveBand` with exact gains and edges |
 | Loudness (LUFS), pitch and critical-band scales | ✅ | [SignalProcessing](../modules/signal-processing.md): `KWeighting`, `LoudnessGating`, `LoudnessMeter` for measured audio (true peak is an estimate); `PitchScales` |
+| Parametric equaliser: peaking, shelving, notch, all-pass and pass bands | ✅ | [SignalProcessing](../modules/signal-processing.md): `Equalizer`, `EqualizerBand` with exact analog prototypes and pre-warped biquads |
+| Crossovers: Linkwitz-Riley and odd-order Butterworth | ✅ | [SignalProcessing](../modules/signal-processing.md): `CrossoverNetwork`, analog and digital, with an exact proof that the ways add up to an all-pass |
+| Dynamics: compressor, limiter, expander, gate | ✅ | [SignalProcessing](../modules/signal-processing.md): `DynamicsCurve` with soft knee and make-up gain, attack and release |
+| Quantisation, dither and noise shaping | ✅ | [SignalProcessing](../modules/signal-processing.md): `Quantizer`, `NoiseShaper`, exact noise power and sine SNR |
+| Distortion measures: THD, THD+N, SINAD, ENOB, intermodulation | ✅ | [SignalProcessing](../modules/signal-processing.md): `Distortion`, `ToneAnalysis`, `Intermodulation`, exact harmonics of clipped sines |
+| Room acoustics: reverberation time, room modes, comb filters, delay alignment | ✅ | [SignalProcessing](../modules/signal-processing.md): `RoomAcoustics`, `RectangularRoom`, `CombFilter`, `SpeakerAlignment` |
 
 ## Visualization
 

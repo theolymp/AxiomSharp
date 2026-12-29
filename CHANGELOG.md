@@ -28,7 +28,7 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - Signal processing: static compressor, limiter, expander and gate curves with soft knee and make-up gain (`DynamicsCurve`),
   attack and release coefficients and processing of measured samples.
 - Signal processing: Linkwitz-Riley (order 2, 4, 8) and odd-order Butterworth crossovers, analog and digital, with an exact
-  proof that the sum of the ways is all-pass (`Crossover.IsSumAllPass`).
+  proof that the sum of the ways is all-pass (`CrossoverNetwork.IsSumAllPass`).
 - Signal processing: parametric equaliser (`EqualizerBand`, `Equalizer`): peaking, shelving, low-, high- and band-pass, notch and
   all-pass bands with exact analog prototypes and pre-warped digital biquads, cascades and a proof of the gain at the centre frequency.
   The rounded digital forms keep at least the requested decimals, more for small values, and are stable;

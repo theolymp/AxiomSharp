@@ -467,6 +467,128 @@ $f_{A4}\cdot2^{(n-69)/12}$ (440 Hz by default), `MidiFrequency(n, tuning, digits
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#PitchScales)]
 
+## Parametric equaliser
+
+`EqualizerBand` is one second-order band: `Peaking`, `LowShelf`, `HighShelf`, `LowPass`, `HighPass`, `BandPass`, `Notch` and
+`AllPass`. Frequency, gain in dB and $Q$ are expressions, so numbers stay exact; `QFromOctaves(N)` gives
+$Q = 2^{N/2}/(2^N-1)$ for a bandwidth of $N$ octaves (for the peaking band measured at half the gain in dB).
+
+The analog prototypes use $p = s/(2\pi f_0)$ and $A = 10^{G/40}$; the peaking band is
+
+$$
+H(p) = \frac{p^2 + p\,A/Q + 1}{p^2 + p/(AQ) + 1}.
+$$
+
+`AnalogTransfer(s)` returns $H(s)$ with $\pi$ symbolic and accepts letters for the parameters (`Requirements` lists their
+conditions). `Digital(fs)` returns the exact biquad as `FilterSections`, `Digital(fs, digits)` a `DigitalFilter` with rounded
+coefficients (at least `digits` decimals, more where small values such as a low-pass at 20 Hz need it, so that the
+rounded filter is stable), both by the bilinear transform with $K = \tan(\pi f_0/f_s)$. The bilinear map sends $z = e^{2\pi j f_0/f_s}$ to
+$p = j$, so the digital response at $f_0$ has exactly the analog magnitude `CentreGain`; `Equalizer.ProveCentreGain(shape)`
+checks the identity behind it in exact arithmetic. `Equalizer.Digital(bands, fs, digits)` is the cascade.
+For a symbolic frequency the `Requirements` of the digital sections include $f < f_s/2$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Equalizer)]
+
+## Crossovers
+
+`CrossoverNetwork.LinkwitzRiley(order, f0)` (orders 2, 4, 8) and `CrossoverNetwork.Butterworth(order, f0)` (orders 1, 3, 5, 7) give a
+low-pass and a high-pass with a common denominator, $H_{low} = 1/D(p)$ and $H_{high} = p^n/D(p)$, $p = s/(2\pi f_0)$. A
+Linkwitz-Riley way is a squared Butterworth filter, $-6.02$ dB at $f_0$; a Butterworth way is $-3.01$ dB.
+
+The sum is all-pass, $|H_{low} + H_{high}| = 1$, with the right polarity: order 2 needs an inverted high-pass
+(`HighPassInverted`), orders 4 and 8 do not, and odd Butterworth orders work with both. `IsSumAllPass` proves
+$N(p)N(-p) = D(p)D(-p)$ in exact cyclotomic arithmetic. `LowPass(s)`, `HighPass(s)` and `Sum(s)` are the analog functions,
+`Digital(fs)` and `Digital(fs, digits)` the digital pair; the digital high-pass already contains the inversion, so the two
+outputs are simply added. The rounding and the `Requirements` of the digital forms are as for the equaliser.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Crossover)]
+
+## Dynamics curves
+
+`DynamicsCurve.Compressor`, `Limiter`, `Expander` and `Gate` are static curves in dB with threshold $T$, ratio $R$, knee
+width $W$ and make-up gain. `Output(level)` and `Gain(level)` are exact rationals, `Segments(x)` gives the pieces as
+expressions. Above the knee a compressor gives $T + (x-T)/R$, inside the knee $x + (1/R-1)(x-T+W/2)^2/(2W)$; an expander
+acts below the threshold (each segment holds on $[\text{From}, \text{To})$, empty ones are omitted), and `WithRange` limits its attenuation (a soft-knee gate is an expander with a large ratio and a
+range).
+
+`Dynamics.SmoothingCoefficient(tau, fs)` is $\alpha = e^{-1/(\tau f_s)}$ for attack and release, as an expression or to
+`digits`. `Apply(samples, fs, attack, release)` runs a peak envelope and the curve over samples: a `Sequence` to `digits`, or
+measured `double` samples in floating point.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Dynamics)]
+
+## Distortion and noise
+
+`ToneAnalysis` holds the mean squares of the fundamental $S$, the harmonics $D$ and the noise $N$ and gives exact expressions.
+
+| Member | Definition |
+|---|---|
+| `ThdRelativeToFundamental` | $\sqrt{D/S}$ |
+| `ThdRelativeToTotal` | $\sqrt{D/(S+D)}$ |
+| `ThdPlusNoiseRelativeToFundamental`, `...ToTotal` | $\sqrt{(D+N)/S}$, $\sqrt{(D+N)/(S+D+N)}$ |
+| `SnrDecibels`, `SinadDecibels` | $10\log_{10}(S/N)$, $10\log_{10}(S/(N+D))$ |
+| `EffectiveNumberOfBits` | $\tfrac12\log_2\big(\tfrac23 S/(N+D)\big)$, for a full-scale sine |
+| `EffectiveNumberOfBitsAtFullScale(A)` | $\tfrac12\log_2\big(\tfrac23\,\tfrac{A^2}{2}/(N+D)\big)$, full-scale sine of peak amplitude $A$ |
+
+A ratio that would be infinite is `null`. `Distortion` builds it from amplitudes, mean squares, a measured power spectrum
+(exact or `double`), a polynomial waveshaper (exact rational harmonics) or a symmetrically clipped sine, whose
+fundamental is $\frac2\pi\big(\arcsin c + c\sqrt{1-c^2}\big)$ for the clipping level $c$.
+
+For a tone below full scale use `EffectiveNumberOfBitsAtFullScale`; the property then underestimates the converter.
+
+`Intermodulation.Smpte` relates the sidebands $f_2 \mp n f_1$ to the high tone, `DifferenceFrequency` the component at
+$f_2 - f_1$ to the sum of the two tone amplitudes. The forms that read a spectrum throw when a product band overlaps the
+band of a tone.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Distortion)]
+
+## Quantisation and dither
+
+`Quantizer.MidTread(q)`, `MidRise(q)` and `OfBits(n)` (two's complement, full scale $[-1,1)$, clipping) round exact samples,
+ties upwards. `NoisePower` is $q^2/12$ and `Quantizer.SineSnr(n)` the level $10\log_{10}(\tfrac32 4^n) \approx 6.02n + 1.76$ dB of a
+full-scale sine under the usual model: an error uniform on a step, independent of the signal, and no clipping. At few
+bits it is far from the true value: `OfBits(1)` gives 2.49 dB for a full-scale sine, the model 7.78 dB.
+
+| Dither | Density | Variance | `TotalErrorPower` | `ErrorPower` for a constant input, fraction $f$ of a step |
+|---|---|---|---|---|
+| none | | $0$ | $q^2/12$ | $q^2\min(f,1-f)^2$ |
+| rectangular | $1/q$ on $\lvert v\rvert\le q/2$ | $q^2/12$ | $q^2/6$ | $q^2 f(1-f)$ |
+| triangular | $(1-\lvert v\rvert/q)/q$ on $\lvert v\rvert<q$ | $q^2/6$ | $q^2/4$ | $q^2/4$ |
+
+`NoiseShaper(h1, h2, ...)` feeds the error back, $v_n = x_n - \sum h_k e_{n-k}$, so that $y - x = (1-\sum h_k z^{-k})\,e$
+(`NoiseTransfer`); `NoisePowerGain` is $1+\sum h_k^2$. `Apply` takes dither values from the caller.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Quantization)]
+
+## Room acoustics
+
+`RoomAcoustics` works in SI units with `Rational` data and an explicit speed of sound $c$; irrational results are expressions.
+
+| Member | Value |
+|---|---|
+| `Sabine` | $T = \frac{24\ln10}{c}\,\frac{V}{A}$ with $A = \sum S_i\alpha_i$ |
+| `Eyring` | $T = \frac{24\ln10}{c}\,\frac{V}{-S\ln(1-A/S)}$ |
+| `RoomConstant` | $R = AS/(S-A)$ |
+| `CriticalDistance` | $\sqrt{QA/(16\pi)}$ |
+| `OverlapFrequency` | $\sqrt{c^3T/(4V\ln10)}$, three modes within one half-power bandwidth |
+| `FreeFieldPressureLevel`, `RoomPressureLevel` | $L_W + 10\log_{10}\frac{Q}{4\pi r^2}$, $L_W + 10\log_{10}\big(\frac{Q}{4\pi r^2}+\frac4R\big)$ |
+| `Delay`, `Distance` | $d/c$, $ct$ |
+
+`RectangularRoom.Modes(fMax, c)` lists all modes $\frac c2\sqrt{\sum (n_i/L_i)^2}$ sorted by frequency, with kind (axial,
+tangential, oblique) and degeneracy, decided exactly; `EstimatedModeCount` is the smooth estimate
+$\frac{4\pi Vf^3}{3c^3}+\frac{\pi Sf^2}{4c^2}+\frac{Lf}{8c}$ with the total edge length $L$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Rooms)]
+
+## Comb filter and alignment
+
+`CombFilter(tau, g)` is $y(t) = x(t) + g\,x(t-\tau)$ with $\lvert H(f)\rvert^2 = 1+g^2+2g\cos2\pi f\tau$. `NotchFrequencies`
+and `PeakFrequencies` list exact frequencies, $(2k+1)/(2\tau)$ and $k/\tau$ for $g>0$, swapped for $g<0$; `Digital(fs)` gives
+the FIR filter when $\tau f_s$ is a whole number. `SpeakerAlignment.Align` delays each loudspeaker by $(d_{\max}-d)/c$ and
+reports the delay in samples, the nearest whole number and the remaining error.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Comb)]
+
 ## Exact vs. approximate
 
 Sequences, filters, responses, the Jury test, the squared magnitude and `Dft.Exact` are exact. Designs and transforms that need irrational numbers have a
@@ -527,6 +649,19 @@ Floating point only: the FFT, for long signals.
 - Band values from a spectrum sum whole bins; this is not a band filter bank, and low bands need long signals.
 - Exact K-weighting is limited to 512 samples (the recursion grows the rationals); longer audio goes through `LoudnessMeter` (`double`).
 - The true peak is an estimate by 4-fold oversampling; peaks between those points can be slightly higher. The meter works on whole arrays, not on a stream.
+- Equaliser bands are second order. The bandwidth in octaves is the analog definition; towards half the sample rate the bilinear
+  transform narrows the digital bandwidth (the gain at $f_0$ stays exact).
+- Crossovers are two-way, with a common frequency; Linkwitz-Riley of order 2, 4 and 8, Butterworth of the odd orders up to 7.
+- Dynamics processing offers the static curves and one peak envelope with attack and release; there is no RMS detector, side
+  chain, hold or look-ahead. The level of the envelope is referred to full scale 1.
+- Distortion from a spectrum sums the bins within the given half width; noise inside a signal band is counted with the signal.
+  Closed forms of clipped sines cover symmetric hard clipping only, and no noise-weighting is applied.
+- Quantisation offers no random number source: dither values come from the caller. The total error powers assume an input
+  position that is uniform within a step and no clipping; stability of a noise shaper with a clipping quantiser is not checked.
+- Room acoustics is statistical theory and the modes of a rectangular room with rigid walls: no air absorption, no damping of
+  modes, no image sources, no frequency-dependent absorption in one call, and no `Units` quantities.
+- The comb filter is one delayed copy without feedback. `Digital` needs a whole number of samples up to 64; there is no
+  fractional-delay filter, and speaker alignment considers travel time only.
 
 ## See also
 

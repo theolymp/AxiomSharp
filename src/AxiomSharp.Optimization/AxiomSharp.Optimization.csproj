@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Optimization: Newton, BFGS, trust region, SQP, barrier and penalty methods, Lagrange multipliers, complete lists of KKT points, quadratic programming, and linear programming by simplex and interior point.</Description>
+    <Description>Optimization: Newton, BFGS, trust region, SQP, barrier and penalty methods, Lagrange multipliers, complete lists of KKT points, quadratic programming, linear programming by simplex and interior point, and game theory (Nash equilibria, Shapley value).</Description>
     <PackageTags>$(PackageTags);optimization;linear-programming;quadratic-programming;gradient-descent;simplex;interior-point</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

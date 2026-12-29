@@ -252,6 +252,13 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Populated categories (Grp, vector spaces) | Finite example categories | [Category theory](../modules/algebraic-structures.md#category-theory) · `CategoryExamples.GroupCategory` |
 | Typed arrows | Type-checked composition of functions | [Category theory](../modules/algebraic-structures.md#category-theory) · `Arrow<,>` |
 | Sizes and conventions of exact checks | Limits of enumeration-based checks | [Sizes and conventions](../modules/algebraic-structures.md#sizes-and-conventions) · `Group<T>.VerifyAxioms` |
+| Linear block codes over finite fields | Generator and parity-check matrix, dual code, exact minimum distance, weight enumerator | [Error-correcting codes](../modules/algebraic-structures.md#error-correcting-codes) · `LinearCode<T>` |
+| MacWilliams identity and code bounds | Weight distribution of the dual; Singleton, Hamming, Gilbert-Varshamov | [Error-correcting codes](../modules/algebraic-structures.md#error-correcting-codes) · `CodeBounds` |
+| Syndrome decoding and Hamming codes | Nearest codeword with a uniqueness flag; perfect codes | [Error-correcting codes](../modules/algebraic-structures.md#error-correcting-codes) · `LinearCode<T>.SyndromeDecode`, `Hamming` |
+| Cyclic and BCH codes | Generator from cyclotomic cosets, designed distance, errors-and-erasures decoding | [Cyclic codes](../modules/algebraic-structures.md#cyclic-bch-and-reed-solomon-codes-crc) · `CyclicCode<T>`, `BchCode`, `CyclotomicCosets` |
+| Reed-Solomon codes | Berlekamp-Massey and Forney decoding of errors and erasures, null beyond the radius | [Cyclic codes](../modules/algebraic-structures.md#cyclic-bch-and-reed-solomon-codes-crc) · `ReedSolomonCode<T>` |
+| Cyclic redundancy checks | Parameterised CRC up to 64 bits | [Cyclic codes](../modules/algebraic-structures.md#cyclic-bch-and-reed-solomon-codes-crc) · `Crc` |
+
 ## Geometry
 
 | Feature / algorithm | What it does | Where |
@@ -621,6 +628,13 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Order statistics | $k$-th of $n$ for uniform, exponential and finite samples; finite distributions | [Order statistics](../modules/statistics.md#order-statistics) · `FiniteDistribution.OrderStatistic` |
 | Information measures | Entropy, mutual information, Kullback-Leibler divergence as exact expressions; Huffman code | [Information](../modules/statistics.md#information-measures) · `InformationMeasures.Entropy` |
 | Maximum likelihood | Closed-form estimators with their conditions on the data | [Maximum likelihood](../modules/statistics.md#maximum-likelihood) · `MaximumLikelihood.Normal` |
+| Channel capacity | Exact closed forms for binary symmetric, erasure, Z and symmetric channels; proven bounds for any channel | [Channel capacity](../modules/statistics.md#channel-capacity-and-arithmetic-coding) · `ChannelCapacity` |
+| Arithmetic coding | Exact rational intervals, encoding and decoding | [Channel capacity](../modules/statistics.md#channel-capacity-and-arithmetic-coding) · `ArithmeticCoding` |
+| Hidden Markov models | Forward, backward, smoothing, Viterbi with ties, Baum-Welch step, exact | [Hidden Markov models](../modules/statistics.md#hidden-markov-models) · `HiddenMarkovModel` |
+| Bootstrap | Exact distribution of the resample mean and median, seeded simulation, percentile intervals | [Bootstrap and power analysis](../modules/statistics.md#bootstrap-and-power-analysis) · `Bootstrap` |
+| Power and sample size | z, t, exact binomial and two-proportion tests | [Bootstrap and power analysis](../modules/statistics.md#bootstrap-and-power-analysis) · `PowerAnalysis` |
+| Principal components | Exact covariance, eigenvalues exact or to `digits`, explained variance | [Principal components and logistic regression](../modules/statistics.md#principal-components-and-logistic-regression) · `PrincipalComponents` |
+| Logistic regression | Newton's method to `digits` with exact separability test | [Principal components and logistic regression](../modules/statistics.md#principal-components-and-logistic-regression) · `LogisticRegression` |
 
 ## Combinatorics
 
@@ -740,6 +754,9 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | LP duality and shadow prices | Dual variables from inequality-form LPs | [Linear programming](../modules/optimization.md#linear-programming) · `SolveInequalityForm` |
 | Convex quadratic programs | Exact minimum with multipliers by complementary pivoting (Lemke) | [Quadratic programming](../modules/optimization.md#quadratic-programming) · `QuadraticProgramming` |
 | Quadratic programs that are not convex | Global minimum with proof by branch and bound | [Quadratic programming](../modules/optimization.md#quadratic-programming) · `QuadraticProgramming.MinimizeGlobally` |
+| Matrix games | Value and optimal mixed strategies | [Game theory](../modules/optimization.md#game-theory) · `GameTheory` |
+| Nash equilibria and dominance | Bimatrix games by support enumeration, strictly dominated strategies | [Game theory](../modules/optimization.md#game-theory) · `GameTheory` |
+| Shapley value | Cooperative games | [Game theory](../modules/optimization.md#game-theory) · `GameTheory` |
 
 ## NumberTheory
 
@@ -1081,6 +1098,14 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Loudness (LUFS) | K-weighting, gating, momentary, short-term, integrated, range | [link](../modules/signal-processing.md#loudness) · `LoudnessMeter.Measure` |
 | True peak | 4-fold oversampled peak in dBTP | [link](../modules/signal-processing.md#loudness) · `LoudnessMeter.TruePeak` |
 | Intervals and pitch scales | cents, octaves, MIDI notes, mel, Bark | [link](../modules/signal-processing.md#intervals-notes-and-perceptual-scales) · `PitchScales.Cents` |
+| Parametric equaliser | peaking, shelves, pass, notch, all-pass; exact analog function, digital biquads | [link](../modules/signal-processing.md#parametric-equaliser) · `EqualizerBand.Peaking` |
+| Crossovers | Linkwitz-Riley 2, 4, 8 and odd Butterworth, analog and digital, proof of the all-pass sum | [link](../modules/signal-processing.md#crossovers) · `CrossoverNetwork.LinkwitzRiley` |
+| Dynamics | compressor, limiter, expander, gate with knee; attack and release coefficients | [link](../modules/signal-processing.md#dynamics-curves) · `DynamicsCurve.Compressor` |
+| Distortion and noise | THD, THD+N, SNR, SINAD, ENOB, intermodulation | [link](../modules/signal-processing.md#distortion-and-noise) · `Distortion.FromAmplitudes` |
+| Quantisation and dither | uniform quantiser, noise power, sine SNR, dither, noise shaping | [link](../modules/signal-processing.md#quantisation-and-dither) · `Quantizer.OfBits` |
+| Room acoustics | reverberation time, critical distance, sound pressure, delay | [link](../modules/signal-processing.md#room-acoustics) · `RoomAcoustics.Sabine` |
+| Room modes | modes of a rectangular room, degeneracy, mode count | [link](../modules/signal-processing.md#room-acoustics) · `RectangularRoom.Modes` |
+| Comb filter and alignment | notches and peaks of a delayed copy, speaker delays | [link](../modules/signal-processing.md#comb-filter-and-alignment) · `CombFilter.NotchFrequencies` |
 
 ## Topology
 

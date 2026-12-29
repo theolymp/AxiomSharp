@@ -14,10 +14,11 @@ through another module.
 graph TD
     Core[AxiomSharp.Core]
     Core --> Logic & Sets & NumberTheory & LinearAlgebra & AdvancedFunctions & Units & Conversion[NumberSystems.Conversion]
-    LinearAlgebra --> AlgebraicStructures & Geometry & GraphTheory & Quantum & Physics & Statistics
+    LinearAlgebra --> AlgebraicStructures & Geometry & GraphTheory & Quantum & Physics
     Units --> Physics & Calculus
     AlgebraicStructures --> Calculus & Combinatorics
     AdvancedFunctions --> Calculus & Visualization
+    Optimization --> Statistics
     Statistics --> Visualization
     Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology
     Logic --> Optimization

@@ -265,6 +265,15 @@ as lower bounds.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/OptimizationExamples.cs#GlobalQuadraticProgram)]
 
+## Game theory
+
+`GameTheory.SolveMatrixGame` gives value and optimal mixed strategies of a zero-sum game by the exact simplex method.
+`NashEquilibria` enumerates all supports of a bimatrix game and returns the extreme equilibria; `IsDegenerate` says when there
+may be infinitely many. `EliminateDominated` removes strategies strictly dominated by a pure or mixed strategy, and
+`ShapleyValue` splits the value of a cooperative game. Everything is exact.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GameTheoryExamples.cs#GameTheory)]
+
 ## Exact vs. approximate
 
 * All iterates are exact `Rational`s: Newton on a quadratic is exact, conjugate gradients on a quadratic form
@@ -291,6 +300,9 @@ The skipped tests and pinning tests of earlier versions (constrained solvers fai
 `default(Rational)` simplex tableau, `abs` in the penalty method, conjugate gradients not terminating in $n$ steps, missing
 L-BFGS, trust region, steepest descent with line search, Powell and simulated annealing) are now regular tests
 in `tests/AxiomSharp.Optimization.Tests`.
+
+* **Game theory**: equilibria only for two players with at most 10 strategies each; for degenerate games the extreme
+  equilibria are listed, not which of their combinations are equilibria. The Shapley value allows at most 20 players.
 
 ## See also
 
