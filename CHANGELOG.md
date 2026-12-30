@@ -9,6 +9,11 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- New package `AxiomSharp.Optics`: ray transfer matrices with letters, thin and thick lenses, mirrors, cardinal points,
+  imaging, resonator stability and modes, Gaussian beams; Snell, total reflection, Fresnel coefficients with absorbing
+  media, thin film stacks, Cauchy and Sellmeier dispersion with your own coefficients, Abbe number and prisms.
+- Optics: single, double and N-slit diffraction, gratings, the Airy pattern with zeros of J1, Fresnel integrals and the
+  straight edge, two-beam interference, Fabry-Perot, Jones and Mueller calculus.
 - Physics: analytical mechanics (`Mechanics`): Lagrangians from energies or point masses, equations of motion with forces,
   damping and constraints, Hamiltonians with Poisson brackets, conserved quantities, equilibria, normal modes and allocation-free
   symplectic simulation. `AxiomSharp.Physics` now depends on `AxiomSharp.Calculus`.
