@@ -9,6 +9,10 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- SignalProcessing: `SignalGenerator` (sine, sweeps, saw, square, white and pink noise as plain samples; exact sequences
+  where the values are rational), `FftConvolver<T>` (partitioned block convolution), and `Periodogram`, `Welch` and
+  `Spectrogram` of a function or expression on an interval. `ToneGenerator` and `ConvolutionReverb<T>` use them with the
+  same output as before.
 - New package `AxiomSharp.Color` (namespace `AxiomSharp.Colors`): typed colours in sRGB, linear RGB, HSL, HSV, HWB, CMYK,
   YCbCr, XYZ, Lab, LCh, Oklab and OkLCh, exact rational matrices derived from the primaries, Bradford adaptation, the sRGB
   transfer curve and the CIE daylight locus, with worked steps.
@@ -22,6 +26,12 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - Audio: `RoomReverb<T>`, a stereo room reverberator for listening (pre-delay, all-pass diffusion, eight damped delay lines;
   decay times at 0 Hz and at half the sample rate). `Mix` now also works for effects with one input and two outputs: the dry
   signal goes to both sides.
+
+### Changed
+
+- **Breaking:** `BiquadCoefficients`, `BiquadCascade<T>`, `SampleConverter<T>`, `Resampler<T>`, `ArbitraryResampler<T>` and
+  `ResampleFilter` moved from `AxiomSharp.Audio` to `AxiomSharp.SignalProcessing` (namespace and package), without
+  forwarding types. Add `using AxiomSharp.SignalProcessing;`. `AudioBuffer<T>.Filter` and `Resample` are unchanged.
 
 ## [0.1.0-alpha.43] - 2026-12-30
 
