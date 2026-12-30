@@ -52,10 +52,20 @@ with a pre-release suffix while the API is still settling. Every change that rea
   quadratics, $e^{a/s}/s$, $\arctan(a/s)$ and logarithms. `sin(t)^2/t` now transforms in closed form.
 - Calculus: Fourier series with closed coefficients in n for trigonometric polynomials over `a + b cos x + c sin x` and for
   its logarithm, with `FourierSeriesResult.Conditions` for letters; a non-integrable reciprocal is now refused.
+- Audio: `AudioBuffer<T>.Periodogram`, `Welch` and `Spectrogram`, with the sample rate of the buffer, for one channel or the mix.
+- SignalProcessing: short-time Fourier transform (`ShortTimeFourier`) with hop, zero padding and the classical or own windows,
+  inverse by weighted overlap-add with a checked reconstruction condition, and spectrogram; exact with cyclotomic numbers for
+  rational signals up to transform length 128.
+
+### Changed
+
+- Core: clearer XML summaries of `Expression` and `VariableExpression` and short examples on the ten most used members of `Expression`.
 
 ### Fixed
 
 - Core: LaTeX of root sums writes powers of the root as $\alpha^2$ without needless parentheses.
+- Audio: `ToMono()` of a mid/side buffer returned half of the mono signal; it now returns the mid channel, the average of left
+  and right.
 
 ## [0.1.0-alpha.42] - 2026-12-30
 
