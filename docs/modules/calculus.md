@@ -59,7 +59,7 @@ C# 14 *extension members* (`extension(AddExpression e) { ... }`), so that no cha
 | `DivideExpression.Dividend`, `.Divisor`, `NegateExpression.Expression` | readable aliases of `Left`, `Right`, `Operand` |
 | `Expression.DependsOn(name)`, `.ContainsVariable(name)`, `.Substitute(name, e)` | variable queries and substitution |
 | `Expression.Ln`, `Sinh`, `Cosh`, `Tanh`, `Sec`, `Csc`, `Cot`, `Asin`, `Acos`, `Atan`, `Gamma`, `Digamma`, `Power`, `Symbol`, `Max`, `Min` | factories for function expressions |
-| `Expression.Function(name, a, b, ...)`, `Expression.Integral(f, x)` | multi-argument functions via <xref:AxiomSharp.Calculus.MultiArgFunctionExpression> |
+| `Expression.Function(name, a, b, ...)`, `Expression.Integral(f, x)` | multi-argument functions via <xref:AxiomSharp.Core.Expressions.MultiArgFunctionExpression> |
 | `Rational.Min`, `Rational.Max`, `Rational.Sqrt` | helpers on exact numbers |
 
 Two consequences are worth knowing. Inverse trigonometric factories create the names `arcsin`, `arccos`,

@@ -34,7 +34,8 @@ public class FunctionSnapshotTests
             File.WriteAllText(path, actual);
         }
 
-        Assert.Equal(Expected, actual);
+        // a checkout with CRLF line ends carries them into the raw string literal
+        Assert.Equal(Expected.ReplaceLineEndings("\n"), actual);
     }
 
     private const string Expected = """
