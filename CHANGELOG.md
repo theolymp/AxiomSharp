@@ -7,6 +7,22 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- New package `AxiomSharp.Color` (namespace `AxiomSharp.Colors`): typed colours in sRGB, linear RGB, HSL, HSV, HWB, CMYK,
+  YCbCr, XYZ, Lab, LCh, Oklab and OkLCh, exact rational matrices derived from the primaries, Bradford adaptation, the sRGB
+  transfer curve and the CIE daylight locus, with worked steps.
+- Color: `CssColor` reads and writes hex, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and named
+  colours with exact numbers and error positions; `NamedColors`.
+- Color: pixel values: `Quantization` (1 to 16 bits, full and limited range, exact error), `PixelPacking` (channel orders,
+  RGB565, RGB555, 10-10-10-2) and `PremultipliedAlpha`.
+- Color: `ColorMix` and `Gradient<T>` (nine spaces, four hue paths), Porter-Duff `Compositing`, WCAG `Contrast`,
+  `ColorDifference` (CIE76, CIE94, CIEDE2000) and `Gamut.ReduceChroma`.
+- Color: `ColorBlocks`, allocation-free span conversions for whole images with the values of the scalar path.
+- Audio: `RoomReverb<T>`, a stereo room reverberator for listening (pre-delay, all-pass diffusion, eight damped delay lines;
+  decay times at 0 Hz and at half the sample rate). `Mix` now also works for effects with one input and two outputs: the dry
+  signal goes to both sides.
+
 ## [0.1.0-alpha.43] - 2026-12-30
 
 ### Added
