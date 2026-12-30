@@ -9,6 +9,12 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- SignalProcessing: `SlidingMeter` (peak, mean square, RMS, crest factor) and `SlidingCorrelation` over the last samples of a
+  stream, without allocation; `SlidingCorrelation.Of` for the exact correlation of two sequences.
+- Audio: live meters for running signals: `LiveLoudness` (momentary, short-term, integrated, range, true peak; the same
+  values as `LoudnessMeter`), `LevelMeter` (peaks with hold and fall, RMS, crest factor, clip counter) and `StereoMeter`
+  (correlation, balance, mid and side).
+- Audio: `DynamicsProcessor<T>` and `LookAheadLimiter<T>` report their gain reduction (`IGainReduction`).
 - SignalProcessing: `SignalGenerator` (sine, sweeps, saw, square, white and pink noise as plain samples; exact sequences
   where the values are rational), `FftConvolver<T>` (partitioned block convolution), and `Periodogram`, `Welch` and
   `Spectrogram` of a function or expression on an interval. `ToneGenerator` and `ConvolutionReverb<T>` use them with the
