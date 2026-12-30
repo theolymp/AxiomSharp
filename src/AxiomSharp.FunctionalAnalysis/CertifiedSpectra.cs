@@ -581,7 +581,7 @@ internal static class KernelSpectrumCertifier
     /// </summary>
     private static Expression ResolveDiagonal(Expression e, bool below)
     {
-        if (e is FunctionExpression { FunctionName: "abs" } f)
+        if (e is FunctionExpression { FunctionName: KnownFunctions.Abs } f)
         {
             var terms = PolynomialExtractor.TryExtract(f.Argument, ["x", "y"], EvaluationContext.Empty);
             if (terms is { Count: 2 })
@@ -919,7 +919,7 @@ internal static class KernelSpectrumCertifier
                     var product = parts.Skip(1).Aggregate(parts[0], (acc, t) => sum ? new AddExpression(acc, t) : new MultiplyExpression(acc, t));
                     return negative ? new NegateExpression(product) : product;
                 }
-            case FunctionExpression { FunctionName: "cos" or "cosh" or "abs" } f:
+            case FunctionExpression { FunctionName: KnownFunctions.Cos or KnownFunctions.Cosh or KnownFunctions.Abs } f:
                 return new FunctionExpression(f.FunctionName, EvenArgument(Canonical(f.Argument)));
             case PowerExpression { Exponent: ConstantExpression { Value: var q } } p when q.Denominator.IsOne && q.Numerator.IsEven:
                 return new PowerExpression(EvenArgument(Canonical(p.Base)), p.Exponent);

@@ -25,7 +25,7 @@ internal static partial class FunctionInversion
     /// </summary>
     public static Outcome? SolveAngles(Expression f, string variable)
     {
-        var nodes = Occurrences(f, variable, e => e is FunctionExpression { FunctionName: "sin" or "cos" or "tan" });
+        var nodes = Occurrences(f, variable, e => e is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan });
         if (nodes.Count == 0)
         {
             return null;

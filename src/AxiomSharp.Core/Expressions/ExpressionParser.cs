@@ -24,6 +24,10 @@ public abstract partial record Expression
     /// </remarks>
     /// <param name="text">The text.</param>
     /// <exception cref="FormatException">The text is no expression, or it is nested more than 400 levels deep; the message names the position.</exception>
+    /// <example><code>
+    /// var f = Expression.Parse("2x^2 - 3x + 1");
+    /// var value = f.Evaluate(("x", 3));     // 10
+    /// </code></example>
     public static Expression Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

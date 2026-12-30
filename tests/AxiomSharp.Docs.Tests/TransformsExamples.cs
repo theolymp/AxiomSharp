@@ -41,7 +41,7 @@ public class TransformsExamples
         Expression ramp = Transforms.Laplace.Transform(t * Expression.Sin(t), t, s);
 
         // a triangle wave of period 2: the distance from t to the nearest even number
-        Expression triangle = Transforms.Laplace.Transform(Expression.Function("abs", t - 2 * Expression.Function("floor", (t + 1) / 2)), t, s);
+        Expression triangle = Transforms.Laplace.Transform(Fn.Abs(t - 2 * Fn.Floor((t + 1) / 2)), t, s);
 
         // second shifting theorem: L{u(t-1) t} = e^{-s} (s+1)/s^2
         Expression switched = Transforms.Laplace.Transform(Transforms.Heaviside(t - 1) * t, t, s);
@@ -207,8 +207,8 @@ public class TransformsExamples
         #region LaplaceIntegralsAndPeriodic
         var (s, t) = (Expression.Variable("s"), Expression.Variable("t"));
 
-        var si = Transforms.Laplace.Transform(Expression.Function("Si", t), t, s);                  // arctan(1/s)/s
-        var erfc = Transforms.Laplace.Transform(Expression.Function("erfc", 1 / Expression.Sqrt(t)), t, s);   // e^{-2√s}/s
+        var si = Transforms.Laplace.Transform(Fn.Si(t), t, s);                  // arctan(1/s)/s
+        var erfc = Transforms.Laplace.Transform(Fn.Erfc(1 / Expression.Sqrt(t)), t, s);   // e^{-2√s}/s
         var rectified = Transforms.Laplace.Transform(Expression.Abs(Expression.Sin(t)), t, s);      // coth(πs/2)/(s² + 1)
         var stairs = Transforms.Laplace.Transform(Expression.Floor(t), t, s);                       // 1/(s (e^s - 1))
         #endregion
@@ -277,7 +277,7 @@ public class TransformsExamples
         var x = Expression.Variable("x");
 
         // square wave sgn x on [-π, π]
-        FourierSeriesResult square = FourierSeries.Compute(new FunctionExpression("sgn", x), "x", Expression.Pi);
+        FourierSeriesResult square = FourierSeries.Compute(Fn.Sign(x), "x", Expression.Pi);
         Expression bn = square.Bn!;                     // 2(1 - (-1)^n)/(π n)
         Expression b3 = square.B(3);                    // 4/(3π)
         Expression s3 = square.PartialSum(3);           // (4/π) sin x + (4/(3π)) sin 3x
@@ -382,7 +382,7 @@ public class TransformsExamples
     {
         #region ElementaryResidues
         var z = Expression.Variable("z");
-        var sin = Expression.Function("sin", z);
+        var sin = Fn.Sin(z);
 
         // poles of 1/sin z inside |z| = 4: 0 and ±π with residues 1, -1, -1
         var poles = ComplexAnalysis.ResidueCalculus.Residues(1 / sin, z, ComplexOf<Rational>.Zero, 4);

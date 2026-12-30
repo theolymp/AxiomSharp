@@ -203,9 +203,9 @@ internal static partial class LimitAlgebra
                     return Divide(values[0], values[1]);
                 case NegateExpression:
                     return values[0] with { Mantissa = -values[0].Mantissa };
-                case FunctionExpression { FunctionName: "abs" }:
+                case FunctionExpression { FunctionName: KnownFunctions.Abs }:
                     return values[0] with { Mantissa = BigInteger.Abs(values[0].Mantissa) };
-                case FunctionExpression { FunctionName: "ln" } when values[0].Sign > 0 && Math.Abs(values[0].Top) > 200:
+                case FunctionExpression { FunctionName: KnownFunctions.Ln } when values[0].Sign > 0 && Math.Abs(values[0].Top) > 200:
                     // ln(m·2^s) = ln m + s ln 2
                     var v = values[0];
                     return From(RationalMath.Ln(new Rational(v.Mantissa, BigInteger.One << (int)(v.Top - v.Shift)), 80) + v.Top * RationalMath.Ln(2, 80));

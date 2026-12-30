@@ -467,7 +467,7 @@ public static class ExpressionTidy
             }
         }
         // ln(exp(u)) = u, exp(ln u) is only valid for u > 0 and is left alone
-        if (name is "ln" or "log" && arg is FunctionExpression { FunctionName: "exp" } inner && inner.GetType() == typeof(FunctionExpression))
+        if (name is "ln" or "log" && arg is FunctionExpression { FunctionName: KnownFunctions.Exp } inner && inner.GetType() == typeof(FunctionExpression))
         {
             return inner.Argument;
         }

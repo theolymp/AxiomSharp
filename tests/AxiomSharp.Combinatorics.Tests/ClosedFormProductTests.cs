@@ -80,7 +80,7 @@ public class ClosedFormProductTests
         Assert.Equal(0, zero.Value.Evaluate(N.Is(8)));
         Assert.Throws<ArgumentException>(() => FiniteProducts.ClosedForm(1 / (K - 3), K, 1, N));
         Assert.Throws<ArgumentException>(() => FiniteProducts.ClosedForm((K - 3) / (K - 3), K, 1, N));
-        Assert.Null(FiniteProducts.ClosedForm(K * K + 1, K, 1, N));
+        CheckLogGamma(K * K + 1);
         Assert.Null(FiniteProducts.ClosedForm(Expression.Pow(R(2), K) + 1, K, 1, N));
         Assert.Null(FiniteProducts.ClosedForm(Expression.Pow(R(2), K / 2), K, 1, N));
         Assert.Null(FiniteProducts.ClosedForm(Expression.Pow(K + X, K), K, 1, N));
@@ -172,10 +172,10 @@ public class ClosedFormProductTests
         CheckGamma(1 - 2 / (K * K), 2, 6);
         CheckGamma((K * K - 3 * K + 1) / (K * K + K - 1), -3, 7);
         CheckGamma(3 * Expression.Pow(K * K - 5, 2) * K, 1, 5);
-        // complex zeros have no real closed form
-        Assert.Null(FiniteProducts.ClosedForm(K * K + K + 1, K, 1, N));
-        Assert.Null(FiniteProducts.ClosedForm(K * K * K - 2, K, 1, N));
-        Assert.Null(FiniteProducts.ClosedForm((K * K - 2) * (K * K + 1), K, 1, N));
+        // complex zeros: log-gamma sums over the roots
+        CheckLogGamma(K * K + K + 1);
+        CheckLogGamma(K * K * K - 2);
+        CheckLogGamma((K * K - 2) * (K * K + 1));
     }
 
     // k^3 - 3k + 1 has the zeros 2 cos(2 pi j/9), j = 1, 2, 4, and k^4 - 5k^2 + 5 the zeros +-sqrt((5 +- sqrt 5)/2)
@@ -187,11 +187,28 @@ public class ClosedFormProductTests
         CheckGamma(K * K * K * K - 5 * K * K + 5, 1, 5);
         CheckGamma(Expression.Pow(K + 1, 4) - 5 * Expression.Pow(K + 1, 2) + 5, 2, 4);
         // a cubic with one real zero, and a quartic with two
-        Assert.Null(FiniteProducts.ClosedForm(K * K * K + K + 1, K, 1, N));
-        Assert.Null(FiniteProducts.ClosedForm(K * K * K * K - K * K - 1, K, 1, N));
+        CheckLogGamma(K * K * K + K + 1);
+        CheckLogGamma(K * K * K * K - K * K - 1);
     }
 
     // reference: a long partial product, whose relative error is of order 1/terms
+    // exp of log-gamma sums is irrational in the roots, compared with the product multiplied out to 20 digits
+    private static void CheckLogGamma(Expression f)
+    {
+        var product = FiniteProducts.ClosedForm(f, K, 1, N);
+        Assert.NotNull(product);
+        var expected = Rational.One;
+        for (int n = 1; n <= 6; n++)
+        {
+            expected *= f.Evaluate(K.Is(n));
+            if (n >= product.ValidFrom)
+            {
+                var value = product.Value.Evaluate(EvaluationContext.Empty.With("n", n).WithDigits(30));
+                Assert.Equal(1.0, (value / expected).ToDouble(), 1e-20);
+            }
+        }
+    }
+
     private static void CheckInfinite(Expression f, int from, double expected)
     {
         SpecialFunctionRegistration.EnsureRegistered();
@@ -330,9 +347,9 @@ public class ClosedFormProductTests
         // zeros -1/3 +- i have the non-integer sum -2/3, so the reflection formula does not pair them
         var unpaired = InfiniteProducts.Evaluate(((K + R(1, 3)) * (K + R(1, 3)) + 1) / (K * (K + R(2, 3))), K, 1)!;
         Assert.Equal(ProductBehaviour.Converges, unpaired.Behaviour);
-        Assert.Null(unpaired.Value);
+        Assert.Contains("lngamma", unpaired.Value!.ToString());
         // an irreducible cubic factor
-        Assert.Null(InfiniteProducts.Evaluate(1 + 2 / (K * K * K), K, 1)!.Value);
+        Assert.Contains("lngamma", InfiniteProducts.Evaluate(1 + 2 / (K * K * K), K, 1)!.Value!.ToString());
         Assert.Null(InfiniteProducts.Evaluate(Expression.Pow(R(2), K), K, 1));
         Assert.Null(InfiniteProducts.Evaluate(X / K, K, 1));
     }

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Antennas and arrays as exact mathematics: dipoles, loop and monopole with pattern, directivity, beam width and radiation resistance; array factors with exact zeros, steering, grating lobes, binomial and Dolph-Chebyshev weights; radio links and matching; a separate numerical method of moments for parallel thin wires.</Description>
+    <PackageTags>$(PackageTags);antenna;array;radio;dipole;method-of-moments;link-budget</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Circuits/AxiomSharp.Circuits.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+  </ItemGroup>
+
+</Project>

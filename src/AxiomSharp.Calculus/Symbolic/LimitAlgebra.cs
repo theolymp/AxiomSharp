@@ -325,7 +325,7 @@ internal static partial class LimitAlgebra
         void Walk(Expression u)
         {
             if (u is MultiplyExpression m) { Walk(m.Left); Walk(m.Right); }
-            else if (!logarithm && u is FunctionExpression { FunctionName: "ln", Argument: var inner } && (inner + root).Simplify() is var rest
+            else if (!logarithm && u is FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: var inner } && (inner + root).Simplify() is var rest
                 && (rest.Equals(Expression.Variable(x)) || rest.Equals((-Expression.Variable(x)).Simplify())))
             {
                 (logarithm, mirrored) = (true, rest is not VariableExpression);
@@ -525,17 +525,17 @@ internal static partial class LimitAlgebra
 
                     return new Lead(c, ca, b.Power * r);
                 }
-            case FunctionExpression { FunctionName: "sqrt" } fn when Leading(fn.Argument, x) is { } b && b.Approx.IsPositive:
+            case FunctionExpression { FunctionName: KnownFunctions.Sqrt } fn when Leading(fn.Argument, x) is { } b && b.Approx.IsPositive:
                 {
                     var c = Expression.Sqrt(b.Coefficient).Tidy();
                     return Measure(c) is { } ca ? new Lead(c, ca, b.Power / 2) : null;
                 }
-            case FunctionExpression { FunctionName: "abs" } fn when Leading(fn.Argument, x) is { } b:
+            case FunctionExpression { FunctionName: KnownFunctions.Abs } fn when Leading(fn.Argument, x) is { } b:
                 return new Lead(Expression.Abs(b.Coefficient).Tidy(), Rational.Abs(b.Approx), b.Power);
             // u -> 0: e^u, cos u, cosh u -> 1 and sin u, sinh u, tan u ~ u
-            case FunctionExpression { FunctionName: "exp" or "cos" or "cosh" or "sin" or "sinh" or "tan" } fn
+            case FunctionExpression { FunctionName: KnownFunctions.Exp or KnownFunctions.Cos or KnownFunctions.Cosh or KnownFunctions.Sin or KnownFunctions.Sinh or KnownFunctions.Tan } fn
                 when fn.GetType() == typeof(FunctionExpression) && Leading(fn.Argument, x) is { } u && u.Power.IsNegative:
-                return fn.FunctionName is "exp" or "cos" or "cosh" ? new Lead(C(Rational.One), Rational.One, Rational.Zero) : u;
+                return fn.FunctionName is KnownFunctions.Exp or KnownFunctions.Cos or KnownFunctions.Cosh ? new Lead(C(Rational.One), Rational.One, Rational.Zero) : u;
         }
         return null;
     }
@@ -637,8 +637,8 @@ internal static partial class LimitAlgebra
         // ± ln u ± ln v = ln(u^{±1} v^{±1}) where both logarithms are defined
         static (Expression Arg, bool Negative)? Log(Expression e) => e switch
         {
-            FunctionExpression { FunctionName: "ln" } f when f.GetType() == typeof(FunctionExpression) => (f.Argument, false),
-            NegateExpression { Operand: FunctionExpression { FunctionName: "ln" } f } when f.GetType() == typeof(FunctionExpression) => (f.Argument, true),
+            FunctionExpression { FunctionName: KnownFunctions.Ln } f when f.GetType() == typeof(FunctionExpression) => (f.Argument, false),
+            NegateExpression { Operand: FunctionExpression { FunctionName: KnownFunctions.Ln } f } when f.GetType() == typeof(FunctionExpression) => (f.Argument, true),
             _ => null,
         };
         if (Log(a) is var (u1, n1) && Log(b) is var (u2, n2))
@@ -706,9 +706,9 @@ internal static partial class LimitAlgebra
     // ln(c u) = ln c + ln u for a positive constant c, ln(1/u) = -ln u (both valid wherever the left side is defined)
     private static Expression SplitLogarithms(Expression e) => e switch
     {
-        FunctionExpression { FunctionName: "ln", Argument: MultiplyExpression { Left: ConstantExpression { Value: var c } } m } when c.IsPositive && m.GetType() == typeof(MultiplyExpression)
+        FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: MultiplyExpression { Left: ConstantExpression { Value: var c } } m } when c.IsPositive && m.GetType() == typeof(MultiplyExpression)
             => Expression.Log(m.Left) + SplitLogarithms(Expression.Log(m.Right)),
-        FunctionExpression { FunctionName: "ln", Argument: DivideExpression { Left: ConstantExpression { Value: var one } } d } when one.IsOne && d.GetType() == typeof(DivideExpression)
+        FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: DivideExpression { Left: ConstantExpression { Value: var one } } d } when one.IsOne && d.GetType() == typeof(DivideExpression)
             => -SplitLogarithms(Expression.Log(d.Right)),
         MultiplyExpression m when m.GetType() == typeof(MultiplyExpression) => SplitLogarithms(m.Left) * SplitLogarithms(m.Right),
         DivideExpression d when d.GetType() == typeof(DivideExpression) => SplitLogarithms(d.Left) / SplitLogarithms(d.Right),
@@ -719,7 +719,7 @@ internal static partial class LimitAlgebra
     private static Expression? SqrtArgument(Expression e) => e switch
     {
         PowerExpression { Exponent: ConstantExpression { Value: var r } } pw when r == new Rational(1, 2) => pw.Base,
-        FunctionExpression { FunctionName: "sqrt" } fn => fn.Argument,
+        FunctionExpression { FunctionName: KnownFunctions.Sqrt } fn => fn.Argument,
         _ => null,
     };
 
@@ -784,7 +784,7 @@ internal static partial class LimitAlgebra
 
                 Steps.Add("Indeterminate form 0 · ∞: write the product as a quotient", null, "rewriting");
                 // exponential factors go to the denominator (e^{-u} = 1/e^{u}), otherwise the algebraic factor does
-                static bool IsExp(Expression e) => e is FunctionExpression { FunctionName: "exp" } || e is NegateExpression { Operand: FunctionExpression { FunctionName: "exp" } };
+                static bool IsExp(Expression e) => e is FunctionExpression { FunctionName: KnownFunctions.Exp } || e is NegateExpression { Operand: FunctionExpression { FunctionName: KnownFunctions.Exp } };
                 var (num, den) = IsExp(ie) ? (oe, ie) : IsExp(oe) ? (ie, oe) : RationalFunctions.TryParse(ie, x, out _, out _) ? (oe, ie) : (ie, oe);
                 var first = Of(Divide(num, Reciprocal(den)), x, ap, ref budget);
                 if (first.Kind != LimitKind.Unknown)
@@ -829,7 +829,7 @@ internal static partial class LimitAlgebra
 
     private static Expression Reciprocal(Expression e) => e switch
     {
-        FunctionExpression { FunctionName: "exp" } f when f.GetType() == typeof(FunctionExpression) => Expression.Exp((-f.Argument).Tidy()),
+        FunctionExpression { FunctionName: KnownFunctions.Exp } f when f.GetType() == typeof(FunctionExpression) => Expression.Exp((-f.Argument).Tidy()),
         PowerExpression { Exponent: ConstantExpression { Value: var r } } p => Expression.Pow(p.Base, C(-r)),
         DivideExpression d when d.GetType() == typeof(DivideExpression) => d.Right / d.Left,
         _ => C(Rational.One) / e,
@@ -849,7 +849,7 @@ internal static partial class LimitAlgebra
             {
                 case MultiplyExpression m when m.GetType() == typeof(MultiplyExpression): Walk(m.Left, power); Walk(m.Right, power); return;
                 case DivideExpression d when d.GetType() == typeof(DivideExpression): Walk(d.Left, power); Walk(d.Right, -power); return;
-                case FunctionExpression { FunctionName: "exp" } f when f.Argument.GetVariables().Contains(x):
+                case FunctionExpression { FunctionName: KnownFunctions.Exp } f when f.Argument.GetVariables().Contains(x):
                     exps.Add(power > 0 ? f.Argument : -f.Argument); return;
                 default: rest.Add((u, power)); return;
             }
@@ -857,11 +857,25 @@ internal static partial class LimitAlgebra
         Walk(e, 1);
         if (exps.Count == 0)
         {
-            return null;
+            return LogarithmAgainstPower(rest, x);
         }
 
         var w = exps.Aggregate((p, q) => p + q).Tidy();
-        if (Leading(w, x) is not { } lw || !lw.Power.IsPositive)
+        bool negative;
+        if (Leading(w, x) is { } lw)
+        {
+            if (!lw.Power.IsPositive)
+            {
+                return null;
+            }
+
+            negative = lw.Approx.IsNegative;
+        }
+        else if (MonomialCoefficient(w, x) is { } c)
+        {
+            negative = Assumptions.IsNegative(c) ? true : Assumptions.IsPositive(c) ? false : throw new UndecidedSignException(c);
+        }
+        else
         {
             return null;
         }
@@ -869,6 +883,12 @@ internal static partial class LimitAlgebra
         Expression poly = Expression.Constant(Rational.One);
         foreach (var (f, p) in rest)
         {
+            // x^b and ln(x)^b with any exponent are positive for large x and lose against the exponential
+            if (f is PowerExpression power && !power.Exponent.GetVariables().Contains(x) && !power.Exponent.GetVariables().IsEmpty && IsVariableOrLog(power.Base, x))
+            {
+                continue;
+            }
+
             poly = p > 0 ? poly * f : poly / f;
         }
 
@@ -878,7 +898,81 @@ internal static partial class LimitAlgebra
         }
 
         Steps.Add("The exponential factor dominates every power of x", null, "growth of the exponential function");
-        return lw.Approx.IsNegative ? Zero(lp.CoefficientSign) : Lim.Infinity(lp.CoefficientSign);
+        return negative ? Zero(lp.CoefficientSign) : Lim.Infinity(lp.CoefficientSign);
+    }
+
+    private static bool IsVariableOrLog(Expression e, string x)
+        => e is VariableExpression v && v.Name == x || e is FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: VariableExpression a } && a.Name == x;
+
+    // w = c x^k with a positive rational k and a coefficient c without x
+    private static Expression? MonomialCoefficient(Expression w, string x)
+    {
+        Expression coefficient = Expression.Constant(Rational.One);
+        var degree = Rational.Zero;
+        bool Walk(Expression u, int sign)
+        {
+            switch (u)
+            {
+                case NegateExpression n: coefficient = -coefficient; return Walk(n.Operand, sign);
+                case MultiplyExpression m when m.GetType() == typeof(MultiplyExpression): return Walk(m.Left, sign) && Walk(m.Right, sign);
+                case DivideExpression d when d.GetType() == typeof(DivideExpression): return Walk(d.Left, sign) && Walk(d.Right, -sign);
+                case VariableExpression v when v.Name == x: degree += sign; return true;
+                case PowerExpression { Base: VariableExpression b, Exponent: ConstantExpression { Value: var k } } when b.Name == x: degree += sign * k; return true;
+                default:
+                    if (u.GetVariables().Contains(x))
+                    {
+                        return false;
+                    }
+
+                    coefficient = sign > 0 ? coefficient * u : coefficient / u;
+                    return true;
+            }
+        }
+
+        return Walk(w, 1) && degree.IsPositive ? coefficient.Tidy() : null;
+    }
+
+    // c x^A ln(x)^B with letters in A or B: the power of x decides against every power of the logarithm
+    private static Lim? LogarithmAgainstPower(List<(Expression Factor, int Power)> factors, string x)
+    {
+        Expression a = Expression.Constant(Rational.Zero), constant = Expression.Constant(Rational.One);
+        bool logarithm = false, letters = false;
+        foreach (var (factor, power) in factors)
+        {
+            var (b, k) = factor is PowerExpression p && !p.Exponent.GetVariables().Contains(x) ? (p.Base, p.Exponent) : (factor, Expression.Constant(Rational.One));
+            if (IsVariableOrLog(b, x))
+            {
+                letters |= !k.GetVariables().IsEmpty;
+                if (b is VariableExpression)
+                {
+                    a = power > 0 ? a + k : a - k;
+                }
+                else
+                {
+                    logarithm = true;
+                }
+            }
+            else if (!factor.GetVariables().Contains(x))
+            {
+                constant = power > 0 ? constant * factor : constant / factor;
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        a = a.Tidy();
+        constant = constant.Tidy();
+        var sign = Assumptions.IsPositive(constant) ? 1 : Assumptions.IsNegative(constant) ? -1 : 0;
+        if (!logarithm || !letters || a.IsZero || sign == 0)
+        {
+            return null;
+        }
+
+        var grows = Assumptions.IsPositive(a) || (Assumptions.IsNegative(a) ? false : throw new UndecidedSignException(a));
+        Steps.Add("A power of x dominates every power of ln(x)", null, "growth of the logarithm");
+        return grows ? Lim.Infinity(sign) : Zero(sign);
     }
 
     private static Lim Quotient(Expression a, Expression b, string x, Approach ap, ref int budget)

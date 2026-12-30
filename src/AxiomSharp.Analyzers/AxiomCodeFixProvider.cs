@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Immutable;
 using System.Composition;
 using System.Threading;
@@ -11,14 +12,16 @@ using Microsoft.CodeAnalysis.Simplification;
 
 namespace AxiomSharp.Analyzers;
 
-/// <summary>Code fixes for AXS0002 (cast an operand), AXS0003 (decimal literal) and AXS0005 (<c>.EqualTo</c>).</summary>
+/// <summary>Code fixes for AXS0002 (cast an operand), AXS0003 (decimal literal), AXS0005 (<c>.EqualTo</c>)
+/// and AXS0007 (member of <c>Fn</c>).</summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(AxiomCodeFixProvider)), Shared]
 public sealed class AxiomCodeFixProvider : CodeFixProvider
 {
 
     /// <inheritdoc/>
     public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create(
-        Descriptors.IntegerDivision, Descriptors.InexactDoubleLiteral, Descriptors.ExpressionEquality);
+        Descriptors.IntegerDivision, Descriptors.InexactDoubleLiteral, Descriptors.ExpressionEquality,
+        Descriptors.FunctionNameAsString);
 
     /// <inheritdoc/>
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
@@ -57,6 +60,29 @@ public sealed class AxiomCodeFixProvider : CodeFixProvider
                         var title = "Use the exact decimal literal " + text + "m";
                         context.RegisterCodeFix(CodeAction.Create(title,
                             ct => ReplaceAsync(context.Document, literal, SyntaxFactory.ParseExpression(text + "m").WithTriviaFrom(literal), ct), title), diagnostic);
+                        break;
+                    }
+                case Descriptors.FunctionNameAsString when diagnostic.Properties.TryGetValue("member", out var member):
+                    {
+                        var call = node.FirstAncestorOrSelf<ExpressionSyntax>(e => e is BaseObjectCreationExpressionSyntax or InvocationExpressionSyntax);
+                        var arguments = call switch
+                        {
+                            BaseObjectCreationExpressionSyntax { Initializer: null } o => o.ArgumentList,
+                            InvocationExpressionSyntax i => i.ArgumentList,
+                            _ => null,
+                        };
+                        // named arguments may be out of order
+                        if (call is null || arguments is null || arguments.Arguments.Count != 2 || arguments.Arguments.Any(a => a.NameColon is not null))
+                        {
+                            break;
+                        }
+
+                        var replacement = SyntaxFactory.InvocationExpression(Qualified("global::AxiomSharp.Core.Expressions.Fn." + member),
+                            SyntaxFactory.ArgumentList(SyntaxFactory.SingletonSeparatedList(arguments.Arguments[1].WithoutTrivia())))
+                            .WithTriviaFrom(call);
+                        var title = "Use Fn." + member;
+                        context.RegisterCodeFix(CodeAction.Create(title,
+                            ct => ReplaceAsync(context.Document, call, replacement, ct), Descriptors.FunctionNameAsString), diagnostic);
                         break;
                     }
                 case Descriptors.ExpressionEquality when node.FirstAncestorOrSelf<BinaryExpressionSyntax>() is { } eq:

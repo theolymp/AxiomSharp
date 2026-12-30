@@ -49,7 +49,7 @@ internal static class ExponentialOverRoot
 
         public bool IsSpecial(Expression e)
         {
-            if (e is FunctionExpression { FunctionName: "exp" or "sqrt" })
+            if (e is FunctionExpression { FunctionName: KnownFunctions.Exp or KnownFunctions.Sqrt })
             {
                 return true;
             }
@@ -78,8 +78,8 @@ internal static class ExponentialOverRoot
                 case MultiplyExpression m: return Product(Parse(m.Left), Parse(m.Right));
                 case DivideExpression d: return Product(Parse(d.Left), Inverse(Parse(d.Right)));
                 case NegateExpression n: return Combine(new Mixed(), Parse(n.Operand), -1);
-                case FunctionExpression { FunctionName: "sqrt" } r: return Root(r.Argument, 1, 2);
-                case FunctionExpression { FunctionName: "exp" } ex: return Exponential(ex.Argument);
+                case FunctionExpression { FunctionName: KnownFunctions.Sqrt } r: return Root(r.Argument, 1, 2);
+                case FunctionExpression { FunctionName: KnownFunctions.Exp } ex: return Exponential(ex.Argument);
                 case PowerExpression { Exponent: ConstantExpression { Value: var k } } p when k.IsInteger:
                     {
                         if (BigInteger.Abs(k.Numerator) > 40)

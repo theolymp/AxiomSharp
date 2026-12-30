@@ -67,8 +67,8 @@ public static partial class InfiniteProducts
     /// give $\sinh$ and $\cosh$; a complex conjugate pair $s^2 = t, \bar t$ with $s = u + iv$ gives
     /// $\lvert\sin \pi s\rvert^2 = (\cosh 2\pi v - \cos 2\pi u)/2$ and
     /// $\lvert\cos \pi s\rvert^2 = (\cosh 2\pi v + \cos 2\pi u)/2$. For example
-    /// $\prod_{k\ge1}(1+1/k^2) = \sinh\pi/\pi$. With any other irrational or complex zeros or poles
-    /// <see cref="InfiniteProduct.Value"/> is <c>null</c>.</para>
+    /// $\prod_{k\ge1}(1+1/k^2) = \sinh\pi/\pi$. Other factors up to degree $16$ give
+    /// $\exp$ of root sums of <c>lngamma</c>, $\ln\Gamma(m-\alpha)$ over the roots $\alpha$.</para>
     /// <para>The coefficients may contain up to four letters if $R(k) = 1 + O(k^{-2})$ holds for all their values. The same
     /// formulas apply to the factors over $\mathbb{Q}$: $\prod_{k\ge1}(1 - x^2/k^2) = \sin(\pi x)/(\pi x)$. Zeros and poles that differ
     /// by an integer telescope, those with an integer sum are paired by the reflection formula, and other linear factors leave
@@ -164,6 +164,49 @@ public static partial class InfiniteProducts
         static Rational Next(Poly p) => p.Degree < 1 ? Rational.Zero : p[p.Degree - 1] / p.LeadingCoefficient;
     }
 
+    // prod_{k>=m} R(k) = prod Gamma(m - b)/prod Gamma(m - a) over the zeros a and poles b, with log-gamma sums over the
+    // roots of the irrational factors; the sign is that of the finitely many negative factors
+    private static Expression? LogGammaQuotient(Poly num, Poly den, int from)
+    {
+        var sign = 1;
+        Expression log = Expression.Constant(Rational.Zero), gammas = Expression.Constant(Rational.One);
+        foreach (var (p, direction) in new[] { (num, 1), (den, -1) })
+        {
+            foreach (var (factor, multiplicity) in Irreducible(p))
+            {
+                if (factor.Degree == 0)
+                {
+                    continue;
+                }
+
+                var e = direction * multiplicity;
+                if (!AlgebraicFactors.TrySign(factor, from, out var s, out _))
+                {
+                    return null;
+                }
+
+                sign = e % 2 == 0 ? sign : sign * s;
+                if (factor.Degree == 1)
+                {
+                    // the sign is already counted, so the absolute value of the gamma value
+                    var at = from + factor[0] / factor[1];
+                    var gamma = Expression.Function("gamma", Expression.Constant(at));
+                    gamma = at.IsPositive ? gamma : Expression.Function("abs", gamma);
+                    gammas = e > 0 ? gammas / Expression.Pow(gamma, e) : gammas * Expression.Pow(gamma, -e);
+                }
+                else
+                {
+                    log -= e * AlgebraicFactors.LogGammaSum(factor, Expression.Constant(from));
+                }
+            }
+        }
+
+        return (sign * gammas * Expression.Exp(log)).Simplify();
+
+        static IEnumerable<(Poly Factor, int Multiplicity)> Irreducible(Poly p) =>
+            p.Degree < 1 ? [] : PolynomialRoots.Factor(p.Coefficients).Factors.Select(f => (f.Factor, f.Multiplicity));
+    }
+
     private static Expression? GammaQuotient(Poly num, Poly den, int from)
     {
         var factors = new List<(Rational Argument, int Exponent)>();
@@ -174,7 +217,7 @@ public static partial class InfiniteProducts
             var (poles, denRest) = den.RationalRootsWithMultiplicity();
             if (!reflected.TryAdd(numRest, -1, from) || !reflected.TryAdd(denRest, 1, from))
             {
-                return null;
+                return LogGammaQuotient(num, den, from);
             }
 
             factors.AddRange(zeros.Select(z => (from - z.Root, -z.Multiplicity)));

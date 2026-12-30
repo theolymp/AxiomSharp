@@ -99,7 +99,7 @@ public static partial class Antiderivatives
                 case MultiplyExpression { Left: ConstantExpression k } m: Walk(m.Right, c * k.Value); return;
                 case MultiplyExpression { Right: ConstantExpression k } m: Walk(m.Left, c * k.Value); return;
                 case DivideExpression { Right: ConstantExpression k } d when !k.Value.IsZero: Walk(d.Left, c / k.Value); return;
-                case FunctionExpression { FunctionName: "ln" }: hasLog = true; terms.Add((c, e)); return;
+                case FunctionExpression { FunctionName: KnownFunctions.Ln }: hasLog = true; terms.Add((c, e)); return;
                 default: terms.Add((c, e)); return;
             }
         }
@@ -112,19 +112,19 @@ public static partial class Antiderivatives
         bool merged = false;
         for (int i = 0; i < terms.Count; i++)
         {
-            if (terms[i] is not (var ci, FunctionExpression { FunctionName: "ln" } li) || !ci.IsPositive)
+            if (terms[i] is not (var ci, FunctionExpression { FunctionName: KnownFunctions.Ln } li) || !ci.IsPositive)
             {
                 continue;
             }
 
-            int j = terms.FindIndex(t => t.C == -ci && t.T is FunctionExpression { FunctionName: "ln" });
+            int j = terms.FindIndex(t => t.C == -ci && t.T is FunctionExpression { FunctionName: KnownFunctions.Ln });
             if (j < 0)
             {
                 continue;
             }
 
             var lj = (FunctionExpression)terms[j].T;
-            static (Expression Inner, bool Abs) Strip(Expression u) => u is FunctionExpression { FunctionName: "abs" } a ? (a.Argument, true) : (u, false);
+            static (Expression Inner, bool Abs) Strip(Expression u) => u is FunctionExpression { FunctionName: KnownFunctions.Abs } a ? (a.Argument, true) : (u, false);
             var (u, au) = Strip(li.Argument);
             var (v, av) = Strip(lj.Argument);
             var quotient = u / v;
@@ -260,7 +260,7 @@ public static partial class Antiderivatives
         }
 
         // |ax + b|: u|u|/(2a)
-        if (factors is [(FunctionExpression { FunctionName: "abs" } modulus, var one)] && one.IsOne && IsLinear(modulus.Argument, x, out var slope, out _))
+        if (factors is [(FunctionExpression { FunctionName: KnownFunctions.Abs } modulus, var one)] && one.IsOne && IsLinear(modulus.Argument, x, out var slope, out _))
         {
             var r = modulus.Argument * modulus / C(2 * slope);
             Record("Absolute value of a linear argument", f, r, x);
@@ -411,10 +411,10 @@ public static partial class Antiderivatives
             "lambertw" => u * Expression.LambertW(u) - u + Expression.Exp(Expression.LambertW(u)),
             "lambertwm" => u * Expression.LambertWm1(u) - u + Expression.Exp(Expression.LambertWm1(u)),
             "atan" or "arctan" => u * Expression.Atan(u) - Expression.Ln(one + Expression.Pow(u, 2)) / 2,
-            "arsinh" or "asinh" or "arcsinh" => u * new FunctionExpression("arsinh", u) - Expression.Sqrt(Expression.Pow(u, 2) + one),
-            "artanh" or "atanh" or "arctanh" => u * new FunctionExpression("artanh", u) + Expression.Ln(one - Expression.Pow(u, 2)) / 2,
+            "arsinh" or "asinh" or "arcsinh" => u * new FunctionExpression(KnownFunctions.Asinh, u) - Expression.Sqrt(Expression.Pow(u, 2) + one),
+            "artanh" or "atanh" or "arctanh" => u * new FunctionExpression(KnownFunctions.Atanh, u) + Expression.Ln(one - Expression.Pow(u, 2)) / 2,
             "sqrt" => C(new Rational(2, 3)) * Expression.Pow(u, C(new Rational(3, 2))),
-            "erf" => u * new FunctionExpression("erf", u) + Expression.Exp(-Expression.Pow(u, 2)) / Expression.Sqrt(Expression.Pi),
+            "erf" => u * new FunctionExpression(KnownFunctions.Erf, u) + Expression.Exp(-Expression.Pow(u, 2)) / Expression.Sqrt(Expression.Pi),
             _ => null
         };
     }
@@ -918,20 +918,20 @@ public static partial class Antiderivatives
             return sc;
         }
         // sin²(u), cos²(u) with linear u
-        if (factors.Count == 1 && factors[0].Exponent == 2 && factors[0].Base is FunctionExpression { FunctionName: "sin" or "cos" } sq
+        if (factors.Count == 1 && factors[0].Exponent == 2 && factors[0].Base is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } sq
             && IsLinear(sq.Argument, x, out _, out _))
         {
             var u2 = (2 * sq.Argument).Tidy();
-            Expression rewritten = sq.FunctionName == "sin" ? (1 - Expression.Cos(u2)) / 2 : (1 + Expression.Cos(u2)) / 2;
-            Steps.Add($"Use {sq.FunctionName}^2 u = (1 {(sq.FunctionName == "sin" ? "-" : "+")} cos 2u)/2", rewritten, "double-angle formula");
+            Expression rewritten = sq.FunctionName == KnownFunctions.Sin ? (1 - Expression.Cos(u2)) / 2 : (1 + Expression.Cos(u2)) / 2;
+            Steps.Add($"Use {sq.FunctionName}^2 u = (1 {(sq.FunctionName == KnownFunctions.Sin ? "-" : "+")} cos 2u)/2", rewritten, "double-angle formula");
             return Integrate(rewritten, x, depth + 1);
         }
-        if (factors.Count == 2 && factors.All(t => t.Exponent.IsOne && t.Base is FunctionExpression { FunctionName: "sin" or "cos" } fn
+        if (factors.Count == 2 && factors.All(t => t.Exponent.IsOne && t.Base is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } fn
                 && IsLinear(fn.Argument, x, out _, out _)))
         {
             var f1 = (FunctionExpression)factors[0].Base;
             var f2 = (FunctionExpression)factors[1].Base;
-            if (f1.FunctionName == "cos" && f2.FunctionName == "sin")
+            if (f1.FunctionName == KnownFunctions.Cos && f2.FunctionName == KnownFunctions.Sin)
             {
                 (f1, f2) = (f2, f1);
             }
@@ -961,7 +961,7 @@ public static partial class Antiderivatives
         int m = 0, k = 0;
         foreach (var (b, e) in factors)
         {
-            if (b is not FunctionExpression { FunctionName: "sin" or "cos" } fn || !e.IsInteger || e.IsNegative)
+            if (b is not FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } fn || !e.IsInteger || e.IsNegative)
             {
                 return null;
             }
@@ -975,7 +975,7 @@ public static partial class Antiderivatives
                 return null;
             }
 
-            if (fn.FunctionName == "sin")
+            if (fn.FunctionName == KnownFunctions.Sin)
             {
                 m += (int)e.Numerator;
             }
@@ -1040,8 +1040,8 @@ public static partial class Antiderivatives
             return null;
         }
 
-        var e = factors.Select(t => t.Base).OfType<FunctionExpression>().FirstOrDefault(fn => fn.FunctionName == "exp");
-        var t = factors.Select(t => t.Base).OfType<FunctionExpression>().FirstOrDefault(fn => fn.FunctionName is "sin" or "cos");
+        var e = factors.Select(t => t.Base).OfType<FunctionExpression>().FirstOrDefault(fn => fn.FunctionName == KnownFunctions.Exp);
+        var t = factors.Select(t => t.Base).OfType<FunctionExpression>().FirstOrDefault(fn => fn.FunctionName is KnownFunctions.Sin or KnownFunctions.Cos);
         if (e is null || t is null)
         {
             return null;
@@ -1055,7 +1055,7 @@ public static partial class Antiderivatives
         var den = C(a * a + b * b);
         var S = Expression.Sin(t.Argument);
         var Cs = Expression.Cos(t.Argument);
-        var r = t.FunctionName == "sin"
+        var r = t.FunctionName == KnownFunctions.Sin
             ? Expression.Exp(e.Argument) * (C(a) * S - C(b) * Cs) / den
             : Expression.Exp(e.Argument) * (C(a) * Cs + C(b) * S) / den;
         Record("Exponential times trigonometric function (integrate by parts twice)", e * t, r, x);

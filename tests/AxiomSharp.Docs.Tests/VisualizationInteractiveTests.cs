@@ -30,6 +30,16 @@ public class VisualizationInteractiveTests
     }
 
     [Fact]
+    public void Translate_SeveralArguments()
+    {
+        var y = Expression.Variable("y");
+        Assert.Equal("Math.atan2(v[\"y\"],v[\"x\"])",
+            JavaScriptTranslator.Translate(new MultiArgFunctionExpression("atan2", [y, X])));
+        // the incomplete integral E(x, y) has no counterpart; translating only its first argument would give E(x)
+        Assert.False(JavaScriptTranslator.TryTranslate(new MultiArgFunctionExpression("EllipticE", [X, y]), out _));
+    }
+
+    [Fact]
     public void Translate_VariableNamesAreStringLiterals()
     {
         // a name that would end the script element or the string is escaped (JSON string literal)

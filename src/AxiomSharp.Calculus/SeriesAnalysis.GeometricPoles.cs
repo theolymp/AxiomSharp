@@ -145,6 +145,62 @@ public static partial class SeriesAnalysis
     }
 
     /// <summary>
+    /// $\sum_{n\ge k}(-1)^nP(n)/Q(n)$ over all roots $\alpha$ of $Q$ ($\deg P \lt \deg Q$): with the principal parts $c_j/(n-\alpha)^j$ and
+    /// $a = k - \alpha$ the sum is $(-1)^k\sum_{\alpha,j}c_j\sum_{m\ge0}\frac{(-1)^m}{(m+a)^j}$, where
+    /// $\sum_{m\ge0}\frac{(-1)^m}{m+a}=\frac12\bigl(\psi(\frac{a+1}2)-\psi(\frac a2)\bigr)$ and for $j\ge2$ it is
+    /// $\frac{(-1)^j}{2^j(j-1)!}\bigl(\psi^{(j-1)}(\frac a2)-\psi^{(j-1)}(\frac{a+1}2)\bigr)$ (split into even and odd $m$).
+    /// </summary>
+    private static Expression? AlternatingRootSum(Expression term, string n, int start)
+    {
+        if (!TrySplitGeometric(term, n, out var x, out var scale, out var numerator, out var denominator)
+            || x != -1 || denominator.Degree < 2 || start is < -1000 or > 1000
+            || denominator.RationalRootsWithMultiplicity().Roots.Any(r => r.Root.IsInteger && r.Root >= start))
+        {
+            return null;
+        }
+
+        var (p, q) = RationalFunctions.Reduce(numerator, denominator);
+        if (p.Degree >= q.Degree)
+        {
+            return null;
+        }
+
+        var factors = PolynomialRoots.Factor(q.Coefficients).Factors.Where(f => f.Factor.Degree > 0).ToList();
+        if (factors.Any(f => f.Multiplicity > MaxPoleOrder))
+        {
+            return null;
+        }
+
+        Expression sum = C(0);
+        foreach (var group in factors.GroupBy(f => f.Multiplicity))
+        {
+            int m = group.Key;
+            var roots = group.Select(f => f.Factor).Aggregate((a, b) => a * b);
+            var coefficients = Laurent(p, q, m, roots);
+            sum += new RootSumExpression(roots.Coefficients, root =>
+            {
+                Expression low = ((C(start) - root) / 2).Tidy(), high = ((C(start + 1) - root) / 2).Tidy();
+                Expression total = coefficients[1].ToExpression(root) * C(Rational.Half)
+                    * (new FunctionExpression(KnownFunctions.Digamma, high) - new FunctionExpression(KnownFunctions.Digamma, low));
+                Rational factorial = 1;
+                for (int j = 2; j <= m; j++)
+                {
+                    factorial *= j - 1;
+                    var weight = (j % 2 == 0 ? 1 : -1) / (factorial * Rational.Pow(2, j));
+                    total += C(weight) * coefficients[j].ToExpression(root)
+                        * (new FunctionExpression($"polygamma{j - 1}", low) - new FunctionExpression($"polygamma{j - 1}", high));
+                }
+
+                return total.Tidy();
+            });
+        }
+
+        sum = (C(start % 2 == 0 ? scale : -scale) * sum).Tidy();
+        Steps.AddFormula("Alternating sum over the poles: even and odd terms give digamma and polygamma values at (k - α)/2", sum.ToLatex(), "digamma function");
+        return sum;
+    }
+
+    /// <summary>
     /// The part $\sum_{n\ge k}(-1)^n\frac{\alpha(n-c)+\gamma}{(n-c)^2+\omega^2}$ of the sum, or <c>null</c> without an elementary value. With
     /// $\sum_{m\ge0}\frac{(-1)^m}{m^2+\omega^2} = \frac{1}{2\omega^2}+\frac{\pi}{2\omega\sinh\pi\omega}$ (integer $c$, $\alpha=0$) and
     /// $\sum_{m\ge0}\frac{(-1)^m(m+1/2)}{(m+1/2)^2+\omega^2} = \frac{\pi}{2\cosh\pi\omega}$ (half-integer $c$, $\gamma=0$) only finitely many terms remain.
@@ -153,7 +209,7 @@ public static partial class SeriesAnalysis
     {
         var c = -factor[1] / 2;
         var squared = factor[0] - c * c;                        // ω²
-        if (!(2 * c).IsInteger || !squared.IsPositive || Rational.Abs(c) > 1000)
+        if (!(2 * c).IsInteger || squared.IsZero || Rational.Abs(c) > 1000)
         {
             return null;
         }
@@ -176,7 +232,8 @@ public static partial class SeriesAnalysis
         var offset = whole ? Rational.Zero : Rational.Half;
         var first = (int)(start - c - offset).Numerator;       // m = n - c - offset runs from here
         int sign = (int)(c + offset).Numerator % 2 == 0 ? 1 : -1;
-        var omega = Expression.Sqrt(C(squared)).Tidy();
+        // ω² < 0: real poles c ± θ, and sinh πiθ = i sin πθ, cosh πiθ = cos πθ
+        var omega = Expression.Sqrt(C(Rational.Abs(squared))).Tidy();
         var coefficient = whole ? gamma : alpha;
         Rational finite = Rational.Zero;
         for (int m = Math.Min(first, 0); m < Math.Max(first, 0); m++)
@@ -190,11 +247,13 @@ public static partial class SeriesAnalysis
         if (whole)
         {
             finite += 1 / (2 * squared);
-            infinite = Expression.Pi / (2 * omega * Expression.Function("sinh", (Expression.Pi * omega).Tidy()));
+            infinite = squared.IsPositive
+                ? Expression.Pi / (2 * omega * Expression.Function("sinh", (Expression.Pi * omega).Tidy()))
+                : -(Expression.Pi / (2 * omega * Expression.Function("sin", (Expression.Pi * omega).Tidy())));
         }
         else
         {
-            infinite = Expression.Pi / (2 * Expression.Function("cosh", (Expression.Pi * omega).Tidy()));
+            infinite = Expression.Pi / (2 * Expression.Function(squared.IsPositive ? "cosh" : "cos", (Expression.Pi * omega).Tidy()));
         }
 
         Steps.AddFormula("Alternating sum over a pair of conjugate poles",

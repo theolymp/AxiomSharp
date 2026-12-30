@@ -31,6 +31,8 @@ AxiomSharp.SignalProcessing.LatticeResult.* | double samples; exact: ExactLattic
 AxiomSharp.SignalProcessing.WaveletDecomposition.* | double samples; exact: ExactWaveletDecomposition from Wavelets.Decompose(Sequence, ...)
 AxiomSharp.SignalProcessing.FrequencyResponseData.* | double samples; exact: ExactFrequencyResponseData from DigitalFilter.FrequencyResponse(points, digits)
 AxiomSharp.SignalProcessing.PowerSpectrum.* | double samples; exact: ExactPowerSpectrum from the Sequence overloads of SpectralEstimation
+AxiomSharp.SignalProcessing.ShortTimeSpectrum.* | double frames; exact: ExactShortTimeSpectrum from ShortTimeFourier.Transform(Sequence)
+AxiomSharp.SignalProcessing.Spectrogram.* | double samples; exact: ExactSpectrogram from the Sequence overloads of ShortTimeFourier
 AxiomSharp.SignalProcessing.Fft.* | the fast machine-number transform for long signals; exact: Dft.Exact and Dft.Transform(Sequence, digits)
 AxiomSharp.SignalProcessing.WindowFunctions.Create | exact: WindowFunctions.Exact(type, length, digits)
 AxiomSharp.SignalProcessing.WindowFunctions.Rectangular | short form of Create; exact: WindowFunctions.Exact(WindowType.Rectangular, length)

@@ -383,7 +383,7 @@ public class LinearAlgebraExamples
         #region UserMatrixFunction
         // f(x) = arctan x on the Jordan block [[1, 1], [0, 1]]: f(A) = [[f(1), f'(1)], [0, f(1)]] with f'(x) = 1/(1 + x^2)
         var x = Expression.Variable("x");
-        Expression f = new FunctionExpression("arctan", x);
+        Expression f = Fn.Atan(x);
         var a = new Matrix(new[,] { { C(1), C(1) }, { C(0), C(1) } });
         var arctanA = MatrixFunctions.Apply(a,
             (lambda, k) => Enumerable.Range(0, k).Aggregate(f, (g, _) => AxiomSharp.Calculus.SymbolicDifferentiation.Differentiate(g, "x"))

@@ -362,7 +362,13 @@ Further members: `ComplexOf<Rational>.Zero/One/I`, `Parse`/`TryParse` (`"3-4i"`)
 <xref:AxiomSharp.Core.NumberSystems.ComplexOfRational>), `Magnitude`, `Argument`, `IsImaginary`, `IsOne` and `ToSystemComplex()` /
 `FromSystemComplex(...)` for `System.Numerics.Complex`. The magnitude $|z| = \sqrt{x^2 + y^2}$ is exact when $x^2 + y^2$ is a rational square
 (so $|3 + 4i| = 5$); the argument is $\operatorname{atan2}(y, x)$. Both, and the transcendental functions, are computed
-with `RationalMath` and are accurate to 30 digits when irrational.
+with `RationalMath`. Each of these functions takes `digits` (1 to 9000, default 30): every part of the result then has an
+absolute error below $10^{-d}$; `z.Abs(digits)` and `z.Arg(digits)` are the forms of `Magnitude` and `Argument`. Guard digits
+are chosen from the size of the value ($|e^{a+ib}| = e^a$) and, for the tangent, from the distance to its poles. Exact are
+$e^0 = 1$, $\ln 1 = 0$, $\sin 0 = \tan 0 = 0$, $\cos 0 = \cosh 0 = 1$, integer powers with $|w| \le 1000$, square roots which are
+Gaussian rationals and $\arg z = 0$ on the positive axis.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/GenericComplexExamples.cs#ComplexDigits)]
 
 > [!NOTE]
 > The complex numbers carry no ordering; to sort by modulus compare `Magnitude` explicitly.
@@ -461,7 +467,7 @@ offers `Sqrt` and `ConvertPrecision`:
 `Expression` is an immutable abstract record; the operators `+ - * /`, unary `-` and `Expression.Pow` build trees
 of `AddExpression`, `SubtractExpression`, `MultiplyExpression`, `DivideExpression`, `NegateExpression` and
 `PowerExpression` over leaves `ConstantExpression` (a `Rational`) and `VariableExpression`. `int` and `Rational`
-convert implicitly to constants. Single-argument functions are `FunctionExpression` nodes
+convert implicitly to constants. Single-argument functions are `FunctionExpression` nodes, functions of several arguments `MultiArgFunctionExpression` nodes
 (`Expression.Log/Exp/Sin/Cos/Tan/Asin/Acos/Atan/Sinh/Cosh/Tanh/Sqrt/Root/Abs/Floor/Ceiling/Sign/Function`).
 The static class `Fn` is the short form of the same factories: `Fn.Sin(x) * Fn.Exp(x)` builds the tree of
 `Expression.Sin(x) * Expression.Exp(x)`, with `Fn.Pi` and `Fn.E` for the constants. The natural logarithm has the
@@ -488,6 +494,101 @@ imported, and the original factories (`SetExpression.FiniteSet`, `Matrix.Identit
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#ExpressionBuildEvaluate)]
 
 `ToString()` (equal to `ToString("G")`) prints the expression fully parenthesised, `ToLatex()` gives LaTeX.
+
+### All functions of Fn
+
+Every known function has a typed member, so no name has to be typed as a string:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#FnFunctions)]
+
+A member only builds the node. Evaluating it needs the package in the last column; without that package the error
+names it. The names of the nodes are the constants of `KnownFunctions` (`KnownFunctions.Is(node, KnownFunctions.Atan)`
+also accepts the spelling `arctan`). `Log(x, b)`, `Sqrt`, `Root` and `Pow` build quotients and powers, not function
+nodes. `Polygamma(0, x)` is `Digamma(x)`; `BesselJ/Y/I/K` with a number $0 \le n \le 20$ and `Polygamma` with
+$1 \le m \le 20$ build functions of $x$ alone (`besselj0`, `polygamma1`).
+
+`Differentiate` has a rule for every member of `Fn` in its arguments, except `Zeta` and `Kronecker`; a derivative in an order
+or parameter (`BesselJ(x, t)` by $x$, the $a, b, c$ of $_2F_1$) throws `NotSupportedException`.
+
+| Member of `Fn` | Written as | Real domain | Evaluated by |
+|---|---|---|---|
+| `Sin` | $\sin x$ | $\mathbb{R}$ | Core |
+| `Cos` | $\cos x$ | $\mathbb{R}$ | Core |
+| `Tan` | $\tan x$ | $x \ne \pi/2 + k\pi$ | Core |
+| `Cot` | $\cot x$ | $x \ne k\pi$ | Core |
+| `Sec` | $\sec x$ | $x \ne \pi/2 + k\pi$ | Core |
+| `Csc` | $\csc x$ | $x \ne k\pi$ | Core |
+| `Asin` | $\arcsin x$ | $-1 \le x \le 1$ | Core |
+| `Acos` | $\arccos x$ | $-1 \le x \le 1$ | Core |
+| `Atan` | $\arctan x$ | $\mathbb{R}$ | Core |
+| `Acot` | $\operatorname{acot} x$ | $\mathbb{R}$ | Core |
+| `Asec` | $\operatorname{asec} x$ | $x \le -1$ or $x \ge 1$ | Core |
+| `Acsc` | $\operatorname{acsc} x$ | $x \le -1$ or $x \ge 1$ | Core |
+| `Atan2` | $\operatorname{atan2}\left(y, x\right)$ | $(x, y) \ne (0, 0)$ | Core |
+| `Sinh` | $\sinh x$ | $\mathbb{R}$ | Core |
+| `Cosh` | $\cosh x$ | $\mathbb{R}$ | Core |
+| `Tanh` | $\tanh x$ | $\mathbb{R}$ | Core |
+| `Coth` | $\coth x$ | $x \ne 0$ | Core |
+| `Sech` | $\operatorname{sech} x$ | $\mathbb{R}$ | Core |
+| `Csch` | $\operatorname{csch} x$ | $x \ne 0$ | Core |
+| `Asinh` | $\operatorname{arsinh} x$ | $\mathbb{R}$ | Core |
+| `Acosh` | $\operatorname{arcosh} x$ | $x \ge 1$ | Core |
+| `Atanh` | $\operatorname{artanh} x$ | $-1 < x < 1$ | Core |
+| `Acoth` | $\operatorname{arcoth} x$ | $x < -1$ or $x > 1$ | Core |
+| `Asech` | $\operatorname{arsech} x$ | $0 < x \le 1$ | Core |
+| `Acsch` | $\operatorname{arcsch} x$ | $x \ne 0$ | Core |
+| `Exp` | $e^{x}$ | $\mathbb{R}$ | Core |
+| `Ln` | $\ln x$ | $x > 0$ | Core |
+| `Log` | $\ln x$ | $x > 0$ | Core |
+| `Log10` | $\log_{10} x$ | $x > 0$ | Core |
+| `Log2` | $\log_{2} x$ | $x > 0$ | Core |
+| `Sqrt` | $\sqrt{x}$ | $x \ge 0$ | Core |
+| `Cbrt` | $\sqrt[3]{x}$ | $\mathbb{R}$ | Core |
+| `Root` | $x^{\frac{1}{3}}$ | $x \ge 0$ | Core |
+| `Pow` | $x^{y}$ | $x > 0$ | Core |
+| `Abs` | $\left\vert x\right\vert $ | $\mathbb{R}$ | Core |
+| `Sign` | $\operatorname{sign} x$ | $\mathbb{R}$ | Core |
+| `Floor` | $\lfloor x \rfloor$ | $\mathbb{R}$ | Core |
+| `Ceiling` | $\lceil x \rceil$ | $\mathbb{R}$ | Core |
+| `Round` | $\operatorname{round} x$ | $\mathbb{R}$ | Core |
+| `Fraction` | $\operatorname{frac} x$ | $\mathbb{R}$ | Core |
+| `Kronecker` | $\delta\left[x\right]$ | $\mathbb{R}$ | Core |
+| `Heaviside` | $u\left(x\right)$ | $\mathbb{R}$ | Calculus |
+| `Delta` | $\delta\left(x\right)$ | $x \ne 0$ | Calculus |
+| `Rect` | $\operatorname{rect} x$ | $\mathbb{R}$ | Calculus |
+| `LambertW` | $W_{0}\left(x\right)$ | $x \ge -1/e$ | Core |
+| `LambertWm1` | $W_{-1}\left(x\right)$ | $-1/e \le x < 0$ | Core |
+| `Gamma` | $\Gamma\left(x\right)$ | $x \ne 0, -1, -2, \dots$ | AdvancedFunctions |
+| `LnGamma` | $\ln\Gamma x$ | $x > 0$ | AdvancedFunctions |
+| `Digamma` | $\psi\left(x\right)$ | $x \ne 0, -1, -2, \dots$ | AdvancedFunctions |
+| `Polygamma` | $\psi^{\left(m\right)}\left(x\right)$ | $x \ne 0, -1, -2, \dots$ | AdvancedFunctions |
+| `Factorial` | $x!$ | $x \ne -1, -2, \dots$ | AdvancedFunctions |
+| `Beta` | $\mathrm{B}\left(a, b\right)$ | $a, b > 0$ | AdvancedFunctions |
+| `Zeta` | $\zeta\left(x\right)$ | $x \ne 1$ | AdvancedFunctions |
+| `Erf` | $\operatorname{erf} x$ | $\mathbb{R}$ | AdvancedFunctions |
+| `Erfc` | $\operatorname{erfc} x$ | $\mathbb{R}$ | AdvancedFunctions |
+| `Erfi` | $\operatorname{erfi} x$ | $\mathbb{R}$ | AdvancedFunctions |
+| `InverseErf` | $\operatorname{erf}^{-1}\left(x\right)$ | $-1 < x < 1$ | AdvancedFunctions |
+| `Ei` | $\operatorname{Ei}\left(x\right)$ | $x \ne 0$ | AdvancedFunctions |
+| `Li` | $\operatorname{li}\left(x\right)$ | $x > 0$, $x \ne 1$ | AdvancedFunctions |
+| `Si` | $\operatorname{Si}\left(x\right)$ | $\mathbb{R}$ | AdvancedFunctions |
+| `Ci` | $\operatorname{Ci}\left(x\right)$ | $x > 0$ | AdvancedFunctions |
+| `Cin` | $\operatorname{Cin}\left(x\right)$ | $\mathbb{R}$ | AdvancedFunctions |
+| `PolyLog` | $\mathrm{Li}_{2} x$ | $x \le 1$ | Core |
+| `BesselJ` | $J_{n}\left(x\right)$ | $\mathbb{R}$ | AdvancedFunctions |
+| `BesselY` | $Y_{n}\left(x\right)$ | $x > 0$ | AdvancedFunctions |
+| `BesselI` | $I_{n}\left(x\right)$ | $\mathbb{R}$ | AdvancedFunctions |
+| `BesselK` | $K_{n}\left(x\right)$ | $x > 0$ | AdvancedFunctions |
+| `EllipticK` | $K\left(k\right)$ | $-1 < k < 1$ | AdvancedFunctions |
+| `EllipticE` | $E\left(k\right)$ | $-1 \le k \le 1$ | AdvancedFunctions |
+| `EllipticF` | $F\left(\varphi, k\right)$ | $k^2 \sin^2\varphi < 1$ | AdvancedFunctions |
+| `EllipticPi` | $\Pi\left(n; \varphi, k\right)$ | $k^2 \sin^2\varphi < 1$, $n \sin^2\varphi < 1$ | AdvancedFunctions |
+| `Hypergeometric1F1` | ${}_{1}F_{1}\left(a; c; x\right)$ | $\mathbb{R}$ | AdvancedFunctions |
+| `Hypergeometric2F1` | ${}_{2}F_{1}\left(a, b; c; x\right)$ | $x < 1$ | AdvancedFunctions |
+
+Limitations: there are no members for `re`, `im`, `conj`, the Airy, Fresnel and Dawson functions (no numeric evaluation
+registered) or the harmonic numbers (`Harmonic` in the Combinatorics module). The domain column is that of the real
+numeric evaluation.
 
 ### Reading typed text
 
@@ -1264,7 +1365,7 @@ multidimensional point sets, not scalar `Domain`s.
   `Reset()`. One running instance serves one processing thread; only `Set` may be called from others. A difference
   equation has one output and must be explicit.
 
-* **`ComplexOf<T>`.** The elementary functions need components that have them: `Real` and floating point; those of `ComplexOf<Rational>` are rounded to 30 digits when
+* **`ComplexOf<T>`.** The elementary functions need components that have them: `Real` and floating point; those of `ComplexOf<Rational>` are rounded to `digits` digits when
   the result is irrational (`z.Convert<Real>()` keeps it exact). As an `INumberBase`, `T.Abs` throws for rational components whose modulus is irrational.
   An order does not exist by design: none is compatible with the arithmetic of $\mathbb{C}$.
 

@@ -59,9 +59,19 @@ public static partial class ComplexAnalysis
 
         if (MeromorphicSeries.Constant(center) is not { } z0 || MeromorphicSeries.Expand(f, z, z0) is not { } series)
         {
-            if (center is ConstantExpression { Value.IsZero: true } && EssentialSeries.Coefficients(f, z, minPower, maxPower) is { } essential)
+            if (LetterSeries.Coefficients(f, z, center, minPower, maxPower) is { } lettered)
             {
-                return essential;
+                return lettered;
+            }
+
+            if (!center.DependsOn(z))
+            {
+                // essential singularities are recognised at 0, so the point is shifted there
+                var shifted = center is ConstantExpression { Value.IsZero: true } ? f : f.Substitute(z, Expression.Variable(z) + center).Simplify();
+                if (EssentialSeries.Coefficients(shifted, z, minPower, maxPower) is { } essential)
+                {
+                    return essential;
+                }
             }
 
             Steps.Add("No exact Laurent expansion for this function and point");

@@ -18,7 +18,7 @@ public static partial class FiniteSums
 
     private static bool HasTrigonometric(Expression f, string k) => f switch
     {
-        FunctionExpression { FunctionName: "sin" or "cos" } trig when trig.Argument.GetVariables().Contains(k) => true,
+        FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } trig when trig.Argument.GetVariables().Contains(k) => true,
         FunctionExpression function => HasTrigonometric(function.Argument, k),
         AddExpression x => HasTrigonometric(x.Left, k) || HasTrigonometric(x.Right, k),
         SubtractExpression x => HasTrigonometric(x.Left, k) || HasTrigonometric(x.Right, k),
@@ -163,7 +163,7 @@ public static partial class FiniteSums
                 }
 
                 return product;
-            case FunctionExpression { FunctionName: "sin" or "cos" } trig:
+            case FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } trig:
                 if (ReadTrig(trig.Argument, k) is not { } argument || argument.Any(t => t.Frequency is not null || t.Degree > 1))
                 {
                     return null;
@@ -171,7 +171,7 @@ public static partial class FiniteSums
 
                 Expression Collect(int degree) => Tidy(argument.Where(t => t.Degree == degree)
                     .Aggregate((Expression)Expression.Constant(Rational.Zero), (sum, t) => sum + t.Coefficient));
-                return [Wave(Expression.Constant(Rational.One), 0, trig.FunctionName == "sin", Collect(1), Collect(0))];
+                return [Wave(Expression.Constant(Rational.One), 0, trig.FunctionName == KnownFunctions.Sin, Collect(1), Collect(0))];
             default:
                 return null;
         }
@@ -255,7 +255,7 @@ public static partial class FiniteSums
     private static bool IsNonzeroRadical(Expression e) => e switch
     {
         ConstantExpression { Value.IsZero: false } => true,
-        FunctionExpression { FunctionName: "sqrt", Argument: ConstantExpression { Value: var s } } => s > 0,
+        FunctionExpression { FunctionName: KnownFunctions.Sqrt, Argument: ConstantExpression { Value: var s } } => s > 0,
         PowerExpression { Base: ConstantExpression { Value: var s }, Exponent: ConstantExpression } => s > 0,
         NegateExpression x => IsNonzeroRadical(x.Operand),
         MultiplyExpression x => IsNonzeroRadical(x.Left) && IsNonzeroRadical(x.Right),

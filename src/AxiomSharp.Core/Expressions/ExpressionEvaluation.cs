@@ -7,9 +7,7 @@ using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.Core.Expressions;
 
-/// <summary>
-/// Evaluation without dictionaries, substitution, compilation, LaTeX and step-by-step evaluation.
-/// </summary>
+// Evaluation without dictionaries, substitution, compilation, LaTeX and step-by-step evaluation.
 public abstract partial record Expression
 {
     #region Structure
@@ -93,6 +91,12 @@ public abstract partial record Expression
     /// Evaluates the expression with named values – no dictionary needed:
     /// <c>f.Evaluate(x.Is(2), ("y", 3), Var.Of(z))</c>. Without arguments, evaluates a constant expression.
     /// </summary>
+    /// <example><code>
+    /// var x = Expression.Variable("x");
+    /// var y = Expression.Variable("y");
+    /// var f = x * x + y;
+    /// var value = f.Evaluate(x.Is(2), ("y", 3));   // 7
+    /// </code></example>
     public Rational Evaluate(params ReadOnlySpan<Binding> bindings) => Evaluate(EvaluationContext.Of(bindings));
 
     /// <summary>Evaluates with named values and a given accuracy (decimal digits) for irrational results.</summary>
@@ -424,6 +428,10 @@ public abstract partial record Expression
     #region LaTeX and worked evaluation
 
     /// <summary>LaTeX representation, e.g. <c>\frac{x + 1}{2}</c> (see <see cref="LatexFormatter"/>).</summary>
+    /// <example><code>
+    /// var x = Expression.Variable("x");
+    /// var tex = Expression.Sqrt(x + 1).ToLatex();   // \sqrt{x + 1}
+    /// </code></example>
     public string ToLatex() => LatexFormatter.Format(this);
 
     /// <summary>Format-neutral formula tree of the expression (the same formula as <see cref="ToLatex"/>).</summary>

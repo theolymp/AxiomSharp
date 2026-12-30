@@ -131,9 +131,9 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Partial differential equations (basics) | ✅ | [Calculus](../modules/calculus.md): classification, separation of variables (heat, wave, Laplace on rectangle and disk; Dirichlet/Neumann, non-zero boundary values), d'Alembert, Sturm–Liouville incl. Robin conditions; [Numerical Analysis](../modules/numerical-analysis.md#partial-differential-equations-by-finite-differences): heat, wave and elliptic equations with variable coefficients |
 | Special-function ODEs (Bessel, Legendre) | ✅ | [Calculus](../modules/calculus.md): Frobenius series, Legendre and Bessel solutions (no logarithmic second solution) |
 | Sequences, convergence tests, power series | ✅ | [Calculus](../modules/calculus.md): `SeriesAnalysis` – proven convergence tests, closed-form sums (rational terms via digamma/zeta), exact radius and endpoint tests |
-| Fourier series | ✅ | [Calculus](../modules/calculus.md): `FourierSeries.Compute` – closed-form $a_n$, $b_n$, $c_n$, piecewise functions, partial sums, Parseval |
-| Fourier transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Fourier` – table and rules (shift, scaling, modulation, derivative, convolution), rational functions by residues, inverse by duality |
-| Laplace transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Laplace` – rule-based table (incl. $f(t)/t$, $\ln t$, erf, $1/(t+c)$ and $\ln(t+c)$ by the exponential integral, periodic functions, Bessel and $\sqrt t$ pairs, Gaussians), shift/scaling/derivative/integral/convolution rules, exact inverse via partial fractions |
+| Fourier series | ✅ | [Calculus](../modules/calculus.md): `FourierSeries.Compute` – closed-form $a_n$, $b_n$, $c_n$, piecewise functions, partial sums, Parseval, rational and logarithmic functions of one cosine/sine combination |
+| Fourier transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Fourier` – table and rules (shift, scaling, modulation, derivative, convolution), rational functions by residues, inverse by duality, lettered decay rates, Gaussian over a quadratic |
+| Laplace transform | ✅ | [Calculus](../modules/calculus.md): `Transforms.Laplace` – rule-based table (incl. $f(t)/t$, $\ln t$, erf, $1/(t+c)$ and $\ln(t+c)$ by the exponential integral, periodic functions, Bessel and $\sqrt t$ pairs, Gaussians), shift/scaling/derivative/integral/convolution rules, exact inverse via partial fractions, region of convergence, inverse pairs for $e^{-a\sqrt s}$, fractional powers, arctangent and logarithms |
 | Z-transform | ✅ | [Calculus](../modules/calculus.md): `ZTransform` – table, shift theorems, inverse via partial fractions, `SolveDifferenceEquation` |
 | Tabulated antiderivatives | ✅ | [Calculus](../modules/calculus.md): `IntegralTables.LookupIntegral` (pattern list, falls back to the rule engine), `IntegralRules` |
 | Special-function integrals | ✅ | [Calculus](../modules/calculus.md): exact table (gamma, beta, Gaussian moments, Wallis, Dirichlet, Fresnel, Bessel), each entry verified |
@@ -227,6 +227,25 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Discrete-time systems, Tustin and zero-order-hold discretisation, Jury stability | ✅ | [Control](../modules/control.md#discrete-time): `DiscreteTransferFunction`, `DiscreteStateSpace`, exact Tustin, ZOH by the matrix exponential |
 | State feedback, observers, LQR, Kalman filter, MIMO transfer matrix | ✅ | [Control](../modules/control.md#state-feedback-and-observers): Ackermann placement, `Lqr`, `KalmanFilter`, `ToTransferMatrix` with series, parallel and feedback connections, poles and transmission zeros; multi-input pole placement |
 
+## Circuits
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Linear circuits by modified nodal analysis: DC, s-domain, AC with power, transients with initial values, state space, equivalents, two-ports, coupled inductors | ✅ | [Circuits](../modules/circuits.md): `Circuit`, `TwoPort`; state space needs numbers, no switches or nonlinear elements |
+| Gate delays: event simulation, hazards | ✅ | [Circuits](../modules/circuits.md#gate-networks-with-time): `GateNetwork`, `FindHazards`; hazards of single input changes, no transistor models or metastability |
+| Static timing analysis, false paths, register timing | ✅ | [Circuits](../modules/circuits.md#timing-analysis): `AnalyzeTiming`, `TrueDelay`, `AnalyzeClock`; no multicycle paths |
+| Export to hardware and simulation tools: Verilog, VHDL, test benches, fixed-point filters, SPICE, Verilog-A | ✅ | [Circuits](../modules/circuits.md#verilog-and-vhdl), [Signal processing](../modules/signal-processing.md#fixed-point-filters); gate level and linear elements only, no VHDL-AMS |
+| Threshold times, Elmore delay, ideal transmission lines | ✅ | [Circuits](../modules/circuits.md#where-delay-comes-from): `TimeToReach`, `RcTree`, `TransmissionLine`; no lossy lines or crosstalk |
+
+## Antennas
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Elements: short dipole, thin dipole, small loop, monopole over perfect ground | ✅ | [Antennas](../modules/antennas.md#elements): `Antenna`; assumed currents, lossless |
+| Arrays: array factor, exact zeros, steering, grating lobes, directivity, binomial and Dolph-Chebyshev weights, planar arrays | ✅ | [Antennas](../modules/antennas.md#arrays): `LinearArray`, `PlanarArray`; no mutual coupling |
+| Radio link: Friis, effective area, polarisation factor; complex loads on lossless lines | ✅ | [Antennas](../modules/antennas.md#radio-link-and-matching): `RadioLink`, `TransmissionLine.Reflection`, `InputImpedance`; free space only |
+| Method of moments for thin parallel wires (input impedance, currents, gain, Yagi) | ✅ | [Antennas](../modules/antennas.md#numerical-wire-model): `NumericalWireModel`, numerical; parallel wires only, no ground, no error bound |
+
 ## Signal processing
 
 | Topic | Status | Module / type |
@@ -241,6 +260,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Discrete Fourier transform, FFT, Hilbert transform | ✅ | [SignalProcessing](../modules/signal-processing.md): `Dft.Exact` with cyclotomic numbers for $N \le 128$, `Fft` (radix-2 and Bluestein for any length), `Hilbert` analytic signal |
 | Chebyshev type I and II low- and high-pass design | ✅ | [SignalProcessing](../modules/signal-processing.md): `ChebyshevI`, `ChebyshevII` by the bilinear transform, ripple and stopband attenuation in dB |
 | Multirate: downsampling, upsampling, decimation, interpolation, rational resampling | ✅ | [SignalProcessing](../modules/signal-processing.md): `Multirate`, exact polyphase resampler over $\mathbb{Q}$ |
+| Short-time Fourier transform, inverse and spectrogram | ✅ | [SignalProcessing](../modules/signal-processing.md): `ShortTimeFourier`, exact with cyclotomic numbers up to length 128 |
 | Periodogram and Welch power spectral density | ✅ | [SignalProcessing](../modules/signal-processing.md): `SpectralEstimation` with the FFT and the window functions |
 | Discrete wavelet transform (Haar, Daubechies-4/6/8, CDF 5/3 and 9/7), multi-level | ✅ | [SignalProcessing](../modules/signal-processing.md): `Wavelets`, orthogonal with periodic boundaries; CDF 5/3 and 9/7 by exact lifting |
 | LMS, normalised LMS and RLS adaptive filters | ✅ | [SignalProcessing](../modules/signal-processing.md): `AdaptiveFilter`; RLS |
@@ -258,10 +278,14 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Audio buffers with exact rates and durations, signal generators | ✅ | `AudioBuffer<T>`, `ToneGenerator` |
+| Periodogram, Welch and spectrogram of a buffer | ✅ | `AudioBuffer<T>.Periodogram`, `Welch`, `Spectrogram` |
 | Editing: cut, insert, mix, channel mapping, fades, normalising, silence | ✅ | `AudioBuffer<T>` |
 | WAV and AIFF files, exact integer samples | ✅ | `Wav`, `WavReader`, `WavWriter`, `AiffReader`, `PcmAudio` |
 | Sample rate conversion | ✅ | `ResampleFilter`, `Resampler<T>`, `ArbitraryResampler<T>` |
 | Real-time biquad cascades | ✅ | `BiquadCascade<T>` |
+| Effects: delay, modulation, stereo, drive, bitcrusher, chaining | ✅ | `AudioEffect<T>`, `EffectChain<T>` |
+| Reverb (delay network, partitioned convolution) | ✅ | `FdnReverb<T>`, `ConvolutionReverb<T>` |
+| Streaming dynamics and look-ahead limiter | ✅ | `DynamicsProcessor<T>`, `LookAheadLimiter<T>` |
 
 ## Streaming
 

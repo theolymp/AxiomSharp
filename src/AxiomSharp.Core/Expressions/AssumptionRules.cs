@@ -208,7 +208,7 @@ internal static class AssumptionRules
                 t -= Math.Sign(t);   // an even power has to stay inside
             }
 
-            Append(ref over, ref under, modulus && p * t % 2 != 0 ? new FunctionExpression("abs", b) : u, p * t);
+            Append(ref over, ref under, modulus && p * t % 2 != 0 ? new FunctionExpression(KnownFunctions.Abs, b) : u, p * t);
             int rest = n - q * t;
             Append(ref inside, ref insideUnder, rest % 2 == 0 ? b : u, rest);
         }
@@ -248,7 +248,7 @@ internal static class AssumptionRules
                     rest /= insideUnder;
                 }
 
-                outer *= asFunction ? new FunctionExpression("sqrt", rest) : PowerOf(rest, r);
+                outer *= asFunction ? new FunctionExpression(KnownFunctions.Sqrt, rest) : PowerOf(rest, r);
             }
             result = (under is null ? outer : outer / under).Simplify();
         }
@@ -315,7 +315,7 @@ internal static class AssumptionRules
             rest /= openUnder;
         }
 
-        var result = new ConstantExpression(Rational.Abs(coefficient)) * (known ?? one) * new FunctionExpression("abs", rest);
+        var result = new ConstantExpression(Rational.Abs(coefficient)) * (known ?? one) * new FunctionExpression(KnownFunctions.Abs, rest);
         if (knownUnder is not null)
         {
             result /= knownUnder;
@@ -331,7 +331,7 @@ internal static class AssumptionRules
     {
         if (argument is PowerExpression p && p.GetType() == typeof(PowerExpression) && Assumptions.IsPositive(p.Base) && Assumptions.IsReal(p.Exponent))
         {
-            var result = (p.Exponent * new FunctionExpression("ln", p.Base)).Simplify();
+            var result = (p.Exponent * new FunctionExpression(KnownFunctions.Ln, p.Base)).Simplify();
             Steps.Add($"ln({argument}) = {result}: {p.Base} > 0", rule: "assumption");
             return result;
         }
@@ -341,7 +341,7 @@ internal static class AssumptionRules
     /// <summary>$\ln e^a = a$ for real $a$.</summary>
     public static Expression? LnOfExp(Expression argument)
     {
-        if (argument is FunctionExpression { FunctionName: "exp" } e && Assumptions.IsReal(e.Argument))
+        if (argument is FunctionExpression { FunctionName: KnownFunctions.Exp } e && Assumptions.IsReal(e.Argument))
         {
             Steps.Add($"ln({argument}) = {e.Argument}: {e.Argument} is real", rule: "assumption");
             return e.Argument;
@@ -354,10 +354,10 @@ internal static class AssumptionRules
     {
         var (k, ln) = argument switch
         {
-            FunctionExpression { FunctionName: "ln" } l => (null, l),
-            MultiplyExpression { Right: FunctionExpression { FunctionName: "ln" } l } m => (m.Left, l),
-            MultiplyExpression { Left: FunctionExpression { FunctionName: "ln" } l } m => (m.Right, l),
-            NegateExpression { Operand: FunctionExpression { FunctionName: "ln" } l } => ((Expression?)new ConstantExpression(Rational.NegativeOne), l),
+            FunctionExpression { FunctionName: KnownFunctions.Ln } l => (null, l),
+            MultiplyExpression { Right: FunctionExpression { FunctionName: KnownFunctions.Ln } l } m => (m.Left, l),
+            MultiplyExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Ln } l } m => (m.Right, l),
+            NegateExpression { Operand: FunctionExpression { FunctionName: KnownFunctions.Ln } l } => ((Expression?)new ConstantExpression(Rational.NegativeOne), l),
             _ => (null, null),
         };
         if (ln is null || !Assumptions.IsPositive(ln.Argument))

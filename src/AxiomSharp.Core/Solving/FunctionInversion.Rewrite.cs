@@ -79,7 +79,7 @@ internal static partial class FunctionInversion
         }
 
         var distinct = roots.Distinct().ToImmutableArray();
-        var kind = kernel is FunctionExpression { FunctionName: "sin" or "cos" or "tan" } ? "trigonometric" : "exponential";
+        var kind = kernel is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan } ? "trigonometric" : "exponential";
         Add(distinct.IsEmpty ? "No real solution" : $"Solutions of the {kind} equation", null, "inverse function");
         return new Outcome(distinct, $"Inverse function ({kind})", exact, [.. steps], periodic)
         { Restricted = restricted, Requirements = [.. requirements.Distinct()], Owners = owners.ToImmutable() };
@@ -121,7 +121,7 @@ internal static partial class FunctionInversion
     {
         switch (e)
         {
-            case FunctionExpression { FunctionName: "exp", Argument: var g } when g.GetVariables().Contains(variable):
+            case FunctionExpression { FunctionName: KnownFunctions.Exp, Argument: var g } when g.GetVariables().Contains(variable):
                 return (null, g);
             case PowerExpression { Base: FunctionExpression { FunctionName: "e" }, Exponent: var g } when g.GetVariables().Contains(variable):
                 return (null, g);
@@ -135,7 +135,7 @@ internal static partial class FunctionInversion
     /// <summary>The exponent of $e^{g}$ or $a^{g}$ with a positive constant $a$; <c>null</c> for anything else.</summary>
     internal static Expression? AsExponentialOfAnything(Expression e) => e switch
     {
-        FunctionExpression { FunctionName: "exp", Argument: var g } => g,
+        FunctionExpression { FunctionName: KnownFunctions.Exp, Argument: var g } => g,
         PowerExpression { Base: FunctionExpression { FunctionName: "e" }, Exponent: var g } => g,
         PowerExpression { Base: ConstantExpression { Value.Numerator.Sign: > 0 }, Exponent: var g } when g is not ConstantExpression => g,
         _ => null,
@@ -220,7 +220,7 @@ internal static partial class FunctionInversion
     // sinh, cosh and tanh of the variable through e^g and e^-g; f itself if there is none
     private static Expression Hyperbolic(Expression f, string variable)
     {
-        foreach (var node in Occurrences(f, variable, e => e is FunctionExpression { FunctionName: "sinh" or "cosh" or "tanh" }))
+        foreach (var node in Occurrences(f, variable, e => e is FunctionExpression { FunctionName: KnownFunctions.Sinh or KnownFunctions.Cosh or KnownFunctions.Tanh }))
         {
             var (name, g) = (((FunctionExpression)node).FunctionName, ((FunctionExpression)node).Argument);
             Expression up = Expression.Exp(g), down = Expression.Exp((-g).Simplify());
@@ -341,7 +341,7 @@ internal static partial class FunctionInversion
     // sin, cos, tan of one argument: cos^2 = 1 - sin^2, sin^2 = 1 - cos^2, cos^2 = 1 / (1 + tan^2)
     private static Substitution? Trigonometric(Expression f, string variable)
     {
-        var nodes = Occurrences(f, variable, e => e is FunctionExpression { FunctionName: "sin" or "cos" or "tan" });
+        var nodes = Occurrences(f, variable, e => e is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan });
         if (nodes.Count == 0)
         {
             return null;
@@ -353,9 +353,9 @@ internal static partial class FunctionInversion
             return null;
         }
 
-        var sin = functions.FirstOrDefault(n => n.FunctionName == "sin");
-        var cos = functions.FirstOrDefault(n => n.FunctionName == "cos");
-        var tan = functions.FirstOrDefault(n => n.FunctionName == "tan");
+        var sin = functions.FirstOrDefault(n => n.FunctionName == KnownFunctions.Sin);
+        var cos = functions.FirstOrDefault(n => n.FunctionName == KnownFunctions.Cos);
+        var tan = functions.FirstOrDefault(n => n.FunctionName == KnownFunctions.Tan);
         if (sin is not null && tan is not null)
         {
             return null;

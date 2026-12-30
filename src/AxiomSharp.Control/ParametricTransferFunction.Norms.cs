@@ -333,9 +333,9 @@ public sealed partial class ParametricTransferFunction
             }
         }
 
-        var determinant = Lyapunov.Eliminate(ring, rows)
+        var (determinant, solution) = Lyapunov.Eliminate(rows)
             ?? throw new InvalidOperationException("No unique solution for any values of the letters: the denominator has roots s and -s.");
-        return (rows[n - 1][n], determinant * d[n]);
+        return (solution[n - 1, 0], determinant * d[n]);
     }
 
     // the coefficients in s of a polynomial in s and the parameters

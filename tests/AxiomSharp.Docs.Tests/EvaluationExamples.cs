@@ -84,7 +84,7 @@ public class EvaluationExamples
         #region CompileDouble
         var t = Expression.Variable("t");
         var k = Expression.Variable("k");
-        Expression decay = new FunctionExpression("exp", -(k * t));
+        Expression decay = Fn.Exp(-(k * t));
 
         var fast = decay.Compile<double>(t, k);     // constants rounded once, then double arithmetic
         double sample = fast.Invoke(0.5, 2);        // no allocation
@@ -128,7 +128,7 @@ public class EvaluationExamples
         Assert.Equal(0.5f, clip.Invoke(1));
 
         #region CompileFast
-        var poly = (2 * t * t * t) - (3 * t * t) + (t / 2) + 1;
+        var poly = 2 * t * t * t - 3 * t * t + t / 2 + 1;
         var quick = poly.Compile<double>(NumericCompileOptions.Fast, t);
         #endregion
 
@@ -219,7 +219,7 @@ public class EvaluationExamples
 
         var x = new SampleSequence("x");
         var a = Expression.Variable("a");
-        var feedback = CompiledRecursion.Difference<double>(y, x[0] + (a * new FunctionExpression("tanh", y[1])), [x],
+        var feedback = CompiledRecursion.Difference<double>(y, x[0] + a * Fn.Tanh(y[1]), [x],
             [(a, 0.5)]).Start();                            // tanh in the feedback
         double out1 = feedback.Next(1);                     // 1
         double out2 = feedback.Next(0);                     // tanh(1) / 2
@@ -240,7 +240,7 @@ public class EvaluationExamples
         var a = Expression.Variable("a");
 
         // a static class Polynomial with double Evaluate(double x)
-        string function = ((x * x) + (x / 3)).Compile<double>(x).ToCSharp("Polynomial", "Generated");
+        string function = (x * x + x / 3).Compile<double>(x).ToCSharp("Polynomial", "Generated");
 
         // a sealed partial class LowPass with Next, Process, Reset and the property a
         string recursion = CompiledRecursion.Create<float>([u], [(s, s + (a * (u - s)))], [s + (a * (u - s))], [(a, 0.25)])
@@ -258,7 +258,7 @@ public class EvaluationExamples
     {
         #region CompilePrepare
         var x = Expression.Variable("x");
-        var f = ((x * x) + 1).Compile<double>(x).Prepare(); // build the compiled form now
+        var f = (x * x + 1).Compile<double>(x).Prepare(); // build the compiled form now
         double value = f.Invoke(3);                        // 10, no allocation, no compilation
         #endregion
 

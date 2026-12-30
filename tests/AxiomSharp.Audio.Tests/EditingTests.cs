@@ -51,6 +51,8 @@ public class EditingTests
         Assert.Equal(lr[0].ToArray(), again[0].ToArray());
         Assert.Equal(lr[1].ToArray(), again[1].ToArray());
         Assert.Equal([0.0, 0.5], lr.ToMono()[0].ToArray());
+        // the mid channel is (L + R)/2, so the way through mid/side gives the same mono signal
+        Assert.Equal(lr.ToMono()[0].ToArray(), lr.ToMidSide().ToMono()[0].ToArray());
         Assert.Equal([1.0, 2], Mono(1, 2).ToStereo()[1].ToArray());
         Assert.Throws<InvalidOperationException>(() => Mono(1).ToMidSide());
     }

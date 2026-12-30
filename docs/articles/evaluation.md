@@ -46,7 +46,8 @@ integer arithmetic, not with `double`, so any accuracy can be requested:
 
 The context is also an `IReadOnlyDictionary<string, Rational>`, so it can be passed wherever a dictionary of
 values is expected. Further functions can be added per context (`WithFunction`) or globally
-(`FunctionRegistry.Register`); modules register their special functions there.
+(`FunctionRegistry.Register`, for functions of several arguments with their number: `Register(name, 2, function)`); modules
+register their special functions there, and a function you registered under the same name stays.
 
 ## Compiled functions
 

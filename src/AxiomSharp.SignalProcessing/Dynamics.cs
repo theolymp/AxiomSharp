@@ -270,12 +270,7 @@ public sealed class DynamicsCurve
             : throw new ArgumentOutOfRangeException(name, seconds, "Times must be finite and not negative.");
 
         var (up, down) = (Alpha(attack, nameof(attack)), Alpha(release, nameof(release)));
-        var threshold = Threshold.ToDouble();
-        var knee = Knee.ToDouble();
-        var range = Range?.ToDouble() ?? double.PositiveInfinity;
-        var makeup = MakeupGain.ToDouble();
-        var slope = Slope.ToDouble();
-        var ratio = Ratio?.ToDouble() ?? 1;
+        var gainOf = GainFunction();
         var y = new double[x.Length];
         double envelope = 0;
         for (int i = 0; i < x.Length; i++)
@@ -288,8 +283,26 @@ public sealed class DynamicsCurve
 
             var alpha = a > envelope ? up : down;
             envelope = alpha * envelope + (1 - alpha) * a;
-            var over = 20 * Math.Log10(envelope) - threshold;
-            var gain = Kind switch
+            y[i] = x[i] * Math.Pow(10, gainOf(20 * Math.Log10(envelope)) / 20);
+        }
+
+        return y;
+    }
+
+    /// <summary>Gain plus makeup gain in dB for a level in dB, in floating point, for sample processing.</summary>
+    internal Func<double, double> GainFunction()
+    {
+        var threshold = Threshold.ToDouble();
+        var knee = Knee.ToDouble();
+        var range = Range?.ToDouble() ?? double.PositiveInfinity;
+        var makeup = MakeupGain.ToDouble();
+        var slope = Slope.ToDouble();
+        var ratio = Ratio?.ToDouble() ?? 1;
+        var kind = Kind;
+        return level =>
+        {
+            var over = level - threshold;
+            return makeup + kind switch
             {
                 DynamicsKind.Compressor or DynamicsKind.Limiter => 2 * over <= -knee ? 0
                     : 2 * over >= knee ? (slope - 1) * over
@@ -299,10 +312,7 @@ public sealed class DynamicsCurve
                     : (1 - ratio) * (over - knee / 2) * (over - knee / 2) / (2 * knee)),
                 _ => over < 0 ? -range : 0,
             };
-            y[i] = x[i] * Math.Pow(10, (gain + makeup) / 20);
-        }
-
-        return y;
+        };
     }
 }
 

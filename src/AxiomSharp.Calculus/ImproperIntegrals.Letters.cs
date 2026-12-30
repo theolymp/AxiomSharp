@@ -144,7 +144,7 @@ public static partial class ImproperIntegrals
                 case DivideExpression d: return Collect(d.Left, sign) && Collect(d.Right, -sign);
                 case VariableExpression: n += sign; return true;
                 case PowerExpression { Base: VariableExpression, Exponent: ConstantExpression { Value: { IsInteger: true } k } } when Rational.Abs(k) < 50: n += sign * (int)k.Numerator; return true;
-                case FunctionExpression { FunctionName: "exp" or "sin" } g when special is null && sign > 0: special = g; return true;
+                case FunctionExpression { FunctionName: KnownFunctions.Exp or KnownFunctions.Sin } g when special is null && sign > 0: special = g; return true;
                 default: return false;
             }
         }
@@ -161,7 +161,7 @@ public static partial class ImproperIntegrals
             Steps.AddFormula($"Value ({rule})", $"\\int = {value.ToLatex()}", rule);
             return new(Convergence.Convergent, value, value.GetVariables().Count == 0 ? LimitAlgebra.Approximate(value) : null, rule);
         }
-        if (special.FunctionName == "sin")
+        if (special.FunctionName == KnownFunctions.Sin)
         {
             return n == -1 && !slope.DependsOn(x) && At0(special.Argument).IsZero && (Assumptions.IsPositive(slope) ? 1 : Assumptions.IsNegative(slope) ? -1 : 0) is var s and not 0
                 ? Found(C(new Rational(s, whole ? 1 : 2)) * Expression.Pi, "Dirichlet integral") : null;
@@ -230,10 +230,10 @@ public static partial class ImproperIntegrals
             DivideExpression d => NonZero(d.Left),
             NegateExpression n => NonZero(n.Operand),
             PowerExpression { Exponent: ConstantExpression { Value.IsPositive: true } } p => NonZero(p.Base),
-            FunctionExpression { FunctionName: "abs" } f => NonZero(f.Argument),
+            FunctionExpression { FunctionName: KnownFunctions.Abs } f => NonZero(f.Argument),
             _ => Assumptions.IsNonZero(u) || Definite(u) || (u.Simplify() is var s && !s.Equals(u) && Assumptions.IsNonZero(s)),
         };
-        bool Positive(Expression u) => Assumptions.IsPositive(u) || Assumptions.IsPositive(u.Simplify()) || (u is FunctionExpression { FunctionName: "abs" } or PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, Numerator.IsEven: true } } } && NonZero(u))
+        bool Positive(Expression u) => Assumptions.IsPositive(u) || Assumptions.IsPositive(u.Simplify()) || (u is FunctionExpression { FunctionName: KnownFunctions.Abs } or PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, Numerator.IsEven: true } } } && NonZero(u))
             || (Definite(u) && Assumptions.IsPositive(u.Substitute(z.Name, C(0)).Simplify()));
         // A z² + B z + C with 4AC > B²
         bool Definite(Expression u)
@@ -267,9 +267,9 @@ public static partial class ImproperIntegrals
                 : Positive(p.Base) || (k.IsPositive && Assumptions.IsNonNegative(p.Base))),
             PowerExpression p => Holds(p.Base) && Holds(p.Exponent) && Positive(p.Base),
             FunctionExpression f when !f.DependsOn(z.Name) => true,
-            FunctionExpression { FunctionName: "exp" or "sin" or "cos" or "sinh" or "cosh" or "tanh" or "atan" or "arctan" or "abs" } f => Holds(f.Argument),
-            FunctionExpression { FunctionName: "ln" } f => Holds(f.Argument) && Positive(f.Argument),
-            FunctionExpression { FunctionName: "sqrt" } f => Holds(f.Argument) && (Positive(f.Argument) || Assumptions.IsNonNegative(f.Argument)),
+            FunctionExpression { FunctionName: KnownFunctions.Exp or KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Sinh or KnownFunctions.Cosh or KnownFunctions.Tanh or KnownFunctions.Atan or "arctan" or KnownFunctions.Abs } f => Holds(f.Argument),
+            FunctionExpression { FunctionName: KnownFunctions.Ln } f => Holds(f.Argument) && Positive(f.Argument),
+            FunctionExpression { FunctionName: KnownFunctions.Sqrt } f => Holds(f.Argument) && (Positive(f.Argument) || Assumptions.IsNonNegative(f.Argument)),
             _ => false,
         };
     }

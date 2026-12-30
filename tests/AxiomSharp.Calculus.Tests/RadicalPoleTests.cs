@@ -38,7 +38,7 @@ public class RadicalPoleTests
     }
 
     [Fact]
-    public void Complex_exponents_with_cubic_quadratic_and_binomial_factors()
+    public void ComplexExponentsWithCubicQuadraticAndBinomialFactors()
     {
         var e = E.Exp(I * Z);
         Func<Complex, Complex> g = w => Complex.Exp(Complex.ImaginaryOne * w);
@@ -51,7 +51,7 @@ public class RadicalPoleTests
     }
 
     [Fact]
-    public void Poles_given_by_radicals()
+    public void PolesGivenByRadicals()
     {
         Check(1 / (Z - Cbrt2), w => 1 / (w - C2), 1);
         Check(1 / (E.Pow(Z - Cbrt2, 2) * (Z - 1) * (Z * Z + 1)), w => 1 / (Complex.Pow(w - C2, 2) * (w - 1) * (w * w + 1)), 2, 1, 1, 1);
@@ -63,7 +63,7 @@ public class RadicalPoleTests
     }
 
     [Fact]
-    public void Equal_and_cancelled_poles_are_recognised_exactly()
+    public void EqualAndCancelledPolesAreRecognisedExactly()
     {
         Check(1 / ((Z - E.Sqrt(3)) * (Z - E.Sqrt(2)) * (Z * Z - 3)), w => 1 / ((w - S3) * (w - S2) * (w * w - 3)), 2, 1, 1);
         Check(1 / ((Z - E.Sqrt(8)) * (Z - 2 * E.Sqrt(2))), w => 1 / Complex.Pow(w - 2 * S2, 2), 2);
@@ -71,6 +71,6 @@ public class RadicalPoleTests
     }
 
     [Fact]
-    public void A_cubic_factor_beside_a_cube_root_is_still_refused()
-        => Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.Residues(1 / ((Z - Cbrt2) * (Z * Z * Z - 2)), Z));
+    public void AQuinticFactorBesideACubeRootIsStillRefused()
+        => Assert.Throws<NotSupportedException>(() => ComplexAnalysis.ResidueCalculus.Residues(1 / ((Z - Cbrt2) * (E.Pow(Z, 5) - 2)), Z));
 }

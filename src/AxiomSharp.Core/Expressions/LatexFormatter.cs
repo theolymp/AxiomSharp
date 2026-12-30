@@ -129,7 +129,7 @@ public static class LatexFormatter
 
             case PowerExpression p:
                 return new MathScripts(
-                    Wrap(p.Left, Precedence(p.Left) < 5 || p.Left is FunctionExpression { FunctionName: not "pi" } or ConstantExpression { Value.IsInteger: false }),
+                    Wrap(p.Left, Precedence(p.Left) < 5 || p.Left is FunctionExpression { FunctionName: not "pi" } and not Solving.RootSumExpression.SummationRoot or ConstantExpression { Value.IsInteger: false }),
                     null, Build(p.Right));
 
             case NegateExpression neg:
@@ -174,6 +174,11 @@ public static class LatexFormatter
                 if (e is FunctionExpression fe && children.Count > 0)
                 {
                     var args = new List<MathNode>();
+                    if (SpecialNotation(fe.FunctionName, [.. children.Select(Build)], null) is { } special)
+                    {
+                        return special;
+                    }
+
                     for (int i = 0; i < children.Count; i++)
                     {
                         // Legendre form: the characteristic is separated from amplitude and modulus by a semicolon, Π(n; φ, k)
@@ -295,10 +300,87 @@ public static class LatexFormatter
             case "kronecker": return MathNode.Row(new MathIdentifier("δ"), new MathFenced("[", body, "]"));
         }
 
+        if (SpecialNotation(name, [body], argument) is { } special)
+        {
+            return special;
+        }
+
         bool simpleArgument = argument is VariableExpression or ConstantExpression { Value.IsInteger: true, Value.IsNegative: false };
         return simpleArgument
             ? MathNode.Row(FunctionName(name), Apply, body)
             : MathNode.Row(FunctionName(name), Paren(body));
+    }
+
+    // The usual notation of the special functions, argument(s) in parentheses; null for every other function.
+    private static MathNode? SpecialNotation(string name, MathNode[] args, Expression? argument)
+    {
+        var key = name.ToLowerInvariant();
+        if (args.Length == 1)
+        {
+            var x = args[0];
+            MathNode? head = key switch
+            {
+                "gamma" => new MathIdentifier("Γ"),
+                "digamma" or "psi" => new MathIdentifier("ψ"),
+                "zeta" or "ζ" => new MathIdentifier("ζ"),
+                "si" => new MathFunctionName("Si"),
+                "ci" => new MathFunctionName("Ci"),
+                "cin" => new MathFunctionName("Cin"),
+                "ei" => new MathFunctionName("Ei"),
+                "li" => new MathFunctionName("li"),
+                "inverseerf" => new MathScripts(new MathFunctionName("erf"), null, MathNode.Row(new MathOperator("−", "-", OperatorForm.Prefix), new MathNumber("1"))),
+                _ => null,
+            };
+            if (head is null && key.StartsWith("polygamma", StringComparison.Ordinal) && int.TryParse(key.AsSpan(9), out var m))
+            {
+                head = new MathScripts(new MathIdentifier("ψ"), null, Paren(new MathNumber(m.ToString())));
+            }
+
+            if (head is null && key.Length > 7 && key.StartsWith("bessel", StringComparison.Ordinal) && key[6] is 'j' or 'y' or 'i' or 'k'
+                && int.TryParse(key.AsSpan(7).Trim("[]"), out var order))
+            {
+                head = new MathScripts(Bessel(key[6]), new MathNumber(order.ToString()), null);
+            }
+
+            if (head is not null)
+            {
+                return MathNode.Row(head, Paren(x));
+            }
+
+            if (key is "factorial")
+            {
+                var simple = argument is VariableExpression or ConstantExpression { Value.IsInteger: true, Value.IsNegative: false };
+                return MathNode.Row(simple ? x : Paren(x), new MathOperator("!", "!", OperatorForm.Postfix));
+            }
+
+            if (key is "log10" or "log2")
+            {
+                var log = new MathScripts(new MathFunctionName("log"), new MathNumber(key[3..]), null);
+                return argument is VariableExpression or ConstantExpression { Value.IsInteger: true, Value.IsNegative: false }
+                    ? MathNode.Row(log, Apply, x)
+                    : MathNode.Row(log, Paren(x));
+            }
+
+            return null;
+        }
+
+        MathNode Pochhammer(string p, string q) => MathNode.Row(
+            new MathScripts(new MathRaw("{}", "\"\"", "<mrow/>", MathNode.Row()), new MathNumber(p), null),
+            new MathScripts(new MathIdentifier("F"), new MathNumber(q), null));
+        return (key, args.Length) switch
+        {
+            ("beta", 2) => MathNode.Row(new MathIdentifier("B", MathVariant.Upright), Paren(MathNode.Row(args[0], Comma, args[1]))),
+            ("besselj" or "bessely" or "besseli" or "besselk", 2)
+                => MathNode.Row(new MathScripts(Bessel(key[6]), args[0], null), Paren(args[1])),
+            ("polygamma", 2) => MathNode.Row(new MathScripts(new MathIdentifier("ψ"), null, Paren(args[0])), Paren(args[1])),
+            ("hypergeometric1f1", 3) => MathNode.Row(Pochhammer("1", "1"),
+                Paren(MathNode.Row(args[0], Semicolon, args[1], Semicolon, args[2]))),
+            ("hypergeometric2f1", 4) => MathNode.Row(Pochhammer("2", "1"),
+                Paren(MathNode.Row(args[0], Comma, args[1], Semicolon, args[2], Semicolon, args[3]))),
+            _ => null,
+        };
+
+        static MathNode Bessel(char kind) => new MathIdentifier(char.ToUpperInvariant(kind).ToString());
     }
 
     private static MathNode FunctionName(string name)
@@ -359,6 +441,11 @@ public static class LatexFormatter
         if (Expression.IsFractionalPolyLog(key, out var fraction))
         {
             return new MathScripts(new MathIdentifier("Li"), new MathNumber(fraction.ToString()), null);
+        }
+
+        if (key is "lngamma")
+        {
+            return new MathRow([new MathFunctionName("ln"), new MathIdentifier("Γ")]);
         }
 
         if (key is "digamma" or "psi")

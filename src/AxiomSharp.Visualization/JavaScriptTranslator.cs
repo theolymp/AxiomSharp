@@ -173,6 +173,25 @@ public static class JavaScriptTranslator
             case "e": sb.Append("(Math.E)"); return;
         }
 
+        // several arguments: only what has a counterpart is translated, never just the first argument
+        var operands = f.GetChildren();
+        if (operands.Count != 1)
+        {
+            var call = name switch
+            {
+                "atan2" when operands.Count == 2 => "Math.atan2(",
+                "max" when operands.Count == 2 => "Math.max(",
+                "min" when operands.Count == 2 => "Math.min(",
+                _ => throw new NotSupportedException($"The function '{f.FunctionName}' with {operands.Count} arguments has no JavaScript translation.")
+            };
+            sb.Append(call);
+            Write(operands[0], scope, sb);
+            sb.Append(',');
+            Write(operands[1], scope, sb);
+            sb.Append(')');
+            return;
+        }
+
         var arg = new StringBuilder();
         Write(f.Argument, scope, arg);
         var a = arg.ToString();
@@ -198,6 +217,13 @@ public static class JavaScriptTranslator
             "arccos" or "acos" => $"Math.acos({a})",
             "arctan" or "atan" => $"Math.atan({a})",
             "arccot" or "acot" => $"AX.acot({a})",
+            "asec" or "arcsec" => $"Math.acos(1/({a}))",
+            "acsc" or "arccsc" => $"Math.asin(1/({a}))",
+            "arcoth" or "acoth" or "arccoth" => $"Math.atanh(1/({a}))",
+            "arsech" or "asech" or "arcsech" => $"Math.acosh(1/({a}))",
+            "arcsch" or "acsch" or "arccsch" => $"Math.asinh(1/({a}))",
+            "frac" => $"(({a})-Math.floor({a}))",
+            "signum" => $"AX.sign({a})",
             "sinh" => $"Math.sinh({a})",
             "cosh" => $"Math.cosh({a})",
             "tanh" => $"Math.tanh({a})",

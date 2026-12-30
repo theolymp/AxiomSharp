@@ -395,4 +395,20 @@ public class PdeExamples
         Assert.True(Close(y.RationalParts.Aggregate(Rational.Zero, (s, v) => s + v), Value(y1, ("x", 1))));
         Assert.True(Close(y.RadicalParts.Aggregate(Rational.Zero, (s, v) => s + v), Value(y2, ("x", 1))));
     }
+
+    [Fact]
+    public void Unequal_Robin_wave()
+    {
+        #region UnequalRobinWave
+        var (x, t) = (Expression.Variable("x"), Expression.Variable("t"));
+        var (left, right) = (new RobinCondition(-1, 1), new RobinCondition(2, 1));          // u_x = u,  u_x = -2u
+        var zero = Expression.Constant(0);
+        var u = BoundaryValueProblems.WaveEquation(zero, zero, x, t, Expression.Constant(1), 1, left, right,
+            (zero, zero), Expression.Cos(3 * t), terms: 3, digits: 15);
+        var eigenvalues = u.Spectrum.Eigenpairs;                                            // each within its ErrorBound
+        #endregion
+        Assert.Equal(3, eigenvalues.Count);
+        Assert.All(eigenvalues, p => Assert.True(p.ErrorBound <= Rational.Pow(10, -15)));
+        Assert.Equal(0, u.Solution.PartialSum.Evaluate(("x", new Rational(1, 2)), ("t", 0)).ToDouble(), 1e-12);
+    }
 }

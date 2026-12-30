@@ -1,4 +1,6 @@
 using System.Numerics;
+using AxiomSharp.Core.Algebra;
+using AxiomSharp.Core.Solving;
 
 namespace AxiomSharp.Calculus;
 
@@ -14,7 +16,7 @@ public static partial class Antiderivatives
     /// $\int\frac{\sqrt{1 - k^2x^2}}{\sqrt{1 - x^2}}\,dx$; the modulus may be a letter. A further factor $1/(1 - n\sin^2 g)$ or $1/(1 - nx^2)$ in the first-kind forms gives the third kind $\Pi(n; \varphi, k)$ (<c>EllipticPi</c>).
     /// Other cubics and quartics with rational coefficients are reduced by <c>RootForm</c> where it applies. The result is verified like every antiderivative.
     /// </summary>
-    internal static Expression? TryElliptic(Expression f, string x) => TryLegendre(f, x) ?? EllipticAtRoots(f, x);
+    internal static Expression? TryElliptic(Expression f, string x) => TryLegendre(f, x) ?? EllipticAtRoots(f, x) ?? LinearTrigPole(f, x);
 
     // the forms that are read off the integrand: Legendre integrands and quartics in x²
     private static Expression? TryLegendre(Expression f, string x)
@@ -24,6 +26,81 @@ public static partial class Antiderivatives
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// $\int \frac{dx}{(a + bT)\sqrt{1 - m\sin^2 x}}$ with $T = \sin x$ or $\cos x$, rational $a, b, m$, $a^2 \gt b^2$ and $0 \le m \lt 1$, so
+    /// that the integrand is smooth on the whole line. Multiplying by $a - bT$ gives a third-kind integral from the even part
+    /// $a/(a^2 - b^2T^2)$; in the odd part the other function $u$ of $x$ is substituted, and then $w = u/\sqrt{1 - m\sin^2 x}$
+    /// leaves $\int dw/(A + Dw^2)$ with $A = a^2 - b^2$ and $D = b^2 - a^2m$ (sine) or $D = b^2 + Am$ (cosine).
+    /// </summary>
+    private static Expression? LinearTrigPole(Expression f, string x)
+    {
+        var coef = new List<Expression>();
+        var atoms = new List<(Expression Base, Rational Exp)>();
+        if (!Flatten(f, Rational.One, x, coef, atoms, 0) || atoms.Count != 2
+            || atoms.FindIndex(t => t.Exp == Rational.NegativeOne) is var pole && pole < 0
+            || atoms[1 - pole].Exp != new Rational(-1, 2))
+        {
+            return null;
+        }
+
+        var X = Expression.Variable(x);
+        Polynomial<Rational>? In(Expression e, string function)
+        {
+            var v = Expression.Variable("_t_");
+            var replaced = ReplaceNode(e, n => n is FunctionExpression { Argument: VariableExpression a } call && a.Name == x && call.FunctionName == function ? v : null);
+            return !replaced.DependsOn(x) && Polynomial.TryFrom(replaced, "_t_", out var p) ? p : null;
+        }
+
+        var radicand = In(atoms[1 - pole].Base, "sin");
+        if (radicand is not { Degree: <= 2 } || !radicand[1].IsZero || !radicand[0].IsPositive)
+        {
+            return null;
+        }
+
+        var m = -radicand[2] / radicand[0];
+        foreach (var function in new[] { "sin", "cos" })
+        {
+            if (In(atoms[pole].Base, function) is not { Degree: 1 } linear)
+            {
+                continue;
+            }
+
+            var (a, b) = (linear[0], linear[1]);
+            var A = a * a - b * b;
+            if (!A.IsPositive || m.IsNegative || m >= Rational.One)
+            {
+                return null;
+            }
+
+            var sine = function == "sin";
+            var n = sine ? b * b / (a * a) : -b * b / A;
+            var even = Expression.Constant(sine ? Rational.One / a : a / A) * EllPi(Expression.Constant(n), X, RootExpr(m));
+            var D = sine ? b * b - a * a * m : b * b + A * m;
+            var w = (sine ? Expression.Cos(X) : Expression.Sin(X)) / Expression.Sqrt(1 - Expression.Constant(m) * Expression.Pow(Expression.Sin(X), Expression.Constant(2)));
+            Expression odd;
+            if (D.IsZero)
+            {
+                odd = w / Expression.Constant(A);
+            }
+            else if (D.IsPositive)
+            {
+                odd = Expression.Atan(RootExpr(D / A) * w) / RootExpr(A * D);
+            }
+            else
+            {
+                var (p, q) = (RootExpr(A), RootExpr(-D));
+                odd = Expression.Log((p + q * w) / (p - q * w)) / (2 * RootExpr(-A * D));
+            }
+
+            // the odd part is +b∫du/… for the sine (du = -sin x dx) and -b∫du/… for the cosine
+            var scale = coef.Aggregate(radicand[0] == Rational.One ? Expression.Constant(Rational.One) : Expression.Constant(Rational.One) / RootExpr(radicand[0]), (p, c) => p * c);
+            var F = (scale * (even + Expression.Constant(sine ? b : -b) * odd)).Tidy();
+            return Verify(F, f, x) ? F : null;
+        }
+
+        return null;
     }
 
     // letters are probed inside the domain of the moduli (|k| < 1, and the letters in decreasing order a > b > ... > 0, then the reverse order)
@@ -53,7 +130,7 @@ public static partial class Antiderivatives
         string? trig = null;
         bool Collect(Expression e)
         {
-            if (e is FunctionExpression { FunctionName: "sin" or "cos" } s && s.Argument.DependsOn(x))
+            if (e is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } s && s.Argument.DependsOn(x))
             {
                 if (g is not null && (!g.Equals(s.Argument) || trig != s.FunctionName))
                 {
@@ -516,7 +593,7 @@ public static partial class Antiderivatives
             var total = ex * power;
             switch (b)
             {
-                case FunctionExpression { FunctionName: "sqrt" } s when s.GetType() == typeof(FunctionExpression):
+                case FunctionExpression { FunctionName: KnownFunctions.Sqrt } s when s.GetType() == typeof(FunctionExpression):
                     if (!Flatten(s.Argument, total / 2, x, coef, atoms, depth + 1))
                     {
                         return false;

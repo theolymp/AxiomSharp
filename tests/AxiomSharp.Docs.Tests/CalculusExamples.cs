@@ -187,7 +187,7 @@ public class CalculusExamples
         var x = Expression.Variable("x");
 
         var period = (1 / (2 + Expression.Sin(x))).Integrate(x);                        // no jumps: valid over whole periods
-        var tangent = Expression.Pow(Expression.Function("tan", x), 2).Integrate(x);    // tan x - x
+        var tangent = Expression.Pow(Fn.Tan(x), 2).Integrate(x);    // tan x - x
         var root = (Expression.Sqrt(x) / (1 + x)).Integrate(x);                         // 2(√x - arctan √x)
         var arc = (x * x / Expression.Sqrt(1 - x * x)).Integrate(x);                    // (arcsin x - x √(1 - x²))/2
         var mixed = (x / Expression.Pow(Expression.Cos(x), 2)).Integrate(x);            // x tan x + ln|cos x|
@@ -213,7 +213,7 @@ public class CalculusExamples
         // proven non-elementary: ∫ e^{x²} dx, ∫ e^x/x dx, ∫ 1/ln x dx
         RischResult gauss = RischIntegration.Integrate(Expression.Exp(x * x), x);
         RischResult ei = RischIntegration.Integrate(Expression.Exp(x) / x, x);
-        RischResult li = RischIntegration.Integrate(1 / Expression.Function("ln", x), x);
+        RischResult li = RischIntegration.Integrate(1 / Fn.Ln(x), x);
 
         // parameters are constants (generic answers): ∫ x e^{ax} dx = (x/a - 1/a²) e^{ax}, ∫ e^{ax²} dx is not elementary
         var a = Expression.Variable("a");
@@ -222,7 +222,7 @@ public class CalculusExamples
 
         // also proven: ∫ sin x² dx; a mixture without a decision: ∫ √x tan x dx
         RischResult fresnel = RischIntegration.Integrate(Expression.Sin(x * x), x);
-        RischResult open = RischIntegration.Integrate(Expression.Sqrt(x) * Expression.Function("tan", x), x);
+        RischResult open = RischIntegration.Integrate(Expression.Sqrt(x) * Fn.Tan(x), x);
         #endregion
 
         Assert.Equal(RischOutcome.Elementary, elementary.Outcome);
@@ -508,5 +508,30 @@ public class CalculusExamples
         Assert.Contains("EllipticE(asin(", second.ToString());
         Assert.Equal(Convergence.Convergent, lemniscate.Convergence);
         Assert.Equal(2.6220575542921198, lemniscate.Value!.Value.ToDouble(), 12);
+    }
+
+    [Fact]
+    public void AlgebraicPoleSeries()
+    {
+        #region AlgebraicPoleSeries
+        var n = Expression.Variable("n");
+        var x = Expression.Variable("x");
+
+        var irrational = SeriesAnalysis.Sum(1 / (n * n - 2), n)!;                        // 1/4 - pi cot(pi sqrt 2)/(2 sqrt 2)
+        var alternating = SeriesAnalysis.Sum(Expression.Pow(-1, n) / (n * n + n + 1), n)!;   // digamma values over both roots
+        var dilogarithm = SeriesAnalysis.SumCases(Expression.Pow(x, n) / (n * n), n)!;   // Li_2(x) for -1 < x < 1
+        #endregion
+
+        var context = EvaluationContext.Empty.WithDigits(30);
+        var root = Math.Sqrt(2);
+        Assert.Equal(0.25 - Math.PI / (2 * root * Math.Tan(Math.PI * root)), irrational.Evaluate(context).ToDouble(), 1e-12);
+        double partial = 0;
+        for (int k = 1; k <= 20_001; k++)
+        {
+            partial += (k % 2 == 0 ? 1.0 : -1.0) / ((double)k * k + k + 1) * (k == 20_001 ? 0.5 : 1);
+        }
+
+        Assert.Equal(partial, alternating.Evaluate(context).ToDouble(), 1e-9);
+        Assert.Contains("polylog2", dilogarithm.Value.ToString());
     }
 }

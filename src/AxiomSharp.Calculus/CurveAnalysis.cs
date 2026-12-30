@@ -927,17 +927,17 @@ public static class CurveAnalysis
                             else { c = (k - c).Tidy(); h = inner; }
                             continue;
                         }
-                    case FunctionExpression { FunctionName: "ln" or "log" } fn:
+                    case FunctionExpression { FunctionName: KnownFunctions.Ln or "log" } fn:
                         Steps.AddFormula("Invert the logarithm", $"{fn.Argument.ToLatex()} = e^{{{c.ToLatex()}}}", "inverse function");
                         return Drop(ZerosOf((fn.Argument - Expression.Exp(c)).Tidy()));
-                    case FunctionExpression { FunctionName: "exp" } fn:
+                    case FunctionExpression { FunctionName: KnownFunctions.Exp } fn:
                         if (!cv.IsPositive)
                         {
                             return new([], true);
                         }
 
                         return Drop(ZerosOf((fn.Argument - Expression.Function("ln", c)).Tidy()));
-                    case FunctionExpression { FunctionName: "sqrt" } fn:
+                    case FunctionExpression { FunctionName: KnownFunctions.Sqrt } fn:
                         if (cv.IsNegative)
                         {
                             return new([], true);
@@ -951,9 +951,9 @@ public static class CurveAnalysis
                         }
 
                         return Drop(ZerosOf((pw.Base - c * c).Tidy()));
-                    case FunctionExpression { FunctionName: "arctan" or "atan" } fn:
+                    case FunctionExpression { FunctionName: "arctan" or KnownFunctions.Atan } fn:
                         return Drop(ZerosOf((fn.Argument - Expression.Tan(c)).Tidy()));
-                    case FunctionExpression { FunctionName: "sinh" or "arsinh" or "tanh" } fn when fn.FunctionName != "tanh" || Rational.Abs(cv) < 1:
+                    case FunctionExpression { FunctionName: KnownFunctions.Sinh or KnownFunctions.Asinh or KnownFunctions.Tanh } fn when fn.FunctionName != KnownFunctions.Tanh || Rational.Abs(cv) < 1:
                         {
                             var inverse = fn.FunctionName switch { "sinh" => "arsinh", "arsinh" => "sinh", _ => "artanh" };
                             return Drop(ZerosOf((fn.Argument - Expression.Function(inverse, c)).Tidy()));
@@ -1429,11 +1429,11 @@ public static class CurveAnalysis
             bool ok = true;
             Expression Replace(Expression e)
             {
-                if (e is FunctionExpression { FunctionName: "sin" or "cos" or "tan" or "cot" or "sec" or "csc" } fn && fn.Argument.GetVariables().Contains(_x))
+                if (e is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan or KnownFunctions.Cot or KnownFunctions.Sec or KnownFunctions.Csc } fn && fn.Argument.GetVariables().Contains(_x))
                 {
                     if (Linear(fn.Argument) is { } lin)
                     {
-                        periods.Add((fn.FunctionName is "tan" or "cot" ? 1 : 2) / Rational.Abs(lin.A));
+                        periods.Add((fn.FunctionName is KnownFunctions.Tan or KnownFunctions.Cot ? 1 : 2) / Rational.Abs(lin.A));
                     }
                     else
                     {

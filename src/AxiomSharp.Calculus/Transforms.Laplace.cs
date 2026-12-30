@@ -41,6 +41,10 @@ public static partial class Transforms
             }
             r = Normalize(r.Tidy(), s.Name);
             Steps.AddFormula("Result", $"\\mathcal{{L}}\\{{{function.ToLatex()}\\}} = {r.ToLatex()}");
+            if (Steps.IsRecording && Growth(function.Tidy(), t.Name) is { Everywhere: false } growth)
+            {
+                Steps.AddFormula("Region of convergence", $"\\operatorname{{Re}} {s.Name} > {C(growth.Rate).ToLatex()}");
+            }
             return r;
         }
 
@@ -163,7 +167,12 @@ public static partial class Transforms
 
                         return r;
                     }
-                    var shifted = rest.Substitute(t, Expression.Variable(t) + tau).Tidy();
+                    // parts written in t - a become parts in t: (t + a) - a must not survive as a function argument
+                    var marker = Expression.Variable("\u03c4shift");
+                    var delayed = (Expression.Variable(t) - tau).Tidy();
+                    var marked = FourierSeries.Replace(FourierSeries.Replace(rest, arg, a.IsOne ? marker : a * marker), delayed, marker);
+                    var shifted = marked.Substitute(t, Expression.Variable(t) + tau)
+                        .Substitute(marker.ToString()!, Expression.Variable(t)).Tidy();
                     var g = Forward(shifted, t, s, depth + 1);
                     if (g is null)
                     {
@@ -244,6 +253,15 @@ public static partial class Transforms
                 return res;
             }
 
+            // t^a with a letter: Γ(a + 1)/s^{a+1}, only for an exponent known to exceed -1
+            if (others is [PowerExpression { Left: VariableExpression powerBase, Right: var exponent }] && powerBase.Name == t
+                && !exponent.DependsOn(t) && !exponent.GetVariables().IsEmpty && Assumptions.IsPositive((exponent + One).Tidy()))
+            {
+                var res = Expression.Function("gamma", (exponent + One).Tidy()) / Expression.Pow(s, (exponent + One).Tidy());
+                Rule("Table: L{t^a} = Γ(a+1)/s^{a+1} for a > -1", f, res, t);
+                return res;
+            }
+
             // powers of t
             for (int i = 0; i < others.Count; i++)
             {
@@ -307,8 +325,8 @@ public static partial class Transforms
                     {
                         "sin" => half * (One - Expression.Cos(2 * farg)),
                         "cos" => half * (One + Expression.Cos(2 * farg)),
-                        "sinh" => half * (new FunctionExpression("cosh", 2 * farg) - One),
-                        _ => half * (new FunctionExpression("cosh", 2 * farg) + One),
+                        "sinh" => half * (new FunctionExpression(KnownFunctions.Cosh, 2 * farg) - One),
+                        _ => half * (new FunctionExpression(KnownFunctions.Cosh, 2 * farg) + One),
                     };
                     var rest = Product(others.Where((_, j) => j != i));
                     Steps.AddFormula("Power reduction", $"{others[i].ToLatex()} = {reduced.Tidy().ToLatex()}");
@@ -364,6 +382,38 @@ public static partial class Transforms
                 return res.Tidy();
             }
 
+            // Laguerre polynomials of a fixed degree are expanded
+            if (others is [FunctionExpression { FunctionName: var laguerre, Argument: var x0 }] && laguerre.StartsWith("LaguerreL[", StringComparison.Ordinal)
+                && int.TryParse(laguerre.AsSpan(10).TrimEnd(']'), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out var degree) && degree <= 32)
+            {
+                var sum = One;
+                var coefficient = Rational.One;
+                for (int k = 1; k <= degree; k++)
+                {
+                    coefficient *= new Rational(k - 1 - degree, k * k);
+                    sum += C(coefficient) * (k == 1 ? x0 : Expression.Pow(x0, C(k)));
+                }
+
+                Steps.AddFormula("Laguerre polynomial", $"{others[0].ToLatex()} = {sum.Tidy().ToLatex()}");
+                return Forward(sum.Tidy(), t, s, depth + 1);
+            }
+
+            // J₀(at), I₀(at), Si(at) with a letter a: even or odd in a, so one formula for every real a
+            if (others is [FunctionExpression { FunctionName: "besselj[0]" or "besseli[0]" or "BesselJ[0]" or "BesselI[0]" or KnownFunctions.Si } even]
+                && TryLinear(even.Argument, t, out var rate, out var offset0) && offset0.IsZero && !rate.GetVariables().IsEmpty)
+            {
+                var square = (rate * rate).Tidy();
+                var res = even.FunctionName switch
+                {
+                    "si" => Expression.Atan(rate / s) / s,
+                    "besseli[0]" or "BesselI[0]" => One / Expression.Sqrt(s * s - square),
+                    _ => One / Expression.Sqrt(s * s + square),
+                };
+                Rule("Table: L{J0(at)} = 1/√(s²+a²), L{I0(at)} = 1/√(s²-a²), L{Si(at)} = arctan(a/s)/s", f, res, t);
+                return res;
+            }
+
             // a single function of a linear argument
             if (IsFunction(others[0], out var fn, out var u) && TryLinear(u, t, out var ca, out var cb))
             {
@@ -375,8 +425,8 @@ public static partial class Transforms
                     {
                         "sin" => Expression.Sin(ca * T) * Expression.Cos(cb) + Expression.Cos(ca * T) * Expression.Sin(cb),
                         "cos" => Expression.Cos(ca * T) * Expression.Cos(cb) - Expression.Sin(ca * T) * Expression.Sin(cb),
-                        "sinh" => new FunctionExpression("sinh", ca * T) * new FunctionExpression("cosh", cb) + new FunctionExpression("cosh", ca * T) * new FunctionExpression("sinh", cb),
-                        _ => new FunctionExpression("cosh", ca * T) * new FunctionExpression("cosh", cb) + new FunctionExpression("sinh", ca * T) * new FunctionExpression("sinh", cb),
+                        "sinh" => new FunctionExpression(KnownFunctions.Sinh, ca * T) * new FunctionExpression(KnownFunctions.Cosh, cb) + new FunctionExpression(KnownFunctions.Cosh, ca * T) * new FunctionExpression(KnownFunctions.Sinh, cb),
+                        _ => new FunctionExpression(KnownFunctions.Cosh, ca * T) * new FunctionExpression(KnownFunctions.Cosh, cb) + new FunctionExpression(KnownFunctions.Sinh, ca * T) * new FunctionExpression(KnownFunctions.Sinh, cb),
                     };
                     Steps.AddFormula("Addition theorem", $"{others[0].ToLatex()} = {expanded.Tidy().ToLatex()}");
                     return Forward(expanded.Tidy(), t, s, depth + 1);
@@ -590,13 +640,16 @@ public static partial class Transforms
                     case AddExpression a: Walk(a.Left, sign); Walk(a.Right, sign); return;
                     case SubtractExpression d: Walk(d.Left, sign); Walk(d.Right, -sign); return;
                     case NegateExpression n: Walk(n.Operand, -sign); return;
-                    case FunctionExpression { FunctionName: "ln" } l: logs.Add((sign, l.Argument)); return;
-                    case MultiplyExpression { Left: ConstantExpression c, Right: FunctionExpression { FunctionName: "ln" } l2 }:
+                    case FunctionExpression { FunctionName: KnownFunctions.Ln } l: logs.Add((sign, l.Argument)); return;
+                    case MultiplyExpression { Left: ConstantExpression c, Right: FunctionExpression { FunctionName: KnownFunctions.Ln } l2 }:
                         logs.Add((sign * c.Value, l2.Argument)); return;
-                    case MultiplyExpression { Left: FunctionExpression { FunctionName: "ln" } l3, Right: ConstantExpression c3 }:
+                    case MultiplyExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Ln } l3, Right: ConstantExpression c3 }:
                         logs.Add((sign * c3.Value, l3.Argument)); return;
-                    case DivideExpression { Left: FunctionExpression { FunctionName: "ln" } l4, Right: ConstantExpression c4 } when !c4.Value.IsZero:
+                    case DivideExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Ln } l4, Right: ConstantExpression c4 } when !c4.Value.IsZero:
                         logs.Add((sign / c4.Value, l4.Argument)); return;
+                    case MultiplyExpression { Left: ConstantExpression k, Right: AddExpression or SubtractExpression } m: Walk(m.Right, sign * k.Value); return;
+                    case DivideExpression { Left: AddExpression or SubtractExpression, Right: ConstantExpression q } d when !q.Value.IsZero:
+                        Walk(d.Left, sign / q.Value); return;
                     default: rest += sign.IsOne ? x : C(sign) * x; return;
                 }
             }
@@ -609,7 +662,7 @@ public static partial class Transforms
             Expression product = One;
             foreach (var (c, u) in logs)
             {
-                var magnitude = u is FunctionExpression { FunctionName: "abs" } ? u : Expression.Abs(u);
+                var magnitude = u is FunctionExpression { FunctionName: KnownFunctions.Abs } ? u : Expression.Abs(u);
                 product *= c.IsOne ? magnitude : Expression.Pow(magnitude, C(c));
             }
             return (rest + Expression.Function("ln", product)).Tidy();
@@ -759,7 +812,7 @@ public static partial class Transforms
                     }
                     else
                     {
-                        g = InverseParametric(part, s, t);
+                        g = SpecialInverse(part, s, t) is { } pair ? Single(pair) : InverseParametric(part, s, t);
                     }
                 }
                 if (g is null)

@@ -137,7 +137,7 @@ public static class FourierSeries
     /// </summary>
     private static List<FourierPiece>? SplitAtZeros(FourierPiece piece, string x, string fn, Expression u)
     {
-        if (u is not FunctionExpression { FunctionName: "sin" or "cos" } trig || trig.GetType() != typeof(FunctionExpression)
+        if (u is not FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } trig || trig.GetType() != typeof(FunctionExpression)
             || PolynomialSystems.CoefficientList(PolynomialSystems.Normal(trig.Argument), x) is not { Count: 2 } cl
             || PolynomialSystems.Normal(cl[1]) is not ConstantExpression { Value: var b } || b.IsZero)
         {
@@ -151,7 +151,7 @@ public static class FourierSeries
         }
 
         // zeros: bx + d = (j + offset) pi
-        var offset = (trig.FunctionName == "cos" ? new Rational(1, 2) : Rational.Zero) - shift;
+        var offset = (trig.FunctionName == KnownFunctions.Cos ? new Rational(1, 2) : Rational.Zero) - shift;
         var lo = FourierSeriesResult.Numeric(piece.From);
         var hi = FourierSeriesResult.Numeric(piece.To);
         var pi = FourierSeriesResult.Numeric(Expression.Pi);
@@ -305,6 +305,20 @@ public sealed partial class FourierSeriesResult
             && _pieces.All(p => Polynomial.TryFrom(p.Function, variable, out _) || ExpPolyTerms(p.Function) is not null);
         bool products = !polynomial && !exponentialPolynomial && TryTrigTerms();
         // with exponential factors times sines the closed formula at n = 0 needs no antiderivative of the product
+        if (!polynomial && !exponentialPolynomial && !products && TryRationalTrig())
+        {
+            var constant = _rational!.Coefficient(0);
+            A0 = Simplify(2 * constant.Re);
+            (An, Bn) = RationalClosed();
+            ResonantIndices = [.. Enumerable.Range(1, Math.Max(0, _rational.Degree - 1))];
+            var below = ResonantIndices.Count == 0 ? "" : $" (for n \\ge {_rational.Degree}; smaller n are finite sums)";
+            var valid = Conditions.Count == 0 ? "" : $", valid for {string.Join(", ", Conditions)}";
+            Steps.AddFormula("Constant term", $"a_0 = {A0.ToLatex()}", "a_0");
+            Steps.AddFormula("Coefficients in closed form (geometric series in e^{ix})" + below + valid,
+                $"a_n = {An.ToLatex()},\\quad b_n = {Bn.ToLatex()}", "geometric series");
+            return;
+        }
+
         A0 = polynomial && ConstantTerm(square: false) is { } a0 ? a0.ToExpression()
             : products && _trigTerms!.Any(p => p.Terms.Any(t => !PolynomialSystems.IsZero(t.A)))
                 ? Simplify(TrigProductIntegral(cosine: true, Zero))
@@ -647,7 +661,7 @@ public sealed partial class FourierSeriesResult
                     case VariableExpression: m++; return true;
                     case PowerExpression { Base: VariableExpression, Exponent: ConstantExpression { Value: var k } } when k.IsInteger && !k.IsNegative && k < 64:
                         m += (int)k.Numerator; return true;
-                    case FunctionExpression { FunctionName: "exp" } exp when exp.GetType() == typeof(FunctionExpression):
+                    case FunctionExpression { FunctionName: KnownFunctions.Exp } exp when exp.GetType() == typeof(FunctionExpression):
                         if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(exp.Argument), Variable) is not { Count: <= 2 } cl
                             || cl.Any(x => x.DependsOn(Variable)))
                         {
@@ -892,7 +906,7 @@ public sealed partial class FourierSeriesResult
                 e = e.WithChildren(c);
             }
         }
-        if (e is FunctionExpression { FunctionName: "sin" or "cos" } f && f.GetType() == typeof(FunctionExpression)
+        if (e is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } f && f.GetType() == typeof(FunctionExpression)
             && f.Argument.GetVariables().IsEmpty)
         {
             return Transforms.TrigValue(f.FunctionName, f.Argument);
@@ -932,6 +946,11 @@ public sealed partial class FourierSeriesResult
 
     private Expression Coefficient(int n, bool cosine)
     {
+        if (_rational is not null)
+        {
+            return Antiderivatives.Quiet(() => RationalCoefficient(n, cosine));
+        }
+
         if ((cosine ? _closedA : _closedB) is { } terms)
         {
             return EvaluateClosed(terms, n);

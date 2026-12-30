@@ -16,7 +16,7 @@ internal static partial class LimitAlgebra
     }
 
     private static bool HasGrowthFunction(Expression e)
-        => e is FunctionExpression { FunctionName: "factorial" or "gamma" } || e.GetChildren().Any(HasGrowthFunction);
+        => e is FunctionExpression { FunctionName: KnownFunctions.Factorial or KnownFunctions.Gamma } || e.GetChildren().Any(HasGrowthFunction);
 
     // ln of a positive rational constant as a number
     private static Rational? LnOf(Rational c) => Approximate(Expression.Function("ln", Expression.Constant(c)));
@@ -80,9 +80,9 @@ internal static partial class LimitAlgebra
                     var k = Expression.Pow(C(c0), Expression.Constant(shift)) * Expression.Exp(C(slope * u[u.Degree - 1] / c0));
                     return new Growth(slope * u.Degree, slope * ln0, shift * u.Degree, k.Tidy());
                 }
-            case FunctionExpression { FunctionName: "sqrt" } s:
+            case FunctionExpression { FunctionName: KnownFunctions.Sqrt } s:
                 return Analyse(s.Argument, x) is { } gs ? Growth.Scale(gs, new Rational(1, 2)) : null;
-            case FunctionExpression { FunctionName: "exp" } f:
+            case FunctionExpression { FunctionName: KnownFunctions.Exp } f:
                 {
                     if (!Polynomial.TryFrom(f.Argument, x, out var w) || w.Degree > 1)
                     {
@@ -91,14 +91,14 @@ internal static partial class LimitAlgebra
 
                     return new Growth(Rational.Zero, w[1], Rational.Zero, Expression.Exp(C(w[0])).Tidy());
                 }
-            case FunctionExpression { FunctionName: "factorial" or "gamma" } f:
+            case FunctionExpression { FunctionName: KnownFunctions.Factorial or KnownFunctions.Gamma } f:
                 {
                     if (!Polynomial.TryFrom(f.Argument, x, out var w) || w.Degree != 1 || !w[1].IsPositive)
                     {
                         return null;
                     }
                     // (z)! = Gamma(z + 1); Gamma(kx + a) ~ sqrt(2 pi) (kx)^(kx + a - 1/2) e^(-kx)
-                    Rational k = w[1], off = w[0] + (f.FunctionName == "factorial" ? Rational.One : Rational.Zero);
+                    Rational k = w[1], off = w[0] + (f.FunctionName == KnownFunctions.Factorial ? Rational.One : Rational.Zero);
                     if (LnOf(k) is not { } lnk)
                     {
                         return null;

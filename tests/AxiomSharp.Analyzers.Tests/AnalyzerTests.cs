@@ -180,3 +180,33 @@ public class ExpressionEqualityTests
         class C { bool M(Expression x, int n) { if (x == null) return false; if (n == 2) return true; return x is null; } }
         """);
 }
+
+public class FunctionNameTests
+{
+    [Fact]
+    public Task StringName_Info_AndFixes() => Verify.Fix(
+        """
+        class C
+        {
+            Expression M(Expression x) => {|AXS0007:new FunctionExpression("tanh", x)|};
+            Expression N(Expression x) => {|AXS0007:Expression.Function("arsinh", x)|};
+        }
+        """,
+        """
+        class C
+        {
+            Expression M(Expression x) => Fn.Tanh(x);
+            Expression N(Expression x) => Fn.Asinh(x);
+        }
+        """);
+
+    [Fact]
+    public Task OtherNames_NoDiagnostic() => Verify.Analyzer("""
+        class C
+        {
+            const string Sine = "sin";
+            object M(Expression x) => (new FunctionExpression("sqrt", x), new FunctionExpression("arctan", x),
+                new FunctionExpression("mine", x), new FunctionExpression(Sine, x));
+        }
+        """);
+}

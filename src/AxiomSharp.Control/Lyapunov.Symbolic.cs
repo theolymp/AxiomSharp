@@ -113,25 +113,8 @@ public static partial class Lyapunov
         return result;
     }
 
-    internal static Expression Fraction(MultivariatePolynomial<Rational> numerator, MultivariatePolynomial<Rational> denominator)
-    {
-        if (numerator.IsZero)
-        {
-            return Expression.Constant(Rational.Zero);
-        }
-
-        var g = MultivariatePolynomials.Gcd(numerator, denominator);
-        if (!g.IsConstant)
-        {
-            numerator = MultivariatePolynomials.DivideExact(numerator, g);
-            denominator = MultivariatePolynomials.DivideExact(denominator, g);
-        }
-
-        var lead = denominator.LeadingCoefficient;
-        numerator *= Rational.One / lead;
-        denominator *= Rational.One / lead;
-        return denominator.IsConstant ? numerator.ToExpression() : numerator.ToExpression() / denominator.ToExpression();
-    }
+    internal static Expression Fraction(MultivariatePolynomial<Rational> numerator, MultivariatePolynomial<Rational> denominator) =>
+        MultivariatePolynomials.Quotient(numerator, denominator);
 
     // the numerators of X (Cramer) and the common determinant
     internal static (MultivariatePolynomial<Rational>[,] Numerators, MultivariatePolynomial<Rational> Determinant) Solve(
@@ -172,7 +155,7 @@ public static partial class Lyapunov
             }
         }
 
-        var previous = Eliminate(ring, rows)
+        var (determinant, solution) = Eliminate(rows)
             ?? throw new InvalidOperationException("The equation has no unique solution for any values of the letters.");
 
         var numerators = new MultivariatePolynomial<Rational>[n, n];
@@ -180,59 +163,31 @@ public static partial class Lyapunov
         {
             for (int j = 0; j < n; j++)
             {
-                numerators[i, j] = rows[Index(i, j)][size];
+                numerators[i, j] = solution[Index(i, j), 0];
             }
         }
 
-        return (numerators, previous);
+        return (numerators, determinant);
     }
 
-    // larger entries take minutes: exact division of multivariate polynomials dominates
-    private const int MaxEliminationTerms = 1000;
-
-    // fraction-free Gauss-Jordan (Bareiss) on augmented rows: every division is exact, the diagonal and the result end as the
-    // returned determinant and the last column as its numerators; null when the determinant vanishes identically
-    internal static MultivariatePolynomial<Rational>? Eliminate(MultivariatePolynomialRing ring, MultivariatePolynomial<Rational>[][] rows)
+    // augmented rows: the numerators of the solution and the determinant; null when the determinant vanishes identically
+    internal static (MultivariatePolynomial<Rational> Determinant, MultivariatePolynomial<Rational>[,] Numerators)? Eliminate(
+        MultivariatePolynomial<Rational>[][] rows)
     {
         int size = rows.Length;
-        var previous = ring.One;
-        for (int c = 0; c < size; c++)
+        var matrix = new MultivariatePolynomial<Rational>[size, size];
+        var right = new MultivariatePolynomial<Rational>[size, 1];
+        for (int i = 0; i < size; i++)
         {
-            int pivot = Array.FindIndex(rows, c, row => !row[c].IsZero);
-            if (pivot < 0)
+            for (int j = 0; j < size; j++)
             {
-                return null;
+                matrix[i, j] = rows[i][j];
             }
 
-            if (pivot != c)
-            {
-                // a swap with one row negated keeps the sign of the determinant and the solution
-                (rows[c], rows[pivot]) = (rows[pivot], [.. rows[c].Select(entry => -entry)]);
-            }
-
-            for (int i = 0; i < size; i++)
-            {
-                if (i == c)
-                {
-                    continue;
-                }
-
-                var factor = rows[i][c];
-                for (int j = 0; j <= size; j++)
-                {
-                    rows[i][j] = MultivariatePolynomials.DivideExact((rows[c][c] * rows[i][j]) - (factor * rows[c][j]), previous);
-                    if (rows[i][j].Terms.Count > MaxEliminationTerms)
-                    {
-                        throw new NotSupportedException(
-                            $"The symbolic elimination exceeds {MaxEliminationTerms} terms in one entry: use fewer letters or insert numbers first.");
-                    }
-                }
-            }
-
-            previous = rows[c][c];
+            right[i, 0] = rows[i][size];
         }
 
-        return previous;
+        return MultivariatePolynomials.SolveFractionFree(matrix, right);
     }
 
     // det(sI - A) by Faddeev-LeVerrier, coefficients ascending

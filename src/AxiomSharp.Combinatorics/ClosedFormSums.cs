@@ -407,7 +407,7 @@ public static partial class FiniteSums
                     return Read(div.Left) is { } d1 && Read(div.Right) is { } d2 && Invert(d2) is { } inverse ? Times(d1, inverse) : null;
                 case PowerExpression power:
                     return ReadPower(power);
-                case FunctionExpression { FunctionName: "factorial" } fact:
+                case FunctionExpression { FunctionName: KnownFunctions.Factorial } fact:
                     return ReadFactorial(fact.Argument);
                 default:
                     return null;

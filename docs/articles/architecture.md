@@ -21,8 +21,10 @@ graph TD
     Optimization --> Statistics
     Statistics --> Visualization
     Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology
-    Logic --> Optimization
+    Logic --> Optimization & SignalProcessing
     SignalProcessing --> Control
+    Control & Logic --> Circuits
+    Circuits & Units --> Antennas
     Core --> Streaming
     Streaming --> SignalProcessing
     Streaming --> Realtime

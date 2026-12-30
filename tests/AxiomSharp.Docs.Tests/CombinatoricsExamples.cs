@@ -1,5 +1,5 @@
-using AxiomSharp.Core.Algebra;
 using AxiomSharp.Combinatorics;
+using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 // Inside the AxiomSharp.* namespaces the name "Combinatorics" resolves to the namespace, so the static
@@ -206,6 +206,29 @@ public class CombinatoricsExamples
     }
 
     [Fact]
+    public void AlgebraicProducts()
+    {
+        var (k, n) = (Expression.Variable("k"), Expression.Variable("n"));
+
+        #region AlgebraicProducts
+        // k^2 + 1 has complex zeros: exp of log-gamma sums over its roots
+        ClosedProduct finite = FiniteProducts.ClosedForm(k * k + 1, k, 1, n)!;
+        InfiniteProduct cubic = InfiniteProducts.Evaluate(1 - 2 / (k * k * k), k, 1)!;
+        Rational value = cubic.Value!.Evaluate(EvaluationContext.Empty.WithDigits(30));   // negative: the first factor is -1
+        #endregion
+
+        // 2 * 5 * 10 * 17
+        Assert.Equal(1700.0, finite.Value.Evaluate(EvaluationContext.Empty.With("n", 4).WithDigits(30)).ToDouble(), 1e-9);
+        double partial = 1;
+        for (int i = 1; i <= 100_000; i++)
+        {
+            partial *= 1 - 2 / Math.Pow(i, 3);
+        }
+
+        Assert.Equal(partial, value.ToDouble(), 1e-8);
+    }
+
+    [Fact]
     public void ClosedForms()
     {
         #region ClosedForms
@@ -222,14 +245,14 @@ public class CombinatoricsExamples
 
         // Gosper's algorithm: telescoping quotients and factorials
         ClosedSum reciprocals = FiniteSums.ClosedForm(1 / (k * (k + 1)), k, 1, n)!;   // 1 - 1/(n+1)
-        ClosedSum factorials = FiniteSums.ClosedForm(k * Expression.Function("factorial", k), k, 1, n)!; // (n+1)! - 1
+        ClosedSum factorials = FiniteSums.ClosedForm(k * Fn.Factorial(k), k, 1, n)!; // (n+1)! - 1
 
         // integer and half-integer poles: harmonic numbers, here 2 H_n - 1 + 1/(n+1)
         ClosedSum harmonic = FiniteSums.ClosedForm(1 / k + 1 / (k + 1), k, 1, n)!;
 
         // binomial coefficients: n 2^(n-1) and C(2n, n)
-        var binomial = Expression.Function("factorial", n)
-            / (Expression.Function("factorial", k) * Expression.Function("factorial", n - k));
+        var binomial = Fn.Factorial(n)
+            / (Fn.Factorial(k) * Fn.Factorial(n - k));
         ClosedSum mean = FiniteSums.ClosedForm(k * binomial, k, 0, n)!;
         ClosedSum vandermonde = FiniteSums.ClosedForm(binomial * binomial, k, 0, n)!;
 
@@ -326,7 +349,7 @@ public class CombinatoricsExamples
         #region Telescoping
         var k = Expression.Variable("k");
         var n = Expression.Variable("n");
-        static Expression Factorial(Expression a) => Expression.Function("factorial", a);
+        static Expression Factorial(Expression a) => Fn.Factorial(a);
         var binomial = Factorial(n) / (Factorial(k) * Factorial(n - k));
 
         // Franel numbers, the sum of C(n,k)^3: a recurrence of order two
@@ -377,7 +400,7 @@ public class CombinatoricsExamples
         #region HypergeometricClosedForm
         var n = Expression.Variable("n");
         var k = Expression.Variable("k");
-        static Expression F(Expression a) => Expression.Function("factorial", a);
+        static Expression F(Expression a) => Fn.Factorial(a);
 
         // sum_k binom(n, 2k) 4^k has a recurrence of order two: (3^n + (-1)^n)/2
         var even = FiniteSums.ClosedForm(F(n) / (F(2 * k) * F(n - 2 * k)) * Expression.Pow(4, k), k, 0, n)!;

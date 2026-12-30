@@ -47,6 +47,7 @@ public class ReadmeExamples
         var x = Var.New();
 
         Expression f = Fn.Sin(x) * Fn.Exp(x);   // short for Expression.Sin(x) * Expression.Exp(x)
+        Expression g = Fn.Atan2(1, x) + Fn.Tanh(x) * Fn.BesselJ(0, x);   // every known function, no names as strings
         Expression df = f.Differentiate(x);            // e^x·sin x + e^x·cos x
         Expression F = (x * x).Integrate(x);           // x³/3
         Expression G = (x * x).Integrate("x");         // by name works too

@@ -14,7 +14,7 @@ internal static partial class FunctionInversion
     /// </summary>
     public static Outcome? SolveTwoWaves(Expression f, string variable)
     {
-        var nodes = Occurrences(f, variable, e => e is FunctionExpression { FunctionName: "sin" or "cos" });
+        var nodes = Occurrences(f, variable, e => e is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos });
         if (nodes.Count != 2)
         {
             return null;
@@ -51,7 +51,7 @@ internal static partial class FunctionInversion
         var half = pi / 2;
         var p = first.Argument;
         var branches = new List<(int Sign, Expression Offset)>(2);
-        if (first.FunctionName == "cos" && second.FunctionName == "cos")
+        if (first.FunctionName == KnownFunctions.Cos && second.FunctionName == KnownFunctions.Cos)
         {
             // -cos Q = cos(Q + pi), and cos P = cos R means P = R + 2 pi k or P = -R + 2 pi k
             if (negate)
@@ -66,12 +66,12 @@ internal static partial class FunctionInversion
         else
         {
             // cos u = sin(u + pi/2), -sin Q = sin(-Q), and sin P = sin R means P = R + 2 pi k or P = pi - R + 2 pi k
-            if (first.FunctionName == "cos")
+            if (first.FunctionName == KnownFunctions.Cos)
             {
                 b1 += half;
             }
 
-            if (second.FunctionName == "cos")
+            if (second.FunctionName == KnownFunctions.Cos)
             {
                 b2 += half;
             }

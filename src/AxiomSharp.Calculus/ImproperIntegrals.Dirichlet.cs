@@ -119,8 +119,8 @@ public static partial class ImproperIntegrals
 
                     return 0;
                 }
-            case FunctionExpression { FunctionName: "exp" }: return 1;
-            case FunctionExpression { FunctionName: "ln" or "log" } fl:
+            case FunctionExpression { FunctionName: KnownFunctions.Exp }: return 1;
+            case FunctionExpression { FunctionName: KnownFunctions.Ln or "log" } fl:
                 {
                     var l = Antiderivatives.Quiet(() => LimitAlgebra.Compute(fl.Argument, s, Approach.Infinity(1)));
                     return l.Kind == LimitKind.PlusInfinity ? 1 : 0;
@@ -193,10 +193,10 @@ public static partial class ImproperIntegrals
 
                     return a.Sign > 0 ? new(1, a.Value == Rational.One ? Rational.One : null, a.P * r, a.Q * r) : null;
                 }
-            case FunctionExpression { FunctionName: "sqrt" } f when Dominant(f.Argument, s) is { Sign: > 0 } a:
+            case FunctionExpression { FunctionName: KnownFunctions.Sqrt } f when Dominant(f.Argument, s) is { Sign: > 0 } a:
                 return new(1, a.Value == Rational.One ? Rational.One : null, a.P / 2, a.Q / 2);
             // u ~ c s^p (ln s)^q with c > 0 and p != 0: ln u ~ p ln s
-            case FunctionExpression { FunctionName: "ln" } f when f.GetType() == typeof(FunctionExpression)
+            case FunctionExpression { FunctionName: KnownFunctions.Ln } f when f.GetType() == typeof(FunctionExpression)
                 && Dominant(f.Argument, s) is { Sign: > 0 } a && !a.P.IsZero:
                 return Exact(a.P, Rational.Zero, Rational.One);
         }
@@ -226,7 +226,7 @@ public static partial class ImproperIntegrals
         int index = -1;
         for (int i = 0; i < numerator.Count; i++)
         {
-            if (numerator[i] is FunctionExpression { FunctionName: "sin" or "cos" } fe && fe.Argument.DependsOn(s))
+            if (numerator[i] is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } fe && fe.Argument.DependsOn(s))
             {
                 if (index >= 0)
                 {
@@ -249,7 +249,7 @@ public static partial class ImproperIntegrals
         }
 
         phase = p;
-        isSin = trig.FunctionName == "sin";
+        isSin = trig.FunctionName == KnownFunctions.Sin;
         Expression rest = Expression.Constant(Rational.One);
         for (int i = 0; i < numerator.Count; i++)
         {
@@ -267,7 +267,7 @@ public static partial class ImproperIntegrals
         g0 = rest.Tidy();
         bool Oscillates(Expression e) => e switch
         {
-            FunctionExpression { FunctionName: "sin" or "cos" or "tan" or "sec" or "csc" or "cot" } fe => fe.Argument.DependsOn(s),
+            FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan or KnownFunctions.Sec or KnownFunctions.Csc or KnownFunctions.Cot } fe => fe.Argument.DependsOn(s),
             FunctionExpression fe => Oscillates(fe.Argument),
             BinaryExpression b => Oscillates(b.Left) || Oscillates(b.Right),
             NegateExpression n => Oscillates(n.Operand),

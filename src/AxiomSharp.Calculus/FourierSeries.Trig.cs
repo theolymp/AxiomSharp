@@ -95,7 +95,7 @@ public sealed partial class FourierSeriesResult
                     when k.IsInteger && !k.IsNegative && k < 64:
                     m += (int)k.Numerator;
                     return true;
-                case FunctionExpression { FunctionName: "exp" } exp when exp.GetType() == typeof(FunctionExpression):
+                case FunctionExpression { FunctionName: KnownFunctions.Exp } exp when exp.GetType() == typeof(FunctionExpression):
                     if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(exp.Argument), variable) is not { Count: <= 2 } al
                         || al.Any(x => x.DependsOn(variable)))
                     {
@@ -113,7 +113,7 @@ public sealed partial class FourierSeriesResult
                     }
 
                     return true;
-                case FunctionExpression { FunctionName: "sin" or "cos" } f when f.GetType() == typeof(FunctionExpression) && trig is null:
+                case FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } f when f.GetType() == typeof(FunctionExpression) && trig is null:
                     if (PolynomialSystems.CoefficientList(PolynomialSystems.Normal(f.Argument), variable) is not { Count: 2 } cl
                         || cl.Any(x => x.DependsOn(variable)))
                     {

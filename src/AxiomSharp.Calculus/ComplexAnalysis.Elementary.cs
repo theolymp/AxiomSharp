@@ -346,7 +346,7 @@ internal sealed class ElementaryQuotient
 
         switch (e)
         {
-            case FunctionExpression { FunctionName: "exp" } exp:
+            case FunctionExpression { FunctionName: KnownFunctions.Exp } exp:
                 return (Rational.One, exp.Argument, Rational.Zero);
             case NegateExpression n:
                 return ScaledExponential(n.Operand) is var (s, u, t) ? (-s, u, -t) : null;

@@ -1206,7 +1206,7 @@ public record Vector : Expression, IEnumerable<Expression>
                 sumOfSquares = sumOfSquares + this[i] * this[i];
             }
 
-            return new FunctionExpression("sqrt", sumOfSquares);
+            return new FunctionExpression(KnownFunctions.Sqrt, sumOfSquares);
         }
     }
 

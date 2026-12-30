@@ -43,9 +43,10 @@ public static class FiniteProducts
     /// $\prod_{k=1}^{n}\frac{k^2+k+1}{k^2-k+1} = n^2+n+1$. A rational function of $k$ and up to four letters is factored first, so
     /// that $k^2-x^2$ or $\frac{k^2+x}{(k+1)^2+x}$ are read, too.</para>
     /// <para>For a parameter $q$ the value assumes $q \ne 0$ if $p$ takes negative values.</para>
-    /// <para>Returns <c>null</c> for any other factor, for example $k^2+1$ (complex zeros without a partner), $k^3-2$ or $2^k + 1$.
-    /// Irrational zeros are supported for irreducible quadratics with real zeros, cubics with three real zeros (written with
-    /// cosines) and quartics that are biquadratic after a shift and have four real zeros.</para>
+    /// <para>Gamma values are written for irreducible quadratics with real zeros, cubics with three real zeros (written with
+    /// cosines) and quartics that are biquadratic after a shift and have four real zeros. Other factors up to degree $16$
+    /// ($k^2+1$, $k^3-2$) give $\exp\sum_{p(\alpha)=0}(\ln\Gamma(n+1-\alpha)-\ln\Gamma(m-\alpha))$, a root sum of
+    /// <c>lngamma</c>. Returns <c>null</c> for anything else, for example $2^k + 1$.</para>
     /// </remarks>
     /// <param name="f">The factor.</param>
     /// <param name="variable">The index $k$.</param>
@@ -354,22 +355,23 @@ public static class FiniteProducts
     // the zeros of quadratics with a positive discriminant; false if there is any other factor
     // The zeros of irreducible factors all of whose zeros are real and have an explicit form: quadratics with a nonnegative
     // discriminant, cubics with three real zeros (cosines) and biquadratic quartics with four (nested square roots).
-    private static bool TryRealRoots(List<(Poly Factor, int Exponent)> factors, List<(Expression Root, int Exponent)> roots)
+    private static void SplitRoots(List<(Poly Factor, int Exponent)> factors, List<(Expression Root, int Exponent)> roots,
+        List<(Poly Factor, int Exponent)> others)
     {
         using (Steps.Suppress())
         {
             foreach (var (factor, exponent) in factors)
             {
-                if (RealRoots(factor) is not { } real)
+                if (RealRoots(factor) is { } real)
                 {
-                    return false;
+                    roots.AddRange(real.Select(r => (r.Simplify(), exponent)));
                 }
-
-                roots.AddRange(real.Select(r => (r.Simplify(), exponent)));
+                else
+                {
+                    others.Add((factor, exponent));
+                }
             }
         }
-
-        return true;
     }
 
     private static Expression[]? RealRoots(Poly factor)
@@ -457,9 +459,23 @@ public static class FiniteProducts
         var factors = new List<(Poly Factor, int Exponent)>();
         var irrational = new List<(Expression Root, int Exponent)>();
         if (!TryFactor(numRest, 1, factors) || !TryFactor(denRest, -1, factors)
-            || Telescope(factors, ref num, ref den) is not { } left || !TryRealRoots(left, irrational))
+            || Telescope(factors, ref num, ref den) is not { } left)
         {
             return null;
+        }
+
+        // factors without real radical roots: log-gamma sums over their roots
+        var others = new List<(Poly Factor, int Exponent)>();
+        SplitRoots(left, irrational, others);
+        var (otherSign, validFrom) = (1, from - 1);
+        foreach (var (factor, e) in others)
+        {
+            if (!AlgebraicFactors.TrySign(factor, from, out var sign, out var last))
+            {
+                return null;
+            }
+
+            (otherSign, validFrom) = (e % 2 == 0 ? otherSign : otherSign * sign, Math.Max(validFrom, last));
         }
 
         var special = new List<(Expression Value, int Exponent)>();
@@ -557,6 +573,7 @@ public static class FiniteProducts
         num = num.Scale(lead);
         den = den.Scale(lead);
 
+        constant *= otherSign;                              // the log-gamma sums give absolute values
         var value = num.Scale(constant).ToExpression(n);
         if (den.Degree > 0)
         {
@@ -571,6 +588,12 @@ public static class FiniteProducts
         foreach (var (factor, e) in divisors)
         {
             value = e > 0 ? value / Raised(factor, e) : value * Raised(factor, -e);
+        }
+
+        foreach (var (factor, e) in others)
+        {
+            var sum = AlgebraicFactors.LogGammaSum(factor, n + 1) - AlgebraicFactors.LogGammaSum(factor, Expression.Constant(from));
+            value *= Expression.Exp(e == 1 ? sum : e * sum);
         }
 
         if (Steps.IsRecording)
@@ -602,7 +625,7 @@ public static class FiniteProducts
 
         using (Steps.Suppress())
         {
-            return new ClosedProduct(value.Simplify(), n, from, from - 1);
+            return new ClosedProduct(value.Simplify(), n, from, validFrom);
         }
     }
 

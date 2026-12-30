@@ -218,6 +218,9 @@ public static class TransformationRules
         public override Expression VisitDivide(DivideExpression e) => Apply(e.Left) / Apply(e.Right);
         public override Expression VisitPower(PowerExpression e) => Expression.Pow(Apply(e.Base), Apply(e.Exponent));
         public override Expression VisitNegate(NegateExpression e) => -Apply(e.Operand);
-        public override Expression VisitFunction(FunctionExpression e) => new FunctionExpression(e.FunctionName, Apply(e.Argument));
+        // a node with several arguments keeps its type and all of them
+        public override Expression VisitFunction(FunctionExpression e) => e.GetType() == typeof(FunctionExpression)
+            ? new FunctionExpression(e.FunctionName, Apply(e.Argument))
+            : e.WithChildren([.. e.GetChildren().Select(Apply)]);
     }
 }

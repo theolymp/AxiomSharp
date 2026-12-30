@@ -58,6 +58,9 @@ jobs:
       - name: Check heading anchors
         run: node tools/docs/check-anchors.mjs _site
 
+      - name: Check abbreviations
+        run: node tools/docs/check-abbreviations.mjs
+
       # The browser playground (repository theolymp/AxiomSharp.Playground) is served under /playground/ of the same site.
       # It is built against the library of this commit, packed into its local NuGet feed.
       - name: Look for the playground repository
@@ -80,7 +83,7 @@ jobs:
       - name: Build the playground
         if: steps.playground.outputs.exists == 'true'
         run: |
-          for p in Core AlgebraicStructures LinearAlgebra Units AdvancedFunctions Statistics Optimization Calculus Logic SignalProcessing Streaming Realtime Audio Control GraphTheory Combinatorics NumericalAnalysis Geometry NumberTheory Quantum; do
+          for p in Core AlgebraicStructures LinearAlgebra Units AdvancedFunctions Statistics Optimization Calculus Logic SignalProcessing Streaming Realtime Audio Control Circuits Antennas GraphTheory Combinatorics NumericalAnalysis Geometry NumberTheory Quantum; do
             dotnet pack src/AxiomSharp.$p/AxiomSharp.$p.csproj -c Release -nodeReuse:false \
               -p:EnablePackageValidation=false -p:IncludeSymbols=false -o playground-src/local-feed
           done

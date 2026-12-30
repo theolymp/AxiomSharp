@@ -10,8 +10,8 @@ public static class SphericalTrigonometry
 {
     private static Expression Cos(Expression e) => Expression.Cos(e);
     private static Expression Sin(Expression e) => Expression.Sin(e);
-    private static Expression Acos(Expression e) => new FunctionExpression("acos", e);
-    private static Expression Asin(Expression e) => new FunctionExpression("asin", e);
+    private static Expression Acos(Expression e) => new FunctionExpression(KnownFunctions.Acos, e);
+    private static Expression Asin(Expression e) => new FunctionExpression(KnownFunctions.Asin, e);
 
     /// <summary>Law of cosines for sides: $\cos a = \cos b\cos c + \sin b\sin c\cos A$; returns side $a$ from $b, c$ and the enclosed angle $A$.</summary>
     public static Expression SideFromTwoSidesAndAngle(Expression b, Expression c, Expression angleA)

@@ -626,7 +626,7 @@ public partial class EquationSolver
                 return;
             }
 
-            if (e is FunctionExpression { FunctionName: "abs" } f && f.Argument.GetVariables().Contains(variable)) { abs = f; return; }
+            if (e is FunctionExpression { FunctionName: KnownFunctions.Abs } f && f.Argument.GetVariables().Contains(variable)) { abs = f; return; }
             foreach (var c in e.GetChildren())
             {
                 Find(c);

@@ -8,6 +8,14 @@ namespace AxiomSharp.Tests.Core.Solving;
 
 public class RootSumExpressionTests
 {
+    // the root is a symbol, not a function call: \alpha^{2}, without parentheses around the letter
+    [Fact]
+    public void LatexWritesPowersOfTheRootWithoutParentheses()
+    {
+        var sum = new RootSumExpression([1, 0, 1], root => Expression.Exp(Expression.Variable("x") * root));
+        Assert.Contains(@"\alpha^{2} + 1 = 0", sum.ToLatex());
+    }
+
     private static readonly Expression x = Expression.Variable("x");
 
     private static Expression Ln(Expression e) => Expression.Function("ln", e);

@@ -8,6 +8,25 @@ namespace AxiomSharp.Docs.Tests;
 public class AudioToolkitExamples
 {
     [Fact]
+    public void Spectra()
+    {
+        #region Spectra
+        var buffer = ToneGenerator.Sine(8000, 8000, 1000, 0.5);      // one second of 1 kHz
+        var welch = buffer.Welch(1024);                              // frequencies in hertz, mix of the channels
+        var whole = buffer.Periodogram(channel: 0);
+        var picture = buffer.Spectrogram(new(256, 128));             // Power[frame][bin]
+        ReadOnlyMemory<double> samples = buffer.Memory(0);           // one channel, to keep
+        #endregion
+
+        Assert.Equal(1000, welch.Frequency[Array.IndexOf(welch.Power, welch.Power.Max())], 1e-9);
+        // a sine of amplitude 1/2 has the mean square 1/8
+        Assert.Equal(0.125, welch.BandMeanSquare(), 1e-6);
+        Assert.Equal(0.125, whole.BandMeanSquare(), 1e-6);
+        Assert.Equal(1000, picture.Frequency[32], 1e-9);
+        Assert.Equal(8000, samples.Length);
+    }
+
+    [Fact]
     public void Buffers()
     {
         #region Buffers

@@ -360,7 +360,7 @@ public static partial class BoundaryValueProblems
                 }
 
                 return total;
-            case FunctionExpression { FunctionName: "exp" or "sin" or "cos" } function when function.GetType() == typeof(FunctionExpression):
+            case FunctionExpression { FunctionName: KnownFunctions.Exp or KnownFunctions.Sin or KnownFunctions.Cos } function when function.GetType() == typeof(FunctionExpression):
                 Expression space = C(Rational.Zero), time = C(Rational.Zero);
                 foreach (var summand in FourierSeriesResult.Summands(PolynomialSystems.Normal(function.Argument)))
                 {

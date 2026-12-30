@@ -93,7 +93,7 @@ public static partial class Transforms
 
         private static bool HasTrig(Expression e, string t) => e switch
         {
-            FunctionExpression g when g.FunctionName is "sin" or "cos" => g.Argument.DependsOn(t),
+            FunctionExpression g when g.FunctionName is KnownFunctions.Sin or KnownFunctions.Cos => g.Argument.DependsOn(t),
             PowerExpression p => HasTrig(p.Left, t),
             MultiplyExpression m => HasTrig(m.Left, t) || HasTrig(m.Right, t),
             AddExpression a => HasTrig(a.Left, t) || HasTrig(a.Right, t),
@@ -379,6 +379,12 @@ public static partial class Transforms
                 return only.Value;
             }
 
+            if (GaussianOverQuadratic(f, t, w) is { } damped)
+            {
+                Rule("Convolution: F{e^{-at²}/(t²+b²)} = (π/(2b)) e^{ab²} [e^{-bω} erfc(b√a - ω/(2√a)) + e^{bω} erfc(b√a + ω/(2√a))]", f, damped);
+                return damped;
+            }
+
             var factors = Factors(f, t);
             var constants = factors.Where(x => !x.DependsOn(t)).ToList();
             var others = factors.Where(x => x.DependsOn(t)).ToList();
@@ -529,11 +535,11 @@ public static partial class Transforms
                     return res;
                 }
                 if (IsFunction(rest, out var en, out var earg) && en == "exp" && TryLinear(earg, t, out var ea, out var eb)
-                    && IsRational(ea, out var eav) && eav.IsNegative)
+                    && IsBelowZero(ea))
                 {
                     // ∫₀^∞ e^{(α - iω)t} dt = 1/(iω - α) = (-α - iω)/(α² + ω²)
-                    var den = (C(eav * eav) + w * w);
-                    var G = new ComplexExpression(C(-eav) / den, -(w / den));
+                    var den = ((ea * ea).Tidy() + w * w);
+                    var G = new ComplexExpression((-ea).Tidy() / den, -(w / den));
                     var res = eb.IsZero ? G : Expression.Exp(eb) * G;
                     Rule("Table: F{u(t) e^{-at}} = 1/(a + iω)", f, res);
                     return res;
@@ -554,21 +560,24 @@ public static partial class Transforms
 
             if (fn == "exp")
             {
-                // Gaussian e^{c₂t² + c₁t + c₀}, c₂ < 0
-                if (Polynomial.TryFrom(u, t, out var p) && p.Degree == 2 && p[2].IsNegative)
+                // Gaussian e^{c₂t² + c₁t + c₀} with c₂ < 0; letters need a domain that proves the sign
+                var slope = Antiderivatives.Quiet(() => u.Differentiate(t)).Tidy();
+                var curvature = Antiderivatives.Quiet(() => slope.Differentiate(t)).Tidy();
+                if (!curvature.DependsOn(t) && IsBelowZero(curvature))
                 {
-                    var c = -p[2];
-                    var t0 = -p[1] / (2 * p[2]);
-                    var k = p[0] - p[1] * p[1] / (4 * p[2]);
-                    var gauss = Expression.Sqrt(Expression.Pi / C(c)) * Expression.Exp(-(w * w) / C(4 * c));
-                    var G = Phase(w, C(t0)) * Real(k.IsZero ? gauss : Expression.Exp(C(k)) * gauss);
+                    var c = (-curvature / 2).Tidy();
+                    var c1 = slope.Substitute(t, Zero).Tidy();
+                    var t0 = (c1 / (2 * c)).Tidy();
+                    var k = (u.Substitute(t, Zero) + c1 * c1 / (4 * c)).Tidy();
+                    var gauss = Expression.Sqrt((Expression.Pi / c).Tidy()) * Expression.Exp((-(w * w) / (4 * c)).Tidy());
+                    var G = Phase(w, t0) * Real(k.IsZero ? gauss : Expression.Exp(k) * gauss);
                     Rule("Table: F{e^{-at²}} = √(π/a) e^{-ω²/(4a)}", f, G);
                     return G;
                 }
                 // e^{-c|a t + b|}
-                if (AbsTimes(u, out var kk, out var v) && TryLinear(v, t, out var va, out var vb) && IsRational(kk, out var kv) && kv.IsNegative)
+                if (AbsTimes(u, t, out var kk, out var v) && TryLinear(v, t, out var va, out var vb) && IsBelowZero(kk))
                 {
-                    var c = C(-kv);
+                    var c = (-kk).Tidy();
                     var G = Real(2 * c / (c * c + w * w));
                     var res = Linear(G, w, omega.Name, va, vb);
                     Rule("Table: F{e^{-a|t|}} = 2a/(a² + ω²)", f, res);
@@ -598,17 +607,49 @@ public static partial class Transforms
             return result;
         }
 
+        private static bool IsBelowZero(Expression e)
+            => IsRational(e, out var v) ? v.IsNegative : Assumptions.IsNegative(e);
+
+        /// <summary>
+        /// $\mathcal{F}\{K e^{-at^2}/(t^2+b^2)\}$ with rational $a, b^2 \gt 0$: the convolution of $e^{-\omega^2/(4a)}$ with
+        /// $e^{-b|\omega|}$, completed to squares on each side of the kink.
+        /// </summary>
+        private static ComplexExpression? GaussianOverQuadratic(Expression f, string t, Expression w)
+        {
+            if (f is not DivideExpression { Left: var top, Right: var bottom } || f.GetType() != typeof(DivideExpression)
+                || !Polynomial.TryFrom(bottom, t, out var q) || q.Degree != 2 || !q[1].IsZero || !(q[0] / q[2]).IsPositive)
+            {
+                return null;
+            }
+
+            var factors = Factors(top, t);
+            var moving = factors.Where(x => x.DependsOn(t)).ToList();
+            if (moving is not [FunctionExpression { FunctionName: KnownFunctions.Exp } e]
+                || !Polynomial.TryFrom(e.Argument, t, out var g) || g.Degree != 2 || !g[1].IsZero || !g[2].IsNegative)
+            {
+                return null;
+            }
+
+            var (a, b2) = (-g[2], q[0] / q[2]);
+            var k = Product(factors.Where(x => !x.DependsOn(t))) * Expression.Exp(C(g[0])) / C(q[2]);
+            var b = AlgebraicRoots.IsSquare(b2, out var br) ? C(br) : Expression.Sqrt(C(b2));
+            var root = AlgebraicRoots.IsSquare(a, out var ar) ? C(ar) : Expression.Sqrt(C(a));
+            var shift = w / (2 * root);
+            var sum = Expression.Exp(-b * w) * Expression.Erfc(b * root - shift) + Expression.Exp(b * w) * Expression.Erfc(b * root + shift);
+            return Real((k * Expression.Pi / (2 * b) * Expression.Exp(C(a * b2)) * sum).Tidy());
+        }
+
         /// <summary>Reads $u = k\,|v|$ with $k$ free of the variable.</summary>
-        private static bool AbsTimes(Expression u, out Expression k, out Expression v)
+        private static bool AbsTimes(Expression u, string t, out Expression k, out Expression v)
         {
             k = One;
             v = Zero;
             switch (u)
             {
-                case FunctionExpression { FunctionName: "abs" } a: v = a.Argument; return true;
-                case NegateExpression n when AbsTimes(n.Operand, out var k1, out v): k = (-k1).Tidy(); return true;
-                case MultiplyExpression { Left: ConstantExpression c } m when AbsTimes(m.Right, out var k2, out v): k = (c * k2).Tidy(); return true;
-                case MultiplyExpression { Right: ConstantExpression c } m when AbsTimes(m.Left, out var k3, out v): k = (c * k3).Tidy(); return true;
+                case FunctionExpression { FunctionName: KnownFunctions.Abs } a: v = a.Argument; return true;
+                case NegateExpression n when AbsTimes(n.Operand, t, out var k1, out v): k = (-k1).Tidy(); return true;
+                case MultiplyExpression m when !m.Left.GetVariables().Contains(t) && AbsTimes(m.Right, t, out var k2, out v): k = (m.Left * k2).Tidy(); return true;
+                case MultiplyExpression m when !m.Right.GetVariables().Contains(t) && AbsTimes(m.Left, t, out var k3, out v): k = (m.Right * k3).Tidy(); return true;
             }
             return false;
         }

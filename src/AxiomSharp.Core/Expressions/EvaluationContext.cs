@@ -182,6 +182,17 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
             return RationalMath.Round(RationalMath.ZetaInteger((int)argument.Numerator, Digits + 5), Digits);
         }
 
+        if (KnownFunctions.Package(key) is { } package)
+        {
+            throw new NotSupportedException(
+                $"Function '{name}' is not known: it is computed by the package {package}. Reference it in your project.");
+        }
+
+        if (name.EndsWith('\'') || name.StartsWith("d/d", StringComparison.Ordinal))
+        {
+            throw new NotSupportedException($"'{name}' stands for a derivative without a rule and cannot be evaluated.");
+        }
+
         throw new NotSupportedException(
             $"Function '{name}' is not known. Register it with FunctionRegistry.Register or EvaluationContext.WithFunction.");
     }
@@ -265,7 +276,7 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
 /// <remarks>
 /// Built in: <c>sqrt, cbrt, abs, sign, floor, ceil, exp, ln/log, log10, lg, log2, ld, sin, cos, tan, cot,
 /// sec, csc, arcsin/asin, arccos/acos, arctan/atan, arccot, sinh, cosh, tanh, coth, sech, csch,
-/// arsinh/asinh, arcosh/acosh, artanh/atanh</c>, and the constants <c>pi</c> and <c>e</c> (argument ignored).
+/// arsinh/asinh, arcosh/acosh, artanh/atanh, asec, acsc, arcoth, arsech, arcsch, round, frac</c>, and the constants <c>pi</c> and <c>e</c> (argument ignored).
 /// Names are case-insensitive. Results are exact where the value is rational, otherwise accurate to
 /// <see cref="EvaluationContext.Digits"/>.
 /// </remarks>
@@ -287,8 +298,45 @@ public static class FunctionRegistry
         {
             var copy = new Dictionary<string, Func<Rational, EvaluationContext, Rational>>(_functions) { [name.ToLowerInvariant()] = function };
             _functions = copy.ToFrozenDictionary();
+            _snapshot = new object();
             DropNumeric(name.ToLowerInvariant());
         }
+    }
+
+    private static readonly FrozenDictionary<(string Name, int Arguments), Func<IReadOnlyList<Rational>, EvaluationContext, Rational>> BuiltInSeveral =
+        new Dictionary<(string, int), Func<IReadOnlyList<Rational>, EvaluationContext, Rational>>
+        {
+            [("min", 2)] = (x, _) => x[0] <= x[1] ? x[0] : x[1],
+            [("max", 2)] = (x, _) => x[0] >= x[1] ? x[0] : x[1],
+            [("atan2", 2)] = (x, c) => RationalMath.Atan2(x[0], x[1], c.Digits),
+        }.ToFrozenDictionary();
+    private static FrozenDictionary<(string Name, int Arguments), Func<IReadOnlyList<Rational>, EvaluationContext, Rational>> _several = BuiltInSeveral;
+
+    /// <summary>
+    /// Registers (or replaces) a function of <paramref name="arguments"/> arguments (two or more), used by
+    /// <see cref="MultiArgFunctionExpression"/>.
+    /// </summary>
+    public static void Register(string name, int arguments, Func<IReadOnlyList<Rational>, EvaluationContext, Rational> function)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(function);
+        ArgumentOutOfRangeException.ThrowIfLessThan(arguments, 2);
+        lock (Gate)
+        {
+            var copy = new Dictionary<(string, int), Func<IReadOnlyList<Rational>, EvaluationContext, Rational>>(_several)
+            {
+                [(name.ToLowerInvariant(), arguments)] = function
+            };
+            _several = copy.ToFrozenDictionary();
+            _snapshot = new object();
+        }
+    }
+
+    /// <summary>Looks up a function of several arguments by (case-insensitive) name and number of arguments.</summary>
+    public static bool TryGet(string name, int arguments, [MaybeNullWhen(false)] out Func<IReadOnlyList<Rational>, EvaluationContext, Rational> function)
+    {
+        var key = (name.ToLowerInvariant(), arguments);
+        return _several.TryGetValue(key, out function) || (Modules.Value && _several.TryGetValue(key, out function));
     }
 
     /// <summary>
@@ -333,7 +381,9 @@ public static class FunctionRegistry
     }
 
     /// <summary>Identity of the current registry contents: changes whenever a function is registered (for caches of evaluated values).</summary>
-    internal static object Snapshot => _functions;
+    internal static object Snapshot => _snapshot;
+
+    private static object _snapshot = new();
 
     internal static bool IsBuiltIn(string key)
         => BuiltInFunctions.TryGetValue(key, out var builtIn) && _functions.TryGetValue(key, out var current) && builtIn == current;
@@ -351,6 +401,7 @@ public static class FunctionRegistry
     private static bool LoadModules()
     {
         var before = _functions;
+        var severalBefore = _several;
         // literal names, so that trimming keeps the types
         Run(Type.GetType("AxiomSharp.AdvancedFunctions.SpecialFunctionRegistration, AxiomSharp.AdvancedFunctions", throwOnError: false));
         Run(Type.GetType("AxiomSharp.Calculus.Transforms, AxiomSharp.Calculus", throwOnError: false));
@@ -373,7 +424,18 @@ public static class FunctionRegistry
                 }
             }
 
+            var mergedSeveral = new Dictionary<(string, int), Func<IReadOnlyList<Rational>, EvaluationContext, Rational>>(_several);
+            foreach (var (key, function) in severalBefore)
+            {
+                if (!BuiltInSeveral.TryGetValue(key, out var builtIn) || builtIn != function)
+                {
+                    mergedSeveral[key] = function;
+                }
+            }
+
             _functions = merged.ToFrozenDictionary();
+            _several = mergedSeveral.ToFrozenDictionary();
+            _snapshot = new object();
         }
 
         return true;
@@ -451,6 +513,22 @@ public static class FunctionRegistry
                 : RationalMath.Ln(x + RationalMath.Sqrt(x * x - 1, c.Digits + 10), c.Digits),
             ["artanh"] = (x, c) => Rational.Abs(x) >= 1 ? throw new ArgumentOutOfRangeException(nameof(x), "artanh requires |x| < 1.")
                 : RationalMath.Ln((1 + x) / (1 - x), c.Digits + 2) / 2,
+            // the other inverse functions through the reciprocal
+            ["asec"] = (x, c) => RationalMath.Acos(Inv(x, "asec"), c.Digits),
+            ["acsc"] = (x, c) => RationalMath.Asin(Inv(x, "acsc"), c.Digits),
+            ["arcoth"] = (x, c) => Rational.Abs(x) <= 1 ? throw new ArgumentOutOfRangeException(nameof(x), "arcoth requires |x| > 1.")
+                : RationalMath.Ln((x + 1) / (x - 1), c.Digits + 2) / 2,
+            ["arsech"] = (x, c) => x <= 0 || x > 1 ? throw new ArgumentOutOfRangeException(nameof(x), "arsech requires 0 < x ≤ 1.")
+                : RationalMath.Ln((1 + RationalMath.Sqrt(1 - x * x, Math.Min(RationalMath.MaxDigits, c.Digits + 10))) / x, c.Digits),
+            // arcsch is odd; for |x| the two terms of the logarithm are both positive, so nothing cancels
+            ["arcsch"] = (x, c) =>
+            {
+                var y = Rational.Abs(Inv(x, "arcsch"));
+                var value = RationalMath.Ln(y + RationalMath.Sqrt(y * y + 1, Math.Min(RationalMath.MaxDigits, c.Digits + 10)), c.Digits);
+                return x.IsNegative ? -value : value;
+            },
+            ["round"] = (x, _) => Rational.Round(x),
+            ["frac"] = (x, _) => x - Rational.Floor(x),
             ["pi"] = (_, c) => RationalMath.Pi(c.Digits),
             ["e"] = (_, c) => RationalMath.E(c.Digits),
         };
@@ -458,6 +536,8 @@ public static class FunctionRegistry
         f["asinh"] = f["arsinh"]; f["acosh"] = f["arcosh"]; f["atanh"] = f["artanh"];
         f["arsinh"] = f["arsinh"]; f["arcsinh"] = f["arsinh"]; f["arccosh"] = f["arcosh"]; f["arctanh"] = f["artanh"];
         f["ceiling"] = f["ceil"];
+        f["arcsec"] = f["asec"]; f["arccsc"] = f["acsc"]; f["signum"] = f["sign"];
+        f["acoth"] = f["arccoth"] = f["arcoth"]; f["asech"] = f["arcsech"] = f["arsech"]; f["acsch"] = f["arccsch"] = f["arcsch"];
         return f;
     }
 }

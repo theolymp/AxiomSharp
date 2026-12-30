@@ -36,7 +36,7 @@ public static class SpecialFunctions
                         var numerator = Factorial(2 * nInt);
                         var denominator = Rational.Power(new Rational(4), nInt) * Factorial(nInt);
                         return (Expression.Constant(numerator) / Expression.Constant(denominator)) *
-                               new FunctionExpression("sqrt", new FunctionExpression("pi", Expression.Constant(Rational.One)));
+                               new FunctionExpression(KnownFunctions.Sqrt, new FunctionExpression("pi", Expression.Constant(Rational.One)));
                     }
                 }
             }
@@ -86,7 +86,7 @@ public static class SpecialFunctions
             public static Expression Reflection(Expression z)
             {
                 var pi = new FunctionExpression("pi", Expression.Constant(Rational.One));
-                return pi / new FunctionExpression("sin", pi * z);
+                return pi / new FunctionExpression(KnownFunctions.Sin, pi * z);
             }
 
             // Γ(2z) = (2^(2z-1)/√π)·Γ(z)·Γ(z+1/2) (duplication formula)
@@ -96,7 +96,7 @@ public static class SpecialFunctions
                 var twoZ = 2 * z;
                 var halfShift = z + Expression.Constant(new Rational(1, 2));
                 var coefficient = Expression.Pow(2, twoZ - 1) /
-                                 new FunctionExpression("sqrt", new FunctionExpression("pi", Expression.Constant(Rational.One)));
+                                 new FunctionExpression(KnownFunctions.Sqrt, new FunctionExpression("pi", Expression.Constant(Rational.One)));
                 return coefficient * Function(z) * Function(halfShift);
             }
         }
@@ -174,7 +174,7 @@ public static class SpecialFunctions
                 // erf(∞) = 1, erf(-∞) = -1
             }
 
-            return new FunctionExpression("erf", x);
+            return new FunctionExpression(KnownFunctions.Erf, x);
         }
 
         /// <summary>
@@ -190,7 +190,7 @@ public static class SpecialFunctions
         /// </summary>
         public static Expression Erfi(Expression x)
         {
-            return new FunctionExpression("erfi", x);
+            return new FunctionExpression(KnownFunctions.Erfi, x);
         }
 
         /// <summary>
@@ -198,7 +198,7 @@ public static class SpecialFunctions
         /// </summary>
         public static Expression InverseErf(Expression x)
         {
-            return new FunctionExpression("InverseErf", x);
+            return new FunctionExpression(KnownFunctions.InverseErf, x);
         }
 
         /// <summary>
@@ -434,7 +434,7 @@ public static class SpecialFunctions
         public static Expression He(Expression n, Expression x)
         {
             // He_n(x) = 2^(-n/2) H_n(x/√2)
-            var sqrtTwo = new FunctionExpression("sqrt", Expression.Constant(new Rational(2)));
+            var sqrtTwo = new FunctionExpression(KnownFunctions.Sqrt, Expression.Constant(new Rational(2)));
             var scaling = Expression.Pow(2, -n / 2);
             return scaling * H(n, x / sqrtTwo);
         }
@@ -444,7 +444,7 @@ public static class SpecialFunctions
         /// </summary>
         public static Expression GeneratingFunction(Expression x, Expression t)
         {
-            return new FunctionExpression("exp", 2 * x * t - t * t);
+            return new FunctionExpression(KnownFunctions.Exp, 2 * x * t - t * t);
         }
     }
 
@@ -551,7 +551,7 @@ public static class SpecialFunctions
             // where (x)_n is Pochhammer symbol
 
             // ₂F₁(a,b;c;z) - Gauss hypergeometric function
-            return new FunctionExpression("Hypergeometric2F1", a + b + c + z); // Symbolic representation
+            return new MultiArgFunctionExpression("Hypergeometric2F1", [a, b, c, z]);
         }
 
         /// <summary>
@@ -560,7 +560,7 @@ public static class SpecialFunctions
         public static Expression F1_1(Expression a, Expression c, Expression z)
         {
             // ₁F₁(a;c;z) - Confluent hypergeometric function
-            return new FunctionExpression("Hypergeometric1F1", a + c + z); // Symbolic representation
+            return new MultiArgFunctionExpression("Hypergeometric1F1", [a, c, z]);
         }
 
         /// <summary>
@@ -586,7 +586,7 @@ public static class SpecialFunctions
         public static Expression K(Expression k)
         {
             // K(k) = ∫₀^(π/2) dθ/√(1 - k²sin²θ)
-            return new FunctionExpression("EllipticK", k);
+            return new FunctionExpression(KnownFunctions.EllipticK, k);
         }
 
         /// <summary>
@@ -595,7 +595,7 @@ public static class SpecialFunctions
         public static Expression E(Expression k)
         {
             // E(k) = ∫₀^(π/2) √(1 - k²sin²θ) dθ
-            return new FunctionExpression("EllipticE", k);
+            return new FunctionExpression(KnownFunctions.EllipticE, k);
         }
 
         /// <summary>

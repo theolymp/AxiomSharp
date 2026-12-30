@@ -417,7 +417,7 @@ internal sealed class ParametricLinearOde : ParameterField
                 {
                     constant = below ? constant / factor : constant * factor;
                 }
-                else if (factor is FunctionExpression { FunctionName: "exp" } e)
+                else if (factor is FunctionExpression { FunctionName: KnownFunctions.Exp } e)
                 {
                     if (Line(e.Argument) is not { } l)
                     {
@@ -430,7 +430,7 @@ internal sealed class ParametricLinearOde : ParameterField
                         constant *= Expression.Exp(below ? -l.Offset : l.Offset);
                     }
                 }
-                else if (factor is PowerExpression { Base: FunctionExpression { FunctionName: "exp" } root, Exponent: var n } && !n.DependsOn(_x.Name))
+                else if (factor is PowerExpression { Base: FunctionExpression { FunctionName: KnownFunctions.Exp } root, Exponent: var n } && !n.DependsOn(_x.Name))
                 {
                     if (Line(root.Argument) is not { } l || !l.Offset.IsZero)
                     {
@@ -443,9 +443,9 @@ internal sealed class ParametricLinearOde : ParameterField
                 {
                     return null;
                 }
-                else if (factor is FunctionExpression { FunctionName: "cos" or "sin" } c && angle is null)
+                else if (factor is FunctionExpression { FunctionName: KnownFunctions.Cos or KnownFunctions.Sin } c && angle is null)
                 {
-                    (angle, sine) = (c.Argument, c.FunctionName == "sin");
+                    (angle, sine) = (c.Argument, c.FunctionName == KnownFunctions.Sin);
                 }
                 else
                 {
@@ -484,7 +484,7 @@ internal sealed class ParametricLinearOde : ParameterField
     // ln(e^u) = u, after x = e^t
     private static Expression WithoutLogarithm(Expression e) => e switch
     {
-        FunctionExpression { FunctionName: "ln", Argument: FunctionExpression { FunctionName: "exp" } inner } => inner.Argument,
+        FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: FunctionExpression { FunctionName: KnownFunctions.Exp } inner } => inner.Argument,
         PowerExpression p when WithoutLogarithm(p.Base) is var b && !ReferenceEquals(b, p.Base) => Expression.Pow(b, p.Exponent),
         _ => e,
     };

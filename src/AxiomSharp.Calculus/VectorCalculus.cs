@@ -234,8 +234,8 @@ public static class VectorCalculus
         public static (Expression r, Expression theta, Expression z) CartesianToCylindrical(
             Expression x, Expression y, Expression z)
         {
-            var r = new FunctionExpression("sqrt", x * x + y * y);
-            var theta = new FunctionExpression("atan2", y / x); // Approximation: atan2(y,x) ≈ atan(y/x)
+            var r = new FunctionExpression(KnownFunctions.Sqrt, x * x + y * y);
+            var theta = new MultiArgFunctionExpression("atan2", [y, x]);
             return (r, theta, z);
         }
 
@@ -245,8 +245,8 @@ public static class VectorCalculus
         public static (Expression x, Expression y, Expression z) CylindricalToCartesian(
             Expression r, Expression theta, Expression z)
         {
-            var x = r * new FunctionExpression("cos", theta);
-            var y = r * new FunctionExpression("sin", theta);
+            var x = r * new FunctionExpression(KnownFunctions.Cos, theta);
+            var y = r * new FunctionExpression(KnownFunctions.Sin, theta);
             return (x, y, z);
         }
 
@@ -256,9 +256,9 @@ public static class VectorCalculus
         public static (Expression r, Expression theta, Expression phi) CartesianToSpherical(
             Expression x, Expression y, Expression z)
         {
-            var r = new FunctionExpression("sqrt", x * x + y * y + z * z);
-            var theta = new FunctionExpression("acos", z / r);
-            var phi = new FunctionExpression("atan2", y / x); // Approximation: atan2(y,x) ≈ atan(y/x)
+            var r = new FunctionExpression(KnownFunctions.Sqrt, x * x + y * y + z * z);
+            var theta = new FunctionExpression(KnownFunctions.Acos, z / r);
+            var phi = new MultiArgFunctionExpression("atan2", [y, x]);
             return (r, theta, phi);
         }
 
@@ -268,10 +268,10 @@ public static class VectorCalculus
         public static (Expression x, Expression y, Expression z) SphericalToCartesian(
             Expression r, Expression theta, Expression phi)
         {
-            var sinTheta = new FunctionExpression("sin", theta);
-            var cosTheta = new FunctionExpression("cos", theta);
-            var sinPhi = new FunctionExpression("sin", phi);
-            var cosPhi = new FunctionExpression("cos", phi);
+            var sinTheta = new FunctionExpression(KnownFunctions.Sin, theta);
+            var cosTheta = new FunctionExpression(KnownFunctions.Cos, theta);
+            var sinPhi = new FunctionExpression(KnownFunctions.Sin, phi);
+            var cosPhi = new FunctionExpression(KnownFunctions.Cos, phi);
 
             var x = r * sinTheta * cosPhi;
             var y = r * sinTheta * sinPhi;
@@ -307,7 +307,7 @@ public static class VectorCalculus
         {
             var dFdr = DifferentialCalculus.PartialDerivative(scalarField, r);
             var dFdtheta = DifferentialCalculus.PartialDerivative(scalarField, theta) / r;
-            var sinTheta = new FunctionExpression("sin", theta);
+            var sinTheta = new FunctionExpression(KnownFunctions.Sin, theta);
             var dFdphi = DifferentialCalculus.PartialDerivative(scalarField, phi) / (r * sinTheta);
 
             return new Vector(new[] { dFdr, dFdtheta, dFdphi });
@@ -357,7 +357,7 @@ public static class VectorCalculus
             var Ftheta = vectorField[1];
             var Fphi = vectorField[2];
 
-            var sinTheta = new FunctionExpression("sin", theta);
+            var sinTheta = new FunctionExpression(KnownFunctions.Sin, theta);
 
             // ∇·F = (1/r²)∂(r²Fr)/∂r + (1/r sinθ)∂(sinθ Fθ)/∂θ + (1/r sinθ)∂Fφ/∂φ
             var term1 = DifferentialCalculus.PartialDerivative(r * r * Fr, r) / (r * r);
@@ -400,7 +400,7 @@ public static class VectorCalculus
             VariableExpression phi)
         {
             // ∇²f = (1/r²)∂/∂r(r² ∂f/∂r) + (1/r² sinθ)∂/∂θ(sinθ ∂f/∂θ) + (1/r² sin²θ)∂²f/∂φ²
-            var sinTheta = new FunctionExpression("sin", theta);
+            var sinTheta = new FunctionExpression(KnownFunctions.Sin, theta);
 
             var dFdr = DifferentialCalculus.PartialDerivative(scalarField, r);
             var term1 = DifferentialCalculus.PartialDerivative(r * r * dFdr, r) / (r * r);

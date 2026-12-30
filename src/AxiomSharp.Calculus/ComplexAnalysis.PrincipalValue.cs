@@ -195,7 +195,7 @@ public static partial class ComplexAnalysis
                         return Walk(d.Left, below) / Walk(d.Right, !below);
                     case NegateExpression n:
                         return -Walk(n.Operand, below);
-                    case FunctionExpression { FunctionName: "cos" or "sin" } g when !below && wave is null && g.DependsOn(x):
+                    case FunctionExpression { FunctionName: KnownFunctions.Cos or KnownFunctions.Sin } g when !below && wave is null && g.DependsOn(x):
                         if (g.Argument.Substitute(x, Zero).Simplify().IsZero
                             && g.Argument.Differentiate(x).Simplify() is ConstantExpression { Value: { IsZero: false } k })
                         {

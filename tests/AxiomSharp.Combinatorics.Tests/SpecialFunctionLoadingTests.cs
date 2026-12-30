@@ -33,17 +33,42 @@ public class SpecialFunctionLoadingTests
         var (context, number, evaluation) = Fresh();
         var core = number.Assembly;
         var registry = core.GetType(typeof(FunctionRegistry).FullName!)!;
-        var signature = registry.GetMethod(nameof(FunctionRegistry.Register))!;
+        var signature = Method(registry, nameof(FunctionRegistry.Register), 2);
 
         // x -> |x| under the name zeta, taken from the table itself
         object?[] lookup = ["abs", null];
-        Assert.Equal(true, registry.GetMethod(nameof(FunctionRegistry.TryGet))!.Invoke(null, lookup));
+        Assert.Equal(true, Method(registry, nameof(FunctionRegistry.TryGet), 2).Invoke(null, lookup));
         signature.Invoke(null, ["zeta", lookup[1]]);
         var call = evaluation.GetType().GetMethod(nameof(EvaluationContext.CallFunction))!;
         call.Invoke(evaluation, ["gamma", Activator.CreateInstance(number, 5)]);
         Assert.Contains(context.Assemblies, a => a.GetName().Name == "AxiomSharp.AdvancedFunctions");
         Assert.Equal("7", call.Invoke(evaluation, ["zeta", Activator.CreateInstance(number, -7)])!.ToString());
     }
+
+    [Fact]
+    public void A_function_of_the_user_with_two_arguments_survives_the_loading()
+    {
+        var (context, number, evaluation) = Fresh();
+        var registry = number.Assembly.GetType(typeof(FunctionRegistry).FullName!)!;
+        var find = Method(registry, nameof(FunctionRegistry.TryGet), 3);
+
+        // (a, b) -> min(a, b) under the name beta, taken from the table itself
+        object?[] minimum = ["min", 2, null];
+        Assert.Equal(true, find.Invoke(null, minimum));
+        Method(registry, nameof(FunctionRegistry.Register), 3).Invoke(null, ["beta", 2, minimum[2]]);
+        evaluation.GetType().GetMethod(nameof(EvaluationContext.CallFunction))!
+            .Invoke(evaluation, ["gamma", Activator.CreateInstance(number, 5)]);
+        Assert.Contains(context.Assemblies, a => a.GetName().Name == "AxiomSharp.AdvancedFunctions");
+
+        object?[] beta = ["beta", 2, null], bessel = ["besselj", 2, null];
+        Assert.Equal(true, find.Invoke(null, beta));
+        Assert.Same(minimum[2], beta[2]);
+        Assert.Equal(true, find.Invoke(null, bessel));                                           // the module's own functions are there
+    }
+
+    // Register and TryGet have an overload for functions of several arguments
+    private static MethodInfo Method(Type type, string name, int parameters) =>
+        type.GetMethods().Single(m => m.Name == name && !m.IsGenericMethod && m.GetParameters().Length == parameters);
 
     private static (FreshContext Context, Type Number, object Evaluation) Fresh()
     {

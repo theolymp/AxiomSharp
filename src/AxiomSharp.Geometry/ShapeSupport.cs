@@ -30,35 +30,35 @@ internal static class ShapeHelpers
 }
 
 /// <summary>
-/// Function of two arguments (<c>min</c>, <c>max</c>, <c>atan2</c>), which Core's single-argument
-/// <see cref="FunctionExpression"/> cannot represent.
+/// A <see cref="MultiArgFunctionExpression"/> of two arguments (<c>min</c>, <c>max</c>, <c>atan2</c>).
 /// </summary>
-public sealed record BinaryFunctionExpression(string FunctionName, Expression First, Expression Second) : Expression
+public sealed record BinaryFunctionExpression : MultiArgFunctionExpression
 {
-    /// <inheritdoc/>
-    public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
-    {
-        var a = First.Evaluate(variables);
-        var b = Second.Evaluate(variables);
-        return FunctionName.ToLowerInvariant() switch
-        {
-            "min" => a <= b ? a : b,
-            "max" => a >= b ? a : b,
-            "atan2" => RationalMath.Atan2(a, b),
-            _ => throw new NotSupportedException($"Function '{FunctionName}' is not supported.")
-        };
-    }
+    /// <summary>Creates <c>name(first, second)</c>.</summary>
+    public BinaryFunctionExpression(string functionName, Expression first, Expression second) : base(functionName, [first, second]) { }
+
+    /// <summary>The first argument.</summary>
+    public Expression First => Args[0];
+
+    /// <summary>The second argument.</summary>
+    public Expression Second => Args[1];
 
     /// <inheritdoc/>
-    public override ImmutableHashSet<string> GetVariables() => First.GetVariables().Union(Second.GetVariables());
+    public override Expression WithChildren(IReadOnlyList<Expression> children)
+    {
+        ArgumentNullException.ThrowIfNull(children);
+        return children.Count == 2
+            ? new BinaryFunctionExpression(FunctionName, children[0], children[1])
+            : throw new ArgumentException("Expected 2 children.", nameof(children));
+    }
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal()
         => new BinaryFunctionExpression(FunctionName, First.Simplify(), Second.Simplify());
 
     /// <summary>
-    /// min/max are visited through the identities min = (a+b-|a-b|)/2 and max = (a+b+|a-b|)/2.
-    /// atan2 has no counterpart among Core's expression nodes.
+    /// min/max are visited through the identities min = (a+b-|a-b|)/2 and max = (a+b+|a-b|)/2; other functions as
+    /// function nodes.
     /// </summary>
     public override T Accept<T>(IExpressionVisitor<T> visitor)
     {
@@ -68,13 +68,9 @@ public sealed record BinaryFunctionExpression(string FunctionName, Expression Fi
         {
             "min" => ((First + Second - diff) * half).Accept(visitor),
             "max" => ((First + Second + diff) * half).Accept(visitor),
-            _ => throw new NotSupportedException($"Function '{FunctionName}' cannot be visited by a generic expression visitor.")
+            _ => base.Accept(visitor)
         };
     }
-
-    /// <inheritdoc/>
-    public override string ToString(string? format, IFormatProvider? formatProvider)
-        => $"{FunctionName}({First}, {Second})";
 }
 
 /// <summary>Relation used by <see cref="Comparison"/>.</summary>

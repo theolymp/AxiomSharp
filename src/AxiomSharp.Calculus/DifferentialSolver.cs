@@ -297,7 +297,7 @@ public sealed record DifferentialSolution
                 case MultiplyExpression m when !m.Left.DependsOn(X.Name): Walk(m.Right, c * m.Left); return;
                 case MultiplyExpression m when !m.Right.DependsOn(X.Name): Walk(m.Left, c * m.Right); return;
                 case DivideExpression d when !d.Right.DependsOn(X.Name): Walk(d.Left, c / d.Right); return;
-                case FunctionExpression { FunctionName: "exp" } x when x.Argument.Differentiate(X.Name).Tidy() is ConstantExpression { Value: var k } && !k.IsZero
+                case FunctionExpression { FunctionName: KnownFunctions.Exp } x when x.Argument.Differentiate(X.Name).Tidy() is ConstantExpression { Value: var k } && !k.IsZero
                     && x.Argument.Substitute(X.Name, Expression.Constant(Rational.Zero)).Tidy() is ConstantExpression { Value.IsZero: true }:
                     terms.Add((c, k)); return;
                 default: ok = false; return;

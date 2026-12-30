@@ -84,7 +84,7 @@ public record DerivativeExpression : Expression
             }
 
             var vPrime = ComputeFirstDerivative(generalPower.Exponent, variable);
-            return generalPower * (vPrime * new FunctionExpression("ln", u) + generalPower.Exponent * uPrime / u);
+            return generalPower * (vPrime * new FunctionExpression(KnownFunctions.Ln, u) + generalPower.Exponent * uPrime / u);
         }
 
         // Negation rule: d/dx(-f) = -f'
@@ -155,34 +155,34 @@ public record DerivativeExpression : Expression
         {
             // Trigonometric functions
             case "sin":
-                functionDerivative = new FunctionExpression("cos", argument);
+                functionDerivative = new FunctionExpression(KnownFunctions.Cos, argument);
                 break;
             case "cos":
-                functionDerivative = -new FunctionExpression("sin", argument);
+                functionDerivative = -new FunctionExpression(KnownFunctions.Sin, argument);
                 break;
             case "tan":
                 functionDerivative = Expression.Constant(Rational.One) /
-                         (new FunctionExpression("cos", argument) * new FunctionExpression("cos", argument));
+                         (new FunctionExpression(KnownFunctions.Cos, argument) * new FunctionExpression(KnownFunctions.Cos, argument));
                 break;
             case "cot":
                 functionDerivative = -Expression.Constant(Rational.One) /
-                         (new FunctionExpression("sin", argument) * new FunctionExpression("sin", argument));
+                         (new FunctionExpression(KnownFunctions.Sin, argument) * new FunctionExpression(KnownFunctions.Sin, argument));
                 break;
             case "sec":
-                functionDerivative = new FunctionExpression("sec", argument) * new FunctionExpression("tan", argument);
+                functionDerivative = new FunctionExpression(KnownFunctions.Sec, argument) * new FunctionExpression(KnownFunctions.Tan, argument);
                 break;
             case "csc":
-                functionDerivative = -new FunctionExpression("csc", argument) * new FunctionExpression("cot", argument);
+                functionDerivative = -new FunctionExpression(KnownFunctions.Csc, argument) * new FunctionExpression(KnownFunctions.Cot, argument);
                 break;
 
             // Inverse trigonometric functions
             case "asin" or "arcsin":
                 functionDerivative = Expression.Constant(Rational.One) /
-                          new FunctionExpression("sqrt", Expression.Constant(Rational.One) - argument * argument);
+                          new FunctionExpression(KnownFunctions.Sqrt, Expression.Constant(Rational.One) - argument * argument);
                 break;
             case "acos" or "arccos":
                 functionDerivative = -Expression.Constant(Rational.One) /
-                          new FunctionExpression("sqrt", Expression.Constant(Rational.One) - argument * argument);
+                          new FunctionExpression(KnownFunctions.Sqrt, Expression.Constant(Rational.One) - argument * argument);
                 break;
             case "atan" or "arctan":
                 functionDerivative = Expression.Constant(Rational.One) /
@@ -199,40 +199,40 @@ public record DerivativeExpression : Expression
 
             case "lambertw" or "lambertwm":
                 var w = new FunctionExpression(func.FunctionName, argument);
-                functionDerivative = new FunctionExpression("exp", -w) / (Expression.Constant(Rational.One) + w);
+                functionDerivative = new FunctionExpression(KnownFunctions.Exp, -w) / (Expression.Constant(Rational.One) + w);
                 break;
 
             // Exponential and logarithmic functions
             case "exp":
-                functionDerivative = new FunctionExpression("exp", argument);
+                functionDerivative = new FunctionExpression(KnownFunctions.Exp, argument);
                 break;
             case "ln" or "log": // "log" is the legacy alias of the natural logarithm (as in evaluation)
                 functionDerivative = Expression.Constant(Rational.One) / argument;
                 break;
             case "log10" or "lg":
                 functionDerivative = Expression.Constant(Rational.One) /
-                         (argument * new FunctionExpression("ln", Expression.Constant(new Rational(10))));
+                         (argument * new FunctionExpression(KnownFunctions.Ln, Expression.Constant(new Rational(10))));
                 break;
             case "sqrt":
                 functionDerivative = Expression.Constant(Rational.One) /
-                          (Expression.Constant(new Rational(2)) * new FunctionExpression("sqrt", argument));
+                          (Expression.Constant(new Rational(2)) * new FunctionExpression(KnownFunctions.Sqrt, argument));
                 break;
 
             // Hyperbolic functions
             case "sinh":
-                functionDerivative = new FunctionExpression("cosh", argument);
+                functionDerivative = new FunctionExpression(KnownFunctions.Cosh, argument);
                 break;
             case "cosh":
-                functionDerivative = new FunctionExpression("sinh", argument);
+                functionDerivative = new FunctionExpression(KnownFunctions.Sinh, argument);
                 break;
             case "tanh":
                 functionDerivative = Expression.Constant(Rational.One) -
-                          new FunctionExpression("tanh", argument) * new FunctionExpression("tanh", argument);
+                          new FunctionExpression(KnownFunctions.Tanh, argument) * new FunctionExpression(KnownFunctions.Tanh, argument);
                 break;
 
             // Absolute value
             case "abs":
-                functionDerivative = argument / new FunctionExpression("abs", argument);
+                functionDerivative = argument / new FunctionExpression(KnownFunctions.Abs, argument);
                 break;
 
             default:
@@ -581,7 +581,7 @@ public static class DifferentialCalculus
     public static Expression ArcLength(Expression function, VariableExpression variable, Expression a, Expression b)
     {
         var derivative = Differentiate(function, variable);
-        var integrand = new FunctionExpression("sqrt",
+        var integrand = new FunctionExpression(KnownFunctions.Sqrt,
             Expression.Constant(Rational.One) + derivative * derivative);
 
         return new IntegralExpression(integrand, variable, a, b);
@@ -600,7 +600,7 @@ public static class DifferentialCalculus
             Expression.Constant(new Rational(3, 2))
         );
 
-        return new FunctionExpression("abs", secondDerivative) / denominator;
+        return new FunctionExpression(KnownFunctions.Abs, secondDerivative) / denominator;
     }
 
     /// <summary>

@@ -4,7 +4,7 @@ using AxiomSharp.Core.Solving;
 
 namespace AxiomSharp.Core.Expressions;
 
-/// <summary>Fluent solving on expressions: <c>f.Solve(x)</c> solves $f = 0$, <c>f.Solve(x, rhs)</c> solves $f = \mathit{rhs}$.</summary>
+// Fluent solving on expressions: f.Solve(x) solves f = 0, f.Solve(x, rhs) solves f = rhs.
 public abstract partial record Expression
 {
     /// <summary>
@@ -12,6 +12,10 @@ public abstract partial record Expression
     /// <c>(x * x - 4).Solve(x)</c> has the solutions $-2$ and $2$. Solutions outside the domain of <paramref name="variable"/>
     /// are discarded and the conditions the solutions need are reported in <see cref="EquationSolver.SolutionResult.Requirements"/>.
     /// </summary>
+    /// <example><code>
+    /// var x = Expression.Variable("x");
+    /// var roots = (x * x - 5 * x + 6).Solve(x).Solutions;   // 2 and 3
+    /// </code></example>
     public EquationSolver.SolutionResult Solve(Expression variable,
         EquationSolver.SolutionGoal goal = EquationSolver.SolutionGoal.IsolateVariable)
         => new EquationSolver().Solve(this, Var(variable), goal);

@@ -9,6 +9,17 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Core: `Fn.Atan2`, `Fn.Beta`, `Fn.Polygamma`, `Fn.BesselJ/Y/I/K`, `Fn.EllipticF/E/Pi` and `Fn.Hypergeometric1F1/2F1`, and
+  `FunctionRegistry.Register(name, arguments, function)` for functions of several arguments.
+- **Breaking:** `MultiArgFunctionExpression` moved from `AxiomSharp.Calculus` to `AxiomSharp.Core.Expressions`; the Geometry
+  type `BinaryFunctionExpression` now derives from it, so its nodes are function nodes (LaTeX writes them as
+  `\operatorname{atan2}(y, x)`, their equality and visitors are those of function nodes).
+- Core: `Fn` has a typed member for every unary function the library evaluates (trigonometric, hyperbolic and their inverses,
+  gamma family, error functions, exponential, sine and cosine integrals, `Li`, elliptic integrals, step and impulse
+  functions), and `KnownFunctions` holds the canonical names. New evaluable names: `asec`, `acsc`, `arcoth`, `arsech`,
+  `arcsch`, `round`, `frac`, `li`, `inverseerf`.
+- Core: the error for a special function whose package is not referenced names the package.
+- Analyzers: AXS0007 (info) reports a known function named by a string literal; the code fix writes the member of `Fn`.
 - Antennas: new package `AxiomSharp.Antennas`; dipoles, small loop and monopole over ground with pattern, directivity, beam
   width and radiation resistance as closed forms and with `digits`.
 - Antennas: linear and planar arrays with exact zeros, steering, grating lobes, directivity, binomial and Dolph-Chebyshev
@@ -16,6 +27,13 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - Antennas: radio link (Friis) with units, effective area and polarisation factor.
 - Antennas: numerical method of moments for thin parallel wires (`NumericalWireModel`).
 - Circuits: complex loads on transmission lines (reflection, accepted power, standing wave ratio, input impedance).
+- Calculus: derivative rules for `si`, `ci`, `cin`, `li`, `inverseerf`, `digamma`, `polygamma`, `factorial`, `frac`, `round`
+  (0, as `floor`), Bessel functions of every order, `beta`, and `Hypergeometric1F1/2F1` in `x`. A derivative in an order or
+  parameter throws `NotSupportedException`; evaluating a derivative without a rule (`zeta'`) says so.
+- Core: **changed output:** LaTeX, Typst and MathML write the special functions in the usual notation with the argument in
+  parentheses (`\Gamma\left(x\right)`, `\psi^{\left(m\right)}\left(x\right)`, `\mathrm{B}`, `J_{n}`, `\operatorname{Si}`,
+  `\operatorname{Ei}`, `\operatorname{erf}^{-1}`, `{}_{2}F_{1}\left(a, b; c; x\right)`), `factorial` as `x!` and `log10`,
+  `log2` as `\log_{10}`, `\log_{2}`. `ToString` is unchanged.
 - AdvancedFunctions: `SineIntegral`, `CosineIntegral` and `EntireCosineIntegral` with `digits`; the expressions `Si`, `Ci` and
   `Cin` can be evaluated.
 - Calculus: `BoundaryValueProblems.WaveEquation` with Robin ends of different ratios (`digits`, enclosed eigenvalues); heat and
@@ -85,6 +103,13 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- Calculus: `SpecialFunctions.Hypergeometric.F1_1` and `F2_1` keep parameters and argument apart (they were added into one
+  argument) and can be evaluated.
+- Calculus: the angle of `CartesianToCylindrical` and `CartesianToSpherical` is `atan2(y, x)` with both arguments (it was
+  `y/x`, which loses the quadrant); it can be evaluated and differentiated.
+- Calculus: transformation rules no longer drop arguments of functions with several arguments.
+- Visualization: the JavaScript translation of a function with several arguments no longer keeps only the first one (`atan2`,
+  `min`, `max` are translated, the others are refused).
 - Core: LaTeX of root sums writes powers of the root as $\alpha^2$ without needless parentheses.
 - Audio: `ToMono()` of a mid/side buffer returned half of the mono signal; it now returns the mid channel, the average of left
   and right.

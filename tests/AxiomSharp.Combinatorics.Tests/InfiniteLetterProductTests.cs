@@ -46,7 +46,7 @@ public class InfiniteLetterProductTests
     }
 
     [Fact]
-    public void Sine_cosine_and_their_hyperbolic_forms()
+    public void SineCosineAndTheirHyperbolicForms()
     {
         var third = X.Is(new Rational(1, 3));
         var square = X * X / (K * K);
@@ -61,7 +61,7 @@ public class InfiniteLetterProductTests
     }
 
     [Fact]
-    public void Other_lower_bounds_and_centres()
+    public void OtherLowerBoundsAndCentres()
     {
         foreach (int from in (int[])[2, 3, 5])
         {
@@ -81,7 +81,7 @@ public class InfiniteLetterProductTests
     }
 
     [Fact]
-    public void Telescoping_and_gamma_values()
+    public void TelescopingAndGammaValues()
     {
         var values = new Binding[] { A.Is(new Rational(1, 3)), B.Is(new Rational(3, 4)) };
         // (k+a)(k+a+3) / ((k+a+1)(k+a+2)) leaves (a+1)/(a+3) ... in both directions
@@ -95,21 +95,22 @@ public class InfiniteLetterProductTests
     }
 
     [Fact]
-    public void A_letter_of_known_sign_may_stand_under_the_root()
+    public void ALetterOfKnownSignMayStandUnderTheRoot()
     {
         var p = Var.New("p", Domain.PositiveReals);
         var value = Check(1 - p / (K * K), 1, p.Is(new Rational(1, 4)));
         Assert.Contains("sin", value.ToString());
         Assert.Contains("sinh", Check(1 + p / (K * K), 1, p.Is(new Rational(1, 4))).ToString());
 
-        // without a domain the sign is open: sine or hyperbolic sine
+        // without a domain the sign is open: the sine form is returned together with x > 0
         var open = InfiniteProducts.Evaluate(1 - X / (K * K), K, 1)!;
         Assert.Equal(ProductBehaviour.Converges, open.Behaviour);
-        Assert.Null(open.Value);
+        Assert.Contains("sin", open.Value!.ToString());
+        Assert.Contains("x > 0", Assert.Single(open.Requirements).ToString());
     }
 
     [Fact]
-    public void Rejected_products_and_zero_factors()
+    public void RejectedProductsAndZeroFactors()
     {
         // convergence depends on x, or the limit is 0
         Assert.Null(InfiniteProducts.Evaluate(1 + X / K, K, 1));

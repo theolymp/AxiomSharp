@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Immutable;
 using System.Numerics;
 using AxiomSharp.Core.Algebra;
@@ -46,7 +47,7 @@ public static class SymbolicDifferentiation
             Expression delta = Expression.Constant(Rational.One);
             for (int j = 0; j < node.Indices.Length; j++)
             {
-                delta *= new FunctionExpression("kronecker", node.Indices[j] - k[j]);
+                delta *= new FunctionExpression(KnownFunctions.Kronecker, node.Indices[j] - k[j]);
             }
 
             result += SymbolIsolation.Run(replaced, t, DifferentiateByName) * delta;
@@ -169,7 +170,27 @@ public static class SymbolicDifferentiation
                         r = r is null ? term : r + term;
                     }
                     r = (r ?? Zero).Tidy();
-                    Record("Derivative of the elliptic integral", ell, r, x, "elliptic integral rule");
+                    Record(ell.FunctionName == KnownFunctions.Atan2 ? "Derivative of atan2" : "Derivative of the elliptic integral", ell, r, x,
+                        ell.FunctionName == KnownFunctions.Atan2 ? "chain rule" : "elliptic integral rule");
+                    return r;
+                }
+            case MultiArgFunctionExpression several when ArgumentPartials(several) is { } partials:
+                {
+                    Expression? r = null;
+                    for (int i = 0; i < partials.Length; i++)
+                    {
+                        if (!several.Args[i].DependsOn(x))
+                        {
+                            continue;
+                        }
+
+                        var partial = partials[i] ?? throw new NotSupportedException(
+                            $"No derivative rule for argument {i + 1} (a parameter or order) of '{several.FunctionName}'.");
+                        var term = partial * D(several.Args[i], x);
+                        r = r is null ? term : r + term;
+                    }
+                    r = (r ?? Zero).Tidy();
+                    Record($"Derivative of {several.FunctionName}", several, r, x, "chain rule");
                     return r;
                 }
             case MultiArgFunctionExpression mf:
@@ -292,6 +313,71 @@ public static class SymbolicDifferentiation
     }
 
     /// <summary>
+    /// The partial derivatives of the beta, Bessel, polygamma and hypergeometric functions in each argument, <c>null</c> for an
+    /// argument without a rule (an order or parameter); <c>null</c> for any other function. With $B = B(a, b)$:
+    /// $B_a = B(\psi(a) - \psi(a + b))$; ${}_1F_1' = \frac{a}{c}\,{}_1F_1(a + 1; c + 1; x)$ and
+    /// ${}_2F_1' = \frac{ab}{c}\,{}_2F_1(a + 1, b + 1; c + 1; x)$ (differentiate the series term by term).
+    /// </summary>
+    private static Expression?[]? ArgumentPartials(MultiArgFunctionExpression f)
+    {
+        var a = f.Args;
+        switch (f.FunctionName.ToLowerInvariant(), a.Length)
+        {
+            case ("beta", 2):
+                {
+                    var sum = Fn.Digamma(a[0] + a[1]);
+                    return [f * (Fn.Digamma(a[0]) - sum), f * (Fn.Digamma(a[1]) - sum)];
+                }
+            case ("besselj", 2): return [null, BesselDerivative('j', a[0], a[1])];
+            case ("bessely", 2): return [null, BesselDerivative('y', a[0], a[1])];
+            case ("besseli", 2): return [null, BesselDerivative('i', a[0], a[1])];
+            case ("besselk", 2): return [null, BesselDerivative('k', a[0], a[1])];
+            case ("polygamma", 2): return [null, Fn.Polygamma((a[0] + One).Tidy(), a[1])];
+            case ("hypergeometric1f1", 3):
+                return [null, null, a[0] / a[1] * Fn.Hypergeometric1F1((a[0] + One).Tidy(), (a[1] + One).Tidy(), a[2])];
+            case ("hypergeometric2f1", 4):
+                return [null, null, null,
+                    a[0] * a[1] / a[2] * Fn.Hypergeometric2F1((a[0] + One).Tidy(), (a[1] + One).Tidy(), (a[2] + One).Tidy(), a[3])];
+            default:
+                return null;
+        }
+    }
+
+    // J' = (J_{n-1} - J_{n+1})/2 (also Y), I' = (I_{n-1} + I_{n+1})/2, K' = -(K_{n-1} + K_{n+1})/2; J0' = -J1, Y0' = -Y1, I0' = I1, K0' = -K1
+    private static Expression BesselDerivative(char kind, Expression order, Expression u)
+    {
+        Expression Of(Expression n) => kind switch
+        {
+            'j' => Fn.BesselJ(n, u),
+            'y' => Fn.BesselY(n, u),
+            'i' => Fn.BesselI(n, u),
+            _ => Fn.BesselK(n, u),
+        };
+        if (order is ConstantExpression { Value.IsZero: true })
+        {
+            return kind == 'i' ? Of(One) : -Of(One);
+        }
+
+        var below = Of((order - One).Tidy());
+        var above = Of((order + One).Tidy());
+        return kind switch
+        {
+            'i' => (below + above) / 2,
+            'k' => -((below + above) / 2),
+            _ => (below - above) / 2,
+        };
+    }
+
+    // "besselj3" -> ('j', 3)
+    private static bool IsBesselName(string name, out char kind, out int order)
+    {
+        kind = name.Length > 7 ? name[6] : ' ';
+        order = 0;
+        return name.StartsWith("bessel", StringComparison.Ordinal) && kind is 'j' or 'y' or 'i' or 'k'
+            && int.TryParse(name.AsSpan(7).Trim("[]"), NumberStyles.None, CultureInfo.InvariantCulture, out order);
+    }
+
+    /// <summary>
     /// The partial derivatives of an incomplete elliptic integral $F(\varphi, k)$, $E(\varphi, k)$ or $\Pi(n; \varphi, k)$ in each
     /// argument (in argument order), or <c>null</c> for any other function. With $s = \sin\varphi$, $c = \cos\varphi$ and
     /// $\Delta = \sqrt{1 - k^2 s^2}$:
@@ -310,11 +396,18 @@ public static class SymbolicDifferentiation
     {
         var name = f.FunctionName.ToLowerInvariant();
         Expression Sq(Expression e) => Expression.Pow(e, 2);
+        // ∂atan2(y, x)/∂y = x/(x² + y²), ∂atan2(y, x)/∂x = -y/(x² + y²), away from the origin and the branch cut
+        if (name == "atan2" && f.Args.Length == 2)
+        {
+            var (v, u) = (f.Args[0], f.Args[1]);
+            var norm = Sq(u) + Sq(v);
+            return [u / norm, -(v / norm)];
+        }
         if (name is "ellipticf" or "elliptice" && f.Args.Length == 2)
         {
             var phi = f.Args[0]; var k = f.Args[1];
-            var sin = phi is FunctionExpression { FunctionName: "arcsin" or "asin" } inv ? inv.Argument : Expression.Sin(phi); // sin(arcsin u) = u
-            var cos = phi is FunctionExpression { FunctionName: "arcsin" or "asin" } inv2 ? Expression.Sqrt(One - Sq(inv2.Argument)) : Expression.Cos(phi);
+            var sin = phi is FunctionExpression { FunctionName: "arcsin" or KnownFunctions.Asin } inv ? inv.Argument : Expression.Sin(phi); // sin(arcsin u) = u
+            var cos = phi is FunctionExpression { FunctionName: "arcsin" or KnownFunctions.Asin } inv2 ? Expression.Sqrt(One - Sq(inv2.Argument)) : Expression.Cos(phi);
             var root = Expression.Sqrt(One - Sq(k) * Sq(sin));
             var F = new MultiArgFunctionExpression("EllipticF", [phi, k]);
             var E = new MultiArgFunctionExpression("EllipticE", [phi, k]);
@@ -325,8 +418,8 @@ public static class SymbolicDifferentiation
         if (name == "ellipticpi" && f.Args.Length == 3)
         {
             var n = f.Args[0]; var phi = f.Args[1]; var k = f.Args[2];
-            var sin = phi is FunctionExpression { FunctionName: "arcsin" or "asin" } inv ? inv.Argument : Expression.Sin(phi);
-            var cos = phi is FunctionExpression { FunctionName: "arcsin" or "asin" } inv2 ? Expression.Sqrt(One - Sq(inv2.Argument)) : Expression.Cos(phi);
+            var sin = phi is FunctionExpression { FunctionName: "arcsin" or KnownFunctions.Asin } inv ? inv.Argument : Expression.Sin(phi);
+            var cos = phi is FunctionExpression { FunctionName: "arcsin" or KnownFunctions.Asin } inv2 ? Expression.Sqrt(One - Sq(inv2.Argument)) : Expression.Cos(phi);
             var root = Expression.Sqrt(One - Sq(k) * Sq(sin));
             var F = new MultiArgFunctionExpression("EllipticF", [phi, k]);
             var E = new MultiArgFunctionExpression("EllipticE", [phi, k]);
@@ -392,6 +485,8 @@ public static class SymbolicDifferentiation
             "acot" or "arccot" => -(one / (one + Sq(u))),
             "asec" or "arcsec" => one / (Expression.Abs(u) * Expression.Sqrt(Sq(u) - one)),
             "acsc" or "arccsc" => -(one / (Expression.Abs(u) * Expression.Sqrt(Sq(u) - one))),
+            "arsech" or "asech" or "arcsech" => -(one / (u * Expression.Sqrt(one - Sq(u)))),
+            "arcsch" or "acsch" or "arccsch" => -(one / (Expression.Abs(u) * Expression.Sqrt(Sq(u) + one))),
             "sinh" => Expression.Cosh(u),
             "cosh" => Expression.Sinh(u),
             "tanh" => one / Sq(Expression.Cosh(u)),
@@ -409,20 +504,29 @@ public static class SymbolicDifferentiation
             "sqrt" => one / (2 * Expression.Sqrt(u)),
             "cbrt" => one / (3 * Expression.Pow(u, Expression.Constant(new Rational(2, 3)))),
             "abs" => new FunctionExpression("sgn", u),
-            "sign" or "sgn" or "signum" or "floor" or "ceil" or "ceiling" => Expression.Constant(Rational.Zero),
+            "sign" or "sgn" or "signum" or "round" or "floor" or "ceil" or "ceiling" => Expression.Constant(Rational.Zero),
             "gamma" => Expression.Gamma(u) * Expression.Digamma(u),
             "lngamma" or "ln_gamma" or "loggamma" => Expression.Digamma(u),
-            "elliptick" => new FunctionExpression("EllipticE", u) / (u * (one - Sq(u))) - new FunctionExpression("EllipticK", u) / u,
-            "elliptice" => (new FunctionExpression("EllipticE", u) - new FunctionExpression("EllipticK", u)) / u,
+            "elliptick" => new FunctionExpression(KnownFunctions.EllipticE, u) / (u * (one - Sq(u))) - new FunctionExpression(KnownFunctions.EllipticK, u) / u,
+            "elliptice" => (new FunctionExpression(KnownFunctions.EllipticE, u) - new FunctionExpression(KnownFunctions.EllipticK, u)) / u,
             "erf" => 2 / Expression.Sqrt(Expression.Pi) * Expression.Exp(-Sq(u)),
             "erfc" => -(2 / Expression.Sqrt(Expression.Pi)) * Expression.Exp(-Sq(u)),
             "erfi" => 2 / Expression.Sqrt(Expression.Pi) * Expression.Exp(Sq(u)),
             "ei" => Expression.Exp(u) / u,
-            "besselj0" or "besselj[0]" => -new FunctionExpression("besselj1", u),
-            "besseli0" or "besseli[0]" => new FunctionExpression("besseli1", u),
+            var b when IsBesselName(b, out var kind, out var order) => BesselDerivative(kind, Expression.Constant(order), u),
+            "si" => Expression.Sin(u) / u,
+            "ci" => Expression.Cos(u) / u,
+            "cin" => (one - Expression.Cos(u)) / u,
+            KnownFunctions.Li => one / Expression.Ln(u),
+            "inverseerf" => Expression.Sqrt(Expression.Pi) / 2 * Expression.Exp(Sq(new FunctionExpression(KnownFunctions.InverseErf, u))),
+            "digamma" or "psi" => Fn.Polygamma(1, u),
+            var p when p.StartsWith("polygamma", StringComparison.Ordinal)
+                && int.TryParse(p.AsSpan(9), NumberStyles.None, CultureInfo.InvariantCulture, out var m) => Fn.Polygamma(m + 1, u),
+            "factorial" => Fn.Gamma(u + one) * Fn.Digamma(u + one),
+            "frac" => one,
             "pi" or "e" => Expression.Constant(Rational.Zero),
-            "heaviside" or "step" => new FunctionExpression("delta", u),
-            "rect" => new FunctionExpression("delta", u + new Rational(1, 2)) - new FunctionExpression("delta", u - new Rational(1, 2)),
+            "heaviside" or "step" => new FunctionExpression(KnownFunctions.Delta, u),
+            "rect" => new FunctionExpression(KnownFunctions.Delta, u + new Rational(1, 2)) - new FunctionExpression(KnownFunctions.Delta, u - new Rational(1, 2)),
             _ => new FunctionExpression($"{name}'", u)
         };
     }

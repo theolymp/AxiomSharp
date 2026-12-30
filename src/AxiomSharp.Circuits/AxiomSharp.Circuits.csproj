@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Exact analysis of electrical circuits, values as numbers or letters: DC operating point, AC, time responses, s-domain, transfer functions, equivalents and two-ports; gate networks with delays, hazards, timing analysis and timing diagrams; transmission lines and RC trees; export to Verilog, VHDL, SPICE and Verilog-A.</Description>
+    <PackageTags>$(PackageTags);circuit;electronics;modified-nodal-analysis;transfer-function;symbolic</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj" />
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Control/AxiomSharp.Control.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.Logic/AxiomSharp.Logic.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -78,7 +78,7 @@ public static partial class ImproperIntegrals
 
     private static bool HasOscillation(Expression e, string x) => e switch
     {
-        FunctionExpression { FunctionName: "sin" or "cos" or "tan" or "sec" or "csc" or "cot" } f when f.Argument.DependsOn(x) => true,
+        FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan or KnownFunctions.Sec or KnownFunctions.Csc or KnownFunctions.Cot } f when f.Argument.DependsOn(x) => true,
         FunctionExpression f => HasOscillation(f.Argument, x),
         BinaryExpression b => HasOscillation(b.Left, x) || HasOscillation(b.Right, x),
         NegateExpression n => HasOscillation(n.Operand, x),
@@ -97,7 +97,7 @@ public static partial class ImproperIntegrals
 
         switch (e)
         {
-            case FunctionExpression { FunctionName: "sin" or "cos" } f when f.GetType() == typeof(FunctionExpression):
+            case FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } f when f.GetType() == typeof(FunctionExpression):
                 {
                     if (!Polynomial.TryFrom(f.Argument, x, out var phase) || phase.Degree < 1 || phase.Degree > 8)
                     {
@@ -105,7 +105,7 @@ public static partial class ImproperIntegrals
                     }
 
                     var atom = new TrigSum();
-                    atom.Add(phase, f.FunctionName == "sin", Expression.Constant(Rational.One));
+                    atom.Add(phase, f.FunctionName == KnownFunctions.Sin, Expression.Constant(Rational.One));
                     return atom;
                 }
             case AddExpression a when a.GetType() == typeof(AddExpression) && Linearise(a.Left, x) is { } l && Linearise(a.Right, x) is { } r:

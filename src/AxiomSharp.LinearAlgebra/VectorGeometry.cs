@@ -66,7 +66,7 @@ public static class VectorGeometry
         {
             var diff = point - Point;
             var dot = diff.DotProduct(Normal);
-            return new FunctionExpression("abs", dot) / Normal.Magnitude;
+            return new FunctionExpression(KnownFunctions.Abs, dot) / Normal.Magnitude;
         }
 
         /// <summary>
@@ -141,9 +141,9 @@ public static class VectorGeometry
     public static Expression AngleBetweenLineAndPlane(ParametricLine line, Plane plane)
     {
         var dot = line.Direction.DotProduct(plane.Normal);
-        var sinAngle = new FunctionExpression("abs", dot) /
+        var sinAngle = new FunctionExpression(KnownFunctions.Abs, dot) /
                        (line.Direction.Magnitude * plane.Normal.Magnitude);
-        return new FunctionExpression("asin", sinAngle);
+        return new FunctionExpression(KnownFunctions.Asin, sinAngle);
     }
 
     /// <summary>
@@ -153,7 +153,7 @@ public static class VectorGeometry
     {
         var dot = v1.DotProduct(v2);
         var cosAngle = dot / (v1.Magnitude * v2.Magnitude);
-        return new FunctionExpression("acos", cosAngle);
+        return new FunctionExpression(KnownFunctions.Acos, cosAngle);
     }
 
     /// <summary>
@@ -238,7 +238,7 @@ public static class VectorGeometry
         var diff = line2.Point - line1.Point;
         var dot = diff.DotProduct(cross);
 
-        return new FunctionExpression("abs", dot) / cross.Magnitude;
+        return new FunctionExpression(KnownFunctions.Abs, dot) / cross.Magnitude;
     }
 
     /// <summary>

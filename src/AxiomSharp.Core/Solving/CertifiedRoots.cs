@@ -158,8 +158,8 @@ public static class CertifiedRoots
         var (n, d) = f switch
         {
             DivideExpression q => (q.Left, q.Right),
-            FunctionExpression { FunctionName: "tan" or "sec" } t => (Expression.Function("sin", t.Argument), Expression.Function("cos", t.Argument)),
-            FunctionExpression { FunctionName: "cot" or "csc" } t => (Expression.Function("cos", t.Argument), Expression.Function("sin", t.Argument)),
+            FunctionExpression { FunctionName: KnownFunctions.Tan or KnownFunctions.Sec } t => (Expression.Function("sin", t.Argument), Expression.Function("cos", t.Argument)),
+            FunctionExpression { FunctionName: KnownFunctions.Cot or KnownFunctions.Csc } t => (Expression.Function("cos", t.Argument), Expression.Function("sin", t.Argument)),
             _ => (null!, null!),
         };
         if (d is null || d.IsConstant)
@@ -320,7 +320,7 @@ public static class CertifiedRoots
         {
             DivideExpression d when d.Right.GetVariables().Contains(x) => true,
             PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, IsNegative: true } } } => true,
-            FunctionExpression { FunctionName: "tan" or "cot" or "sec" or "csc" } => true,
+            FunctionExpression { FunctionName: KnownFunctions.Tan or KnownFunctions.Cot or KnownFunctions.Sec or KnownFunctions.Csc } => true,
             FunctionExpression => false,
             _ => e.GetChildren().Any(HasPole)
         });
@@ -359,7 +359,7 @@ public static class CertifiedRoots
                         var (up, down) = (Expression.Pow(n, size), d is null ? null : Expression.Pow(d, size));
                         return k.IsNegative ? (down ?? Expression.Constant(Rational.One), up) : (up, down);
                     }
-                case FunctionExpression t when t.FunctionName is "tan" or "cot" or "sec" or "csc":
+                case FunctionExpression t when t.FunctionName is KnownFunctions.Tan or KnownFunctions.Cot or KnownFunctions.Sec or KnownFunctions.Csc:
                     {
                         var (sin, cos) = (Expression.Sin(t.Argument), Expression.Cos(t.Argument));
                         var one = Expression.Constant(Rational.One);
@@ -388,7 +388,7 @@ public static class CertifiedRoots
                 case DivideExpression d: Split(d.Left, order, parts); return;
                 case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, IsNegative: false } k } } p when k > 0 && k < 1000: Split(p.Base, order * (int)k.Numerator, parts); return;
                 case PowerExpression { Exponent: ConstantExpression { Value.IsNegative: true } }: return;
-                case FunctionExpression { FunctionName: "exp" }: return;
+                case FunctionExpression { FunctionName: KnownFunctions.Exp }: return;
             }
             if (Polynomial.TryFrom(e, x, out var p1))
             {
@@ -836,7 +836,7 @@ public static class CertifiedRoots
         {
             var u = e switch
             {
-                FunctionExpression { FunctionName: "sqrt" or "ln" or "log" } fn => fn.Argument,
+                FunctionExpression { FunctionName: KnownFunctions.Sqrt or KnownFunctions.Ln or "log" } fn => fn.Argument,
                 PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: false, Denominator.IsEven: true } } } p => p.Base,
                 _ => null
             };
@@ -880,10 +880,10 @@ public static class CertifiedRoots
                 DivideExpression d => (d.Right, false, false),
                 PowerExpression { Exponent: ConstantExpression { Value: var k } } p when k.IsInteger => k.IsNegative ? (p.Base, false, false) : (null, true, false),
                 PowerExpression p => (p.Base, p.Exponent is ConstantExpression { Value.IsNegative: false }, true),
-                FunctionExpression { FunctionName: "sqrt" } r => (r.Argument, true, true),
-                FunctionExpression { FunctionName: "ln" or "log" } l => (l.Argument, false, true),
-                FunctionExpression { FunctionName: "tan" or "sec" } t => (Expression.Cos(t.Argument), false, false),
-                FunctionExpression { FunctionName: "cot" or "csc" } t => (Expression.Sin(t.Argument), false, false),
+                FunctionExpression { FunctionName: KnownFunctions.Sqrt } r => (r.Argument, true, true),
+                FunctionExpression { FunctionName: KnownFunctions.Ln or "log" } l => (l.Argument, false, true),
+                FunctionExpression { FunctionName: KnownFunctions.Tan or KnownFunctions.Sec } t => (Expression.Cos(t.Argument), false, false),
+                FunctionExpression { FunctionName: KnownFunctions.Cot or KnownFunctions.Csc } t => (Expression.Sin(t.Argument), false, false),
                 _ => ((Expression?)null, true, false)
             };
             if (u is null)

@@ -102,8 +102,8 @@ public static partial class Antiderivatives
                 case DivideExpression d when !d.Right.DependsOn(x): constant /= d.Right; return Collect(d.Left);
                 case VariableExpression: n++; return true;
                 case PowerExpression { Base: VariableExpression, Exponent: ConstantExpression { Value: { IsInteger: true, IsPositive: true } k } } when k < 20: n += (int)k.Numerator; return true;
-                case FunctionExpression { FunctionName: "exp" } g when exp is null: exp = g; return true;
-                case FunctionExpression { FunctionName: "sin" or "cos" } g when wave is null: wave = g; return true;
+                case FunctionExpression { FunctionName: KnownFunctions.Exp } g when exp is null: exp = g; return true;
+                case FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } g when wave is null: wave = g; return true;
                 default: return false;
             }
         }
@@ -120,7 +120,7 @@ public static partial class Antiderivatives
 
         var v = Expression.Variable(x);
         var size = (a * a + b * b).Simplify();
-        var (p, q) = wave.FunctionName == "cos" ? (C(1), C(0)) : (C(0), C(1));
+        var (p, q) = wave.FunctionName == KnownFunctions.Cos ? (C(1), C(0)) : (C(0), C(1));
         Expression sum = C(0);
         Rational factor = Rational.One;
         for (int k = 0; k <= n; k++)

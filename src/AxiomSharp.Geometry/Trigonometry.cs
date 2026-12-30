@@ -25,17 +25,17 @@ public static class Trigonometry
     /// <summary>
     /// Sine function - returns sin(angle) where angle is in radians
     /// </summary>
-    public static Expression Sin(Expression angle) => new FunctionExpression("sin", angle);
+    public static Expression Sin(Expression angle) => new FunctionExpression(KnownFunctions.Sin, angle);
 
     /// <summary>
     /// Cosine function - returns cos(angle) where angle is in radians
     /// </summary>
-    public static Expression Cos(Expression angle) => new FunctionExpression("cos", angle);
+    public static Expression Cos(Expression angle) => new FunctionExpression(KnownFunctions.Cos, angle);
 
     /// <summary>
     /// Tangent function - returns tan(angle) where angle is in radians
     /// </summary>
-    public static Expression Tan(Expression angle) => new FunctionExpression("tan", angle);
+    public static Expression Tan(Expression angle) => new FunctionExpression(KnownFunctions.Tan, angle);
 
     /// <summary>
     /// Cotangent function - cot(x) = cos(x)/sin(x) = 1/tan(x)
@@ -55,17 +55,17 @@ public static class Trigonometry
     /// <summary>
     /// Arcsine (inverse sine) function
     /// </summary>
-    public static Expression Asin(Expression value) => new FunctionExpression("asin", value);
+    public static Expression Asin(Expression value) => new FunctionExpression(KnownFunctions.Asin, value);
 
     /// <summary>
     /// Arccosine (inverse cosine) function
     /// </summary>
-    public static Expression Acos(Expression value) => new FunctionExpression("acos", value);
+    public static Expression Acos(Expression value) => new FunctionExpression(KnownFunctions.Acos, value);
 
     /// <summary>
     /// Arctangent (inverse tangent) function
     /// </summary>
-    public static Expression Atan(Expression value) => new FunctionExpression("atan", value);
+    public static Expression Atan(Expression value) => new FunctionExpression(KnownFunctions.Atan, value);
 
     /// <summary>
     /// Two-argument arctangent function - atan2(y, x)
@@ -122,7 +122,7 @@ public static class Trigonometry
             magnitudeSquared = magnitudeSquared + vector.Z! * vector.Z!;
         }
 
-        return new FunctionExpression("sqrt", magnitudeSquared);
+        return new FunctionExpression(KnownFunctions.Sqrt, magnitudeSquared);
     }
 
     /// <summary>
@@ -154,7 +154,7 @@ public static class Trigonometry
         var cosC = Cos(angleC);
         var c2 = a2 + b2 - Num(2) * sideA * sideB * cosC;
 
-        return new FunctionExpression("sqrt", c2);
+        return new FunctionExpression(KnownFunctions.Sqrt, c2);
     }
 
     /// <summary>

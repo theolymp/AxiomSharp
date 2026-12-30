@@ -79,10 +79,10 @@ internal static partial class FunctionInversion
         var kernel = FindKernel(f, variable);
         return kernel switch
         {
-            FunctionExpression { FunctionName: "exp" } => "exponential",
+            FunctionExpression { FunctionName: KnownFunctions.Exp } => "exponential",
             PowerExpression p when p.Exponent.GetVariables().Contains(variable) => "exponential",
-            FunctionExpression { FunctionName: "log" or "ln" } => "logarithmic",
-            FunctionExpression { FunctionName: "sin" or "cos" or "tan" } => "trigonometric",
+            FunctionExpression { FunctionName: "log" or KnownFunctions.Ln } => "logarithmic",
+            FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan } => "trigonometric",
             PowerExpression => "power",
             _ => null,
         };
@@ -227,16 +227,16 @@ internal static partial class FunctionInversion
         var pi = Expression.Pi;
         switch (kernel)
         {
-            case FunctionExpression { FunctionName: "exp", Argument: var g }:
+            case FunctionExpression { FunctionName: KnownFunctions.Exp, Argument: var g }:
                 if (numeric is { } ce && ce.Numerator.Sign <= 0) { add($"e^u = {c} has no real solution", null, "range"); break; }
                 add($"Take the logarithm: {g} = ln({c})", null, "logarithm");
                 result.Add((g, Expression.Log(c)));
                 break;
-            case FunctionExpression { FunctionName: "log" or "ln", Argument: var g }:
+            case FunctionExpression { FunctionName: "log" or KnownFunctions.Ln, Argument: var g }:
                 add($"Exponentiate: {g} = e^({c})", null, "exponential");
                 result.Add((g, Expression.Exp(c)));
                 break;
-            case FunctionExpression { FunctionName: "sin", Argument: var g }:
+            case FunctionExpression { FunctionName: KnownFunctions.Sin, Argument: var g }:
                 if (numeric is { } cs && Rational.Abs(cs) > 1) { add($"|sin u| <= 1: sin u = {c} has no solution", null, "range"); break; }
                 add($"sin u = {c}: u = arcsin({c}) + 2k pi or u = pi - arcsin({c}) + 2k pi", null, "arcsine");
                 periodic = true;
@@ -249,7 +249,7 @@ internal static partial class FunctionInversion
                 }
 
                 break;
-            case FunctionExpression { FunctionName: "cos", Argument: var g }:
+            case FunctionExpression { FunctionName: KnownFunctions.Cos, Argument: var g }:
                 if (numeric is { } cc && Rational.Abs(cc) > 1) { add($"|cos u| <= 1: cos u = {c} has no solution", null, "range"); break; }
                 add($"cos u = {c}: u = ± arccos({c}) + 2k pi", null, "arccosine");
                 periodic = true;
@@ -262,7 +262,7 @@ internal static partial class FunctionInversion
                 }
 
                 break;
-            case FunctionExpression { FunctionName: "tan", Argument: var g }:
+            case FunctionExpression { FunctionName: KnownFunctions.Tan, Argument: var g }:
                 add($"tan u = {c}: u = arctan({c}) + k pi", null, "arctangent");
                 periodic = true;
                 result.Add((g, Expression.Function("arctan", c) + k * pi));

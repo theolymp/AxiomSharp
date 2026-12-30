@@ -434,7 +434,7 @@ public class ExpressionRenderer : IDisposable
                 }
             case NegateExpression n:
                 return Row([TextBox("\u2212", size), Operand(n.Operand, size, Prec(n.Operand) < 3)], gap);
-            case FunctionExpression f when f.FunctionName == "sqrt":
+            case FunctionExpression f when f.FunctionName == KnownFunctions.Sqrt:
                 {
                     var r = Layout(f.Argument, size);
                     var tick = size * 0.4f;

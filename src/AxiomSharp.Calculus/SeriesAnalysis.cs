@@ -74,7 +74,7 @@ public static partial class SeriesAnalysis
     }
 
     private static bool HasFactorial(Expression e) =>
-        e is FunctionExpression { FunctionName: "factorial" } || e.GetChildren().Any(HasFactorial);
+        e is FunctionExpression { FunctionName: KnownFunctions.Factorial } || e.GetChildren().Any(HasFactorial);
 
     private static SeriesTestResult TestCore(Expression term, string n, int start)
     {
@@ -165,10 +165,12 @@ public static partial class SeriesAnalysis
                 return new(integral.Convergence, integral.Converges, "integral test");
             }
         }
-        return Termwise(term, n, start) ?? new(Convergence.Undecided, false, "no test decides");
+        var (expanded, reason) = ByExpansion(term, n);
+        return expanded ?? Termwise(term, n, start)
+            ?? new(Convergence.Undecided, false, reason.Length == 0 ? "no test decides" : $"no test decides: {reason}");
     }
 
-    // a sum of convergent series and at most one divergent one; two divergent parts may cancel, so they decide nothing
+    // a sum of convergent series and at most one divergent one; several divergent parts need the common expansion
     private static SeriesTestResult? Termwise(Expression term, string n, int start)
     {
         var parts = new List<Expression>();
@@ -361,7 +363,7 @@ public static partial class SeriesAnalysis
         var nv = Expression.Variable(n);
         switch (e)
         {
-            case FunctionExpression { FunctionName: "factorial" } f when IsIntegerLinear(f.Argument, n, out var a, out _) && a > 0 && a <= 6:
+            case FunctionExpression { FunctionName: KnownFunctions.Factorial } f when IsIntegerLinear(f.Argument, n, out var a, out _) && a > 0 && a <= 6:
                 {
                     // (u + α)! = (u + 1)(u + 2)…(u + α) u!
                     Expression product = f;
@@ -408,6 +410,7 @@ public static partial class SeriesAnalysis
         bool rational = RationalFunctions.TryParse(term, v, out var numerator, out _) && !numerator.IsZero;
         var s = (rational ? null : PolynomialGeometric(term, v, start) ?? Geometric(term, v, start)) ?? Telescoping(term, v, start) ?? Known(term, v, start, rational)
             ?? (rational ? null : LinearPolesGeometric(term, v, start)) ?? RationalSum(term, v, start) ?? ParameterRationalSum(term, v, start)
+            ?? (rational ? null : AlternatingRootSum(term, v, start))
             ?? (!rational && SumCases(term, n, start) is { Requirements.IsEmpty: true } proved ? proved.Value : null);
         if (s is not null)
         {

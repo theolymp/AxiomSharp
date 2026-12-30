@@ -308,7 +308,7 @@ public static class InequalitySolver
                 return SolveByRoots(f, kind);
             }
 
-            if (Find(f, e => e is FunctionExpression { FunctionName: "abs" } a && Has(a.Argument)) is FunctionExpression abs)
+            if (Find(f, e => e is FunctionExpression { FunctionName: KnownFunctions.Abs } a && Has(a.Argument)) is FunctionExpression abs)
             {
                 return SolveAbs(f, kind, abs);
             }
@@ -376,7 +376,7 @@ public static class InequalitySolver
         private static Expression? SqrtArgument(Expression e) => e switch
         {
             PowerExpression { Exponent: ConstantExpression { Value: var p } } pw when p == new Rational(1, 2) => pw.Base,
-            FunctionExpression { FunctionName: "sqrt" } fn => fn.Argument,
+            FunctionExpression { FunctionName: KnownFunctions.Sqrt } fn => fn.Argument,
             _ => null,
         };
 
@@ -677,10 +677,10 @@ public static class InequalitySolver
                 case DivideExpression d when Has(d.Right): yield return (d.Right, "Zeros of the denominator"); break;
                 case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true, IsNegative: false } } }: break;
                 case PowerExpression p when Has(p.Base): yield return (p.Base, "Ends of the domain"); break;
-                case FunctionExpression { FunctionName: "sqrt" or "ln" or "log" } l: yield return (l.Argument, "Ends of the domain"); break;
-                case FunctionExpression { FunctionName: "tan" or "sec" } c: yield return (Expression.Cos(c.Argument), "Poles"); break;
-                case FunctionExpression { FunctionName: "cot" or "csc" } s: yield return (Expression.Sin(s.Argument), "Poles"); break;
-                case FunctionExpression { FunctionName: "arcsin" or "asin" or "arccos" or "acos" } a:
+                case FunctionExpression { FunctionName: KnownFunctions.Sqrt or KnownFunctions.Ln or "log" } l: yield return (l.Argument, "Ends of the domain"); break;
+                case FunctionExpression { FunctionName: KnownFunctions.Tan or KnownFunctions.Sec } c: yield return (Expression.Cos(c.Argument), "Poles"); break;
+                case FunctionExpression { FunctionName: KnownFunctions.Cot or KnownFunctions.Csc } s: yield return (Expression.Sin(s.Argument), "Poles"); break;
+                case FunctionExpression { FunctionName: "arcsin" or KnownFunctions.Asin or "arccos" or KnownFunctions.Acos } a:
                     yield return (a.Argument - 1, "Ends of the domain");
                     yield return (a.Argument + 1, "Ends of the domain");
                     break;

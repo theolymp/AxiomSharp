@@ -77,12 +77,12 @@ public static class IntegralApplications
     // c * |g|  ->  (c, g) with c ≥ 0 constant
     private static (Expression Coefficient, Expression? Inner) SplitAbs(Expression e)
     {
-        if (e is FunctionExpression { FunctionName: "abs" } f)
+        if (e is FunctionExpression { FunctionName: KnownFunctions.Abs } f)
         {
             return (Expression.Constant(Rational.One), f.Argument);
         }
 
-        if (e is MultiplyExpression { Left: var c, Right: FunctionExpression { FunctionName: "abs" } g } && c.IsConstant)
+        if (e is MultiplyExpression { Left: var c, Right: FunctionExpression { FunctionName: KnownFunctions.Abs } g } && c.IsConstant)
         {
             return (c, g.Argument);
         }

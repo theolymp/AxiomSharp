@@ -278,8 +278,8 @@ public static class ExpressionOptimizer
             ("sqrt", ConstantExpression c) when c.Value == Rational.One => Expression.Constant(Rational.One),
 
             // Function composition optimizations
-            ("exp", FunctionExpression { FunctionName: "log" or "ln", Argument: var x }) when IsPositive(x) => x, // exp(log(x)) = x
-            ("log" or "ln", FunctionExpression { FunctionName: "exp", Argument: var x }) => x, // log(exp(x)) = x
+            ("exp", FunctionExpression { FunctionName: "log" or KnownFunctions.Ln, Argument: var x }) when IsPositive(x) => x, // exp(log(x)) = x
+            ("log" or "ln", FunctionExpression { FunctionName: KnownFunctions.Exp, Argument: var x }) => x, // log(exp(x)) = x
 
             _ => optimizedArg == func.Argument || func.GetType() != typeof(FunctionExpression) ? func : new FunctionExpression(func.FunctionName, optimizedArg)
         };
@@ -378,8 +378,8 @@ public static class ExpressionOptimizer
         return expression switch
         {
             PowerExpression power => OptimizePowerExpression(power),
-            FunctionExpression { FunctionName: "exp" } exp => OptimizeExponentialFunction(exp),
-            FunctionExpression { FunctionName: "log" or "ln" } log => OptimizeLogarithmFunction(log),
+            FunctionExpression { FunctionName: KnownFunctions.Exp } exp => OptimizeExponentialFunction(exp),
+            FunctionExpression { FunctionName: "log" or KnownFunctions.Ln } log => OptimizeLogarithmFunction(log),
             BinaryExpression binary => OptimizeBinaryExpression(binary),
             NegateExpression negate => new NegateExpression(OptimizePowersAndExponentials(negate.Operand)),
             FunctionExpression func when func.GetType() != typeof(FunctionExpression) => func,
@@ -411,17 +411,17 @@ public static class ExpressionOptimizer
             // Trigonometric identities: sin²(x) + cos²(x) = 1
             AddExpression
             {
-                Left: PowerExpression { Base: FunctionExpression { FunctionName: "sin", Argument: var x1 }, Exponent: ConstantExpression c1 },
-                Right: PowerExpression { Base: FunctionExpression { FunctionName: "cos", Argument: var x2 }, Exponent: ConstantExpression c2 }
+                Left: PowerExpression { Base: FunctionExpression { FunctionName: KnownFunctions.Sin, Argument: var x1 }, Exponent: ConstantExpression c1 },
+                Right: PowerExpression { Base: FunctionExpression { FunctionName: KnownFunctions.Cos, Argument: var x2 }, Exponent: ConstantExpression c2 }
             } when x1.Equals(x2) && c1.Value == new Rational(2) && c2.Value == new Rational(2) =>
                 Expression.Constant(Rational.One),
 
             // Logarithm properties: log(a) + log(b) = log(ab)
             AddExpression
             {
-                Left: FunctionExpression { FunctionName: "log" or "ln", Argument: var a },
-                Right: FunctionExpression { FunctionName: "log" or "ln", Argument: var b }
-            } when IsPositive(a) && IsPositive(b) => new FunctionExpression("ln", new MultiplyExpression(a, b)),
+                Left: FunctionExpression { FunctionName: "log" or KnownFunctions.Ln, Argument: var a },
+                Right: FunctionExpression { FunctionName: "log" or KnownFunctions.Ln, Argument: var b }
+            } when IsPositive(a) && IsPositive(b) => new FunctionExpression(KnownFunctions.Ln, new MultiplyExpression(a, b)),
 
             _ => expression
         };
@@ -457,7 +457,7 @@ public static class ExpressionOptimizer
 
     // Positive for every value of the variables, as far as the form shows it.
     private static bool IsPositive(Expression expression)
-        => expression is ConstantExpression { Value.IsPositive: true } or FunctionExpression { FunctionName: "exp" };
+        => expression is ConstantExpression { Value.IsPositive: true } or FunctionExpression { FunctionName: KnownFunctions.Exp };
 
     private static bool IsWorthOptimizing(Expression expression)
     {
@@ -608,12 +608,12 @@ public static class ExpressionOptimizer
         var argument = OptimizePowersAndExponentials(exp.Argument);
 
         // exp(ln(x)) = x where ln(x) is real; for other x the left side is undefined and x is not
-        if (argument is FunctionExpression { FunctionName: "log" or "ln" } log && IsPositive(log.Argument))
+        if (argument is FunctionExpression { FunctionName: "log" or KnownFunctions.Ln } log && IsPositive(log.Argument))
         {
             return log.Argument;
         }
 
-        return OptimizeFunction(new FunctionExpression("exp", argument));
+        return OptimizeFunction(new FunctionExpression(KnownFunctions.Exp, argument));
     }
 
     private static Expression OptimizeLogarithmFunction(FunctionExpression log)
@@ -621,12 +621,12 @@ public static class ExpressionOptimizer
         var argument = OptimizePowersAndExponentials(log.Argument);
 
         // log(exp(x)) = x
-        if (argument is FunctionExpression { FunctionName: "exp" } exp)
+        if (argument is FunctionExpression { FunctionName: KnownFunctions.Exp } exp)
         {
             return exp.Argument;
         }
 
-        return OptimizeFunction(new FunctionExpression("ln", argument));
+        return OptimizeFunction(new FunctionExpression(KnownFunctions.Ln, argument));
     }
 
     private static Expression OptimizeBinaryExpression(BinaryExpression binary)

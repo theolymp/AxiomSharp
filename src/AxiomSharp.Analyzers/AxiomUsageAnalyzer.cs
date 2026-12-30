@@ -26,7 +26,7 @@ public sealed class AxiomUsageAnalyzer : DiagnosticAnalyzer
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(
         Descriptors.FreeVariable, Descriptors.IntDivision, Descriptors.DoubleLiteral,
-        Descriptors.ExprEquality);
+        Descriptors.ExprEquality, Descriptors.FunctionString);
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -44,7 +44,32 @@ public sealed class AxiomUsageAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(ctx => AnalyzeCondition(ctx, types, ((IConditionalOperation)ctx.Operation).Condition), OperationKind.Conditional);
             start.RegisterOperationAction(ctx => { if (ctx.Operation is IWhileLoopOperation w) { AnalyzeCondition(ctx, types, w.Condition); } }, OperationKind.Loop);
             start.RegisterOperationAction(ctx => AnalyzeConversion(ctx, types), OperationKind.Conversion);
+            start.RegisterOperationAction(AnalyzeFunctionName, OperationKind.ObjectCreation, OperationKind.Invocation);
         });
+    }
+
+    // ---- AXS0007: function names as strings -----------------------------------------------------------------------
+
+    private static void AnalyzeFunctionName(OperationAnalysisContext context)
+    {
+        var (target, arguments) = context.Operation switch
+        {
+            IObjectCreationOperation { Constructor: { } c } o when c.ContainingType.Name == "FunctionExpression" => (c, o.Arguments),
+            IInvocationOperation i when i.TargetMethod is { Name: "Function", ContainingType.Name: "Expression" } => (i.TargetMethod, i.Arguments),
+            _ => (null, default),
+        };
+
+        // only literals: a constant such as KnownFunctions.Sin is already checked by the compiler
+        if (target is null || arguments.Length != 2 || target.ContainingNamespace.ToDisplayString() != "AxiomSharp.Core.Expressions"
+            || arguments[0].Value.Syntax is not LiteralExpressionSyntax
+            || arguments[0].Value.ConstantValue is not { HasValue: true, Value: string name }
+            || !FunctionMembers.ByName.TryGetValue(name, out var member))
+        {
+            return;
+        }
+
+        context.ReportDiagnostic(Diagnostic.Create(Descriptors.FunctionString, context.Operation.Syntax.GetLocation(),
+            ImmutableDictionary<string, string?>.Empty.Add("member", member), member, name));
     }
 
     // ---- AXS0001 / AXS0005: conditions ---------------------------------------------------------------------------

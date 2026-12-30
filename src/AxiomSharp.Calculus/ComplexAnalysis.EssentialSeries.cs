@@ -18,7 +18,7 @@ internal static class EssentialSeries
     {
         if (Parse(f, z) is not { } terms || terms.All(t => t.Factor is null))
         {
-            return null;
+            return TwoSided(f, z, minPower, maxPower);
         }
 
         var result = new Expression[maxPower - minPower + 1];
@@ -59,6 +59,69 @@ internal static class EssentialSeries
             }
         }
 
+        return result;
+    }
+
+    // e^{az + b/z + c}: both halves of the exponent give infinite sums, c_j = lead^m sum (ab)^n / (n! (n+m)!) with m = |j|
+    private static Expression[]? TwoSided(Expression f, string z, int minPower, int maxPower)
+    {
+        List<Expression> arguments = f switch
+        {
+            FunctionExpression { FunctionName: KnownFunctions.Exp } e => [e.Argument],
+            MultiplyExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Exp } l, Right: FunctionExpression { FunctionName: KnownFunctions.Exp } r } => [l.Argument, r.Argument],
+            _ => [],
+        };
+        Rational a = Rational.Zero, b = Rational.Zero;
+        Expression c = Expression.Constant(Rational.Zero);
+        foreach (var argument in arguments)
+        {
+            if (Parse(argument.Tidy(), z) is not { } parts)
+            {
+                return null;
+            }
+
+            foreach (var t in parts)
+            {
+                if (t.Factor is not null || Math.Abs(t.Power) > 1)
+                {
+                    return null;
+                }
+
+                if (t.Power == 0)
+                {
+                    c += t.Coefficient;
+                }
+                else if (t.Coefficient.Tidy() is ConstantExpression { Value: var v })
+                {
+                    (a, b) = t.Power == 1 ? (a + v, b) : (a, b + v);
+                }
+                else
+                {
+                    return null;
+                }
+            }
+        }
+
+        if (a.IsZero || b.IsZero)
+        {
+            return null;
+        }
+
+        var product = a * b;
+        var root = Expression.Sqrt(Expression.Constant(Rational.Abs(product))).Tidy();
+        var bessel = product.IsPositive ? "besseli" : "besselj";
+        var constant = Expression.Exp(c.Tidy()).Tidy();
+        var result = new Expression[maxPower - minPower + 1];
+        for (int j = minPower; j <= maxPower; j++)
+        {
+            int m = Math.Abs(j);
+            var value = Expression.Function($"{bessel}[{m}]", (Expression.Constant(2) * root).Tidy());
+            var scale = m == 0 ? Expression.Constant(Rational.One)
+                : (Expression.Constant(Rational.Pow(j > 0 ? a : b, m)) / Expression.Pow(root, Expression.Constant(m))).Tidy();
+            result[j - minPower] = (constant * scale * value).Tidy();
+        }
+
+        Steps.Add("exp(az + b/z) generates Bessel functions: the coefficient of z^j is a two-sided sum", null, "generating function of the Bessel functions");
         return result;
     }
 

@@ -244,7 +244,7 @@ public static partial class BoundaryValueProblems
     /// <summary>$(e^u)^n = e^{nu}$, so that powers of exponentials are seen as exponential factors.</summary>
     private static Expression FlattenExponentials(Expression e) => e switch
     {
-        PowerExpression { Left: FunctionExpression { FunctionName: "exp" } f, Right: ConstantExpression n } => Expression.Exp((n * f.Argument).Tidy()),
+        PowerExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Exp } f, Right: ConstantExpression n } => Expression.Exp((n * f.Argument).Tidy()),
         AddExpression a => FlattenExponentials(a.Left) + FlattenExponentials(a.Right),
         SubtractExpression d => FlattenExponentials(d.Left) - FlattenExponentials(d.Right),
         MultiplyExpression m => FlattenExponentials(m.Left) * FlattenExponentials(m.Right),

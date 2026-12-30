@@ -1,6 +1,7 @@
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Logic;
 using AxiomSharp.SignalProcessing;
 
 namespace AxiomSharp.Docs.Tests;
@@ -474,5 +475,56 @@ public class SignalProcessingExamples
         Assert.Equal(0.25f, first);
         Assert.Equal(0.4375f, second);
         Assert.All(output, v => Assert.Equal(0, v));
+    }
+
+    [Fact]
+    public void FixedPoint()
+    {
+        #region FixedPoint
+        // samples with 16 bits and 14 behind the point, coefficients with 13 behind the point
+        FixedPointFormat signal = new(16, 14), coefficients = new(16, 13);
+        var filter = DigitalFilter.Of([new(1, 4), new(1, 4)], [1, new(-1, 2)])
+            .ToFixedPoint(signal, coefficients, FixedPointRounding.NearestEven, FixedPointOverflow.Saturate);
+
+        var error = filter.CoefficientError;                 // 0: all coefficients are on the grid
+        var bound = filter.PeakBound;                        // about 2, the range ends below 2
+        var output = filter.Filter(1, 1, 0);                 // 1/4, 5/8, 9/16
+        var verilog = filter.ToVerilog("smooth").Code;       // module smooth (clk, rst, x, y)
+        var bench = filter.ToTestBench(HdlLanguage.Verilog, [1, 1, 0], "smooth").Code;
+        #endregion
+
+        Assert.Equal(0, error);
+        Assert.InRange(bound!.Value.ToDouble(), 1.999, 2.001);
+        Assert.Equal(new Rational[] { new(1, 4), new(5, 8), new(9, 16) }, output);
+        Assert.False(filter.CannotOverflow);
+        Assert.Contains("module smooth (", verilog);
+        Assert.Contains("smooth_tb", bench);
+    }
+
+    [Fact]
+    public void ShortTimeFourierTransform()
+    {
+        #region Stft
+        var stft = new ShortTimeFourier(4, 2, WindowType.Rectangular);
+        var x = Sequence.Of(1, 0, -1, 0, 1, 0, -1, 0);
+        var spectrum = stft.Transform(x);                    // exact cyclotomic values
+        var peak = spectrum[1, 1];                           // 2: the tone sits in bin 1 of frame 1
+        var back = spectrum.Inverse();                       // x again, exactly
+        var picture = spectrum.Spectrogram(8000);            // Power[frame][bin] per hertz
+        var doubled = spectrum.Map((_, _, v) => 2 * v).Inverse();
+
+        var analysis = new ShortTimeFourier(1024, 256, fftLength: 2048);   // Hann, zero padded
+        var fits = analysis.IsInvertible;                    // true
+        var gaps = new ShortTimeFourier(8, 7).IsInvertible;  // false: a Hann window is zero at both ends
+        #endregion
+
+        Assert.Equal(2, peak.ToRational());
+        Assert.Equal(x, back);
+        Assert.Equal(2 * x, doubled);
+        Assert.Equal(new Rational(1, 4000), picture.Power[1][1]);   // 2 |2|^2 / (8000 * 4)
+        Assert.Equal(2000, picture.Frequency[1]);
+        Assert.True(picture.IsExact);
+        Assert.True(fits);
+        Assert.False(gaps);
     }
 }

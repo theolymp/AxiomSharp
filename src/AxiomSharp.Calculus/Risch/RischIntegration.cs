@@ -259,7 +259,7 @@ internal sealed class RischBuilder
 
         foreach (var node in Walk(f))
         {
-            if (node is FunctionExpression { FunctionName: "exp" or "ln" } && !node.ToString().Contains("tan(", StringComparison.Ordinal))
+            if (node is FunctionExpression { FunctionName: KnownFunctions.Exp or KnownFunctions.Ln } && !node.ToString().Contains("tan(", StringComparison.Ordinal))
             {
                 Convert(node);
             }
@@ -367,7 +367,7 @@ internal sealed class RischBuilder
                         case "exp": return Exp(u);
                         case "tan": return Tan(u);
                         case "ln" or "log":
-                            return Log(u is FunctionExpression { FunctionName: "abs" } ab ? ab.Argument : u);
+                            return Log(u is FunctionExpression { FunctionName: KnownFunctions.Abs } ab ? ab.Argument : u);
                         case "sinh": return (Exp(u).Sub(Exp(-u))).Scale(new Rational(1, 2));
                         case "cosh": return (Exp(u).Add(Exp(-u))).Scale(new Rational(1, 2));
                         case "tanh" or "coth" or "sech" or "csch":

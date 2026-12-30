@@ -366,7 +366,7 @@ internal static class LikeTerms
                     continue;
                 }
 
-                var cosSquare = new PowerExpression(new FunctionExpression("cos", u), new ConstantExpression(2));
+                var cosSquare = new PowerExpression(new FunctionExpression(KnownFunctions.Cos, u), new ConstantExpression(2));
                 IScalarLeaf? ignored = null;
                 var partner = Split(rest is null ? cosSquare : new MultiplyExpression(rest, cosSquare), ref ignored).Monomial;
                 int j = terms.FindIndex(t => t.Mono.Equals(partner));

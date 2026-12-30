@@ -7,7 +7,7 @@ namespace AxiomSharp.Calculus;
 public static partial class Transforms
 {
     /// <summary>Kronecker delta $\delta[n]$: $1$ for $n = 0$, else $0$ (the unit impulse of sequences).</summary>
-    public static Expression KroneckerDelta(Expression argument) => new FunctionExpression("kronecker", argument);
+    public static Expression KroneckerDelta(Expression argument) => new FunctionExpression(KnownFunctions.Kronecker, argument);
 
     #region Exact values at rational multiples of π
 

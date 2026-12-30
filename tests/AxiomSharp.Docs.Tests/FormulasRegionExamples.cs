@@ -18,7 +18,7 @@ public class FormulasRegionExamples
         var volume = integral.MultipleIntegral(1,
             [IntegrationBounds.Region("z", 0, 1 - x - y), IntegrationBounds.Region("y", 0, 1 - x), new("x", 0, 1)]);
         // ln x is not defined at 0: the integral over [0, 1] is improper and is rejected
-        var improper = Record.Exception(() => integral.DefiniteIntegral(Expression.Function("ln", x), "x", 0, 1));
+        var improper = Record.Exception(() => integral.DefiniteIntegral(Fn.Ln(x), "x", 0, 1));
         #endregion
 
         Assert.Equal(new Rational(1, 6), triangle);

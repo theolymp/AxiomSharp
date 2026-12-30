@@ -183,7 +183,7 @@ public static partial class FiniteSums
                     return Times(Read(mul.Left), Read(mul.Right));
                 case DivideExpression div:
                     return Times(Read(div.Left), Reciprocal(div.Right));
-                case FunctionExpression { FunctionName: "factorial" } fact:
+                case FunctionExpression { FunctionName: KnownFunctions.Factorial } fact:
                     if (Affine(fact.Argument) is not { } a)
                     {
                         return null;

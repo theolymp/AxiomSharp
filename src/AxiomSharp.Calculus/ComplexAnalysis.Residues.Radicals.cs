@@ -61,6 +61,42 @@ public static partial class ComplexAnalysis
                     }
                 }
 
+                // a binomial factor z^n - b beside radicals needs |b|^(1/n) and the square root in its roots of unity
+                if (radicals.Count > 0)
+                {
+                    foreach (var (e, _) in denominator)
+                    {
+                        if (!Polynomial.TryFrom(e, z, out var poly) || poly.Degree < 3)
+                        {
+                            continue;
+                        }
+
+                        foreach (var factor in PolynomialRoots.Factor(poly.Coefficients).Factors)
+                        {
+                            if (Binomial(factor.Factor) is not var (b, n))
+                            {
+                                continue;
+                            }
+
+                            if (Rational.Abs(b) != 1)
+                            {
+                                Add(radicals, (Rational.Abs(b), n));
+                            }
+
+                            if (n is 3 or 6)
+                            {
+                                Add(radicals, (3, 2));
+                            }
+                            else if (b.IsNegative)
+                            {
+                                Add(radicals, (2, 2));
+                            }
+                        }
+                    }
+                }
+
+                // sqrt(2) is (2^(1/4))^2: a root that is a power of another one is not a generator of its own
+                radicals.RemoveAll(r => radicals.Exists(o => o.Base == r.Base && o.Degree > r.Degree && o.Degree % r.Degree == 0));
                 if (radicals.Count == 0 || radicals.Aggregate(1L, (d, r) => Math.Min(d * r.Degree, 1000)) > LargestDegree
                     || Field.TryCreate(radicals) is not { } field)
                 {
@@ -145,6 +181,13 @@ public static partial class ComplexAnalysis
                                 var offset = (discriminant.IsNegative ? new Pair(w.Field.Zero, w) : new Pair(w, w.Field.Zero)) * field.Rational(1 / (g[2] * 2));
                                 Pole(half + offset, n * factor.Multiplicity);
                                 Pole(half - offset, n * factor.Multiplicity);
+                            }
+                            else if (Binomial(g) is var (b, degree) && BinomialRoots(field, b, degree) is { } roots)
+                            {
+                                foreach (var root in roots)
+                                {
+                                    Pole(root, n * factor.Multiplicity);
+                                }
                             }
                             else
                             {
@@ -233,7 +276,7 @@ public static partial class ComplexAnalysis
                         Split(d.Left, z, sign, numerator, denominator, exponents);
                         Split(d.Right, z, -sign, numerator, denominator, exponents);
                         break;
-                    case FunctionExpression { FunctionName: "exp" } g when g.DependsOn(z):
+                    case FunctionExpression { FunctionName: KnownFunctions.Exp } g when g.DependsOn(z):
                         exponents.Add((g.Argument, sign));
                         break;
                     case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } k } } p when Rational.Abs(k) <= 12:
@@ -250,6 +293,67 @@ public static partial class ComplexAnalysis
                 }
             }
 
+            /// <summary>(b, n) if $g$ is a multiple of $z^n - b$ with $n \in \{3, 4, 6\}$.</summary>
+            private static (Rational B, int N)? Binomial(Polynomial<Rational> g)
+            {
+                if (g.Degree is not (3 or 4 or 6) || g[0].IsZero)
+                {
+                    return null;
+                }
+
+                for (int j = 1; j < g.Degree; j++)
+                {
+                    if (!g[j].IsZero)
+                    {
+                        return null;
+                    }
+                }
+
+                return (-g[0] / g[g.Degree], g.Degree);
+            }
+
+            // |b|^(1/n) e^(i pi m/n) with even m for b > 0 and odd m for b < 0; null if a needed radical is not in the field
+            private static List<Pair>? BinomialRoots(Field field, Rational b, int n)
+            {
+                var size = Rational.Abs(b) == 1 ? field.One.Re : field.Root(Rational.Abs(b), n);
+                if (size is not { } rho)
+                {
+                    return null;
+                }
+
+                var roots = new List<Pair>();
+                for (int m = b.IsNegative ? 1 : 0; m < 2 * n; m += 2)
+                {
+                    int twelfth = 12 * m / n;                    // the angle in steps of pi/12
+                    if (Sine(field, twelfth + 6) is not { } cos || Sine(field, twelfth) is not { } sin)
+                    {
+                        return null;
+                    }
+
+                    roots.Add(new Pair(cos * rho, sin * rho));
+                }
+
+                return roots;
+            }
+
+            // sin(k pi/12) for the multiples of pi/6 and pi/4
+            private static NumberFieldElement? Sine(Field field, int k)
+            {
+                k %= 24;
+                int reduced = k % 12;
+                reduced = Math.Min(reduced, 12 - reduced);       // sin(pi - x) = sin x
+                NumberFieldElement? value = reduced switch
+                {
+                    0 => field.Zero.Re,
+                    2 => field.Element(Rational.Half),
+                    3 => field.SquareRoot(2) is { } two ? two * field.Element(Rational.Half) : null,
+                    4 => field.SquareRoot(3) is { } three ? three * field.Element(Rational.Half) : null,
+                    6 => field.One.Re,
+                    _ => null,
+                };
+                return value is { } v && k >= 12 ? -v : value;
+            }
+
             private static void Add(List<(Rational Base, int Degree)> radicals, (Rational Base, int Degree) r)
             {
                 if (!radicals.Contains(r))
@@ -263,9 +367,9 @@ public static partial class ComplexAnalysis
             {
                 (Expression Base, Rational Exponent)? parts = e switch
                 {
-                    FunctionExpression { FunctionName: "sqrt" } g => (g.Argument, new Rational(1, 2)),
-                    FunctionExpression { FunctionName: "cbrt" } g => (g.Argument, new Rational(1, 3)),
-                    PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: false } k } } p => (p.Base, k),
+                    FunctionExpression { FunctionName: KnownFunctions.Sqrt } g => (g.Argument, new Rational(1, 2)),
+                    FunctionExpression { FunctionName: KnownFunctions.Cbrt } g => (g.Argument, new Rational(1, 3)),
+                    PowerExpression p when p.Exponent.Tidy() is ConstantExpression { Value: { IsInteger: false } k } => (p.Base, k),
                     _ => null,
                 };
                 return parts is var (b, x) && b.Tidy() is ConstantExpression { Value: { IsPositive: true } a }
@@ -541,8 +645,31 @@ public static partial class ComplexAnalysis
                         return _k.FromRational(root);
                     }
 
-                    int i = _radicals.IndexOf((radicand, 2));
-                    return i < 0 ? null : _generators[i] * _k.FromRational(root);
+                    return Generator(radicand, 2) is { } g ? g * _k.FromRational(root) : null;
+                }
+
+                /// <summary>The generator $a^{1/n}$, or <c>null</c> if it is not one of the radicals.</summary>
+                public NumberFieldElement? Root(Rational a, int n)
+                {
+                    return n == 2 ? SquareRoot(a) : Generator(a, n);
+                }
+
+                // a^(1/n) as a power of a generator a^(1/m) with n | m
+                private NumberFieldElement? Generator(Rational a, int n)
+                {
+                    int i = _radicals.FindIndex(r => r.Base == a && r.Degree % n == 0);
+                    if (i < 0)
+                    {
+                        return null;
+                    }
+
+                    var value = _k.One;
+                    for (int k = 0; k < _radicals[i].Degree / n; k++)
+                    {
+                        value *= _generators[i];
+                    }
+
+                    return value;
                 }
 
                 /// <summary>The coefficients, ascending in $z$, of a polynomial over $K(i)$; <c>null</c> otherwise.</summary>
@@ -550,7 +677,7 @@ public static partial class ComplexAnalysis
                 {
                     if (AsRadical(e) is var (a, n, p))
                     {
-                        var g = _generators[_radicals.IndexOf((a, n))];
+                        var g = Generator(a, n)!.Value;
                         var value = _k.One;
                         for (int k = 0; k < Math.Abs(p); k++)
                         {

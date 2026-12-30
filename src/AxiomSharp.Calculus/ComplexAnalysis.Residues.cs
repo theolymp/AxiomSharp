@@ -379,7 +379,7 @@ public static partial class ComplexAnalysis
 
             static bool HasNumericRoot(Expression e) => e switch
             {
-                FunctionExpression { FunctionName: "sqrt" } g when g.Argument.GetVariables().IsEmpty => true,
+                FunctionExpression { FunctionName: KnownFunctions.Sqrt } g when g.Argument.GetVariables().IsEmpty => true,
                 PowerExpression { Right: ConstantExpression { Value.IsInteger: false } } p when p.Left.GetVariables().IsEmpty => true,
                 _ => e.GetChildren().Any(HasNumericRoot),
             };

@@ -109,7 +109,7 @@ public class AdvancedFunctionsExamples
         // (done automatically when AxiomSharp.Calculus is loaded; EnsureRegistered is idempotent)
         SpecialFunctionRegistration.EnsureRegistered();
         var x = Expression.Variable("x");
-        Expression f = Expression.Function("erf", x) + Expression.Function("besselj0", x);
+        Expression f = Fn.Erf(x) + Fn.BesselJ(0, x);
         Rational atOne = f.Evaluate(EvaluationContext.Of(("x", 1)).WithDigits(30));
         #endregion
 

@@ -70,15 +70,15 @@ public static class IntegralRules
                         // ∫x*sin(x) dx = sin(x) - x*cos(x)
                         if (power == 1)
                         {
-                            result = new FunctionExpression("sin", variable) -
-                                    variable * new FunctionExpression("cos", variable);
+                            result = new FunctionExpression(KnownFunctions.Sin, variable) -
+                                    variable * new FunctionExpression(KnownFunctions.Cos, variable);
                             return true;
                         }
                         // ∫x²*sin(x) dx = 2x*sin(x) - (x²-2)*cos(x)
                         else if (power == 2)
                         {
-                            result = 2 * variable * new FunctionExpression("sin", variable) -
-                                    (variable * variable - 2) * new FunctionExpression("cos", variable);
+                            result = 2 * variable * new FunctionExpression(KnownFunctions.Sin, variable) -
+                                    (variable * variable - 2) * new FunctionExpression(KnownFunctions.Cos, variable);
                             return true;
                         }
                         break;
@@ -87,15 +87,15 @@ public static class IntegralRules
                         // ∫x*cos(x) dx = cos(x) + x*sin(x)
                         if (power == 1)
                         {
-                            result = new FunctionExpression("cos", variable) +
-                                    variable * new FunctionExpression("sin", variable);
+                            result = new FunctionExpression(KnownFunctions.Cos, variable) +
+                                    variable * new FunctionExpression(KnownFunctions.Sin, variable);
                             return true;
                         }
                         // ∫x²*cos(x) dx = 2x*cos(x) + (x²-2)*sin(x)
                         else if (power == 2)
                         {
-                            result = 2 * variable * new FunctionExpression("cos", variable) +
-                                    (variable * variable - 2) * new FunctionExpression("sin", variable);
+                            result = 2 * variable * new FunctionExpression(KnownFunctions.Cos, variable) +
+                                    (variable * variable - 2) * new FunctionExpression(KnownFunctions.Sin, variable);
                             return true;
                         }
                         break;
@@ -104,14 +104,14 @@ public static class IntegralRules
                         // ∫x*e^x dx = (x-1)*e^x
                         if (power == 1)
                         {
-                            result = (variable - 1) * new FunctionExpression("exp", variable);
+                            result = (variable - 1) * new FunctionExpression(KnownFunctions.Exp, variable);
                             return true;
                         }
                         // ∫x²*e^x dx = (x²-2x+2)*e^x
                         else if (power == 2)
                         {
                             result = (variable * variable - 2 * variable + 2) *
-                                    new FunctionExpression("exp", variable);
+                                    new FunctionExpression(KnownFunctions.Exp, variable);
                             return true;
                         }
                         break;
@@ -121,14 +121,14 @@ public static class IntegralRules
                         if (power == 1)
                         {
                             var xSquaredHalf = variable * variable / 2;
-                            result = xSquaredHalf * new FunctionExpression("ln", variable) - xSquaredHalf / 2;
+                            result = xSquaredHalf * new FunctionExpression(KnownFunctions.Ln, variable) - xSquaredHalf / 2;
                             return true;
                         }
                         // ∫x²*ln(x) dx = x³/3 * ln(x) - x³/9
                         else if (power == 2)
                         {
                             var xCubedThird = variable * variable * variable / 3;
-                            result = xCubedThird * new FunctionExpression("ln", variable) - xCubedThird / 3;
+                            result = xCubedThird * new FunctionExpression(KnownFunctions.Ln, variable) - xCubedThird / 3;
                             return true;
                         }
                         break;
@@ -145,32 +145,32 @@ public static class IntegralRules
                 {
                     case ("sin", "cos"):
                         // ∫sin(x)*cos(x) dx = sin²(x)/2
-                        result = Expression.Pow(new FunctionExpression("sin", variable), 2) / 2;
+                        result = Expression.Pow(new FunctionExpression(KnownFunctions.Sin, variable), 2) / 2;
                         return true;
 
                     case ("cos", "sin"):
                         // Same as sin*cos
-                        result = Expression.Pow(new FunctionExpression("sin", variable), 2) / 2;
+                        result = Expression.Pow(new FunctionExpression(KnownFunctions.Sin, variable), 2) / 2;
                         return true;
 
                     case ("sec", "tan"):
                         // ∫sec(x)*tan(x) dx = sec(x)
-                        result = new FunctionExpression("sec", variable);
+                        result = new FunctionExpression(KnownFunctions.Sec, variable);
                         return true;
 
                     case ("tan", "sec"):
                         // Same as sec*tan
-                        result = new FunctionExpression("sec", variable);
+                        result = new FunctionExpression(KnownFunctions.Sec, variable);
                         return true;
 
                     case ("csc", "cot"):
                         // ∫csc(x)*cot(x) dx = -csc(x)
-                        result = -new FunctionExpression("csc", variable);
+                        result = -new FunctionExpression(KnownFunctions.Csc, variable);
                         return true;
 
                     case ("cot", "csc"):
                         // Same as csc*cot
-                        result = -new FunctionExpression("csc", variable);
+                        result = -new FunctionExpression(KnownFunctions.Csc, variable);
                         return true;
                 }
             }
@@ -194,7 +194,7 @@ public static class IntegralRules
 
         // x^n * e^(ax) Integrale
         if (IsPowerOfVariable(product.Left, variable, out var power) &&
-            product.Right is FunctionExpression { FunctionName: "exp" } exp)
+            product.Right is FunctionExpression { FunctionName: KnownFunctions.Exp } exp)
         {
             // Check for e^(ax) where a is constant
             if (exp.Argument is MultiplyExpression { Left: ConstantExpression { Value: var a }, Right: var x } && x.Equals(variable))
@@ -203,14 +203,14 @@ public static class IntegralRules
                 {
                     case 1:
                         // ∫x*e^(ax) dx = e^(ax)/a² * (ax - 1)
-                        result = (new FunctionExpression("exp", exp.Argument) / (Expression.Constant(a) * Expression.Constant(a))) *
+                        result = (new FunctionExpression(KnownFunctions.Exp, exp.Argument) / (Expression.Constant(a) * Expression.Constant(a))) *
                                 (exp.Argument - Expression.Constant(Rational.One));
                         return true;
 
                     case 2:
                         // ∫x²*e^(ax) dx = e^(ax)/a³ * (a²x² - 2ax + 2)
                         var ax = exp.Argument;
-                        result = (new FunctionExpression("exp", exp.Argument) / (Expression.Constant(a) * Expression.Constant(a) * Expression.Constant(a))) *
+                        result = (new FunctionExpression(KnownFunctions.Exp, exp.Argument) / (Expression.Constant(a) * Expression.Constant(a) * Expression.Constant(a))) *
                                 (Expression.Constant(a) * Expression.Constant(a) * variable * variable -
                                  Expression.Constant(new Rational(2)) * Expression.Constant(a) * variable +
                                  Expression.Constant(new Rational(2)));
@@ -231,14 +231,14 @@ public static class IntegralRules
                     {
                         case "sin":
                             // ∫x*sin(ax) dx = sin(ax)/a² - x*cos(ax)/a
-                            result = new FunctionExpression("sin", trigFunc.Argument) / (Expression.Constant(a) * Expression.Constant(a)) -
-                                    variable * new FunctionExpression("cos", trigFunc.Argument) / Expression.Constant(a);
+                            result = new FunctionExpression(KnownFunctions.Sin, trigFunc.Argument) / (Expression.Constant(a) * Expression.Constant(a)) -
+                                    variable * new FunctionExpression(KnownFunctions.Cos, trigFunc.Argument) / Expression.Constant(a);
                             return true;
 
                         case "cos":
                             // ∫x*cos(ax) dx = cos(ax)/a² + x*sin(ax)/a
-                            result = new FunctionExpression("cos", trigFunc.Argument) / (Expression.Constant(a) * Expression.Constant(a)) +
-                                    variable * new FunctionExpression("sin", trigFunc.Argument) / Expression.Constant(a);
+                            result = new FunctionExpression(KnownFunctions.Cos, trigFunc.Argument) / (Expression.Constant(a) * Expression.Constant(a)) +
+                                    variable * new FunctionExpression(KnownFunctions.Sin, trigFunc.Argument) / Expression.Constant(a);
                             return true;
                     }
                 }
@@ -246,14 +246,14 @@ public static class IntegralRules
         }
 
         // e^(ax) * sin(bx), cos(bx) Kombinationen
-        if (product.Left is FunctionExpression { FunctionName: "exp" } expFunc &&
+        if (product.Left is FunctionExpression { FunctionName: KnownFunctions.Exp } expFunc &&
             product.Right is FunctionExpression trigComb)
         {
             // Check for e^(ax) * sin(bx) or e^(ax) * cos(bx)
             if (expFunc.Argument is MultiplyExpression { Left: ConstantExpression { Value: var a }, Right: var xExp } && xExp.Equals(variable) &&
                 trigComb.Argument is MultiplyExpression { Left: ConstantExpression { Value: var b }, Right: var xTrig } && xTrig.Equals(variable))
             {
-                var expTerm = new FunctionExpression("exp", expFunc.Argument);
+                var expTerm = new FunctionExpression(KnownFunctions.Exp, expFunc.Argument);
                 var denominator = Expression.Constant(a * a + b * b);
 
                 switch (trigComb.FunctionName)
@@ -261,15 +261,15 @@ public static class IntegralRules
                     case "sin":
                         // ∫e^(ax)*sin(bx) dx = e^(ax)/(a²+b²) * (a*sin(bx) - b*cos(bx))
                         result = expTerm / denominator *
-                                (Expression.Constant(a) * new FunctionExpression("sin", trigComb.Argument) -
-                                 Expression.Constant(b) * new FunctionExpression("cos", trigComb.Argument));
+                                (Expression.Constant(a) * new FunctionExpression(KnownFunctions.Sin, trigComb.Argument) -
+                                 Expression.Constant(b) * new FunctionExpression(KnownFunctions.Cos, trigComb.Argument));
                         return true;
 
                     case "cos":
                         // ∫e^(ax)*cos(bx) dx = e^(ax)/(a²+b²) * (a*cos(bx) + b*sin(bx))
                         result = expTerm / denominator *
-                                (Expression.Constant(a) * new FunctionExpression("cos", trigComb.Argument) +
-                                 Expression.Constant(b) * new FunctionExpression("sin", trigComb.Argument));
+                                (Expression.Constant(a) * new FunctionExpression(KnownFunctions.Cos, trigComb.Argument) +
+                                 Expression.Constant(b) * new FunctionExpression(KnownFunctions.Sin, trigComb.Argument));
                         return true;
                 }
             }
@@ -277,13 +277,13 @@ public static class IntegralRules
 
         // x^n * ln(x), higher powers
         if (IsPowerOfVariable(product.Left, variable, out var powLn) &&
-            product.Right is FunctionExpression { FunctionName: "ln" } lnFunc && lnFunc.Argument.Equals(variable))
+            product.Right is FunctionExpression { FunctionName: KnownFunctions.Ln } lnFunc && lnFunc.Argument.Equals(variable))
         {
             if (powLn == 3)
             {
                 // ∫x³*ln(x) dx = x⁴/4 * ln(x) - x⁴/16
                 var x4 = Expression.Pow(variable, Expression.Constant(new Rational(4)));
-                result = x4 / Expression.Constant(new Rational(4)) * new FunctionExpression("ln", variable) -
+                result = x4 / Expression.Constant(new Rational(4)) * new FunctionExpression(KnownFunctions.Ln, variable) -
                         x4 / Expression.Constant(new Rational(16));
                 return true;
             }
@@ -310,7 +310,7 @@ public static class IntegralRules
             // 1/x → ln|x|
             if (division.Right.Equals(variable))
             {
-                result = new FunctionExpression("ln", new FunctionExpression("abs", variable));
+                result = new FunctionExpression(KnownFunctions.Ln, new FunctionExpression(KnownFunctions.Abs, variable));
                 return true;
             }
 
@@ -319,7 +319,7 @@ public static class IntegralRules
             {
                 if (left.Equals(variable))
                 {
-                    result = new FunctionExpression("ln", new FunctionExpression("abs", division.Right));
+                    result = new FunctionExpression(KnownFunctions.Ln, new FunctionExpression(KnownFunctions.Abs, division.Right));
                     return true;
                 }
             }
@@ -330,8 +330,8 @@ public static class IntegralRules
                 if (IsSquareOfVariable(sum.Left, variable) &&
                     sum.Right is ConstantExpression { Value: var a } && a > Rational.Zero)
                 {
-                    var sqrtA = new FunctionExpression("sqrt", sum.Right);
-                    result = new FunctionExpression("atan", variable / sqrtA) / sqrtA;
+                    var sqrtA = new FunctionExpression(KnownFunctions.Sqrt, sum.Right);
+                    result = new FunctionExpression(KnownFunctions.Atan, variable / sqrtA) / sqrtA;
                     return true;
                 }
             }
@@ -342,9 +342,9 @@ public static class IntegralRules
                 if (IsSquareOfVariable(diff.Left, variable) &&
                     diff.Right is ConstantExpression { Value: var a } && a > Rational.Zero)
                 {
-                    var sqrtA = new FunctionExpression("sqrt", diff.Right);
+                    var sqrtA = new FunctionExpression(KnownFunctions.Sqrt, diff.Right);
                     var fraction = (variable - sqrtA) / (variable + sqrtA);
-                    result = new FunctionExpression("ln", new FunctionExpression("abs", fraction)) / (2 * sqrtA);
+                    result = new FunctionExpression(KnownFunctions.Ln, new FunctionExpression(KnownFunctions.Abs, fraction)) / (2 * sqrtA);
                     return true;
                 }
             }
@@ -355,7 +355,7 @@ public static class IntegralRules
         {
             if (IsSquareOfVariable(add.Left, variable) && add.Right is ConstantExpression)
             {
-                result = new FunctionExpression("ln", division.Right) / 2;
+                result = new FunctionExpression(KnownFunctions.Ln, division.Right) / 2;
                 return true;
             }
         }
@@ -370,7 +370,7 @@ public static class IntegralRules
     {
         result = null;
 
-        if (expr is not FunctionExpression { FunctionName: "sqrt" } sqrt)
+        if (expr is not FunctionExpression { FunctionName: KnownFunctions.Sqrt } sqrt)
         {
             return false;
         }
@@ -388,10 +388,10 @@ public static class IntegralRules
         {
             if (IsSquareOfVariable(right, variable))
             {
-                var sqrtExpr = new FunctionExpression("sqrt", sqrt.Argument);
-                var arcsinArg = variable / new FunctionExpression("sqrt", Expression.Constant(a));
+                var sqrtExpr = new FunctionExpression(KnownFunctions.Sqrt, sqrt.Argument);
+                var arcsinArg = variable / new FunctionExpression(KnownFunctions.Sqrt, Expression.Constant(a));
                 result = (variable / 2) * sqrtExpr +
-                        (Expression.Constant(a) / 2) * new FunctionExpression("asin", arcsinArg);
+                        (Expression.Constant(a) / 2) * new FunctionExpression(KnownFunctions.Asin, arcsinArg);
                 return true;
             }
         }
@@ -401,10 +401,10 @@ public static class IntegralRules
         {
             if (IsSquareOfVariable(left, variable))
             {
-                var sqrtExpr = new FunctionExpression("sqrt", sqrt.Argument);
+                var sqrtExpr = new FunctionExpression(KnownFunctions.Sqrt, sqrt.Argument);
                 var lnArg = variable + sqrtExpr;
                 result = (variable / 2) * sqrtExpr +
-                        (Expression.Constant(a2) / 2) * new FunctionExpression("ln", lnArg);
+                        (Expression.Constant(a2) / 2) * new FunctionExpression(KnownFunctions.Ln, lnArg);
                 return true;
             }
         }
@@ -412,9 +412,9 @@ public static class IntegralRules
         // 1/√x → 2*√x
         if (expr is DivideExpression { Left: ConstantExpression { Value: var c }, Right: FunctionExpression sqrtDiv })
         {
-            if (c == Rational.One && sqrtDiv.FunctionName == "sqrt" && sqrtDiv.Argument.Equals(variable))
+            if (c == Rational.One && sqrtDiv.FunctionName == KnownFunctions.Sqrt && sqrtDiv.Argument.Equals(variable))
             {
-                result = 2 * new FunctionExpression("sqrt", variable);
+                result = 2 * new FunctionExpression(KnownFunctions.Sqrt, variable);
                 return true;
             }
         }
@@ -431,13 +431,13 @@ public static class IntegralRules
         result = null;
 
         // x/√(a²-x²) → -√(a²-x²)
-        if (expr is DivideExpression { Left: var numerator, Right: FunctionExpression { FunctionName: "sqrt" } sqrtDenom })
+        if (expr is DivideExpression { Left: var numerator, Right: FunctionExpression { FunctionName: KnownFunctions.Sqrt } sqrtDenom })
         {
             if (numerator.Equals(variable) && sqrtDenom.Argument is SubtractExpression { Left: ConstantExpression, Right: var xSquared })
             {
                 if (IsSquareOfVariable(xSquared, variable))
                 {
-                    result = -new FunctionExpression("sqrt", sqrtDenom.Argument);
+                    result = -new FunctionExpression(KnownFunctions.Sqrt, sqrtDenom.Argument);
                     return true;
                 }
             }
@@ -447,7 +447,7 @@ public static class IntegralRules
             {
                 if (IsSquareOfVariable(leftAdd, variable))
                 {
-                    result = new FunctionExpression("sqrt", sqrtDenom.Argument);
+                    result = new FunctionExpression(KnownFunctions.Sqrt, sqrtDenom.Argument);
                     return true;
                 }
             }
@@ -459,8 +459,8 @@ public static class IntegralRules
                 {
                     if (IsSquareOfVariable(xSq, variable))
                     {
-                        var sqrtA = new FunctionExpression("sqrt", Expression.Constant(a));
-                        result = new FunctionExpression("asin", variable / sqrtA);
+                        var sqrtA = new FunctionExpression(KnownFunctions.Sqrt, Expression.Constant(a));
+                        result = new FunctionExpression(KnownFunctions.Asin, variable / sqrtA);
                         return true;
                     }
                 }
@@ -470,8 +470,8 @@ public static class IntegralRules
                 {
                     if (IsSquareOfVariable(xSqAdd, variable))
                     {
-                        var sqrtExpr = new FunctionExpression("sqrt", sqrtDenom.Argument);
-                        result = new FunctionExpression("ln", variable + sqrtExpr);
+                        var sqrtExpr = new FunctionExpression(KnownFunctions.Sqrt, sqrtDenom.Argument);
+                        result = new FunctionExpression(KnownFunctions.Ln, variable + sqrtExpr);
                         return true;
                     }
                 }
@@ -479,7 +479,7 @@ public static class IntegralRules
         }
 
         // √(ax+b) → (2/3a) * (ax+b)^(3/2)
-        if (expr is FunctionExpression { FunctionName: "sqrt" } sqrtLinear)
+        if (expr is FunctionExpression { FunctionName: KnownFunctions.Sqrt } sqrtLinear)
         {
             if (sqrtLinear.Argument is AddExpression add)
             {
@@ -512,24 +512,24 @@ public static class IntegralRules
         }
 
         // e^(ax) * sin(bx) or e^(ax) * cos(bx)
-        if (product.Left is FunctionExpression { FunctionName: "exp" } exp &&
+        if (product.Left is FunctionExpression { FunctionName: KnownFunctions.Exp } exp &&
             product.Right is FunctionExpression trig)
         {
             // Simple case: e^x * sin(x) → (e^x/2) * (sin(x) - cos(x))
             if (exp.Argument.Equals(variable) && trig.Argument.Equals(variable))
             {
-                var expX = new FunctionExpression("exp", variable);
+                var expX = new FunctionExpression(KnownFunctions.Exp, variable);
 
                 switch (trig.FunctionName)
                 {
                     case "sin":
-                        result = (expX / 2) * (new FunctionExpression("sin", variable) -
-                                              new FunctionExpression("cos", variable));
+                        result = (expX / 2) * (new FunctionExpression(KnownFunctions.Sin, variable) -
+                                              new FunctionExpression(KnownFunctions.Cos, variable));
                         return true;
 
                     case "cos":
-                        result = (expX / 2) * (new FunctionExpression("sin", variable) +
-                                              new FunctionExpression("cos", variable));
+                        result = (expX / 2) * (new FunctionExpression(KnownFunctions.Sin, variable) +
+                                              new FunctionExpression(KnownFunctions.Cos, variable));
                         return true;
                 }
             }
@@ -538,16 +538,16 @@ public static class IntegralRules
         // sin²(x) → x/2 - sin(2x)/4
         if (expr is PowerExpression { Exponent: ConstantExpression { Value: var n } } power && n == new Rational(2))
         {
-            if (power.Base is FunctionExpression { FunctionName: "sin" } sin && sin.Argument.Equals(variable))
+            if (power.Base is FunctionExpression { FunctionName: KnownFunctions.Sin } sin && sin.Argument.Equals(variable))
             {
-                result = variable / 2 - new FunctionExpression("sin", 2 * variable) / 4;
+                result = variable / 2 - new FunctionExpression(KnownFunctions.Sin, 2 * variable) / 4;
                 return true;
             }
 
             // cos²(x) → x/2 + sin(2x)/4
-            if (power.Base is FunctionExpression { FunctionName: "cos" } cos && cos.Argument.Equals(variable))
+            if (power.Base is FunctionExpression { FunctionName: KnownFunctions.Cos } cos && cos.Argument.Equals(variable))
             {
-                result = variable / 2 + new FunctionExpression("sin", 2 * variable) / 4;
+                result = variable / 2 + new FunctionExpression(KnownFunctions.Sin, 2 * variable) / 4;
                 return true;
             }
         }
@@ -602,7 +602,7 @@ public static class IntegralRules
         /// </summary>
         public static Expression ErrorFunction(Expression x)
         {
-            return new FunctionExpression("erf", x);
+            return new FunctionExpression(KnownFunctions.Erf, x);
         }
 
         /// <summary>
@@ -634,7 +634,7 @@ public static class IntegralRules
         /// </summary>
         public static Expression LogarithmicIntegral(Expression x)
         {
-            return new FunctionExpression("li", x);
+            return new FunctionExpression(KnownFunctions.Li, x);
         }
 
         /// <summary>
@@ -740,7 +740,7 @@ public static class IntegralRules
         /// </summary>
         public static Expression CompleteEllipticIntegralFirstKind(Expression k)
         {
-            return new FunctionExpression("EllipticK", k);
+            return new FunctionExpression(KnownFunctions.EllipticK, k);
         }
 
         /// <summary>

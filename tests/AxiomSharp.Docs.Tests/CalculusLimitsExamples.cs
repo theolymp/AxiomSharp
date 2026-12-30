@@ -69,6 +69,22 @@ public class CalculusLimitsExamples
     }
 
     [Fact]
+    public void FourierSeriesRational()
+    {
+        #region FourierSeriesRational
+        var t = Expression.Variable("x");
+        var a = Expression.Variable("a");
+        var poisson = FourierSeries.Compute(1 / (5 - 4 * Expression.Cos(t)), "x", Expression.Pi);   // a_n = (2/3)(1/2)^n
+        var log = FourierSeries.Compute(Expression.Ln(5 - 4 * Expression.Cos(t)), "x", Expression.Pi); // a_n = -2/(n 2^n)
+        var letters = FourierSeries.Compute(1 / (a + Expression.Cos(t)), "x", Expression.Pi);          // needs a > 1
+        #endregion
+
+        Assert.Equal(new Rational(1, 6), poisson.A(2).Evaluate(EvaluationContext.Empty));
+        Assert.Equal(new Rational(-1, 12), log.A(3).Evaluate(EvaluationContext.Empty));
+        Assert.Single(letters.Conditions);
+    }
+
+    [Fact]
     public void LaurentAtInfinity()
     {
         #region LaurentAtInfinity
@@ -172,7 +188,7 @@ public class CalculusLimitsExamples
         // division by t: ∫_s^∞ dσ/(σ² + 1) = π/2 - arctan s
         var si = Transforms.Laplace.Transform(Expression.Sin(t) / t, t, s);
         // ln t: -(γ + ln s)/s, written with digamma(1) = -γ
-        var ln = Transforms.Laplace.Transform(Expression.Function("ln", t), t, s);
+        var ln = Transforms.Laplace.Transform(Fn.Ln(t), t, s);
         // square wave of period 2: one period is 1 - u(t - 1); F = (1 - e^{-s}) / (s (1 - e^{-2s})) = 1/(s (1 + e^{-s}))
         var square = Transforms.Laplace.Periodic(1 - Transforms.Heaviside(t - 1), t, s, Expression.Constant(2));
         #endregion
@@ -182,5 +198,55 @@ public class CalculusLimitsExamples
         Assert.True(Rational.Abs(si.Evaluate(one) - pi / 4) < new Rational(1, 1_000_000_000_000));
         Assert.True(Math.Abs(ln.Evaluate(one).ToDouble() + 0.5772156649015329) < 1e-12);
         Assert.True(Rational.Abs(square.Evaluate(one) - 1 / (1 + RationalMath.Exp(-1, 30))) < new Rational(1, 1_000_000_000_000));
+    }
+
+    [Fact]
+    public void LaplaceSpecialPairs()
+    {
+        #region LaplaceSpecialPairs
+        var t = Expression.Variable("t");
+        var s = Expression.Variable("s");
+        // diffusion: e^{-√s}/s is the transform of erfc(1/(2√t))
+        var diffusion = Transforms.Laplace.InverseTransform(Expression.Exp(-Expression.Sqrt(s)) / s, s, t);
+        // e^{-2s}/√s is delayed: u(t - 2) / √(π (t - 2))
+        var delayed = Transforms.Laplace.InverseTransform(Expression.Exp(-2 * s) / Expression.Sqrt(s), s, t);
+        // e^{3t} sin t converges for Re s > 3
+        var bound = Transforms.Laplace.ConvergenceAbscissa(Expression.Exp(3 * t) * Expression.Sin(t), t);
+        #endregion
+
+        Assert.Contains("erfc", diffusion.ToString());
+        Assert.Contains("heaviside", delayed.ToString());
+        var at3 = delayed.Evaluate(EvaluationContext.Empty.With("t", 3)).ToDouble();
+        Assert.Equal(1 / Math.Sqrt(Math.PI), at3, 1e-12);
+        Assert.Equal("3", bound!.ToString());
+    }
+
+    [Fact]
+    public void FourierDampedPairs()
+    {
+        #region FourierDampedPairs
+        var t = Expression.Variable("t");
+        var w = Expression.Variable("w");
+        // Gaussian times Lorentzian: two complementary error functions
+        var damped = Transforms.Fourier.Transform(Expression.Exp(-(t * t)) / (t * t + 1), t, w);
+        #endregion
+
+        // at ω = 0: ∫ e^{-t²}/(t²+1) dt = π e·erfc(1)
+        var erfc1 = Expression.Erfc(Expression.Constant(1)).Evaluate(EvaluationContext.Empty).ToDouble();
+        var at0 = damped.Real.Evaluate(EvaluationContext.Empty.With("w", 0)).ToDouble();
+        Assert.Equal(Math.PI * Math.E * erfc1, at0, 1e-10);
+    }
+
+    [Fact]
+    public void EllipticSinePole()
+    {
+        #region EllipticSinePole
+        var x = Expression.Variable("x");
+        var root = Expression.Sqrt(1 - Expression.Sin(x) * Expression.Sin(x) / 2);
+        // a third-kind integral with n = 1/9 plus a logarithm
+        var F = (1 / ((3 + Expression.Sin(x)) * root)).Integrate(x);
+        #endregion
+
+        Assert.Contains("EllipticPi", F!.ToString());
     }
 }

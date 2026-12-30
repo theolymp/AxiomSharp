@@ -222,7 +222,7 @@ internal static class EquationSolving
             VariableExpression => true,
             PowerExpression { Exponent: ConstantExpression } p => IsAlgebraic(p.Base, u),
             PowerExpression => false,
-            FunctionExpression { FunctionName: "sqrt" or "cbrt" } f => IsAlgebraic(f.Argument, u),
+            FunctionExpression { FunctionName: KnownFunctions.Sqrt or KnownFunctions.Cbrt } f => IsAlgebraic(f.Argument, u),
             FunctionExpression => false,
             _ => e.GetChildren().All(c => IsAlgebraic(c, u)),
         };
@@ -232,8 +232,8 @@ internal static class EquationSolving
     {
         PowerExpression { Base: var b, Exponent: ConstantExpression { Value: var k } } when !k.IsInteger && Has(b, u) && k.Denominator <= 12
             => new Radical(b, (int)k.Denominator),
-        FunctionExpression { FunctionName: "sqrt", Argument: var a } when Has(a, u) => new Radical(a, 2),
-        FunctionExpression { FunctionName: "cbrt", Argument: var a } when Has(a, u) => new Radical(a, 3),
+        FunctionExpression { FunctionName: KnownFunctions.Sqrt, Argument: var a } when Has(a, u) => new Radical(a, 2),
+        FunctionExpression { FunctionName: KnownFunctions.Cbrt, Argument: var a } when Has(a, u) => new Radical(a, 3),
         _ => null,
     };
 
@@ -263,9 +263,9 @@ internal static class EquationSolving
             case PowerExpression { Base: var b, Exponent: ConstantExpression { Value: var k } } when b == r.Base && !k.IsInteger:
                 var m = k * r.Index;
                 return m.IsInteger && BigInteger.Abs(m.Numerator) <= 64 ? (int)m.Numerator : null;
-            case FunctionExpression { FunctionName: "sqrt", Argument: var a } when a == r.Base && r.Index == 2:
+            case FunctionExpression { FunctionName: KnownFunctions.Sqrt, Argument: var a } when a == r.Base && r.Index == 2:
                 return 1;
-            case FunctionExpression { FunctionName: "cbrt", Argument: var a } when a == r.Base && r.Index == 3:
+            case FunctionExpression { FunctionName: KnownFunctions.Cbrt, Argument: var a } when a == r.Base && r.Index == 3:
                 return 1;
             default:
                 return null;

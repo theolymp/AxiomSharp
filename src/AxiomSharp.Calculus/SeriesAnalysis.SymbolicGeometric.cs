@@ -7,7 +7,7 @@ public static partial class SeriesAnalysis
 {
     /// <summary>
     /// $\sum_{n\ge k}\frac{P(n)}{Q(n)}x^n$ for a ratio $x$ with letters or irrational constants, together with the conditions under
-    /// which the value holds. $Q$ must have simple roots that are integers below $k$ or fractions with a denominator up to $12$. <c>null</c> where no closed
+    /// which the value holds. $Q$ must have roots that are integers below $k$ or fractions: integer and half-integer roots may be repeated, those with a denominator from $3$ to $12$ must be simple. <c>null</c> where no closed
     /// form is proved.
     /// </summary>
     /// <remarks>
@@ -18,7 +18,8 @@ public static partial class SeriesAnalysis
     /// $\omega = e^{2\pi i/q}$ the series is $\sum_{m\ge0}\frac{x^m}{m+b} = -t^{-p}\sum_{j\lt q}\omega^{-jp}\ln(1-\omega^jt)$, written with
     /// real logarithms and arctangents ($x \gt 0$ only). The conditions are $-1 \lt x \lt 1$ ($0 \lt x \lt 1$ for
     /// fractional roots with letters) and $x \ne 0$ where the formula divides by $x$; the ends $\pm1$ are not covered. A constant
-    /// $x$ is checked here and needs no condition.
+    /// $x$ is checked here and needs no condition. A repeated root needs $\sum_{m\ge0}\frac{x^m}{(m+b)^j}$: $\frac{\operatorname{Li}_j(x)}{x}$
+    /// for $b = 1$ and $2^{j-1}\frac{\operatorname{Li}_j(s)-\operatorname{Li}_j(-s)}{s}$, $s=\sqrt x$, for $b = \frac12$ ($x \gt 0$), shifted term by term.
     /// </remarks>
     /// <param name="term">The term $\frac{P(n)}{Q(n)}x^n$, possibly with factors free of $n$; $x$ may be any expression free of $n$.</param>
     /// <param name="n">The summation index.</param>
@@ -33,7 +34,7 @@ public static partial class SeriesAnalysis
         }
 
         var (roots, rest) = den.RationalRootsWithMultiplicity();
-        if (rest.Degree > 0 || roots.Any(r => r.Multiplicity > 1 || r.Root.Denominator > 12
+        if (rest.Degree > 0 || roots.Any(r => r.Multiplicity > (r.Root.Denominator <= 2 ? MaxPoleOrder : 1) || r.Root.Denominator > 12
             || (r.Root.IsInteger && r.Root >= start) || Rational.Abs(r.Root) > 100))
         {
             return null;
@@ -51,7 +52,7 @@ public static partial class SeriesAnalysis
             }
 
             sign = value.IsNegative ? -1 : 1;
-            if (sign < 0 && roots.Any(r => r.Root.Denominator > 2))
+            if (sign < 0 && roots.Any(r => r.Root.Denominator > 2 || (r.Multiplicity > 1 && !r.Root.IsInteger)))
             {
                 return null;
             }
@@ -117,9 +118,49 @@ public static partial class SeriesAnalysis
         }
 
         Expression? phi = null;
-        foreach (var (root, _) in reduced.Den.RationalRootsWithMultiplicity().Roots)
+        foreach (var (root, multiplicity) in reduced.Den.RationalRootsWithMultiplicity().Roots)
         {
-            var c = PartialFractionCoefficients(remainder, reduced.Den, root, 1)[0];
+            var coefficients = PartialFractionCoefficients(remainder, reduced.Den, root, multiplicity);
+            var shiftedStart = start - root;
+            for (int order = 2; order <= multiplicity; order++)
+            {
+                if (coefficients[order - 1].IsZero)
+                {
+                    continue;
+                }
+
+                // a = b + L with b = 1 or 1/2:  Φ(a) = x^{-L}(Φ(b) - Σ_{i<L} x^i/(b+i)^j), and for L < 0 the missing terms are added
+                var b = shiftedStart.IsInteger ? Rational.One : Rational.Half;
+                int steps = (int)(shiftedStart - b).Numerator;
+                Expression basis;
+                if (shiftedStart.IsInteger)
+                {
+                    basis = Expression.PolyLog(order, x) / x;
+                }
+                else
+                {
+                    var s = Expression.Sqrt(x);
+                    basis = C(Rational.Pow(2, order - 1)) * (Expression.PolyLog(order, s) - Expression.PolyLog(order, -s)) / s;
+                }
+
+                Expression part = Power(x, start - steps) * basis;
+                for (int i = 0; i < steps; i++)
+                {
+                    part -= C(1 / Rational.Pow(b + i, order)) * Power(x, start + i - steps);
+                    dividesByX |= start + i - steps < 0;
+                }
+
+                for (int i = 0; i < -steps; i++)
+                {
+                    part += C(1 / Rational.Pow(shiftedStart + i, order)) * Power(x, start + i);
+                    dividesByX |= start + i < 0;
+                }
+
+                dividesByX = true;
+                total += C(coefficients[order - 1]) * part;
+            }
+
+            var c = coefficients[0];
             if (c.IsZero)
             {
                 continue;

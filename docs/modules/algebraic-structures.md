@@ -572,6 +572,17 @@ one-parameter case analysis of the [LinearAlgebra](linear-algebra.md) module fac
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraGroebnerExamples.cs#ParametricRankCases)]
 
+### Linear systems with letters
+
+`MultivariatePolynomials.SolveRationalFunctions(A, B)` solves $AX = B$ when the entries are rational functions of letters with
+rational coefficients. Denominators are cleared row by row, and the polynomial system is solved by fraction-free elimination
+(Bareiss), also available on polynomials as `SolveFractionFree`. The system is singular exactly when the determinant is the
+zero polynomial, so no value is ever sampled. The result carries the determinant, the solution as quotients in lowest terms
+and the conditions: the denominators of the input and $\det \ne 0$, not the intermediate pivots. `Cancel`, `Quotient` and
+`ToQuotient` are the helpers for quotients of polynomials.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AlgebraicStructuresExamples.cs#RationalFunctionSystem)]
+
 ### Finite fields GF(p^n)
 
 For a prime $p$ and a monic irreducible $m \in \mathbb{F}_p[x]$ of degree $n$, the residue ring
@@ -1092,6 +1103,8 @@ These are properties of the design, not open gaps:
 
 Open gaps that need substantial new algorithms:
 
+* **Linear systems with letters.** Fraction-free elimination grows quickly with the number of independent letters; it stops with
+  an exception when one entry exceeds `maxTerms` (default 1000) terms. Roots, functions and floating-point values are rejected.
 * **Lattice recombination.** The factorisation over $\mathbb{Q}$ recombines modular factors with the basic knapsack lattice and
   exact integer LLL (no floating-point LLL), so degrees in the hundreds with many modular factors are slow. If the lattice has not
   separated the factors after $n$ power sums (not observed in the tests), a subset search takes over and stops after

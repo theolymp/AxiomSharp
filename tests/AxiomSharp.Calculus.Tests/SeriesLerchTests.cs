@@ -43,8 +43,6 @@ public class SeriesLerchTests
     public void AlternatingSumsOverConjugatePoles(string term, int start) => Check(term, start, 4000, 1e-6);
 
     [Theory]
-    [InlineData("(-1)^n * n / (n^2 + 1)")]           // integer real part needs a constant numerator
-    [InlineData("(-1)^n / (n^2 + n + 1)")]           // half-integer real part needs a multiple of 2n + 1
     [InlineData("(1/2)^n / (n^2 + 1)")]              // a Lerch function of a complex argument
     public void WithoutAnElementaryFormThereIsNoValue(string term) => Assert.Null(SeriesAnalysis.Sum(Expression.Parse(term), N, 1));
 

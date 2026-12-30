@@ -103,7 +103,7 @@ internal sealed class ParallelRisch
                 (_written[Expression.Function("sec", a)], _written[Expression.Function("csc", a)]) = (1 / cs, 1 / sn);
             }
         }
-        foreach (var (theta, multiple, members) in Groups(Nodes(f).OfType<FunctionExpression>().Where(e => e.FunctionName is "exp" or "sinh" or "cosh" or "tanh" && e.DependsOn(_x)).Select(e => e.Argument)))
+        foreach (var (theta, multiple, members) in Groups(Nodes(f).OfType<FunctionExpression>().Where(e => e.FunctionName is KnownFunctions.Exp or KnownFunctions.Sinh or KnownFunctions.Cosh or KnownFunctions.Tanh && e.DependsOn(_x)).Select(e => e.Argument)))
         {
             int g = Add(Expression.Exp(theta), theta.Differentiate(_x).Tidy() * Expression.Exp(theta));
             _exponentials.Add(g);
@@ -183,8 +183,8 @@ internal sealed class ParallelRisch
                 }
                 var even = Expression.Pow(Write(p.Base), m);
                 return k.IsNegative ? even * y / Write(p.Base) : even * y;
-            case FunctionExpression { FunctionName: "sqrt" } r: return Write(Expression.Pow(r.Argument, Expression.Constant(new Rational(1, 2))));
-            case FunctionExpression { FunctionName: "ln" or "log" or "arctan" or "atan" or "arcsin" or "arccos" or "arsinh" or "artanh" } fn when fn.GetType() == typeof(FunctionExpression):
+            case FunctionExpression { FunctionName: KnownFunctions.Sqrt } r: return Write(Expression.Pow(r.Argument, Expression.Constant(new Rational(1, 2))));
+            case FunctionExpression { FunctionName: KnownFunctions.Ln or "log" or "arctan" or KnownFunctions.Atan or "arcsin" or "arccos" or KnownFunctions.Asinh or KnownFunctions.Atanh } fn when fn.GetType() == typeof(FunctionExpression):
                 {
                     int g = Add(fn, fn.Differentiate(_x).Tidy());
                     return _written[fn] = Variable(g);

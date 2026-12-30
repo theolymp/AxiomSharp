@@ -21,3 +21,27 @@ div.math mjx-container[display="true"] {
   width: 32px;
   height: 32px;
 }
+
+/* Abbreviations show what they stand for (abbreviations.js). */
+abbr[data-full] {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--bs-secondary-color);
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+a abbr[data-full] {
+  cursor: inherit;
+}
+#abbreviation-tip {
+  position: fixed;
+  z-index: 2000;
+  max-width: min(24rem, calc(100vw - 16px));
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  background: var(--bs-emphasis-color);
+  color: var(--bs-body-bg);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  pointer-events: none;
+}

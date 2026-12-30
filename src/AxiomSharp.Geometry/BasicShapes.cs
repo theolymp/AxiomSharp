@@ -159,7 +159,7 @@ public record Rectangle(Point BottomLeft, Expression Width, Expression Height) :
     /// <summary>
     /// Rectangle diagonal length using Pythagorean theorem
     /// </summary>
-    public Expression Diagonal => new FunctionExpression("sqrt", Width * Width + Height * Height);
+    public Expression Diagonal => new FunctionExpression(KnownFunctions.Sqrt, Width * Width + Height * Height);
 
     /// <summary>
     /// Check if this is a square (width = height)
@@ -236,7 +236,7 @@ public record RegularPolygon(Point Center, int NumberOfSides, Expression SideLen
         get
         {
             var piOverN = Expression.Pi / Num(NumberOfSides);
-            return SideLength / (Num(2) * new FunctionExpression("tan", piOverN));
+            return SideLength / (Num(2) * new FunctionExpression(KnownFunctions.Tan, piOverN));
         }
     }
 
@@ -248,7 +248,7 @@ public record RegularPolygon(Point Center, int NumberOfSides, Expression SideLen
         get
         {
             var piOverN = Expression.Pi / Num(NumberOfSides);
-            return SideLength / (Num(2) * new FunctionExpression("sin", piOverN));
+            return SideLength / (Num(2) * new FunctionExpression(KnownFunctions.Sin, piOverN));
         }
     }
 
@@ -290,8 +290,8 @@ public record RegularPolygon(Point Center, int NumberOfSides, Expression SideLen
             for (int i = 0; i < NumberOfSides; i++)
             {
                 var angle = Num(i) * angleStep;
-                var x = Center.X + circumRadius * new FunctionExpression("cos", angle);
-                var y = Center.Y + circumRadius * new FunctionExpression("sin", angle);
+                var x = Center.X + circumRadius * new FunctionExpression(KnownFunctions.Cos, angle);
+                var y = Center.Y + circumRadius * new FunctionExpression(KnownFunctions.Sin, angle);
 
                 if (Center.Is3D)
                 {
@@ -424,7 +424,7 @@ public record Polygon(IReadOnlyList<Point> Vertices) : GeometricShape
                 sum = sum + term;
             }
 
-            return new FunctionExpression("abs", sum) / Num(2);
+            return new FunctionExpression(KnownFunctions.Abs, sum) / Num(2);
         }
     }
 

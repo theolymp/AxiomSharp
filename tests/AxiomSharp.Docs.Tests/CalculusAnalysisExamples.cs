@@ -48,7 +48,7 @@ public class CalculusAnalysisExamples
         var x = Expression.Variable("x");
 
         // f(x) = ln(x)/x on (0, ∞)
-        var a = CurveAnalysis.AnalyzeFunction(Expression.Function("ln", x) / x, x);
+        var a = CurveAnalysis.AnalyzeFunction(Fn.Ln(x) / x, x);
 
         RealValue top = a.Extrema[0].X!;          // x = e  (f' = (1 - ln x)/x² = 0 ⇔ ln x = 1)
         RealValue bend = a.InflectionPoints[0].X!; // x = e^{3/2}  (f'' = (2 ln x - 3)/x³)
@@ -198,7 +198,7 @@ public class CalculusAnalysisExamples
     {
         #region SeriesConvergence
         var n = Expression.Variable("n");
-        Expression Factorial(Expression e) => Expression.Function("factorial", e);
+        Expression Factorial(Expression e) => Fn.Factorial(e);
 
         SeriesTestResult p = SeriesAnalysis.Test(1 / (n * n), n);                           // p-series, p = 2: convergent
         SeriesTestResult ratio = SeriesAnalysis.Test(Expression.Pow(2, n) / Factorial(n), n); // ratio 2/(n+1) → 0
@@ -299,5 +299,37 @@ public class CalculusAnalysisExamples
         Assert.True(Close(pi / 2, Value(beta)));
         Assert.True(Close(sqrtPi / 4, Value(gauss)));
         Assert.Equal(new Rational(8, 15), Value(wallis));
+    }
+
+    [Fact]
+    public void Series_expansion()
+    {
+        #region SeriesExpansion
+        var n = Expression.Variable("n");
+        var parts = SeriesAnalysis.Test(Expression.Sqrt(n + 1) - Expression.Sqrt(n), n);   // divergent: 1/(2√n)
+        var rest = SeriesAnalysis.Test(Expression.Sin(1 / n) - 1 / n, n);                  // absolutely convergent: -1/(6n³)
+        #endregion
+        Assert.Equal(Convergence.Divergent, parts.Convergence);
+        Assert.Equal(Convergence.Convergent, rest.Convergence);
+        Assert.True(rest.Absolute);
+    }
+
+    [Fact]
+    public void Limit_cases()
+    {
+        #region LimitCases
+        var (x, a) = (Expression.Variable("x"), Expression.Variable("a"));
+        var power = Limits.LimitAtInfinityCases(Expression.Pow(x, a), x);   // ∞ (a > 0), 0 (a < 0), 1 (a = 0)
+        var two = power.For(a.Is(2));                                        // +∞
+        var none = power.For(a.Is(0));                                       // 1
+        var b = Expression.Variable("b");
+        var race = Limits.LimitAtInfinityCases(Expression.Exp(a * x) / Expression.Pow(x, b), x);   // a decides, at a = 0 then b
+        var ratio = Limits.LimitCases(Expression.Sin(a * x) / (b * x), x, 0);                      // a/b for b ≠ 0
+        #endregion
+        Assert.Equal(3, power.Count);
+        Assert.Equal(1, two.Infinity);
+        Assert.Equal(Rational.One, none.Value);
+        Assert.Equal(5, race.Count);
+        Assert.Equal("a / b", ratio.For().Symbolic!.ToString().Trim('(', ')'));
     }
 }

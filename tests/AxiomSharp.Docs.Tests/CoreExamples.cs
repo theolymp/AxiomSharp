@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using AxiomSharp.Calculus;
 using AxiomSharp.Core;
 using AxiomSharp.Core.Domains;
 using AxiomSharp.Core.Expressions;
@@ -12,6 +13,29 @@ namespace AxiomSharp.Docs.Tests;
 public class CoreExamples
 {
     private static readonly IReadOnlyDictionary<string, Rational> NoVariables = new Dictionary<string, Rational>();
+
+    [Fact]
+    public void ExamplesInTheXmlDocumentation()
+    {
+        var x = Expression.Variable("x");
+        var y = Expression.Variable("y");
+        Expression f = x * x - 4;
+        Assert.Equal([-2, 2], f.Solve(x).Solutions.Select(s => s.Evaluate()).Order());
+        Assert.Equal(5, f.Evaluate(x.Is(3)));
+        Assert.Equal(7, (3 * x + 1).Evaluate(x.Is(2)));
+        var third = Expression.Constant(new Rational(1, 3));
+        Assert.Equal((Expression)1, (3 * third).Simplify());
+        var exp = Expression.Exp(2 * x);
+        Assert.Equal((2 * Expression.Exp(2 * x)).ToString(), exp.Differentiate(x).Simplify().ToString());
+        Assert.Equal(Expression.Cos(x).ToString(), Expression.Sin(x).Differentiate(x).Simplify().ToString());
+        var two = Expression.Sqrt(2);
+        Assert.Equal((Expression)2, (two * two).Simplify());
+        Assert.Equal<Expression>(x, (x + x - x + 0 * x).Simplify());
+        Assert.Equal(10, Expression.Parse("2x^2 - 3x + 1").Evaluate(("x", 3)));
+        Assert.Equal(7, (x * x + y).Evaluate(x.Is(2), ("y", 3)));
+        Assert.Equal(@"\sqrt{x + 1}", Expression.Sqrt(x + 1).ToLatex());
+        Assert.Equal([2, 3], (x * x - 5 * x + 6).Solve(x).Solutions.Select(s => s.Evaluate()).Order());
+    }
 
     [Fact]
     public void FirstProgram()
@@ -936,6 +960,22 @@ public class CoreExamples
         Assert.Equal("1.41421356237309504880", text);
         Assert.Equal(BigInteger.Parse("141421356237309504880"), raw);
         Assert.Equal("3.14159265358979323846", pi.ToString(null, ci));
+    }
+
+    [Fact]
+    public void FnFunctions()
+    {
+        #region FnFunctions
+        var x = Expression.Variable("x");
+
+        Expression damped = Fn.Exp(-x) * Fn.BesselJ(0, x) + Fn.Atanh(x / 2);
+        Rational angle = Fn.Atan2(1, x).Evaluate(x.Is(1));            // π/4
+        Rational beta = Fn.Beta(2, 3).Evaluate();                     // 1/12
+        #endregion
+
+        Assert.Equal("((exp((-x)) * besselj0(x)) + artanh((x / 2)))", damped.ToString("G"));
+        Assert.Equal(Math.PI / 4, angle.ToDouble(), 1e-12);
+        Assert.Equal(new Rational(1, 12), beta);
     }
 
     [Fact]

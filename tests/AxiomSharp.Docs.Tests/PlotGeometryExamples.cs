@@ -65,7 +65,7 @@ public class PlotGeometryExamples
         // tan.Poles ~ [-1.5707963267948966, 1.5707963267948966], tan.Branches.Length == 3
 
         // floor(x) on [0.25, 3.25]: jumps at 1, 2, 3 (one-sided limits k - 1 and k)
-        SampledCurve floor = CurveSampler.SampleFunction(new FunctionExpression("floor", X), X, 0.25, 3.25);
+        SampledCurve floor = CurveSampler.SampleFunction(Fn.Floor(X), X, 0.25, 3.25);
         #endregion
 
         Assert.Equal(2, tan.Poles.Length);

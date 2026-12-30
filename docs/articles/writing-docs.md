@@ -5,7 +5,7 @@ The site is built with [DocFX](https://dotnet.github.io/docfx/) from two sources
 * **Articles** in `docs/` (Markdown, this page included) and one page per module in `docs/modules/`.
 * **API reference** generated from the `///` XML documentation comments of all `src/` projects.
 
-Four checks keep it correct; CI runs all of them:
+Five checks keep it correct; CI runs all of them:
 
 | Check | Command | Fails on |
 |---|---|---|
@@ -13,6 +13,7 @@ Four checks keep it correct; CI runs all of them:
 | Samples | `dotnet test tests/AxiomSharp.Docs.Tests` | a sample that does not compile or whose asserted result is wrong, a LaTeX formula out of sync with its Typst source |
 | Site | `dotnet docfx docfx.json --warningsAsErrors` | broken links, invalid `cref`s, malformed XML comments |
 | Anchors | `node tools/docs/check-anchors.mjs` (after the site build) | a `page.md#heading` link whose heading does not exist |
+| Abbreviations | `node tools/docs/check-abbreviations.mjs` | an abbreviation used three times or more without an entry in the list |
 
 Build and preview locally:
 
@@ -22,6 +23,13 @@ dotnet tool restore
 dotnet build -c Release
 dotnet docfx docfx.json --serve      # http://localhost:8080
 ```
+
+## Abbreviations
+
+Hovering over an abbreviation, tapping it or reaching it with the keyboard shows what it stands for: ODE, FFT and SVD in the
+text, and also type names such as `SvdResult`. All meanings are in `docs/template/public/abbreviations.json`. Write the
+abbreviation as usual and add an entry when it is new. Where an abbreviation means something else than its entry says, write
+`<abbr data-full="...">` around it.
 
 ## Mathematics
 

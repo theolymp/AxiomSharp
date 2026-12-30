@@ -130,9 +130,14 @@ public sealed partial class AudioBuffer<T>
         return With(data, layout);
     }
 
-    /// <summary>The average of all channels.</summary>
+    /// <summary>The average of all channels; of a mid/side signal the mid channel, which is the average of left and right.</summary>
     public AudioBuffer<T> ToMono()
     {
+        if (Layout.IsMidSide)
+        {
+            return MapChannels(new double[,] { { 1, 0 } }, ChannelLayout.Mono);
+        }
+
         var matrix = new double[1, Channels];
         for (int i = 0; i < Channels; i++)
         {

@@ -51,6 +51,22 @@ public class GenericComplexExamples
     }
 
     [Fact]
+    public void ComplexDigits()
+    {
+        #region ComplexDigits
+        ComplexOf<Rational> z = new(1, 1);
+        var e = ComplexOf<Rational>.Exp(z, 50);                 // e^(1+i), 50 digits
+        var back = ComplexOf<Rational>.Log(e, 50);              // 1 + i again
+        var square = ComplexOf<Rational>.Pow(z, 2);             // 2i, exact
+        #endregion
+
+        var bound = Rational.Pow(10, -48);
+        Assert.True(Rational.Abs(back.Re - 1) < bound && Rational.Abs(back.Im - 1) < bound);
+        Assert.Equal(new ComplexOf<Rational>(0, 2), square);
+        Assert.Equal(1.4686939399158851, e.Re.ToDouble(), 1e-14);   // e cos 1
+    }
+
+    [Fact]
     public void GenericComplexMatrix()
     {
         #region GenericComplexMatrix

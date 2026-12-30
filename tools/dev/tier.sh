@@ -71,7 +71,8 @@ case "$MODE" in
     done
     [[ "${AXIOM_SKIP_DOCFX:-}" == "1" ]] && exit 0
     echo "docfx: $(grep -ciE 'warning' "$LOGS/docfx.log") warning lines"
-    echo "== check-latex / check-anchors"
+    echo "== check-latex / check-anchors / check-abbreviations"
+    node tools/docs/check-abbreviations.mjs 2>&1 | tail -5
     node tools/docs/check-latex.mjs 2>&1 | tail -3
     node tools/docs/check-anchors.mjs 2>&1 | tail -3 ;;
   *) echo "unknown mode $MODE"; exit 2 ;;

@@ -29,6 +29,8 @@
             "src/AxiomSharp.Audio/AxiomSharp.Audio.csproj",
             "src/AxiomSharp.Streaming/AxiomSharp.Streaming.csproj",
             "src/AxiomSharp.Realtime/AxiomSharp.Realtime.csproj",
+            "src/AxiomSharp.Circuits/AxiomSharp.Circuits.csproj",
+            "src/AxiomSharp.Antennas/AxiomSharp.Antennas.csproj",
             "src/AxiomSharp.Topology/AxiomSharp.Topology.csproj",
             "src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj",
             "src/AxiomSharp.Units/AxiomSharp.Units.csproj",

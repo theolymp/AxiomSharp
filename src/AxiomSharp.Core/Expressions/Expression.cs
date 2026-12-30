@@ -8,9 +8,16 @@ using AxiomSharp.Core.NumberSystems;
 namespace AxiomSharp.Core.Expressions;
 
 /// <summary>
-/// Base class for all symbolic mathematical expressions.
-/// Provides a strongly-typed expression tree for symbolic computation.
+/// An exact symbolic formula: a tree of numbers, variables, operations and functions. Build it with the operators,
+/// with <see cref="Parse"/> or with members such as <see cref="Sin"/>; then simplify, evaluate, differentiate, integrate, solve
+/// or print it. Values are immutable: every operation returns a new expression.
 /// </summary>
+/// <example><code>
+/// var x = Expression.Variable("x");
+/// Expression f = x * x - 4;
+/// var roots = f.Solve(x).Solutions;      // -2 and 2
+/// var value = f.Evaluate(x.Is(3));       // 5
+/// </code></example>
 public abstract partial record Expression : IFormattable, IMathFormattable,
     IAdditionOperators<Expression, Expression, Expression>, ISubtractionOperators<Expression, Expression, Expression>,
     IMultiplyOperators<Expression, Expression, Expression>, IDivisionOperators<Expression, Expression, Expression>,
@@ -47,6 +54,10 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// Simplifies this expression using algebraic rules with caching for performance.
     /// </summary>
     /// <returns>A simplified expression</returns>
+    /// <example><code>
+    /// var x = Expression.Variable("x");
+    /// var f = (x + x - x + 0 * x).Simplify();   // x
+    /// </code></example>
     public virtual Expression Simplify()
     {
         // While steps are recorded the cache is bypassed, otherwise a cache hit would hide the steps.
@@ -476,11 +487,19 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// everywhere, independent of any ambient scope. For the variable of the current scope use <c>Var.Get(name)</c>,
     /// for fresh, distinct variables <c>Var.New()</c>.
     /// </summary>
+    /// <example><code>
+    /// var x = Expression.Variable("x");
+    /// Expression f = 3 * x + 1;           // 7 at x = 2
+    /// </code></example>
     public static VariableExpression Variable(string name) => new(name);
 
     /// <summary>
     /// Creates a constant expression.
     /// </summary>
+    /// <example><code>
+    /// var third = Expression.Constant(new Rational(1, 3));
+    /// var one = (3 * third).Simplify();   // 1, exactly
+    /// </code></example>
     public static Expression Constant(Rational value) => new ConstantExpression(value);
 
     /// <summary>
@@ -494,7 +513,7 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// Natural logarithm $\ln x$. The canonical function name is <c>ln</c>; the legacy name <c>log</c>
     /// (also natural) is still evaluated, differentiated and simplified, and simplifies to <c>ln</c>.
     /// </summary>
-    public static Expression Log(Expression argument) => new FunctionExpression("ln", argument);
+    public static Expression Log(Expression argument) => new FunctionExpression(KnownFunctions.Ln, argument);
 
     /// <summary>
     /// Logarithm to the given base, $\log_b x = \ln x / \ln b$.
@@ -505,10 +524,10 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     public static Expression E => new FunctionExpression("e", Constant(Rational.One));
 
     /// <summary>Principal branch $W_0$ of the Lambert $W$ function ($w e^w = x$, $w \ge -1$, $x \ge -1/e$).</summary>
-    public static Expression LambertW(Expression argument) => new FunctionExpression("lambertw", argument);
+    public static Expression LambertW(Expression argument) => new FunctionExpression(KnownFunctions.LambertW, argument);
 
     /// <summary>Lower real branch $W_{-1}$ of the Lambert $W$ function ($w e^w = x$, $w \le -1$, $-1/e \le x \lt 0$).</summary>
-    public static Expression LambertWm1(Expression argument) => new FunctionExpression("lambertwm", argument);
+    public static Expression LambertWm1(Expression argument) => new FunctionExpression(KnownFunctions.LambertWm1, argument);
 
     /// <summary>
     /// The binomial coefficient $\binom nk$, built from the existing operations: there is no node of its own.
@@ -600,12 +619,12 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
         ArgumentOutOfRangeException.ThrowIfLessThan(order, -100);
         if (order >= 2)
         {
-            return new FunctionExpression("polylog" + order.ToString(CultureInfo.InvariantCulture), argument);
+            return new FunctionExpression(KnownFunctions.PolyLog + order.ToString(CultureInfo.InvariantCulture), argument);
         }
 
         if (order == 1)
         {
-            return -new FunctionExpression("ln", 1 - argument);
+            return -new FunctionExpression(KnownFunctions.Ln, 1 - argument);
         }
 
         if (order == 0)
@@ -634,7 +653,7 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
         ArgumentOutOfRangeException.ThrowIfGreaterThan(Rational.Abs(order), 1000, nameof(order));
         return order.IsInteger
             ? PolyLog((int)order.Numerator, argument)
-            : new FunctionExpression("polylog" + order.Numerator.ToString(CultureInfo.InvariantCulture) + "/"
+            : new FunctionExpression(KnownFunctions.PolyLog + order.Numerator.ToString(CultureInfo.InvariantCulture) + "/"
                 + order.Denominator.ToString(CultureInfo.InvariantCulture), argument);
     }
 
@@ -662,31 +681,31 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     }
 
     /// <summary>Arc sine $\arcsin x$.</summary>
-    public static Expression Asin(Expression argument) => new FunctionExpression("asin", argument);
+    public static Expression Asin(Expression argument) => new FunctionExpression(KnownFunctions.Asin, argument);
 
     /// <summary>Arc cosine $\arccos x$.</summary>
-    public static Expression Acos(Expression argument) => new FunctionExpression("acos", argument);
+    public static Expression Acos(Expression argument) => new FunctionExpression(KnownFunctions.Acos, argument);
 
     /// <summary>Arc tangent $\arctan x$.</summary>
-    public static Expression Atan(Expression argument) => new FunctionExpression("atan", argument);
+    public static Expression Atan(Expression argument) => new FunctionExpression(KnownFunctions.Atan, argument);
 
     /// <summary>Hyperbolic sine.</summary>
-    public static Expression Sinh(Expression argument) => new FunctionExpression("sinh", argument);
+    public static Expression Sinh(Expression argument) => new FunctionExpression(KnownFunctions.Sinh, argument);
 
     /// <summary>Hyperbolic cosine.</summary>
-    public static Expression Cosh(Expression argument) => new FunctionExpression("cosh", argument);
+    public static Expression Cosh(Expression argument) => new FunctionExpression(KnownFunctions.Cosh, argument);
 
     /// <summary>Hyperbolic tangent.</summary>
-    public static Expression Tanh(Expression argument) => new FunctionExpression("tanh", argument);
+    public static Expression Tanh(Expression argument) => new FunctionExpression(KnownFunctions.Tanh, argument);
 
     /// <summary>Floor function $\lfloor x \rfloor$.</summary>
-    public static Expression Floor(Expression argument) => new FunctionExpression("floor", argument);
+    public static Expression Floor(Expression argument) => new FunctionExpression(KnownFunctions.Floor, argument);
 
     /// <summary>Ceiling function $\lceil x \rceil$.</summary>
-    public static Expression Ceiling(Expression argument) => new FunctionExpression("ceil", argument);
+    public static Expression Ceiling(Expression argument) => new FunctionExpression(KnownFunctions.Ceiling, argument);
 
     /// <summary>Sign function $\operatorname{sgn} x \in \{-1, 0, 1\}$.</summary>
-    public static Expression Sign(Expression argument) => new FunctionExpression("sign", argument);
+    public static Expression Sign(Expression argument) => new FunctionExpression(KnownFunctions.Sign, argument);
 
     /// <summary>The $n$-th root $\sqrt[n]{x} = x^{1/n}$.</summary>
     public static Expression Root(Expression argument, Expression n) => Pow(argument, 1 / n);
@@ -694,22 +713,32 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <summary>
     /// Exponential function (e^x).
     /// </summary>
-    public static Expression Exp(Expression argument) => new FunctionExpression("exp", argument);
+    /// <example><code>
+    /// var x = Expression.Variable("x");
+    /// var f = Expression.Exp(2 * x);      // e^(2x)
+    /// var df = f.Differentiate(x);        // 2 e^(2x) (module AxiomSharp.Calculus)
+    /// </code></example>
+    public static Expression Exp(Expression argument) => new FunctionExpression(KnownFunctions.Exp, argument);
 
     /// <summary>
     /// Sine function.
     /// </summary>
-    public static Expression Sin(Expression argument) => new FunctionExpression("sin", argument);
+    /// <example><code>
+    /// var x = Expression.Variable("x");
+    /// var f = Expression.Sin(x);
+    /// var df = f.Differentiate(x);        // cos(x) (module AxiomSharp.Calculus)
+    /// </code></example>
+    public static Expression Sin(Expression argument) => new FunctionExpression(KnownFunctions.Sin, argument);
 
     /// <summary>
     /// Cosine function.
     /// </summary>
-    public static Expression Cos(Expression argument) => new FunctionExpression("cos", argument);
+    public static Expression Cos(Expression argument) => new FunctionExpression(KnownFunctions.Cos, argument);
 
     /// <summary>
     /// Tangent function.
     /// </summary>
-    public static Expression Tan(Expression argument) => new FunctionExpression("tan", argument);
+    public static Expression Tan(Expression argument) => new FunctionExpression(KnownFunctions.Tan, argument);
 
     /// <summary>
     /// Creates a general function expression with the specified name.
@@ -719,13 +748,17 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <summary>
     /// Square root function.
     /// </summary>
+    /// <example><code>
+    /// var two = Expression.Sqrt(2);
+    /// var square = (two * two).Simplify();   // 2, not 2.0000000000000004
+    /// </code></example>
     public static Expression Sqrt(Expression argument) => Pow(argument, new ConstantExpression(new Rational(1, 2)));
 
 
     /// <summary>
     /// Absolute value function.
     /// </summary>
-    public static Expression Abs(Expression argument) => new FunctionExpression("abs", argument);
+    public static Expression Abs(Expression argument) => new FunctionExpression(KnownFunctions.Abs, argument);
 
     #endregion
 
@@ -776,7 +809,8 @@ public record ConstantExpression(Rational Value) : Expression
 }
 
 /// <summary>
-/// Represents a variable: a reference to a <see cref="Symbol"/>.
+/// A variable in a formula, such as $x$. Create it with <c>Expression.Variable("x")</c> and use it with the operators;
+/// declare a domain to say which values it takes. It stands for a <see cref="Symbol"/>.
 /// </summary>
 /// <remarks>
 /// Equality is the identity of the <see cref="Symbol"/>, never the name: two variables with the same name
@@ -1088,8 +1122,11 @@ public record MultiplyExpression(Expression Left, Expression Right) : BinaryExpr
     public sealed override string ToString() => SymbolNaming.Run(() => ToString("G", null));
 
     /// <inheritdoc/>
+    /// <remarks>A step function factor $u(g) = 0$ switches the product off: the other factor is then not evaluated, so $u(t-2)/\sqrt{t-2}$
+    /// is $0$ for $t \lt 2$.</remarks>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables) =>
-        Left.Evaluate(variables) * Right.Evaluate(variables);
+        StepFactor.IsOff(Left, variables) || StepFactor.IsOff(Right, variables) ? Rational.Zero
+            : Left.Evaluate(variables) * Right.Evaluate(variables);
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
@@ -1159,6 +1196,11 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
     /// <inheritdoc/>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
     {
+        if (StepFactor.IsOff(Left, variables))
+        {
+            return Rational.Zero;
+        }
+
         var rightValue = Right.Evaluate(variables);
         if (rightValue.IsZero)
         {
@@ -1428,6 +1470,8 @@ public record NegateExpression(Expression Operand) : Expression
 
 /// <summary>
 /// Represents a function call with a single argument.
+/// Known functions are built with the members of <see cref="Fn"/> (<c>Fn.Tanh(x)</c>) and named by the constants of
+/// <see cref="KnownFunctions"/>; this constructor is for functions of your own, registered in <c>FunctionRegistry</c>.
 /// </summary>
 /// <param name="FunctionName">The function name, e.g. <c>log</c></param>
 /// <param name="Argument">The argument expression</param>
@@ -1499,7 +1543,7 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
         // Function-specific simplifications
         return FunctionName.ToLowerInvariant() switch
         {
-            "log" => new FunctionExpression("ln", argument).Simplify(), // legacy alias of the canonical natural-log name
+            "log" => new FunctionExpression(KnownFunctions.Ln, argument).Simplify(), // legacy alias of the canonical natural-log name
             "exp" when argument.IsZero => new ConstantExpression(Rational.One), // exp(0) = 1
             "kronecker" when argument is ConstantExpression { Value: var d } => new ConstantExpression(d.IsZero ? Rational.One : Rational.Zero), // δ_{i,k} with i − k known
             "sin" or "cos" or "tan" when Simplification.RadicalReduction.SpecialAngle(FunctionName.ToLowerInvariant(), argument) is { } angle => angle,
@@ -1551,7 +1595,7 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
             return null;
         }
 
-        var ln2 = new FunctionExpression("ln", new ConstantExpression(2));
+        var ln2 = new FunctionExpression(KnownFunctions.Ln, new ConstantExpression(2));
         var squared = Expression.Pow(Expression.Pi, new ConstantExpression(2));
         return (s == 2
             ? squared / 12 - Expression.Pow(ln2, new ConstantExpression(2)) / 2
@@ -1563,7 +1607,7 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
     {
         if (s % 2 == 1 || s > 60)
         {
-            return new FunctionExpression("zeta", new ConstantExpression(s));
+            return new FunctionExpression(KnownFunctions.Zeta, new ConstantExpression(s));
         }
 
         var factorial = System.Numerics.BigInteger.One;
@@ -1587,4 +1631,17 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
     /// <inheritdoc/>
     public override string ToString(string? format, IFormatProvider? formatProvider) =>
         FunctionName == "pi" && Argument is ConstantExpression { Value.IsOne: true } ? "pi" : $"{FunctionName}({Argument})";
+}
+
+// whether a step function factor of a product (or of the numerator of a quotient) is 0 at the given point
+internal static class StepFactor
+{
+    public static bool IsOff(Expression e, IReadOnlyDictionary<string, Rational> variables) => e switch
+    {
+        FunctionExpression { FunctionName: KnownFunctions.Heaviside or "step" } step => step.Evaluate(variables).IsZero,
+        MultiplyExpression m => IsOff(m.Left, variables) || IsOff(m.Right, variables),
+        DivideExpression q => IsOff(q.Left, variables),
+        NegateExpression n => IsOff(n.Operand, variables),
+        _ => false,
+    };
 }

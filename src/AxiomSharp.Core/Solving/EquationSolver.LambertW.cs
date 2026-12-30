@@ -14,7 +14,7 @@ internal static class ExponentialForm
         {
             case ConstantExpression c: return (c.Value, Expression.Constant(Rational.Zero));
             case FunctionExpression { FunctionName: "e", Argument: ConstantExpression { Value.IsOne: true } }: return (Rational.One, Expression.Constant(Rational.One));
-            case FunctionExpression { FunctionName: "exp" } f: return (Rational.One, f.Argument);
+            case FunctionExpression { FunctionName: KnownFunctions.Exp } f: return (Rational.One, f.Argument);
             case PowerExpression { Left: FunctionExpression { FunctionName: "e" } } p: return (Rational.One, p.Right);
             case PowerExpression { Right: ConstantExpression { Value: var n } } p when n.IsInteger && Rational.Abs(n) <= 64:
                 return Split(p.Left) is var (b, s) && (!b.IsZero || n.IsPositive) ? (Rational.Pow(b, (int)n.Numerator), s * Expression.Constant(n)) : null;
@@ -340,9 +340,9 @@ public partial class EquationSolver
 
                     return [.. numerator.Select(t => t with { Coefficient = t.Coefficient / below.Coefficient, Rate = t.Rate - below.Rate })];
                 }
-            case FunctionExpression { FunctionName: "exp" } f:
+            case FunctionExpression { FunctionName: KnownFunctions.Exp } f:
                 return Linear(f.Argument) is var (fr, fo) ? Single(Expression.Exp(fo), 0, fr) : null;
-            case FunctionExpression { FunctionName: "ln" or "log", Argument: VariableExpression }:
+            case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: VariableExpression }:
                 return Single(one, 0, zero, LambertKind.Logarithm);
             case PowerExpression { Left: VariableExpression, Right: VariableExpression }:
                 return Single(one, 0, zero, LambertKind.SelfPower);

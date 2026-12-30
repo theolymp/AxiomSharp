@@ -154,7 +154,7 @@ public record Point : Expression
             throw new ArgumentException("Cannot calculate distance between 2D and 3D points");
         }
 
-        return new FunctionExpression("sqrt", SquaredDistanceTo(other));
+        return new FunctionExpression(KnownFunctions.Sqrt, SquaredDistanceTo(other));
     }
 
     /// <summary>
@@ -189,12 +189,12 @@ public record Point : Expression
             throw new ArgumentException("Cannot calculate distance between 2D and 3D points");
         }
 
-        var dx = new FunctionExpression("abs", X - other.X);
-        var dy = new FunctionExpression("abs", Y - other.Y);
+        var dx = new FunctionExpression(KnownFunctions.Abs, X - other.X);
+        var dy = new FunctionExpression(KnownFunctions.Abs, Y - other.Y);
 
         if (Is3D && other.Is3D)
         {
-            var dz = new FunctionExpression("abs", Z! - other.Z!);
+            var dz = new FunctionExpression(KnownFunctions.Abs, Z! - other.Z!);
             return dx + dy + dz;
         }
 
@@ -265,7 +265,7 @@ public record Point : Expression
 
     /// <summary>Expression seen by generic visitors: the distance from the origin (consistent with <see cref="Expression.Evaluate(IReadOnlyDictionary{string, Rational})"/>).</summary>
     private Expression AsExpression()
-        => new FunctionExpression("sqrt", SquaredDistanceTo(Is3D ? Origin3D : Origin2D));
+        => new FunctionExpression(KnownFunctions.Sqrt, SquaredDistanceTo(Is3D ? Origin3D : Origin2D));
 
     /// <inheritdoc/>
     protected override Expression SimplifyInternal()
@@ -467,7 +467,7 @@ public record Triangle(Point A, Point B, Point C) : GeometricShape
             var c = SideC;
 
             // Heron's formula: Area = √[s(s-a)(s-b)(s-c)]
-            return new FunctionExpression("sqrt", s * (s - a) * (s - b) * (s - c));
+            return new FunctionExpression(KnownFunctions.Sqrt, s * (s - a) * (s - b) * (s - c));
         }
     }
 
@@ -594,7 +594,7 @@ public record Triangle(Point A, Point B, Point C) : GeometricShape
         var a2 = oppositeSide * oppositeSide;
         var cosValue = (b2 + c2 - a2) / (Num(2) * adjacentSide1 * adjacentSide2);
 
-        return new FunctionExpression("acos", cosValue);
+        return new FunctionExpression(KnownFunctions.Acos, cosValue);
     }
 
     /// <summary>

@@ -1,7 +1,7 @@
 using System.Numerics;
 using AxiomSharp.Calculus;
-using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Core.Expressions;
+using AxiomSharp.Core.NumberSystems;
 using static AxiomSharp.Calculus.ComplexAnalysis;
 
 namespace AxiomSharp.Docs.Tests;
@@ -22,9 +22,18 @@ public class ComplexFunctionsExamples
 
         var residue = ComplexAnalysis.ResidueCalculus.ResidueAt(f, z, 0);          // 1/6
         var principal = ComplexAnalysis.LaurentCoefficients(f, z, 0, -3, -1);      // 1/120, 1/24, 1/6
+        var bessel = ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(z + 1 / z), z, 0);    // I_1(2)
+        var a = Expression.Variable("a");
+        Expression? lettered;
+        using (Assumptions.That(a.NotEqualTo(0)))
+        {
+            lettered = ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(z) / Expression.Sin(a * z), z, 0);    // 1/a
+        }
         #endregion
 
         Assert.Equal("1/6", residue!.ToString());
+        Assert.Equal("besseli[1](2)", bessel!.ToString());
+        Assert.Equal(0.5, lettered!.Evaluate(EvaluationContext.Empty.WithDigits(20).With("a", 2)).ToDouble(), 12);
         Assert.Equal(["1/120", "1/24", "1/6"], principal!.Select(c => c.ToString()));
     }
 
@@ -205,6 +214,24 @@ public class ComplexFunctionsExamples
         // with w = z^2 the residue is -1/(24 sqrt(3)) at z = 3^(1/4)
         var first = poles[0].Residue.Real.Evaluate(EvaluationContext.Empty.WithDigits(20)).ToDouble();
         Assert.Equal(-1 / (24 * Math.Sqrt(3)), first, 12);
+    }
+
+    [Fact]
+    public void MixedRadicalResidues()
+    {
+        #region MixedRadicalResidues
+        var z = Expression.Variable("z");
+        var rho = Expression.Pow(2, Expression.Constant(new Rational(1, 3)));
+
+        // z^3 - 2 has one root at the pole of the first factor: a double pole, and two complex simple ones
+        var poles = ResidueCalculus.Residues(1 / ((z - rho) * (Expression.Pow(z, 3) - 2)), "z");
+        #endregion
+
+        Assert.Equal(3, poles.Count);
+        Assert.Equal(2, poles.Max(p => p.Order));
+        // the residues of a function decaying like 1/z^4 add up to 0
+        var sum = poles.Sum(p => p.Residue.Real.Evaluate(EvaluationContext.Empty.WithDigits(20)).ToDouble());
+        Assert.Equal(0, sum, 1e-12);
     }
 
     [Fact]

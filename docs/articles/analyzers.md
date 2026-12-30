@@ -12,6 +12,7 @@ conversion, a condition with free variables, structural `==` on expressions.
 | AXS0003 | info | `double` literal converted to `Rational`/`ComplexOf<Rational>` loses exactness | `0.1m` |
 | AXS0004 | retired | (`default(Rational)` is zero now) | |
 | AXS0005 | info | `==` on expressions is structural equality | `a.EqualTo(b)` |
+| AXS0007 | info | known function named by a string | member of `Fn` |
 | AXS0006 | warning | `var x = Var.New()` cannot take its name: interceptors are off | enable them, or `Var.New("x")` |
 
 The repository itself is built with these analyzers (`Directory.Build.targets`), so every project in it is checked
@@ -80,3 +81,9 @@ Source: `src/AxiomSharp.Analyzers` (`netstandard2.0`, required by Roslyn), tests
 expected diagnostic with `{|AXS0002:1 / 2|}`). The checks register on operation kinds only after a cheap type test, so
 code that does not use AxiomSharp types costs nearly nothing. The solution itself does not reference the analyzer,
 so its own code (for example uninitialised `Rational` arrays in numerical kernels) does not trigger diagnostics.
+
+## AXS0007: function named by a string
+
+`new FunctionExpression("tanh", x)` and `Expression.Function("tanh", x)` with the canonical name of a known function
+are reported; the fix writes `Fn.Tanh(x)`, which builds the same node. Only literal names are reported. Other spellings
+(`arctan`), `sqrt` (`Fn.Sqrt` builds a power) and your own function names are not.

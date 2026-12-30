@@ -120,7 +120,7 @@ internal sealed class AlgebraicRationalFunction
             case ConstantExpression c: return Whole(AlgebraicNumber.Of(c.Value));
             case VariableExpression v when v.Name == x: return (Polynomial.Of(AlgebraicNumber.Zero, AlgebraicNumber.One), Polynomial.Of(AlgebraicNumber.One));
             case VariableExpression { Name: "i" }: return Whole(AlgebraicNumber.I);
-            case FunctionExpression { FunctionName: "sqrt" } f when f.Argument.Simplify() is ConstantExpression { Value: var r }:
+            case FunctionExpression { FunctionName: KnownFunctions.Sqrt } f when f.Argument.Simplify() is ConstantExpression { Value: var r }:
                 return Surd(r) is { } surd ? Whole(surd) : null;
             case PowerExpression { Left: var b, Right: var k } when k.Simplify() is ConstantExpression { Value: var half } && half.Denominator == 2
                     && b.Simplify() is ConstantExpression { Value: var r }:

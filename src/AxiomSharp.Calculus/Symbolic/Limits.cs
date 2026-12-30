@@ -55,7 +55,7 @@ public enum LimitDirection
 /// and $|x| = x$. Further variables are allowed if their domains, guards or <see cref="Assumptions"/> decide the signs that matter:
 /// $\lim_{x\to\infty} e^{-ax} = 0$ needs $a &gt; 0$, $\lim_{x\to0}\frac{\sin ax}{x} = a$ needs nothing.</para>
 /// </remarks>
-public static class Limits
+public static partial class Limits
 {
     private const int Digits = 30;
 
@@ -186,9 +186,9 @@ public static class Limits
                 return new LimitValue((lim.Value as ConstantExpression)?.Value, 0, true, "algebra of limits", true) { Symbolic = lim.Value };
             }
 
-            return FromLim(lim) ?? throw new NotSupportedException(undecided is null
-                ? $"The limit depends on '{f.GetVariables().First(v => v != x)}' and the algebra of limits does not decide it. Substitute a value for it first."
-                : $"The limit depends on the sign of {undecided}. Declare a domain for its variables (scope.Positive(out var a)) or assume it: using (Assumptions.That(a > 0)).");
+            return FromLim(lim) ?? throw (undecided is null
+                ? new NotSupportedException($"The limit depends on '{f.GetVariables().First(v => v != x)}' and the algebra of limits does not decide it. Substitute a value for it first.")
+                : new NotSupportedException($"The limit depends on the sign of {undecided}. Declare a domain for its variables (scope.Positive(out var a)), assume it (using (Assumptions.That(a > 0))) or ask for LimitCases.") { Data = { [UndecidedKey] = undecided } });
         }
 
         if (dir != LimitDirection.Both)

@@ -92,6 +92,24 @@ to rounding at higher orders; radicals in its coefficients are rounded once, wit
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#FilterRecursion)]
 
+## Fixed-point filters
+
+`ToFixedPoint` turns a `DigitalFilter`, or the `FilterSections` of a design, into the exact model of its fixed-point
+implementation: a cascade of direct form I sections with rounded coefficients, one exact accumulator and one rounding and
+overflow step per section. Word lengths, fraction bits, rounding and overflow are stated, never chosen silently. `ToVerilog`,
+`ToVhdl` and `ToTestBench` write the same arithmetic; the bench compares every output bit.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#FixedPoint)]
+
+* `CoefficientError`, `Quantized` and `IsStable` describe what rounding the coefficients did.
+* `SectionBounds` and `PeakBound` bound the results for every input of the format. For a section without recursion that follows
+  only such sections the bound is attained: $\sum_k b_k x_k$ with the worst sign for each $x_k$. With recursion it is
+  $X\sum_n|h_n| + \varepsilon\sum_n|g_n|$, where $h$ belongs to the rounded section, $g$ to $1/A$ and $\varepsilon$ is the largest
+  rounding error; the sums are bounded by summing exactly and estimating the tail from a power of the recursion matrix with
+  norm at most 1/2. `CannotOverflow` is `true` only with such a proof.
+* The hardware takes one sample per clock, `rst` is synchronous and `y` is registered, so the output of a sample is visible after
+  the clock edge that takes it. All sections of a cascade are computed in that one cycle, without pipeline registers.
+
 ## Windows and FIR design
 
 `WindowFunctions.Create(type, N)` (or `Hann`, `Hamming`, `Blackman`, `Bartlett`, `Rectangular`) gives the symmetric window $w[k] = w[N-1-k]$, for example
@@ -249,6 +267,25 @@ $$
 The values are exact for a rectangular or Bartlett window with $N \in \{1,2,3,4,6\}$ and otherwise accurate to `digits` decimals.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Spectrum)]
+
+## Short-time Fourier transform
+
+`ShortTimeFourier(N, H, window, M)` takes a frame of $N$ samples every $H$ samples and transforms it with length $M \ge N$ (zeros
+after the frame), $X_m[k] = \sum_{j<N} w[j]\,x[mH+j]\,e^{-2\pi ikj/M}$ for $k = 0, \dots, \lfloor M/2\rfloor$, without a scaling factor. The
+signal is continued with zeros, and every frame that overlaps it is taken, so the first frames start before the signal. The
+spectrogram scales each frame like the periodogram, $2\lvert X_m[k]\rvert^2/(f_s\sum w^2)$ with bin 0 and the Nyquist bin not doubled;
+`Time` is the centre of the frame.
+
+The inverse is the weighted overlap-add $x[n] = \sum_m w[n-mH]\,y_m[n-mH] \,/\, \sum_m w[n-mH]^2$ with $y_m$ the inverse DFT of
+frame $m$. It returns every signal if and only if the denominator is nowhere zero, which `IsInvertible` checks: $H \le N$, and for
+each residue of $H$ some window value is not zero. For a Hann window, which is zero at both ends, this means $H \le N - 2$. After
+a change of the spectrum (`Map`) the same formula gives the least-squares fit.
+
+With a `Sequence` the values are cyclotomic numbers and the inverse of an unchanged spectrum is the signal itself. This needs
+$M \le 128$ and a rational window: rectangular, Bartlett, Hann, Hamming or Blackman with $N-1 \in \{1,2,3,4,6\}$, or a `Sequence`
+of your own.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Stft)]
 
 ## Wavelets
 
@@ -618,6 +655,7 @@ primary path in rational arithmetic with a requested accuracy; `double` overload
 | Frequency response | `ResponseAt(omega, digits)`, `FrequencyResponse(points, digits)` | without `digits` |
 | DFT and Hilbert transform | `Dft.Exact` (up to 128), `Dft.Transform` and `Hilbert` on `Sequence` (up to 2048) | `double` spans, `Fft` |
 | Periodogram and Welch | `SpectralEstimation` on `Sequence` | `double` spans |
+| Short-time Fourier transform | `ShortTimeFourier.Transform` on `Sequence` ($M \le 128$, rational window) | `double` spans |
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#RationalPaths)]
 
@@ -632,6 +670,16 @@ The `LowPassAt(order, double)` family of Butterworth and Chebyshev pre-warps wit
 Floating point only: the FFT, for long signals.
 
 ## Limitations and known issues
+
+* **Short-time Fourier transform:** the exact path takes $M \le 128$ and at most $2^{14}$ values (frames times bins), and its cost
+  grows with $M^2$ per frame and more in the inverse; the floating-point path takes signals up to $2^{20}$ samples and $2^{24}$ values.
+  The built-in windows are symmetric (no periodic variant; pass your own as a `Sequence`). Frames at the edges contain zeros, so the
+  spectrogram shows less power there. Where the sum of the squared windows is small, the floating-point inverse amplifies rounding.
+  There is no block-wise (streaming) form.
+* **Fixed-point filters** are direct form I with one accumulator; other structures, noise shaping, block floating point and
+  pipelining are not offered. A recursive filter with rounding can keep oscillating after the input stops (zero-input limit
+  cycle); the model shows it for a given input, but there is no search or proof of absence. Bounds are not given for unstable
+  sections or poles very close to the unit circle. Irrational design coefficients are read with 40 digits.
 
 * **Not in this slice:** algebraic coefficients of the IIR filter objects (they are rationals accurate to `digits`). Exact forms exist beside them for a rational $t$ only: the poles of the Butterworth low-pass and high-pass (`Butterworth.Factorization`), the coefficients of the Butterworth band designs (`BandFactorization`) and the Chebyshev I, Chebyshev II and elliptic sections (`Sections`, `BandSections`, without a pole list), the elliptic ones for the orders 1, 2 and 4 only (test `ExactStopbandSectionsCheckTheirArguments`). The band forms take the pre-warped edges, not frequencies, and orthogonal wavelet families beyond
   Daubechies-8 (from five vanishing moments on, $P$ has degree four or more). `Cdf97Forward` and `Cdf97Decompose` keep the constants exact in every step, so their rationals grow with the level

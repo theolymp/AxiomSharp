@@ -33,7 +33,7 @@ internal static class ExactTests
             case PowerExpression p:
                 return p.Exponent is ConstantExpression { Value.IsInteger: true } && IsRational(p.Base, context);
             case FunctionExpression f:
-                return f.FunctionName == "abs" && IsRational(f.Argument, context);
+                return f.FunctionName == KnownFunctions.Abs && IsRational(f.Argument, context);
             case NegateExpression n:
                 return IsRational(n.Operand, context);
             case BinaryExpression b:

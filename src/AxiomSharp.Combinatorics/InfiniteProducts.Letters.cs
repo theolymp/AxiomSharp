@@ -23,7 +23,8 @@ public static partial class InfiniteProducts
         }
 
         return result is null ? null : Result(result.Behaviour, result.Value, result.Behaviour == ProductBehaviour.ZeroFactor
-            ? "a factor is 0" : "R(k) = 1 + O(1/k^2) for all values of the letters", f);
+            ? "a factor is 0" : "R(k) = 1 + O(1/k^2) for all values of the letters", f) with
+        { Requirements = result.Requirements };
     }
 
     // R = N/D in Q[k, letters]; the variable k has the index 0
@@ -95,8 +96,13 @@ public static partial class InfiniteProducts
                     : null;
         }
 
+        private readonly List<Requirement> _requirements = [];
+
+        private bool _stateRequirements;
+
         public InfiniteProduct? Evaluate()
         {
+            _stateRequirements = true;
             if (_n.IsZero)
             {
                 return new(ProductBehaviour.ZeroFactor, Expression.Constant(Rational.Zero));
@@ -151,7 +157,7 @@ public static partial class InfiniteProducts
             }
 
             var numbers = num.Degree == 0 && den.Degree == 0 ? Expression.Constant(Rational.One) : GammaQuotient(num, den, from);
-            return new(ProductBehaviour.Converges, numbers is null ? null : Value(numbers));
+            return new(ProductBehaviour.Converges, numbers is null ? null : Value(numbers)) { Requirements = [.. _requirements.Distinct()] };
         }
 
         private void Factors(MultiPoly p, int sign, Dictionary<MultiPoly, int> exponents)
@@ -305,9 +311,17 @@ public static partial class InfiniteProducts
 
             var radicand = Typed(rest);
             int sign = rest.IsConstant ? (Number(rest).IsNegative ? -1 : 1) : Assumptions.IsPositive(radicand) ? 1 : Assumptions.IsNegative(radicand) ? -1 : 0;
-            if (sign == 0)
+            // only the infinite product can state a requirement
+            if (sign == 0 && !_stateRequirements)
             {
                 return null;
+            }
+
+            if (sign == 0)
+            {
+                // either sign gives a formula: take the one that makes a sum of squares or a sinh, and state it
+                sign = unit.IsNegative ? -1 : 1;
+                _requirements.Add(new Requirement((sign * radicand).Simplify() > Expression.Constant(Rational.Zero), "the branch of the square root"));
             }
 
             var root = Expression.Sqrt((sign * radicand).Simplify()).Simplify();

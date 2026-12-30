@@ -421,7 +421,17 @@ $\lvert\cos \pi s\rvert^2 = (\cosh 2\pi v + \cos 2\pi u)/2$. Examples are
 $$\prod_{k\ge1}\Big(1+\frac1{k^2}\Big) = \frac{\sinh\pi}{\pi}, \qquad
 \prod_{k\ge1}\Big(1-\frac2{k^2}\Big) = \frac{\sin\sqrt2\,\pi}{\sqrt2\,\pi}, \qquad
 \prod_{k\ge1}\Big(1+\frac1{k^4}\Big) = \frac{\cosh\sqrt2\,\pi - \cos\sqrt2\,\pi}{2\pi^2}.$$
-With any other irrational or complex zeros or poles `Value` is `null`.
+**Other irrational and complex zeros.** For a monic irreducible factor $p$ over $\mathbb{Q}$ and its roots $\alpha$,
+$$\prod_{k=m}^{n}\lvert p(k)\rvert = \exp\sum_{p(\alpha)=0}\big(\ln\Gamma(n+1-\alpha)-\ln\Gamma(m-\alpha)\big),\qquad
+\prod_{k=m}^{\infty}R(k) = \pm\prod_i \lvert\Gamma(m-b_i)\rvert^{\pm1}\exp\Big(\mp\sum_{p_i(\alpha)=0}\ln\Gamma(m-\alpha)\Big).$$
+The sum is a root sum of the node `lngamma`, which evaluates to any number of digits; the sign is that of the finitely many
+negative factors. `FiniteProducts.ClosedForm` and `InfiniteProducts.Evaluate` use it where no form above applies, up to
+degree $16$ per factor:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CombinatoricsExamples.cs#AlgebraicProducts)]
+
+With a letter whose sign is open, the infinite product takes the branch $\sinh$ for a sum of squares ($1 + a/k^2$) and
+states it in `Requirements` ($a > 0$).
 
 **Letters in the coefficients.** Up to four letters may occur if $R(k) = 1 + O(k^{-2})$ holds for all their values. Numerator and
 denominator are factored over $\mathbb{Q}$; zeros and poles with an integer distance telescope, two zeros (or two poles) with an
@@ -577,8 +587,8 @@ The module is exact throughout; its size limits and the overlap of the two class
 
 * Trigonometric sums with symbolic frequencies and another summand whose closed form has exceptional parameter values
   give `null` (one list of cases per result). Pinned by `TrigonometricSumTests.Unsupported`.
-* `FiniteProducts.ClosedForm` returns `null` for factors with complex zeros ($k^2+1$) or with irrational zeros of a factor
-  of degree $3$ or more other than the cubics and biquadratic quartics above ($k^3-2$) that do not telescope, for sums involving powers ($2^k + 1$), for irreducible factors with parameters of
+* `FiniteProducts.ClosedForm` returns `null` for factors of degree above $16$ without radical zeros that do not telescope,
+  for a factor whose zeros are too large to determine the sign (bound above $10^5$), for sums involving powers ($2^k + 1$), for irreducible factors with parameters of
   degree $2$ or more that do not telescope ($k^2+x$; $k^2-x$ without a domain for $x$), also if such a factor contains the upper bound or
   stands beside a power $q^k$, factorials in the factor and non-integer exponents; shifts between
   zeros and poles are limited to $400$. The conditions on parameters are not part of the returned `ClosedProduct`.
@@ -595,10 +605,10 @@ The module is exact throughout; its size limits and the overlap of the two class
   `null` for irreducible factors of degree $3$ or more and for quadratics whose discriminant has an unknown sign
   ($1 - x/k^2$ without a domain for $x$). Pinned by `InfiniteLetterProductTests`. Gamma values
   are only simplified by complete sets of the Gauss multiplication formula (the largest first) and by the reflection
-  formula; other relations between gamma values are not applied. `Value` is `null` for irrational or complex zeros
-  and poles outside the quadratics and quartics [above](#finite-and-infinite-products): a factor of degree $3$, of degree
-  $5$ or more, a quadratic whose zeros have a non-integer sum (also if two such factors would pair up with each other),
-  and for a rational part of degree above $16$ without rational zeros. Pinned by `ClosedFormProductTests.InfiniteSpecialCases`.
+  formula; other relations between gamma values are not applied. For rational coefficients `Value` is
+  `null` for a factor of degree above $16$ without rational zeros and for a factor whose zeros are too large to determine
+  the sign. The root sums over `lngamma` are not reduced to elementary functions (a quadratic whose zeros have a non-integer
+  sum, a cubic such as $k^3-2$), and `lngamma` cannot be differentiated. Pinned by `AlgebraicProductTests`.
 
 ## See also
 

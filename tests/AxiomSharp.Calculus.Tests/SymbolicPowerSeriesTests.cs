@@ -32,7 +32,7 @@ public class SymbolicPowerSeriesTests
 
     [Theory]
     [MemberData(nameof(Terms))]
-    public void Parametric_ratio_with_integer_poles(string kind, int start)
+    public void ParametricRatioWithIntegerPoles(string kind, int start)
     {
         var (term, coefficient) = kind switch
         {
@@ -51,7 +51,7 @@ public class SymbolicPowerSeriesTests
     }
 
     [Fact]
-    public void Half_integer_poles_need_a_positive_parameter()
+    public void HalfIntegerPolesNeedAPositiveParameter()
     {
         foreach (var start in new[] { 0, 3 })
         {
@@ -62,7 +62,7 @@ public class SymbolicPowerSeriesTests
     }
 
     [Fact]
-    public void Irrational_ratios_are_checked_and_need_no_condition()
+    public void IrrationalRatiosAreCheckedAndNeedNoCondition()
     {
         // x = sqrt(2) - 1 and x = -1/sqrt(3)
         foreach (var x in new Expression[] { Expression.Sqrt(2) - 1, -1 / Expression.Sqrt(3) })
@@ -76,11 +76,12 @@ public class SymbolicPowerSeriesTests
     }
 
     [Fact]
-    public void Nothing_proved_stays_null()
+    public void NothingProvedStaysNull()
     {
         Assert.Null(SeriesAnalysis.Sum(Expression.Pow(a, n) / n, n, 1));                        // needs a condition
         Assert.Null(SeriesAnalysis.Sum(Expression.Pow(Expression.Sqrt(2), n) / n, n, 1));       // diverges
-        Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / (n * n), n, 1));             // dilogarithm
+        Assert.Contains("polylog2", SeriesAnalysis.SumCases(Expression.Pow(a, n) / (n * n), n, 1)!.Value.ToString());   // dilogarithm
+        Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / ((3 * n + 1) * (3 * n + 1)), n, 0));
         Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / (13 * n + 1), n, 0));
         Assert.Null(SeriesAnalysis.SumCases(Expression.Pow(a, n) / (n - 3), n, 1));             // pole in the range
     }

@@ -16,7 +16,7 @@ public static partial class Transforms
         // powers sin^n, cos^n with n >= 3 as a sum of sines and cosines of multiple angles
         private static Expression? ReducedTrig(Expression f, string t, VariableExpression s, int depth)
         {
-            if (!Factors(f, t).Any(x => x is PowerExpression { Left: FunctionExpression { FunctionName: "sin" or "cos" }, Right: ConstantExpression { Value: var n } }
+            if (!Factors(f, t).Any(x => x is PowerExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos }, Right: ConstantExpression { Value: var n } }
                                         && n.IsInteger && n > 2 && n <= 12))
             {
                 return null;

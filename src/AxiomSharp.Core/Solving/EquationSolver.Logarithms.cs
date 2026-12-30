@@ -25,7 +25,7 @@ public partial class EquationSolver
 
         void Find(Expression e)
         {
-            if (e is FunctionExpression { FunctionName: "ln" or "log" } && e.GetVariables().Contains(variable))
+            if (e is FunctionExpression { FunctionName: KnownFunctions.Ln or "log" } && e.GetVariables().Contains(variable))
             {
                 if (!logarithms.Contains(e))
                 {
@@ -207,7 +207,7 @@ public partial class EquationSolver
                 switch (e)
                 {
                     case ConstantExpression { Value: var k }: constants.Add((c * k, null)); return true;
-                    case FunctionExpression { FunctionName: "ln" or "log", Argument: ConstantExpression { Value: var q } } when q > Rational.Zero:
+                    case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: ConstantExpression { Value: var q } } when q > Rational.Zero:
                         constants.Add((c, Expression.Constant(q))); return true;
                 }
             }
@@ -220,7 +220,7 @@ public partial class EquationSolver
                 case MultiplyExpression { Left: ConstantExpression { Value: var k } } m: return Split(m.Right, c * k);
                 case MultiplyExpression { Right: ConstantExpression { Value: var k } } m: return Split(m.Left, c * k);
                 case DivideExpression { Right: ConstantExpression { Value: { IsZero: false } k } } d: return Split(d.Left, c / k);
-                case FunctionExpression { FunctionName: "ln" or "log", Argument: var u }: terms.Add(new(c, u)); return true;
+                case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: var u }: terms.Add(new(c, u)); return true;
                 default: return false;
             }
         }

@@ -1,0 +1,280 @@
+# Circuits
+
+`AxiomSharp.Circuits` analyses linear electrical circuits exactly: element values are numbers or letters, and the results
+are rational functions, not samples of them. Gate networks with delays are
+simulated and checked for hazards with exact times. It depends on Core, AlgebraicStructures, LinearAlgebra, Control,
+Calculus and Logic.
+
+```csharp
+using AxiomSharp.Circuits;
+```
+
+## Circuits and elements
+
+A `Circuit` is an immutable list of elements, written as a collection and extended with `+`. Element names are unique;
+nodes are named by strings, and `"0"` or `"gnd"` is ground.
+
+| Element | Equation |
+|---|---|
+| `Resistor`, `Capacitor`, `Inductor` | $v = Ri$, $I = sCV$, $V = sLI$ |
+| `VoltageSource`, `CurrentSource` | $v = U$, $i = J$ |
+| `VoltageControlledVoltageSource` | $v = \mu (v_{c+} - v_{c-})$ |
+| `VoltageControlledCurrentSource` | $i = g (v_{c+} - v_{c-})$ |
+| `CurrentControlledVoltageSource` | $v = r i_c$, where $i_c$ is the current of a named element |
+| `CurrentControlledCurrentSource` | $i = \beta i_c$ |
+| `IdealOpAmp` | $v_+ = v_-$, no input current |
+
+**Sign convention.** The voltage of an element is $v(\text{first}) - v(\text{second})$, and its current flows from the
+first terminal through the element to the second (passive sign convention). This holds for sources too: a voltage source
+that delivers power has a negative current and a negative power. A current source drives $J$ from its first terminal
+through itself into its second. The current of an op-amp flows from its output into the amplifier to ground.
+
+Values are rational functions of letters with rational coefficients. The letter `s` is reserved.
+
+## DC operating point
+
+`SolveDc` solves a system of its own with capacitors open and inductors shorted. It gives `Voltage`, `Current` and
+`Power`; the powers of all elements, controlled sources and op-amp outputs included, add up to exactly zero.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#OperatingPoint)]
+
+The operating point is the state the circuit settles in only if all natural modes are stable.
+
+## The s-domain
+
+`SolveLaplace` reads the value of an independent source as its Laplace transform and includes the initial values of
+capacitors and inductors; a value cannot contain `s`, so steps and signals are given to `SolveTransient`. `TransferFunction(source, node)` or `TransferFunction(source, element)` switches all other
+independent sources off and returns the voltage of a node or the current of an element per unit of the source, as a
+`TransferFunction` of [Control](control.md) when all values are numbers and as a `ParametricTransferFunction`
+(`ParametricTransferFunction(source, ...)`) with letters. `InputImpedance(source)` is $Z(s) = -V/I$ at the terminals of
+the source.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Letters)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Numbers)]
+
+## Natural modes and stability
+
+The determinant of the s-domain system, with denominators cleared, is kept uncancelled as `ModePolynomial`. Its roots are
+the natural frequencies. A transfer function cancels common factors, so a mode it does not show (for example an $RC$
+branch across an ideal voltage source) is still a root of the mode polynomial; internal stability is judged on it, never on
+$H(s)$. `StabilityConditions` gives the Hurwitz conditions with letters, and `IsInternallyStable` decides for numbers.
+$H(0)$ is the steady-state gain only if all modes are stable.
+
+## AC analysis
+
+`SolveAc(omega, scale)` computes the sinusoidal steady state at the angular frequency `omega`, a number or a letter. A source
+value $\hat u$ with `Phase` $\varphi$ stands for $\hat u \cos(\omega t + \varphi)$. The `AmplitudeScale` says whether values are
+peak or RMS amplitudes; the complex power is $S = \tfrac12 U \overline I$ for peak and $S = U \overline I$ for RMS values. Results are
+`ComplexExpression` with exact real and imaginary part; `Impedance`, `InputImpedance`, `ActivePower`, `ReactivePower`,
+`ApparentPower` and `PowerFactor` follow. $\det(j\omega)$ is checked before anything is cancelled: a lossless resonance is an
+error that names the frequency. Letters are real, and `Conditions` says so.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#AcPower)]
+
+Sources with their own `Frequency` are handled by `SolveAc(scale)`: one solution per frequency, time functions add, and so does
+the active power.
+
+## Coupled inductors and transformers
+
+`MutualInductance(name, first, second, M)` couples two inductors with $v_1 = L_1 i_1' + M i_2'$ and $v_2 = M i_1' + L_2 i_2'$.
+The dot is at the first terminal of each inductor: a positive `M` means that currents entering the dotted ends aid each other.
+$M^2 = L_1 L_2$ is allowed; larger values are rejected, and with letters $L_1 L_2 - M^2 \ge 0$ is listed as a condition.
+`IdealTransformer(name, a, b, c, d, n)` is $v_{ab} = n v_{cd}$, $i_2 = -n i_1$; the secondary needs its own path to ground.
+
+## Time responses and initial values
+
+`Capacitor { InitialVoltage }` and `Inductor { InitialCurrent }` give the state at $0^-$. `SolveTransient(t)` returns the
+response for $t > 0$; a source value without `t` is a step, a value in `t` is transformed with the
+[Laplace transform](calculus.md). Where a capacitor loop or an inductor cut set forces a jump, charge and flux are conserved:
+`InitialVoltage` and `InitialCurrent` are the values at $0^+$, and `VoltageImpulses` and `CurrentImpulses` list the weights of
+$\delta, \delta', \dots$ at $t = 0$. When the form of the answer depends on signs of letters, `VoltageCases` and `CurrentCases`
+list the cases.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Transient)]
+
+## State space
+
+`ToStateSpace(voltages, currents)` builds $\dot x = Ax + Bu$, $y = Cx + Du$ from the circuit equations, so modes that no output
+shows stay in $A$. States are capacitor voltages and inductor currents (fewer for capacitor loops and inductor cut sets), inputs
+are all independent sources. `InputShift` $S$ says that the named physical values are $x + Su$.
+
+## Thevenin, Norton and two-ports
+
+`Thevenin(a, b)` and `Norton(a, b)` (s-domain), `TheveninDc` and `NortonDc` give the equivalent source between two nodes, or
+an error saying why it does not exist. `TwoPort((a, b), (c, d))` gives the parameter sets `Z`, `Y`, `H` and `Abcd` with both
+currents counted into the two-port, the constructors `FromZ` to `FromAbcd`, `Cascade`, `Series`, `Parallel`, `IsReciprocal`
+and `IsSymmetric`. A parameter set that does not exist is an error.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Equivalents)]
+
+## Gate networks with time
+
+A `GateNetwork` is a collection of `Gate`s: an output net, a [Boolean expression](logic.md) of input nets and a
+`GateDelay`. A delay is a number or a sum of multiples of letters (letters stand for positive numbers), with separate
+values for rise and fall, a smallest and largest value (`DelayRange`) and, with `WithInput`, its own value for one input.
+`GateNetwork.From(expression, output, delay)` builds one gate per operator.
+
+`Simulate` takes one `Waveform` per input and runs exactly: all changes of one instant happen together, then the gates with
+a changed input are evaluated in their order; gates without delay switch in further rounds at the same instant, and an
+endless loop there is an error. With the default **inertial** delay a pulse shorter than the delay of the gate vanishes; with
+**transport** delay (`SimulationOptions.Model`) every pulse passes. Feedback is allowed. A run that repeats itself after the
+last input change reports its `Period`, proved from a repeated state: a ring of $n$ inverters of delay $t$ (odd $n$) has
+the period $2nt$. `ToSvg` writes the timing diagram as SVG
+with one lane per net; `ToSvg("y")` draws chosen nets only.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Simulation)]
+
+`FindHazards` reads an expression as a circuit in which every occurrence of an input has its own delay and reports, for
+every single input change, static hazards (the output should stay but can pulse) and dynamic hazards (the output should
+change once but can change three times), over all delays. A static hazard comes with the consensus term or clause that
+removes it, and `RemoveStaticHazards` adds them all.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Hazard)]
+
+## Verilog and VHDL
+
+`ToVerilog` and `ToVhdl` write a `BooleanExpression` or a `GateNetwork` as a module or an entity; `ToTestBench` writes a
+self-checking test bench whose expected values come from the exact simulation.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Hdl)]
+
+* **Two forms.** By default the text is synthesizable and has no delays. With `HdlOptions.Delays` it is a simulation model:
+  `Unit` is one time step of the model, `Precision` the resolution (`timescale` in Verilog). A delay with letters, or one that is
+  no multiple of the precision, is an error; nothing is rounded.
+* **Delay models.** Inertial delay is a delayed continuous assignment (Verilog) or signal assignment (VHDL). Transport delay is a
+  delayed non-blocking assignment (Verilog) or `transport` (VHDL). Verilog cannot express transport delay with different rise and
+  fall delays, and neither language can express one gate whose inputs have different delays; both are errors.
+* **Values before time 0.** VHDL signals get them from generics `init_...`, so a network with feedback behaves as in
+  `Simulate`. Verilog nets start unknown: the test bench lets them settle first, and it refuses networks with feedback.
+* **Names.** Characters other than ASCII letters, digits and `_` are replaced, reserved words of Verilog (including
+  SystemVerilog and Verilog-AMS) or VHDL get a suffix, colliding names get a number (VHDL ignores case). `ExportedCode.Names`
+  holds the mapping, and renamed names are listed in comments.
+* **Test benches.** Without delays the settled outputs are compared after each input change. With delays each output is
+  compared one tenth of the precision before and after every change and the changes are counted. The run ends with a line
+  that starts with `PASS` or `FAIL`. Verilog needs `iverilog -g2001` or newer, VHDL needs VHDL-2008.
+
+Registers are edge triggered on one common clock, with an optional synchronous reset and power-up value 0:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#HdlRegisters)]
+
+## SPICE and Verilog-A
+
+`ToSpice` writes the linear elements of a `Circuit` as a netlist; `TransferFunction.ToVerilogA` writes $H(s)$ as a
+`laplace_nd` filter.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Spice)]
+
+* **Values** are written exactly when they have a finite decimal form of at most `SpiceOptions.Digits` significant digits
+  (17 unless set, at most 100), and rounded otherwise; the netlist lists the rounded ones. Letters need numbers in
+  `SpiceOptions.Values`.
+* **Sources.** A value $V$ is written as `DC V AC V`; a source with a phase or a frequency, which only the AC analysis reads, as
+  `DC 0 AC V phase` in degrees. The frequency is a comment: it belongs to the analysis line.
+* **Replaced elements.** A current controlled source reads the current of a 0 V source in series with its controlling element.
+  The ideal transformer is a pair of controlled sources, mutual inductance the factor $k = M/\sqrt{L_1 L_2}$ (at most 1). SPICE
+  has no ideal op-amp: it is refused unless `OpAmpGain` gives a finite gain.
+* **Names.** SPICE ignores case and needs the type letter in front; `SpiceNetlist.Nodes` and `Elements` hold the written names.
+* VHDL-AMS is not written.
+
+## Timing analysis
+
+`AnalyzeTiming` gives, for a network without feedback, the longest path with the largest delays and the shortest with the
+smallest, per net the arrival, the required time and the slack, and the critical path. A gate passes an edge only in the
+directions its function allows. With letters a result is a `DelayBound`, the maximum or minimum of the candidates that
+remain (`For` inserts values); nothing is guessed.
+
+`TrueDelay` finds the longest delay that some input vector can really cause, with a satisfiability search over the prime
+implicants of the gates, and names that vector and its path. When it is smaller than the longest path of the structure,
+that path is **false**. It is computed in floating mode (nothing is assumed about the state before), which is never smaller
+than the delay between any two input vectors.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Paths)]
+
+`AnalyzeClock` takes the registers around the network (`Register` with `Setup`, `Hold`, `ClockToOutput` and
+`ClockArrival`, the difference of the last being the skew) and gives per register pair the smallest period
+$T \ge s_i + t_{cq} + t_{max} + t_{su} - s_j$ and the hold slack $s_i + t_{cq,min} + t_{min} - s_j - t_h$, the overall smallest
+period, the highest frequency and the hold violations.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Clock)]
+
+## Where delay comes from
+
+For a node with one time constant, `TimeToReach(node, level)` of a transient solution is the exact time
+$t = \tau \ln(1/r)$, with the fraction $r$ of the swing still missing: an RC low-pass reaches half the step after
+$RC \ln 2$. `RiseTime(node)` is the time from 10 % to 90 %, $\tau \ln 9$.
+
+An `RcTree` (sections with parent, resistance and capacitance) gives the **Elmore delay**
+$T_i = \sum_k R_{ik} C_k$ with letters, where $R_{ik}$ is the resistance common to the paths to $i$ and $k$. It is the first
+moment of the impulse response and an **estimate** only. `HalfTime` and `CrossingTime` compute, for numbers, the time at
+which the step response really reaches a fraction, to the requested number of significant digits, as a rational
+approximation; `ToCircuit` gives the same tree as a circuit.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Threshold)]
+
+## Transmission lines
+
+A `TransmissionLine` is ideal and lossless, given by its impedance $Z_0$ and the delay of one pass, or by `FromPerLength`
+($Z_0 = \sqrt{L'/C'}$, $t_d = l\sqrt{L'C'}$). `Drive(voltage, sourceResistance, load)` is the response to a voltage step:
+the load is `LineEnd.Open`, `Shorted`, `Matched` or a resistance, the reflection factors are $\Gamma = (R - Z_0)/(R + Z_0)$,
+`Table(n)` is the bounce (lattice) table, and `SourceVoltage(t)` and `LoadVoltage(t)` are the exact staircases at both
+ends. `FinalVoltage` is the DC divider value, `null` when nothing damps the waves. A series termination is a source
+resistance of $Z_0$ (`SeriesTermination`), a parallel termination a load that equals $Z_0$ (`ParallelTermination`).
+For numbers `ToSvg` writes both staircases as SVG, one voltage lane per end with a common scale; `ToSvg(bounces)`
+chooses how many arrivals are drawn.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CircuitsExamples.cs#Line)]
+
+For sinusoidal signals the same line takes a complex load $Z = R + jX$ with $R \ge 0$: `Reflection(load)`,
+`AcceptedPowerFraction(load)` $= 1-|\Gamma|^2$, `StandingWaveRatio(load)` and `InputImpedance(load, wavelengths)`
+$= Z_0 (Zc + jZ_0 s)/(Z_0 c + jZs)$ with $c = \cos 2\pi\ell$, $s = \sin 2\pi\ell$. A sample is on the
+[antennas page](antennas.md#radio-link-and-matching).
+
+## Method, conditions and errors
+
+The equations are those of modified nodal analysis: a current balance at every node and one equation for every element that
+fixes a voltage (and for current-controlled current sources). They are solved by
+[fraction-free elimination](algebraic-structures.md#linear-systems-with-letters). Every result lists its `Conditions`:
+resistances and denominators that must not vanish, and the determinant $\ne 0$. With
+[derivation steps](core.md) captured, the node equations and the solution are recorded.
+
+Errors name what is wrong:
+
+* a floating node (no path of elements to ground);
+* a loop of voltage sources, and at DC of voltage sources and inductors;
+* a cut set of current sources, and at DC of current sources and capacitors;
+* otherwise, with controlled sources or op-amps, a determinant that is identically zero: no unique solution. The DC system
+  can be singular although the s-domain system is regular (an integrator).
+
+## Limitations and known issues
+
+* **Stability with op-amps is not checked.** The ideal op-amp equation $v_+ = v_-$ is the same with the inputs swapped, so
+  the model cannot see the sign of the feedback. `IsInternallyStable` refuses such circuits; `StabilityConditions` speaks
+  about the equations only.
+* **AC.** Only the steady state of sinusoidal sources of one frequency per solution; reactive quantities across different
+  frequencies are not summed. Letters are taken as real.
+* **State space** needs numbers as element values. An output or a state that depends on the derivative of a source has no
+  state space model and is an error.
+* **Initial values** are voltages and currents at $0^-$; they enter `SolveLaplace`, `SolveTransient` and `Thevenin`/`Norton`
+  in the s-domain, not DC, AC or two-ports.
+* **Two-ports** have their independent sources switched off; series and parallel connection assume the port condition and do
+  not check it.
+* **No nonlinear or time-varying elements**, no switches: a switching event is described by initial values.
+* **No power in the s-domain**, since the transform of $v(t) i(t)$ is not the product of the transforms.
+* **Size.** The symbolic elimination grows quickly with the number of letters and stops when an entry exceeds 5000 terms.
+* **Gate level only.** No transistor models, no signal slopes, no unknown or high-impedance values, no metastability.
+* **Hazards** are those of one input changing at a time, for at most 12 variables and 16 occurrences of one variable.
+* **Delays with letters** can be simulated only as long as the order of the event times is the same for all positive values.
+* **Timing analysis** needs a network without feedback. `TrueDelay` needs numbers as delays, uses the largest ones and does
+  not see correlations between inputs from outside; multicycle paths and constraints at the primary inputs and outputs of a
+  clocked network are not handled.
+* **Thresholds** in closed form exist for one time constant only. Crossing times of RC trees are for trees driven by a step,
+  numbers only, with time constants that differ by at most a factor of about 2000.
+* **Lines** are ideal and lossless with resistive ends and a single step: no losses, no crosstalk, no capacitive loads, no
+  branches, no arbitrary source waveform.
+* **No units.** Values are numbers or letters in one consistent system of units.
+* **Verilog and VHDL export** writes gate level logic and registers with one clock. Setup and hold times are not checked in
+  the generated text and clock skew cannot be expressed; a test bench with registers checks the function only. The `0` power-up
+  value of registers is honoured by simulators and most FPGA flows, not by ASIC synthesis: use `Reset` there.
+* **SPICE and Verilog-A.** The netlist describes the linear circuit only: no device models, and the analyses are lines that
+  you give. Initial values are written as `ic=`, which SPICE uses with `uic` only. The netlists are compared with the exact DC
+  and AC solutions in ngspice where it is installed; the Verilog-A text is not checked by any tool.

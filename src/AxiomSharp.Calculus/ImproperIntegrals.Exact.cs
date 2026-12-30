@@ -76,7 +76,7 @@ public static partial class ImproperIntegrals
             {
                 case MultiplyExpression m: return Walk(m.Left, below) && Walk(m.Right, below);
                 case DivideExpression d: return Walk(d.Left, below) && Walk(d.Right, !below);
-                case FunctionExpression g when g.FunctionName is "cos" or "sin" && g.Argument.DependsOn(x):
+                case FunctionExpression g when g.FunctionName is KnownFunctions.Cos or KnownFunctions.Sin && g.Argument.DependsOn(x):
                     if (below || wave is not null) { return false; }
                     wave = g;
                     return true;
@@ -109,7 +109,7 @@ public static partial class ImproperIntegrals
         try
         {
             var both = ComplexAnalysis.ResidueCalculus.FourierIntegral(rational.Tidy(), x, frequency);
-            var exact = (wave.FunctionName == "cos" ? both.Real : both.Imaginary).Tidy();
+            var exact = (wave.FunctionName == KnownFunctions.Cos ? both.Real : both.Imaginary).Tidy();
             if (LimitAlgebra.Approximate(exact) is not { } value)
             {
                 return null;
@@ -542,7 +542,7 @@ public static partial class ImproperIntegrals
         public override Expression VisitVariable(VariableExpression expression) => expression.Name == x ? 1 / expression : expression;
 
         public override Expression VisitFunction(FunctionExpression expression)
-            => expression is { FunctionName: "ln", Argument: VariableExpression v } && expression.GetType() == typeof(FunctionExpression) && v.Name == x
+            => expression is { FunctionName: KnownFunctions.Ln, Argument: VariableExpression v } && expression.GetType() == typeof(FunctionExpression) && v.Name == x
                 ? -expression
                 : base.VisitFunction(expression);
     }
@@ -564,7 +564,7 @@ public static partial class ImproperIntegrals
             case PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: true } r } } pw when pw.GetType() == typeof(PowerExpression)
                 && Rational.Abs(r) < 64 && LogLeading(pw.Base, s) is { } b && !b.Approx.IsZero:
                 return (Rational.Pow(b.Approx, (int)r.Numerator), b.Power * r, b.K * (int)r.Numerator);
-            case FunctionExpression { FunctionName: "ln" } fn when fn.GetType() == typeof(FunctionExpression) && LimitAlgebra.Leading(fn.Argument, s) is { } u && !u.Power.IsZero:
+            case FunctionExpression { FunctionName: KnownFunctions.Ln } fn when fn.GetType() == typeof(FunctionExpression) && LimitAlgebra.Leading(fn.Argument, s) is { } u && !u.Power.IsZero:
                 return (u.Power, Rational.Zero, 1);
         }
         return LimitAlgebra.Leading(e, s) is { } lead && lead.Approx != Rational.Zero ? (lead.Approx, lead.Power, 0) : null;

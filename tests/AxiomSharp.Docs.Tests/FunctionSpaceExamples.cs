@@ -94,7 +94,7 @@ public class FunctionSpaceExamples
         // L^2(-pi, pi): coefficients of f(x) = x with respect to the orthogonal system sin x, sin 2x, sin 3x
         var x = Expression.Variable("x");
         var l2 = new FunctionHilbertSpace("x", -Expression.Pi, Expression.Pi);
-        Expression[] sines = [.. Enumerable.Range(1, 3).Select(k => Expression.Function("sin", Expression.Constant(k) * x))];
+        Expression[] sines = [.. Enumerable.Range(1, 3).Select(k => Fn.Sin(Expression.Constant(k) * x))];
         var b = l2.FourierCoefficients(x, sines);           // 2(-1)^{k+1}/k: 2, -1, 2/3 (30 digits)
         #endregion
 

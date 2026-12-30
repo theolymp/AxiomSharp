@@ -137,12 +137,12 @@ internal static partial class FunctionInversion
 
         switch (g)
         {
-            case FunctionExpression { FunctionName: "exp", Argument: var h } when IsLinear(h):
+            case FunctionExpression { FunctionName: KnownFunctions.Exp, Argument: var h } when IsLinear(h):
                 return new(Rational.Zero, null, Strict: true);
             case PowerExpression { Base: var a, Exponent: var h } when !a.GetVariables().Contains(variable)
                     && TryNumber(a) is { } positive && positive > Rational.Zero && positive != Rational.One && IsLinear(h):
                 return new(Rational.Zero, null, Strict: true);
-            case FunctionExpression { FunctionName: "ln" or "log", Argument: var h } when IsLinear(h):
+            case FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: var h } when IsLinear(h):
                 return new(null, null);
             case PowerExpression { Base: var h, Exponent: ConstantExpression { Value: var e } } when IsLinear(h) && e > Rational.Zero && !e.IsInteger:
                 return e.Denominator.IsEven ? new(Rational.Zero, null) : null;

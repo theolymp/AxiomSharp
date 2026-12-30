@@ -105,7 +105,7 @@ public static class TrigonometricRewriting
 
     private static Expression ExpandFunction(FunctionExpression f)
     {
-        if (f.FunctionName is not ("sin" or "cos" or "tan" or "cot" or "sec" or "csc"))
+        if (f.FunctionName is not (KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan or KnownFunctions.Cot or KnownFunctions.Sec or KnownFunctions.Csc))
         {
             return f;
         }
@@ -198,16 +198,16 @@ public static class TrigonometricRewriting
         var factors = new List<Expression>();
         Expression coefficient = One;
         Factors(term, factors, ref coefficient);
-        if (factors.Count < 2 || factors.Any(f => f is not FunctionExpression { FunctionName: "sin" or "cos" }))
+        if (factors.Count < 2 || factors.Any(f => f is not FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos }))
         {
             // nothing to combine, or the term holds sin/cos together with something else (a quotient, say)
-            var trig = factors.Where(f => f is FunctionExpression { FunctionName: "sin" or "cos" }).ToList();
+            var trig = factors.Where(f => f is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos }).ToList();
             if (trig.Count < 2)
             {
                 return term;
             }
 
-            var other = factors.Where(f => f is not FunctionExpression { FunctionName: "sin" or "cos" }).Aggregate(coefficient, (a, b) => a * b);
+            var other = factors.Where(f => f is not FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos }).Aggregate(coefficient, (a, b) => a * b);
             return other * Combine(trig);
         }
         return coefficient * Combine(factors);
@@ -297,7 +297,7 @@ public static class TrigonometricRewriting
             case MultiplyExpression m: Factors(m.Left, into, ref coefficient); Factors(m.Right, into, ref coefficient); break;
             case NegateExpression n: coefficient = -coefficient; Factors(n.Operand, into, ref coefficient); break;
             case ConstantExpression: coefficient = coefficient * e; break;
-            case PowerExpression { Base: FunctionExpression { FunctionName: "sin" or "cos" } b, Exponent: ConstantExpression { Value: var k } }
+            case PowerExpression { Base: FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos } b, Exponent: ConstantExpression { Value: var k } }
                 when k.Denominator.IsOne && k.Numerator >= 1 && k.Numerator <= 32:
                 for (var i = 0; i < (int)k.Numerator; i++)
                 {

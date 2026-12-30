@@ -42,6 +42,10 @@
   href: quantum.md
 - name: Control
   href: control.md
+- name: Circuits
+  href: circuits.md
+- name: Antennas
+  href: antennas.md
 - name: Streaming
   href: streaming.md
 - name: Realtime

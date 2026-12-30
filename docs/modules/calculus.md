@@ -526,6 +526,13 @@ $$
 A factor $1/(1 - n\sin^2 g)$ in the Legendre integrand, or $1/(1 - nx^2)$ in the algebraic form, gives
 $\int\frac{dg}{(1 - n\sin^2 g)\sqrt{1 - k^2\sin^2 g}} = \Pi(n; g, k)$ and
 $\int\frac{dx}{(1 - nx^2)\sqrt{(1 - x^2)(1 - k^2x^2)}} = \Pi(n; \arcsin x, k)$ (also for the scaled and letter quartics of the first kind with a positive $K$).
+A pole that is linear in the sine or cosine, $\int\frac{dx}{(a + bT)\sqrt{1 - m\sin^2x}}$ with $T = \sin x$ or $\cos x$, rational
+$a^2 \gt b^2$ and $0 \le m \lt 1$, is split by $\frac{1}{a + bT} = \frac{a - bT}{a^2 - b^2T^2}$ into a third-kind integral
+($n = b^2/a^2$ for the sine, $-b^2/(a^2 - b^2)$ for the cosine) and an elementary arctangent or logarithm in
+$\cos x$ or $\sin x$ divided by $\sqrt{1 - m\sin^2x}$. The result holds on the whole real line.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#EllipticSinePole)]
+
 `EllipticPi` evaluates through Carlson's $R_F$ and $R_J$ and differentiates in all three arguments (amplitude, $n$ and $k$, in terms of $F$, $E$ and $\Pi$; the chain rule applies to every argument). The integrand must stay finite on the path ($n\sin^2\theta \lt 1$; principal values are not computed), and beyond one half period $n \lt 1$ and $|k| \lt 1$ are required.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#EllipticIntegrals)]
@@ -783,6 +790,12 @@ with the $p$-series $\sum n^{C}$ decides: convergence for $C < -1$, divergence f
 $\sum \frac{(2n)!}{n^{2n}}$ has $A = 0$ and $B = 2\ln 2 - 2 < 0$ and converges, and $\sum \frac{4^n (n!)^2}{(2n)!}
 \sim \sum \sqrt{\pi n}$ ($A = B = 0$, $C = \frac12$) diverges. The ratio test is tried first.
 
+Terms whose parts diverge or nearly cancel are expanded together with exact rational coefficients, for example
+$\sqrt{n+1} - \sqrt{n} - \frac{1}{2\sqrt n} = -\frac18 n^{-3/2} + \dots$ (absolutely convergent) and
+$\sqrt{n+1} - \sqrt n = \frac12 n^{-1/2} + \dots$ (divergent). The step records the expansion.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#SeriesExpansion)]
+
 <xref:AxiomSharp.Calculus.SeriesAnalysis> works with the formula for $a_n$ instead and every decision is a proof.
 `Test` applies in turn the term test ($a_n \not\to 0$), the limit comparison with $p$-series
 ($|a_n| \sim c\,n^{-p}$ converges exactly for $p \gt 1$), the ratio and root tests, Leibniz's test and the integral test
@@ -885,16 +898,26 @@ $\sum_{n\ge0}\frac{(-1)^n}{(2n+1)^3} = \frac{\pi^3}{32}$), otherwise `polygamma`
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#GeometricPoleSeries)]
 
+**Algebraic poles.** A rational or alternating series is a sum over the roots of the denominator of digamma and polygamma
+values. Where reflection applies it is elementary, also for real irrational pairs: with $\theta^2 = 2$,
+$\sum_{n\ge1}\frac{1}{n^2-2} = \frac14 - \frac{\pi}{2\sqrt2}\cot\pi\sqrt2$ and
+$\sum_{n\ge1}\frac{(-1)^n}{n^2-2} = \frac14 - \frac{\pi}{2\sqrt2\sin\pi\sqrt2}$. `SumCases` sums repeated integer and
+half-integer poles with polylogarithms.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#AlgebraicPoleSeries)]
+
 **A ratio with letters or irrational constants.** `SeriesAnalysis.SumCases` returns $\sum_{n\ge k}\frac{P(n)}{Q(n)}x^n$ together with
-its conditions, for simple roots of $Q$ that are integers below $k$ (logarithm $\ln(1-x)$, $-1 \lt x \lt 1$) or half-integers
+its conditions, for roots of $Q$ that are integers below $k$ (logarithm $\ln(1-x)$, $-1 \lt x \lt 1$) or half-integers
 ($\ln\frac{1+\sqrt x}{1-\sqrt x}$, $0 \lt x \lt 1$) or other fractions with a denominator $q \le 12$ (logarithms and arctangents in
 $x^{1/q}$, $0 \lt x \lt 1$; a negative constant $x$ is refused for $q \gt 2$), with $x \ne 0$ where the formula divides by $x$. An irrational constant $x$ is
 checked against $|x| \lt 1$ and needs no condition, so `Sum` returns it too ($x \lt 0$ with half-integer roots gives an arctangent).
-Double roots lead to dilogarithms and are not covered.
+Integer and half-integer roots may be repeated (polylogarithms, half-integers for
+$x \gt 0$ only); other fractions must be simple roots.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#ParametricPowerSeries)]
 
-**Alternating sums over conjugate poles.** For $x = -1$ simple factors $(n - c)^2 + \omega^2$ with $\omega^2 \gt 0$ are allowed in two cases, from
+**Alternating sums over conjugate poles.** For $x = -1$ simple factors $(n - c)^2 + \omega^2$ are elementary in two cases ($\omega = i\theta$ turns $\sinh$ and $\cosh$
+into $\sin$ and $\cos$), from
 $\sum_{m\ge0}\frac{(-1)^m}{m^2+\omega^2} = \frac{1}{2\omega^2}+\frac{\pi}{2\omega\sinh\pi\omega}$ (integer $c$, constant numerator over the factor) and
 $\sum_{m\ge0}\frac{(-1)^m(m+1/2)}{(m+1/2)^2+\omega^2} = \frac{\pi}{2\cosh\pi\omega}$ (half-integer $c$, numerator a multiple of $n - c$):
 
@@ -956,6 +979,15 @@ $$
 $$
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#SeriesAndMaclaurin)]
+
+**Limits with letters.** Where the sign of a letter decides, `Limit` refuses and `LimitCases` or `LimitAtInfinityCases` return one value
+per case, each with its conditions: the sign of an expression $g$ gives $g \gt 0$, $g = 0$ (solved for a letter and inserted) and
+$g \lt 0$; the sign of $\ln h$ gives $h \gt 1$, $h = 1$ and $0 \lt h \lt 1$. So $\lim_{x\to\infty} x^a$ is $\infty$, $1$ or $0$.
+An exponential beats every power, and a power of $x$ every power of $\ln x$, also with letters as exponents. Each case also states
+what makes the function real and defined: a divisor with letters is not 0, and a base $a$ under an exponent with $x$ is positive
+(for $a \le 0$ there is no case).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#LimitCases)]
 
 **Integrals with letters.** `Antiderivatives.IntegrateCases` integrates rational functions whose coefficients contain letters and returns one antiderivative per case of their signs
 (a simple factor $f$ of degree 5 and above contributes $\sum_{f(\alpha) = 0} \frac{A(\alpha)}{f'(\alpha)}\ln(x - \alpha)$ while the resultant of $f$ and $f'$ does not vanish;
@@ -1097,6 +1129,30 @@ the period are written with unit steps.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#LaplaceDivisionLogPeriodic)]
 
+Also covered are $t^a$ with a letter $a$ whose domain proves $a \gt -1$ ($\Gamma(a+1)/s^{a+1}$), Laguerre polynomials
+(by their finite sum), $J_0(at)$, $I_0(at)$ and $\operatorname{Si}(at)$ with a letter $a$, and delayed pieces $u(t-a)\,f(t-a)$ whose
+$f$ has a transform. `Laplace.ConvergenceAbscissa(f, t)` returns a number $\sigma$ such that the integral converges for
+$\operatorname{Re} s \gt \sigma$: $a$ for $e^{at}$, $|a|$ for $\sinh at$, $\cosh at$ and $I_n(at)$, $0$ for bounded and polynomial factors and
+$-\infty$ for impulses and $e^{-pt^2}$; sums take the maximum and products add, so the bound is sufficient, not necessarily sharp.
+It is `null` when there is no transform rule or the growth is not recognised. The worked solution of `Transform` states the same
+bound.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#LaplaceSpecialPairs)]
+
+Inverse pairs of functions that are not rational in $s$, also as sums, multiples and delayed by $e^{-as}$ ($a \gt 0$ and
+$b$ constants; a letter must have a domain that proves its sign):
+
+| $F(s)$ | $f(t)$ |
+|---|---|
+| $s^{-\nu} e^{-a\sqrt s}$, $\nu \in \{0, \frac12, 1, \frac32\}$ | $\dfrac{a\,e^{-a^2/4t}}{2\sqrt{\pi t^3}}$, $\dfrac{e^{-a^2/4t}}{\sqrt{\pi t}}$, $\operatorname{erfc}\dfrac{a}{2\sqrt t}$, its integral |
+| $(s+b)^{-\nu}$, $\nu \gt 0$ not an integer | $t^{\nu-1}e^{-bt}/\Gamma(\nu)$ |
+| $1/\sqrt{s^2 \pm a^2}$ | $J_0(at)$, $I_0(at)$ |
+| $e^{\mp a/s}/s$ | $J_0(2\sqrt{at})$, $I_0(2\sqrt{at})$ |
+| $1/(\sqrt s + a)$ | $1/\sqrt{\pi t} - a\,e^{a^2t}\operatorname{erfc}(a\sqrt t)$ |
+| $1/(s\sqrt{s+a})$ | $\operatorname{erf}(\sqrt{at})/\sqrt a$ |
+| $\arctan(a/s)$, $\arctan(a/s)/s$ | $\sin(at)/t$, $\operatorname{Si}(at)$ |
+| $\ln\frac{s+b}{s+c}$, $\ln(1 + a^2/s^2)$ | $(e^{-ct} - e^{-bt})/t$, $2(1-\cos at)/t$ |
+
 #### Inverse transform by partial fractions
 
 `InverseTransform` inverts sums of terms $e^{-as}R(s)$ with a rational function $R = P/Q$ (rational coefficients) and a
@@ -1121,6 +1177,8 @@ $$
 The terms of a pair of complex conjugate poles $s_0 = \alpha \pm i\beta$ are combined into the real form
 $2\operatorname{Re}\bigl(e^{s_0t}P(t)\bigr) = 2e^{\alpha t}\bigl(\operatorname{Re}P(t)\cos\beta t - \operatorname{Im}P(t)\sin\beta t\bigr)$,
 so $\frac{s+3}{s^2+2s+5} = \frac{(s+1)+2}{(s+1)^2+4}$ gives $e^{-t}(\cos 2t + \sin 2t)$. A delay gives $u(t-a)\,f(t-a)$.
+Where the step is $0$, the exact evaluation does not look at the other factors, so $\frac{u(t-2)}{\sqrt{\pi(t-2)}} = \mathcal{L}^{-1}\{e^{-2s}/\sqrt s\}$
+is $0$ for $t \lt 2$ (compiled `double` evaluation returns `NaN` there).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#InverseLaplace)]
 
@@ -1293,6 +1351,15 @@ harmonics and tends to $0$).
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/TransformsExamples.cs#FourierSeriesExponentialSine)]
 
+A single linear denominator $g = a + b\cos\kappa x + c\sin\kappa x$ with $\kappa = \pi/L$ and $a > \sqrt{b^2+c^2}$ also has
+closed coefficients, under a trigonometric polynomial $N(x)/g$ or as $\ln g$. With $D = \sqrt{a^2-b^2-c^2}$ and
+$w = -\frac{b+ic}{a+D}$ one has $|w|<1$ and $g = \frac{a+D}{2}\,|1-\bar w e^{i\kappa x}|^2$, so the geometric series and the
+logarithmic series give the coefficients of $1/g$ and $\ln g$ as powers of $w$. From the degree $K$ of $N$ on, $c_n$ is a
+geometric sequence; the smaller indices are finite sums and are listed in `ResonantIndices`. With letters, `Conditions` states
+when the formulas hold. A constant numerator over a denominator with a real zero is refused, since the integral diverges.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#FourierSeriesRational)]
+
 ### Fourier transform
 
 $$
@@ -1380,6 +1447,16 @@ $+\pi i\operatorname{Res}_{x_0}$ for $\omega \lt 0$. So $\mathcal{F}\{1/t\} = -i
 $\mathcal{F}\bigl\{\frac{1}{t^2 - 1}\bigr\} = -\pi\sin|\omega|$; a multiple real pole gives the Hadamard finite part (the transform in the sense of distributions), e.g. $\mathcal{F}\bigl\{\frac{1}{t^2}\bigr\} = -\pi|\omega|$. Parametric case lists (`TransformCases`) give the same finite parts for multiple real poles $(t - t_0)^{-m}$ with a letter in $t_0$; a repeated pair of real roots of a quadratic factor with a letter is still left out.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#FourierRational)]
+
+Decay rates may be letters in $e^{-at^2+bt}$, $e^{-a|t|}$ and $u(t)\,e^{-at}$ when their domain proves $a \gt 0$; without that proof
+the transform stays a pair of integrals. A Gaussian over a quadratic with rational $a, b^2 \gt 0$ is the convolution
+
+$$
+\mathcal{F}\left\{\frac{e^{-at^2}}{t^2+b^2}\right\} = \frac{\pi}{2b}e^{ab^2}\left[e^{-b\omega}\operatorname{erfc}\left(b\sqrt a - \frac{\omega}{2\sqrt a}\right)
++ e^{b\omega}\operatorname{erfc}\left(b\sqrt a + \frac{\omega}{2\sqrt a}\right)\right].
+$$
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusLimitsExamples.cs#FourierDampedPairs)]
 
 ### Z-transform
 
@@ -1719,16 +1796,23 @@ end values $A, B$ of $u_x - hu$, and each mode of $u - w$ solves $T_n' + \alpha^
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#EqualRobinHeat)]
 
-**Different ratios (heat equation).** The eigenvalues then solve a transcendental equation. The overload with `digits` returns a
+**Different ratios.** The eigenvalues then solve a transcendental equation. The overload with `digits` returns a
 `RobinHeatSolution`: the spectrum (equation and eigenvalues, as for `SturmLiouville` with Robin conditions) and the series
 $u = w + \sum_{n\le N} T_n(t)X_n(x)$, where $w$ is a polynomial in $x$ taking the end values and $T_n$ follows from Duhamel's
 principle. The Prüfer angle counts the eigenvalues below any $\lambda$, so none is missed or listed twice; negative and zero
 eigenvalues are included. What is proved: each eigenvalue lies within its `ErrorBound` ($\le 10^{-d}$ for `digits` $= d$). What is
 not: the eigenfunctions and coefficients use the rational approximations of the eigenvalues, and neither their errors nor the
-tail after $N$ terms are bounded. A forcing rate that cannot be separated from $-a^2\lambda_n$, letters in the data and a
-projection without an antiderivative are refused.
+tail after $N$ terms are bounded. A forcing rate close to $-a^2\lambda_n$ (or a forcing frequency close to $ck_n$) makes the
+eigenvalues be enclosed more narrowly until the two are separated; an eigenvalue $\lambda_n \ne 0$ is transcendental, so an
+algebraic rate is never exactly resonant. A rate which stays unseparated, letters in the data and a projection without an
+antiderivative are refused.
+
+The wave overload takes $u_t(x,0) = g$ as well and returns a `RobinWaveSolution`: $T_n'' + c^2\lambda_nT_n = F_n$ with
+$F = q - w_{tt} + c^2w_{xx}$.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#UnequalRobinHeat)]
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PdeExamples.cs#UnequalRobinWave)]
 
 The wave equation takes the same data and an initial velocity: $T_n'' + c^2\lambda_nT_n = F_n$ with $F = q - w_{tt}$, so the modes
 $n \ge 1$ oscillate with $ck_n$, while $X_0 = e^{hx}$ grows and decays,
@@ -2181,12 +2265,14 @@ function ($e^w$, $\sin$, $\cos$, $\sinh$, $\cosh$) of an argument with a pole ha
 an analytic sum whose terms may cancel ($e^z - 1$, $\sin z - z$) is the index of the first non-zero Taylor coefficient
 $f^{(k)}(z_0)/k!$, evaluated to 30 digits (`IsExact` is then `false`).
 
-**Residues at essential singularities.** At $z_0 = 0$, `ResidueAt` and `LaurentCoefficients` also take finite sums
-$P(z) + \sum_j Q_j(z)\,g_j(c_j z^{-k_j})$ with Laurent polynomials $P, Q_j$, rational $c_j \ne 0$, $k_j \ge 1$ and
+**Residues at essential singularities.** At a point $z_0$, `ResidueAt` and `LaurentCoefficients` also take finite sums
+$P(w) + \sum_j Q_j(w)\,g_j(c_j w^{-k_j})$ in $w = z - z_0$ with Laurent polynomials $P, Q_j$, rational $c_j \ne 0$, $k_j \ge 1$ and
 $g_j \in \{\exp, \sin, \cos\}$. Each coefficient is a finite sum, for example
 $\operatorname{Res}_{z=0} z^m e^{c/z} = c^{m+1}/(m+1)!$ for $m \ge -1$; the principal part is infinite, so you ask for the powers
-you need. Every other essential singularity (products of two such functions, a denominator like $1 - z$,
-$\sin(z + 1/z)$, $\tan(1/z)$) gives `null`.
+you need. For $e^{aw + b/w + c}$ with rational $a, b \ne 0$ both halves of the exponent give infinite sums, which are Bessel
+functions: $c_j = e^c\,a_j \sum_n \frac{(ab)^n}{n!\,(n+|j|)!}$ with $a_j = a^j$ for $j \ge 0$ and $b^{-j}$ otherwise, so
+$\operatorname{Res}_{z=0} e^{z + 1/z} = I_1(2)$ ($J$ instead of $I$ for $ab \lt 0$). Every other essential singularity
+(other products of two such functions, a denominator like $1 - z$, $\sin(z + 1/z)$, $\tan(1/z)$) gives `null`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#EssentialResidue)]
 
@@ -2209,6 +2295,11 @@ $e^z/z^3$ has $c_{-1} = \frac12$, $1/\sin z$ has residue $-1$ at $\pi$, $z/(e^z 
 The result is `null` for essential singularities and branch points, for trigonometric functions whose argument at $z_0$ is not
 a multiple of $\frac\pi2$ (hyperbolic ones: not $0$), and for sums of terms with different constant factors $e^{u(z_0)}$.
 
+With letters, the function has to be a quotient $N/D$ of entire functions (polynomials, $\exp$, $\sin$, $\cos$, $\sinh$, $\cosh$;
+$\tan$ and its relatives are split into sine and cosine). The coefficients come from derivatives at $z_0$. The order of the pole is
+the first derivative of $D$ that is not 0; if the letters decide whether it vanishes, a `NotSupportedException` names the
+expression to assume non-zero: $\operatorname{Res}_{z=0} e^z/\sin(az) = 1/a$ under `Assumptions.That(a.NotEqualTo(0))`.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#MeromorphicResidues)]
 
 **Integrals over a period.** For a rational $R$ without a pole on the circle, $t = \tan(x/2)$ turns
@@ -2227,7 +2318,13 @@ $\operatorname{Res}_{z_k}\frac{z}{(z^4 - 3)^2} = -\frac{1}{72}z_k^2$.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#BinomialResidues)]
 
 Poles may also be given by radicals of positive rationals. All radicals are placed in one number field, so equal poles
-written differently are merged and cancelled factors are recognised exactly. A complex rational exponent
+written differently are merged and cancelled factors are recognised exactly. A binomial factor $z^n - b$ with
+$n \in \{3, 4, 6\}$ and rational $b$ splits in the same field, which then holds $\sqrt[n]{|b|}$ and the square root in the $n$-th
+roots of unity, so $\frac{1}{(z - \sqrt[3]2)(z^3 - 2)}$ has a double pole at $\sqrt[3]2$ and two simple ones.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#MixedRadicalResidues)]
+
+A complex rational exponent
 $e^{(a + ib)z}$ is accepted with rational coefficients.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#RadicalPoleResidues)]
@@ -2481,7 +2578,7 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   of $\ln(t - \alpha)$ over the roots of $d$); otherwise they stay `Undecided` (with parameters see above). Undecided, too, are limited integration over a transcendental
   coefficient field and the cancellation cases of the Risch differential equation above $\mathbb{Q}(x)$
   (`RischIntegrationTests.Unsupported_inputs_are_undecided`).
-* Elliptic integrals are found only in the Legendre forms above (first and second kind with a linear amplitude or the amplitude $\arcsin x$); the third kind $\Pi$ only with a pole $1/(1 - nx^2)$ or $1/(1 - n\sin^2 g)$ on the first-kind forms (no second-kind or imaginary-modulus variants), other moduli such as $K \gt 1$, a letter quartic that is not a product of factors $\alpha - \beta x^2$ with rational $\beta$ and non-standard combinations stay unevaluated. For cubics and quartics without an even-power form, only the cases of "Cubics and quartics at their roots" are reduced: the real roots of $P$ must be rational (and a quartic without real roots must factor over $\mathbb{Q}$ or be even), the poles must be rational (no irreducible quadratic factor in the denominator), no poles for an even quartic with two non-rational complex factors, $|h| \le 5$, degrees of numerator and denominator at most 16; letter coefficients are not covered. The forms with complex roots are large expression trees: the search for an elementary antiderivative before them can take minutes for repeated poles.
+* Elliptic integrals are found only in the Legendre forms above (first and second kind with a linear amplitude or the amplitude $\arcsin x$); the third kind $\Pi$ only with a pole $1/(1 - nx^2)$ or $1/(1 - n\sin^2 g)$ on the first-kind forms, poles at rational points of cubic and quartic radicands with rational roots, and the pole $1/(a + bT)$ above (no second-kind or imaginary-modulus variants, no irrational or letter poles on a cubic radicand such as $\frac{1}{(x^2+1)\sqrt{x^3-x}}$), other moduli such as $K \gt 1$, a letter quartic that is not a product of factors $\alpha - \beta x^2$ with rational $\beta$ and non-standard combinations stay unevaluated. For cubics and quartics without an even-power form, only the cases of "Cubics and quartics at their roots" are reduced: the real roots of $P$ must be rational (and a quartic without real roots must factor over $\mathbb{Q}$ or be even), the poles must be rational (no irreducible quadratic factor in the denominator), no poles for an even quartic with two non-rational complex factors, $|h| \le 5$, degrees of numerator and denominator at most 16; letter coefficients are not covered. The forms with complex roots are large expression trees: the search for an elementary antiderivative before them can take minutes for repeated poles.
 * Genus 2 ($y^2 = P$, $\deg P \in \{5, 6\}$): third kind decided by the torsion criterion for rational poles and rational residues at infinity; poles over irrational points, a non-square leading coefficient with residue at infinity, coefficients with letters and searches beyond 60 unknowns stay `Undecided` (`HyperellipticReductionTests`).
 * $R(x, \sqrt{ax^2 + bx + c})$ is always decided when the conic has a rational point (square $a$ or $c$, or a rational root). Without one, common cases are
   decided too (for example $\frac{1}{\sqrt{2x^2+3}}$ and $\frac{1}{(x^2+1)\sqrt{2x^2+3}}$), but that is not guaranteed; the same holds for several different radicals.
@@ -2541,21 +2638,27 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   $\min(2048, 50\,000/\max(25, d))$ half periods out for $d$ digits, for example $\frac{\sin x}{(x-10^5)^2+1}$, and very slow tails such as $x^{-1.05}$. Its accuracy is estimated from
   the agreement of step sizes, not proven.
 
-* Limits with further letters use the algebra of limits only (no numerical fallback). Improper integrals with letters (also in the bounds, `EvaluateBetween`) need an elementary antiderivative (or, with numbers as bounds, a
+* Limits with further letters use the algebra of limits only (no numerical fallback). A quotient of two diverging parts with a
+  letter in the base, such as $a^x/(1 + a^x)$, is not decided; `LimitCases` needs $g = 0$ to be solvable for a letter (linear in a
+  letter, or a polynomial in one letter with rational roots), and `ln h` cases assume $h \gt 0$; $a^x$ with $a \le 0$ is not covered. Improper integrals with letters (also in the bounds, `EvaluateBetween`) need an elementary antiderivative (or, with numbers as bounds, a
   Gaussian or Dirichlet integral) and the signs of the letters; otherwise they are `Undecided` (`IntegralLetterTests.Missing_signs_leave_the_integral_undecided`).
 
 **Series and sequences**
 
 * `SeriesAnalysis` needs the term as a formula in $n$; non-rational terms need one of the listed closed forms.
-* `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational poles, for irrational or parametric $x$ unless all poles are simple integers or
-  half-integers, or fractions with a denominator up to $12$ for $0 \lt x \lt 1$ (`SumCases`), for shift denominators above $60$, and for
-  repeated poles with a shift that is not a whole number, except half-integers with $x \gt 0$ and every shift for $x = -1$. Complex poles are
-  summed only for $x = -1$, simple factors $(n-c)^2+\omega^2$ with $2c \in \mathbb{Z}$ and the numerators described above, and for $x = 1$ by the
-  rational series rules; the other cases are Lerch functions of complex arguments (test `WithoutAnElementaryFormThereIsNoValue`).
-* `Test` decides a sum of terms from its parts only when at most one part diverges and all others converge.
-* Pole pairs of rational series are only reduced to elementary functions for $x \pm i\omega$ with rational $x$ and $\omega^2$ (for
-  $x \notin \frac12\mathbb{Z}$ only together with the mirrored pair at $1 - x$ modulo $1$); irrational $\omega^2$ and real parts which cancel
-  only through relations between different $\omega$ are not found.
+* `Sum` leaves $\sum x^n P(n)/Q(n)$ unevaluated (`null`) for irrational poles unless $x = -1$, for irrational or parametric $x$ unless
+  the poles are integers, half-integers or simple fractions with a denominator up to $12$ (`SumCases`; fractions for
+  $0 \lt x \lt 1$), for shift denominators above $60$, and for repeated poles with a shift that is not a whole number, except
+  half-integers with $x \gt 0$ and every shift for $x = -1$. Irrational poles with other ratios are values of the Lerch
+  function, for which there is no expression node.
+* `Test` expands the whole term in powers of $n$ and $\ln n$ (and $(-1)^n$) when it can. It stays undecided, and says why in
+  `Test`, when a coefficient would be irrational, the expansion holds a geometric factor, factorial or letter, or the largest
+  term of a quotient or root is not a single power of $n$; a sum which has no expansion is decided from its parts only when
+  at most one part diverges.
+* Pole pairs of rational series are only reduced to elementary functions for $x \pm i\omega$, or real $x \pm \theta$, with rational
+  $x$ and $\omega^2 = -\theta^2$ (for $x \notin \frac12\mathbb{Z}$ only $\omega^2 \gt 0$ together with the mirrored pair at $1 - x$ modulo $1$;
+  real irrational pairs only if simple); irrational $\omega^2$ and real parts which cancel only through relations between different
+  $\omega$ are not found. Every other rational or alternating series is a sum of digamma and polygamma values over the roots.
 * Finite sums such as $\sum_{k=1}^{n} 2^k/k$ have no elementary closed form and stay unevaluated.
 
 **Transforms, Fourier series and residues**
@@ -2568,12 +2671,14 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   $\mathbb{Q}(\sqrt d, i)$ that also contains the poles. `Residues` (not `Residue` or `Laurent`) also finds further square-root
   poles and radicals of positive rationals written in the
   factors, such as $\frac{1}{(z - \sqrt[3]2)(z - \sqrt3)(z^2 - 3)}$; there the factors with radicals must be linear in $z$ (or
-  quadratic with square-root discriminant), the others split over $\mathbb{Q}$ into degrees 1 and 2, and the radicals generate
-  a field of degree at most 16. So $\frac{1}{(z - \sqrt[3]2)(z^3 - 2)}$, $\frac{1}{z^3 - \sqrt2}$ and nested radicals are refused.
+  quadratic with square-root discriminant), the others split over $\mathbb{Q}$ into degrees 1 and 2 and binomials $z^n - b$
+  with $n \in \{3, 4, 6\}$, and the radicals generate a field of degree at most 16. So $\frac{1}{z^3 - \sqrt2}$, a factor such as
+  $z^5 - 2$ beside a radical and nested radicals are refused.
   A complex rational exponent $e^{(a + ib)z}$ needs rational coefficients and factors of degree at most 3 or binomials. Letters are accepted by `Residues` and
   `ResidueCases` only. With `i` beside the letters, the poles must be roots of real factors of degree 1 or 2 ($\frac{1}{z^2 - ia}$ is refused),
   and every case in which poles meet must be solvable for a letter. Laurent series with letters come from `LaurentCases`;
-  other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$.
+  other meromorphic quotients have `LaurentCoefficients` and `ResidueAt` at single real points built from rationals and $\pi$,
+  or, as a quotient of entire functions with letters, at points with letters (pole order up to 10; no case distinction).
   With a centre and a radius, `Residues`, `ContourIntegral` and `RadiusOfConvergence` also take the quotients of elementary
   functions described above; they refuse other denominators (for example $\sin z - z$, $2e^z + z$, $e^z - \pi$, $\sin z^2$), poles of
   order above 8 away from the real axis, poles there under a numerator with unknown zeros (a sum such as $e^z + z$) where a value of
@@ -2606,18 +2711,24 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   ($s^5 + as + 1$: $a^5 \ne -\frac{3125}{256}$); with numbers for the letters it is the `RootSumExpression` of rational coefficients. A power $f^l$ gives
   $\frac{1}{(l-1)!}\frac{d^{l-1}}{ds^{l-1}}\frac{A(s)e^{st}}{q(s)^l}\Big|_{s=\alpha}$ with $q = \frac{f}{s - \alpha}$; the other consumers (residues, real integrals, Fourier) still need degree 4 at most. Residues with a letter in $e^{\lambda z}$ need factors of degree 1 or 2 throughout.
 * The forward Laplace transform leaves terms without a rule as the unevaluated integral, for example products of two special
-  functions, special functions of other arguments than the tabulated ones, logarithms and reciprocals of other than linear arguments
+  functions (such as $J_0(t)\sin t$ or $J_0(t)^2$), special functions of other arguments than the tabulated ones (such as
+  $\operatorname{erf}(at)$ with a letter $a$), logarithms and reciprocals of other than linear arguments
   with positive root shift ($1/(t-1)$ has a pole on the path), and $f(t)/t$ whose antiderivative
-  $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. Other periodic
+  $\int F\,ds$ the engine does not find or whose limit at $\infty$ the algebra of limits cannot decide. For example $(1 - \cos t)/t^2$
+  stays unevaluated. Other periodic
   functions than $\lvert\sin at\rvert$, $\lvert\cos at\rvert$, $\operatorname{sign}(\sin at)$, $\lfloor at\rfloor$ and the waves of the
   Laplace section (for example $\lfloor t \rfloor$ under a sine, or jumps at irrational points) are recognised only through
-  `Laplace.Periodic` (one period given explicitly).
+  `Laplace.Periodic` (one period given explicitly). The inverse transforms of non-rational functions are those of the table
+  in the Laplace section; $\operatorname{Si}$ and $\operatorname{Ci}$ in a result cannot be evaluated numerically in an expression context.
+  A delayed inverse such as $u(t-2)/\sqrt{\pi(t-2)}$ is evaluated for $t \gt 2$ only: before the delay the root has no real value.
 * The Fourier transform covers the table, the rules and rational functions (real poles as principal values, multiple ones as Hadamard finite parts, i.e. in the sense of distributions: $1/t^2 \mapsto -\pi|\omega|$) whose
-  denominator factors are supported by the residue calculus; other inputs, such as $\operatorname{sech}^3 t$, $\tanh^2 t$, $\ln(t^2+1)$ or $1/\sqrt{\lvert t\rvert}\,\ln\lvert t\rvert$, stay as a pair of integrals
+  denominator factors are supported by the residue calculus; other inputs, such as $\operatorname{sech}^3 t$, $\tanh^2 t$, $\ln(t^2+1)$ or $1/\sqrt{\lvert t\rvert}\,\ln\lvert t\rvert$, $e^{-t^2}/(t^4+1)$ or $e^{-|t|}/(t^2+1)$, stay as a pair of integrals
   (`FourierTransformTests.Unsupported_functions_stay_as_integrals`). For $\deg Q = \deg P + 1$ without symmetry the value at
   the jump $\omega = 0$ is the right-hand limit.
 * Fourier series have a closed form in $n$ for sums of terms $c\,x^me^{ax}$, possibly times one sine or cosine of a linear
-  argument (products and powers of sines and cosines are reduced first), piece by piece. Other pieces (for example $\sin x^2$,
+  argument (products and powers of sines and cosines are reduced first), piece by piece, and, on one piece $[-L, L]$, for a
+  trigonometric polynomial over one linear denominator $a + b\cos\frac{\pi x}{L} + c\sin\frac{\pi x}{L}$ or its logarithm (with
+  letters only if $b$ or $c$ is zero, or neither contains one; no powers or products of denominators). Other pieces (for example $\sin x^2$,
   $\frac{1}{x+4}$ or $\sinh x\sin x$ written with `sinh`) are integrated for each $n$ and need $L$ to be a rational multiple of $\pi$
   and an antiderivative the engine finds.
 
@@ -2632,8 +2743,8 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
 * Separation of variables covers constant boundary values (Dirichlet/Neumann in any combination, Robin ends with a rational
   $L$), the rectangle and the disk; `SturmLiouvilleBasis` needs constant $p, q, r$ and Dirichlet or Neumann ends, and variable
   coefficients other than Cauchy–Euler ones have certified numerical eigenvalues only; time-dependent boundary values and sources in closed form only for Robin ends of equal ratio $\alpha_0/\beta_0 = \alpha_1/\beta_1$ besides
-  Dirichlet/Neumann ends; other ratios are covered for the heat equation only (not the wave equation), with enclosed eigenvalues
-  but no error bound for the coefficients or the truncation. Data must have the form
+  Dirichlet/Neumann ends; other ratios are covered with enclosed eigenvalues (`digits`), but with
+  no error bound for the coefficients or the truncation. Data must have the form
   $\sum g(t)h(x)$ with $g$ built from $t^me^{at}$, sine and cosine; a stationary source on the rectangle or the disk goes through
   `PoissonRectangle` and `PoissonDisk` (Dirichlet data only). With Robin ends a source needs a letter-free $q$ and speed and
   end conditions for which $k = 0$ is not an eigenvalue (Neumann at both ends with a source: use the `EndCondition` overloads). For Dirichlet/Neumann

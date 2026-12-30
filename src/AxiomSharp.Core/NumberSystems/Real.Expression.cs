@@ -53,7 +53,7 @@ public abstract partial class Real
             case AddExpression a: return FromExpression(a.Left) + FromExpression(a.Right);
             case SubtractExpression s: return FromExpression(s.Left) - FromExpression(s.Right);
             case MultiplyExpression m: return FromExpression(m.Left) * FromExpression(m.Right);
-            case DivideExpression { Left: FunctionExpression { FunctionName: "ln" } ln, Right: FunctionExpression { FunctionName: "ln" } lb }:
+            case DivideExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Ln } ln, Right: FunctionExpression { FunctionName: KnownFunctions.Ln } lb }:
                 return Log(FromExpression(ln.Argument), FromExpression(lb.Argument));
             case DivideExpression d: return FromExpression(d.Left) / FromExpression(d.Right);
             case NegateExpression n: return -FromExpression(n.Operand);

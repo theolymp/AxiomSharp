@@ -156,7 +156,7 @@ internal static class Rationalization
         return ((C(unit) * first).Tidy(), a => (int)(ratios[a] / unit).Numerator);
     }
 
-    internal static bool IsTrigonometric(Expression e) => e is FunctionExpression { FunctionName: "sin" or "cos" or "tan" or "cot" or "sec" or "csc" };
+    internal static bool IsTrigonometric(Expression e) => e is FunctionExpression { FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan or KnownFunctions.Cot or KnownFunctions.Sec or KnownFunctions.Csc };
 
     private static Expression? Trigonometric(Expression f, string x, Func<Expression, string, Expression?> find)
     {
@@ -213,7 +213,7 @@ internal static class Rationalization
                 return null;
             }
 
-            if (back is FunctionExpression { FunctionName: "tan", Argument: var h })
+            if (back is FunctionExpression { FunctionName: KnownFunctions.Tan, Argument: var h })
             {
                 if (Continuous(F, name, h) is not { } smooth)
                 {
@@ -261,7 +261,7 @@ internal static class Rationalization
         var twice = (2 * h).Tidy();
         F = Replace(F, e =>
         {
-            if (e is not FunctionExpression { FunctionName: "arctan" or "atan", Argument: var a } || !a.DependsOn(u))
+            if (e is not FunctionExpression { FunctionName: "arctan" or KnownFunctions.Atan, Argument: var a } || !a.DependsOn(u))
             {
                 return null;
             }
@@ -306,8 +306,8 @@ internal static class Rationalization
         (radicand, exponent) = e switch
         {
             PowerExpression { Exponent: ConstantExpression { Value: { IsInteger: false } q } } p => (p.Base, q),
-            FunctionExpression { FunctionName: "sqrt", Argument: var a } => (a, new Rational(1, 2)),
-            FunctionExpression { FunctionName: "cbrt", Argument: var a } => (a, new Rational(1, 3)),
+            FunctionExpression { FunctionName: KnownFunctions.Sqrt, Argument: var a } => (a, new Rational(1, 2)),
+            FunctionExpression { FunctionName: KnownFunctions.Cbrt, Argument: var a } => (a, new Rational(1, 3)),
             _ => (Zero, Rational.Zero),
         };
         return radicand.DependsOn(x);
@@ -413,7 +413,7 @@ internal static class Rationalization
                 integrand = Fraction.Of(top, bottom).At(t);
             }
             // ln(t^n) = n ln t for the root t
-            integrand = Replace(integrand, e => e is FunctionExpression { FunctionName: "ln", Argument: PowerExpression { Base: VariableExpression w, Exponent: ConstantExpression k } } && w.Name == name
+            integrand = Replace(integrand, e => e is FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: PowerExpression { Base: VariableExpression w, Exponent: ConstantExpression k } } && w.Name == name
                 ? k * Expression.Ln(t) : null).Tidy();
             if (find(integrand, name) is not { } F)
             {
@@ -555,16 +555,16 @@ internal static class Rationalization
             => !g.DependsOn(x) && find(g.Tidy(), name) is { } F ? Record(rule, back, f, F.Substitute(name, back).Tidy(), x) : null;
         if (hasRoot)
         {
-            var exponents = Nodes(f).OfType<FunctionExpression>().Where(e => e.FunctionName == "exp" && e.DependsOn(x)).Select(e => e.Argument).Distinct().ToList();
+            var exponents = Nodes(f).OfType<FunctionExpression>().Where(e => e.FunctionName == KnownFunctions.Exp && e.DependsOn(x)).Select(e => e.Argument).Distinct().ToList();
             if (exponents.Count > 0 && CommonArgument(exponents, x) is var (theta, multiple) && theta.Differentiate(x).Tidy() is ConstantExpression { Value: var slope })
             {
-                var g = Replace(f, e => e is FunctionExpression { FunctionName: "exp" } w && w.DependsOn(x) ? Expression.Pow(u, C(multiple(w.Argument))) : null);
+                var g = Replace(f, e => e is FunctionExpression { FunctionName: KnownFunctions.Exp } w && w.DependsOn(x) ? Expression.Pow(u, C(multiple(w.Argument))) : null);
                 if (Finish(g / (slope * u), Expression.Exp(theta), $"Substitution {name} = exp") is { } r)
                 {
                     return r;
                 }
             }
-            var tangents = Nodes(f).OfType<FunctionExpression>().Where(e => e.FunctionName == "tan" && e.DependsOn(x)).Distinct().ToList();
+            var tangents = Nodes(f).OfType<FunctionExpression>().Where(e => e.FunctionName == KnownFunctions.Tan && e.DependsOn(x)).Distinct().ToList();
             if (tangents.Count == 1 && tangents[0].Argument.Differentiate(x).Tidy() is ConstantExpression { Value: var k })
             {
                 var g = Replace(f, e => e.Equals(tangents[0]) ? u : null);
@@ -584,7 +584,7 @@ internal static class Rationalization
                 return null;
             }
 
-            F = Replace(F, e => e is FunctionExpression { FunctionName: "exp", Argument: var a } && PolynomialSystems.CoefficientList(a, name) is { Count: 2 } c && c[0].IsZero
+            F = Replace(F, e => e is FunctionExpression { FunctionName: KnownFunctions.Exp, Argument: var a } && PolynomialSystems.CoefficientList(a, name) is { Count: 2 } c && c[0].IsZero
                 ? Expression.Pow(Expression.Variable(x), c[1]) : null);
             return Record($"Substitution x = e^{name}", ln, f, F.Substitute(name, ln).Tidy(), x);
         }

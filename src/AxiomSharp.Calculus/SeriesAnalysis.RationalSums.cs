@@ -1,5 +1,5 @@
-using AxiomSharp.AdvancedFunctions;
 using System.Numerics;
+using AxiomSharp.AdvancedFunctions;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Solving;
 
@@ -192,7 +192,8 @@ public static partial class SeriesAnalysis
             Rational lead = f.Factor.Coefficients[2], b = f.Factor.Coefficients[1] / lead, c0 = f.Factor.Coefficients[0] / lead;
             var x = -b / 2;
             var w = c0 - x * x;                                                           // ω²
-            if (!w.IsPositive || Rational.Abs(start - x) > 100_000)
+            // ω² < 0 means the real poles x ± θ, θ² = -ω²: then only simple ones at whole or half-integer x stay elementary
+            if (w.IsZero || (w.IsNegative && (f.Multiplicity > 1 || !(2 * x).IsInteger)) || Rational.Abs(start - x) > 100_000)
             {
                 return null;
             }
@@ -266,8 +267,10 @@ public static partial class SeriesAnalysis
                 continue;
             }
 
-            var square = AxiomSharp.Core.Solving.PolynomialRoots.IsSquare(w, out var s);
-            var omega = square ? C(s) : Expression.Sqrt(C(w));
+            // for ω = iθ the values continue: ω coth πω = θ cot πθ and ω tanh πω = -θ tan πθ
+            var size = Rational.Abs(w);
+            var square = AxiomSharp.Core.Solving.PolynomialRoots.IsSquare(size, out var s);
+            var omega = square ? C(s) : Expression.Sqrt(C(size));
             if (x0.IsZero)
             {
                 // (-1)^m m!/(2ω^(m+1)), times ω for even m: the power of ω is even, so this part is rational
@@ -292,6 +295,14 @@ public static partial class SeriesAnalysis
                 }
 
                 polynomial = next;
+            }
+
+            if (w.IsNegative)
+            {
+                var angle = (Expression.Pi * omega).Tidy();
+                var trigonometric = x0.IsZero ? Expression.Function("cot", angle) : -Expression.Function("tan", angle);
+                total += C(coefficient / 2) * omega * Expression.Pi * trigonometric;
+                continue;
             }
 
             var t = Expression.Function(x0.IsZero ? "coth" : "tanh", Expression.Pi * omega);
@@ -454,7 +465,7 @@ public static partial class SeriesAnalysis
             sum += new RootSumExpression(roots.Coefficients, root =>
             {
                 var c = coefficients.Select(u => u.ToExpression(root)).ToArray();
-                Expression total = -c[1] * new FunctionExpression("digamma", C(start) - root);
+                Expression total = -c[1] * new FunctionExpression(KnownFunctions.Digamma, C(start) - root);
                 Rational factorial = 1;
                 for (int j = 2; j <= m; j++)
                 {

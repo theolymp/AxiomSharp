@@ -261,6 +261,22 @@ public class AlgebraicStructuresExamples
     }
 
     [Fact]
+    public void RationalFunctionSystem()
+    {
+        #region RationalFunctionSystem
+        AxiomSharp.Core.Expressions.Expression a = AxiomSharp.Core.Expressions.Expression.Variable("a");
+        var result = AxiomSharp.AlgebraicStructures.MultivariatePolynomials.SolveRationalFunctions(
+            new Matrix(new[,] { { 1 / a } }), new Matrix(new AxiomSharp.Core.Expressions.Expression[,] { { 1 } }));
+        var x = result.Solution[0, 0];   // a
+        var det = result.Determinant;    // 1/a, under a != 0
+        #endregion
+
+        Assert.Equal(a, x);
+        Assert.Equal("(1 / a)", det.ToString());
+        Assert.Single(result.Conditions);
+    }
+
+    [Fact]
     public void ExteriorAndTensorConstructions()
     {
         #region ExteriorAndTensorConstructions

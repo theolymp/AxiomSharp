@@ -627,7 +627,7 @@ public sealed class PhysicalFormula : IMathFormattable
 
     private static bool IsExact(Expression e)
     {
-        if (e is FunctionExpression f && f.FunctionName is not ("abs"))
+        if (e is FunctionExpression f && f.FunctionName is not (KnownFunctions.Abs))
         {
             return false;
         }
@@ -696,7 +696,7 @@ public sealed class PhysicalFormula : IMathFormattable
                         return Dimensions.Dimensionless;
                     }
 
-                    if (f.FunctionName == "abs")
+                    if (f.FunctionName == KnownFunctions.Abs)
                     {
                         return a;
                     }

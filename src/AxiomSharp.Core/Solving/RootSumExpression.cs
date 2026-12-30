@@ -228,6 +228,11 @@ public sealed record RootSumExpression : FunctionExpression
                         return Digamma(u, digits);
                     }
 
+                    if (name is "lngamma")
+                    {
+                        return LogGamma(u, digits);
+                    }
+
                     if (name.StartsWith("polygamma", StringComparison.Ordinal) && int.TryParse(name.AsSpan(9), out int order) && order >= 1)
                     {
                         return Polygamma(order, u, digits);
@@ -367,6 +372,51 @@ public sealed record RootSumExpression : FunctionExpression
 
             power = new(RationalMath.Round(power.Re * inverse.Re - power.Im * inverse.Im, 4 * work), RationalMath.Round(power.Re * inverse.Im + power.Im * inverse.Re, 4 * work));
         }
+        return Rounded(sum);
+    }
+
+    // ln Γ(z) = ln Γ(z + N) - Σ ln(z + k) and ln Γ(w) = (w - 1/2) ln w - w + ln(2π)/2 + Σ B_2k/(2k (2k-1) w^(2k-1)) for a large real
+    // part of w. A real z gives ln|Γ(z)|; otherwise the branch is the conjugate-symmetric one, so exp of a sum over conjugate roots is exact.
+    private static ComplexOf<Rational> LogGamma(ComplexOf<Rational> z, int digits)
+    {
+        if (z.Im.IsZero && z.Re.IsInteger && !z.Re.IsPositive)
+        {
+            throw new DivideByZeroException("The gamma function has a pole there.");
+        }
+
+        int work = digits + 10;
+        ComplexOf<Rational> Rounded(ComplexOf<Rational> v) => new(RationalMath.Round(v.Re, work), RationalMath.Round(v.Im, work));
+        ComplexOf<Rational> Log(ComplexOf<Rational> v) => v.Im.IsZero
+            ? new(RationalMath.Ln(Rational.Abs(v.Re), work), Rational.Zero)
+            : new(RationalMath.Ln(v.Re * v.Re + v.Im * v.Im, work) / 2, Arg(v, work));
+        var one = ComplexOf<Rational>.One;
+        var sum = ComplexOf<Rational>.Zero;
+        for (; z.Re < work; z += one)
+        {
+            sum -= Rounded(Log(z));
+        }
+
+        var log = Log(z);
+        sum += Rounded(new ComplexOf<Rational>(
+            (z.Re - Rational.Half) * log.Re - z.Im * log.Im - z.Re + RationalMath.Ln(2 * RationalMath.Pi(work), work) / 2,
+            (z.Re - Rational.Half) * log.Im + z.Im * log.Re - z.Im));
+        var inverse = Rounded(one / z);
+        var square = Rounded(inverse * inverse);
+        var power = inverse;
+        var limit = Rational.Pow(10, -work);
+        for (int k = 1; k <= 4 * work; k++)
+        {
+            var factor = Bernoulli(2 * k) / (2 * k * (2 * k - 1));
+            var term = Rounded(new ComplexOf<Rational>(factor * power.Re, factor * power.Im));
+            sum += term;
+            if (Rational.Abs(term.Re) + Rational.Abs(term.Im) < limit)
+            {
+                break;
+            }
+
+            power = new(RationalMath.Round(power.Re * square.Re - power.Im * square.Im, 4 * work), RationalMath.Round(power.Re * square.Im + power.Im * square.Re, 4 * work));
+        }
+
         return Rounded(sum);
     }
 

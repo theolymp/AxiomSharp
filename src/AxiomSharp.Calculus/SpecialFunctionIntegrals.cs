@@ -37,12 +37,12 @@ public static partial class SpecialFunctionIntegrals
         {
             if (special.Value == new Rational(1, 2))
             {
-                return new FunctionExpression("sqrt", Expression.Pi); // √π
+                return new FunctionExpression(KnownFunctions.Sqrt, Expression.Pi); // √π
             }
 
             if (special.Value == new Rational(3, 2))
             {
-                return Expression.Constant(new Rational(1, 2)) * new FunctionExpression("sqrt", Expression.Pi);
+                return Expression.Constant(new Rational(1, 2)) * new FunctionExpression(KnownFunctions.Sqrt, Expression.Pi);
             }
         }
 
@@ -352,7 +352,7 @@ public static partial class SpecialFunctionIntegrals
     public static Expression GammaDuplicationFormula(Expression z)
     {
         var leftSide = GammaFunction(z) * GammaFunction(z + Expression.Constant(new Rational(1, 2)));
-        var rightSide = new FunctionExpression("sqrt", Expression.Pi) *
+        var rightSide = new FunctionExpression(KnownFunctions.Sqrt, Expression.Pi) *
                        Expression.Power(Expression.Constant(new Rational(2)),
                        Expression.Constant(Rational.One) - Expression.Constant(new Rational(2)) * z) *
                        GammaFunction(Expression.Constant(new Rational(2)) * z);

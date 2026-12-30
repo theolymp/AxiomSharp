@@ -760,7 +760,7 @@ internal sealed record IntervalJet(Bounds[] C, bool Smooth)
             case MultiplyExpression m: return Logarithmic(m.Left, x, X) is { } a && Logarithmic(m.Right, x, X) is { } b ? a + b : null;
             case DivideExpression d: return Logarithmic(d.Left, x, X) is { } n1 && Logarithmic(d.Right, x, X) is { } q ? n1 - q : null;
             case PowerExpression { Exponent: ConstantExpression { Value: var k } } p: return Logarithmic(p.Base, x, X) is { } l ? Bounds.Around(k) * l : null;
-            case FunctionExpression { FunctionName: "exp" } f: return Of(f.Argument, x, X, 1) is { Smooth: true } u ? u.C[1] : null;
+            case FunctionExpression { FunctionName: KnownFunctions.Exp } f: return Of(f.Argument, x, X, 1) is { Smooth: true } u ? u.C[1] : null;
             default: return Of(e, x, X, 1) is { Smooth: true } j && j.C[0].Sign != 0 && j.C[0].Reciprocal() is { } r ? j.C[1] * r : null;
         }
     }

@@ -153,8 +153,8 @@ public static class OrdinaryDifferentialEquations
                 case MultiplyExpression { Left: ConstantExpression c } m: Walk(m.Right, k * c.Value); return;
                 case MultiplyExpression { Right: ConstantExpression c } m: Walk(m.Left, k * c.Value); return;
                 case DivideExpression { Right: ConstantExpression { Value.IsZero: false } c } d: Walk(d.Left, k / c.Value); return;
-                case FunctionExpression { FunctionName: "ln", Argument: var g } when k.IsInteger:
-                    if (g is FunctionExpression { FunctionName: "abs", Argument: var inner })
+                case FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: var g } when k.IsInteger:
+                    if (g is FunctionExpression { FunctionName: KnownFunctions.Abs, Argument: var inner })
                     {
                         g = inner;
                     }
@@ -213,9 +213,9 @@ public static class OrdinaryDifferentialEquations
     // 1/μ for μ = e^{u} or g·e^{u}: e^{-u} or e^{-u}/g; null without an exponential factor
     private static Expression? ExponentialReciprocal(Expression mu) => mu switch
     {
-        FunctionExpression { FunctionName: "exp" } e when e.GetType() == typeof(FunctionExpression) => Expression.Exp((-e.Argument).Tidy()),
-        MultiplyExpression { Left: var g, Right: FunctionExpression { FunctionName: "exp" } e } when e.GetType() == typeof(FunctionExpression) => Expression.Exp((-e.Argument).Tidy()) / g,
-        MultiplyExpression { Left: FunctionExpression { FunctionName: "exp" } e, Right: var g } when e.GetType() == typeof(FunctionExpression) => Expression.Exp((-e.Argument).Tidy()) / g,
+        FunctionExpression { FunctionName: KnownFunctions.Exp } e when e.GetType() == typeof(FunctionExpression) => Expression.Exp((-e.Argument).Tidy()),
+        MultiplyExpression { Left: var g, Right: FunctionExpression { FunctionName: KnownFunctions.Exp } e } when e.GetType() == typeof(FunctionExpression) => Expression.Exp((-e.Argument).Tidy()) / g,
+        MultiplyExpression { Left: FunctionExpression { FunctionName: KnownFunctions.Exp } e, Right: var g } when e.GetType() == typeof(FunctionExpression) => Expression.Exp((-e.Argument).Tidy()) / g,
         _ => null,
     };
 
@@ -239,7 +239,7 @@ public static class OrdinaryDifferentialEquations
         Expression rest = Expression.Constant(Rational.One);
         foreach (var (f, divide) in factors)
         {
-            if (f is FunctionExpression { FunctionName: "exp" } e && e.GetType() == typeof(FunctionExpression))
+            if (f is FunctionExpression { FunctionName: KnownFunctions.Exp } e && e.GetType() == typeof(FunctionExpression))
             {
                 exponent = divide ? exponent - e.Argument : exponent + e.Argument;
                 count++;

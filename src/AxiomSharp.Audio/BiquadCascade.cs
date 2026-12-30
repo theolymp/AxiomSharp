@@ -1,7 +1,7 @@
 using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
-using AxiomSharp.Streaming;
 using AxiomSharp.SignalProcessing;
+using AxiomSharp.Streaming;
 
 namespace AxiomSharp.Audio;
 

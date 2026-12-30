@@ -14,7 +14,7 @@ public static partial class FiniteSums
 
     // definite sums: the summand has factorials that contain both the index and the upper bound
     private static bool HasMixedFactorial(Expression e, string index, string bound)
-        => (e is FunctionExpression { FunctionName: "factorial" } f && f.Argument.GetVariables() is var v
+        => (e is FunctionExpression { FunctionName: KnownFunctions.Factorial } f && f.Argument.GetVariables() is var v
                 && v.Contains(index) && v.Contains(bound))
             || e.GetChildren().Any(c => HasMixedFactorial(c, index, bound));
 
@@ -42,7 +42,7 @@ public static partial class FiniteSums
                 return [Plain(Polynomial.Of(c.Value))];
             }
 
-            if (e is FunctionExpression { FunctionName: "factorial" } factorial)
+            if (e is FunctionExpression { FunctionName: KnownFunctions.Factorial } factorial)
             {
                 return ReadFactorial(factorial.Argument, e);
             }

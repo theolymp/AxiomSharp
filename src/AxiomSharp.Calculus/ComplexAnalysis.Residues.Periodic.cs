@@ -42,8 +42,8 @@ public static partial class ComplexAnalysis
 
             Expression Walk(Expression e) => !e.DependsOn(x) ? e : e switch
             {
-                FunctionExpression { FunctionName: "cos", Argument: VariableExpression v } when v.Name == x => cos,
-                FunctionExpression { FunctionName: "sin", Argument: VariableExpression v } when v.Name == x => sin,
+                FunctionExpression { FunctionName: KnownFunctions.Cos, Argument: VariableExpression v } when v.Name == x => cos,
+                FunctionExpression { FunctionName: KnownFunctions.Sin, Argument: VariableExpression v } when v.Name == x => sin,
                 AddExpression a => Walk(a.Left) + Walk(a.Right),
                 SubtractExpression d => Walk(d.Left) - Walk(d.Right),
                 MultiplyExpression m => Walk(m.Left) * Walk(m.Right),

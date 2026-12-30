@@ -20,8 +20,8 @@ public partial class EquationSolver
 
         var (c1, left) = terms[0];
         var (c2, right) = terms[1];
-        if (left is FunctionExpression { FunctionName: "ln" or "log", Argument: var u }
-            && right is FunctionExpression { FunctionName: "ln" or "log", Argument: var v })
+        if (left is FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: var u }
+            && right is FunctionExpression { FunctionName: KnownFunctions.Ln or "log", Argument: var v })
         {
             return (c1 + c2).IsZero ? EqualLogarithms(u, v, variable) : null;
         }

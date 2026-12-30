@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
@@ -15,7 +16,7 @@ namespace AxiomSharp.AdvancedFunctions;
 /// <see cref="EnsureRegistered"/> is not necessary.
 /// Registered names (case-insensitive): <c>gamma</c>, <c>lngamma</c>/<c>loggamma</c>/<c>ln_gamma</c>,
 /// <c>digamma</c>/<c>psi</c>, <c>factorial</c> ($\Gamma(x+1)$), <c>erf</c>, <c>erfc</c>, <c>erfi</c>, <c>ei</c>, <c>zeta</c>,
-/// <c>elliptick</c>, <c>elliptice</c>, and the Bessel functions of integer order $0 \le n \le 20$ as
+/// <c>elliptick</c>, <c>elliptice</c>, <c>si</c>, <c>ci</c>, <c>cin</c>, <c>li</c>, <c>inverseerf</c>, and the Bessel functions of integer order $0 \le n \le 20$ as
 /// <c>besselj0</c>, <c>besselj[0]</c>, … (likewise <c>bessely</c>, <c>besseli</c>, <c>besselk</c>).
 /// </remarks>
 public static class SpecialFunctionRegistration
@@ -58,10 +59,17 @@ public static class SpecialFunctionRegistration
         FunctionRegistry.Register("erf", (x, c) => RationalSpecialFunctions.Erf(x, c.Digits));
         FunctionRegistry.Register("erfc", (x, c) => RationalSpecialFunctions.Erfc(x, c.Digits));
         FunctionRegistry.Register("erfi", (x, c) => RationalSpecialFunctions.Erfi(x, c.Digits));
+        FunctionRegistry.Register("si", (x, c) => RationalSpecialFunctions.SineIntegral(x, c.Digits));
+        FunctionRegistry.Register("ci", (x, c) => RationalSpecialFunctions.CosineIntegral(x, c.Digits));
+        FunctionRegistry.Register("cin", (x, c) => RationalSpecialFunctions.EntireCosineIntegral(x, c.Digits));
         FunctionRegistry.Register("ei", (x, c) => RationalSpecialFunctions.Ei(x, c.Digits));
+        FunctionRegistry.Register("inverseerf", (x, c) => RationalSpecialFunctions.InverseErf(x, c.Digits));
+        FunctionRegistry.Register("li", (x, c) => LogarithmicIntegral(x, c.Digits));
         FunctionRegistry.Register("zeta", (x, c) => RationalSpecialFunctions.Zeta(x, c.Digits));
         FunctionRegistry.Register("elliptick", (x, c) => RationalSpecialFunctions.EllipticK(x, c.Digits));
         FunctionRegistry.Register("elliptice", (x, c) => RationalSpecialFunctions.EllipticE(x, c.Digits));
+
+        RegisterSeveralArguments();
 
         for (int n = 0; n <= MaxRegisteredBesselOrder; n++)
         {
@@ -71,6 +79,53 @@ public static class SpecialFunctionRegistration
             Register($"besseli", order, (x, c) => RationalSpecialFunctions.BesselI(order, x, c.Digits));
             Register($"besselk", order, (x, c) => RationalSpecialFunctions.BesselK(order, x, c.Digits));
         }
+    }
+
+    private static void RegisterSeveralArguments()
+    {
+        static int Order(Rational n, string name) => n.IsInteger && System.Numerics.BigInteger.Abs(n.Numerator) <= 10_000
+            ? (int)n.Numerator
+            : throw new NotSupportedException($"{name} is only evaluable for integer order.");
+
+        FunctionRegistry.Register("beta", 2, (x, c) => RationalSpecialFunctions.Beta(x[0], x[1], c.Digits));
+        FunctionRegistry.Register("besselj", 2, (x, c) => RationalSpecialFunctions.BesselJ(Order(x[0], "besselj"), x[1], c.Digits));
+        FunctionRegistry.Register("bessely", 2, (x, c) => RationalSpecialFunctions.BesselY(Order(x[0], "bessely"), x[1], c.Digits));
+        FunctionRegistry.Register("besseli", 2, (x, c) => RationalSpecialFunctions.BesselI(Order(x[0], "besseli"), x[1], c.Digits));
+        FunctionRegistry.Register("besselk", 2, (x, c) => RationalSpecialFunctions.BesselK(Order(x[0], "besselk"), x[1], c.Digits));
+        FunctionRegistry.Register("polygamma", 2, (x, c) => RationalSpecialFunctions.Polygamma(Order(x[0], "polygamma"), x[1], c.Digits));
+        FunctionRegistry.Register("ellipticf", 2, (x, c) => RationalSpecialFunctions.EllipticF(x[0], x[1], c.Digits));
+        FunctionRegistry.Register("elliptice", 2, (x, c) => RationalSpecialFunctions.EllipticE(x[0], x[1], c.Digits));
+        FunctionRegistry.Register("ellipticpi", 3, (x, c) => RationalSpecialFunctions.EllipticPi(x[0], x[1], x[2], c.Digits));
+        FunctionRegistry.Register("hypergeometric1f1", 3,
+            (x, c) => RationalSpecialFunctions.ConfluentHypergeometric1F1(x[0], x[1], x[2], c.Digits));
+        FunctionRegistry.Register("hypergeometric2f1", 4,
+            (x, c) => RationalSpecialFunctions.GaussHypergeometric2F1(x[0], x[1], x[2], x[3], c.Digits));
+    }
+
+    // li x = Ei(ln x); next to 1 the logarithm needs more digits, and for large x its error is multiplied by x / ln x
+    private static Rational LogarithmicIntegral(Rational x, int digits)
+    {
+        if (x.IsNegative || x.IsOne)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "li requires x ≥ 0 and x ≠ 1.");
+        }
+
+        if (x.IsZero)
+        {
+            return Rational.Zero;
+        }
+
+        int size = (int)(System.Numerics.BigInteger.Abs(x.Numerator) / x.Denominator).ToString(CultureInfo.InvariantCulture).Length;
+        int working = Math.Min(RationalMath.MaxDigits, digits + size + 10);
+        var log = RationalMath.Ln(x, working);
+        while (working < RationalMath.MaxDigits
+               && Rational.Abs(log) < new Rational(1, System.Numerics.BigInteger.Pow(10, Math.Max(0, working - digits - size - 5))))
+        {
+            working = Math.Min(RationalMath.MaxDigits, 2 * working);
+            log = RationalMath.Ln(x, working);
+        }
+
+        return RationalSpecialFunctions.Ei(log, digits);
     }
 
     private static void Register(string prefix, int order, Func<Rational, EvaluationContext, Rational> f)

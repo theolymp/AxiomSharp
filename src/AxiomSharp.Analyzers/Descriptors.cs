@@ -13,6 +13,8 @@ internal static class Descriptors
     public const string InexactDoubleLiteral = "AXS0003";
     // AXS0004 (default(Rational) is not zero) is retired: default(Rational) is 0/1 now. The id is not reused.
     public const string ExpressionEquality = "AXS0005";
+    // AXS0006 belongs to the name-capture generator.
+    public const string FunctionNameAsString = "AXS0007";
 
     public static readonly DiagnosticDescriptor FreeVariable = new(
         FreeVariableCondition,
@@ -45,4 +47,12 @@ internal static class Descriptors
         Category, DiagnosticSeverity.Info, isEnabledByDefault: true,
         description: "'==' on Expression is the record's structural equality (x + 1 == 1 + x is false). The mathematical equation a = b is a.EqualTo(b).",
         helpLinkUri: HelpBase + ExpressionEquality.ToLowerInvariant());
+
+    public static readonly DiagnosticDescriptor FunctionString = new(
+        FunctionNameAsString,
+        "Known function named by a string",
+        "Use Fn.{0} instead of the string \"{1}\"",
+        Category, DiagnosticSeverity.Info, isEnabledByDefault: true,
+        description: "Every known function has a typed member of Fn, which the compiler checks; a misspelled string only fails at evaluation.",
+        helpLinkUri: HelpBase + FunctionNameAsString.ToLowerInvariant());
 }

@@ -112,7 +112,7 @@ internal static class OffsetTemperatures
         MultiplyExpression m => IsPoint(m.Left, values) || IsPoint(m.Right, values),
         DivideExpression d => IsPoint(d.Left, values) != IsPoint(d.Right, values),          // a ratio of temperatures is a number
         PowerExpression p => IsPoint(p.Base, values),
-        FunctionExpression { FunctionName: "abs" or "sqrt" or "cbrt" } f => IsPoint(f.Argument, values),
+        FunctionExpression { FunctionName: KnownFunctions.Abs or KnownFunctions.Sqrt or KnownFunctions.Cbrt } f => IsPoint(f.Argument, values),
         AddExpression or SubtractExpression or NegateExpression => IsPoint([.. Terms(term, 1)], values),
         _ => false,
     };
@@ -227,10 +227,10 @@ internal sealed class UnitInference
                     Join(b, Number, () => $"{p}: the exponent is no fixed number, so the base {p.Base} must be a number, not {Text(b)}.");
                     return Number;
                 }
-            case FunctionExpression { FunctionName: "abs" } f: return Analyse(f.Argument);
-            case FunctionExpression { FunctionName: "sqrt" } f: return Analyse(f.Argument)?.Power(new Rational(1, 2));
-            case FunctionExpression { FunctionName: "cbrt" } f: return Analyse(f.Argument)?.Power(new Rational(1, 3));
-            case FunctionExpression { FunctionName: "sign" or "sgn" } f: Analyse(f.Argument); return Number;
+            case FunctionExpression { FunctionName: KnownFunctions.Abs } f: return Analyse(f.Argument);
+            case FunctionExpression { FunctionName: KnownFunctions.Sqrt } f: return Analyse(f.Argument)?.Power(new Rational(1, 2));
+            case FunctionExpression { FunctionName: KnownFunctions.Cbrt } f: return Analyse(f.Argument)?.Power(new Rational(1, 3));
+            case FunctionExpression { FunctionName: KnownFunctions.Sign or "sgn" } f: Analyse(f.Argument); return Number;
             default:
                 foreach (var child in e.GetChildren())
                 {

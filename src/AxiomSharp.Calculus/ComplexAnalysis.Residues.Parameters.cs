@@ -194,7 +194,7 @@ public static partial class ComplexAnalysis
                     case MultiplyExpression m: Walk(m.Left, over); Walk(m.Right, over); break;
                     case DivideExpression d: Walk(d.Left, over); Walk(d.Right, !over); break;
                     case NegateExpression n: rest = -rest; Walk(n.Operand, over); break;
-                    case FunctionExpression { FunctionName: "exp" } g when g.DependsOn(z): exponent = over ? exponent - g.Argument : exponent + g.Argument; break;
+                    case FunctionExpression { FunctionName: KnownFunctions.Exp } g when g.DependsOn(z): exponent = over ? exponent - g.Argument : exponent + g.Argument; break;
                     default: rest = over ? rest / e : rest * e; break;
                 }
             }

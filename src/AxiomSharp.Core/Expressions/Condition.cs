@@ -465,7 +465,7 @@ public abstract record Condition : IMathFormattable
     }
 }
 
-/// <summary>Relational operators and equality conditions on expressions.</summary>
+// Relational operators and equality conditions on expressions.
 public abstract partial record Expression
 {
     /// <summary>$a &lt; b$ as a <see cref="Condition"/>.</summary>

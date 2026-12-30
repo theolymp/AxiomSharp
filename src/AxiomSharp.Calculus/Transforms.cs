@@ -19,10 +19,10 @@ namespace AxiomSharp.Calculus;
 public static partial class Transforms
 {
     /// <summary>Unit step $u(x) = H(x)$: $1$ for $x \ge 0$, $0$ for $x \lt 0$.</summary>
-    public static Expression Heaviside(Expression argument) => new FunctionExpression("heaviside", argument);
+    public static Expression Heaviside(Expression argument) => new FunctionExpression(KnownFunctions.Heaviside, argument);
 
     /// <summary>Dirac impulse $\delta(x)$ (for sequences: Kronecker delta $\delta[n]$).</summary>
-    public static Expression Delta(Expression argument) => new FunctionExpression("delta", argument);
+    public static Expression Delta(Expression argument) => new FunctionExpression(KnownFunctions.Delta, argument);
 
     /// <summary>
     /// The $k$-th derivative $\delta^{(k)}(x)$ of the Dirac impulse, written <c>delta</c> followed by $k$ primes (the name the symbolic
@@ -31,7 +31,7 @@ public static partial class Transforms
     public static Expression DeltaDerivative(Expression argument, int order)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(order);
-        return new FunctionExpression("delta" + new string('\'', order), argument);
+        return new FunctionExpression(KnownFunctions.Delta + new string('\'', order), argument);
     }
 
     /// <summary>The order $k$ of <c>delta</c> followed by $k$ primes, or <c>null</c> for other names.</summary>
@@ -39,7 +39,7 @@ public static partial class Transforms
         => name.StartsWith("delta", StringComparison.Ordinal) && name.AsSpan(5).TrimStart('\'').IsEmpty ? name.Length - 5 : null;
 
     /// <summary>Rectangular pulse $\operatorname{rect}(x)$: $1$ for $|x| \lt \frac12$, $0$ for $|x| \gt \frac12$.</summary>
-    public static Expression Rect(Expression argument) => new FunctionExpression("rect", argument);
+    public static Expression Rect(Expression argument) => new FunctionExpression(KnownFunctions.Rect, argument);
 
     private static Expression C(Rational v) => Expression.Constant(v);
     private static readonly Expression Zero = Expression.Constant(Rational.Zero);
@@ -186,7 +186,7 @@ public static partial class Transforms
             int k = (int)(nu - new Rational(1, 2)).Numerator;
             return C(Factorial(2 * k) / (Rational.Pow(4, k) * Factorial(k))) * Expression.Sqrt(Expression.Pi);
         }
-        return new FunctionExpression("gamma", C(nu));
+        return new FunctionExpression(KnownFunctions.Gamma, C(nu));
     }
 
     /// <summary>Product-to-sum and power-reduction identities for two trigonometric factors, or <c>null</c>.</summary>
