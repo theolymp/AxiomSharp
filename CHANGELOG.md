@@ -9,6 +9,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Audio: real-time effects (`AudioEffect<T>`) for `float` and `double`: delay and ping-pong, chorus, flanger, vibrato, phaser,
+  tremolo, ring modulator, auto-pan, panner, stereo width, drive with oversampling, bitcrusher, delay network and convolution
+  reverb, streaming dynamics and a look-ahead limiter; chains, parallel branches and dry/wet mix with latency and tail.
 - Circuits: gate networks with time (`GateNetwork`, `Gate`, `GateDelay`): exact event simulation with inertial or transport
   delay, feedback, periods, timing diagrams as SVG, and static and dynamic hazards with the consensus term that removes them.
   The module now depends on Logic.
@@ -26,6 +29,14 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - AlgebraicStructures: `MultivariatePolynomials.SolveRationalFunctions` and `SolveFractionFree` solve linear systems with letters
   by fraction-free elimination, with determinant and conditions; `Cancel`, `Quotient` and `ToQuotient` for quotients of
   polynomials. Control's symbolic Lyapunov and H2 computations use it.
+- Combinatorics: finite and infinite products over factors with complex or other irrational zeros ($k^2+1$, $k^3-2$) as
+  `exp` of root sums of `lngamma`, evaluable to any precision; `InfiniteProducts.Evaluate` handles a letter of open sign
+  ($1 + a/k^2$) and states $a > 0$ in `Requirements`.
+- Calculus: series over algebraic poles. Alternating rational series of any pole type are digamma and polygamma sums over the
+  roots; real irrational pole pairs $x \pm \theta$ with whole or half-integer $2x$ give $\cot$, $\tan$, $\sin$, $\cos$ forms;
+  `SumCases` sums repeated integer and half-integer poles with polylogarithms.
+- Calculus: `Residues` with radical poles also splits binomial factors $z^n - b$ ($n$ = 3, 4, 6) in the same number field,
+  such as $1/((z - \sqrt[3]2)(z^3 - 2))$; powers written with exponent $1/3$ are read as radicals.
 
 ## [0.1.0-alpha.42] - 2026-12-30
 
