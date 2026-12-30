@@ -9,6 +9,14 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Circuits: gate networks with time (`GateNetwork`, `Gate`, `GateDelay`): exact event simulation with inertial or transport
+  delay, feedback, periods, timing diagrams as SVG, and static and dynamic hazards with the consensus term that removes them.
+  The module now depends on Logic.
+- Circuits: static timing analysis (longest and shortest paths, arrival and required times, slack, with letters as maxima and
+  minima), the true delay with false paths found by satisfiability search, and setup, hold, skew and smallest clock period of
+  registers.
+- Circuits: exact threshold and rise times of first order responses, Elmore delay of RC trees with letters beside the exact
+  crossing time, and ideal lossless transmission lines with reflection factors, bounce table and staircases at both ends.
 - Circuits: new package `AxiomSharp.Circuits`, exact analysis of linear circuits by modified nodal analysis with values as
   numbers or letters: DC operating point with power, s-domain solution, transfer functions, input impedance, natural-mode
   polynomial and stability conditions; resistors, capacitors, inductors, independent and controlled sources, ideal op-amps.
