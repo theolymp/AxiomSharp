@@ -12,6 +12,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - Circuits: new package `AxiomSharp.Circuits`, exact analysis of linear circuits by modified nodal analysis with values as
   numbers or letters: DC operating point with power, s-domain solution, transfer functions, input impedance, natural-mode
   polynomial and stability conditions; resistors, capacitors, inductors, independent and controlled sources, ideal op-amps.
+- Circuits: AC analysis with exact phasors, impedances and power (peak or RMS), superposition of frequencies; coupled
+  inductors and ideal transformer; initial values and exact time responses with charge and flux conservation and reported
+  impulses; state space models; Thevenin and Norton equivalents; two-ports with parameter conversion and connections.
 - AlgebraicStructures: `MultivariatePolynomials.SolveRationalFunctions` and `SolveFractionFree` solve linear systems with letters
   by fraction-free elimination, with determinant and conditions; `Cancel`, `Quotient` and `ToQuotient` for quotients of
   polynomials. Control's symbolic Lyapunov and H2 computations use it.
