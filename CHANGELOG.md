@@ -19,6 +19,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - SignalProcessing, Control: `ToRecursion<T>()` turns a `DigitalFilter`, `FilterSections`, `DiscreteTransferFunction` or
   `DiscreteStateSpace` into a compiled recursion with exact coefficients rounded once.
 - Streaming: `AsBlockProcessor()` turns a running recursion into a block processor.
+- Realtime: new module `AxiomSharp.Realtime` for soft real-time block processing: a driver with one processor per channel
+  and deadline statistics, warm-up, a dedicated-thread runner against a device interface with wake-up lateness, and a
+  simulated device and clock. No hardware access, no hard real time. New article "Real time".
 - Core: single calls of `CompiledFunction<T>` run as IL after 64 calls (same bits apart from the sign and payload of a NaN, several times faster);
   `CompiledFunction<T>.Prepare()` builds it beforehand. `ToFunc1`, `ToFunc2` and `ToFunc3` prepare, so they now build and run
   the function once with zeros.
