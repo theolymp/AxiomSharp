@@ -21,6 +21,10 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - Calculus: `BoundaryValueProblems.WaveEquation` with Robin ends of different ratios (`digits`, enclosed eigenvalues); heat and
   wave forcing near resonance is solved by narrowing the eigenvalue enclosures instead of refusing.
 - Calculus: `Limits.LimitCases` and `LimitAtInfinityCases` give limits with further letters case by case, each with its conditions.
+- Calculus: `ResidueAt` and `LaurentCoefficients` take quotients of entire functions with letters, essential singularities at any
+  point, and $e^{az + b/z}$ with Bessel values.
+- Calculus: limit cases for $e^{ax}/x^b$ and $\ln(x)^b/x^a$ with letters; every case states that divisors with letters are not 0
+  and that the base of $a^x$ is positive.
 - Calculus: `SeriesAnalysis.Test` decides terms with several diverging or cancelling parts through one asymptotic expansion in
   powers of $n$ and $\ln n$, and says why when it stays undecided.
 - Core: in the exact evaluation of a product or quotient a step function factor which is $0$ switches the term off, so
