@@ -9,6 +9,15 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Calculus: `BoundaryValueProblems.WaveEquation` with Robin ends of different ratios (`digits`, enclosed eigenvalues); heat and
+  wave forcing near resonance is solved by narrowing the eigenvalue enclosures instead of refusing.
+- Calculus: `Limits.LimitCases` and `LimitAtInfinityCases` give limits with further letters case by case, each with its conditions.
+- Calculus: `SeriesAnalysis.Test` decides terms with several diverging or cancelling parts through one asymptotic expansion in
+  powers of $n$ and $\ln n$, and says why when it stays undecided.
+- Core: in the exact evaluation of a product or quotient a step function factor which is $0$ switches the term off, so
+  $u(t-2)/\sqrt{t-2}$ is $0$ for $t<2$ instead of an exception.
+- Core: the elementary functions of `ComplexOf<Rational>` take `digits` (1 to 9000, default 30) with an error bound per part,
+  `z.Abs(digits)` and `z.Arg(digits)`; exact values at the special points and for integer powers.
 - Documentation: hovering over an abbreviation (ODE, FFT, SVD, also in type names such as `SvdResult`) shows what it stands
   for, with mouse, touch and keyboard.
 - Circuits: Verilog and VHDL export of Boolean expressions, gate networks and registers (`ToVerilog`, `ToVhdl`), synthesizable
