@@ -9,6 +9,15 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Antennas: new package `AxiomSharp.Antennas`; dipoles, small loop and monopole over ground with pattern, directivity, beam
+  width and radiation resistance as closed forms and with `digits`.
+- Antennas: linear and planar arrays with exact zeros, steering, grating lobes, directivity, binomial and Dolph-Chebyshev
+  amplitudes and pattern multiplication.
+- Antennas: radio link (Friis) with units, effective area and polarisation factor.
+- Antennas: numerical method of moments for thin parallel wires (`NumericalWireModel`).
+- Circuits: complex loads on transmission lines (reflection, accepted power, standing wave ratio, input impedance).
+- AdvancedFunctions: `SineIntegral`, `CosineIntegral` and `EntireCosineIntegral` with `digits`; the expressions `Si`, `Ci` and
+  `Cin` can be evaluated.
 - Calculus: `BoundaryValueProblems.WaveEquation` with Robin ends of different ratios (`digits`, enclosed eigenvalues); heat and
   wave forcing near resonance is solved by narrowing the eigenvalue enclosures instead of refusing.
 - Calculus: `Limits.LimitCases` and `LimitAtInfinityCases` give limits with further letters case by case, each with its conditions.
