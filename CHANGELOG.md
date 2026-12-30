@@ -9,6 +9,12 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Circuits: Verilog and VHDL export of Boolean expressions, gate networks and registers (`ToVerilog`, `ToVhdl`), synthesizable
+  or with delays, and self-checking test benches (`ToTestBench`) whose expected values come from the exact simulation.
+- SignalProcessing: fixed-point FIR filters and biquad cascades (`ToFixedPoint`) with stated word lengths, rounding and
+  overflow, coefficient error, proven output bounds, Verilog and VHDL export and bit-exact test benches.
+- Circuits: SPICE netlists of linear circuits (`ToSpice`) and Verilog-A `laplace_nd` models of transfer functions
+  (`ToVerilogA`).
 - Audio: real-time effects (`AudioEffect<T>`) for `float` and `double`: delay and ping-pong, chorus, flanger, vibrato, phaser,
   tremolo, ring modulator, auto-pan, panner, stereo width, drive with oversampling, bitcrusher, delay network and convolution
   reverb, streaming dynamics and a look-ahead limiter; chains, parallel branches and dry/wet mix with latency and tail.
