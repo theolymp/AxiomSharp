@@ -9,6 +9,11 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Core: `CompiledFunction<T>.ToCSharp` and `CompiledRecursion<T>.ToCSharp` write a compiled program as one C# file without
+  a reference to AxiomSharp, with the same bits as the library on the same platform.
+- NativeAOT probe `tools/aot/probe.sh` and a CI job: publishes an app with Core, SignalProcessing, Streaming and Audio,
+  checks its results, compares exported C# code with the interpreter and limits the binary size.
+- Calculus: `kronecker` compiles to the built-in operation of Core (same results), so it can be written as C#.
 - Core: `CompiledRecursion<T>` compiles recursions in state form or as difference equations (`SampleSequence`) with sample
   and block calls, thread-safe parameter changes and no allocation while running.
 - SignalProcessing, Control: `ToRecursion<T>()` turns a `DigitalFilter`, `FilterSections`, `DiscreteTransferFunction` or
