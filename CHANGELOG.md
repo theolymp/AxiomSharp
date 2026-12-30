@@ -9,6 +9,12 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Physics: analytical mechanics (`Mechanics`): Lagrangians from energies or point masses, equations of motion with forces,
+  damping and constraints, Hamiltonians with Poisson brackets, conserved quantities, equilibria, normal modes and allocation-free
+  symplectic simulation. `AxiomSharp.Physics` now depends on `AxiomSharp.Calculus`.
+- Calculus: calculus of variations (`Variational.Functional`): Euler-Lagrange equations with steps for several functions and higher
+  derivatives, cyclic and Beltrami first integrals, natural and transversality conditions, isoperimetric side conditions, first
+  and second variation, the Legendre condition, and solving through the differential equation solvers.
 - SignalProcessing: `SlidingMeter` (peak, mean square, RMS, crest factor) and `SlidingCorrelation` over the last samples of a
   stream, without allocation; `SlidingCorrelation.Of` for the exact correlation of two sequences.
 - Audio: live meters for running signals: `LiveLoudness` (momentary, short-term, integrated, range, true peak; the same
@@ -38,6 +44,12 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - **Breaking:** `BiquadCoefficients`, `BiquadCascade<T>`, `SampleConverter<T>`, `Resampler<T>`, `ArbitraryResampler<T>` and
   `ResampleFilter` moved from `AxiomSharp.Audio` to `AxiomSharp.SignalProcessing` (namespace and package), without
   forwarding types. Add `using AxiomSharp.SignalProcessing;`. `AudioBuffer<T>.Filter` and `Resample` are unchanged.
+- Core: `Rational` keeps numerator and denominator in two machine words and switches to `BigInteger` only when a value does
+  not fit. A value takes 24 bytes instead of 32, arithmetic and comparisons on word-sized values are faster and no longer
+  allocate; results, hashing semantics and the public API are unchanged. A value beyond 64 bits costs 48 bytes more, and
+  reading `Numerator` or `Denominator` of a word-sized value now constructs the `BigInteger`.
+- LinearAlgebra: exact products of `Matrix<Rational>` whose scaled entries stay below $2^{31}$ in magnitude add their dot
+  products with AVX-512, AVX2 or SSE4.1, with the results of the scalar path.
 
 ## [0.1.0-alpha.43] - 2026-12-30
 
