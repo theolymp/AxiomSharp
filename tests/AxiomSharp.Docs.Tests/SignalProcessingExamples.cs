@@ -457,4 +457,22 @@ public class SignalProcessingExamples
         Assert.Equal((Rational)1000, PitchScales.FrequencyFromBark(PitchScales.Bark(1000)));
         #endregion
     }
+
+    [Fact]
+    public void FilterRecursion()
+    {
+        #region FilterRecursion
+        // y[n] = x[n]/4 + 3 y[n-1]/4, and a fifth-order Chebyshev low-pass as a cascade of sections
+        var smoother = DigitalFilter.Of([new(1, 4)], [1, new(-3, 4)]).ToRecursion<float>().Start();
+        float first = smoother.Next(1);    // 0.25
+        float second = smoother.Next(1);   // 0.4375
+        var lowPass = ChebyshevI.Sections(5, 1, new Rational(1, 2)).ToRecursion<double>().Start();
+        var output = new double[64];
+        lowPass.Process(new double[64], output);
+        #endregion
+
+        Assert.Equal(0.25f, first);
+        Assert.Equal(0.4375f, second);
+        Assert.All(output, v => Assert.Equal(0, v));
+    }
 }

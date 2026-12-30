@@ -1,5 +1,7 @@
 
+using System.Numerics;
 using AxiomSharp.Core.Algebra;
+using AxiomSharp.Core.Compilation;
 using AxiomSharp.Core.Solving;
 
 namespace AxiomSharp.Calculus;
@@ -55,13 +57,28 @@ public static partial class Transforms
                 ? throw new ArithmeticException("A derivative of the Dirac impulse has no value at 0.") : Rational.Zero);
         }
 
-        FunctionRegistry.Register("kronecker", (x, _) => x.IsZero ? Rational.One : Rational.Zero);
         FunctionRegistry.Register("rect", (x, _) =>
         {
             var a = Rational.Abs(x);
             var half = new Rational(1, 2);
             return a < half ? Rational.One : a == half ? half : Rational.Zero;
         });
+
+        RegisterNumeric<double>();
+        RegisterNumeric<float>();
+        RegisterNumeric<Half>();
+    }
+
+    // floating-point versions for Compile<T>; NaN stays NaN, the impulses have no version
+    private static void RegisterNumeric<T>()
+        where T : IFloatingPointIeee754<T>
+    {
+        var half = T.One / (T.One + T.One);
+        var step = new NumericKernel<T>(x => T.IsNaN(x) ? x : x < T.Zero ? T.Zero : T.One, null);
+        FunctionRegistry.SetNumeric("heaviside", step);
+        FunctionRegistry.SetNumeric("step", step);
+        FunctionRegistry.SetNumeric("rect", new NumericKernel<T>(
+            x => T.IsNaN(x) ? x : T.Abs(x) < half ? T.One : T.Abs(x) == half ? half : T.Zero, null));
     }
 
     #region Shared helpers

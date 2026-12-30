@@ -620,6 +620,21 @@ multivariate factorisation of AxiomSharp.AlgebraicStructures work on.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CoreExamples.cs#SubstituteClass)]
 
+## Compiled floating-point functions
+
+`expr.Compile<double>(x, y)` (also `float` and `Half`) turns an expression into a list of instructions for that type;
+`CompiledFunction.Create<T>(outputs, parameters)` does so for several expressions that share subexpressions.
+Constants are rounded once from their exact values; all further arithmetic is rounded, and special cases give
+infinities or NaN instead of exceptions. `Compile(...)` without type argument stays exact. Details:
+[Compiled functions](../articles/compiled-functions.md). User functions get floating-point versions with
+`FunctionRegistry.RegisterNumeric<T>` or `EvaluationContext.WithNumericFunction<T>`; `NumericCompileOptions.Fast` opts in to
+rewrites that may change rounding.
+Single calls are turned into IL after 64 calls, or at once by `Prepare()`
+([Compiled form](../articles/compiled-functions.md#compiled-form-for-single-calls)).
+`CompiledRecursion<T>` does the same for recursions with state ([Recursions](../articles/compiled-functions.md#recursions)).
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EvaluationExamples.cs#CompileDouble)]
+
 ## Rule-based simplification
 
 `SimplificationEngine` applies a prioritised list of `ISimplificationRule` objects to the tree until nothing
@@ -1239,6 +1254,15 @@ multidimensional point sets, not scalar `Domain`s.
 | `InequalitySolver`: sign charts, endpoints in radicals or `RootOf` | roots of factors of degree $\gt 16$ not proven irreducible (`IsExact = false`) |
 
 ## Limitations and known issues
+
+* **Compiled floating-point functions.** Only `double`, `float` and `Half`. Functions without a floating-point version
+  (for example `gamma`, `erf`, `lambertw` unless registered with `RegisterNumeric<T>`) and nodes other than arithmetic, powers and functions are rejected when
+  compiling, unless the part is constant. Values are rounded: cancellation loses digits that exact evaluation keeps.
+  Without `Prepare()` the 65th single call includes the compilation and allocates; NativeAOT and programs of more than
+  2000 instructions stay interpreted.
+* **Compiled recursions.** States below the smallest normal number are set to zero; infinite and NaN states stay until
+  `Reset()`. One running instance serves one processing thread; only `Set` may be called from others. A difference
+  equation has one output and must be explicit.
 
 * **`ComplexOf<T>`.** The elementary functions need components that have them: `Real` and floating point; those of `ComplexOf<Rational>` are rounded to 30 digits when
   the result is irrational (`z.Convert<Real>()` keeps it exact). As an `INumberBase`, `T.Abs` throws for rational components whose modulus is irrational.

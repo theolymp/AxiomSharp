@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Block streaming basics: sample format conversions (8, 16, packed 24 and 32-bit integers, float, double) with defined rounding and saturation on caller-owned spans, and a small stateful block processor interface.</Description>
+    <PackageTags>$(PackageTags);streaming;samples;pcm;conversion;block-processing</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

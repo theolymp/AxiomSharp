@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
     <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.Streaming/AxiomSharp.Streaming.csproj" />
   </ItemGroup>
 
 </Project>

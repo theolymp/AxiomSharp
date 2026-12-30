@@ -32,4 +32,8 @@
     <ProjectReference Include="..\..\src\AxiomSharp.NumberSystems.Conversion\AxiomSharp.NumberSystems.Conversion.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/Allocated.cs" Link="Allocated.cs" />
+  </ItemGroup>
+
 </Project>

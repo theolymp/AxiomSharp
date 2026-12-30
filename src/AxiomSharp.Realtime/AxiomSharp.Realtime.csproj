@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Soft real-time block processing on AxiomSharp.Streaming: a driver with one processor per channel and deadline statistics, a dedicated-thread runner against a device interface, warm-up, and a simulated device and clock.</Description>
+    <PackageTags>$(PackageTags);realtime;audio;latency;deadline;block-processing</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Streaming/AxiomSharp.Streaming.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AxiomSharp.Realtime.Tests" />
+  </ItemGroup>
+
+</Project>

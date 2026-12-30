@@ -337,6 +337,12 @@ Two discretisations are available on `TransferFunction` and `StateSpace`:
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#DiscreteTime)]
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#SymbolicZeroOrderHold)]
 
+`ToRecursion<T>()` compiles a proper `DiscreteTransferFunction` (transposed direct form II) or a `DiscreteStateSpace` (any number
+of inputs and outputs, optional initial state) into a [`CompiledRecursion<T>`](../articles/compiled-functions.md#recursions) for
+real-time use; the exact coefficients are rounded once to `T`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ControlExamples.cs#ModelRecursion)]
+
 ## State feedback and observers
 
 `Ackermann(poles)` places the poles of a single-input model exactly: $K=[0\ \cdots\ 0\ 1]\,W_c^{-1}\varphi(A)$ with $W_c$ the controllability matrix and
@@ -653,6 +659,7 @@ next to a zero or pole on (or very close to) the axis, where a `double` cannot t
   rational parts first). The closed-loop response is a formula for a finite range of at most 64 delays. It needs $|G(\infty)|<1$ for closed-loop questions, `PhaseCrossovers` and `GainMargin` need a $G$ without zeros or poles on the imaginary
   axis other than at the origin, `PhaseCrossovers` finds crossovers up to the given frequency only, and factors cancelled in $G$ are not seen.
 * The step response of systems with poles that have no exact form stays symbolic.
+* A recursion from `ToRecursion<T>()` computes in `T`: only the coefficients are exact. A transfer function or model of high order is not split into sections and is sensitive to that rounding when its poles cluster.
 
 ## See also
 

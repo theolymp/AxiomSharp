@@ -292,8 +292,8 @@ public abstract partial class Real
         var t = typeof(TOther);
         if (t == typeof(Real)) { result = (TOther)(object)value; return true; }
         if (t == typeof(double)) { result = (TOther)(object)value.ToDouble(); return true; }
-        if (t == typeof(float)) { result = (TOther)(object)(float)value.ToDouble(); return true; }
-        if (t == typeof(Half)) { result = (TOther)(object)(Half)value.ToDouble(); return true; }
+        if (t == typeof(float)) { result = (TOther)(object)float.CreateChecked(value.Midpoint()); return true; }
+        if (t == typeof(Half)) { result = (TOther)(object)Half.CreateChecked(value.Midpoint()); return true; }
         if (t == typeof(decimal)) { result = (TOther)(object)DecimalOf(value); return true; }
         if (t == typeof(Rational))
         {

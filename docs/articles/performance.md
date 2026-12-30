@@ -244,6 +244,8 @@ of the steps), not `BigInteger` arithmetic.
   0.050 ms, cubic 0.132 to 0.104 ms, sum and product system 0.244 to 0.172 ms; allocations drop by 2 to 21 percent.
 * **Compile repeated evaluations.** `Compile(x, y)` turns an expression into a delegate once; calling `Evaluate` on the tree in a
   loop walks it every time.
+* **Use a fixed type where exactness is not needed.** `Compile<double>(x)` evaluates in floating point, `InvokeBlock`
+  whole blocks at once; see [Compiled functions](compiled-functions.md) for measured times.
 * **Variable tests do not build sets.** `ContainsVariable(name)` and `DependsOn(name)` stop at the first match, whereas
   `GetVariables()` builds a set for the whole tree.
 * **Hash codes are cached.** The structural hash of an expression node is computed once, so expressions are cheap keys of a
@@ -262,8 +264,29 @@ and Roslyn components rather than runtime libraries.
 reflection on `INumber<T>`, so `Units`, `Calculus` and `Physics` are trimmable and NativeAOT-compatible too. Other
 `INumber<T>` implementations convert integer values only, by reflection when the runtime allows dynamic code.
 
-The other libraries have no trim or AOT warnings. A probe app that publishes with `PublishAot` and uses `Core`, `NumericalAnalysis` and `GraphTheory` builds without warnings
-and runs (measured before `Units` was made AOT-compatible; the trim analyzers check `Units` on every build).
+The other libraries have no trim or AOT warnings.
+
+`tools/aot/probe.sh` checks this with a real NativeAOT publish (CI job "NativeAOT probe"): the app in `tools/aot/probe` uses
+`Core`, `SignalProcessing`, `Streaming`, `Realtime` and `Audio`, is published for linux-x64 and net10.0 with invariant globalization and
+every trim warning listed (`TrimmerSingleWarn=false`), and checks its results. The script fails on an IL warning, a wrong
+result, a missing native binary or a binary above 4 900 000 bytes.
+
+The probe also compiles three classes written by [`ToCSharp`](compiled-functions.md#c-source) and compares them with the
+interpreter, which is what compiled functions use without a JIT compiler. All results are equal bit by bit. Measured on an
+AMD Ryzen Threadripper 7960X, AlmaLinux 10.2 under WSL2, ILCompiler 10.0.15, blocks of 4096 samples, best of 20 runs, on a
+machine that was running other builds:
+
+| Program | Type | Interpreter | Exported code |
+|---|---|---|---|
+| Butterworth low-pass of order 4 (`Process`) | `double` | 36.5 ns per sample | 5.0 ns per sample |
+| `sin`, `exp`, `tanh`, `sqrt` in one function | `double` | 56 ns per value | 20 ns per value |
+| recursion with `tanh` in the feedback | `float` | 36 ns per sample | 24 ns per sample |
+
+The whole probe binary is 4.3 MB (4 278 520 bytes, without the separate symbol file).
+
+A NativeAOT project must set the framework so that `TargetFramework` and `TargetFrameworks` do not mix: when a
+`Directory.Build.props` sets `TargetFrameworks` and the project file sets only `TargetFramework`, publishing skips the
+native compilation without a message and produces an ordinary application. Clear `TargetFrameworks` in the project file.
 
 Measured and rejected: `Op.Apply` in `ParabolicEquations` with `TensorPrimitives.Multiply` and `MultiplyAdd` took 33.1 ms against
 30.4 ms for the loop (`ParabolicBenchmarks.Linear`, 400 cells, 200 steps, net10.0, minimum of 25 runs). The solve time is spent elsewhere,

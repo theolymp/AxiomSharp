@@ -178,9 +178,12 @@ public static class AlgebraicRules
             bindings => Expression.Pow(bindings.GetBinding("x")!, Expression.Constant(Rational.NegativeOne)),
             priority: 60),
         
-        // Power of Power: (x^a)^b = x^(a*b)
+        // Power of Power: (x^a)^n = x^(a*n) for an integer n and a root of odd degree; (x^2)^(1/2) is |x|, not x
         new ReplacementRule("PowerOfPower",
-            Pattern.Power(Pattern.Power(Pattern.Var("x"), Pattern.Var("a")), Pattern.Var("b")),
+            AdvancedPattern.If(
+                Pattern.Power(Pattern.Power(Pattern.Var("x"), Pattern.Var("a")), Pattern.Var("b")),
+                context => context.GetBinding("a") is ConstantExpression { Value: var a } && !a.Denominator.IsEven
+                    && context.GetBinding("b") is ConstantExpression { Value.IsInteger: true }),
             bindings => Expression.Pow(
                 bindings.GetBinding("x")!,
                 bindings.GetBinding("a")! * bindings.GetBinding("b")!),

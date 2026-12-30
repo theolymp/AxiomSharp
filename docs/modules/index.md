@@ -28,6 +28,9 @@ AxiomSharp is split into separate assemblies, each covering one area. All except
 | [Quantum](quantum.md) | Exact qubit simulation, gates, density matrices, QFT, Grover, Shor | Applications |
 | [Control](control.md) | Transfer functions, Routh–Hurwitz stability with symbolic parameters, dead time, state space, margins, Gramians and norms, model reduction, multirate networks, pole placement, LQR, Kalman filter | Applications |
 | [SignalProcessing](signal-processing.md) | Exact sequences and convolution, digital filters with Jury stability, FIR, Butterworth, Chebyshev and elliptic design, multirate processing, wavelets, adaptive filters, spectral estimation, exact DFT and FFT | Applications |
+| [Audio](audio.md) | Audio buffers with exact rates, WAV and AIFF, editing, sample rate conversion, generators, biquad cascades |
+| [Streaming](streaming.md) | Sample format conversions with defined rounding and saturation, block processor interface |
+| [Realtime](realtime.md) | Soft real-time block processing: driver with deadline statistics, dedicated-thread runner, warm-up, simulated device |
 | [Topology](topology.md) | Finite topologies, simplicial and cubical homology, cohomology, triangulated manifolds, Riemannian geometry | Geometry |
 | [Algorithms](algorithms.md) | Sorting: vectorised networks, about forty comparison sorts from merge sort to driftsort, radix and fractal sort, smallest and largest values | Algorithms |
 | [Visualization](visualization.md) | SVG/PNG plots, contours, interactive pages, expression rendering | Output |

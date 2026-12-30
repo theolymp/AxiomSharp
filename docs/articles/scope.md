@@ -22,6 +22,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Exact real numbers (surd algebra, $\pi$, $e$, arbitrary precision) | ✅ | [Core](../modules/core.md): `Real` (exact $\sqrt2\cdot\sqrt2=2$, digits on demand, `Expression.ToReal()`) |
 | Roots and non-integer powers | ✅ | [Core](../modules/core.md): `RationalMath`, exact for perfect powers, otherwise to `EvaluationContext.Digits` |
 | Logarithms and exponentials | ✅ | [Core](../modules/core.md): `RationalMath.Ln/Exp`, `FunctionExpression` evaluated to `EvaluationContext.Digits` |
+| Fast floating-point evaluation of expressions | ✅ | [Core](../modules/core.md): `Compile<T>` for `double`, `float`, `Half`, block and planar calls ([Compiled functions](compiled-functions.md)) |
 | Complex numbers (rational components) | ✅ | [Core](../modules/core.md): generic `ComplexOf<T>` (`ComplexOf<Rational>` = exact Gaussian rationals with `Exp/Log/Sqrt/...`) (Gaussian rationals, `Real`, `double`; matrices over them); exact field operations, magnitude and argument through `RationalMath` |
 | Linear, quadratic, cubic and quartic equations | ✅ | [Core](../modules/core.md): `EquationSolver` (solution formulas, Cardano, Ferrari, rational roots, exponential, logarithmic and trigonometric equations by inverse functions, real Lambert $W$ forms, worked steps) |
 | General polynomial equations | ✅ | [Core](../modules/core.md): `PolynomialRoots` – exact factorisation over $\mathbb{Q}$, exact roots in $\mathbb{Q}(\sqrt d, i)$, exact `RootOf` for irreducible factors of degree $\ge 5$ in `EquationSolver`, guaranteed error bounds for the numerical values |
@@ -251,6 +252,28 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Quantisation, dither and noise shaping | ✅ | [SignalProcessing](../modules/signal-processing.md): `Quantizer`, `NoiseShaper`, exact noise power and sine SNR |
 | Distortion measures: THD, THD+N, SINAD, ENOB, intermodulation | ✅ | [SignalProcessing](../modules/signal-processing.md): `Distortion`, `ToneAnalysis`, `Intermodulation`, exact harmonics of clipped sines |
 | Room acoustics: reverberation time, room modes, comb filters, delay alignment | ✅ | [SignalProcessing](../modules/signal-processing.md): `RoomAcoustics`, `RectangularRoom`, `CombFilter`, `SpeakerAlignment` |
+
+## Audio
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Audio buffers with exact rates and durations, signal generators | ✅ | `AudioBuffer<T>`, `ToneGenerator` |
+| Editing: cut, insert, mix, channel mapping, fades, normalising, silence | ✅ | `AudioBuffer<T>` |
+| WAV and AIFF files, exact integer samples | ✅ | `Wav`, `WavReader`, `WavWriter`, `AiffReader`, `PcmAudio` |
+| Sample rate conversion | ✅ | `ResampleFilter`, `Resampler<T>`, `ArbitraryResampler<T>` |
+| Real-time biquad cascades | ✅ | `BiquadCascade<T>` |
+
+## Streaming
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Sample format conversions and block processing | ✅ | `SampleConvert`, `IBlockProcessor<T>` |
+
+## Realtime
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Soft real-time block processing with deadline statistics and warm-up | ✅ | [Realtime](../modules/realtime.md): `RealtimeDriver<T>`, `RealtimeRunner<T>`; hardware devices are left to adapters |
 
 ## Visualization
 

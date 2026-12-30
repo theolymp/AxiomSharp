@@ -1,19 +1,10 @@
+using System.Runtime.CompilerServices;
 using AxiomSharp.Core.NumberSystems;
 
+// moved to AxiomSharp.Streaming, where the sample conversions use it too
+[assembly: TypeForwardedTo(typeof(AxiomSharp.SignalProcessing.DitherKind))]
+
 namespace AxiomSharp.SignalProcessing;
-
-/// <summary>The dither added before rounding.</summary>
-public enum DitherKind
-{
-    /// <summary>No dither.</summary>
-    None,
-
-    /// <summary>Uniform on $[-q/2, q/2]$.</summary>
-    Rectangular,
-
-    /// <summary>Triangular on $[-q, q]$, the sum of two independent rectangular dithers.</summary>
-    Triangular,
-}
 
 /// <summary>
 /// A uniform quantiser with step $q$ on exact samples. Ties are rounded upwards.

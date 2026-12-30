@@ -84,3 +84,5 @@ AxiomSharp.Calculus.BoundaryValueProblems.SturmLiouvillePeriodicCertified | tole
 # no exact path yet
 AxiomSharp.Optimization.UnconstrainedOptimization.SimulatedAnnealing | randomised search with temperature knobs
 AxiomSharp.LinearAlgebra.MatrixOperations.IsOrthogonal | tolerance knob for entries with roots; rational entries are compared exactly
+AxiomSharp.Streaming.* | sample data: conversions between stored integers and floating point samples
+AxiomSharp.Audio.* | sample data are float or double; rates, durations and integer samples stay exact

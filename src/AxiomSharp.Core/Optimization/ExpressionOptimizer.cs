@@ -234,15 +234,17 @@ public static class ExpressionOptimizer
             // x^1 = x
             (var x, ConstantExpression c) when c.Value == Rational.One => x,
 
-            // 0^x = 0 (for x > 0)
-            (ConstantExpression c, _) when c.Value == Rational.Zero => Expression.Constant(Rational.Zero),
+            // 0^x = 0 for x > 0 only: 0^0 = 1, and a negative exponent divides by zero
+            (ConstantExpression c, ConstantExpression e) when c.Value == Rational.Zero && e.Value.IsPositive =>
+                Expression.Constant(Rational.Zero),
 
             // 1^x = 1
             (ConstantExpression c, _) when c.Value == Rational.One => Expression.Constant(Rational.One),
 
-            // (x^a)^b = x^(a*b)
-            (PowerExpression { Base: var x, Exponent: var a }, var b) =>
-                new PowerExpression(x, new MultiplyExpression(a, b)),
+            // (x^a)^n = x^(a*n) for an integer n and a root of odd degree; (x^2)^(1/2) is |x|, not x
+            (PowerExpression { Base: var x, Exponent: ConstantExpression a }, ConstantExpression b)
+                when b.Value.IsInteger && !a.Value.Denominator.IsEven =>
+                OptimizePower(new PowerExpression(x, Expression.Constant(a.Value * b.Value))),
 
             _ => baseExpr == pow.Base && exponent == pow.Exponent ? pow : new PowerExpression(baseExpr, exponent)
         };
@@ -276,7 +278,7 @@ public static class ExpressionOptimizer
             ("sqrt", ConstantExpression c) when c.Value == Rational.One => Expression.Constant(Rational.One),
 
             // Function composition optimizations
-            ("exp", FunctionExpression { FunctionName: "log" or "ln", Argument: var x }) => x, // exp(log(x)) = x
+            ("exp", FunctionExpression { FunctionName: "log" or "ln", Argument: var x }) when IsPositive(x) => x, // exp(log(x)) = x
             ("log" or "ln", FunctionExpression { FunctionName: "exp", Argument: var x }) => x, // log(exp(x)) = x
 
             _ => optimizedArg == func.Argument || func.GetType() != typeof(FunctionExpression) ? func : new FunctionExpression(func.FunctionName, optimizedArg)
@@ -419,7 +421,7 @@ public static class ExpressionOptimizer
             {
                 Left: FunctionExpression { FunctionName: "log" or "ln", Argument: var a },
                 Right: FunctionExpression { FunctionName: "log" or "ln", Argument: var b }
-            } => new FunctionExpression("ln", new MultiplyExpression(a, b)),
+            } when IsPositive(a) && IsPositive(b) => new FunctionExpression("ln", new MultiplyExpression(a, b)),
 
             _ => expression
         };
@@ -452,6 +454,10 @@ public static class ExpressionOptimizer
                 break;
         }
     }
+
+    // Positive for every value of the variables, as far as the form shows it.
+    private static bool IsPositive(Expression expression)
+        => expression is ConstantExpression { Value.IsPositive: true } or FunctionExpression { FunctionName: "exp" };
 
     private static bool IsWorthOptimizing(Expression expression)
     {
@@ -594,13 +600,6 @@ public static class ExpressionOptimizer
         var baseOpt = OptimizePowersAndExponentials(power.Base);
         var expOpt = OptimizePowersAndExponentials(power.Exponent);
 
-        // (x^a)^b = x^(a*b)
-        if (baseOpt is PowerExpression innerPower)
-        {
-            var newExponent = new MultiplyExpression(innerPower.Exponent, expOpt);
-            return OptimizeForEvaluation(new PowerExpression(innerPower.Base, newExponent));
-        }
-
         return OptimizePower(new PowerExpression(baseOpt, expOpt));
     }
 
@@ -608,8 +607,8 @@ public static class ExpressionOptimizer
     {
         var argument = OptimizePowersAndExponentials(exp.Argument);
 
-        // exp(ln(x)) = x
-        if (argument is FunctionExpression { FunctionName: "log" or "ln" } log)
+        // exp(ln(x)) = x where ln(x) is real; for other x the left side is undefined and x is not
+        if (argument is FunctionExpression { FunctionName: "log" or "ln" } log && IsPositive(log.Argument))
         {
             return log.Argument;
         }

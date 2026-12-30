@@ -82,6 +82,16 @@ For the moving average $y[n] = (x[n] + x[n-1])/2$: $r_0 = \tfrac12$, $r_1 = \tfr
 `ResponseAt(omega, digits)` gives the complex $H(e^{j\omega})$ with rational parts and `FrequencyResponse(points, digits)` samples magnitude and phase on
 $[0, \pi]$; the forms without `digits` are floating point.
 
+### Real-time recursions
+
+`filter.ToRecursion<T>()` compiles the difference equation into a
+[`CompiledRecursion<T>`](../articles/compiled-functions.md#recursions) in transposed direct form II,
+$y = b_0 x + s_1$, $s_i' = s_{i+1} + b_i x - a_i y$, for sample-by-sample or block processing without allocation. A
+`FilterSections` design (Butterworth, Chebyshev, elliptic, equaliser) becomes the cascade of its sections, which is less sensitive
+to rounding at higher orders; radicals in its coefficients are rounded once, without a detour through `ToFilter(digits)`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#FilterRecursion)]
+
 ## Windows and FIR design
 
 `WindowFunctions.Create(type, N)` (or `Hann`, `Hamming`, `Blackman`, `Bartlett`, `Rectangular`) gives the symmetric window $w[k] = w[N-1-k]$, for example
@@ -557,6 +567,8 @@ bits it is far from the true value: `OfBits(1)` gives 2.49 dB for a full-scale s
 
 `NoiseShaper(h1, h2, ...)` feeds the error back, $v_n = x_n - \sum h_k e_{n-k}$, so that $y - x = (1-\sum h_k z^{-k})\,e$
 (`NoiseTransfer`); `NoisePowerGain` is $1+\sum h_k^2$. `Apply` takes dither values from the caller.
+`DitherKind` is defined in the [Streaming](streaming.md#dither) assembly, under its namespace `AxiomSharp.SignalProcessing`,
+which this module forwards to; its sample conversions generate seeded dither noise.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Quantization)]
 
@@ -656,12 +668,13 @@ Floating point only: the FFT, for long signals.
   chain, hold or look-ahead. The level of the envelope is referred to full scale 1.
 - Distortion from a spectrum sums the bins within the given half width; noise inside a signal band is counted with the signal.
   Closed forms of clipped sines cover symmetric hard clipping only, and no noise-weighting is applied.
-- Quantisation offers no random number source: dither values come from the caller. The total error powers assume an input
+- `Quantizer` and `NoiseShaper` offer no random number source: dither values come from the caller. The total error powers assume an input
   position that is uniform within a step and no clipping; stability of a noise shaper with a clipping quantiser is not checked.
 - Room acoustics is statistical theory and the modes of a rectangular room with rigid walls: no air absorption, no damping of
   modes, no image sources, no frequency-dependent absorption in one call, and no `Units` quantities.
 - The comb filter is one delayed copy without feedback. `Digital` needs a whole number of samples up to 64; there is no
   fractional-delay filter, and speaker alignment considers travel time only.
+* A recursion from `ToRecursion<T>()` computes in `T`: only the coefficients are exact. Direct form II of a high-order filter with clustered poles is sensitive to their rounding; prefer `FilterSections`.
 
 ## See also
 

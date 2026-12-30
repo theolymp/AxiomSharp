@@ -23,6 +23,10 @@ graph TD
     Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology
     Logic --> Optimization
     SignalProcessing --> Control
+    Core --> Streaming
+    Streaming --> SignalProcessing
+    Streaming --> Realtime
+    SignalProcessing --> Audio
     Formulas --> FunctionalAnalysis
     NumericalAnalysis --> FunctionalAnalysis
     Algorithms[Algorithms]

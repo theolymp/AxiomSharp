@@ -17,6 +17,18 @@ public static class Program
 {
     public static void Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "latency")
+        {
+            RecursionLatency.Run();
+            return;
+        }
+
+        if (args.Length > 0 && args[0] == "compiled")
+        {
+            CompiledBenchmarks.Run();
+            return;
+        }
+
         if (args.Length > 0 && args[0] == "quick")
         {
             QuickRunner.Run(args[1..]);

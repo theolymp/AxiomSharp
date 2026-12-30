@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 #nullable enable
 
 using System.Collections.Immutable;
+using AxiomSharp.Core.Compilation;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.Core.Expressions;
@@ -377,16 +378,46 @@ public abstract partial record Expression
     /// <summary>
     /// Compiles the expression into a function of the given variables in this order, so it can be called
     /// positionally without names or dictionaries: <c>var f = expr.Compile(x, y); f.Invoke(2, 3)</c>.
-    /// Free variables that are not parameters must be supplied through <paramref name="context"/>.
+    /// Free variables that are not parameters must be supplied through an overload with a context.
+    /// It computes with exact fractions, which is much slower than a fixed number type: where rounded results are enough,
+    /// use <c>Compile&lt;double&gt;</c> (see <see cref="Compile{T}(Expression[])"/>).
     /// </summary>
     public CompiledExpression Compile(params Expression[] parameters)
         => new(this, parameters.Select(Binding.NameOf).ToImmutableArray(), null, parameters.Select(Binding.SymbolOf).ToImmutableArray());
 
-    /// <summary>Compiles with named parameters and a context for accuracy, functions and further constants.</summary>
+    /// <summary>
+    /// Compiles with named parameters and a context for accuracy, functions and further constants. It computes with exact
+    /// fractions; <see cref="Compile{T}(EvaluationContext, Expression[])"/> is the much faster rounded form.
+    /// </summary>
     public CompiledExpression Compile(EvaluationContext context, params string[] parameters) => new(this, [.. parameters], context);
 
-    /// <summary>Compiles with typed parameters and a context: <c>f.Compile(context, x, y)</c>.</summary>
+    /// <summary>
+    /// Compiles with typed parameters and a context: <c>f.Compile(context, x, y)</c>. It computes with exact fractions;
+    /// <see cref="Compile{T}(EvaluationContext, Expression[])"/> is the much faster rounded form.
+    /// </summary>
     public CompiledExpression Compile(EvaluationContext context, params VariableList parameters) => Compile(context, parameters.Names);
+
+    /// <summary>
+    /// Compiles into a fast function of the type <typeparamref name="T"/>: <c>var f = expr.Compile&lt;double&gt;(x);</c>.
+    /// Constants are rounded once; all further arithmetic is that of <typeparamref name="T"/>, so results are rounded
+    /// values and special cases give infinities or NaN. Exact results come from <see cref="Compile(Expression[])"/>.
+    /// </summary>
+    /// <typeparam name="T"><see cref="double"/>, <see cref="float"/>, <see cref="Half"/> or <see cref="decimal"/>.</typeparam>
+    public CompiledFunction<T> Compile<T>(params Expression[] parameters)
+        where T : INumber<T>
+        => CompiledFunction.Create<T>([this], parameters);
+
+    /// <summary>The same with a context for further constants and functions.</summary>
+    public CompiledFunction<T> Compile<T>(EvaluationContext context, params Expression[] parameters)
+        where T : INumber<T>
+        => CompiledFunction.Create<T>([this], parameters, context);
+
+    /// <summary>
+    /// The same with rewrites that may change rounding and edge cases: <c>expr.Compile&lt;double&gt;(NumericCompileOptions.Fast, x)</c>.
+    /// </summary>
+    public CompiledFunction<T> Compile<T>(NumericCompileOptions options, params Expression[] parameters)
+        where T : INumber<T>
+        => CompiledFunction.Create<T>([this], parameters, null, options);
 
     #endregion
 

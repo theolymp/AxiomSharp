@@ -22,6 +22,8 @@
   href: architecture.md
 - name: Evaluation and Worked Solutions
   href: evaluation.md
+- name: Compiled functions
+  href: compiled-functions.md
 - name: Symbols, Names and Kinds
   href: symbols.md
 - name: Domains, Guards and Assumptions
@@ -42,6 +44,8 @@
   href: analyzers.md
 - name: Performance
   href: performance.md
+- name: Real Time
+  href: real-time.md
 - name: Conventions for Modules
   href: extending.md
 - name: Writing Documentation

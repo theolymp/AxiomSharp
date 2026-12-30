@@ -20,6 +20,12 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Prime field GF(p) (finite field, Galois field) | Compile-time prime modulus field with allocation-free arithmetic | [Generic algebra](../modules/core.md#generic-algebra-witnesses-euclid-gfp) · `GF<P>` |
 | Exact rational arithmetic (BigInteger fractions) | Normal-form fractions with exact comparison and hashing | [Definition and normal form](../modules/core.md#definition-and-normal-form) · `Rational` |
 | Continued-fraction approximation of doubles | Converts a double to a nearby fraction within a tolerance | [Definition and normal form](../modules/core.md#definition-and-normal-form) · `Rational.FromDouble` |
+| Compiled floating-point functions | `double`, `float` and `Half` code from an expression, constants rounded once | [Compiled functions](compiled-functions.md) · `Expression.Compile<T>`, `CompiledFunction<T>`, `Prepare` |
+| Compiled decimal functions | Arithmetic, integer powers, `abs` and `sign` in `decimal`, without allocation | [Compiled functions](compiled-functions.md#decimal) · `Expression.Compile<decimal>` |
+| Compiled recursions (real time) | State form or difference equation with sample and block calls | [Recursions](compiled-functions.md#recursions) · `CompiledRecursion<T>`, `SampleSequence` |
+| C# source from compiled functions | A self-contained file with the same bits as the compiled function or recursion | [C# source](compiled-functions.md#c-source) · `ToCSharp` |
+| Parameter ramps | Parameters of a running recursion moved linearly over n samples, without clicks or locks | [Recursions](compiled-functions.md#recursions) · `RunningRecursion<T>.Ramp` |
+| Filters and models in real time | Digital filter, filter sections, $G(z)$ and discrete state space as compiled recursions | [Signal processing](../modules/signal-processing.md#real-time-recursions), [Control](../modules/control.md#discrete-time) · `ToRecursion<T>()` |
 | Fraction shorthand and parsing | Writing rationals as `1.Over(2)`, `Parse("-3/4")`, constructors | [Writing rationals](../modules/core.md#writing-rationals) · `Over`, `Rational.Parse` |
 | Rational arithmetic with gcd cross-cancelling | Add, multiply, divide, power with negative exponents, reciprocal, remainder | [Arithmetic](../modules/core.md#arithmetic) · `Rational.Pow`, `Reciprocal` |
 | Generic math over rationals (`INumber<T>`) | Generic algorithms run exactly on rationals | [Generic math](../modules/core.md#generic-math) · `INumber<Rational>` |
@@ -1106,6 +1112,37 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Room acoustics | reverberation time, critical distance, sound pressure, delay | [link](../modules/signal-processing.md#room-acoustics) · `RoomAcoustics.Sabine` |
 | Room modes | modes of a rectangular room, degeneracy, mode count | [link](../modules/signal-processing.md#room-acoustics) · `RectangularRoom.Modes` |
 | Comb filter and alignment | notches and peaks of a delayed copy, speaker delays | [link](../modules/signal-processing.md#comb-filter-and-alignment) · `CombFilter.NotchFrequencies` |
+
+## Streaming
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Sample format conversion | 8, 16, 24 and 32-bit integers, float and double on caller-owned spans; ties upwards, saturation, no allocation | [Streaming](../modules/streaming.md#sample-formats) · `SampleConvert.Encode` |
+| Dither | Seeded rectangular or triangular noise before rounding to integer formats | [Streaming](../modules/streaming.md#dither) · `SampleConvert.ToInt16` |
+| Block pipelines | Stored samples through a processor: streams, pipes, channels and async sequences of pooled blocks | [Streaming](../modules/streaming.md#pipelines) · `BlockPipeline<T>.RunAsync` |
+| Block processor | Stateful processing of a stream block by block, with a tail | [Streaming](../modules/streaming.md#block-processors) · `IBlockProcessor<T>` |
+
+## Realtime
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Real-time driver | One processor per channel on planar blocks, from any thread, without allocation; silence on failure | [Realtime](../modules/realtime.md#driver) · `RealtimeDriver<T>.Process` |
+| Deadline statistics | Blocks, missed deadlines, median, 99th percentile and maximum, readable from another thread | [Realtime](../modules/realtime.md#statistics) · `TimingStatistics` |
+| Warm-up | Runs the processors by count and time, then resets | [Realtime](../modules/realtime.md#warm-up) · `RealtimeDriver<T>.WarmUp` |
+| Dedicated thread | Loop over a device interface with wake-up lateness, optional GC latency mode | [Realtime](../modules/realtime.md#runner) · `RealtimeRunner<T>.Start` |
+| Simulated device | Signal and time in memory for tests | [Realtime](../modules/realtime.md#simulated-device) · `SimulatedRealtimeDevice<T>`, `SimulatedClock` |
+
+## Audio
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Audio buffers | Planar samples, exact sample rate and duration, slicing without copying | [Audio](../modules/audio.md#buffers) · `AudioBuffer<T>.Slice` |
+| Signal generators | Sine, sweeps, seeded white and pink noise, band-limited saw and square | [Audio](../modules/audio.md#generators) · `ToneGenerator.Sine` |
+| Audio editing | Cut, insert, mix, channel mapping, fades and crossfade, peak and loudness normalising, silence detection | [Audio](../modules/audio.md#editing) · `AudioBuffer<T>.Crossfade` |
+| WAV and AIFF | PCM, float, extensible and RF64 files, streaming and asynchronous, hostile input rejected | [Audio](../modules/audio.md#files) · `WavReader.Open` |
+| Exact PCM samples | Integer samples as rationals without rounding | [Audio](../modules/audio.md#exact-integer-samples) · `PcmAudio.ToSequence` |
+| Sample rate conversion | Polyphase Kaiser FIR from attenuation and transition band, exact conversion of rational sequences, arbitrary ratios, streaming | [Audio](../modules/audio.md#sample-rate-conversion) · `ResampleFilter.Design` |
+| Biquad cascade | Second-order sections on spans with click-free coefficient changes | [Audio](../modules/audio.md#real-time-filters) · `BiquadCascade<T>.SetCoefficients` |
 
 ## Topology
 

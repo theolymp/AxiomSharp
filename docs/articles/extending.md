@@ -17,6 +17,9 @@ public static RootResult Newton(Expression f, Expression variable, Rational x0, 
 
 * Evaluate inside loops through `expression.Compile(variable)` (positional, no dictionary lookups), not
   through `Evaluate(dictionary)`.
+* A function registered with `FunctionRegistry.Register` should get a floating-point version with
+  `FunctionRegistry.RegisterNumeric<T>` for `double`, `float` and `Half` where one makes sense, so that `Compile<T>` accepts it
+  (see [Compiled functions](compiled-functions.md)).
 * Accept an optional `EvaluationContext? context = null` wherever values, accuracy or user functions matter;
   use `context ?? EvaluationContext.Empty`. Never invent a separate "settings" object for accuracy.
 * Return symbolic results as `Expression` where the mathematics is symbolic (derivatives, antiderivatives,

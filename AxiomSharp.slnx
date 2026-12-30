@@ -16,6 +16,9 @@
     <Project Path="src/AxiomSharp.Quantum/AxiomSharp.Quantum.csproj" />
     <Project Path="src/AxiomSharp.Control/AxiomSharp.Control.csproj" />
     <Project Path="src/AxiomSharp.SignalProcessing/AxiomSharp.SignalProcessing.csproj" />
+    <Project Path="src/AxiomSharp.Audio/AxiomSharp.Audio.csproj" />
+    <Project Path="src/AxiomSharp.Realtime/AxiomSharp.Realtime.csproj" />
+    <Project Path="src/AxiomSharp.Streaming/AxiomSharp.Streaming.csproj" />
     <Project Path="src/AxiomSharp.Topology/AxiomSharp.Topology.csproj" />
     <Project Path="src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj" />
     <Project Path="src/AxiomSharp.Logic/AxiomSharp.Logic.csproj" />
@@ -37,6 +40,9 @@
     <Project Path="tests/AxiomSharp.Quantum.Tests/AxiomSharp.Quantum.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Control.Tests/AxiomSharp.Control.Tests.csproj" />
     <Project Path="tests/AxiomSharp.SignalProcessing.Tests/AxiomSharp.SignalProcessing.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Audio.Tests/AxiomSharp.Audio.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Realtime.Tests/AxiomSharp.Realtime.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Streaming.Tests/AxiomSharp.Streaming.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Topology.Tests/AxiomSharp.Topology.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Algorithms.Tests/AxiomSharp.Algorithms.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Calculus.Tests/AxiomSharp.Calculus.Tests.csproj" />

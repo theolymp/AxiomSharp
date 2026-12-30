@@ -42,6 +42,12 @@
   href: quantum.md
 - name: Control
   href: control.md
+- name: Streaming
+  href: streaming.md
+- name: Realtime
+  href: realtime.md
+- name: Audio
+  href: audio.md
 - name: SignalProcessing
   href: signal-processing.md
 - name: Topology

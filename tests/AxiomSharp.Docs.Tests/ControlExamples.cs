@@ -701,4 +701,18 @@ public class ControlExamples
         Assert.Equal(Math.Sin(1), rotation.Ad[0, 1].EvaluateDouble(), 12);
         Assert.Equal(-2.0 / 3, gainAtNyquist.Real, 12);
     }
+
+    [Fact]
+    public void ModelRecursion()
+    {
+        #region ModelRecursion
+        var g = DiscreteTransferFunction.Of([new(1, 2)], [1, new(-1, 2)], new Rational(1, 100)); // (1/2)/(z - 1/2)
+        var plant = g.ToRecursion<double>().Start();
+        double y0 = plant.Next(1);   // 0: one sample of delay
+        double y1 = plant.Next(1);   // 0.5
+        double y2 = plant.Next(1);   // 0.75
+        #endregion
+
+        Assert.Equal((0d, 0.5, 0.75), (y0, y1, y2));
+    }
 }

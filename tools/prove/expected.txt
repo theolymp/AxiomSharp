@@ -27,3 +27,9 @@ bits BinaryGcd conditional
 bits TrailingZeros contract-only
 modular AddSmallValue conditional
 modular Gcd contract-only
+plain Int24RoundTrips proved
+plain Int24SignExtends proved
+plain ByteOffsetRoundTrips proved
+plain ChunkPaddingDoesNotOverflow proved
+plain RiffSizeDoesNotOverflow proved
+plain ClassHoldsItsDuration proved

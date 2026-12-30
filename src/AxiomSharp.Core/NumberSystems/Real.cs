@@ -422,6 +422,18 @@ public abstract partial class Real :
 
     private static double RationalToDouble(Rational r) => r.ToDouble();
 
+    // The value itself if rational, else the middle of an enclosure: float and Half are rounded from it once.
+    private Rational Midpoint()
+    {
+        if (this is RationalReal r)
+        {
+            return r.Q;
+        }
+
+        var iv = Enclose(100);
+        return (iv.Lo + iv.Hi) / 2;
+    }
+
     private static Real FromDoubleExact(double d)
     {
         if (!double.IsFinite(d))

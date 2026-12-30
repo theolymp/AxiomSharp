@@ -5,6 +5,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using AxiomSharp.Core.Compilation;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.Core.Expressions;
@@ -34,9 +35,13 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
     public static EvaluationContext Empty { get; } = new(ImmutableDictionary<string, Rational>.Empty, ImmutableDictionary<Symbol, Rational>.Empty,
         RationalMath.DefaultDigits, ImmutableDictionary<string, Func<Rational, EvaluationContext, Rational>>.Empty);
 
+    private readonly ImmutableDictionary<(string Name, Type Type), object> _numeric;
+
     private EvaluationContext(ImmutableDictionary<string, Rational> values, ImmutableDictionary<Symbol, Rational> symbolValues, int digits,
-        ImmutableDictionary<string, Func<Rational, EvaluationContext, Rational>> functions)
+        ImmutableDictionary<string, Func<Rational, EvaluationContext, Rational>> functions,
+        ImmutableDictionary<(string Name, Type Type), object>? numeric = null)
     {
+        _numeric = numeric ?? ImmutableDictionary<(string, Type), object>.Empty;
         _values = values;
         _symbolValues = symbolValues;
         Digits = digits;
@@ -92,7 +97,7 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
                 builder[b.Name] = b.Value;
             }
         }
-        return new EvaluationContext(builder.ToImmutable(), symbols.ToImmutable(), Digits, Functions);
+        return new EvaluationContext(builder.ToImmutable(), symbols.ToImmutable(), Digits, Functions, _numeric);
     }
 
     /// <summary>Returns a copy with a value bound to a symbol (identity, not name).</summary>
@@ -115,7 +120,7 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
             throw new ArgumentOutOfRangeException(nameof(digits));
         }
 
-        return new EvaluationContext(_values, _symbolValues, digits, Functions);
+        return new EvaluationContext(_values, _symbolValues, digits, Functions, _numeric);
     }
 
     /// <summary>Returns a copy with a user-defined function, usable as <c>Expression.Function(name, x)</c>.</summary>
@@ -124,7 +129,28 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
 
     /// <summary>Returns a copy with a user-defined function that can use the context (e.g. its accuracy).</summary>
     public EvaluationContext WithFunction(string name, Func<Rational, EvaluationContext, Rational> function)
-        => new(_values, _symbolValues, Digits, Functions.SetItem(name.ToLowerInvariant(), function));
+        => new(_values, _symbolValues, Digits, Functions.SetItem(name.ToLowerInvariant(), function),
+            _numeric.RemoveRange(_numeric.Keys.Where(k => k.Name == name.ToLowerInvariant())));
+
+    /// <summary>
+    /// Returns a copy with the floating-point version of a function for <c>Compile&lt;T&gt;</c>. Call it after
+    /// <see cref="WithFunction(string, Func{Rational, Rational})"/>, which removes it.
+    /// </summary>
+    public EvaluationContext WithNumericFunction<T>(string name, Func<T, T> function, NumericBlockFunction<T>? block = null)
+        where T : INumber<T>
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(function);
+        return new(_values, _symbolValues, Digits, Functions,
+            _numeric.SetItem((name.ToLowerInvariant(), typeof(T)), new NumericKernel<T>(function, block)));
+    }
+
+    // the context's version, else the registered one unless the context replaces the function
+    internal NumericKernel<T>? FindNumeric<T>(string key)
+        where T : INumber<T>
+        => _numeric.TryGetValue((key, typeof(T)), out var kernel) ? (NumericKernel<T>)kernel
+            : Functions.ContainsKey(key) ? null
+            : FunctionRegistry.FindNumeric<T>(key);
 
     /// <summary>Evaluates a unary function by name: context functions first, then the <see cref="FunctionRegistry"/>.</summary>
     public Rational CallFunction(string name, Rational argument)
@@ -245,6 +271,8 @@ public sealed class EvaluationContext : IReadOnlyDictionary<string, Rational>
 /// </remarks>
 public static class FunctionRegistry
 {
+    private static ImmutableDictionary<(string Name, Type Type), object> _numeric = ImmutableDictionary<(string, Type), object>.Empty;
+
     private static readonly Lock Gate = new();
     private static readonly FrozenDictionary<string, Func<Rational, EvaluationContext, Rational>> BuiltInFunctions =
         BuiltIns().ToFrozenDictionary();
@@ -259,8 +287,43 @@ public static class FunctionRegistry
         {
             var copy = new Dictionary<string, Func<Rational, EvaluationContext, Rational>>(_functions) { [name.ToLowerInvariant()] = function };
             _functions = copy.ToFrozenDictionary();
+            DropNumeric(name.ToLowerInvariant());
         }
     }
+
+    /// <summary>
+    /// Registers the floating-point version of a function, used by <c>Compile&lt;T&gt;</c>: <paramref name="function"/> for
+    /// single calls and optionally <paramref name="block"/> for <c>InvokeBlock</c> (input and result of equal length).
+    /// Register the exact version with <see cref="Register"/> first: registering it again removes the floating-point one.
+    /// </summary>
+    public static void RegisterNumeric<T>(string name, Func<T, T> function, NumericBlockFunction<T>? block = null)
+        where T : INumber<T>
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(function);
+        _ = Modules.Value;  // a module loaded later must not replace what is registered here
+        SetNumeric(name.ToLowerInvariant(), new NumericKernel<T>(function, block));
+    }
+
+    // Also for the modules themselves, which register while they are being loaded.
+    internal static void SetNumeric<T>(string key, NumericKernel<T> kernel)
+        where T : INumber<T>
+    {
+        lock (Gate)
+        {
+            _numeric = _numeric.SetItem((key, typeof(T)), kernel);
+        }
+    }
+
+    internal static NumericKernel<T>? FindNumeric<T>(string key)
+        where T : INumber<T>
+    {
+        _ = Modules.Value;
+        return _numeric.TryGetValue((key, typeof(T)), out var kernel) ? (NumericKernel<T>)kernel : null;
+    }
+
+    private static void DropNumeric(string key)
+        => _numeric = _numeric.RemoveRange(_numeric.Keys.Where(k => k.Name == key));
 
     /// <summary>Looks up a function by (case-insensitive) name.</summary>
     public static bool TryGet(string name, [MaybeNullWhen(false)] out Func<Rational, EvaluationContext, Rational> function)
@@ -300,6 +363,12 @@ public static class FunctionRegistry
             {
                 if (!BuiltInFunctions.TryGetValue(name, out var builtIn) || builtIn != function)
                 {
+                    // where a module replaced it, the module's floating-point version goes with the module's function
+                    if (!merged.TryGetValue(name, out var fromModule) || fromModule != function)
+                    {
+                        DropNumeric(name);
+                    }
+
                     merged[name] = function;
                 }
             }

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- NativeAOT probe, published by tools/aot/probe.sh (docs/articles/performance.md). Not part of the solution. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- One framework, and the inherited list must be empty: with TargetFrameworks set (tools/Directory.Build.props), NuGet
+         imports the ILCompiler package only under a condition on TargetFramework, which is still empty at that point when
+         this file sets it. Publishing then skips the native compilation without any message. -->
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../../../src/AxiomSharp.SignalProcessing/AxiomSharp.SignalProcessing.csproj" />
+    <ProjectReference Include="../../../src/AxiomSharp.Streaming/AxiomSharp.Streaming.csproj" />
+    <ProjectReference Include="../../../src/AxiomSharp.Audio/AxiomSharp.Audio.csproj" />
+    <ProjectReference Include="../../../src/AxiomSharp.Realtime/AxiomSharp.Realtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the checked-in export, also embedded: the probe compares it with a fresh export -->
+    <EmbeddedResource Include="Generated/*.cs" LogicalName="%(Filename)" />
+  </ItemGroup>
+
+</Project>

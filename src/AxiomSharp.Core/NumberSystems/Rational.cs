@@ -775,10 +775,12 @@ public readonly record struct Rational :
             return (double)n / (double)d;
         }
 
-        return RoundToDouble(n.Sign < 0, BigInteger.Abs(n), d);
+        return RoundToBinary(n.Sign < 0, BigInteger.Abs(n), d, 53, 1074);
     }
 
-    private static double RoundToDouble(bool negative, BigInteger n, BigInteger d)
+    // The nearest value of a binary format with the given significand bits and smallest subnormal 2^-minExponent, ties to
+    // even, returned as a double (exact for float and Half, whose overflow the cast of the caller turns into infinity).
+    private static double RoundToBinary(bool negative, BigInteger n, BigInteger d, int precision, int minExponent)
     {
         long size = n.GetBitLength() - d.GetBitLength(); // floor(log2(n/d)) is size or size - 1
         double result;
@@ -786,19 +788,19 @@ public readonly record struct Rational :
         {
             result = double.PositiveInfinity;
         }
-        else if (size < -1076)
+        else if (size < -(minExponent + 2))
         {
             result = 0;
         }
         else
         {
-            // q = floor(n/d * 2^shift) keeps 53 mantissa bits and one rounding bit; 1075 caps it for subnormals
-            int shift = Math.Min(54 - (int)size, 1075);
+            // q = floor(n/d * 2^shift) keeps the mantissa bits and one rounding bit; minExponent + 1 caps it for subnormals
+            int shift = Math.Min(precision + 1 - (int)size, minExponent + 1);
             var scaled = shift >= 0 ? n << shift : n;
             var divisor = shift >= 0 ? d : d << -shift;
             var q = BigInteger.DivRem(scaled, divisor, out var rest);
             bool sticky = !rest.IsZero;
-            if (q >= (BigInteger.One << 54))
+            if (q >= (BigInteger.One << (precision + 1)))
             {
                 sticky |= !q.IsEven;
                 q >>= 1;
@@ -810,6 +812,13 @@ public readonly record struct Rational :
 
         return negative ? -result : result;
     }
+
+    // float and Half are rounded from the fraction itself: rounding the nearest double again could miss by one unit.
+    private float ToSingleNearest()
+        => (float)RoundToBinary(_numerator.Sign < 0, BigInteger.Abs(_numerator), Den, 24, 149);
+
+    private Half ToHalfNearest()
+        => (Half)RoundToBinary(_numerator.Sign < 0, BigInteger.Abs(_numerator), Den, 11, 24);
 
     // Half of bits, or of a value just above bits if sticky, rounded to the nearest integer, ties to even (tools/prove).
     private static long HalfToEven(long bits, bool sticky)
@@ -1294,11 +1303,9 @@ public readonly record struct Rational :
     private static bool TryConvertToFloating<TOther>(Rational value, out TOther result) where TOther : INumberBase<TOther>
     {
         if (typeof(TOther) == typeof(decimal)) { result = (TOther)(object)value.ToDecimal(); return true; }
-        if (typeof(TOther) == typeof(double) || typeof(TOther) == typeof(float) || typeof(TOther) == typeof(Half))
-        {
-            result = TOther.CreateTruncating(value.ToDouble());
-            return true;
-        }
+        if (typeof(TOther) == typeof(double)) { result = (TOther)(object)value.ToDouble(); return true; }
+        if (typeof(TOther) == typeof(float)) { result = (TOther)(object)value.ToSingleNearest(); return true; }
+        if (typeof(TOther) == typeof(Half)) { result = (TOther)(object)value.ToHalfNearest(); return true; }
         result = default!;
         return false;
     }

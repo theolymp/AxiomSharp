@@ -79,7 +79,12 @@ public abstract partial class Real
             return E;
         }
 
-        var x = FromExpression(argument);
+        return Apply(name, FromExpression(argument));
+    }
+
+    // The function of the given (lower-case) name at x; NotSupportedException if there is no exact real form.
+    internal static Real Apply(string name, Real x)
+    {
         var two = Of(new Rational(2));
         return name switch
         {

@@ -52,7 +52,8 @@ values is expected. Further functions can be added per context (`WithFunction`) 
 
 `Compile` turns an expression into a function of its variables in a fixed order. Calls are positional and
 avoid all name lookups. A subexpression that occurs several times (common in derivatives) is evaluated once per call,
-unless the expression calls a function added by the caller:
+unless the expression calls a function added by the caller. This form computes with exact fractions; where rounded
+`double`, `float` or `Half` results are enough, `Compile<T>` is much faster (see [Compiled functions](compiled-functions.md)):
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EvaluationExamples.cs#Compile)]
 

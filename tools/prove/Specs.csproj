@@ -25,6 +25,10 @@
     <Kernel Include="GroebnerResidueKernel" File="$(Src)/AxiomSharp.AlgebraicStructures/GroebnerModular.cs" Members="AddMod SubMod MulMod NegMod" />
     <Kernel Include="SatKernel" File="$(Src)/AxiomSharp.Logic/SatSolver.cs" Members="Code" />
     <Kernel Include="StatisticsKernel" File="$(Src)/AxiomSharp.Statistics/StatisticalTests.cs" Members="NextSameBitCount" />
+    <Kernel Include="SampleKernel" File="$(Src)/AxiomSharp.Streaming/SampleConvert.cs" Members="Join24 Byte24 FromOffset ToOffset" />
+    <Kernel Include="ChunkKernel" File="$(Src)/AxiomSharp.Audio/ChunkSource.cs" Members="Padded" />
+    <Kernel Include="WaveSizeKernel" File="$(Src)/AxiomSharp.Audio/WavWriter.cs" Members="RiffSize" />
+    <Kernel Include="HistogramKernel" File="$(Src)/AxiomSharp.Realtime/TimingHistogram.cs" Members="Size Limit Index Upper" />
     <Kernel Include="FftKernel" File="$(Src)/AxiomSharp.SignalProcessing/Fourier.cs" Members="IsPowerOfTwo" />
   </ItemGroup>
   <Target Name="ExtractKernels" BeforeTargets="CoreCompile">
