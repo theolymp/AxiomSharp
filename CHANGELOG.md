@@ -9,6 +9,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Documentation: hovering over an abbreviation (ODE, FFT, SVD, also in type names such as `SvdResult`) shows what it stands
+  for, with mouse, touch and keyboard.
 - Circuits: Verilog and VHDL export of Boolean expressions, gate networks and registers (`ToVerilog`, `ToVhdl`), synthesizable
   or with delays, and self-checking test benches (`ToTestBench`) whose expected values come from the exact simulation.
 - SignalProcessing: fixed-point FIR filters and biquad cascades (`ToFixedPoint`) with stated word lengths, rounding and
@@ -43,6 +45,17 @@ with a pre-release suffix while the API is still settling. Every change that rea
   `SumCases` sums repeated integer and half-integer poles with polylogarithms.
 - Calculus: `Residues` with radical poles also splits binomial factors $z^n - b$ ($n$ = 3, 4, 6) in the same number field,
   such as $1/((z - \sqrt[3]2)(z^3 - 2))$; powers written with exponent $1/3$ are read as radicals.
+- Elliptic integrals: a pole $1/(a + b\sin x)$ or $1/(a + b\cos x)$ next to $\sqrt{1 - m\sin^2x}$.
+- Fourier transforms: decay rates given by letters with a positive domain, and a Gaussian over a quadratic.
+- Laplace transforms: $t^a$ with a letter, Laguerre polynomials, $J_0(at)$, $I_0(at)$ and $\operatorname{Si}(at)$ with a letter,
+  delayed special pieces, `Laplace.ConvergenceAbscissa`, and inverse pairs for $e^{-a\sqrt s}$, fractional powers, roots of
+  quadratics, $e^{a/s}/s$, $\arctan(a/s)$ and logarithms. `sin(t)^2/t` now transforms in closed form.
+- Calculus: Fourier series with closed coefficients in n for trigonometric polynomials over `a + b cos x + c sin x` and for
+  its logarithm, with `FourierSeriesResult.Conditions` for letters; a non-integrable reciprocal is now refused.
+
+### Fixed
+
+- Core: LaTeX of root sums writes powers of the root as $\alpha^2$ without needless parentheses.
 
 ## [0.1.0-alpha.42] - 2026-12-30
 
