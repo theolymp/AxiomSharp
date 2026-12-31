@@ -138,6 +138,9 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 - [Units] Quantities for chemistry: `AmountOfSubstance<T>`, `Concentration<T>`, `MolarMass<T>`, `MolarEnergy<T>` and
   `MolarEntropy<T>` with short forms (`2.Moles()`, `0.1m.MolesPerLiter()`, `18.GramsPerMole()`) and the matching
   `Si<TKind>` kinds.
+- [Dynamics] `Bifurcations(parameter)`: fold, transcritical, pitchfork and (for two states) Hopf bifurcations with exact
+  critical values, transversality, first Lyapunov coefficient and super- or subcritical type.
+- [Dynamics] `FixedPoint.Regions()`: the type of a fixed point by conditions on the parameters.
 - [Dynamics] `IteratedMap` for $x_{n+1} = f(x_n)$: fixed points and periodic orbits of minimal period, multiplier and stability,
   proved period doublings (logistic map at $r = 3$ and $1 + \sqrt 6$), exact and compiled orbits, cobweb data.
 - [Dynamics] New module `AxiomSharp.Dynamics`: fixed points of autonomous systems (points, families, sets), their type and
