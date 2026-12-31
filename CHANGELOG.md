@@ -9,9 +9,21 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Circuits: gate networks and RC trees are addressed by objects. Nets are `BooleanVariable`s declared with
+  `GateNetwork.Nets(out var a, ...)` or `Net.New()`; gates, stimuli, simulation results, timing reports, registers and test
+  benches take them; `RcTree` takes circuit nodes.
+- Circuits: delays, waveform times, resistances and capacitances take quantities (`2.Nanoseconds()`, `1.Kiloohms()`,
+  `2.Picofarads()`); plain numbers mean seconds, ohms and farads.
+- Units: `Microseconds()`, `Nanoseconds()`, `Picoseconds()`, `Farads()`, `Microfarads()`, `Nanofarads()`, `Picofarads()`.
 - New module and package `AxiomSharp.Finance`: financing with down payment, commission and residual value, solved for any
   one quantity; relations for two unknowns, repayment schedules, comparison of offers, money with a currency and explicit
   rate types. Mathematics, not financial advice.
+- Physics: mechanics with variables as coordinates, `Mechanics.Particles([a, b], points, potential)` and
+  `Mechanics.Lagrangian(y, v => v * v / 2 - g * y)`; velocities, momenta, accelerations, amplitudes and simulation states are
+  read by coordinate object, start values and equilibria are given as pairs, `WithForce`, `WithDissipation` and
+  `WithConstraint` take formulas in the variables, explicit time is a variable (`time:`).
+- Physics: `PointMass` takes a mass with its unit, `Simulate` takes the step as a duration (`1.Milliseconds()`);
+  `MechanicalSimulator<T>.StepSize`.
 - Circuits: `Part.Block` places a circuit as a part of another one, nested too; its parts, pins and nodes are reached by object, `block[r1]`, `block[op.Plus]`, `outer[inner][r1]`.
 - Core: `[CapturesName]` marks a method with an optional `string? name`; `var r1 = Part.Resistor(1000);` names the part `r1`.
 - Circuits: every query takes a part or a pin where it takes an element name or a node; `Voltage(part)` is the voltage across it.
@@ -25,6 +37,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- Fourier series by name, the first-order ODE solvers and vector-field potentials return the variables of their inputs instead of shared
+  ones of the same name; `Substitute(x.Is(...))` and the cancellation of a common factor work with two variables of one name.
 - Circuits: results carry the variables that went in (`Var.New()` letters stay themselves, not the shared variable of
   the same name): transfer functions, impedances, Laplace, DC, AC, transient and two-port results, their conditions, delays
   and stability conditions. The same holds for `Routh.StabilityConditions` and the symbolic Lyapunov results.
@@ -40,6 +54,15 @@ with a pre-release suffix while the API is still settling. Every change that rea
   they work in inequalities and interval root finding and require a positive argument.
 - Core: `Simplify` collects quotients that differ only in numbers, so terms in `1/ln 2` cancel.
 - Core: an identity between logarithms no longer lists a condition that another one implies (`x*x > 0` beside `x > 0`).
+- Core: conditions are read from an equation, inequality or system as written: `(x+3)(x-1) + ln x - ln x = 0` gives only
+  `1` (it also gave `-3`), and `x/x - 1 = 0` lists `x != 0`.
+- Core: `ln x + x = 3` is solved by `W(e^3)` (it reported no solution). Where roots exist without a closed form the
+  method reads `Roots isolated, no closed form`, with the isolating intervals in the steps.
+- Core: a polynomial in `log2`, `log10` or a logarithm to another base is solved in that logarithm: `log2(x)^2 = 4`
+  gives `4` and `1/4` (it gave `exp(sqrt(...))` forms).
+- Core: inequalities such as `ln((1-x)/x) > 0` are solved by comparing the arguments (they threw `NotSupportedException`).
+- Core: `SolveSystem` tries both equations and unknowns for substitution, so `ln x + ln y = 3, x - y = 2` is solved
+  (`Substitution failed` before); candidates outside a domain are skipped.
 
 ## [0.1.0-alpha.44] - 2026-12-31
 
