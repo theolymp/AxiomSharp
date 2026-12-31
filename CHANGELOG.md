@@ -9,6 +9,7 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Documentation: new area "Papers" with a first page that follows the RSA paper of 1978 line by line in code.
 - Color: ICC profiles of versions 2 and 4: reading with checks for damaged files, deterministic writing, conversion
   through matrix and gray profiles (exact, and for pixel buffers), rendering intents and black point compensation.
   Profiles with lookup tables are read and listed, not converted.
