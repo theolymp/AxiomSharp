@@ -95,6 +95,13 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Physics] Collisions (`Collision`, `MovingBody`, `ContactBody` with friction and spin), `Impulse`, `Lever`, and contacts as
+  events of mechanical simulations (`Contact`, `MechanicalSystem.WithContact`, `Impacts`).
+- [Color] ICC table types `mft1`, `mft2`, `mAB` and `mBA` as typed objects, evaluated multilinearly or tetrahedrally,
+  exact with `Rational`.
+- [Color] Printer and CMYK profiles convert: `Cmyk<T>` in and out of `IccTransform`, rendering intents, block conversions,
+  soft proof (`IccDevice.Proof`), gamut check by the `gamt` table, `Cmyk<T>.TotalInk` and `IsWithinInkLimit`.
+- [Color] Interpolation of table conversions can be chosen (`IccInterpolation`), separately for the source table.
 - [Calculus] `Variational.Functional([r, phi], ...)` with `var r = Var.New();`, `Derivative(phi, 1)`, `Momentum(phi)` and `Subject(G, mu)`
   with the multiplier as an object. The forms with names stay.
 - [Units] Static members of `PhysicalUnit` for the common units and `value * unit` for a `Quantity`.
@@ -107,6 +114,7 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
   `SubstitutionIntegration`, the Poisson integral, `ComplexFunction.FromExpression` and the substitution variable of `SolveHomogeneous`.
 - [SignalProcessing] Elliptic low-pass and high-pass by order (1 to 12): `EllipticFilter.LowPassOfOrder`, `HighPassOfOrder`,
   `LowPassStopEdge`, `HighPassStopEdge`.
+- [SignalProcessing] The elliptic filters by order as sections: `EllipticFilter.LowPassSections`, `HighPassSections`.
 - [SignalProcessing] `DynamicsCurve.Apply` takes a sample rate and times with units. The module now references `AxiomSharp.Units`.
 - [Calculus] The ordinary differential equation solvers (separable, linear, Bernoulli, exact, homogeneous, linear with
   constant coefficients, `FirstOrderODE`) take variables as objects.
