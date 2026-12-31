@@ -7,6 +7,44 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Breaking changes
+
+Status, method and other values from a closed set are enums instead of strings. The member keeps its name; readable
+text that the enum does not carry is in `Description`.
+
+| Member | Old | New |
+|---|---|---|
+| `EquationSolver.SolutionResult.Method` | `string` | `SolutionMethod`; text in `Description` |
+| `ProblemSolution.Method` | `string` | `SolutionMethod`; text in `Description` |
+| `InequalityResult.Method` | `string`, comma separated | `InequalityMethod` flags; text in `Description` |
+| `ISystemSolver`, `IProblemOptimizer` | `Name` only | additionally `Method` (default `SolutionMethod.Registered`) |
+| "No method found a solution" | text | `SolutionMethod.None` |
+| "Identity" | `Method == "Identity"` | `Method == SolutionMethod.Identity` |
+| `LimitValue.Method` | `string` | `LimitMethod`; text in `Description` |
+| `ODESolution.Method`, `DifferentialSolution.Method`, `DifferentialSystemSolution.Method` | `string` | `DifferentialMethod`; text in `Description` |
+| `Method` of the results of `NumericalIntegration` and `MultipleIntegration` in Calculus | `string` | `QuadratureMethod`; rule and size in `Description` |
+| `LimitResult.Method` of sequences | `string` | `SequenceMethod`; text in `Description` |
+| `ConvergenceResult.TestMethod`, `SeriesTestResult.Test` | `string` | `ConvergenceTest`; text in `Description` |
+| `IntegralResult.Method` | `string` | `IntegrationRule`; text in `Description` |
+| `SpecialIntegralResult.FunctionType` | `string` | `SpecialFunctionKind`; text in `Description` |
+| `TheoremCheck.Theorem` | `string` | `IntegralTheorem`; name in `Description` |
+| `JacobiEllipticIntegral(function, u, k)` | `string` | `JacobiFunction` |
+| `LPResult.Status`, `QPResult.Status` | `"Optimal"`, `"Infeasible"`, `"Unbounded"`, `"Max iterations reached"` | `ProgramStatus` (`Optimal`, `Infeasible`, `Unbounded`, `IterationLimit`) |
+| `OptimizationResult.Method`, `OptimizationResult<T>.Method`, `ConstrainedOptimizationResult.Method` | `string` | `OptimizationMethod`; text in `Description` |
+| `RootResult.Method`, `RootResult<T>.Method` | `string` | `RootFindingMethod`; text in `Description` |
+| `IntegrationResult.Method`, `IntegrationResult<T>.Method` | `string` | `QuadratureMethod`; text in `Description` |
+| `InterpolationResult.Method` | `string` | `InterpolationMethod`; text in `Description` |
+| `SplineResult.BoundaryCondition` | `"Natural"`, `"Clamped"`, `"Linear"` | `SplineBoundary` |
+| `FunctionInversion.KernelKind` (return value) | `string?` | `FunctionKernel?` |
+| `SpectralEnclosure.Method` | `string` | `SpectralMethod` |
+| `MechanicalSimulator.Method` | `string` | `SymplecticMethod` |
+| `ShorResult.Method` | `string` | `ShorMethod` |
+| `TestName` of `TestResult`, `NonparametricTestResult`, `UnitRootTestResult` | `string` | `StatisticalTest`; text in `Description` |
+| `BayesianEstimate.PriorType`, `LikelihoodType` | `string` | `ConjugateFamily`; text with parameters in `PriorDescription`, `LikelihoodDescription` |
+| `TimeSeriesDecomposition.DecompositionType` | `string` | `DecompositionModel` |
+| `Resolution` `Clause.Rule` | `string` | `ClauseRule` |
+| `InteractivePlotter` options `Theme` | `string` | `PlotTheme` |
+
 ### Added
 
 - Circuits: gate networks and RC trees are addressed by objects. Nets are `BooleanVariable`s declared with
