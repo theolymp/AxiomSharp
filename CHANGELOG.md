@@ -9,6 +9,10 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Calculus: `Limits.LimitCases` and `LimitAtInfinityCases` compare orders of growth with letters in bases, exponents and
+  arguments: `a^x/b^x`, `a^x/(1 + a^x)`, `(x^a - 1)/(x^b + 1)`, `sin(ax)/sin(bx)` (for `b != 0`).
+- Calculus: residues and Laurent coefficients at essential singularities of `exp(c/z^k)` over one linear factor, and of
+  exp, sin and cos of `a + c/z^k`, such as `e^(1/z)/(1 - z)` and `cos(z/(z - 1))`.
 - Documentation: new area "Papers" with a first page that follows the RSA paper of 1978 line by line in code.
 - Color: ICC profiles of versions 2 and 4: reading with checks for damaged files, deterministic writing, conversion
   through matrix and gray profiles (exact, and for pixel buffers), rendering intents and black point compensation.
