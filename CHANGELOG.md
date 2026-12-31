@@ -127,6 +127,8 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 - [Units] Quantities for chemistry: `AmountOfSubstance<T>`, `Concentration<T>`, `MolarMass<T>`, `MolarEnergy<T>` and
   `MolarEntropy<T>` with short forms (`2.Moles()`, `0.1m.MolesPerLiter()`, `18.GramsPerMole()`) and the matching
   `Si<TKind>` kinds.
+- [Dynamics] `IteratedMap` for $x_{n+1} = f(x_n)$: fixed points and periodic orbits of minimal period, multiplier and stability,
+  proved period doublings (logistic map at $r = 3$ and $1 + \sqrt 6$), exact and compiled orbits, cobweb data.
 - [Dynamics] New module `AxiomSharp.Dynamics`: fixed points of autonomous systems (points, families, sets), their type and
   stability from proved signs, first integrals and the Hamiltonian test in the plane.
 - [Physics] Collisions (`Collision`, `MovingBody`, `ContactBody` with friction and spin), `Impulse`, `Lever`, and contacts as
