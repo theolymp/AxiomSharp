@@ -9,6 +9,14 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- New module and package `AxiomSharp.Finance`: financing with down payment, commission and residual value, solved for any
+  one quantity; relations for two unknowns, repayment schedules, comparison of offers, money with a currency and explicit
+  rate types. Mathematics, not financial advice.
+- Circuits: `Part.Block` places a circuit as a part of another one, nested too; its parts, pins and nodes are reached by object, `block[r1]`, `block[op.Plus]`, `outer[inner][r1]`.
+- Core: `[CapturesName]` marks a method with an optional `string? name`; `var r1 = Part.Resistor(1000);` names the part `r1`.
+- Circuits: every query takes a part or a pin where it takes an element name or a node; `Voltage(part)` is the voltage across it.
+- Circuits: all elements as parts for wiring: inductors and initial values, sources with phase and frequency, controlled sources taking the controlling part, `Part.IdealTransformer` with windings and `Part.Coupling`.
+- Circuits: circuits wired from objects, `[vin & u & Ground, vin & r1 & vout & (r2 | c) & Ground]`, with `Circuit.Nodes`, parts and pins: `&` (or `*`) is series, `|` parallel, `Plug` the method form; the string forms stay.
 - Core: equations with logarithms to a base, quotients as arguments and constant factors, such as `log2((1-x)/x) = 0`;
   identities such as `ln(x^2) = 2 ln x` report `Identity` with their conditions.
 - Core: `Simplify` proves sums of logarithms of positive rationals zero (`ln 6 - ln 2 - ln 3`) and shortens them; rational values with a base are folded (`log2 8 = 3`, `log6 4 + log6 9 = 2`).
@@ -17,8 +25,21 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- Circuits: results carry the variables that went in (`Var.New()` letters stay themselves, not the shared variable of
+  the same name): transfer functions, impedances, Laplace, DC, AC, transient and two-port results, their conditions, delays
+  and stability conditions. The same holds for `Routh.StabilityConditions` and the symbolic Lyapunov results.
+- Core: different variables that share a name were merged by several algorithms and gave wrong results (factorisation,
+  parametric ranks, `Tidy`, polynomial rings, `Compile` with typed parameters and a context, infinite products, recurrences, circuit solutions,
+  Routh ranges). They are now kept apart; analyses that only know names throw an `ArgumentException` naming the variable.
+  Listed variables with equal names work in `Factor`, `KktPoints`, `CriticalSet` and quadratic programming.
+- Core: a polynomial ring over typed variables returns those symbols from `ToExpression` and rejects other variables of the
+  same name. A value bound by name (`("x", 2)`) still reaches every variable of that name.
 - Core: `ln x = ln(-2)` has no real solution (it returned `exp(ln(-2))`); `log2(x*x) = 4` gives `4` and `-4` instead of an
   unreduced expression.
+- Core: `Fn.Log2` and `Fn.Log10` equations have solutions (`log2((1-x)/x) = 0` gives `1/2`, `log10 x = 2` gives `100`);
+  they work in inequalities and interval root finding and require a positive argument.
+- Core: `Simplify` collects quotients that differ only in numbers, so terms in `1/ln 2` cancel.
+- Core: an identity between logarithms no longer lists a condition that another one implies (`x*x > 0` beside `x > 0`).
 
 ## [0.1.0-alpha.44] - 2026-12-31
 
