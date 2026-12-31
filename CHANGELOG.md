@@ -9,6 +9,10 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- Color: ICC profiles of versions 2 and 4: reading with checks for damaged files, deterministic writing, conversion
+  through matrix and gray profiles (exact, and for pixel buffers), rendering intents and black point compensation.
+  Profiles with lookup tables are read and listed, not converted.
+- Color: `RgbSpace.AdobeRgb` and `ColorSpaces.Adaptation` between two given whites.
 - New package `AxiomSharp.Chemistry`: the 118 elements with configurations and NIST atomic weights, chemical formulas
   with molar mass, reactions balanced by the exact null space, oxidation numbers and half-equations.
 - Chemistry: limiting reactant, masses, yield, empirical and molecular formulas, concentrations and dilution.
