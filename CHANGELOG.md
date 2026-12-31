@@ -7,6 +7,19 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- Core: equations with logarithms to a base, quotients as arguments and constant factors, such as `log2((1-x)/x) = 0`;
+  identities such as `ln(x^2) = 2 ln x` report `Identity` with their conditions.
+- Core: `Simplify` proves sums of logarithms of positive rationals zero (`ln 6 - ln 2 - ln 3`) and shortens them; rational values with a base are folded (`log2 8 = 3`, `log6 4 + log6 9 = 2`).
+- Documentation: second page under "Papers", following Shannon's theory of communication of 1948: entropy, source
+  coding, channel capacity and the band-limited Gaussian channel.
+
+### Fixed
+
+- Core: `ln x = ln(-2)` has no real solution (it returned `exp(ln(-2))`); `log2(x*x) = 4` gives `4` and `-4` instead of an
+  unreduced expression.
+
 ## [0.1.0-alpha.44] - 2026-12-31
 
 ### Added
