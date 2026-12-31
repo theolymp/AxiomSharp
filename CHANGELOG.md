@@ -121,6 +121,7 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 - [Astronomy] New module `AxiomSharp.Astronomy` with the nominal constants of the Sun, the Earth and Jupiter
   (IAU 2015 resolution B3) as quantities.
 - [Astronomy] Transfers (`OrbitTransfer`: Hohmann, bi-elliptic, plane change, combined) and the rocket equation
+- [Astronomy] Circular restricted three-body problem: exact Lagrange points (also as lengths from two masses or gravitational parameters), zero-velocity function, Jacobi constant and linear stability of the triangular points; kind `GravitationalConstant` (G is a measured value and is given by the caller).
 - [Astronomy] Orbits in space: `OrbitState` and `OrbitalElements`, with circular, equatorial and radial motion as types of
   their own
 - [Astronomy] Orbits in their plane (`Orbit`: ellipse, parabola, hyperbola) with anomalies, Kepler's equation to requested
