@@ -89,8 +89,20 @@ Physics: `PhysicalVariable` is no longer sealed (`PhysicalVariable<TKind>` and `
 `SiResult<AngularFrequency>` now names its unit `rad/s` (before: empty). The string forms and `Quantity` parameters are
 unchanged.
 
+Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dropped the offset or the factor π before),
+`VectorQuantity.In` refuses °C and °F, and `PhysicalVariable<TKind>` refuses a scale temperature such as °C. `Mechanism.Rates` and
+`Mechanism.Solve` return `SpeciesValues`, which implements `IReadOnlyDictionary<string, Expression>`; source code compiles unchanged.
+
 ### Added
 
+- [Calculus] `Variational.Functional([r, phi], ...)` with `var r = Var.New();`, `Derivative(phi, 1)`, `Momentum(phi)` and `Subject(G, mu)`
+  with the multiplier as an object. The forms with names stay.
+- [Units] Static members of `PhysicalUnit` for the common units and `value * unit` for a `Quantity`.
+- [Physics] `VectorQuantity.Of` and `In` with a unit object; `PhysicalVariable<TKind>` without a unit or with a unit object.
+- [Chemistry] `var (a, b, c) = mech;` or `mech["A"]` gives the species of a `Mechanism`; `mech.Solve(t, (a, 1))`, `mech.Rates()[a]`.
+- [Logic] `Predicate.New()`, `FunctionSymbol.New()` and `ConstantSymbol.New()` give symbols with a fixed number of arguments: `P[x]`,
+  `f[x, y]`, `Interpretation<T>.With(P, h)`, `FiniteDomain<T>.AddPredicate(P, h)`; two symbols of the same name stay apart.
+  `Interpretation<T>.Evaluate(formula, (x, value))` and `WithSubset(S, elements)` take variable objects.
 - [Calculus] Variable objects for the polar area and arc length, the economic applications, the substitutions with a new variable,
   `SubstitutionIntegration`, the Poisson integral, `ComplexFunction.FromExpression` and the substitution variable of `SolveHomogeneous`.
 - [SignalProcessing] Elliptic low-pass and high-pass by order (1 to 12): `EllipticFilter.LowPassOfOrder`, `HighPassOfOrder`,
