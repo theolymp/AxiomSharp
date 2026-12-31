@@ -118,6 +118,10 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Languages] New module: finite automata over letters of any type with states as objects, subset construction, Hopcroft minimisation, boolean and regular operations, and equivalence and inclusion with a shortest counterexample.
+- [Languages] Regular expressions as objects with operators, Glushkov automaton, state elimination, simplification and LaTeX.
+- [Languages] Counting words: exact counts, linear recurrence, generating function, closed form, growth rate, enumeration and uniform random words.
+- [Languages] State diagrams as SVG and DOT.
 - [Dynamics] Numerics in any floating point type: `DynamicalSystem.Compile<T>` with `Trajectory` and `Poincare`
   sections located on the dense output, `LargestLyapunovExponent` for flows and maps (an estimate with error
   indication), and `IteratedMap.BifurcationDiagram`.
