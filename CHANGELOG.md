@@ -91,6 +91,16 @@ unchanged.
 
 ### Added
 
+- [Calculus] The ordinary differential equation solvers (separable, linear, Bernoulli, exact, homogeneous, linear with
+  constant coefficients, `FirstOrderODE`) take variables as objects.
+- [Topology] `RiemannianMetric` takes coordinates, new coordinates and velocities as variable objects
+  (`new RiemannianMetric([r, theta], g)`, `Variables`); results contain the caller's objects, and two coordinates of one
+  name stay apart.
+- [AlgebraicStructures] `LinearCode.WeightEnumerator(x, y)` and `MultivariatePolynomials.Content(f, x)` /
+  `PrimitivePart(f, x)` take the variables as objects; samples of `Eliminate` and `RankCases` show the object form.
+- [LinearAlgebra] Variables as objects: `CharacteristicPolynomial(t)`, `CharacteristicPolynomialExpression(t)`,
+  `Spectral.QuadraticFormMatrix(q, x, y)`, `Spectral.PrincipalAxes(q, [x, y], [u, v])` and `GeneralSolution(t)` work on the
+  caller's variables; the string forms forward to them. `GeneralSolution` given too few variables as objects throws.
 - Antennas: element lengths, array spacings and wire dimensions with their unit, together with the wavelength or the
   frequency (`Antenna.Dipole(75.Centimeters(), wavelength: 1.5.Meters())`); phases as angles in `WithPhases`.
 - Audio, Control, Realtime: overloads that take sample rates, frequencies and times with their unit next to the numbers
