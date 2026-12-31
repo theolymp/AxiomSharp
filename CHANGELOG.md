@@ -9,6 +9,22 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Breaking changes
 
+Every circuit parameter with one physical dimension takes a `Si<TKind>` instead of an `Expression`: a typed quantity such
+as `4.7.Kiloohms()` or `50.Hertz()`, or a plain number or expression in the coherent SI unit. Source that passes numbers or
+expressions compiles unchanged; a method group such as `Func<Expression, TwoTerminal>` does not. An angular frequency is
+never guessed: an untyped `Quantity` in `Hz` or `1/s` is refused, `50.Hertz()` means $100\pi$ rad/s.
+
+| Member | Old | New |
+|---|---|---|
+| parts, elements, sources, `TransmissionLine`, `LineEnd`, `RcTree`, `SolveAc`, `TimeToReach` | `Expression` | `Si<TKind>` |
+| `VoltageSource.Frequency`, `CurrentSource.Frequency`, parameter `frequency` | `Expression?` | `AngularFrequency`, `Si<AngularFrequency>` |
+| `AcSolution.Omega` | `Expression` | `AngularFrequency` |
+| `Phase`, `InitialVoltage`, `InitialCurrent` | `Expression?` | `Si<Angle>`, `Si<ElectricPotential>`, `Si<ElectricCurrent>`; `ValueOrNull` reads them |
+| `SeriesTermination`, `ParallelTermination` | parameter `driver` | parameter `resistance` |
+| `ResistanceValue`, `CapacitanceValue` | types | `Si<ElectricResistance>`, `Si<Capacitance>` |
+| `Farads()`, `Microfarads()`, `Nanofarads()`, `Picofarads()` | `Quantity` | `Capacitance<T>`; `ToQuantity()` gives the old value |
+| `TemperatureInterval<T>.FromQuantity` | a quantity in °C was read with its offset (20 °C as 293.15 K) | throws |
+
 Status, method and other values from a closed set are enums instead of strings. The member keeps its name; readable
 text that the enum does not carry is in `Description`.
 
@@ -53,6 +69,10 @@ text that the enum does not carry is in `Description`.
 - Circuits: delays, waveform times, resistances and capacitances take quantities (`2.Nanoseconds()`, `1.Kiloohms()`,
   `2.Picofarads()`); plain numbers mean seconds, ohms and farads.
 - Units: `Microseconds()`, `Nanoseconds()`, `Picoseconds()`, `Farads()`, `Microfarads()`, `Nanofarads()`, `Picofarads()`.
+- Units: typed quantities `Capacitance<T>`, `Inductance<T>`, `Frequency<T>`, `AngularFrequency<T>`, `Angle<T>` with short
+  forms (`440.Hertz()`, `10.Millihenries()`, `45.Degrees()`); `Si<TKind>` for parameters that take a quantity or a plain
+  number in SI; `DurationUnit.Picosecond`.
+- Circuits: AC analysis at a rational multiple of $\pi$, such as the 50 Hz of the mains.
 - New module and package `AxiomSharp.Finance`: financing with down payment, commission and residual value, solved for any
   one quantity; relations for two unknowns, repayment schedules, comparison of offers, money with a currency and explicit
   rate types. Mathematics, not financial advice.
