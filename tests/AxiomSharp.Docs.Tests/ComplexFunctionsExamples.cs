@@ -24,6 +24,8 @@ public class ComplexFunctionsExamples
         var principal = ComplexAnalysis.LaurentCoefficients(f, z, 0, -3, -1);      // 1/120, 1/24, 1/6
         var bessel = ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(z + 1 / z), z, 0);    // I_1(2)
         var a = Expression.Variable("a");
+        var divided = ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(1 / z) / (1 - z), z, 0);    // e - 1
+        var shifted = ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Cos(z / (z - 1)), z, 1);       // -sin 1
         Expression? lettered;
         using (Assumptions.That(a.NotEqualTo(0)))
         {
@@ -35,6 +37,8 @@ public class ComplexFunctionsExamples
         Assert.Equal("besseli[1](2)", bessel!.ToString());
         Assert.Equal(0.5, lettered!.Evaluate(EvaluationContext.Empty.WithDigits(20).With("a", 2)).ToDouble(), 12);
         Assert.Equal(["1/120", "1/24", "1/6"], principal!.Select(c => c.ToString()));
+        Assert.Equal(Math.E - 1, divided!.Evaluate(EvaluationContext.Empty.WithDigits(20)).ToDouble(), 1e-12);
+        Assert.Equal(-Math.Sin(1), shifted!.Evaluate(EvaluationContext.Empty.WithDigits(20)).ToDouble(), 1e-12);
     }
 
     [Fact]

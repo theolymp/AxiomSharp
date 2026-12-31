@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
@@ -152,6 +153,28 @@ public static class SpectralEstimation
 
         return new PowerSpectrum(Frequencies(segmentLength, sampleRate), sum);
     }
+
+    /// <summary>
+    /// The periodogram of a function sampled at $t = $ <paramref name="from"/> $ + n / f_s$ for $t \lt $ <paramref name="to"/>.
+    /// The sample rate $f_s$ is the number of samples per unit of $t$ (second, day, metre), frequencies are cycles per that unit.
+    /// The number of samples must be a power of two, as for measured samples.
+    /// </summary>
+    /// <remarks>The function is evaluated in <see cref="double"/>; the sample times are computed exactly and then rounded.</remarks>
+    /// <exception cref="ArgumentException">The number of samples is not allowed or a value is not finite.</exception>
+    public static PowerSpectrum Periodogram(Func<double, double> f, Rational from, Rational to, Rational sampleRate, WindowType window = WindowType.Rectangular) =>
+        Periodogram(Sampling.Sample(f, from, to, sampleRate), sampleRate.ToDouble(), window);
+
+    /// <summary>The periodogram of an expression in <paramref name="t"/> (see the overload for a function).</summary>
+    public static PowerSpectrum Periodogram(Expression f, VariableExpression t, Rational from, Rational to, Rational sampleRate,
+        WindowType window = WindowType.Rectangular) => Periodogram(Sampling.Function(f, t), from, to, sampleRate, window);
+
+    /// <summary>Welch's estimate of a function sampled as in <see cref="Periodogram(Func{double, double}, Rational, Rational, Rational, WindowType)"/>.</summary>
+    public static PowerSpectrum Welch(Func<double, double> f, Rational from, Rational to, Rational sampleRate, int segmentLength, double overlap = 0.5,
+        WindowType window = WindowType.Hann) => Welch(Sampling.Sample(f, from, to, sampleRate), segmentLength, overlap, sampleRate.ToDouble(), window);
+
+    /// <summary>Welch's estimate of an expression in <paramref name="t"/>.</summary>
+    public static PowerSpectrum Welch(Expression f, VariableExpression t, Rational from, Rational to, Rational sampleRate, int segmentLength,
+        double overlap = 0.5, WindowType window = WindowType.Hann) => Welch(Sampling.Function(f, t), from, to, sampleRate, segmentLength, overlap, window);
 
     /// <summary>The largest segment length of the rational estimates ($O(N^2)$ rational operations).</summary>
     public const int MaxExactLength = Dft.MaxPreciseLength;

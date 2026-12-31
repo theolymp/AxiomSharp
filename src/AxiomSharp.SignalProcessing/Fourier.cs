@@ -191,16 +191,50 @@ public static class Fft
     /// <exception cref="ArgumentException">$N$ is zero, exceeds the limit of its kind, or is not a power of two above $2^{18}$.</exception>
     public static Complex[] Transform(ReadOnlySpan<Complex> x) => Run(x, -1, false);
 
-    /// <summary>The transform of a real sequence.</summary>
+    /// <summary>
+    /// The transform of a real sequence. An even length costs one complex transform of half the length: with
+    /// $z[m] = x[2m] + j\,x[2m+1]$ the transforms $E$ and $O$ of the even and the odd samples are
+    /// $E[k] = (Z[k] + \overline{Z[M-k]})/2$ and $O[k] = (Z[k] - \overline{Z[M-k]})/(2j)$ with $M = N/2$, and
+    /// $X[k] = E[k] + e^{-2\pi j k/N}\,O[k]$.
+    /// </summary>
+    /// <exception cref="ArgumentException">$N$ is zero or exceeds the limit of its kind.</exception>
     public static Complex[] Transform(ReadOnlySpan<double> x)
     {
-        var c = new Complex[x.Length];
-        for (int i = 0; i < c.Length; i++)
+        int n = x.Length, half = n / 2;
+        CheckLength(n);
+        if (n < 4 || (n & 1) != 0)
         {
-            c[i] = x[i];
+            var c = new Complex[n];
+            for (int i = 0; i < c.Length; i++)
+            {
+                c[i] = x[i];
+            }
+
+            return Run(c, -1, false);
         }
 
-        return Run(c, -1, false);
+        var z = new Complex[half];
+        for (int m = 0; m < z.Length; m++)
+        {
+            z[m] = new Complex(x[2 * m], x[2 * m + 1]);
+        }
+
+        z = Run(z, -1, false);
+        var result = new Complex[n];
+        result[0] = z[0].Real + z[0].Imaginary;
+        result[half] = z[0].Real - z[0].Imaginary;
+        for (int k = 1; k < half; k++)
+        {
+            Complex p = z[k], q = z[half - k];
+            double evenRe = (p.Real + q.Real) / 2, evenIm = (p.Imaginary - q.Imaginary) / 2;
+            double oddRe = (p.Imaginary + q.Imaginary) / 2, oddIm = (q.Real - p.Real) / 2;
+            var (sin, cos) = Math.SinCos(-2 * Math.PI * k / n);
+            double re = evenRe + (oddRe * cos - oddIm * sin), im = evenIm + (oddRe * sin + oddIm * cos);
+            result[k] = new Complex(re, im);
+            result[n - k] = new Complex(re, -im);
+        }
+
+        return result;
     }
 
     /// <summary>The inverse transform $x[n] = \frac{1}{N}\sum_k X[k] e^{2\pi j kn/N}$.</summary>
@@ -212,24 +246,52 @@ public static class Fft
     private static Complex[] Run(ReadOnlySpan<Complex> x, int sign, bool scale)
     {
         int n = x.Length;
-        if (n < 1 || n > Sequence.MaxLength || (!IsPowerOfTwo(n) && n > MaxArbitraryLength))
-        {
-            throw new ArgumentException("The FFT length must be between 1 and 2^20 (a power of two) or between 1 and 2^18 (any other length).");
-        }
-
+        CheckLength(n);
         if (!IsPowerOfTwo(n))
         {
             return Bluestein(x, sign, scale);
         }
 
         var a = x.ToArray();
-        // twiddle table w[t] = e^{sign*2*pi*j*t/n}; stage len uses t = k*(n/len): the same angle bit for bit (power-of-two scaling is exact)
+        InPlace(a, Twiddles(n, sign));
+        if (scale)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                a[i] /= n;
+            }
+        }
+
+        return a;
+    }
+
+    private static void CheckLength(int n)
+    {
+        if (n < 1 || n > Sequence.MaxLength || (!IsPowerOfTwo(n) && n > MaxArbitraryLength))
+        {
+            throw new ArgumentException("The FFT length must be between 1 and 2^20 (a power of two) or between 1 and 2^18 (any other length).");
+        }
+    }
+
+    // w[t] = e^{sign 2 pi j t/n}; the stage of length len uses t = k (n/len): the same angle bit for bit (power-of-two scaling is exact)
+    private static Complex[] Twiddles(int n, int sign)
+    {
         var w = new Complex[n / 2 + 1];
         for (int t = 0; t < w.Length; t++)
         {
-            w[t] = Complex.FromPolarCoordinates(1, sign * 2 * Math.PI * t / n);
+            var (sin, cos) = Math.SinCos(sign * 2 * Math.PI * t / n);
+            w[t] = new Complex(cos, sin);
         }
 
+        return w;
+    }
+
+    // The power-of-two transform. Every twiddle factor comes from its angle directly, so no error builds up by repeated
+    // multiplication. Two stages run in one pass over the data; the arithmetic is that of single stages, written with plain
+    // numbers because calls on Complex are expensive where code is interpreted (browser).
+    private static void InPlace(Complex[] a, Complex[] w)
+    {
+        int n = a.Length;
         for (int i = 1, j = 0; i < n; i++)
         {
             int bit = n >> 1;
@@ -244,30 +306,48 @@ public static class Fft
                 (a[i], a[j]) = (a[j], a[i]);
             }
         }
-        for (int len = 2; len <= n; len <<= 1)
+
+        int len = 2;
+        if ((BitOperations.Log2((uint)n) & 1) != 0)
         {
-            int half = len / 2, step = n / len;
-            for (int start = 0; start < n; start += len)
+            for (int i = 0; i < n; i += 2)
             {
+                Complex u = a[i], v = a[i + 1];
+                a[i] = new Complex(u.Real + v.Real, u.Imaginary + v.Imaginary);
+                a[i + 1] = new Complex(u.Real - v.Real, u.Imaginary - v.Imaginary);
+            }
+
+            len = 4;
+        }
+
+        // the stages of length len and 2 len together
+        for (; len < n; len <<= 2)
+        {
+            int half = len / 2, step = n / len, fine = step / 2;
+            for (int start = 0; start < n; start += 2 * len)
+            {
+                var a0 = a.AsSpan(start, half);
+                var a1 = a.AsSpan(start + half, half);
+                var a2 = a.AsSpan(start + len, half);
+                var a3 = a.AsSpan(start + len + half, half);
                 for (int k = 0; k < half; k++)
                 {
-                    // the twiddle factor comes from the angle directly: no error accumulation by repeated multiplication
-                    var u = a[start + k];
-                    var v = a[start + k + half] * w[k * step];
-                    a[start + k] = u + v;
-                    a[start + k + half] = u - v;
+                    Complex w1 = w[k * step], w2 = w[k * fine], w3 = w[(k + half) * fine];
+                    double wr = w1.Real, wi = w1.Imaginary;
+                    Complex p = a0[k], q = a1[k], r = a2[k], s = a3[k];
+                    double qr = q.Real * wr - q.Imaginary * wi, qi = q.Imaginary * wr + q.Real * wi;
+                    double sr = s.Real * wr - s.Imaginary * wi, si = s.Imaginary * wr + s.Real * wi;
+                    double b0r = p.Real + qr, b0i = p.Imaginary + qi, b1r = p.Real - qr, b1i = p.Imaginary - qi;
+                    double b2r = r.Real + sr, b2i = r.Imaginary + si, b3r = r.Real - sr, b3i = r.Imaginary - si;
+                    double c2r = b2r * w2.Real - b2i * w2.Imaginary, c2i = b2i * w2.Real + b2r * w2.Imaginary;
+                    double c3r = b3r * w3.Real - b3i * w3.Imaginary, c3i = b3i * w3.Real + b3r * w3.Imaginary;
+                    a0[k] = new Complex(b0r + c2r, b0i + c2i);
+                    a1[k] = new Complex(b1r + c3r, b1i + c3i);
+                    a2[k] = new Complex(b0r - c2r, b0i - c2i);
+                    a3[k] = new Complex(b1r - c3r, b1i - c3i);
                 }
             }
         }
-        if (scale)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                a[i] /= n;
-            }
-        }
-
-        return a;
     }
 
     // Bluestein's chirp z-transform: with k n = (k^2 + n^2 - (k - n)^2) / 2 the transform is a convolution of
@@ -300,18 +380,21 @@ public static class Fft
             b[t] = b[m - t] = Complex.Conjugate(chirp[t]);
         }
 
-        var fa = Run(a, -1, false);
-        var fb = Run(b, -1, false);
+        // one table for all three transforms; the inverse one is conj(FFT(conj(X)))/M
+        var w = Twiddles(m, -1);
+        InPlace(a, w);
+        InPlace(b, w);
         for (int i = 0; i < m; i++)
         {
-            fa[i] *= fb[i];
+            Complex p = a[i], q = b[i];
+            a[i] = new Complex(p.Real * q.Real - p.Imaginary * q.Imaginary, -(p.Imaginary * q.Real + p.Real * q.Imaginary));
         }
 
-        var conv = Run(fa, 1, true);
+        InPlace(a, w);
         var result = new Complex[n];
         for (int k = 0; k < n; k++)
         {
-            result[k] = conv[k] * chirp[k];
+            result[k] = new Complex(a[k].Real / m, -a[k].Imaginary / m) * chirp[k];
             if (scale)
             {
                 result[k] /= n;

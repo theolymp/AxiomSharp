@@ -23,8 +23,11 @@ plain GroebnerAddModIsTheSum proved
 plain GroebnerSubModIsTheDifference proved
 plain GroebnerNegModIsTheInverse proved
 plain GroebnerMulModSmall proved
-bits BinaryGcd conditional
-bits TrailingZeros contract-only
+plain GcdIsGreatestCommonDivisor proved
+plain TryAddWordsAddsOrReportsOverflow proved
+plain IsWordOfTheHalves proved
+plain IsWordValueRange proved
+plain JoinOfTheSplitProductIsTheProduct proved
 modular AddSmallValue conditional
 modular Gcd contract-only
 plain Int24RoundTrips proved

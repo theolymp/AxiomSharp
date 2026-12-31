@@ -47,7 +47,6 @@ public class EssentialResidueTests
     public void Other_essential_singularities_are_refused()
     {
         Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(1 / z) * Expression.Exp(1 / z), z, 0));
-        Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Exp(1 / z) / (1 - z), z, 0));
         Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Sin(1 / z + z), z, 0));
         Assert.Null(ComplexAnalysis.ResidueCalculus.ResidueAt(Expression.Tan(1 / z), z, 0));
     }

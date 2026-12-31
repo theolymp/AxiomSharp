@@ -16,6 +16,32 @@ static partial class IntegerRationalKernel
 
     [Prove]
     static bool GcdOfZero(ulong a) => Gcd(a, 0) == a & Gcd(0, a) == a;
+
+    // Euclid's loop against the definition, on all pairs below 2^4.
+    [Prove]
+    static bool GcdIsGreatestCommonDivisor(ulong a, ulong b, ulong k)
+    {
+        Prove.Assume(a < 16 & b < 16 & (a | b) != 0 & k > 0 & k < 16);
+        ulong g = Gcd(a, b);
+        return g > 0 && a % g == 0 & b % g == 0 & (a % k != 0 | b % k != 0 | k <= g);
+    }
+
+    // All words: the sum is returned exactly when it lies in [-long.MaxValue, long.MaxValue].
+    [Prove]
+    static bool TryAddWordsAddsOrReportsOverflow(long a, long b)
+    {
+        Prove.Assume(a != long.MinValue & b != long.MinValue);
+        bool overflows = a > 0 & b > long.MaxValue - a | a < 0 & b < -long.MaxValue - a;
+        bool ok = TryAddWords(a, b, out long sum);
+        return ok == !overflows && (!ok || sum - a == b);
+    }
+
+    [Prove]
+    static bool IsWordOfTheHalves(long high, long low)
+        => IsWord(high, low) == (high == 0 & low >= 0 | high == -1 & low < 0 & low != long.MinValue);
+
+    [Prove]
+    static bool IsWordValueRange(long v) => IsWordValue(v) == (v != long.MinValue) && !IsWordValue((Int128)long.MaxValue + 1);
 }
 
 static partial class RoundingKernel

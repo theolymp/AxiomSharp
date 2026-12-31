@@ -13,7 +13,8 @@ namespace AxiomSharp.Audio;
 /// <remarks>
 /// A round trip through line $i$ lowers the level by exactly $60\,d_i/(f_s T_{60})$ dB, so every path loses 60 dB in $T_{60}$.
 /// $U$ is orthogonal, hence the loop matrix has norm $\max g_i \lt 1$: stable for every $T_{60} \gt 0$. All frequencies decay
-/// alike (no damping filters).
+/// alike (no damping filters). With its few, long lines the echoes stay sparse for a long time; for listening use
+/// <see cref="RoomReverb{T}"/>.
 /// </remarks>
 public sealed class FdnReverb<T> : AudioEffect<T>
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
@@ -122,179 +123,39 @@ public sealed class FdnReverb<T> : AudioEffect<T>
 }
 
 /// <summary>
-/// Convolution with an impulse response by uniformly partitioned FFT (overlap-save, frequency delay line), wet signal only. The
+/// Convolution with an impulse response by uniformly partitioned FFT (<see cref="FftConvolver{T}"/>), wet signal only. The
 /// latency is one partition; the result equals direct convolution up to rounding.
 /// </summary>
 public sealed class ConvolutionReverb<T> : AudioEffect<T>
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
 {
     /// <summary>The longest impulse response.</summary>
-    public const int MaxLength = 1 << 22;
+    public const int MaxLength = FftConvolver<T>.MaxLength;
 
-    private readonly int _block;
-    private readonly int _length;
-    private readonly Complex[][] _response;
-    private readonly Complex[][] _history;
-    private readonly Complex[] _twiddle;
-    private readonly Complex[] _work;
-    private readonly double[] _in;
-    private readonly double[] _out;
-    private int _fill;
-    private int _head;
+    private readonly FftConvolver<T> _convolver;
 
     /// <summary>Convolution with sampled values.</summary>
     public ConvolutionReverb(Rational sampleRate, ReadOnlySpan<T> impulseResponse, int partition = 256)
-        : base(sampleRate, 1, 1)
-    {
-        if (partition is < 2 or > 1 << 16 || !BitOperations.IsPow2(partition))
-        {
-            throw new ArgumentOutOfRangeException(nameof(partition), partition, "The partition is a power of 2 from 2 to 65536.");
-        }
-
-        if (impulseResponse.Length is < 1 or > MaxLength)
-        {
-            throw new ArgumentException($"Between 1 and {MaxLength} samples are needed.", nameof(impulseResponse));
-        }
-
-        (_block, _length) = (partition, impulseResponse.Length);
-        int size = 2 * partition;
-        _twiddle = new Complex[partition];
-        for (int k = 0; k < partition; k++)
-        {
-            _twiddle[k] = Complex.FromPolarCoordinates(1, -2 * Math.PI * k / size);
-        }
-
-        int count = (impulseResponse.Length + partition - 1) / partition;
-        _response = new Complex[count][];
-        _history = new Complex[count][];
-        for (int p = 0; p < count; p++)
-        {
-            var h = new Complex[size];
-            for (int i = 0; i < partition && (p * partition) + i < impulseResponse.Length; i++)
-            {
-                double v = double.CreateTruncating(impulseResponse[(p * partition) + i]);
-                h[i] = double.IsFinite(v) ? v : throw new ArgumentException("The samples must be finite.", nameof(impulseResponse));
-            }
-
-            Transform(h, false);
-            _response[p] = h;
-            _history[p] = new Complex[size];
-        }
-
-        _work = new Complex[size];
-        _in = new double[size];
-        _out = new double[partition];
-    }
+        : base(sampleRate, 1, 1) => _convolver = new(impulseResponse, partition);
 
     /// <summary>Convolution with an exact sequence (rounded to the sample type).</summary>
-    public static ConvolutionReverb<T> Of(Rational sampleRate, Sequence impulseResponse, int partition = 256)
-    {
-        ArgumentNullException.ThrowIfNull(impulseResponse);
-        var h = new T[impulseResponse.Length];
-        for (int i = 0; i < h.Length; i++)
-        {
-            h[i] = T.CreateTruncating(impulseResponse[i].ToDouble());
-        }
-
-        return new(sampleRate, h, partition);
-    }
+    public static ConvolutionReverb<T> Of(Rational sampleRate, Sequence impulseResponse, int partition = 256) =>
+        new(sampleRate, FftConvolver<T>.Round(impulseResponse), partition);
 
     /// <inheritdoc/>
-    public override int Latency => _block;
+    public override int Latency => _convolver.Partition;
 
     /// <inheritdoc/>
-    public override int Tail => _length - 1;
+    public override int Tail => _convolver.Length - 1;
 
     private protected override void Core(ReadOnlySpan<T> input, Span<T> output, int frames)
     {
         for (int n = 0; n < frames; n++)
         {
-            double x = double.CreateTruncating(input[n]);
-            _in[_block + _fill] = double.IsFinite(x) ? x : 0;
-            output[n] = T.CreateTruncating(_out[_fill]);
-            if (++_fill == _block)
-            {
-                Partition();
-                _fill = 0;
-            }
-        }
-    }
-
-    private void Partition()
-    {
-        var newest = _history[_head];
-        for (int i = 0; i < newest.Length; i++)
-        {
-            newest[i] = _in[i];
-        }
-
-        Transform(newest, false);
-        Array.Clear(_work);
-        for (int p = 0; p < _response.Length; p++)
-        {
-            var x = _history[(_head - p + _history.Length) % _history.Length];
-            var h = _response[p];
-            for (int i = 0; i < _work.Length; i++)
-            {
-                _work[i] += x[i] * h[i];
-            }
-        }
-
-        Transform(_work, true);
-        for (int i = 0; i < _block; i++)
-        {
-            _out[i] = _work[_block + i].Real / _work.Length;
-        }
-
-        Array.Copy(_in, _block, _in, 0, _block);
-        _head = (_head + 1) % _history.Length;
-    }
-
-    // radix 2 in place, unscaled
-    private void Transform(Complex[] a, bool inverse)
-    {
-        int n = a.Length;
-        for (int i = 1, j = 0; i < n; i++)
-        {
-            int bit = n >> 1;
-            for (; (j & bit) != 0; bit >>= 1)
-            {
-                j ^= bit;
-            }
-
-            j |= bit;
-            if (i < j)
-            {
-                (a[i], a[j]) = (a[j], a[i]);
-            }
-        }
-
-        for (int half = 1; half < n; half <<= 1)
-        {
-            int stride = n / (2 * half);
-            for (int start = 0; start < n; start += 2 * half)
-            {
-                for (int k = 0; k < half; k++)
-                {
-                    var w = _twiddle[k * stride];
-                    var t = (inverse ? Complex.Conjugate(w) : w) * a[start + half + k];
-                    a[start + half + k] = a[start + k] - t;
-                    a[start + k] += t;
-                }
-            }
+            output[n] = T.CreateTruncating(_convolver.Push(double.CreateTruncating(input[n])));
         }
     }
 
     /// <inheritdoc/>
-    public override void Reset()
-    {
-        foreach (var h in _history)
-        {
-            Array.Clear(h);
-        }
-
-        Array.Clear(_in);
-        Array.Clear(_out);
-        (_fill, _head) = (0, 0);
-    }
+    public override void Reset() => _convolver.Reset();
 }

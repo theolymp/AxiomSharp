@@ -4,7 +4,7 @@ using AxiomSharp.Streaming;
 using AxiomSharp.TestSupport;
 using Xunit.Abstractions;
 
-namespace AxiomSharp.Audio.Tests;
+namespace AxiomSharp.SignalProcessing.Tests;
 
 public class ResamplerTests(ITestOutputHelper output)
 {
@@ -146,7 +146,7 @@ public class ResamplerTests(ITestOutputHelper output)
         SampleConverter<float> Create() => rational
             ? new Resampler<float>(ResampleFilter.Design(44100, 48000))
             : new ArbitraryResampler<float>(0.7071);
-        float[] x = [.. ToneGenerator.WhiteNoise(44100, 20000, 7).ConvertTo<float>()[0].ToArray()];
+        float[] x = [.. SignalGenerator.WhiteNoise<float>(20000, 7)];
         var whole = Create().Run<float>(x);
         var random = new Random(2);
         var converter = Create();
@@ -187,14 +187,6 @@ public class ResamplerTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void BuffersConvertAllChannels()
-    {
-        var a = AudioBuffer<double>.Stereo(8000, Tone(100, 8000, 800), Tone(200, 8000, 800));
-        var b = a.Resample(12000);
-        Assert.Equal(((Rational)12000, 1200, 2), (b.SampleRate, b.Frames, b.Channels));
-        Assert.Equal(a.Duration, b.Duration);
-        Assert.Equal(a[0].ToArray(), a.Resample(8000)[0].ToArray());
-        Assert.Throws<ArgumentException>(() => a.Resample(ResampleFilter.Design(9000, 8000)));
+    public void ARatioThatIsNotANumberIsRejected() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new ArbitraryResampler<double>(double.NaN));
-    }
 }

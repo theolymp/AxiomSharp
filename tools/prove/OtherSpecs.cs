@@ -170,3 +170,15 @@ static partial class GroebnerResidueKernel
         return r >= 0 && r < p && (r - a * b) % p == 0;
     }
 }
+
+static partial class DotKernel
+{
+    // The split of a product into a high and a low half, as the vector lanes of SmallIntegerDot form it, is undone by Join.
+    [Prove]
+    static bool JoinOfTheSplitProductIsTheProduct(long x, long y)
+    {
+        Prove.Assume(x > -16 & x < 16 & y > -16 & y < 16);
+        long p = x * y;
+        return Join(p >> 32, p & 0xFFFFFFFFL) == p;
+    }
+}

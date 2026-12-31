@@ -180,15 +180,62 @@ public static partial class Limits
     {
         LimitValue One(LimitDirection d)
         {
-            var lim = LimitAlgebra.ComputeWithLetters(f, x, new Approach(a, d == LimitDirection.Left ? -1 : 1), out var undecided);
-            if (lim.IsFinite)
+            int side = d == LimitDirection.Left ? -1 : 1;
+            Expression? undecided = null;
+            // where the letters stand in the orders of growth, their comparison finds the cases
+            bool ordersFirst = a is null && Orders.LettersInOrders(f, x);
+            if (ordersFirst && ByOrders(side, out undecided) is { } first)
             {
-                return new LimitValue((lim.Value as ConstantExpression)?.Value, 0, true, "algebra of limits", true) { Symbolic = lim.Value };
+                return first;
             }
 
-            return FromLim(lim) ?? throw (undecided is null
+            if (undecided is null)
+            {
+                var lim = LimitAlgebra.ComputeWithLetters(f, x, new Approach(a, side), out undecided);
+                if (lim.IsFinite)
+                {
+                    return new LimitValue((lim.Value as ConstantExpression)?.Value, 0, true, "algebra of limits", true) { Symbolic = lim.Value };
+                }
+
+                if (FromLim(lim) is { } known)
+                {
+                    return known;
+                }
+
+                if (!ordersFirst)
+                {
+                    if (ByOrders(side, out var needed) is { } second)
+                    {
+                        return second;
+                    }
+
+                    undecided = needed ?? undecided;
+                }
+            }
+
+            throw undecided is null
                 ? new NotSupportedException($"The limit depends on '{f.GetVariables().First(v => v != x)}' and the algebra of limits does not decide it. Substitute a value for it first.")
-                : new NotSupportedException($"The limit depends on the sign of {undecided}. Declare a domain for its variables (scope.Positive(out var a)), assume it (using (Assumptions.That(a > 0))) or ask for LimitCases.") { Data = { [UndecidedKey] = undecided } });
+                : new NotSupportedException($"The limit depends on the sign of {undecided}. Declare a domain for its variables (scope.Positive(out var a)), assume it (using (Assumptions.That(a > 0))) or ask for LimitCases.") { Data = { [UndecidedKey] = undecided } };
+        }
+
+        LimitValue? ByOrders(int side, out Expression? needed)
+        {
+            needed = null;
+            // x -> -∞: f(-x) for x -> +∞
+            var g = a is null && side < 0 ? f.Substitute(x, -Expression.Variable(x)).Tidy() : f;
+            try
+            {
+                return Orders.Limit(g, x, a, side);
+            }
+            catch (UndecidedSignException e)
+            {
+                needed = e.Expression;
+                return null;
+            }
+            catch (Exception e) when (e is ArithmeticException or ArgumentException or NotSupportedException or InvalidOperationException)
+            {
+                return null;
+            }
         }
 
         if (dir != LimitDirection.Both)

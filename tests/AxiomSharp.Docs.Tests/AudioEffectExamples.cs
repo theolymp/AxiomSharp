@@ -97,6 +97,24 @@ public class AudioEffectExamples
     }
 
     [Fact]
+    public void RoomReverb()
+    {
+        #region RoomReverb
+        Rational fs = 48000;
+        var hall = new RoomReverb<double>(fs, seconds: 2, highSeconds: new(1, 2), preDelay: new(1, 50));
+        var pole = hall.LinePole(0);                  // (g - gh)/(g + gh), exact
+        var stereo = hall.Mix(new(1, 4)).Render(Click); // interleaved left, right; dry signal on both sides
+        hall.DecayTime = 1;                           // HighDecayTime follows: 1/4
+        #endregion
+
+        double g = Math.Pow(10, -3.0 * 601 / 96000), gh = Math.Pow(10, -3.0 * 601 / 24000);
+        Assert.Equal((g - gh) / (g + gh), pole.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(new Rational(1, 4), hall.HighDecayTime);
+        Assert.Equal(0.75, stereo[0], 1e-12);
+        Assert.Equal(0.75, stereo[1], 1e-12);
+    }
+
+    [Fact]
     public void Dynamics()
     {
         #region StreamingDynamics

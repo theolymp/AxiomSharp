@@ -33,7 +33,8 @@ public static partial class ComplexAnalysis
     /// $0$; $\exp$ keeps its constant $e^{u(z_0)}$ as a common factor, and terms with different constants cannot be added.</para>
     /// <para>At the essential singularity $z_0 = 0$ the finite sums $P(z) + \sum_j Q_j(z)\,g_j(c_j z^{-k_j})$ are covered, with
     /// Laurent polynomials $P, Q_j$, rational $c_j \ne 0$, $k_j \ge 1$ and $g_j \in \{\exp, \sin, \cos\}$: every coefficient is a
-    /// finite sum.</para>
+    /// finite sum. The argument may also be $a + c z^{-k}$, and $\exp(c/z^k)$ may be divided by one linear factor $1 - z/p$ with
+    /// rational $p \ne 0$; the expansion then holds for $0 \lt |z| \lt |p|$.</para>
     /// </remarks>
     /// <param name="f">The function.</param>
     /// <param name="z">Variable.</param>
@@ -74,7 +75,8 @@ public static partial class ComplexAnalysis
                 }
             }
 
-            Steps.Add("No exact Laurent expansion for this function and point");
+            Steps.Add("No exact Laurent expansion for this function and point. At an essential singularity only proved closed forms "
+                + "are given: a coefficient that is an infinite series, such as that of e^(1/z^2 + z), is refused.");
             return null;
         }
 

@@ -3,12 +3,13 @@ using System.Numerics.Tensors;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.Streaming;
 
-namespace AxiomSharp.Audio;
+namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
-/// A sample rate converter for one channel with state: feed blocks of any size to <see cref="Process"/> and finish with
+/// A sample rate converter for one signal (one channel, one sensor) with state: feed blocks of any size to <see cref="Process"/> and finish with
 /// <see cref="Flush"/>. The output does not depend on the block sizes, the delay of the filter is compensated (output sample 0
-/// belongs to input time 0) and nothing is allocated per block. Use one instance per channel.
+/// belongs to input time 0) and nothing is allocated per block. Use one instance per signal.
+/// A sample rate is the number of samples per unit of the independent variable (second, day, metre).
 /// </summary>
 public abstract class SampleConverter<T> : IBlockProcessor<T>
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
@@ -261,31 +262,5 @@ public sealed class ArbitraryResampler<T> : SampleConverter<T>
         }
 
         return n;
-    }
-}
-
-public sealed partial class AudioBuffer<T>
-{
-    /// <summary>The signal at another sample rate, through a <see cref="ResampleFilter"/> designed for both rates.</summary>
-    public AudioBuffer<T> Resample(Rational sampleRate, double attenuation = 100) =>
-        Resample(ResampleFilter.Design(SampleRate, sampleRate, attenuation));
-
-    /// <summary>The signal converted with the given filter, whose input rate must be the rate of the signal.</summary>
-    public AudioBuffer<T> Resample(ResampleFilter filter)
-    {
-        ArgumentNullException.ThrowIfNull(filter);
-        if (filter.InputRate != SampleRate)
-        {
-            throw new ArgumentException("The filter is designed for another input rate.", nameof(filter));
-        }
-
-        var converter = new Resampler<T>(filter);
-        var data = new T[Channels][];
-        for (int c = 0; c < Channels; c++)
-        {
-            data[c] = converter.Run(this[c]);
-        }
-
-        return new(filter.OutputRate, Layout, data, 0, data[0].Length);
     }
 }

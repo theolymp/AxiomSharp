@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Colour as exact mathematics: typed sRGB, linear RGB, HSL, HSV, HWB, CMYK, XYZ, Lab, LCh, Oklab, OkLCh and YCbCr with rational matrices, CSS notations, pixel packing and quantisation, mixing, gradients, compositing, contrast, colour differences, block conversion and ICC matrix profiles.</Description>
+    <PackageTags>$(PackageTags);color;colour;srgb;oklab;cielab;pixel;gradient;contrast</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+  </ItemGroup>
+
+</Project>

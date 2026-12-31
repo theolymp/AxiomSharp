@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>School and first-year chemistry as exact mathematics: elements, formulas, balancing by the integer null space, oxidation numbers, stoichiometry, equilibria, pH and titration, kinetics, thermochemistry and electrochemistry.</Description>
+    <PackageTags>$(PackageTags);chemistry;stoichiometry;balancing;equilibrium;ph;titration;kinetics;thermochemistry;nernst</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../AxiomSharp.Physics/AxiomSharp.Physics.csproj" />
+  </ItemGroup>
+
+</Project>

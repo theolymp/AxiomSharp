@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Physics formula catalogue on top of dimension-checked units: solve a formula for any of its quantities, with constants and vector quantities.</Description>
+    <Description>Physics formula catalogue on top of dimension-checked units: solve a formula for any of its quantities, with constants and vector quantities. Lagrangian and Hamiltonian mechanics with simulation.</Description>
     <PackageTags>$(PackageTags);physics;constants;mechanics;units;formulas</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -14,6 +14,7 @@
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
     <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
     <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
   </ItemGroup>
 
 </Project>

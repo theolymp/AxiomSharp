@@ -98,6 +98,9 @@ belongs there as a new `AXSnnnn` diagnostic with a test.
 or `Complex` needs an exact sibling of the same name (or name plus `Exact`), or a line with a reason in
 `tests/AxiomSharp.IntegrationTests/DoubleApiAllowlist.txt`.
 
+Static fields of two types must not need each other, not even through a mere method call: in the browser a type is
+initialised at its first call, and one of the two then sees `null`. `StaticInitializationTests` looks for such circles.
+
 ## 8. Proofs for primitive kernels
 
 A new or changed kernel that works on primitive integers only (overflow tiers, bit tricks, residues, encodings)

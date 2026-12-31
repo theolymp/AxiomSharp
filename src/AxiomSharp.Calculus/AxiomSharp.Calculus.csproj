@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Symbolic calculus: limits, derivatives, integrals (rule-based, Risch, algebraic and elliptic), sums and series, Fourier, Laplace and Z transforms, residues, ordinary and partial differential equations, and vector analysis.</Description>
+    <Description>Symbolic calculus: limits, derivatives, integrals (rule-based, Risch, algebraic and elliptic), sums and series, Fourier, Laplace and Z transforms, residues, ordinary and partial differential equations, calculus of variations, and vector analysis.</Description>
     <PackageTags>$(PackageTags);calculus;differentiation;integration;ode;pde;taylor-series;laplace;fourier;residues</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AxiomSharp.Control" />
+    <InternalsVisibleTo Include="AxiomSharp.Physics" />
     <InternalsVisibleTo Include="AxiomSharp.SignalProcessing" />
   </ItemGroup>
 

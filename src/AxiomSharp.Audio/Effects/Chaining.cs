@@ -74,7 +74,7 @@ public sealed class EffectChain<T> : AudioEffect<T>
 
 /// <summary>
 /// Branches on the same input, added with one gain each; shorter branches are delayed to the longest latency. A branch may be the
-/// dry signal.
+/// dry signal; in a mix from one to two channels it goes to both sides.
 /// </summary>
 public sealed class EffectParallel<T> : AudioEffect<T>
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
@@ -98,9 +98,9 @@ public sealed class EffectParallel<T> : AudioEffect<T>
                 throw new ArgumentException("The branches need the same channel counts and sample rate.", nameof(branches));
             }
 
-            if (branch is null && InputChannels != OutputChannels)
+            if (branch is null && InputChannels > OutputChannels)
             {
-                throw new ArgumentException("A dry path needs as many outputs as inputs.", nameof(branches));
+                throw new ArgumentException("A dry path cannot have fewer outputs than inputs.", nameof(branches));
             }
         }
 
@@ -168,9 +168,16 @@ public sealed class EffectParallel<T> : AudioEffect<T>
                 {
                     branch.Process(_in.AsSpan(0, n * InputChannels), _out);
                 }
-                else
+                else if (InputChannels == OutputChannels)
                 {
                     _in.AsSpan(0, length).CopyTo(_out);
+                }
+                else
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        _out[2 * i] = _out[(2 * i) + 1] = _in[i];
+                    }
                 }
 
                 var line = _delay[k];
@@ -317,7 +324,7 @@ public static class Effects
         return new StereoPair<T>(left, right);
     }
 
-    /// <summary>A mono processor with one output per input (for example <see cref="BiquadCascade{T}"/>) as an effect.</summary>
+    /// <summary>A mono processor with one output per input (for example <see cref="SignalProcessing.BiquadCascade{T}"/>) as an effect.</summary>
     public static AudioEffect<T> From<T>(Rational sampleRate, IBlockProcessor<T> processor)
         where T : unmanaged, IBinaryFloatingPointIeee754<T> => new ProcessorEffect<T>(sampleRate, processor);
 

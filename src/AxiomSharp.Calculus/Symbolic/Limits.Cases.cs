@@ -72,11 +72,35 @@ public static partial class Limits
             }
         }
 
+        // sin(b x), tan(b x), ... in a divisor are identically 0 for b = 0
+        void Vanishing(Expression d)
+        {
+            switch (d)
+            {
+                case MultiplyExpression m: Vanishing(m.Left); Vanishing(m.Right); return;
+                case NegateExpression n: Vanishing(n.Operand); return;
+                case PowerExpression { Exponent: ConstantExpression { Value.IsPositive: true } } p: Vanishing(p.Base); return;
+                case FunctionExpression
+                {
+                    FunctionName: KnownFunctions.Sin or KnownFunctions.Tan or KnownFunctions.Sinh or KnownFunctions.Tanh
+                        or KnownFunctions.Asin or KnownFunctions.Atan
+                } f when f.DependsOn(x):
+                    var factor = Antiderivatives.Quiet(() => f.Argument.Differentiate(x)).Tidy();
+                    if (!factor.DependsOn(x) && !factor.GetVariables().IsEmpty && f.Argument.Substitute(x, Expression.Constant(Rational.Zero)).Tidy().IsZero
+                        && !Assumptions.IsNonZero(factor))
+                    {
+                        Add(factor.NotEqualTo(0), "the denominator is identically 0 otherwise");
+                    }
+
+                    return;
+            }
+        }
+
         void Walk(Expression e)
         {
             switch (e)
             {
-                case DivideExpression d: Divisor(d.Right); break;
+                case DivideExpression d: Divisor(d.Right); Vanishing(d.Right); break;
                 case PowerExpression { Exponent: ConstantExpression { Value.IsNegative: true } } p: Divisor(p.Base); break;
                 case PowerExpression p when p.Exponent.DependsOn(x) && !p.Base.DependsOn(x) && !p.Base.GetVariables().IsEmpty && !Assumptions.IsPositive(p.Base):
                     Add(p.Base > Expression.Constant(Rational.Zero), "the power is real for a positive base only");
@@ -173,11 +197,21 @@ public static partial class Limits
 
             foreach (var (letter, value) in Zeros(equation))
             {
-                var inserted = g.Substitute(letter, value).Tidy();
+                var substituted = g.Substitute(letter, value);
+                // the function does not exist for this value: no case
+                if (HasZeroDivisor(substituted))
+                {
+                    continue;
+                }
+
+                var inserted = substituted.Tidy();
                 Split(inserted, requirements.Add(new(Expression.Variable(letter).EqualTo(value), reason)));
             }
         }
     }
+
+    private static bool HasZeroDivisor(Expression e)
+        => (e is DivideExpression d && d.Right.Simplify().IsZero) || e.GetChildren().Any(HasZeroDivisor);
 
     // the solutions of g = 0 for one letter: g linear in it with a constant coefficient, or a polynomial in one letter with rational roots only
     private static List<(string Letter, Expression Value)> Zeros(Expression g)

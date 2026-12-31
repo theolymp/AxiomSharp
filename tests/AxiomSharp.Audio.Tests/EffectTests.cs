@@ -41,6 +41,8 @@ public class EffectTests
         ("crusher", new Bitcrusher<T>(Fs, R(11, 2), R(5, 2), DitherKind.Triangular, 3, [1], true)),
         ("fdn", new FdnReverb<T>(Fs, R(1, 10))),
         ("convolution", new ConvolutionReverb<T>(Fs, Noise<T>(300, 5), 64)),
+        ("room", new RoomReverb<T>(Fs, R(1, 10))),
+        ("roommix", new RoomReverb<T>(Fs, R(1, 10)).Mix(R(1, 4))),
         ("dynamics", new DynamicsProcessor<T>(Fs, DynamicsCurve.Compressor(-20, 4), R(1, 1000), R(1, 100), 2)),
         ("unlinked", new DynamicsProcessor<T>(Fs, DynamicsCurve.Gate(-10, 60), R(1, 1000), R(1, 100), 2, false)),
         ("limiter", new LookAheadLimiter<T>(Fs, -6, R(1, 500), R(1, 100), 2)),
@@ -81,14 +83,14 @@ public class EffectTests
     }
 
     [Fact]
-    public void Block_size_does_not_change_the_output()
+    public void BlockSizeDoesNotChangeTheOutput()
     {
         BlockSizes<double>();
         BlockSizes<float>();
     }
 
     [Fact]
-    public void Processing_allocates_nothing()
+    public void ProcessingAllocatesNothing()
     {
         var input = Noise<float>(1024);
         foreach (var (name, effect) in All<float>())
@@ -101,7 +103,7 @@ public class EffectTests
 
     // fed back echo of 3.5 samples: the processor follows the exact recurrence and the transfer function
     [Fact]
-    public void Delay_matches_its_exact_response()
+    public void DelayMatchesItsExactResponse()
     {
         var delay = new DelayEffect<double>(Fs, R(7, 16000), R(1, 2), R(1, 4));
         var exact = delay.ImpulseResponse(40);
@@ -119,7 +121,7 @@ public class EffectTests
 
     // left after D, right after 2D times g, left after 3D times g^2; the input mean is (1 + 0)/2
     [Fact]
-    public void Ping_pong_alternates()
+    public void PingPongAlternates()
     {
         var input = new double[64];
         input[0] = 1;
@@ -131,7 +133,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Triangle_modulation_has_exact_values()
+    public void TriangleModulationHasExactValues()
     {
         // rate fs/8: the triangle is 0, 1/2, 1, 1/2, 0, -1/2, -1, -1/2; gain 1 - (1 - s)/2
         var tremolo = new Tremolo<double>(Fs, 1000, 1, LfoShape.Triangle);
@@ -154,7 +156,7 @@ public class EffectTests
 
     // fixed all-pass at fs/4 has a = 0: two stages are a delay of two samples
     [Fact]
-    public void Phaser_all_pass_coefficient()
+    public void PhaserAllPassCoefficient()
     {
         Assert.Equal(0.0, Phaser<double>.AllPassCoefficient(2000, Fs).Evaluate().ToDouble(), 1e-12);
         var y = InBlocks(new Phaser<double>(Fs, 1, 2000, 2000, 2, mix: 1), [1, 0, 0, 0], 4);
@@ -163,7 +165,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Pan_and_width()
+    public void PanAndWidth()
     {
         var (left, right) = Panner<double>.Gains(R(1, 3));
         Assert.Equal(1.0, Math.Pow(left.Evaluate().ToDouble(), 2) + Math.Pow(right.Evaluate().ToDouble(), 2), 1e-12);
@@ -176,7 +178,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Drive_shapes_and_harmonics()
+    public void DriveShapesAndHarmonics()
     {
         var soft = Drive<double>.SoftClip(Fs, 2);
         var x = Noise<double>(50);
@@ -196,7 +198,7 @@ public class EffectTests
 
     // a 3 kHz sine cubed has a harmonic at 9 kHz that folds to 1 kHz at 8 kHz; oversampling removes it
     [Fact]
-    public void Oversampling_reduces_aliasing()
+    public void OversamplingReducesAliasing()
     {
         var x = Enumerable.Range(0, 4000).Select(n => Math.Sin(2 * Math.PI * 3000 * n / 8000.0)).ToArray();
         double At1000(Drive<double> drive)
@@ -217,7 +219,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Oversampling_keeps_the_signal_aligned()
+    public void OversamplingKeepsTheSignalAligned()
     {
         var x = Enumerable.Range(0, 400).Select(n => Math.Sin(2 * Math.PI * n / 40.0)).ToArray();
         var y = Drive<double>.Polynomial(Fs, [0, 1], oversampling: 8).Render(x);
@@ -228,7 +230,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Crusher_is_the_exact_quantiser_with_shaping()
+    public void CrusherIsTheExactQuantiserWithShaping()
     {
         Rational[] input = [.. Enumerable.Range(0, 60).Select(n => R((n * 37 % 41) - 20, 64))];
         var quantizer = Quantizer.OfBits(4);
@@ -246,7 +248,7 @@ public class EffectTests
 
     // reduction 5/2: new samples at 0, 3, 5, 8, 10
     [Fact]
-    public void Crusher_holds_samples_and_takes_fractional_bits()
+    public void CrusherHoldsSamplesAndTakesFractionalBits()
     {
         var hold = new Bitcrusher<double>(Fs, 16, R(5, 2));
         var y = InBlocks(hold, [.. Enumerable.Range(0, 11).Select(n => n / 16.0)], 4);
@@ -260,7 +262,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Convolution_equals_direct_convolution()
+    public void ConvolutionEqualsDirectConvolution()
     {
         var h = Noise<double>(777, 1);
         var x = Noise<double>(1500, 2);
@@ -282,7 +284,7 @@ public class EffectTests
 
     // two lines of 10 samples, g = 10^(-30/(8000 T)): T = 1/80 s gives g = 1/10^(3/10)
     [Fact]
-    public void Network_reverb_decays_as_stated()
+    public void NetworkReverbDecaysAsStated()
     {
         var reverb = new FdnReverb<double>(Fs, R(1, 80), [10, 10]);
         Assert.Equal(Math.Pow(10, -0.3), reverb.LineGain(0).Evaluate().ToDouble(), 1e-12);
@@ -305,7 +307,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Dynamics_processor_equals_the_whole_signal_call()
+    public void DynamicsProcessorEqualsTheWholeSignalCall()
     {
         var curve = DynamicsCurve.Compressor(-20, 4, 6, 3);
         var x = Noise<double>(500);
@@ -318,7 +320,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Limiter_never_exceeds_the_ceiling()
+    public void LimiterNeverExceedsTheCeiling()
     {
         var limiter = new LookAheadLimiter<double>(Fs, -12, R(1, 1000), R(1, 50));
         Assert.Equal(8, limiter.Latency);
@@ -336,7 +338,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Chains_add_latency_and_tail_and_align_the_dry_path()
+    public void ChainsAddLatencyAndTailAndAlignTheDryPath()
     {
         var a = new ConvolutionReverb<double>(Fs, [0, 1], 8);
         var b = new ConvolutionReverb<double>(Fs, [1, 0, 0], 16);
@@ -346,12 +348,15 @@ public class EffectTests
         var mix = new ConvolutionReverb<double>(Fs, [0, 1], 8).Mix(R(1, 4));
         var y = mix.Render([1, 0, 0]);
         Assert.Equal([0.75, 0.25, 0, 0], y.Select(v => Math.Round(v, 12)));
-        Assert.Throws<ArgumentException>(() => a.Then(new Panner<double>(Fs)).Mix(R(1, 2)));
+        // from one to two channels the dry signal goes to both sides; a hard left panner leaves half of it on the right
+        var panned = new Panner<double>(Fs, -1).Mix(R(1, 2)).Render([1.0]);
+        Assert.Equal(1.0, panned[0], 1e-12);
+        Assert.Equal(0.5, panned[1], 1e-12);
     }
 
     // a gain change over 10 ms = 80 samples moves a constant input by at most 1/80 per sample
     [Fact]
-    public void Parameter_changes_are_smooth()
+    public void ParameterChangesAreSmooth()
     {
         var tremolo = new Tremolo<double>(Fs, 0, 0);
         var pan = new Panner<double>(Fs, -1);
@@ -375,7 +380,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Crusher_recovers_from_a_non_finite_sample()
+    public void CrusherRecoversFromANonFiniteSample()
     {
         var crusher = new Bitcrusher<double>(48000, 16, 2, antiAlias: true);
         var output = new double[400];
@@ -386,7 +391,7 @@ public class EffectTests
     }
 
     [Fact]
-    public void Bad_parameters_are_refused()
+    public void BadParametersAreRefused()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new DelayEffect<double>(Fs, R(1, 100), 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => new DelayEffect<double>(Fs, 0));

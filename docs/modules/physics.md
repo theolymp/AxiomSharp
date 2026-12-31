@@ -15,7 +15,8 @@ using AxiomSharp.Core.NumberSystems;  // Rational
 using AxiomSharp.Units.Core;          // Dimensions, Quantity, PhysicalUnit
 ```
 
-The assembly references `AxiomSharp.Core`, `AxiomSharp.Units` and `AxiomSharp.LinearAlgebra` (vectors).
+The assembly references `AxiomSharp.Core`, `AxiomSharp.Units`, `AxiomSharp.LinearAlgebra` (vectors) and `AxiomSharp.Calculus`
+(mechanics).
 
 ## Concepts
 
@@ -293,6 +294,27 @@ dimension is rejected.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#FormulaVariablesCarryUnits)]
 
+## Analytical mechanics
+
+`Mechanics.Lagrangian` takes $L = T - V$ in generalised coordinates (`q` has the velocity `dq`, the acceleration `d2q` and the
+momentum `p_q`); `Mechanics.Particles` builds it from point masses whose Cartesian positions are given in those coordinates.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#AnalyticalMechanics)]
+
+* `EquationsOfMotion()` (with steps), `MassMatrix`, `Solve()` for the accelerations. `WithForces` adds generalised forces,
+  `WithDissipation` a Rayleigh function $R$ (force $-\partial R/\partial\dot q$), `WithConstraint` holonomic constraints with
+  multipliers $\lambda$. The accelerations come with the `Determinant` that must not be zero.
+* `Hamiltonian()` is the Legendre transform for $L$ quadratic in the velocities; a `HamiltonianSystem` (also from
+  `Mechanics.Hamiltonian`) has `CanonicalEquations`, `PoissonBracket`, `IsConserved`.
+* `ConservedQuantities()` finds momenta of cyclic coordinates and the energy function; `IsConserved` tests any other quantity.
+* `Equilibria()`, `IsEquilibrium`, `Linearize` ($M\ddot x + C\dot x + Kx = 0$) and `NormalModes` with exact $\omega^2$ (radicals
+  or `RootOf`); a negative $\omega^2$ is an unstable direction.
+* `FirstOrder()` hands $(q, \dot q)$ to `Solver.DifferentialSystem`: closed forms for linear systems, otherwise `ValueAt(t)`
+  integrates with adaptive error control.
+* `Simulate(step, ...)` compiles a fixed-step symplectic integrator (Störmer-Verlet where $T$ and $V$ separate, else the implicit
+  midpoint rule) for `double`, `float` or `decimal`. `Step()` does not allocate; `EnergyDrift` and `ConstraintViolation` report
+  the quality. Simulated values are approximations, unlike the symbolic results.
+
 ## Exact vs. approximate
 
 Everything that is rational stays exact: kinematics, Newton's laws, work and energy, Ohm and Kirchhoff, the thin lens and
@@ -307,7 +329,13 @@ $|\vec r|$ in the Coulomb laws and `Magnitude` when the squared length is not a 
 
 ## Limitations and known issues
 
-No open limitations. Design facts: symbolic isolation (`SolveFor` without a stored rearrangement) requires the unknown to
+* **Mechanics:** units are not checked. Constraints must be holonomic; `Hamiltonian`, `Equilibria`, `Linearize` and `NormalModes`
+  refuse constrained systems, and there is no projection back onto the constraints during a simulation. `Hamiltonian` and
+  unconstrained simulation need $L$ quadratic in the velocities. `Equilibria` is only as complete as the equation solver says in
+  `Status`. `NormalModes` needs symmetric $M$, $K$ and no velocity terms; with letters only where the eigenvalues have closed
+  forms. Large systems give long formulas. The midpoint iteration can fail for large steps (an exception, not a wrong value).
+
+Design facts: symbolic isolation (`SolveFor` without a stored rearrangement) requires the unknown to
 occur exactly once and returns the principal branch; `SolveAll` finds all real solutions of algebraic laws (polynomials,
 quotients, radicals), while for an unknown inside a transcendental function it returns the principal solution only.
 

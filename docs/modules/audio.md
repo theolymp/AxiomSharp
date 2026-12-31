@@ -27,9 +27,8 @@ be stored, without a copy.
 
 ## Generators
 
-`ToneGenerator` makes sines, linear and exponential sweeps, seeded white and pink noise, and sawtooth and square waves
-whose jumps are smoothed by PolyBLEP (less aliasing, not none). Pink noise is white noise through eight pole-zero
-sections; its slope of $-3$ dB per octave is an approximation.
+`ToneGenerator` puts the samples of [`SignalGenerator`](signal-processing.md#test-signals) into mono buffers: sines, linear
+and exponential sweeps, seeded white and pink noise, and sawtooth and square waves whose jumps are smoothed by PolyBLEP.
 
 ## Editing
 
@@ -55,22 +54,13 @@ stream cannot seek. Every length in a header is checked, memory grows with the d
 `Wav.ReadPcm` keeps the stored integers. A sample is the `Rational` $v / 2^{b-1}$, so exact methods of SignalProcessing
 apply without any rounding.
 
-## Sample rate conversion
+## Sample rate conversion and filters
 
-`ResampleFilter.Design` computes a Kaiser-windowed low-pass filter from the two rates, the stop band attenuation (20 to
-180 dB) and the band edges. With $L/M$ the reduced ratio of the rates, the input is upsampled by $L$, filtered and every
-$M$-th value kept; only these values are computed (polyphase). Length and delay are exact numbers. The tests measure
-ripple and attenuation of several designs. `Resampler<T>` converts streams; the block sizes do not change the result.
-`ResampleFilter.Apply` converts a `Sequence` of rationals exactly, with the double-valued taps taken as exact binary
-fractions. `ArbitraryResampler<T>` handles ratios between 1/32 and 32 that need not be fractions of small integers.
+`Resample` and `Filter` of a buffer run the [resampler](signal-processing.md#sample-rate-conversion) and the
+[biquad cascade](signal-processing.md#biquad-cascades) of SignalProcessing over every channel. The same classes work on
+streams of blocks.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioToolkitExamples.cs#Resampling)]
-
-## Real-time filters
-
-`BiquadCascade<T>` runs second-order sections on spans without allocating. Unstable coefficients are rejected, decaying
-states are set to zero before they become denormal, and `SetCoefficients` can move to new values over a number of
-samples. The stable region is convex, so every intermediate set of coefficients is stable.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioToolkitExamples.cs#Biquads)]
 
@@ -117,10 +107,21 @@ $(L-R)/2$ by $w$.
 
 `FdnReverb` is a feedback delay network with a Householder matrix and the line gains $g_i = 10^{-3 d_i/(f_s T_{60})}$: every
 path loses 60 dB in $T_{60}$, and since the matrix is orthogonal and all $g_i \lt 1$ the loop is stable. `ConvolutionReverb`
-convolves with an impulse response by partitioned FFT; its latency is one partition and it equals direct convolution up to
+convolves with an impulse response by partitioned FFT
+([`FftConvolver`](signal-processing.md#block-convolution)); its latency is one partition and it equals direct convolution up to
 rounding (tests: below $10^{-10}$ for 777 taps). Both are wet only.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioEffectExamples.cs#Reverb)]
+
+`RoomReverb` is the one for listening: mono in, stereo out, pre-delay, four all-pass filters and eight damped delay lines.
+The decay time is $T$ (`seconds`) at 0 Hz and $T_h$ (`highSeconds`, default $T/3$) at $f_s/2$, and falls in between. With
+the line gains $g_i = 10^{-3 d_i/(f_s T)}$ and $g_{h,i} = 10^{-3 d_i/(f_s T_h)}$ the low-pass $g_i(1-p_i)/(1-p_i z^{-1})$
+has the pole $p_i = (g_i - g_{h,i})/(g_i + g_{h,i})$; `LineGain`, `HighLineGain` and `LinePole` give them exactly. For
+$T_h = T$ each output has, within 1 dB for $T$ from 1 to 10 s, the energy of `FdnReverb`. With $T = 1.6$ s the echo
+density (20 ms window, 1 for Gaussian noise) is above 0.8 at 100 ms, `FdnReverb` is below 0.2 there. `Mix(wet)` puts the
+dry signal on both sides. Changing `DecayTime` keeps the ratio $T_h/T$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioEffectExamples.cs#RoomReverb)]
 
 ### Dynamics
 
@@ -138,6 +139,29 @@ follows the exact `Quantizer` and `NoiseShaper`; `ErrorPower` is the model $q^2/
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioEffectExamples.cs#Crusher)]
 
+## Live meters
+
+The meters take interleaved blocks or an `AudioBuffer`, allocate nothing while processing and give the same values for any
+block sizes. `Reset` starts again.
+
+- `LiveLoudness` is [`LoudnessMeter`](signal-processing.md#loudness) for a running signal: `Momentary`, `ShortTerm`,
+  `Integrated`, `Range` and `MaxTruePeak`. After the same samples `Report()` equals `LoudnessMeter.Measure` (tested within
+  $10^{-9}$). `MaxTruePeak` is 16 samples behind; `Report()` also counts the peaks of the samples not yet covered, as if the
+  signal ended there.
+- `LevelMeter` gives per channel the sample peak, true peak, a held peak that falls by `FallRate` dB per second after `Hold`,
+  RMS and crest factor over `Window` (0.3 s by default) and the number of clipped samples. `RmsDb` has a full-scale square
+  wave at 0 dB, so a full-scale sine reads $-3.01$ dB.
+- `StereoMeter` gives the correlation of left and right, the balance $10\log_{10}(\sum R^2/\sum L^2)$ and the RMS of mid
+  $(L+R)/2$ and side $(L-R)/2$ over the window. A correlation below 0 warns of cancellation in mono.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LiveMeterExamples.cs#Meters)]
+
+`DynamicsProcessor` and `LookAheadLimiter` implement `IGainReduction`: `GainReduction` is the reduction in dB at the end of
+the last block without the make-up gain, `ReadMaxGainReduction()` the largest since its last call. Both can be read from
+another thread than the processing one.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LiveMeterExamples.cs#GainReduction)]
+
 ## Limitations and known issues
 
 - The spectra of a buffer are computed in double precision; `ToSequence` and `SpectralEstimation` give rational results for one
@@ -145,14 +169,22 @@ follows the exact `Quantizer` and `NoiseShaper`; `ErrorPower` is the model $q^2/
 - No playback or recording and no decoders for compressed formats.
 - AIFF can be read but not written; WAV metadata chunks are skipped and not written.
 - Files have at most 65535 bytes per frame.
-- Resampling filters have at most $2^{22}+1$ taps and factors up to 65536; exact conversion of sequences has a work limit.
-- A coefficient ramp is stable at every step, but a fast time-varying filter has no guaranteed gain bound.
-- Filter designs from SignalProcessing of order above two must be split into second-order sections by the caller.
+- The limits of the resampler and of biquad cascades are listed with [SignalProcessing](signal-processing.md#limitations-and-known-issues).
 - Effects compute in double precision; parameters and references are exact, the processing is not.
 - Feedback gains are limited to a magnitude of 0.999999.
 - Effects handle one or two channels and one sample rate; a chain does not resample, and `SmoothingTime` is set per effect.
 - Modulated and fractional delays interpolate linearly, which attenuates high frequencies.
 - Oversampling and the crusher's anti-alias filter reduce aliasing, they do not remove it.
-- The network reverb has no damping filters: all frequencies decay alike. Convolution costs grow with response length per partition.
+- `FdnReverb` has no damping filters (all frequencies decay alike) and its echoes stay sparse; it sounds grainy.
+  Convolution costs grow with response length per partition.
+- `RoomReverb` has one first-order low-pass per line: only the decay times at 0 Hz and at $f_s/2$ can be chosen, and for short
+  $T$ the fall starts at low frequencies. It is mono in, has no modulation and no model of a particular room (no early
+  reflections of walls). Its delays are primes at 48 kHz; at other rates they are scaled and rounded down.
+- `RoomReverb` is quieter than `FdnReverb` for short times (about 1.1 dB at 0.5 s, 12 dB at 0.1 s), and damping lowers its
+  energy (about 2.9 dB at $T = 1.6$ s with the default $T_h$). Its level factor 5/36 is calibrated, not derived.
 - Delay and phaser settings are time-varying while they ramp or are swept; no gain bound is proven for that.
 - Tails are estimates for feedback effects (60 dB of the echo gain; 50 ms for the phaser).
+- The meters are not thread-safe (only the gain reduction can be read from another thread) and count samples that are not
+  finite as 0. `LiveLoudness` allocates after its reserved duration (one hour by default); `Integrated` and `Range` go through
+  all blocks when read. `LiveLoudness` is no certified meter, like `LoudnessMeter`.
+- The gain reduction is 0 in digital silence, and `Reset`, `Flush` and `Render` clear it.

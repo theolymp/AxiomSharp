@@ -142,7 +142,8 @@ public abstract class AudioEffect<T> : IBlockProcessor<T>
     public AudioEffect<T> Then(IBlockProcessor<T> next) => new EffectChain<T>(this, Effects.From(SampleRate, next));
 
     /// <summary>
-    /// $(1-w)$ times the input plus $w$ times this effect, the dry path delayed by the latency. Needs equal channel counts.
+    /// $(1-w)$ times the input plus $w$ times this effect, the dry path delayed by the latency. Needs equal channel counts,
+    /// or one input and two outputs: then the dry signal goes to both sides.
     /// </summary>
     public EffectParallel<T> Mix(Rational wet) => EffectParallel<T>.DryWet(this, wet);
 }
@@ -189,6 +190,24 @@ internal struct Ramp
 
 internal static class Checks
 {
+    public static void WholeFrames(int samples, int channels)
+    {
+        if (samples % channels != 0)
+        {
+            throw new ArgumentException("A block holds whole frames.", nameof(samples));
+        }
+    }
+
+    public static void Matches<T>(AudioBuffer<T> buffer, Rational sampleRate, int channels)
+        where T : unmanaged, IBinaryFloatingPointIeee754<T>
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (buffer.SampleRate != sampleRate || buffer.Channels != channels)
+        {
+            throw new ArgumentException("The sample rate and channel count of the buffer must be those of the meter.", nameof(buffer));
+        }
+    }
+
     public static Rational In(Rational value, Rational low, Rational high, string name) => value >= low && value <= high
         ? value
         : throw new ArgumentOutOfRangeException(name, value, $"The value must lie between {low} and {high}.");

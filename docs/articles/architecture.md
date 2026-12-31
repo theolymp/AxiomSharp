@@ -20,11 +20,14 @@ graph TD
     AdvancedFunctions --> Calculus & Visualization
     Optimization --> Statistics
     Statistics --> Visualization
-    Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology
+    Calculus --> Formulas & NumericalAnalysis & Optimization & SignalProcessing & Topology & Physics
     Logic --> Optimization & SignalProcessing
     SignalProcessing --> Control
     Control & Logic --> Circuits
     Circuits & Units --> Antennas
+    Calculus & LinearAlgebra & Units & AdvancedFunctions --> Optics
+    Calculus & LinearAlgebra & Units & Physics --> Chemistry
+    Core --> Color
     Core --> Streaming
     Streaming --> SignalProcessing
     Streaming --> Realtime

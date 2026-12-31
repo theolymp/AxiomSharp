@@ -153,4 +153,29 @@ public class PhysicsExamples
         // a time where a speed belongs is rejected: "v0 is declared in m/s, so it cannot be 3 s."
         Assert.Throws<DimensionalAnalysisException>(() => law.Right.Evaluate(v0.Is(Quantity.Parse("3 s")), a.Is(Quantity.Parse("2 m/s^2")), t.Is(Quantity.Parse("1 s"))));
     }
+
+    [Fact]
+    public void AnalyticalMechanics()
+    {
+        #region AnalyticalMechanics
+        var g = Expression.Variable("g");
+
+        // two unit masses on two unit rods
+        var pendulum = Mechanics.Particles(["a", "b"],
+            q => [new PointMass(1, Fn.Sin(q[0]), -Fn.Cos(q[0])), new PointMass(1, Fn.Sin(q[0]) + Fn.Sin(q[1]), -Fn.Cos(q[0]) - Fn.Cos(q[1]))],
+            q => -g * Fn.Cos(q[0]) - g * (Fn.Cos(q[0]) + Fn.Cos(q[1])));
+
+        var mass = pendulum.MassMatrix;                  // [[2, cos(a - b)], [cos(a - b), 1]]
+        var equations = pendulum.EquationsOfMotion();
+        var modes = pendulum.NormalModes(0, 0);          // omega^2 = (2 -+ sqrt 2) g
+        var run = pendulum.Simulate(0.001, g.Is(10)).Start([2.0, 2.0], [0.0, 0.0]).Run(1000);
+        #endregion
+
+        Assert.Equal(2, equations.Equations.Length);
+        Assert.Equal(new Rational(2), mass[0, 0].Evaluate(new Dictionary<string, Rational>()));
+        var squared = modes.Select(m => m.SquaredFrequency.Evaluate(g.Is(1)).ToDouble()).ToArray();
+        Assert.Equal(2 - Math.Sqrt(2), squared[0], 1e-9);
+        Assert.Equal(2 + Math.Sqrt(2), squared[1], 1e-9);
+        Assert.InRange(run.EnergyDrift, 0, 1e-2);
+    }
 }

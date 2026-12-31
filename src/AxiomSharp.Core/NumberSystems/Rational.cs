@@ -27,35 +27,42 @@ public readonly record struct Rational :
     IRational<Rational, BigInteger, BigInteger>,
     global::AxiomSharp.Core.Algebra.IFieldElement<Rational>
 {
-    private readonly BigInteger _numerator;
-    // Why a stored denominator of 0 means 1:
-    // A struct can always come into existence without a constructor call: default(Rational), new Rational(),
-    // array elements (new Rational[n]), uninitialised fields and out parameters are zero-filled memory. Without this
-    // rule such a value would be 0/0, which is no number at all and failed in arithmetic. Reading the zero
-    // denominator as 1 makes zero-filled memory the number 0/1 = 0, the additive identity, which is what every
-    // other numeric type (int, double, decimal) gives for default.
-    // The constructors still reject a denominator of 0 (DivideByZeroException), and every constructor stores the
-    // real, positive denominator (1 for integers), so _den == 0 can only come from zero-filled memory.
-    // Read the denominator through Den, never through _den directly.
-    // (The generic Rational<T> stores denominator - 1 instead; for BigInteger that would cost an addition, and
-    // possibly an allocation, on every access, while the zero test here is a cheap and well-predicted branch.)
-    private readonly BigInteger _den;
+    // Representation. A value whose numerator and denominator both lie in [-long.MaxValue, long.MaxValue] is held in two
+    // machine words (_big is null); every other value holds both parts in _big. The choice depends only on the value
+    // (every constructor and operation moves a result that fits back into the words), so equal values have equal
+    // representations.
+    //   _big is null:  _num is the numerator, _denm1 the denominator minus one.
+    //   otherwise:     _num is the sign (-1 or 1), _denm1 is 0.
+    // Zero-filled memory (default(Rational), new Rational[n]) is therefore 0/1. long.MinValue is kept in the big form,
+    // so negating and swapping the words never overflows.
+    private readonly long _num;
+    private readonly long _denm1;
+    private readonly BigParts? _big;
+
+    private sealed class BigParts(BigInteger numerator, BigInteger denominator)
+    {
+        public readonly BigInteger Numerator = numerator;
+        public readonly BigInteger Denominator = denominator;
+    }
 
     /// <summary>
     /// Gets the numerator of the rational number.
     /// </summary>
-    public BigInteger Numerator => _numerator;
+    public BigInteger Numerator => _big is null ? _num : _big.Numerator;
 
     /// <summary>
     /// Gets the denominator of the rational number.
     /// </summary>
-    public BigInteger Denominator => Den;
+    public BigInteger Denominator => _big is null ? _denm1 + 1 : _big.Denominator;
 
-    /// <summary>The denominator, with the zero of zero-initialised memory read as 1: <c>default(Rational)</c> is 0/1
-    /// (see the comment on <c>_den</c>).</summary>
-    private BigInteger Den
+    /// <summary>Numerator and denominator as machine words, without creating a <see cref="BigInteger"/>; false when a
+    /// part is outside $[-(2^{63}-1), 2^{63}-1]$.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool TryGetWords(out long numerator, out long denominator)
     {
-        get => _den.IsZero ? BigInteger.One : _den;
+        numerator = _num;
+        denominator = _denm1 + 1;
+        return _big is null;
     }
 
     /// <summary>
@@ -64,64 +71,98 @@ public readonly record struct Rational :
     /// </summary>
     public Rational(BigInteger numerator, BigInteger denominator)
     {
-        if (denominator == 0)
+        if (TryGetWord(numerator, out long n) && TryGetWord(denominator, out long d))
+        {
+            if (d == 0)
+            {
+                throw new DivideByZeroException("Denominator cannot be zero.");
+            }
+
+            if (d < 0)
+            {
+                (n, d) = (-n, -d);
+            }
+
+            if (d != 1)
+            {
+                long g = (long)IntegerRationalKernel.Gcd((ulong)Math.Abs(n), (ulong)d);
+                if (g != 1)
+                {
+                    n /= g;
+                    d /= g;
+                }
+            }
+
+            _num = n;
+            _denm1 = d - 1;
+            _big = null;
+            return;
+        }
+
+        if (denominator.IsZero)
         {
             throw new DivideByZeroException("Denominator cannot be zero.");
         }
 
         // Ensure denominator is positive
-        if (denominator < 0)
+        if (denominator.Sign < 0)
         {
             numerator = -numerator;
             denominator = -denominator;
         }
 
-        // Fast paths: integers need no reduction; word-sized values reduce with a 64-bit binary GCD.
-        if (denominator.IsOne)
+        if (!denominator.IsOne)
         {
-            _numerator = numerator;
-            _den = denominator;
-            return;
+            var gcd = BigInteger.GreatestCommonDivisor(numerator, denominator);
+            if (!gcd.IsOne)
+            {
+                numerator /= gcd;
+                denominator /= gcd;
+            }
         }
 
-        if (TryGetSmall(numerator, out long n) && TryGetSmall(denominator, out long d))
-        {
-            ulong g = Gcd((ulong)Math.Abs(n), (ulong)d);
-            if (g == 1)
-            {
-                _numerator = numerator;
-                _den = denominator;
-            }
-            else
-            {
-                _numerator = n / (long)g;
-                _den = d / (long)g;
-            }
-            return;
-        }
-
-        // Reduce to lowest terms
-        var gcd = BigInteger.GreatestCommonDivisor(numerator, denominator);
-        if (gcd.IsOne)
-        {
-            _numerator = numerator;
-            _den = denominator;
-        }
-        else
-        {
-            _numerator = numerator / gcd;
-            _den = denominator / gcd;
-        }
+        this = new Rational(numerator, denominator, true);
     }
 
     /// <summary>
     /// Trusted constructor: caller guarantees <paramref name="denominator"/> &gt; 0 and gcd(|n|, d) = 1.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Rational(BigInteger numerator, BigInteger denominator, bool _)
     {
-        _numerator = numerator;
-        _den = denominator;
+        if (TryGetWord(numerator, out long n) && TryGetWord(denominator, out long d))
+        {
+            _num = n;
+            _denm1 = d - 1;
+            _big = null;
+        }
+        else
+        {
+            _num = numerator.Sign;
+            _denm1 = 0;
+            _big = new BigParts(numerator, denominator);
+        }
+    }
+
+    /// <summary>Trusted constructor from the stored fields (see the comment on <c>_num</c>).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private Rational(long num, long denm1, BigParts? big)
+    {
+        _num = num;
+        _denm1 = denm1;
+        _big = big;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryGetWord(in BigInteger value, out long word)
+    {
+        if (value.GetBitLength() <= 63)
+        {
+            word = (long)value;
+            return word != long.MinValue;
+        }
+
+        word = 0;
+        return false;
     }
 
     /// <summary>Trusted factory for the generic rational family: caller guarantees d &gt; 0 and gcd(|n|, d) = 1.</summary>
@@ -131,10 +172,16 @@ public readonly record struct Rational :
     /// <summary>Creates $n/d$ in lowest terms (same as the constructor; the named factory of <see cref="IRational{TSelf, TNum, TDen}"/>).</summary>
     public static Rational Create(BigInteger numerator, BigInteger denominator) => new(numerator, denominator);
 
-    /// <summary>Trusted constructor from 128-bit parts (already reduced, denominator &gt; 0).</summary>
+    /// <summary>Trusted factory from 128-bit parts (already reduced, denominator &gt; 0).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Rational FromReduced(Int128 numerator, Int128 denominator)
-        => new((BigInteger)numerator, (BigInteger)denominator, true);
+        => IntegerRationalKernel.IsWordValue(numerator) && IntegerRationalKernel.IsWordValue(denominator)
+            ? new Rational((long)numerator, (long)denominator - 1, (BigParts?)null)
+            : BeyondWords(numerator, denominator);
+
+    /// <summary>Trusted factory for reduced parts of which at least one does not fit into a word.</summary>
+    private static Rational BeyondWords(Int128 numerator, Int128 denominator)
+        => new(Int128.Sign(numerator), 0, new BigParts((BigInteger)numerator, (BigInteger)denominator));
 
     /// <summary>
     /// The dyadic rational $m / 2^k$ in lowest terms ($k \ge 0$). The reduction only strips common factors of two,
@@ -151,78 +198,22 @@ public readonly record struct Rational :
         return new Rational(mantissa >> shift, BigInteger.One << (exponent - shift), true);
     }
 
-    #region Small-value fast path helpers
-
-    // Values with at most 62 significant bits: products of two fit into Int128 with headroom
-    // for the sum of two products (a*d + c*b < 2^125).
-    private const long SmallBitLimit = 62;
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool TryGetSmall(in BigInteger value, out long result)
-    {
-        if (value.GetBitLength() <= SmallBitLimit)
-        {
-            result = (long)value;
-            return true;
-        }
-        result = 0;
-        return false;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryGetSmall(out long numerator, out long denominator)
-    {
-        if (TryGetSmall(_numerator, out numerator) && TryGetSmall(Den, out denominator))
-        {
-            return true;
-        }
-
-        denominator = 0;
-        return false;
-    }
-
-    /// <summary>Binary (Stein) GCD on 64-bit unsigned integers.</summary>
-    private static ulong Gcd(ulong a, ulong b)
-    {
-        if (a == 0)
-        {
-            return b;
-        }
-
-        if (b == 0)
-        {
-            return a;
-        }
-
-        int shift = BitOperations.TrailingZeroCount(a | b);
-        a >>= BitOperations.TrailingZeroCount(a);
-        do
-        {
-            b >>= BitOperations.TrailingZeroCount(b);
-            if (a > b)
-            {
-                (a, b) = (b, a);
-            }
-
-            b -= a;
-        }
-        while (b != 0);
-
-        return a << shift;
-    }
-
-    /// <summary>gcd(|x|, g) for a 128-bit x and a 64-bit g (via x mod g).</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong Gcd(Int128 x, ulong g)
-        => Gcd((ulong)(UInt128.CreateTruncating(Int128.Abs(x)) % g), g);
-
-    #endregion
-
     /// <summary>
     /// Creates a Rational from an integer.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Rational(long value) : this(value, 1) { }
+    public Rational(long value)
+    {
+        if (value == long.MinValue)
+        {
+            this = new Rational((BigInteger)value, BigInteger.One, true);
+            return;
+        }
+
+        _num = value;
+        _denm1 = 0;
+        _big = null;
+    }
 
     /// <summary>
     /// Creates a Rational from a BigInteger.
@@ -404,104 +395,152 @@ public readonly record struct Rational :
     /// <summary>
     /// Adds two rational numbers.
     /// </summary>
-    public static Rational operator +(Rational left, Rational right) => AddCore(left, right, right._numerator);
+    public static Rational operator +(Rational left, Rational right)
+        => left._big is null && right._big is null
+            ? AddWords(left._num, left._denm1 + 1, right._num, right._denm1 + 1)
+            : AddBig(left.Numerator, left.Denominator, right.Numerator, right.Denominator);
 
     /// <summary>
     /// Subtracts two rational numbers.
     /// </summary>
-    public static Rational operator -(Rational left, Rational right) => AddCore(left, right, -right._numerator);
+    public static Rational operator -(Rational left, Rational right)
+        => left._big is null && right._big is null
+            ? AddWords(left._num, left._denm1 + 1, -right._num, right._denm1 + 1)
+            : AddBig(left.Numerator, left.Denominator, -right.Numerator, right.Denominator);
 
-    /// <summary>
-    /// a/b + c/d with c = <paramref name="rightNumerator"/> (already negated for subtraction).
-    /// Reduces via the gcd of the denominators: with g = gcd(b, d) the intermediate values stay small
-    /// and, when g = 1 (the common case), the result is already in lowest terms.
-    /// </summary>
-    private static Rational AddCore(in Rational left, in Rational right, BigInteger rightNumerator)
+    // a/b + c/d in machine words. Reduces via the gcd of the denominators: with g = gcd(b, d) the intermediate values
+    // stay small and, when g = 1 (the common case), the result is already in lowest terms. Overflow is detected on the
+    // results; only then the 128-bit path runs.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Rational AddWords(long a, long b, long c, long d)
     {
-        BigInteger b = left.Den, d = right.Den;
+        if (b == d)
+        {
+            if (IntegerRationalKernel.TryAddWords(a, c, out long sum))
+            {
+                if (b != 1)
+                {
+                    long g = (long)IntegerRationalKernel.Gcd((ulong)Math.Abs(sum), (ulong)b);
+                    if (g != 1)
+                    {
+                        sum /= g;
+                        b /= g;
+                    }
+                }
+
+                return new Rational(sum, b - 1, (BigParts?)null);
+            }
+        }
+        else if (IntegerRationalKernel.Fits31(a) && IntegerRationalKernel.Fits31(c) && (b | d) <= int.MaxValue)
+        {
+            IntegerRationalKernel.AddSmall(a, b, c, d, out long n, out long den);
+            return new Rational(n, den - 1, (BigParts?)null);
+        }
+
+        IntegerRationalKernel.AddWide(a, b, c, d, out Int128 wn, out Int128 wd);
+        return FromReduced(wn, wd);
+    }
+
+    // a/b + c/d for parts beyond the machine words
+    private static Rational AddBig(BigInteger a, BigInteger b, BigInteger c, BigInteger d)
+    {
         // Integer + integer: no reduction needed at all.
         if (b.IsOne && d.IsOne)
         {
-            return new Rational(left._numerator + rightNumerator, BigInteger.One, true);
-        }
-
-        if (TryGetSmall(left._numerator, out long a) && TryGetSmall(b, out long bs) &&
-            TryGetSmall(rightNumerator, out long c) && TryGetSmall(d, out long ds))
-        {
-            return AddSmall(a, bs, c, ds);
+            return new Rational(a + c, BigInteger.One, true);
         }
 
         // Equal denominators: (a + c) / b, reduce by gcd(a + c, b).
         if (b == d)
         {
-            return new Rational(left._numerator + rightNumerator, b);
+            return new Rational(a + c, b);
         }
 
         BigInteger g = BigInteger.GreatestCommonDivisor(b, d);
         if (g.IsOne)
         {
-            return new Rational(left._numerator * d + rightNumerator * b, b * d, true);
+            return new Rational(a * d + c * b, b * d, true);
         }
 
         BigInteger dg = d / g;
-        BigInteger t = left._numerator * dg + rightNumerator * (b / g);
+        BigInteger t = a * dg + c * (b / g);
         BigInteger g2 = BigInteger.GreatestCommonDivisor(t, g);
         return g2.IsOne
             ? new Rational(t, b * dg, true)
             : new Rational(t / g2, (b / g) * (d / g2), true);
     }
 
-    private static Rational AddSmall(long a, long b, long c, long d)
-    {
-        if (b == d)
-        {
-            // |a + c| <= 2^63 may hit long.MinValue, so sum in 128 bits.
-            Int128 s = (Int128)a + c;
-            ulong gs = Gcd(s, (ulong)b);
-            return FromReduced(s / (long)gs, b / (long)gs);
-        }
-
-        ulong g = Gcd((ulong)b, (ulong)d);
-        if (g == 1)
-        {
-            return FromReduced((Int128)a * d + (Int128)c * b, (Int128)b * d);
-        }
-
-        long bg = b / (long)g, dg = d / (long)g;
-        Int128 t = (Int128)a * dg + (Int128)c * bg;
-        ulong g2 = Gcd(t, g);
-        return g2 == 1
-            ? FromReduced(t, (Int128)b * dg)
-            : FromReduced(t / (long)g2, (Int128)bg * (d / (long)g2));
-    }
-
     /// <summary>
     /// Multiplies two rational numbers.
     /// </summary>
     public static Rational operator *(Rational left, Rational right)
-        => MultiplyCore(left._numerator, left.Den, right._numerator, right.Den);
+        => left._big is null && right._big is null
+            ? MultiplyWords(left._num, left._denm1 + 1, right._num, right._denm1 + 1)
+            : MultiplyBig(left.Numerator, left.Denominator, right.Numerator, right.Denominator);
 
     /// <summary>
     /// Divides two rational numbers.
     /// </summary>
     public static Rational operator /(Rational left, Rational right)
     {
-        if (right._numerator.IsZero)
+        if (right._num == 0)
         {
             throw new DivideByZeroException();
         }
 
         // a/b / c/d = a/b * d/c, keep the denominator positive.
-        return right._numerator.Sign < 0
-            ? MultiplyCore(left._numerator, left.Den, -right.Den, -right._numerator)
-            : MultiplyCore(left._numerator, left.Den, right.Den, right._numerator);
+        if (left._big is null && right._big is null)
+        {
+            long c = right._num, d = right._denm1 + 1;
+            return c < 0
+                ? MultiplyWords(left._num, left._denm1 + 1, -d, -c)
+                : MultiplyWords(left._num, left._denm1 + 1, d, c);
+        }
+
+        return right._num < 0
+            ? MultiplyBig(left.Numerator, left.Denominator, -right.Denominator, -right.Numerator)
+            : MultiplyBig(left.Numerator, left.Denominator, right.Denominator, right.Numerator);
     }
 
-    /// <summary>
-    /// (a/b) * (c/d) with cross-cancellation: gcd(a, d) and gcd(c, b) are removed before multiplying,
-    /// so the product is already reduced (both inputs are reduced, d &gt; 0, b &gt; 0).
-    /// </summary>
-    private static Rational MultiplyCore(BigInteger a, BigInteger b, BigInteger c, BigInteger d)
+    // (a/b)(c/d) in machine words with cross-cancellation: gcd(a, d) and gcd(c, b) are removed before multiplying, so
+    // the product is already reduced (both inputs are reduced, b > 0, d > 0). The products are formed in 128 bits and
+    // stored as words when both fit.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Rational MultiplyWords(long a, long b, long c, long d)
+    {
+        if (a == 0 || c == 0)
+        {
+            return default;
+        }
+
+        if (d != 1)
+        {
+            long g = (long)IntegerRationalKernel.Gcd((ulong)Math.Abs(a), (ulong)d);
+            if (g != 1)
+            {
+                a /= g;
+                d /= g;
+            }
+        }
+
+        if (b != 1)
+        {
+            long g = (long)IntegerRationalKernel.Gcd((ulong)Math.Abs(c), (ulong)b);
+            if (g != 1)
+            {
+                c /= g;
+                b /= g;
+            }
+        }
+
+        long high = Math.BigMul(a, c, out long low);
+        long denominatorHigh = Math.BigMul(b, d, out long denominatorLow);
+        return IntegerRationalKernel.IsWord(high, low) && IntegerRationalKernel.IsWord(denominatorHigh, denominatorLow)
+            ? new Rational(low, denominatorLow - 1, (BigParts?)null)
+            : BeyondWords(new Int128((ulong)high, (ulong)low), new Int128((ulong)denominatorHigh, (ulong)denominatorLow));
+    }
+
+    private static Rational MultiplyBig(BigInteger a, BigInteger b, BigInteger c, BigInteger d)
     {
         if (a.IsZero || c.IsZero)
         {
@@ -511,14 +550,6 @@ public readonly record struct Rational :
         if (b.IsOne && d.IsOne)
         {
             return new Rational(a * c, BigInteger.One, true);
-        }
-
-        if (TryGetSmall(a, out long al) && TryGetSmall(b, out long bl) &&
-            TryGetSmall(c, out long cl) && TryGetSmall(d, out long dl))
-        {
-            long g1 = (long)Gcd((ulong)Math.Abs(al), (ulong)dl);
-            long g2 = (long)Gcd((ulong)Math.Abs(cl), (ulong)bl);
-            return FromReduced((Int128)(al / g1) * (cl / g2), (Int128)(bl / g2) * (dl / g1));
         }
 
         BigInteger h1 = BigInteger.GreatestCommonDivisor(a, d);
@@ -533,14 +564,16 @@ public readonly record struct Rational :
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Rational operator -(Rational value)
-        => new(-value._numerator, value.Den, true);
+        => value._big is null
+            ? new Rational(-value._num, value._denm1, (BigParts?)null)
+            : new Rational(-value._num, 0, new BigParts(-value._big.Numerator, value._big.Denominator));
 
     /// <summary>
     /// Returns the absolute value.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Rational Abs(Rational value)
-        => value._numerator.Sign < 0 ? new(-value._numerator, value.Den, true) : value;
+        => value._num < 0 ? -value : value;
 
     #region Implicit Conversions from Integer Types
 
@@ -622,18 +655,20 @@ public readonly record struct Rational :
 
         if (exponent < 0)
         {
-            if (value._numerator == 0)
+            if (value._num == 0)
             {
                 throw new DivideByZeroException("Cannot raise zero to negative power.");
             }
 
-            value = new Rational(value.Den, value._numerator);
+            value = value.Reciprocal();
             exponent = -exponent;
         }
 
+        // powers of coprime numbers stay coprime
         return new Rational(
-            BigInteger.Pow(value._numerator, exponent),
-            BigInteger.Pow(value.Den, exponent)
+            BigInteger.Pow(value.Numerator, exponent),
+            BigInteger.Pow(value.Denominator, exponent),
+            true
         );
     }
 
@@ -643,12 +678,21 @@ public readonly record struct Rational :
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Rational Reciprocal()
     {
-        if (_numerator == 0)
+        if (_num == 0)
         {
             throw new DivideByZeroException("Cannot take reciprocal of zero.");
         }
 
-        return new Rational(Den, _numerator);
+        if (_big is null)
+        {
+            return _num < 0
+                ? new Rational(-(_denm1 + 1), -_num - 1, (BigParts?)null)
+                : new Rational(_denm1 + 1, _num - 1, (BigParts?)null);
+        }
+
+        return _num < 0
+            ? new Rational(-_big.Denominator, -_big.Numerator, true)
+            : new Rational(_big.Denominator, _big.Numerator, true);
     }
 
     #endregion
@@ -676,33 +720,33 @@ public readonly record struct Rational :
     public static bool operator >=(Rational left, Rational right) => left.CompareTo(right) >= 0;
 
     /// <summary>
-    /// Compares without allocating in the common cases: sign test first, then equal denominators,
-    /// then 128-bit cross multiplication; BigInteger cross multiplication only for huge values.
+    /// Compares without allocating for values in machine words: equal denominators directly, otherwise 128-bit cross
+    /// multiplication; BigInteger cross multiplication only for larger values.
     /// </summary>
     public int CompareTo(Rational other)
     {
-        int sa = _numerator.Sign, sb = other._numerator.Sign;
+        if (_big is null && other._big is null)
+        {
+            if (_denm1 == other._denm1)
+            {
+                return _num.CompareTo(other._num);
+            }
+
+            long leftHigh = Math.BigMul(_num, other._denm1 + 1, out long leftLow);
+            long rightHigh = Math.BigMul(other._num, _denm1 + 1, out long rightLow);
+            return leftHigh != rightHigh ? leftHigh.CompareTo(rightHigh) : ((ulong)leftLow).CompareTo((ulong)rightLow);
+        }
+
+        int sa = Math.Sign(_num), sb = Math.Sign(other._num);
         if (sa != sb)
         {
             return sa.CompareTo(sb);
         }
 
-        if (sa == 0)
-        {
-            return 0;
-        }
-
-        if (Den == other.Den)
-        {
-            return _numerator.CompareTo(other._numerator);
-        }
-
-        if (TryGetSmall(out long a, out long b) && other.TryGetSmall(out long c, out long d))
-        {
-            return ((Int128)a * d).CompareTo((Int128)c * b);
-        }
-
-        return (_numerator * other.Den).CompareTo(other._numerator * Den);
+        BigInteger denominator = Denominator, otherDenominator = other.Denominator;
+        return denominator == otherDenominator
+            ? Numerator.CompareTo(other.Numerator)
+            : (Numerator * otherDenominator).CompareTo(other.Numerator * denominator);
     }
 
     /// <summary>
@@ -733,17 +777,17 @@ public readonly record struct Rational :
     public decimal ToDecimal()
     {
         var maxDecimal = new BigInteger(decimal.MaxValue);
-        if (Den <= maxDecimal && BigInteger.Abs(_numerator) <= maxDecimal)
+        if (Denominator <= maxDecimal && BigInteger.Abs(Numerator) <= maxDecimal)
         {
-            return (decimal)_numerator / (decimal)Den;
+            return (decimal)Numerator / (decimal)Denominator;
         }
 
         // large parts: scale to the most decimal places that fit into the 96-bit mantissa and round half to even
-        var magnitude = BigInteger.Abs(_numerator);
+        var magnitude = BigInteger.Abs(Numerator);
         for (int scale = 28; scale >= 0; scale--)
         {
-            var q = BigInteger.DivRem(magnitude * BigInteger.Pow(10, scale), Den, out var rest);
-            int half = (rest * 2).CompareTo(Den);
+            var q = BigInteger.DivRem(magnitude * BigInteger.Pow(10, scale), Denominator, out var rest);
+            int half = (rest * 2).CompareTo(Denominator);
             if (half > 0 || (half == 0 && !q.IsEven))
             {
                 q++;
@@ -752,7 +796,7 @@ public readonly record struct Rational :
             if (q <= maxDecimal)
             {
                 return new decimal(unchecked((int)(uint)(q & uint.MaxValue)), unchecked((int)(uint)((q >> 32) & uint.MaxValue)),
-                    unchecked((int)(uint)(q >> 64)), _numerator.Sign < 0, (byte)scale);
+                    unchecked((int)(uint)(q >> 64)), Math.Sign(_num) < 0, (byte)scale);
             }
         }
 
@@ -765,11 +809,16 @@ public readonly record struct Rational :
     /// </summary>
     public double ToDouble()
     {
-        var n = _numerator;
-        var d = Den;
+        // both parts are exact doubles, so one IEEE division is correctly rounded
+        if (_big is null && Math.Abs(_num) <= 1L << 53 && _denm1 < 1L << 53)
+        {
+            return (double)_num / (double)(_denm1 + 1);
+        }
+
+        var n = Numerator;
+        var d = Denominator;
         long bn = n.GetBitLength(), bd = d.GetBitLength();
 
-        // both parts are exact doubles, so one IEEE division is correctly rounded
         if (bn <= 53 && bd <= 53)
         {
             return (double)n / (double)d;
@@ -815,10 +864,10 @@ public readonly record struct Rational :
 
     // float and Half are rounded from the fraction itself: rounding the nearest double again could miss by one unit.
     private float ToSingleNearest()
-        => (float)RoundToBinary(_numerator.Sign < 0, BigInteger.Abs(_numerator), Den, 24, 149);
+        => (float)RoundToBinary(Math.Sign(_num) < 0, BigInteger.Abs(Numerator), Denominator, 24, 149);
 
     private Half ToHalfNearest()
-        => (Half)RoundToBinary(_numerator.Sign < 0, BigInteger.Abs(_numerator), Den, 11, 24);
+        => (Half)RoundToBinary(Math.Sign(_num) < 0, BigInteger.Abs(Numerator), Denominator, 11, 24);
 
     // Half of bits, or of a value just above bits if sticky, rounded to the nearest integer, ties to even (tools/prove).
     private static long HalfToEven(long bits, bool sticky)
@@ -830,46 +879,58 @@ public readonly record struct Rational :
     /// <summary>
     /// Gets the whole number part.
     /// </summary>
-    public BigInteger WholePart => _numerator / Den;
+    public BigInteger WholePart => _big is null ? _num / (_denm1 + 1) : _big.Numerator / _big.Denominator;
 
     /// <summary>
     /// Gets the fractional part as a Rational.
     /// </summary>
-    public Rational FractionalPart => new(_numerator % Den, Den);
+    public Rational FractionalPart => _big is null
+        ? new(_num % (_denm1 + 1), _denm1, (BigParts?)null)
+        : new(_big.Numerator % _big.Denominator, _big.Denominator, true);
 
     /// <summary>
     /// Checks if this is a whole number.
     /// </summary>
-    public bool IsInteger => Den == 1;
+    public bool IsInteger => _big is null ? _denm1 == 0 : _big.Denominator.IsOne;
 
     /// <summary>
     /// Checks if this is zero.
     /// </summary>
-    public bool IsZero => _numerator == 0;
+    public bool IsZero => _num == 0;
 
     /// <summary>
     /// Checks if this is positive.
     /// </summary>
-    public bool IsPositive => _numerator > 0;
+    public bool IsPositive => _num > 0;
 
     /// <summary>
     /// Checks if this is negative.
     /// </summary>
-    public bool IsNegative => _numerator < 0;
+    public bool IsNegative => _num < 0;
 
     /// <summary>
     /// Checks if this is one.
     /// </summary>
-    public bool IsOne => _numerator == 1 && Den == 1;
+    public bool IsOne => _big is null && _num == 1 && _denm1 == 0;
 
-    // Own Equals/GetHashCode instead of the record-generated ones: those compare the raw fields, so default(Rational)
-    // (stored 0/0) would differ from Zero (stored 0/1). Comparing through Den makes both the same value.
+    // Own Equals/GetHashCode instead of the record-generated ones: those would compare the big parts by reference.
 
     /// <summary>Value equality of the normal forms (<c>default(Rational)</c> equals <see cref="Zero"/>).</summary>
-    public bool Equals(Rational other) => _numerator == other._numerator && Den == other.Den;
+    public bool Equals(Rational other)
+    {
+        if (_num != other._num || _denm1 != other._denm1)
+        {
+            return false;
+        }
+
+        return _big is null
+            ? other._big is null
+            : other._big is not null && _big.Numerator == other._big.Numerator && _big.Denominator == other._big.Denominator;
+    }
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(_numerator, Den);
+    public override int GetHashCode()
+        => _big is null ? HashCode.Combine(_num, _denm1) : HashCode.Combine(_big.Numerator, _big.Denominator);
 
     #endregion
 
@@ -1112,11 +1173,15 @@ public readonly record struct Rational :
 
     /// <summary>Largest integer ≤ value (⌊x⌋).</summary>
     public static Rational Floor(Rational value)
-        => value.IsInteger ? value : new Rational(FloorDiv(value._numerator, value.Den), BigInteger.One, true);
+        => value.IsInteger ? value
+            : value._big is null ? new Rational((value._num / (value._denm1 + 1)) - (value._num < 0 ? 1 : 0), 0, (BigParts?)null)
+            : new Rational(FloorDiv(value.Numerator, value.Denominator), BigInteger.One, true);
 
     /// <summary>Smallest integer ≥ value (⌈x⌉).</summary>
     public static Rational Ceiling(Rational value)
-        => value.IsInteger ? value : new Rational(FloorDiv(value._numerator, value.Den) + BigInteger.One, BigInteger.One, true);
+        => value.IsInteger ? value
+            : value._big is null ? new Rational((value._num / (value._denm1 + 1)) + (value._num > 0 ? 1 : 0), 0, (BigParts?)null)
+            : new Rational(FloorDiv(value.Numerator, value.Denominator) + BigInteger.One, BigInteger.One, true);
 
     /// <summary>Integer part, rounding toward zero.</summary>
     public static Rational Truncate(Rational value)
@@ -1130,14 +1195,14 @@ public readonly record struct Rational :
             return value;
         }
 
-        var (q, r) = FloorDivRem(value._numerator, value.Den); // 0 < r < d
-        int cmp = (r << 1).CompareTo(value.Den); // compare fraction with 1/2
+        var (q, r) = FloorDivRem(value.Numerator, value.Denominator); // 0 < r < d
+        int cmp = (r << 1).CompareTo(value.Denominator); // compare fraction with 1/2
         bool up = mode switch
         {
             // Same semantics as Math.Round(double, MidpointRounding): two "nearest" modes, three directed modes.
             MidpointRounding.ToEven => cmp > 0 || (cmp == 0 && !q.IsEven),
-            MidpointRounding.AwayFromZero => cmp > 0 || (cmp == 0 && value._numerator.Sign > 0),
-            MidpointRounding.ToZero => value._numerator.Sign < 0,
+            MidpointRounding.AwayFromZero => cmp > 0 || (cmp == 0 && Math.Sign(value._num) > 0),
+            MidpointRounding.ToZero => Math.Sign(value._num) < 0,
             MidpointRounding.ToNegativeInfinity => false,
             MidpointRounding.ToPositiveInfinity => true,
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
@@ -1169,8 +1234,8 @@ public readonly record struct Rational :
     static Rational ISignedNumber<Rational>.NegativeOne => NegativeOne;
     static bool INumberBase<Rational>.IsZero(Rational value) => value.IsZero;
     static bool INumberBase<Rational>.IsInteger(Rational value) => value.IsInteger;
-    static bool INumberBase<Rational>.IsPositive(Rational value) => value._numerator.Sign >= 0; // +0 counts as positive (INumberBase contract)
-    static bool INumberBase<Rational>.IsNegative(Rational value) => value._numerator.Sign < 0;
+    static bool INumberBase<Rational>.IsPositive(Rational value) => value._num >= 0; // +0 counts as positive (INumberBase contract)
+    static bool INumberBase<Rational>.IsNegative(Rational value) => value._num < 0;
 
     /// <summary>
     /// Unary plus: returns the value unchanged.
@@ -1188,7 +1253,7 @@ public readonly record struct Rational :
     /// <summary>Truncated remainder: a - b * trunc(a / b) (same sign as the dividend, like decimal/double).</summary>
     public static Rational operator %(Rational left, Rational right)
     {
-        if (right._numerator.IsZero)
+        if (right._num == 0)
         {
             throw new DivideByZeroException();
         }
@@ -1272,7 +1337,7 @@ public readonly record struct Rational :
             throw new OverflowException("Rational value is not an integer.");
         }
 
-        return TryCreate(value._numerator, out result);
+        return TryCreate(value.Numerator, out result);
     }
 
     static bool INumberBase<Rational>.TryConvertToSaturating<TOther>(Rational value, out TOther result)
@@ -1321,19 +1386,19 @@ public readonly record struct Rational :
             return s.TryCopyTo(destination) || (charsWritten = 0) != 0;
         }
 
-        if (!_numerator.TryFormat(destination, out charsWritten, default, CultureInfo.InvariantCulture))
+        if (!Numerator.TryFormat(destination, out charsWritten, default, CultureInfo.InvariantCulture))
         {
             return false;
         }
 
-        if (Den.IsOne)
+        if (IsInteger)
         {
             return true;
         }
 
         if ((uint)charsWritten >= (uint)destination.Length) { charsWritten = 0; return false; }
         destination[charsWritten++] = '/';
-        if (!Den.TryFormat(destination[charsWritten..], out int d, default, CultureInfo.InvariantCulture))
+        if (!Denominator.TryFormat(destination[charsWritten..], out int d, default, CultureInfo.InvariantCulture))
         {
             charsWritten = 0;
             return false;
@@ -1388,18 +1453,18 @@ public readonly record struct Rational :
         // standard formats with a precision ("F2", "N0", "E3") and custom patterns ("0.00") format the decimal value
         if (format.Length > 1)
         {
-            return BigInteger.Abs(_numerator) < (BigInteger)decimal.MaxValue && Den < (BigInteger)decimal.MaxValue
+            return BigInteger.Abs(Numerator) < (BigInteger)decimal.MaxValue && Denominator < (BigInteger)decimal.MaxValue
                 ? ToDecimal().ToString(format, formatProvider)
                 : ToDouble().ToString(format, formatProvider);
         }
 
         return format.ToUpperInvariant() switch
         {
-            "F" => Den == 1 ? _numerator.ToString() : $"{_numerator}/{Den}",
+            "F" => IsInteger ? Numerator.ToString() : $"{Numerator}/{Denominator}",
             "D" => ToDecimal().ToString(formatProvider),
             "E" => ToDouble().ToString("E", formatProvider),
-            "M" => $"{WholePart} {FractionalPart._numerator}/{FractionalPart.Den}",
-            _ => Den == 1 ? _numerator.ToString() : $"{_numerator}/{Den}"
+            "M" => $"{WholePart} {FractionalPart.Numerator}/{FractionalPart.Denominator}",
+            _ => IsInteger ? Numerator.ToString() : $"{Numerator}/{Denominator}"
         };
     }
 

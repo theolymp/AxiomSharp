@@ -453,6 +453,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 
 | Feature / algorithm | What it does | Where |
 |---|---|---|
+| Calculus of variations | Euler-Lagrange equations with steps (several functions and derivatives), cyclic and Beltrami first integrals, natural and transversality conditions, isoperimetric multiplier, first and second variation, Legendre condition | [Calculus of variations](../modules/calculus.md#calculus-of-variations) · `Variational.Functional` |
 | Trigonometric identities | Expand angles of sums and multiples, reduce products and powers to multiple angles, simplify to the shortest form (identities give 0) | [Trigonometric identities](../modules/calculus.md#trigonometric-identities) · `TrigExpand`, `TrigReduce`, `TrigSimplify` |
 | Symbolic differentiation | Sum, product, quotient, power, chain rule and table derivatives, gradient, Jacobian, Hessian | [Differentiation](../modules/calculus.md#differentiation) · `SymbolicDifferentiation, FluentCalculus` |
 | Higher derivatives and Leibniz rule | n-th derivative, closed forms for exp, sin, cos, powers | [Differentiation](../modules/calculus.md#differentiation) · `HigherDerivatives.NthDerivative, LeibnizRule` |
@@ -491,7 +492,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Power series radius of convergence | Radius and end-point tests, series with gaps | [Sequences and infinite series](../modules/calculus.md#sequences-and-infinite-series) · `PowerSeries` |
 | Limits (L'Hopital, algebra of limits) | One-sided limits and limits at infinity, indeterminate forms, squeeze theorem | [Limits](../modules/calculus.md#limits) · `Limits` |
 | Wave equation, unequal Robin ends | Enclosed eigenvalues, forcing near resonance | [PDEs](../modules/calculus.md) · `BoundaryValueProblems.WaveEquation` |
-| Limits with letters | One value per case of the signs of the letters, with conditions | [Limits](../modules/calculus.md#limits) · `Limits.LimitCases`, `LimitAtInfinityCases` |
+| Limits with letters | One value per case of the signs of the letters, with conditions; orders of growth compared symbolically (a^x/b^x, sin(ax)/sin(bx)) | [Limits](../modules/calculus.md#limits) · `Limits.LimitCases`, `LimitAtInfinityCases` |
 | Laplace transform | Table plus theorems: shifting, scaling, differentiation, integration, convolution, Heaviside and Dirac delta | [Laplace transform](../modules/calculus.md#laplace-transform) · `Transforms.Laplace` |
 | Laplace transform of periodic functions | Transform from one period | [Laplace transform](../modules/calculus.md#laplace-transform) · `Laplace.Periodic` |
 | Laplace transform with division by t, ln, erf | Integration over s for f(t)/t, logarithm and error function entries | [Laplace transform](../modules/calculus.md#laplace-transform) · `Transforms.Laplace` |
@@ -503,7 +504,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Region of convergence | Sufficient abscissa of a Laplace transform | [Laplace transform](../modules/calculus.md#laplace-transform) · `Laplace.ConvergenceAbscissa` |
 | Parameters in transforms and residues | Inverse Laplace and Z-transforms, Fourier transforms, residues, real integrals (`RealIntegralCases`) and Möbius fixed points with letters as coefficients, one case per sign | [Parameters](../modules/calculus.md#parameters-in-transforms-and-residues) · `Transforms.Laplace.InverseCases` |
 | Fourier transforms of sech, tanh, 1/\|t\| and ln\|t\| | Table pairs with linear arguments, as distributions where needed | [Fourier transform](../modules/calculus.md#fourier-transform) · `Transforms.Fourier.Transform` |
-| Residues at essential singularities | Exact residue and principal part for exp, sin and cos of c/(z-z0)^k times Laurent polynomials; Bessel values for exp(az + b/z) | [Singularities](../modules/calculus.md) · `ComplexAnalysis.ResidueCalculus.ResidueAt` |
+| Residues at essential singularities | Exact residue and principal part for exp, sin and cos of a + c/(z-z0)^k times Laurent polynomials, exp also over one linear factor; Bessel values for exp(az + b/z) | [Singularities](../modules/calculus.md) · `ComplexAnalysis.ResidueCalculus.ResidueAt` |
 | Residues with letters in meromorphic quotients | Quotients of entire functions with letters; the condition on the pole order is named | [Singularities](../modules/calculus.md) · `ComplexAnalysis.ResidueCalculus.ResidueAt` |
 | Laplace solution of initial value problems | Linear ODEs with constant coefficients by Laplace transform, self-verifying | [Initial value problems](../modules/calculus.md#initial-value-problems) · `Laplace.SolveInitialValueProblem` |
 | Fourier series | Closed-form coefficients in n (also rational and logarithmic functions of cos and sin), complex form, Parseval identity, piecewise functions | [Fourier series](../modules/calculus.md#fourier-series) · `FourierSeries` |
@@ -990,6 +991,10 @@ the site search to find a method by its usual name. Coverage by topic area is on
 
 | Feature / algorithm | What it does | Where |
 |---|---|---|
+| Lagrangian mechanics | Equations of motion from $T - V$ or point masses, mass matrix, generalised forces, Rayleigh damping, holonomic constraints with multipliers | [Analytical mechanics](../modules/physics.md#analytical-mechanics) · `Mechanics.Lagrangian, Mechanics.Particles` |
+| Hamiltonian mechanics | Legendre transform, canonical equations, Poisson bracket, conserved quantities | [Analytical mechanics](../modules/physics.md#analytical-mechanics) · `HamiltonianSystem` |
+| Equilibria and normal modes | Equilibrium search, linearisation, exact squared frequencies and shapes | [Analytical mechanics](../modules/physics.md#analytical-mechanics) · `MechanicalSystem.NormalModes` |
+| Symplectic simulation | Störmer-Verlet or implicit midpoint without allocation, energy drift report | [Analytical mechanics](../modules/physics.md#analytical-mechanics) · `MechanicalSimulator<T>` |
 | Physical formula objects (law as expression pair with units) | Symbolic laws with variables, SI units and dimensions | [Formulas, variables and units](../modules/physics.md#formulas-variables-and-units) · `PhysicalFormula / PhysicalVariable` |
 | Solving a law for an unknown (rearrangement) | Exact rearrangement and evaluation with bindings | [Solving for an unknown](../modules/physics.md#solving-for-an-unknown) · `PhysicalFormula.Solve / SolveFor` |
 | All real solutions of a law (SolveAll) | Polynomial, quotient and radical laws solved for every real root | [Solving for an unknown](../modules/physics.md#solving-for-an-unknown) · `PhysicalFormula.SolveAll` |
@@ -1102,6 +1107,18 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Threshold times and Elmore delay | $RC \ln 2$ and rise time exactly; Elmore estimate of RC trees and the computed crossing time | [Circuits](../modules/circuits.md#where-delay-comes-from) · `TimeToReach`, `RiseTime`, `RcTree` |
 | Transmission lines | Ideal lines: reflections, bounce table, staircases, terminations, complex loads, standing wave ratio, input impedance | [Circuits](../modules/circuits.md#transmission-lines) · `TransmissionLine`, `LineEnd` |
 
+## Colour
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Colour space conversion | sRGB, linear RGB, HSL, HSV, HWB, CMYK, YCbCr, XYZ, Lab, LCh, Oklab, OkLCh; exact matrices, Bradford adaptation, daylight locus | [Colour](../modules/color.md#colour-spaces) |
+| Colour notations | Parse and write CSS-like colour text with exact numbers and error positions, named colours | [Colour](../modules/color.md#notations) · `CssColor` |
+| Pixel values | Quantisation with exact error, full and limited range, packed channel orders, RGB565, 10-bit, premultiplied alpha | [Colour](../modules/color.md#pixel-values) · `Quantization`, `PixelPacking` |
+| Mixing and gradients | Interpolation in sRGB, linear light, Lab, LCh, Oklab, OkLCh, HSL, HWB, XYZ with hue paths | [Colour](../modules/color.md#mixing-compositing-and-measures) · `ColorMix`, `Gradient<T>` |
+| Colour measures | Porter-Duff compositing, contrast ratio, CIE76, CIE94, CIEDE2000, gamut reduction | [Colour](../modules/color.md#mixing-compositing-and-measures) · `Contrast`, `ColorDifference` |
+| Image buffers | Allocation-free span conversion of pixels: linear light, channel order, premultiplied alpha, Oklab | [Colour](../modules/color.md#whole-images) · `ColorBlocks` |
+| ICC profiles | Read and write versions 2 and 4 with checks for damaged input; matrix and gray profiles, four intents, black point compensation, exact and pixel paths | [Colour](../modules/color.md#icc-profiles) · `IccProfile`, `IccDevice` |
+
 ## Antennas
 
 | Feature / algorithm | What it does | Where |
@@ -1110,6 +1127,29 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Antenna arrays | Array factor as expression and polynomial, exact zeros, steering, grating lobes, directivity, binomial and Dolph-Chebyshev weights, planar product | [Antennas](../modules/antennas.md#arrays) |
 | Radio link | Friis transmission with units, effective area, polarisation factor, decibels for display | [Antennas](../modules/antennas.md#radio-link-and-matching) · `RadioLink` |
 | Thin-wire method of moments | Numerical input impedance, currents, gain and energy balance of parallel wires, Yagi | [Antennas](../modules/antennas.md#numerical-wire-model) · `NumericalWireModel` |
+
+## Optics
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Ray transfer matrices | Free space, lenses, surfaces, mirrors, thick lenses with letters; cardinal points and imaging | [Optics](../modules/optics.md#rays-and-lenses) · `RayMatrix`, `Lens` |
+| Resonators and Gaussian beams | Stability, mode, complex beam parameter through any ray matrix | [Optics](../modules/optics.md#resonators-and-gaussian-beams) · `Resonator`, `GaussianBeam` |
+| Fresnel coefficients | Amplitudes, reflectance, transmittance, total reflection, absorbing media at normal incidence | [Optics](../modules/optics.md#interfaces-and-thin-films) · `FresnelCoefficients`, `Refraction` |
+| Thin film stacks | Characteristic matrices, exact quarter wave mirrors, values with `digits` | [Optics](../modules/optics.md#interfaces-and-thin-films) · `ThinFilm` |
+| Dispersion and prisms | Cauchy and Sellmeier with your coefficients, Abbe number, deviation and index of a prism | [Optics](../modules/optics.md#dispersion-and-prisms) · `Dispersion`, `Prism` |
+| Diffraction and gratings | Slits, Airy pattern, Bessel zeros, Fresnel integrals and the straight edge, grating orders and resolving power | [Optics](../modules/optics.md#diffraction-and-gratings) · `Diffraction`, `FresnelIntegral`, `Grating` |
+| Interference | Two beams, visibility, Fabry-Perot transmission, finesse and peak spacing | [Optics](../modules/optics.md#interference-and-polarisation) · `Interference`, `FabryPerot` |
+| Polarisation | Jones and Stokes vectors, Jones and Mueller matrices, conversion, degree of polarisation | [Optics](../modules/optics.md#interference-and-polarisation) · `JonesMatrix`, `MuellerMatrix` |
+
+## Chemistry
+
+| Feature / algorithm | What it does | Where |
+|---|---|---|
+| Elements and formulas | 118 elements with configurations and NIST atomic weights, formulas with charges and hydrates, molar mass | [Chemistry](../modules/chemistry.md#elements-and-formulas) · `Element`, `ChemicalFormula` |
+| Reactions | Balancing by the exact null space, oxidation numbers, half-equations in acid and base | [Chemistry](../modules/chemistry.md#reactions) · `Reaction`, `Oxidation`, `HalfReaction` |
+| Stoichiometry | Limiting reactant, yield, empirical and molecular formulas, dilution | [Chemistry](../modules/chemistry.md#amounts-and-masses) · `Stoichiometry` |
+| Equilibria, acids and solubility | Mass action with exact roots, pH from the charge balance, titration curves, solubility product | [Chemistry](../modules/chemistry.md#equilibria-acids-and-solubility) · `MassAction`, `AqueousSolution`, `Titration`, `Solubility` |
+| Rates, energy and cells | Rate laws, mechanisms, Arrhenius, Hess, Gibbs, ideal gas, Nernst and Faraday | [Chemistry](../modules/chemistry.md#rates-energy-and-cells) · `RateLaw`, `Mechanism`, `Thermochemistry`, `Electrochemistry` |
 
 ## Signal processing
 
@@ -1130,6 +1170,11 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Exact Chebyshev II and elliptic coefficients | Gain and sections in radicals for pre-warped edges, low-, high-, band-pass and band-stop; elliptic for orders 1, 2 and 4 | [Exact coefficients](../modules/signal-processing.md#exact-band-pass-band-stop-and-chebyshev-i-coefficients) · `ChebyshevII.Sections`, `EllipticFilter.Sections`, `BandSections` |
 | Chebyshev filters (type I and II) | Low-pass and high-pass via the bilinear transform | [Chebyshev filters](../modules/signal-processing.md#chebyshev-filters) · `ChebyshevI`, `ChebyshevII` |
 | Multirate processing | Down- and upsampling, decimation, interpolation, rational resampling | [Multirate processing](../modules/signal-processing.md#multirate-processing) · `Multirate` |
+| Sample rate conversion | Polyphase Kaiser FIR from attenuation and transition band, exact conversion of rational sequences, arbitrary ratios, streaming | [Signal processing](../modules/signal-processing.md#sample-rate-conversion) · `ResampleFilter.Design` |
+| Biquad cascade | Second-order sections on spans with click-free coefficient changes | [Signal processing](../modules/signal-processing.md#biquad-cascades) · `BiquadCascade<T>.SetCoefficients` |
+| Test signals | Sine, sweeps, seeded white and pink noise, saw and square as plain samples; exact sequences where rational | [Signal processing](../modules/signal-processing.md#test-signals) · `SignalGenerator.Sine` |
+| Block convolution | Partitioned FFT convolution of a stream with a long response | [Signal processing](../modules/signal-processing.md#block-convolution) · `FftConvolver<T>` |
+| Spectra of a function | Periodogram, Welch and spectrogram of a function or expression on an interval | [Signal processing](../modules/signal-processing.md#spectra-of-a-function) · `SpectralEstimation.Welch` |
 | Short-time Fourier transform | Overlapping windowed frames with inverse and spectrogram, exact or floating point | [Short-time Fourier transform](../modules/signal-processing.md#short-time-fourier-transform) · `ShortTimeFourier.Transform` |
 | Periodogram and Welch | Power spectrum estimates with windows | [Spectral estimation](../modules/signal-processing.md#spectral-estimation) · `SpectralEstimation` |
 | Discrete wavelet transform | Haar and Daubechies-4, inverse and multi-level | [Wavelets](../modules/signal-processing.md#wavelets) · `Wavelets` |
@@ -1140,6 +1185,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Decibel levels | power and field ratios, dBu, dBV, dBm, dB SPL, dBFS, $-\infty$ for 0 | [link](../modules/signal-processing.md#levels-in-decibels) · `Levels.Dbu` |
 | Sums and means of levels | uncorrelated and coherent sources, $L_{eq}$, distance law | [link](../modules/signal-processing.md#levels-in-decibels) · `Levels.SumUncorrelated` |
 | RMS and crest factor | exact for sequences and periodic expressions | [link](../modules/signal-processing.md#rms-peak-and-crest-factor) · `Sequence.Rms` |
+| Sliding measures | peak, RMS, crest factor and correlation of two signals over the last samples of a stream | [link](../modules/signal-processing.md#rms-peak-and-crest-factor) · `SlidingMeter`, `SlidingCorrelation` |
 | Band RMS | RMS of a frequency band from a one-sided or two-sided spectrum | [link](../modules/signal-processing.md#rms-peak-and-crest-factor) · `PowerSpectrum.BandRms` |
 | Frequency weighting | A, B, C, D, Z: exact gain, $H(s)$, digital filter, dB(A) of a spectrum | [link](../modules/signal-processing.md#frequency-and-time-weighting) · `Weighting.Gain` |
 | Time weighting | Fast 125 ms and Slow 1 s | [link](../modules/signal-processing.md#frequency-and-time-weighting) · `ExponentialAveraging.Filter` |
@@ -1185,15 +1231,16 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Audio editing | Cut, insert, mix, channel mapping, fades and crossfade, peak and loudness normalising, silence detection | [Audio](../modules/audio.md#editing) · `AudioBuffer<T>.Crossfade` |
 | WAV and AIFF | PCM, float, extensible and RF64 files, streaming and asynchronous, hostile input rejected | [Audio](../modules/audio.md#files) · `WavReader.Open` |
 | Exact PCM samples | Integer samples as rationals without rounding | [Audio](../modules/audio.md#exact-integer-samples) · `PcmAudio.ToSequence` |
-| Sample rate conversion | Polyphase Kaiser FIR from attenuation and transition band, exact conversion of rational sequences, arbitrary ratios, streaming | [Audio](../modules/audio.md#sample-rate-conversion) · `ResampleFilter.Design` |
-| Biquad cascade | Second-order sections on spans with click-free coefficient changes | [Audio](../modules/audio.md#real-time-filters) · `BiquadCascade<T>.SetCoefficients` |
 | Delay and echo | Fractional delay with feedback, ping-pong, exact impulse response and transfer function | [Audio](../modules/audio.md#chains-delay-and-echo) · `DelayEffect<T>.TransferFunction` |
 | Effect chains | Series, parallel, dry/wet with latency compensation and tail | [Audio](../modules/audio.md#chains-delay-and-echo) · `AudioEffect<T>.Then` |
 | Modulation effects | Chorus, flanger, vibrato, phaser, tremolo, ring modulator, auto-pan | [Audio](../modules/audio.md#modulation) · `ModulatedDelays.Chorus` |
 | Stereo | Constant power panner and mid/side width | [Audio](../modules/audio.md#stereo) · `Panner<T>.Gains` |
 | Drive | Hard, soft and polynomial shapers with oversampling and exact harmonics | [Audio](../modules/audio.md#drive) · `Drive<T>.Harmonics` |
-| Reverb | Delay network with chosen decay time, partitioned FFT convolution | [Audio](../modules/audio.md#reverb) · `FdnReverb<T>.LineGain` |
+| Reverb | Stereo room reverberation with damping, delay network with chosen decay time, partitioned FFT convolution | [Audio](../modules/audio.md#reverb) · `RoomReverb<T>`, `FdnReverb<T>.LineGain` |
 | Streaming dynamics | Compressor, gate and look-ahead limiter on blocks | [Audio](../modules/audio.md#dynamics) · `LookAheadLimiter<T>` |
+| Live loudness | momentary, short-term, integrated LUFS, range and true peak of a running signal | [Audio](../modules/audio.md#live-meters) · `LiveLoudness` |
+| Level and stereo meters | peaks with hold, RMS, crest, clips; correlation, balance, mid and side | [Audio](../modules/audio.md#live-meters) · `LevelMeter`, `StereoMeter` |
+| Gain reduction | current and largest reduction of compressor and limiter while running | [Audio](../modules/audio.md#live-meters) · `IGainReduction` |
 | Bitcrusher | Rate and word length reduction with dither and noise shaping | [Audio](../modules/audio.md#bitcrusher) · `Bitcrusher<T>` |
 
 ## Topology

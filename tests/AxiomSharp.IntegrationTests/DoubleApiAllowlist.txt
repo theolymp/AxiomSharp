@@ -45,12 +45,18 @@ AxiomSharp.SignalProcessing.Rms.CrestFactor | measured samples; exact: Sequence.
 AxiomSharp.SignalProcessing.Rms.MeanSquare | measured samples; exact: Sequence.MeanSquare
 AxiomSharp.SignalProcessing.Rms.Of | measured samples; exact: Sequence.Rms()
 AxiomSharp.SignalProcessing.Rms.Peak | measured samples; exact: Sequence.Peak
+AxiomSharp.SignalProcessing.PairStatistics.* | statistics of measured samples in a window; exact: SlidingCorrelation.Of and the measures of Sequence
+AxiomSharp.SignalProcessing.SlidingCorrelation.* | streaming measure of measured samples; exact: SlidingCorrelation.Of(x, y)
+AxiomSharp.SignalProcessing.SlidingMeter.* | streaming measures of measured samples; exact: Sequence.Peak, MeanSquare, Rms() and CrestFactor()
 AxiomSharp.SignalProcessing.Weighting.Apply | measured samples; exact: Weighting.Digital(w, sampleRate).Apply(Sequence)
 AxiomSharp.SignalProcessing.WindowFunctions.Hann | short form of Create; exact: WindowFunctions.Exact(WindowType.Hann, length)
 AxiomSharp.SignalProcessing.WindowFunctions.Hamming | short form of Create; exact: WindowFunctions.Exact(WindowType.Hamming, length)
 AxiomSharp.SignalProcessing.WindowFunctions.Blackman | short form of Create; exact: WindowFunctions.Exact(WindowType.Blackman, length)
 AxiomSharp.SignalProcessing.Sequence.ToDoubles | conversion; exact: the sequence itself
 AxiomSharp.SignalProcessing.DigitalFilter.FromApproximation | conversion of double coefficients; exact: DigitalFilter.Of
+AxiomSharp.SignalProcessing.BiquadCoefficients.* | machine coefficients of a real-time section; exact: DigitalFilter and FilterSections, converted by From
+AxiomSharp.SignalProcessing.ResampleFilter.* | floating-point filter design with exact lengths and delay; exact conversion of samples: ResampleFilter.Apply(Sequence)
+AxiomSharp.SignalProcessing.ArbitraryResampler`1.* | streaming conversion of float or double samples at a ratio that need not be rational
 
 # machine-number views and interop
 net10:AxiomSharp.LinearAlgebra.MatrixComplexExtensions.* | elimination over System.Numerics.Complex; exact: ComplexOf<Rational> matrices
@@ -88,3 +94,9 @@ AxiomSharp.Optimization.UnconstrainedOptimization.SimulatedAnnealing | randomise
 AxiomSharp.LinearAlgebra.MatrixOperations.IsOrthogonal | tolerance knob for entries with roots; rational entries are compared exactly
 AxiomSharp.Streaming.* | sample data: conversions between stored integers and floating point samples
 AxiomSharp.Audio.* | sample data are float or double; rates, durations and integer samples stay exact
+
+# image buffers of the colour module
+AxiomSharp.Colors.ColorBlocks.SrgbToLinear | float/double pixel buffers; exact: SrgbTransfer.ToLinear and Srgb<Rational>.ToLinear
+AxiomSharp.Colors.ColorBlocks.LinearToSrgb | float pixel buffers to 8-bit codes; exact: SrgbTransfer.FromLinear and Quantization.Quantize
+AxiomSharp.Colors.ColorBlocks.ToOklab | float pixel buffers; exact: Srgb<Rational>.ToOklab
+AxiomSharp.Colors.ColorBlocks.ToSrgb | float pixel buffers; exact: Oklab<Rational>.ToSrgb

@@ -13,7 +13,6 @@ namespace AxiomSharp.LinearAlgebra;
 internal static class RationalProduct
 {
     // scaled entries and denominators stay below 2^62, so a product is below 2^124
-    private static readonly BigInteger Limit = BigInteger.One << 62;
     private static readonly Int128 Spill = Int128.One << 125;
 
     // A common denominator may have at most LcmAllowance bits plus a factor times the bits of the largest numerator or
@@ -53,6 +52,7 @@ internal static class RationalProduct
             }
         }
 
+        bool narrow = IsBelow31Bits(left) && IsBelow31Bits(right);
         var c = new Rational[m * n];
         for (int i = 0; i < m; i++)
         {
@@ -60,19 +60,7 @@ internal static class RationalProduct
             for (int j = 0; j < n; j++)
             {
                 var column = right.AsSpan(j * k, k);
-                Int128 sum = 0;
-                BigInteger spilled = default;
-                for (int t = 0; t < row.Length; t++)
-                {
-                    sum += Math.BigMul(row[t], column[t]);
-                    if (sum > Spill || sum < -Spill)
-                    {
-                        spilled += sum;
-                        sum = 0;
-                    }
-                }
-
-                BigInteger numerator = spilled.IsZero ? sum : spilled + sum;
+                BigInteger numerator = narrow ? (BigInteger)SmallIntegerDot.Sum(row, column) : WideSum(row, column);
                 long l = leftDenominators[i], r = rightDenominators[j];
                 c[i * n + j] = l == 1 && r == 1 ? new Rational(numerator) : new Rational(numerator, (BigInteger)l * r);
             }
@@ -81,49 +69,83 @@ internal static class RationalProduct
         return c;
     }
 
+    // sum of products of entries below 2^62, spilling into a BigInteger before the 128-bit accumulator overflows
+    private static BigInteger WideSum(ReadOnlySpan<long> row, ReadOnlySpan<long> column)
+    {
+        Int128 sum = 0;
+        BigInteger spilled = default;
+        for (int t = 0; t < row.Length; t++)
+        {
+            sum += Math.BigMul(row[t], column[t]);
+            if (sum > Spill || sum < -Spill)
+            {
+                spilled += sum;
+                sum = 0;
+            }
+        }
+
+        return spilled.IsZero ? sum : spilled + sum;
+    }
+
+    // all magnitudes below 2^31
+    private static bool IsBelow31Bits(ReadOnlySpan<long> values)
+    {
+        ulong bits = 0;
+        foreach (long v in values)
+        {
+            bits |= (ulong)Math.Abs(v);
+        }
+
+        return bits <= int.MaxValue;
+    }
+
     private static bool TryScale(ReadOnlySpan<Rational> source, int start, int stride, int count, long[] target, int targetStart,
         int targetStride, out long denominator)
     {
         denominator = 1;
         for (int t = 0; t < count; t++)
         {
-            var d = source[start + t * stride].Denominator;
-            if (d.IsOne)
+            if (!source[start + t * stride].TryGetWords(out _, out long d))
+            {
+                return false;
+            }
+
+            if (d == 1)
             {
                 continue;
             }
 
-            if (d >= Limit)
+            if (d >= 1L << 62)
             {
                 return false;
             }
 
-            long small = (long)d, g = (long)BigInteger.GreatestCommonDivisor(denominator, small);
-            var lcm = (Int128)(denominator / g) * small;
-            if (lcm >= (Int128)1 << 62)
+            long g = (long)IntegerRationalKernel.Gcd((ulong)d, (ulong)denominator);
+            var lcm = Math.BigMul(denominator / g, d, out long low);
+            if (lcm != 0 || (ulong)low >= 1UL << 62)
             {
                 return false;
             }
 
-            denominator = (long)lcm;
+            denominator = low;
         }
 
         for (int t = 0; t < count; t++)
         {
-            var q = source[start + t * stride];
-            var numerator = q.Numerator;
-            if (BigInteger.Abs(numerator) >= Limit)
+            source[start + t * stride].TryGetWords(out long numerator, out long d);
+            if (Math.Abs(numerator) >= 1L << 62)
             {
                 return false;
             }
 
-            var scaled = (Int128)(long)numerator * (denominator / (long)q.Denominator);
-            if (Int128.Abs(scaled) >= (Int128)1 << 62)
+            long high = Math.BigMul(numerator, denominator / d, out long scaled);
+            // |scaled| < 2^62
+            if (high != scaled >> 63 || scaled >= 1L << 62 || scaled <= -(1L << 62))
             {
                 return false;
             }
 
-            target[targetStart + t * targetStride] = (long)scaled;
+            target[targetStart + t * targetStride] = scaled;
         }
 
         return true;
@@ -211,7 +233,7 @@ internal static class RationalProduct
         int zeros = 0;
         foreach (var q in entries)
         {
-            if (q.Numerator.IsZero)
+            if (q.IsZero)
             {
                 zeros++;
             }

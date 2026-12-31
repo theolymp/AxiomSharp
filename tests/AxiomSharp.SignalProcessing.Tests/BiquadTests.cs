@@ -3,7 +3,7 @@ using AxiomSharp.SignalProcessing;
 using AxiomSharp.Streaming;
 using AxiomSharp.TestSupport;
 
-namespace AxiomSharp.Audio.Tests;
+namespace AxiomSharp.SignalProcessing.Tests;
 
 public class BiquadTests
 {
@@ -57,7 +57,7 @@ public class BiquadTests
     [Fact]
     public void BlocksStateTailAndAllocation()
     {
-        var x = ToneGenerator.WhiteNoise(48000, 3000, 5)[0].ToArray();
+        var x = SignalGenerator.WhiteNoise<double>(3000, 5);
         var whole = new BiquadCascade<double>(LowPass).Run<double>(x);
         var cascade = new BiquadCascade<double>(LowPass);
         var pieces = (double[])x.Clone();
@@ -75,7 +75,6 @@ public class BiquadTests
             cascade.SetCoefficients([BiquadCoefficients.Identity], 100);
             cascade.Process(silence);
         }));
-        Assert.Equal(AudioBuffer<double>.Mono(48000, x).Filter(LowPass)[0].ToArray(), whole);
     }
 
     [Fact]

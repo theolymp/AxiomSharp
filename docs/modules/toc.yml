@@ -44,8 +44,14 @@
   href: control.md
 - name: Circuits
   href: circuits.md
+- name: Chemistry
+  href: chemistry.md
 - name: Antennas
   href: antennas.md
+- name: Optics
+  href: optics.md
+- name: Colour
+  href: color.md
 - name: Streaming
   href: streaming.md
 - name: Realtime

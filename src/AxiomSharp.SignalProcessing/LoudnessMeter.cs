@@ -29,6 +29,9 @@ public static class LoudnessMeter
     private const int Oversampling = 4;
     private const int HalfTaps = 16;
 
+    /// <summary>The samples of the window of <see cref="InterpolatedPeak"/>.</summary>
+    internal const int TruePeakTaps = 2 * HalfTaps;
+
     private static readonly double[][] Phases = BuildPhases();
 
     /// <summary>Measures one channel.</summary>
@@ -86,14 +89,30 @@ public static class LoudnessMeter
 
         var momentary = Windows(energy, sampleRate, 0.4);
         var shortTerm = Windows(energy, sampleRate, 3.0);
-        var gated = Gate(momentary, 0.1);
-        var spread = Gate(shortTerm, 0.01);
-        spread.Sort();
-        double? range = spread.Count == 0 ? null
-            : 10 * Math.Log10(spread[(int)(((spread.Count - 1L) * 95 + 50) / 100)] / spread[(int)(((spread.Count - 1L) * 10 + 50) / 100)]);
+        var scratch = new double[momentary.Length];
         return new LoudnessReport(
-            gated.Count == 0 ? double.NegativeInfinity : Lufs(gated.Average()),
-            Array.ConvertAll(momentary, Lufs), Array.ConvertAll(shortTerm, Lufs), range, 20 * Math.Log10(peak));
+            IntegratedOf(momentary, scratch), Array.ConvertAll(momentary, Lufs), Array.ConvertAll(shortTerm, Lufs),
+            RangeOf(shortTerm, scratch), 20 * Math.Log10(peak));
+    }
+
+    /// <summary>The gated integrated loudness of the block powers; the scratch space is at least as long as the powers.</summary>
+    internal static double IntegratedOf(ReadOnlySpan<double> momentary, Span<double> scratch)
+    {
+        int count = Gate(momentary, 0.1, scratch);
+        return count == 0 ? double.NegativeInfinity : Lufs(Mean(scratch[..count]));
+    }
+
+    /// <summary>The loudness range of the 3 s window powers; the scratch space is at least as long as the powers.</summary>
+    internal static double? RangeOf(ReadOnlySpan<double> shortTerm, Span<double> scratch)
+    {
+        var spread = scratch[..Gate(shortTerm, 0.01, scratch)];
+        if (spread.IsEmpty)
+        {
+            return null;
+        }
+
+        spread.Sort();
+        return 10 * Math.Log10(spread[(int)(((spread.Length - 1L) * 95 + 50) / 100)] / spread[(int)(((spread.Length - 1L) * 10 + 50) / 100)]);
     }
 
     /// <summary>
@@ -114,11 +133,19 @@ public static class LoudnessMeter
         x.CopyTo(padded.AsSpan(2 * HalfTaps));
         for (int n = HalfTaps; n < x.Length + 2 * HalfTaps; n++)
         {
-            var window = padded.AsSpan(n, 2 * HalfTaps);
-            foreach (var phase in Phases)
-            {
-                peak = Math.Max(peak, Math.Abs(TensorPrimitives.Dot(window, (ReadOnlySpan<double>)phase)));
-            }
+            peak = Math.Max(peak, InterpolatedPeak(padded.AsSpan(n, TruePeakTaps)));
+        }
+
+        return peak;
+    }
+
+    /// <summary>The largest interpolated magnitude between the two middle samples of a window of <see cref="TruePeakTaps"/> samples.</summary>
+    internal static double InterpolatedPeak(ReadOnlySpan<double> window)
+    {
+        double peak = 0;
+        foreach (var phase in Phases)
+        {
+            peak = Math.Max(peak, Math.Abs(TensorPrimitives.Dot(window, (ReadOnlySpan<double>)phase)));
         }
 
         return peak;
@@ -182,17 +209,47 @@ public static class LoudnessMeter
         return result;
     }
 
-    private static List<double> Gate(double[] powers, double relative)
+    // the powers above -70 LUFS and above the given fraction of their mean, written to kept
+    private static int Gate(ReadOnlySpan<double> powers, double relative, Span<double> kept)
     {
-        var loud = powers.Where(p => Lufs(p) > -70).ToList();
-        if (loud.Count == 0)
+        int loud = 0;
+        foreach (var p in powers)
         {
-            return loud;
+            if (Lufs(p) > -70)
+            {
+                kept[loud++] = p;
+            }
         }
 
-        double threshold = loud.Average() * relative;
-        return loud.Where(p => p > threshold).ToList();
+        if (loud == 0)
+        {
+            return 0;
+        }
+
+        double threshold = Mean(kept[..loud]) * relative;
+        int count = 0;
+        for (int i = 0; i < loud; i++)
+        {
+            if (kept[i] > threshold)
+            {
+                kept[count++] = kept[i];
+            }
+        }
+
+        return count;
     }
 
-    private static double Lufs(double power) => -0.691 + 10 * Math.Log10(power);
+    // summed one by one: the order decides the last bits, and live and offline values use the same
+    private static double Mean(ReadOnlySpan<double> values)
+    {
+        double sum = 0;
+        foreach (var v in values)
+        {
+            sum += v;
+        }
+
+        return sum / values.Length;
+    }
+
+    internal static double Lufs(double power) => -0.691 + 10 * Math.Log10(power);
 }

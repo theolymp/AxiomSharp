@@ -1,4 +1,5 @@
 using System.Numerics;
+using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
@@ -191,6 +192,22 @@ public sealed class ShortTimeFourier
 
     /// <summary>The spectrogram of a signal sampled at <paramref name="sampleRate"/> hertz (see <see cref="ShortTimeSpectrum.Spectrogram"/>).</summary>
     public Spectrogram Spectrogram(ReadOnlySpan<double> x, double sampleRate = 1) => Transform(x).Spectrogram(sampleRate);
+
+    /// <summary>
+    /// The spectrogram of a function sampled at $t = $ <paramref name="from"/> $ + n / f_s$ for $t \lt $ <paramref name="to"/>, with
+    /// $f_s$ samples per unit of $t$. The times of the result are on the axis of $t$, so they start near <paramref name="from"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException">There are more than $2^{20}$ samples or a value is not finite.</exception>
+    public Spectrogram Spectrogram(Func<double, double> f, Rational from, Rational to, Rational sampleRate)
+    {
+        var result = Spectrogram(Sampling.Sample(f, from, to, sampleRate), sampleRate.ToDouble());
+        double start = from.ToDouble();
+        return result with { Time = [.. result.Time.Select(t => t + start)] };
+    }
+
+    /// <summary>The spectrogram of an expression in <paramref name="t"/> (see the overload for a function).</summary>
+    public Spectrogram Spectrogram(Expression f, VariableExpression t, Rational from, Rational to, Rational sampleRate) =>
+        Spectrogram(Sampling.Function(f, t), from, to, sampleRate);
 
     /// <summary>The spectrogram of a rational signal (see <see cref="ExactShortTimeSpectrum.Spectrogram"/>).</summary>
     public ExactSpectrogram Spectrogram(Sequence x, Rational? sampleRate = null, int digits = RationalMath.DefaultDigits) =>

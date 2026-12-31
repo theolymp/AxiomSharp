@@ -22,38 +22,42 @@ internal static class IntegerRationalKernel
     private const long Limit62 = 1L << 62;       // -2^62 <= value < 2^62
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool Fits31(long v) => (ulong)(v + Limit31) <= 2UL * Limit31;
+    internal static bool Fits31(long v) => (ulong)(v + Limit31) <= 2UL * Limit31;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool Fits62(long v) => (ulong)(v + Limit62) < (1UL << 63);
 
-    private static ulong Gcd(ulong a, ulong b)
+    // Euclid's algorithm: a hardware division removes many bits at once, the first step also handles operands of very
+    // different size.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ulong Gcd(ulong a, ulong b)
     {
-        if (a == 0)
+        while (b != 0)
         {
-            return b;
+            (a, b) = (b, a % b);
         }
 
-        if (b == 0)
-        {
-            return a;
-        }
-
-        int shift = BitOperations.TrailingZeroCount(a | b);
-        a >>= BitOperations.TrailingZeroCount(a);
-        do
-        {
-            b >>= BitOperations.TrailingZeroCount(b);
-            if (a > b)
-            {
-                (a, b) = (b, a);
-            }
-
-            b -= a;
-        }
-        while (b != 0);
-        return a << shift;
+        return a;
     }
+
+    // ---- words ----------------------------------------------------------------------------------
+    // A word is a value of [-long.MaxValue, long.MaxValue]: long.MinValue is excluded, so that words can be negated.
+
+    /// <summary>The sum of two words, false when it is not a word.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryAddWords(long a, long b, out long sum)
+    {
+        sum = unchecked(a + b);
+        return ((a ^ sum) & (b ^ sum)) >= 0 && sum != long.MinValue;
+    }
+
+    /// <summary>Whether the 128-bit number with these halves is a word.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool IsWord(long high, long low) => high == low >> 63 && low != long.MinValue;
+
+    /// <summary>Whether a 128-bit number is a word.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool IsWordValue(Int128 value) => value > long.MinValue && value <= long.MaxValue;
 
     // ---- addition: a/(b0+1) + c/(d0+1) ----------------------------------------------------------
 
@@ -79,7 +83,7 @@ internal static class IntegerRationalKernel
         return false;
     }
 
-    private static void AddSmall(long a, long b, long c, long d, out long n, out long den)
+    internal static void AddSmall(long a, long b, long c, long d, out long n, out long den)
     {
         if (b == d)
         {
@@ -99,14 +103,16 @@ internal static class IntegerRationalKernel
         else { n = t / g2; den = bg * (d / g2); }
     }
 
-    private static void AddWide(long a, long b, long c, long d, out Int128 n, out Int128 den)
+    // a/b + c/d for words (b, d > 0, both fractions reduced): the result is reduced. Where an intermediate value fits
+    // 64 bits, the gcd and the divisions run there: 128-bit division has no hardware instruction.
+    internal static void AddWide(long a, long b, long c, long d, out Int128 n, out Int128 den)
     {
         if (b == d)
         {
             Int128 s = (Int128)a + c;
             if (s == 0) { n = 0; den = 1; return; }
-            ulong gs = Gcd((ulong)(UInt128.CreateTruncating(Int128.Abs(s)) % (ulong)b), (ulong)b);
-            n = s / (long)gs; den = b / (long)gs;
+            ulong gs = GcdWide(s, (ulong)b);
+            n = Quotient(s, gs); den = b / (long)gs;
             return;
         }
         ulong g = Gcd((ulong)b, (ulong)d);
@@ -114,10 +120,22 @@ internal static class IntegerRationalKernel
         long bg = b / (long)g, dg = d / (long)g;
         Int128 t = (Int128)a * dg + (Int128)c * bg;
         if (t == 0) { n = 0; den = 1; return; }
-        ulong g2 = Gcd((ulong)(UInt128.CreateTruncating(Int128.Abs(t)) % g), g);
+        ulong g2 = GcdWide(t, g);
         if (g2 == 1) { n = t; den = (Int128)b * dg; }
-        else { n = t / (long)g2; den = (Int128)bg * (d / (long)g2); }
+        else { n = Quotient(t, g2); den = (Int128)bg * (d / (long)g2); }
     }
+
+    // gcd(|x|, g) for g > 0
+    private static ulong GcdWide(Int128 x, ulong g)
+    {
+        UInt128 magnitude = (UInt128)Int128.Abs(x);
+        ulong rest = magnitude <= ulong.MaxValue ? (ulong)magnitude % g : (ulong)(magnitude % g);
+        return Gcd(g, rest);
+    }
+
+    // x / g for a divisor g of x
+    private static Int128 Quotient(Int128 x, ulong g)
+        => g == 1 ? x : x >= long.MinValue && x <= long.MaxValue ? (long)x / (long)g : x / (long)g;
 
     // ---- multiplication: (a/b)(c/d) -------------------------------------------------------------
 

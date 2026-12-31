@@ -18,13 +18,17 @@ specialised (static abstract calls inlined) or goes through shared code.
 
 ## Rational arithmetic
 
-`Rational` stores numerator and denominator as `BigInteger` in lowest terms. The arithmetic takes
-three paths depending on the magnitude of the operands:
+`Rational` keeps numerator and denominator in lowest terms. While both fit a machine word
+($|p|, q \le 2^{63}-1$) they are stored as two `long` and no `BigInteger` exists; otherwise the value
+holds a reference to two `BigInteger`, and a result that fits again goes back into the words. A value
+takes 24 bytes. The arithmetic takes three paths:
 
-1. **Integers** ($q = 1$): no reduction at all.
-2. **Word-sized fractions** ($|p|, q < 2^{62}$): products are formed in `Int128` and reduced with a
-   64-bit binary GCD – no `BigInteger` multiplication.
-3. **Large fractions**: `BigInteger`, but with algorithms that keep intermediates small.
+1. **Below $2^{31}$**: cross products and their sums stay in `long`.
+2. **Words**: products are formed with `Math.BigMul` or in `Int128`; the overflow of a result is read off
+   its upper half, no exception is involved.
+3. **Beyond the words**: `BigInteger`, with algorithms that keep intermediates small.
+
+Word-sized fractions are reduced with a 64-bit Euclidean GCD.
 
 Addition reduces via the gcd of the denominators. With $g = \gcd(b, d)$:
 
@@ -37,9 +41,39 @@ When $g = 1$ – the common case – the result $\frac{ad + cb}{bd}$ is already 
 GCD of the large result is needed. Multiplication cancels crosswise before multiplying,
 $\frac{a}{b}\cdot\frac{c}{d} = \frac{(a/g_1)(c/g_2)}{(b/g_2)(d/g_1)}$ with $g_1 = \gcd(a, d)$,
 $g_2 = \gcd(c, b)$, so the product is reduced by construction. Comparisons check signs and equal
-denominators first and cross-multiply in `Int128` otherwise, without allocating.
+denominators first and cross-multiply in 128 bits otherwise, without allocating.
 
-Old (pre-port) vs. new implementation, .NET 10, 1024 random values per run:
+Against the previous layout (two `BigInteger` fields, 32 bytes), .NET 10, AMD Threadripper 7960X under
+WSL2, best of at least three runs, nanoseconds per operation:
+
+| Operation | Operands | Before | After |
+|---|---|---:|---:|
+| `+` | parts below $10^3$ | 28 | 11 |
+| `*` | parts below $10^3$ | 33 | 18 |
+| `<` | parts below $10^3$ | 11 | 4.4 |
+| sort | parts below $10^3$ | 206 | 56 |
+| `+` | parts near $2^{30}$ (allocated 64 bytes before, now none) | 66 | 31 |
+| `*` | parts near $2^{30}$ (allocated 64 bytes before, now none) | 87 | 56 |
+| `*` | parts near $2^{62}$ (results beyond the words) | 274 | 159 |
+| $64 \times 64$ matrix product | integers | 600 µs | 170 µs |
+
+What became slower: a value beyond 64 bits allocates 48 bytes more, so accumulations just beyond the words
+lose up to 15 % in some runs; reading `Numerator` or `Denominator` of a word-sized value constructs the
+`BigInteger` (1.3 ns before, 3.5 ns now, and 15 ns with an allocation beyond 32 bits).
+
+The integer path of the matrix product adds $\sum x_t y_t$ in vector lanes when all scaled entries stay
+below $2^{31}$: every product is split as $2^{32}h_t + l_t$, so neither lane sum can overflow. For a
+$64 \times 64$ integer product it takes 170 µs with AVX-512, 280 µs with AVX2 and 680 µs with all intrinsics
+switched off (600 µs before).
+
+Tried and dropped, because they gained nothing or no caller would profit: 128-bit parts in the value
+(40 bytes, integer addition ten times slower than with words), binary GCD variants (slower than Euclid),
+GCD in eight lanes (up to 2.8 times faster for balanced operands, twice as slow for unbalanced ones, which
+matrix reductions mostly are), checked sums and range scans in lanes (about 0.3 ns per element at stake).
+AVX-512 IFMA has no public API in .NET 10 or 11.
+
+The first port to `BigInteger` with a word-sized path against the implementation before it, .NET 10, 1024
+random values per run:
 
 | Benchmark | Range | Old | New | Speed-up |
 |---|---|---:|---:|---:|

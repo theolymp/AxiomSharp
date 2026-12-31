@@ -117,6 +117,13 @@ JIT elides for struct instantiations. On .NET 11 the compare still depends on JI
 `Rational`, inside the full benchmark class 3.4 times (the `BigInteger` instantiation shows the same effect there,
 so it is partly a harness artefact); making `CompareTo` itself `NoInlining` did not change that.
 
+The ratios above were measured against `Rational` with `BigInteger` fields. `Rational` has since moved its
+word-sized parts into two `long` (see [performance](performance.md#rational-arithmetic)), so the same
+operations of the generic type compare less favourably now; the kernels themselves use the Euclidean GCD too.
+
+On .NET 11.0.0 the words also matter because no `BigInteger` is created for word-sized values at all; values
+beyond the words allocate 48 bytes more on both runtimes.
+
 ## Behaviour changes to know about
 
 * **`double` → `decimal` is exact on .NET 11.** `(decimal)123.45678901` yields

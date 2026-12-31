@@ -1,14 +1,15 @@
 using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
-using AxiomSharp.SignalProcessing;
 
-namespace AxiomSharp.Audio;
+namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
 /// The linear-phase FIR low-pass of a sample rate change by the rational factor $L/M$: a sinc with its cutoff in the middle of the
 /// transition band, multiplied by a Kaiser window whose shape follows from the stop band attenuation $A$. It works at the rate
 /// $L f_{in}$, has the odd length $N \approx (A - 7.95)/(2.285\,\Delta\omega) + 1$ for the transition width $\Delta\omega$ in radians,
-/// DC gain 1 and the delay $(N-1)/2$ samples at that rate.
+/// DC gain 1 and the delay $(N-1)/2$ samples at that rate. A sample rate is the number of samples per unit of the independent
+/// variable: with a rate in hertz (per second) times are seconds and frequencies hertz, with samples per day they are days and
+/// cycles per day, with samples per metre metres and cycles per metre.
 /// </summary>
 /// <remarks>
 /// The formulas of the Kaiser window are estimates: a design meets the requested attenuation to within about a decibel, which
@@ -34,10 +35,10 @@ public sealed class ResampleFilter
     private ResampleFilter(Rational inputRate, Rational outputRate, int up, int down, Rational pass, Rational stop, double attenuation, double[] taps) =>
         (InputRate, OutputRate, Up, Down, PassbandEdge, StopbandEdge, StopbandAttenuation, _taps) = (inputRate, outputRate, up, down, pass, stop, attenuation, taps);
 
-    /// <summary>The input sample rate in hertz.</summary>
+    /// <summary>The input sample rate, in samples per unit of the independent variable.</summary>
     public Rational InputRate { get; }
 
-    /// <summary>The output sample rate in hertz.</summary>
+    /// <summary>The output sample rate, in samples per unit of the independent variable.</summary>
     public Rational OutputRate { get; }
 
     /// <summary>The interpolation factor $L$.</summary>
@@ -46,10 +47,10 @@ public sealed class ResampleFilter
     /// <summary>The decimation factor $M$.</summary>
     public int Down { get; }
 
-    /// <summary>The end of the pass band in hertz.</summary>
+    /// <summary>The end of the pass band in cycles per unit.</summary>
     public Rational PassbandEdge { get; }
 
-    /// <summary>The start of the stop band in hertz.</summary>
+    /// <summary>The start of the stop band in cycles per unit.</summary>
     public Rational StopbandEdge { get; }
 
     /// <summary>The requested stop band attenuation in decibels.</summary>
@@ -64,7 +65,7 @@ public sealed class ResampleFilter
     /// <summary>The group delay $(N-1)/2$ in samples at the rate $L f_{in}$.</summary>
     public int Delay => _taps.Length / 2;
 
-    /// <summary>The exact group delay in seconds. The converters compensate it.</summary>
+    /// <summary>The exact group delay in units of the independent variable (seconds for a rate in hertz). The converters compensate it.</summary>
     public Rational DelaySeconds => Delay / (InputRate * Up);
 
     /// <summary>The number of output samples for <paramref name="inputSamples"/> input samples, $\lceil n L / M \rceil$.</summary>
@@ -75,11 +76,11 @@ public sealed class ResampleFilter
     }
 
     /// <summary>Designs the filter.</summary>
-    /// <param name="inputRate">The input sample rate in hertz.</param>
-    /// <param name="outputRate">The output sample rate in hertz.</param>
+    /// <param name="inputRate">The input sample rate, in samples per unit.</param>
+    /// <param name="outputRate">The output sample rate, in samples per unit.</param>
     /// <param name="attenuation">The stop band attenuation in decibels, 20 to 180.</param>
-    /// <param name="passbandEdge">The end of the pass band in hertz; by default 0.9 times the lower of both Nyquist frequencies.</param>
-    /// <param name="stopbandEdge">The start of the stop band in hertz; by default the lower Nyquist frequency.</param>
+    /// <param name="passbandEdge">The end of the pass band in cycles per unit; by default 0.9 times the lower of both Nyquist frequencies.</param>
+    /// <param name="stopbandEdge">The start of the stop band in cycles per unit; by default the lower Nyquist frequency.</param>
     /// <exception cref="ArgumentException">The ratio or the filter is too large, or the edges are not ordered.</exception>
     public static ResampleFilter Design(Rational inputRate, Rational outputRate, double attenuation = 100,
         Rational? passbandEdge = null, Rational? stopbandEdge = null)
@@ -166,7 +167,7 @@ public sealed class ResampleFilter
         return sum;
     }
 
-    /// <summary>The magnitude of the frequency response at <paramref name="frequency"/> hertz, relative to DC.</summary>
+    /// <summary>The magnitude of the frequency response at <paramref name="frequency"/> cycles per unit, relative to DC.</summary>
     public double Magnitude(double frequency)
     {
         // symmetric taps: the response is real up to the linear phase

@@ -48,6 +48,9 @@
     <ProjectReference Include="../../src/AxiomSharp.Realtime/AxiomSharp.Realtime.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Circuits/AxiomSharp.Circuits.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Antennas/AxiomSharp.Antennas.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Optics/AxiomSharp.Optics.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Chemistry/AxiomSharp.Chemistry.csproj" />
+    <ProjectReference Include="../../src/AxiomSharp.Color/AxiomSharp.Color.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Topology/AxiomSharp.Topology.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Algorithms/AxiomSharp.Algorithms.csproj" />
     <ProjectReference Include="../../src/AxiomSharp.Units/AxiomSharp.Units.csproj" />

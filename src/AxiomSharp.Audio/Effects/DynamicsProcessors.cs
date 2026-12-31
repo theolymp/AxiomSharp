@@ -5,11 +5,55 @@ using AxiomSharp.SignalProcessing;
 namespace AxiomSharp.Audio;
 
 /// <summary>
+/// The gain reduction of a running processor in dB, 0 or positive, without the make-up gain. The values are published once per
+/// processed block and can be read from another thread than the one that processes.
+/// </summary>
+public interface IGainReduction
+{
+    /// <summary>The reduction applied to the last frame of the last block.</summary>
+    double GainReduction { get; }
+
+    /// <summary>The largest reduction since the last call of this method (or since a reset); the call starts a new interval.</summary>
+    double ReadMaxGainReduction();
+}
+
+internal struct GainReductionValues
+{
+    private double _current;
+    private double _max;
+
+    public double Current => Volatile.Read(ref _current);
+
+    public void Publish(double current, double largest)
+    {
+        Volatile.Write(ref _current, current);
+        for (double seen = Volatile.Read(ref _max); largest > seen;)
+        {
+            double found = Interlocked.CompareExchange(ref _max, largest, seen);
+            if (found == seen)
+            {
+                break;
+            }
+
+            seen = found;
+        }
+    }
+
+    public double TakeMax() => Interlocked.Exchange(ref _max, 0);
+
+    public void Clear()
+    {
+        Volatile.Write(ref _current, 0);
+        Interlocked.Exchange(ref _max, 0);
+    }
+}
+
+/// <summary>
 /// A <see cref="DynamicsCurve"/> (compressor, limiter, expander, gate) applied while running, mono or stereo. Envelope and gain
 /// are those of <see cref="DynamicsCurve.Apply(ReadOnlySpan{double}, double, double, double)"/>; linked stereo uses the larger
 /// magnitude of both channels, so the image does not move.
 /// </summary>
-public sealed class DynamicsProcessor<T> : AudioEffect<T>
+public sealed class DynamicsProcessor<T> : AudioEffect<T>, IGainReduction
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
 {
     private readonly Func<double, double> _gain;
@@ -17,6 +61,9 @@ public sealed class DynamicsProcessor<T> : AudioEffect<T>
     private readonly double _down;
     private readonly bool _linked;
     private readonly double[] _envelope = new double[2];
+    private readonly double _makeup;
+    private double _current;
+    private double _reduction;
 
     /// <summary>A processor with attack and release times in seconds.</summary>
     public DynamicsProcessor(Rational sampleRate, DynamicsCurve curve, Rational attack, Rational release, int channels = 1, bool linked = true)
@@ -27,11 +74,20 @@ public sealed class DynamicsProcessor<T> : AudioEffect<T>
         _up = Alpha(attack, sampleRate);
         _down = Alpha(release, sampleRate);
         _linked = linked;
+        _makeup = curve.MakeupGain.ToDouble();
         Curve = curve;
     }
 
     /// <summary>The static curve.</summary>
     public DynamicsCurve Curve { get; }
+
+    /// <inheritdoc/>
+    public double GainReduction => _meter.Current;
+
+    /// <inheritdoc/>
+    public double ReadMaxGainReduction() => _meter.TakeMax();
+
+    private GainReductionValues _meter;
 
     internal static double Alpha(Rational seconds, Rational sampleRate) => seconds.IsNegative
         ? throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "A time must not be negative.")
@@ -44,6 +100,7 @@ public sealed class DynamicsProcessor<T> : AudioEffect<T>
     private protected override void Core(ReadOnlySpan<T> input, Span<T> output, int frames)
     {
         int channels = InputChannels;
+        double largest = 0;
         for (int n = 0; n < frames; n++)
         {
             double x0 = Finite(input[n * channels]);
@@ -51,16 +108,27 @@ public sealed class DynamicsProcessor<T> : AudioEffect<T>
             if (channels == 2 && _linked)
             {
                 double g = Step(0, Math.Max(Math.Abs(x0), Math.Abs(x1)));
+                _current = _reduction;
+                largest = Math.Max(largest, _current);
                 output[2 * n] = T.CreateTruncating(g * x0);
                 output[(2 * n) + 1] = T.CreateTruncating(g * x1);
                 continue;
             }
 
             output[n * channels] = T.CreateTruncating(Step(0, Math.Abs(x0)) * x0);
+            _current = _reduction;
             if (channels == 2)
             {
                 output[(2 * n) + 1] = T.CreateTruncating(Step(1, Math.Abs(x1)) * x1);
+                _current = Math.Max(_current, _reduction);
             }
+
+            largest = Math.Max(largest, _current);
+        }
+
+        if (frames > 0)
+        {
+            _meter.Publish(_current, largest);
         }
     }
 
@@ -75,11 +143,23 @@ public sealed class DynamicsProcessor<T> : AudioEffect<T>
         double alpha = magnitude > _envelope[channel] ? _up : _down;
         double e = (alpha * _envelope[channel]) + ((1 - alpha) * magnitude);
         _envelope[channel] = e >= 1e-30 ? e : 0;
-        return e >= 1e-30 ? Math.Pow(10, _gain(20 * Math.Log10(e)) / 20) : 0;
+        if (e < 1e-30)
+        {
+            _reduction = 0;
+            return 0;
+        }
+
+        double decibels = _gain(20 * Math.Log10(e));
+        _reduction = Math.Max(0, _makeup - decibels);
+        return Math.Pow(10, decibels / 20);
     }
 
     /// <inheritdoc/>
-    public override void Reset() => Array.Clear(_envelope);
+    public override void Reset()
+    {
+        Array.Clear(_envelope);
+        _meter.Clear();
+    }
 }
 
 /// <summary>
@@ -87,7 +167,7 @@ public sealed class DynamicsProcessor<T> : AudioEffect<T>
 /// $\min(1, c/|x|)$ is held as the minimum over $L+1$ frames, released with a time constant and averaged over $L$ frames; every
 /// one of the averaged values includes the sample that leaves, delayed by $L$ (the latency). Stereo is linked.
 /// </summary>
-public sealed class LookAheadLimiter<T> : AudioEffect<T>
+public sealed class LookAheadLimiter<T> : AudioEffect<T>, IGainReduction
     where T : unmanaged, IBinaryFloatingPointIeee754<T>
 {
     private readonly int _ahead;
@@ -125,11 +205,20 @@ public sealed class LookAheadLimiter<T> : AudioEffect<T>
     public Rational CeilingDb { get; }
 
     /// <inheritdoc/>
+    public double GainReduction => _meter.Current;
+
+    /// <inheritdoc/>
+    public double ReadMaxGainReduction() => _meter.TakeMax();
+
+    private GainReductionValues _meter;
+
+    /// <inheritdoc/>
     public override int Latency => _ahead;
 
     private protected override void Core(ReadOnlySpan<T> input, Span<T> output, int frames)
     {
         int channels = InputChannels;
+        double current = 1, smallest = 1;
         for (int n = 0; n < frames; n++)
         {
             double peak = 0;
@@ -140,6 +229,8 @@ public sealed class LookAheadLimiter<T> : AudioEffect<T>
             }
 
             double gain = Gain(peak > _ceiling ? _ceiling / peak : 1);
+            current = Math.Min(gain, 1);
+            smallest = Math.Min(smallest, current);
             for (int c = 0; c < channels; c++)
             {
                 double x = double.CreateTruncating(input[(n * channels) + c]);
@@ -150,6 +241,11 @@ public sealed class LookAheadLimiter<T> : AudioEffect<T>
             }
 
             _at = _at + 1 == _ahead ? 0 : _at + 1;
+        }
+
+        if (frames > 0)
+        {
+            _meter.Publish(Math.Max(0, -20 * Math.Log10(current)), Math.Max(0, -20 * Math.Log10(smallest)));
         }
     }
 
@@ -197,5 +293,6 @@ public sealed class LookAheadLimiter<T> : AudioEffect<T>
         _average.AsSpan().Fill(1);
         _sum = _ahead;
         (_first, _count, _at, _averageAt, _time, _held) = (0, 0, 0, 0, 0, 1);
+        _meter.Clear();
     }
 }

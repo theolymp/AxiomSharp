@@ -987,6 +987,13 @@ An exponential beats every power, and a power of $x$ every power of $\ln x$, als
 what makes the function real and defined: a divisor with letters is not 0, and a base $a$ under an exponent with $x$ is positive
 (for $a \le 0$ there is no case).
 
+**Orders of growth.** Where letters stand in bases or exponents, or where the algebra of limits does not decide, the summands of
+numerator and denominator are compared: at infinity each behaves like $K\,G^x x^C$, at a finite point like $K\,(x-p)^C$. So
+$\lim_{x\to\infty} a^x/b^x$ is $\infty$, $0$ or $1$ by $a \gt b$, $a \lt b$, $a = b$; $(x^a-1)/(x^b+1)$ has a case for every sign
+of $a$, $b$ and $a-b$; and $\lim_{x\to 0} \sin(ax)/\sin(bx) = a/b$ for $b \ne 0$ only, since for $b = 0$ the divisor is identically
+$0$. A value of a letter for which a divisor vanishes identically, such as $a = 1$ in $1/(a^x-1)$, has no case. An assumed
+inequality between letters, such as `a - b > 0`, is used in the form in which the comparison asks for it.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusAnalysisExamples.cs#LimitCases)]
 
 **Integrals with letters.** `Antiderivatives.IntegrateCases` integrates rational functions whose coefficients contain letters and returns one antiderivative per case of their signs
@@ -1961,6 +1968,24 @@ $\bar D_3 = 8\lambda(x^{2} + y^{2}) = 16\lambda$ is positive at $(1, 1)$ (maximu
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#LagrangeMultipliers)]
 
+### Calculus of variations
+
+`Variational.Functional` states $J[y] = \int L(x, y, y', \dots)\,dx$; inside the Lagrangian `dy`, `d2y`, ... are the derivatives,
+with several functions `du[i]`. The result is a `VariationalProblem`:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/CalculusExamples.cs#VariationalCalculus)]
+
+* `EulerLagrange()`: $\sum_k (-1)^k \frac{d^k}{dx^k}\frac{\partial L}{\partial y^{(k)}} = 0$ with steps, one equation per function
+  (letters stay symbols).
+* `FirstIntegrals()`: the momentum of a function that $L$ does not contain (cyclic), and the Beltrami identity when $L$ does not
+  contain $x$.
+* `NaturalConditions()` for free ends and `Transversality(g)` for an end point on the curve $y = g(x)$.
+* `Subject(G)` adds an isoperimetric side condition $\int G\,dx = c$ with the multiplier `lambda`.
+* `IsExtremal`, `FirstVariation`, `SecondVariation` check curves; `Legendre()` gives the matrix $\partial^2 L/\partial y^{(n)}\partial y^{(n)}$.
+  The Legendre condition (positive semidefinite for a minimum) is necessary only: no method claims a minimum.
+* `Solve()` and `SolveSystem()` hand the equations to the differential equation solvers. Where those find no closed form (the catenary
+  and the brachistochrone among them), the result says so and the equations and first integrals remain.
+
 ### Multiple integrals
 
 The short form `f.Integrate((x, 0, 1), (y, 0, x))` lists the variables from the outermost to the innermost, as in
@@ -2271,8 +2296,14 @@ $g_j \in \{\exp, \sin, \cos\}$. Each coefficient is a finite sum, for example
 $\operatorname{Res}_{z=0} z^m e^{c/z} = c^{m+1}/(m+1)!$ for $m \ge -1$; the principal part is infinite, so you ask for the powers
 you need. For $e^{aw + b/w + c}$ with rational $a, b \ne 0$ both halves of the exponent give infinite sums, which are Bessel
 functions: $c_j = e^c\,a_j \sum_n \frac{(ab)^n}{n!\,(n+|j|)!}$ with $a_j = a^j$ for $j \ge 0$ and $b^{-j}$ otherwise, so
-$\operatorname{Res}_{z=0} e^{z + 1/z} = I_1(2)$ ($J$ instead of $I$ for $ab \lt 0$). Every other essential singularity
-(other products of two such functions, a denominator like $1 - z$, $\sin(z + 1/z)$, $\tan(1/z)$) gives `null`.
+$\operatorname{Res}_{z=0} e^{z + 1/z} = I_1(2)$ ($J$ instead of $I$ for $ab \lt 0$).
+The argument may also be $a + c\,w^{-k}$, separated by the addition theorems:
+$\operatorname{Res}_{z=1}\cos\frac{z}{z-1} = -\sin 1$. And $\exp(c/w^k)$ may be divided by one linear factor $1 - w/p$ with rational
+$p \ne 0$, for $0 \lt |w| \lt |p|$: with $i = j - m$ the coefficient of $w^j$ in $w^m e^{c/w^k}/(1-w/p)$ is
+$p^{-i}\big(e^{c/p^k} - \sum_{n \lt N} \frac{(c/p^k)^n}{n!}\big)$, where $N$ is the number of $n \ge 0$ with $nk + i \lt 0$, so
+$\operatorname{Res}_{z=0} \frac{e^{1/z}}{1-z} = e - 1$. Every other essential singularity (other products of two such functions,
+other denominators, $\sin(z + 1/z)$, $\tan(1/z)$) gives `null`. So does $e^{z + 1/z^2}$, whose residue
+$\sum_{n \ge 1} \frac{1}{n!\,(2n-1)!}$ has no closed form among the functions of the library.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ComplexFunctionsExamples.cs#EssentialResidue)]
 
@@ -2553,6 +2584,9 @@ These are deliberate properties of the implementation rather than missing featur
 Genuine gaps, checked against the implementation (design decisions and numerical fallbacks are listed under
 [Behaviour by design](#behaviour-by-design)):
 
+* **Calculus of variations:** one independent variable (no field theories); side conditions are integrals only (no differential or
+  inequality constraints); no Jacobi (conjugate point) condition and no sufficiency test; `SolveSystem()` takes first derivatives
+  only; equations with roots are not simplified, so they can be longer than the textbook form.
 * **Fluent forms:** the range in `f.Integrate(x, 0..2)` takes non-negative integers only (a C# `Range`; otherwise
   `f.Integrate(x, lower, upper)`). Polynomial systems
   are solved by `(e1, e2).Solve(x, y)` from [AlgebraicStructures](algebraic-structures.md).
@@ -2639,7 +2673,10 @@ $\frac{1}{2\sqrt a}\ln\left|\frac{\sqrt{a + bx^2} - \sqrt a}{\sqrt{a + bx^2} + \
   the agreement of step sizes, not proven.
 
 * Limits with further letters use the algebra of limits only (no numerical fallback). A quotient of two diverging parts with a
-  letter in the base, such as $a^x/(1 + a^x)$, is not decided; `LimitCases` needs $g = 0$ to be solvable for a letter (linear in a
+  letter in the base is decided only for sums, products and quotients of $x^C$, $c^{kx+m}$ and $e^{kx+m}$ (at a finite point: powers
+  of $x$ and $\sin$, $\tan$, $\sinh$, $\tanh$, $\arcsin$, $\arctan$, $\cos$, $\cosh$, $\exp$ by their first term): not for $e^{x^2}$,
+  logarithms or a letter in both base and slope, such as $a^{bx}$; a cancellation of first terms is not followed further.
+  `LimitCases` needs $g = 0$ to be solvable for a letter (linear in a
   letter, or a polynomial in one letter with rational roots), and `ln h` cases assume $h \gt 0$; $a^x$ with $a \le 0$ is not covered. Improper integrals with letters (also in the bounds, `EvaluateBetween`) need an elementary antiderivative (or, with numbers as bounds, a
   Gaussian or Dirichlet integral) and the signs of the letters; otherwise they are `Undecided` (`IntegralLetterTests.Missing_signs_leave_the_integral_undecided`).
 

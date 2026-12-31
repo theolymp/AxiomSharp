@@ -4,7 +4,9 @@ namespace AxiomSharp.Calculus;
 
 /// <summary>
 /// Exact Laurent coefficients at $0$ of finite sums $P(z) + \sum_j Q_j(z)\,g_j(c_j z^{-k_j})$, where $P, Q_j$ are Laurent
-/// polynomials in $z$ and $g_j \in \{\exp, \sin, \cos\}$: every coefficient is then a finite sum.
+/// polynomials in $z$ and $g_j \in \{\exp, \sin, \cos\}$: every coefficient is then a finite sum. The argument may also be
+/// $a + c z^{-k}$ (addition theorems), and $\exp(c z^{-k})$ may be divided by a linear $1 - z/p$: then the coefficient is
+/// $p^{-i}$ times the rest of the exponential series of $c/p^k$.
 /// </summary>
 internal static class EssentialSeries
 {
@@ -12,11 +14,13 @@ internal static class EssentialSeries
 
     private readonly record struct Factor(string Function, Rational Scale, int Order);
 
-    private sealed record Term(int Power, Expression Coefficient, Factor? Factor);
+    // Coefficient z^Power Factor / (1 - z/Pole)
+    private sealed record Term(int Power, Expression Coefficient, Factor? Factor, Rational? Pole = null);
 
     public static IReadOnlyList<Expression>? Coefficients(Expression f, string z, int minPower, int maxPower)
     {
-        if (Parse(f, z) is not { } terms || terms.All(t => t.Factor is null))
+        if (Parse(f, z) is not { } terms || terms.All(t => t.Factor is null)
+            || terms.Any(t => t.Pole is not null && t.Factor is { Function: not "exp" }))
         {
             return TwoSided(f, z, minPower, maxPower);
         }
@@ -27,6 +31,12 @@ internal static class EssentialSeries
             Expression sum = Expression.Constant(Rational.Zero);
             foreach (var t in terms)
             {
+                if (t.Pole is { } p)
+                {
+                    sum += t.Coefficient * GeometricCoefficient(t.Factor, p, j - t.Power);
+                    continue;
+                }
+
                 // z^m times a_n c^n z^{-nk} contributes to z^j for n = (m - j)/k
                 if (t.Factor is not { } g)
                 {
@@ -60,6 +70,26 @@ internal static class EssentialSeries
         }
 
         return result;
+    }
+
+    // the coefficient of z^i in g(c/z^k) / (1 - z/p): the sum of c^n/n! p^{-(nk + i)} over all n >= 0 with nk + i >= 0
+    private static Expression GeometricCoefficient(Factor? factor, Rational p, int i)
+    {
+        var scale = Expression.Constant(Rational.Pow(p, -i));
+        if (factor is not { } g)
+        {
+            return i >= 0 ? scale : Expression.Constant(Rational.Zero);
+        }
+
+        var argument = g.Scale * Rational.Pow(p, -g.Order);
+        Expression rest = Expression.Exp(Expression.Constant(argument));
+        // the first terms of the exponential series belong to negative powers of 1/(1 - z/p)
+        for (int n = 0; i < 0 && n * g.Order < -i; n++)
+        {
+            rest -= Expression.Constant(Taylor("exp", n) * Rational.Pow(argument, n));
+        }
+
+        return scale * rest;
     }
 
     // e^{az + b/z + c}: both halves of the exponent give infinite sums, c_j = lead^m sum (ab)^n / (n! (n+m)!) with m = |j|
@@ -162,7 +192,7 @@ internal static class EssentialSeries
             case MultiplyExpression m:
                 return Parse(m.Left, z) is { } ml && Parse(m.Right, z) is { } mr ? Product(ml, mr) : null;
             case DivideExpression d:
-                return Parse(d.Left, z) is { } num && Parse(d.Right, z) is [{ Factor: null } den] && Invert(den) is { } inverse
+                return Parse(d.Left, z) is { } num && Parse(d.Right, z) is { } den && Reciprocal(den) is { } inverse
                     ? Product(num, [inverse])
                     : null;
             case PowerExpression p when p.Exponent is ConstantExpression { Value: var v } && v.IsInteger && Rational.Abs(v) <= MaxDegree:
@@ -175,7 +205,7 @@ internal static class EssentialSeries
                     var exponent = (int)v.Numerator;
                     if (exponent < 0)
                     {
-                        if (b is not [{ Factor: null } single] || Invert(single) is not { } reciprocal)
+                        if (Reciprocal(b) is not { } reciprocal)
                         {
                             return null;
                         }
@@ -196,19 +226,74 @@ internal static class EssentialSeries
             case FunctionExpression g when g.GetType() == typeof(FunctionExpression):
                 {
                     var name = g.FunctionName.ToLowerInvariant();
-                    if (name is not ("exp" or "sin" or "cos")
-                        || Parse(g.Argument, z) is not [{ Factor: null, Power: < 0 and >= -MaxDegree } u]
-                        || u.Coefficient.Tidy() is not ConstantExpression { Value: var c } || c.IsZero)
-                    {
-                        return null;
-                    }
-
-                    return [new Term(0, Expression.Constant(Rational.One), new Factor(name, c, -u.Power))];
+                    return name is "exp" or "sin" or "cos" && Parse(g.Argument, z) is { } argument ? Transcendental(name, argument) : null;
                 }
 
             default:
                 return null;
         }
+    }
+
+    // exp, sin or cos of a + c z^-k, separated by the addition theorems
+    private static List<Term>? Transcendental(string name, List<Term> argument)
+    {
+        if (argument.Any(t => t.Factor is not null || t.Pole is not null || t.Power > 0 || t.Power < -MaxDegree))
+        {
+            return null;
+        }
+
+        Expression Sum(int power) => argument.Where(t => t.Power == power)
+            .Aggregate((Expression)Expression.Constant(Rational.Zero), (s, t) => s + t.Coefficient).Simplify();
+
+        var poles = argument.Select(t => t.Power).Where(m => m < 0).Distinct().Where(m => Sum(m) is not ConstantExpression { Value.IsZero: true }).ToList();
+        if (poles is not [var power] || Sum(power) is not ConstantExpression { Value: var c })
+        {
+            return null;
+        }
+
+        var a = Sum(0);
+        var factor = new Factor(name, c, -power);
+        var one = Expression.Constant(Rational.One);
+        if (a is ConstantExpression { Value.IsZero: true })
+        {
+            return [new Term(0, one, factor)];
+        }
+
+        Expression Of(string function) => Expression.Function(function, a).Tidy();
+        return name switch
+        {
+            "exp" => [new Term(0, Of("exp"), factor)],
+            "sin" => [new Term(0, Of("sin"), factor with { Function = "cos" }), new Term(0, Of("cos"), factor)],
+            _ => [new Term(0, Of("cos"), factor), new Term(0, (-Of("sin")).Tidy(), factor with { Function = "sin" })],
+        };
+    }
+
+    // 1/t for a single power of z, or 1/(u + v z) = (1/u) / (1 - z/p) with the pole p = -u/v
+    private static Term? Reciprocal(List<Term> terms)
+    {
+        if (terms.Any(t => t.Factor is not null || t.Pole is not null))
+        {
+            return null;
+        }
+
+        if (terms is [var single])
+        {
+            return Invert(single);
+        }
+
+        var parts = terms.GroupBy(t => t.Power)
+            .Select(g => (Power: g.Key, Sum: g.Aggregate((Expression)Expression.Constant(Rational.Zero), (s, t) => s + t.Coefficient).Simplify()))
+            .Where(g => g.Sum is not ConstantExpression { Value.IsZero: true })
+            .OrderBy(g => g.Power)
+            .ToList();
+        if (parts is [var only])
+        {
+            return Invert(new Term(only.Power, only.Sum, null));
+        }
+
+        return parts is [{ Power: 0, Sum: ConstantExpression { Value: var u } }, { Power: 1, Sum: ConstantExpression { Value: var v } }]
+            ? new Term(0, Expression.Constant(Rational.One / u), null, -u / v)
+            : null;
     }
 
     private static List<Term> Negate(List<Term> terms) => [.. terms.Select(t => t with { Coefficient = -t.Coefficient })];
@@ -226,12 +311,12 @@ internal static class EssentialSeries
         {
             foreach (var b in right)
             {
-                if ((a.Factor is not null && b.Factor is not null) || Math.Abs(a.Power + b.Power) > MaxDegree || result.Count > 400)
+                if ((a.Factor is not null && b.Factor is not null) || (a.Pole is not null && b.Pole is not null) || Math.Abs(a.Power + b.Power) > MaxDegree || result.Count > 400)
                 {
                     return null;
                 }
 
-                result.Add(new Term(a.Power + b.Power, (a.Coefficient * b.Coefficient).Tidy(), a.Factor ?? b.Factor));
+                result.Add(new Term(a.Power + b.Power, (a.Coefficient * b.Coefficient).Tidy(), a.Factor ?? b.Factor, a.Pole ?? b.Pole));
             }
         }
 

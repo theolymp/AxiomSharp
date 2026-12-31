@@ -381,11 +381,16 @@ internal readonly record struct Section(double B0, double B1, double B2, double 
         double s1 = 0, s2 = 0;
         for (int n = 0; n < x.Length; n++)
         {
-            double input = x[n];
-            double y = B0 * input + s1;
-            s1 = B1 * input - A1 * y + s2;
-            s2 = B2 * input - A2 * y;
-            x[n] = y;
+            x[n] = Step(x[n], ref s1, ref s2);
         }
+    }
+
+    // one sample with the state of the caller, for streams
+    public double Step(double input, ref double s1, ref double s2)
+    {
+        double y = B0 * input + s1;
+        s1 = B1 * input - A1 * y + s2;
+        s2 = B2 * input - A2 * y;
+        return y;
     }
 }

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Audio samples: planar buffers with exact rates and durations, WAV (PCM, float, extensible, RF64) and AIFF reading, exact integer samples, editing, polyphase sample rate conversion, signal generators, biquad cascades and real-time effects (delay, modulation, drive, bitcrusher, reverb, dynamics, limiter) that chain and mix.</Description>
+    <Description>Audio samples: planar buffers with exact rates and durations, WAV (PCM, float, extensible, RF64) and AIFF reading, exact integer samples, editing and real-time effects (delay, modulation, drive, bitcrusher, reverb, dynamics, limiter) that chain and mix.</Description>
     <PackageTags>$(PackageTags);audio;wav;rf64;aiff;resampling;sample-rate-conversion;biquad;dsp</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

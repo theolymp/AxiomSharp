@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Optics as exact mathematics: refraction, lenses and ray transfer matrices with letters, cardinal points, imaging, resonators and Gaussian beams; Fresnel coefficients, thin film stacks, dispersion and prisms; diffraction, interference, Fabry-Perot and Jones and Mueller calculus.</Description>
+    <PackageTags>$(PackageTags);optics;lens;ray;fresnel;thin-film;diffraction;polarisation;jones;mueller</PackageTags>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
+    <ProjectReference Include="../AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -56,6 +56,51 @@ public class RationalProductTests
         }
     }
 
+    // every length up to beyond several vector widths, so that vector blocks and the scalar rest are both met
+    [Fact]
+    public void Small_integer_dot_matches_BigInteger_at_every_length()
+    {
+        var random = new Random(31);
+        long Next() => random.Next(4) switch
+        {
+            0 => int.MaxValue,
+            1 => -int.MaxValue,
+            _ => random.NextInt64(-int.MaxValue, 1L << 31),
+        };
+
+        for (int length = 0; length <= 130; length++)
+        {
+            var x = new long[length];
+            var y = new long[length];
+            BigInteger expected = 0;
+            for (int t = 0; t < length; t++)
+            {
+                (x[t], y[t]) = (Next(), Next());
+                expected += (BigInteger)x[t] * y[t];
+            }
+
+            Assert.Equal(expected, (BigInteger)SmallIntegerDot.Sum(x, y));
+        }
+
+        // the largest products of one sign: 4096 (2^31 - 1)^2 is beyond 64 bits
+        var max = Enumerable.Repeat((long)int.MaxValue, 4096).ToArray();
+        Assert.Equal((Int128)4096 * int.MaxValue * int.MaxValue, SmallIntegerDot.Sum(max, max));
+        Assert.Equal(-(Int128)4096 * int.MaxValue * int.MaxValue,
+            SmallIntegerDot.Sum(max, Enumerable.Repeat((long)-int.MaxValue, 4096).ToArray()));
+    }
+
+    // long rows take the vector dot product, entries around 2^31 switch between it and the 128-bit loop
+    [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData((long)int.MaxValue + 1)]
+    [InlineData((long)int.MaxValue + 2)]
+    public void Long_rows_around_31_bits_agree_with_the_definition(long bound)
+    {
+        var random = new Random(3);
+        Rational Entry() => new(random.Next(3) == 0 ? (random.Next(2) == 0 ? bound : -bound) : random.Next(-9, 10));
+        AgreesWithTheDefinition(Matrix<Rational>.FromFunction(3, 41, (_, _) => Entry()), Matrix<Rational>.FromFunction(41, 3, (_, _) => Entry()));
+    }
+
     private static BigInteger Bits(Random random, int bits)
     {
         var bytes = new byte[bits / 8 + 1];

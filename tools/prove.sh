@@ -31,8 +31,7 @@ prove() {
 }
 
 prove plain --require-unconditional
-# Passes with a trusted contract: their results are conditional. --only also checks the contracts relied on.
-prove bits --only BinaryGcd
+# A pass with a trusted contract: its results are conditional. --only also checks the contracts relied on.
 prove modular --only AddSmallValue
 
 if ! diff <(grep -v '^#' "$root/tools/prove/expected.txt" | sort) <(sort "$out/actual.txt"); then

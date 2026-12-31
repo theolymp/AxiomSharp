@@ -4,10 +4,13 @@
     <Project Path="src/AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj" />
     <Project Path="src/AxiomSharp.AlgebraicStructures/AxiomSharp.AlgebraicStructures.csproj" />
     <Project Path="src/AxiomSharp.Antennas/AxiomSharp.Antennas.csproj" />
+    <Project Path="src/AxiomSharp.Optics/AxiomSharp.Optics.csproj" />
     <Project Path="src/AxiomSharp.Analyzers/AxiomSharp.Analyzers.csproj" />
     <Project Path="src/AxiomSharp.Generators/AxiomSharp.Generators.csproj" />
     <Project Path="src/AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
     <Project Path="src/AxiomSharp.Circuits/AxiomSharp.Circuits.csproj" />
+    <Project Path="src/AxiomSharp.Chemistry/AxiomSharp.Chemistry.csproj" />
+    <Project Path="src/AxiomSharp.Color/AxiomSharp.Color.csproj" />
     <Project Path="src/AxiomSharp.Combinatorics/AxiomSharp.Combinatorics.csproj" />
     <Project Path="src/AxiomSharp.Core/AxiomSharp.Core.csproj" />
     <Project Path="src/AxiomSharp.Formulas/AxiomSharp.Formulas.csproj" />
@@ -37,6 +40,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/AxiomSharp.AlgebraicStructures.Tests/AxiomSharp.AlgebraicStructures.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Antennas.Tests/AxiomSharp.Antennas.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Optics.Tests/AxiomSharp.Optics.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Analyzers.Tests/AxiomSharp.Analyzers.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Geometry.Tests/AxiomSharp.Geometry.Tests.csproj" />
     <Project Path="tests/AxiomSharp.LinearAlgebra.Tests/AxiomSharp.LinearAlgebra.Tests.csproj" />
@@ -51,6 +55,8 @@
     <Project Path="tests/AxiomSharp.Calculus.Tests/AxiomSharp.Calculus.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Docs.Tests/AxiomSharp.Docs.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Circuits.Tests/AxiomSharp.Circuits.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Chemistry.Tests/AxiomSharp.Chemistry.Tests.csproj" />
+    <Project Path="tests/AxiomSharp.Color.Tests/AxiomSharp.Color.Tests.csproj" />
     <Project Path="tests/AxiomSharp.Combinatorics.Tests/AxiomSharp.Combinatorics.Tests.csproj" />
     <Project Path="tests/AxiomSharp.GraphTheory.Tests/AxiomSharp.GraphTheory.Tests.csproj" />
     <Project Path="tests/AxiomSharp.IntegrationTests/AxiomSharp.IntegrationTests.csproj" />

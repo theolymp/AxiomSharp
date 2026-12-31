@@ -10,14 +10,14 @@
   </PropertyGroup>
   <!-- One pass per trusted contract (-p:ProofPass=...): without it the checks must be unconditional. -->
   <ItemGroup>
-    <Compile Remove="TrustedContracts.cs" Condition="'$(ProofPass)' != 'bits'" />
     <Compile Remove="GcdContract.cs" Condition="'$(ProofPass)' != 'modular'" />
   </ItemGroup>
   <!-- Private methods are copied out of their source files before each compile. -->
   <ItemGroup>
-    <Kernel Include="IntegerRationalKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/IntegerRationalKernel.cs" Members="Limit31 Limit62 Fits31 Fits62 Gcd AddSmall" />
+    <Kernel Include="IntegerRationalKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/IntegerRationalKernel.cs" Members="Limit31 Limit62 Fits31 Fits62 Gcd TryAddWords IsWord IsWordValue AddSmall" />
     <Kernel Include="RoundingKernel" File="$(Src)/AxiomSharp.Core/NumberSystems/Rational.cs" Members="HalfToEven" />
     <Kernel Include="ResidueKernel" File="$(Src)/AxiomSharp.LinearAlgebra/MultiModularProduct.cs" Members="Mask BitsPerPrime PrimesFor Negate Fold Reduce" />
+    <Kernel Include="DotKernel" File="$(Src)/AxiomSharp.LinearAlgebra/SmallIntegerDot.cs" Members="Join" />
     <Kernel Include="ModularKernel" File="$(Src)/AxiomSharp.NumberTheory/ModularArithmetic.cs" Members="Mod ModAdd ModSub" />
     <Kernel Include="TheoreticKernel" File="$(Src)/AxiomSharp.NumberTheory/NumberTheoreticFunctions.cs" Members="Magnitude GcdU" />
     <Kernel Include="PlaneKernel" File="$(Src)/AxiomSharp.Geometry/PlaneGeometry.cs" Members="Gcd" />

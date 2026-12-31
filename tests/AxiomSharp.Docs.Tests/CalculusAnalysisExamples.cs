@@ -325,11 +325,18 @@ public class CalculusAnalysisExamples
         var b = Expression.Variable("b");
         var race = Limits.LimitAtInfinityCases(Expression.Exp(a * x) / Expression.Pow(x, b), x);   // a decides, at a = 0 then b
         var ratio = Limits.LimitCases(Expression.Sin(a * x) / (b * x), x, 0);                      // a/b for b ≠ 0
+        var waves = Limits.LimitCases(Expression.Sin(a * x) / Expression.Sin(b * x), x, 0);        // a/b, only for b ≠ 0
+        var bases = Limits.LimitAtInfinityCases(Expression.Pow(a, x) / Expression.Pow(b, x), x);   // ∞, 0, 1 for a >, <, = b
+        var share = Limits.LimitAtInfinityCases(Expression.Pow(a, x) / (1 + Expression.Pow(a, x)), x);
+        var half = share.For(a.Is(1));                                                             // 1/2
         #endregion
         Assert.Equal(3, power.Count);
         Assert.Equal(1, two.Infinity);
         Assert.Equal(Rational.One, none.Value);
         Assert.Equal(5, race.Count);
         Assert.Equal("a / b", ratio.For().Symbolic!.ToString().Trim('(', ')'));
+        Assert.Equal("b ≠ 0", Assert.Single(Assert.Single(waves).Requirements).Condition.ToString());
+        Assert.Equal(Rational.Zero, bases.For(a.Is(2), b.Is(5)).Value);
+        Assert.Equal(new Rational(1, 2), half.Value);
     }
 }

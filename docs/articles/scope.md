@@ -126,6 +126,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | First-order ODEs (separable, linear, Bernoulli, exact) | ✅ | [Calculus](../modules/calculus.md): `FirstOrderODE`, `OrdinaryDifferentialEquations` (with steps; `IsExact = false` if an integral has no closed form) |
 | Higher-order linear ODEs with constant coefficients | ✅ | [Calculus](../modules/calculus.md): `LinearODESolver` (characteristic equation of any order, multiplicities, complex pairs, undetermined coefficients) |
 | Systems of ODEs | ✅ | [Calculus](../modules/calculus.md): $x' = Ax + b(t)$ exactly via the matrix exponential; `Solver.Differential` for systems |
+| Calculus of variations | ✅ | [Calculus](../modules/calculus.md#calculus-of-variations): Euler-Lagrange equations, first integrals, boundary conditions, isoperimetric problems, variations |
 | Numerical ODE solvers (Euler, Runge-Kutta) | ✅ | [Calculus](../modules/calculus.md): `OrdinaryDifferentialEquations` |
 | Laplace-transform solution methods | ✅ | [Calculus](../modules/calculus.md): `SolveInitialValueProblem` with steps and verification by substitution |
 | Partial differential equations (basics) | ✅ | [Calculus](../modules/calculus.md): classification, separation of variables (heat, wave, Laplace on rectangle and disk; Dirichlet/Neumann, non-zero boundary values), d'Alembert, Sturm–Liouville incl. Robin conditions; [Numerical Analysis](../modules/numerical-analysis.md#partial-differential-equations-by-finite-differences): heat, wave and elliptic equations with variable coefficients |
@@ -212,6 +213,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Topic | Status | Module / type |
 |---|---|---|
 | Physics formulas | ✅ | [Physics](../modules/physics.md): 70 exact formulas (mechanics, rotation, waves, electromagnetism, thermodynamics, optics) with units and steps; solving for any variable (isolation, radical elimination with check of spurious roots); vector laws |
+| Analytical mechanics | ✅ | [Physics](../modules/physics.md#analytical-mechanics): Lagrange and Hamilton equations, constraints, conserved quantities, normal modes, symplectic simulation |
 
 ## Control
 
@@ -237,6 +239,19 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Export to hardware and simulation tools: Verilog, VHDL, test benches, fixed-point filters, SPICE, Verilog-A | ✅ | [Circuits](../modules/circuits.md#verilog-and-vhdl), [Signal processing](../modules/signal-processing.md#fixed-point-filters); gate level and linear elements only, no VHDL-AMS |
 | Threshold times, Elmore delay, ideal transmission lines | ✅ | [Circuits](../modules/circuits.md#where-delay-comes-from): `TimeToReach`, `RcTree`, `TransmissionLine`; no lossy lines or crosstalk |
 
+## Colour
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Colour spaces: sRGB, linear RGB, HSL, HSV, HWB, CMYK, YCbCr, XYZ, CIE Lab and LCh, Oklab and OkLCh | ✅ | [Colour](../modules/color.md#colour-spaces): `Srgb<T>` and the other types; textbook CMYK without ink profiles |
+| ICC profiles: reading and writing versions 2 and 4, matrix and gray profiles, rendering intents, black point compensation, pixel buffers | ✅ | [Colour](../modules/color.md#icc-profiles): `IccProfile`, `IccDevice`, `IccTransform` |
+| ICC profiles with lookup tables (printers, CMYK) | ⬜ | read and listed, conversion refused |
+| Colour notations: hex, `rgb()`, `hsl()`, `hwb()`, `lab()`, `oklch()`, names | ✅ | [Colour](../modules/color.md#notations): `CssColor`; no `none`, `calc()` or `color()` |
+| Pixel values: 8 to 16 bits, full and limited range, packing, premultiplied alpha | ✅ | [Colour](../modules/color.md#pixel-values): `Quantization`, `PixelPacking`; no planar or subsampled frames |
+| Mixing, gradients, Porter-Duff compositing | ✅ | [Colour](../modules/color.md#mixing-compositing-and-measures): `ColorMix`, `Gradient<T>`, `Compositing` |
+| Contrast, colour differences, gamut reduction | ✅ | [Colour](../modules/color.md#mixing-compositing-and-measures): `Contrast`, `ColorDifference`, `Gamut`; no CMC or appearance models |
+| Block conversion of images | ✅ | [Colour](../modules/color.md#whole-images): `ColorBlocks`; no video frames |
+
 ## Antennas
 
 | Topic | Status | Module / type |
@@ -245,6 +260,26 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Arrays: array factor, exact zeros, steering, grating lobes, directivity, binomial and Dolph-Chebyshev weights, planar arrays | ✅ | [Antennas](../modules/antennas.md#arrays): `LinearArray`, `PlanarArray`; no mutual coupling |
 | Radio link: Friis, effective area, polarisation factor; complex loads on lossless lines | ✅ | [Antennas](../modules/antennas.md#radio-link-and-matching): `RadioLink`, `TransmissionLine.Reflection`, `InputImpedance`; free space only |
 | Method of moments for thin parallel wires (input impedance, currents, gain, Yagi) | ✅ | [Antennas](../modules/antennas.md#numerical-wire-model): `NumericalWireModel`, numerical; parallel wires only, no ground, no error bound |
+
+## Optics
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Paraxial rays: lenses, mirrors, ray transfer matrices, cardinal points, imaging | ✅ | [Optics](../modules/optics.md#rays-and-lenses): `RayMatrix`, `Lens`; paraxial, rotationally symmetric, no aberrations |
+| Resonators and Gaussian beams | ✅ | [Optics](../modules/optics.md#resonators-and-gaussian-beams): `Resonator`, `GaussianBeam`; fundamental mode only |
+| Refraction, total reflection, Fresnel coefficients, thin film stacks | ✅ | [Optics](../modules/optics.md#interfaces-and-thin-films): `FresnelCoefficients`, `ThinFilm`; isotropic, coherent layers |
+| Dispersion and prisms | ✅ | [Optics](../modules/optics.md#dispersion-and-prisms): `Dispersion`, `Prism`; no material catalogue |
+| Diffraction: slits, gratings, circular opening, straight edge | ✅ | [Optics](../modules/optics.md#diffraction-and-gratings): `Diffraction`, `Grating`; scalar, Fresnel case for the edge only |
+| Interference, Fabry-Perot, Jones and Mueller calculus | ✅ | [Optics](../modules/optics.md#interference-and-polarisation): `Interference`, `FabryPerot`, `JonesMatrix`, `MuellerMatrix` |
+
+## Chemistry
+
+| Topic | Status | Module / type |
+|---|---|---|
+| Elements, formulas, molar masses | ✅ | [Chemistry](../modules/chemistry.md#elements-and-formulas): `Element`, `ChemicalFormula`; no structures or isomers |
+| Balancing, oxidation numbers, half-equations, stoichiometry | ✅ | [Chemistry](../modules/chemistry.md#reactions): `Reaction`, `Stoichiometry`; rule-based oxidation numbers |
+| Equilibria, pH, titration, solubility | ✅ | [Chemistry](../modules/chemistry.md#equilibria-acids-and-solubility): `MassAction`, `AqueousSolution`; ideal solutions |
+| Kinetics, thermochemistry, ideal gas, electrochemistry | ✅ | [Chemistry](../modules/chemistry.md#rates-energy-and-cells): data from the caller; no stiff nonlinear solver |
 
 ## Signal processing
 
@@ -260,6 +295,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Discrete Fourier transform, FFT, Hilbert transform | ✅ | [SignalProcessing](../modules/signal-processing.md): `Dft.Exact` with cyclotomic numbers for $N \le 128$, `Fft` (radix-2 and Bluestein for any length), `Hilbert` analytic signal |
 | Chebyshev type I and II low- and high-pass design | ✅ | [SignalProcessing](../modules/signal-processing.md): `ChebyshevI`, `ChebyshevII` by the bilinear transform, ripple and stopband attenuation in dB |
 | Multirate: downsampling, upsampling, decimation, interpolation, rational resampling | ✅ | [SignalProcessing](../modules/signal-processing.md): `Multirate`, exact polyphase resampler over $\mathbb{Q}$ |
+| Test signals, sample rate conversion, real-time biquad cascades and block convolution for any sampled signal | ✅ | [SignalProcessing](../modules/signal-processing.md): `SignalGenerator`, `Resampler<T>`, `BiquadCascade<T>`, `FftConvolver<T>` |
 | Short-time Fourier transform, inverse and spectrogram | ✅ | [SignalProcessing](../modules/signal-processing.md): `ShortTimeFourier`, exact with cyclotomic numbers up to length 128 |
 | Periodogram and Welch power spectral density | ✅ | [SignalProcessing](../modules/signal-processing.md): `SpectralEstimation` with the FFT and the window functions |
 | Discrete wavelet transform (Haar, Daubechies-4/6/8, CDF 5/3 and 9/7), multi-level | ✅ | [SignalProcessing](../modules/signal-processing.md): `Wavelets`, orthogonal with periodic boundaries; CDF 5/3 and 9/7 by exact lifting |
@@ -277,15 +313,14 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 
 | Topic | Status | Module / type |
 |---|---|---|
-| Audio buffers with exact rates and durations, signal generators | ✅ | `AudioBuffer<T>`, `ToneGenerator` |
+| Audio buffers with exact rates and durations, test tones | ✅ | `AudioBuffer<T>`, `ToneGenerator` |
 | Periodogram, Welch and spectrogram of a buffer | ✅ | `AudioBuffer<T>.Periodogram`, `Welch`, `Spectrogram` |
 | Editing: cut, insert, mix, channel mapping, fades, normalising, silence | ✅ | `AudioBuffer<T>` |
 | WAV and AIFF files, exact integer samples | ✅ | `Wav`, `WavReader`, `WavWriter`, `AiffReader`, `PcmAudio` |
-| Sample rate conversion | ✅ | `ResampleFilter`, `Resampler<T>`, `ArbitraryResampler<T>` |
-| Real-time biquad cascades | ✅ | `BiquadCascade<T>` |
 | Effects: delay, modulation, stereo, drive, bitcrusher, chaining | ✅ | `AudioEffect<T>`, `EffectChain<T>` |
-| Reverb (delay network, partitioned convolution) | ✅ | `FdnReverb<T>`, `ConvolutionReverb<T>` |
+| Reverb (delay network, partitioned convolution) | ✅ | `RoomReverb<T>`, `FdnReverb<T>`, `ConvolutionReverb<T>` |
 | Streaming dynamics and look-ahead limiter | ✅ | `DynamicsProcessor<T>`, `LookAheadLimiter<T>` |
+| Live meters: loudness, levels, stereo correlation, gain reduction | ✅ | `LiveLoudness`, `LevelMeter`, `StereoMeter`, `IGainReduction` |
 
 ## Streaming
 

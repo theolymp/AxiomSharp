@@ -98,7 +98,9 @@ public sealed class RealtimeRunner<T> : IDisposable
             try
             {
                 _device.Start();
+#pragma warning disable CA1416 // a real-time thread is the purpose of this type; the browser has none and throws here
                 thread.Start();
+#pragma warning restore CA1416
             }
             catch
             {

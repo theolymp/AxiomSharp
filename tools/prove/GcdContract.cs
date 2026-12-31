@@ -1,7 +1,7 @@
 using System.Diagnostics.Contracts;
 
 // Assumption, not a proof (pass "modular"): the gcd of a positive b lies in [1, b] and divides both. With it
-// AddSmall can be checked without unfolding the binary gcd, which the solver cannot finish.
+// AddSmall can be checked without unfolding the gcd loop, which the solver cannot finish.
 static class GcdContract
 {
     [AssumeContract("IntegerRationalKernel::Gcd")]

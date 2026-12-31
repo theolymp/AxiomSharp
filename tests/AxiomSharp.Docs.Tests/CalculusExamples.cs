@@ -8,6 +8,30 @@ namespace AxiomSharp.Docs.Tests;
 public class CalculusExamples
 {
     [Fact]
+    public void CalculusOfVariations()
+    {
+        #region VariationalCalculus
+        var x = Expression.Variable("x");
+        var q = Expression.Variable("q");
+
+        var area = Variational.Functional((x, y, dy) => y * Fn.Sqrt(1 + dy * dy));   // surface of revolution
+        var equation = area.EulerLagrange().Equation;                                // = 0
+        var beltrami = area.FirstIntegrals()[0];                                     // no x: constant along extremals
+        bool catenary = area.IsExtremal(Fn.Cosh(x));                                 // true
+
+        var beam = Variational.Functional((x, y, dy, d2y) => d2y * d2y / 2 - q * y); // fourth derivative of y = q
+        var clamped = beam.Solve().At(0, [0, 0, 0, 0]);                              // q x^4 / 24
+        var freeEnd = beam.NaturalConditions();                                      // shear and moment vanish
+        #endregion
+
+        Assert.True(catenary);
+        Assert.Contains("Beltrami", beltrami.Reason);
+        Assert.True(equation.DependsOn("d2y"));
+        Assert.Equal(new Rational(1, 24), clamped.Function.Evaluate(x.Is(1), ("q", 1)));
+        Assert.Equal(2, freeEnd.Length);
+    }
+
+    [Fact]
     public void IntegralsWithLetters()
     {
         #region IntegralsWithLetters
@@ -265,7 +289,7 @@ public class CalculusExamples
         Assert.Contains(antiderivative.Steps, s => s.Rule == "substitution");
         Assert.Contains(fractions.Steps, s => s.Rule == "partial fractions");
         Assert.Contains(general.Steps, s => s.Rule == "characteristic equation");
-        Assert.Equal(new[] { "C1", "C2", "x" }, general.Value.GetVariables().Order().ToArray());
+        Assert.Equal("C1 C2 x", string.Join(" ", general.Value.GetVariables().Order()));
         Assert.False(string.IsNullOrEmpty(text));
         // F' = f at a sample point
         var check = antiderivative.Value.Differentiate(x) - x * Expression.Exp(x * x);

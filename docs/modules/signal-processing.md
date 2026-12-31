@@ -287,6 +287,66 @@ of your own.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#Stft)]
 
+## Test signals
+
+`SignalGenerator` makes sines, linear and exponential sweeps, sawtooth and square waves and seeded white and pink noise as
+plain samples, into a span or as an array, for any floating-point type (`double`, `float`, `decimal`, …). The **sample rate
+is the number of samples per unit of the independent variable** (second, day, metre); frequencies are cycles per the same
+unit and need not exceed any audible limit, only stay at most half the rate. The phase of a sine is given in periods.
+
+Where the values are rational, there is an exact form as `Sequence`: `Sawtooth`, `Square` (ideal jumps), `WhiteNoise`
+(multiples of $2^{-52}$), and the phase of a sweep in periods, `LinearSweepPhase`; `ExponentialSweepPhase` gives it as an
+`Expression`. Sines and sweeps are computed in `double` and then converted, so a `decimal` sine has no more than double
+precision. `JumpShape.PolyBlep` smooths the jumps of saw and square waves. Pink noise is white noise through eight
+pole-zero sections, scaled to the peak `amplitude`; its slope of $-3$ dB per octave is an approximation.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalSamplesExamples.cs#SignalGenerator)]
+
+## Block convolution
+
+`FftConvolver<T>` convolves a stream with an impulse response of up to $2^{22}$ taps by partitioned FFT (overlap-save). It is
+an `IBlockProcessor<T>`: the output does not depend on the block sizes, the first output sample belongs to the first input
+sample, the output lags by one partition and `Flush` returns the rest, $N+L-1$ samples in all. It equals direct convolution
+up to rounding.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalSamplesExamples.cs#FftConvolver)]
+
+## Sample rate conversion
+
+`ResampleFilter.Design` computes a Kaiser-windowed low-pass filter from the two rates, the stop band attenuation (20 to
+180 dB) and the band edges. With $L/M$ the reduced ratio of the rates, the input is upsampled by $L$, filtered and every
+$M$-th value kept; only these values are computed (polyphase). Length and delay are exact numbers. The tests measure
+ripple and attenuation of several designs. `Resampler<T>` converts streams; the block sizes do not change the result.
+`ResampleFilter.Apply` converts a `Sequence` of rationals exactly, with the double-valued taps taken as exact binary
+fractions. `ArbitraryResampler<T>` handles ratios between 1/32 and 32 that need not be fractions of small integers.
+`SampleConverter<T>` is the common base of both.
+
+## Biquad cascades
+
+`BiquadCascade<T>` runs second-order sections (`BiquadCoefficients`) on spans without allocating. Unstable coefficients are
+rejected, decaying states are set to zero before they become denormal, and `SetCoefficients` can move to new values over a
+number of samples. The stable region is convex, so every intermediate set of coefficients is stable.
+
+## Spectra of a function
+
+`Periodogram`, `Welch` and `ShortTimeFourier.Spectrogram` also take a `Func<double, double>` or an `Expression` with its
+variable, an interval and a sample rate. The function is sampled at $from + n/rate \lt to$ and analysed like any other
+samples (at most $2^{20}$ of them); what lies above half the rate is aliased.
+
+## Signals that are not sound
+
+A vibration measurement:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalSamplesExamples.cs#Vibration)]
+
+Daily temperatures over four years:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalSamplesExamples.cs#DailyTemperature)]
+
+The ripple of a rail, with metres as the unit:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalSamplesExamples.cs#SpatialRipple)]
+
 ## Wavelets
 
 `Wavelets` implements the orthogonal transforms of `WaveletFamily.Haar` (the averages and differences with $1/\sqrt2$) and of the Daubechies
@@ -411,7 +471,7 @@ below $10^{-12}$ times the input energy as zero.
 The discrete Fourier transform is $X[k] = \sum_{n=0}^{N-1} x[n]\,e^{-2\pi j kn/N}$. `Dft.Exact(x)` computes it for $N \le 128$ with the roots of unity as exact
 cyclotomic numbers (`Dft.Inverse` of those numbers inverts it, again exactly; a collection expression of integers selects the floating-point inverse); for $x = (1, 2, 3, 4)$ the result is $(10, -2+2j, -2, -2-2j)$, for $(1, 0, 0, 0)$ all ones, for $(1, 1, 1, 1)$ it is $(4, 0, 0, 0)$.
 `Dft.Transform(Sequence, digits)` gives real and imaginary parts to `digits` decimals for up to 2048 samples,
-`Dft.Transform` of `double` or `Complex` spans is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the FFT: iterative radix-2 for lengths that are powers of two up to $2^{20}$, Bluestein's chirp method for any other length up to $2^{18}$ (`Fft.MaxArbitraryLength`).
+`Dft.Transform` of `double` or `Complex` spans is the direct floating-point sum (up to 8192 samples), and `Fft.Transform` / `Fft.Inverse` the FFT: iterative radix-2 for lengths that are powers of two up to $2^{20}$, Bluestein's chirp method for any other length up to $2^{18}$ (`Fft.MaxArbitraryLength`). Real samples of even length cost one transform of half the length.
 `Hilbert.AnalyticSignal` zeroes the negative frequencies of the spectrum and doubles the positive ones; its imaginary part is the Hilbert transform
 (`Hilbert.Transform`, $\cos \mapsto \sin$) and its magnitude the envelope (`Hilbert.Envelope`). With a `Sequence` (length 2 to 2048) the same
 three are computed to `digits` decimals as the circular convolution with $h[d] = \frac{2}{N}\sum_{0<k<N/2} \sin\frac{2\pi kd}{N}$.
@@ -457,6 +517,13 @@ band, and over all bins it is the mean square (for a window, the $w_n^2$-weighte
 `Rms.CrestFactor` on `ReadOnlySpan<double>` are the entry points for measured data.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SignalProcessingExamples.cs#RmsMeasures)]
+
+For a running signal, `SlidingMeter` gives peak, mean square, RMS and crest factor of the last $N$ samples, and
+`SlidingCorrelation` the correlation $\sum xy/\sqrt{\sum x^2\sum y^2}$ of two signals over such a window (`null` if one is
+silent; no mean is subtracted). Processing allocates nothing, the block sizes do not change the result, and a measure is
+computed from the window when it is read. `SlidingCorrelation.Of` is the exact value for two sequences.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SlidingMeterExamples.cs#SlidingMeasures)]
 
 ## Frequency and time weighting
 
@@ -671,6 +738,11 @@ Floating point only: the FFT, for long signals.
 
 ## Limitations and known issues
 
+* `SignalGenerator` sines, sweeps and pink noise are computed in `double`, whatever the sample type. Saw and square waves with `JumpShape.PolyBlep` still alias, only less.
+* `BiquadCascade<T>`: a coefficient ramp is stable at every step, but a fast time-varying filter has no guaranteed gain bound; decaying states below $10^{-30}$ are set to zero (an absolute bound, so scale very small signals). Designs of order above two must be split into sections by the caller.
+* Resampling filters have at most $2^{22}+1$ taps and factors up to 65536; exact conversion of sequences has a work limit.
+* `FftConvolver<T>` rounds the response to `double` and computes in `double`; non-finite input samples are taken as zero.
+
 * **Short-time Fourier transform:** the exact path takes $M \le 128$ and at most $2^{14}$ values (frames times bins), and its cost
   grows with $M^2$ per frame and more in the inverse; the floating-point path takes signals up to $2^{20}$ samples and $2^{24}$ values.
   The built-in windows are symmetric (no periodic variant; pass your own as a `Sequence`). Frames at the edges contain zeros, so the
@@ -708,7 +780,10 @@ Floating point only: the FFT, for long signals.
 - The digital weighting filters have no correction of the bilinear frequency warping; at 48 kHz they are low at high frequencies.
 - Band values from a spectrum sum whole bins; this is not a band filter bank, and low bands need long signals.
 - Exact K-weighting is limited to 512 samples (the recursion grows the rationals); longer audio goes through `LoudnessMeter` (`double`).
-- The true peak is an estimate by 4-fold oversampling; peaks between those points can be slightly higher. The meter works on whole arrays, not on a stream.
+- The true peak is an estimate by 4-fold oversampling; peaks between those points can be slightly higher. `LoudnessMeter`
+  works on whole arrays; for a running signal there is `LiveLoudness` in [Audio](audio.md#live-meters).
+- `SlidingMeter` and `SlidingCorrelation` are not thread-safe, count samples that are not finite as 0 and go through the whole
+  window (at most $2^{24}$ samples) on every read.
 - Equaliser bands are second order. The bandwidth in octaves is the analog definition; towards half the sample rate the bilinear
   transform narrows the digital bandwidth (the gain at $f_0$ stays exact).
 - Crossovers are two-way, with a common frequency; Linkwitz-Riley of order 2, 4 and 8, Butterworth of the odd orders up to 7.

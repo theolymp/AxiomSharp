@@ -1,9 +1,8 @@
 using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
-using AxiomSharp.SignalProcessing;
 using AxiomSharp.Streaming;
 
-namespace AxiomSharp.Audio;
+namespace AxiomSharp.SignalProcessing;
 
 /// <summary>
 /// The coefficients of a second-order section
@@ -53,12 +52,13 @@ public readonly record struct BiquadCoefficients(double B0, double B1, double B2
 }
 
 /// <summary>
-/// A chain of second-order sections with state, for real-time use on one channel: transposed direct form II in double
+/// A chain of second-order sections with state, for real-time use on one signal (one channel, one sensor): transposed direct form II in double
 /// precision, no allocation while processing, states below $10^{-30}$ set to zero (so that no denormal numbers arise after the
 /// signal stops), recovery after an input that is not finite, and new coefficients reached by linear interpolation over a number of samples.
 /// </summary>
 /// <remarks>
-/// The stability region of $(a_1, a_2)$ is a triangle, hence convex: every intermediate coefficient set of a transition between
+/// The coefficients do not depend on a unit: frequencies are cycles per sample. The threshold $10^{-30}$ is absolute, so scale
+/// signals whose values are that small. The stability region of $(a_1, a_2)$ is a triangle, hence convex: every intermediate coefficient set of a transition between
 /// stable sections is stable. That is a statement about each set, not a proof for the time-varying filter.
 /// </remarks>
 /// <example><code>
@@ -209,20 +209,5 @@ public sealed class BiquadCascade<T> : IBlockProcessor<T>
                 throw new ArgumentException($"The section {section} is not stable.", nameof(sections));
             }
         }
-    }
-}
-
-public sealed partial class AudioBuffer<T>
-{
-    /// <summary>Every channel through a fresh cascade of the given sections.</summary>
-    public AudioBuffer<T> Filter(params ReadOnlySpan<BiquadCoefficients> sections)
-    {
-        var data = CopyData();
-        foreach (var channel in data)
-        {
-            new BiquadCascade<T>(sections).Process(channel);
-        }
-
-        return With(data, Layout);
     }
 }
