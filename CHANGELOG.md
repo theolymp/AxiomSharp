@@ -123,6 +123,12 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
   indication), and `IteratedMap.BifurcationDiagram`.
 - [Calculus] `AdaptiveIntegrator`: the Dormand-Prince method, until now internal, is public and generic over the floating
   point type, with step output, dense output and events with direction (`CrossingEvent`); `ValueAt` uses it unchanged.
+- [Logic] `Evaluate`, `QuineMcCluskey.Minimize` and `KarnaughMap.From` take the variables themselves:
+  `f.Evaluate(p.Is(true), q.Is(false))`, `Minimize([a, b], ...)`.
+- [Core] The certified root search and inequalities handle `erf`, `sign`, `floor`, `ceil`, `round`, `frac` and
+  `heaviside`. A jump is never taken for a root; a box around a jump across zero stays undecided.
+- [Core] `SolverOptions.WorkLimit` and `Problem.Solve(..., CancellationToken)`: long eliminations, factorisations and root isolations stop; a reached limit is reported in `ProblemSolution.Limit` and is never "no solution". Off by default.
+- [Dynamics] `FixedPoints`, `Bifurcations` and `Regions` take a cancellation token; the first two also `SolverOptions` with the work limit.
 - [Astronomy] New module `AxiomSharp.Astronomy` with the nominal constants of the Sun, the Earth and Jupiter
   (IAU 2015 resolution B3) as quantities.
 - [Astronomy] Transfers (`OrbitTransfer`: Hohmann, bi-elliptic, plane change, combined) and the rocket equation
@@ -230,6 +236,17 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 - [Dynamics] `PeriodDoubling.ToString` names the points of the orbit: two orbits that double at the same value were
   printed alike.
+- [Core] An arc or area function compared with a value returned a rounded fraction as if it were exact
+  (`arcosh x = 1`, `arccos x > 1`). All twelve are undone now (`arcosh x = 1` gives `cosh 1`), and a value outside the range
+  gives no solution.
+- [Core] A number that is only known numerically is written with `≈` (in solution sets and in LaTeX) and has
+  `ConstantExpression.IsApproximate`, so it cannot be taken for an exact fraction.
+- [Core] `exp(ln a)` for a positive constant and `erf(0)` simplify.
+- [Core] The cube root of zero no longer appears in the roots of `x^3 = a` (`x^3 > 2` gives `(cbrt 2, ∞)`).
+- [Core] `arcosh x > 0`, `arsech x > 0`, `arccos x > 0` and `arcsch x > 0` threw `NotSupportedException` (and `Problem.Solve`
+  answered "unknown"). The domain of the function is part of the answer now, also for `arccos x < π`,
+  `arcsin x < π/2` and `arcsch x` against a constant.
+- [Core] `RootOfExpression.AllRoots` isolates the roots of a polynomial once instead of once per root.
 - [Core] `Simplify` gives `atan2` of constants the exact angle for the special values of the arctangent, in all four quadrants
   and on the axes (`atan2(sqrt 3, -1)` is $2\pi/3$).
 - [Physics] A formula took a negative mass given through `Is`; a certainly negative one is refused now.
