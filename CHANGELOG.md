@@ -25,6 +25,19 @@ never guessed: an untyped `Quantity` in `Hz` or `1/s` is refused, `50.Hertz()` m
 | `Farads()`, `Microfarads()`, `Nanofarads()`, `Picofarads()` | `Quantity` | `Capacitance<T>`; `ToQuantity()` gives the old value |
 | `TemperatureInterval<T>.FromQuantity` | a quantity in °C was read with its offset (20 °C as 293.15 K) | throws |
 
+In Optics, too, every parameter with one physical dimension takes a `Si<TKind>` (plain numbers and expressions mean metres
+and radians), and results with a dimension are `SiResult<TKind>`, which converts to `Expression` and names its unit.
+Quantities such as `500.Nanometers()` and `45.Degrees()` are exact.
+
+| Member | Old | New |
+|---|---|---|
+| lengths and angles of `RayMatrix`, `Lens`, `GaussianBeam`, `Resonator`, `Grating`, `Diffraction`, `Interference`, `FabryPerot`, `ThinFilm`, `Fresnel`, `Refraction`, `Prism`, Jones and Mueller matrices | `Expression` | `Si<Length>`, `Si<Angle>` |
+| results with a dimension, such as `ImageResult.Distance`, `CardinalPoints`, `FocalLength`, angles | `Expression` | `SiResult<TKind>` |
+| `ToString` of these results | `15` | `15 m` |
+| constructors of `ImageResult` and `CardinalPoints` | `Expression` | `SiResult<Length>` |
+| overloads taking `Quantity` (`SingleSlit`, `Grating`, `FromWaist`, `ThinLens`, `Image`, `OfThickness`, `AtWavelength`) | separate | covered by `Si<TKind>`; `Lens.Image(Quantity, Quantity)` stays |
+| `Dispersion.Index(wavelength, unit)` | `Quantity` | `Si<Length>` |
+
 Status, method and other values from a closed set are enums instead of strings. The member keeps its name; readable
 text that the enum does not carry is in `Description`.
 
@@ -61,8 +74,20 @@ text that the enum does not carry is in `Description`.
 | `Resolution` `Clause.Rule` | `string` | `ClauseRule` |
 | `InteractivePlotter` options `Theme` | `string` | `PlotTheme` |
 
+Physics: `PhysicalVariable` is no longer sealed (`PhysicalVariable<TKind>` and `DimensionlessVariable` derive from it), and
+`SiResult<AngularFrequency>` now names its unit `rad/s` (before: empty). The string forms and `Quantity` parameters are
+unchanged.
+
 ### Added
 
+- [Physics] Formulas are solved with variables and quantities:
+  `PhysicsFormulas.Electricity.Ohm.Solve(PhysicsVariables.Voltage, PhysicsVariables.Resistance.Is(5.Ohms()), PhysicsVariables.Current.Is(3.Amperes()))`
+  returns an exact `SiResult<ElectricPotential>`; `SolveAll` and `SolveFor` take variables too. `PhysicsVariables` holds the
+  variables of the catalogue, and a quantity of the wrong kind does not compile. `VectorLaws` takes typed quantities or plain
+  SI numbers for mass, charge, current and Coulomb's constant.
+- [Units] Kinds for amount of substance, momentum, spring stiffness, torque, moment of inertia, angular momentum and
+  acceleration, linear density, intensity, fields, flux, material constants and refractive power.
+- Optics takes quantities first and returns results with units (`SiResult<TKind>`); `Nanometers()`, `Micrometers()`, `LengthUnit.Micrometer`, `LengthUnit.Nanometer`, `AtIncidence` of thin films.
 - Circuits: gate networks and RC trees are addressed by objects. Nets are `BooleanVariable`s declared with
   `GateNetwork.Nets(out var a, ...)` or `Net.New()`; gates, stimuli, simulation results, timing reports, registers and test
   benches take them; `RcTree` takes circuit nodes.
