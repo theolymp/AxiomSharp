@@ -231,6 +231,9 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 - Core: `Simplify` proves sums of logarithms of positive rationals zero (`ln 6 - ln 2 - ln 3`) and shortens them; rational values with a base are folded (`log2 8 = 3`, `log6 4 + log6 9 = 2`).
 - Documentation: second page under "Papers", following Shannon's theory of communication of 1948: entropy, source
   coding, channel capacity and the band-limited Gaussian channel.
+- [Biology] Heredity: crosses with dominance kinds and linkage, Hardy-Weinberg with the exact test, pedigrees with inbreeding coefficients.
+- [Biology] Moran and Wright-Fisher models with exact fixation probabilities, expected times and heterozygosity.
+- [Biology] New module `AxiomSharp.Biology`: DNA, RNA and protein sequences with translation, and exact global, local and semi-global alignment with affine gaps and the number of optimal alignments.
 
 ### Fixed
 
