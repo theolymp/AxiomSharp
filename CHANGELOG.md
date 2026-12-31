@@ -118,7 +118,18 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Astronomy] New module `AxiomSharp.Astronomy` with the nominal constants of the Sun, the Earth and Jupiter
+  (IAU 2015 resolution B3) as quantities.
+- [Astronomy] Transfers (`OrbitTransfer`: Hohmann, bi-elliptic, plane change, combined) and the rocket equation
+- [Astronomy] Orbits in space: `OrbitState` and `OrbitalElements`, with circular, equatorial and radial motion as types of
+  their own
+- [Astronomy] Orbits in their plane (`Orbit`: ellipse, parabola, hyperbola) with anomalies, Kepler's equation to requested
+  digits, Barker's equation in closed form, the position after a time and `OrbitFormulas`.
 - [Units] `Terahertz()`, `FrequencyUnit.Terahertz` and `PhysicalUnit.Terahertz`.
+- [Units] Astronomical unit, Julian year, light year and parsec (`au`, `yr`, `ly`, `pc`), `LengthUnit.AstronomicalUnit` and
+  `LightYear`, `DurationUnit.JulianYear`, short forms, and the kinds `GravitationalParameter`, `SpecificEnergy` and
+  `SpecificAngularMomentum`. The power of π of the parsec does not turn `km/s/Mpc` into an angular velocity or `au/pc` into an
+  angle; an `int`-typed quantity whose unit factor does not fit no longer stops the conversions of the other units.
 - [Finance] `Percentage.FromFraction` builds a share from an exact fraction.
 - [Chemistry] The rate constants of a `Mechanism` and the prefactor of `Kinetics.Arrhenius` can be quantities, checked
   against the order of the step or reaction.
@@ -208,6 +219,8 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Fixed
 
+- [Core] `Simplify` gives `atan2` of constants the exact angle for the special values of the arctangent, in all four quadrants
+  and on the axes (`atan2(sqrt 3, -1)` is $2\pi/3$).
 - [Physics] A formula took a negative mass given through `Is`; a certainly negative one is refused now.
 - [Units] The product of a length and an angle given as results (`radius * angle`) did not compile (ambiguous call).
 - [Audio] `new FdnReverb<T>(48000, default)`, and the same call of `RoomReverb`, `DelayEffect` and `PingPongDelay`, did not
