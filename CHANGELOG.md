@@ -9,6 +9,13 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- New package `AxiomSharp.Chemistry`: the 118 elements with configurations and NIST atomic weights, chemical formulas
+  with molar mass, reactions balanced by the exact null space, oxidation numbers and half-equations.
+- Chemistry: limiting reactant, masses, yield, empirical and molecular formulas, concentrations and dilution.
+- Chemistry: law of mass action with exact roots, coupled equilibria, pH of acids, bases and buffers, titration curves
+  and solubility products.
+- Chemistry: rate laws, consecutive and reversible reactions, mechanisms as differential equations, Arrhenius, Hess's
+  law, Gibbs energy, equilibrium constants, ideal gas, Nernst equation and Faraday's laws.
 - New package `AxiomSharp.Optics`: ray transfer matrices with letters, thin and thick lenses, mirrors, cardinal points,
   imaging, resonator stability and modes, Gaussian beams; Snell, total reflection, Fresnel coefficients with absorbing
   media, thin film stacks, Cauchy and Sellmeier dispersion with your own coefficients, Abbe number and prisms.
@@ -46,6 +53,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Changed
 
+- SignalProcessing: `Fft.Transform` of real samples needs a transform of half the length, and lengths that are not a power of two
+  share one table of factors: about four times as fast for 242,970 samples, which spectra and periodograms gain from as well.
 - **Breaking:** `BiquadCoefficients`, `BiquadCascade<T>`, `SampleConverter<T>`, `Resampler<T>`, `ArbitraryResampler<T>` and
   `ResampleFilter` moved from `AxiomSharp.Audio` to `AxiomSharp.SignalProcessing` (namespace and package), without
   forwarding types. Add `using AxiomSharp.SignalProcessing;`. `AudioBuffer<T>.Filter` and `Resample` are unchanged.
