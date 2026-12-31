@@ -238,9 +238,22 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 - [Biology] Heredity: crosses with dominance kinds and linkage, Hardy-Weinberg with the exact test, pedigrees with inbreeding coefficients.
 - [Biology] Moran and Wright-Fisher models with exact fixation probabilities, expected times and heterozygosity.
 - [Biology] New module `AxiomSharp.Biology`: DNA, RNA and protein sequences with translation, and exact global, local and semi-global alignment with affine gaps and the number of optimal alignments.
+- Astronomy: `Orbit.FromSemiMajorAxis` with a letter as eccentricity returns the elliptic or hyperbolic orbit when the sign of $a$ is known, with the condition on $e$.
+- Physics: `VectorQuantity.Of` takes expression components, and a magnitude with an angle (`Of(10.Newtons().ToQuantity(), 30.Degrees())`).
+- Astronomy: `Orbit.Compile<T>()` and `RestrictedThreeBody.Compile<T>()`, fast floating point forms of the position after a time and of the zero-velocity function.
+
+### Changed
+
+- Dynamics: the values of the states (`FixedPoint.Values`, `FixedSet.Values`, `FixedPointFamily.Values`, `Bifurcation.Point`) are now an `ImmutableSortedDictionary`, listed by the names of the states; their order followed string hashes and changed from run to run. `PeriodDoubling` prints long exact values as decimal numbers.
+- Astronomy: `RestrictedThreeBody.Points` is several times faster: the real root of each quintic is picked by exact root counting (Sturm) and isolated once.
+- Results print readably: records with lists or dictionaries show their entries instead of type names (at most eight, with the count); recurrences, generating functions, closed forms, solver results and equilibria print as formulas. `RestrictedThreeBody` prints its mass ratio without computing the points.
 
 ### Fixed
 
+- [Core] `Condition.Solve` returns the empty set only with a proof. Before, $\sin\frac1x = 0$, $\lfloor x\rfloor = 2$ or
+  $\operatorname{sgn} x = 1$ gave $\emptyset$, and $|x| = x$ gave $\{0\}$; they now give families, step intervals and
+  $[0, \infty)$, and equations no method decides throw `NotSupportedException`. Complex roots are no longer listed as real
+  solutions. $\tanh x < 1$ and $\operatorname{erf} x < 1$ hold everywhere.
 - [Dynamics] `PeriodDoubling.ToString` names the points of the orbit: two orbits that double at the same value were
   printed alike.
 - [Core] An arc or area function compared with a value returned a rounded fraction as if it were exact
@@ -311,6 +324,19 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 - Core: inequalities such as `ln((1-x)/x) > 0` are solved by comparing the arguments (they threw `NotSupportedException`).
 - Core: `SolveSystem` tries both equations and unknowns for substitution, so `ln x + ln y = 3, x - y = 2` is solved
   (`Substitution failed` before); candidates outside a domain are skipped.
+- [Core] A number marked `≈` no longer turns into an unmarked one: arithmetic, `Simplify`, `Expand`, `Substitute`, calculus,
+  LaTeX/Typst/MathML output and complex numerical roots keep the mark, no cache swaps it for its exact twin, and exact
+  algorithms refuse such input or report `IsExact = false`.
+- [Calculus] `LHopitalRule` returns the exact term of a limit instead of its rounded value, and `ClassifyExtrema` marks a
+  rounded extremum value.
+- [Astronomy] [Statistics] [Optimization] [SignalProcessing] [Finance] Rounded results are marked `≈` (hyperbolic anomaly,
+  evaluated orbit state, principal component variances, numerical optima, elliptic filter gain); `Money.Rounded` keeps
+  `IsExact = false`.
+- [Core] `Condition.Solve` answers an equation with infinitely many solutions with `InequalityResult.Families` instead of an
+  `InvalidOperationException`, and no longer returns the empty set where the solutions are only unknown. An identity such as
+  $x/x = 1$ gives every number at which both sides are defined.
+- [Core] Inequalities with `acot`, `asec` and `acsc` are no longer refused because of a limit that is not attained or the
+  end of the domain, and `floor`, `ceil` and `sgn` compared with a number are solved.
 
 ## [0.1.0-alpha.44] - 2026-12-31
 
