@@ -118,6 +118,11 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Dynamics] Numerics in any floating point type: `DynamicalSystem.Compile<T>` with `Trajectory` and `Poincare`
+  sections located on the dense output, `LargestLyapunovExponent` for flows and maps (an estimate with error
+  indication), and `IteratedMap.BifurcationDiagram`.
+- [Calculus] `AdaptiveIntegrator`: the Dormand-Prince method, until now internal, is public and generic over the floating
+  point type, with step output, dense output and events with direction (`CrossingEvent`); `ValueAt` uses it unchanged.
 - [Astronomy] New module `AxiomSharp.Astronomy` with the nominal constants of the Sun, the Earth and Jupiter
   (IAU 2015 resolution B3) as quantities.
 - [Astronomy] Transfers (`OrbitTransfer`: Hohmann, bi-elliptic, plane change, combined) and the rocket equation
@@ -223,6 +228,8 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Fixed
 
+- [Dynamics] `PeriodDoubling.ToString` names the points of the orbit: two orbits that double at the same value were
+  printed alike.
 - [Core] `Simplify` gives `atan2` of constants the exact angle for the special values of the arctangent, in all four quadrants
   and on the axes (`atan2(sqrt 3, -1)` is $2\pi/3$).
 - [Physics] A formula took a negative mass given through `Is`; a certainly negative one is refused now.
