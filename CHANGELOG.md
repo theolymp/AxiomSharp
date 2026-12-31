@@ -91,6 +91,11 @@ unchanged.
 
 ### Added
 
+- [Calculus] Variable objects for the polar area and arc length, the economic applications, the substitutions with a new variable,
+  `SubstitutionIntegration`, the Poisson integral, `ComplexFunction.FromExpression` and the substitution variable of `SolveHomogeneous`.
+- [SignalProcessing] Elliptic low-pass and high-pass by order (1 to 12): `EllipticFilter.LowPassOfOrder`, `HighPassOfOrder`,
+  `LowPassStopEdge`, `HighPassStopEdge`.
+- [SignalProcessing] `DynamicsCurve.Apply` takes a sample rate and times with units. The module now references `AxiomSharp.Units`.
 - [Calculus] The ordinary differential equation solvers (separable, linear, Bernoulli, exact, homogeneous, linear with
   constant coefficients, `FirstOrderODE`) take variables as objects.
 - [Topology] `RiemannianMetric` takes coordinates, new coordinates and velocities as variable objects
@@ -147,6 +152,10 @@ unchanged.
 
 ### Fixed
 
+- [Topology] Christoffel symbols, Riemann, Ricci and scalar curvature come out tidy: the plane in polar coordinates has curvature
+  `0` and the unit sphere `2` instead of long unreduced expressions.
+- [SignalProcessing] Turning exact filter sections into numbers (`FilterSections.ToFilter`) evaluates every repeated radical once:
+  the elliptic filter of order 4 took about 1.3 s on a desktop (much longer in a browser) and now takes milliseconds.
 - Fourier series by name, the first-order ODE solvers and vector-field potentials return the variables of their inputs instead of shared
   ones of the same name; `Substitute(x.Is(...))` and the cancellation of a common factor work with two variables of one name.
 - Circuits: results carry the variables that went in (`Var.New()` letters stay themselves, not the shared variable of
