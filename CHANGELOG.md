@@ -9,6 +9,17 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Breaking changes
 
+Antennas: parameters with one dimension are `Si<TKind>`, results with a dimension `SiResult<TKind>`. Numbers and
+expressions compile unchanged; lengths of elements and arrays remain multiples of the wavelength.
+
+| Member | Old | New |
+|---|---|---|
+| `Antenna.VacuumImpedance`, `Impedance`, `RadiationResistance()`, `InputResistance()` | `Expression` | `SiResult<ElectricResistance>` (printed with unit) |
+| `Antenna.BeamWidth()` | `Expression` | `SiResult<Angle>` |
+| `Antenna.InMedium`, `Pattern`, `LinearArray.Factor`/`Power`/`Pattern`, `PlanarArray.Factor`, `NumericalWireModel.Gain` | `Expression`/`Rational` | `Si<TKind>` |
+| `RadioLink(...)`, `WavelengthOf`, `ReceivedPower` | `Quantity` | `Si<TKind>`; rad/s and letters are refused; `Frequency` and `Distance` are in Hz and m |
+| `RadioLink.EffectiveArea` | `Quantity` result | `SiResult<Area>` |
+
 Every circuit parameter with one physical dimension takes a `Si<TKind>` instead of an `Expression`: a typed quantity such
 as `4.7.Kiloohms()` or `50.Hertz()`, or a plain number or expression in the coherent SI unit. Source that passes numbers or
 expressions compiles unchanged; a method group such as `Func<Expression, TwoTerminal>` does not. An angular frequency is
@@ -80,6 +91,12 @@ unchanged.
 
 ### Added
 
+- Antennas: element lengths, array spacings and wire dimensions with their unit, together with the wavelength or the
+  frequency (`Antenna.Dipole(75.Centimeters(), wavelength: 1.5.Meters())`); phases as angles in `WithPhases`.
+- Audio, Control, Realtime: overloads that take sample rates, frequencies and times with their unit next to the numbers
+  (`ToneGenerator.Sine(48.Kilohertz(), 48000, 440.Hertz())`, `plant.ZeroOrderHold(100.Milliseconds(), 20)`,
+  `plant.MagnitudeAt(5.Hertz())`); the new types (in Units) are `DurationValue`, `HertzValue`, `SamplingRate` and `AngularValue`. The three modules now
+  depend on Units.
 - [Physics] Formulas are solved with variables and quantities:
   `PhysicsFormulas.Electricity.Ohm.Solve(PhysicsVariables.Voltage, PhysicsVariables.Resistance.Is(5.Ohms()), PhysicsVariables.Current.Is(3.Amperes()))`
   returns an exact `SiResult<ElectricPotential>`; `SolveAll` and `SolveFor` take variables too. `PhysicsVariables` holds the
