@@ -118,6 +118,9 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Languages] Context-free grammars with typed rules: shapes, cleaning and Chomsky normal form with stages, parsing with
+  trees as text and SVG, exact tree counts, ambiguity witness or LL(1) proof, word counts, right-linear grammars and automata;
+  pushdown automata with stack traces; Turing machines with step limit, loop proof and trace.
 - [Languages] New module: finite automata over letters of any type with states as objects, subset construction, Hopcroft minimisation, boolean and regular operations, and equivalence and inclusion with a shortest counterexample.
 - [Languages] Regular expressions as objects with operators, Glushkov automaton, state elimination, simplification and LaTeX.
 - [Languages] Counting words: exact counts, linear recurrence, generating function, closed form, growth rate, enumeration and uniform random words.
