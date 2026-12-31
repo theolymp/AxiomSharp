@@ -9,6 +9,29 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Breaking changes
 
+Chemistry: parameters take quantities with units, a plain number means the coherent SI unit, results with a dimension are
+`SiResult<TKind>`. Masses are in kg and molar masses in kg/mol (before: g and g/mol):
+
+| Before | After |
+|---|---|
+| `sugar.Molecular(180)` | `sugar.Molecular(180.GramsPerMole())` or `Molecular(new Rational(9, 50))` |
+| `run.Yield("H2O", 36)` | `run.Yield("H2O", 36.Grams())` |
+| `formula.MolarMass(("Tc", 97))` | `formula.MolarMass(("Tc", 97.GramsPerMole()))` |
+| `formula.MolarMass().Value` is 18.015 (g/mol) | `Value` is 0.018015 (kg/mol) |
+| `run.Mass("H2O")`, `Electrochemistry.Mass(...)`: `Expression` in g | `SiResult<Mass>` in kg |
+| `Stoichiometry.Moles(species, quantity)`: `Rational` | `SiResult<AmountOfSubstance>` |
+| `Concentration`, `Dilute`, `StockVolume`, `Mix`: `Expression` | `SiResult<Concentration>`, `SiResult<Volume>` |
+| `React` with `(ChemicalFormula, Quantity)` or `(ChemicalFormula, Expression)` arrays | `(ChemicalFormula, ReactantAmount)` |
+| `water.StrongAcid(c)` with `c = new Rational(1, 10)` (mol/L) | `water.StrongAcid(0.1m.MolesPerLiter())`; the number 100 is the same |
+| `reaction.Equilibrium(4, ("H2", 1), ("I2", 1))` | `("H2", 1.MolesPerLiter()), ("I2", 1.MolesPerLiter())` |
+| `IdealGas`, `Thermochemistry`, `Electrochemistry`, `Kinetics`, `RateLaw`: `Expression` results with a dimension | `SiResult<TKind>`; `ToString()` includes the unit, `.Value` is the number as before |
+| `HessResult.Value`: `Expression` | `SiResult<MolarEnergy>`; add entropies with `EntropyOfReaction` |
+| `RateLaw`, `Kinetics`, `Mechanism` concentrations in mol/L | mol/m³ (`1.MolesPerLiter()` or 1000); first-order constants are unchanged |
+| `Solubility.Molar` result in mol/L | `SiResult<Concentration>` in mol/m³ |
+| `HydrogenIons()`: `Expression` in mol/L | `SiResult<Concentration>` in mol/m³; `Ph()` is unchanged |
+| `EquilibriumState` values: `Expression` in mol/L | `SiResult<Concentration>` in mol/m³ |
+| `Titration.VolumeAt`, `EquivalenceVolumes`: `Expression` | `SiResult<Volume>` |
+
 Antennas: parameters with one dimension are `Si<TKind>`, results with a dimension `SiResult<TKind>`. Numbers and
 expressions compile unchanged; lengths of elements and arrays remain multiples of the wavelength.
 
@@ -95,6 +118,17 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Units] `Terahertz()`, `FrequencyUnit.Terahertz` and `PhysicalUnit.Terahertz`.
+- [Finance] `Percentage.FromFraction` builds a share from an exact fraction.
+- [Chemistry] The rate constants of a `Mechanism` and the prefactor of `Kinetics.Arrhenius` can be quantities, checked
+  against the order of the step or reaction.
+- [Calculus] `DefiniteIntegral.FormulaRequirements()` gives the conditions of the formula, such as `k ≠ 0` for the integral of
+  `exp(-k t)`; `Compute` records them as steps.
+- [Units] Quantities for chemistry: `AmountOfSubstance<T>`, `Concentration<T>`, `MolarMass<T>`, `MolarEnergy<T>` and
+  `MolarEntropy<T>` with short forms (`2.Moles()`, `0.1m.MolesPerLiter()`, `18.GramsPerMole()`) and the matching
+  `Si<TKind>` kinds.
+- [Dynamics] New module `AxiomSharp.Dynamics`: fixed points of autonomous systems (points, families, sets), their type and
+  stability from proved signs, first integrals and the Hamiltonian test in the plane.
 - [Physics] Collisions (`Collision`, `MovingBody`, `ContactBody` with friction and spin), `Impulse`, `Lever`, and contacts as
   events of mechanical simulations (`Contact`, `MechanicalSystem.WithContact`, `Impacts`).
 - [Color] ICC table types `mft1`, `mft2`, `mAB` and `mBA` as typed objects, evaluated multilinearly or tetrahedrally,
@@ -172,6 +206,31 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Fixed
 
+- [Physics] A formula took a negative mass given through `Is`; a certainly negative one is refused now.
+- [Units] The product of a length and an angle given as results (`radius * angle`) did not compile (ambiguous call).
+- [Audio] `new FdnReverb<T>(48000, default)`, and the same call of `RoomReverb`, `DelayEffect` and `PingPongDelay`, did not
+  compile (ambiguous call).
+- [Antennas] `Antenna.Dipole(length, wavelength)` and the other factories with two quantities did not compile (ambiguous
+  call). The unit now decides between wavelength and frequency.
+- [Core] `Solve` of an inequality with `arcosh` or `artanh` threw `UnknownFunctionException`, as did `coth`, `sech`, `csch`,
+  `arcoth`, `arsech`, `arcsch`, `arcsec`, `arccsc`, `arccot` and `cbrt`. They are solved now, with the ends of their domains.
+- [Calculus] The message for a pole inside the range names it (`t = sqrt(2)`, `t = pi/2`, or `t ≈ 1.133` where there is no
+  closed form) instead of printing a long fraction. `3 tan t` and `tan t + t` from 0 to 2 throw instead of returning a value.
+- [Calculus] Definite integrals with letters no longer give a value across a pole: `k/t^2` from -1 to 1 and `1/t^2` from
+  -1 to `T` had finite values. A pole that certainly lies inside throws, a pole that depends on letters gives conditions
+  (`DefiniteIntegral.Continuity()`, also recorded as steps), and continuity that cannot be decided is reported.
+- [Core] Inequalities with `lambertwm` or `lambertw` no longer report an empty set where they have solutions
+  (`Fn.LambertWm1(a) < 0`, `Fn.LambertW(a) < -1/2`): the ends of the domain cut the sign chart.
+- [Core] Different variables of one name no longer keep `Simplify` from collecting like terms (`a b - b a` is 0), and
+  `SimplifyFully` gives 0 for a difference whose normal form is zero.
+- [Core] Complex solutions no longer carry conditions that the imaginary unit certainly satisfies, such as `i ≠ 0` for
+  `x y = 1, x + y = 0`. An `i` that the equation itself contains keeps its conditions.
+- [Core] A cubic or quartic with a rational root reports what solved it: `SolutionMethod.RationalRoots` (or `Factorisation`)
+  instead of "Cubic formula".
+- [Core] `sqrt(2)/sqrt(2)` and `pi/pi` simplify to 1 (so `asin(1/2 · sqrt(2)/sqrt(2))` is `pi/6`), and the negation of a
+  negative number prints `(-(-1))` instead of `(--1)`.
+- [Core] `sqrt(pi^2/4)` simplifies to `pi/2`, so `x (x - pi/2) + tan x - tan x = 0` discards `pi/2`, where `tan` is not
+  defined, instead of listing it with an undecided condition.
 - [Topology] Christoffel symbols, Riemann, Ricci and scalar curvature come out tidy: the plane in polar coordinates has curvature
   `0` and the unit sphere `2` instead of long unreduced expressions.
 - [SignalProcessing] Turning exact filter sections into numbers (`FilterSections.ToFilter`) evaluates every repeated radical once:
