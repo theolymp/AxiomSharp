@@ -26,6 +26,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Fixed
 
+- [Statistics] Density and quantile of Student's t distribution with many degrees of freedom: milliseconds instead of
+  minutes or an exception; the incomplete beta function keeps its digits for large parameters.
 - [Core] Equations with cot, sec and csc are solved exactly, through arctan, cos and sin.
 - [Core] An empty solution list that proves nothing is no longer written like a proven one: `SolutionResult.HasNoSolution` tells them apart, the text form writes `[?]`, and roots without a closed form say whether there may be more.
 - [Core] A letter k in an equation is no longer taken for the integer that numbers a periodic family: `sin(x - k) = 0`
