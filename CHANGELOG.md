@@ -7,6 +7,22 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- [Biology] Nerve cells: Nernst and Goldman-Hodgkin-Katz voltages, leaky integrate-and-fire in closed form,
+  FitzHugh-Nagumo with its Hopf points, Hodgkin-Huxley with a compiled right-hand side and spike times, passive cable.
+- [Earth] Seismology: travel times in a layered earth and two layers back from picks, epicentre and origin time, elastic
+  wave speeds, seismic moment and moment magnitude.
+- [Core] `decimal` converts implicitly and exactly to `Expression`: `0.7m` is accepted wherever an expression is expected, and `long` too.
+
+### Changed
+
+- [Biology] Steady-state velocity, shares and concentrations are free of common numerical content: `1000 * s / (20 * s + 3)`
+  instead of `50000 * s / (1000 * s + 150)`.
+- [Earth] Transverse Mercator, UTM, MGRS and Gauss-Krueger: the series is computed about 10 times faster and summed by
+  Clenshaw's recurrence (a point with known coefficients 5 to 10 times faster). Far from the central meridian, high
+  precisions gain digits: at $f = 1/100$ and 50 digits, 46 degrees away, the former result was off by 4e-39 m.
+
 ## [0.1.0-alpha.46] - 2027-01-01
 
 ### Breaking changes
