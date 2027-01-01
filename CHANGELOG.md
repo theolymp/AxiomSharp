@@ -7,6 +7,43 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Added
+
+- [Biology] Trees of descent: distance matrices with additivity and ultrametric tests, UPGMA and neighbour joining with
+  exact lengths, Fitch and Sankoff parsimony, Newick reading and writing; substitution models of Jukes-Cantor and Kimura
+  with exact transition matrices and distances.
+- [Biology] Enzyme kinetics: mechanisms as graphs of enzyme states with the King-Altman steady state, exact with
+  letters; Michaelis-Menten with competitive, uncompetitive and mixed inhibition solved for every quantity, and the course
+  of the substrate with Lambert W.
+- [Biology] Compartment models with the basic reproduction number by the next-generation matrix and the herd immunity
+  threshold; SIR, SEIR and SIS with final size (Lambert W) and peak; logistic growth in every direction; predator and prey
+  with its invariant.
+- [Earth] `GreatCircle.Waypoint(fraction, digits)` gives waypoints in decimals; the arc is solved once and reused, so a route
+  of many points is fast.
+- [Earth] Local frames: east-north-up and north-east-down around a point, azimuth, elevation and range to a target.
+- [Earth] Notations: degrees, minutes and seconds with hemisphere letters, MGRS squares with corners, including the Norway, Svalbard and polar cases, and geohash cells with bounds.
+- [Earth] Datum shifts from NTv2 grid files brought by the caller: both byte orders, sub-grids, bilinear interpolation, inverse by iteration, accuracy from the file.
+- [Earth] Ready-made systems fixed by definition (WGS 84, ETRS89, DHDN, UTM, Gauss-Krueger, Web Mercator with its true scales, UPS, EPSG numbers) and the polar stereographic projection of the ellipsoid.
+- [Earth] Datum shifts with three, seven and fourteen parameters (both rotation conventions, true inverse, stated accuracy and area of use) and least-squares estimation of the parameters from points with residuals.
+- [Earth] The ready-made datum shift `HelmertShift.DhdnToEtrs89` (EPSG 1776, 3 m), with a notice on its origin and terms in the package.
+- [Earth] Reference systems as objects: datums with prime meridian, geographic, geocentric and projected systems, positions that know their system, one conversion between any two with a status of its own where no datum path is given.
+
+### Changed
+
+- [Core] A product of numbers and reciprocals is one quotient with the sign in front: `-3 / (sqrt(2) * sqrt(5))`,
+  `1 / ln(2)`.
+- [Core] Readable solutions: in numeric closed forms a rational factor or a divisor such as `3 * pi` divides a sum term by term
+  (`1/12 * pi + k * pi`), and a family over all integers `k` counts upwards.
+- [Core] LaTeX, Typst and MathML write a minus sign instead of a plus followed by a negative summand.
+- [LinearAlgebra] Symbolic 2x2 eigenvalues cancel the trace: `[a, 1; 1, a]` has `a - 1`, `a + 1`; triangular matrices give
+  their diagonal.
+
+### Fixed
+
+- [Core] A polynomial in `log_b u` with no real root, such as `log2(x)^2 + 1 = 0`, says so instead of showing steps with
+  roots of negative numbers.
+- [Earth] Computed longitudes that round beyond the date line came out as an unevaluated "number minus a whole turn" (map projections, geodetic coordinates from Cartesian ones, the direct geodesic problem).
+
 ## [0.1.0-alpha.45] - 2027-01-01
 
 ### Breaking changes
