@@ -7,6 +7,8 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+## [0.1.0-alpha.45] - 2027-01-01
+
 ### Breaking changes
 
 - [Core] `Expression.ToString()` writes only the brackets it needs: `((1/6 * pi) + (2 * (k * pi)))` is now
@@ -1918,7 +1920,8 @@ algebra, calculus with a Risch integrator, statistics, number theory, graph theo
 sorting networks, units and more), a worked-solution API, typesetting as LaTeX, Typst and MathML, and a browser
 playground. Coverage per topic is tracked in the [scope matrix](docs/articles/scope.md).
 
-[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.44...HEAD
+[Unreleased]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.45...HEAD
+[0.1.0-alpha.45]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.44...v0.1.0-alpha.45
 [0.1.0-alpha.44]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.43...v0.1.0-alpha.44
 [0.1.0-alpha.43]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.42...v0.1.0-alpha.43
 [0.1.0-alpha.42]: https://github.com/theolymp/AxiomSharp/compare/v0.1.0-alpha.41...v0.1.0-alpha.42
