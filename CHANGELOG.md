@@ -27,9 +27,29 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Earth] Datum shifts with three, seven and fourteen parameters (both rotation conventions, true inverse, stated accuracy and area of use) and least-squares estimation of the parameters from points with residuals.
 - [Earth] The ready-made datum shift `HelmertShift.DhdnToEtrs89` (EPSG 1776, 3 m), with a notice on its origin and terms in the package.
 - [Earth] Reference systems as objects: datums with prime meridian, geographic, geocentric and projected systems, positions that know their system, one conversion between any two with a status of its own where no datum path is given.
+- [Core] `|` and `&` of periodic conditions with a common period, as in `sin(x) > 0 | cos(x) > 0`.
+- [Statistics] `TestResult.IsStatisticExact` and `IsPValueExact` say whether a number is exact or rounded.
+- [Logic] `BooleanExpression.Variable()` takes the name from the C# variable, as `Var.New()` does.
+- [Physics] Own laws take rearrangements and known values by variable object: `law.Solve(h, (v, 14), (g, 49.Over(5)))`.
+- [Units] `DimensionalAnalysis.BuckinghamPi` takes physical variables and `(x, dimensions)`; `PiGroup.ExponentOf` takes the
+  variable.
+- [Calculus] `MultivariableFunction.Evaluate(x.Is(1), y.Is(2))` and `SecondOrderPDE` with its variables.
+- [Geometry] `PredicateExpression.Holds(x.Is(2))`.
+- [Control] `H2Minimum.Variable` is the parameter that was chosen.
+- [SignalProcessing] Room modes, delays, distances and comb filters take quantities: `new CombFilter(1.Milliseconds())`,
+  `room.Modes(100.Hertz(), 343.MetersPerSecond())`; plain numbers stay m, s, m/s and Hz.
+- [Units] The missing prefixed short forms, among them `Nanocoulombs()`, `Milliwatts()`, `Millibars()`, `WattHours()` and
+  `PerSecond()` for rates.
 
 ### Changed
 
+- [Calculus] The adaptive integrator reuses its stage buffers: trajectories allocate about half as much.
+- [SignalProcessing] FFT, analytic signal, short-time Fourier transform and the exact DFT take temporaries from a pool or
+  work in place: 35 to 98 percent fewer bytes, the same results.
+- [LinearAlgebra] Determinant, inverse and solve of `Matrix<T>` eliminate in a pooled array: a `double` solve of size 50
+  allocates 1 KB instead of 22 KB.
+- [GraphTheory] Dijkstra, breadth-first search, Kruskal, Prim and the strongly connected components size their collections
+  and walk the edges without allocating: 23 to 64 percent fewer bytes.
 - [Core] A product of numbers and reciprocals is one quotient with the sign in front: `-3 / (sqrt(2) * sqrt(5))`,
   `1 / ln(2)`.
 - [Core] Readable solutions: in numeric closed forms a rational factor or a divisor such as `3 * pi` divides a sum term by term
@@ -37,12 +57,28 @@ with a pre-release suffix while the API is still settling. Every change that rea
 - [Core] LaTeX, Typst and MathML write a minus sign instead of a plus followed by a negative summand.
 - [LinearAlgebra] Symbolic 2x2 eigenvalues cancel the trace: `[a, 1; 1, a]` has `a - 1`, `a + 1`; triangular matrices give
   their diagonal.
+- [Control] `ParametricTransferFunction.Variable` is the variable that was passed in, not a new one of its name.
+- [Core] The cache of simplified expressions no longer searches itself when it is full: 20,000 random expressions kept in
+  memory simplify in 3 s instead of 43 s.
 
 ### Fixed
 
+- [Core] `Simplify` gives the same result when applied twice; `1/(2/ln 2)` and `ln(exp(-2))` are reduced; the steps of
+  `log_x(2)^2 + 1 = 0` no longer claim a vanishing denominator.
+- [Physics] `Simulate` refuses a negative value for a letter mass of particles.
+- [Units] A rounded `Quantity` keeps its approximation mark as a typed quantity and in formulas solved with it.
+- [Earth] The relative error of the deep and shallow water limits is never negative.
+- [Astronomy] Elements from the periapsis of an orbit with a letter eccentricity carry the condition `e > 0`; elements
+  from a state vector accept an irrational gravitational parameter.
+- [Earth] Geodesic (direct problem), atmosphere and water wave calculations record their steps.
+- [Languages] `ToSvg` draws in `currentColor` instead of black.
 - [Core] A polynomial in `log_b u` with no real root, such as `log2(x)^2 + 1 = 0`, says so instead of showing steps with
   roots of negative numbers.
 - [Earth] Computed longitudes that round beyond the date line came out as an unevaluated "number minus a whole turn" (map projections, geodetic coordinates from Cartesian ones, the direct geodesic problem).
+- [Core] `EquationSolver` and `Condition.Solve` agree: `x^2 exp(x) = 0` through a condition, `cos(1/x) = 0`,
+  `sqrt(x^2) = x` and `abs(x) = x` through the solver.
+- [Core] Equations with absolute values, signs or steps keep their domain: `abs(x)/x = 1` gives `x > 0`, not `x ≥ 0`.
+- [Control] `MinimizeH2Norm` failed with a `NullReferenceException` for a parameter declared with `Var.New()`.
 
 ## [0.1.0-alpha.45] - 2027-01-01
 
