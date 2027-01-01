@@ -9,11 +9,43 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- [Core] Interval arithmetic for `gamma`: certified roots and inequalities on bounded ranges that keep away from the poles,
+  for positive arguments and between the poles.
+- [Dynamics] Complete periodic orbits with exact fractions for maps of one state built from `abs`, such as the tent map.
+- [Core] Periodic sets and families joined or intersected with an interval or a half-line are solved:
+  `InequalityResult.Mixture` (`PeriodicMixture`); within bounds the result stays finitely many intervals.
 - [Statistics] Measured values with standard uncertainty and units (`Measured`: readings, tolerances, notation `1.234(5)`)
   and propagation through any formula by exact derivatives with correlations, budget, Welch-Satterthwaite, second-order terms
   and a seeded Monte Carlo check.
 - [Statistics] Curve fitting (`CurveFit.Of`): models linear in their parameters are solved exactly, others by
   Levenberg-Marquardt; parameters come with covariance, units, bounds, prediction band, chi squared, AIC and BIC.
+- [Circuits] Three-phase systems: balanced and unbalanced star and delta, neutral and star point shift, power,
+  two-wattmeter method, compensation capacitors, symmetrical components, bus faults, Clarke and Park transforms.
+- [Circuits] Scattering parameters of circuits and from Z, Y and ABCD and back, cascade, reflection figures, stability
+  and maximum gain, matching by L-section, quarter-wave line and stub, Smith chart. Circuits now uses Visualization.
+
+### Fixed
+
+- [Core] Equations with cot, sec and csc are solved exactly, through arctan, cos and sin.
+- [Core] An empty solution list that proves nothing is no longer written like a proven one: `SolutionResult.HasNoSolution` tells them apart, the text form writes `[?]`, and roots without a closed form say whether there may be more.
+- [Core] A letter k in an equation is no longer taken for the integer that numbers a periodic family: `sin(x - k) = 0`
+  has the solutions `k + n*pi`, where `n` is a free letter. `SolutionResult.Parameters`, `InequalityResult.Parameters`
+  and `PeriodicIntervalSet.Index` name it.
+- [Visualization] Exact curve evaluation no longer hangs where values grow without bound, such as `exp(1/tan(x))`; such
+  points are a gap.
+- [Biology] `PredatorPrey.Verify` decides that the invariant is a first integral also with letters for the positive
+  rates; it reported `Undecided`.
+- [Core] Inequalities and equations of monotone sums with a zero at an end of the domain, such as
+  `arcosh(x) + sqrt(x - 1) > 0`, are solved instead of being refused.
+- [Core] Alternatives of an equation with families and a single point name the point only once: `sin(x) = 0 | x = pi`
+  no longer lists `pi` beside the family that contains it.
+- [Core] Families of equations run upwards with `k` also when the argument falls: `tan(-x) = 1` gives
+  `-pi/4 + k pi`, without the superfluous condition `cos(-x) != 0`.
+- [Core] `arcoth`, `arsech` and `arcsch` (and `asec`, `acsc`) work where the other area functions do: `Expression.Parse`
+  read `arcoth(x)` as the product `a r coth(x)`; `Compile<double>` and the conversion to `Real` were missing.
+- [Calculus] Antiderivatives of `arcoth`, `arsech` and `arcsch`.
+- [Core] The square root of a nested surd whose inner radicand is too large to factor stays symbolic instead of throwing
+  `InvalidOperationException`.
 
 ## [0.1.0-alpha.47] - 2027-01-01
 
