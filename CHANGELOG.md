@@ -7,8 +7,22 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ## [Unreleased]
 
+### Breaking changes
+
+- [Core] `==`, `Equals` and `Assert.Equal` on two `ImmutableArray<T>` results compare the underlying array by reference, not the elements; use `a.SequenceEqual(b)`.
+- [Core] Array results of records are `ImmutableArray<T>`: `CertifiedPoint.Value`, `Lower`, `Upper` and `UndecidedBox.Lower`, `Upper`. Write `[.. point.Value]` where a `Rational[]` is needed.
+- [LinearAlgebra] `Vector.Elements` is `ImmutableArray<Expression>`, a read-only view without copying; before, it handed out the inner array. Write `[.. vector.Elements]` for an own array and build a new `Vector` instead of assigning to an element.
+- [SignalProcessing] `AdaptiveResult`, `LatticeResult`, `PowerSpectrum`, `Spectrogram` (`Power` is `ImmutableArray<ImmutableArray<double>>`), `FrequencyResponseData`, `LoudnessReport` and `WaveletDecomposition` (`Details` too, so `Length` instead of `Count`) hold `ImmutableArray<double>`. Write `[.. result.Output]` for a `double[]`, `.AsSpan()` for a span, `result.Power.IndexOf(x)` for `Array.IndexOf(result.Power, x)`.
+- [Control] `BodeData`, `SingularValueData`, `NyquistData`, `LqrResult.ClosedLoopPoles`, `ExactLqrResult.K` and `ClosedLoopPolynomial`, `ExactKalmanResult.Gain` and `ErrorPolynomial` are `ImmutableArray<T>`; write `[.. result.K]` for an array. `KalmanFilter.State` is a `ReadOnlySpan<double>` view of the current state; write `filter.State.ToArray()` to keep a snapshot.
+- [GraphTheory] `AssignmentResult.RowToColumn` is `ImmutableArray<int>`; write `[.. result.RowToColumn]` for an `int[]`.
+- [NumberTheory] `ReducedLattice.Basis`, `Transform` and `IntegerRelation.Coefficients` are immutable arrays; write `[.. reduced.Basis[i]]` for a row as `Rational[]`.
+- [NumericalAnalysis] The nodes, values, weights and coefficients of `BarycentricInterpolant`, `BarycentricInterpolant<T>` and `SplineResult<T>` are `ImmutableArray<T>`; write `[.. spline.Knots]` for an array.
+- [Optimization] `OptimizationResult<T>.Point` is `ImmutableArray<T>`; write `[.. result.Point]` where a `T[]` is needed, e.g. as the next start point.
+
 ### Added
 
+- [Generators] The source generator writes `[assembly: AssemblyMetadata("UsesLibrary", "AxiomSharp")]` into assemblies that use it, once per assembly, so that use under the licence can be recognised. It holds only the name of the library: no user data, and nothing is sent ([details](docs/articles/analyzers.md#the-mark-naming-the-library)).
+- [Visualization] `SamplingOptions.Evaluation` (`CurveEvaluation.Compiled` or `Exact`).
 - [Biology] Trees of descent: distance matrices with additivity and ultrametric tests, UPGMA and neighbour joining with
   exact lengths, Fitch and Sankoff parsimony, Newick reading and writing; substitution models of Jukes-Cantor and Kimura
   with exact transition matrices and distances.
@@ -43,6 +57,10 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Changed
 
+- [Visualization] Curves are sampled with compiled `double` arithmetic and a rounding error bound, exact only where the bound
+  is too large: 3 to 75 times faster, 3 to 30 times fewer bytes. `CurveEvaluation.Exact` gives the former behaviour.
+  `CurveSampler.AutoRange` treats values that differ only by rounding (relative spread up to $10^{-11}$) as constant.
+  Curves such as $e^{1/\tan x}$, whose values exceed every `double` next to a pole, no longer take seconds or more to draw.
 - [Calculus] The adaptive integrator reuses its stage buffers: trajectories allocate about half as much.
 - [SignalProcessing] FFT, analytic signal, short-time Fourier transform and the exact DFT take temporaries from a pool or
   work in place: 35 to 98 percent fewer bytes, the same results.
