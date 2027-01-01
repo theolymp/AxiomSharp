@@ -250,7 +250,31 @@ public partial class EquationSolver
             return result;
         }
 
-        var kept = result.Solutions.Where(s => !denominators.Any(d => IsZeroAt(d, variable, s))).ToImmutableArray();
+        var solutions = ImmutableArray.CreateBuilder<Expression>(result.Solutions.Length);
+        foreach (var s in result.Solutions)
+        {
+            bool pole = false, undecided = false;
+            foreach (var d in denominators)
+            {
+                var zero = IsZeroAt(d, variable, s);
+                pole |= zero == true;
+                undecided |= zero is null;
+            }
+
+            if (pole)
+            {
+                continue;
+            }
+
+            if (undecided)
+            {
+                return UndecidedPole(variable, s, result);
+            }
+
+            solutions.Add(s);
+        }
+
+        var kept = solutions.ToImmutable();
         if (kept.Length == result.Solutions.Length)
         {
             return result;
@@ -524,10 +548,11 @@ public partial class EquationSolver
         }
     }
 
-    // A solution is a pole when the denominator simplifies to 0 there, or (irrational roots such as sqrt(2)) when it
-    // evaluates to less than 1e-30 at 60 digits: the denominator is a polynomial with exact coefficients, so a genuine
-    // non-zero value at an algebraic number of moderate height is far above that bound.
-    internal static bool IsZeroAt(Expression denominator, string variable, Expression value)
+    // Whether the solution is a pole: true if the denominator is 0 or not defined there, false if it is not 0, null if
+    // that is not decided (the caller must then neither keep nor drop the solution). A value that the exact tests do not
+    // decide counts as 0 when it evaluates to less than 1e-30 at 60 digits: the denominator is a polynomial with exact
+    // coefficients, so a genuine non-zero value at an algebraic number of moderate height is far above that bound.
+    internal static bool? IsZeroAt(Expression denominator, string variable, Expression value)
     {
         try
         {
@@ -539,7 +564,8 @@ public partial class EquationSolver
 
             if (value is ConstantExpression || at.GetVariables().Count > 0)
             {
-                return false;   // symbolic: only the exact test
+                // symbolic: only the exact tests; ln(0), for one, is not a number and so no 0, but still not defined
+                return at is not ConstantExpression && UndefinedAt(denominator, variable, value);
             }
 
             try
@@ -558,7 +584,38 @@ public partial class EquationSolver
             catch (NotSupportedException) { }                       // no Real form: numeric test below
             return Rational.Abs(at.Evaluate(60)) < new Rational(1, System.Numerics.BigInteger.Pow(10, 30));
         }
-        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { return true; }
+        catch (DivideByZeroException) { return true; }              // a division by 0 inside the denominator
+        catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return UndefinedAt(denominator, variable, value) ? true : null;
+        }
+    }
+
+    // some part of the denominator, such as ln(x - 1) at x = 1, is certainly not defined at the value
+    private static bool UndefinedAt(Expression denominator, string variable, Expression value)
+    {
+        foreach (var part in DefinitionOfEquation.Parts(denominator, real: false))
+        {
+            try
+            {
+                if (part.Condition.Left.Substitute(variable, value).Simplify().IsZero)
+                {
+                    return true;
+                }
+            }
+            catch (DivideByZeroException) { return true; }
+            catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException) { }
+        }
+
+        return false;
+    }
+
+    // what remains when it is not decided whether a solution is a pole: nothing is claimed
+    private static SolutionResult UndecidedPole(string variable, Expression solution, SolutionResult result)
+    {
+        var why = $"Whether a denominator of the equation vanishes at {variable} = {solution} is not decided";
+        Steps.Add(why, solution, rule: "domain check");
+        return new SolutionResult([], SolutionMethod.None, false, result.TransformationSteps.Add(why)) { IsComplete = false };
     }
 
     private async Task<SolutionResult> SolveCoreAsync(Expression equation, string variable, SolutionGoal goal, CancellationToken cancellationToken)

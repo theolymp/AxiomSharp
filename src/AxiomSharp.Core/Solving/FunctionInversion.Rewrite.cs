@@ -58,8 +58,13 @@ internal static partial class FunctionInversion
                 continue;
             }
 
-            if (denominator is not null && EquationSolver.IsZeroAt(denominator, t, c))
+            if (denominator is not null && EquationSolver.IsZeroAt(denominator, t, c) is var pole && pole != false)
             {
+                if (pole is null)
+                {
+                    return null;
+                }
+
                 Add($"Discard {t} = {c}: a denominator of the equation vanishes there", c, "domain check");
                 continue;
             }

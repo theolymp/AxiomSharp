@@ -467,7 +467,7 @@ offers `Sqrt` and `ConvertPrecision`:
 `Expression` is an immutable abstract record; the operators `+ - * /`, unary `-` and `Expression.Pow` build trees
 of `AddExpression`, `SubtractExpression`, `MultiplyExpression`, `DivideExpression`, `NegateExpression` and
 `PowerExpression` over leaves `ConstantExpression` (a `Rational`) and `VariableExpression`. `int` and `Rational`
-convert implicitly to constants. Single-argument functions are `FunctionExpression` nodes, functions of several arguments `MultiArgFunctionExpression` nodes
+convert implicitly to constants. `decimal` does too, exactly (`0.7m` is $7/10$). Single-argument functions are `FunctionExpression` nodes, functions of several arguments `MultiArgFunctionExpression` nodes
 (`Expression.Log/Exp/Sin/Cos/Tan/Asin/Acos/Atan/Sinh/Cosh/Tanh/Sqrt/Root/Abs/Floor/Ceiling/Sign/Function`).
 The static class `Fn` is the short form of the same factories: `Fn.Sin(x) * Fn.Exp(x)` builds the tree of
 `Expression.Sin(x) * Expression.Exp(x)`, with `Fn.Pi` and `Fn.E` for the constants. The natural logarithm has the
@@ -1095,6 +1095,10 @@ Bounds such as $0 < x < 10$ together with a periodic inequality give finitely ma
 $\sin x > 0$ there is $(0, \pi) \cup (2\pi, 3\pi)$. A bounded domain of the variable serves as such a bound. A bound on one side
 only is refused.
 
+Without bounds, if every inequality is $a\,F(px+q) + b \mathrel{R} 0$ with one trigonometric $F$, rational $a$ and a constant $b$ that
+$F$ crosses, no root is searched: the ends are $\arcsin$, $\arccos$, $\arctan$ or $\operatorname{arccot}$ of the threshold and
+the poles of $F$, moved by $px+q$ (`Method` is then `EquationSolver`).
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicInequalities)]
 
 ### Mixed transcendental equations
@@ -1510,12 +1514,17 @@ multidimensional point sets, not scalar `Domain`s.
 * **Periodic sets.** The arguments must be $px+q$ with all $p$ rational, or all $p$ rational multiples of $\pi$, and the common
   period at most 64 of the shortest ones. The work is bounded by the degree in the sine and cosine of the period: above 64
   (`cos(x)^100`) the inequality is refused, and above 8 in one factor (`sin x + sin 10x`) the ends are not searched for
-  closed forms. Alternatives (`|`) of periodic conditions without a common period, or of a periodic condition with a
-  finite set or an interval, are not solved; solve each and use
-  `Union`. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
+  closed forms. Alternatives (`|`) of equations with families are joined with other families and with finitely many
+  points; requirements of the parameter of one side get a letter of their own. Not solved: alternatives of periodic
+  inequalities without a common period or with a finite set or an interval, and of families with an interval; solve each
+  side on its own. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
   to the smallest period are then not reliable.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicEquation)]
+
+Alternatives of such equations and single points give one list of families and points:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#PeriodicUnions)]
 
 - [`SolverOptions.WorkLimit`](../articles/solving.md#options-for-production-code) counts the work of the built-in exact and numerical methods; it does not interrupt registered methods, custom optimizers or one single large arithmetic operation. A reached limit can lose solutions that were found before it.
 * **Inequalities with functions.** A zero at an end of the domain with an unbounded slope is proved only where the inverse

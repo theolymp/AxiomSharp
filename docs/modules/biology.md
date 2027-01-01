@@ -106,6 +106,32 @@ substitutions explains give the status `Saturated`. `Approximate` turns a distan
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/BiologyExamples.cs#Descent)]
 
+## Membranes and nerve cells
+
+`MembranePotential.Nernst` gives the reversal potential of one `Ion`, `MembranePotential.Goldman` the voltage across a
+membrane that lets several monovalent ions through (Goldman-Hodgkin-Katz):
+
+$$E = \frac{RT}{F}\ln\frac{\sum P_+c_{out} + \sum P_-c_{in}}{\sum P_+c_{in} + \sum P_-c_{out}}$$
+
+`LeakyNeuron` is the leaky integrate-and-fire cell $C\,\dot V = -(V - V_{rest})/R + I$. Under a constant current the
+rheobase, the first spike, the interval and the rate are closed forms with logarithms, also with letters, which then come
+with conditions. A current that does not reach the threshold is the answer `FiringStatus.Silent`. `Spikes` follows a
+piecewise constant current.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/BiologyExamples.cs#Membrane)]
+
+`FitzHughNagumo` is a `DynamicalSystem` for every current, and `Hopf()` gives the two currents at which the trace of the
+Jacobian vanishes with a pair of imaginary eigenvalues. `HodgkinHuxley` is built from `GateRate` objects; the rate
+$x/(1-e^{-x})$ takes its limit at $x = 0$, exactly and in the compiled right-hand side. `SquidAxonSample` holds values
+measured on the squid giant axon (Hodgkin and Huxley 1952, shifted to a resting voltage of -65 mV): they are measurements,
+not constants, and every one can be replaced with `with`. `NerveCable` gives length constant, time constant, input
+resistance and the steady attenuation of infinite and finite cables with a sealed or clamped end.
+
+For 10 µA/cm² over 100 ms the spike times of the adaptive integrator agree with a fixed-step Runge-Kutta run with a step
+of 5 µs to better than 2 µs, and so do the runs with 10 µs and 5 µs.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/BiologyExamples.cs#Axon)]
+
 ## Limitations and known issues
 
 * Trees: distance methods and parsimony on a given tree only; there is no search for the most parsimonious tree and no
@@ -133,6 +159,12 @@ substitutions explains give the status `Saturated`. `Approximate` turns a distan
   fractions grow with about $M^2$ digits and the time much faster: with fitness $11/10$, 50 copies take about a second, 70 several
   seconds and 100 minutes, so populations above 70 need
   `digits`. Wright-Fisher has no letters except in the neutral fixation probability.
+
+- Goldman-Hodgkin-Katz is offered for monovalent ions only.
+- `LeakyNeuron.Spikes` takes numbers, not letters, and stops at 100000 spikes.
+- `FitzHughNagumo.Hopf` does not decide whether a Hopf point is subcritical or supercritical.
+- `HodgkinHuxley.Simulate` is numerical; there is no temperature factor, and rates below $|x| = 10^{-4}$ use a series.
+- `NerveCable` is a passive uniform cylinder in the steady state: no branches, no synapses, no time course.
 
 ## See also
 

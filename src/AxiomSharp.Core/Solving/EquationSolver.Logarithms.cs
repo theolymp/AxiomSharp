@@ -115,8 +115,13 @@ public partial class EquationSolver
             exact &= outcome.IsExact;
             foreach (var value in outcome.Roots)
             {
-                if (fraction.Denominator is { } d && IsZeroAt(d, t, value))
+                if (fraction.Denominator is { } d && IsZeroAt(d, t, value) is var pole && pole != false)
                 {
+                    if (pole is null)
+                    {
+                        return null;
+                    }
+
                     continue;
                 }
 
@@ -304,7 +309,7 @@ public partial class EquationSolver
                 var (numerator, denominator) = fractions[i];
                 var bad = $"Discard {variable} = {root}: the argument {terms[i].Argument} of a logarithm is not positive";
                 var sign = SignAt(numerator, variable, root) * (denominator is null ? 1 : SignAt(denominator, variable, root));
-                if (sign is null && !IsZeroAt(numerator, variable, root) && (denominator is null || !IsZeroAt(denominator, variable, root)))
+                if (sign is null && IsZeroAt(numerator, variable, root) != true && (denominator is null || IsZeroAt(denominator, variable, root) != true))
                 {
                     return null;                       // the sign is not proved: refuse
                 }
@@ -315,9 +320,17 @@ public partial class EquationSolver
                 }
             }
 
-            if (reason is null && denominators.Any(d => IsZeroAt(d, variable, root)))
+            if (reason is null)
             {
-                reason = $"Discard {variable} = {root}: a denominator of the equation vanishes there";
+                var zeros = denominators.Select(d => IsZeroAt(d, variable, root)).ToList();
+                if (zeros.Contains(true))
+                {
+                    reason = $"Discard {variable} = {root}: a denominator of the equation vanishes there";
+                }
+                else if (zeros.Contains(null))
+                {
+                    return null;
+                }
             }
 
             if (reason is null)

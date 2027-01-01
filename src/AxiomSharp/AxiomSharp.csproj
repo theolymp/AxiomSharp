@@ -17,12 +17,21 @@
   <!-- Roslyn analyzers, code fixes and source generators ship inside the package; consumers get them automatically. -->
   <ItemGroup>
     <ProjectReference Include="../AxiomSharp.Analyzers/AxiomSharp.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
-    <None Include="../AxiomSharp.Analyzers/bin/$(Configuration)/netstandard2.0/AxiomSharp.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <ProjectReference Include="../AxiomSharp.Generators/AxiomSharp.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
-    <None Include="../AxiomSharp.Generators/bin/$(Configuration)/netstandard2.0/AxiomSharp.Generators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <!-- enables the generator's interceptors in consuming projects (direct and transitive references) -->
     <None Include="build/AxiomSharp.props" Pack="true" PackagePath="build/AxiomSharp.props;buildTransitive/AxiomSharp.props" />
   </ItemGroup>
+
+  <!-- The shipped DLLs are taken from the real output of the referenced projects (which -p:AxiomArtifacts moves). -->
+  <Target Name="_PackAnalyzerAssemblies" BeforeTargets="_GetPackageFiles">
+    <MSBuild Projects="../AxiomSharp.Analyzers/AxiomSharp.Analyzers.csproj;../AxiomSharp.Generators/AxiomSharp.Generators.csproj"
+             Targets="GetTargetPath" Properties="Configuration=$(Configuration);TargetFramework=netstandard2.0">
+      <Output TaskParameter="TargetOutputs" ItemName="_ShippedAnalyzer" />
+    </MSBuild>
+    <ItemGroup>
+      <None Include="@(_ShippedAnalyzer)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="../AxiomSharp.AdvancedFunctions/AxiomSharp.AdvancedFunctions.csproj" />

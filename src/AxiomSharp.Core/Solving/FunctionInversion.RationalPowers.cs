@@ -101,8 +101,13 @@ internal static partial class FunctionInversion
             int first = requirements.Count;
             if (denominator is not null)
             {
-                if (EquationSolver.IsZeroAt(denominator, t, c))
+                if (EquationSolver.IsZeroAt(denominator, t, c) is var pole && pole != false)
                 {
+                    if (pole is null)
+                    {
+                        return null;
+                    }
+
                     Add($"Discard {t} = {c}: a denominator of the equation vanishes there", c, "domain check");
                     continue;
                 }

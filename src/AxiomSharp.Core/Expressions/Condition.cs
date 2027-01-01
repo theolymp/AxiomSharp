@@ -314,6 +314,12 @@ public abstract record Condition : IMathFormattable
                     return InequalitySolver.SolveSystem(all, variable);
                 }
 
+                // periodic parts have no intervals: combined at once, so that no side is solved a second time
+                if (Periodic(this, variable) && PeriodicConditions.Combine(this, variable) is { } repeating)
+                {
+                    return repeating;
+                }
+
                 return ToIntervals(variable) is { } set
                     ? new InequalityResult(set, true, InequalityMethod.ConditionCombination, [])
                     : PeriodicConditions.Combine(this, variable) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.");
@@ -334,6 +340,26 @@ public abstract record Condition : IMathFormattable
                     return true;
                 }
         }
+    }
+
+    // whether a trigonometric function of the variable occurs in the condition
+    private static bool Periodic(Condition c, VariableExpression variable)
+    {
+        return c switch
+        {
+            Conjunction and => Periodic(and.Left, variable) || Periodic(and.Right, variable),
+            Disjunction or => Periodic(or.Left, variable) || Periodic(or.Right, variable),
+            Relation r => Waves(r.Left) || Waves(r.Right),
+            _ => false,
+        };
+
+        bool Waves(Expression e)
+            => (e is FunctionExpression
+            {
+                FunctionName: KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan or KnownFunctions.Cot
+                    or KnownFunctions.Sec or KnownFunctions.Csc,
+            } wave && wave.Argument.GetVariables().Contains(variable.Name))
+            || e.GetChildren().Any(Waves);
     }
 
     // all real roots of an equation that no exact method decides, or null

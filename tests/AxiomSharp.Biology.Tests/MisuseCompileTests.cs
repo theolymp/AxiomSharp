@@ -13,6 +13,9 @@ public class MisuseCompileTests
     [InlineData("var s = Epidemic.Sir(4.Days(), Rates.Once(4.Days()));", "CS1503")]
     [InlineData("var l = Ligand.Substrate(4.Days());", "CS1503")]
     [InlineData("var t = Taxon.New(\"a\"); var tree = DescentTree.Join(t.At(1), 2);", "CS1503")]
+    [InlineData("var e = MembranePotential.Nernst(Ion.Of(1, 1, 2), 37.Celsius());", null)]
+    [InlineData("var e = MembranePotential.Nernst(Ion.Of(1, 1, 2), 37.Kiloohms());", "CS1503")]
+    [InlineData("var n = new LeakyNeuron(10.Megaohms(), 1.Nanofarads(), 1, 0); var r = n.Drive(3.Millivolts());", "CS1503")]
     public void WrongKindsDoNotCompile(string statements, string? error)
     {
         var code = "using AxiomSharp.Biology; using AxiomSharp.Units.Quantities; class C { void M() { " + statements + " } }";

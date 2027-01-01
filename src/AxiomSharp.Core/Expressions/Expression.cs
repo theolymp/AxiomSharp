@@ -528,6 +528,11 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     public static implicit operator Expression(Rational value) => new ConstantExpression(value);
 
     /// <summary>
+    /// Implicit conversion from decimal numbers, exact: <c>0.7m</c> is the rational number $7/10$.
+    /// </summary>
+    public static implicit operator Expression(decimal value) => new ConstantExpression(Rational.FromDecimal(value));
+
+    /// <summary>
     /// The process-wide shared symbol of this name (low level, unscoped): the same name gives the same variable
     /// everywhere, independent of any ambient scope. For the variable of the current scope use <c>Var.Get(name)</c>,
     /// for fresh, distinct variables <c>Var.New()</c>.

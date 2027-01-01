@@ -227,6 +227,24 @@ public class EnzymeTests
     }
 
     [Fact]
+    public void VelocityHasNoCommonNumericalContent()
+    {
+        var s = Var.New();
+        var free = EnzymeState.New();
+        var bound = EnzymeState.New();
+        var substrate = Ligand.Substrate((Si<Concentration>)s);
+        var product = Ligand.Product();
+        var state = new EnzymeMechanism(
+            EnzymeStep.Binding(free, bound, substrate, Rates.PerMolarSecond(1_000_000)),
+            EnzymeStep.Step(bound, free, 100),
+            EnzymeStep.Step(bound, free, 50).Releasing(product)).SteadyState(1);
+        // v = 50 * 1000 s / (1000 s + 150), content 50; the share 1000 s / (1000 s + 150), content 50
+        Assert.Equal("1000 * s / (20 * s + 3)", state.Velocity().Value.ToString());
+        Assert.Equal("20 * s / (20 * s + 3)", state.Share(bound).ToString());
+        Assert.Equal("3 / (20 * s + 3)", state.ConcentrationOf(free).Value.ToString());
+    }
+
+    [Fact]
     public void MisuseSaysWhatIsWrong()
     {
         var a = EnzymeState.New("a");

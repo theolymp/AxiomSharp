@@ -30,7 +30,7 @@ graph TD
     Core --> Color
     Core --> Finance
     Core & LinearAlgebra & Calculus --> Dynamics
-    Core & LinearAlgebra & Statistics & Calculus & Dynamics & Units --> Biology
+    Core & LinearAlgebra & Statistics & Calculus & Dynamics & Units & Chemistry --> Biology
     Core --> Languages
     Core & Units & Physics & LinearAlgebra --> Astronomy
     Core & Calculus & Units & Physics --> Earth

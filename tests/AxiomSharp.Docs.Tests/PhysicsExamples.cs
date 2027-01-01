@@ -239,4 +239,30 @@ public class PhysicsExamples
         Assert.Equal(2 + Math.Sqrt(2), squared[1], 1e-9);
         Assert.InRange(run.EnergyDrift, 0, 1e-2);
     }
+
+    [Fact]
+    public void NumbersTimesVariables()
+    {
+        #region NumbersTimesVariables
+        var (g, h) = (PhysicsVariables.Acceleration, PhysicsVariables.Height);
+        Expression speed = Fn.Sqrt(2 * g * h);            // free fall: v = sqrt(2 g h)
+        Expression time = Fn.Sqrt(2 * h / g);
+
+        var v = speed.Evaluate(g.Variable.Is(10), h.Variable.Is(5));       // 10, in m/s
+        var t = time.Evaluate(g.Variable.Is(10), h.Variable.Is(5));        // 1, in s
+        #endregion
+
+        Assert.Equal(new Rational(10), v);
+        Assert.Equal(Rational.One, t);
+        // every number type, on either side of the operator
+        var at = g.Variable.Is(10);
+        Assert.Equal(new Rational(5), (g / 2).Evaluate(at));
+        Assert.Equal(new Rational(2), (20 / g).Evaluate(at));
+        Assert.Equal(new Rational(25, 2), (1.25m * g).Evaluate(at));
+        Assert.Equal(new Rational(25, 2), (g * 1.25m).Evaluate(at));
+        Assert.Equal(new Rational(5), (new Rational(1, 2) * g).Evaluate(at));
+        Assert.Equal(new Rational(20), (g / new Rational(1, 2)).Evaluate(at));
+        // the unit stays declared: a time where an acceleration belongs is rejected
+        Assert.Throws<DimensionalAnalysisException>(() => (2 * g).Evaluate(g.Variable.Is(Quantity.Parse("3 s"))));
+    }
 }

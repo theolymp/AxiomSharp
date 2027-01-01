@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
+    <ProjectReference Include="../AxiomSharp.Chemistry/AxiomSharp.Chemistry.csproj" />
     <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
     <ProjectReference Include="../AxiomSharp.Statistics/AxiomSharp.Statistics.csproj" />
     <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />

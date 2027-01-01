@@ -14,6 +14,8 @@ public class MisuseTests
     [InlineData("WaterWave.FromLength(5.Degrees(), 1)", "CS1503")]
     [InlineData("Ellipsoid.Sphere(5.Degrees())", "CS1503")]
     [InlineData("Ellipsoid.Wgs84.Destination(new(0, 0), 90.Degrees(), 5.Degrees())", "CS1503")]
+    [InlineData("SeismicLayer.Of(30.Seconds(), 3000, 1800)", "CS1503")]
+    [InlineData("Epicentre.DistanceFromDelay(5.Meters(), 6000, 3500)", "CS1503")]
     [InlineData("GeographicSystem.Wgs84.At(48.Degrees(), 11.Degrees()).To(ProjectedSystem.WebMercator)", null)]
     [InlineData("GeographicSystem.Wgs84.At(48.Meters(), 11.Degrees())", "CS1503")]
     [InlineData("GeographicSystem.Wgs84.At(0, 0).To(\"EPSG:3857\")", "CS1503")]

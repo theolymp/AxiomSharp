@@ -63,7 +63,7 @@ internal static class PiecewiseConditions
         }
 
         var absolute = nodes.FindAll(n => n.FunctionName == KnownFunctions.Abs);
-        if (absolute.Count is > 0 and <= 4 && HasIdentity(f, absolute, 0, x))
+        if (absolute.Count > 0 && absolute.Distinct().Count() <= 4 && HasIdentity(f, x))
         {
             // the innermost first, so that the argument contains no other absolute value
             var node = absolute.Find(n => !Nodes(n.Argument, x).Any(m => m.FunctionName == KnownFunctions.Abs))!;
@@ -150,6 +150,12 @@ internal static class PiecewiseConditions
     {
         var t = Expression.Variable("t_step");
         var g = Replace(f, node, t);
+        // terms such as 1/(x - 2) - 1/(x - 2) cancel; where they are not defined is removed from the solutions afterwards
+        if (g.GetVariables().Contains(x.Name) && Defined(g, x))
+        {
+            g = g.Expand().Simplify();
+        }
+
         if (g.GetVariables().Contains(x.Name))
         {
             return null;
@@ -167,6 +173,14 @@ internal static class PiecewiseConditions
         static Rational? At(Expression g, VariableExpression t, Rational value)
             => g.Substitute(t.Name, Expression.Constant(value)).Simplify() is ConstantExpression { IsApproximate: false } c ? c.Value : null;
     }
+
+    // whether DefinitionOfEquation knows everywhere e is undefined, so that cancelling a part of e loses nothing
+    private static bool Defined(Expression e, VariableExpression x)
+        => (e is not PowerExpression { Exponent: not ConstantExpression } || !e.GetVariables().Contains(x.Name))
+            && (e is not FunctionExpression g || !g.Argument.GetVariables().Contains(x.Name) || g.FunctionName is
+                KnownFunctions.Sin or KnownFunctions.Cos or KnownFunctions.Tan or KnownFunctions.Cot or KnownFunctions.Sec
+                or KnownFunctions.Csc or KnownFunctions.Exp or KnownFunctions.Ln or KnownFunctions.Sqrt or KnownFunctions.Abs)
+            && e.GetChildren().All(c => Defined(c, x));
 
     private static IntervalSet Holds(Expression u, RelationKind kind, VariableExpression x)
         => new Condition.Relation(u, kind, s_zero).Solve(x).FiniteSolution;
@@ -209,17 +223,15 @@ internal static class PiecewiseConditions
         return Result(steps.FiniteSolution, "Step intervals", steps.IsExact);
     }
 
-    // whether some choice of the signs inside the absolute values turns the equation into 0 = 0
-    private static bool HasIdentity(Expression f, List<FunctionExpression> absolute, int next, VariableExpression x)
+    // whether some choice of the signs inside the absolute values turns the equation into 0 = 0; the innermost first,
+    // and the nodes are looked up again after each choice, since it changes the arguments of the outer ones
+    private static bool HasIdentity(Expression f, VariableExpression x)
     {
-        if (next == absolute.Count)
-        {
-            return f.Expand().Simplify().IsZero;
-        }
-
-        var node = absolute[next];
-        return HasIdentity(Replace(f, node, node.Argument), absolute, next + 1, x)
-            || HasIdentity(Replace(f, node, new NegateExpression(node.Argument)), absolute, next + 1, x);
+        var node = Nodes(f, x).FirstOrDefault(n => n.FunctionName == KnownFunctions.Abs
+            && !Nodes(n.Argument, x).Any(m => m.FunctionName == KnownFunctions.Abs));
+        return node is null
+            ? f.Expand().Simplify().IsZero
+            : HasIdentity(Replace(f, node, node.Argument), x) || HasIdentity(Replace(f, node, new NegateExpression(node.Argument)), x);
     }
 
     // the union over the cases of (region of the case) and (solutions of the equation with the case's value)

@@ -48,6 +48,42 @@ public record PhysicalVariable(
 
     /// <summary>The variable as an expression, so a description can stand in a formula.</summary>
     public static implicit operator Expression(PhysicalVariable variable) => variable.Variable;
+
+    /// <summary>The whole number times the variable, which keeps its unit.</summary>
+    public static Expression operator *(int k, PhysicalVariable variable) => Expression.Constant(new Rational(k)) * variable.Variable;
+
+    /// <summary>The variable times the whole number, which keeps its unit.</summary>
+    public static Expression operator *(PhysicalVariable variable, int k) => variable.Variable * Expression.Constant(new Rational(k));
+
+    /// <summary>The whole number divided by the variable, which keeps its unit.</summary>
+    public static Expression operator /(int k, PhysicalVariable variable) => Expression.Constant(new Rational(k)) / variable.Variable;
+
+    /// <summary>The variable divided by the whole number, which keeps its unit.</summary>
+    public static Expression operator /(PhysicalVariable variable, int k) => variable.Variable / Expression.Constant(new Rational(k));
+
+    /// <summary>The rational number times the variable, which keeps its unit.</summary>
+    public static Expression operator *(Rational k, PhysicalVariable variable) => Expression.Constant(k) * variable.Variable;
+
+    /// <summary>The variable times the rational number, which keeps its unit.</summary>
+    public static Expression operator *(PhysicalVariable variable, Rational k) => variable.Variable * Expression.Constant(k);
+
+    /// <summary>The rational number divided by the variable, which keeps its unit.</summary>
+    public static Expression operator /(Rational k, PhysicalVariable variable) => Expression.Constant(k) / variable.Variable;
+
+    /// <summary>The variable divided by the rational number, which keeps its unit.</summary>
+    public static Expression operator /(PhysicalVariable variable, Rational k) => variable.Variable / Expression.Constant(k);
+
+    /// <summary>The decimal number times the variable, which keeps its unit.</summary>
+    public static Expression operator *(decimal k, PhysicalVariable variable) => (Expression)k * variable.Variable;
+
+    /// <summary>The variable times the decimal number, which keeps its unit.</summary>
+    public static Expression operator *(PhysicalVariable variable, decimal k) => variable.Variable * (Expression)k;
+
+    /// <summary>The decimal number divided by the variable, which keeps its unit.</summary>
+    public static Expression operator /(decimal k, PhysicalVariable variable) => (Expression)k / variable.Variable;
+
+    /// <summary>The variable divided by the decimal number, which keeps its unit.</summary>
+    public static Expression operator /(PhysicalVariable variable, decimal k) => variable.Variable / (Expression)k;
 }
 
 /// <summary>

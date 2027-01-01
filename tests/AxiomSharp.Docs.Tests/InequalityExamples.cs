@@ -194,6 +194,22 @@ public class InequalityExamples
     }
 
     [Fact]
+    public void PeriodicUnions()
+    {
+        #region PeriodicUnions
+        var x = Var.New();
+
+        var points = (Fn.Sin(x).EqualTo(0) | x.EqualTo(5)).Solve(x);
+        // {2 * k * pi, pi + 2 * k * pi, 5 : k ∈ ℤ}
+        var waves = (Fn.Sin(1 / x).EqualTo(0) | Fn.Cos(1 / x).EqualTo(0)).Solve(x);
+        // {1 / (k * pi), 1 / (1/2 * pi + 2 * m * pi), 1 / (-1/2 * pi + 2 * m * pi) : k, m ∈ ℤ, k ≠ 0}
+        #endregion
+
+        Assert.Equal("{2 * k * pi, pi + 2 * k * pi, 5 : k ∈ ℤ}", points.ToString());
+        Assert.Equal("{1 / (k * pi), 1 / (1/2 * pi + 2 * m * pi), 1 / (-1/2 * pi + 2 * m * pi) : k, m ∈ ℤ, k ≠ 0}", waves.ToString());
+    }
+
+    [Fact]
     public void LimitsAndJumps()
     {
         #region LimitsAndJumps

@@ -319,6 +319,11 @@ dimension is rejected.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#FormulaVariablesCarryUnits)]
 
+A `PhysicalVariable` also stands in expressions of its own: whole, rational and decimal numbers multiply and divide it
+in both orders, and the result is an expression over its variable, so the unit stays declared.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#NumbersTimesVariables)]
+
 ## Analytical mechanics
 
 `Mechanics.Lagrangian` takes $L = T - V$ in generalised coordinates; `Mechanics.Particles` builds it from point masses whose

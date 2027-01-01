@@ -305,6 +305,8 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Datum shifts from NTv2 grid files | ✅ | [Earth](../modules/earth.md#grid-files-ntv2): `Ntv2Grid`; no grid files included |
 | Degrees-minutes-seconds, MGRS, geohash | ✅ | [Earth](../modules/earth.md#notations): `SexagesimalAngle`, `MgrsSquare`, `GeohashCell` |
 | Local east-north-up and north-east-down frames, azimuth, elevation and range | ✅ | [Earth](../modules/earth.md#local-frames): `LocalFrame`; no refraction |
+| Seismic travel times in flat layers and the model back from picks | ✅ | [Earth](../modules/earth.md#layered-earth): `LayeredEarth`, `TwoLayerFit`; uniform flat layers |
+| Epicentre location, elastic wave speeds, seismic moment and moment magnitude | ✅ | [Earth](../modules/earth.md#earthquakes): `Epicentre`, `ElasticMedium`, `SeismicSource`; plane geometry, one speed |
 
 ## Biology
 
@@ -319,6 +321,7 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Enzyme kinetics: King-Altman steady state, inhibition laws, integrated rate law | ✅ | [Biology](../modules/biology.md#enzyme-kinetics): `EnzymeMechanism`, `MichaelisMentenLaw`; up to 12 states, no cooperativity |
 | Trees from distances (UPGMA, neighbour joining), parsimony on a tree, Newick | ✅ | [Biology](../modules/biology.md#trees-of-descent): `DistanceMatrix`, `DescentTree`; no tree search, no likelihood |
 | Substitution models of Jukes-Cantor and Kimura with distances | ✅ | [Biology](../modules/biology.md#trees-of-descent): `SubstitutionModel`; equal base frequencies |
+| Membrane potentials, integrate-and-fire, FitzHugh-Nagumo, Hodgkin-Huxley, passive cable | ✅ | [Biology](../modules/biology.md#membranes-and-nerve-cells): `LeakyNeuron`, `HodgkinHuxley`, `NerveCable`; single compartments and uniform cylinders |
 
 ## Languages
 

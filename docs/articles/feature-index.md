@@ -72,7 +72,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Sums over the roots of a polynomial | Exact closed form of integrals and inverse transforms without simple roots, for example $\int dx/(x^4+x+1)$ | [Integration](../modules/calculus.md#integration) · `RootSumExpression` |
 | Linear systems by Gauss-Jordan elimination | Exact solution of linear systems | [Equation solving](../modules/core.md#equation-solving) · `EquationSolver.SolveSystem` |
 | Products, unreached values and roots of squares | $x\sin x = 0$, $\sin\frac{1}{x^2} = 0$, $e^{1/x} = 1$, $\operatorname{erf} x = 1$, $\sqrt{x^2} = x$ | [Equation solving](../modules/core.md#equation-solving) · `Condition.Solve` |
-| Periodic inequalities | $\sin x > \tfrac12$, $\tan x \ge 1$ as a union of intervals repeated with a period: contains, complement, union, intersection, bounded window, LaTeX | [Periodic inequalities](../modules/core.md#periodic-inequalities) · `PeriodicIntervalSet`, `InequalityResult.Periodic` |
+| Periodic inequalities | $\sin x > \tfrac12$, $\tan x \ge 1$ as a union of intervals repeated with a period, closed-form ends; equations with families joined with points: contains, complement, union, intersection, bounded window, LaTeX | [Periodic inequalities](../modules/core.md#periodic-inequalities) · `PeriodicIntervalSet`, `InequalityResult.Periodic` |
 | Substitution solving of trig, exponential, log equations | Solves F(g(x)) polynomials in F then inverts F, with periodic solution families | [Equation solving](../modules/core.md#equation-solving) · `TrigonometricSolutionMethod`, `ExponentialSolutionMethod` |
 | Common solver with automatic choice of the method | Equations, systems and conditions in one call; tells whether all solutions were found | [Solving problems](solving.md) · `Solver.Solve`, `Problem` |
 | Global optima of one-variable extremum problems | Eliminates side conditions, compares stationary points, end points and limits | [Largest and smallest values](solving.md#largest-and-smallest-values) · `Solver.Minimize`, `Solver.Maximize` |
@@ -1196,6 +1196,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | NTv2 grid shifts | Reads grid files in both byte orders with checks, finest sub-grid, bilinear interpolation, iterative inverse | [Earth](../modules/earth.md#grid-files-ntv2) · `Ntv2Grid` |
 | Coordinate notations | Degrees, minutes, seconds with carry, MGRS squares including polar areas, geohash cells | [Earth](../modules/earth.md#notations) · `SexagesimalAngle`, `MgrsSquare`, `GeohashCell` |
 | Local frames | East-north-up and north-east-down coordinates, azimuth, elevation and slant range | [Earth](../modules/earth.md#local-frames) · `LocalFrame` |
+| Layered earth | Direct, reflected and head wave, ray parameter, crossover distance, two layers back from picks | [Earth](../modules/earth.md#layered-earth) · `LayeredEarth`, `SeismicLayer`, `TwoLayerFit` |
+| Earthquakes | Distance from S minus P, epicentre and origin time, elastic speeds and moduli, seismic moment and moment magnitude | [Earth](../modules/earth.md#earthquakes) · `Epicentre`, `ElasticMedium`, `SeismicSource` |
 
 ## Biology
 
@@ -1210,6 +1212,8 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Enzyme kinetics | Mechanisms as graphs, King-Altman steady state, Michaelis-Menten with inhibition solved for every quantity, time course with Lambert's $W$ | [Biology](../modules/biology.md#enzyme-kinetics) · `EnzymeMechanism`, `MichaelisMentenLaw` |
 | Trees of descent | UPGMA, neighbour joining, additive and ultrametric tests, Fitch and Sankoff parsimony, Newick notation | [Biology](../modules/biology.md#trees-of-descent) · `DistanceMatrix`, `DescentTree` |
 | Substitution models | Jukes-Cantor and Kimura: exact transition matrices, distances from shares of differences | [Biology](../modules/biology.md#trees-of-descent) · `SubstitutionModel` |
+| Membrane potentials | Nernst and Goldman-Hodgkin-Katz voltage from concentrations | [Biology](../modules/biology.md#membranes-and-nerve-cells) · `MembranePotential`, `Ion` |
+| Nerve cells | Integrate-and-fire in closed form, FitzHugh-Nagumo with Hopf points, Hodgkin-Huxley, passive cable | [Biology](../modules/biology.md#membranes-and-nerve-cells) · `LeakyNeuron`, `FitzHughNagumo`, `HodgkinHuxley`, `NerveCable` |
 
 ## Languages
 

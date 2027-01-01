@@ -190,6 +190,19 @@ What changed:
   bit; `LatexFormatter` writes numbers straight into its `StringBuilder`; `LikeTerms` formats each sort
   key once instead of twice per comparison.
 
+## Trigonometric inequalities
+
+`Solve` of one trigonometric function of a linear argument against a constant takes the ends in closed form instead of
+searching roots. Median of 21 solves after a warm-up, net10.0, Release, on a loaded 40-thread machine (timings vary with
+the load; the allocations do not):
+
+| Condition | Before | After |
+|---|---|---|
+| `Sin(x) > 3/10` | 24 ms, 3.1 MB | 0.20 ms, 55 KB |
+| `Cos(2x) > 1/10` | 14 ms, 5.1 MB | 0.39 ms, 108 KB |
+| both joined by `\|` | 22 ms, 11.4 MB | 0.94 ms, 216 KB |
+| both joined by `&` | 9 ms, 4.6 MB | 0.85 ms, 233 KB |
+
 ## .NET 11: fixed cost per BigInteger operation
 
 The table above showed `RationalMath` and the solvers systematically 1.5–2.5× slower on .NET 11 than on

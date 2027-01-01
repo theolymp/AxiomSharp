@@ -249,4 +249,47 @@ public class EarthExamples
         Assert.Equal(0, look.Azimuth.Evaluate().ToDouble(), 1e-9);
         Assert.InRange(look.Range.Evaluate().ToDouble(), 1100, 1200);
     }
+
+    [Fact]
+    public void LayeredEarthTimes()
+    {
+        #region Layers
+        var earth = LayeredEarth.Of(SeismicLayer.Of(30.Kilometers(), 3000, 1800), SeismicLayer.HalfSpace(5000, 2900));
+        var direct = earth.Direct(100.Kilometers());
+        var head = earth.HeadWave(100.Kilometers());                         // exact: 36 s
+        var reflected = earth.Reflected(80.Kilometers());
+        var crossover = earth.CrossoverDistance();                           // head wave first beyond 120 km
+        var fit = TwoLayerFit.Of(SeismicPick.Direct(30_000, 10), SeismicPick.Head(150_000, 46),
+            SeismicPick.Head(200_000, 56));                                  // the model back from the times
+        #endregion
+
+        Assert.Equal(new Rational(36), head.Time!.Value.Evaluate());
+        Assert.Equal(SeismicPath.Direct, direct.Path);
+        Assert.Equal(100.0 / 3, reflected.Time!.Value.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(new Rational(120_000), crossover.Distance!.Value.Evaluate());
+        Assert.Equal(TwoLayerStatus.Exact, fit.Status);
+        Assert.Equal(30_000, fit.Thickness!.Value.Evaluate().ToDouble(), 1e-6);
+    }
+
+    [Fact]
+    public void EpicentreAndMagnitude()
+    {
+        #region Epicentre
+        var distance = Epicentre.DistanceFromDelay(10.Seconds(), 6000, 3500);   // 84 km from S minus P
+        var found = Epicentre.FromDistances((SeismicStation.At(0, 0), 5), (SeismicStation.At(6, 0), 5),
+            (SeismicStation.At(3, 10), 6));
+        var line = Epicentre.FromDistances((SeismicStation.At(0, 0), 5), (SeismicStation.At(6, 0), 5),
+            (SeismicStation.At(3, 0), 4));                                       // stations on a line: two places
+        var moment = SeismicSource.Moment(Rational.Parse("30000000000"), 1000.SquareKilometers(), 1.Meters());
+        var magnitude = SeismicSource.Magnitude(moment.Value);
+        var energy = SeismicSource.EnergyRatio(7, 5);                            // 1000 times
+        #endregion
+
+        Assert.Equal(new Rational(84_000), distance.Value.Evaluate());
+        Assert.Equal(EpicentreStatus.Exact, found.Status);
+        Assert.Equal(new Rational(4), found.Solutions[0].Y.Value.Evaluate());
+        Assert.Equal(EpicentreStatus.Ambiguous, line.Status);
+        Assert.Equal(6.92, magnitude.Evaluate().ToDouble(), 1e-2);
+        Assert.Equal(new Rational(1000), energy.Evaluate());
+    }
 }

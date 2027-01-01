@@ -139,7 +139,7 @@ public class BiologyExamples
             EnzymeStep.Binding(free, blocked, inhibitor, Rates.PerMolarSecond(1_000_000)),
             EnzymeStep.Step(blocked, free, 500));
         var state = mechanism.SteadyState(1);              // 1 mol/m^3 of enzyme, three spanning trees
-        var v = state.Velocity().Value;                    // 50 s / (3/20 (1 + 2 i) + s)
+        var v = state.Velocity().Value;                    // 1000 s / (6 i + 20 s + 3)
 
         var law = new MichaelisMentenLaw((Si<ReactionVelocity>)2, 0.5.MolesPerLiter(), competitive: 250);
         var speed = law.Velocity(500, 250).Value;          // 2/3 mol/(m^3 s)
@@ -150,6 +150,7 @@ public class BiologyExamples
 
         Assert.Equal(50.0 * 2 / (0.15 * (1 + 2 * 3) + 2), v.EvaluateDouble(("s", 2), ("i", 3)), 1e-12);
         Assert.Equal(3, state.TreeCount);
+        Assert.Equal("1000 * s / (6 * i + 20 * s + 3)", state.Velocity().Value.ToString());
         Assert.Equal((Expression)new Rational(2, 3), speed);
         Assert.Equal((Expression)500, km);
         Assert.Equal(100.0, back.EvaluateDouble(), 1e-9);
@@ -191,5 +192,49 @@ public class BiologyExamples
         Assert.Equal(1.0, Enumerable.Range(0, 4).Sum(j => p[0, j].EvaluateDouble()), 1e-12);
         Assert.Equal(-0.75 * Math.Log(13.0 / 15), d.Value.EvaluateDouble(), 1e-12);
         Assert.Equal(DistanceStatus.Saturated, status);
+    }
+
+    [Fact]
+    public void MembraneAndSpikes()
+    {
+        #region Membrane
+        var potassium = Ion.Of(1, 400, 20);                                  // charge, inside, outside
+        var sodium = Ion.Of(1, 50, 440);
+        var ek = MembranePotential.Nernst(potassium, 20.Celsius());          // exact, in volts
+        var rest = MembranePotential.Goldman(20.Celsius(), (potassium, 1), (sodium, new Rational(1, 25)));
+        var neuron = new LeakyNeuron(10.Megaohms(), 1.Nanofarads(), (-50).Millivolts(), (-65).Millivolts(),
+            2.Milliseconds(), (-70).Millivolts());
+        var firing = neuron.Drive(3.Nanoamperes());                          // interval with ln, exact
+        var silent = neuron.Drive(1.Nanoamperes());                          // below the rheobase of 2 nA
+        #endregion
+
+        // 25.26 mV * ln(20/400) and 25.26 mV * ln(37.6/402)
+        Assert.Equal(-0.07567, ek.Value.Evaluate().ToDouble(), 1e-5);
+        Assert.Equal(-0.05986, rest.Value.Evaluate().ToDouble(), 1e-5);
+        Assert.Equal(FiringStatus.Fires, firing.Status);
+        // 2 ms + 10 ms * ln((-40 + 65) / (-40 + 50))
+        Assert.Equal(0.002 + 0.01 * Math.Log(2.5), firing.Interval!.Value.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(FiringStatus.Silent, silent.Status);
+    }
+
+    [Fact]
+    public void AxonAndCable()
+    {
+        #region Axon
+        var cell = HodgkinHuxley.SquidAxonSample;                            // measured values, all replaceable
+        var run = cell.Simulate(10.MicroamperesPerSquareCentimeter(), 50.Milliseconds());
+        var blocked = cell with { SodiumConductance = 0 };                   // as with a sodium blocker
+        var window = new FitzHughNagumo(new Rational(7, 10), new Rational(4, 5), new Rational(2, 25)).Hopf();
+        var cable = new NerveCable(2.Micrometers(), 20000.OhmSquareCentimeters(), 100.OhmCentimeters(),
+            1.MicrofaradsPerSquareCentimeter());
+        var far = cable.Attenuation(1.Millimeters());                        // e^(-x/lambda)
+        #endregion
+
+        Assert.Equal(4, run.SpikeCount);
+        Assert.Equal(0, blocked.Simulate(10.MicroamperesPerSquareCentimeter(), 50.Milliseconds()).SpikeCount);
+        Assert.Equal(HopfStatus.TwoPoints, window.Status);
+        Assert.Equal(0.331, window.Onset!.Current.Evaluate().ToDouble(), 1e-3);
+        // lambda = sqrt(2 Ohm m^2 * 2 um / (2 * 1 Ohm m)) = 1.414 mm
+        Assert.Equal(Math.Exp(-1 / Math.Sqrt(2)), far.Evaluate().ToDouble(), 1e-12);
     }
 }

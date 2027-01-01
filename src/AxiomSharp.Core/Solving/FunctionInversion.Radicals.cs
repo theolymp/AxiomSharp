@@ -214,7 +214,12 @@ internal static partial class FunctionInversion
             return Verdict.Extraneous;
         }
 
-        return denominator is not null && EquationSolver.IsZeroAt(denominator, t, c) ? Verdict.Pole : Verdict.Solution;
+        return (denominator is null ? false : EquationSolver.IsZeroAt(denominator, t, c)) switch
+        {
+            true => Verdict.Pole,
+            false => Verdict.Solution,
+            null => null,
+        };
     }
 
     // Two radicals r = p^(1/n), s = q^(1/m): numerator and denominator as sums of c_ij(t) r^i s^j with i < n, j < m

@@ -244,6 +244,11 @@ public static partial class InequalitySolver
             throw new ArgumentException("At least one inequality is required.", nameof(inequalities));
         }
 
+        if (SolveWaves(list, variable) is { } closed)
+        {
+            return closed;
+        }
+
         try
         {
             return SolveBounded(list, variable, context);

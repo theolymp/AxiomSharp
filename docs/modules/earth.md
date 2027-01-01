@@ -75,7 +75,9 @@ The distortion comes from the derivative of the projection: the scales along mer
 axes $a \ge b$ of Tissot's ellipse with the direction of $a$, and the largest angular deformation
 $2\arcsin\frac{a-b}{a+b}$. The tests compare it with difference quotients of `Forward`.
 
-The transverse Mercator series computes its coefficients for the given ellipsoid, so no tabulated coefficients are used.
+The transverse Mercator series computes its coefficients for the given ellipsoid, so no tabulated coefficients are used:
+the meridian arc from the binomial series in the third flattening $n$, the rest by the trapezoidal rule, all in binary fixed
+point. They are kept once computed for an ellipsoid and a precision.
 `UtmZone.Containing` picks the zone, with the exceptions off Norway and around Svalbard, and `UtmZone.Band` the band.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EarthExamples.cs#Projections)]
@@ -231,6 +233,28 @@ as decimals after `≈`; value and equality are those of the rounded fraction. E
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EarthExamples.cs#ApproximateText)]
 
+## Layered earth
+
+`LayeredEarth.Of` takes flat layers with thickness, P speed and S speed over a half space. `Direct`, `Reflected` and
+`HeadWave` give travel times with their ray parameter, `CrossoverDistance` the distance beyond which the head wave arrives
+first. Direct wave, head wave and the reflection from the first interface are exact; a reflection through several layers
+is solved numerically to the requested digits. A speed that does not grow with depth means that there is no head wave, and
+that is an answer (`ArrivalStatus.NoCriticalRefraction`). `TwoLayerFit.Of` goes back from picks to thickness and speeds,
+exactly for exact data and by least squares otherwise.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EarthExamples.cs#Layers)]
+
+## Earthquakes
+
+`Epicentre` gives the distance from the delay between S and P wave and locates a source in the plane from distances or
+from arrival times with the origin time, exactly where the data are consistent and by least squares with residuals
+otherwise. Stations on one line cannot tell a place from its mirror image: both are returned
+(`EpicentreStatus.Ambiguous`), also when noisy data are fitted by least squares. `ElasticMedium` converts between moduli, density and speeds. `SeismicSource` computes the
+seismic moment $M_0 = \mu A D$ and the moment magnitude $M_w = \tfrac23(\log_{10}M_0 - 9.1)$ (IASPEI standard; Kanamori
+1977, Hanks and Kanamori 1979), and the energy ratio $10^{1.5(M_1 - M_2)}$.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/EarthExamples.cs#Epicentre)]
+
 ## Limitations and known issues
 
 - The energy balance has no latitude, season or heat storage; where two equilibria touch, the stability is `Undecided`.
@@ -266,3 +290,9 @@ as decimals after `≈`; value and equality are those of the rounded fraction. E
   next zone.
 - Geohash has no neighbour search.
 - Local frames are geometric: no refraction, no terrain, no visibility, and heights above the ellipsoid, not above sea level.
+- `LayeredEarth` has flat, uniform layers: no dipping interfaces, velocity gradients, converted waves or attenuation.
+- `FirstArrival` needs numbers; `TwoLayerFit` knows two layers only and wants the picks already sorted into direct and head wave.
+- `Epicentre` works in a plane with one speed and a source at the surface: no depth, no travel-time tables. Without an
+  exact solution the least squares search starts from many places (rings around the stations and the closed solutions of
+  groups of three) and keeps the lowest minimum found; this is not a proof that no lower one exists. If the sum keeps
+  falling towards infinity the result is `EpicentreStatus.NoSolution`.

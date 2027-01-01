@@ -45,8 +45,7 @@ public sealed record TransverseMercatorProjection : MapProjection
     /// <inheritdoc/>
     public override bool IsConformal => true;
 
-    // the coefficients of mu = chi + sum alpha sin(2j chi) and chi = mu - sum beta sin(2j mu), mu the rectifying latitude,
-    // by the trapezoidal rule over the geodetic latitude
+    // the coefficients of mu = chi + sum alpha sin(2j chi) and chi = mu - sum beta sin(2j mu), mu the rectifying latitude
     private (Rational[] Alpha, Rational[] Beta, Rational Radius) Series(int work)
     {
         var key = (Radius(work), Ellipsoid.Flattening, work);
@@ -66,83 +65,9 @@ public sealed record TransverseMercatorProjection : MapProjection
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Rational, Rational, int), (Rational[], Rational[], Rational)> Computed = new();
 
-    private (Rational[] Alpha, Rational[] Beta, Rational Radius) Compute(int work)
-    {
-        var a = Radius(work);
-        if (Ellipsoid.IsSphere)
-        {
-            return ([], [], a);
-        }
-
-        var n = Ellipsoid.ThirdFlattening.ToDouble();
-        int terms = (int)Math.Ceiling(work / -Math.Log10(n * Math.Exp(2))) + 2;
-        int count = 4 * (terms + 2);
-        var meridian = Ellipsoid.Meridian(work);
-        var pi = RationalMath.Pi(work);
-        var quadrant = EarthMath.R(meridian.At(pi / 2), work);
-        var b = EarthMath.R(a * (1 - Ellipsoid.Flattening), work);
-        var e2 = Ellipsoid.EccentricitySquared;
-        var alpha = new Rational[terms];
-        var beta = new Rational[terms];
-        for (int k = 1; k < count / 2; k++)
-        {
-            var phi = EarthMath.R(pi * k / count, work);
-            var (s, c) = EarthMath.SinCos(phi, work);
-            var chi = Conformal(phi, work);
-            var mu = EarthMath.R(meridian.At(Ellipsoid.ReducedLatitude(phi, work)) * pi / (2 * quadrant), work);
-            var difference = mu - chi;
-            var chiRate = EarthMath.R(EarthMath.SinCos(chi, work).Cos * IsometricRate(phi, work), work);
-            var w = EarthMath.Sqrt(1 - (e2 * s * s), work);
-            var muRate = EarthMath.R(a * (1 - e2) / (w * w * w) * pi / (2 * b * quadrant), work);
-            Accumulate(alpha, chi, EarthMath.R(difference * chiRate, work), work);
-            Accumulate(beta, mu, EarthMath.R(difference * muRate, work), work);
-        }
-
-        for (int j = 0; j < terms; j++)
-        {
-            alpha[j] = EarthMath.R(4 * alpha[j] / count, work);
-            beta[j] = EarthMath.R(4 * beta[j] / count, work);
-        }
-
-        return (alpha, beta, EarthMath.R(2 * b * quadrant / pi, work));
-    }
-
-    private static void Accumulate(Rational[] sums, Rational angle, Rational weight, int work)
-    {
-        var (s2, c2) = EarthMath.SinCos(2 * angle, work);
-        var previous = Rational.Zero;
-        var current = s2;
-        for (int j = 0; j < sums.Length; j++)
-        {
-            sums[j] = EarthMath.R(sums[j] + (weight * current), work);
-            (previous, current) = (current, EarthMath.R((2 * c2 * current) - previous, work));
-        }
-    }
-
-    private Rational Conformal(Rational phi, int work)
-    {
-        var exp = RationalMath.Exp(Ellipsoid.Isometric(phi, work), work);
-        return EarthMath.R(RationalMath.Atan(EarthMath.R((exp - (1 / exp)) / 2, work), work), work);
-    }
-
-    // sum c_j sin(2j z) and sum 2j c_j cos(2j z) for complex z
-    private static (Rational Re, Rational Im, Rational SlopeRe, Rational SlopeIm) Sum(Rational[] c, Rational re, Rational im, int work)
-    {
-        var (re0, im0, sre, sim) = (Rational.Zero, Rational.Zero, Rational.Zero, Rational.Zero);
-        for (int j = 1; j <= c.Length; j++)
-        {
-            var (s, cos) = EarthMath.SinCos(2 * j * re, work);
-            var exp = RationalMath.Exp(EarthMath.R(2 * j * im, work), work);
-            var cosh = EarthMath.R((exp + (1 / exp)) / 2, work);
-            var sinh = EarthMath.R((exp - (1 / exp)) / 2, work);
-            re0 = EarthMath.R(re0 + (c[j - 1] * s * cosh), work);
-            im0 = EarthMath.R(im0 + (c[j - 1] * cos * sinh), work);
-            sre = EarthMath.R(sre + (2 * j * c[j - 1] * cos * cosh), work);
-            sim = EarthMath.R(sim - (2 * j * c[j - 1] * s * sinh), work);
-        }
-
-        return (re0, im0, sre, sim);
-    }
+    private (Rational[] Alpha, Rational[] Beta, Rational Radius) Compute(int work) => Ellipsoid.IsSphere
+        ? ([], [], Radius(work))
+        : TransverseMercatorSeries.Coefficients(Radius(work), Ellipsoid, work);
 
     // the sphere formulas: xi' + i eta' of the conformal latitude
     private (Rational Xi, Rational Eta) Sphere(Rational phi, Rational lambda, int work)
@@ -177,7 +102,7 @@ public sealed record TransverseMercatorProjection : MapProjection
         work += 10;
         var (xi, eta) = Sphere(EarthMath.Number(point.Latitude.Value, work, "latitude"), Difference(point, work), work);
         var (alpha, _, radius) = Series(work);
-        var (re, im, _, _) = Sum(alpha, xi, eta, work);
+        var (re, im, _, _) = TransverseMercatorSeries.Sum(alpha, xi, eta, work);
         var k0a = CentralScale * radius;
         return Rounded(
             EarthMath.Number(FalseEasting.Value, work, "false easting") + (k0a * (eta + im)),
@@ -197,7 +122,7 @@ public sealed record TransverseMercatorProjection : MapProjection
             throw Outside("The place is outside the map.");
         }
 
-        var (re, im, _, _) = Sum(beta, xi, eta, work);
+        var (re, im, _, _) = TransverseMercatorSeries.Sum(beta, xi, eta, work);
         var (s, c) = EarthMath.SinCos(EarthMath.R(xi - re, work), work);
         var exp = RationalMath.Exp(EarthMath.R(eta - im, work), work);
         var sinh = EarthMath.R((exp - (1 / exp)) / 2, work);
@@ -217,7 +142,7 @@ public sealed record TransverseMercatorProjection : MapProjection
     {
         var (xi, eta) = Sphere(phi, lambda, work);
         var (alpha, _, radius) = Series(work);
-        var (_, _, slopeRe, slopeIm) = Sum(alpha, xi, eta, work);
+        var (_, _, slopeRe, slopeIm) = TransverseMercatorSeries.Sum(alpha, xi, eta, work);
         var exp = RationalMath.Exp(Ellipsoid.Isometric(phi, work), work);
         var (s, c) = EarthMath.SinCos(lambda, work);
         var coshRe = EarthMath.R((exp + (1 / exp)) / 2 * c, work);

@@ -355,10 +355,10 @@ public sealed class EnzymeSteadyState
     public int TreeCount { get; }
 
     /// <summary>The share of the enzyme in a state, $D_i/\sum_j D_j$.</summary>
-    public Expression Share(EnzymeState state) => BiologyMath.Normal(Trees(state) / Denominator);
+    public Expression Share(EnzymeState state) => BiologyMath.Lowest(Trees(state) / Denominator);
 
     /// <summary>The concentration of a state.</summary>
-    public SiResult<Concentration> ConcentrationOf(EnzymeState state) => new(BiologyMath.Normal(Enzyme * Trees(state) / Denominator));
+    public SiResult<Concentration> ConcentrationOf(EnzymeState state) => new(BiologyMath.Lowest(Enzyme * Trees(state) / Denominator));
 
     /// <summary>The sum $D_i$ over the trees towards a state.</summary>
     public Expression Trees(EnzymeState state)
@@ -403,7 +403,7 @@ public sealed class EnzymeSteadyState
             }
         }
 
-        var value = BiologyMath.Normal(Enzyme * sum / Denominator);
+        var value = BiologyMath.Lowest(Enzyme * sum / Denominator);
         AxiomSharp.Core.Expressions.Steps.Add("steady-state velocity", value, "King-Altman");
         return new(value);
     }

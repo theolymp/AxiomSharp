@@ -64,7 +64,13 @@ public partial class EquationSolver
         var root = (-constant / coefficients[1]).Simplify();
         var denominators = new List<Expression>();
         CollectDenominators(g, variable, denominators);
-        return denominators.Any(d => IsZeroAt(d, variable, root))
+        var zeros = denominators.Select(d => IsZeroAt(d, variable, root)).ToList();
+        if (!zeros.Contains(true) && zeros.Contains(null))
+        {
+            return null;
+        }
+
+        return zeros.Contains(true)
             ? Proved([], $"{g} = {logarithm} only at a pole: there is no solution")
             : Proved([root], $"e^u = {value} means {g} = {logarithm}");
 
