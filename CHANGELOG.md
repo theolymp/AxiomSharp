@@ -9,6 +9,9 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Added
 
+- [Core] Equations with infinitely many solutions joined by `|` with single points or other such equations give one list
+  of families: `sin(x) = 0 | x = 5`, `sin(1/x) = 0 | cos(1/x) = 0`.
+- [Physics] Whole, rational and decimal numbers multiply and divide a `PhysicalVariable` in both orders (`2 * g * h`).
 - [Biology] Nerve cells: Nernst and Goldman-Hodgkin-Katz voltages, leaky integrate-and-fire in closed form,
   FitzHugh-Nagumo with its Hopf points, Hodgkin-Huxley with a compiled right-hand side and spike times, passive cable.
 - [Earth] Seismology: travel times in a layered earth and two layers back from picks, epicentre and origin time, elastic
@@ -17,11 +20,22 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Changed
 
+- [Core] Inequalities with one trigonometric function of a linear argument against a constant take the ends in closed
+  form, about 10 to 100 times faster with the same sets; conditions joined by `|` solve each side only once. `tan(2x - 1) < -3`,
+  formerly refused, is solved, and `cot(x) > 1/2` has the exact end `arccot(1/2)`.
 - [Biology] Steady-state velocity, shares and concentrations are free of common numerical content: `1000 * s / (20 * s + 3)`
   instead of `50000 * s / (1000 * s + 150)`.
 - [Earth] Transverse Mercator, UTM, MGRS and Gauss-Krueger: the series is computed about 10 times faster and summed by
   Clenshaw's recurrence (a point with known coefficients 5 to 10 times faster). Far from the central meridian, high
   precisions gain digits: at $f = 1/100$ and 50 digits, 46 degrees away, the former result was off by 4e-39 m.
+
+### Fixed
+
+- [Core] `||x| - 1| = |x| - 1` gave only `-1` and `1` in one order of the sides; the answer is `|x| >= 1`.
+- [Core] `floor(x) - 2 + 1/(x - 2) - 1/(x - 2) = 0` is solved: `2 < x < 3`.
+- [Core] An error while testing whether a denominator vanishes no longer counts as a pole: the result says that it is
+  not decided.
+- [Packaging] The analyzer and the generator are packed from the real build output, also with `-p:AxiomArtifacts`.
 
 ## [0.1.0-alpha.46] - 2027-01-01
 
