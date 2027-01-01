@@ -742,7 +742,8 @@ torque is not an energy, `Hz` is not an angular frequency, a scale temperature i
 ## Limitations and known issues
 
 - A `Quantity` marked `IsApproximate` prints decimals after `≈`. The mark survives unit conversion, sums, products and
-  powers; formulas that read `Value` and build a new quantity do not carry it.
+  powers, into a typed quantity (`Si<TKind>`) and into a formula solved with it; formulas that read `Value` and build a new
+  quantity do not carry it.
 The conversion factors are exact (see above), dimension exponents are exact rationals, and angle units and affine
 temperature scales are part of the catalogue. Design facts: a unit factor other than a power of $\pi$
 must be rational (so $\mathrm{km}^{1/2}$ is rejected as a unit, while `Quantity.Root` handles it in SI units), and only

@@ -436,6 +436,12 @@ $|\vec r|$ in the Coulomb laws and `Magnitude` when the squared length is not a 
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PhysicsExamples.cs#OscillationApproximate)]
 
+## Laws of your own by object
+
+A `PhysicalFormula` of your own takes its rearrangements and its known values by variable object. The numbers are in the units of the variables, and the variables go into the Buckingham pi theorem as they are. A factor in front of a variable needs its expression: `2 * g.Variable`.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ReferenceArgumentExamples.cs#OwnLaw)]
+
 ## Limitations and known issues
 
 * **Collisions:** rigid impacts of two bodies only; friction needs numbers and applies to discs, spheres, rings and shells.
@@ -457,7 +463,8 @@ quotients, radicals), while for an unknown inside a transcendental function it r
   string form. With letters, an unknown under a root that would have two candidate roots is refused.
 - With letters as values, a result holds where the law and its rearrangement are defined (principal branch of roots);
   conditions such as a non-negative radicand are not reported.
-- Typed values are not checked for physical sign: a negative mass is computed with as given.
+- Typed values are not checked for physical sign: a negative mass is computed with as given. The exception is a
+  simulation of particles: a letter mass whose value is negative is refused by `Simulate`.
 
 ## See also
 

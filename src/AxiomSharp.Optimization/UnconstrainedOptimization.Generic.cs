@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using System.Numerics;
 
 namespace AxiomSharp.Optimization;
@@ -7,7 +9,7 @@ namespace AxiomSharp.Optimization;
 public static partial class UnconstrainedOptimization
 {
     /// <summary>The result of a minimisation in <typeparamref name="T"/>: the point, $f$ there, the iterations and whether the gradient test was met.</summary>
-    public sealed partial record OptimizationResult<T>(T[] Point, T Value, int Iterations, bool Converged, OptimizationMethod Method)
+    public sealed partial record OptimizationResult<T>(ImmutableArray<T> Point, T Value, int Iterations, bool Converged, OptimizationMethod Method)
     {
         /// <summary>The method as readable text.</summary>
         public string Description { get => _description ?? Method.Describe(); init => _description = value; }
@@ -41,7 +43,7 @@ public static partial class UnconstrainedOptimization
         {
             if (g.All(v => T.Abs(v) < tol))
             {
-                return new(x, fx, k, true, OptimizationMethod.Bfgs);
+                return new(ImmutableCollectionsMarshal.AsImmutableArray(x), fx, k, true, OptimizationMethod.Bfgs);
             }
 
             var p = new T[n];
@@ -108,12 +110,12 @@ public static partial class UnconstrainedOptimization
             }
             if (s.All(v => T.IsZero(v)))
             {
-                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.Bfgs);
+                return new(ImmutableCollectionsMarshal.AsImmutableArray(xNew), fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.Bfgs);
             }
 
             (x, fx, g) = (xNew, fNew, gNew);
         }
-        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.Bfgs);
+        return new(ImmutableCollectionsMarshal.AsImmutableArray(x), fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.Bfgs);
     }
 
     /// <summary>
@@ -135,7 +137,7 @@ public static partial class UnconstrainedOptimization
         {
             if (g.All(v => T.Abs(v) < tol))
             {
-                return new(x, fx, k, true, OptimizationMethod.LimitedMemoryBfgs);
+                return new(ImmutableCollectionsMarshal.AsImmutableArray(x), fx, k, true, OptimizationMethod.LimitedMemoryBfgs);
             }
 
             var q = (T[])g.Clone();
@@ -194,12 +196,12 @@ public static partial class UnconstrainedOptimization
             }
             if (s.All(v => T.IsZero(v)))
             {
-                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.LimitedMemoryBfgs);
+                return new(ImmutableCollectionsMarshal.AsImmutableArray(xNew), fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.LimitedMemoryBfgs);
             }
 
             (x, fx, g) = (xNew, fNew, gNew);
         }
-        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.LimitedMemoryBfgs);
+        return new(ImmutableCollectionsMarshal.AsImmutableArray(x), fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.LimitedMemoryBfgs);
     }
 
     /// <summary>
@@ -226,7 +228,7 @@ public static partial class UnconstrainedOptimization
         {
             if (g.All(v => T.Abs(v) < tol))
             {
-                return new(x, fx, k, true, OptimizationMethod.ConjugateGradient);
+                return new(ImmutableCollectionsMarshal.AsImmutableArray(x), fx, k, true, OptimizationMethod.ConjugateGradient);
             }
 
             if (DotOf(g, d) >= T.Zero)
@@ -247,7 +249,7 @@ public static partial class UnconstrainedOptimization
 
             if (stalled)
             {
-                return new(xNew, fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.ConjugateGradient);
+                return new(ImmutableCollectionsMarshal.AsImmutableArray(xNew), fNew, k + 1, gNew.All(v => T.Abs(v) < tol), OptimizationMethod.ConjugateGradient);
             }
 
             T num = T.Zero;
@@ -264,7 +266,7 @@ public static partial class UnconstrainedOptimization
 
             (x, fx, g) = (xNew, fNew, gNew);
         }
-        return new(x, fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.ConjugateGradient);
+        return new(ImmutableCollectionsMarshal.AsImmutableArray(x), fx, maxIterations, g.All(v => T.Abs(v) < tol), OptimizationMethod.ConjugateGradient);
     }
 
     private static T DotOf<T>(T[] a, T[] b) where T : INumber<T>

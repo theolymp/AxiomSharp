@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Numerics;
 using AxiomSharp.Calculus;
 using AxiomSharp.Core.Expressions;
@@ -11,13 +13,13 @@ namespace AxiomSharp.Control;
 /// <param name="K">The optimal gain for $u = -Kx$ ($m \times n$).</param>
 /// <param name="ClosedLoopPoles">The eigenvalues of $A - BK$.</param>
 /// <param name="IsStable">Whether the closed loop is asymptotically stable (left half plane, or inside the unit circle for the discrete problem).</param>
-public sealed partial record LqrResult(double[,] P, double[,] K, Complex[] ClosedLoopPoles, bool IsStable);
+public sealed partial record LqrResult(double[,] P, double[,] K, ImmutableArray<Complex> ClosedLoopPoles, bool IsStable);
 
 /// <summary>An exact LQR solution in closed form (entries may contain square roots).</summary>
 /// <param name="P">The scalar Riccati solution, or <c>null</c> for matrix solutions (see <see cref="RiccatiMatrix"/>).</param>
 /// <param name="K">The gain $K$ (one row) for $u = -Kx$.</param>
 /// <param name="ClosedLoopPolynomial">The monic closed-loop characteristic polynomial, coefficients in descending powers of $s$.</param>
-public sealed partial record ExactLqrResult(Expression? P, Expression[] K, Expression[] ClosedLoopPolynomial)
+public sealed partial record ExactLqrResult(Expression? P, ImmutableArray<Expression> K, ImmutableArray<Expression> ClosedLoopPolynomial)
 {
     /// <summary>The symmetric Riccati solution of <see cref="Lqr.TwoByTwo"/> and <see cref="Lqr.Continuous(StateSpace, Matrix, Rational)"/>; <c>null</c> for the scalar problems, which use <see cref="P"/>.</summary>
     public Matrix? RiccatiMatrix { get; init; }
@@ -176,7 +178,7 @@ public static partial class Lqr
             k[i] = (Expression.Constant(r2[0, i]) + alpha * Expression.Constant(r1[0, i]) + beta * Expression.Constant(r0[0, i])).Tidy();
         }
 
-        return new ExactLqrResult(null, k, [Expression.Constant(Rational.One), alpha, beta])
+        return new ExactLqrResult(null, ImmutableCollectionsMarshal.AsImmutableArray(k), [Expression.Constant(Rational.One), alpha, beta])
         {
             RiccatiMatrix = SolveRiccatiEntries(a, b, qm, r, k),
         };
@@ -322,7 +324,7 @@ public static partial class Lqr
         var k = DMat.Mul(DMat.Mul(rinv, DMat.T(b)), p);
         var poles = DMat.Eigenvalues(DMat.Add(a, DMat.Mul(b, k), -1));
         Steps.Add("Matrix sign function of the Hamiltonian gives the stable invariant subspace; K = R^-1 B^T P");
-        return new LqrResult(p, k, poles, poles.All(l => l.Real < -1e-9));
+        return new LqrResult(p, k, ImmutableCollectionsMarshal.AsImmutableArray(poles), poles.All(l => l.Real < -1e-9));
     }
 
     /// <summary>
@@ -378,7 +380,7 @@ public static partial class Lqr
         var k = DMat.Mul(DMat.Inv(DMat.Add(rm, DMat.Mul(DMat.Mul(bt, p), b))), DMat.Mul(DMat.Mul(bt, p), a));
         var poles = DMat.Eigenvalues(DMat.Add(a, DMat.Mul(b, k), -1));
         Steps.Add("Doubling algorithm for the discrete Riccati equation; K = (R + B^T P B)^-1 B^T P A");
-        return new LqrResult(p, k, poles, poles.All(l => l.Magnitude < 1 - 1e-9));
+        return new LqrResult(p, k, ImmutableCollectionsMarshal.AsImmutableArray(poles), poles.All(l => l.Magnitude < 1 - 1e-9));
     }
 
     /// <summary>

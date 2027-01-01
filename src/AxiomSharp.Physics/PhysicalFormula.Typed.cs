@@ -50,6 +50,36 @@ public sealed partial class PhysicalFormula
     public IReadOnlyList<Expression> SolveAll(DimensionlessVariable unknown, params ReadOnlySpan<KnownValue> known)
         => AllExact(unknown, Values(unknown, known));
 
+    /// <summary>
+    /// The value of a variable for values given by variable object: <c>law.Solve(h, (v, 14), (g, 49.Over(5)))</c>. The numbers
+    /// are in the units of the variables.
+    /// </summary>
+    /// <exception cref="ArgumentException">A variable is not one of this formula, given twice or the unknown.</exception>
+    public Rational Solve(PhysicalVariable unknown, params ReadOnlySpan<(PhysicalVariable Variable, Rational Value)> known) =>
+        Solve(unknown.Name, EvaluationContext.Of(Bindings(unknown, known)));
+
+    /// <summary>All real values of a variable for values given by variable object.</summary>
+    /// <exception cref="ArgumentException">A variable is not one of this formula, given twice or the unknown.</exception>
+    public IReadOnlyList<Rational> SolveAll(PhysicalVariable unknown, params ReadOnlySpan<(PhysicalVariable Variable, Rational Value)> known) =>
+        SolveAll(unknown.Name, EvaluationContext.Of(Bindings(unknown, known)));
+
+    private Binding[] Bindings(PhysicalVariable unknown, ReadOnlySpan<(PhysicalVariable Variable, Rational Value)> known)
+    {
+        Own(unknown);
+        var bindings = new Binding[known.Length];
+        var seen = new HashSet<PhysicalVariable>(ReferenceEqualityComparer.Instance) { unknown };
+        for (int i = 0; i < known.Length; i++)
+        {
+            var (variable, value) = known[i];
+            Own(variable);
+            bindings[i] = seen.Add(variable)
+                ? new Binding(variable.Name, value)
+                : throw new ArgumentException($"The {variable.Quantity} '{variable.Name}' of '{Name}' is the unknown or given twice.", nameof(known));
+        }
+
+        return bindings;
+    }
+
     // ---- the typed forms ----
 
     // the variable objects of this formula only: the letter alone does not say what is meant

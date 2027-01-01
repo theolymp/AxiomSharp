@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -66,6 +67,31 @@ public class MultivariableFunction
         }
 
         return Expression.Evaluate(substitutions);
+    }
+
+    /// <summary>The value for values given by variable, in any order: <c>f.Evaluate(x.Is(1), y.Is(2))</c>.</summary>
+    /// <exception cref="ArgumentException">A value is for no variable of the function, given twice or missing.</exception>
+    [OverloadResolutionPriority(-1)]
+    public Rational Evaluate(params ReadOnlySpan<Binding> values)
+    {
+        var substitutions = new Dictionary<string, Rational>(StringComparer.Ordinal);
+        foreach (var value in values)
+        {
+            if (!Variables.Contains(value.Name))
+            {
+                throw new ArgumentException($"'{value.Name}' is not a variable of the function; its variables are {string.Join(", ", Variables)}.", nameof(values));
+            }
+
+            if (!substitutions.TryAdd(value.Name, value.Value))
+            {
+                throw new ArgumentException($"The variable '{value.Name}' is given twice.", nameof(values));
+            }
+        }
+
+        var missing = Variables.Where(v => !substitutions.ContainsKey(v)).ToList();
+        return missing.Count == 0
+            ? Expression.Evaluate(substitutions)
+            : throw new ArgumentException($"The value(s) of {string.Join(", ", missing)} are missing.", nameof(values));
     }
 
     /// <summary>
@@ -245,13 +271,17 @@ public class MultivariableFunction
     {
         var vars = Variables.Select(v => (Expression)Coordinate(v)).ToArray();
         var set = CertifiedSystems.Find([.. Variables.Select(v => Expression.Differentiate(v))], vars, lower, upper);
-        var points = set.Points.Select(p => new CriticalPoint
+        var points = set.Points.Select(p =>
         {
-            Position = p.Value,
-            Value = Expression.Compile(vars).Invoke(p.Value),
-            Variables = [.. Variables],
-            Type = Variables.Count >= 2 ? Hessian().ClassifyCriticalPoint(p.Value)
-                : ClassifyOneDimensional(Expression.Differentiate(Variables[0]).Differentiate(Variables[0]).Compile(vars).Invoke(p.Value)),
+            Rational[] at = [.. p.Value];
+            return new CriticalPoint
+            {
+                Position = at,
+                Value = Expression.Compile(vars).Invoke(at),
+                Variables = [.. Variables],
+                Type = Variables.Count >= 2 ? Hessian().ClassifyCriticalPoint(at)
+                : ClassifyOneDimensional(Expression.Differentiate(Variables[0]).Differentiate(Variables[0]).Compile(vars).Invoke(at)),
+            };
         }).ToList();
         return new(points, set);
     }

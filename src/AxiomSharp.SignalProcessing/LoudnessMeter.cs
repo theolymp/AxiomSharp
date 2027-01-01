@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Numerics.Tensors;
 
 namespace AxiomSharp.SignalProcessing;
@@ -8,7 +10,7 @@ namespace AxiomSharp.SignalProcessing;
 /// <param name="ShortTerm">The loudness of every 3 s window, 100 ms apart (empty if the signal is shorter).</param>
 /// <param name="Range">The loudness range in LU, <c>null</c> without a gated 3 s window.</param>
 /// <param name="TruePeak">The true peak in dBTP.</param>
-public sealed partial record LoudnessReport(double Integrated, double[] Momentary, double[] ShortTerm, double? Range, double TruePeak)
+public sealed partial record LoudnessReport(double Integrated, ImmutableArray<double> Momentary, ImmutableArray<double> ShortTerm, double? Range, double TruePeak)
 {
     /// <summary>The largest momentary loudness, <c>null</c> if the signal is shorter than 400 ms.</summary>
     public double? MaxMomentary => Momentary.Length == 0 ? null : Momentary.Max();
@@ -91,7 +93,7 @@ public static class LoudnessMeter
         var shortTerm = Windows(energy, sampleRate, 3.0);
         var scratch = new double[momentary.Length];
         return new LoudnessReport(
-            IntegratedOf(momentary, scratch), Array.ConvertAll(momentary, Lufs), Array.ConvertAll(shortTerm, Lufs),
+            IntegratedOf(momentary, scratch), ImmutableCollectionsMarshal.AsImmutableArray(Array.ConvertAll(momentary, Lufs)), ImmutableCollectionsMarshal.AsImmutableArray(Array.ConvertAll(shortTerm, Lufs)),
             RangeOf(shortTerm, scratch), 20 * Math.Log10(peak));
     }
 

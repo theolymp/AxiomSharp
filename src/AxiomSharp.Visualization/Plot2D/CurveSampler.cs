@@ -1,3 +1,5 @@
+using AxiomSharp.Core.Compilation;
+
 namespace AxiomSharp.Visualization;
 
 /// <summary>Kind of a detected break of a sampled curve.</summary>
@@ -20,11 +22,32 @@ public enum DiscontinuityKind
 /// <param name="Right">First curve point after the break (non-finite if unknown).</param>
 public readonly record struct Discontinuity(double Position, DiscontinuityKind Kind, PlotPoint Left, PlotPoint Right);
 
+/// <summary>How <see cref="CurveSampler"/> computes the values of a curve.</summary>
+public enum CurveEvaluation
+{
+    /// <summary>
+    /// Compiled <see cref="double"/> arithmetic with a running rounding error bound (the default): where the bound
+    /// exceeds about $10^{-12}$ relative ($10^{-9}$ for values beyond $10^3$), e.g. by cancellation or next to a pole, that
+    /// point is computed exactly. Functions without a compiled form (user functions, an unbound further variable) are
+    /// computed exactly throughout.
+    /// </summary>
+    Compiled,
+
+    /// <summary>
+    /// Every value is computed by Core's exact evaluator at the exact rational value of the parameter, with the digits of
+    /// the <see cref="EvaluationContext"/>. Much slower.
+    /// </summary>
+    Exact,
+}
+
 /// <summary>Options of <see cref="CurveSampler"/>.</summary>
 public sealed record SamplingOptions
 {
     /// <summary>Default options (400 points).</summary>
     public static readonly SamplingOptions Default = new();
+
+    /// <summary>How the values are computed (default: <see cref="CurveEvaluation.Compiled"/>).</summary>
+    public CurveEvaluation Evaluation { get; init; }
 
     /// <summary>Number of equidistant parameter samples (at least 2).</summary>
     public int Points { get; init; } = 400;
@@ -75,8 +98,8 @@ public sealed partial record SampledCurve(ImmutableArray<Polyline> Branches, Imm
 
 /// <summary>
 /// Samples function graphs $y = f(x)$, parametric curves $(x(t), y(t))$ and polar curves $r = r(\varphi)$ and splits them
-/// at poles, jumps and undefined points. Values are computed by Core's exact evaluator at the exact rational value of
-/// each floating-point parameter and then converted to <see cref="double"/> (plotting is inherently floating-point).
+/// at poles, jumps and undefined points. Values are <see cref="double"/> (plotting is inherently floating-point);
+/// <see cref="SamplingOptions.Evaluation"/> chooses between compiled and exact computation.
 /// </summary>
 /// <remarks>
 /// Two consecutive samples $P_i$, $P_{i+1}$ are compared with the view-normalized distance
@@ -93,7 +116,7 @@ public static class CurveSampler
         SamplingOptions? options = null, EvaluationContext? context = null)
     {
         options ??= SamplingOptions.Default;
-        var f = Compile(function, variable, context);
+        var f = Compile(function, variable, options, context);
         Steps.Add($"Sample y = f({variable.Name}) at {options.Points} points on [{xMin:G6}, {xMax:G6}]", function);
         return Sample(t => new PlotPoint(t, f(t)), xMin, xMax, options with { XRange = options.XRange ?? (xMin, xMax) });
     }
@@ -103,8 +126,8 @@ public static class CurveSampler
         SamplingOptions? options = null, EvaluationContext? context = null)
     {
         options ??= SamplingOptions.Default;
-        var fx = Compile(x, parameter, context);
-        var fy = Compile(y, parameter, context);
+        var fx = Compile(x, parameter, options, context);
+        var fy = Compile(y, parameter, options, context);
         Steps.Add($"Sample the parametric curve at {options.Points} values of {parameter.Name} in [{tMin:G6}, {tMax:G6}]");
         return Sample(t => new PlotPoint(fx(t), fy(t)), tMin, tMax, options);
     }
@@ -117,7 +140,7 @@ public static class CurveSampler
         SamplingOptions? options = null, EvaluationContext? context = null)
     {
         options ??= SamplingOptions.Default;
-        var r = Compile(radius, angle, context);
+        var r = Compile(radius, angle, options, context);
         Steps.AddFormula("Polar to Cartesian coordinates", @"x = r(\varphi)\cos\varphi, \quad y = r(\varphi)\sin\varphi");
         return Sample(phi => { var rr = r(phi); return new PlotPoint(rr * Math.Cos(phi), rr * Math.Sin(phi)); }, phiMin, phiMax, options);
     }
@@ -126,7 +149,8 @@ public static class CurveSampler
     /// Robust automatic range of sampled values: with the empirical quantiles $q_l$, $q_h$ of order $q$ and $1 - q$, the
     /// range is $[\min, \max]$ unless $\max - \min &gt; 5\,(q_h - q_l)$ (outliers such as values next to a pole); then it is
     /// $[q_l - \tfrac12(q_h - q_l),\ q_h + \tfrac12(q_h - q_l)]$ intersected with $[\min, \max]$. A constant sample $c$
-    /// gives $[c - 1, c + 1]$.
+    /// gives $[c - 1, c + 1]$; values that differ only by rounding ($\max - \min \le 10^{-11} \max(|\min|, |\max|)$) count as
+    /// constant.
     /// </summary>
     public static (double Min, double Max) AutoRange(IEnumerable<double> values, double quantile = 0.05)
     {
@@ -144,17 +168,33 @@ public static class CurveSampler
             var pad = (qh - ql) / 2;
             (lo, hi) = (Math.Max(lo, ql - pad), Math.Min(hi, qh + pad));
         }
-        return lo == hi ? (lo - 1, hi + 1) : (lo, hi);
+        return hi - lo <= 1e-11 * Math.Max(Math.Abs(lo), Math.Abs(hi)) ? (lo - 1, hi + 1) : (lo, hi);
     }
 
-    private static Func<double, double> Compile(Expression e, VariableExpression v, EvaluationContext? context)
+    private static Func<double, double> Compile(Expression e, VariableExpression v, SamplingOptions options, EvaluationContext? context)
     {
-        var compiled = e.Compile(context ?? EvaluationContext.Empty, v.Name);
+        if (!Enum.IsDefined(options.Evaluation))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Evaluation, "Unknown curve evaluation.");
+        }
+
+        var exact = Exact(e, v, context);
+        if (options.Evaluation == CurveEvaluation.Exact || GuardedDouble.TryCompile(e, v, context ?? EvaluationContext.Empty) is not { } compiled)
+        {
+            return exact;
+        }
+
+        return t => compiled.TryEvaluate(t, out var value) ? value : exact(t);
+    }
+
+    private static Func<double, double> Exact(Expression e, VariableExpression v, EvaluationContext? context)
+    {
+        var exact = e.Compile(context ?? EvaluationContext.Empty, v.Name);   // reports an unbound variable
         return t =>
         {
             try
             {
-                var value = compiled.Invoke(PlotGeometry.ExactRational(t)).ToDouble();
+                var value = exact.Invoke(PlotGeometry.ExactRational(t)).ToDouble();
                 return double.IsFinite(value) ? value : double.NaN;
             }
             catch (Exception ex) when (ex is ArithmeticException or ArgumentException or InvalidOperationException or NotSupportedException or OverflowException)

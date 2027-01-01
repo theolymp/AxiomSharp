@@ -90,7 +90,8 @@ public sealed record OrbitState
     /// $\vec r\times\vec v = 0$, otherwise <see cref="InclinedElements"/>, <see cref="CircularInclinedElements"/>,
     /// <see cref="EquatorialElements"/> or <see cref="CircularEquatorialElements"/>. Only an exact zero is degenerate.
     /// </summary>
-    /// <exception cref="NotSupportedException">A component or $\mu$ is not a rational number.</exception>
+    /// <exception cref="NotSupportedException">A component is not rational, $\mu$ contains letters, or a sign that decides the
+    /// kind of elements cannot be determined.</exception>
     public OrbitalElements ToElements() => ElementsFromState.Of(Mu, Numbers(Position), Numbers(Velocity));
 
     private static Rational[] Numbers(Vector vector)

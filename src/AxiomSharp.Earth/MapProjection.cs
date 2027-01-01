@@ -91,7 +91,7 @@ public abstract record MapProjection
         int work = EarthMath.Work(digits) + 10;
         var (phi, lambda) = Unproject(EarthMath.Number(x.Value, work, "coordinate x"), EarthMath.Number(y.Value, work, "coordinate y"), work);
         var longitude = EarthMath.Wrap(lambda + Meridian(work), work);
-        return new(EarthMath.Latitude(phi, digits, work), EarthMath.Rounded(longitude, digits));
+        return new(EarthMath.Latitude(phi, digits, work), EarthMath.Longitude(longitude, digits, work, EarthMath.Rounded(longitude, digits)));
     }
 
     /// <summary>The point shown at a place of the map.</summary>

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Collections;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -263,8 +265,7 @@ public record Matrix : Expression, IEnumerable<Vector>
     public override int GetHashCode()
     {
         var h = new HashCode();
-        h.Add(Rows);
-        h.Add(Columns);
+        h.Add((((ulong)(uint)Rows << 32) | (uint)Columns) * 0x6600AB570A7DF013UL); // the shape as one word
         foreach (var e in _elements)
         {
             h.Add(e);
@@ -1017,10 +1018,8 @@ public record Vector : Expression, IEnumerable<Expression>
     /// </summary>
     public Expression this[int index] => _elements[index];
 
-    /// <summary>
-    /// Gets the internal elements array for advanced operations
-    /// </summary>
-    public Expression[] Elements => _elements;
+    /// <summary>The components as a read-only view of the vector's own storage (no copy).</summary>
+    public ImmutableArray<Expression> Elements => ImmutableCollectionsMarshal.AsImmutableArray(_elements);
 
     /// <summary>Structural equality like every expression node: same dimension and equal components.</summary>
     public virtual bool Equals(Vector? other)

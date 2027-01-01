@@ -30,7 +30,7 @@ graph TD
     Core --> Color
     Core --> Finance
     Core & LinearAlgebra & Calculus --> Dynamics
-    Core & LinearAlgebra & Statistics --> Biology
+    Core & LinearAlgebra & Statistics & Calculus & Dynamics & Units --> Biology
     Core --> Languages
     Core & Units & Physics & LinearAlgebra --> Astronomy
     Core & Calculus & Units & Physics --> Earth
@@ -107,7 +107,7 @@ classDiagram
 * `ScalarExpression<R>` is a constant of another coefficient domain, `IndexedExpression` a member of a symbolic family.
 * `Evaluate` walks the tree with a dictionary of variable values and returns an exact `Rational`.
 * `Simplify` and `Expand` are implemented *inside* the nodes (`SimplifyInternal`, `ExpandInternal`) and cached
-  in the static `ExpressionCache` (weak references; entries are looked up by hash code and confirmed by structural equality).
+  in the static `ExpressionCache` (weak references; entries are looked up by hash code and confirmed by structural equality; two bounded tables, the older one is dropped when the newer one is full).
 
 ## Visitors and rewriters
 

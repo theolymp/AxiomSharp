@@ -47,6 +47,15 @@ public sealed partial record Ellipsoid
     /// <summary>The ellipsoid of the World Geodetic System 1984: $a = 6378137$ m and $1/f = 298.257223563$, both fixed by definition.</summary>
     public static Ellipsoid Wgs84 { get; } = new(new Rational(6_378_137), Rational.One / new Rational(298_257_223_563, 1_000_000_000));
 
+    /// <summary>
+    /// The ellipsoid of the Geodetic Reference System 1980: $a = 6378137$ m and $1/f = 298.257222101$. Its flattening follows
+    /// from the defining constants of that system; this is the conventional value to nine decimals.
+    /// </summary>
+    public static Ellipsoid Grs80 { get; } = new(new Rational(6_378_137), Rational.One / new Rational(298_257_222_101, 1_000_000_000));
+
+    /// <summary>The ellipsoid of Bessel 1841: $a = 6377397.155$ m and $1/f = 299.1528128$, the conventional values in metres.</summary>
+    public static Ellipsoid Bessel1841 { get; } = new(new Rational(6_377_397_155, 1000), Rational.One / new Rational(2_991_528_128, 10_000_000));
+
     /// <summary>The equatorial radius $a$.</summary>
     public SiResult<Length> SemiMajorAxis { get; }
 
@@ -176,10 +185,32 @@ public sealed partial record Ellipsoid
         }
 
         var a = EarthMath.Number(A, work, "semi-major axis");
-        var b = EarthMath.R(a * (1 - Flattening), work);
         var x = EarthMath.Number(point.X.Value, work, "x coordinate");
         var y = EarthMath.Number(point.Y.Value, work, "y coordinate");
         var z = EarthMath.Number(point.Z.Value, work, "z coordinate");
+        var (status, phi, lambda, h) = Foot(x, y, z, work);
+        var result = new GeodeticPoint(
+            EarthMath.Latitude(phi, digits, work), EarthMath.Longitude(lambda, digits, work, EarthMath.Rounded(lambda, digits)),
+            EarthMath.Rounded(h, digits));
+        return new(status, result, digits);
+    }
+
+    // x, y, z of a geodetic position, numbers only
+    internal (Rational X, Rational Y, Rational Z) Cartesian(Geo geo, int work)
+    {
+        var a = EarthMath.Number(A, work, "semi-major axis");
+        var (s, c) = EarthMath.SinCos(geo.Phi, work);
+        var (sl, cl) = EarthMath.SinCos(geo.Lambda, work);
+        var n = EarthMath.R(a / EarthMath.Sqrt(1 - (EccentricitySquared * s * s), work), work);
+        var p = EarthMath.R((n + geo.Height) * c, work);
+        return (EarthMath.R(p * cl, work), EarthMath.R(p * sl, work), EarthMath.R(((n * (1 - EccentricitySquared)) + geo.Height) * s, work));
+    }
+
+    // the geodetic coordinates of an earth-centred point, unrounded
+    internal (CartesianStatus Status, Rational Phi, Rational Lambda, Rational Height) Foot(Rational x, Rational y, Rational z, int work)
+    {
+        var a = EarthMath.Number(A, work, "semi-major axis");
+        var b = EarthMath.R(a * (1 - Flattening), work);
         var p = EarthMath.Hypot(x, y, work);
         bool onAxis = EarthMath.Negligible(p / a, work), inPlane = EarthMath.Negligible(z / a, work);
         var pi = RationalMath.Pi(work);
@@ -226,7 +257,7 @@ public sealed partial record Ellipsoid
             {
                 if (i > 400)
                 {
-                    throw new NotSupportedException($"The latitude did not converge to {digits} decimals; the point is too close to the singular edge.");
+                    throw new NotSupportedException($"The latitude did not converge; the point is too close to the singular edge.");
                 }
 
                 var u = a * p / (t + a * a);
@@ -248,8 +279,6 @@ public sealed partial record Ellipsoid
             phi = z.Sign < 0 ? -phi : phi;
         }
 
-        var result = new GeodeticPoint(
-            EarthMath.Latitude(phi, digits, work), EarthMath.Rounded(lambda, digits), EarthMath.Rounded(h, digits));
-        return new(status, result, digits);
+        return (status, phi, lambda, h);
     }
 }

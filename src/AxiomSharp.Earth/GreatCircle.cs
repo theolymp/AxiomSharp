@@ -9,6 +9,30 @@ namespace AxiomSharp.Earth;
 public sealed record GreatCircle
 {
     private readonly Expression _radius;
+    private readonly Cache _solved = new();
+
+    private sealed record SolvedArc(bool Coincident, Rational Sigma, Rational SinSigma,
+        (Rational X, Rational Y, Rational Z) Start, (Rational X, Rational Y, Rational Z) End);
+
+    // the numbers of the arc, kept for the next waypoint; not part of the value of the record
+    private sealed class Cache
+    {
+        private (int Work, SolvedArc Arc)? _last;
+        private readonly object _gate = new();
+
+        public SolvedArc Of(int work, Func<int, SolvedArc> solve)
+        {
+            lock (_gate)
+            {
+                if (_last is not { } kept || kept.Work != work)
+                {
+                    _last = kept = (work, solve(work));
+                }
+
+                return kept.Arc;
+            }
+        }
+    }
 
     internal GreatCircle(Expression radius, GeodeticPoint from, GeodeticPoint to)
     {
@@ -16,6 +40,12 @@ public sealed record GreatCircle
         ArgumentNullException.ThrowIfNull(to);
         (_radius, From, To) = (radius, from, to);
     }
+
+    /// <inheritdoc/>
+    public bool Equals(GreatCircle? other) => other is not null && _radius.Equals(other._radius) && From.Equals(other.From) && To.Equals(other.To);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(_radius, From, To);
 
     /// <summary>The start.</summary>
     public GeodeticPoint From { get; }
@@ -78,6 +108,7 @@ public sealed record GreatCircle
 
     /// <summary>The point after the fraction <paramref name="fraction"/> of the arc (0 the start, 1 the end).</summary>
     /// <exception cref="InvalidOperationException">The points are antipodal.</exception>
+    /// <remarks>Exact and with letters; for a route of many points in decimals use <see cref="Waypoint(Rational, int)"/>.</remarks>
     public GeodeticPoint Waypoint(Rational fraction)
     {
         var sigma = Sigma;
@@ -102,6 +133,60 @@ public sealed record GreatCircle
         var y = a * Fn.Cos(Phi(From)) * Fn.Sin(Lambda(From)) + b * Fn.Cos(Phi(To)) * Fn.Sin(Lambda(To));
         var z = a * Fn.Sin(Phi(From)) + b * Fn.Sin(Phi(To));
         return new(Fn.Atan2(z, Expression.Sqrt(Expression.Pow(x, 2) + Expression.Pow(y, 2))).Simplify(), Fn.Atan2(y, x).Simplify());
+    }
+
+    /// <summary>
+    /// The point after the fraction $t$ of the arc in decimals: $\frac{\sin((1-t)\sigma)\,p_1 + \sin(t\sigma)\,p_2}{\sin\sigma}$ with
+    /// the unit vectors $p_1$, $p_2$ of the end points. The vectors and the angle $\sigma$ are computed once for this arc and
+    /// reused, so a route of many points costs little more than one.
+    /// </summary>
+    /// <param name="fraction">0 the start, 1 the end.</param>
+    /// <param name="digits">The number of decimals of latitude and longitude in radians.</param>
+    /// <exception cref="InvalidOperationException">The points are antipodal, or a coordinate contains a letter.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="digits"/> is out of range.</exception>
+    public GeodeticPoint Waypoint(Rational fraction, int digits)
+    {
+        int work = EarthMath.Work(digits);
+        var arc = _solved.Of(work, Solve);
+        if (arc.Coincident)
+        {
+            return From;
+        }
+
+        var a = RationalMath.Sin(EarthMath.R((1 - fraction) * arc.Sigma, work), work);
+        var b = RationalMath.Sin(EarthMath.R(fraction * arc.Sigma, work), work);
+        var x = EarthMath.R((a * arc.Start.X + b * arc.End.X) / arc.SinSigma, work);
+        var y = EarthMath.R((a * arc.Start.Y + b * arc.End.Y) / arc.SinSigma, work);
+        var z = EarthMath.R((a * arc.Start.Z + b * arc.End.Z) / arc.SinSigma, work);
+        var latitude = EarthMath.Atan2(z, EarthMath.Hypot(x, y, work), work);
+        var longitude = EarthMath.Negligible(x, work) && EarthMath.Negligible(y, work) ? Rational.Zero : EarthMath.Atan2(y, x, work);
+        return new(EarthMath.Latitude(latitude, digits, work), EarthMath.Rounded(longitude, digits));
+    }
+
+    private SolvedArc Solve(int work)
+    {
+        var (start, end) = (UnitVector(From, work), UnitVector(To, work));
+        var cross = (X: start.Y * end.Z - start.Z * end.Y, Y: start.Z * end.X - start.X * end.Z, Z: start.X * end.Y - start.Y * end.X);
+        var sine = EarthMath.Sqrt(cross.X * cross.X + cross.Y * cross.Y + cross.Z * cross.Z, work);
+        var cosine = EarthMath.R(start.X * end.X + start.Y * end.Y + start.Z * end.Z, work);
+        if (EarthMath.Negligible(sine, work))
+        {
+            if (cosine.Sign < 0)
+            {
+                throw new InvalidOperationException("The points are antipodal: every great circle through one passes the other, so no waypoint is determined.");
+            }
+
+            return new(true, Rational.Zero, Rational.One, start, end);
+        }
+
+        return new(false, EarthMath.Atan2(sine, cosine, work), sine, start, end);
+    }
+
+    private static (Rational X, Rational Y, Rational Z) UnitVector(GeodeticPoint p, int work)
+    {
+        var (sinPhi, cosPhi) = EarthMath.SinCos(EarthMath.Number(Phi(p), work, "latitude"), work);
+        var (sinLambda, cosLambda) = EarthMath.SinCos(EarthMath.Number(Lambda(p), work, "longitude"), work);
+        return (EarthMath.R(cosPhi * cosLambda, work), EarthMath.R(cosPhi * sinLambda, work), sinPhi);
     }
 
     private void RequireDirection()

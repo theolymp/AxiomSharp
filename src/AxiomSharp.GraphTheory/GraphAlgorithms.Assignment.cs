@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -10,7 +12,7 @@ public static partial class GraphAlgorithms
     /// <summary>Result of an assignment problem.</summary>
     /// <param name="RowToColumn">The column assigned to each row, or $-1$ for a row left unassigned (more rows than columns).</param>
     /// <param name="Total">The total cost (or, when maximising, the total profit) of the assignment, exact.</param>
-    public sealed partial record AssignmentResult(int[] RowToColumn, Rational Total);
+    public sealed partial record AssignmentResult(ImmutableArray<int> RowToColumn, Rational Total);
 
     /// <summary>A matching edge with its weight.</summary>
     public readonly record struct WeightedPair<TVertex>(TVertex Left, TVertex Right, Rational Weight);
@@ -66,7 +68,7 @@ public static partial class GraphAlgorithms
         }
 
         Steps.AddValue(maximize ? "Maximum total" : "Minimum total", @"\sum_i c_{i,\sigma(i)}", total);
-        return new AssignmentResult(assignment, total);
+        return new AssignmentResult(ImmutableCollectionsMarshal.AsImmutableArray(assignment), total);
     }
 
     /// <summary>

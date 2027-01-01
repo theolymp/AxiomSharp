@@ -22,6 +22,7 @@ public sealed partial record MechanicalSystem
     {
         using var quiet = Steps.Suppress();
         var context = EvaluationContext.Of(parameters);
+        MechanicalSystem.RequireMasses(Masses, context);
         Expression[] arguments = [Time, .. Coordinates, .. Velocities];
         Expression[] positions = [Time, .. Coordinates];
         CompiledFunction<T> Compile(IReadOnlyList<Expression> outputs, Expression[] inputs) => CompiledFunction.Create<T>(outputs, inputs, context);
@@ -94,6 +95,7 @@ public sealed partial record HamiltonianSystem
     {
         using var quiet = Steps.Suppress();
         var context = EvaluationContext.Of(parameters);
+        MechanicalSystem.RequireMasses(Masses, context);
         Expression[] arguments = [Time, .. Coordinates, .. Momenta];
         Expression[] force = [.. Momenta.Select(p => MechanicalSystem.Partial(Hamiltonian, p)),
             .. Coordinates.Select(q => MechanicalSystem.Partial(Hamiltonian, q))];

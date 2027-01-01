@@ -773,6 +773,12 @@ as expressions, the method (`SolutionMethod`, with its readable text in `Descrip
 the solution is exact; the coefficients are collected with exact arithmetic (they may contain other variables, then
 only linear and quadratic equations are solved).
 
+Conditions and the equation solver agree on waves of a reciprocal, absolute values and roots of squares. Where every
+number of a half line solves the equation, the result is an identity (`SolutionMethod.Identity`) with its bound in
+`Requirements`. Conditions with infinitely many solutions combine with `|` and `&` where they have a common period:
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SolverAgreementExamples.cs#SolverAndCondition)]
+
 **Linear:** $ax + b = 0 \Rightarrow x = -b/a$.
 
 **Quadratic** $ax^2 + bx + c = 0$ with the discriminant $D = b^2 - 4ac$:
@@ -1470,6 +1476,9 @@ multidimensional point sets, not scalar `Domain`s.
 
 ## Limitations and known issues
 
+- Closed forms are tidied for numbers only: solutions with parameters stay factored, and `1 / (2 / ln(2))` is not turned
+  over.
+
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#ApproximateStaysApproximate)]
 
 * **Approximations.** A number marked `≈` (`ConstantExpression.IsApproximate`) stays marked through `+ - * /`, powers,
@@ -1493,8 +1502,7 @@ multidimensional point sets, not scalar `Domain`s.
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/InequalityExamples.cs#LimitsAndJumps)]
 
 * **Products and ranges.** A product is solved only if every factor is defined everywhere: $\ln x \sin x = 0$ is refused.
-  $\sqrt{x^2} = x$ is decided by `Condition.Solve`; `EquationSolver` has no result type for a half line and finds no solution
-  (`IsExact` is `false`).
+  A solution set of several intervals has no result type in `EquationSolver`; use `Condition.Solve` then.
 * **Periodic conditions.** An equation with infinitely many solutions, such as $\sin x = \tfrac12$, gives families with an
   integer parameter in `InequalityResult.Families` (with their `Requirements`); `Solution` and `Contains` then throw.
   Inequalities with infinitely many sign changes that do not [repeat with a period](#periodic-inequalities), such as
@@ -1502,7 +1510,8 @@ multidimensional point sets, not scalar `Domain`s.
 * **Periodic sets.** The arguments must be $px+q$ with all $p$ rational, or all $p$ rational multiples of $\pi$, and the common
   period at most 64 of the shortest ones. The work is bounded by the degree in the sine and cosine of the period: above 64
   (`cos(x)^100`) the inequality is refused, and above 8 in one factor (`sin x + sin 10x`) the ends are not searched for
-  closed forms. Alternatives (`|`) of periodic conditions are not solved; solve each and use
+  closed forms. Alternatives (`|`) of periodic conditions without a common period, or of a periodic condition with a
+  finite set or an interval, are not solved; solve each and use
   `Union`. Where an end has no closed form it is approximate (`IsExact` is `false`), and equality of sets and the reduction
   to the smallest period are then not reliable.
 

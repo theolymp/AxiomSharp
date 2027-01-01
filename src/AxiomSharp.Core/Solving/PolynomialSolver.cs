@@ -188,7 +188,10 @@ internal static class PolynomialSolver
             var (a, b, c) = (coeffs[2], coeffs[1], coeffs[0]);
             var disc = (b * b - C(4) * a * c).Simplify();
             log.Add("Discriminant D = b^2 - 4ac", disc, "quadratic formula");
-            var sq = Expression.Sqrt(disc);
+            // A discriminant without letters and certainly negative, such as -4 ln(2)^2: its root is written with i.
+            var sq = disc.GetVariables().Count == 0 && EquationSolver.SignAt(disc, variable, disc) is < 0
+                ? Imaginary * Expression.Sqrt((-disc).Simplify())
+                : Expression.Sqrt(disc);
             var r1 = ((-b + sq) / (C(2) * a)).Simplify();
             var r2 = ((-b - sq) / (C(2) * a)).Simplify();
             log.Add("x = (-b ± sqrt(D)) / (2a)", null, "quadratic formula");

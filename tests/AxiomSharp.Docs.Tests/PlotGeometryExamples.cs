@@ -57,6 +57,30 @@ public class PlotGeometryExamples
     }
 
     [Fact]
+    public void CompiledAndExactCurves()
+    {
+        #region CurveEvaluation
+        var function = Fn.Sin(X) / X;
+
+        // compiled double arithmetic, exact only where rounding would show
+        SampledCurve fast = CurveSampler.SampleFunction(function, X, -10, 10);
+
+        // every sample with the exact evaluator
+        SampledCurve reference = CurveSampler.SampleFunction(function, X, -10, 10,
+            new SamplingOptions { Evaluation = CurveEvaluation.Exact });
+        #endregion
+
+        Assert.Equal(reference.DefinedCount, fast.DefinedCount);
+        var expected = reference.Unclipped.SelectMany(b => b.Points).ToArray();
+        var actual = fast.Unclipped.SelectMany(b => b.Points).ToArray();
+        Assert.Equal(expected.Length, actual.Length);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i].Y, actual[i].Y, 1e-12);
+        }
+    }
+
+    [Fact]
     public void PoleAndJumpDetection()
     {
         #region PoleAndJumpDetection

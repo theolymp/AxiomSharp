@@ -107,6 +107,9 @@ public abstract record PredicateExpression : Expression
     /// <summary>Evaluates the condition for the given variable values.</summary>
     public abstract bool Holds(IReadOnlyDictionary<string, Rational> variables);
 
+    /// <summary>Whether the predicate holds for values given by variable: <c>predicate.Holds(x.Is(1), y.Is(2))</c>.</summary>
+    public bool Holds(params ReadOnlySpan<Binding> values) => Evaluate(values).IsOne;
+
     /// <inheritdoc/>
     public override Rational Evaluate(IReadOnlyDictionary<string, Rational> variables)
         => Holds(variables) ? Rational.One : Rational.Zero;

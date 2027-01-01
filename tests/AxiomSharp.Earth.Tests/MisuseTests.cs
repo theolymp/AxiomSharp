@@ -14,6 +14,14 @@ public class MisuseTests
     [InlineData("WaterWave.FromLength(5.Degrees(), 1)", "CS1503")]
     [InlineData("Ellipsoid.Sphere(5.Degrees())", "CS1503")]
     [InlineData("Ellipsoid.Wgs84.Destination(new(0, 0), 90.Degrees(), 5.Degrees())", "CS1503")]
+    [InlineData("GeographicSystem.Wgs84.At(48.Degrees(), 11.Degrees()).To(ProjectedSystem.WebMercator)", null)]
+    [InlineData("GeographicSystem.Wgs84.At(48.Meters(), 11.Degrees())", "CS1503")]
+    [InlineData("GeographicSystem.Wgs84.At(0, 0).To(\"EPSG:3857\")", "CS1503")]
+    [InlineData("GeographicSystem.Wgs84.At(0, 0).To(ProjectedSystem.WebMercator, default(TimeDependentHelmert)!)", "CS1503")]
+    [InlineData("new LocalFrame(new GeodeticPoint(0, 0))", "CS1503")]
+    [InlineData("MgrsSquare.At(GeographicSystem.Wgs84.At(0, 0), 5)", "CS1503")]
+    [InlineData("SexagesimalAngle.Format(5.Meters(), AngleNotation.DecimalDegrees, AngleAxis.Latitude, 2)", "CS1503")]
+    [InlineData("GeohashCell.At(new(0, 0), \"9\")", "CS1503")]
     public void WhatCompiles(string expression, string? error)
     {
         var code = $$"""

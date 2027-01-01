@@ -12,6 +12,10 @@ public readonly record struct DimensionalVariable(string Name, Dimensions Dimens
 {
     /// <summary>Converts a <c>(name, dimension)</c> tuple.</summary>
     public static implicit operator DimensionalVariable((string Name, Dimensions Dimensions) t) => new(t.Name, t.Dimensions);
+
+    /// <summary>A variable and its dimensions: <c>(v, Dimensions.SpeedDimension)</c>.</summary>
+    public static implicit operator DimensionalVariable((VariableExpression Variable, Dimensions Dimensions) t) =>
+        new(t.Variable.Name, t.Dimensions);
 }
 
 /// <summary>
@@ -34,6 +38,18 @@ public sealed record PiGroup(IReadOnlyList<int> Exponents, IReadOnlyList<string>
 
         throw new ArgumentException($"No variable '{name}'.", nameof(name));
     }
+
+    /// <summary>The exponent of a variable in the group.</summary>
+    /// <exception cref="ArgumentException">The group has no variable of that name.</exception>
+    public int ExponentOf(VariableExpression variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        return ExponentOf(variable.Name);
+    }
+
+    /// <summary>The exponent of a described variable, such as a <c>PhysicalVariable</c>.</summary>
+    /// <exception cref="ArgumentException">The group has no variable of that name.</exception>
+    public int ExponentOf(DimensionalVariable variable) => ExponentOf(variable.Name);
 
     /// <summary>The group as LaTeX: positive exponents in the numerator, negative ones in the denominator.</summary>
     public string ToLatex()

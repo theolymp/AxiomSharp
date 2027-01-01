@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using AxiomSharp.LinearAlgebra;
@@ -138,7 +140,7 @@ public sealed partial class TransferMatrix
             max[k] = sv[0];
             min[k] = sv[^1];
         }
-        return new SingularValueData(omega, max, min);
+        return new SingularValueData(ImmutableCollectionsMarshal.AsImmutableArray(omega), ImmutableCollectionsMarshal.AsImmutableArray(max), ImmutableCollectionsMarshal.AsImmutableArray(min));
     }
 
     /// <inheritdoc />

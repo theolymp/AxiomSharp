@@ -711,7 +711,9 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
             return TField.One;
         }
 
-        var a = (TElement[])_d.Clone();
+        using var work = new Scratch<TElement>(_d.Length);
+        var a = work.Array;
+        _d.CopyTo(a, 0);
         var pivots = new List<int>(n);
         Elimination.Run<TElement, TField>(a, n, n, n, false, pivots, out TElement det, out _);
         return pivots.Count < n ? TField.Zero : det;
@@ -731,7 +733,8 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         }
 
         int n = Rows, w = 2 * n;
-        var a = new TElement[n * w];
+        using var work = new Scratch<TElement>(n * w);
+        var a = work.Array;
         for (int i = 0; i < n; i++)
         {
             for (int j = 0; j < n; j++)
@@ -796,7 +799,8 @@ public sealed class Matrix<TElement> : IEquatable<Matrix<TElement>>, IEnumerable
         }
 
         int w = Columns + 1;
-        var a = new TElement[Rows * w];
+        using var work = new Scratch<TElement>(Rows * w);
+        var a = work.Array;
         for (int i = 0; i < Rows; i++)
         {
             for (int j = 0; j < Columns; j++)

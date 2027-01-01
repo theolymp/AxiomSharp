@@ -42,6 +42,8 @@
   href: dotnet-10-11.md
 - name: Analyzers
   href: analyzers.md
+- name: Rules for Fast, Modern C#
+  href: coding-rules.md
 - name: Performance
   href: performance.md
 - name: Real Time

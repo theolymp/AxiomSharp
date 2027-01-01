@@ -55,7 +55,7 @@ public abstract record Orbit
             + (Conditions.IsEmpty ? "" : $", conditions: {string.Join(", ", Conditions)}");
 
     /// <summary>What has to hold for the letters of this orbit; empty when everything was decided.</summary>
-    public ImmutableArray<Condition> Conditions { get; private protected init; }
+    public ImmutableArray<Condition> Conditions { get; internal init; }
 
     /// <summary>The gravitational parameter $\mu$ of the central body.</summary>
     public SiResult<GravitationalParameter> GravitationalParameter => new(Mu);

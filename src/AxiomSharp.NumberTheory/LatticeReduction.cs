@@ -1,13 +1,15 @@
+using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.NumberTheory;
 
 /// <summary>A reduced lattice basis (rows) with the unimodular matrix $U$ such that reduced $=U\cdot$ input.</summary>
-public sealed partial record ReducedLattice(Rational[][] Basis, BigInteger[][] Transform);
+public sealed partial record ReducedLattice(ImmutableArray<ImmutableArray<Rational>> Basis, ImmutableArray<ImmutableArray<BigInteger>> Transform);
 
 /// <summary>A candidate integer relation $\sum c_iv_i\approx0$; <see cref="IsExact"/> if the sum is exactly zero.</summary>
-public sealed partial record IntegerRelation(BigInteger[] Coefficients, Rational Residual)
+public sealed partial record IntegerRelation(ImmutableArray<BigInteger> Coefficients, Rational Residual)
 {
     /// <summary>Whether $\sum c_iv_i=0$ for the given rationals. It says nothing about numbers these rationals only approximate.</summary>
     public bool IsExact => Residual.IsZero;
@@ -53,7 +55,8 @@ public static class LatticeReduction
 
         var b = basis.Select(row => row.Select(x => x.Numerator * (scale / x.Denominator)).ToArray()).ToArray();
         var u = Reduce(b, null, d.Numerator, d.Denominator);
-        return new ReducedLattice(b.Select(row => row.Select(x => new Rational(x, scale)).ToArray()).ToArray(), u);
+        return new ReducedLattice(ImmutableCollectionsMarshal.AsImmutableArray(Array.ConvertAll(b, row => ImmutableCollectionsMarshal.AsImmutableArray(Array.ConvertAll(row, x => new Rational(x, scale))))),
+            ImmutableCollectionsMarshal.AsImmutableArray(Array.ConvertAll(u, ImmutableCollectionsMarshal.AsImmutableArray)));
     }
 
     /// <summary>
@@ -96,7 +99,7 @@ public static class LatticeReduction
             var magnitude = residual < Rational.Zero ? -residual : residual;
             if (!size.IsZero && c.All(x => BigInteger.Abs(x) <= bound) && magnitude <= tolerance * new Rational(size))
             {
-                return new IntegerRelation(c, residual);
+                return new IntegerRelation(ImmutableCollectionsMarshal.AsImmutableArray(c), residual);
             }
         }
 

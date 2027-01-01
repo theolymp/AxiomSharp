@@ -14,22 +14,26 @@ public enum AzimuthalKind
 }
 
 /// <summary>
-/// An azimuthal projection of a sphere about a centre: every point keeps its direction from the centre, and its distance
-/// $c$ (as an angle) becomes $\rho(c)$. The antipode of the centre is not on the map.
+/// An azimuthal projection about a centre: every point keeps its direction from the centre, and its distance
+/// $c$ (as an angle) becomes $\rho(c)$. The antipode of the centre is not on the map. On an oblate ellipsoid there is the
+/// polar stereographic projection (centre at a pole) with $\rho = 2a\,t / \sqrt{(1+e)^{1+e}(1-e)^{1-e}}$,
+/// $t = e^{-\psi}$, $\psi$ the isometric latitude; its scale at the pole is one.
 /// </summary>
 public sealed record AzimuthalProjection : MapProjection
 {
     /// <summary>The projection.</summary>
-    /// <param name="sphere">The sphere.</param>
+    /// <param name="sphere">The sphere; or, for the stereographic projection about a pole, an oblate ellipsoid.</param>
     /// <param name="kind">What is kept.</param>
     /// <param name="centre">The centre of the map.</param>
-    /// <exception cref="NotSupportedException">The figure is not a sphere.</exception>
+    /// <exception cref="NotSupportedException">An ellipsoid with another kind or centre.</exception>
     public AzimuthalProjection(Ellipsoid sphere, AzimuthalKind kind, GeodeticPoint centre)
         : base(sphere, LongitudeOf(centre))
     {
-        if (!sphere.IsSphere)
+        if (!sphere.IsSphere && (kind != AzimuthalKind.Stereographic || sphere.Flattening.Sign < 0
+            || !IsPole(EarthMath.Number(centre.Latitude.Value, 40, "latitude of the centre"), 40)))
         {
-            throw new NotSupportedException("The azimuthal projections are implemented for spheres only.");
+            throw new NotSupportedException(
+                "On an ellipsoid only the stereographic projection about a pole is there; the others are for spheres.");
         }
 
         if (!Enum.IsDefined(kind))
@@ -70,8 +74,37 @@ public sealed record AzimuthalProjection : MapProjection
 
     private static bool Antipodal(Rational towards, int work) => EarthMath.Negligible(towards + 1, work);
 
+    private bool South => EarthMath.Number(Centre.Latitude.Value, 40, "latitude of the centre").Sign < 0;
+
+    // rho / exp(-psi) of the polar stereographic projection
+    private Rational PolarFactor(int work)
+    {
+        var e = EarthMath.Sqrt(Ellipsoid.EccentricitySquared, work);
+        var log = (((1 + e) * RationalMath.Ln(1 + e, work)) + ((1 - e) * RationalMath.Ln(1 - e, work))) / 2;
+        return EarthMath.R(2 * Radius(work) / RationalMath.Exp(EarthMath.R(log, work), work), work);
+    }
+
+    private Rational PolarRadius(Rational phi, int work)
+    {
+        var towards = South ? -phi : phi;
+        if (IsPole(phi, work))
+        {
+            return towards.Sign > 0 ? Rational.Zero : throw Outside("An azimuthal projection cannot show the antipode of its centre.");
+        }
+
+        var psi = Ellipsoid.Isometric(towards, work);
+        return EarthMath.R(PolarFactor(work) * RationalMath.Exp(EarthMath.R(-psi, work), work), work);
+    }
+
     internal override ProjectedPoint Project(GeodeticPoint point, int digits, int work)
     {
+        if (!Ellipsoid.IsSphere)
+        {
+            var rho = PolarRadius(EarthMath.Number(point.Latitude.Value, work, "latitude"), work + 10);
+            var (sin, cos) = EarthMath.SinCos(Difference(point, work + 10), work + 10);
+            return Rounded(rho * sin, (South ? rho : -rho) * cos, digits);
+        }
+
         var phi = point.Latitude.Value;
         var lambda = DifferenceExpression(point);
         var phi0 = Centre.Latitude.Value;
@@ -104,6 +137,20 @@ public sealed record AzimuthalProjection : MapProjection
 
     internal override (Rational Phi, Rational Lambda) Unproject(Rational x, Rational y, int work)
     {
+        if (!Ellipsoid.IsSphere)
+        {
+            var distance = EarthMath.Hypot(x, y, work);
+            var quarter = RationalMath.Pi(work) / 2;
+            if (EarthMath.Negligible(distance / Radius(work), work))
+            {
+                return (South ? -quarter : quarter, Rational.Zero);
+            }
+
+            var psi = -RationalMath.Ln(EarthMath.R(distance / PolarFactor(work), work), work);
+            var latitude = FromIsometric(EarthMath.R(psi, work), work);
+            return (South ? -latitude : latitude, EarthMath.Atan2(x, South ? y : -y, work));
+        }
+
         var r = Radius(work);
         var u = EarthMath.R(x / r, work);
         var v = EarthMath.R(y / r, work);
@@ -139,6 +186,25 @@ public sealed record AzimuthalProjection : MapProjection
     // the radial and the transverse scale are the principal ones
     internal override (Rational NorthNorth, Rational EastEast, Rational NorthEast, Rational Area) Metric(Rational phi, Rational lambda, int work)
     {
+        if (!Ellipsoid.IsSphere)
+        {
+            // conformal: both scales are the ratio of the radius on the map to the radius of the parallel
+            var k = Rational.One;
+            if (!IsPole(phi, work))
+            {
+                var (sinPhi, cosPhi) = EarthMath.SinCos(phi, work);
+                var parallel = Radius(work) * cosPhi / EarthMath.Sqrt(1 - (Ellipsoid.EccentricitySquared * sinPhi * sinPhi), work);
+                k = EarthMath.R(PolarRadius(phi, work) / parallel, work);
+            }
+            else
+            {
+                PolarRadius(phi, work);
+            }
+
+            var square = EarthMath.R(k * k, work);
+            return (square, square, Rational.Zero, square);
+        }
+
         var (east, north, towards) = Local(phi, lambda, work);
         if (Antipodal(towards, work))
         {

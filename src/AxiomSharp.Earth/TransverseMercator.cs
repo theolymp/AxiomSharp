@@ -49,6 +49,25 @@ public sealed record TransverseMercatorProjection : MapProjection
     // by the trapezoidal rule over the geodetic latitude
     private (Rational[] Alpha, Rational[] Beta, Rational Radius) Series(int work)
     {
+        var key = (Radius(work), Ellipsoid.Flattening, work);
+        if (Computed.TryGetValue(key, out var series))
+        {
+            return series;
+        }
+
+        // a few figures and precisions are the normal case; a sweep over many starts the cache anew
+        if (Computed.Count >= 64)
+        {
+            Computed.Clear();
+        }
+
+        return Computed.GetOrAdd(key, Compute(work));
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Rational, Rational, int), (Rational[], Rational[], Rational)> Computed = new();
+
+    private (Rational[] Alpha, Rational[] Beta, Rational Radius) Compute(int work)
+    {
         var a = Radius(work);
         if (Ellipsoid.IsSphere)
         {

@@ -232,7 +232,10 @@ public class PeriodicSetTests
         Assert.Throws<NotSupportedException>(() => (Fn.Sin(X) + Fn.Sin(Fn.Sqrt(2) * X) > 0).Solve(X));
         Assert.Throws<NotSupportedException>(() => (Fn.Sin(X * X) > 0).Solve(X));
         Assert.Throws<NotSupportedException>(() => (Fn.Sin(X) + Fn.Sin(Expression.Pi * X) > 0).Solve(X));
-        Assert.Throws<NotSupportedException>(() => ((Fn.Sin(X) > Half) | (Fn.Cos(X) > 0)).Solve(X));
+        Assert.Throws<NotSupportedException>(() => ((Fn.Sin(X) > Half) | (Fn.Sin(Expression.Pi * X) > 0)).Solve(X));
+
+        // sin x > 1/2 on (π/6, 5π/6), cos x > 0 on (-π/2, π/2): together (-π/2, 5π/6)
+        Assert.Equal("(-1/2 * pi + 2 * k * pi, 5/6 * pi + 2 * k * pi), k ∈ ℤ", ((Fn.Sin(X) > Half) | (Fn.Cos(X) > 0)).Solve(X).Periodic!.ToString());
     }
 
     [Fact]

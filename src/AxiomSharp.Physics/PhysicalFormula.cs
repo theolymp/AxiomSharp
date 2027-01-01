@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 namespace AxiomSharp.Physics;
 
 /// <summary>
@@ -41,6 +42,10 @@ public record PhysicalVariable(
         return variable;
     }
 
+    /// <summary>The variable with its dimensions, for the Buckingham pi theorem.</summary>
+    public static implicit operator AxiomSharp.Units.Core.DimensionalVariable(PhysicalVariable variable) =>
+        new(variable.Name, variable.Unit.Dimensions);
+
     /// <summary>The variable as an expression, so a description can stand in a formula.</summary>
     public static implicit operator Expression(PhysicalVariable variable) => variable.Variable;
 }
@@ -65,6 +70,30 @@ public sealed partial class PhysicalFormula : IMathFormattable
     private readonly IReadOnlyDictionary<string, Expression> _solutions;
     private readonly IReadOnlyDictionary<string, PhysicalVariable> _variables;
 
+    /// <summary>
+    /// A formula whose rearrangements are given by variable object:
+    /// <c>new PhysicalFormula("fall", "kinematics", v * v, 2 * g.Variable * h, [v, g, h], [(h, v * v / (g.Variable * 2))])</c>.
+    /// </summary>
+    /// <exception cref="ArgumentException">A rearrangement is for a variable that is not in <paramref name="variables"/>, or given twice.</exception>
+    [OverloadResolutionPriority(-1)]
+    public PhysicalFormula(string name, string area, Expression left, Expression right,
+        IEnumerable<PhysicalVariable> variables, IEnumerable<(PhysicalVariable Unknown, Expression Solution)> rearrangements)
+        : this(name, area, left, right, variables, (IReadOnlyDictionary<string, Expression>?)null)
+    {
+        ArgumentNullException.ThrowIfNull(rearrangements);
+        var all = new Dictionary<string, Expression>(_solutions, StringComparer.Ordinal);
+        var given = new HashSet<PhysicalVariable>(ReferenceEqualityComparer.Instance);
+        foreach (var (unknown, solution) in rearrangements)
+        {
+            Own(unknown);
+            all[unknown.Name] = given.Add(unknown)
+                ? Described(solution)
+                : throw new ArgumentException($"'{unknown.Name}' has two rearrangements.", nameof(rearrangements));
+        }
+
+        _solutions = all;
+    }
+
     /// <summary>Creates a formula; <paramref name="solutions"/> maps a variable name to the rearranged right-hand side.</summary>
     public PhysicalFormula(string name, string area, Expression left, Expression right,
         IEnumerable<PhysicalVariable> variables, IReadOnlyDictionary<string, Expression>? solutions = null)
@@ -73,24 +102,11 @@ public sealed partial class PhysicalFormula : IMathFormattable
         Area = area;
         Variables = [.. variables];
         _variables = Variables.ToDictionary(v => v.Name, StringComparer.Ordinal);
-        // a variable written by its name becomes the described variable, which carries the unit
-        Expression Own(Expression e)
-        {
-            foreach (var v in Variables)
-            {
-                if (e.GetVariables().Contains(v.Name))
-                {
-                    e = e.Substitute(Expression.Variable(v.Name), v.Variable);
-                }
-            }
-
-            return e;
-        }
-        Left = left = Own(left);
-        Right = right = Own(right);
+        Left = left = Described(left);
+        Right = right = Described(right);
         if (solutions is not null)
         {
-            solutions = solutions.ToDictionary(s => s.Key, s => Own(s.Value), StringComparer.Ordinal);
+            solutions = solutions.ToDictionary(s => s.Key, s => Described(s.Value), StringComparer.Ordinal);
         }
 
         var all = new Dictionary<string, Expression>(StringComparer.Ordinal);
@@ -132,6 +148,20 @@ public sealed partial class PhysicalFormula : IMathFormattable
 
     /// <summary>All variables with units and dimensions.</summary>
     public IReadOnlyList<PhysicalVariable> Variables { get; }
+
+    // a variable written by its name becomes the described variable, which carries the unit
+    private Expression Described(Expression e)
+    {
+        foreach (var v in Variables)
+        {
+            if (e.GetVariables().Contains(v.Name))
+            {
+                e = e.Substitute(Expression.Variable(v.Name), v.Variable);
+            }
+        }
+
+        return e;
+    }
 
     /// <summary>
     /// Names of the variables with a listed rearrangement. <see cref="SolveFor(string)"/> also isolates every other variable that

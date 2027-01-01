@@ -16,7 +16,7 @@ public class SpectraTests
         var p = buffer.Periodogram();
         Assert.Equal(2000, p.Frequency[2], 1e-9);
         Assert.Equal(0.0005, p.Power[2], 1e-12);
-        Assert.Equal(p.Power, buffer.Periodogram(channel: 0).Power);
+        Assert.Equal(p.Power.ToArray(), buffer.Periodogram(channel: 0).Power.ToArray());
 
         // half the mean square of a unit cosine over the whole band
         Assert.Equal(0.5, p.BandMeanSquare(), 1e-9);

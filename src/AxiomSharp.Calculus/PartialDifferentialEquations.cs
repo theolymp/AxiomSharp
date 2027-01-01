@@ -49,6 +49,26 @@ public static class PartialDifferentialEquations
         /// <summary>Name of the unknown function $u$.</summary>
         public string UnknownFunction { get; }
 
+        /// <summary>
+        /// The equation $a u_{xx} + b u_{xy} + c u_{yy} + d u_x + e u_y + f u = g$ in the two given variables:
+        /// <c>new SecondOrderPDE(1, 0, -1, 0, 0, 0, 0, x, t)</c>.
+        /// </summary>
+        /// <exception cref="ArgumentException">Both variables have the same name.</exception>
+        public SecondOrderPDE(Expression a, Expression b, Expression c, Expression d, Expression e, Expression f, Expression g,
+            VariableExpression x, VariableExpression y, string unknown = "u")
+            : this(a, b, c, d, e, f, g, Names(x, y), unknown)
+        {
+        }
+
+        private static string[] Names(VariableExpression x, VariableExpression y)
+        {
+            ArgumentNullException.ThrowIfNull(x);
+            ArgumentNullException.ThrowIfNull(y);
+            return x.Name != y.Name
+                ? [x.Name, y.Name]
+                : throw new ArgumentException($"Two different variables are needed, not '{x.Name}' twice.", nameof(y));
+        }
+
         /// <summary>Creates $A u_{xx} + B u_{xy} + C u_{yy} + D u_x + E u_y + F u = G$.</summary>
         public SecondOrderPDE(Expression a, Expression b, Expression c, Expression d, Expression e, Expression f, Expression g,
                             string[]? variables = null, string unknown = "u")

@@ -3,15 +3,23 @@ using Vector = AxiomSharp.LinearAlgebra.Vector;
 
 namespace AxiomSharp.Astronomy;
 
-// Every decision is made with rational numbers: |r| = sqrt(r2) only appears in values a + b sqrt(r2), whose sign is exact.
+// The state is rational: |r| = sqrt(r2) only appears in values a + b sqrt(r2), whose sign is exact. With an irrational
+// mu (like 4 pi^2) the same signs are decided numerically with 100 digits, and an undecided one is refused.
 internal static class ElementsFromState
 {
     public static OrbitalElements Of(Expression muValue, Rational[] r, Rational[] v)
     {
-        if (muValue is not ConstantExpression { Value: var mu })
+        var mu = muValue.Simplify();
+        if (!mu.GetVariables().IsEmpty)
         {
-            throw new NotSupportedException("Elements need a rational gravitational parameter.");
+            throw new NotSupportedException($"Elements need a number as gravitational parameter, not {mu}.");
         }
+
+        Rational? exact = mu is ConstantExpression { Value: var m0 } ? m0 : null;
+
+        // the sign of a/mu + b/sqrt(r2), where a and b are rational
+        int SignWith(Rational a, Rational b, Rational r2)
+            => exact is { } k ? Sign(a / k, b / r2, r2) : Decide((C(a) / mu + C(b) / Root(r2)).Simplify());
 
         var r2 = Dot(r, r);
         var v2 = Dot(v, v);
@@ -21,8 +29,8 @@ internal static class ElementsFromState
         var distance = Root(r2);
 
         // energy = v^2/2 - mu/|r|, so 2 |r| energy = v^2 sqrt(r2) - 2 mu
-        var energySign = Sign(-2 * mu, v2, r2);
-        var energy = (C(v2 / 2) - C(mu) / distance).Simplify();
+        var energySign = exact is { } value ? Sign(-2 * value, v2, r2) : Decide((C(v2) * distance - 2 * mu).Simplify());
+        var energy = (C(v2 / 2) - mu / distance).Simplify();
         Steps.Add("specific energy ε = v²/2 − μ/|r|", energy, "conservation of energy");
 
         if (h2.IsZero)
@@ -36,18 +44,20 @@ internal static class ElementsFromState
 
         // eccentricity vector e = (v x h)/mu - r/|r|, e^2 = v^2 h^2/mu^2 - 2 h^2/(mu |r|) + 1
         var vh = Cross(v, h);
-        var e2 = (C(v2 * h2 / (mu * mu) + 1) - C(2 * h2 / mu) / distance).Simplify();
-        var circular = Sign(v2 * h2 / (mu * mu) + 1, -2 * h2 / (mu * r2), r2) == 0;
+        var e2 = (C(v2 * h2) / (mu * mu) + 1 - C(2 * h2) / mu / distance).Simplify();
+        var circular = exact is { } g
+            ? Sign(v2 * h2 / (g * g) + 1, -2 * h2 / (g * r2), r2) == 0
+            : Decide(e2) == 0;
         var e = circular ? C(0) : Expression.Sqrt(e2).Simplify();
-        var p = h2 / mu;
-        var q = (C(p) / (1 + e)).Simplify();
+        var p = (C(h2) / mu).Simplify();
+        var q = (p / (1 + e)).Simplify();
         Orbit orbit = circular
             ? Orbit.Circle(muValue, distance)
             : energySign switch
             {
-                < 0 => new EllipticOrbit(muValue, q, e, (-C(mu) / (2 * energy)).Simplify(), []).Decided(),
-                0 => new ParabolicOrbit(muValue, C(p / 2), []).Decided(),
-                _ => new HyperbolicOrbit(muValue, q, e, (-C(mu) / (2 * energy)).Simplify(), []).Decided(),
+                < 0 => new EllipticOrbit(muValue, q, e, (-mu / (2 * energy)).Simplify(), []).Decided(),
+                0 => new ParabolicOrbit(muValue, (p / 2).Simplify(), []).Decided(),
+                _ => new HyperbolicOrbit(muValue, q, e, (-mu / (2 * energy)).Simplify(), []).Decided(),
             };
         Steps.Add("semi-latus rectum p = h²/μ and eccentricity e from e = (v × h)/μ − r/|r|", e, "Laplace-Runge-Lenz vector");
 
@@ -64,9 +74,9 @@ internal static class ElementsFromState
             }
 
             // e_x = (v x h)_x/mu - x/|r|
-            var ex = (C(vh[0] / mu) - C(r[0]) / distance).Simplify();
-            var ey = (C(vh[1] / mu) - C(r[1]) / distance).Simplify();
-            var longitude = Turn((s * ey).Simplify(), s * Sign(vh[1] / mu, -r[1] / r2, r2), ex);
+            var ex = (C(vh[0]) / mu - C(r[0]) / distance).Simplify();
+            var ey = (C(vh[1]) / mu - C(r[1]) / distance).Simplify();
+            var longitude = Turn((s * ey).Simplify(), s * SignWith(vh[1], -r[1], r2), ex);
             return new EquatorialElements(orbit, sense, longitude, TrueAnomaly());
         }
 
@@ -81,14 +91,14 @@ internal static class ElementsFromState
         }
 
         // cos w ~ |h| n.e, sin w ~ m.e
-        var y = (C(Dot(m, vh) / mu) - C(Dot(m, r)) / distance).Simplify();
-        var x = (length * (C(Dot(n, vh) / mu) - C(Dot(n, r)) / distance)).Simplify();
-        var argument = Turn(y, Sign(Dot(m, vh) / mu, -Dot(m, r) / r2, r2), x);
+        var y = (C(Dot(m, vh)) / mu - C(Dot(m, r)) / distance).Simplify();
+        var x = (length * (C(Dot(n, vh)) / mu - C(Dot(n, r)) / distance)).Simplify();
+        var argument = Turn(y, SignWith(Dot(m, vh), -Dot(m, r), r2), x);
         return new InclinedElements(orbit, inclination, node, argument, TrueAnomaly());
 
         // e cos nu = p/|r| - 1, e sin nu = |h| (r.v)/(mu |r|)
         Expression TrueAnomaly()
-            => Turn((length * C(rv / mu) / distance).Simplify(), rv.Numerator.Sign, (C(p) / distance - 1).Simplify());
+            => Turn((length * (C(rv) / mu) / distance).Simplify(), rv.Numerator.Sign, (p / distance - 1).Simplify());
     }
 
     // the angle of (x, y) in [0, 2 pi)
@@ -97,6 +107,10 @@ internal static class ElementsFromState
         var angle = Fn.Atan2(y, x).Simplify();
         return signY < 0 ? (angle + 2 * Expression.Pi).Simplify() : angle;
     }
+
+    private static int Decide(Expression value)
+        => Orbit.SignOf(value)
+            ?? throw new NotSupportedException($"The sign of {value} cannot be decided; give a rational gravitational parameter.");
 
     // the sign of a + b sqrt(c) for c > 0
     private static int Sign(Rational a, Rational b, Rational c)

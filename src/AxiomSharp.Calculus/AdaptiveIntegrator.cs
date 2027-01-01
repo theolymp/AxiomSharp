@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace AxiomSharp.Calculus;
 
@@ -201,7 +202,7 @@ public static class AdaptiveIntegrator
             }
 
             times.Add(step.To);
-            states.Add([.. step.Y1]);
+            states.Add(ImmutableCollectionsMarshal.AsImmutableArray(step.Y1));     // never written again
             segments.Add(segment);
             return true;
         });
@@ -255,10 +256,16 @@ public static class AdaptiveIntegrator
         where T : struct, IFloatingPointIeee754<T>
     {
         int n = value.Length;
+        var given = value;
         var (b, c, e) = (Table<T>.B, Table<T>.C, Table<T>.E);
         var epsilon = T.BitIncrement(T.One) - T.One;
         var smallest = T.Max(T.CreateChecked(1e-13), T.CreateChecked(8) * epsilon);
         var h = (to - at) / T.CreateChecked(20);
+        // the buffers of one step: the stages in between share one array, the end value and the stages k (7 rows of n,
+        // one flat array) are handed to the step when it is kept, and replaced then
+        var stage = new T[n];
+        var next = new T[n];
+        var k = new T[7 * n];
         for (int steps = 0; at != to; steps++)
         {
             if (steps > most || T.Abs(h) < smallest * (T.One + T.Abs(at)))
@@ -278,26 +285,25 @@ public static class AdaptiveIntegrator
             }
 
             var error = T.PositiveInfinity;
-            var next = value;
-            var k = new T[7][];
             try
             {
                 for (int s = 0; s < 7; s++)
                 {
-                    next = new T[n];
+                    var point = s == 6 ? next : stage;
                     for (int i = 0; i < n; i++)
                     {
                         var sum = T.Zero;
                         for (int j = 0; j < b[s].Length; j++)
                         {
-                            sum += b[s][j] * k[j][i];
+                            sum += b[s][j] * k[j * n + i];
                         }
 
-                        next[i] = value[i] + h * sum;
+                        point[i] = value[i] + h * sum;
                     }
 
-                    k[s] = new T[n];
-                    rate(at + c[s] * h, next, k[s]);
+                    var row = k.AsSpan(s * n, n);
+                    row.Clear();
+                    rate(at + c[s] * h, point, row);
                 }
 
                 var largest = T.Zero;
@@ -306,7 +312,7 @@ public static class AdaptiveIntegrator
                     var sum = T.Zero;
                     for (int j = 0; j < 7; j++)
                     {
-                        sum += e[j] * k[j][i];
+                        sum += e[j] * k[j * n + i];
                     }
 
                     var component = T.Abs(h * sum) / (absolute + relative * T.Max(T.Abs(value[i]), T.Abs(next[i])));
@@ -325,12 +331,20 @@ public static class AdaptiveIntegrator
             {
                 bool last = used == to - at;
                 var arrived = last ? to : at + used;
-                if (onStep is not null && !onStep(new Segment<T>(at, used, arrived, value, next, k)))
+                if (onStep is null)
+                {
+                    // nobody keeps the step: the old value becomes the next buffer, unless it is the caller's array
+                    var free = ReferenceEquals(value, given) ? new T[n] : value;
+                    (at, value, next) = (arrived, next, free);
+                    continue;
+                }
+
+                if (!onStep(new Segment<T>(at, used, arrived, value, next, k)))
                 {
                     return next;
                 }
 
-                (at, value) = (arrived, next);
+                (at, value, next, k) = (arrived, next, new T[n], new T[7 * n]);
             }
         }
 
@@ -365,11 +379,10 @@ public static class AdaptiveIntegrator
     }
 
     // one accepted step with its stages: the interpolation polynomial is built on first use
-    internal sealed class Segment<T>(T from, T h, T to, T[] y0, T[] y1, T[][] stages)
+    internal sealed class Segment<T>(T from, T h, T to, T[] y0, T[] y1, T[] stages)
         where T : struct, IFloatingPointIeee754<T>
     {
-        private T[][]? _r;
-        private T[][]? _k = stages;
+        private T[]? _k = stages;
 
         public T From => from;
 
@@ -381,6 +394,9 @@ public static class AdaptiveIntegrator
 
         public T[] Y1 => y1;
 
+        // the four rows of the dense output, computed on first use
+        private T[][] Dense => field ??= Coefficients();
+
         public void At(T time, Span<T> y)
         {
             var theta = (time - from) / h;
@@ -390,7 +406,7 @@ public static class AdaptiveIntegrator
                 return;
             }
 
-            var r = _r ??= Coefficients();
+            var r = Dense;
             var rest = T.One - theta;
             for (int i = 0; i < y.Length; i++)
             {
@@ -406,14 +422,14 @@ public static class AdaptiveIntegrator
             for (int i = 0; i < y0.Length; i++)
             {
                 var difference = y1[i] - y0[i];
-                var bend = h * k[0][i] - difference;
+                var bend = h * k[i] - difference;
                 var sum = T.Zero;
                 for (int j = 0; j < 7; j++)
                 {
-                    sum += d[j] * k[j][i];
+                    sum += d[j] * k[j * y0.Length + i];
                 }
 
-                (r[0][i], r[1][i], r[2][i], r[3][i]) = (difference, bend, difference - h * k[6][i] - bend, h * sum);
+                (r[0][i], r[1][i], r[2][i], r[3][i]) = (difference, bend, difference - h * k[6 * y0.Length + i] - bend, h * sum);
             }
 
             _k = null;

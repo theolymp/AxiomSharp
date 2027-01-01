@@ -17,6 +17,24 @@ internal static class PiecewiseConditions
     /// <summary>The solution of $f = 0$, or null if none of the special forms applies.</summary>
     public static InequalityResult? Solve(Expression f, VariableExpression x)
     {
+        var found = Branches(f, x);
+        if (found is null || !found.Families.IsDefaultOrEmpty || found.Periodic is not null || found.Solution.IsEmpty)
+        {
+            return found;
+        }
+
+        // the cases simplify, so |x|/x = 1 would hold at 0 as well: only points where f as written is defined count
+        var set = found.Solution;
+        foreach (var part in DefinitionOfEquation.Parts(f, real: true))
+        {
+            set = set.Intersect(part.Condition.ToCondition().Simplify().Solve(x).FiniteSolution);
+        }
+
+        return found with { Solution = set };
+    }
+
+    private static InequalityResult? Branches(Expression f, VariableExpression x)
+    {
         // sqrt(u^2) is |u|, with the same domain
         f = Magnitudes(f, x);
         var nodes = Nodes(f, x).ToList();

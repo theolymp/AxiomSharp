@@ -715,6 +715,12 @@ reports the delay in samples, the nearest whole number and the remaining error.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#Comb)]
 
+Rooms, delays, speeds and frequencies can be given as quantities (`RectangularRoom`, `Modes`, `ModeFrequency`,
+`RoomAcoustics.Delay` and `Distance`, `CombFilter` and its frequencies). A plain number is in m, s, m/s or Hz; the quantity
+has to be a rational number of SI units.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/AudioExamples.cs#RoomUnits)]
+
 ## Exact vs. approximate
 
 Sequences, filters, responses, the Jury test, the squared magnitude and `Dft.Exact` are exact. Designs and transforms that need irrational numbers have a

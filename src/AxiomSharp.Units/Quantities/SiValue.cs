@@ -601,7 +601,7 @@ public readonly struct Si<TKind> : IDimensional, IEquatable<Si<TKind>>
             throw new ArgumentException($"{quantity} is not {Article} {TKind.Name}{why}.", nameof(quantity));
         }
 
-        return new(SiReading.Exact(quantity.Value, unit));
+        return new(SiReading.Of(quantity));
     }
 
     private static string Article => "aeiou".Contains(TKind.Name[0]) ? "an" : "a";
@@ -654,11 +654,22 @@ internal static class SiReading
     }
 
     // the value in the coherent SI unit; a unit with a factor pi gives an expression
-    public static Expression Exact(Rational value, PhysicalUnit unit)
+    public static Expression Exact(Rational value, PhysicalUnit unit) => Converted(Expression.Constant(value), value, unit);
+
+    // the SI value of a quantity; a rounded quantity stays marked as rounded
+    public static Expression Of(Quantity quantity)
     {
-        var number = (value + unit.Offset) * unit.Factor;
+        var number = (quantity.Value + quantity.Unit.Offset) * quantity.Unit.Factor;
+        return !quantity.IsApproximate
+            ? Exact(quantity.Value, quantity.Unit)
+            : Converted(ConstantExpression.Approximately(number, quantity.ApproximateDigits), null, quantity.Unit);
+    }
+
+    private static Expression Converted(Expression constant, Rational? value, PhysicalUnit unit)
+    {
+        var number = value is { } v ? Expression.Constant((v + unit.Offset) * unit.Factor) : constant;
         return unit.PiPower == 0 || number.IsZero
-            ? Expression.Constant(number)
-            : (Expression.Constant(number) * Expression.Pow(Expression.Pi, Expression.Constant(new Rational(unit.PiPower)))).Simplify();
+            ? number
+            : (number * Expression.Pow(Expression.Pi, Expression.Constant(new Rational(unit.PiPower)))).Simplify();
     }
 }

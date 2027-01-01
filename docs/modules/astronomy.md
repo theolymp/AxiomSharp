@@ -146,7 +146,9 @@ The exact forms stay the reference; the error bounds are in the API documentatio
   negative eccentricity). Only a result that is not real, such as the vis-viva speed for $r > 2a > 0$, throws
   `ArgumentException`.
 
-* Elements come from rational state vectors only; a state with letters or irrational numbers has to be evaluated first.
+* Elements come from rational state vectors only; a state with letters or irrational components has to be evaluated
+  first. $\mu$ may be irrational (such as $4\pi^2$); a sign that 100 digits cannot decide is refused.
+* Elements measured from the periapsis of an orbit with a letter eccentricity hold under the condition $e>0$.
 * Radial motion has no position as a function of time.
 * No measured masses, radii or orbital elements, and no catalogues of bodies.
 * No sky coordinates, ephemerides or stars.

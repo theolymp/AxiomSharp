@@ -323,6 +323,11 @@ value, so $x + y = 10$ gives the point $(10 - y,\ y)$.
 
 Domains, guards and their strengths are described in [Domains, guards and assumptions](domains.md#word-problems).
 
+Numeric closed forms are written to be read: a factor or a divisor $q\pi$ of a sum is applied term by term, and a
+family over all integers $k$ is turned so that $k$ counts upwards. Expressions with other letters stay factored.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SolverExamples.cs#ClosedForms)]
+
 ## Options for production code
 
 `Problem.Solve(SolverOptions)` takes switches. `RecordSteps = false` skips building the worked steps (`Steps` is empty).

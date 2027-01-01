@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Numerics;
 using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
@@ -265,12 +267,12 @@ public sealed partial class DigitalFilter
             mag[i] = h.Magnitude;
             phase[i] = h.Phase;
         }
-        return new FrequencyResponseData(omega, mag, phase);
+        return new FrequencyResponseData(ImmutableCollectionsMarshal.AsImmutableArray(omega), ImmutableCollectionsMarshal.AsImmutableArray(mag), ImmutableCollectionsMarshal.AsImmutableArray(phase));
     }
 }
 
 /// <summary>A frequency response sampled at $\omega_i \in [0, \pi]$: magnitude and phase in radians.</summary>
-public sealed partial record FrequencyResponseData(double[] Omega, double[] Magnitude, double[] Phase);
+public sealed partial record FrequencyResponseData(ImmutableArray<double> Omega, ImmutableArray<double> Magnitude, ImmutableArray<double> Phase);
 
 /// <summary>A frequency response sampled at $\omega_i \in [0, \pi]$ with rational values: magnitude and phase in radians.</summary>
 public sealed record ExactFrequencyResponseData(Sequence Omega, Sequence Magnitude, Sequence Phase);

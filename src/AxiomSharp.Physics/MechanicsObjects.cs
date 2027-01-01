@@ -86,7 +86,7 @@ public static partial class Mechanics
         List<Expression> inputs = [potential, .. points.SelectMany(p => p.Position.Prepend(p.Mass))];
         RequireDistinct([.. q, .. v, .. a, .. Given(time)], inputs);
         var clock = time ?? Fresh("t", Names([.. q, .. v, .. a], inputs));
-        return Built(q, v, a, clock, Kinetic(clock, q, v, points) - potential);
+        return Built(q, v, a, clock, Kinetic(clock, q, v, points) - potential) with { Masses = [.. points.Select(p => p.Mass)] };
     }
 
     /// <summary>

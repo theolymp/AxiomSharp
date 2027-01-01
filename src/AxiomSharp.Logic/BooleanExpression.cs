@@ -1,3 +1,4 @@
+using AxiomSharp.Core.Expressions;
 #nullable enable
 
 namespace AxiomSharp.Logic;
@@ -76,9 +77,16 @@ public abstract record BooleanExpression
     public abstract T Accept<T>(IBooleanExpressionVisitor<T> visitor);
 
     // Convenience methods for creating Boolean expressions
-    /// <summary>Creates the propositional variable (atomic proposition) <paramref name="name"/>, e.g. $p$.</summary>
-    public static BooleanExpression Variable(string name) => new BooleanVariable(name);
+    /// <summary>
+    /// A Boolean variable named after the C# variable it is assigned to, as <c>Var.New()</c> does:
+    /// <c>var rain = BooleanExpression.Variable();</c>. Two variables of the same name are the same statement.
+    /// </summary>
+    [CapturesName]
+    public static BooleanExpression Variable(string? name = null) =>
+        new BooleanVariable(name ?? $"#{Interlocked.Increment(ref s_unnamed)}");
     /// <summary>Creates several propositional variables at once: <c>var (a, b, c) = BooleanExpression.Variables("a", "b", "c");</c></summary>
+    private static int s_unnamed;
+
     public static BooleanVariableSet Variables(params string[] names) => new([.. names.Select(Variable)]);
     /// <summary>Returns the truth constant $\top$ (<c>true</c>) or $\bot$ (<c>false</c>) for <paramref name="value"/>.</summary>
     public static BooleanExpression Constant(bool value) => value ? BooleanConstant.TrueValue : BooleanConstant.FalseValue;

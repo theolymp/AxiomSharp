@@ -121,7 +121,7 @@ public class ExactSteadyStateTests
         var k = Numeric(new Matrix(new[,] { { result.K[0] } }));
         if (result.K.Length > 1)
         {
-            k = Column(result.K).T;
+            k = Column([.. result.K]).T;
         }
 
         var btpa = bt * p * am;
@@ -178,7 +178,7 @@ public class ExactSteadyStateTests
         Assert.True(Rational.Abs(Value(filter.Gain[1]) - 1) < Tolerance);
         var p = Numeric(filter.Covariance);
         Zero(a * p + p * a.T - p * c.T * c * p + q);
-        var error = a - Column(filter.Gain) * c;
+        var error = a - Column([.. filter.Gain]) * c;
         Assert.True(Value(error[0, 0] + error[1, 1]) < 0);
         Assert.True(Det(error) > 0);
     }
@@ -192,7 +192,7 @@ public class ExactSteadyStateTests
         var s = 2 + Value(p[0, 0]);
         var pct = p * c.T;
         Zero(a * p * a.T - a * pct * pct.T * a.T * Expression.Constant(1 / s) + q - p);
-        var gain = Column(filter.Gain);
+        var gain = Column([.. filter.Gain]);
         for (int i = 0; i < 2; i++)
         {
             Assert.True(Rational.Abs(Value(gain[i, 0]) * s - Value(pct[i, 0])) < Tolerance);

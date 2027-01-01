@@ -82,9 +82,20 @@ public abstract record ConicElements : OrbitalElements
     private protected static Orbit Periapsis(Orbit orbit)
     {
         ArgumentNullException.ThrowIfNull(orbit);
-        return orbit.Eccentricity.IsZero
-            ? throw new ArgumentException("A circle has no periapsis; use the circular elements.", nameof(orbit))
-            : orbit;
+        if (orbit.Eccentricity.IsZero)
+        {
+            throw new ArgumentException("A circle has no periapsis; use the circular elements.", nameof(orbit));
+        }
+
+        // a letter may stand for 0, which has no periapsis either
+        var e = orbit.Eccentricity;
+        return Orbit.SignOf(e) is not null
+            ? orbit
+            : orbit with
+            {
+                Conditions = [.. orbit.Conditions.Remove(new Condition.Relation(e, RelationKind.GreaterOrEqual, 0)),
+                    new Condition.Relation(e, RelationKind.Greater, 0)],
+            };
     }
 
     private protected static Expression Tilted(Si<Angle> inclination)

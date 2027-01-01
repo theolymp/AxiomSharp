@@ -20,6 +20,9 @@ public sealed partial class ParametricTransferFunction : IEquatable<ParametricTr
 {
     private readonly string _s;
 
+    // the objects of s and the parameters in the order of the ring: a name alone is not the variable of a captured name
+    private readonly VariableExpression[] _variables;
+
     // lexicographic ring with s first, so that equal fractions have equal pairs (the leading coefficient of D is 1)
     private readonly MultivariatePolynomial<Rational> _n;
     private readonly MultivariatePolynomial<Rational> _d;
@@ -35,7 +38,8 @@ public sealed partial class ParametricTransferFunction : IEquatable<ParametricTr
         SymbolIsolation.RequireDistinctNames([s, numerator, denominator]);
         var letters = numerator.GetSymbols().Concat(denominator.GetSymbols()).Where(v => v.ToString() != _s).Distinct()
             .OrderBy(v => v.ToString(), StringComparer.Ordinal).Select(v => new VariableExpression(v));
-        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, VariableList.Of([s, .. letters]));
+        _variables = [s, .. letters];
+        var ring = new MultivariatePolynomialRing(MonomialOrder.Lex, VariableList.Of(_variables));
         var n = ring.TryFromExpression(numerator) ?? throw new ArgumentException("The numerator is not a polynomial.", nameof(numerator));
         var d = ring.TryFromExpression(denominator) ?? throw new ArgumentException("The denominator is not a polynomial.", nameof(denominator));
         if (d.IsZero)
@@ -78,7 +82,7 @@ public sealed partial class ParametricTransferFunction : IEquatable<ParametricTr
     public Expression Denominator => _d.ToExpression();
 
     /// <summary>The Laplace variable.</summary>
-    public VariableExpression Variable => Expression.Variable(_s);
+    public VariableExpression Variable => _variables[0];
 
     private ParametricTransferFunction With(Expression numerator, Expression denominator) => new(numerator, denominator, Variable);
 

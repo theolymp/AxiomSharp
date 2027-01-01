@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -20,7 +22,7 @@ public enum WaveletFamily
 }
 
 /// <summary>A multi-level wavelet decomposition: the coarsest approximation and the details, finest first.</summary>
-public sealed partial record WaveletDecomposition(double[] Approximation, IReadOnlyList<double[]> Details);
+public sealed partial record WaveletDecomposition(ImmutableArray<double> Approximation, ImmutableArray<ImmutableArray<double>> Details);
 
 /// <summary>A multi-level decomposition of a rational signal: the coarsest approximation and the details, finest first.</summary>
 public sealed partial record ExactWaveletDecomposition(Sequence Approximation, IReadOnlyList<Sequence> Details);
@@ -126,27 +128,28 @@ public static class Wavelets
         }
 
         CheckLength(x.Length, 1 << levels);
-        var details = new List<double[]>(levels);
+        var details = new ImmutableArray<double>[levels];
         var approximation = x.ToArray();
         for (int level = 0; level < levels; level++)
         {
             var (a, d) = Forward(approximation, family);
-            details.Add(d);
+            details[level] = ImmutableCollectionsMarshal.AsImmutableArray(d);
             approximation = a;
         }
-        return new WaveletDecomposition(approximation, details);
+        return new WaveletDecomposition(ImmutableCollectionsMarshal.AsImmutableArray(approximation), ImmutableCollectionsMarshal.AsImmutableArray(details));
     }
 
     /// <summary>Reconstructs the signal from a decomposition: the inverse of <see cref="Decompose(ReadOnlySpan{double}, WaveletFamily, int)"/>.</summary>
     public static double[] Reconstruct(WaveletDecomposition decomposition, WaveletFamily family)
     {
         ArgumentNullException.ThrowIfNull(decomposition);
-        var x = decomposition.Approximation;
-        for (int level = decomposition.Details.Count - 1; level >= 0; level--)
+        var x = decomposition.Approximation.AsSpan();
+        double[]? signal = null;
+        for (int level = decomposition.Details.Length - 1; level >= 0; level--)
         {
-            x = Inverse(x, decomposition.Details[level], family);
+            x = signal = Inverse(x, decomposition.Details[level].AsSpan(), family);
         }
-        return x;
+        return signal ?? [.. x];
     }
 
     /// <summary>

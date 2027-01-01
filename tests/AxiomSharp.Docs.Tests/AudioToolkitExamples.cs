@@ -18,7 +18,7 @@ public class AudioToolkitExamples
         ReadOnlyMemory<double> samples = buffer.Memory(0);           // one channel, to keep
         #endregion
 
-        Assert.Equal(1000, welch.Frequency[Array.IndexOf(welch.Power, welch.Power.Max())], 1e-9);
+        Assert.Equal(1000, welch.Frequency[welch.Power.IndexOf(welch.Power.Max())], 1e-9);
         // a sine of amplitude 1/2 has the mean square 1/8
         Assert.Equal(0.125, welch.BandMeanSquare(), 1e-6);
         Assert.Equal(0.125, whole.BandMeanSquare(), 1e-6);

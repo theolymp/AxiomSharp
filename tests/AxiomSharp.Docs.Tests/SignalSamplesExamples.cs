@@ -35,7 +35,7 @@ public class SignalSamplesExamples
         var week = SignalGenerator.Sine<double>(1, 1460, new Rational(1, 7), 2);
         double[] temperature = [.. year.Zip(week, (a, b) => 10 + a + b)];
         var spectrum = SpectralEstimation.Periodogram(temperature.Select(t => t - 10).ToArray(), sampleRate: 1);
-        var weekly = Array.IndexOf(spectrum.Power, spectrum.Power.Skip(100).Max());
+        var weekly = spectrum.Power.IndexOf(spectrum.Power.Skip(100).Max());
         double period = 1 / spectrum.Frequency[weekly];                        // about 7 days
         var daily = new Resampler<double>(ResampleFilter.Design(1, new Rational(1, 7))).Run<double>(temperature);
         #endregion

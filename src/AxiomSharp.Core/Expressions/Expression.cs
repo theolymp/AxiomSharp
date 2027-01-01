@@ -60,6 +60,37 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// </code></example>
     public virtual Expression Simplify()
     {
+        if (s_simplifying)
+        {
+            return SimplifyOnce();
+        }
+
+        s_simplifying = true;
+        try
+        {
+            // Rules can build new nodes that other rules still apply to (4·(-1/x) = -4/x), so the outermost call
+            // repeats until nothing changes. The bound guards against two rules that undo each other.
+            var input = this;
+            var result = SimplifyOnce();
+            for (int pass = 0; pass < 3 && !ReferenceEquals(input, result) && !input.Equals(result); pass++)
+            {
+                input = result;
+                result = input.SimplifyOnce();
+            }
+
+            return result;
+        }
+        finally
+        {
+            s_simplifying = false;
+        }
+    }
+
+    [ThreadStatic]
+    private static bool s_simplifying;
+
+    private Expression SimplifyOnce()
+    {
         // numbers marked as approximations keep their mark, and no cache may answer with an exact twin
         if (Approximation.In(this))
         {
@@ -179,9 +210,15 @@ public abstract partial record Expression : IFormattable, IMathFormattable,
     /// <returns>A simplified expression</returns>
     protected abstract Expression SimplifyInternal();
 
-    /// <summary>Folds <c>left op right</c> through the scalar leaf among the operands (null when no domain folds it).</summary>
-    private protected static int Hashed(int h) => h == 0 ? 1 : h;
+    private protected static int Hashed(int h)
+    {
+        // a product with an odd word spreads neighbouring values over all buckets; 0 stands for "not computed yet"
+        ulong m = (uint)h * 0x41B75B46EE6C85EDUL;
+        h = (int)(m ^ (m >> 32));
+        return h == 0 ? 1 : h;
+    }
 
+    /// <summary>Folds <c>left op right</c> through the scalar leaf among the operands (null when no domain folds it).</summary>
     private protected static Expression? FoldScalar(char op, Expression left, Expression right) =>
         left is IScalarLeaf l ? l.TryFold(op, left, right) : ((IScalarLeaf)right).TryFold(op, left, right);
 
@@ -1256,6 +1293,11 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
         _ => false,
     };
 
+    // additionally ln of a positive rational other than 1
+    private static bool IsNonZeroNumber(Expression e) => IsPositiveNumber(e)
+        || e is FunctionExpression { FunctionName: KnownFunctions.Ln, Argument: ConstantExpression { Value: var a } }
+            && a > Rational.Zero && !a.IsOne;
+
     /// <inheritdoc/>
     protected override Expression SimplifyInternal() => Combine(Left.Simplify(), Right.Simplify());
 
@@ -1300,12 +1342,26 @@ public record DivideExpression(Expression Left, Expression Right) : BinaryExpres
             return folded;
         }
 
+        // a/(c/ln b) = (a/c)·ln b for a logarithm of a number that is not 0: 1/(2/ln 2) = ln(2)/2
+        if (right is DivideExpression { Left: ConstantExpression { Value: { IsZero: false } c }, Right: var u } && u is FunctionExpression { FunctionName: KnownFunctions.Ln } && IsNonZeroNumber(u))
+        {
+            var product = new MultiplyExpression(new DivideExpression(left, new ConstantExpression(c)), u).Simplify();
+            Steps.Add("Divide by a fraction: multiply by its reciprocal", product, "reciprocal");
+            return product;
+        }
+
         // c / c = 1 for a number that is certainly not 0: sqrt(2)/sqrt(2), pi/pi
         if (IsPositiveNumber(right) && left.Equals(right))
         {
             var one = new ConstantExpression(Rational.One);
             Steps.Add("A number divided by itself is 1", one, "cancel common factor");
             return one;
+        }
+
+        // 3/sqrt(2)/sqrt(5) = 3/(sqrt(2)*sqrt(5)), -1/-ln(2) = 1/ln(2)
+        if (Simplification.LikeTerms.NumericQuotient(new DivideExpression(left, right)) is { } numeric)
+        {
+            return numeric;
         }
 
         // P(x)/Q(x) with a non-constant gcd: cancel it, (x^2 - 1)/(x - 1) = x + 1
@@ -1649,6 +1705,9 @@ public record FunctionExpression(string FunctionName, Expression Argument) : Exp
             "tan" when argument.IsZero => new ConstantExpression(Rational.Zero), // tan(0) = 0
             "ln" when argument.IsOne => new ConstantExpression(Rational.Zero), // ln(1) = 0
             "ln" when argument is FunctionExpression { FunctionName: "e" } => new ConstantExpression(Rational.One), // ln(e) = 1
+            // ln(exp q) = q for a rational q, which is real: no branch of the logarithm is involved
+            "ln" when argument is FunctionExpression { FunctionName: "exp", Argument: ConstantExpression q } => q,
+            "ln" when argument is PowerExpression { Base: FunctionExpression { FunctionName: "e" }, Exponent: ConstantExpression k } => k,
             "arcsin" or "asin" or "arctan" or "atan" or "sinh" or "tanh" or "erf" or "abs" when argument.IsZero
                 => new ConstantExpression(Rational.Zero), // odd functions vanish at 0
             "lambertw" or "lambertwm" when LambertValue(FunctionName.ToLowerInvariant(), argument) is { } w => new ConstantExpression(w),

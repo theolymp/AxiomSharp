@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Astronomy as exact mathematics: nominal constants of the Sun, Earth and Jupiter as quantities, orbits in their plane with exact conics, Kepler's and Barker's equations and the position after a time.</Description>
+    <Description>Astronomy as exact mathematics: nominal constants of the Sun, Earth and Jupiter as quantities, orbits in their plane with exact conics, Kepler's and Barker's equations, orbital elements from state vectors, transfers between orbits and the circular restricted three-body problem.</Description>
     <PackageTags>$(PackageTags);astronomy;orbit;kepler;barker;anomaly;two-body;constants</PackageTags>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

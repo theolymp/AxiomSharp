@@ -314,9 +314,9 @@ public abstract record Condition : IMathFormattable
                     return InequalitySolver.SolveSystem(all, variable);
                 }
 
-                return new InequalityResult(
-                    ToIntervals(variable) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}."),
-                    true, InequalityMethod.ConditionCombination, []);
+                return ToIntervals(variable) is { } set
+                    ? new InequalityResult(set, true, InequalityMethod.ConditionCombination, [])
+                    : PeriodicConditions.Combine(this, variable) ?? throw new NotSupportedException($"Cannot solve '{this}' for {variable}.");
 
                 bool Flatten(Condition c)
                 {

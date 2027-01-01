@@ -59,7 +59,7 @@ the language by length and then alphabetically; `RandomWord` draws uniformly fro
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/LanguagesExamples.cs#Diagrams)]
 
-`ToSvg` places the states on a circle (at most 40); `ToDot` writes the DOT language for a layout program.
+`ToSvg` places the states on a circle (at most 40) and draws in `currentColor`, the text colour of the page; `ToDot` writes the DOT language for a layout program.
 
 ## Grammars
 

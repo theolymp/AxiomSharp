@@ -62,8 +62,17 @@ public static partial class Mechanics
         ArgumentNullException.ThrowIfNull(points);
         ArgumentNullException.ThrowIfNull(potential);
         var (t, q, v, a) = Variables(coordinates);
-        var l = Kinetic(t, q, v, points(t, [.. q])) - potential(t, [.. q]);
-        return new MechanicalSystem { Time = t, Coordinates = q, Velocities = v, Accelerations = a, Lagrangian = Checked(l.Tidy(), a) };
+        var masses = points(t, [.. q]);
+        var l = Kinetic(t, q, v, masses) - potential(t, [.. q]);
+        return new MechanicalSystem
+        {
+            Time = t,
+            Coordinates = q,
+            Velocities = v,
+            Accelerations = a,
+            Lagrangian = Checked(l.Tidy(), a),
+            Masses = [.. masses.Select(p => p.Mass)],
+        };
     }
 
     // T = sum m/2 |dr/dt|^2
@@ -196,6 +205,21 @@ public sealed partial record MechanicalSystem
 
     /// <summary>The contacts $g_k(t, q) \ge 0$ with their impact laws; only the simulator uses them.</summary>
     public ImmutableArray<Contact> Contacts { get; init; } = [];
+
+    // the masses of the point masses the system was built from; a simulation refuses negative values for them
+    internal ImmutableArray<Expression> Masses { get; init; } = [];
+
+    internal static void RequireMasses(ImmutableArray<Expression> masses, EvaluationContext context)
+    {
+        foreach (var mass in masses)
+        {
+            var value = mass.Evaluate(context);
+            if (value.IsNegative)
+            {
+                throw new ArgumentOutOfRangeException("parameters", $"A mass cannot be negative: {mass} = {value} kg.");
+            }
+        }
+    }
 
     private int N => Coordinates.Length;
 
@@ -483,7 +507,7 @@ public sealed partial record MechanicalSystem
 
         h = Simple(h - rest);
         Steps.Add("Hamiltonian H (Legendre transform of L)", h, "H = p·v - L with v = M⁻¹(p - b)");
-        return new HamiltonianSystem { Time = Time, Coordinates = Coordinates, Momenta = p, Hamiltonian = h, ByObjects = ByObjects };
+        return new HamiltonianSystem { Time = Time, Coordinates = Coordinates, Momenta = p, Hamiltonian = h, ByObjects = ByObjects, Masses = Masses };
     }
 
     // L = v·M v / 2 + b·v + L0

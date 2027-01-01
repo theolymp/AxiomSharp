@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Collections.Immutable;
 using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
@@ -307,7 +308,7 @@ public sealed partial class TransferFunction
             mag[i] = 10 * Math.Log10(Horner(p.MagNum, w[i]) / Horner(p.MagDen, w[i]));
             phase[i] = PhaseAt(zeros, poles, w[i]) * 180 / Math.PI;
         }
-        return new BodeData(w, mag, phase);
+        return new BodeData(ImmutableCollectionsMarshal.AsImmutableArray(w), ImmutableCollectionsMarshal.AsImmutableArray(mag), ImmutableCollectionsMarshal.AsImmutableArray(phase));
     }
 
     /// <summary>The Nyquist curve $G(j\omega)$ at <paramref name="points"/> logarithmically spaced frequencies (same arguments as <see cref="Bode(double, double, int)"/>).</summary>
@@ -323,7 +324,7 @@ public sealed partial class TransferFunction
             re[i] = Horner(p.ReNum, w[i]) / den;
             im[i] = Horner(p.ImNum, w[i]) / den;
         }
-        return new NyquistData(w, re, im);
+        return new NyquistData(ImmutableCollectionsMarshal.AsImmutableArray(w), ImmutableCollectionsMarshal.AsImmutableArray(re), ImmutableCollectionsMarshal.AsImmutableArray(im));
     }
 
     // ---------------------------------------------------------------- corner frequencies

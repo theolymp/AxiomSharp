@@ -19,7 +19,9 @@ public sealed partial class KalmanFilter
     private readonly double[,] _ft, _ht;
 
     /// <summary>The state estimate (length $n$).</summary>
-    public double[] State { get; }
+    public ReadOnlySpan<double> State => _state;
+
+    private readonly double[] _state;
 
     /// <summary>The estimate covariance $P$ ($n \times n$).</summary>
     public double[,] Covariance { get; private set; }
@@ -63,7 +65,7 @@ public sealed partial class KalmanFilter
 
         (_f, _h, _q, _r) = ((double[,])f.Clone(), (double[,])h.Clone(), (double[,])q.Clone(), (double[,])r.Clone());
         _ft = DMat.T(_f); _ht = DMat.T(_h);
-        State = (double[])x0.Clone();
+        _state = (double[])x0.Clone();
         Covariance = (double[,])p0.Clone();
     }
 
@@ -81,7 +83,7 @@ public sealed partial class KalmanFilter
 
             x[i] = s;
         }
-        x.CopyTo(State, 0);
+        x.CopyTo(_state, 0);
         Covariance = DMat.Add(DMat.Mul(DMat.Mul(_f, Covariance), _ft), _q);
     }
 
@@ -112,7 +114,7 @@ public sealed partial class KalmanFilter
         {
             for (int j = 0; j < _m; j++)
             {
-                State[i] += gain[i, j] * innovation[j];
+                _state[i] += gain[i, j] * innovation[j];
             }
         }
 

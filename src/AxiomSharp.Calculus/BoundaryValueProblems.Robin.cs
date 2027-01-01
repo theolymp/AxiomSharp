@@ -396,8 +396,8 @@ public static partial class BoundaryValueProblems
     /// <see cref="WaveEquation(Expression, Expression, Expression, Expression, Expression, Rational, RobinCondition, RobinCondition, int, Rational?, Rational?, EvaluationContext?)"/>;
     /// the steady state $w$ is that of the heat equation with a source, with $c$ in place of $a$.
     /// </summary>
-    /// <param name="source">The source $q(x)$, independent of $t$; it must be continuous on $[0, L]$ (not checked). With a
-    /// non-zero source, $q$ and $c$ must not contain further letters.</param>
+    /// <remarks>The source $q(x)$ in <paramref name="source"/> is independent of $t$; it must be continuous on $[0, L]$
+    /// (not checked). With a non-zero source, $q$ and $c$ must not contain further letters.</remarks>
     /// <exception cref="NotSupportedException">The source depends on $t$ or contains letters, no second antiderivative of it is
     /// found, or the stationary problem is singular ($k = 0$ is an eigenvalue).</exception>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]   // an int after the conditions means terms

@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Runtime.InteropServices;
 namespace AxiomSharp.LinearAlgebra;
 
 /// <summary>
@@ -239,7 +240,7 @@ public static class ExpressionMatrixParity
     }
 
     /// <summary>The same vector as a generic <c>Vector&lt;Expression&gt;</c>.</summary>
-    public static Vector<Expression> ToGeneric(this Vector v) => new(v.Elements);
+    public static Vector<Expression> ToGeneric(this Vector v) => new(ImmutableCollectionsMarshal.AsArray(v.Elements)!);
 
     /// <summary>The same vector as an expression node.</summary>
     public static Vector ToNode(this Vector<Expression> v)

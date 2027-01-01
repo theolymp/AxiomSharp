@@ -165,6 +165,23 @@ public class AudioExamples
     }
 
     [Fact]
+    public void RoomAndCombWithQuantities()
+    {
+        #region RoomUnits
+        var room = new RectangularRoom(5.Meters(), 400.Centimeters(), 3.Meters());   // plain numbers are metres
+        var modes = room.Modes(100.Hertz(), 343.MetersPerSecond());
+        var delay = RoomAcoustics.Delay(3.43.Meters(), 343.MetersPerSecond());       // 1/100 s
+        var comb = new CombFilter(1.Milliseconds());
+        var notches = comb.NotchFrequencies(2.Kilohertz());                          // 500, 1500
+        #endregion
+
+        Assert.Equal(60, room.Volume);
+        Assert.NotEmpty(modes);
+        Assert.Equal(new Rational(1, 100), delay.As(DurationUnit.Second));
+        Assert.Equal([500, 1500], notches);
+    }
+
+    [Fact]
     public void TimesAndFrequenciesWithUnits()
     {
         #region Units

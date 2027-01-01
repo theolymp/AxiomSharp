@@ -74,9 +74,10 @@ Methods (each returns a `PlotResult` with `PointCount`, `XRange`, `YRange`, opti
 | `PlotVectorField` | direction field of $\dot x = f(x,y),\ \dot y = g(x,y)$ | arrows on an `xGrid` $\times$ `yGrid` grid, normalized to length $0.4\min(\Delta x, \Delta y)$ |
 | `PlotHistogram` | histogram of `double` data | `bins` equal classes of width $\frac{\max - \min}{\text{bins}}$ |
 
-Function values are computed by the exact evaluator of Core: the expression is compiled once with `Expression.Compile`
-(positional evaluation, no dictionary lookups), the sample abscissa is converted with `Rational.FromDouble`, the result is
-a `Rational` that is converted to `double`. Every plot method takes an optional `EvaluationContext`, which binds parameters
+Function values are computed by `CurveSampler`: compiled to `double` arithmetic with a rounding error bound, and by the
+exact evaluator of Core where that bound is not small enough (see
+[Compiled and exact evaluation](#compiled-and-exact-evaluation)).
+Every plot method takes an optional `EvaluationContext`, which binds parameters
 (`a` in $a x^2$) and sets the accuracy of irrational values. A name that is neither plotted variable nor bound in the context
 throws `ArgumentException` before anything is drawn. Points where evaluation fails (division by zero, domain errors, overflow)
 are skipped, so `PointCount` can be smaller than $n$.
@@ -129,8 +130,7 @@ $\frac{b-a}{s} + 1 \le n$ of them. `Ticks.Nice` returns the step and the tick va
 
 #### Function graphs with poles and jumps
 
-`CurveSampler.SampleFunction` evaluates $f$ at $n$ equidistant abscissae (exactly: every `double` abscissa is converted to the
-`Rational` of the same value, $m \cdot 2^{e}$). Consecutive samples $P_i$, $P_{i+1}$ are compared with the view-normalized
+`CurveSampler.SampleFunction` evaluates $f$ at $n$ equidistant abscissae. Consecutive samples $P_i$, $P_{i+1}$ are compared with the view-normalized
 distance
 
 $$
@@ -287,10 +287,34 @@ and colours that are not plain CSS colour tokens are replaced by black.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/VisualizationExamples.cs#InteractiveHtml)]
 
+#### Compiled and exact evaluation
+
+`SamplingOptions.Evaluation` is `CurveEvaluation.Compiled` by default. The expression is compiled to the `double`
+operations of `Compile<double>`, and every intermediate value carries a first-order bound of its rounding error,
+$\varepsilon_{f(a)} = |f'(a)|\,\varepsilon_a + u\,|f(a)|$ with the unit roundoff $u$. A point whose bound exceeds
+$10^{-12}$ relative ($10^{-9}$ for $|y| > 10^3$), or whose domain edge or step cannot be decided, is computed exactly
+instead; so cancellation such as $(x+1)^2 - x^2 - 2x$ and values next to a pole are as good as before. Functions without a
+compiled form (user functions, also with a floating-point version) are evaluated exactly throughout. A value that certainly
+exceeds the range of `double`, such as $e^{1/\tan x}$ next to $x = 0$, is undefined in both ways; the compiled one decides it
+without an exact evaluation. Where the bound is too large and an exponential of more than $10^5$ occurs, the compiled way
+also gives an undefined value, because the exact number would have tens of thousands of digits.
+
+`CurveEvaluation.Exact` evaluates every sample at the exact rational value $m \cdot 2^{e}$ of the abscissa with the digits
+of the `EvaluationContext`. Measured on one machine (.NET 10, 400 points, Release, median of 9):
+
+| $f$ | Exact | Compiled |
+|---|---|---|
+| $\sin x \, e^{-x^2/10}$ | 16.9 ms, 1 095 kB | 0.32 ms, 73 kB |
+| $\sin(x)/x$ | 10.3 ms, 737 kB | 0.35 ms, 70 kB |
+| $1/(x^2-2)$ (two poles) | 5.1 ms, 615 kB | 1.6 ms, 219 kB |
+| $\tan x$ | 17.3 ms, 1 503 kB | 0.23 ms, 76 kB |
+| $\sqrt{1-x^2}$ | 5.7 ms, 1 329 kB | 0.24 ms, 45 kB |
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/PlotGeometryExamples.cs#CurveEvaluation)]
+
 ## Exact vs. approximate
 
-Plotting is purely numerical: each sample is evaluated with Core's exact `Rational` arithmetic at the exact value of the
-`double` abscissa $x_i$, the result is converted to `double`, and pixel positions are `double` (`SvgPlot`) or `float` (Skia).
+Plotting is purely numerical: samples and pixel positions are `double` (`SvgPlot`) or `float` (Skia).
 Tick steps and tick values are exact `Rational`s; polar coordinates use `Math.Cos`/`Math.Sin`. LaTeX, MathML and SVG output is symbolic (rational constants are printed
 as fractions). Nothing in this module returns exact values for further computation.
 

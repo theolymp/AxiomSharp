@@ -51,6 +51,12 @@ public static class StatisticalTests
         public string Description { get => _description ?? TestName.Describe(); init => _description = value; }
 
         private readonly string? _description;
+
+        /// <summary><c>true</c> if <see cref="TestStatistic"/> is proven to be the exact value; <c>false</c> means it may be a rounded approximation of a root or a series.</summary>
+        public bool IsStatisticExact { get; init; }
+
+        /// <summary><c>true</c> if <see cref="PValue"/> is proven to be the exact probability (permutation tests); <c>false</c> means it is a value of a distribution function rounded to the chosen digits.</summary>
+        public bool IsPValueExact { get; init; }
     }
 
     private static Rational DefaultAlpha(Rational alpha) => alpha == default ? new Rational(5, 100) : alpha;
@@ -169,7 +175,8 @@ public static class StatisticalTests
 
         var df = new Rational(n - 1);
         return ConcludeSymmetric(StatisticalTest.OneSampleT, "t", tStatistic, new StudentTDistribution(n - 1), df, alternative, alpha, context, "t",
-            reject => TestOutcome(reject, alternative, $"mean differs from {hypothesizedMean}", $"mean does not differ from {hypothesizedMean}"));
+            reject => TestOutcome(reject, alternative, $"mean differs from {hypothesizedMean}", $"mean does not differ from {hypothesizedMean}")) with
+        { IsStatisticExact = standardError * standardError == sampleVariance / new Rational(n) };
     }
 
     /// <summary>
@@ -212,6 +219,7 @@ public static class StatisticalTests
 
         Rational tStatistic;
         Rational df;
+        bool statisticExact;
 
         if (equalVariances)
         {
@@ -220,6 +228,7 @@ public static class StatisticalTests
             var squaredError = pooledVar * (Rational.One / new Rational(n1) + Rational.One / new Rational(n2));
             var standardError = StatSteps.Sqrt(squaredError, digits);
             tStatistic = (mean1 - mean2) / standardError;
+            statisticExact = standardError * standardError == squaredError;
             df = new Rational(n1 + n2 - 2);
             Steps.AddFormula("Pooled variance", $@"s_p^2 = \frac{{(n_1-1)s_1^2+(n_2-1)s_2^2}}{{n_1+n_2-2}} = {StatSteps.Num(pooledVar)}");
             Steps.AddFormula("Test statistic",
@@ -234,6 +243,7 @@ public static class StatisticalTests
             var squaredError = v1 + v2;
             var standardError = StatSteps.Sqrt(squaredError, digits);
             tStatistic = (mean1 - mean2) / standardError;
+            statisticExact = standardError * standardError == squaredError;
 
             // Welch-Satterthwaite degrees of freedom (exact rational, not rounded)
             var dfDen = (v1 * v1) / new Rational(n1 - 1) + (v2 * v2) / new Rational(n2 - 1);
@@ -245,7 +255,8 @@ public static class StatisticalTests
         }
 
         return ConcludeSymmetric(test, "t", tStatistic, new StudentTDistribution(df), df, alternative, alpha, context, "t",
-            reject => TestOutcome(reject, alternative, "means differ", "means do not differ"));
+            reject => TestOutcome(reject, alternative, "means differ", "means do not differ")) with
+        { IsStatisticExact = statisticExact };
     }
 
     /// <summary>
@@ -314,7 +325,8 @@ public static class StatisticalTests
             $@"z = \frac{{\bar{{x}} - \mu_0}}{{\sigma/\sqrt{{n}}}} = \frac{{{StatSteps.Num(mean)} - {StatSteps.Num(hypothesizedMean)}}}{{{StatSteps.Num(knownStandardDeviation)}/\sqrt{{{data.Count}}}}} = {StatSteps.Num(z)}", "z statistic");
 
         return ConcludeSymmetric(StatisticalTest.OneSampleZ, "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
-            reject => TestOutcome(reject, alternative, $"mean differs from {hypothesizedMean}", $"mean does not differ from {hypothesizedMean}"));
+            reject => TestOutcome(reject, alternative, $"mean differs from {hypothesizedMean}", $"mean does not differ from {hypothesizedMean}")) with
+        { IsStatisticExact = standardError * standardError == knownStandardDeviation * knownStandardDeviation / new Rational(data.Count) };
     }
 
     /// <summary>
@@ -352,7 +364,8 @@ public static class StatisticalTests
             $@"z = \frac{{\hat p - p_0}}{{\sqrt{{p_0(1-p_0)/n}}}} = \frac{{{StatSteps.Num(pHat)} - {StatSteps.Num(hypothesizedProportion)}}}{{{StatSteps.Num(se)}}} = {StatSteps.Num(z)}", "proportion z statistic");
 
         return ConcludeSymmetric(StatisticalTest.OneProportionZ, "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
-            reject => TestOutcome(reject, alternative, $"proportion differs from {hypothesizedProportion}", $"proportion does not differ from {hypothesizedProportion}"));
+            reject => TestOutcome(reject, alternative, $"proportion differs from {hypothesizedProportion}", $"proportion does not differ from {hypothesizedProportion}")) with
+        { IsStatisticExact = se * se == hypothesizedProportion * (Rational.One - hypothesizedProportion) / new Rational(trials) };
     }
 
     /// <summary>
@@ -393,7 +406,8 @@ public static class StatisticalTests
             $@"z = \frac{{\hat p_1 - \hat p_2}}{{\sqrt{{\hat p(1-\hat p)(1/n_1+1/n_2)}}}} = \frac{{{StatSteps.Num(p1 - p2)}}}{{{StatSteps.Num(se)}}} = {StatSteps.Num(z)}", "two-proportion z statistic");
 
         return ConcludeSymmetric(StatisticalTest.TwoProportionZ, "z", z, NormalDistribution.Standard(), null, alternative, alpha, context, "z",
-            reject => TestOutcome(reject, alternative, "proportions differ", "proportions do not differ"));
+            reject => TestOutcome(reject, alternative, "proportions differ", "proportions do not differ")) with
+        { IsStatisticExact = se * se == squaredError };
     }
 
     /// <summary>
@@ -445,7 +459,8 @@ public static class StatisticalTests
         }
         return new TestResult(f, p, reject, StatisticalTest.FVariance,
             reject ? "Reject null hypothesis: variances differ" : "Fail to reject null hypothesis: variances do not differ",
-            critical, new Rational(data1.Count - 1));
+            critical, new Rational(data1.Count - 1)) with
+        { IsStatisticExact = true };
     }
 
     /// <summary>
@@ -520,7 +535,8 @@ public static class StatisticalTests
 
         return ConcludeRightTailed(StatisticalTest.OneWayAnova, "F", fStatistic, new FDistribution(dfBetween, dfWithin), new Rational(dfBetween), alpha, context, "F",
             "Reject null hypothesis: at least one group mean differs",
-            "Fail to reject null hypothesis: all group means are equal");
+            "Fail to reject null hypothesis: all group means are equal") with
+        { IsStatisticExact = true };
     }
 
     /// <summary>
@@ -591,7 +607,8 @@ public static class StatisticalTests
 
         return ConcludeRightTailed(StatisticalTest.ChiSquared, "\\chi^2", chiSquared, new ChiSquaredDistribution(df), new Rational(df), alpha, context, "\\chi^2",
             "Reject null hypothesis: variables are dependent",
-            "Fail to reject null hypothesis: variables are independent");
+            "Fail to reject null hypothesis: variables are independent") with
+        { IsStatisticExact = true };
     }
 
     /// <summary>
@@ -777,7 +794,7 @@ public static class StatisticalTests
             ? "Reject null hypothesis: distributions differ"
             : "Fail to reject null hypothesis: distributions are similar";
 
-        return new TestResult(u, pValue, reject, StatisticalTest.MannWhitneyU, conclusion, critical);
+        return new TestResult(u, pValue, reject, StatisticalTest.MannWhitneyU, conclusion, critical) with { IsStatisticExact = true };
     }
 
     /// <summary>
@@ -963,7 +980,11 @@ public static class StatisticalTests
         Steps.Add(reject ? "p < α: reject H0" : "p ≥ α: do not reject H0");
         return new TestResult(rho, p, reject, StatisticalTest.SpearmanExact,
             TestOutcome(reject, alternative, "the variables are monotonically associated", "no monotone association detected"),
-            critical);
+            critical)
+        {
+            IsStatisticExact = rho * rho == (new Rational(tObs, 4) - expected4 / 4) * (new Rational(tObs, 4) - expected4 / 4) / (saa * sbb),
+            IsPValueExact = true,
+        };
     }
 
     /// <summary>
@@ -1293,6 +1314,7 @@ public static class StatisticalTests
 
         var df = new Rational(n - 2);
         return ConcludeSymmetric(test, "t", t, new StudentTDistribution(n - 2), df, alternative, alpha, context, "t",
-            reject => TestOutcome(reject, alternative, "the variables are correlated", "no correlation detected"));
+            reject => TestOutcome(reject, alternative, "the variables are correlated", "no correlation detected")) with
+        { IsStatisticExact = tAbs * tAbs == t2 };
     }
 }

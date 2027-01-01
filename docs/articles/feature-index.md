@@ -1183,13 +1183,19 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | --- | --- | --- |
 | Ellipsoids and coordinates | Exact derived values, radii of curvature, meridian arc, geodetic and earth-centred coordinates in both directions | [Earth](../modules/earth.md#ellipsoids-and-points) · `Ellipsoid`, `GeodeticPoint` |
 | Geodesics | Inverse and direct problem to 100 digits, nearly antipodal points included, status by value | [Earth](../modules/earth.md#geodesics) · `GeodesicPath` |
-| Great circles and rhumb lines | Exact bearings, midpoints and waypoints on the sphere; lines of constant bearing | [Earth](../modules/earth.md#great-circles-and-rhumb-lines) · `GreatCircle`, `RhumbPath` |
+| Great circles and rhumb lines | Exact bearings, midpoints and waypoints on the sphere; lines of constant bearing; whole routes in decimals | [Earth](../modules/earth.md#great-circles-and-rhumb-lines) · `GreatCircle`, `RhumbPath` |
 | Map projections | Forward and inverse, scales, areal factor, angular deformation and Tissot axes from the derivative | [Earth](../modules/earth.md#map-projections) · `MapProjection`, `MapDistortion` |
 | Universal Transverse Mercator | Zones with the Norwegian and Svalbard exceptions, latitude bands, easting and northing | [Earth](../modules/earth.md#map-projections) · `UtmZone` |
 | Hydrostatic atmosphere layers | Pressure, temperature, density and height in every direction, exact | [Earth](../modules/earth.md#atmosphere) · `AtmosphereLayer` |
 | Dry air and geostrophic balance | Adiabatic lapse rate, potential temperature, dew point, Coriolis parameter, geostrophic wind | [Earth](../modules/earth.md#atmosphere) · `Atmosphere`, `MagnusCoefficients` |
 | Water waves | $\omega^2 = gk\tanh kh$, phase and group speed, limits with their error | [Earth](../modules/earth.md#water-waves) · `WaterWave` |
 | Energy balance of a planet | All equilibrium temperatures, their stability and the hysteresis against the solar constant | [Earth](../modules/earth.md#energy-balance) · `EnergyBalance` |
+| Reference systems | Datums, geographic, geocentric and projected systems; one conversion between any two, missing datum path as its own answer | [Earth](../modules/earth.md#reference-systems) · `Datum`, `ProjectedSystem`, `Position` |
+| Datum shifts | Helmert transformations with true inverse, epochs, stated accuracy and area of use; fit from common points with residuals | [Earth](../modules/earth.md#datum-shifts) · `HelmertShift`, `HelmertShift.DhdnToEtrs89`, `HelmertFit` |
+| Ready-made systems | UTM, Gauss-Krueger, Web Mercator with true scales, Universal Polar Stereographic on the ellipsoid, EPSG numbers | [Earth](../modules/earth.md#ready-made-systems) · `ProjectedSystem`, `GridScale` |
+| NTv2 grid shifts | Reads grid files in both byte orders with checks, finest sub-grid, bilinear interpolation, iterative inverse | [Earth](../modules/earth.md#grid-files-ntv2) · `Ntv2Grid` |
+| Coordinate notations | Degrees, minutes, seconds with carry, MGRS squares including polar areas, geohash cells | [Earth](../modules/earth.md#notations) · `SexagesimalAngle`, `MgrsSquare`, `GeohashCell` |
+| Local frames | East-north-up and north-east-down coordinates, azimuth, elevation and slant range | [Earth](../modules/earth.md#local-frames) · `LocalFrame` |
 
 ## Biology
 
@@ -1199,6 +1205,11 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Alignment | Global, local, semi-global, affine gaps, number of optimal alignments, edit distance | [Biology](../modules/biology.md#sequences-and-alignment) · `Alignment`, `Scoring` |
 | Heredity | Crosses, linkage, Hardy-Weinberg, exact test, kinship and inbreeding | [Biology](../modules/biology.md#heredity) · `Cross`, `HardyWeinberg`, `Pedigree` |
 | Small populations | Fixation probability and expected time with selection, heterozygosity | [Biology](../modules/biology.md#small-populations) · `Moran`, `WrightFisher` |
+| Epidemic models | Compartments and flows, $R_0$ by the next-generation matrix, herd immunity threshold, SIR, SEIR, SIS, final size with Lambert's $W$, peak | [Biology](../modules/biology.md#epidemics-and-populations) · `CompartmentModel`, `Epidemic` |
+| Population growth | Logistic growth in every direction, Lotka-Volterra with its invariant | [Biology](../modules/biology.md#epidemics-and-populations) · `LogisticGrowth`, `PredatorPrey` |
+| Enzyme kinetics | Mechanisms as graphs, King-Altman steady state, Michaelis-Menten with inhibition solved for every quantity, time course with Lambert's $W$ | [Biology](../modules/biology.md#enzyme-kinetics) · `EnzymeMechanism`, `MichaelisMentenLaw` |
+| Trees of descent | UPGMA, neighbour joining, additive and ultrametric tests, Fitch and Sankoff parsimony, Newick notation | [Biology](../modules/biology.md#trees-of-descent) · `DistanceMatrix`, `DescentTree` |
+| Substitution models | Jukes-Cantor and Kimura: exact transition matrices, distances from shares of differences | [Biology](../modules/biology.md#trees-of-descent) · `SubstitutionModel` |
 
 ## Languages
 
@@ -1425,6 +1436,7 @@ the site search to find a method by its usual name. Coverage by topic area is on
 | Liang–Barsky line clipping | Clips polylines to the plot view | [Managed 2D plots: SvgPlot](../modules/visualization.md#managed-2d-plots-svgplot) · `SvgPlot` |
 | Nice tick values (1-2-5 rule) | Exact rational axis ticks | [Nice ticks](../modules/visualization.md#nice-ticks) · `Ticks.Nice` |
 | Pole and jump detection in function graphs (adaptive bisection) | Splits curves at asymptotes and discontinuities, robust y range | [Function graphs with poles and jumps](../modules/visualization.md#function-graphs-with-poles-and-jumps) · `CurveSampler.SampleFunction` |
+| Compiled curve sampling with error bound | Fast plots; exact evaluation where rounding would show, or for the whole curve | [Compiled and exact evaluation](../modules/visualization.md#compiled-and-exact-evaluation) · `CurveEvaluation` |
 | Parametric and polar curve sampling | Break-aware sampling of curves | [Parametric and polar curves](../modules/visualization.md#parametric-and-polar-curves) · `CurveSampler.SampleParametric / SamplePolar` |
 | Marching squares contour lines | Traces level sets with saddle disambiguation and polyline joining | [Contour lines: marching squares](../modules/visualization.md#contour-lines-marching-squares) · `MarchingSquares.Contours` |
 | Anti-aliased raster drawing, bitmap font and PNG encoder | Pure-managed rasterisation with built-in font | [Raster output without native code](../modules/visualization.md#raster-output-without-native-code) · `RasterImage / BitmapFont / ToPng` |

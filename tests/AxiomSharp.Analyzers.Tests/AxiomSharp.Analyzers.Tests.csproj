@@ -16,6 +16,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -30,6 +31,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AxiomSharp.Analyzers\AxiomSharp.Analyzers.csproj" />
+    <ProjectReference Include="..\..\src\AxiomSharp.Generators\AxiomSharp.Generators.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.Core\AxiomSharp.Core.csproj" />
     <ProjectReference Include="..\..\src\AxiomSharp.Logic\AxiomSharp.Logic.csproj" />
   </ItemGroup>

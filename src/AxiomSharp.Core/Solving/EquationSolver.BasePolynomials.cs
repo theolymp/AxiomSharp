@@ -28,14 +28,25 @@ public partial class EquationSolver
 
         // t is real where the logarithm is defined: drop the other roots, if a certified count confirms which are real
         var real = inner.Roots.Where(r => SystemDispatch.IsReal(r, replaced)).Distinct().ToList();
-        if (real.Count == 0 || real.Count < inner.Roots.Distinct().Count()
+        if (real.Count < inner.Roots.Distinct().Count()
+            && !(real.Count == 0 && FunctionInversion.HasNegativeDiscriminant(replaced, t))
             && (CertifiedRoots.Find(replaced, t) is not { IsComplete: true } count || count.Roots.Length != real.Count))
         {
             return null;
         }
 
+        if (real.Count == 0)
+        {
+            var none = $"t = log_{b}({u}) solves {Shown()} = 0, which has no real root: no solution";
+            Steps.Add(none, rule: "substitution");
+            return new SolutionResult([], SolutionMethod.LogarithmSubstitution, true, [none]);
+        }
+
+        // the marker that keeps t apart from the user's symbols is not shown
+        string Shown() => replaced.ToString().Replace("\u2063", string.Empty, StringComparison.Ordinal);
+
         var solutions = new List<Expression>();
-        var steps = new List<string> { $"t = log_{b}({u}) solves {replaced} = 0: t ∈ {{{string.Join(", ", real)}}}" };
+        var steps = new List<string> { $"t = log_{b}({u}) solves {Shown()} = 0: t ∈ {{{string.Join(", ", real)}}}" };
         foreach (var root in real)
         {
             var exponent = root.Simplify();

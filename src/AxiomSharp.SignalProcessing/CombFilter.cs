@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.SignalProcessing;
 
@@ -117,6 +119,31 @@ public sealed class CombFilter
         b[^1] = Gain;
         return DigitalFilter.Fir(b);
     }
+
+    /// <summary>A comb from a delay quantity: <c>new CombFilter(1.Milliseconds())</c>. A plain number is in s.</summary>
+    [OverloadResolutionPriority(-1)]
+    public CombFilter(Si<Duration> delaySeconds, Rational? gain = null)
+        : this(RoomAcoustics.Number(delaySeconds, nameof(delaySeconds)), gain)
+    {
+    }
+
+    /// <summary>$\lvert H(f)\rvert$ at a frequency quantity; a plain number is in Hz.</summary>
+    [OverloadResolutionPriority(-1)]
+    public Expression Magnitude(Si<Frequency> frequency) => Magnitude(RoomAcoustics.Number(frequency, nameof(frequency)));
+
+    /// <summary>The maxima up to a frequency quantity (a plain number: Hz), in Hz.</summary>
+    [OverloadResolutionPriority(-1)]
+    public IReadOnlyList<Rational> PeakFrequencies(Si<Frequency> maxFrequency) =>
+        PeakFrequencies(RoomAcoustics.Number(maxFrequency, nameof(maxFrequency)));
+
+    /// <summary>The notches up to a frequency quantity (a plain number: Hz), in Hz.</summary>
+    [OverloadResolutionPriority(-1)]
+    public IReadOnlyList<Rational> NotchFrequencies(Si<Frequency> maxFrequency) =>
+        NotchFrequencies(RoomAcoustics.Number(maxFrequency, nameof(maxFrequency)));
+
+    /// <summary>The digital filter at a sample rate quantity (a plain number: Hz): <c>comb.Digital(48.Kilohertz())</c>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public DigitalFilter Digital(Si<Frequency> sampleRate) => Digital(RoomAcoustics.Number(sampleRate, nameof(sampleRate)));
 
     private Rational[] Frequencies(bool odd, Rational maxFrequency)
     {

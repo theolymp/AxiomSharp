@@ -67,7 +67,8 @@ public class LogarithmFindingTests
         Assert.True((1 / (2 * Fn.Ln(X)) - half * (1 / Fn.Ln(X))).Simplify().IsZero);
         // 1/ln 2 + 1/(2 ln 2) = (3/2)/ln 2
         var sum = (1 / ln2 + 1 / (2 * ln2)).Simplify();
-        Assert.Equal((Expression.Constant(new Rational(3, 2)) * (1 / ln2)).ToString(), sum.ToString());
+        Assert.Equal("3 / (2 * ln(2))", sum.ToString());
+        Assert.Equal(sum, sum.Simplify());
     }
 
     // I'(r) = (1 - 2p) log2((1 - q)/q) with q = P(Y = 1), zero exactly at q = 1/2, that is r = 1/2

@@ -20,7 +20,7 @@ public class SpectralWaveletTests
     {
         // x = cos(2 pi n/8), rectangular window, fs = 1: X_1 = 4 (magnitude 8/2), so P_1 = 2 * 16 / (1 * 8) = 4 and the other bins are 0
         var s = SpectralEstimation.Periodogram(Cosine(8, 1));
-        Assert.Equal([0.0, 0.125, 0.25, 0.375, 0.5], s.Frequency);
+        Assert.Equal([0.0, 0.125, 0.25, 0.375, 0.5], s.Frequency.ToArray());
         Assert.Equal([0.0, 4, 0, 0, 0], s.Power.Select(p => Math.Round(p, 9)));
         // Parseval: sum P_k * df = mean square 1/2
         Assert.Equal(0.5, s.Power.Sum() * 0.125, 9);
@@ -43,7 +43,7 @@ public class SpectralWaveletTests
         var x = Cosine(8, 1).Concat(Cosine(8, 1)).ToArray();
         var w = SpectralEstimation.Welch(x, 8, 0, 1, WindowType.Rectangular);
         var p = SpectralEstimation.Periodogram(Cosine(8, 1));
-        AssertClose(p.Power, w.Power, 12);
+        AssertClose([.. p.Power], [.. w.Power], 12);
     }
 
     [Fact]

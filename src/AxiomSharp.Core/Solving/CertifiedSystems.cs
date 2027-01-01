@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -8,12 +9,12 @@ namespace AxiomSharp.Core.Solving;
 /// <param name="Lower">Lower corner of the proved enclosure.</param>
 /// <param name="Upper">Upper corner of the proved enclosure.</param>
 /// <param name="IsExact"><c>true</c> if <paramref name="Value"/> solves the system exactly.</param>
-public sealed partial record CertifiedPoint(Rational[] Value, Rational[] Lower, Rational[] Upper, bool IsExact);
+public sealed partial record CertifiedPoint(ImmutableArray<Rational> Value, ImmutableArray<Rational> Lower, ImmutableArray<Rational> Upper, bool IsExact);
 
 /// <summary>A box in which neither the presence nor the absence of a solution could be proved.</summary>
 /// <param name="Lower">Lower corner.</param>
 /// <param name="Upper">Upper corner.</param>
-public sealed partial record UndecidedBox(Rational[] Lower, Rational[] Upper);
+public sealed partial record UndecidedBox(ImmutableArray<Rational> Lower, ImmutableArray<Rational> Upper);
 
 /// <summary>The proved solutions of a system in a box together with the boxes that stayed open.</summary>
 /// <param name="Points">The solutions, ordered by their coordinates.</param>
@@ -120,12 +121,12 @@ public static class CertifiedSystems
                         break;
                 }
             }
-            var points = found.Select(p => p.Point).OrderBy(p => p.Value, Comparer<Rational[]>.Create(Lexicographic)).ToList();
+            var points = found.Select(p => p.Point).OrderBy(p => p.Value, Comparer<ImmutableArray<Rational>>.Create(Lexicographic)).ToList();
             Steps.Add($"Krawczyk test: {points.Count} solution(s) proved, {open.Count} box(es) undecided");
             return new(points, open);
         }
 
-        private static int Lexicographic(Rational[] a, Rational[] b)
+        private static int Lexicographic(ImmutableArray<Rational> a, ImmutableArray<Rational> b)
         {
             for (int i = 0; i < a.Length; i++)
             {
@@ -380,10 +381,10 @@ public static class CertifiedSystems
             var snapped = X.Select(b => Rational.FromDouble(b.Middle, 1e-12)).ToArray();
             if (snapped.Select((v, i) => v >= lower[i] && v <= upper[i]).All(b => b) && Solves(snapped))
             {
-                return new(snapped, lower, upper, true);
+                return new(ImmutableCollectionsMarshal.AsImmutableArray(snapped), ImmutableCollectionsMarshal.AsImmutableArray(lower), ImmutableCollectionsMarshal.AsImmutableArray(upper), true);
             }
 
-            return new([.. X.Select(b => Bounds.Exact(b.Middle)!.Value)], lower, upper, false);
+            return new([.. X.Select(b => Bounds.Exact(b.Middle)!.Value)], ImmutableCollectionsMarshal.AsImmutableArray(lower), ImmutableCollectionsMarshal.AsImmutableArray(upper), false);
         }
 
         private bool Solves(Rational[] p)

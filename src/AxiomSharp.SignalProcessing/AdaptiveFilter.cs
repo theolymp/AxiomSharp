@@ -1,10 +1,12 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Numerics;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>The result of an adaptive run: final weights and, per sample, the filter output and the error $e = d - y$.</summary>
-public sealed partial record AdaptiveResult(double[] Weights, double[] Output, double[] Error);
+public sealed partial record AdaptiveResult(ImmutableArray<double> Weights, ImmutableArray<double> Output, ImmutableArray<double> Error);
 
 /// <summary>The result of an exact adaptive run: final weights and, per sample, the filter output and the error $e = d - y$.</summary>
 public sealed record ExactAdaptiveResult(Sequence Weights, Sequence Output, Sequence Error);
@@ -19,7 +21,7 @@ public sealed record ExactLatticeResult(Sequence ForwardReflection, Sequence Bac
 /// The result of a lattice run in <c>double</c>: the reflection coefficients of the stages $1 \dots M-1$ and the regression coefficients of
 /// the orders $0 \dots M-1$ after the last sample, and per sample the output and the error $e = d - y$.
 /// </summary>
-public sealed partial record LatticeResult(double[] ForwardReflection, double[] BackwardReflection, double[] Regression, double[] Output, double[] Error);
+public sealed partial record LatticeResult(ImmutableArray<double> ForwardReflection, ImmutableArray<double> BackwardReflection, ImmutableArray<double> Regression, ImmutableArray<double> Output, ImmutableArray<double> Error);
 
 /// <summary>
 /// Least-mean-squares (LMS), normalised LMS, block LMS, recursive least-squares, gradient lattice and least-squares lattice adaptive FIR filters, trained sample by sample on a desired signal:
@@ -157,7 +159,7 @@ public static class AdaptiveFilter
                 }
             }
         }
-        return new AdaptiveResult(w, y, e);
+        return new AdaptiveResult(ImmutableCollectionsMarshal.AsImmutableArray(w), ImmutableCollectionsMarshal.AsImmutableArray(y), ImmutableCollectionsMarshal.AsImmutableArray(e));
     }
 
     /// <summary>The longest signal of the exact filters (the digit count grows with every sample).</summary>
@@ -321,7 +323,7 @@ public static class AdaptiveFilter
             throw new InvalidOperationException("The lattice recursion produced an infinite or undefined error.");
         }
 
-        return new LatticeResult(forward, backward, regression, y, e);
+        return new LatticeResult(ImmutableCollectionsMarshal.AsImmutableArray(forward), ImmutableCollectionsMarshal.AsImmutableArray(backward), ImmutableCollectionsMarshal.AsImmutableArray(regression), ImmutableCollectionsMarshal.AsImmutableArray(y), ImmutableCollectionsMarshal.AsImmutableArray(e));
     }
 
     /// <summary>
@@ -379,7 +381,7 @@ public static class AdaptiveFilter
             throw new InvalidOperationException("The iteration diverged; reduce the step size.");
         }
 
-        return new LatticeResult(reflection, [.. reflection], regression, y, e);
+        return new LatticeResult(ImmutableCollectionsMarshal.AsImmutableArray(reflection), [.. reflection], ImmutableCollectionsMarshal.AsImmutableArray(regression), ImmutableCollectionsMarshal.AsImmutableArray(y), ImmutableCollectionsMarshal.AsImmutableArray(e));
     }
 
     private static (T[] Reflection, T[] Regression, T[] Output, T[] Error) Gradient<T>(
@@ -689,7 +691,7 @@ public static class AdaptiveFilter
             }
         }
 
-        return new AdaptiveResult(w, y, e);
+        return new AdaptiveResult(ImmutableCollectionsMarshal.AsImmutableArray(w), ImmutableCollectionsMarshal.AsImmutableArray(y), ImmutableCollectionsMarshal.AsImmutableArray(e));
     }
 
     private static void CheckBlockSize(int blockSize)
@@ -795,7 +797,7 @@ public static class AdaptiveFilter
                 w[i] += gain * error * u[i];
             }
         }
-        return new AdaptiveResult(w, y, e);
+        return new AdaptiveResult(ImmutableCollectionsMarshal.AsImmutableArray(w), ImmutableCollectionsMarshal.AsImmutableArray(y), ImmutableCollectionsMarshal.AsImmutableArray(e));
     }
 
     private static void CheckArguments(ReadOnlySpan<double> input, ReadOnlySpan<double> desired, int taps, double stepSize)

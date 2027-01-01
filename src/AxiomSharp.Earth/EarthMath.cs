@@ -64,6 +64,26 @@ internal static class EarthMath
         return r < 0 ? q - 1 : q;
     }
 
+    // a computed longitude from (-pi, pi], rounded; the date line is +pi, and rounding must not carry a value beyond it,
+    // where it would come back as "the rounded number minus a whole turn"
+    public static Expression Longitude(Rational longitude, int decimals, int work, Expression rounded)
+    {
+        var pi = RationalMath.Pi(work);
+        var size = Rational.Abs(longitude);
+        if (pi - size < Tiny(decimals + 3))
+        {
+            return Expression.Pi;
+        }
+
+        if (Rational.Abs(rounded.Evaluate(work)) <= pi)
+        {
+            return rounded;
+        }
+
+        var inward = new Rational(Floor(size / Tiny(decimals))) * Tiny(decimals);
+        return ConstantExpression.Approximately(longitude.Sign < 0 ? -inward : inward, decimals);
+    }
+
     // the angle in (-pi, pi] as an expression: whole turns are subtracted symbolically
     public static Expression Normalize(Expression angle)
     {

@@ -11,6 +11,9 @@
     <ProjectReference Include="../AxiomSharp.Core/AxiomSharp.Core.csproj" />
     <ProjectReference Include="../AxiomSharp.LinearAlgebra/AxiomSharp.LinearAlgebra.csproj" />
     <ProjectReference Include="../AxiomSharp.Statistics/AxiomSharp.Statistics.csproj" />
+    <ProjectReference Include="../AxiomSharp.Calculus/AxiomSharp.Calculus.csproj" />
+    <ProjectReference Include="../AxiomSharp.Dynamics/AxiomSharp.Dynamics.csproj" />
+    <ProjectReference Include="../AxiomSharp.Units/AxiomSharp.Units.csproj" />
   </ItemGroup>
 
 </Project>

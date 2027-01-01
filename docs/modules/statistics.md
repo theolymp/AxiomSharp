@@ -302,7 +302,7 @@ two-sided p-value $p=\min\bigl(1,\,2\min(P(K\le k),P(K\ge k))\bigr)$ is an exact
 **Decision.** The p-value is the tail probability of the exact reference distribution (Student t with $n-1$ degrees of freedom, standard normal,
 $\chi^2$, F), the critical value its quantile; $H_0$ is rejected if $p \lt \alpha$. For two-sided $t$ and $z$ tests
 $p=2\,P(T \gt |t|)$ and the critical value is the $1-\alpha/2$ quantile; one-sided tests take `Alternative.Greater` or `Alternative.Less`.
-`TestResult` carries `TestStatistic`, `PValue`, `RejectNull`, `CriticalValue` and `DegreesOfFreedom`. Welch's test uses the exact (fractional)
+`TestResult` carries `TestStatistic`, `PValue`, `RejectNull`, `CriticalValue` and `DegreesOfFreedom`; `IsStatisticExact` and `IsPValueExact` are `true` only where the number is exact (a permutation p-value, a rational statistic), otherwise it may be rounded. Welch's test uses the exact (fractional)
 Welch-Satterthwaite degrees of freedom. The Wilcoxon and Mann-Whitney tests of `AdvancedHypothesisTesting` give exact permutation
 p-values for at most 20 observations without ties and a tie-corrected normal approximation otherwise.
 
@@ -737,7 +737,9 @@ proportions in the usual normal approximation (named as such).
 ## Principal components and logistic regression
 
 `PrincipalComponents.Of` decomposes the exact sample covariance matrix: eigenvalues are exact where a closed form exists and
-approximations to `digits` otherwise (`IsExact` says which). `LogisticRegression.Fit` runs Newton's method to `digits`. A
+approximations to `digits` otherwise (`IsExact` says which). Such a rounded `Variance` is marked: it prints after `≈`,
+`ConstantExpression.IsApproximate` is `true`, and the [mark stays](core.md) through further algebra; `VarianceValue` is the
+plain rounded `Rational`. `LogisticRegression.Fit` runs Newton's method to `digits`. A
 finite maximum of the likelihood does not exist if a hyperplane separates the classes (also with points on it); this is decided
 by an exact linear program before the iteration, and `Fit` throws instead of diverging. A fit keeps its precision:
 `Probability` gives at most `digits` places of the fit, fewer far away from the data, and throws if more are asked for.

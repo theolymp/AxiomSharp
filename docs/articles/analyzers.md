@@ -87,3 +87,18 @@ so its own code (for example uninitialised `Rational` arrays in numerical kernel
 `new FunctionExpression("tanh", x)` and `Expression.Function("tanh", x)` with the canonical name of a known function
 are reported; the fix writes `Fn.Tanh(x)`, which builds the same node. Only literal names are reported. Other spellings
 (`arctan`), `sqrt` (`Fn.Sqrt` builds a power) and your own function names are not.
+
+## The mark naming the library
+
+The source generator of the `AxiomSharp` package writes one line into every assembly it compiles:
+
+```csharp
+[assembly: System.Reflection.AssemblyMetadata("UsesLibrary", "AxiomSharp")]
+```
+
+* **What:** the name of the library, and nothing else. No data about you, your machine or your project.
+* **Why:** so that use of the library can be recognised under its [licence](https://github.com/theolymp/AxiomSharp#license).
+* **Nothing is sent:** it is a constant attribute in your own assembly; there is no network access, at build time or at run time.
+
+It is written once per assembly, adds no warnings, and is left out where the assembly already declares it and in the library's
+own assemblies. A project that references single module packages only, without the generator, gets no mark.

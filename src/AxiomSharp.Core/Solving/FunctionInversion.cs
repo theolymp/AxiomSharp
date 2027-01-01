@@ -145,13 +145,13 @@ internal static partial class FunctionInversion
             if (EquationSolver.AsFraction(h, t) is not ({ } numerator, { } below)
                 || PolynomialSolver.Coefficients(numerator, t) is not { } coefficients
                 || !coefficients.Any(c => c.Key > 0 && !c.Value.Simplify().IsZero)
-                || PolynomialSolver.Solve(numerator, t) is not { } cleared)
+                || PolynomialSolver.Solve(numerator.Simplify(), t) is not { } cleared)
             {
                 return null;
             }
 
             (outer, denominator) = (cleared, below);
-            Add($"Clear the denominators: the numerator in {t} must vanish", numerator, "clear denominators");
+            Add($"Clear the denominators: the numerator in {t} must vanish", numerator.Simplify(), "clear denominators");
         }
 
         bool exact = outer.IsExact, periodic = false, restricted = false;
@@ -222,7 +222,7 @@ internal static partial class FunctionInversion
             : outcome with { Roots = [.. outcome.Roots.Where(r => !r.GetVariables().Contains("i"))] };
     }
 
-    private static bool HasNegativeDiscriminant(Expression equation, string variable)
+    internal static bool HasNegativeDiscriminant(Expression equation, string variable)
     {
         if (PolynomialSolver.Coefficients(equation.Simplify(), variable) is not { } c
             || c.Where(k => k.Key > 2).Any(k => !k.Value.Simplify().IsZero) || !c.ContainsKey(2))

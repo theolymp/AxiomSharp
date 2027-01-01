@@ -156,7 +156,8 @@ public static class UnitSolver
     {
         foreach (var (symbol, q) in values)
         {
-            e = e.Substitute(new VariableExpression(symbol), SIValue(Expression.Constant(q.Value), q.Unit));
+            var number = q.IsApproximate ? ConstantExpression.Approximately(q.Value, q.ApproximateDigits) : Expression.Constant(q.Value);
+            e = e.Substitute(new VariableExpression(symbol), SIValue(number, q.Unit));
         }
 
         return e;

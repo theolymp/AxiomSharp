@@ -60,7 +60,12 @@ public sealed record AtmosphereLayer
 
     /// <summary>The temperature at a height.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The temperature there would not be positive: the layer ends below.</exception>
-    public SiResult<Temperature> TemperatureAt(Si<Length> height) => new(Inputs.Positive(Tb - (L * (height.Value - BaseHeight.Value)), "temperature"));
+    public SiResult<Temperature> TemperatureAt(Si<Length> height)
+    {
+        var temperature = Inputs.Positive(Tb - (L * (height.Value - BaseHeight.Value)), "temperature");
+        Steps.Add("the temperature falls linearly with height: T = T_b - L (h - h_b)", temperature, "lapse rate");
+        return new(temperature);
+    }
 
     /// <summary>The pressure at a height.</summary>
     public SiResult<Pressure> PressureAt(Si<Length> height)
@@ -86,9 +91,14 @@ public sealed record AtmosphereLayer
     public SiResult<Length> HeightForTemperature(Si<Temperature> temperature)
     {
         var t = Inputs.Positive(temperature.Value, "temperature");
-        return IsIsothermal
-            ? throw new InvalidOperationException("In an isothermal layer the temperature does not determine the height.")
-            : new((BaseHeight.Value + ((Tb - t) / L)).Simplify());
+        if (IsIsothermal)
+        {
+            throw new InvalidOperationException("In an isothermal layer the temperature does not determine the height.");
+        }
+
+        var height = (BaseHeight.Value + ((Tb - t) / L)).Simplify();
+        Steps.Add("solve T = T_b - L (h - h_b) for the height", height, "lapse rate");
+        return new(height);
     }
 
     /// <summary>The height at which the pressure has a value.</summary>
@@ -98,7 +108,9 @@ public sealed record AtmosphereLayer
         var height = IsIsothermal
             ? BaseHeight.Value - (Tb / Weight * Fn.Ln(ratio))
             : BaseHeight.Value + (Tb / L * (Inputs.Number(1) - Expression.Pow(ratio, L / Weight)));
-        return new(height.Simplify());
+        height = height.Simplify();
+        Steps.Add("solve the pressure law for the height", height, IsIsothermal ? "barometric formula" : "polytropic layer");
+        return new(height);
     }
 
     /// <summary>The height at which the density has a value.</summary>
@@ -108,7 +120,9 @@ public sealed record AtmosphereLayer
         var ratio = Inputs.Positive(density.Value, "density") * Inputs.GasConstant * Tb / (Pb * MolarMass.Value);
         if (IsIsothermal)
         {
-            return new((BaseHeight.Value - (Tb / Weight * Fn.Ln(ratio))).Simplify());
+            var isothermal = (BaseHeight.Value - (Tb / Weight * Fn.Ln(ratio))).Simplify();
+            Steps.Add("solve the density law for the height", isothermal, "barometric formula");
+            return new(isothermal);
         }
 
         var rest = (Weight - L).Simplify();
@@ -117,7 +131,9 @@ public sealed record AtmosphereLayer
             throw new InvalidOperationException("With the lapse rate g M / R the density is the same at every height.");
         }
 
-        return new((BaseHeight.Value + (Tb / L * (Inputs.Number(1) - Expression.Pow(ratio, L / rest)))).Simplify());
+        var height = (BaseHeight.Value + (Tb / L * (Inputs.Number(1) - Expression.Pow(ratio, L / rest)))).Simplify();
+        Steps.Add("solve the density law for the height", height, "polytropic layer");
+        return new(height);
     }
 
     /// <summary>The layer that starts at a height of this one, with the pressure and temperature reached there.</summary>
@@ -171,12 +187,18 @@ public sealed record MagnusCoefficients
 
         var gamma = Fn.Ln(humidity) + Exponent(temperature);
         var denominator = Inputs.Positive(EarthMath.Constant(B) - gamma, "dew point denominator b - gamma");
-        return new((Zero + (C.Value * gamma / denominator)).Simplify());
+        var dewPoint = (Zero + (C.Value * gamma / denominator)).Simplify();
+        Steps.Add("the Magnus formula gives the dew point c g/(b - g) with g = ln(humidity) + b t/(c + t)", dewPoint, "Magnus formula");
+        return new(dewPoint);
     }
 
     /// <summary>The relative humidity of air with a temperature and a dew point.</summary>
-    public Expression RelativeHumidity(Si<Temperature> temperature, Si<Temperature> dewPoint) =>
-        Fn.Exp(Exponent(dewPoint) - Exponent(temperature)).Simplify();
+    public Expression RelativeHumidity(Si<Temperature> temperature, Si<Temperature> dewPoint)
+    {
+        var humidity = Fn.Exp(Exponent(dewPoint) - Exponent(temperature)).Simplify();
+        Steps.Add("ratio of the saturation pressures at the dew point and at the temperature", humidity, "Magnus formula");
+        return humidity;
+    }
 }
 
 /// <summary>The horizontal wind in which the Coriolis force balances the pressure gradient.</summary>
@@ -197,15 +219,21 @@ public static class Atmosphere
     /// <param name="molarMass">The molar mass of the gas.</param>
     /// <param name="heatCapacity">The molar heat capacity at constant pressure.</param>
     /// <param name="gravity">The acceleration of gravity; standard gravity if not given.</param>
-    public static SiResult<LapseRate> DryAdiabaticLapseRate(Si<MolarMass> molarMass, Si<MolarHeatCapacity> heatCapacity, Si<Acceleration> gravity = default) =>
-        new((Inputs.Gravity(gravity) * Inputs.Positive(molarMass.Value, "molar mass") / Inputs.Positive(heatCapacity.Value, "heat capacity")).Simplify());
+    public static SiResult<LapseRate> DryAdiabaticLapseRate(Si<MolarMass> molarMass, Si<MolarHeatCapacity> heatCapacity, Si<Acceleration> gravity = default)
+    {
+        var rate = (Inputs.Gravity(gravity) * Inputs.Positive(molarMass.Value, "molar mass") / Inputs.Positive(heatCapacity.Value, "heat capacity")).Simplify();
+        Steps.Add("rising dry air without heat exchange cools by g M / c_p", rate, "dry adiabatic lapse rate");
+        return new(rate);
+    }
 
     /// <summary>The potential temperature $\theta = T (p_0/p)^{R/c_p}$: the temperature after a dry adiabatic change to the pressure $p_0$.</summary>
     public static SiResult<Temperature> PotentialTemperature(Si<Temperature> temperature, Si<Pressure> pressure, Si<Pressure> referencePressure, Si<MolarHeatCapacity> heatCapacity)
     {
         var ratio = Inputs.Positive(referencePressure.Value, "reference pressure") / Inputs.Positive(pressure.Value, "pressure");
         var exponent = Inputs.GasConstant / Inputs.Positive(heatCapacity.Value, "heat capacity");
-        return new((Inputs.Positive(temperature.Value, "temperature") * Expression.Pow(ratio, exponent)).Simplify());
+        var potential = (Inputs.Positive(temperature.Value, "temperature") * Expression.Pow(ratio, exponent)).Simplify();
+        Steps.Add("adiabatic change to the reference pressure: T (p_0/p)^(R/c_p)", potential, "Poisson equation");
+        return new(potential);
     }
 
     /// <summary>The temperature at a pressure of air with a potential temperature.</summary>
@@ -218,7 +246,9 @@ public static class Atmosphere
     public static SiResult<AngularFrequency> CoriolisParameter(Si<Angle> latitude, Si<AngularFrequency> rotationRate)
     {
         var phi = new GeodeticPoint(latitude, 0).Latitude.Value;
-        return new((Inputs.Number(2) * Inputs.Positive(rotationRate.Value, "rotation rate") * Fn.Sin(phi)).Simplify());
+        var f = (Inputs.Number(2) * Inputs.Positive(rotationRate.Value, "rotation rate") * Fn.Sin(phi)).Simplify();
+        Steps.Add("Coriolis parameter f = 2 Omega sin(latitude)", f, "rotating frame");
+        return new(f);
     }
 
     /// <summary>The latitude with a Coriolis parameter, $\varphi = \arcsin\frac{f}{2\Omega}$.</summary>
@@ -231,7 +261,9 @@ public static class Atmosphere
             throw new ArgumentOutOfRangeException(nameof(parameter), "No latitude has a Coriolis parameter larger than twice the rotation rate.");
         }
 
-        return new(Fn.Asin(ratio).Simplify());
+        var latitude = Fn.Asin(ratio).Simplify();
+        Steps.Add("solve f = 2 Omega sin(latitude) for the latitude", latitude, "rotating frame");
+        return new(latitude);
     }
 
     // the Coriolis parameter and the conditions under which the balance can be divided by it

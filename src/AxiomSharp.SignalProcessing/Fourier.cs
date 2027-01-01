@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using AxiomSharp.Core.Expressions;
@@ -28,15 +29,16 @@ public static class Dft
         int n = x.Length;
         Steps.AddFormula("Exact DFT", $@"X[k] = \sum_{{m=0}}^{{{n - 1}}} x[m]\,\zeta^{{-km}},\quad \zeta = e^{{2\pi j/{n}}}");
         var result = new CyclotomicNumber[n];
+        var weights = new Rational[n];      // the weight of each root of unity in X[k], one buffer for all k
         for (int k = 0; k < n; k++)
         {
-            var sum = CyclotomicNumber.Zero;
+            Array.Fill(weights, Rational.Zero);
             for (int m = 0; m < n; m++)
             {
-                sum += x[m] * CyclotomicNumber.RootOfUnity(((-k * m) % n + n) % n, n);
+                weights[((-k * m) % n + n) % n] += x[m];
             }
 
-            result[k] = sum;
+            result[k] = CyclotomicNumber.SumOfRootsOfUnity(weights);
         }
         return result;
     }
@@ -210,17 +212,19 @@ public static class Fft
                 c[i] = x[i];
             }
 
-            return Run(c, -1, false);
+            Apply(c, -1, false);
+            return c;
         }
 
-        var z = new Complex[half];
-        for (int m = 0; m < z.Length; m++)
+        var result = new Complex[n];
+        var rented = ArrayPool<Complex>.Shared.Rent(half);
+        var z = rented.AsSpan(0, half);
+        for (int m = 0; m < half; m++)
         {
             z[m] = new Complex(x[2 * m], x[2 * m + 1]);
         }
 
-        z = Run(z, -1, false);
-        var result = new Complex[n];
+        Apply(z, -1, false);
         result[0] = z[0].Real + z[0].Imaginary;
         result[half] = z[0].Real - z[0].Imaginary;
         for (int k = 1; k < half; k++)
@@ -234,6 +238,7 @@ public static class Fft
             result[n - k] = new Complex(re, -im);
         }
 
+        ArrayPool<Complex>.Shared.Return(rented);
         return result;
     }
 
@@ -247,13 +252,38 @@ public static class Fft
     {
         int n = x.Length;
         CheckLength(n);
+        var a = x.ToArray();
+        Apply(a, sign, scale);
+        return a;
+    }
+
+    // the transforms on a buffer the caller owns: same values as Transform and Inverse, without the copy
+    internal static void TransformInPlace(Span<Complex> a)
+    {
+        CheckLength(a.Length);
+        Apply(a, -1, false);
+    }
+
+    internal static void InverseInPlace(Span<Complex> a)
+    {
+        CheckLength(a.Length);
+        Apply(a, 1, true);
+    }
+
+    private static void Apply(Span<Complex> a, int sign, bool scale)
+    {
+        int n = a.Length;
         if (!IsPowerOfTwo(n))
         {
-            return Bluestein(x, sign, scale);
+            Bluestein(a, sign, scale);
+            return;
         }
 
-        var a = x.ToArray();
-        InPlace(a, Twiddles(n, sign));
+        var twiddles = ArrayPool<Complex>.Shared.Rent(n / 2 + 1);
+        var w = twiddles.AsSpan(0, n / 2 + 1);
+        Twiddles(w, n, sign);
+        InPlace(a, w);
+        ArrayPool<Complex>.Shared.Return(twiddles);
         if (scale)
         {
             for (int i = 0; i < n; i++)
@@ -261,8 +291,6 @@ public static class Fft
                 a[i] /= n;
             }
         }
-
-        return a;
     }
 
     private static void CheckLength(int n)
@@ -274,22 +302,19 @@ public static class Fft
     }
 
     // w[t] = e^{sign 2 pi j t/n}; the stage of length len uses t = k (n/len): the same angle bit for bit (power-of-two scaling is exact)
-    private static Complex[] Twiddles(int n, int sign)
+    private static void Twiddles(Span<Complex> w, int n, int sign)
     {
-        var w = new Complex[n / 2 + 1];
         for (int t = 0; t < w.Length; t++)
         {
             var (sin, cos) = Math.SinCos(sign * 2 * Math.PI * t / n);
             w[t] = new Complex(cos, sin);
         }
-
-        return w;
     }
 
     // The power-of-two transform. Every twiddle factor comes from its angle directly, so no error builds up by repeated
     // multiplication. Two stages run in one pass over the data; the arithmetic is that of single stages, written with plain
     // numbers because calls on Complex are expensive where code is interpreted (browser).
-    private static void InPlace(Complex[] a, Complex[] w)
+    private static void InPlace(Span<Complex> a, ReadOnlySpan<Complex> w)
     {
         int n = a.Length;
         for (int i = 1, j = 0; i < n; i++)
@@ -326,10 +351,10 @@ public static class Fft
             int half = len / 2, step = n / len, fine = step / 2;
             for (int start = 0; start < n; start += 2 * len)
             {
-                var a0 = a.AsSpan(start, half);
-                var a1 = a.AsSpan(start + half, half);
-                var a2 = a.AsSpan(start + len, half);
-                var a3 = a.AsSpan(start + len + half, half);
+                var a0 = a.Slice(start, half);
+                var a1 = a.Slice(start + half, half);
+                var a2 = a.Slice(start + len, half);
+                var a3 = a.Slice(start + len + half, half);
                 for (int k = 0; k < half; k++)
                 {
                     Complex w1 = w[k * step], w2 = w[k * fine], w3 = w[(k + half) * fine];
@@ -352,7 +377,7 @@ public static class Fft
 
     // Bluestein's chirp z-transform: with k n = (k^2 + n^2 - (k - n)^2) / 2 the transform is a convolution of
     // x_n c_n with the chirp conj(c_t), c_t = e^{sign pi j t^2 / N}, computed by power-of-two FFTs of length M >= 2N - 1.
-    private static Complex[] Bluestein(ReadOnlySpan<Complex> x, int sign, bool scale)
+    private static void Bluestein(Span<Complex> x, int sign, bool scale)
     {
         int n = x.Length, m = 1;
         while (m < 2 * n - 1)
@@ -360,20 +385,26 @@ public static class Fft
             m <<= 1;
         }
 
-        var chirp = new Complex[n];
+        // all temporaries from the pool; a and b are padded with zeros, so they are cleared
+        var pool = ArrayPool<Complex>.Shared;
+        Complex[] rentedChirp = pool.Rent(n), rentedA = pool.Rent(m), rentedB = pool.Rent(m), rentedW = pool.Rent(m / 2 + 1);
+        var chirp = rentedChirp.AsSpan(0, n);
+        var a = rentedA.AsSpan(0, m);
+        var b = rentedB.AsSpan(0, m);
+        var w = rentedW.AsSpan(0, m / 2 + 1);
+        a.Clear();
+        b.Clear();
         for (int t = 0; t < n; t++)
         {
             // t^2 mod 2N: the chirp is periodic in t^2 with period 2N, so the angle stays in [0, 2 pi) and is accurate
             long q = (long)t * t % (2L * n);
             chirp[t] = Complex.FromPolarCoordinates(1, sign * Math.PI * q / n);
         }
-        var a = new Complex[m];
         for (int t = 0; t < n; t++)
         {
             a[t] = x[t] * chirp[t];
         }
 
-        var b = new Complex[m];
         b[0] = Complex.Conjugate(chirp[0]);
         for (int t = 1; t < n; t++)
         {
@@ -381,7 +412,7 @@ public static class Fft
         }
 
         // one table for all three transforms; the inverse one is conj(FFT(conj(X)))/M
-        var w = Twiddles(m, -1);
+        Twiddles(w, m, -1);
         InPlace(a, w);
         InPlace(b, w);
         for (int i = 0; i < m; i++)
@@ -391,16 +422,18 @@ public static class Fft
         }
 
         InPlace(a, w);
-        var result = new Complex[n];
         for (int k = 0; k < n; k++)
         {
-            result[k] = new Complex(a[k].Real / m, -a[k].Imaginary / m) * chirp[k];
+            x[k] = new Complex(a[k].Real / m, -a[k].Imaginary / m) * chirp[k];
             if (scale)
             {
-                result[k] /= n;
+                x[k] /= n;
             }
         }
-        return result;
+        pool.Return(rentedChirp);
+        pool.Return(rentedA);
+        pool.Return(rentedB);
+        pool.Return(rentedW);
     }
 }
 
@@ -431,7 +464,8 @@ public static class Hilbert
             spectrum[k] = Complex.Zero;
         }
 
-        return Fft.Inverse(spectrum);
+        Fft.InverseInPlace(spectrum);
+        return spectrum;
     }
 
     /// <summary>

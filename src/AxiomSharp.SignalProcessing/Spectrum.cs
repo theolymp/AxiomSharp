@@ -1,10 +1,12 @@
+using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
 namespace AxiomSharp.SignalProcessing;
 
 /// <summary>A one-sided power spectral density: <c>Power[k]</c> at <c>Frequency[k]</c>, $k = 0, \dots, N/2$.</summary>
-public sealed partial record PowerSpectrum(double[] Frequency, double[] Power)
+public sealed partial record PowerSpectrum(ImmutableArray<double> Frequency, ImmutableArray<double> Power)
 {
     /// <summary>
     /// The mean square of the signal within the band, $\sum_{f_{lo}\le f_k\le f_{hi}} P_k\,\Delta f$; over all frequencies it is the
@@ -151,7 +153,7 @@ public static class SpectralEstimation
             sum[k] /= count;
         }
 
-        return new PowerSpectrum(Frequencies(segmentLength, sampleRate), sum);
+        return new PowerSpectrum(ImmutableCollectionsMarshal.AsImmutableArray(Frequencies(segmentLength, sampleRate)), ImmutableCollectionsMarshal.AsImmutableArray(sum));
     }
 
     /// <summary>
@@ -331,7 +333,7 @@ public static class SpectralEstimation
                 power[k] *= 2;
             }
         }
-        return new PowerSpectrum(Frequencies(n, sampleRate), power);
+        return new PowerSpectrum(ImmutableCollectionsMarshal.AsImmutableArray(Frequencies(n, sampleRate)), ImmutableCollectionsMarshal.AsImmutableArray(power));
     }
 
     private static double[] Frequencies(int n, double sampleRate) => [.. Enumerable.Range(0, n / 2 + 1).Select(k => k * sampleRate / n)];

@@ -17,8 +17,8 @@ public class CertifiedSystemsTests
         Assert.True(set.IsComplete);
         Assert.Equal(2, set.Points.Count);
         Assert.All(set.Points, p => Assert.True(p.IsExact));
-        Assert.Equal([new Rational(-4), new Rational(-3)], set.Points[0].Value);
-        Assert.Equal([new Rational(3), new Rational(4)], set.Points[1].Value);
+        Assert.Equal([new Rational(-4), new Rational(-3)], set.Points[0].Value.ToArray());
+        Assert.Equal([new Rational(3), new Rational(4)], set.Points[1].Value.ToArray());
     }
 
     [Fact]

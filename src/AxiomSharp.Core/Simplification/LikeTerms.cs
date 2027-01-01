@@ -194,6 +194,81 @@ internal static class LikeTerms
         return false;
     }
 
+    // A product of numbers and reciprocals r/D is one quotient with the sign in the numerator:
+    // 3·(-1/√2)/√5 = -3/(√2·√5), -1/(-ln 2) = 1/ln 2. Nothing is cancelled between numerator and denominator, and no
+    // denominator is inverted twice, so the domain is unchanged. Null if e has another shape.
+    internal static Expression? NumericQuotient(Expression e)
+    {
+        var coef = Rational.One;
+        var denominators = new List<Expression>();
+        bool divided = false;
+        var pending = new Stack<(Expression Node, bool Below)>();
+        pending.Push((e, false));
+        while (pending.TryPop(out var item))
+        {
+            var (node, below) = item;
+            switch (node)
+            {
+                case ConstantExpression c when !below:
+                    coef *= c.Value;
+                    break;
+                case ConstantExpression c when !c.Value.IsZero:
+                    coef /= c.Value;
+                    break;
+                case NegateExpression n:
+                    coef = -coef;
+                    pending.Push((n.Operand, below));
+                    break;
+                case MultiplyExpression m:
+                    pending.Push((m.Right, below));
+                    pending.Push((m.Left, below));
+                    break;
+                case DivideExpression d when !below:
+                    divided = true;
+                    pending.Push((d.Right, true));
+                    pending.Push((d.Left, false));
+                    break;
+                case not DivideExpression and not IScalarLeaf when below:
+                    denominators.Add(node);
+                    break;
+                default:
+                    return null;
+            }
+        }
+
+        if (!divided || coef.IsZero)
+        {
+            return null;
+        }
+
+        Expression? product = null;
+        foreach (var d in denominators)
+        {
+            product = product is null ? d : new MultiplyExpression(product, d);
+        }
+
+        var divisor = new Rational(coef.Denominator);
+        var top = new Rational(coef.Numerator);
+        if (product is not null)
+        {
+            IScalarLeaf? scalar = null;
+            var (number, monomial) = Split(product, ref scalar);
+            if (number.IsZero)
+            {
+                return null;
+            }
+
+            divisor *= number;
+            product = monomial;
+        }
+
+        var value = top / divisor;
+        return product is null
+            ? new ConstantExpression(value)
+            : new DivideExpression(new ConstantExpression(new Rational(value.Numerator)),
+                Term(new Rational(value.Denominator), product));
+    }
+
     private static Expression Term(Rational coef, Expression? monomial)
     {
         if (monomial is null)
@@ -217,6 +292,11 @@ internal static class LikeTerms
     /// <summary>Normal form of a product-like expression (Multiply, Divide by a constant, Power of products).</summary>
     public static Expression SimplifyProduct(Expression e)
     {
+        if (NumericQuotient(e) is { } quotient)
+        {
+            return quotient;
+        }
+
         IScalarLeaf? scalar = null;
         var (coef, mono) = Split(e, ref scalar);
         var result = coef.IsZero ? new ConstantExpression(Rational.Zero) : Term(coef, mono);

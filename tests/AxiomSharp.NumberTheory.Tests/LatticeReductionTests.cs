@@ -62,7 +62,7 @@ public class LatticeReductionTests
                 star[i] = reduced.Basis[i].ToArray();
                 for (var j = 0; j < i; j++)
                 {
-                    mu[i, j] = Dot(reduced.Basis[i], star[j]) / Dot(star[j], star[j]);
+                    mu[i, j] = Dot([.. reduced.Basis[i]], star[j]) / Dot(star[j], star[j]);
                     for (var k = 0; k < n; k++) { star[i][k] -= mu[i, j] * star[j][k]; }
                     Assert.True(Rational.Abs(mu[i, j]) <= new Rational(1, 2));
                 }

@@ -41,4 +41,14 @@ public class DrawingTests
     [Fact]
     public void TooManyStatesForACircle()
         => Assert.Throws<StateLimitException>(() => Regular.Parse("a{50}").ToAutomaton().ToSvg());
+
+    // an inline drawing must take the text colour of the page, or it is unreadable on a dark one
+    [Fact]
+    public void The_drawing_has_no_fixed_colour()
+    {
+        var svg = Automaton().ToSvg();
+
+        Assert.DoesNotContain("black", svg, StringComparison.Ordinal);
+        Assert.Equal("currentColor", XDocument.Parse(svg).Root!.Attribute("fill")?.Value);
+    }
 }

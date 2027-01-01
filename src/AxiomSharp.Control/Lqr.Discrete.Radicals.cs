@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
@@ -32,7 +33,7 @@ public static partial class Lqr
     public static ExactLqrResult Discrete(StateSpace system, Matrix q, Rational r)
     {
         var (p, k, phi, _) = SolveDiscreteClosedForm(system, q, r);
-        return new ExactLqrResult(null, k, phi) { RiccatiMatrix = new Matrix(p) };
+        return new ExactLqrResult(null, ImmutableCollectionsMarshal.AsImmutableArray(k), ImmutableCollectionsMarshal.AsImmutableArray(phi)) { RiccatiMatrix = new Matrix(p) };
     }
 
     // P, K, phi (descending) and rho = r + b^T P b

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
@@ -77,7 +78,7 @@ public static partial class Lqr
 
         k = [.. k.Select(v => v.Tidy())];
         Steps.AddFormula("Gain by Ackermann's formula", @"K = e_n^T W_c^{-1}\varphi(A)");
-        return new ExactLqrResult(null, k, [.. phi.Reverse()])
+        return new ExactLqrResult(null, ImmutableCollectionsMarshal.AsImmutableArray(k), [.. phi.Reverse()])
         {
             RiccatiMatrix = SolveRiccatiEntries(a, b, qm, r, k),
         };

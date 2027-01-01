@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using AxiomSharp.Calculus;
 using AxiomSharp.Core.Algebra;
 using AxiomSharp.Core.Expressions;
@@ -13,7 +15,7 @@ namespace AxiomSharp.Control;
 /// The monic characteristic polynomial of the error dynamics, $A - LC$ or $A - AMC$, coefficients in descending powers; all its roots are
 /// stable.
 /// </param>
-public sealed partial record ExactKalmanResult(Matrix Covariance, Expression[] Gain, Expression[] ErrorPolynomial);
+public sealed partial record ExactKalmanResult(Matrix Covariance, ImmutableArray<Expression> Gain, ImmutableArray<Expression> ErrorPolynomial);
 
 /// <summary>A steady-state Kalman filter with rational covariance and gain.</summary>
 /// <param name="Covariance">The error covariance $P$.</param>
@@ -84,7 +86,7 @@ public sealed partial class KalmanFilter
         }
 
         Steps.Add("Duality: the filter of (A, C) is the regulator of (A^T, C^T); M = P C^T / (C P C^T + r)");
-        return new ExactKalmanResult(new Matrix(p), gain, phi);
+        return new ExactKalmanResult(new Matrix(p), ImmutableCollectionsMarshal.AsImmutableArray(gain), ImmutableCollectionsMarshal.AsImmutableArray(phi));
     }
 
     private static StateSpace OneOutputDual(StateSpace system)

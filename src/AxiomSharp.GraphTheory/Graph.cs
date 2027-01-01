@@ -11,6 +11,7 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
 {
     private readonly Dictionary<TVertex, HashSet<Edge<TVertex>>> _adjacencyList;
     private readonly bool _isDirected;
+    private static readonly HashSet<Edge<TVertex>> s_noEdges = [];     // never written
     // O(1) lookup of the stored edge per ordered pair (the graph is simple) and, for directed graphs, the in-degree per vertex
     private readonly Dictionary<(TVertex, TVertex), Edge<TVertex>> _edgeIndex = new();
     private readonly Dictionary<TVertex, int> _inDegree = new();
@@ -99,7 +100,13 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
         {
             // The arcs are distinct already. An undirected edge is stored at both ends: it is listed at the end
             // that comes first and skipped at the other one (a loop is stored once).
-            var edges = new List<Edge<TVertex>>();
+            int arcs = 0;
+            foreach (var incident in _adjacencyList.Values)
+            {
+                arcs += incident.Count;
+            }
+
+            var edges = new List<Edge<TVertex>>(_isDirected ? arcs : (arcs + 1) / 2);
             var listed = _isDirected ? null : new HashSet<TVertex>(_adjacencyList.Count);
             foreach (var (vertex, incident) in _adjacencyList)
             {
@@ -343,6 +350,9 @@ public class Graph<TVertex> where TVertex : IEquatable<TVertex>
 
         return neighbors;
     }
+
+    // the set behind GetEdges for the algorithms: its enumerator is a struct, so walking it allocates nothing
+    internal HashSet<Edge<TVertex>> Incident(TVertex vertex) => _adjacencyList.TryGetValue(vertex, out var edges) ? edges : s_noEdges;
 
     /// <summary>
     /// Gets edges from a vertex

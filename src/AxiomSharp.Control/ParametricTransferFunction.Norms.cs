@@ -10,7 +10,11 @@ namespace AxiomSharp.Control;
 /// <summary>The smallest $H_2$ norm over the stabilising values of one parameter.</summary>
 /// <param name="Parameter">The exact minimiser (the smallest one when there are several).</param>
 /// <param name="NormSquared">The squared norm there.</param>
-public sealed record H2Minimum(Expression Parameter, Expression NormSquared);
+public sealed record H2Minimum(Expression Parameter, Expression NormSquared)
+{
+    /// <summary>The parameter that was chosen, as the variable of the transfer function: <c>Variable.Is(value)</c>.</summary>
+    public required VariableExpression Variable { get; init; }
+}
 
 public sealed partial class ParametricTransferFunction
 {
@@ -65,7 +69,7 @@ public sealed partial class ParametricTransferFunction
 
         // the boundary of the stability set lies among the roots of the leading coefficient and of the Hurwitz minors; they are kept
         // as exact roots, so that the tests below never depend on a rounded end
-        var k = Expression.Variable(names[1]);
+        var k = _variables[1];
         var (leading, minors) = Hurwitz(_d);
         var boundary = Roots([leading, .. minors]);
 
@@ -163,7 +167,7 @@ public sealed partial class ParametricTransferFunction
         var at = minimum.Point;
         var chosen = exceptional.FirstOrDefault(e => ReferenceEquals(e.Point.Factor, at.Factor) && e.Point.X.CompareTo(at.X) == 0);
         var (numeratorAt, denominatorAt) = chosen.Point is null ? (p, q) : (chosen.P, chosen.Q);
-        return new H2Minimum(at.Root, (At(numeratorAt, at.Root) / At(denominatorAt, at.Root)).Tidy());
+        return new H2Minimum(at.Root, (At(numeratorAt, at.Root) / At(denominatorAt, at.Root)).Tidy()) { Variable = k };
 
         (Polynomial<Rational> Leading, Polynomial<Rational>[] Minors) Hurwitz(MultivariatePolynomial<Rational> polynomial)
         {
@@ -352,7 +356,7 @@ public sealed partial class ParametricTransferFunction
             {
                 for (int e = 0; e < monomial[v]; e++)
                 {
-                    term *= ring.TryFromExpression(Expression.Variable(ring.Variables[v]))!;
+                    term *= ring.TryFromExpression(_variables[v])!;
                 }
             }
 

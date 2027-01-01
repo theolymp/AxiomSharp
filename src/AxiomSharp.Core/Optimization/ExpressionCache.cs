@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using AxiomSharp.Core.Expressions;
 
 namespace AxiomSharp.Core.Optimization;
@@ -11,11 +12,11 @@ namespace AxiomSharp.Core.Optimization;
 /// </summary>
 public static class ExpressionCache
 {
-    private static readonly ConcurrentDictionary<int, Entry[]> SimplificationCache = new();
-    private static readonly ConcurrentDictionary<int, Entry[]> ExpandCache = new();
-    private static readonly ConcurrentDictionary<string, WeakReference<object>> EvaluationCache = new();
+    private static readonly Generations<int, Entry[]> SimplificationCache = new();
+    private static readonly Generations<int, Entry[]> ExpandCache = new();
+    private static readonly Generations<string, WeakReference<object>> EvaluationCache = new();
 
-    private static readonly int MaxCacheSize = 10000;
+    private const int MaxCacheSize = 10000;
     private static long _cacheHits = 0;
     private static long _cacheMisses = 0;
 
@@ -43,7 +44,7 @@ public static class ExpressionCache
     /// <summary>One cache slot: the key and its result, both weak. Slots are matched by structural equality, not by hash code alone.</summary>
     private sealed record Entry(WeakReference<Expression> Key, WeakReference<Expression> Value);
 
-    private static Expression Lookup(ConcurrentDictionary<int, Entry[]> cache, Expression expression, Func<Expression> computeFunc)
+    private static Expression Lookup(Generations<int, Entry[]> cache, Expression expression, Func<Expression> computeFunc)
     {
         // equality ignores the mark of an approximate number, so such a term is never cached
         if (Approximation.In(expression))
@@ -66,11 +67,6 @@ public static class ExpressionCache
         }
 
         var result = computeFunc();
-
-        if (cache.Count >= MaxCacheSize)
-        {
-            CleanCache(cache);
-        }
 
         var added = new Entry(new WeakReference<Expression>(expression), new WeakReference<Expression>(result));
         cache.AddOrUpdate(hash, h => [added], (h, old) =>
@@ -151,13 +147,8 @@ public static class ExpressionCache
 
         var computedResult = computeFunc();
 
-        // Clean cache if it gets too large
-        if (EvaluationCache.Count >= MaxCacheSize)
-        {
-            CleanEvaluationCache();
-        }
-
-        EvaluationCache.TryAdd(key, new WeakReference<object>(computedResult));
+        var entry = new WeakReference<object>(computedResult);
+        EvaluationCache.AddOrUpdate(key, _ => entry, (_, _) => entry);
         Interlocked.Increment(ref _cacheMisses);
         return computedResult;
     }
@@ -175,45 +166,68 @@ public static class ExpressionCache
     }
 
     /// <summary>
-    /// Removes dead weak references from the cache to prevent memory leaks.
-    /// </summary>
-    private static void CleanCache(ConcurrentDictionary<int, Entry[]> cache)
-    {
-        foreach (var kvp in cache)
-        {
-            if (!kvp.Value.Any(e => e.Key.TryGetTarget(out _) && e.Value.TryGetTarget(out _)))
-            {
-                cache.TryRemove(kvp.Key, out _);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Removes dead weak references from the evaluation cache.
-    /// </summary>
-    private static void CleanEvaluationCache()
-    {
-        var keysToRemove = new List<string>();
-
-        foreach (var kvp in EvaluationCache)
-        {
-            if (!kvp.Value.TryGetTarget(out _))
-            {
-                keysToRemove.Add(kvp.Key);
-            }
-        }
-
-        foreach (var key in keysToRemove)
-        {
-            EvaluationCache.TryRemove(key, out _);
-        }
-    }
-
-    /// <summary>
     /// Gets cache statistics for monitoring and debugging.
     /// </summary>
     public static (int SimplificationCount, int ExpandCount, int EvaluationCount, double HitRatio) GetCacheStats()
     {
         return (SimplificationCache.Count, ExpandCache.Count, EvaluationCache.Count, CacheHitRatio);
+    }
+
+    // Two tables of bounded size. When the current one is full it becomes the previous one and the former previous one is
+    // dropped as a whole, so adding never searches for dead entries: with more living expressions than places such a search
+    // would run through the full table on every miss and free nothing.
+    private sealed class Generations<TKey, TValue>
+        where TKey : notnull
+    {
+        private volatile ConcurrentDictionary<TKey, TValue> _current = new();
+        private volatile ConcurrentDictionary<TKey, TValue> _previous = new();
+        private int _added;
+
+        public int Count => _current.Count + _previous.Count;
+
+        // an entry found in the previous table moves on, so what is in use survives the next change
+        public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value)
+        {
+            if (_current.TryGetValue(key, out value))
+            {
+                return true;
+            }
+
+            if (!_previous.TryGetValue(key, out value))
+            {
+                return false;
+            }
+
+            if (_current.TryAdd(key, value))
+            {
+                CountAdded();
+            }
+
+            return true;
+        }
+
+        public void AddOrUpdate(TKey key, Func<TKey, TValue> add, Func<TKey, TValue, TValue> update)
+        {
+            _current.AddOrUpdate(key, add, update);
+            CountAdded();
+        }
+
+        public void Clear()
+        {
+            _current = new();
+            _previous = new();
+            Volatile.Write(ref _added, 0);
+        }
+
+        // exactly one thread sees the limit; a write that still goes to the old table is found there as the previous one
+        private void CountAdded()
+        {
+            if (Interlocked.Increment(ref _added) == MaxCacheSize)
+            {
+                _previous = _current;
+                _current = new();
+                Volatile.Write(ref _added, 0);
+            }
+        }
     }
 }

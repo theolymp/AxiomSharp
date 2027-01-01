@@ -220,7 +220,7 @@ internal static class ExpressionText
     };
 
     // t with term = -t, for a term whose leading factor is an exact negative number; null otherwise
-    private static Expression? Subtrahend(Expression term)
+    internal static Expression? Subtrahend(Expression term)
     {
         switch (term)
         {

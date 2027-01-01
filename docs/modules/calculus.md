@@ -2633,6 +2633,12 @@ These are deliberate properties of the implementation rather than missing featur
 * `SpecialComplexFunctions` are approximations to the requested digits; $\zeta$ needs more terms as $|\operatorname{Im} s|$
   grows and $\operatorname{erf}$ uses about $0.87|z|^2$ guard digits.
 
+## Values and variables by object
+
+`MultivariableFunction.Evaluate` takes values by variable in any order, and `SecondOrderPDE` takes its two variables.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ReferenceArgumentExamples.cs#ByVariable)]
+
 ## Limitations and known issues
 
 Genuine gaps, checked against the implementation (design decisions and numerical fallbacks are listed under

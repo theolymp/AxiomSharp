@@ -1012,7 +1012,7 @@ public class CoreExamples
         bool complete = curves.IsComplete;                                                      // true: no other solutions in the square
         #endregion
 
-        Assert.Equal([new Rational(3), new Rational(4)], meet.Points[1].Value);
+        Assert.Equal([new Rational(3), new Rational(4)], meet.Points[1].Value.ToArray());
         Assert.True(meet.Points.All(p => p.IsExact));
         Assert.True(complete);
         Assert.Equal(0.7390851332, curves.Points[1].Value[0].ToDouble(), 9);   // x^2 + sin^2 x = 1, checked by bisection

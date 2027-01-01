@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using System.Numerics;
 
 namespace AxiomSharp.NumericalAnalysis;
@@ -10,7 +12,7 @@ public static partial class Interpolation
     /// The barycentric interpolation polynomial in <typeparamref name="T"/>:
     /// $P(x)=\dfrac{\sum_j \frac{w_j}{x-x_j}y_j}{\sum_j\frac{w_j}{x-x_j}}$ with $w_j=\prod_{k\ne j}(x_j-x_k)^{-1}$.
     /// </summary>
-    public sealed partial record BarycentricInterpolant<T>(T[] Nodes, T[] Values, T[] Weights) where T : INumber<T>
+    public sealed partial record BarycentricInterpolant<T>(ImmutableArray<T> Nodes, ImmutableArray<T> Values, ImmutableArray<T> Weights) where T : INumber<T>
     {
         /// <summary>Evaluates in $O(n)$ operations (returns the data value at a node).</summary>
         public T Evaluate(T x)
@@ -51,7 +53,7 @@ public static partial class Interpolation
 
             w[j] = T.One / p;
         }
-        return new((T[])xValues.Clone(), (T[])yValues.Clone(), w);
+        return new([.. xValues], [.. yValues], ImmutableCollectionsMarshal.AsImmutableArray(w));
     }
 
     private static void CheckNodesOf<T>(T[] x, T[] y) where T : INumber<T>
@@ -78,7 +80,7 @@ public static partial class Interpolation
         /// <summary>
         /// A cubic spline in <typeparamref name="T"/>: on $[x_i,x_{i+1}]$ it is $A_i+B_it+C_it^2+D_it^3$ with $t=x-x_i$.
         /// </summary>
-        public sealed partial record SplineResult<T>(T[] Knots, T[] A, T[] B, T[] C, T[] D) where T : INumber<T>
+        public sealed partial record SplineResult<T>(ImmutableArray<T> Knots, ImmutableArray<T> A, ImmutableArray<T> B, ImmutableArray<T> C, ImmutableArray<T> D) where T : INumber<T>
         {
             /// <summary>The spline at <paramref name="x"/> (outside the knots the end pieces are extended).</summary>
             public T Evaluate(T x)
@@ -155,7 +157,7 @@ public static partial class Interpolation
                 c[i] = m[i] / two;
                 d[i] = (m[i + 1] - m[i]) / (six * h[i]);
             }
-            return new((T[])xValues.Clone(), a, b, c, d);
+            return new([.. xValues], ImmutableCollectionsMarshal.AsImmutableArray(a), ImmutableCollectionsMarshal.AsImmutableArray(b), ImmutableCollectionsMarshal.AsImmutableArray(c), ImmutableCollectionsMarshal.AsImmutableArray(d));
         }
     }
 }

@@ -5,6 +5,8 @@ namespace AxiomSharp.Physics;
 /// <summary>A system in canonical variables $(q, p)$ with the Hamiltonian $H(t, q, p)$.</summary>
 public sealed partial record HamiltonianSystem
 {
+    internal ImmutableArray<Expression> Masses { get; init; } = [];
+
     /// <summary>Time <c>t</c>.</summary>
     public required VariableExpression Time { get; init; }
 

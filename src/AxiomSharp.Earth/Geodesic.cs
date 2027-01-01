@@ -358,8 +358,10 @@ public sealed partial record Ellipsoid
             final = EarthMath.Atan2(sa0, EarthMath.R(ca0 * cs2, work), work);
         }
 
+        var wrapped = EarthMath.Wrap(longitude, work);
         var point = new GeodeticPoint(EarthMath.Latitude(latitude, digits, work),
-            EarthMath.Rounded(EarthMath.Wrap(longitude, work), digits));
+            EarthMath.Longitude(wrapped, digits, work, EarthMath.Rounded(wrapped, digits)));
+        Steps.Add("point reached after the distance along the geodesic with this start azimuth", distance.Value, "geodesic direct problem");
         return new(point, new(EarthMath.Rounded(final, digits)), digits);
     }
 }

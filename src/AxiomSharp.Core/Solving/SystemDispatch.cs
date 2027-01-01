@@ -404,7 +404,7 @@ internal static class SystemDispatch
 
                 seen.Add(x);
                 found.Add(p.IsExact ? new SolutionPoint(unknowns, p.Value.Select(v => (Expression)Expression.Constant(v)))
-                    : new SolutionPoint(unknowns, (Refine(fine, x) ?? p.Value).Select(v => (Expression)Expression.Constant(v)), isExact: false));
+                    : new SolutionPoint(unknowns, (Refine(fine, x) is { } refined ? refined.AsEnumerable() : p.Value).Select(v => (Expression)Expression.Constant(v)), isExact: false));
             }
             complete = proof.IsComplete;
         }

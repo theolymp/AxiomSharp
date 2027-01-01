@@ -296,10 +296,15 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 |---|:---:|---|
 | Ellipsoids, geodetic and earth-centred coordinates, radii of curvature, meridian arc | ✅ | [Earth](../modules/earth.md#ellipsoids-and-points): `Ellipsoid`, `GeodeticPoint` |
 | Shortest paths on the ellipsoid, great circles, rhumb lines | ✅ | [Earth](../modules/earth.md#geodesics): `Geodesic`, `GreatCircle`, `Rhumb`; no polygon areas |
-| Map projections with distortion and inverse: Mercator, transverse Mercator and UTM, Lambert conic, Albers, azimuthal, sinusoidal | ✅ | [Earth](../modules/earth.md#map-projections): `MapProjection`, `UtmZone`; azimuthal and sinusoidal on the sphere only |
+| Map projections with distortion and inverse: Mercator, transverse Mercator and UTM, Lambert conic, Albers, azimuthal, sinusoidal | ✅ | [Earth](../modules/earth.md#map-projections): `MapProjection`, `UtmZone`; sinusoidal on the sphere only, azimuthal too except polar stereographic |
 | Hydrostatic atmosphere layers, potential temperature, dew point, geostrophic wind | ✅ | [Earth](../modules/earth.md#atmosphere): `AtmosphereLayer`, `Atmosphere`; dry air, constant gravity |
 | Linear water waves: dispersion relation in every direction, deep and shallow limits with their error | ✅ | [Earth](../modules/earth.md#water-waves): `WaterWave`; small amplitudes, flat bottom |
 | Zero-dimensional energy balance with ice-albedo feedback: equilibria, stability, hysteresis | ✅ | [Earth](../modules/earth.md#energy-balance): `EnergyBalance`, `Albedo`; no space or time |
+| Coordinate reference systems and conversion between them | ✅ | [Earth](../modules/earth.md#reference-systems): `Datum`, `ProjectedSystem`, `Position.To`; no vertical datums |
+| Datum shifts: Helmert with 3, 7 and 14 parameters, estimation from common points | ✅ | [Earth](../modules/earth.md#datum-shifts): `HelmertShift`, `TimeDependentHelmert`, `HelmertFit`; one published set shipped (DHDN to ETRS89, 3 m) |
+| Datum shifts from NTv2 grid files | ✅ | [Earth](../modules/earth.md#grid-files-ntv2): `Ntv2Grid`; no grid files included |
+| Degrees-minutes-seconds, MGRS, geohash | ✅ | [Earth](../modules/earth.md#notations): `SexagesimalAngle`, `MgrsSquare`, `GeohashCell` |
+| Local east-north-up and north-east-down frames, azimuth, elevation and range | ✅ | [Earth](../modules/earth.md#local-frames): `LocalFrame`; no refraction |
 
 ## Biology
 
@@ -309,6 +314,11 @@ conservative: a topic with a known wrong result is marked ⚠️ even though the
 | Pairwise alignment: global, local, semi-global, affine gaps, edit distance | ✅ | [Biology](../modules/biology.md#sequences-and-alignment): `Alignment`; no multiple alignment, no shipped matrices |
 | Crosses with linkage, Hardy-Weinberg with exact test, kinship and inbreeding | ✅ | [Biology](../modules/biology.md#heredity): `Cross`, `HardyWeinberg`, `Pedigree`; autosomal genes, two linked genes |
 | Moran and Wright-Fisher: fixation probability, expected time, heterozygosity | ✅ | [Biology](../modules/biology.md#small-populations): `Moran`, `WrightFisher`; two alleles, constant size |
+| Compartment models: $R_0$ by next-generation matrix, herd immunity, SIR/SEIR/SIS, final size, peak | ✅ | [Biology](../modules/biology.md#epidemics-and-populations): `CompartmentModel`, `Epidemic`; well mixed, no data fitting |
+| Logistic growth in every direction, predator and prey with invariant | ✅ | [Biology](../modules/biology.md#epidemics-and-populations): `LogisticGrowth`, `PredatorPrey` |
+| Enzyme kinetics: King-Altman steady state, inhibition laws, integrated rate law | ✅ | [Biology](../modules/biology.md#enzyme-kinetics): `EnzymeMechanism`, `MichaelisMentenLaw`; up to 12 states, no cooperativity |
+| Trees from distances (UPGMA, neighbour joining), parsimony on a tree, Newick | ✅ | [Biology](../modules/biology.md#trees-of-descent): `DistanceMatrix`, `DescentTree`; no tree search, no likelihood |
+| Substitution models of Jukes-Cantor and Kimura with distances | ✅ | [Biology](../modules/biology.md#trees-of-descent): `SubstitutionModel`; equal base frequencies |
 
 ## Languages
 

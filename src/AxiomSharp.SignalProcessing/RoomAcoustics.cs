@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
+using AxiomSharp.Units.Quantities;
 
 namespace AxiomSharp.SignalProcessing;
 
@@ -96,6 +98,26 @@ public static class RoomAcoustics
         ? throw new ArgumentOutOfRangeException(nameof(time), time, "The time must not be negative.")
         : time * Positive(speedOfSound, nameof(speedOfSound));
 
+    /// <summary>The delay $r/c$ for quantities: <c>RoomAcoustics.Delay(3.43.Meters(), 343.MetersPerSecond())</c>. A plain number is in m or m/s.</summary>
+    [OverloadResolutionPriority(-1)]
+    public static Duration<Rational> Delay(Si<Length> distance, Si<Speed> speedOfSound) =>
+        new(Delay(Number(distance, nameof(distance)), Number(speedOfSound, nameof(speedOfSound))), DurationUnit.Second);
+
+    /// <summary>The distance $ct$ for quantities: <c>RoomAcoustics.Distance(10.Milliseconds(), 343.MetersPerSecond())</c>. A plain number is in s or m/s.</summary>
+    [OverloadResolutionPriority(-1)]
+    public static Length<Rational> Distance(Si<Duration> time, Si<Speed> speedOfSound) =>
+        new(Distance(Number(time, nameof(time)), Number(speedOfSound, nameof(speedOfSound))), LengthUnit.Meter);
+
+    // a quantity given for a computation with rational numbers
+    internal static Rational Number<TKind>(Si<TKind> quantity, string name)
+        where TKind : ISiKind
+    {
+        var given = quantity.ValueOrNull ?? throw new ArgumentNullException(name, $"No {TKind.Name} was given for {name}.");
+        return given.Simplify() is ConstantExpression { IsApproximate: false, Value: var value }
+            ? value
+            : throw new ArgumentException($"The {TKind.Name} {name} needs a rational number of SI units, not {given}.", name);
+    }
+
     private static Expression Direct(Rational distance, Rational directivity)
     {
         var r = Positive(distance, nameof(distance));
@@ -173,6 +195,13 @@ public sealed class RectangularRoom
         Height = RoomAcoustics.Positive(height, nameof(height));
     }
 
+    /// <summary>A room from lengths: <c>new RectangularRoom(5.Meters(), 400.Centimeters(), 3)</c>. A plain number is in m.</summary>
+    [OverloadResolutionPriority(-1)]
+    public RectangularRoom(Si<Length> length, Si<Length> width, Si<Length> height)
+        : this(RoomAcoustics.Number(length, nameof(length)), RoomAcoustics.Number(width, nameof(width)), RoomAcoustics.Number(height, nameof(height)))
+    {
+    }
+
     /// <summary>The length.</summary>
     public Rational Length { get; }
 
@@ -198,6 +227,16 @@ public sealed class RectangularRoom
 
         return Expression.Sqrt(Expression.Constant(Square(nx, ny, nz, RoomAcoustics.Positive(speedOfSound, nameof(speedOfSound)))));
     }
+
+    /// <summary>The frequency of one mode for a speed quantity; a plain number is in m/s. The result is in Hz.</summary>
+    [OverloadResolutionPriority(-1)]
+    public Expression ModeFrequency(int nx, int ny, int nz, Si<Speed> speedOfSound) =>
+        ModeFrequency(nx, ny, nz, RoomAcoustics.Number(speedOfSound, nameof(speedOfSound)));
+
+    /// <summary>The modes up to a frequency: <c>room.Modes(100.Hertz(), 343.MetersPerSecond())</c>. A plain number is in Hz or m/s.</summary>
+    [OverloadResolutionPriority(-1)]
+    public IReadOnlyList<RoomMode> Modes(Si<Frequency> maxFrequency, Si<Speed> speedOfSound) =>
+        Modes(RoomAcoustics.Number(maxFrequency, nameof(maxFrequency)), RoomAcoustics.Number(speedOfSound, nameof(speedOfSound)));
 
     /// <summary>
     /// All modes up to and including <paramref name="maxFrequency"/>, sorted by frequency (then by the indices). The bound and

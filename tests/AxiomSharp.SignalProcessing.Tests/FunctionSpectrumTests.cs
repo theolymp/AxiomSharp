@@ -25,12 +25,12 @@ public class FunctionSpectrumTests
         Func<double, double> f = t => Math.Sin(2 * Math.PI * t * t);
         var samples = Enumerable.Range(0, 256).Select(n => f(1 + n / 32.0)).ToArray();
         var welch = SpectralEstimation.Welch(f, 1, 9, 32, 64);
-        Assert.Equal(SpectralEstimation.Welch(samples, 64, 0.5, 32).Power, welch.Power);
+        Assert.Equal(SpectralEstimation.Welch(samples, 64, 0.5, 32).Power.ToArray(), welch.Power.ToArray());
         var transform = new ShortTimeFourier(64, 16);
         var direct = transform.Spectrogram(samples, 32);
         var sampled = transform.Spectrogram(f, 1, 9, 32);
-        Assert.Equal(direct.Frequency, sampled.Frequency);
-        Assert.Equal(direct.Power[5], sampled.Power[5]);
+        Assert.Equal(direct.Frequency.ToArray(), sampled.Frequency.ToArray());
+        Assert.Equal(direct.Power[5].ToArray(), sampled.Power[5].ToArray());
         // the time axis is that of the function
         Assert.Equal(direct.Time[5] + 1, sampled.Time[5], 1e-12);
     }

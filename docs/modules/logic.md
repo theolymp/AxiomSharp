@@ -480,6 +480,12 @@ and an expansion with more than 200000 products switches to the same search.
 
 Each clause of a resolution proof names its inference rule as a <xref:AxiomSharp.Logic.ClauseRule>.
 
+## Variables named by C#
+
+`var rain = BooleanExpression.Variable();` takes the name of the C# variable. Two variables with the same name are the same statement. A string names a variable where the name is only known at run time.
+
+[!code-csharp[](../../tests/AxiomSharp.Docs.Tests/ReferenceArgumentExamples.cs#BooleanVariable)]
+
 ## Limitations and known issues
 
 * A variable is identified by its name: two variables called `p` are the same proposition. Truth tables, models and

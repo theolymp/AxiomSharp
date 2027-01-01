@@ -266,6 +266,29 @@ Allocations fell from 217 KB to 95 KB for the polynomial inequality. The .NET 11
 1.65× to about 1.2×; what remains is mostly the construction of the worked solution (expression trees, LaTeX and text
 of the steps), not `BigInteger` arithmetic.
 
+## Fewer temporaries
+
+Allocated bytes of one call, measured after warm-up on net10.0. The results are unchanged, and tests hold upper bounds.
+
+| Call | Before | After | How |
+|---|---:|---:|---|
+| Lorenz trajectory to $t = 5$, `double` | 1.20 MB | 578 KB | stage buffers reused |
+| `Fft.Transform`, 1024 real samples | 37.0 KB | 16.4 KB | temporaries pooled |
+| `Fft.Transform`, 1000 real samples (Bluestein) | 81 KB | 16 KB | temporaries pooled |
+| `Hilbert.Envelope`, 1024 samples | 70 KB | 25 KB | inverse in place |
+| `ShortTimeFourier`, 8192 samples, frame 256 | 544 KB | 140 KB | each frame in place |
+| its inverse | 474 KB | 71 KB | each frame in place |
+| `Dft.Exact`, 16 values | 350 KB | 5.4 KB | one sum of roots of unity per value |
+| `Solve`, 50 by 50, `double` | 21.6 KB | 1.2 KB | pooled working array |
+| `Inverse`, 50 by 50, `double` | 60 KB | 20 KB | pooled working array |
+| Dijkstra, grid of 900 vertices | 206 KB | 125 KB | collections sized at once |
+| breadth-first search, same grid | 73 KB | 37 KB | edges walked without boxing |
+| Prim, same grid | 162 KB | 58 KB | edges walked without boxing |
+
+`TensorPrimitives` already carries the hot `double` loops (convolution, resampling, meters, block programs, matrix
+products). What remains are recurrences, where each value needs the one before, and complex arithmetic, which has no
+vector form there.
+
 ## Performance notes for production use
 
 * **Steps are free when nothing records.** The `Steps.Add`, `Steps.AddFormula` and `Steps.AddValue` overloads for interpolated

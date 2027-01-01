@@ -253,24 +253,49 @@ public static class LatexFormatter
 
     private static MathNode BuildAdd(AddExpression a, MathNode left)
     {
-        // x + (-y) is shown as x - y
-        if (a.Right is NegateExpression n)
+        // x + (y + z) and x + (y - z) need no parentheses: each summand of the right side gets its own sign
+        var summands = new Stack<(Expression Term, SubtractExpression? Difference)>();
+        summands.Push((a.Right, null));
+        while (summands.TryPop(out var next))
         {
-            return MathNode.Row(left, InfixMinus, Wrap(n.Operand, Precedence(n.Operand) <= 1));
+            if (next.Difference is { } difference)
+            {
+                left = BuildSubtract(difference, left);
+            }
+            else if (next.Term is AddExpression sum)
+            {
+                summands.Push((sum.Right, null));
+                summands.Push((sum.Left, null));
+            }
+            else if (next.Term is SubtractExpression pair)
+            {
+                summands.Push((pair.Right, pair));
+                summands.Push((pair.Left, null));
+            }
+            else
+            {
+                left = AddSummand(left, next.Term);
+            }
         }
 
-        if (a.Right is ConstantExpression { Value.IsNegative: true } k)
+        return left;
+    }
+
+    private static MathNode AddSummand(MathNode left, Expression term)
+    {
+        if (term is ConstantExpression { Value.IsNegative: true } k)
         {
             return MathNode.Row(left, InfixMinus, ToMathNode(-k.Value));
         }
 
-        // x + (-2)y is shown as x - 2y
-        if (a.Right is MultiplyExpression { Left: ConstantExpression { Value.IsNegative: true } ka } ma)
+        // x + (-y), x + (-2)y, x + (-1)/y are shown as x - y, x - 2y, x - 1/y
+        if (ExpressionText.Subtrahend(term) is { } subtrahend)
         {
-            return MathNode.Row(left, InfixMinus, Build(new MultiplyExpression(new ConstantExpression(-ka.Value), ma.Right)));
+            return MathNode.Row(left, InfixMinus, Wrap(subtrahend, Precedence(subtrahend) <= 1
+                || (term is not NegateExpression && Precedence(subtrahend) == 3)));
         }
 
-        return MathNode.Row(left, Plus, Wrap(a.Right, Precedence(a.Right) == 3 && a.Right is not ConstantExpression));
+        return MathNode.Row(left, Plus, Wrap(term, Precedence(term) == 3 && term is not ConstantExpression));
     }
 
     private static MathNode BuildSubtract(SubtractExpression s, MathNode left)

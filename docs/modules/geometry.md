@@ -483,6 +483,10 @@ an approximation accurate to $30$ digits (the `EvaluationContext` digits) otherw
 `IsOnCurve`, quadric membership) are decided exactly; no tolerance is involved. `Point.Evaluate` (distance from the origin) and
 `TensorCalculus.VectorNorm` use `RationalMath.Sqrt`.
 
+`Ellipse2D.PerimeterApproximation()` with numbers as semi-axes is a value of an approximating formula and is marked: it
+prints after `≈` and `ConstantExpression.IsApproximate` is `true` (with letters the formula itself is returned). A `Rational`
+from `Evaluate` carries no mark, so the 30-digit approximations above are not marked there.
+
 ### Conventions
 
 A polygon in space is a polygon of a plane only if Newell's normal $n \ne 0$, the first edge $v_1 - v_0 \ne 0$ and all

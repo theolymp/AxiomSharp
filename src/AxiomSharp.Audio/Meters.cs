@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Numerics;
 using System.Numerics.Tensors;
 using AxiomSharp.Core.NumberSystems;
@@ -441,7 +442,7 @@ public sealed class LiveLoudness
         }
 
         return new LoudnessReport(
-            Integrated, Loudnesses(_momentary.Values), Loudnesses(_shortTerm.Values), Range, 20 * Math.Log10(peak));
+            Integrated, ImmutableCollectionsMarshal.AsImmutableArray(Loudnesses(_momentary.Values)), ImmutableCollectionsMarshal.AsImmutableArray(Loudnesses(_shortTerm.Values)), Range, 20 * Math.Log10(peak));
     }
 
     /// <summary>Starts a new measurement.</summary>

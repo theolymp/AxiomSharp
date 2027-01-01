@@ -211,7 +211,8 @@ public class ProjectionTests
         Refused(() => Projection("sinusoidal").Inverse(0, 2));
         Refused(() => UtmZone.Containing(At(85, 0)));
         Assert.Throws<NotSupportedException>(() => new SinusoidalProjection(Wgs));
-        Assert.Throws<NotSupportedException>(() => new AzimuthalProjection(Wgs, AzimuthalKind.EqualArea, At(0, 0)));
+        Assert.Throws<NotSupportedException>(() => new AzimuthalProjection(Wgs, AzimuthalKind.EqualArea, At(90, 0)));
+        Assert.Throws<NotSupportedException>(() => new AzimuthalProjection(Wgs, AzimuthalKind.Stereographic, At(40, 0)));
         Refused(() => new AzimuthalProjection(Sphere, default, At(0, 0)));
         Refused(() => new UtmZone(1, default));
         Refused(() => new UtmZone(61, Hemisphere.North));

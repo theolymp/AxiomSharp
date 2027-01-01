@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 
@@ -78,14 +79,15 @@ public static partial class GraphAlgorithms
         Graph<TVertex> graph,
         TVertex source) where TVertex : IEquatable<TVertex>
     {
-        var distances = new Dictionary<TVertex, Rational>();
-        var predecessors = new Dictionary<TVertex, TVertex?>();
-        var visited = new HashSet<TVertex>();
+        int n = graph.VertexCount;
+        var distances = new Dictionary<TVertex, Rational>(n);
+        var predecessors = new Dictionary<TVertex, TVertex?>(n);
+        var visited = new HashSet<TVertex>(n);
         // ordered by (distance, insertion order): vertices are never compared, so TVertex need not be IComparable.
         // Settled duplicates are skipped on dequeue (lazy deletion)
-        var queue = new PriorityQueue<TVertex, (Rational Distance, int TieBreaker)>();
+        var queue = new PriorityQueue<TVertex, (Rational Distance, int TieBreaker)>(n);
         var tieBreaker = 0;
-        var labelled = new HashSet<TVertex> { source };   // vertices with a finite tentative distance (no sentinel test)
+        var labelled = new HashSet<TVertex>(n) { source };   // vertices with a finite tentative distance (no sentinel test)
 
         // Initialize distances
         foreach (var vertex in graph.Vertices)
@@ -108,7 +110,7 @@ public static partial class GraphAlgorithms
             visited.Add(currentVertex);
 
             using var section = Steps.IsRecording ? Steps.Section($"Settle {currentVertex} (distance {distances[currentVertex]})") : null;
-            foreach (var edge in graph.GetEdges(currentVertex))
+            foreach (var edge in graph.Incident(currentVertex))
             {
                 if (edge.Weight < Rational.Zero)
                 {
@@ -326,7 +328,7 @@ public static partial class GraphAlgorithms
             var current = queue.Dequeue();
             result.Add(current);
 
-            foreach (var edge in graph.GetEdges(current))
+            foreach (var edge in graph.Incident(current))
             {
                 if (!visited.Contains(edge.Target))
                 {
@@ -403,9 +405,9 @@ public static partial class GraphAlgorithms
     public static List<Graph<TVertex>.Edge<TVertex>> KruskalMST<TVertex>(
         Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
-        var mst = new List<Graph<TVertex>.Edge<TVertex>>();
+        var mst = new List<Graph<TVertex>.Edge<TVertex>>(Math.Max(graph.VertexCount - 1, 0));
         var edges = graph.Edges.ToArray();
-        var index = new Dictionary<TVertex, int>();
+        var index = new Dictionary<TVertex, int>(graph.VertexCount);
         foreach (var vertex in graph.Vertices)
         {
             index[vertex] = index.Count;
@@ -484,16 +486,17 @@ public static partial class GraphAlgorithms
         Graph<TVertex> graph,
         TVertex start) where TVertex : IEquatable<TVertex>
     {
-        var mst = new List<Graph<TVertex>.Edge<TVertex>>();
-        var visited = new HashSet<TVertex>();
+        int n = graph.VertexCount;
+        var mst = new List<Graph<TVertex>.Edge<TVertex>>(Math.Max(n - 1, 0));
+        var visited = new HashSet<TVertex>(n);
         // ties in the order in which the edges were met
-        var minHeap = new PriorityQueue<Graph<TVertex>.Edge<TVertex>, (Rational Weight, int TieBreaker)>();
+        var minHeap = new PriorityQueue<Graph<TVertex>.Edge<TVertex>, (Rational Weight, int TieBreaker)>(n);
         var tieBreaker = 0;
 
         visited.Add(start);
 
         // Add all edges from start vertex
-        foreach (var edge in graph.GetEdges(start))
+        foreach (var edge in graph.Incident(start))
         {
             minHeap.Enqueue(edge, (edge.Weight, tieBreaker++));
         }
@@ -508,7 +511,7 @@ public static partial class GraphAlgorithms
                 mst.Add(edge);
 
                 // Add all edges from newly visited vertex
-                foreach (var nextEdge in graph.GetEdges(edge.Target))
+                foreach (var nextEdge in graph.Incident(edge.Target))
                 {
                     if (!visited.Contains(nextEdge.Target))
                     {
@@ -574,10 +577,13 @@ public static partial class GraphAlgorithms
         Graph<TVertex> graph) where TVertex : IEquatable<TVertex>
     {
         var components = new List<List<TVertex>>();
-        var visited = new HashSet<TVertex>();
-        var finished = new Stack<TVertex>();
+        int n = graph.VertexCount;
+        var visited = new HashSet<TVertex>(n);
+        var finished = new Stack<TVertex>(n);
 
         // First DFS: push every vertex when it is finished
+        // one stack for all roots; its enumerators are structs and advance in place
+        var open = new List<(TVertex Vertex, HashSet<Graph<TVertex>.Edge<TVertex>>.Enumerator Next)>();
         foreach (var root in graph.Vertices)
         {
             if (!visited.Add(root))
@@ -585,22 +591,27 @@ public static partial class GraphAlgorithms
                 continue;
             }
 
-            var stack = new Stack<(TVertex Vertex, IEnumerator<Graph<TVertex>.Edge<TVertex>> Next)>();
-            stack.Push((root, graph.GetEdges(root).GetEnumerator()));
-            while (stack.Count > 0)
+            open.Add((root, graph.Incident(root).GetEnumerator()));
+            while (open.Count > 0)
             {
-                var (u, next) = stack.Peek();
-                if (!next.MoveNext()) { stack.Pop(); finished.Push(u); continue; }
-                var w = next.Current.Target;
+                ref var top = ref CollectionsMarshal.AsSpan(open)[^1];
+                if (!top.Next.MoveNext())
+                {
+                    finished.Push(top.Vertex);
+                    open.RemoveAt(open.Count - 1);
+                    continue;
+                }
+
+                var w = top.Next.Current.Target;
                 if (visited.Add(w))
                 {
-                    stack.Push((w, graph.GetEdges(w).GetEnumerator()));
+                    open.Add((w, graph.Incident(w).GetEnumerator()));      // after the last use of top
                 }
             }
         }
 
         // Transpose graph: predecessor lists, in the order of the edges
-        var predecessors = new Dictionary<TVertex, List<TVertex>>();
+        var predecessors = new Dictionary<TVertex, List<TVertex>>(n);
         foreach (var vertex in graph.Vertices)
         {
             predecessors[vertex] = [];

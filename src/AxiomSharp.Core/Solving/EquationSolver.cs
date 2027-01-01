@@ -146,6 +146,12 @@ public partial class EquationSolver
             return Approximated(await SolveAsync(Approximation.Strip(equation), variable, goal, cancellationToken, symbol).ConfigureAwait(false));
         }
 
+        // "f - 0", as a condition f = 0 hands it over, is f: the methods that look for a product would miss it
+        if (equation is SubtractExpression { Right: ConstantExpression { IsApproximate: false, Value.IsZero: true } } difference)
+        {
+            equation = difference.Left;
+        }
+
         equation = LogarithmBases.Natural(equation, variable);
         var symbols = equation.GetSymbols();
         symbol ??= SymbolIsolation.Meant(symbols, variable).Symbol;
@@ -168,10 +174,67 @@ public partial class EquationSolver
             result = await Solved(equation).ConfigureAwait(false);
         }
 
-        return DomainFilter.Apply(equation, variable, symbol, result);
+        var solved = SolutionForms.Apply(DomainFilter.Apply(equation, variable, symbol, result));
+        return solved is { IsExact: false, Solutions.IsEmpty: true } or { Method: SolutionMethod.AbsoluteValueCases, IsComplete: false }
+            ? Piecewise(equation, new VariableExpression(symbol)) ?? solved : solved;
 
         async Task<SolutionResult> Solved(Expression e)
             => ExcludePoles(e, variable, await SolveCoreAsync(e, variable, goal, cancellationToken).ConfigureAwait(false));
+    }
+
+    // what no method decided may still be a step, absolute value or reciprocal wave equation, as conditions solve it
+    private static SolutionResult? Piecewise(Expression equation, VariableExpression x)
+    {
+        if (!equation.GetVariables().SetEquals([x.Name]))
+        {
+            return null;
+        }
+
+        InequalityResult? pieces;
+        try { pieces = PiecewiseConditions.Solve(equation, x); }
+        catch (Exception e) when (e is NotSupportedException or ArgumentException) { return null; }
+
+        if (pieces is not { IsExact: true, Periodic: null })
+        {
+            return null;
+        }
+
+        ImmutableArray<string> steps = [pieces.Description];
+        if (!pieces.Families.IsDefaultOrEmpty)
+        {
+            return new SolutionResult(pieces.Families, SolutionMethod.InverseFunction, true, steps) { Requirements = pieces.Requirements, IsComplete = true };
+        }
+
+        var intervals = pieces.Solution.Intervals;
+        if (intervals.All(i => i.Lower is { } low && low.Equals(i.Upper)))
+        {
+            return new SolutionResult([.. intervals.Select(i => i.Lower!)], SolutionMethod.InverseFunction, true, steps) { IsComplete = true };
+        }
+
+        // every number of one interval, apart from single points: an identity under its bounds; wider gaps have no such form
+        var bounds = new List<Requirement>();
+        for (var i = 1; i < intervals.Length; i++)
+        {
+            if (intervals[i - 1].Upper is not { } gap || !gap.Equals(intervals[i].Lower))
+            {
+                return null;
+            }
+
+            bounds.Add(new(new Condition.Relation(x, RelationKind.NotEqual, gap), "the equation is not fulfilled or not defined here"));
+        }
+
+        var (first, last) = (intervals[0], intervals[^1]);
+        if (first.Lower is { } from)
+        {
+            bounds.Add(new(new Condition.Relation(x, first.LowerClosed ? RelationKind.GreaterOrEqual : RelationKind.Greater, from), "the equation holds from here"));
+        }
+
+        if (last.Upper is { } to)
+        {
+            bounds.Add(new(new Condition.Relation(x, last.UpperClosed ? RelationKind.LessOrEqual : RelationKind.Less, to), "the equation holds up to here"));
+        }
+
+        return new SolutionResult([], SolutionMethod.Identity, true, steps) { Requirements = [.. bounds], IsComplete = true };
     }
 
     /// <summary>

@@ -51,12 +51,12 @@ public sealed partial class FiniteAutomaton<TSymbol>
         var text = new StringBuilder();
         string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
         var side = F(2 * centre);
-        text.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{side}\" height=\"{side}\" viewBox=\"0 0 {side} {side}\" font-family=\"sans-serif\" font-size=\"14\">");
+        text.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{side}\" height=\"{side}\" viewBox=\"0 0 {side} {side}\" font-family=\"sans-serif\" font-size=\"14\" fill=\"currentColor\">");
         text.Append("<defs><marker id=\"tip\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"8\" markerHeight=\"8\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\"/></marker></defs>");
 
         // unit vector away from the middle of the drawing
         (double X, double Y) Out(int i) => n < 2 ? (0, -1) : ((at[i].X - centre) / ring, (at[i].Y - centre) / ring);
-        void Path(string d) => text.Append(CultureInfo.InvariantCulture, $"<path d=\"{d}\" fill=\"none\" stroke=\"black\" marker-end=\"url(#tip)\"/>");
+        void Path(string d) => text.Append(CultureInfo.InvariantCulture, $"<path d=\"{d}\" fill=\"none\" stroke=\"currentColor\" marker-end=\"url(#tip)\"/>");
         void Label(double x, double y, string label) => text.Append(CultureInfo.InvariantCulture, $"<text x=\"{F(x)}\" y=\"{F(y)}\" text-anchor=\"middle\" dominant-baseline=\"middle\">{SecurityElement.Escape(label)}</text>");
 
         var edges = Edges().ToList();
@@ -96,10 +96,10 @@ public sealed partial class FiniteAutomaton<TSymbol>
         for (var i = 0; i < n; i++)
         {
             var (x, y) = at[i];
-            text.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{F(x)}\" cy=\"{F(y)}\" r=\"{F(Radius)}\" fill=\"none\" stroke=\"black\"/>");
+            text.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{F(x)}\" cy=\"{F(y)}\" r=\"{F(Radius)}\" fill=\"none\" stroke=\"currentColor\"/>");
             if (_accepting[i])
             {
-                text.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{F(x)}\" cy=\"{F(y)}\" r=\"{F(Radius - 4)}\" fill=\"none\" stroke=\"black\"/>");
+                text.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{F(x)}\" cy=\"{F(y)}\" r=\"{F(Radius - 4)}\" fill=\"none\" stroke=\"currentColor\"/>");
             }
 
             Label(x, y, States[i].Name);

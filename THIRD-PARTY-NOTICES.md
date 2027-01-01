@@ -32,3 +32,8 @@ The documentation site built with docfx includes scripts of its template, among 
 
 Algorithms are implemented from their published descriptions. The documentation names the authors at the algorithm. Numerical constants of published approximations are used for
 the gamma function (Lanczos 1964, coefficients by Godfrey 2001) and the Shapiro-Wilk test (Royston 1992, 1995).
+
+## Data in the published packages
+
+AxiomSharp.Earth holds one parameter set of the EPSG Geodetic Parameter Dataset (transformation 1776, owner IOGP); the
+[notice of the package](src/AxiomSharp.Earth/THIRD-PARTY-NOTICES.md) says on what terms.

@@ -3,7 +3,9 @@ namespace AxiomSharp.Earth;
 /// <summary>A limiting form of the dispersion relation and its error for a given wave.</summary>
 /// <param name="Length">The length the limit gives for the period.</param>
 /// <param name="PhaseSpeed">The phase speed of the limit.</param>
-/// <param name="RelativeError">The limit divided by the true value, minus one, for length and phase speed.</param>
+/// <param name="RelativeError">The limit divided by the true value, minus one, for length and phase speed.
+/// Both limits are at least the true value ($\tanh x\le\min(1,x)$ for $x\ge0$), so this is never negative: a difference
+/// below the precision of the length comes out as 0.</param>
 public sealed record WaveLimit(SiResult<Length> Length, SiResult<Speed> PhaseSpeed, Rational RelativeError);
 
 /// <summary>
@@ -172,7 +174,9 @@ public sealed record WaterWave
             throw new ArgumentOutOfRangeException(nameof(length), "No depth gives this length: it is not shorter than the deep-water length of the period.");
         }
 
-        return new((Fn.Atanh(ratio) / k).Simplify());
+        var depth = (Fn.Atanh(ratio) / k).Simplify();
+        Steps.Add("solve omega^2 = g k tanh(k h) for the depth", depth, "dispersion relation");
+        return new(depth);
     }
 
     /// <summary>What the deep-water relation would give for the period.</summary>
@@ -192,6 +196,8 @@ public sealed record WaterWave
     {
         int work = EarthMath.Work(digits);
         var error = (EarthMath.Number(length, work, "limit") / EarthMath.Number(Length.Value, work, "length")) - 1;
-        return new(new(length.Simplify()), new((length / Period.Value).Simplify()), RationalMath.Round(error, digits));
+        var limit = length.Simplify();
+        Steps.Add("length of the limiting form of the dispersion relation for this period", limit, "limit");
+        return new(new(limit), new((length / Period.Value).Simplify()), RationalMath.Round(error.Sign < 0 ? Rational.Zero : error, digits));
     }
 }

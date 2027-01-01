@@ -9,6 +9,20 @@ namespace AxiomSharp.Docs.Tests;
 public class SolverExamples
 {
     [Fact]
+    public void ClosedForms()
+    {
+        #region ClosedForms
+        var x = Var.New();
+
+        var family = new EquationSolver().Solve(Fn.Sin(-2 * x) - new Rational(1, 2), x); // -pi/12 + k pi, -5 pi/12 + k pi
+        var number = new EquationSolver().Solve(1 - x / 2 - Expression.Pi, x);           // -2 pi + 2
+        #endregion
+
+        Assert.Equal(["-1/12 * pi + k * pi", "-5/12 * pi + k * pi"], family.Solutions.Select(s => s.ToString()));
+        Assert.Equal("-2 * pi + 2", Assert.Single(number.Solutions).ToString());
+    }
+
+    [Fact]
     public void FirstSystem()
     {
         #region First

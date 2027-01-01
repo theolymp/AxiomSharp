@@ -118,11 +118,14 @@ public class EarthExamples
         var bearing = arc.InitialBearing;                                 // pi/2, due east
         var halfway = arc.Midpoint;                                       // latitude 0, longitude 45 degrees
         var rhumb = sphere.Rhumb(arc.From, arc.To, 12);                   // the same line here
+        var route = Enumerable.Range(0, 25)                               // decimals, the arc solved once
+            .Select(i => arc.Waypoint(new Rational(i, 24), digits: 6)).ToList();
         #endregion
 
         Assert.Equal((500 * RationalMath.Pi(30)).ToDouble(), length.Evaluate().ToDouble(), 1e-9);
         Assert.Equal(Math.PI / 2, bearing.Evaluate().ToDouble(), 1e-12);
         Assert.Equal(Math.PI / 4, halfway.Longitude.Evaluate().ToDouble(), 1e-12);
+        Assert.Equal(Math.PI / 4, route[12].Longitude.Evaluate().ToDouble(), 1e-5);
         Assert.Equal(length.Evaluate().ToDouble(), rhumb.Distance.Evaluate().ToDouble(), 1e-9);
     }
 
@@ -140,5 +143,110 @@ public class EarthExamples
         Assert.DoesNotContain("/", text);
         Assert.Equal(text, quantity.ToString());
         Assert.Equal("1/3 m", third.ToString());
+    }
+
+    [Fact]
+    public void Systems()
+    {
+        #region Systems
+        var grid = new ProjectedSystem(Datum.Wgs84, new TransverseMercatorProjection(Ellipsoid.Wgs84, 9.Degrees()),
+            new Rational(9996, 10000), 500.Kilometers());                 // scale and false easting
+        var home = GeographicSystem.Wgs84.At(48.Degrees(), 11.Degrees(), 500.Meters());
+        var onGrid = home.To(grid, 3).Position;                           // easting and northing to millimetres
+        var back = onGrid.To(GeographicSystem.Wgs84, 3).Position;
+        var elsewhere = home.To(GeographicSystem.Dhdn);                   // NoPath: no shift was given
+        #endregion
+
+        Assert.Equal(ConversionStatus.NoPath, elsewhere.Status);
+        Assert.Equal(home.Latitude.Evaluate().ToDouble(), back.Latitude.Evaluate().ToDouble(), 1e-9);
+        Assert.Equal(500, back.Height.Evaluate().ToDouble(), 1e-3);
+        Assert.InRange(onGrid.Easting.Evaluate().ToDouble(), 600_000, 700_000);
+    }
+
+    [Fact]
+    public void DatumShifts()
+    {
+        #region DatumShifts
+        var local = new Datum("site datum", Ellipsoid.Bessel1841);        // parameters made up for the sample
+        var parameters = new HelmertParameters(520.Meters(), 80.Meters(), 400.Meters(),
+            0.3m.ArcSeconds(), 0.1m.ArcSeconds(), -2.2m.ArcSeconds(), 5.4m.PartsPerMillion());
+        var shift = new HelmertShift(local, Datum.Wgs84, parameters, RotationConvention.PositionVector, accuracy: 3.Meters());
+
+        var there = new GeographicSystem(local).At(50.Degrees(), 9.Degrees()).To(GeographicSystem.Wgs84, shift).Position;
+        var accuracy = there.Accuracy;                                    // 3 m
+        var back = there.To(new GeographicSystem(local), shift).Position;  // the inverse, not negated parameters
+
+        var old = new GeographicSystem(Datum.Dhdn).At(50.Degrees(), 9.Degrees());                // the one shipped set:
+        var modern = old.To(new GeographicSystem(Datum.Etrs89), HelmertShift.DhdnToEtrs89);      // EPSG 1776, 3 m
+        #endregion
+
+        Assert.Equal(3, accuracy!.Evaluate().ToDouble());
+        Assert.Equal(50 * Math.PI / 180, back.Latitude.Evaluate().ToDouble(), 1e-6);
+        Assert.Equal(ConversionStatus.Converted, modern.Status);
+        Assert.Equal(3.0, modern.Position.Accuracy!.Value.Evaluate(20).ToDouble(), 1e-12);
+    }
+
+    [Fact]
+    public void ReadySystems()
+    {
+        #region ReadySystems
+        var place = GeographicSystem.Wgs84.At(50.Degrees(), 9.Degrees());
+        var utm = place.To(ProjectedSystem.Utm(Datum.Wgs84, new(32, Hemisphere.North)), 3).Position;
+        var web = ProjectedSystem.WebMercator;
+        var scale = web.ScaleAt(GeographicSystem.Wgs84.At(0, 0).Point, 4);   // meridian 1.0067, parallel 1
+        var ups = ProjectedSystem.Ups(Datum.Wgs84, Hemisphere.North);      // also CoordinateReferenceSystem.FromEpsg(32661)
+        var polar = GeographicSystem.Wgs84.At(87.Degrees(), 30.Degrees()).To(ups, 3).Position;
+        #endregion
+
+        Assert.Equal(500_000, utm.Easting.Evaluate().ToDouble(), 1e-3);
+        Assert.Equal(1.0067, scale.Meridian.ToDouble(), 1e-4);
+        Assert.Equal(polar.Northing, polar.First);
+    }
+
+    [Fact]
+    public void GridShift()
+    {
+        #region GridShift
+        static Ntv2Grid Load(Stream file, Datum local) => Ntv2Grid.Read(file, local, Datum.Etrs89,
+            GridAccuracyUnit.Metres, accuracyWhereUnstated: 1.Meters(), citation: "publisher and version of the file");
+        // using var file = File.OpenRead("grid.gsb");
+        // var result = place.To(GeographicSystem.Etrs89, Load(file, Datum.Dhdn));
+        #endregion
+
+        Assert.Throws<InvalidDataException>(() => Load(new MemoryStream([1, 2, 3]), Datum.Dhdn));
+    }
+
+    [Fact]
+    public void Notations()
+    {
+        #region Notations
+        var latitude = SexagesimalAngle.Parse("48°08'15\" N", AngleAxis.Latitude);
+        var text = SexagesimalAngle.Format(latitude.Value, AngleNotation.DegreesMinutes, AngleAxis.Latitude, 2);  // 48°08.25' N
+
+        var place = GeographicSystem.Wgs84.At(48.137222m.Degrees(), 11.575556m.Degrees());
+        var square = MgrsSquare.At(place, MgrsPrecision.Metre);           // 32UPU9160734760
+        var corner = MgrsSquare.Parse("32U PU 91 34").SouthWest;          // a 1 km square
+        var cell = GeohashCell.At(place.Point, 6);                        // with South, North, West, East
+        #endregion
+
+        Assert.Equal("48°08.25' N", text);
+        Assert.Equal("32UPU9160734760", square.Text);
+        Assert.Equal(691_000, corner.Easting.Evaluate().ToDouble());
+        Assert.Equal(6, cell.Text.Length);
+    }
+
+    [Fact]
+    public void LocalFrameSample()
+    {
+        #region LocalFrame
+        var station = new LocalFrame(GeographicSystem.Wgs84.At(48.Degrees(), 11.Degrees(), 500.Meters()));
+        var mast = GeographicSystem.Wgs84.At(48.01m.Degrees(), 11.Degrees(), 800.Meters());
+        var enu = station.ToEastNorthUp(mast, 3);                         // east 0, north and up in metres
+        var look = station.LookAt(mast, 3);                               // azimuth, elevation, slant range
+        #endregion
+
+        Assert.Equal(0, enu.East.Evaluate().ToDouble(), 1e-3);
+        Assert.Equal(0, look.Azimuth.Evaluate().ToDouble(), 1e-9);
+        Assert.InRange(look.Range.Evaluate().ToDouble(), 1100, 1200);
     }
 }

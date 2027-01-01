@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using System.Numerics;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
@@ -134,7 +136,8 @@ public sealed class ShortTimeFourier
                 buffer[j] = _window[j] * x[start + j];
             }
 
-            values[m] = Fft.Transform(buffer)[..Bins];
+            Fft.TransformInPlace(buffer);        // refilled for every frame
+            values[m] = buffer[..Bins];
         }
 
         return new ShortTimeSpectrum(this, x.Length, values);
@@ -234,11 +237,11 @@ public sealed class ShortTimeFourier
                 full[FftLength / 2] = half[FftLength / 2].Real;
             }
 
-            var y = Fft.Inverse(full);
+            Fft.InverseInPlace(full);            // every value is set anew in the next frame
             int start = FrameStart(m);
             for (int j = Math.Max(0, -start); j < WindowLength && start + j < length; j++)
             {
-                sum[start + j] += _window[j] * y[j].Real;
+                sum[start + j] += _window[j] * full[j].Real;
             }
         }
 
@@ -437,12 +440,12 @@ public sealed record ShortTimeSpectrum
 
         double scale = 1 / (sampleRate * Analysis.WindowEnergy());
         int m = Analysis.FftLength;
-        var power = _values.Select(f => f.Select((v, k) =>
-            (k > 0 && 2 * k < m ? 2 : 1) * scale * (v.Real * v.Real + v.Imaginary * v.Imaginary)).ToArray()).ToArray();
+        var power = _values.Select(f => ImmutableCollectionsMarshal.AsImmutableArray(f.Select((v, k) =>
+            (k > 0 && 2 * k < m ? 2 : 1) * scale * (v.Real * v.Real + v.Imaginary * v.Imaginary)).ToArray())).ToArray();
         return new Spectrogram(
             [.. Enumerable.Range(0, Frames).Select(f => Analysis.FrameCentre(f) / sampleRate)],
             [.. Enumerable.Range(0, Bins).Select(k => k * sampleRate / m)],
-            power);
+            ImmutableCollectionsMarshal.AsImmutableArray(power));
     }
 }
 
@@ -552,7 +555,7 @@ public sealed record ExactShortTimeSpectrum
 /// A spectrogram: <c>Power[m][k]</c> at the time <c>Time[m]</c> (centre of the frame in seconds, negative for frames that start well before
 /// the signal) and the frequency <c>Frequency[k]</c>.
 /// </summary>
-public sealed partial record Spectrogram(double[] Time, double[] Frequency, double[][] Power);
+public sealed partial record Spectrogram(ImmutableArray<double> Time, ImmutableArray<double> Frequency, ImmutableArray<ImmutableArray<double>> Power);
 
 /// <summary>A spectrogram of a rational signal; <c>IsExact</c> is false if a power value had to be rounded.</summary>
 public sealed partial record ExactSpectrogram(Sequence Time, Sequence Frequency, IReadOnlyList<Sequence> Power, bool IsExact);

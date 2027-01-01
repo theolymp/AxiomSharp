@@ -1232,6 +1232,22 @@ public static partial class Decompositions
         return e;
     }
 
+    // r with r^2 = e for a rational square times even powers, such as 4 or 4 b^2; null otherwise
+    private static Expression? SquareRootOfSquare(Expression e)
+    {
+        switch (e)
+        {
+            case ConstantExpression { Value.IsNegative: false } c when Expression.Sqrt(c).Simplify() is ConstantExpression r:
+                return r;
+            case PowerExpression { Exponent: ConstantExpression { Value: var n } } power when n.IsInteger && n.Numerator.IsEven:
+                return Expression.Pow(power.Left, Expression.Constant(n / 2)).Simplify();
+            case MultiplyExpression m when SquareRootOfSquare(m.Left) is { } left && SquareRootOfSquare(m.Right) is { } right:
+                return (left * right).Simplify();
+            default:
+                return null;
+        }
+    }
+
     private static bool IsZeroDeep(Expression e) => Norm(e) is ConstantExpression { Value.IsZero: true };
 
     /// <summary>
@@ -1386,7 +1402,8 @@ public static partial class Decompositions
         var half = Expression.Constant(new Rational(1, 2));
         var trace = (p + d).Simplify();
         var det = (p * d - b * c).Simplify();
-        var disc = (trace * trace - Expression.Constant(new Rational(4)) * det).Simplify();
+        // expanded, so that the trace cancels where it can: (2a)^2 - 4(a^2 - 1) = 4
+        var disc = Norm(trace * trace - Expression.Constant(new Rational(4)) * det);
         Steps.AddFormula("Characteristic polynomial of a 2x2 matrix",
             $@"\lambda^2 - ({LatexFormatter.Format(trace)})\lambda + ({LatexFormatter.Format(det)}) = 0", "characteristic polynomial");
         var root = Expression.Sqrt(disc);
@@ -1403,6 +1420,17 @@ public static partial class Decompositions
         if (IsZeroDeep(disc))
         {
             l1 = l2 = Norm(trace * half);
+        }
+        else if (Exact.IsZero(b, context) || Exact.IsZero(c, context))
+        {
+            // triangular: the eigenvalues are the diagonal entries
+            (l1, l2) = (p.Simplify(), d.Simplify());
+        }
+        else if (SquareRootOfSquare(disc) is { } side)
+        {
+            // the two signs give the same pair, so |side| is not needed
+            l1 = Norm((trace - side) * half);
+            l2 = Norm((trace + side) * half);
         }
         Expression zero = Expression.Constant(Rational.Zero), one = Expression.Constant(Rational.One);
 

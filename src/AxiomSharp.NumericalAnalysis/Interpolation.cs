@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using AxiomSharp.Core.Expressions;
 using AxiomSharp.Core.NumberSystems;
 using static AxiomSharp.NumericalAnalysis.ExactLinearAlgebra;
@@ -548,7 +550,7 @@ public static partial class Interpolation
     /// <summary>
     /// Barycentric form of the interpolation polynomial: $P(x)=\dfrac{\sum_j \frac{w_j}{x-x_j}y_j}{\sum_j\frac{w_j}{x-x_j}}$ with $w_j=\prod_{k\ne j}(x_j-x_k)^{-1}$.
     /// </summary>
-    public sealed partial record BarycentricInterpolant(Rational[] Nodes, Rational[] Values, Rational[] Weights)
+    public sealed partial record BarycentricInterpolant(ImmutableArray<Rational> Nodes, ImmutableArray<Rational> Values, ImmutableArray<Rational> Weights)
     {
         /// <summary>Evaluates in $O(n)$ operations (returns the data value exactly at a node).</summary>
         public Rational Evaluate(Rational x)
@@ -596,7 +598,7 @@ public static partial class Interpolation
             Steps.AddFormula("Barycentric weights", @"w_j = \prod_{k\ne j}\frac{1}{x_j-x_k}", rule: "barycentric formula");
         }
 
-        return new BarycentricInterpolant((Rational[])xValues.Clone(), (Rational[])yValues.Clone(), w);
+        return new BarycentricInterpolant([.. xValues], [.. yValues], ImmutableCollectionsMarshal.AsImmutableArray(w));
     }
 
     // ------------------------------------------------------------------ Chebyshev

@@ -280,7 +280,8 @@ values are available as `EigenvalueInfo.Exact` and `ExactEigenvectors`.
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#ComplexEigenvalues)]
 
-For a symbolic 2x2 matrix with trace 0 the eigenvalues are written as $\pm\sqrt{-\det A}$:
+The discriminant of a symbolic 2x2 matrix is expanded, so the trace cancels where it can: $\begin{pmatrix}a&1\\1&a\end{pmatrix}$
+has the eigenvalues $a \mp 1$, and a triangular matrix its diagonal. For a symbolic 2x2 matrix with trace 0 the eigenvalues are written as $\pm\sqrt{-\det A}$:
 
 [!code-csharp[](../../tests/AxiomSharp.Docs.Tests/SpectralExamples.cs#TracelessEigenvalues)]
 
