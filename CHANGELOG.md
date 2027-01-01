@@ -257,12 +257,21 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Changed
 
+- [Units], [Earth], [Core] Rounded results print as decimals after `≈` with the digits that were asked for instead of a
+  long fraction; `Quantity.IsApproximate` and `ApproximateDigits` carry the mark. Value and equality are unchanged.
 - Dynamics: the values of the states (`FixedPoint.Values`, `FixedSet.Values`, `FixedPointFamily.Values`, `Bifurcation.Point`) are now an `ImmutableSortedDictionary`, listed by the names of the states; their order followed string hashes and changed from run to run. `PeriodDoubling` prints long exact values as decimal numbers.
 - Astronomy: `RestrictedThreeBody.Points` is several times faster: the real root of each quintic is picked by exact root counting (Sturm) and isolated once.
 - Results print readably: records with lists or dictionaries show their entries instead of type names (at most eight, with the count); recurrences, generating functions, closed forms, solver results and equilibria print as formulas. `RestrictedThreeBody` prints its mass ratio without computing the points.
 
 ### Fixed
 
+- [Calculus] `LimitValue.IsExact` is `false` when `Value` is a rounding of an irrational limit (`e`, `ln 2`): the exact
+  term is `Symbolic`, and the new `ToExpression()` returns it (or a marked number for an extrapolated limit).
+- [Calculus] `IteratedIntegrals` and field integrals of approximate input are no longer reported as exact, and keep the
+  mark; `CriticalPoint.IsExact` says whether the coordinates are exact or rounded.
+- [Calculus], [Statistics] `IsApproximate` on quadrature results, unit-root and nonparametric test results and Monte-Carlo
+  p-values says when a value comes from a rule, an approximating distribution or a simulation.
+- [Geometry] `Ellipse2D.PerimeterApproximation()` of numbers is a number marked as approximate.
 - [Core] `Condition.Solve` returns the empty set only with a proof. Before, $\sin\frac1x = 0$, $\lfloor x\rfloor = 2$ or
   $\operatorname{sgn} x = 1$ gave $\emptyset$, and $|x| = x$ gave $\{0\}$; they now give families, step intervals and
   $[0, \infty)$, and equations no method decides throw `NotSupportedException`. Complex roots are no longer listed as real
