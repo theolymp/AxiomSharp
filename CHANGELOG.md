@@ -9,6 +9,12 @@ with a pre-release suffix while the API is still settling. Every change that rea
 
 ### Breaking changes
 
+- [Core] `Expression.ToString()` writes only the brackets it needs: `((1/6 * pi) + (2 * (k * pi)))` is now
+  `1/6 * pi + 2 * k * pi`, `(-1 * n)` is `-n`, `(x^(1/2))` is `sqrt(x)`, `e(1)` is `e`. Code that compares or splits the
+  text has to be adapted; LaTeX, Typst and MathML output is unchanged for the same expression tree.
+- [LinearAlgebra] A symbolic 2x2 matrix with trace 0 has the eigenvalues `±sqrt(-det)`: `-sqrt(cosh(1))` instead of
+  `-1/2 * sqrt(4 * cosh(1))`.
+
 Chemistry: parameters take quantities with units, a plain number means the coherent SI unit, results with a dimension are
 `SiResult<TKind>`. Masses are in kg and molar masses in kg/mol (before: g and g/mol):
 
@@ -118,6 +124,10 @@ Units and species: `VectorQuantity.Of` refuses °C, °F and degree units (it dro
 
 ### Added
 
+- [Earth] New module `AxiomSharp.Earth`: ellipsoids and geodetic coordinates, geodesics to a chosen number of digits, great circles and rhumb lines.
+- [Earth] Map projections with inverse and distortion: Mercator, transverse Mercator with UTM zones, Lambert conformal conic, Albers, azimuthal and sinusoidal.
+- [Earth] Hydrostatic atmosphere layers, potential temperature, dew point, geostrophic wind and linear water waves.
+- [Earth] Zero-dimensional energy balance with ice-albedo feedback: equilibria, stability and hysteresis.
 - [Languages] Context-free grammars with typed rules: shapes, cleaning and Chomsky normal form with stages, parsing with
   trees as text and SVG, exact tree counts, ambiguity witness or LL(1) proof, word counts, right-linear grammars and automata;
   pushdown automata with stack traces; Turing machines with step limit, loop proof and trace.
